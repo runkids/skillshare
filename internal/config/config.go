@@ -401,6 +401,7 @@ type Config struct {
 	Plugins      yaml.Node     `yaml:"plugins,omitempty"`
 	Bundles      yaml.Node     `yaml:"bundles,omitempty"`
 	Hooks        yaml.Node     `yaml:"hooks,omitempty"`
+	Profiles     yaml.Node     `yaml:"profiles,omitempty"`
 	MCP          *MCPConfig    `yaml:"mcp,omitempty"`
 	Source       string        `yaml:"source,omitempty"`
 	AgentsSource string        `yaml:"agents_source,omitempty"`
