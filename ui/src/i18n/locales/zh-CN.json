@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "已加入",
   "profileEdit.result.already-in": "已在配置文件中",
   "profileEdit.result.removed": "已移除",
-  "profileEdit.result.not-in": "不在配置文件中"
+  "profileEdit.result.not-in": "不在配置文件中",
+  "profileEdit.invalidPattern": "{kind}：模式 {pattern} 无效。"
 }

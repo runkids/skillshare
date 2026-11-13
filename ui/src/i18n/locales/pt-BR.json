@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "Adicionada",
   "profileEdit.result.already-in": "Já está no perfil",
   "profileEdit.result.removed": "Removida",
-  "profileEdit.result.not-in": "Não está no perfil"
+  "profileEdit.result.not-in": "Não está no perfil",
+  "profileEdit.invalidPattern": "{kind}: padrão {pattern} inválido."
 }

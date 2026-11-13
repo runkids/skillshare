@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "추가됨",
   "profileEdit.result.already-in": "이미 프로필에 있음",
   "profileEdit.result.removed": "제거됨",
-  "profileEdit.result.not-in": "프로필에 없음"
+  "profileEdit.result.not-in": "프로필에 없음",
+  "profileEdit.invalidPattern": "{kind}: 잘못된 패턴 {pattern}."
 }

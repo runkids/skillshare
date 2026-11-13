@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "افزوده شد",
   "profileEdit.result.already-in": "از قبل در نمایه است",
   "profileEdit.result.removed": "حذف شد",
-  "profileEdit.result.not-in": "در نمایه نیست"
+  "profileEdit.result.not-in": "در نمایه نیست",
+  "profileEdit.invalidPattern": "{kind}: الگوی {pattern} نامعتبر است."
 }

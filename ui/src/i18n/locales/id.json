@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "Ditambahkan",
   "profileEdit.result.already-in": "Sudah di dalam profil",
   "profileEdit.result.removed": "Dihapus",
-  "profileEdit.result.not-in": "Tidak di dalam profil"
+  "profileEdit.result.not-in": "Tidak di dalam profil",
+  "profileEdit.invalidPattern": "{kind}: pola {pattern} tidak valid."
 }

@@ -4292,5 +4292,6 @@
   "profileEdit.result.added": "追加済み",
   "profileEdit.result.already-in": "すでにプロファイル内",
   "profileEdit.result.removed": "削除済み",
-  "profileEdit.result.not-in": "プロファイル外"
+  "profileEdit.result.not-in": "プロファイル外",
+  "profileEdit.invalidPattern": "{kind}：パターン {pattern} は無効です。"
 }
