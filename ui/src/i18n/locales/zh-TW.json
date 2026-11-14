@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "已在設定檔中",
   "profileEdit.result.removed": "已移除",
   "profileEdit.result.not-in": "不在設定檔中",
-  "profileEdit.invalidPattern": "{kind}：模式 {pattern} 無效。"
+  "profileEdit.invalidPattern": "{kind}：模式 {pattern} 無效。",
+  "profiles.unmatchedWarning": "設定檔 {name}：未匹配的模式：{patterns}",
+  "profiles.previewKept": "已保留：{reason}；請使用 collect 收集或手動移除",
+  "profiles.previewKeptModified": "已保留：{reason}；請使用 collect 收集、手動移除，或使用經過驗證的 --discard-edits"
 }

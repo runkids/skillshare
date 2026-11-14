@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "Bereits im Profil",
   "profileEdit.result.removed": "Entfernt",
   "profileEdit.result.not-in": "Nicht im Profil",
-  "profileEdit.invalidPattern": "{kind}: ungültiges Muster {pattern}."
+  "profileEdit.invalidPattern": "{kind}: ungültiges Muster {pattern}.",
+  "profiles.unmatchedWarning": "Profil {name}: nicht passende Muster: {patterns}",
+  "profiles.previewKept": "Beibehalten: {reason}; mit collect übernehmen oder manuell entfernen",
+  "profiles.previewKeptModified": "Beibehalten: {reason}; mit collect übernehmen, manuell entfernen oder verifiziertes --discard-edits verwenden"
 }

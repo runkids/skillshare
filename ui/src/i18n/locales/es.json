@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "Ya está en el perfil",
   "profileEdit.result.removed": "Quitada",
   "profileEdit.result.not-in": "No está en el perfil",
-  "profileEdit.invalidPattern": "{kind}: patrón {pattern} no válido."
+  "profileEdit.invalidPattern": "{kind}: patrón {pattern} no válido.",
+  "profiles.unmatchedWarning": "Perfil {name}: patrones sin coincidencias: {patterns}",
+  "profiles.previewKept": "Conservado: {reason}; use collect o elimine manualmente",
+  "profiles.previewKeptModified": "Conservado: {reason}; use collect, elimine manualmente o use --discard-edits verificado"
 }

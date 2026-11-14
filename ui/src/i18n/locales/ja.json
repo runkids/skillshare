@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "すでにプロファイル内",
   "profileEdit.result.removed": "削除済み",
   "profileEdit.result.not-in": "プロファイル外",
-  "profileEdit.invalidPattern": "{kind}：パターン {pattern} は無効です。"
+  "profileEdit.invalidPattern": "{kind}：パターン {pattern} は無効です。",
+  "profiles.unmatchedWarning": "プロファイル {name}：一致しないパターン：{patterns}",
+  "profiles.previewKept": "保持しました：{reason}。collect で収集するか、手動で削除してください",
+  "profiles.previewKeptModified": "保持しました：{reason}。collect で収集するか、手動で削除するか、検証済みの --discard-edits を使用してください"
 }

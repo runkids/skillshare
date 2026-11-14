@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "이미 프로필에 있음",
   "profileEdit.result.removed": "제거됨",
   "profileEdit.result.not-in": "프로필에 없음",
-  "profileEdit.invalidPattern": "{kind}: 잘못된 패턴 {pattern}."
+  "profileEdit.invalidPattern": "{kind}: 잘못된 패턴 {pattern}.",
+  "profiles.unmatchedWarning": "프로필 {name}: 일치하지 않는 패턴: {patterns}",
+  "profiles.previewKept": "유지됨: {reason}. collect로 수집하거나 수동으로 제거하세요",
+  "profiles.previewKeptModified": "유지됨: {reason}. collect로 수집하거나 수동으로 제거하거나 검증된 --discard-edits를 사용하세요"
 }

@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "Already in profile",
   "profileEdit.result.removed": "Removed",
   "profileEdit.result.not-in": "Not in profile",
-  "profileEdit.invalidPattern": "{kind}: invalid pattern {pattern}."
+  "profileEdit.invalidPattern": "{kind}: invalid pattern {pattern}.",
+  "profiles.unmatchedWarning": "Profile {name}: unmatched patterns: {patterns}",
+  "profiles.previewKept": "Kept: {reason}; collect or remove manually",
+  "profiles.previewKeptModified": "Kept: {reason}; collect or remove manually, or use verified --discard-edits"
 }

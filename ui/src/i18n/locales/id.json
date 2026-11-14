@@ -4293,5 +4293,8 @@
   "profileEdit.result.already-in": "Sudah di dalam profil",
   "profileEdit.result.removed": "Dihapus",
   "profileEdit.result.not-in": "Tidak di dalam profil",
-  "profileEdit.invalidPattern": "{kind}: pola {pattern} tidak valid."
+  "profileEdit.invalidPattern": "{kind}: pola {pattern} tidak valid.",
+  "profiles.unmatchedWarning": "Profil {name}: pola yang tidak cocok: {patterns}",
+  "profiles.previewKept": "Dipertahankan: {reason}; gunakan collect atau hapus secara manual",
+  "profiles.previewKeptModified": "Dipertahankan: {reason}; gunakan collect, hapus secara manual, atau gunakan --discard-edits yang terverifikasi"
 }
