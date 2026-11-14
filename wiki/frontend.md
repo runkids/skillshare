@@ -56,6 +56,8 @@ Git Sync shows both local and remote commit counts when histories diverge and of
 
 ## Localization Verification
 
+Editor previews debounce 250ms and ignore stale replies. Refetch updates pristine idle forms, not dirty drafts or saves. Cancel restores saved input, and omitted skills differ from empty. Raw rename and inactive delete support unusable definitions without semantic edits. Membership uses deduplicated source flat names, retains failed selections, and excludes agents. `profilesChanged` refreshes config and doctor data.
+
 - Check rendered non-English UI, not just locale-key parity. Skillshare-owned API reasons, notes, warnings and guidance are UI copy too; do not display their English messages directly merely because they originate in Go.
 - Trace each changed message from its producer to every visible consumer, including file rows, Details, tooltips and dialogs. Reuse existing translation mappings; preserve paths, names, identifiers, native terms and unknown external diagnostics.
 - Inspect representative populated states in the requested locale, including read-only/managed rows. A translated heading or a successful build does not establish that backend guidance is translated.
