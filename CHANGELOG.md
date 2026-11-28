@@ -2,12 +2,15 @@
 
 ## [0.34.1] - 2026-11-28
 
-
 ### Bug Fixes
 
-* **install:** explain failed downloads in plain words ([937297f](https://github.com/runkids/skillshare/commit/937297fffc191aabce7a8c64785a17b43001cef5))
-* **list:** keep tracked repo skills out of `--type local` ([#1094](https://github.com/runkids/skillshare/issues/1094)) ([35f85d6](https://github.com/runkids/skillshare/commit/35f85d6f0d056c304057222764d2e459b7dea55f))
-* **sync:** shorten the ignored skills and budget warnings ([#1093](https://github.com/runkids/skillshare/issues/1093)) ([a280b38](https://github.com/runkids/skillshare/commit/a280b38ef450543725204662233b54d7acce54ab))
+- **Failed downloads say what went wrong** — when installing from a repository failed, the error showed only "failed to clone repository" and git's raw line, such as "smudge filter lfs failed", so it was hard to tell what to do, especially in the dashboard. The error now names the source, quotes git as `git said: ...`, and adds a fix when the cause is known. A repository that keeps large files in Git LFS, on a computer without `git-lfs`, now says to install Git LFS; when Git LFS is installed but the download is refused, it says the files could not be downloaded. See [Common errors](https://skillshare.runkids.cc/docs/troubleshooting/common-errors#this-repository-keeps-large-files-in-git-lfs-which-is-not-installed-on-this-computer).
+- **Shorter sync warnings** — a sync with an ignored skill pack and several targets over the context budget printed about 75 lines. Skills ignored by `.skillignore` are now counted per top-level folder on one line, with `skillshare list --status disabled` for the full list. Budget warnings print once per budget: targets with the same token count share a line, and the three largest skills across them are named once. See [Budget warnings](https://skillshare.runkids.cc/docs/reference/commands/sync#budget-warnings). Refs: #1093.
+- **claude.ai skills are labelled in analyze** — skills Claude Code syncs from claude.ai into a Claude target showed as `synced__<id>__skill-creator` in `analyze`, its TUI and the sync budget warning, and the same skill from a second account appeared twice. They now read `skill-creator (claude.ai)` in text output, the analyze TUI and the dashboard; `--json` keeps the full name. Refs: #1093.
+- **`list --type local` leaves out tracked repos** — skills inside a tracked repository also appeared under `skillshare list --type local`. They now appear only under `--type tracked`, as in the list's type labels. Thanks to @salmonumbrella for the fix. Refs: #1094.
+  ```bash
+  skillshare list --type local
+  ```
 
 ## [0.34.0] - 2026-11-28
 
