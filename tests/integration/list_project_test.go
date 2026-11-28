@@ -70,6 +70,24 @@ func TestListProject_TrackedRepo_ShowsSkills(t *testing.T) {
 	result.AssertOutputContains(t, "tracked")
 }
 
+func TestListProject_LocalFilterExcludesTrackedMembers(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.CreateProjectSkill(root, "local-only", map[string]string{"SKILL.md": "# Local"})
+	repo := createMultiSkillGitRepo(t, sb, "team", []string{"foo"})
+	sb.RunCLIInDir(root, "install", "-p", "file://"+repo, "--track", "--name", "team").AssertSuccess(t)
+
+	tracked := sb.RunCLIInDir(root, "list", "-p", "--type", "tracked", "--json")
+	tracked.AssertSuccess(t)
+	tracked.AssertOutputContains(t, "_team/foo")
+
+	local := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
+	local.AssertSuccess(t)
+	local.AssertOutputContains(t, "local-only")
+	local.AssertOutputNotContains(t, "_team")
+}
+
 func TestListProject_AutoDetectsMode(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
