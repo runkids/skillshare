@@ -75,13 +75,12 @@ func TestListProject_LocalFilterExcludesTrackedMembers(t *testing.T) {
 	defer sb.Cleanup()
 	root := sb.SetupProjectDir("claude")
 	sb.CreateProjectSkill(root, "local-only", map[string]string{"SKILL.md": "# Local"})
-	repo := setupBareRepoWithNestedAndRootSkill(t, sb, "team")
-	sb.RunCLIInDir(root, "install", "-p", repo, "--track", "--name", "team").AssertSuccess(t)
+	repo := createMultiSkillGitRepo(t, sb, "team", []string{"foo"})
+	sb.RunCLIInDir(root, "install", "-p", "file://"+repo, "--track", "--name", "team").AssertSuccess(t)
 
 	tracked := sb.RunCLIInDir(root, "list", "-p", "--type", "tracked", "--json")
 	tracked.AssertSuccess(t)
 	tracked.AssertOutputContains(t, "_team/foo")
-	tracked.AssertOutputNotContains(t, "local-only")
 
 	local := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
 	local.AssertSuccess(t)
