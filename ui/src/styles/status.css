@@ -128,11 +128,12 @@
     --cb: var(--c-plugin-bg);
   }
   /* A plugin's own logo brings its own colours, so its tile is neutral rather than the category's.
-     Logos are drawn for a light page, often black on transparent, so in dark mode the tile stays light. */
-  :is(.ss-cat, .ss-at):has(> img) {
+     Logos are drawn for a light page, often black on transparent, so in dark mode the tile stays light.
+     A coloured mark drawn in CSS (universal's hexagon) marks itself with data-logo. */
+  :is(.ss-cat, .ss-at):has(> img, > [data-logo]) {
     background: var(--sunken);
   }
-  :root.dark :is(.ss-cat, .ss-at):has(> img) {
+  :root.dark :is(.ss-cat, .ss-at):has(> img, > [data-logo]) {
     background: var(--ink);
   }
   .ss-cat.warn {

@@ -146,6 +146,7 @@ export default function AgentIcon({ target, size = 16 }: { target: string; size?
     return (
       <span
         aria-hidden="true"
+        data-logo=""
         className="inline-block shrink-0 bg-linear-135/oklch from-[#dc4538] via-[#f0b840] to-[#5cc98a] [clip-path:polygon(50%_2%,92%_26%,92%_74%,50%_98%,8%_74%,8%_26%)]"
         style={{ width: size, height: size }}
       />
