@@ -1106,7 +1106,7 @@ export default class Skillshare extends View {
       const go = () => { request({ op: "panel", on: EVERY, from: p.from, to: p.to }); close(); };
       return dialogFrame(t, "panelupdate", this.handle, `Update the panel to ${p.to}?`,
         [note(t, `Replaces the skillshare panel v${p.from} in Herdr's mods folder on this computer with the one skillshare ${p.to} ships. The panel reloads when it is done.`, t.foreground),
-          note(t, `The files it replaces are kept in the panel's .bak-update-${p.from} folder. Changes you made to them are not carried over.`)],
+          note(t, `The files it replaces are kept in the panel's .bak-update-${p.from} folder. Changes you made to them are not carried over. A panel installed from Skillshare's Plugins page is updated there instead (skillshare plugin update skillshare).`)],
         [dialogButton("cancel", "Cancel", t, close), dialogButton("go", "Update", t, go, "primary")], close, go);
     }
     if (p.role === "text") {

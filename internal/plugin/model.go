@@ -249,6 +249,7 @@ type Inventory struct {
 type Change struct {
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
+	herdrPlacement     *herdrPlacementChange
 
 	Guidance       bool `json:"guidance,omitempty"`
 	sourceVersion  *string

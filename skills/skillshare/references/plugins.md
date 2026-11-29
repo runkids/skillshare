@@ -152,7 +152,10 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `mods/<id>/main.js`, copied to `<home>/mods/<id>` (home `$HERDR_APP_HOME`, default `~/.config/herdr-app`);
   `--entry bin/<command>` installs a launcher and prints its stable managed entry path (macOS and Linux).
   The whole folder is managed; local edits block replacement and removal. Foreign mods or launchers are refused; move them aside. Skipped
-  by sync/check/update where the Herdr home is absent.
+  by sync/check/update where the Herdr home is absent. `add --place` (one mod, Herdr open on this computer) also adds
+  the mod's panel (its `mod.json` dock, or the Skillshare panel's button and panel) to the layout in use and keeps the
+  window there; a Herdr-shipped layout (`main`, `terminals`, `win98`) is cloned once as `<name>-skillshare` first.
+  Disable+sync and remove take out only that mod's nodes; remove deletes the clone once it is unchanged and empty.
 - Pi: `package.json` with a `pi` resource manifest or `pi-package` conventions. Native install/remove; read-only
   settings inventory honors `PI_CODING_AGENT_DIR`. Project trust must be completed
   in Pi; do not bypass it with automatic approval flags.

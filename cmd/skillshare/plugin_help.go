@@ -25,6 +25,7 @@ func printPluginHelp() {
 			{"-n, --dry-run", "Preview without writing config or Agent state"},
 			{"--source-ref <ref>", "Git branch, tag or commit (discover/add/update)"},
 			{"--entry <path>", "Explicit OpenCode JS/TS or Herdr launcher entry (discover/add)"},
+			{"--place", "Add the Herdr mod's panel to the current Herdr layout (add,\nwith --target herdr-app only)"},
 			{"--revision <id>", "Require the matching preview before applying"},
 			{"--json", "Machine-readable output, no interactive prompts"},
 			{"--no-tui", "Plain output, no interactive prompts"},

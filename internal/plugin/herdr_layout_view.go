@@ -286,7 +286,7 @@ func (s *Service) applyHerdrLayoutView(ctx context.Context, d *document, view *h
 // except for the copy the view left suspended because a later copy's mod is still off.
 func clearHerdrLayoutSuspension(local *localBinding, view *herdrLayoutView) {
 	for i, rec := range local.HerdrLayouts {
-		if rec.Suspended && (view == nil || !view.Suspend || view.Copy != rec.Name) {
+		if !rec.Placed && rec.Suspended && (view == nil || !view.Suspend || view.Copy != rec.Name) {
 			local.HerdrLayouts[i].Suspended, local.HerdrLayouts[i].Left = false, ""
 		}
 	}

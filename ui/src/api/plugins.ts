@@ -225,7 +225,7 @@ export interface PluginDiscovery {
   candidates: PluginCandidate[];
 }
 export interface PluginPlan {
-  herdrPanel?: { from: string; name: string; mod?: string };
+  herdrPanel?: { from: string; name: string; clone?: boolean; switch?: boolean; mod?: string };
   revision: string;
   blocked: boolean;
   changes: {

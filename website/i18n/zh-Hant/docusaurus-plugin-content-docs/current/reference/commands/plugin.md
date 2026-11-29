@@ -63,6 +63,7 @@ target 會儲存這個選擇。下一次 `sync plugins` 會移除其受管理的
 | `--dry-run`, `-n` | 預覽而不變更 Skillshare 或 Agent 設定 |
 | `--source-ref REF` | 用於 `discover`、`add`、`update` 的 Git branch、tag 或 commit；僅限遠端 source |
 | `--entry PATH` | 明確指定已建置的 OpenCode JS/TS 進入點，或 [Herdr 啟動器](#herdr-app)的執行檔，相對於套件根目錄（`discover` 與 `add`） |
+| `--place` | 同時把 mod 的面板加到正在使用的 Herdr 版面（對 `--target herdr-app` 新增單一 mod 的 `add`；參見 [Herdr app](#herdr-app)） |
 | `--revision ID` | 若自預覽以來 source、設定或原生清單已變更，則拒絕套用 |
 | `--json` | 機器可讀輸出；停用 TUI |
 | `--no-tui` | 停用互動式選單；同時遵循 `tui: false` |
@@ -149,11 +150,11 @@ marketplace registry：
 
 找到多個 Herdr mod 時，可以多選或全選後一起預覽。每個 mod 獨立管理，不會匯入版面或主題。Herdr 根據 `place` 自動寫入的版面項目不會隨 mod 一起刪除。
 
-單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**。保持 Herdr 開啟，套用後會在目前版面的副本顯示面板，重裝也一樣。
+單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**；在 CLI 中請加上 `--place`。保持 Herdr 開啟，預覽會包含安裝檔案，以及把面板加到正在使用的版面，重裝也一樣。視窗會停留在該版面上。官方 Skillshare mod 也以同樣方式加入按鈕和面板。已有的位置不會重複加入。若只想安裝檔案，請在預覽前取消勾選該選項（或不加 `--place`）。
 
-安裝官方 Skillshare mod 時，選擇 **在 Herdr 顯示 Skillshare 面板**可以預覽加到目前版面副本的內容。開啟 Herdr 後套用，會切換到包含按鈕和面板的副本，不更動原版面。
+Herdr 每次啟動都會替換自己內建的版面（`main`、`terminals`、`win98`），所以正在使用其中之一時，Skillshare 會先把它複製一次，命名為 `<name>-skillshare`，並切換到該副本。之後放置的 mod 都會加進這個副本；如果視窗已回到原版面，會再次切換到該副本。每個 mod 的節點都有自己的 ID（`skillshare-dock-<mod>`；官方 Skillshare mod 則是 `skillshare-toggle` 和 `skillshare-panel`），因此多個 mod 可以共用同一個版面而不會互相取代。
 
-取消勾選 Herdr 後同步會卸載 mod，但保留套件紀錄和版面副本，以便重新安裝。**移除**也會刪除 Skillshare 記錄的未修改副本，必要時先把視窗切到沒有這個 mod 面板的版面。改過或沒有紀錄的版面會保留。 之後從這個副本再複製出的副本也會顯示它的面板。停用時如果正在使用其中一個，開啟的 Herdr 會切到最新一個沒有這個 mod 面板的版面。重新勾選並同步時，如果視窗還停在 Skillshare 切過去的版面，等那個副本顯示的 mod 都安裝好，就會切回原本離開的副本。**移除**時如果留下的其他 mod 的副本是從它的副本複製出來的，那個副本會保留，裡面仍有已移除 mod 的面板。
+取消勾選 Herdr 後同步會卸載 mod，並從版面中取出它的節點，但保留套件紀錄；視窗不會移動。重新勾選並同步會重新安裝 mod 並把節點放回去。如果版面已變動、節點不再適用，mod 仍會安裝，結果中會說明這一點。**移除**只取出該 mod 自己的節點，保留你的修改和其他 mod。Skillshare 由 Herdr 內建版面複製出的副本，在沒有其他 mod 放在其中、且版面及其尺寸和主題都未被修改時，會先把視窗切回原版面再刪除；否則會保留。舊版本記錄的版面副本，若未修改，仍會照舊切換回去並刪除；已修改的會保留，只是去掉被移除 mod 的節點。需要切換版面時請保持 Herdr 開啟。
 
 指向 mod 資料夾外部的連結不會被複製。
 

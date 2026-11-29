@@ -15,41 +15,54 @@ sidebar_position: 8
 
 ## Setup
 
-### Mod: keep your current layout (recommended)
+Every option below adds the panel to the layout you are using; nothing else in it changes. Herdr replaces its own layouts (Herdr, Terminals and Herdr 98) on every start, so on one of them the panel goes into a copy of it, made once, and Herdr switches to that copy.
 
-Use the standalone [Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) to add the panel without replacing your window. Paste this prompt into an agent in Herdr:
+### With skillshare's plugin manager (recommended)
 
-```text
-Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If my Skillshare Dashboard supports the herdr-app target, use it to preview installing this mod and showing its panel in Herdr. Let me review and apply. Otherwise follow the manual recipe, preserving my current layout and reusing existing Skillshare nodes.
+With Herdr open on the same computer, open **Plugins → Add plugin** in the dashboard, paste the [Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) link, keep **Show the Skillshare panel in Herdr** selected, review the preview and apply. Or preview and apply it from a terminal:
+
+```bash
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g
 ```
 
-The package has no `layouts/` folder. Its recipe adds or reuses only the skillshare toggle and panel, preserving your status bar, CLI usage meters, theme and other customizations. A Herdr-shipped layout is cloned before editing.
+skillshare then updates and removes the panel for you. See [Other Herdr mods and launchers](#other-herdr-mods-and-launchers).
+
+### With an agent in Herdr
+
+Paste this prompt into an agent in Herdr. It uses skillshare's plugin manager when your skillshare has it, and otherwise follows the Mod package's recipe:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If `skillshare plugin --help` lists --place, install it with Skillshare: run `skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`, show me the preview, and run it again without --dry-run once I agree. Otherwise follow the manual recipe and add the panel to my current layout.
+```
+
+The recipe adds or reuses only the skillshare toggle and panel, preserving your status bar, CLI usage meters, theme and other customizations.
 
 ### From Herdr layouts
 
-The layout is listed at [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/). Paste this prompt into an agent in Herdr:
+The panel is also listed at [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/). Paste this prompt into an agent in Herdr:
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare. Follow its RECIPE.md: put the panel in my current window and do not switch layouts.
 ```
 
-The agent reads every file before it adds the layout, and your own layout stays as it is. Switch layouts with `ctrl-shift-l`.
+The agent reads every file first. The layout's recipe has it add the panel to your current window, as above; ask it for the complete layout if you want a separate window instead.
 
 ### By hand
 
 The panel ships in the skillshare repository under [`herdr/skillshare`](https://github.com/runkids/skillshare/tree/main/herdr/skillshare).
 
 1. Copy `mods/skillshare/` to `~/.config/herdr-app/mods/skillshare/`.
-2. Copy `layouts/herdr-skillshare.json` and `layouts/herdr-skillshare.png` to `~/.config/herdr-app/layouts/`, then switch to the `herdr-skillshare` layout in Herdr's settings. To keep your own layout instead, add the two blocks listed in the folder's `README.md`.
+2. Add the two blocks listed in the folder's `README.md` to your layout; clone one of Herdr's own layouts first. For the complete layout as a separate window instead, copy `layouts/herdr-skillshare.json` and `layouts/herdr-skillshare.png` to `~/.config/herdr-app/layouts/` and switch to `herdr-skillshare` in Herdr's settings.
 3. Run `herdr-app check ~/.config/herdr-app/mods/skillshare`.
 
 A **skillshare** button appears in the tab bar. It shows and hides the panel, and the panel stays open or closed as you switch spaces.
 
 ## Updating the Panel
 
-For either installation option, an agent-assisted update should back up and replace only the installed skillshare mod. Keep the current layout selected; preserve every layout, custom status bar, usage meter, setting, key binding and unrelated mod. If a layout adjustment is necessary, merge only skillshare's own nodes instead of reapplying the complete layout.
+If skillshare's plugin manager installed the panel, update it with `skillshare plugin update skillshare -g`. Otherwise, an agent-assisted update should back up and replace only the installed skillshare mod. Keep the current layout selected; preserve every layout, custom status bar, usage meter, setting, key binding and unrelated mod. If a layout adjustment is necessary, merge only skillshare's own nodes instead of reapplying the complete layout.
 
-While it is shown, the panel asks GitHub once an hour for the latest skillshare release. When a newer one is published, its header shows **Update panel**. It asks first, replaces the files in `~/.config/herdr-app/mods/skillshare/` with the ones that release ships, and Herdr reloads the panel. The files it replaced are kept in that folder's `.bak-update-<version>`; changes you made to them are not carried over. Your layout is not touched.
+While it is shown, the panel asks GitHub once an hour for the latest skillshare release. When a newer one is published, its header shows **Update panel**. It asks first. A panel skillshare's plugin manager installed is then updated with `skillshare plugin update skillshare -g`. Otherwise it replaces the files in `~/.config/herdr-app/mods/skillshare/` with the ones that release ships, keeping the replaced files in that folder's `.bak-update-<version>`; changes you made to them are not carried over. Herdr reloads the panel either way, and your layout is not touched.
 
 A panel installed before this button existed has no update check. Copy `mods/skillshare/` from the latest release over `~/.config/herdr-app/mods/skillshare/` once by hand; later updates come from the button.
 
@@ -67,7 +80,7 @@ The panel follows the space Herdr shows. It runs skillshare on that space's mach
 
 The panel refreshes every 20 seconds while it is shown, runs `skillshare check` every 10 minutes, and does nothing while hidden.
 
-## Other Herdr mods and launchers
+## Other Herdr mods and launchers {#other-herdr-mods-and-launchers}
 
 [`skillshare plugin`](/docs/reference/commands/plugin#herdr-app) can install other Herdr mods, and launcher apps such as Lantern, with the `herdr-app` target. It keeps them up to date with `check` and `update`, like any other plugin:
 
@@ -79,10 +92,10 @@ For a mod inside a larger repository, paste the GitHub link to its package folde
 or its `mods/<id>/main.js` file into **Plugins → Add plugin**. This also works with
 [this panel's Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod).
 With Herdr open on the same computer, keep **Show the Skillshare panel in Herdr**
-selected. The preview names the copy of your layout that will receive the toggle and
-panel. Applying switches to that copy and leaves your original unchanged. If
-Skillshare manages the panel, update it with `skillshare plugin update skillshare -g`
-rather than **Update panel**.
+selected (on the CLI, `--place`). The preview names the layout that will receive the
+toggle and panel: the one you are using, or the copy made of one of Herdr's own layouts.
+Mods with a dock of their own are placed the same way, each with nodes of its own, so
+several share one layout. Pausing or removing a mod takes out only its nodes.
 
 ## Related
 

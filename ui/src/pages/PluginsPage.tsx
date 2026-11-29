@@ -973,8 +973,16 @@ export default function PluginsPage() {
                 <p className="ss-note info">
                   {t(
                     review.plan.herdrPanel.mod
-                      ? 'plugins.herdrDockPreview'
-                      : 'plugins.herdrPanelPreview',
+                      ? review.plan.herdrPanel.clone
+                        ? 'plugins.herdrDockClonePreview'
+                        : review.plan.herdrPanel.switch
+                          ? 'plugins.herdrDockReusePreview'
+                          : 'plugins.herdrDockPreview'
+                      : review.plan.herdrPanel.clone
+                        ? 'plugins.herdrPanelClonePreview'
+                        : review.plan.herdrPanel.switch
+                          ? 'plugins.herdrPanelReusePreview'
+                          : 'plugins.herdrPanelPreview',
                     review.plan.herdrPanel,
                   )}
                 </p>

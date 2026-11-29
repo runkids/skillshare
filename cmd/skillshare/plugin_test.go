@@ -13,8 +13,8 @@ import (
 )
 
 func TestPluginOptions(t *testing.T) {
-	o, err := parsePluginOptions([]string{"add", "owner/repo", "--plugin", "demo", "--target", "claude", "--target", "codex", "--json"})
-	if err != nil || o.request.Source != "owner/repo" || len(o.request.Targets) != 2 || !o.json {
+	o, err := parsePluginOptions([]string{"add", "owner/repo", "--plugin", "demo", "--target", "claude", "--target", "codex", "--json", "--place"})
+	if err != nil || o.request.Source != "owner/repo" || len(o.request.Targets) != 2 || !o.json || !o.request.HerdrPanel {
 		t.Fatalf("%+v %v", o, err)
 	}
 	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}} {
@@ -32,11 +32,11 @@ func TestPluginOptions(t *testing.T) {
 
 func TestPluginCompletionsIncludeAllFlag(t *testing.T) {
 	want := map[string]string{
-		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove --target --from --plugin --name --source-ref --entry --revision --all -a",
-		"zsh":        "'--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
-		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all -s a",
-		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--revision', '--all', '-a'",
-		"nushell":    "--revision: string\n    --all(-a)",
+		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove --target --from --plugin --name --source-ref --entry --place --revision --all -a",
+		"zsh":        "'--place[Add the Herdr mod panel to the current layout]' \\\n                        '--revision[Preview revision]:revision:' \\\n                        '--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
+		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place",
+		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--revision', '--all', '-a'",
+		"nushell":    "--place\n    --revision: string\n    --all(-a)",
 	}
 	for shell, snippet := range want {
 		if !strings.Contains(shells[shell].script, snippet) {

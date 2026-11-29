@@ -41,6 +41,8 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.noTUI = true
 		case "--all", "-a":
 			o.request.All = true
+		case "--place":
+			o.request.HerdrPanel = true
 		case "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--entry":
 			if i+1 == len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
@@ -355,6 +357,15 @@ func printPluginPlan(p *plugin.Plan) {
 		}
 		if c.Message != "" {
 			ui.Note(c.Message)
+		}
+	}
+	if h := p.HerdrPanel; h != nil {
+		if h.Clone {
+			ui.Note("Herdr layout: copy " + h.From + " (Herdr replaces its own layouts) as " + h.Name + ", add the panel there and switch to it")
+		} else if h.Switch {
+			ui.Note("Herdr layout: add the panel to " + h.Name + ", the copy of " + h.From + " Skillshare made, and switch to it")
+		} else {
+			ui.Note("Herdr layout: add the panel to " + h.Name + "; the window stays on it")
 		}
 	}
 	ui.Note("revision " + p.Revision)

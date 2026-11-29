@@ -1,6 +1,6 @@
 # Herdr + skillshare
 
-skillshare beside your agents. Herdr's default window gains a skillshare button in the tab bar and a panel beside the work area that shows which of your skills, agents, MCP servers, plugins, hooks and extras need an update or a sync, in the focused space's project and in your global source. From the panel you update, sync, install from a URL with an audit first, enable or disable a skill or agent, uninstall, ask the focused agent to audit something, sync the source repository both ways, and check skillshare on every Herdr machine.
+skillshare beside your agents. Herdr's default window gains a skillshare button in the tab bar and a panel beside the work area that shows which of your skills, agents, MCP servers, plugins, hooks and extras need an update or a sync, in the focused space's project and in your global source. From the panel you update, sync, install from a URL with an audit first, enable or disable a skill or agent, uninstall, ask the focused agent to audit something, sync the source repository both ways, and check skillshare on every Herdr machine. Adding it puts the button and panel into the window you already use; see "Installation and updates" below.
 
 ![Herdr + skillshare](preview.png)
 
@@ -8,17 +8,29 @@ skillshare keeps one source of skills, agents, MCP servers, plugins, hooks and e
 
 ## Installation and updates
 
-This folder is the optional **complete Layout**, not an update payload. To add the panel to
-an existing window, use the standalone [Mod package](../skillshare-mod/RECIPE.md) instead.
-Keep the user's original layout intact; install this layout separately, under a new name if
-`herdr-skillshare` already exists. If this panel is already installed, update its mod rather
-than adding another copy.
+Asked to add this layout, add the panel to the window the person is using, the same way as
+the [Mod package](../skillshare-mod/RECIPE.md). Do not copy `layouts/` or switch layouts
+unless the person asks for the complete layout as a separate window.
 
-For an update requested by an agent, back up and replace only `mods/skillshare/`. Preserve
-all layouts, custom status bars and CLI usage meters, settings, keys, unrelated mods and the
-selected layout. If a new panel version needs a layout change, merge only its skillshare
-nodes into the existing tree. Reuse existing skillshare nodes; a panel update does not
-replace or switch layouts.
+1. If `skillshare plugin --help` lists `--place`, let Skillshare install and manage the panel.
+   Run `skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`,
+   show the person the preview, and run it again without `--dry-run` once they agree. It
+   adds the toggle and panel to the layout in use; a Herdr-shipped layout is cloned once
+   first. Updates and removal then go through `skillshare plugin`.
+2. Otherwise follow the Mod package's manual steps: copy `mods/skillshare/`, then add or
+   reuse only the toggle and panel nodes in the shown layout (clone it first if it is
+   Herdr-shipped).
+
+For the complete layout, install it separately under a new name if `herdr-skillshare`
+already exists, and keep the person's original layout intact. If this panel is already
+installed, update its mod rather than adding another copy.
+
+For an update requested by an agent: when `skillshare plugin list -g` shows `skillshare` on
+`herdr-app`, run `skillshare plugin update skillshare -g`. Otherwise back up and replace only
+`mods/skillshare/`. Preserve all layouts, custom status bars and CLI usage meters, settings,
+keys, unrelated mods and the selected layout. If a new panel version needs a layout change,
+merge only its skillshare nodes into the existing tree. Reuse existing skillshare nodes; a
+panel update does not replace or switch layouts.
 
 ## What you see
 
@@ -76,7 +88,7 @@ Left to right, everything as in Herdr's `main` layout, plus two blocks:
   - Pull, which stays disabled while there are uncommitted changes or nothing to pull;
   - Commit and push with a commit message field when files are uncommitted, or Push n commits when only commits are waiting.
 - When a pull stops on files both machines changed, the conflict dialog shows each file's two versions with the differing lines marked. You keep one version per file and then apply. `.metadata.json` merges per entry the way skillshare's own pull does, so only real files ask.
-- The panel updates itself. `version.js` holds the skillshare release it shipped with. Once an hour while shown it asks, on this computer, where `github.com/runkids/skillshare/releases/latest` lands, and offers "Update panel" when that release is newer. The update clones only `herdr/skillshare/mods/skillshare` at that tag, checks that `mods/skillshare` in Herdr's home holds this panel's version, copies the current files once to the mod folder's `.bak-update-<version>`, and copies the new files in with `main.js` after its modules and `version.js` last. Herdr reloads the panel, and the new build says "Updated the panel to v…". The layout is not touched.
+- The panel updates itself, unless Skillshare's plugin manager installed it (`.skillshare-skillshare.json` in Herdr's home): then "Update panel" runs `skillshare plugin update skillshare -g --no-tui` instead, so the manager's record of the files stays true. `version.js` holds the skillshare release it shipped with. Once an hour while shown it asks, on this computer, where `github.com/runkids/skillshare/releases/latest` lands, and offers "Update panel" when that release is newer. The update clones only `herdr/skillshare/mods/skillshare` at that tag, checks that `mods/skillshare` in Herdr's home holds this panel's version, copies the current files once to the mod folder's `.bak-update-<version>`, and copies the new files in with `main.js` after its modules and `version.js` last. Herdr reloads the panel, and the new build says "Updated the panel to v…". The layout is not touched.
 - The list answers a click before skillshare does. `optimistic` (model) lays every request still running, or ended and not yet read back, over the rows: a disable, an enable, an uninstall and a hook change show their outcome at once, and a finished install lists its skills; an update and a sync can be stopped, so their rows only say "updating…" or "syncing…". A request that fails is dropped and the rows go back; otherwise the read that starts after the request ended replaces them (an update's rows wait for the checks). Git sync, upgrading skillshare and updating the panel are not guessed.
 - Hook changes (Enable, Disable and Remove), enabling or disabling a skill or agent, Uninstall, the audit hand-off, conflict choices, updating skillshare itself and updating the panel each ask first. Sync applies hook changes through `sync --all`.
 

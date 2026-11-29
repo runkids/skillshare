@@ -397,9 +397,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			if r.HerdrPanel && !p.Blocked {
 				switch dock := c.TargetInfo["herdr-app"].HerdrDock; {
 				case supportsHerdrPanel(r.Source, c.Name):
-					p.HerdrPanel, err = s.previewHerdrPanel(ctx)
+					p.HerdrPanel, err = s.previewHerdrPanel(ctx, d)
 				case dock != nil:
-					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, c.Name, *dock)
+					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, d, c.Name, *dock)
 				default:
 					err = fmt.Errorf("mod %q does not declare a supported Herdr dock", c.Name)
 				}
@@ -723,10 +723,12 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, false, false); err != nil {
 					return nil, err
 				}
+				planHerdrPlacement(c, layouts, true)
 			case r.Action == "sync" && (c.Action == "uninstall" || c.Action == "install" || c.Action == "noop"):
 				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, c.Binding.Selected(), true); err != nil {
 					return nil, err
 				}
+				planHerdrPlacement(c, layouts, false)
 			}
 		}
 	}
