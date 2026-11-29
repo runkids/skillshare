@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -74,7 +76,8 @@ func (p *HerdrPanelPlan) patch(raw []byte) ([]byte, error) {
 	if p.Mod != "" {
 		return patchHerdrDock(raw, p.Mod, p.dock)
 	}
-	return patchHerdrPanel(raw)
+	// Herdr runs on this computer: skillshare drives it through herdr-app.
+	return patchHerdrPanel(raw, runtime.GOOS)
 }
 
 func (s *Service) previewHerdrPlacement(ctx context.Context, mod string, dock herdrDock) (*HerdrPanelPlan, error) {
@@ -183,7 +186,7 @@ func (s *Service) applyHerdrPanel(ctx context.Context, p *HerdrPanelPlan) (herdr
 
 // patchHerdrPanel preserves fields we don't understand. Only the tab bar and
 // the row around the active workspace are touched; user collisions are refused.
-func patchHerdrPanel(raw []byte) ([]byte, error) {
+func patchHerdrPanel(raw []byte, goos string) ([]byte, error) {
 	var root map[string]any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -240,16 +243,13 @@ func patchHerdrPanel(raw []byte) ([]byte, error) {
 		return nil, errHerdrLayoutShape
 	}
 	tab := tabs[0]
-	toggle := map[string]any{"id": "skillshare-toggle", "type": "block", "content": map[string]any{"mod": "skillshare", "props": map[string]any{"role": "toggle"}}, "size": map[string]int{"px": 118}}
 	switch tab.parent["type"] {
 	case "row":
-		children := tab.parent["children"].([]any)
-		tab.parent["children"] = append(append(children[:tab.index+1:tab.index+1], toggle), children[tab.index+1:]...)
 	case "column":
 		if ids["skillshare-tab-row"] != nil {
 			return nil, errHerdrLayoutShape
 		}
-		row := map[string]any{"id": "skillshare-tab-row", "type": "row", "children": []any{tab.node, toggle}, "resizable": false}
+		row := map[string]any{"id": "skillshare-tab-row", "type": "row", "children": []any{tab.node}, "resizable": false}
 		for _, key := range []string{"size", "min", "max"} {
 			if value, ok := tab.node[key]; ok {
 				row[key] = value
@@ -257,9 +257,21 @@ func patchHerdrPanel(raw []byte) ([]byte, error) {
 			}
 		}
 		tab.parent["children"].([]any)[tab.index] = row
+		tab = position{row, tab.node, 0}
 	default:
 		return nil, errHerdrLayoutShape
 	}
+	props := map[string]any{"role": "toggle"}
+	at := tab.index + 1
+	// Without a system title bar, Linux and Windows have the tabs mod draw the
+	// window controls at the end of its own block, so a toggle after it would
+	// land right of the close button.
+	if goos != "darwin" && root["titlebar"] == "none" {
+		props["side"] = "left"
+		at = tab.index
+	}
+	toggle := map[string]any{"id": "skillshare-toggle", "type": "block", "content": map[string]any{"mod": "skillshare", "props": props}, "size": map[string]int{"px": 118}}
+	tab.parent["children"] = slices.Insert(tab.parent["children"].([]any), at, any(toggle))
 	body := work[0].parent
 	body["children"] = append(body["children"].([]any), map[string]any{
 		"id": "skillshare-panel", "type": "column", "size": map[string]int{"px": 400}, "min": 380, "max": 720,

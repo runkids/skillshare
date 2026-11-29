@@ -69,8 +69,10 @@ use the update instructions below instead.
    that name: add the new layout under another name instead of replacing it.
    For the **Mod** option, skip copying layouts. Clone a Herdr-shipped layout first, or edit
    your existing custom layout, preserving all unrelated nodes and properties. Add or reuse:
-   - a toggle block to the tab bar row:
+   - a toggle block after the tab bar:
      `{ "id": "skillshare-toggle", "type": "block", "content": { "mod": "skillshare", "props": { "role": "toggle" } }, "size": { "px": 118 } }`
+     On Linux and Windows with a `"titlebar": "none"` root, the tabs mod draws the window
+     controls at its right end: put the toggle before the tab bar, with `"side": "left"` in `props`.
    - a column beside the work area:
      `{ "id": "skillshare-panel", "type": "column", "children": [{ "id": "skillshare", "type": "block", "content": { "mod": "skillshare" } }], "size": { "px": 400 }, "min": 380, "max": 720 }`
 3. Run `herdr-app check ~/.config/herdr-app/mods/skillshare`.
