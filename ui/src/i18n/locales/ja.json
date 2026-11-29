@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "{mod} をレイアウト {name} に追加します。ウィンドウはそのレイアウトのままです。",
   "plugins.outcome.herdrDockShown": "Herdr レイアウト {layout} に mod パネルを追加しました。",
   "plugins.error.herdrDockOpen": "このコンピューターで Herdr を開いて mod パネルを表示するか、--place を付けずに追加してファイルだけをインストールしてください。",
-  "plugins.note.herdrNotOpen": "このコンピューターで Herdr が開いていないため、ファイルのみインストールされました。Herdr を開いて mod をもう一度追加すると、パネルが表示されます。",
+  "plugins.note.herdrNotOpen": "このコンピューターで Herdr が開いていないため、パネルは追加されませんでした。Herdr を開いて mod をもう一度追加すると、パネルが表示されます。",
   "plugins.note.herdrLayoutUnchanged": "Herdr のレイアウトは変更されていません: {reason}",
   "plugins.error.herdrDockShape": "この Herdr レイアウトには、要求されたパネルを置く余地がありません。レイアウトは変更されていません。",
   "plugins.herdrPanelAttachHelp": "使用中のレイアウトにボタンとパネルを追加します。Herdr 標準のレイアウトの場合は、先に一度だけコピーします。Herdr が閉じている間は、ファイルのみインストールされます。",

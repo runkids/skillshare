@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "Añade {mod} a tu diseño {name}. La ventana se queda en él.",
   "plugins.outcome.herdrDockShown": "Se añadió el panel del mod al diseño {layout} de Herdr.",
   "plugins.error.herdrDockOpen": "Abre Herdr en este equipo para mostrar el panel del mod, o añádelo sin --place para instalar solo los archivos.",
-  "plugins.note.herdrNotOpen": "Herdr no está abierto en este equipo, así que solo se instalan los archivos. Abre Herdr y vuelve a añadir el mod para mostrar su panel.",
+  "plugins.note.herdrNotOpen": "Herdr no está abierto en este equipo, así que no se añadió el panel. Abre Herdr y vuelve a añadir el mod para mostrarlo.",
   "plugins.note.herdrLayoutUnchanged": "Diseño de Herdr sin cambios: {reason}",
   "plugins.error.herdrDockShape": "Este diseño de Herdr no tiene espacio para el panel solicitado. No se modificó ningún diseño.",
   "plugins.herdrPanelAttachHelp": "Skillshare añade el botón y el panel al diseño que estás usando; si es uno de los diseños propios de Herdr, se copia una vez antes. Mientras Herdr esté cerrado, solo se instalan los archivos.",

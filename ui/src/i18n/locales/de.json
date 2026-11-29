@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "Füge {mod} zu deinem Layout {name} hinzu. Das Fenster bleibt darauf.",
   "plugins.outcome.herdrDockShown": "Das Mod-Panel wurde zum Herdr-Layout {layout} hinzugefügt.",
   "plugins.error.herdrDockOpen": "Öffne Herdr auf diesem Computer, um das Mod-Panel anzuzeigen, oder füge es ohne --place hinzu, um nur die Dateien zu installieren.",
-  "plugins.note.herdrNotOpen": "Herdr ist auf diesem Computer nicht geöffnet, daher werden nur die Dateien installiert. Öffne Herdr und füge den Mod erneut hinzu, um sein Panel anzuzeigen.",
+  "plugins.note.herdrNotOpen": "Herdr ist auf diesem Computer nicht geöffnet, daher wurde das Panel nicht hinzugefügt. Öffne Herdr und füge den Mod erneut hinzu, um es anzuzeigen.",
   "plugins.note.herdrLayoutUnchanged": "Herdr-Layout unverändert: {reason}",
   "plugins.error.herdrDockShape": "In diesem Herdr-Layout ist kein Platz für das gewünschte Panel. Kein Layout wurde geändert.",
   "plugins.herdrPanelAttachHelp": "Skillshare fügt Schaltfläche und Panel zu dem Layout hinzu, das du gerade nutzt; ein eigenes Layout von Herdr wird vorher einmal kopiert. Solange Herdr geschlossen ist, werden nur die Dateien installiert.",

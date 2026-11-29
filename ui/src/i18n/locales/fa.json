@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "{mod} را به چیدمان {name} شما اضافه می‌کند. پنجره روی همان چیدمان می‌ماند.",
   "plugins.outcome.herdrDockShown": "پنل مود به چیدمان {layout} در Herdr اضافه شد.",
   "plugins.error.herdrDockOpen": "Herdr را روی این رایانه باز کنید تا پنل مود نمایش داده شود، یا مود را بدون --place اضافه کنید تا فقط فایل‌ها نصب شوند.",
-  "plugins.note.herdrNotOpen": "Herdr روی این رایانه باز نیست، بنابراین فقط فایل‌ها نصب شدند. Herdr را باز کنید و مود را دوباره اضافه کنید تا پنل آن نمایش داده شود.",
+  "plugins.note.herdrNotOpen": "Herdr روی این رایانه باز نیست، بنابراین پنل اضافه نشد. Herdr را باز کنید و مود را دوباره اضافه کنید تا پنل نمایش داده شود.",
   "plugins.note.herdrLayoutUnchanged": "چیدمان Herdr تغییر نکرد: {reason}",
   "plugins.error.herdrDockShape": "این چیدمان Herdr جایی برای پنل درخواستی ندارد. هیچ چیدمانی تغییر نکرد.",
   "plugins.herdrPanelAttachHelp": "Skillshare دکمه و پنل را به چیدمانی که در حال استفاده از آن هستید اضافه می‌کند؛ اگر آن چیدمان از چیدمان‌های خود Herdr باشد، ابتدا یک بار کپی می‌شود. تا زمانی که Herdr بسته است، فقط فایل‌ها نصب می‌شوند.",

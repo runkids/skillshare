@@ -1031,6 +1031,21 @@ describe('plugins flow rules', () => {
         .toEqual(expected);
     }
   });
+  it('takes off a Herdr mod updated while its panel could not be added', () => {
+    const note = 'Herdr is not open on this computer, so the panel was not added.';
+    const added = { ...plan('r', { target: 'herdr-app', action: 'update' }), herdrNote: note };
+    expect(
+      updatesLeft({ demo: { 'herdr-app': { version: '1.1.0' } } }, added, {
+        result: {
+          results: [
+            { name: 'demo', target: 'herdr-app', status: 'installed' },
+            { name: 'demo', target: 'herdr-app', status: 'skipped', message: note },
+          ],
+        },
+        failure: '',
+      }),
+    ).toEqual({ demo: {} });
+  });
   it('keeps an Agent whose update was skipped', () => {
     expect(
       updatesLeft(pending, updating, {

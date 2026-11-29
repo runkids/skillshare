@@ -282,8 +282,8 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 		t.Fatalf("closed Herdr: plan %+v, err %v", p, err)
 	}
 	result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision)
-	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "installed" || result.Results[0].MessageKey != "plugins.note.herdrNotOpen" {
-		t.Fatalf("the install did not say why the panel is missing: %+v %v", result, err)
+	if err != nil || len(result.Results) != 2 || result.Results[0].MessageKey != "plugins.outcome.herdrModInstalled" || result.Results[1].MessageKey != "plugins.note.herdrNotOpen" {
+		t.Fatalf("the install did not say where it went and why the panel is missing: %+v %v", result, err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "mods/right-mod/main.js")); err != nil {
 		t.Fatalf("files were not installed: %v", err)
@@ -296,7 +296,7 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision); err != nil || len(result.Results) != 1 || result.Results[0].MessageKey != "plugins.note.herdrNotOpen" {
+	if result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision); err != nil || len(result.Results) != 2 || result.Results[1].MessageKey != "plugins.note.herdrNotOpen" {
 		t.Fatalf("adding again did not say why the panel is missing: %+v %v", result, err)
 	}
 	// Adding it again with Herdr open places the panel.
@@ -309,5 +309,17 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 	p, err = s.Preview(context.Background(), auto("plain"))
 	if err != nil || p.HerdrPanel != nil || p.HerdrNote != "" {
 		t.Fatalf("plain mod: plan %+v, err %v", p, err)
+	}
+}
+
+func TestHerdrAutoPlacementKeepsItsOwnReason(t *testing.T) {
+	s, adds, _, home := herdrPlacementFixture(t, "mine", map[string]string{"right-mod": "right"})
+	// A layout with no container has no room for a dock.
+	writePluginFile(t, home, "layouts/mine.json", `{"id":"root","type":"block","content":{"tab":"active"}}`)
+	r := adds["right-mod"]
+	r.HerdrPanel, r.HerdrAuto = false, true
+	p, err := s.Preview(context.Background(), r)
+	if err != nil || p.HerdrPanel != nil || p.HerdrNoteKey != errHerdrDockShape.key {
+		t.Fatalf("the note does not carry the translatable reason: %+v %v", p, err)
 	}
 }

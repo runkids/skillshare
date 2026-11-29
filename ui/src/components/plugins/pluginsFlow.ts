@@ -223,8 +223,12 @@ function completedUpdate(
   response: PluginResult,
 ) {
   const operations = plan.changes.filter((p) => p.name === c.name && p.target === c.target);
+  // The line saying why the Herdr panel was not added is about the layout, not this change.
   const outcomes = (response.result?.results ?? []).filter(
-    (r) => r.name === c.name && r.target === c.target,
+    (r) =>
+      r.name === c.name &&
+      r.target === c.target &&
+      !(plan.herdrNote && r.status === 'skipped' && r.message === plan.herdrNote),
   );
   return (
     c === operations.at(-1) &&

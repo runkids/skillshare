@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "{mod}을(를) 레이아웃 {name}에 추가합니다. 창은 그대로 그 레이아웃에 머뭅니다.",
   "plugins.outcome.herdrDockShown": "Herdr 레이아웃 {layout}에 모드 패널을 추가했습니다.",
   "plugins.error.herdrDockOpen": "이 컴퓨터에서 Herdr를 열어 모드 패널을 표시하거나, --place 없이 추가하여 파일만 설치하세요.",
-  "plugins.note.herdrNotOpen": "이 컴퓨터에서 Herdr가 열려 있지 않아 파일만 설치되었습니다. Herdr를 열고 모드를 다시 추가하면 패널이 표시됩니다.",
+  "plugins.note.herdrNotOpen": "이 컴퓨터에서 Herdr가 열려 있지 않아 패널을 추가하지 못했습니다. Herdr를 열고 모드를 다시 추가하면 패널이 표시됩니다.",
   "plugins.note.herdrLayoutUnchanged": "Herdr 레이아웃이 변경되지 않았습니다: {reason}",
   "plugins.error.herdrDockShape": "이 Herdr 레이아웃에는 요청한 패널을 둘 공간이 없습니다. 레이아웃은 변경되지 않았습니다.",
   "plugins.herdrPanelAttachHelp": "사용 중인 레이아웃에 버튼과 패널을 추가합니다. Herdr 기본 레이아웃이면 먼저 한 번 복사합니다. Herdr가 닫혀 있는 동안에는 파일만 설치됩니다.",

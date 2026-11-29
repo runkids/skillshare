@@ -413,9 +413,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if err != nil && auto {
 					// Placing is a convenience here: the files still go in.
 					p.HerdrPanel = nil
-					p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), "plugins.note.herdrLayoutUnchanged", map[string]string{"reason": err.Error()}
-					if key, _ := ErrorKey(err); key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key {
-						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr is not open on this computer, so only the files are installed. Open Herdr and add the mod again to show its panel.", "plugins.note.herdrNotOpen", nil
+					switch key, args := ErrorKey(err); {
+					case key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key:
+						p.HerdrNote, p.HerdrNoteKey = "Herdr is not open on this computer, so the panel was not added. Open Herdr and add the mod again to show it.", "plugins.note.herdrNotOpen"
+					case key != "":
+						// Skillshare's own reason is translated as itself.
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), key, args
+					default:
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), "plugins.note.herdrLayoutUnchanged", map[string]string{"reason": err.Error()}
 					}
 					err = nil
 				}

@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "Add {mod} to your layout {name}. The window stays on it.",
   "plugins.outcome.herdrDockShown": "Added the mod panel to the Herdr layout {layout}.",
   "plugins.error.herdrDockOpen": "Open Herdr on this computer to show the mod panel, or add it without --place to install the files only.",
-  "plugins.note.herdrNotOpen": "Herdr is not open on this computer, so only the files are installed. Open Herdr and add the mod again to show its panel.",
+  "plugins.note.herdrNotOpen": "Herdr is not open on this computer, so the panel was not added. Open Herdr and add the mod again to show it.",
   "plugins.note.herdrLayoutUnchanged": "Herdr layout unchanged: {reason}",
   "plugins.error.herdrDockShape": "This Herdr layout has no room for the requested dock. No layout was changed.",
   "plugins.herdrPanelAttachHelp": "Skillshare adds the button and panel to the layout you are using; one of Herdr's own layouts is copied once first. While Herdr is closed, only the files are installed.",

@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "Ajoute {mod} à votre disposition {name}. La fenêtre y reste.",
   "plugins.outcome.herdrDockShown": "Le panneau du mod a été ajouté à la disposition Herdr {layout}.",
   "plugins.error.herdrDockOpen": "Ouvrez Herdr sur cet ordinateur pour afficher le panneau du mod, ou ajoutez-le sans --place pour installer uniquement les fichiers.",
-  "plugins.note.herdrNotOpen": "Herdr n’est pas ouvert sur cet ordinateur, donc seuls les fichiers sont installés. Ouvrez Herdr et ajoutez à nouveau le mod pour afficher son panneau.",
+  "plugins.note.herdrNotOpen": "Herdr n’est pas ouvert sur cet ordinateur, donc le panneau n’a pas été ajouté. Ouvrez Herdr et ajoutez à nouveau le mod pour l’afficher.",
   "plugins.note.herdrLayoutUnchanged": "Disposition de Herdr inchangée : {reason}",
   "plugins.error.herdrDockShape": "Cette disposition Herdr n’a pas de place pour le panneau demandé. Aucune disposition n’a été modifiée.",
   "plugins.herdrPanelAttachHelp": "Skillshare ajoute le bouton et le panneau à la disposition que vous utilisez ; une disposition propre à Herdr est d’abord copiée une fois. Tant que Herdr est fermé, seuls les fichiers sont installés.",

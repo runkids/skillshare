@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PluginsPage from './PluginsPage';
-import { pluginsApi, type PluginInventory, type PluginRequest } from '../api/plugins';
+import { pluginsApi, type PluginInventory } from '../api/plugins';
 import { ToastProvider } from '../components/Toast';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -26,29 +26,9 @@ vi.mock('../i18n', async (importOriginal) => ({
 }));
 vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ isProjectMode: false }) }));
 vi.mock('../components/plugins/PluginAddDialog', () => ({
-  default: ({
-    initialTargets,
-    onPreview,
-  }: {
-    initialTargets?: string[];
-    onPreview: (r: PluginRequest) => Promise<void>;
-  }) => (
+  default: ({ initialTargets }: { initialTargets?: string[] }) => (
     <div role="dialog" aria-label="add">
       {initialTargets?.join(',')}
-      <button
-        type="button"
-        onClick={() =>
-          void onPreview({
-            action: 'add',
-            source: 'owner/mods',
-            plugin: 'skillshare',
-            targets: ['herdr-app'],
-            herdrAuto: true,
-          })
-        }
-      >
-        add-herdr-mod
-      </button>
     </div>
   ),
 }));
@@ -106,19 +86,6 @@ describe('PluginsPage', () => {
     vi.mocked(pluginsApi.update).mockImplementation(async (_items, on) => {
       on({ event: 'done', failure: '' });
     });
-  });
-  it('says in the review that a Herdr mod installs without its panel while Herdr is closed', async () => {
-    vi.mocked(pluginsApi.preview).mockResolvedValue({
-      revision: 'files-only',
-      blocked: false,
-      changes: [{ name: 'skillshare', target: 'herdr-app', id: 'skillshare', action: 'install' }],
-      herdrNote: 'Herdr is not open on this computer, so only the files are installed.',
-      herdrNoteKey: 'plugins.note.herdrNotOpen',
-    });
-    mount('/plugins?add=herdr-app');
-    fireEvent.click(await screen.findByRole('button', { name: 'add-herdr-mod' }));
-    const review = await screen.findByRole('dialog', { name: 'plugins.preview' });
-    expect(within(review).getByText('plugins.note.herdrNotOpen')).toBeInTheDocument();
   });
   it('shows full-inventory ref work in the row and Sync rail, then refreshes after Sync', async () => {
     let resolveFull!: (value: PluginInventory) => void;

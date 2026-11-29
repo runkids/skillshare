@@ -255,9 +255,6 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			}
 			outcome.Status = "unchanged"
 			outcome.Message, outcome.MessageKey, outcome.MessageArgs = c.Message, c.MessageKey, c.MessageArgs
-			if p.HerdrNote != "" && c.Target == "herdr-app" {
-				outcome.Message, outcome.MessageKey, outcome.MessageArgs = p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs
-			}
 			if len(stuck) != 0 {
 				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
 				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
@@ -380,12 +377,8 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Installed at "+path+".", "plugins.outcome.herdrLauncherInstalled", map[string]string{"path": path}
 				default:
 					path := filepath.Join(mod.root, b.ID)
-					if p.HerdrNote != "" {
-						outcome.Message, outcome.MessageKey, outcome.MessageArgs = p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs
-					} else {
-						outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
-						outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}
-					}
+					outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
+					outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}
 				}
 			}
 			if len(stuck) != 0 {
@@ -411,6 +404,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		if err := s.saveState(d); err != nil {
 			return result, errors.Join(append(failures, err)...)
 		}
+	}
+	if p.HerdrNote != "" && len(failures) == 0 {
+		// Herdr was asked to show the panel and could not: the files went in without it.
+		result.Results = append(result.Results, Outcome{Name: p.Changes[0].Name, Target: "herdr-app", Status: "skipped", Message: p.HerdrNote, MessageKey: p.HerdrNoteKey, MessageArgs: p.HerdrNoteArgs})
 	}
 	if p.HerdrPanel != nil && len(failures) == 0 {
 		outcome := Outcome{Name: p.HerdrPanel.Name, Target: "herdr-app", Status: "installed", MessageArgs: map[string]string{"layout": p.HerdrPanel.Name}}

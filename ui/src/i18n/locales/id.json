@@ -2915,7 +2915,7 @@
   "plugins.herdrDockPreview": "Tambahkan {mod} ke tata letak {name}. Jendela tetap berada di sana.",
   "plugins.outcome.herdrDockShown": "Panel mod ditambahkan ke tata letak Herdr {layout}.",
   "plugins.error.herdrDockOpen": "Buka Herdr di komputer ini untuk menampilkan panel mod, atau tambahkan tanpa --place untuk memasang file saja.",
-  "plugins.note.herdrNotOpen": "Herdr tidak terbuka di komputer ini, jadi hanya file yang dipasang. Buka Herdr dan tambahkan mod lagi untuk menampilkan panelnya.",
+  "plugins.note.herdrNotOpen": "Herdr tidak terbuka di komputer ini, jadi panel tidak ditambahkan. Buka Herdr dan tambahkan mod lagi untuk menampilkannya.",
   "plugins.note.herdrLayoutUnchanged": "Tata letak Herdr tidak berubah: {reason}",
   "plugins.error.herdrDockShape": "Tata letak Herdr ini tidak punya ruang untuk panel yang diminta. Tidak ada tata letak yang diubah.",
   "plugins.herdrPanelAttachHelp": "Skillshare menambahkan tombol dan panel ke tata letak yang sedang dipakai; tata letak bawaan Herdr disalin sekali terlebih dahulu. Selama Herdr tertutup, hanya file yang dipasang.",
