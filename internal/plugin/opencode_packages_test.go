@@ -242,3 +242,58 @@ func TestOpenCodeImportedUpdateCancelledWhileWaitingKeepsItsReason(t *testing.T)
 		t.Fatalf("err = %v (key %q), want plugins.error.opencodeNotLoaded", err, key)
 	}
 }
+
+func TestOpenCodeJSONCCommentsBeforeTopLevelKeys(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		content   string
+		wantCount int
+	}{
+		{
+			name: "line comments before multiple top-level keys",
+			content: `{
+  // a
+  "update": "notify",
+  // b
+  "x": 1
+}`,
+			wantCount: 0,
+		},
+		{
+			name: "block comments before multiple top-level keys",
+			content: `{
+  /* a */
+  "update": "notify",
+  /* b */
+  "plugins": ["demo-pkg"]
+}`,
+			wantCount: 1,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			version := "2.4.2"
+			s := openCodePackageService(t, &version)
+			file := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "opencode", "opencode.jsonc")
+			writePluginFile(t, filepath.Dir(file), filepath.Base(file), tt.content)
+			h := s.host(context.Background(), "opencode")
+			if h.Error != "" || len(h.Installed) != tt.wantCount {
+				t.Fatalf("unexpected host state: %+v", h)
+			}
+		})
+	}
+}
+
+func TestReadPackageConfigRejectsDuplicateKeysWithComments(t *testing.T) {
+	dir := t.TempDir()
+	writePluginFile(t, dir, "opencode.jsonc", `{
+  // a
+  "plugins": ["one"],
+  // b
+  "plugins": ["two"]
+}`)
+	path := filepath.Join(dir, "opencode.jsonc")
+	_, _, _, err := readPackageConfig(dir, path, "plugins")
+	if err == nil || !strings.Contains(err.Error(), "duplicate native config key plugins") {
+		t.Fatalf("err = %v, want duplicate native config key plugins", err)
+	}
+}

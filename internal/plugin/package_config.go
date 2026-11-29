@@ -232,8 +232,15 @@ func readPackageConfig(root, path, key string) ([]byte, *hujson.Value, []json.Ra
 	}
 	seen := map[string]bool{}
 	for _, member := range object.Members {
+		// Unmarshal the key literal alone; member.Name.Pack() includes leading comments in BeforeExtra.
+		literal, ok := member.Name.Value.(hujson.Literal)
+		if !ok {
+			return nil, nil, nil, fmt.Errorf("invalid native config key")
+		}
 		var name string
-		_ = json.Unmarshal(member.Name.Pack(), &name)
+		if err := json.Unmarshal(literal, &name); err != nil {
+			return nil, nil, nil, fmt.Errorf("invalid native config key: %w", err)
+		}
 		if seen[name] {
 			return nil, nil, nil, fmt.Errorf("duplicate native config key %s", name)
 		}
