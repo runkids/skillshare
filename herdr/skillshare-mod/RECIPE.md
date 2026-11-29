@@ -1,6 +1,6 @@
 # skillshare
 
-Install this panel with Skillshare: paste this mod's GitHub URL into Plugins → Add plugin, or run `skillshare plugin add <this URL> --target herdr-app --place -g`. The button and panel join the Herdr layout you are using; nothing else in it changes. Use Skillshare to update or remove the mod, and to manage other Herdr mods and launchers from GitHub.
+Install this panel with Skillshare: paste this mod's GitHub URL into Plugins → Add plugin, or run `skillshare plugin add <this URL> --target herdr-app -g`. The button and panel join the Herdr layout you are using; nothing else in it changes. Use Skillshare to update or remove the mod, and to manage other Herdr mods and launchers from GitHub.
 
 The panel shows what needs a sync or update across your current project and global library, including skills, agents, MCP servers, plugins, hooks and extras.
 

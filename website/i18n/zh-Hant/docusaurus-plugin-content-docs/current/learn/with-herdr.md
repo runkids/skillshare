@@ -19,11 +19,11 @@ sidebar_position: 8
 
 ### 使用 skillshare 的 plugin manager（建議）
 
-在同一台電腦開啟 Herdr，到 Dashboard 的 **Plugins → 新增 plugin**，貼上 [Mod 分享包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) 的連結，保持選取 **在 Herdr 顯示 Skillshare 面板**，檢視預覽後套用。也可以在終端機預覽並套用：
+在同一台電腦開啟 Herdr，到 Dashboard 的 **Plugins → 新增 plugin**，貼上 [Mod 分享包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) 的連結，保持選取 **在 Herdr 顯示 Skillshare 面板**，檢視預覽後套用。也可以在終端機預覽並套用；Herdr 開啟時，`add` 不需任何旗標就會放置面板：
 
 ```bash
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
 skillshare 之後會為你更新和移除這個面板。請見[其他 Herdr mod 與啟動器](#other-herdr-mods-and-launchers)。
@@ -88,7 +88,7 @@ tab bar 會出現 **skillshare** 按鈕，用來顯示或隱藏面板。切換 s
 skillshare plugin add owner/herdr-mods --target herdr-app -g
 ```
 
-如果 mod 位於大型儲存庫的子目錄，把套件資料夾或 `mods/<id>/main.js` 的 GitHub 連結貼到 Dashboard 的新增 plugin 視窗。[這個面板的 Mod 套件](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)也能這樣安裝。在同一台電腦開啟 Herdr，並保持勾選 **在 Herdr 顯示 Skillshare 面板**（在 CLI 則是 `--place`）。預覽會列出將加入開關和面板的 layout：你正在使用的那個，或由 Herdr 內建 layout 複製出的副本。有自己 dock 的 mod 也以同樣方式放置，各自使用專屬的節點，所以多個 mod 可以共用同一個 layout。暫停或移除 mod 時，只會取出它自己的節點。
+如果 mod 位於大型儲存庫的子目錄，把套件資料夾或 `mods/<id>/main.js` 的 GitHub 連結貼到 Dashboard 的新增 plugin 視窗。[這個面板的 Mod 套件](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)和安裝同一個面板的 [Layout 套件](https://github.com/runkids/skillshare/tree/main/herdr/skillshare)也能這樣安裝。在同一台電腦開啟 Herdr，並保持勾選 **在 Herdr 顯示 Skillshare 面板**（CLI 預設會放置，`--no-place` 則略過）。預覽會列出將加入開關和面板的 layout：你正在使用的那個，或由 Herdr 內建 layout 複製出的副本。有自己 dock 的 mod 也以同樣方式放置，各自使用專屬的節點，所以多個 mod 可以共用同一個 layout。暫停或移除 mod 時，只會取出它自己的節點。
 
 ## 相關
 

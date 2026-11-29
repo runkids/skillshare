@@ -1,12 +1,13 @@
 # CLI E2E Runbook: Herdr Mod Placement
 
-Verifies that `skillshare plugin add --place` adds a Herdr mod's panel to the layout in use, without copying or switching a person's own layout, and that Herdr's own layouts are cloned once and shared.
+Verifies that `skillshare plugin add` adds a Herdr mod's panel to the layout in use without being asked, without copying or switching a person's own layout, that it installs the files only while Herdr is closed, and that Herdr's own layouts are cloned once and shared.
 
 **Origin**: [herdrdev/herdr-app#1460](https://github.com/herdrdev/herdr-app/issues/1460): installing the panel should not switch layouts.
 
 ## Scope
 
-- `--place --dry-run --json` names the layout in use and plans no clone for a personal layout.
+- With Herdr closed, `add` plans no placement and says why; `--no-place` plans none and says nothing.
+- `add` with no placement flag names the layout in use and plans no clone for a personal layout.
 - Applying edits that layout in place; the window stays on it.
 - Removing the mod restores the layout exactly, apart from formatting.
 - On Herdr's `main`, the first mod clones it once as `main-skillshare`, and a second mod placed after the window went back to `main` joins that clone instead of making another.
@@ -59,10 +60,16 @@ export PATH="$HOME/place-bin:$PATH"
 ss() { /workspace/bin/skillshare "$@"; }
 ids() { jq -c '[.. | objects | .id? // empty | select(startswith("skillshare-dock"))]' "$HERDR_APP_HOME/layouts/$1.json"; }
 
-# A personal layout is edited in place.
-ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --place --dry-run --json -g > "$HOME/place-plan.json"
+# With Herdr closed, add installs the files only and says why; --no-place never places.
+printf '\n' > "$HOME/place-active"
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --dry-run --json -g | jq -e '.herdrPanel == null and (.herdrNote | test("not open"))' >/dev/null
+printf 'mine\n' > "$HOME/place-active"
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --no-place --dry-run --json -g | jq -e '.herdrPanel == null and .herdrNote == null' >/dev/null
+
+# A personal layout is edited in place, without a flag.
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --dry-run --json -g > "$HOME/place-plan.json"
 jq -e '.herdrPanel.name == "mine" and .herdrPanel.from == "mine" and (.herdrPanel.clone // false) == false' "$HOME/place-plan.json" >/dev/null
-ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --place --no-tui -g >/dev/null
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --no-tui -g >/dev/null
 test "$(ids mine)" = '["skillshare-dock-demo"]'
 test "$(cat "$HOME/place-active")" = mine
 test ! -e "$HERDR_APP_HOME/layouts/mine-skillshare.json"
@@ -95,5 +102,6 @@ Expected:
 ## Pass Criteria
 
 - All steps pass.
+- `add` places without a flag when Herdr is open, and installs the files only, with a note, when it is closed.
 - A personal layout is never copied or switched away from, and removal leaves it as it was.
 - Two mods placed from Herdr's `main` share one clone, which is deleted, with the window back on `main`, once both are removed.

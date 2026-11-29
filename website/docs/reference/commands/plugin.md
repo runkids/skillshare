@@ -75,7 +75,8 @@ anything to update, or the update names a single `--target`, it is blocked inste
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
 | `--entry PATH` | Explicit built OpenCode JS/TS entry, or a [Herdr launcher](#herdr-app) executable, relative to the package root (`discover` and `add`) |
-| `--place` | Also add the mod's panel to the Herdr layout in use (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
+| `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
+| `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
 | `--json` | Machine-readable output; disables TUI |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
@@ -182,12 +183,14 @@ then review them together before applying. Skillshare tracks each mod separately
 it does not import layout or theme files.
 
 When adding one mod with an explicit `left`, `right`, `top`, or `bottom` dock in
-`mod.json`, **Show the mod panel in Herdr** is checked by default; on the CLI, pass
-`--place`. With the window open on the same computer, the preview includes installing
+`mod.json`, **Show the mod panel in Herdr** is checked by default, and the CLI places it
+without a flag. With the window open on the same computer, the preview includes installing
 the files and adding its panel to the layout in use, including on reinstall. The window
 stays on that layout. The first-party Skillshare mod adds its button and panel in the
-same way. Existing placements are not duplicated. To only install files, uncheck the
-option (or leave out `--place`) before previewing.
+same way, from either its Mod or its Layout package. Existing placements are not
+duplicated. With Herdr closed, the CLI installs the files only and says to run `add`
+again once Herdr is open; `--place` makes that an error instead. To only install files,
+uncheck the option (on the CLI, pass `--no-place`) before previewing.
 
 Herdr replaces its own layouts (`main`, `terminals`, `win98`) on every start, so on one
 of them Skillshare first copies it once as `<name>-skillshare` and switches to the copy.

@@ -394,14 +394,23 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				appendChange(change)
 			}
-			if r.HerdrPanel && !p.Blocked {
+			auto := r.HerdrAuto && !r.HerdrPanel && r.Entry == "" && len(r.Plugins) == 0 && !isNpmSource(r.Source) && slices.Equal(r.Targets, []string{"herdr-app"})
+			if (r.HerdrPanel || auto) && !p.Blocked {
 				switch dock := c.TargetInfo["herdr-app"].HerdrDock; {
 				case supportsHerdrPanel(r.Source, c.Name):
 					p.HerdrPanel, err = s.previewHerdrPanel(ctx, d)
 				case dock != nil:
 					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, d, c.Name, *dock)
-				default:
+				case r.HerdrPanel:
 					err = fmt.Errorf("mod %q does not declare a supported Herdr dock", c.Name)
+				}
+				if err != nil && auto {
+					// Placing is a convenience here: the files still go in.
+					p.HerdrPanel, p.HerdrNote = nil, "Herdr layout unchanged: "+err.Error()
+					if key, _ := ErrorKey(err); key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key {
+						p.HerdrNote = "Herdr layout unchanged: Herdr is not open on this computer. Open it and run this add again to show the panel."
+					}
+					err = nil
 				}
 				if err != nil {
 					return nil, err

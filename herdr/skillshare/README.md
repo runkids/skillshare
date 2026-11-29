@@ -34,7 +34,7 @@ it, an agent follows the recipe by hand.
 ### Mod: keep your current window
 
 [Install and manage the mod with Skillshare](../README.md#install-and-open-the-panel):
-the Dashboard's **Plugins → Add plugin**, or `skillshare plugin add … --place`. It adds the
+the Dashboard's **Plugins → Add plugin**, or `skillshare plugin add …`. It adds the
 button and panel to the layout you are using, and later updates and removal touch only
 those nodes.
 

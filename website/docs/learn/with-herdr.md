@@ -19,11 +19,11 @@ Every option below adds the panel to the layout you are using; nothing else in i
 
 ### With skillshare's plugin manager (recommended)
 
-With Herdr open on the same computer, open **Plugins → Add plugin** in the dashboard, paste the [Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) link, keep **Show the Skillshare panel in Herdr** selected, review the preview and apply. Or preview and apply it from a terminal:
+With Herdr open on the same computer, open **Plugins → Add plugin** in the dashboard, paste the [Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) link, keep **Show the Skillshare panel in Herdr** selected, review the preview and apply. Or preview and apply it from a terminal; with Herdr open, `add` places the panel without a flag:
 
 ```bash
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
 skillshare then updates and removes the panel for you. See [Other Herdr mods and launchers](#other-herdr-mods-and-launchers).
@@ -90,9 +90,10 @@ skillshare plugin add owner/herdr-mods --target herdr-app -g
 
 For a mod inside a larger repository, paste the GitHub link to its package folder
 or its `mods/<id>/main.js` file into **Plugins → Add plugin**. This also works with
-[this panel's Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod).
+[this panel's Mod package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)
+and its [Layout package](https://github.com/runkids/skillshare/tree/main/herdr/skillshare), which installs the same panel.
 With Herdr open on the same computer, keep **Show the Skillshare panel in Herdr**
-selected (on the CLI, `--place`). The preview names the layout that will receive the
+selected (the CLI places it by default; `--no-place` skips it). The preview names the layout that will receive the
 toggle and panel: the one you are using, or the copy made of one of Herdr's own layouts.
 Mods with a dock of their own are placed the same way, each with nodes of its own, so
 several share one layout. Pausing or removing a mod takes out only its nodes.

@@ -59,7 +59,8 @@ skillshare plugin remove review --no-tui
 | `--dry-run`, `-n` | Skillshare나 Agent 설정을 변경하지 않고 미리보기 |
 | `--source-ref REF` | `discover`, `add`, `update`를 위한 Git 브랜치, 태그, 또는 커밋. 원격 source에만 해당 |
 | `--entry PATH` | 패키지 루트 기준의 명시적으로 빌드된 OpenCode JS/TS entry 또는 [Herdr launcher](#herdr-app) 실행 파일(`discover`와 `add`) |
-| `--place` | 모드의 패널을 사용 중인 Herdr 레이아웃에도 추가(`--target herdr-app`으로 모드 하나를 `add`할 때. [Herdr app](#herdr-app) 참고) |
+| `--place` | 모드의 패널을 사용 중인 Herdr 레이아웃에 반드시 추가하고, 추가할 수 없으면 실패 처리(`--target herdr-app`으로 모드 하나를 `add`할 때. [Herdr app](#herdr-app) 참고) |
+| `--no-place` | Herdr 모드의 파일만 추가하고 패널은 레이아웃에 추가하지 않음(`add` 전용) |
 | `--revision ID` | 미리보기 이후 source, 설정, 또는 네이티브 inventory가 변경되었으면 적용을 거부 |
 | `--json` | 기계가 읽을 수 있는 출력. TUI를 비활성화 |
 | `--no-tui` | 대화형 메뉴를 비활성화. `tui: false`도 준수 |
@@ -131,7 +132,7 @@ skillshare plugin import demo@market --from claude-work
 
 Herdr 모드가 여러 개 표시되면 함께 선택하고 변경 사항을 한 번에 검토할 수 있습니다. 각 모드는 개별 관리하며 레이아웃과 테마는 가져오지 않습니다. Herdr가 `place` 설정에 따라 추가한 레이아웃 항목은 모드를 제거해도 남습니다.
 
-`mod.json`에서 `left`, `right`, `top`, `bottom` 위치를 명시한 모드 하나를 추가하면 **Herdr에서 모드 패널 표시**가 기본으로 켜집니다. CLI에서는 `--place`를 지정합니다. Herdr가 열려 있으면 미리보기에 파일 설치와 함께 사용 중인 레이아웃에 패널을 추가하는 내용이 포함되며, 다시 설치할 때도 마찬가지입니다. 창은 그 레이아웃에 그대로 머뭅니다. 공식 Skillshare 모드도 같은 방식으로 버튼과 패널을 추가합니다. 이미 있는 배치는 중복되지 않습니다. 파일만 설치하려면 미리보기 전에 옵션을 해제하거나 `--place`를 생략하세요.
+`mod.json`에서 `left`, `right`, `top`, `bottom` 위치를 명시한 모드 하나를 추가하면 **Herdr에서 모드 패널 표시**가 기본으로 켜지며, CLI는 플래그 없이 배치합니다. Herdr가 열려 있으면 미리보기에 파일 설치와 함께 사용 중인 레이아웃에 패널을 추가하는 내용이 포함되며, 다시 설치할 때도 마찬가지입니다. 창은 그 레이아웃에 그대로 머뭅니다. 공식 Skillshare 모드도 Mod 패키지와 Layout 패키지 어느 쪽에서든 같은 방식으로 버튼과 패널을 추가합니다. 이미 있는 배치는 중복되지 않습니다. Herdr가 닫혀 있으면 CLI는 파일만 설치하고, Herdr를 연 뒤 `add`를 다시 실행하라고 안내합니다. `--place`를 지정하면 이 경우가 오류가 됩니다. 파일만 설치하려면 미리보기 전에 옵션을 해제하세요(CLI에서는 `--no-place` 지정).
 
 Herdr는 자체 레이아웃(`main`, `terminals`, `win98`)을 시작할 때마다 교체하므로, 이 중 하나를 사용 중이면 Skillshare가 먼저 `<name>-skillshare`라는 이름으로 한 번 복사하고 그 복사본으로 전환합니다. 이후에 배치하는 모드는 그 복사본에 들어가며, 창이 원래 레이아웃으로 돌아가 있었다면 다시 그 복사본으로 전환합니다. 각 모드의 노드에는 고유한 ID(`skillshare-dock-<mod>`, 공식 Skillshare 모드는 `skillshare-toggle`과 `skillshare-panel`)가 있어 여러 모드가 서로를 덮어쓰지 않고 하나의 레이아웃을 공유합니다.
 

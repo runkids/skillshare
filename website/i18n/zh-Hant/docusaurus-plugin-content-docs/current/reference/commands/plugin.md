@@ -63,7 +63,8 @@ target 會儲存這個選擇。下一次 `sync plugins` 會移除其受管理的
 | `--dry-run`, `-n` | 預覽而不變更 Skillshare 或 Agent 設定 |
 | `--source-ref REF` | 用於 `discover`、`add`、`update` 的 Git branch、tag 或 commit；僅限遠端 source |
 | `--entry PATH` | 明確指定已建置的 OpenCode JS/TS 進入點，或 [Herdr 啟動器](#herdr-app)的執行檔，相對於套件根目錄（`discover` 與 `add`） |
-| `--place` | 同時把 mod 的面板加到正在使用的 Herdr 版面（對 `--target herdr-app` 新增單一 mod 的 `add`；參見 [Herdr app](#herdr-app)） |
+| `--place` | 要求把 mod 的面板加到正在使用的 Herdr 版面，無法加入時就失敗（對 `--target herdr-app` 新增單一 mod 的 `add`；參見 [Herdr app](#herdr-app)） |
+| `--no-place` | 只新增 Herdr mod 的檔案，不把它的面板加到版面（僅限 `add`） |
 | `--revision ID` | 若自預覽以來 source、設定或原生清單已變更，則拒絕套用 |
 | `--json` | 機器可讀輸出；停用 TUI |
 | `--no-tui` | 停用互動式選單；同時遵循 `tui: false` |
@@ -150,7 +151,7 @@ marketplace registry：
 
 找到多個 Herdr mod 時，可以多選或全選後一起預覽。每個 mod 獨立管理，不會匯入版面或主題。Herdr 根據 `place` 自動寫入的版面項目不會隨 mod 一起刪除。
 
-單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**；在 CLI 中請加上 `--place`。保持 Herdr 開啟，預覽會包含安裝檔案，以及把面板加到正在使用的版面，重裝也一樣。視窗會停留在該版面上。官方 Skillshare mod 也以同樣方式加入按鈕和面板。已有的位置不會重複加入。若只想安裝檔案，請在預覽前取消勾選該選項（或不加 `--place`）。
+單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**，CLI 不需旗標就會放置。保持 Herdr 開啟，預覽會包含安裝檔案，以及把面板加到正在使用的版面，重裝也一樣。視窗會停留在該版面上。官方 Skillshare mod 無論來自 Mod 套件或 Layout 套件，都以同樣方式加入按鈕和面板。已有的位置不會重複加入。Herdr 關閉時，CLI 只會安裝檔案，並提示在 Herdr 開啟後再執行一次 `add`；加上 `--place` 則會把這種情況視為錯誤。若只想安裝檔案，請在預覽前取消勾選該選項（在 CLI 中加上 `--no-place`）。
 
 Herdr 每次啟動都會替換自己內建的版面（`main`、`terminals`、`win98`），所以正在使用其中之一時，Skillshare 會先把它複製一次，命名為 `<name>-skillshare`，並切換到該副本。之後放置的 mod 都會加進這個副本；如果視窗已回到原版面，會再次切換到該副本。每個 mod 的節點都有自己的 ID（`skillshare-dock-<mod>`；官方 Skillshare mod 則是 `skillshare-toggle` 和 `skillshare-panel`），因此多個 mod 可以共用同一個版面而不會互相取代。
 

@@ -18,9 +18,9 @@ import (
 )
 
 type pluginOptions struct {
-	request             plugin.Request
-	json, dryRun, noTUI bool
-	revision            string
+	request                      plugin.Request
+	json, dryRun, noTUI, noPlace bool
+	revision                     string
 }
 
 func parsePluginOptions(args []string) (pluginOptions, error) {
@@ -43,6 +43,8 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.request.All = true
 		case "--place":
 			o.request.HerdrPanel = true
+		case "--no-place":
+			o.noPlace = true
 		case "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--entry":
 			if i+1 == len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
@@ -75,6 +77,11 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			positional = a
 		}
 	}
+	if o.noPlace && (o.request.Action != "add" || o.request.HerdrPanel) {
+		return o, fmt.Errorf("--no-place is only for add, without --place")
+	}
+	// A Herdr mod's panel goes into the layout in use when the mod can show one.
+	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
 	switch o.request.Action {
 	case "add", "discover":
 		o.request.Source = positional
@@ -367,6 +374,9 @@ func printPluginPlan(p *plugin.Plan) {
 		} else {
 			ui.Note("Herdr layout: add the panel to " + h.Name + "; the window stays on it")
 		}
+	}
+	if p.HerdrNote != "" {
+		ui.Note(p.HerdrNote)
 	}
 	ui.Note("revision " + p.Revision)
 }

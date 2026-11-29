@@ -18,11 +18,13 @@ same computer.
    Review the layout name and apply. Skillshare adds a tab-bar button and a panel to
    the layout you are using, and the window stays on it.
 
-From a terminal, or from an agent, preview and then apply the same installation:
+From a terminal, or from an agent, preview and then apply the same installation. With
+Herdr open, `add` places the panel without a flag; with Herdr closed it installs the files
+and says to run it again once Herdr is open. `--no-place` installs the files only:
 
 ```bash
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
 Herdr replaces its own layouts (Herdr, Terminals and Herdr 98) on every start. On one

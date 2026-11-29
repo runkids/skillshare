@@ -252,3 +252,54 @@ func TestStripHerdrPlacementUnwrapsADockWrapItsOwnerLeft(t *testing.T) {
 		t.Fatalf("the wrap a left for b was not undone: %s", left)
 	}
 }
+
+func TestSupportsHerdrPanelFromEitherGalleryPackage(t *testing.T) {
+	for source, want := range map[string]bool{
+		"https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod":                         true,
+		"https://github.com/runkids/skillshare/tree/v1.0.0/herdr/skillshare":                           true,
+		"https://github.com/runkids/skillshare/blob/main/herdr/skillshare/mods/skillshare/main.js":     true,
+		"https://github.com/runkids/skillshare/blob/main/herdr/skillshare-mod/mods/skillshare/main.js": true,
+		"https://github.com/someone/skillshare/tree/main/herdr/skillshare":                             false,
+		"https://github.com/runkids/skillshare/tree/main/herdr/other":                                  false,
+	} {
+		if got := supportsHerdrPanel(source, "skillshare"); got != want {
+			t.Errorf("supportsHerdrPanel(%s) = %v, want %v", source, got, want)
+		}
+	}
+}
+
+func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
+	s, adds, active, home := herdrPlacementFixture(t, "mine", map[string]string{"right-mod": "right", "plain": "none"})
+	auto := func(mod string) Request {
+		r := adds[mod]
+		r.HerdrPanel, r.HerdrAuto = false, true
+		return r
+	}
+	// Herdr is closed: the files go in, the layout is left alone, and the plan says why.
+	*active = ""
+	p, err := s.Preview(context.Background(), auto("right-mod"))
+	if err != nil || p.HerdrPanel != nil || p.HerdrNote == "" {
+		t.Fatalf("closed Herdr: plan %+v, err %v", p, err)
+	}
+	result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision)
+	if err != nil || len(result.Results) != 1 || !strings.Contains(result.Results[0].Message, "not open") {
+		t.Fatalf("the install did not say why the panel is missing: %+v %v", result, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, "mods/right-mod/main.js")); err != nil {
+		t.Fatalf("files were not installed: %v", err)
+	}
+	if got, want := readCanonicalLayout(t, home, "mine"), readCanonicalLayout(t, home, "main"); got != want {
+		t.Fatal("the layout changed while Herdr was closed")
+	}
+	// Adding it again with Herdr open places the panel.
+	*active = "mine"
+	applyPluginRequest(t, s, auto("right-mod"))
+	if data, _ := os.ReadFile(filepath.Join(home, "layouts/mine.json")); !strings.Contains(string(data), `"skillshare-dock-right-mod"`) {
+		t.Fatalf("adding again did not place the mod: %s", data)
+	}
+	// A mod with no dock and no panel installs as files only, without a note.
+	p, err = s.Preview(context.Background(), auto("plain"))
+	if err != nil || p.HerdrPanel != nil || p.HerdrNote != "" {
+		t.Fatalf("plain mod: plan %+v, err %v", p, err)
+	}
+}

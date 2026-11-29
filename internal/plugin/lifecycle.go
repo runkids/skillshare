@@ -379,6 +379,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					path := filepath.Join(mod.root, b.ID)
 					outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
 					outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}
+					if p.HerdrNote != "" {
+						// Only the CLI's automatic placement leaves a note; the Dashboard never asks for one.
+						outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Installed in "+path+". "+p.HerdrNote, "", nil
+					}
 				}
 			}
 			if len(stuck) != 0 {

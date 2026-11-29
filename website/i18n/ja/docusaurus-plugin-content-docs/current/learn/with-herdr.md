@@ -19,11 +19,11 @@ sidebar_position: 8
 
 ### skillshare のプラグインマネージャーを使う（推奨）
 
-同じコンピューターで Herdr を開いた状態で、ダッシュボードの **プラグイン → プラグインを追加** を開き、[Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) のリンクを貼り付けます。**Herdr に Skillshare パネルを表示** を選択したままプレビューを確認して適用します。ターミナルからプレビューして適用することもできます。
+同じコンピューターで Herdr を開いた状態で、ダッシュボードの **プラグイン → プラグインを追加** を開き、[Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) のリンクを貼り付けます。**Herdr に Skillshare パネルを表示** を選択したままプレビューを確認して適用します。ターミナルからプレビューして適用することもできます。Herdr を開いていれば、`add` はフラグなしでパネルを配置します。
 
 ```bash
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run
-skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
 以後、skillshare がパネルの更新と削除を行います。[ほかの Herdr mod とランチャー](#other-herdr-mods-and-launchers)を参照してください。
@@ -88,7 +88,7 @@ skillshare のプラグインマネージャーでインストールしたパネ
 skillshare plugin add owner/herdr-mods --target herdr-app -g
 ```
 
-大きなリポジトリ内の mod は、パッケージフォルダーや `mods/<id>/main.js` の GitHub リンクをダッシュボードのプラグイン追加画面に貼り付けてインストールできます。[このパネルの Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)も利用できます。同じコンピューターで Herdr を開き、**Herdr に Skillshare パネルを表示**を選択したままにします（CLI では `--place`）。プレビューには、ボタンとパネルを追加するレイアウトが表示されます。今使っているレイアウト、または Herdr 標準のレイアウトから作ったコピーです。独自の dock を持つ mod も同じ方法で配置され、それぞれ専用のノードを使うため、複数の mod が 1 つのレイアウトを共有できます。mod を一時停止または削除すると、その mod 自身のノードだけが取り除かれます。
+大きなリポジトリ内の mod は、パッケージフォルダーや `mods/<id>/main.js` の GitHub リンクをダッシュボードのプラグイン追加画面に貼り付けてインストールできます。[このパネルの Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)と、同じパネルをインストールする [Layout パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare) も利用できます。同じコンピューターで Herdr を開き、**Herdr に Skillshare パネルを表示**を選択したままにします（CLI は既定で配置します。配置しない場合は `--no-place`）。プレビューには、ボタンとパネルを追加するレイアウトが表示されます。今使っているレイアウト、または Herdr 標準のレイアウトから作ったコピーです。独自の dock を持つ mod も同じ方法で配置され、それぞれ専用のノードを使うため、複数の mod が 1 つのレイアウトを共有できます。mod を一時停止または削除すると、その mod 自身のノードだけが取り除かれます。
 
 ## 関連
 

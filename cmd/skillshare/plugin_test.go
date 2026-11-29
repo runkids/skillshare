@@ -17,7 +17,14 @@ func TestPluginOptions(t *testing.T) {
 	if err != nil || o.request.Source != "owner/repo" || len(o.request.Targets) != 2 || !o.json || !o.request.HerdrPanel {
 		t.Fatalf("%+v %v", o, err)
 	}
-	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}} {
+	// add places a Herdr mod's panel when it can, unless told not to.
+	if o, err := parsePluginOptions([]string{"add", "owner/repo"}); err != nil || !o.request.HerdrAuto || o.request.HerdrPanel {
+		t.Fatalf("add: %+v %v", o.request, err)
+	}
+	if o, err := parsePluginOptions([]string{"add", "owner/repo", "--no-place"}); err != nil || o.request.HerdrAuto || o.request.HerdrPanel {
+		t.Fatalf("add --no-place: %+v %v", o.request, err)
+	}
+	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}} {
 		if _, err := parsePluginOptions(args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}
@@ -32,11 +39,11 @@ func TestPluginOptions(t *testing.T) {
 
 func TestPluginCompletionsIncludeAllFlag(t *testing.T) {
 	want := map[string]string{
-		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove --target --from --plugin --name --source-ref --entry --place --revision --all -a",
-		"zsh":        "'--place[Add the Herdr mod panel to the current layout]' \\\n                        '--revision[Preview revision]:revision:' \\\n                        '--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
-		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place",
-		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--revision', '--all', '-a'",
-		"nushell":    "--place\n    --revision: string\n    --all(-a)",
+		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a",
+		"zsh":        "'--place[Add the Herdr mod panel to the current layout]' \\\n                        '--no-place[Install a Herdr mod without changing the layout]' \\\n                        '--revision[Preview revision]:revision:' \\\n                        '--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
+		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d 'Add the Herdr mod panel to the current layout'\ncomplete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place",
+		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a'",
+		"nushell":    "--place\n    --no-place\n    --revision: string\n    --all(-a)",
 	}
 	for shell, snippet := range want {
 		if !strings.Contains(shells[shell].script, snippet) {

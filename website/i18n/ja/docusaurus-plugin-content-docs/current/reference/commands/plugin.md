@@ -59,7 +59,8 @@ skillshare plugin remove review --no-tui
 | `--dry-run`, `-n` | Skillshare または Agent の設定を変更せずにプレビュー |
 | `--source-ref REF` | `discover`、`add`、`update` 用の git ブランチ、タグ、またはコミット。リモート source のみ |
 | `--entry PATH` | package ルートからの相対パスで明示的にビルド済みの OpenCode JS/TS エントリ、または [Herdr ランチャー](#herdr-app)の実行ファイルを指定（`discover` と `add`） |
-| `--place` | mod のパネルを使用中の Herdr レイアウトにも追加（`--target herdr-app` での mod 1 つの `add`。[Herdr app](#herdr-app) を参照） |
+| `--place` | mod のパネルを使用中の Herdr レイアウトへ必ず追加し、追加できない場合は失敗にする（`--target herdr-app` での mod 1 つの `add`。[Herdr app](#herdr-app) を参照） |
+| `--no-place` | Herdr mod のファイルだけを追加し、パネルはレイアウトに追加しない（`add` のみ） |
 | `--revision ID` | プレビュー以降に source、設定、またはネイティブインベントリが変わっていた場合に適用を拒否 |
 | `--json` | 機械可読な出力。TUI を無効化 |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false` でも同様 |
@@ -132,7 +133,7 @@ skillshare plugin import demo@market --from claude-work
 
 複数の Herdr mod が表示されたら、まとめて選択してから変更を確認できます。mod は個別に管理され、レイアウトやテーマは読み込みません。Herdr が `place` に従って追加したレイアウト項目は、mod をアンインストールしても残ります。
 
-`mod.json` に `left`、`right`、`top`、`bottom` の配置を指定する mod を 1 つ追加する場合、**Herdr で mod パネルを表示** は既定でオンです。CLI では `--place` を指定します。Herdr を開いたまま適用すると、再インストール時も、ファイルのインストールに加えて、使用中のレイアウトへのパネル追加がプレビューされます。ウィンドウはそのレイアウトのままです。公式 Skillshare mod も同じ方法でボタンとパネルを追加します。すでにある配置は重複しません。ファイルのインストールだけを行うには、プレビュー前にオプションをオフにするか、`--place` を指定しません。
+`mod.json` に `left`、`right`、`top`、`bottom` の配置を指定する mod を 1 つ追加する場合、**Herdr で mod パネルを表示** は既定でオンで、CLI ではフラグなしで配置されます。Herdr を開いたまま適用すると、再インストール時も、ファイルのインストールに加えて、使用中のレイアウトへのパネル追加がプレビューされます。ウィンドウはそのレイアウトのままです。公式 Skillshare mod も、Mod パッケージと Layout パッケージのどちらからでも、同じ方法でボタンとパネルを追加します。すでにある配置は重複しません。Herdr を閉じている場合、CLI はファイルのインストールだけを行い、Herdr を開いてからもう一度 `add` を実行するよう案内します。`--place` を指定すると、この場合はエラーになります。ファイルのインストールだけを行うには、プレビュー前にオプションをオフにします（CLI では `--no-place` を指定）。
 
 Herdr は自身のレイアウト（`main`、`terminals`、`win98`）を起動のたびに置き換えるため、これらのいずれかを使用中の場合、Skillshare はまず `<name>-skillshare` として一度だけコピーし、そのコピーへ切り替えます。次に配置する mod はそのコピーに入ります。ウィンドウが元のレイアウトに戻っていた場合は、再びそのコピーへ切り替えます。各 mod のノードには固有の ID（`skillshare-dock-<mod>`、公式 Skillshare mod では `skillshare-toggle` と `skillshare-panel`）が付くため、複数の mod が互いを置き換えずに 1 つのレイアウトを共有できます。
 

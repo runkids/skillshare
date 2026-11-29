@@ -51,18 +51,21 @@ type Package struct {
 }
 
 type Request struct {
-	HerdrPanel bool     `json:"herdrPanel,omitempty"`
-	Entry      string   `json:"entry,omitempty"`
-	SourceRef  string   `json:"sourceRef,omitempty"`
-	Action     string   `json:"action"`
-	Name       string   `json:"name,omitempty"`
-	Source     string   `json:"source,omitempty"`
-	Plugin     string   `json:"plugin,omitempty"`
-	Plugins    []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
-	Names      []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
-	Targets    []string `json:"targets,omitempty"`
-	From       string   `json:"from,omitempty"`
-	All        bool     `json:"all,omitempty"`
+	HerdrPanel bool `json:"herdrPanel,omitempty"`
+	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
+	// otherwise installs the files only, saying why in Plan.HerdrNote.
+	HerdrAuto bool     `json:"herdrAuto,omitempty"`
+	Entry     string   `json:"entry,omitempty"`
+	SourceRef string   `json:"sourceRef,omitempty"`
+	Action    string   `json:"action"`
+	Name      string   `json:"name,omitempty"`
+	Source    string   `json:"source,omitempty"`
+	Plugin    string   `json:"plugin,omitempty"`
+	Plugins   []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
+	Names     []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
+	Targets   []string `json:"targets,omitempty"`
+	From      string   `json:"from,omitempty"`
+	All       bool     `json:"all,omitempty"`
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
@@ -281,6 +284,7 @@ type Change struct {
 type Plan struct {
 	hosts      map[string]Host
 	HerdrPanel *HerdrPanelPlan `json:"herdrPanel,omitempty"`
+	HerdrNote  string          `json:"herdrNote,omitempty"`
 	Revision   string          `json:"revision"`
 	Blocked    bool            `json:"blocked"`
 	Changes    []Change        `json:"changes"`
