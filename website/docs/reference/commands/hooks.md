@@ -248,7 +248,12 @@ Native config-directory environment overrides apply in global scope, unless
 they point at an account's `config_dir`. Project sync writes native hook files inside the checkout. Confirming `--trust` separately records trust in each verified user’s Codex home.
 Other native sources, such as Codex inline TOML declarations, remain separate.
 Antigravity and its CLI (`agy`) read the same `hooks.json`; each hook is one
-block named after it, so importing a block keeps its name. Hooks in the CLI's
+block named after it, so importing a block keeps its name. Only `PreToolUse`
+and `PostToolUse` take matcher groups (`matcher` with a `hooks` list); the other
+events list handlers directly. Antigravity ignores the whole file when another
+event holds a `hooks` group, so such an entry is an error: hooks commands and
+`sync --all` stop, leaving target files unchanged, until the entry is fixed in the
+config. The error shows the event rewritten with its handlers listed directly. Hooks in the CLI's
 `~/.gemini/antigravity-cli/settings.json` stay separate.
 Copilot loads project hooks from `.github/hooks` only in a trusted folder.
 Sync refuses to create a Droid standalone file while active inline hooks exist.

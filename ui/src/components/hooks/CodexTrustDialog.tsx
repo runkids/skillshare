@@ -147,7 +147,7 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
         {(previewError || error) && (
           <div className="ss-note bad" role="alert">
             <AlertCircle size={16} />
-            <span className="flex-1">{previewError?.message ?? error}</span>
+            <span className="flex-1 whitespace-pre-wrap">{previewError?.message ?? error}</span>
           </div>
         )}
       </div>

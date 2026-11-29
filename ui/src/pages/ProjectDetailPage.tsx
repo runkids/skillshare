@@ -328,7 +328,7 @@ function ProjectEditor({
       ) : tab === 'hooks' ? (
         hooksError ? (
           <div className="ss-note bad">
-            <span className="flex-1">{hooksError}</span>
+            <span className="flex-1 whitespace-pre-wrap">{hooksError}</span>
           </div>
         ) : hooks && hooksEntry ? (
           <HooksScope

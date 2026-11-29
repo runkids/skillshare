@@ -568,7 +568,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <TargetHooks agent={hookAgent} data={hooks.data} project={target.project} />
         ) : hooks.error ? (
           <div className="ss-note bad">
-            <span className="flex-1">{hooks.error.message}</span>
+            <span className="flex-1 whitespace-pre-wrap">{hooks.error.message}</span>
           </div>
         ) : (
           <PageSkeleton />

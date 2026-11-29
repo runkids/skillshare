@@ -275,7 +275,7 @@ export default function HooksImportDialog({
   const failure = error && (
     <div className="ss-note bad" role="alert">
       <TriangleAlert size={16} />
-      <span className="flex-1">{error}</span>
+      <span className="flex-1 whitespace-pre-wrap">{error}</span>
     </div>
   );
 

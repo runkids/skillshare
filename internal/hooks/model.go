@@ -484,6 +484,11 @@ func validateEvents(target string, events map[string]any) error {
 		if !ok || len(items) == 0 {
 			return fmt.Errorf("event %s must be a non-empty array", event)
 		}
+		if target == "antigravity" {
+			if fixed, ok := flatAntigravity(event, items); ok {
+				return fmt.Errorf("event %s takes handlers directly, not a hooks group; replace it with:\n%q: %s", event, event, fixed)
+			}
+		}
 		for i, item := range items {
 			obj, ok := item.(map[string]any)
 			if !ok {
@@ -510,7 +515,7 @@ func validateElement(target, event string, obj map[string]any) error {
 	case "copilot":
 		return validateCopilot(event, obj)
 	case "antigravity":
-		return validateAntigravity(obj)
+		return validateAntigravity(event, obj)
 	}
 	// Matcher groups: Claude, Codex, Gemini, Qwen and Droid.
 	if matcher, set := obj["matcher"]; set {
@@ -545,10 +550,15 @@ func validateElement(target, event string, obj map[string]any) error {
 }
 
 // validateAntigravity checks a matcher group (PreToolUse, PostToolUse) or, for the other
-// events, a handler listed directly under the event. type defaults to command.
-func validateAntigravity(obj map[string]any) error {
+// events, a handler listed directly under the event. type defaults to command. agy
+// refuses the whole hooks.json when another event holds a group, so none of its
+// hooks run.
+func validateAntigravity(event string, obj map[string]any) error {
 	handlers := []any{obj}
 	if _, grouped := obj["hooks"]; grouped {
+		if !antigravityGroups(event) {
+			return fmt.Errorf("%s takes handlers directly, not a hooks group; list each handler (command, timeout) under %s", event, event)
+		}
 		if matcher, set := obj["matcher"]; set {
 			if _, ok := matcher.(string); !ok {
 				return fmt.Errorf("matcher must be a string")
@@ -578,6 +588,44 @@ func validateAntigravity(obj map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// antigravityGroups reports whether an Antigravity event takes matcher groups.
+func antigravityGroups(event string) bool { return event == "PreToolUse" || event == "PostToolUse" }
+
+// flatAntigravity is a handler event's list with each hooks group opened up, so the
+// error shows the fix ready to paste; ok is false when no group can be opened or the
+// opened list would itself fail validation.
+func flatAntigravity(event string, items []any) (string, bool) {
+	if antigravityGroups(event) {
+		return "", false
+	}
+	flat, grouped := []any{}, false
+	for _, item := range items {
+		obj, _ := item.(map[string]any)
+		if list, ok := obj["hooks"].([]any); ok {
+			flat, grouped = append(flat, list...), true
+		} else {
+			flat = append(flat, item)
+		}
+	}
+	if !grouped || len(flat) == 0 {
+		return "", false
+	}
+	for _, item := range flat {
+		obj, ok := item.(map[string]any)
+		if !ok || validateAntigravity(event, obj) != nil {
+			return "", false
+		}
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if enc.Encode(flat) != nil {
+		return "", false
+	}
+	return strings.TrimSpace(buf.String()), true
 }
 
 // validateCopilot checks the required fields and exclusive forms of Copilot's flat

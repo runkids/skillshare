@@ -178,8 +178,9 @@ var Catalog = map[string]AgentCatalog{
 		ev("SessionStart", false, "On start, resume, clear or after compaction."),
 		ev("SessionEnd", false, "A session ends."),
 	}},
-	// https://antigravity.google/docs/hooks (the IDE and CLI tabs list the same events)
+	// https://antigravity.google/docs/hooks (the App, CLI and IDE tabs list the same events)
 	"antigravity": {TimeoutUnit: "seconds", Events: []CatalogEvent{
+		ev("SessionStart", false, "Once when a conversation starts, before the first model call."),
 		ev("PreToolUse", true, "Before a tool runs."),
 		ev("PostToolUse", true, "After a tool completes."),
 		ev("PreInvocation", false, "Before the model is called."),

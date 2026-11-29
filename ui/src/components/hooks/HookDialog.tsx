@@ -342,7 +342,7 @@ export default function HookDialog({
           )}
           {error && (
             <div className="ss-note bad" role="alert">
-              <span className="flex-1">{error}</span>
+              <span className="flex-1 whitespace-pre-wrap">{error}</span>
             </div>
           )}
         </div>
@@ -487,7 +487,7 @@ export default function HookDialog({
           )}
           {error && (
             <div className="ss-note bad" role="alert">
-              <span className="flex-1">{error}</span>
+              <span className="flex-1 whitespace-pre-wrap">{error}</span>
             </div>
           )}
         </form>

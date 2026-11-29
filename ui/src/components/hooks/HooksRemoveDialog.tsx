@@ -106,7 +106,7 @@ export default function HooksRemoveDialog({
         {isPending ? <Spinner size="sm" /> : shown && <HooksPreview plan={shown} />}
         {(error || saveError) && (
           <div className="ss-note bad" role="alert">
-            <span className="flex-1">{error?.message ?? saveError}</span>
+            <span className="flex-1 whitespace-pre-wrap">{error?.message ?? saveError}</span>
           </div>
         )}
         <div className={`ss-note ${blocked ? 'warn' : ''}`}>
