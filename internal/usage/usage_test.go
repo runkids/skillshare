@@ -365,3 +365,26 @@ func TestSkillDirsIn_PathAfterAnExpansion(t *testing.T) {
 		}
 	}
 }
+
+// A skill linked into the source from elsewhere: Codex follows every link and
+// names the folder the skill really lives in.
+func TestTargetSkill_CountsALoadFromTheLinkedSkillsRealFolder(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	external := filepath.Join(root, "external", "review")
+	write(t, filepath.Join(external, "SKILL.md"), "x")
+	source := filepath.Join(root, "source", "review")
+	if err := os.MkdirAll(filepath.Dir(source), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, source); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	target := &Target{ix: newIndex("codex", []Event{{Dir: external, At: now}}), roots: []string{filepath.Join(root, "target")}}
+
+	if got := target.Skill(source, "review", 10).Count; got != 1 {
+		t.Fatalf("count = %d, want 1", got)
+	}
+}

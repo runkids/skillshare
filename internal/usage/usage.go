@@ -222,9 +222,13 @@ func skillRoots(agent string, target config.TargetConfig, projectRoot string) []
 
 // dirs lists the folders the agent may name when it loads a skill: its place in
 // each root, and the skill's own folder, which Codex names after following the
-// target's link.
+// target's link. A skill linked into the source from elsewhere has a real folder
+// too, and Codex follows that link as well.
 func (t *Target) dirs(skillPath, folder string) []string {
 	dirs := []string{skillPath}
+	if real, err := filepath.EvalSymlinks(skillPath); err == nil && real != filepath.Clean(skillPath) {
+		dirs = append(dirs, real)
+	}
 	for _, root := range t.roots {
 		dirs = append(dirs, filepath.Join(root, folder))
 	}
