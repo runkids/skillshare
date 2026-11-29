@@ -45,11 +45,13 @@ Use the steps below when that managed flow is unavailable.
 1. Tell the person that the panel runs programs, reaches GitHub and resource repositories, and reads source files outside its own folder.
 2. Copy `mods/skillshare/` into Herdr's home. If it already holds this panel, update that installation instead of installing a duplicate. For an unrelated name collision, follow Herdr's rename procedure; a renamed panel must be updated by hand.
 3. Inspect the shown layout. Clone it first if it is Herdr-shipped; otherwise keep the user's layout name and edit only the two skillshare nodes. Preserve every unrelated node and property, especially custom status bars and CLI usage meters.
-4. Add this block beside the existing tab bar (wrap the tab block in a row only if necessary; keep its existing properties):
+4. Add this block after the existing tab bar (wrap the tab block in a row only if necessary; keep its existing properties):
 
    ```json
    { "id": "skillshare-toggle", "type": "block", "content": { "mod": "skillshare", "props": { "role": "toggle" } }, "size": { "px": 118 } }
    ```
+
+   On Linux and Windows, when the layout root has `"titlebar": "none"`, Herdr's tabs mod draws the window controls at the right end of its block. Put the toggle before the tab bar instead and add `"side": "left"` to its `props`, so the controls stay at the far right.
 
 5. Add this column beside the work area, outside the per-space Files/Changes `panel` stack:
 

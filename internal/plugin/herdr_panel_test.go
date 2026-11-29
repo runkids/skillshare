@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -154,5 +155,30 @@ func TestHerdrPanelCopiesReviewedLayout(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(home, "layouts/main.json")); err != nil || string(data) != herdrLayoutFixture {
 		t.Fatalf("permanent removal modified original layout: %v", err)
+	}
+}
+
+func TestHerdrPanelToggleStaysLeftOfWindowControls(t *testing.T) {
+	titled := `{"titlebar":"none",` + herdrLayoutFixture[1:]
+	// Herdr's own main layout keeps the tabs block in a row already.
+	inRow := strings.Replace(titled, `{"id":"tabs",`, `{"id":"tabs-row","type":"row","size":{"px":42},"children":[{"id":"tabs",`, 1)
+	inRow = strings.Replace(inRow, `"content":{"mod":"tabs"}}`, `"content":{"mod":"tabs"}}]}`, 1)
+	for _, tc := range []struct {
+		name, goos, layout string
+		left               bool
+	}{
+		{"column", "linux", titled, true},
+		{"row", "windows", inRow, true},
+		{"macOS", "darwin", titled, false},
+		{"system title bar", "linux", herdrLayoutFixture, false},
+	} {
+		out, err := patchHerdrPanel([]byte(tc.layout), tc.goos)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		toggle, tabs := bytes.Index(out, []byte(`"skillshare-toggle"`)), bytes.Index(out, []byte(`"id": "tabs"`))
+		if left := toggle < tabs; left != tc.left || bytes.Contains(out, []byte(`"side": "left"`)) != tc.left {
+			t.Errorf("%s: toggle before tabs = %v, want %v: %s", tc.name, left, tc.left, out)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"slices"
 )
 
@@ -137,7 +138,7 @@ func (r herdrLayoutReceipt) showsPanel(home string) bool {
 		})
 		return found
 	}
-	patch, err := patchHerdrPanel(data)
+	patch, err := patchHerdrPanel(data, runtime.GOOS)
 	return err == nil && patch == nil
 }
 
