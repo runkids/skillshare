@@ -7,6 +7,7 @@ Verifies that `skillshare plugin add` adds a Herdr mod's panel to the layout in 
 ## Scope
 
 - With Herdr closed, `add` plans no placement and says why; `--no-place` plans none and says nothing.
+- A mod installed while Herdr is closed reports `herdrPanelMissing` until `add` places its panel.
 - `add` with no placement flag names the layout in use and plans no clone for a personal layout.
 - Applying edits that layout in place; the window stays on it.
 - Removing the mod restores the layout exactly, apart from formatting.
@@ -65,6 +66,17 @@ printf '\n' > "$HOME/place-active"
 ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --dry-run --json -g | jq -e '.herdrPanel == null and (.herdrNote | test("not open"))' >/dev/null
 printf 'mine\n' > "$HOME/place-active"
 ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --no-place --dry-run --json -g | jq -e '.herdrPanel == null and .herdrNote == null' >/dev/null
+
+# A mod installed while Herdr is closed is marked until its panel is added.
+missing() { ss plugin list --json -g | jq -r '.packages.demo.bindings["herdr-app"].herdrPanelMissing // false'; }
+printf '\n' > "$HOME/place-active"
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --no-tui -g >/dev/null
+test "$(missing)" = true
+printf 'mine\n' > "$HOME/place-active"
+ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --no-tui -g >/dev/null
+test "$(ids mine)" = '["skillshare-dock-demo"]'
+test "$(missing)" = false
+ss plugin remove demo --no-tui -g >/dev/null
 
 # A personal layout is edited in place, without a flag.
 ss plugin add "$HOME/place-src" --plugin demo --target herdr-app --dry-run --json -g > "$HOME/place-plan.json"

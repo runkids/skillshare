@@ -16,7 +16,9 @@ same computer.
    and choose **Find plugins**.
 3. Keep **Show the Skillshare panel in Herdr** selected and choose **Preview changes**.
    Review the layout name and apply. Skillshare adds a tab-bar button and a panel to
-   the layout you are using, and the window stays on it.
+   the layout you are using, and the window stays on it. If Herdr was closed, only the
+   files are installed; open Herdr and choose **Show panel in Herdr** from the plugin's
+   menu.
 
 From a terminal, or from an agent, preview and then apply the same installation. With
 Herdr open, `add` places the panel without a flag; with Herdr closed it installs the files
