@@ -164,9 +164,23 @@ func (s *Service) recoverPending() error {
 }
 
 // draft applies a mutation to a fresh source and returns the entries it may replace
-// and the entries that adopt their identical unmanaged registrations.
+// and the entries that adopt their identical unmanaged registrations. It refuses
+// while the result would still hold an entry sync refuses.
 func (s *Service) draft(m Mutation) (*Source, map[string]bool, map[string]bool, error) {
-	source, err := s.loadSource()
+	source, replace, adopt, err := s.draftSource(m)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := source.blocking(m); err != nil {
+		return nil, nil, nil, err
+	}
+	// The draft holds the mutated entry, so only the problems it leaves remain.
+	source.Problems = source.remaining(m)
+	return source, replace, adopt, nil
+}
+
+func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]bool, error) {
+	source, err := s.readSource()
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -302,6 +316,10 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	}
 	source, replace, adopt, err := s.draft(m)
 	if err != nil {
+		return nil, err
+	}
+	// Sync writes every enabled entry, so it waits until no broken one is left.
+	if err := source.problem(); sync && err != nil {
 		return nil, err
 	}
 	if !sync && revision == "" && !m.Adopt {

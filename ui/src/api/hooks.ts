@@ -163,6 +163,18 @@ export interface HookRendered {
   content?: string;
   error?: string;
 }
+/** One binding's events rewritten into the form its Agent reads. */
+export interface HookFix {
+  binding: string;
+  events: Record<string, unknown[]>;
+}
+/** A hook the config holds but sync refuses; every write waits until it is fixed or removed. `project`: its hooks.projects root. */
+export interface HookProblem {
+  name: string;
+  project?: string;
+  message: string;
+  fix?: HookFix;
+}
 export interface HookInventory {
   git?: HookGitInfo;
   projectGit?: Record<string, HookGitInfo>;
@@ -171,6 +183,7 @@ export interface HookInventory {
     configPath: string;
     entries: Record<string, HookEntry>;
     projects?: Record<string, HookProject>;
+    problems?: HookProblem[];
   };
   /** Project roots that also have their own .skillshare/config.yaml. */
   projectConfigs?: string[];

@@ -123,7 +123,7 @@ export function HooksConfigView({
       </div>
       {view.error && (
         <div className="ss-note bad">
-          <span className="flex-1">{(view.error as Error).message}</span>
+          <span className="flex-1 whitespace-pre-wrap">{(view.error as Error).message}</span>
         </div>
       )}
       {entry?.enabled === false && (

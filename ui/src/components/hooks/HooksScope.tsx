@@ -29,6 +29,7 @@ import ProjectSectionHead, { InfoTip } from '../mcp/ProjectSectionHead';
 import AgentStack from '../AgentStack';
 import { targetLabel } from '../mcp/mcpView';
 import HookDialog from './HookDialog';
+import HookFixDialog, { HooksPausedNote } from './HookFixDialog';
 import { HooksConfigDialog } from './HooksConfigView';
 import HooksImportDialog from './HooksImportDialog';
 import HooksList from './HooksList';
@@ -47,6 +48,7 @@ import {
   scopeEntries,
   scopePaths,
   scopePlan,
+  scopeProblems,
   scopeUnmanaged,
   writes,
 } from './hooksView';
@@ -78,6 +80,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const [removing, setRemoving] = useState('');
   const [takingOver, setTakingOver] = useState('');
   const [viewing, setViewing] = useState('');
+  const [fixing, setFixing] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [allTargets, setAllTargets] = useState(false);
@@ -95,6 +98,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   };
 
   const entries = scopeEntries(data, project);
+  const problems = scopeProblems(data, project);
   const names = Object.keys(entries);
   const plan = scopePlan(data, project);
   // Global sync writes the whole plan, projects included, so the global rail shows all of it; a project's rail stays its root.
@@ -237,7 +241,9 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   return (
     <>
       {header?.(actions)}
-      {data.previewError && (
+      {/* A broken hook anywhere holds every sync, so the note lists them all; rows show only this scope's. */}
+      <HooksPausedNote problems={data.source.problems ?? []} className="mb-4" />
+      {!data.source.problems?.length && data.previewError && (
         <div className="ss-note bad mb-4">
           <AlertCircle size={16} />
           <span className="flex-1">{data.previewError}</span>
@@ -391,6 +397,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                 disabled={busy}
                 onToggle={(n, on) => void toggle(n, on)}
                 onMenu={openMenu}
+                problems={problems}
+                onFix={setFixing}
               />
             ) : (
               <p className="text-[13px] text-ink-3">{t('hooks.emptyHint')}</p>
@@ -413,6 +421,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
             disabled={busy}
             onToggle={(n, on) => void toggle(n, on)}
             onMenu={openMenu}
+            problems={problems}
+            onFix={setFixing}
           />
         ) : (
           <EmptyState
@@ -435,6 +445,20 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         )}
       </RailLayout>
 
+      {fixing && problems[fixing] && (
+        <HookFixDialog
+          name={fixing}
+          problem={problems[fixing]}
+          entry={entries[fixing]}
+          project={project}
+          accounts={accounts}
+          onClose={() => setFixing('')}
+          onFixed={() => {
+            setFixing('');
+            refresh();
+          }}
+        />
+      )}
       {editing !== null && (
         <HookDialog
           accounts={accounts}

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CircleCheck, TriangleAlert } from 'lucide-react';
 import { type SyncResponse, type Target } from '../../api/client';
 import { hookLabel } from '../hooks/hooksView';
+import { HooksPausedNote } from '../hooks/HookFixDialog';
 import { describeMessage, targetLabel } from '../mcp/mcpView';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
@@ -169,6 +170,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
                 <span className="flex-1">{hooks.error.message}</span>
               </div>
             )}
+            <HooksPausedNote problems={hooks.data?.source.problems ?? []} />
             {hooksBlocked && (
               <div className="ss-note warn">
                 <TriangleAlert size={16} />

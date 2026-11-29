@@ -1,10 +1,11 @@
-import {
-  hookAgents,
-  hookCodeAgents,
-  type HookChange,
-  type HookEntry,
-  type HookPlan,
-  type HookTargetDef,
+import { hookAgents, hookCodeAgents } from '../../api/hooks';
+import type {
+  HookChange,
+  HookEntry,
+  HookFix,
+  HookPlan,
+  HookProblem,
+  HookTargetDef,
 } from '../../api/hooks';
 import { parseDocument, stringify as stringifyYaml } from 'yaml';
 
@@ -575,9 +576,36 @@ interface Scoped {
   source: {
     entries: Record<string, HookEntry>;
     projects?: Record<string, { entries?: Record<string, HookEntry> }>;
+    problems?: HookProblem[];
   };
   plan: HookPlan | null;
 }
+
+/** The hooks of one scope that sync refuses, by name. */
+export const scopeProblems = (data: Scoped, project?: string): Record<string, HookProblem> =>
+  Object.fromEntries(
+    (data.source.problems ?? [])
+      .filter((p) => (p.project ?? '') === (project ?? ''))
+      .map((p) => [p.name, p]),
+  );
+
+/** The hook with the fixed events in place of the ones sync refuses; everything else stays. */
+export function applyFix(entry: HookEntry, fix: HookFix): HookEntry {
+  const binding = entry.bindings[fix.binding] ?? {};
+  return {
+    ...entry,
+    bindings: {
+      ...entry.bindings,
+      [fix.binding]: { ...binding, events: { ...binding.events, ...fix.events } },
+    },
+  };
+}
+
+/** The fixed events as the Agent's file spells them, ready to paste. */
+export const fixText = (fix: HookFix) =>
+  Object.entries(fix.events)
+    .map(([event, handlers]) => `${JSON.stringify(event)}: ${JSON.stringify(handlers, null, 2)}`)
+    .join(',\n');
 
 /** Roots the global source manages hooks for. */
 export const hookRoots = (data: Pick<Scoped, 'source'>) => Object.keys(data.source.projects ?? {});

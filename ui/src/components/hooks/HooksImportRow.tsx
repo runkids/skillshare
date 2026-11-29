@@ -242,7 +242,7 @@ export default function HooksImportRow({
           {notes.map(({ message, problem }) => (
             <span
               key={`${problem}:${message}`}
-              className={`text-xs leading-normal ${problem ? 'text-bad' : 'text-ink-2'}`}
+              className={`text-xs leading-normal whitespace-pre-wrap ${problem ? 'text-bad' : 'text-ink-2'}`}
             >
               {hookMessage(t, message)}
             </span>

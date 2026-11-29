@@ -12,23 +12,26 @@ import (
 )
 
 // List reads the source, ownership and native files without writing. A plan that
-// cannot be computed is reported in PreviewError so the rest stays visible.
+// cannot be computed, or an entry sync refuses, is reported in PreviewError so the
+// rest stays visible.
 func (s *Service) List() (*Inventory, error) {
 	s = s.memoProbe()
-	source, err := s.loadSource()
+	source, err := s.readSource()
 	if err != nil {
 		return nil, err
 	}
 	inv := &Inventory{
 		ProjectGit:     map[string]*GitInfo{},
-		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects},
+		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems},
 		Targets:        s.targetDefs(),
 		Paths:          s.Paths(),
 		Unmanaged:      []Unmanaged{},
 		ProjectConfigs: []string{},
 		ProjectPaths:   map[string]map[string]string{},
 	}
-	if inv.Plan, err = s.previewSource(source, nil, nil); err != nil {
+	if err := source.problem(); err != nil {
+		inv.PreviewError = err.Error()
+	} else if inv.Plan, err = s.previewSource(source, nil, nil); err != nil {
 		inv.Plan, inv.PreviewError = nil, err.Error()
 	}
 	if inv.Backups, err = s.Backups(); err != nil {

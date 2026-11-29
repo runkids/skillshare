@@ -19,6 +19,9 @@ extension API; Pi compatibility is not guaranteed. Native `hooks/pre` and
 Droid's legacy `hooks/hooks.json`, Claude's project `settings.local.json` and
 Git config) with `"importable": false`.
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
+An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
+each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync
+and other writes refuse until every problem is fixed (`hooks edit`) or removed.
 
 ```bash
 skillshare hooks list --json

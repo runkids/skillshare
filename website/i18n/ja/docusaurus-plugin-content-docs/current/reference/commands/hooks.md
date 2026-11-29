@@ -51,7 +51,7 @@ skillshare hooks restore BACKUP_ID
 | `--global, -g` | global 設定 |
 | `--project, -p` | project 設定 |
 
-`hooks list --json` でバックアップ ID と完全な保存先を確認します。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。
+`hooks list --json` でバックアップ ID と完全な保存先を確認します。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。無効な entry があってもリストは失敗しません。`source.problems` にその entry とエラー（Antigravity の hooks group では書き換えたイベントを含む `fix`）が入り、すべての問題を修正または削除するまで `plan` は含まれません。
 
 ## hook の管理をやめる {#stop-managing-a-hook}
 
@@ -99,7 +99,7 @@ Skillshare は `hooks` セクションをインデントした block 形式で�
 
 Agent ID は `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`pi`、`omp`、`amp`、`opencode`、`git`。`factory` は `droid` の、`antigravity-cli` と `agy` は `antigravity` の別名です。event、matcher、handler type、command、timeout 単位、payload はネイティブ形式のまま保持し、自動変換しません。event 名は各 command Agent のドキュメントにある event と照合します。未知の名前（例：綴り違いの `Stopp`）はプレビューと plan の `warnings` に警告として表示されますが、Agent は event を追加していくため同期は止めません。Pi、OMP、Amp、OpenCode のコードは確認しません。Pi、OMP、Amp、OpenCode のコードと imports はインストール済みバージョンに合わせ、専用の `skillshare-NAME.ts` ファイル（OpenCode v1）または OpenCode v2 のディレクトリパッケージに出力します。共通実行エンジンは生成しません。
 
-長いコードやスクリプトは、`codeFile` または `files` の `{from: path}` で別ファイルから読み込めます。パスの基準は entry を持つ config のフォルダです（project では `.skillshare/`、global の `hooks.projects` では global config のフォルダ）。`hooks add|edit --file` でも entry ファイルの場所ではなく、選択した config が基準です。パスはそのフォルダ内に限られ、symlink を通過できません。ファイルがなければ config の読み込みは失敗します。config を読むたびに再読み込みし、プレビュー後に変更された場合は適用を拒否します。
+長いコードやスクリプトは、`codeFile` または `files` の `{from: path}` で別ファイルから読み込めます。パスの基準は entry を持つ config のフォルダです（project では `.skillshare/`、global の `hooks.projects` では global config のフォルダ）。`hooks add|edit --file` でも entry ファイルの場所ではなく、選択した config が基準です。パスはそのフォルダ内に限られ、symlink を通過できません。ファイルがなければその entry は無効になります。`hooks list` と dashboard には表示されますが、修正または削除するまで hooks の書き込みと `sync --all` は停止します（他の無効な entry と同じです）。config を読むたびに再読み込みし、プレビュー後に変更された場合は適用を拒否します。
 
 保存時は参照を保持しますが、dashboard でコードやスクリプトを編集すると inline で保存します。JSON（`hooks list --json`、Web API）には `code`／`files` の内容と `codeFile`／`filesFrom` の参照が含まれます。両方を送り返す場合、内容は現在のファイルと一致する必要があります。Entry JSON の `files` 値にも `{"from": path}` を使えます。
 
@@ -148,7 +148,7 @@ command binding のスクリプトは Agent 設定ディレクトリの `hooks/s
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-アカウント target の `config_dir` を指す場合を除き、global scope はネイティブ設定ディレクトリの環境変数 override を使います。プロジェクトのネイティブ hook ファイルはプロジェクト内に書き込みます。`--trust` を確認すると、信頼は検証済みの各 Codex home に記録されます。Codex inline TOML など他のソースは別のままです。Antigravity とその CLI（`agy`）は同じ `hooks.json` を読みます。各 hook は名前付きの 1 ブロックで、インポートしても名前は変わりません。CLI の `~/.gemini/antigravity-cli/settings.json` にある hooks は別のままです。Droid の独立 hooks ファイルは読み込むソースを変えるため、既存 inline hooks を先に確認してください。 Copilot は `.github/hooks` のプロジェクト hooks を信頼済みフォルダーでのみ読み込みます。
+アカウント target の `config_dir` を指す場合を除き、global scope はネイティブ設定ディレクトリの環境変数 override を使います。プロジェクトのネイティブ hook ファイルはプロジェクト内に書き込みます。`--trust` を確認すると、信頼は検証済みの各 Codex home に記録されます。Codex inline TOML など他のソースは別のままです。Antigravity とその CLI（`agy`）は同じ `hooks.json` を読みます。各 hook は名前付きの 1 ブロックで、インポートしても名前は変わりません。matcher group（`matcher` と `hooks` リスト）を使うのは `PreToolUse` と `PostToolUse` だけで、他のイベントは handler を直接並べます。他のイベントの下に `hooks` group があると Antigravity はファイル全体を無視するため、そのような entry はエラーになります。`hooks list` と dashboard にはそのまま表示され、修正が必要な印と、handler を直接並べた書き方が示されます。dashboard では確認後にその修正を適用できます。entry を修正または削除するまで、すべての hooks の書き込みと `sync --all` は停止し、ターゲットファイルは変更されません。CLI の `~/.gemini/antigravity-cli/settings.json` にある hooks は別のままです。Droid の独立 hooks ファイルは読み込むソースを変えるため、既存 inline hooks を先に確認してください。 Copilot は `.github/hooks` のプロジェクト hooks を信頼済みフォルダーでのみ読み込みます。
 
 
 Droid の inline hooks が有効な場合、同期は独立ファイルの作成を拒否します。インポートして確認し、元の inline hooks を削除してから同期してください。

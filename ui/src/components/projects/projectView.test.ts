@@ -134,6 +134,32 @@ describe('projects and hooks', () => {
     const [a] = projectRows(list, undefined, hooks);
     expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
   });
+
+  it('does not call a project with a broken hook synced', () => {
+    const hooks = {
+      ...inventory({ '/home/u/a': {} }),
+      plan: null,
+      source: {
+        ...inventory({ '/home/u/a': {} }).source,
+        problems: [{ name: 'memory', project: '/home/u/a', message: 'x' }],
+      },
+    } as HookInventory;
+    const [a] = projectRows(list, undefined, hooks);
+    expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
+  });
+
+  it('does not call a project synced while a global hook holds every hooks sync', () => {
+    const hooks = {
+      ...inventory({ '/home/u/a': {} }),
+      plan: null,
+      source: {
+        ...inventory({ '/home/u/a': {} }).source,
+        problems: [{ name: 'memory', message: 'x' }],
+      },
+    } as HookInventory;
+    const [a] = projectRows(list, undefined, hooks);
+    expect(projectHealth(a, [], undefined, hooks).state).not.toBe('synced');
+  });
 });
 
 describe('syncBoxState', () => {

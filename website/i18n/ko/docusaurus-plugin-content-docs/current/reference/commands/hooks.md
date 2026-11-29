@@ -51,7 +51,7 @@ skillshare hooks restore BACKUP_ID
 | `--global, -g` | global 설정 |
 | `--project, -p` | project 설정 |
 
-`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요.
+`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
 
 ## hook 관리 중단 {#stop-managing-a-hook}
 
@@ -99,7 +99,7 @@ Skillshare는 `hooks` 섹션을 들여쓴 block 형식으로 쓰며, 저장할 �
 
 Agent ID는 `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`, `antigravity`, `pi`, `omp`, `amp`, `opencode`, `git`입니다. `factory`는 `droid`, `antigravity-cli`와 `agy`는 `antigravity`의 별칭입니다. event, matcher, handler type, command, timeout 단위와 payload는 원래 형식을 유지하고 자동 변환하지 않습니다. event 이름은 각 command Agent 문서의 event와 대조합니다. 알 수 없는 이름(예: 철자가 틀린 `Stopp`)은 미리보기와 plan의 `warnings`에 경고로 표시되지만, Agent가 event를 계속 추가하므로 동기화를 막지 않습니다. Pi, OMP, Amp, OpenCode 코드는 확인하지 않습니다. Pi, OMP, Amp, OpenCode의 코드와 imports는 설치된 버전에 맞춰 제공하며 전용 `skillshare-NAME.ts` 파일(OpenCode v1) 또는 OpenCode v2 디렉터리 패키지에 기록됩니다. 공통 실행 엔진을 생성하지 않습니다. command binding 스크립트는 Agent 설정 디렉터리의 `hooks/skillshare/NAME/`에 저장하며 command의 macro／명시 경로를 변경하지 않습니다. 미리보기에서 전체 경로를 확인하세요. global binding에는 `targets` 아래 선언한 계정 target 이름도 사용할 수 있습니다.
 
-긴 코드나 스크립트는 `codeFile` 또는 `files`의 `{from: path}`로 별도 파일에서 읽을 수 있습니다. 경로는 entry를 가진 config 폴더 기준입니다(project에서는 `.skillshare/`, global의 `hooks.projects`에서는 global config 폴더). `hooks add|edit --file`도 entry 파일 위치가 아닌 선택한 config가 기준입니다. 경로는 그 폴더 안에 있어야 하며 symlink를 거칠 수 없습니다. 파일이 없으면 config를 읽지 못합니다. config를 읽을 때마다 다시 읽으며 미리보기 후 바뀌면 적용을 거부합니다.
+긴 코드나 스크립트는 `codeFile` 또는 `files`의 `{from: path}`로 별도 파일에서 읽을 수 있습니다. 경로는 entry를 가진 config 폴더 기준입니다(project에서는 `.skillshare/`, global의 `hooks.projects`에서는 global config 폴더). `hooks add|edit --file`도 entry 파일 위치가 아닌 선택한 config가 기준입니다. 경로는 그 폴더 안에 있어야 하며 symlink를 거칠 수 없습니다. 파일이 없으면 그 entry는 무효가 됩니다. `hooks list`와 dashboard에는 그대로 나오지만, 고치거나 지울 때까지 hooks 쓰기와 `sync --all`이 멈춥니다(다른 무효 entry와 같습니다). config를 읽을 때마다 다시 읽으며 미리보기 후 바뀌면 적용을 거부합니다.
 
 저장할 때 참조를 유지하지만 dashboard에서 코드나 스크립트를 편집하면 inline으로 저장합니다. JSON(`hooks list --json`, Web API)은 `code`／`files` 내용과 `codeFile`／`filesFrom` 참조를 담습니다. 둘 다 보내면 내용이 현재 파일과 일치해야 합니다. Entry JSON의 `files` 값에도 `{"from": path}`를 쓸 수 있습니다.
 
@@ -144,7 +144,7 @@ Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. 프로젝트의 네이티브 hook 파일은 프로젝트 안에 기록됩니다. `--trust`를 확인하면 검증된 각 Codex 홈에 신뢰가 별도로 기록됩니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
+계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. 프로젝트의 네이티브 hook 파일은 프로젝트 안에 기록됩니다. `--trust`를 확인하면 검증된 각 Codex 홈에 신뢰가 별도로 기록됩니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. matcher group(`matcher`와 `hooks` 목록)은 `PreToolUse`와 `PostToolUse`만 사용하며, 다른 이벤트는 handler를 바로 나열합니다. 다른 이벤트 아래에 `hooks` group이 있으면 Antigravity가 파일 전체를 무시하므로 그런 entry는 오류가 됩니다. `hooks list`와 dashboard에는 수정이 필요하다는 표시와 함께 그대로 나오며, handler를 바로 나열한 형태도 함께 보여 줍니다. dashboard에서는 확인 후 그 수정을 적용할 수 있습니다. entry를 고치거나 지울 때까지 모든 hooks 쓰기와 `sync --all`이 멈추며 대상 파일은 바뀌지 않습니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
 
 
 Droid inline hooks가 활성화된 경우 독립 파일 생성을 거부합니다. 가져와서 검토하고 원래 inline hooks를 제거한 뒤 동기화하세요.

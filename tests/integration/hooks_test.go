@@ -563,3 +563,25 @@ func TestHooksSyncTrustRecordsCodexTrust(t *testing.T) {
 		t.Fatal("sync without --trust wrote Codex trust")
 	}
 }
+
+// A hook sync refuses stays listed with its fix, and only writes stop.
+func TestHooksListShowsBrokenHookWhileSyncWaits(t *testing.T) {
+	sb := newHooksSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`targets: {}
+hooks:
+  entries:
+    shared-memory:
+      bindings:
+        antigravity:
+          events:
+            SessionStart:
+              - hooks:
+                  - command: echo memory
+`)
+	list := sb.RunCLI("hooks", "list", "-g")
+	list.AssertSuccess(t)
+	list.AssertRowContains(t, "shared-memory", "needs a fix")
+	list.AssertOutputContains(t, `"SessionStart": [`)
+	sb.RunCLI("hooks", "sync", "-g").AssertFailure(t)
+}

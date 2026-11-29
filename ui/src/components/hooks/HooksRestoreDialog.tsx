@@ -107,7 +107,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
             <Spinner size="sm" />
           ) : preview.error || error ? (
             <div className="ss-note bad" role="alert">
-              <span className="flex-1">{error || preview.error?.message}</span>
+              <span className="flex-1 whitespace-pre-wrap">{error || preview.error?.message}</span>
             </div>
           ) : (
             preview.data && <HooksPreview plan={preview.data} />
