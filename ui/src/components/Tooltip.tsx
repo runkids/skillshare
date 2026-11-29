@@ -105,8 +105,10 @@ export default function Tooltip({
 
   return (
     <>
+      {/* data-tip: TruncateTip leaves text inside this to this tooltip, so one hover shows one tip. */}
       <span
         className={block ? 'block' : undefined}
+        data-tip={content ? '' : undefined}
         onMouseEnter={show}
         onMouseLeave={hide}
         onMouseMove={followCursor ? move : undefined}
