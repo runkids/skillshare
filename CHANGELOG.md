@@ -2,20 +2,18 @@
 
 ## [0.34.2] - 2026-11-29
 
-
-* release 0.34.2 ([f0fcb17](https://github.com/runkids/skillshare/commit/f0fcb171a311233e7b143a28ee5192db5a74cc23))
-
-
 ### New Features
 
-* **analyze:** show how often each skill was used in the last 30 days ([#1097](https://github.com/runkids/skillshare/issues/1097)) ([77cb296](https://github.com/runkids/skillshare/commit/77cb296cfda42c55cc3c94eeb9f856edcd746866))
-
+- **See which skills you never use** — a target over its context budget told you which skills were largest, but not which ones you could drop without missing them. For Claude Code, Codex and Pi targets, `analyze` now shows how many times each skill was loaded in the last 30 days and when it was last used, read from the session logs these tools already keep on your computer; Claude Code's logs also tell your `/skill-name` apart from the agent's own loads. The logs are only read: no hook is installed and nothing in the tool's folder changes. The counts appear in text output (`--verbose` adds them to each skill), the TUI details, `--json`, and the dashboard's **Context** page, which gains a "Last 30 days" column and a "Not used" filter. Sync's budget warning, in text, `--json` and on the dashboard's **Sync** page, adds a line with the unused skills and their tokens from the last `analyze`. A target with no readable log or no session in the window shows no usage, so no data never reads as "not used". See [Skill usage](https://skillshare.runkids.cc/docs/reference/commands/analyze#skill-usage). Refs: #1097.
+  ```bash
+  skillshare analyze claude --no-tui
+  ```
 
 ### Bug Fixes
 
-* **hooks:** refuse Antigravity hooks groups outside matcher events ([#1099](https://github.com/runkids/skillshare/issues/1099)) ([0db9d99](https://github.com/runkids/skillshare/commit/0db9d994f7519fed324e65e32489a3b3fb489b62)), closes [#1096](https://github.com/runkids/skillshare/issues/1096)
-* **plugin:** read OpenCode config keys without their leading comments ([#1101](https://github.com/runkids/skillshare/issues/1101)) ([6c0577f](https://github.com/runkids/skillshare/commit/6c0577f2cd45c093765a5749070077caa63c7e5b)), closes [#1098](https://github.com/runkids/skillshare/issues/1098)
-* **ui:** put the universal logo on the light tile in dark mode ([0483feb](https://github.com/runkids/skillshare/commit/0483feb9b2076cbad1cfdab0db7609efd3ff4eb8))
+- **Antigravity hooks are written in the form agy reads** — Antigravity takes matcher groups only under `PreToolUse` and `PostToolUse`, and every other event lists its handlers directly. skillshare accepted a group under any event and wrote it, and agy then ignored the whole `hooks.json`, so your other hooks in it stopped running without notice. Such a hook is now refused before anything is written. `hooks list` and the dashboard still list it, mark it as needing a fix and show the fix; the dashboard can apply that fix after you confirm. Hooks writes and `sync --all` wait until it is fixed or removed. `SessionStart` is now a known Antigravity event, so syncing it no longer warns. See [Native destinations](https://skillshare.runkids.cc/docs/reference/commands/hooks#native-destinations). Thanks to @enriqueleon80 for the report. Refs: #1096, #1099.
+- **OpenCode no longer blocked by comments in `opencode.jsonc`** — comments in front of two or more top-level keys made `plugin list` mark OpenCode as blocked with `duplicate native config key` and an empty name, although OpenCode loaded the file. Comments no longer affect key names, and a real duplicate key is reported with its name. Pi settings files share this reader and get the same fix. Thanks to @bradleetw for the report and @aloneangel45 for the matching fix and its test. Refs: #1098, #1100, #1101.
+- **Dashboard details** — the Universal target's logo now sits on the light tile in dark mode, like the other coloured logos, so it stays visible.
 
 ## [0.34.1] - 2026-11-28
 
