@@ -575,7 +575,7 @@ export default function PluginsPage() {
           {/* Room below the last row for the selection bar, which floats over the page's foot. */}
           <div className={`flex flex-col gap-7 ${ticked.length > 0 ? 'pb-12' : ''}`}>
             {(packages.length === 0 || plugins.length > 0) && (
-              <section aria-labelledby="plugins-managed-title" className="flex flex-col gap-3">
+              <section aria-labelledby="plugins-managed-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-managed-title">{t('plugins.managedTitle')}</h2>
                   <span className="ss-cnt">{plugins.length}</span>
@@ -594,7 +594,7 @@ export default function PluginsPage() {
               </section>
             )}
             {herdrPackages.length > 0 && (
-              <section aria-labelledby="plugins-herdr-title" className="flex flex-col gap-3">
+              <section aria-labelledby="plugins-herdr-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-herdr-title">{t('plugins.herdrTitle')}</h2>
                   <span className="ss-cnt">{herdrPackages.length}</span>
@@ -604,7 +604,7 @@ export default function PluginsPage() {
               </section>
             )}
             {piPackages.length > 0 && (
-              <section aria-labelledby="plugins-pi-title" className="flex flex-col gap-3">
+              <section aria-labelledby="plugins-pi-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-pi-title">{t('plugins.piTitle')}</h2>
                   <span className="ss-cnt">{piPackages.length}</span>

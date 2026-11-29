@@ -97,7 +97,7 @@ export default function MCPCostPanel({ actions }: { actions: HTMLElement | null 
         createPortal(
           <>
             <Button
-              variant="secondary"
+              variant="ghost"
               onClick={() => void checkLive()}
               disabled={checking}
               title={t('context.mcp.checkHint')}
@@ -174,10 +174,10 @@ export default function MCPCostPanel({ actions }: { actions: HTMLElement | null 
 
       <div className="ss-list">
         <div className="ss-lh">
-          <span className="w-[34px]" />
-          <span className="flex-1">{t('context.mcp.col.server')}</span>
-          <span className="w-[110px]">{t('context.mcp.col.tools')}</span>
-          <span className="flex w-[240px] items-center gap-1.5">
+          <span className="w-[34px] shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{t('context.mcp.col.server')}</span>
+          <span className="w-[110px] shrink-0">{t('context.mcp.col.tools')}</span>
+          <span className="flex w-[240px] shrink-0 items-center gap-1.5">
             {t('context.mcp.col.tokens')}
             <ArrowDown size={13} />
           </span>
@@ -187,12 +187,11 @@ export default function MCPCostPanel({ actions }: { actions: HTMLElement | null 
             <span className="ss-cat sm">
               <Plug size={14} />
             </span>
-            <span className="nm m truncate">{s.name}</span>
-            <span className="flex-1" />
+            <span className="nm m min-w-0 flex-1 truncate">{s.name}</span>
             {s.checked ? (
               <>
-                <span className="w-[110px] font-mono text-[13px]">{s.tools}</span>
-                <span className="flex w-[240px] items-center gap-2.5">
+                <span className="w-[110px] shrink-0 font-mono text-[13px]">{s.tools}</span>
+                <span className="flex w-[240px] shrink-0 items-center gap-2.5">
                   <span className="ss-prog flex-1">
                     <i style={{ width: `${heaviest ? (s.tokens / heaviest) * 100 : 0}%` }} />
                   </span>
@@ -202,7 +201,7 @@ export default function MCPCostPanel({ actions }: { actions: HTMLElement | null 
                 </span>
               </>
             ) : (
-              <span className="flex w-[350px] justify-end">
+              <span className="flex w-[350px] shrink-0 justify-end">
                 <span className="ss-tag">{t('context.mcp.notCounted')}</span>
               </span>
             )}

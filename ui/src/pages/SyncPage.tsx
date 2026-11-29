@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ArrowDownToLine,
   Bot,
-  ChevronDown,
   ChevronRight,
   CircleCheck,
   CircleMinus,
@@ -127,7 +126,7 @@ const SET_LABEL = [
   ['kept', 'sync.set.kept'],
 ] as const;
 const GROUP_BODY =
-  'flex flex-col gap-4 pb-[18px] pl-[52px] pr-[18px] pt-3.5 animate-fade-in [border-top:var(--sep)]';
+  'flex flex-col gap-4 pb-[18px] pl-[52px] pr-[18px] pt-3.5 [border-top:var(--sep)]';
 
 /** A target in an expanded list: its logo and name. */
 function TargetChip({ target, label }: { target: string; label: string }) {
@@ -334,12 +333,12 @@ export default function SyncPage() {
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
 
-  const chevron = (open: boolean) =>
-    open ? (
-      <ChevronDown size={15} className="shrink-0 text-ink-3" />
-    ) : (
-      <ChevronRight size={15} className="shrink-0 text-ink-3" />
-    );
+  const chevron = (open: boolean, size = 15) => (
+    <ChevronRight
+      size={size}
+      className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+    />
+  );
 
   /** A group head's content; targets wrap it in a button that collapses them. */
   const groupHead = (g: ChangeGroup) => {
@@ -499,21 +498,23 @@ export default function SyncPage() {
             {n > 0 && t(plural('sync.changes', n), { count: n })}
           </span>
         </button>
-        {open && (
-          <div className={GROUP_BODY}>
-            <div className="flex flex-col gap-2">
-              <span className="text-[12px] font-semibold text-ink-3">
-                {t('sync.set.targetList', { count: set.targets.length })}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {set.targets.map((g) => (
-                  <TargetChip key={g.name} target={g.name} label={g.name} />
-                ))}
+        <Reveal open={open}>
+          {open ? (
+            <div className={GROUP_BODY}>
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-semibold text-ink-3">
+                  {t('sync.set.targetList', { count: set.targets.length })}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {set.targets.map((g) => (
+                    <TargetChip key={g.name} target={g.name} label={g.name} />
+                  ))}
+                </div>
               </div>
+              {itemGrid(set.rows, shown.length > 1, paths.length > 1 ? from : '')}
             </div>
-            {itemGrid(set.rows, shown.length > 1, paths.length > 1 ? from : '')}
-          </div>
-        )}
+          ) : null}
+        </Reveal>
       </Fragment>
     );
   };
@@ -719,7 +720,9 @@ export default function SyncPage() {
                           {chevron(open)}
                           {groupHead(g)}
                         </button>
-                        {open && <div className={GROUP_BODY}>{itemGrid(g.rows)}</div>}
+                        <Reveal open={open}>
+                          {open ? <div className={GROUP_BODY}>{itemGrid(g.rows)}</div> : null}
+                        </Reveal>
                       </Fragment>
                     );
                   },
@@ -745,10 +748,7 @@ export default function SyncPage() {
                       })}
                     </span>
                     <span className="flex-1" />
-                    <ChevronRight
-                      size={15}
-                      className={`text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open.has('inSync') ? 'rotate-90' : ''}`}
-                    />
+                    {chevron(open.has('inSync'))}
                   </button>
                 )}
                 <Reveal open={open.has('inSync')}>
@@ -847,11 +847,7 @@ export default function SyncPage() {
                       aria-expanded={open.has('ignored')}
                       onClick={() => setOpen((s) => toggle(s, 'ignored'))}
                     >
-                      {open.has('ignored') ? (
-                        <ChevronDown size={14} className="shrink-0 text-ink-3" />
-                      ) : (
-                        <ChevronRight size={14} className="shrink-0 text-ink-3" />
-                      )}
+                      {chevron(open.has('ignored'), 14)}
                       <EyeOff size={15} className="shrink-0 text-ink-3" />
                       <span>
                         <b>
@@ -869,42 +865,44 @@ export default function SyncPage() {
                       {t('sync.ignored.edit')}
                     </Link>
                   </div>
-                  {open.has('ignored') && (
-                    <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                      {(
-                        [
-                          ['Skills', '.skillignore', skillIgnored],
-                          ['Agents', '.agentignore', agentIgnored],
-                        ] as const
-                      )
-                        .filter(([, , names]) => names.length > 0)
-                        .map(([label, file, names]) => (
-                          <ScopeRow key={file} label={`${label} · ${names.length}`} sub={file}>
-                            <div className="flex flex-col gap-2">
-                              {groupByFolder(names).map(({ folder, items }) => (
-                                <div key={folder} className="flex flex-col gap-1.5">
-                                  {folder && (
-                                    <div className="flex items-center gap-[7px] font-mono text-[12.5px] text-ink-2">
-                                      <Folder size={14} className="shrink-0 text-ink-3" />
-                                      {folder}
+                  <Reveal open={open.has('ignored')}>
+                    {open.has('ignored') ? (
+                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
+                        {(
+                          [
+                            ['Skills', '.skillignore', skillIgnored],
+                            ['Agents', '.agentignore', agentIgnored],
+                          ] as const
+                        )
+                          .filter(([, , names]) => names.length > 0)
+                          .map(([label, file, names]) => (
+                            <ScopeRow key={file} label={`${label} · ${names.length}`} sub={file}>
+                              <div className="flex flex-col gap-2">
+                                {groupByFolder(names).map(({ folder, items }) => (
+                                  <div key={folder} className="flex flex-col gap-1.5">
+                                    {folder && (
+                                      <div className="flex items-center gap-[7px] font-mono text-[12.5px] text-ink-2">
+                                        <Folder size={14} className="shrink-0 text-ink-3" />
+                                        {folder}
+                                      </div>
+                                    )}
+                                    <div
+                                      className={`grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
+                                    >
+                                      {items.map((name) => (
+                                        <span key={name} className="truncate" title={folder + name}>
+                                          {name}
+                                        </span>
+                                      ))}
                                     </div>
-                                  )}
-                                  <div
-                                    className={`grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
-                                  >
-                                    {items.map((name) => (
-                                      <span key={name} className="truncate" title={folder + name}>
-                                        {name}
-                                      </span>
-                                    ))}
                                   </div>
-                                </div>
-                              ))}
-                            </div>
-                          </ScopeRow>
-                        ))}
-                    </div>
-                  )}
+                                ))}
+                              </div>
+                            </ScopeRow>
+                          ))}
+                      </div>
+                    ) : null}
+                  </Reveal>
                 </>
               )}
               {skipped.map((d) => (
@@ -940,11 +938,7 @@ export default function SyncPage() {
                       aria-expanded={open.has('local')}
                       onClick={() => setOpen((s) => toggle(s, 'local'))}
                     >
-                      {open.has('local') ? (
-                        <ChevronDown size={14} className="shrink-0 text-ink-3" />
-                      ) : (
-                        <ChevronRight size={14} className="shrink-0 text-ink-3" />
-                      )}
+                      {chevron(open.has('local'), 14)}
                       <ArrowDownToLine size={15} className="shrink-0 text-ink-3" />
                       <span>
                         <b>{t(plural('sync.local', local.length), { count: local.length })}</b>{' '}
@@ -959,38 +953,40 @@ export default function SyncPage() {
                       {t('sync.local.collect')}
                     </button>
                   </div>
-                  {open.has('local') && (
-                    <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                      {localByTarget.map(({ target, items }) => (
-                        <div key={target} className="flex flex-col gap-2">
-                          <div className="flex items-center gap-2">
-                            <TargetChip target={target} label={target} />
-                            <span className="text-[12px] text-ink-3">{items.length}</span>
+                  <Reveal open={open.has('local')}>
+                    {open.has('local') ? (
+                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
+                        {localByTarget.map(({ target, items }) => (
+                          <div key={target} className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <TargetChip target={target} label={target} />
+                              <span className="text-[12px] text-ink-3">{items.length}</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 pl-[5px] font-mono text-[12.5px]">
+                              {items.map((i) => {
+                                const name =
+                                  i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
+                                return (
+                                  <span
+                                    key={`${i.kind}:${i.skill}`}
+                                    className="flex min-w-0 items-center gap-1.5"
+                                    title={name}
+                                  >
+                                    {i.kind === 'agent' ? (
+                                      <Bot size={13} className="shrink-0 text-ink-3" />
+                                    ) : (
+                                      <Puzzle size={13} className="shrink-0 text-ink-3" />
+                                    )}
+                                    <span className="truncate">{name}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 pl-[5px] font-mono text-[12.5px]">
-                            {items.map((i) => {
-                              const name =
-                                i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
-                              return (
-                                <span
-                                  key={`${i.kind}:${i.skill}`}
-                                  className="flex min-w-0 items-center gap-1.5"
-                                  title={name}
-                                >
-                                  {i.kind === 'agent' ? (
-                                    <Bot size={13} className="shrink-0 text-ink-3" />
-                                  ) : (
-                                    <Puzzle size={13} className="shrink-0 text-ink-3" />
-                                  )}
-                                  <span className="truncate">{name}</span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        ))}
+                      </div>
+                    ) : null}
+                  </Reveal>
                 </>
               )}
             </div>

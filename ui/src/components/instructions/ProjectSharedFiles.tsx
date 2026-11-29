@@ -52,7 +52,7 @@ export default function ProjectSharedFiles({
 
   return (
     <section className="flex flex-col gap-2.5" aria-label={t('instructions.projectShared.title')}>
-      <div className="ss-sec">
+      <div className="ss-sec !mb-0">
         <h2>{t('instructions.projectShared.title')}</h2>
         <span className="text-[13px] text-ink-3">{t('instructions.projectShared.hint')}</span>
       </div>

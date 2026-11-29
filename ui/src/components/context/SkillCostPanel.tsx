@@ -277,13 +277,15 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
       ) : (
         <div className="ss-list">
           <div className="ss-lh">
-            <span className="w-[34px]" />
-            <span className="flex-1">{t('analyze.col.skill')}</span>
+            <span className="w-[34px] shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{t('analyze.col.skill')}</span>
             {usage && (
-              <span className="w-[110px]">{t('analyze.col.used', { days: usage.days })}</span>
+              <span className="w-[110px] shrink-0">
+                {t('analyze.col.used', { days: usage.days })}
+              </span>
             )}
-            <span className="w-[110px]">{t('analyze.col.alwaysLoaded')}</span>
-            <span className="flex w-[240px] items-center gap-1.5">
+            <span className="w-[110px] shrink-0">{t('analyze.col.alwaysLoaded')}</span>
+            <span className="flex w-[240px] shrink-0 items-center gap-1.5">
               {t('analyze.col.onDemand')}
               <ArrowDown size={13} />
             </span>
@@ -298,24 +300,25 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
               <span className="ss-cat sm skill">
                 <Puzzle size={14} />
               </span>
-              <span className="nm m truncate" title={s.local ? s.path : undefined}>
-                {skillLabel(s)}
-              </span>
-              {s.lint_issues?.length ? (
-                <span
-                  className="ss-tag warn shrink-0"
-                  title={s.lint_issues.map((i) => i.message).join(' · ')}
-                >
-                  {ruleLabel(s.lint_issues[0].rule)}
+              <span className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+                <span className="nm m truncate" title={s.local ? s.path : undefined}>
+                  {skillLabel(s)}
                 </span>
-              ) : null}
-              {s.local && <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>}
-              {s.disabled && (
-                <span className="ss-tag warn shrink-0">{t('analyze.tag.disabled')}</span>
-              )}
-              <span className="flex-1" />
+                {s.lint_issues?.length ? (
+                  <span
+                    className="ss-tag warn shrink-0"
+                    title={s.lint_issues.map((i) => i.message).join(' · ')}
+                  >
+                    {ruleLabel(s.lint_issues[0].rule)}
+                  </span>
+                ) : null}
+                {s.local && <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>}
+                {s.disabled && (
+                  <span className="ss-tag warn shrink-0">{t('analyze.tag.disabled')}</span>
+                )}
+              </span>
               {usage && (
-                <span className="w-[110px] text-[13px]">
+                <span className="w-[110px] shrink-0 text-[13px]">
                   {s.usage?.count ? (
                     <span className="font-semibold">
                       {t(plural('analyze.used.count', s.usage.count), { count: s.usage.count })}
@@ -325,10 +328,10 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                   )}
                 </span>
               )}
-              <span className="w-[110px] font-mono text-[13px]">
+              <span className="w-[110px] shrink-0 font-mono text-[13px]">
                 {s.description_tokens.toLocaleString()}
               </span>
-              <span className="flex w-[240px] items-center gap-2.5">
+              <span className="flex w-[240px] shrink-0 items-center gap-2.5">
                 <span className="ss-prog flex-1">
                   <i style={{ width: `${heaviest ? (s.body_tokens / heaviest) * 100 : 0}%` }} />
                 </span>
