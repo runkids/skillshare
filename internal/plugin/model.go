@@ -53,8 +53,9 @@ type Package struct {
 type Request struct {
 	HerdrPanel bool `json:"herdrPanel,omitempty"`
 	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
-	// otherwise installs the files only, saying why in Plan.HerdrNote.
-	HerdrAuto bool     `json:"herdrAuto,omitempty"`
+	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it;
+	// the Dashboard asks with HerdrPanel from its checkbox instead.
+	HerdrAuto bool     `json:"-"`
 	Entry     string   `json:"entry,omitempty"`
 	SourceRef string   `json:"sourceRef,omitempty"`
 	Action    string   `json:"action"`

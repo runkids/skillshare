@@ -158,7 +158,7 @@ _skillshare() {
                         '--name[Logical package name]:name:' \
                         '--source-ref[Git branch, tag or commit]:ref:' \
                         '--entry[OpenCode or Herdr entry path]:path:' \
-                        '--place[Add the Herdr mod panel to the current layout]' \
+                        '--place[Require adding the Herdr mod panel to the current layout]' \
                         '--no-place[Install a Herdr mod without changing the layout]' \
                         '--revision[Preview revision]:revision:' \
                         '--all[Update all managed plugins (update only)]' \

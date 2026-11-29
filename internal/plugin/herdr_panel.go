@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -38,10 +39,18 @@ var (
 // or apply arbitrary layout files from a plugin source.
 func supportsHerdrPanel(source, name string) bool {
 	link, kind := githubPluginLink(source)
+	if name != "skillshare" || link == nil || !strings.HasPrefix(link.Path, "/runkids/skillshare/") {
+		return false
+	}
+	dir := link.Path
+	if kind == "blob" {
+		if herdrModName(link) != name {
+			return false
+		}
+		dir = path.Dir(path.Dir(path.Dir(dir))) // the package holding mods/skillshare/main.js
+	}
 	// The gallery's Mod package and its Layout package ship the same panel.
-	return name == "skillshare" && link != nil && strings.HasPrefix(link.Path, "/runkids/skillshare/") &&
-		(kind == "tree" && (strings.HasSuffix(link.Path, "/herdr/skillshare-mod") || strings.HasSuffix(link.Path, "/herdr/skillshare")) ||
-			kind == "blob" && (strings.HasSuffix(link.Path, "/herdr/skillshare-mod/mods/skillshare/main.js") || strings.HasSuffix(link.Path, "/herdr/skillshare/mods/skillshare/main.js")))
+	return strings.HasSuffix(dir, "/herdr/skillshare-mod") || strings.HasSuffix(dir, "/herdr/skillshare")
 }
 
 func (s *Service) currentHerdrLayout(ctx context.Context) (string, error) {

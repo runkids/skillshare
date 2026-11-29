@@ -291,6 +291,14 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 	if got, want := readCanonicalLayout(t, home, "mine"), readCanonicalLayout(t, home, "main"); got != want {
 		t.Fatal("the layout changed while Herdr was closed")
 	}
+	// Adding it again while Herdr is still closed says why too.
+	p, err = s.Preview(context.Background(), auto("right-mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision); err != nil || len(result.Results) != 1 || !strings.Contains(result.Results[0].Message, "not open") {
+		t.Fatalf("adding again did not say why the panel is missing: %+v %v", result, err)
+	}
 	// Adding it again with Herdr open places the panel.
 	*active = "mine"
 	applyPluginRequest(t, s, auto("right-mod"))

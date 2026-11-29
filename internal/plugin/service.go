@@ -12,6 +12,12 @@ import (
 	"strings"
 )
 
+// herdrPlaceable reports whether a request adds one mod to Herdr app only, the
+// only add that can also put the mod's panel into Herdr's layout.
+func herdrPlaceable(r Request) bool {
+	return r.Action == "add" && r.Entry == "" && len(r.Plugins) == 0 && !isNpmSource(r.Source) && slices.Equal(r.Targets, []string{"herdr-app"})
+}
+
 func hash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 
 func (s *Service) managedRoot() string {
@@ -104,7 +110,7 @@ func (s *Service) validate(r Request) error {
 	if r.Action == "add" && r.Source == "" {
 		return fmt.Errorf("add requires a source")
 	}
-	if r.HerdrPanel && (r.Action != "add" || r.Entry != "" || isNpmSource(r.Source) || !slices.Equal(r.Targets, []string{"herdr-app"})) {
+	if r.HerdrPanel && !herdrPlaceable(r) {
 		return fmt.Errorf("Herdr layout placement requires adding one mod to Herdr app")
 	}
 	if r.Action == "add" && isNpmSource(r.Source) {
@@ -394,7 +400,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				appendChange(change)
 			}
-			auto := r.HerdrAuto && !r.HerdrPanel && r.Entry == "" && len(r.Plugins) == 0 && !isNpmSource(r.Source) && slices.Equal(r.Targets, []string{"herdr-app"})
+			auto := r.HerdrAuto && !r.HerdrPanel && herdrPlaceable(r)
 			if (r.HerdrPanel || auto) && !p.Blocked {
 				switch dock := c.TargetInfo["herdr-app"].HerdrDock; {
 				case supportsHerdrPanel(r.Source, c.Name):
