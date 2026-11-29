@@ -732,7 +732,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。
+JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。
 
 ---
 

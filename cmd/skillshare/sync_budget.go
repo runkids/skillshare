@@ -271,6 +271,9 @@ type contextCostWarning struct {
 	Actual       int                   `json:"actual"`
 	Budget       int                   `json:"budget"`
 	TopOffenders []contextCostOffender `json:"top_offenders"`
+	// Unused sums up the skills not loaded lately, on an always-loaded warning
+	// for a target the last analyze counted.
+	Unused *usage.TargetUsage `json:"unused,omitempty"`
 }
 
 type contextCostOffender struct {
@@ -298,6 +301,7 @@ func buildContextCostJSON(entries []analyzeTargetEntry, budget config.ContextBud
 			Actual:       v.Actual,
 			Budget:       v.Budget,
 			TopOffenders: make([]contextCostOffender, len(v.Offenders)),
+			Unused:       v.Unused,
 		}
 		for j, o := range v.Offenders {
 			cw.TopOffenders[j] = contextCostOffender{Name: o.Name, Tokens: o.Tokens}

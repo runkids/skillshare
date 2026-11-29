@@ -325,6 +325,8 @@ skillshare analyze -p --json           # JSON 输出
 }
 ```
 
+对有[使用数据](#skill-usage)的 target，输出还会有 `usage`，只统计匹配筛选的 skill。
+
 当搜索或过滤生效时，Web UI 也会显示一个动态的 token 汇总栏。
 
 ## Budget Warnings

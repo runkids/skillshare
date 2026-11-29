@@ -148,14 +148,13 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 
 	var ctxCost *contextCostJSON
 	if analyzeErr == nil && len(analyzeEntries) > 0 {
+		attachCachedUsage(analyzeEntries, runtime.config.ContextBudget, runtime.targets, runtime.root)
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
 
 		if !jsonOutput && !quiet {
 			printTokenSummary(analyzeEntries)
-			if len(checkBudget(analyzeEntries, runtime.config.ContextBudget)) > 0 {
-				// Usage comes from the last analyze: sync reads no session log itself.
-				attachUsage(analyzeEntries, runtime.targets, runtime.root, true)
-				printBudgetWarning(checkBudget(analyzeEntries, runtime.config.ContextBudget), true)
+			if violations := checkBudget(analyzeEntries, runtime.config.ContextBudget); len(violations) > 0 {
+				printBudgetWarning(violations, true)
 			}
 		}
 	}

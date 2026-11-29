@@ -816,6 +816,12 @@ export default function SyncPage() {
                       .map((o) => `${o.name} ${formatTokenK(o.tokens)}`)
                       .join(', '),
                   })}
+                {w.unused &&
+                  ` ${t(plural('sync.budget.unused', w.unused.unused_skills), {
+                    count: w.unused.unused_skills,
+                    days: w.unused.days,
+                    tokens: formatTokenK(w.unused.unused_tokens),
+                  })}`}
               </span>
               <Link to="/context" className="ss-btn sm">
                 {t('sync.budget.analyze')}

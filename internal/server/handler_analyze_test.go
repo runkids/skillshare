@@ -6,8 +6,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	ssync "skillshare/internal/sync"
 )
 
 // The dashboard shows display_name when set: a claude.ai skill in a Claude target
@@ -91,5 +94,41 @@ func TestHandleAnalyze_ReportsSkillUsage(t *testing.T) {
 	}
 	if len(resp.Targets) != 2 {
 		t.Fatalf("targets = %d, want 2", len(resp.Targets))
+	}
+}
+
+// The Sync page's budget warning names the unused skills the last analyze counted,
+// and reads no session log itself.
+func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	claudeDir := filepath.Join(home, ".claude", "skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir})
+	addSkill(t, src, "used")
+	addSkill(t, src, "idle")
+	log := filepath.Join(home, ".claude", "projects", "p", "session.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0755)
+	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","timestamp":"`+
+		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
+		filepath.Join(claudeDir, "used")+`"}]}}`+"\n"), 0644)
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	if err != nil {
+		t.Fatal(err)
+	}
+	unused := func() string {
+		// Set each time: a request reloads the config from disk.
+		budget := 1
+		s.cfg.ContextBudget.WarnAlwaysLoadedTokens = &budget
+		data, _ := json.Marshal(s.computeContextCost(discovered))
+		return string(data)
+	}
+
+	if before := unused(); !strings.Contains(before, "always_loaded") || strings.Contains(before, "unused") {
+		t.Fatalf("read the session logs before analyze did: %s", before)
+	}
+	s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if after := unused(); !strings.Contains(after, `"unused_skills":1`) {
+		t.Fatalf("no unused summary after analyze: %s", after)
 	}
 }

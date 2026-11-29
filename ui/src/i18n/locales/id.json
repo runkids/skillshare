@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "Anggaran sesuai permintaan terlampaui:",
   "sync.budget.detail": "{actual} / {budget} token di {target}.",
   "sync.budget.biggest": "Deskripsi terbesar: {names}.",
+  "sync.budget.unused.one": "{count} skill tidak dipakai dalam {days} hari ({tokens} token).",
+  "sync.budget.unused.other": "{count} skill tidak dipakai dalam {days} hari ({tokens} token).",
   "sync.budget.analyze": "Buka Context",
   "sync.skipped.one": "{count} skill dilewati di {name}",
   "sync.skipped.other": "{count} skill dilewati di {name}",

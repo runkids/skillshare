@@ -732,7 +732,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。
 
 ---
 

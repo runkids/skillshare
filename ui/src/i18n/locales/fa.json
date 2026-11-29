@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "بودجه بارگذاری در صورت نیاز بیشتر شد:",
   "sync.budget.detail": "{actual} / {budget} توکن در {target}.",
   "sync.budget.biggest": "بزرگ‌ترین توضیحات: {names}.",
+  "sync.budget.unused.one": "{count} skill در {days} روز اخیر استفاده نشده ({tokens} توکن).",
+  "sync.budget.unused.other": "{count} skill در {days} روز اخیر استفاده نشده ({tokens} توکن).",
   "sync.budget.analyze": "باز کردن Context",
   "sync.skipped.one": "{count} skill در {name} رد شد",
   "sync.skipped.other": "{count} skill در {name} رد شد",

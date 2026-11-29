@@ -95,7 +95,7 @@ For Claude Code, Codex and Pi targets, `analyze` also reads the tool's own sessi
 Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
 `usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,
 which is not the same as unused. `sync`'s budget warning repeats the unused total from the
-last `analyze` run.
+last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 
 ## updates
 

@@ -78,11 +78,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 			totalBodyTokens += sk.BodyTokens
 			var skillUsage *usage.SkillUsage
 			if used != nil {
-				folder := sk.FlatName
-				if entry, ok := entryNames[sk.SourcePath]; ok {
-					folder = entry
-				}
-				skillUsage = used.Skill(sk.SourcePath, folder, sk.DescTokens)
+				skillUsage = used.Skill(sk.SourcePath, ssync.TargetEntryName(entryNames, sk), sk.DescTokens)
 			}
 			skills = append(skills, analyzeSkillResponse{
 				Name:              sk.FlatName,

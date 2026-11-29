@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "Presupuesto bajo demanda superado:",
   "sync.budget.detail": "{actual} / {budget} tokens en {target}.",
   "sync.budget.biggest": "Descripciones más grandes: {names}.",
+  "sync.budget.unused.one": "{count} skill sin usar en {days} días ({tokens} tokens).",
+  "sync.budget.unused.other": "{count} skills sin usar en {days} días ({tokens} tokens).",
   "sync.budget.analyze": "Abrir Context",
   "sync.skipped.one": "{count} skill omitido en {name}",
   "sync.skipped.other": "{count} skills omitidos en {name}",

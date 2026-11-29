@@ -748,7 +748,7 @@ Use `--quiet` or `-q` to suppress token summary and budget warnings:
 skillshare sync --quiet
 ```
 
-JSON output (`--json`) always includes `context_cost` regardless of `--quiet`.
+JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage.
 
 ---
 

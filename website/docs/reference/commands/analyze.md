@@ -326,6 +326,8 @@ In JSON mode, the output includes a `filtered_summary` with aggregated token cou
 }
 ```
 
+For a target with [usage data](#skill-usage), the output also has `usage`, counted over the matched skills only.
+
 The Web UI also shows a dynamic token summary bar when search or filter is active.
 
 ## Budget Warnings

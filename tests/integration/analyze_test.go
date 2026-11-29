@@ -542,6 +542,14 @@ targets:
 	filtered := sb.RunCLI("analyze", "claude", "--no-tui", "--filter", "used")
 	filtered.AssertSuccess(t)
 	filtered.AssertOutputNotContains(t, "Not used in 30 days")
+
+	// The filtered JSON counts the matched skills only.
+	idle := sb.RunCLI("analyze", "claude", "--json", "--filter", "idle")
+	idle.AssertSuccess(t)
+	idle.AssertOutputContains(t, `"unused_skills": 1`)
+	used := sb.RunCLI("analyze", "claude", "--json", "--filter", "used")
+	used.AssertSuccess(t)
+	used.AssertOutputContains(t, `"unused_skills": 0`)
 }
 
 func TestAnalyzeProject_JSON_CountsLoadsFromTheProjectFolderOnly(t *testing.T) {
@@ -638,6 +646,10 @@ targets:
 	after := sb.RunCLI("sync")
 	after.AssertSuccess(t)
 	after.AssertOutputContains(t, "Not used in 30 days: 1 skill, ~")
+
+	asJSON := sb.RunCLI("sync", "--json")
+	asJSON.AssertSuccess(t)
+	asJSON.AssertOutputContains(t, `"unused_skills": 1`)
 }
 
 // A project declared in the global config shares the global source and the global

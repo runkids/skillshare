@@ -82,6 +82,8 @@ type analyzeFilteredOutput struct {
 	TotalCount      int                  `json:"total_count"`
 	FilteredSummary analyzeFilterSummary `json:"filtered_summary"`
 	Skills          []analyzeSkillEntry  `json:"skills"`
+	// Usage sums up the matched skills, when the target's agent has usage data.
+	Usage *usage.TargetUsage `json:"usage,omitempty"`
 }
 
 type analyzeFilterSummary struct {
@@ -292,11 +294,15 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 	if opts.json {
 		if opts.filter != "" && len(entries) > 0 {
 			entry := entries[0]
+			total := len(entry.Skills)
 			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
+			entry.Skills = matched
+			summarizeUsage(&entry)
 			return writeJSON(&analyzeFilteredOutput{
+				Usage:           entry.Usage,
 				Filter:          opts.filter,
 				MatchedCount:    len(matched),
-				TotalCount:      len(entry.Skills),
+				TotalCount:      total,
 				FilteredSummary: summary,
 				Skills:          matched,
 			})
@@ -405,7 +411,7 @@ func buildAnalyzeEntries(
 				Disabled:          s.Disabled,
 				relPath:           s.RelPath,
 				path:              s.SourcePath,
-				folder:            entryName(entryNames, s),
+				folder:            ssync.TargetEntryName(entryNames, s),
 				isTracked:         s.IsInRepo,
 				targetNames:       s.Targets,
 				description:       s.Description,

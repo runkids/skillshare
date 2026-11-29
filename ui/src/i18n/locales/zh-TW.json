@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "按需載入預算已超出：",
   "sync.budget.detail": "{target} 中 {actual} / {budget} tokens。",
   "sync.budget.biggest": "最大的描述：{names}。",
+  "sync.budget.unused.one": "最近 {days} 天有 {count} 個 skill 沒用到（{tokens} tokens）。",
+  "sync.budget.unused.other": "最近 {days} 天有 {count} 個 skill 沒用到（{tokens} tokens）。",
   "sync.budget.analyze": "開啟 Context",
   "sync.skipped.one": "{name} 中略過 {count} 個 skill",
   "sync.skipped.other": "{name} 中略過 {count} 個 skill",

@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "オンデマンドの予算を超えました：",
   "sync.budget.detail": "{target} で {actual} / {budget} tokens。",
   "sync.budget.biggest": "大きい説明：{names}。",
+  "sync.budget.unused.one": "直近 {days} 日で未使用が {count} 件（{tokens} tokens）。",
+  "sync.budget.unused.other": "直近 {days} 日で未使用が {count} 件（{tokens} tokens）。",
   "sync.budget.analyze": "Context を開く",
   "sync.skipped.one": "{name} で {count} 個の skill をスキップ",
   "sync.skipped.other": "{name} で {count} 個の skill をスキップ",

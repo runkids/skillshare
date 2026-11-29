@@ -735,7 +735,7 @@ token summary와 budget warning을 표시하지 않으려면 `--quiet` 또는 `-
 skillshare sync --quiet
 ```
 
-JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다.
+JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다.
 
 ---
 

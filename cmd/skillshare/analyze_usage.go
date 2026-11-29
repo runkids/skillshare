@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"skillshare/internal/config"
-	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
 )
 
@@ -31,6 +30,14 @@ func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetC
 	}
 }
 
+// attachCachedUsage adds usage for sync's budget warning, and only when a target
+// is over budget. It comes from the last analyze: sync reads no session log itself.
+func attachCachedUsage(entries []analyzeTargetEntry, budget config.ContextBudgetConfig, targets map[string]config.TargetConfig, projectRoot string) {
+	if len(checkBudget(entries, budget)) > 0 {
+		attachUsage(entries, targets, projectRoot, true)
+	}
+}
+
 // summarizeUsage recounts a target's unused skills after its skills were filtered.
 func summarizeUsage(e *analyzeTargetEntry) {
 	if e.Usage == nil {
@@ -42,14 +49,6 @@ func summarizeUsage(e *analyzeTargetEntry) {
 		skills[i], tokens[i] = s.Usage, s.DescriptionTokens
 	}
 	e.Usage = usage.Summarize(e.Usage, skills, tokens)
-}
-
-// entryName is the name of a skill's folder in a target.
-func entryName(names map[string]string, s ssync.DiscoveredSkill) string {
-	if name, ok := names[s.SourcePath]; ok {
-		return name
-	}
-	return s.FlatName
 }
 
 // usageKey tells targets apart by what their logs say: two targets are shown as

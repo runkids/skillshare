@@ -2158,6 +2158,8 @@
   "sync.budget.onDemand": "온디맨드 예산 초과:",
   "sync.budget.detail": "{target}에서 {actual} / {budget} tokens.",
   "sync.budget.biggest": "가장 큰 설명: {names}.",
+  "sync.budget.unused.one": "최근 {days}일 동안 {count}개 사용 안 함 ({tokens} tokens).",
+  "sync.budget.unused.other": "최근 {days}일 동안 {count}개 사용 안 함 ({tokens} tokens).",
   "sync.budget.analyze": "Context 열기",
   "sync.skipped.one": "{name}에서 skill {count}개 건너뜀",
   "sync.skipped.other": "{name}에서 skill {count}개 건너뜀",

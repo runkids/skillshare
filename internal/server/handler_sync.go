@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/usage"
 	"skillshare/internal/utils"
 )
 
@@ -278,6 +279,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 
 	var maxAlways, maxOnDemand int
 	var worstAlwaysSkills, worstOnDemandSkills []skillToken
+	var worstAlwaysFiltered []ssync.DiscoveredSkill
 	var worstAlwaysTarget, worstOnDemandTarget string
 
 	cfgMode := s.cfg.Mode
@@ -308,10 +310,12 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 		if at > maxAlways {
 			maxAlways = at
 			worstAlwaysSkills = perSkill
+			worstAlwaysFiltered = filtered
 			worstAlwaysTarget = name
 		} else if at > 0 && at == maxAlways && name < worstAlwaysTarget {
 			worstAlwaysTarget = name
 			worstAlwaysSkills = perSkill
+			worstAlwaysFiltered = filtered
 		}
 		if ot > maxOnDemand {
 			maxOnDemand = ot
@@ -357,6 +361,9 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 		Actual       int        `json:"actual"`
 		Budget       int        `json:"budget"`
 		TopOffenders []offender `json:"top_offenders"`
+		// Unused sums up the target's skills not loaded lately, when the last
+		// analyze counted them.
+		Unused *usage.TargetUsage `json:"unused,omitempty"`
 	}
 
 	topN := func(perSkill []skillToken, n int, byDesc bool) []offender {
@@ -391,6 +398,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 			Type: "always_loaded", Target: worstAlwaysTarget,
 			Actual: maxAlways, Budget: t,
 			TopOffenders: topN(worstAlwaysSkills, 3, true),
+			Unused:       s.cachedUnused(worstAlwaysTarget, worstAlwaysFiltered, skills),
 		})
 	}
 	if t := budget.OnDemandThreshold(); t > 0 && maxOnDemand > t {
@@ -404,6 +412,25 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 		result["warnings"] = warns
 	}
 	return result
+}
+
+// cachedUnused sums up a target's unused skills from the last analyze. Like the
+// CLI's sync it reads no session log, and it is nil when there is nothing to say.
+// Callers must hold s.mu.
+func (s *Server) cachedUnused(name string, filtered, discovered []ssync.DiscoveredSkill) *usage.TargetUsage {
+	target := s.cfg.Targets[name]
+	used := usage.NewReader(true).Target(name, target, s.projectRoot)
+	if used == nil {
+		return nil
+	}
+	names := ssync.TargetEntryNames(name, target, discovered)
+	for _, sk := range filtered {
+		used.Skill(sk.SourcePath, ssync.TargetEntryName(names, sk), sk.DescTokens)
+	}
+	if summary := used.Summary(); summary.UnusedSkills > 0 {
+		return summary
+	}
+	return nil
 }
 
 type diffItem struct {

@@ -325,6 +325,8 @@ JSON 모드에서는 출력에 집계된 토큰 수를 포함하는 `filtered_su
 }
 ```
 
+[사용 데이터](#skill-usage)가 있는 target의 경우 출력에 `usage`도 포함되며, 일치한 skill만 집계합니다.
+
 Web UI도 검색이나 필터가 활성화되면 동적 토큰 요약 바를 표시합니다.
 
 ## Budget Warnings
