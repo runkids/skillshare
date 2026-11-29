@@ -708,8 +708,11 @@ context_budget:
    claude                              ~50,123 tokens
    cursor, windsurf                    ~12,400 tokens
    Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
 ```
+
+`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi の target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
 
 ### MCP ツール定義
 
@@ -729,7 +732,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。
 
 ---
 

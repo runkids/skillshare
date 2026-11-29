@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/usage"
 )
 
 type analyzeCharTokensResponse struct {
@@ -27,6 +28,7 @@ type analyzeSkillResponse struct {
 	IsTracked         bool              `json:"is_tracked"`
 	Targets           []string          `json:"targets,omitempty"`
 	Description       string            `json:"description,omitempty"`
+	Usage             *usage.SkillUsage `json:"usage,omitempty"` // set when the target's agent has usage data
 }
 
 type analyzeTargetResponse struct {
@@ -35,6 +37,7 @@ type analyzeTargetResponse struct {
 	AlwaysLoaded analyzeCharTokensResponse `json:"always_loaded"`
 	OnDemandMax  analyzeCharTokensResponse `json:"on_demand_max"`
 	Skills       []analyzeSkillResponse    `json:"skills"`
+	Usage        *usage.TargetUsage        `json:"usage,omitempty"` // nil when the agent keeps no usage data
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -51,11 +54,16 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	}
 
 	entries := make([]analyzeTargetResponse, 0)
+	reader := usage.NewReader(false)
 	for name, target := range targets {
 		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
 		if ferr != nil || len(filtered) == 0 {
 			continue
 		}
+
+		// No usage data must not read as "not used", so those targets carry none.
+		used := reader.Target(name, target, s.projectRoot)
+		entryNames := ssync.TargetEntryNames(name, target, discovered)
 
 		skills := make([]analyzeSkillResponse, 0, len(filtered))
 		var totalDescChars, totalBodyChars, totalDescTokens, totalBodyTokens int
@@ -68,6 +76,10 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 			totalBodyChars += sk.BodyChars
 			totalDescTokens += sk.DescTokens
 			totalBodyTokens += sk.BodyTokens
+			var skillUsage *usage.SkillUsage
+			if used != nil {
+				skillUsage = used.Skill(sk.SourcePath, ssync.TargetEntryName(entryNames, sk), sk.DescTokens)
+			}
 			skills = append(skills, analyzeSkillResponse{
 				Name:              sk.FlatName,
 				DisplayName:       displayName,
@@ -82,6 +94,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 				IsTracked:         sk.IsInRepo,
 				Targets:           sk.Targets,
 				Description:       sk.Description,
+				Usage:             skillUsage,
 			})
 		}
 
@@ -101,6 +114,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 				EstimatedTokens: totalBodyTokens,
 			},
 			Skills: skills,
+			Usage:  targetUsage(used),
 		})
 	}
 
@@ -109,4 +123,12 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	})
 
 	writeJSON(w, map[string]any{"targets": entries})
+}
+
+// targetUsage is a target's usage summary, or nil when it has no usage data.
+func targetUsage(used *usage.Target) *usage.TargetUsage {
+	if used == nil {
+		return nil
+	}
+	return used.Summary()
 }

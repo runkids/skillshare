@@ -76,6 +76,26 @@ export interface AnalyzeSkill {
   is_tracked: boolean;
   targets?: string[];
   description?: string;
+  /** Set when the target's tool has usage data; a count of 0 then means "not used". */
+  usage?: AnalyzeSkillUsage;
+}
+
+/** How often a skill was loaded, read from the tool's session logs on this computer. */
+export interface AnalyzeSkillUsage {
+  count: number;
+  /** Only when the target's `usage.who` is true. */
+  by_user?: number;
+  by_agent?: number;
+  last_used?: string;
+}
+
+export interface AnalyzeTargetUsage {
+  /** The window the counts cover. */
+  days: number;
+  /** True when the counts tell loads the user typed from loads the tool started. */
+  who: boolean;
+  unused_skills: number;
+  unused_tokens: number;
 }
 
 export interface AnalyzeTarget {
@@ -84,6 +104,8 @@ export interface AnalyzeTarget {
   always_loaded: { chars: number; estimated_tokens: number };
   on_demand_max: { chars: number; estimated_tokens: number };
   skills: AnalyzeSkill[];
+  /** Absent when the tool keeps no usage data, or has no session in the window. */
+  usage?: AnalyzeTargetUsage;
 }
 
 export interface AnalyzeResponse {

@@ -40,6 +40,14 @@ skillshare analyze           # 在 TUI 中按 Tab 切換 target
 skillshare analyze           # Lint 圖示（✗/⚠）會顯示在 TUI 中
 ```
 
+### Find Skills You Never Use
+
+查看過去 30 天內哪些 skill 被載入過，哪些只是佔用 context：
+
+```bash
+skillshare analyze claude --no-tui    # 有多少 skill 沒有人載入過
+```
+
 ### CI/Scripting
 
 取得機器可讀的 context 指標與 lint 結果：
@@ -79,6 +87,42 @@ token 估算採用 `chars / 4` 作為近似值。
 | `no-trigger-phrase` | warning | Description 缺少觸發詞句（例如「Use when…」） |
 
 在 TUI 中，有 lint 問題的 skill 名稱旁會顯示 ✗（error）或 ⚠（warning）圖示。詳細資訊面板包含一個 **Quality** 區塊，列出所有發現的問題。
+
+### Skill Usage {#skill-usage}
+
+對 Claude Code、Codex 與 Pi 的 target，`analyze` 還會顯示每個 skill 在過去 30 天內被載入的次數。description 每次對話都會載入、卻從來沒被使用的 skill，是 target 超過 context 預算時第一個該停用的對象。
+
+這些次數來自這些工具原本就存在這台電腦上的 session 記錄：
+
+| Tool | Logs read | What counts as a use |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude 載入該 skill，或你輸入 `/skill-name`。兩者分開計算 |
+| Codex | `~/.codex/sessions/` | Codex 讀取該 skill 的 `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/` | Pi 讀取該 skill 的 `SKILL.md` |
+
+`analyze` 只會讀取這些記錄。它不安裝任何 hook、不更動工具的任何檔案，也不會把任何資料傳到任何地方：它會把記錄檔的檔名，以及在其中找到的 skill 資料夾與時間，存在 skillshare 的快取資料夾（`usage/`），所以下一次執行只讀取有變動的記錄。這個資料夾可以放心刪除。第二個帳號的 target 會讀取它自己設定目錄中的記錄。
+
+解讀數字時要知道的事：
+
+- 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以兩個 Codex target 連到同一個 source 時，一次載入會同時算在兩者上。
+- 記錄只能回溯到工具保留的範圍。Claude Code 預設會在 30 天後刪除對話記錄。
+- 過去 30 天內沒有任何 session 的 target 完全不會顯示用量，因為「沒有資料」不等於「沒有使用」。其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，顯示方式與以前相同。
+- `analyze` 無法讀取的記錄會視為沒有資料，絕不會讓指令失敗。
+
+在文字輸出中，有未使用 skill 的 target 會多一行，`--verbose` 則會在列出的每個 skill 後加上次數：
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+在 TUI 中，選取 skill 的詳細資訊會多一行 **Used**。在 dashboard 中，Context 頁面會多一個「最近 30 天」欄、未使用 skill 的數量，以及「沒用到」篩選。
 
 ## Interactive TUI
 
@@ -197,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -206,13 +256,21 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 沒有 lint 問題的 skill 會省略 `lint_issues` 欄位。
+
+只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
 
 整個 source 的執行還會加入一個 `mcp` 物件；沒有任何 MCP target 收到 server 時會省略：
 
@@ -266,6 +324,8 @@ skillshare analyze -p --json           # JSON 輸出
   "skills": [...]
 }
 ```
+
+對有[使用資料](#skill-usage)的 target，輸出還會有 `usage`，只統計符合篩選的 skill。
 
 當搜尋或篩選啟用時，Web UI 也會顯示動態的 token 摘要列。
 

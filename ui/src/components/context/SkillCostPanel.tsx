@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, ArrowDown, Puzzle, Search, X } from 'lucide-react';
-import { api, type AnalyzeSkill, type AnalyzeTarget } from '../../api/client';
+import { api } from '../../api/client';
+import type { AnalyzeSkill, AnalyzeTarget, AnalyzeTargetUsage } from '../../api/client';
 import AgentIcon from '../AgentIcon';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
@@ -12,13 +13,14 @@ import DialogShell from '../DialogShell';
 import EmptyState from '../EmptyState';
 import { Select } from '../Select';
 import Spinner from '../Spinner';
-import { useT } from '../../i18n';
+import { formatRelativeTime, plural, useI18n, useT } from '../../i18n';
 import { formatSkillDisplayName } from '../../lib/resourceNames';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
 import { kTokens } from './contextCost';
 
 const STEP = 100;
+type Filter = 'all' | 'issues' | 'unused';
 const MANAGED_ONLY_KEY = 'skillshare:analyze-managed-only';
 /** "description-length" reads as "description length" — the full sentence waits in the dialog. */
 const ruleLabel = (rule: string) => rule.replace(/-/g, ' ');
@@ -59,7 +61,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
       { replace: true },
     );
   const [search, setSearch] = useState('');
-  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [chosenFilter, setChosenFilter] = useState<Filter>('all');
   const [managedOnly, setManagedOnly] = useState(() => {
     try {
       return localStorage.getItem(MANAGED_ONLY_KEY) === '1';
@@ -117,11 +119,26 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     }
   };
   const issueCount = skills.filter((s) => s.lint_issues?.length).length;
+  // Without usage data nothing can be called unused, so the column, stat and filter stay hidden.
+  const usage = current.usage;
+  const unused = usage ? skills.filter((s) => s.usage?.count === 0) : [];
+  const unusedTokens = unused.reduce((n, s) => n + s.description_tokens, 0);
+  // A filter chosen on one target may not exist on the next.
+  const filter =
+    (chosenFilter === 'issues' && issueCount === 0) ||
+    (chosenFilter === 'unused' && unused.length === 0)
+      ? 'all'
+      : chosenFilter;
+  const setFilter = (f: Filter) => {
+    setChosenFilter(f);
+    setLimit(STEP);
+  };
   const heaviest = skills[0]?.body_tokens ?? 0;
   const term = search.trim().toLowerCase();
   const filtered = skills.filter(
     (s) =>
-      (!onlyIssues || s.lint_issues?.length) &&
+      (filter !== 'issues' || s.lint_issues?.length) &&
+      (filter !== 'unused' || s.usage?.count === 0) &&
       (!term || skillLabel(s).toLowerCase().includes(term)),
   );
 
@@ -142,7 +159,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           actions,
         )}
 
-      <div className="ss-counts !grid-cols-3">
+      <div className={`ss-counts ${usage ? '!grid-cols-4' : '!grid-cols-3'}`}>
         <div>
           <span className="flex flex-col gap-[3px]">
             <b>{kTokens(alwaysLoaded)}</b>
@@ -157,22 +174,39 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         </div>
         <button
           type="button"
-          aria-pressed={onlyIssues}
+          aria-pressed={filter === 'issues'}
           disabled={issueCount === 0}
-          onClick={() => {
-            setOnlyIssues(!onlyIssues);
-            setLimit(STEP);
-          }}
+          onClick={() => setFilter(filter === 'issues' ? 'all' : 'issues')}
         >
           <span className="flex flex-col items-start gap-[3px]">
             <b
-              className={issueCount === 0 ? 'text-ink-3' : onlyIssues ? 'text-accent' : 'text-warn'}
+              className={
+                issueCount === 0 ? 'text-ink-3' : filter === 'issues' ? 'text-accent' : 'text-warn'
+              }
             >
               {issueCount}
             </b>
             <span className="text-[13px] text-ink-2">{t('analyze.stat.issues')}</span>
           </span>
         </button>
+        {usage && (
+          <button
+            type="button"
+            aria-pressed={filter === 'unused'}
+            disabled={unused.length === 0}
+            onClick={() => setFilter(filter === 'unused' ? 'all' : 'unused')}
+          >
+            <span className="flex flex-col items-start gap-[3px]">
+              <b className={filter === 'unused' ? 'text-accent' : undefined}>
+                {unused.length}{' '}
+                <span className="text-[13px] font-normal text-ink-3">/ {skills.length}</span>
+              </b>
+              <span className="text-[13px] text-ink-2">
+                {t('analyze.stat.unused', { days: usage.days, tokens: kTokens(unusedTokens) })}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -192,29 +226,36 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           <button
             type="button"
             role="tab"
-            aria-selected={!onlyIssues}
-            className={onlyIssues ? '' : 'on'}
-            onClick={() => {
-              setOnlyIssues(false);
-              setLimit(STEP);
-            }}
+            aria-selected={filter === 'all'}
+            className={filter === 'all' ? 'on' : ''}
+            onClick={() => setFilter('all')}
           >
             {t('analyze.filter.all')}
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={onlyIssues}
-            className={onlyIssues ? 'on' : ''}
+            aria-selected={filter === 'issues'}
+            className={filter === 'issues' ? 'on' : ''}
             disabled={issueCount === 0}
-            onClick={() => {
-              setOnlyIssues(true);
-              setLimit(STEP);
-            }}
+            onClick={() => setFilter('issues')}
           >
             {t('analyze.filter.issues')}
             {issueCount > 0 && <span className="ss-cnt">{issueCount}</span>}
           </button>
+          {usage && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'unused'}
+              className={filter === 'unused' ? 'on' : ''}
+              disabled={unused.length === 0}
+              onClick={() => setFilter('unused')}
+            >
+              {t('analyze.filter.unused')}
+              {unused.length > 0 && <span className="ss-cnt">{unused.length}</span>}
+            </button>
+          )}
         </div>
         {hasLocal && (
           <Checkbox
@@ -238,6 +279,9 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           <div className="ss-lh">
             <span className="w-[34px]" />
             <span className="flex-1">{t('analyze.col.skill')}</span>
+            {usage && (
+              <span className="w-[110px]">{t('analyze.col.used', { days: usage.days })}</span>
+            )}
             <span className="w-[110px]">{t('analyze.col.alwaysLoaded')}</span>
             <span className="flex w-[240px] items-center gap-1.5">
               {t('analyze.col.onDemand')}
@@ -270,6 +314,17 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                 <span className="ss-tag warn shrink-0">{t('analyze.tag.disabled')}</span>
               )}
               <span className="flex-1" />
+              {usage && (
+                <span className="w-[110px] text-[13px]">
+                  {s.usage?.count ? (
+                    <span className="font-semibold">
+                      {t(plural('analyze.used.count', s.usage.count), { count: s.usage.count })}
+                    </span>
+                  ) : (
+                    <span className="text-ink-3">{s.usage ? t('analyze.used.none') : ''}</span>
+                  )}
+                </span>
+              )}
               <span className="w-[110px] font-mono text-[13px]">
                 {s.description_tokens.toLocaleString()}
               </span>
@@ -293,15 +348,34 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         </div>
       )}
 
-      <p className="text-[13px] leading-relaxed text-ink-3">{t('analyze.footnote')}</p>
+      <p className="text-[13px] leading-relaxed text-ink-3">
+        {t('analyze.footnote')}
+        {usage && (
+          <>
+            <br />
+            {t('analyze.footnoteUsage', { days: usage.days })}
+          </>
+        )}
+      </p>
 
-      {detail && <SkillDialog skill={detail} onClose={() => setDetail(null)} />}
+      {detail && <SkillDialog skill={detail} usage={usage} onClose={() => setDetail(null)} />}
     </div>
   );
 }
 
-function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => void }) {
+function SkillDialog({
+  skill,
+  usage,
+  onClose,
+}: {
+  skill: AnalyzeSkill;
+  /** The target's usage summary; absent when the tool has no usage data. */
+  usage?: AnalyzeTargetUsage;
+  onClose: () => void;
+}) {
   const t = useT();
+  const { locale } = useI18n();
+  const used = usage ? skill.usage : undefined;
   return (
     <DialogShell
       open
@@ -336,6 +410,33 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
             <span className="font-mono font-semibold">{kTokens(skill.body_tokens)}</span>{' '}
             {t('analyze.detail.onDemandDesc')}
           </dd>
+          {usage && used && (
+            <>
+              <dt>{t('analyze.col.used', { days: usage.days })}</dt>
+              {used.count === 0 ? (
+                <dd className="text-ink-2">{t('analyze.used.none')}</dd>
+              ) : (
+                <dd className="flex flex-col gap-[3px]">
+                  <span>
+                    <span className="font-semibold">
+                      {t(plural('analyze.used.count', used.count), { count: used.count })}
+                    </span>
+                    {used.last_used &&
+                      ` · ${t('analyze.detail.lastUsed', { when: formatRelativeTime(used.last_used, locale) })}`}
+                  </span>
+                  {usage.who && (
+                    <span className="text-[13px] text-ink-2">
+                      {t('analyze.detail.usedBy', {
+                        agent: used.by_agent ?? 0,
+                        user: used.by_user ?? 0,
+                        name: skill.name,
+                      })}
+                    </span>
+                  )}
+                </dd>
+              )}
+            </>
+          )}
           {skill.targets?.length ? (
             <>
               <dt>{t('analyze.detail.restrictedTo')}</dt>
@@ -349,6 +450,16 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
           ) : null}
         </dl>
 
+        {usage && used?.count === 0 && !skill.local && (
+          <div className="ss-note">
+            <span className="flex-1">
+              {t('analyze.detail.unusedNote', {
+                tokens: skill.description_tokens.toLocaleString(),
+                days: usage.days,
+              })}
+            </span>
+          </div>
+        )}
         {skill.local && (
           <div className="ss-note inf">
             <span className="flex-1">{t('analyze.detail.local')}</span>
@@ -385,7 +496,10 @@ function SkillDialog({ skill, onClose }: { skill: AnalyzeSkill; onClose: () => v
           </div>
         ) : null}
 
-        <p className="text-[12.5px] text-ink-3">{t('analyze.detail.note')}</p>
+        <p className="text-[12.5px] text-ink-3">
+          {t('analyze.detail.note')}
+          {usage && ` ${t('analyze.detail.usageNote')}`}
+        </p>
       </div>
       <div className="df">
         <span className="flex-1" />

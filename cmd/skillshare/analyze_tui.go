@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"skillshare/internal/theme"
 
@@ -94,17 +95,20 @@ func (m analyzeTUIModel) Init() tea.Cmd {
 
 // groupAnalyzeTargets merges targets with identical skill sets into groups.
 // Targets with the same (SkillCount, AlwaysLoaded, OnDemandMax) share the same
-// skills (no include/exclude filters differentiating them) and are grouped together.
+// skills (no include/exclude filters differentiating them) and are grouped together,
+// unless their usage differs: each agent's logs count its own loads.
 func groupAnalyzeTargets(entries []analyzeTargetEntry) []analyzeTargetGroup {
 	type key struct {
 		skillCount int
 		alwaysChar int
 		onDemChar  int
+		usage      string
 	}
 	order := []key{}
 	groups := map[key]*analyzeTargetGroup{}
 	for _, e := range entries {
-		k := key{e.SkillCount, e.AlwaysLoaded.Chars, e.OnDemandMax.Chars}
+		k := key{skillCount: e.SkillCount, alwaysChar: e.AlwaysLoaded.Chars, onDemChar: e.OnDemandMax.Chars}
+		k.usage = usageKey(e)
 		if g, ok := groups[k]; ok {
 			g.names = append(g.names, e.Name)
 		} else {
@@ -598,6 +602,9 @@ func (m analyzeTUIModel) renderDetailBody(e analyzeSkillEntry, width int) string
 	fact("Always", always)
 	fact("On demand", formatTokensStr(e.BodyTokens))
 	fact("Total", formatTokensStr(e.DescriptionTokens+e.BodyTokens))
+	if e.Usage != nil && g.entry.Usage != nil {
+		fact("Used", usageFact(e.Usage, g.entry.Usage, time.Now()))
+	}
 	if e.relPath != "" {
 		fact("Path", e.relPath)
 	}

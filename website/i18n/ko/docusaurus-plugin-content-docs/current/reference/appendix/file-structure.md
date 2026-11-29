@@ -71,6 +71,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 버전 확인 캐시 (TTL 24시간)
+├── usage/                   # analyze의 skill 사용 횟수 (캐시)
 └── ui/                      # 웹 UI dist 캐시
     └── 0.13.0/              # 버전별 캐시된 에셋
         ├── index.html

@@ -148,6 +148,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 
 	var ctxCost *contextCostJSON
 	if analyzeErr == nil && len(analyzeEntries) > 0 {
+		attachCachedUsage(analyzeEntries, runtime.config.ContextBudget, runtime.targets, runtime.root)
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
 
 		if !jsonOutput && !quiet {

@@ -458,6 +458,10 @@ func cmdSync(args []string) error {
 	// Compute token cost once — used by both text summary and JSON output
 	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
 
+	if analyzeErr == nil {
+		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")
+	}
+
 	if !jsonOutput && !quiet && analyzeErr == nil && len(analyzeEntries) > 0 {
 		printTokenSummary(analyzeEntries)
 		if violations := checkBudget(analyzeEntries, cfg.ContextBudget); len(violations) > 0 {

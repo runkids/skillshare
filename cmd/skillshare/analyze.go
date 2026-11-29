@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/usage"
 )
 
 type analyzeOptions struct {
@@ -30,10 +31,12 @@ type analyzeSkillEntry struct {
 	LintIssues        []ssync.LintIssue `json:"lint_issues,omitempty"`
 	Local             bool              `json:"local,omitempty"`    // lives in the target folder, not the source
 	Disabled          bool              `json:"disabled,omitempty"` // .skillignore'd but still exposed by a symlink-mode target
+	Usage             *usage.SkillUsage `json:"usage,omitempty"`    // set when the target's agent has usage data
 
 	// TUI-only fields (unexported, excluded from JSON)
 	relPath     string
 	path        string // the skill's folder, in the source or a target
+	folder      string // the name of its folder in the target
 	isTracked   bool
 	targetNames []string
 	description string
@@ -59,6 +62,7 @@ type analyzeTargetEntry struct {
 	AlwaysLoaded analyzeCharTokens   `json:"always_loaded"`
 	OnDemandMax  analyzeCharTokens   `json:"on_demand_max"`
 	Skills       []analyzeSkillEntry `json:"skills"`
+	Usage        *usage.TargetUsage  `json:"usage,omitempty"` // nil when the agent keeps no usage data
 }
 
 type analyzeOutput struct {
@@ -78,6 +82,8 @@ type analyzeFilteredOutput struct {
 	TotalCount      int                  `json:"total_count"`
 	FilteredSummary analyzeFilterSummary `json:"filtered_summary"`
 	Skills          []analyzeSkillEntry  `json:"skills"`
+	// Usage sums up the matched skills, when the target's agent has usage data.
+	Usage *usage.TargetUsage `json:"usage,omitempty"`
 }
 
 type analyzeFilterSummary struct {
@@ -219,16 +225,17 @@ func runAnalyze(opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
+			attachUsage(entries, cfg.Targets, "", false)
 			return analyzeLoadResult{targets: entries}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
-	return runAnalyzeCore(cfg.EffectiveSkillsSource(), cfg.SkillsWalk(), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
+	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
 }
 
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
-func runAnalyzeCore(sourcePath string, walk sourcewalk.Options, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
@@ -282,15 +289,20 @@ func runAnalyzeCore(sourcePath string, walk sourcewalk.Options, targets map[stri
 		}
 		return err
 	}
+	attachUsage(entries, targets, projectRoot, false)
 
 	if opts.json {
 		if opts.filter != "" && len(entries) > 0 {
 			entry := entries[0]
+			total := len(entry.Skills)
 			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
+			entry.Skills = matched
+			summarizeUsage(&entry)
 			return writeJSON(&analyzeFilteredOutput{
+				Usage:           entry.Usage,
 				Filter:          opts.filter,
 				MatchedCount:    len(matched),
-				TotalCount:      len(entry.Skills),
+				TotalCount:      total,
 				FilteredSummary: summary,
 				Skills:          matched,
 			})
@@ -311,6 +323,7 @@ func runAnalyzeCore(sourcePath string, walk sourcewalk.Options, targets map[stri
 			entries[i].SkillCount = len(matched)
 			entries[i].AlwaysLoaded = analyzeCharTokens{Chars: summary.AlwaysLoaded.Chars, EstimatedTokens: summary.AlwaysLoaded.Tokens}
 			entries[i].OnDemandMax = analyzeCharTokens{Chars: summary.OnDemand.Chars, EstimatedTokens: summary.OnDemand.Tokens}
+			summarizeUsage(&entries[i])
 		}
 	}
 
@@ -379,6 +392,7 @@ func buildAnalyzeEntries(
 			continue
 		}
 
+		entryNames := ssync.TargetEntryNames(name, target, discovered)
 		skills := make([]analyzeSkillEntry, 0, len(filtered))
 		var totalDescChars, totalBodyChars, totalDescTokens, totalBodyTokens int
 		for _, s := range filtered {
@@ -397,6 +411,7 @@ func buildAnalyzeEntries(
 				Disabled:          s.Disabled,
 				relPath:           s.RelPath,
 				path:              s.SourcePath,
+				folder:            ssync.TargetEntryName(entryNames, s),
 				isTracked:         s.IsInRepo,
 				targetNames:       s.Targets,
 				description:       s.Description,
@@ -455,7 +470,8 @@ func allTargetsIdentical(entries []analyzeTargetEntry) bool {
 	for _, e := range entries[1:] {
 		if e.SkillCount != first.SkillCount ||
 			e.AlwaysLoaded.Chars != first.AlwaysLoaded.Chars ||
-			e.OnDemandMax.Chars != first.OnDemandMax.Chars {
+			e.OnDemandMax.Chars != first.OnDemandMax.Chars ||
+			usageKey(e) != usageKey(first) {
 			return false
 		}
 	}
@@ -474,9 +490,16 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 		title += ui.DimText(" · project")
 	}
 	fmt.Println(title)
-	width := ui.RowWidth("Always loaded", "On-demand max")
+	unused, unusedLabel := unusedLine(e.Usage), ""
+	if unused != "" {
+		unusedLabel = fmt.Sprintf("Not used in %d days", e.Usage.Days)
+	}
+	width := ui.RowWidth("Always loaded", "On-demand max", unusedLabel)
 	ui.Row(ui.MarkNone, "Always loaded", formatTokensStr(e.AlwaysLoaded.EstimatedTokens)+" tokens", width)
 	ui.Row(ui.MarkNone, "On-demand max", formatTokensStr(e.OnDemandMax.EstimatedTokens)+" tokens", width)
+	if unused != "" {
+		ui.Row(ui.MarkNone, unusedLabel, unused, width)
+	}
 	if !showTopN || len(e.Skills) == 0 {
 		return
 	}
@@ -489,7 +512,7 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 	fmt.Println("  " + ui.DimText("Largest descriptions"))
 	nameWidth := ui.RowWidth(labels...)
 	for i, s := range e.Skills[:limit] {
-		ui.Row(ui.MarkNone, labels[i], formatTokensStr(s.DescriptionTokens)+" tokens", nameWidth)
+		ui.Row(ui.MarkNone, labels[i], formatTokensStr(s.DescriptionTokens)+" tokens"+usageSuffix(s.Usage), nameWidth)
 	}
 	if remaining := len(e.Skills) - limit; remaining > 0 {
 		ui.Note("  … " + plural(remaining, "more skill"))

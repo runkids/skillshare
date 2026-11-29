@@ -44,6 +44,8 @@ export interface ContextCostWarning {
   actual: number;
   budget: number;
   top_offenders: ContextCostOffender[];
+  /** Skills of the target not loaded lately; set when the last analyze counted them. */
+  unused?: { days: number; unused_skills: number; unused_tokens: number };
 }
 
 export interface ContextCost {

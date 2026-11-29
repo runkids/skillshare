@@ -90,6 +90,13 @@ Use `--no-tui` for plain terminal output. A whole-source run also lists MCP tool
 tokens per MCP target (and `--json` adds `mcp`) once `skillshare mcp check --live` has counted
 servers. The lint warns when a SKILL.md body passes 500 lines (`body-too-long`).
 
+For Claude Code, Codex and Pi targets, `analyze` also reads the tool's own session logs
+(read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
+Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
+`usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,
+which is not the same as unused. `sync`'s budget warning repeats the unused total from the
+last `analyze` run, as text and as `unused` on the warning in `sync --json`.
+
 ## updates
 
 Automatic release-version checks and notifications are enabled by default.

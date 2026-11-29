@@ -724,8 +724,11 @@ When a threshold is exceeded, one warning per budget lists the targets over it, 
    claude                              ~50,123 tokens
    cursor, windsurf                    ~12,400 tokens
    Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
 ```
+
+The `Not used in 30 days` line appears for Claude Code, Codex and Pi targets once [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) has counted how often each skill was loaded. `sync` reuses that count and reads no session log itself, so the line is as fresh as the last `analyze` run or Context page visit, and is left out when that was more than 7 days ago.
 
 ### MCP Tool Definitions
 
@@ -745,7 +748,7 @@ Use `--quiet` or `-q` to suppress token summary and budget warnings:
 skillshare sync --quiet
 ```
 
-JSON output (`--json`) always includes `context_cost` regardless of `--quiet`.
+JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage.
 
 ---
 

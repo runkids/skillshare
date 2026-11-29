@@ -40,6 +40,14 @@ skillshare analyze           # 在 TUI 中按 Tab 切换 target
 skillshare analyze           # TUI 中会出现 lint 图标（✗/⚠）
 ```
 
+### 找出从未使用的 Skills
+
+查看最近 30 天内加载过哪些 skills，以及哪些只是占用上下文：
+
+```bash
+skillshare analyze claude --no-tui    # 有多少 skills 没人加载过
+```
+
 ### CI/脚本化
 
 获取机器可读的上下文指标和 lint 结果：
@@ -79,6 +87,42 @@ token 估算使用 `chars / 4` 作为近似值。
 | `no-trigger-phrase` | warning | 描述缺少触发短语（例如 "Use when…"） |
 
 在 TUI 中，存在 lint 问题的 skills 会在名称旁显示 ✗（error）或 ⚠（warning）图标。详情面板包含一个 **Quality** 区块，列出所有 findings。
+
+### Skill 使用情况 {#skill-usage}
+
+对于 Claude Code、Codex 和 Pi target，`analyze` 还会显示每个 skill 在最近 30 天内被加载的次数。如果某个 skill 的描述每次对话都会加载、却从未被使用，那么当 target 超出上下文预算时，它就是最先该停用的候选。
+
+这些次数来自这些工具本来就保存在这台电脑上的会话日志：
+
+| 工具 | 读取的日志 | 什么算作一次使用 |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
+| Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/` | Pi 读取该 skill 的 `SKILL.md` |
+
+`analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
+
+阅读这些数字时需要了解：
+
+- 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此两个 Codex target 链接到同一个 source 时，一次加载会同时算在两者上。
+- 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
+- 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。其他工具（例如 Cursor）不保留 `analyze` 能读取的日志，显示与以前相同。
+- `analyze` 无法读取的日志会被视为没有数据，绝不会让命令失败。
+
+在文本输出中，有未使用 skills 的 target 会多出一行，`--verbose` 还会在列出的每个 skill 后加上次数：
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+在 TUI 中，所选 skill 的详情会多出一行 **Used**。在 dashboard 中，Context 页面会多出 "最近 30 天" 列、未使用 skills 的数量，以及 "没用到" 过滤器。
 
 ## 交互式 TUI
 
@@ -197,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -206,13 +256,21 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 没有 lint 问题的 skills 会省略 `lint_issues` 字段。
+
+只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
 
 对整个 source 运行时还会加上一个 `mcp` 对象；没有任何 MCP target 接收 server 时省略：
 
@@ -266,6 +324,8 @@ skillshare analyze -p --json           # JSON 输出
   "skills": [...]
 }
 ```
+
+对有[使用数据](#skill-usage)的 target，输出还会有 `usage`，只统计匹配筛选的 skill。
 
 当搜索或过滤生效时，Web UI 也会显示一个动态的 token 汇总栏。
 

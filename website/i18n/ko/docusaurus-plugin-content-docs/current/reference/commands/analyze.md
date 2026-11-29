@@ -40,6 +40,14 @@ skillshare analyze           # Tab to switch targets in TUI
 skillshare analyze           # Lint icons (✗/⚠) appear in TUI
 ```
 
+### 사용하지 않는 Skill 찾기
+
+지난 30일 동안 어떤 skill이 로드되었고, 어떤 skill이 context만 차지하는지 확인합니다:
+
+```bash
+skillshare analyze claude --no-tui    # 아무도 로드하지 않은 skill의 수
+```
+
 ### CI/스크립팅
 
 기계 판독 가능한 context 지표와 lint 결과를 가져옵니다:
@@ -79,6 +87,42 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `no-trigger-phrase` | warning | description에 trigger phrase가 없음 (예: "Use when…") |
 
 TUI에서는 lint 문제가 있는 skill의 이름 옆에 ✗ (error) 또는 ⚠ (warning) 아이콘이 표시됩니다. detail 패널에는 모든 결과를 나열하는 **Quality** 섹션이 있습니다.
+
+### Skill 사용량 {#skill-usage}
+
+Claude Code, Codex, Pi target의 경우 `analyze`는 지난 30일 동안 각 skill이 얼마나 자주 로드되었는지도 표시합니다. description이 모든 대화에 로드되지만 한 번도 사용되지 않는 skill은 target이 context 예산을 초과했을 때 가장 먼저 비활성화할 후보입니다.
+
+횟수는 이 도구들이 이 컴퓨터에 이미 보관하고 있는 세션 로그에서 가져옵니다:
+
+| Tool | 읽는 로그 | 사용으로 집계되는 경우 |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude가 skill을 로드하거나 사용자가 `/skill-name`을 입력함. 두 경우는 따로 집계됩니다 |
+| Codex | `~/.codex/sessions/` | Codex가 skill의 `SKILL.md`를 읽음 |
+| Pi | `~/.pi/agent/sessions/` | Pi가 skill의 `SKILL.md`를 읽음 |
+
+`analyze`는 이 로그를 읽기만 합니다. hook을 설치하지 않고, 도구의 파일을 변경하지 않으며, 어디로도 아무것도 보내지 않습니다. 로그 파일 이름과 그 안에서 찾아낸 skill 폴더 및 시각을 skillshare의 cache 폴더(`usage/`)에 보관하므로, 다음 실행에서는 변경된 로그만 읽습니다. 이 폴더는 삭제해도 안전합니다. 두 번째 계정용 target은 자체 config 디렉터리에 있는 로그를 읽습니다.
+
+수치를 읽을 때 알아 둘 점:
+
+- 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 두 Codex target이 같은 source에 연결되어 있으면 한 번의 로드가 양쪽 모두에 집계됩니다.
+- 로그는 도구가 보관하는 기간까지만 거슬러 올라갑니다. Claude Code는 기본적으로 30일이 지난 transcript를 삭제합니다.
+- 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. Cursor 같은 다른 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 이전과 동일하게 표시됩니다.
+- `analyze`가 읽을 수 없는 로그는 데이터 없음으로 처리됩니다. 이 때문에 명령이 실패하는 일은 없습니다.
+
+텍스트 출력에서는 사용하지 않는 skill이 있는 target에 한 줄이 더 추가되며, `--verbose`는 나열하는 각 skill에 횟수를 덧붙입니다:
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+TUI에서는 선택한 skill의 세부 정보에 **Used** 줄이 추가됩니다. dashboard에서는 Context 페이지에 "최근 30일" 열, 사용하지 않는 skill의 수, "사용 안 함" 필터가 추가됩니다.
 
 ## Interactive TUI
 
@@ -197,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -206,13 +256,21 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 lint 문제가 없는 skill은 `lint_issues` 필드를 생략합니다.
+
+`usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
 
 전체 source 실행은 `mcp` 객체도 추가하며, MCP target이 서버를 받지 않으면 생략됩니다:
 
@@ -266,6 +324,8 @@ JSON 모드에서는 출력에 집계된 토큰 수를 포함하는 `filtered_su
   "skills": [...]
 }
 ```
+
+[사용 데이터](#skill-usage)가 있는 target의 경우 출력에 `usage`도 포함되며, 일치한 skill만 집계합니다.
 
 Web UI도 검색이나 필터가 활성화되면 동적 토큰 요약 바를 표시합니다.
 

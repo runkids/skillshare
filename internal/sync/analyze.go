@@ -39,6 +39,34 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	return append(skills, localTargetSkills(sc.Path, sourcePath)...), nil
 }
 
+// TargetEntryNames maps each skill's source folder to the name of its folder in
+// the target, for a target whose naming is not flat. A skill missing from the map
+// keeps its FlatName.
+func TargetEntryNames(name string, target config.TargetConfig, discovered []DiscoveredSkill) map[string]string {
+	sc := target.SkillsConfig()
+	if config.EffectiveTargetNaming(sc.TargetNaming) == "flat" {
+		return nil
+	}
+	resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]string, len(resolved.Skills))
+	for _, s := range resolved.Skills {
+		names[s.Skill.SourcePath] = s.TargetName
+	}
+	return names
+}
+
+// TargetEntryName is the name of a skill's folder in a target, given the target's
+// TargetEntryNames.
+func TargetEntryName(names map[string]string, s DiscoveredSkill) string {
+	if name, ok := names[s.SourcePath]; ok {
+		return name
+	}
+	return s.FlatName
+}
+
 // SkillLabel is the name to show for a skill a target loads. Claude Code syncs
 // claude.ai skills into synced/<id>/<name>, and the id differs per account, so
 // on a Claude target, a second account included, those read "<name> (claude.ai)".
