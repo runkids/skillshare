@@ -51,7 +51,7 @@ skillshare hooks restore BACKUP_ID
 | `--global, -g` | 使用 global 配置 |
 | `--project, -p` | 使用 project 配置 |
 
-`hooks list --json` 显示备份 ID 和完整目标路径。配置变化后，旧预览失效；保存或同步前需要重新预览。
+`hooks list --json` 显示备份 ID 和完整目标路径。配置变化后，旧预览失效；保存或同步前需要重新预览。无效的 entry 不会让列表失败：`source.problems` 会列出它和错误信息（Antigravity 的 hooks group 还会附上含改写后事件的 `fix`），在所有问题修正或移除之前不会提供 `plan`。
 
 ## 停止管理某个 hook {#stop-managing-a-hook}
 
@@ -99,7 +99,7 @@ Skillshare 以缩进的 block 格式写入 `hooks` 区段；每次保存也会�
 
 Agent ID 为 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`pi`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的别名，`antigravity-cli` 和 `agy` 是 `antigravity` 的别名。event、matcher、handler type、command、timeout 单位和 payload 均保留原生格式，不自动跨 Agent 转换。event 名称会对照各 command Agent 文档列出的事件检查：未知名称（例如拼错的 `Stopp`）在预览和 plan 的 `warnings` 中显示警告，但不阻止同步，因为 Agent 会陆续新增事件。Pi、OMP、Amp、OpenCode 的代码不检查。Pi、OMP、Amp、OpenCode 的代码及 imports 须匹配已安装版本，发布为独立的 `skillshare-NAME.ts` 文件（OpenCode v1）或 OpenCode v2 目录包，不生成共享执行引擎。
 
-较长的代码和脚本可以用 `codeFile` 或 `files` 的 `{from: path}` 从独立文件读取。路径以持有该 entry 的 config 所在文件夹为准（项目是 `.skillshare/`，global 的 `hooks.projects` 则是 global config 文件夹）；`hooks add|edit --file` 也以选定的 config 为准，而不是 entry 文件所在位置。路径必须位于该文件夹内，不能经过 symlink；文件缺失会使 config 读取失败。每次读取 config 都会重新读取文件，预览后内容有变化就会拒绝应用。
+较长的代码和脚本可以用 `codeFile` 或 `files` 的 `{from: path}` 从独立文件读取。路径以持有该 entry 的 config 所在文件夹为准（项目是 `.skillshare/`，global 的 `hooks.projects` 则是 global config 文件夹）；`hooks add|edit --file` 也以选定的 config 为准，而不是 entry 文件所在位置。路径必须位于该文件夹内，不能经过 symlink；文件缺失会使该 entry 无效：`hooks list` 和 dashboard 仍会列出它，但在修正或移除之前，hooks 写入和 `sync --all` 都会停止，与其他无效 entry 相同。每次读取 config 都会重新读取文件，预览后内容有变化就会拒绝应用。
 
 保存 entry 会保留引用；在 dashboard 编辑代码或脚本则改为 inline 保存。JSON（`hooks list --json`、Web API）同时包含 `code`／`files` 的内容及 `codeFile`／`filesFrom` 引用；一起传回时，内容必须与文件当前内容一致。Entry JSON 的 `files` 值也接受 `{"from": path}`。
 
@@ -146,7 +146,7 @@ command binding 的脚本位于 Agent 配置目录的 `hooks/skillshare/NAME/`�
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-global scope 使用原生配置目录的环境变量 override，但指向账号 `config_dir` 时除外；项目同步将原生 hook 文件写入项目目录。确认 `--trust` 后，信任会另行写入各个已验证的 Codex 账号目录。Codex inline TOML 等其他来源仍独立存在。Antigravity 及其 CLI（`agy`）读取同一份 `hooks.json`；每个 hook 是一个以其名称命名的 block，导入时保留原名。只有 `PreToolUse` 和 `PostToolUse` 使用 matcher group（`matcher` 加上 `hooks` 列表），其他事件直接列出 handler。其他事件下若有 `hooks` group，Antigravity 会忽略整个文件，因此这样的 entry 会被视为错误：在 config 中修正之前，hooks 命令和 `sync --all` 都会停止，目标文件保持不变。错误信息会附上改为直接列出 handler 的写法。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持独立。Droid 发布独立 hooks 文件会影响原生加载来源，请先检查已有 inline hooks。Copilot 只在受信任的文件夹中加载 `.github/hooks` 的项目 hooks。
+global scope 使用原生配置目录的环境变量 override，但指向账号 `config_dir` 时除外；项目同步将原生 hook 文件写入项目目录。确认 `--trust` 后，信任会另行写入各个已验证的 Codex 账号目录。Codex inline TOML 等其他来源仍独立存在。Antigravity 及其 CLI（`agy`）读取同一份 `hooks.json`；每个 hook 是一个以其名称命名的 block，导入时保留原名。只有 `PreToolUse` 和 `PostToolUse` 使用 matcher group（`matcher` 加上 `hooks` 列表），其他事件直接列出 handler。其他事件下若有 `hooks` group，Antigravity 会忽略整个文件，因此这样的 entry 会被视为错误。`hooks list` 和 dashboard 仍会列出它并标注需要修正，附上改为直接列出 handler 的写法；dashboard 会在你确认后应用这个修正。在修正或移除这个 entry 之前，所有 hooks 写入和 `sync --all` 都会停止，目标文件保持不变。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持独立。Droid 发布独立 hooks 文件会影响原生加载来源，请先检查已有 inline hooks。Copilot 只在受信任的文件夹中加载 `.github/hooks` 的项目 hooks。
 
 
 Droid 存在有效 inline hooks 时，同步会拒绝创建独立文件。先导入并检查，移除原 inline hooks 后再同步。

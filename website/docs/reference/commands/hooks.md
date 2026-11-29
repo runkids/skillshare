@@ -94,7 +94,10 @@ not one transaction.
 | `--project`, `-p` | Project-local Skillshare configuration |
 
 Use `hooks list --json` to see backup IDs and exact destination paths. A changed
-configuration invalidates the preview; refresh it before saving or syncing.
+configuration invalidates the preview; refresh it before saving or syncing. An
+invalid entry does not fail the list: `source.problems` names it with its error
+(and, for an Antigravity hooks group, a `fix` with the rewritten events), and
+`plan` is left out until every problem is fixed or removed.
 
 ## Stop managing a hook {#stop-managing-a-hook}
 
@@ -181,8 +184,9 @@ read, so edit the file and run `hooks sync`; a change made after a preview fails
 apply as stale. A path resolves against the folder of the config that holds the
 entry (`.skillshare/` in a project, the global config's folder for `hooks.projects`;
 with `hooks add|edit --file`, the selected config's folder, not the entry file's),
-must stay inside it, and must not pass through a symlink. A missing file stops the
-config from loading, like any other invalid entry. Saving an entry keeps the
+must stay inside it, and must not pass through a symlink. A missing file makes the
+entry invalid: `hooks list` and the dashboard still show it, and hooks writes and
+`sync --all` stop until it is fixed or removed, as for any other invalid entry. Saving an entry keeps the
 references. Editing the code or a script in the dashboard saves it inline. JSON
 (`hooks list --json`, the Web API) carries the contents in `code` and `files`, with
 the references in `codeFile` and `filesFrom`; an entry sent back with both must send
@@ -251,9 +255,11 @@ Antigravity and its CLI (`agy`) read the same `hooks.json`; each hook is one
 block named after it, so importing a block keeps its name. Only `PreToolUse`
 and `PostToolUse` take matcher groups (`matcher` with a `hooks` list); the other
 events list handlers directly. Antigravity ignores the whole file when another
-event holds a `hooks` group, so such an entry is an error: hooks commands and
-`sync --all` stop, leaving target files unchanged, until the entry is fixed in the
-config. The error shows the event rewritten with its handlers listed directly. Hooks in the CLI's
+event holds a `hooks` group, so such an entry is an error. `hooks list` and the
+dashboard still show it, marked as needing a fix, with the event rewritten with
+its handlers listed directly; the dashboard applies that fix after you confirm.
+Until the entry is fixed or removed, every hooks write and `sync --all` stop,
+leaving target files unchanged. Hooks in the CLI's
 `~/.gemini/antigravity-cli/settings.json` stay separate.
 Copilot loads project hooks from `.github/hooks` only in a trusted folder.
 Sync refuses to create a Droid standalone file while active inline hooks exist.

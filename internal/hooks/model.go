@@ -459,6 +459,10 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 			return fmt.Errorf("hook %s: %s requires at least one event", name, target)
 		}
 		if err := validateEvents(agent, b.Events); err != nil {
+			var fe *fixError
+			if errors.As(err, &fe) {
+				fe.fix.Binding = target
+			}
 			return fmt.Errorf("hook %s: %s: %w", name, target, err)
 		}
 		for file := range b.Files {
@@ -473,6 +477,7 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 // validateEvents checks the structure every Agent documents, leaving event names,
 // matchers, timeouts and payloads exactly as the Agent defines them.
 func validateEvents(target string, events map[string]any) error {
+	var fix *Fix // every grouped event at once, so applying the fix leaves none behind
 	for _, event := range sortedKeys(events) {
 		if !eventName.MatchString(event) {
 			return fmt.Errorf("invalid event name %q", event)
@@ -486,7 +491,11 @@ func validateEvents(target string, events map[string]any) error {
 		}
 		if target == "antigravity" {
 			if fixed, ok := flatAntigravity(event, items); ok {
-				return fmt.Errorf("event %s takes handlers directly, not a hooks group; replace it with:\n%q: %s", event, event, fixed)
+				if fix == nil {
+					fix = &Fix{Events: map[string][]any{}}
+				}
+				fix.Events[event] = fixed
+				continue
 			}
 		}
 		for i, item := range items {
@@ -498,6 +507,9 @@ func validateEvents(target string, events map[string]any) error {
 				return fmt.Errorf("event %s[%d]: %w", event, i, err)
 			}
 		}
+	}
+	if fix != nil {
+		return &fixError{fix}
 	}
 	return nil
 }
@@ -593,12 +605,33 @@ func validateAntigravity(event string, obj map[string]any) error {
 // antigravityGroups reports whether an Antigravity event takes matcher groups.
 func antigravityGroups(event string) bool { return event == "PreToolUse" || event == "PostToolUse" }
 
+// fixError is a hooks group under an Antigravity handler event, with the event's
+// list opened up; validate fills in the binding so List can offer the fix.
+type fixError struct{ fix *Fix }
+
+func (e *fixError) Error() string {
+	events := sortedKeys(e.fix.Events)
+	blocks := make([]string, len(events))
+	for i, event := range events {
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(e.fix.Events[event]) // flatAntigravity checked that it encodes
+		blocks[i] = fmt.Sprintf("%q: %s", event, strings.TrimSpace(buf.String()))
+	}
+	if len(events) == 1 {
+		return fmt.Sprintf("event %s takes handlers directly, not a hooks group; replace it with:\n%s", events[0], blocks[0])
+	}
+	return fmt.Sprintf("events %s take handlers directly, not a hooks group; replace them with:\n%s", strings.Join(events, ", "), strings.Join(blocks, ",\n"))
+}
+
 // flatAntigravity is a handler event's list with each hooks group opened up, so the
 // error shows the fix ready to paste; ok is false when no group can be opened or the
 // opened list would itself fail validation.
-func flatAntigravity(event string, items []any) (string, bool) {
+func flatAntigravity(event string, items []any) ([]any, bool) {
 	if antigravityGroups(event) {
-		return "", false
+		return nil, false
 	}
 	flat, grouped := []any{}, false
 	for _, item := range items {
@@ -610,22 +643,18 @@ func flatAntigravity(event string, items []any) (string, bool) {
 		}
 	}
 	if !grouped || len(flat) == 0 {
-		return "", false
+		return nil, false
 	}
 	for _, item := range flat {
 		obj, ok := item.(map[string]any)
 		if !ok || validateAntigravity(event, obj) != nil {
-			return "", false
+			return nil, false
 		}
 	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if enc.Encode(flat) != nil {
-		return "", false
+	if _, err := json.Marshal(flat); err != nil {
+		return nil, false
 	}
-	return strings.TrimSpace(buf.String()), true
+	return flat, true
 }
 
 // validateCopilot checks the required fields and exclusive forms of Copilot's flat

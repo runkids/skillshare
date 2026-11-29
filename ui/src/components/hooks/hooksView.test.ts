@@ -28,6 +28,9 @@ import {
   hookLabel,
   hookNote,
   groupChanges,
+  scopeProblems,
+  applyFix,
+  fixText,
 } from './hooksView';
 
 const claudeEvents = {
@@ -552,5 +555,60 @@ describe('OpenCode directory package editor', () => {
     expect(checkBinding('opencode', { ...draft, code: '{"index.js":false}' }).nativeError).toBe(
       true,
     );
+  });
+});
+
+describe('hook problems', () => {
+  const memory = {
+    name: 'shared-memory',
+    message: 'hook shared-memory: antigravity: event SessionStart takes handlers directly',
+    fix: { binding: 'antigravity', events: { SessionStart: [{ command: 'echo memory' }] } },
+  };
+  const data = {
+    source: {
+      entries: {},
+      problems: [memory, { name: 'bye', project: '/p', message: 'x' }],
+    },
+    plan: null,
+  };
+
+  it('keeps each scope to its own problems', () => {
+    expect(Object.keys(scopeProblems(data))).toEqual(['shared-memory']);
+    expect(Object.keys(scopeProblems(data, '/p'))).toEqual(['bye']);
+  });
+
+  it('puts the fixed event in place and keeps the rest of the hook', () => {
+    const entry = {
+      description: 'memory',
+      bindings: {
+        antigravity: {
+          events: {
+            SessionStart: [{ hooks: [{ command: 'echo memory' }] }],
+            Stop: [{ command: 'x' }],
+          },
+        },
+        claude: { events: { Stop: [] } },
+      },
+    };
+    expect(applyFix(entry, memory.fix)).toEqual({
+      description: 'memory',
+      bindings: {
+        antigravity: {
+          events: { SessionStart: [{ command: 'echo memory' }], Stop: [{ command: 'x' }] },
+        },
+        claude: { events: { Stop: [] } },
+      },
+    });
+  });
+
+  it('shows the fix the way the Agent file spells it', () => {
+    expect(fixText(memory.fix)).toBe(
+      '"SessionStart": [\n  {\n    "command": "echo memory"\n  }\n]',
+    );
+  });
+
+  it('lists every fixed event of the binding', () => {
+    const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
+    expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
   });
 });

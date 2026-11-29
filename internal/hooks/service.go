@@ -150,6 +150,24 @@ type SourceInfo struct {
 	Entries    map[string]Entry `json:"entries"`
 	// Projects are roots a global config publishes into, keyed by absolute path.
 	Projects map[string]Project `json:"projects,omitempty"`
+	// Problems are entries listed above that sync refuses; every write waits for them.
+	Problems []Problem `json:"problems,omitempty"`
+}
+
+// Problem is a hook the config holds but sync refuses. It stays listed so the rest
+// remain visible; writes stop until it is fixed or removed.
+type Problem struct {
+	Name string `json:"name"`
+	// Project is the hooks.projects root the entry belongs to; empty for this scope's own entries.
+	Project string `json:"project,omitempty"`
+	Message string `json:"message"`
+	Fix     *Fix   `json:"fix,omitempty"`
+}
+
+// Fix is one binding's events rewritten into the form its Agent reads.
+type Fix struct {
+	Binding string           `json:"binding"`
+	Events  map[string][]any `json:"events"`
 }
 
 // Backup is metadata for one native write.

@@ -142,3 +142,153 @@ func TestAntigravity_GroupFixIsOfferedOnlyWhenValid(t *testing.T) {
 		}
 	}
 }
+
+// agyBroken holds a valid matcher hook next to one a pre-fix release saved with a
+// hooks group under a handler event.
+const agyBroken = `targets: {}
+hooks:
+  entries:
+    guard:
+      bindings:
+        antigravity:
+          events:
+            PreToolUse:
+              - matcher: write_to_file
+                hooks:
+                  - command: ./guard.sh
+    shared-memory:
+      bindings:
+        antigravity:
+          events:
+            SessionStart:
+              - hooks:
+                  - type: command
+                    command: echo memory
+`
+
+func TestAntigravity_BrokenEntryIsListedWithItsFix(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, agyBroken)
+	inv, err := e.service.List()
+	must(t, err)
+	want := []Problem{{
+		Name:    "shared-memory",
+		Message: "hook shared-memory: antigravity: event SessionStart takes handlers directly, not a hooks group; replace it with:\n\"SessionStart\": [\n  {\n    \"command\": \"echo memory\",\n    \"type\": \"command\"\n  }\n]",
+		Fix:     &Fix{Binding: "antigravity", Events: map[string][]any{"SessionStart": {map[string]any{"type": "command", "command": "echo memory"}}}},
+	}}
+	if len(inv.Source.Entries) != 2 || !reflect.DeepEqual(inv.Source.Problems, want) || inv.Plan != nil || inv.PreviewError == "" {
+		t.Fatalf("want both hooks listed, the broken one with its fix, and no plan:\nentries %v\nproblems %+v\nplan %v previewError %q", inv.Source.Entries, inv.Source.Problems, inv.Plan, inv.PreviewError)
+	}
+}
+
+func TestAntigravity_FixCoversEveryGroupedEvent(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "hooks:\n  entries:\n    memory:\n      bindings:\n        antigravity:\n          events:\n            SessionStart:\n              - hooks:\n                  - command: echo hi\n            Stop:\n              - hooks:\n                  - command: echo bye\n")
+	inv, err := e.service.List()
+	must(t, err)
+	if len(inv.Source.Problems) != 1 || inv.Source.Problems[0].Fix == nil || len(inv.Source.Problems[0].Fix.Events) != 2 {
+		t.Fatalf("want one fix that opens both SessionStart and Stop, got %+v", inv.Source.Problems)
+	}
+}
+
+func TestAntigravity_BrokenProjectEntryNamesItsRoot(t *testing.T) {
+	e := newEnv(t)
+	root := filepath.Join(e.home, "proj")
+	write(t, e.config, "hooks:\n  projects:\n    "+root+":\n      entries:\n        shared-memory:\n          bindings:\n            antigravity:\n              events:\n                Stop:\n                  - hooks:\n                      - command: echo bye\n")
+	inv, err := e.service.List()
+	must(t, err)
+	if len(inv.Source.Problems) != 1 || inv.Source.Problems[0].Project != root || inv.Source.Problems[0].Name != "shared-memory" {
+		t.Fatalf("want the project hook's problem under %s, got %+v", root, inv.Source.Problems)
+	}
+}
+
+func TestAntigravity_BrokenEntryBlocksSavingOthers(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, agyBroken)
+	_, err := e.service.Mutate(Mutation{Name: "other", Entry: entry(t, `{"bindings":{"antigravity":{"events":{"Stop":[{"command":"echo bye"}]}}}}`)}, "", false)
+	if err == nil || err.Error() != "hook shared-memory needs a fix first; hooks writes wait until it is fixed or removed" || read(t, e.config) != agyBroken {
+		t.Fatalf("want the save refused naming the broken hook and the config unchanged, got %v", err)
+	}
+}
+
+// agyTwoBroken adds a second hook saved with a hooks group, so each must be fixable on its own.
+const agyTwoBroken = agyBroken + `    notify:
+      bindings:
+        antigravity:
+          events:
+            Stop:
+              - hooks:
+                  - command: echo bye
+`
+
+var fixSharedMemory = `{"bindings":{"antigravity":{"events":{"SessionStart":[{"type":"command","command":"echo memory"}]}}}}`
+
+func TestAntigravity_EachBrokenHookCanBeFixedOnItsOwn(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, agyTwoBroken)
+	m := Mutation{Name: "shared-memory", Entry: entry(t, fixSharedMemory)}
+	p, err := e.service.PreviewMutation(m)
+	must(t, err)
+	_, err = e.service.Mutate(m, p.Revision, false)
+	must(t, err)
+	inv, err := e.service.List()
+	must(t, err)
+	if len(inv.Source.Problems) != 1 || inv.Source.Problems[0].Name != "notify" {
+		t.Fatalf("want only notify left to fix, got %+v", inv.Source.Problems)
+	}
+}
+
+func TestAntigravity_FixSavesBesideAHookBoundToARemovedTarget(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, agyBroken+`    review:
+      bindings:
+        claude@work:
+          events:
+            Stop:
+              - hooks:
+                  - command: echo review
+`)
+	m := Mutation{Name: "shared-memory", Entry: entry(t, fixSharedMemory)}
+	p, err := e.service.PreviewMutation(m)
+	must(t, err)
+	_, err = e.service.Mutate(m, p.Revision, false)
+	must(t, err)
+}
+
+func TestAntigravity_SyncWaitsForEveryBrokenHook(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, agyTwoBroken)
+	_, err := e.service.Mutate(Mutation{Name: "shared-memory", Entry: entry(t, fixSharedMemory)}, "", true)
+	if err == nil || !strings.HasPrefix(err.Error(), "hook notify: antigravity: event Stop") || read(t, e.config) != agyTwoBroken {
+		t.Fatalf("want the sync refused with notify's error and the config unchanged, got %v", err)
+	}
+}
+
+func TestAntigravity_BrokenProjectEntryIsFixedInItsRoot(t *testing.T) {
+	e := newEnv(t)
+	root := filepath.Join(e.home, "proj")
+	write(t, e.config, "hooks:\n  projects:\n    "+root+":\n      entries:\n        notify:\n          bindings:\n            antigravity:\n              events:\n                Stop:\n                  - hooks:\n                      - command: echo bye\n")
+	_, err := e.service.Mutate(Mutation{Project: root, Name: "notify", Entry: entry(t, `{"bindings":{"antigravity":{"events":{"Stop":[{"command":"echo bye"}]}}}}`)}, "", false)
+	must(t, err)
+	inv, err := e.service.List()
+	must(t, err)
+	if len(inv.Source.Problems) != 0 || inv.Plan == nil {
+		t.Fatalf("want the project hook fixed and a plan back, got %+v", inv.Source.Problems)
+	}
+}
+
+func TestAntigravity_FixingOrRemovingTheBrokenEntryUnblocks(t *testing.T) {
+	for name, m := range map[string]Mutation{
+		"fix":    {Name: "shared-memory", Entry: entry(t, `{"bindings":{"antigravity":{"events":{"SessionStart":[{"type":"command","command":"echo memory"}]}}}}`)},
+		"remove": {Name: "shared-memory", Remove: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			write(t, e.config, agyBroken)
+			_, err := e.service.Mutate(m, "", false)
+			must(t, err)
+			_, err = e.service.Preview()
+			must(t, err)
+		})
+	}
+}

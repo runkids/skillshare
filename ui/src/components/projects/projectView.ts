@@ -106,9 +106,12 @@ export function projectHealth(
   const roots = Object.keys(mcp?.source.projects ?? {});
   const changes = (mcp?.plan?.changes ?? []).filter((c) => projectOf(roots, c) === project.path);
   const hookChanges = hooks ? scopeChanges(hooks, project.path) : [];
+  // A broken hook holds the project's hooks sync, so it needs attention like a conflict.
+  const brokenHooks = (hooks?.source.problems ?? []).filter((p) => p.project === project.path);
   const conflicts =
     changes.filter((c) => c.action === 'conflict').length +
     hookChanges.filter((c) => c.action === 'conflict').length +
+    brokenHooks.length +
     mine.filter((h) => h.state === 'problem').length;
   if (conflicts > 0) return { state: 'conflict', count: conflicts };
   const pending =

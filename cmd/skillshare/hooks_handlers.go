@@ -58,13 +58,22 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 		labels = append(labels, u.Target)
 	}
 	width := ui.RowWidth(labels...)
+	// Rows are this scope's entries; hooks.projects problems appear only under Needs a fix.
+	broken := map[string]bool{}
+	for _, p := range inv.Source.Problems {
+		if p.Project == "" {
+			broken[p.Name] = true
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(inv.Source.Entries)) {
 		entry := inv.Source.Entries[name]
 		agents := strings.Join(slices.Sorted(maps.Keys(entry.Bindings)), ", ")
 		if agents == "" {
 			agents = "no Agents"
 		}
-		if entry.Enabled != nil && !*entry.Enabled {
+		if broken[name] {
+			ui.Row(ui.MarkFail, name, "needs a fix · "+agents, width)
+		} else if entry.Enabled != nil && !*entry.Enabled {
 			ui.Row(ui.MarkNone, name, ui.DimText("disabled · "+agents), width)
 		} else {
 			ui.Row(ui.MarkOK, name, agents, width)
@@ -82,7 +91,20 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 		ui.Done(ui.MarkNone, "No hooks configured", 0)
 		ui.Next("skillshare hooks add <name> --file <entry.yaml>", "add one")
 	}
-	if inv.PreviewError != "" {
+	if len(inv.Source.Problems) > 0 {
+		// Every write waits for these, so the pending plan is not shown.
+		ui.Section("Needs a fix")
+		for _, p := range inv.Source.Problems {
+			if p.Project != "" {
+				fmt.Println(ui.DimText(utils.FoldHomePath(p.Project)))
+			}
+			ui.Error("%s", p.Message)
+		}
+		fmt.Println(ui.DimText("Sync writes nothing until these hooks are fixed or removed."))
+		if len(broken) > 0 {
+			ui.Next("skillshare hooks edit <name> --file <entry.yaml>", "save the fixed hook")
+		}
+	} else if inv.PreviewError != "" {
 		fmt.Println()
 		ui.Warning("Sync preview failed: %s", inv.PreviewError)
 	} else if inv.Plan != nil {

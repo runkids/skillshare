@@ -593,6 +593,11 @@ export default function SyncPage() {
             <div className="ss-note bad">
               <AlertCircle size={16} />
               <SyncError error={hooks.data.previewError} />
+              {Boolean(hooks.data.source.problems?.length) && (
+                <Link to="/hooks" className="ss-btn sm shrink-0">
+                  {t('sync.openHooks')}
+                </Link>
+              )}
             </div>
           )}
           {parts.has('mcp') && mcp.data?.previewError && (

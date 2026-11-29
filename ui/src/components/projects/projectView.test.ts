@@ -134,6 +134,19 @@ describe('projects and hooks', () => {
     const [a] = projectRows(list, undefined, hooks);
     expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
   });
+
+  it('does not call a project with a broken hook synced', () => {
+    const hooks = {
+      ...inventory({ '/home/u/a': {} }),
+      plan: null,
+      source: {
+        ...inventory({ '/home/u/a': {} }).source,
+        problems: [{ name: 'memory', project: '/home/u/a', message: 'x' }],
+      },
+    } as HookInventory;
+    const [a] = projectRows(list, undefined, hooks);
+    expect(projectHealth(a, [], undefined, hooks)).toEqual({ state: 'conflict', count: 1 });
+  });
 });
 
 describe('syncBoxState', () => {

@@ -174,7 +174,7 @@ func (s *Service) render(source *Source) (*desired, error) {
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
-	if err := s.renderScope(d, "", source.Entries); err != nil {
+	if err := s.renderScope(d, "", source.renderable("", source.Entries)); err != nil {
 		return nil, err
 	}
 	for _, root := range sortedKeys(source.Projects) {
@@ -182,7 +182,7 @@ func (s *Service) render(source *Source) (*desired, error) {
 			d.notes = append(d.notes, Change{Path: root, Root: root, Action: "conflict", Message: "project has its own Skillshare config; manage its hooks there with -p"})
 			continue
 		}
-		if err := s.scoped(root).renderScope(d, root, source.Projects[root].Entries); err != nil {
+		if err := s.scoped(root).renderScope(d, root, source.renderable(root, source.Projects[root].Entries)); err != nil {
 			return nil, err
 		}
 	}
