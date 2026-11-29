@@ -6,6 +6,7 @@ import {
   Download,
   FolderOpen,
   Package,
+  PanelRight,
   Pause,
   Play,
   Plus,
@@ -234,6 +235,7 @@ export default function PluginsPage() {
     const bindings = data?.packages[name]?.bindings ?? {};
     const source = Object.values(bindings).find((b) => b?.source)?.source;
     const updatable = updatableTargets(name);
+    const herdr = bindings['herdr-app'];
     setMenu({
       x: r.left,
       y: r.bottom + 4,
@@ -251,6 +253,29 @@ export default function PluginsPage() {
                 label: t('plugins.updateLatest'),
                 icon: <RefreshCw size={14} />,
                 onSelect: () => begin({ action: 'update', name, targets: updatable }, name),
+              },
+            ]
+          : []),
+        // Adding the mod again from where it came from keeps its files and adds only the panel.
+        ...(herdr?.herdrPanelMissing
+          ? [
+              {
+                key: 'herdr-panel',
+                label: t('plugins.showHerdrPanel'),
+                icon: <PanelRight size={14} />,
+                onSelect: () =>
+                  begin(
+                    {
+                      action: 'add',
+                      name,
+                      source: herdr.source,
+                      sourceRef: herdr.sourceRef,
+                      plugin: herdr.plugin,
+                      targets: ['herdr-app'],
+                      herdrAuto: true,
+                    },
+                    name,
+                  ),
               },
             ]
           : []),

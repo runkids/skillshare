@@ -45,6 +45,7 @@ export interface PluginBinding {
   importRetained?: boolean;
   cleanup?: boolean;
   contextChanged?: boolean;
+  herdrPanelMissing?: boolean;
   piRegistration?: string;
   id: string;
   source?: string;

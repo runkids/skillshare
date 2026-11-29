@@ -323,3 +323,49 @@ func TestHerdrAutoPlacementKeepsItsOwnReason(t *testing.T) {
 		t.Fatalf("the note does not carry the translatable reason: %+v %v", p, err)
 	}
 }
+
+func TestPackagesFlagAHerdrPanelNotYetAdded(t *testing.T) {
+	s, adds, active, _ := herdrPlacementFixture(t, "mine", map[string]string{"a": "right", "plain": "none"})
+	herdr := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin != "herdr-app" {
+			return nil, os.ErrNotExist // The full inventory asks every other Agent too.
+		}
+		return herdr(ctx, dir, env, bin, args...)
+	}
+	// The Dashboard reads the quick list first, then the full inventory.
+	missing := func(name string) bool {
+		quick, err := s.Packages()
+		if err != nil {
+			t.Fatal(err)
+		}
+		full, err := s.Inventory(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, b := quick.Packages[name].Bindings["herdr-app"].HerdrPanelMissing, full.Packages[name].Bindings["herdr-app"].HerdrPanelMissing
+		if a != b {
+			t.Fatalf("%s: the quick list says %v and the full inventory %v", name, a, b)
+		}
+		return a
+	}
+	*active = ""
+	for _, mod := range []string{"a", "plain"} {
+		r := adds[mod]
+		r.HerdrPanel, r.HerdrAuto = false, true
+		applyPluginRequest(t, s, r)
+	}
+	if !missing("a") || missing("plain") {
+		t.Fatalf("installed while Herdr was closed: a=%v plain=%v", missing("a"), missing("plain"))
+	}
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "a"})
+	if missing("a") {
+		t.Fatal("a paused mod offers its panel")
+	}
+	applyPluginRequest(t, s, Request{Action: "enable", Name: "a"})
+	*active = "mine"
+	applyPluginRequest(t, s, adds["a"])
+	if missing("a") {
+		t.Fatal("a placed panel is still reported missing")
+	}
+}

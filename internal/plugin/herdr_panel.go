@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -317,4 +318,23 @@ func patchHerdrPanel(raw []byte, goos string) ([]byte, error) {
 		"children": []any{map[string]any{"id": "skillshare", "type": "block", "content": map[string]any{"mod": "skillshare"}}},
 	})
 	return json.MarshalIndent(root, "", "  ")
+}
+
+// markMissingHerdrPanels flags each installed Herdr mod that has a panel Skillshare
+// can add (the Skillshare panel or a mod.json dock) but no placement it still keeps.
+func (s *Service) markMissingHerdrPanels(d *document) {
+	mods, _ := s.herdrLayouts()
+	for name, pack := range d.packages {
+		b, ok := pack.Bindings["herdr-app"]
+		local := d.state.Bindings[name]["herdr-app"]
+		if !ok || local.Applied == nil || !b.Selected() || b.Imported || b.Cleanup || b.Entry != "" || b.Source == "" || isNpmSource(b.Source) ||
+			slices.ContainsFunc(local.HerdrLayouts, func(r herdrLayoutReceipt) bool { return !r.Suspended }) ||
+			!supportsHerdrPanel(b.Source, b.Plugin) && readHerdrDock(mods.root, b.ID) == nil {
+			continue
+		}
+		b.HerdrPanelMissing = true
+		pack.Bindings = maps.Clone(pack.Bindings)
+		pack.Bindings["herdr-app"] = b
+		d.packages[name] = pack
+	}
 }

@@ -151,7 +151,7 @@ marketplace registry：
 
 找到多個 Herdr mod 時，可以多選或全選後一起預覽。每個 mod 獨立管理，不會匯入版面或主題。Herdr 根據 `place` 自動寫入的版面項目不會隨 mod 一起刪除。
 
-單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**，CLI 不需旗標就會放置。保持 Herdr 開啟，預覽會包含安裝檔案，以及把面板加到正在使用的版面，重裝也一樣。視窗會停留在該版面上。官方 Skillshare mod 無論來自 Mod 套件或 Layout 套件，都以同樣方式加入按鈕和面板。已有的位置不會重複加入。Herdr 關閉時，Dashboard 和 CLI 都只會安裝檔案，並提示在 Herdr 開啟後再加一次該 mod；加上 `--place` 則會把這種情況視為錯誤。若只想安裝檔案，請在預覽前取消勾選該選項（在 CLI 中加上 `--no-place`）。
+單獨新增一個在 `mod.json` 中宣告 `left`、`right`、`top` 或 `bottom` 的 mod 時，預設勾選**在 Herdr 顯示 mod 面板**，CLI 不需旗標就會放置。保持 Herdr 開啟，預覽會包含安裝檔案，以及把面板加到正在使用的版面，重裝也一樣。視窗會停留在該版面上。官方 Skillshare mod 無論來自 Mod 套件或 Layout 套件，都以同樣方式加入按鈕和面板。已有的位置不會重複加入。Herdr 關閉時，Dashboard 和 CLI 都只會安裝檔案，並提示在 Herdr 開啟後再加一次該 mod；加上 `--place` 則會把這種情況視為錯誤。在 Dashboard 中，該 mod 的選單隨後會提供**在 Herdr 顯示面板**，只加入面板，並保留已安裝的檔案。若只想安裝檔案，請在預覽前取消勾選該選項（在 CLI 中加上 `--no-place`）。
 
 Herdr 每次啟動都會替換自己內建的版面（`main`、`terminals`、`win98`），所以正在使用其中之一時，Skillshare 會先把它複製一次，命名為 `<name>-skillshare`，並切換到該副本。之後放置的 mod 都會加進這個副本；如果視窗已回到原版面，會再次切換到該副本。每個 mod 的節點都有自己的 ID（`skillshare-dock-<mod>`；官方 Skillshare mod 則是 `skillshare-toggle` 和 `skillshare-panel`），因此多個 mod 可以共用同一個版面而不會互相取代。
 

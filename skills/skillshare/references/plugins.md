@@ -156,7 +156,7 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   the mod's panel (its `mod.json` dock, or the Skillshare panel's button and panel) to the layout in use and keeps the
   window there; a Herdr-shipped layout (`main`, `terminals`, `win98`) is cloned once as `<name>-skillshare` first.
   Disable+sync and remove take out only that mod's nodes; remove deletes the clone once it is unchanged and empty.
-  With Herdr closed, the Dashboard and CLI install the files only (`herdrNote` says why; run `add` again later). `--place` makes placing
+  With Herdr closed, the Dashboard and CLI install the files only (`herdrNote` says why; run `add` again later, or use the Dashboard menu's **Show panel in Herdr**, offered while the inventory's `herdrPanelMissing` is set). `--place` makes placing
   required, `--no-place` skips it. The Layout package `herdr/skillshare` installs the same panel as `herdr/skillshare-mod`.
 - Pi: `package.json` with a `pi` resource manifest or `pi-package` conventions. Native install/remove; read-only
   settings inventory honors `PI_CODING_AGENT_DIR`. Project trust must be completed

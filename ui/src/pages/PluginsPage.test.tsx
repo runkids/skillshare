@@ -633,6 +633,43 @@ describe('PluginsPage', () => {
       }),
     );
   });
+  it('adds the Herdr panel of a mod installed without it, from the source it was added from', async () => {
+    const source = 'https://github.com/runkids/skillshare/tree/main/herdr/skillshare';
+    vi.mocked(pluginsApi.list).mockResolvedValue({
+      targetDefinitions: [
+        { target: 'herdr-app', label: 'Herdr app', project: false, operations: ['add', 'sync'] },
+      ],
+      packages: {
+        mine: {
+          source,
+          bindings: {
+            'herdr-app': {
+              id: 'skillshare',
+              source,
+              sourceRef: 'v1',
+              plugin: 'skillshare',
+              herdrPanelMissing: true,
+            },
+          },
+        },
+      },
+      hosts: [],
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'mcp.moreActions' }));
+    fireEvent.mouseDown(screen.getByRole('menuitem', { name: 'plugins.showHerdrPanel' }));
+    await waitFor(() =>
+      expect(pluginsApi.preview).toHaveBeenCalledWith({
+        action: 'add',
+        name: 'mine',
+        source,
+        sourceRef: 'v1',
+        plugin: 'skillshare',
+        targets: ['herdr-app'],
+        herdrAuto: true,
+      }),
+    );
+  });
   const omp = (
     bindings: PluginInventory['packages'][string]['bindings'],
     installed: { id: string; enabled: boolean }[] = [],

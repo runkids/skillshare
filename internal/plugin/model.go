@@ -23,6 +23,9 @@ type Binding struct {
 	Imported       bool `json:"imported,omitempty" yaml:"-"`
 	Cleanup        bool `json:"cleanup,omitempty" yaml:"-"`
 	ContextChanged bool `json:"contextChanged,omitempty" yaml:"-"`
+	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
+	// to the layout in use but has not, such as one added while Herdr was closed.
+	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`
