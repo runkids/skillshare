@@ -9,6 +9,23 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.34.2] - 2026-11-29
+
+
+* release 0.34.2 ([f0fcb17](https://github.com/runkids/skillshare/commit/f0fcb171a311233e7b143a28ee5192db5a74cc23))
+
+
+### New Features
+
+* **analyze:** show how often each skill was used in the last 30 days ([#1097](https://github.com/runkids/skillshare/issues/1097)) ([77cb296](https://github.com/runkids/skillshare/commit/77cb296cfda42c55cc3c94eeb9f856edcd746866))
+
+
+### Bug Fixes
+
+* **hooks:** refuse Antigravity hooks groups outside matcher events ([#1099](https://github.com/runkids/skillshare/issues/1099)) ([0db9d99](https://github.com/runkids/skillshare/commit/0db9d994f7519fed324e65e32489a3b3fb489b62)), closes [#1096](https://github.com/runkids/skillshare/issues/1096)
+* **plugin:** read OpenCode config keys without their leading comments ([#1101](https://github.com/runkids/skillshare/issues/1101)) ([6c0577f](https://github.com/runkids/skillshare/commit/6c0577f2cd45c093765a5749070077caa63c7e5b)), closes [#1098](https://github.com/runkids/skillshare/issues/1098)
+* **ui:** put the universal logo on the light tile in dark mode ([0483feb](https://github.com/runkids/skillshare/commit/0483feb9b2076cbad1cfdab0db7609efd3ff4eb8))
+
 ## [0.34.1] - 2026-11-28
 
 ### Bug Fixes
