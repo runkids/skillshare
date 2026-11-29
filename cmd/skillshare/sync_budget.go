@@ -1,13 +1,16 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/ui"
+	"skillshare/internal/usage"
 )
 
 const (
@@ -79,6 +82,7 @@ type budgetViolation struct {
 	Actual    int
 	Budget    int
 	Offenders []tokenOffender
+	Unused    *usage.TargetUsage // always-loaded only; nil without usage data
 }
 
 type tokenOffender struct {
@@ -104,6 +108,7 @@ func checkBudget(entries []analyzeTargetEntry, budget config.ContextBudgetConfig
 					Actual:    e.AlwaysLoaded.EstimatedTokens,
 					Budget:    alwaysThreshold,
 					Offenders: topOffenders(e.Skills, 3, true),
+					Unused:    e.Usage,
 				})
 			}
 		}
@@ -174,10 +179,21 @@ func printBudgetWarning(violations []budgetViolation, showDetails bool) {
 		var amounts []int
 		targets := map[int][]string{}
 		largest := map[string]int{}
+		// Targets reading the same logs leave the same skills unused; say it once.
+		var unused []string
+		unusedOn := map[string][]string{}
+		unusedDays := 0
 		budget := 0
 		for _, v := range violations {
 			if v.Type != typ {
 				continue
+			}
+			if line := unusedLine(v.Unused); line != "" {
+				if !slices.Contains(unused, line) {
+					unused = append(unused, line)
+				}
+				unusedOn[line] = append(unusedOn[line], v.Target)
+				unusedDays = v.Unused.Days
 			}
 			budget = v.Budget
 			if len(targets[v.Actual]) == 0 {
@@ -206,6 +222,13 @@ func printBudgetWarning(violations []budgetViolation, showDetails bool) {
 		if showDetails {
 			if top := largestSkills(largest, 3); top != "" {
 				fmt.Printf("   Largest: %s\n", top)
+			}
+			slices.SortFunc(unused, func(a, b string) int { return cmp.Compare(unusedOn[a][0], unusedOn[b][0]) })
+			for _, line := range unused {
+				if len(unused) > 1 {
+					line += " (" + strings.Join(unusedOn[line], ", ") + ")"
+				}
+				fmt.Printf("   Not used in %d days: %s\n", unusedDays, line)
 			}
 			fmt.Println("   Run `skillshare analyze` for details.")
 		}

@@ -460,8 +460,10 @@ func cmdSync(args []string) error {
 
 	if !jsonOutput && !quiet && analyzeErr == nil && len(analyzeEntries) > 0 {
 		printTokenSummary(analyzeEntries)
-		if violations := checkBudget(analyzeEntries, cfg.ContextBudget); len(violations) > 0 {
-			printBudgetWarning(violations, true)
+		if len(checkBudget(analyzeEntries, cfg.ContextBudget)) > 0 {
+			// Usage comes from the last analyze: sync reads no session log itself.
+			attachUsage(analyzeEntries, syncCfg.Targets, "", true)
+			printBudgetWarning(checkBudget(analyzeEntries, cfg.ContextBudget), true)
 		}
 	}
 

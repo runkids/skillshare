@@ -40,6 +40,14 @@ Find skills with missing fields, short descriptions, or no trigger phrases:
 skillshare analyze           # Lint icons (✗/⚠) appear in TUI
 ```
 
+### Find Skills You Never Use
+
+See which skills were loaded in the last 30 days, and which only take up context:
+
+```bash
+skillshare analyze claude --no-tui    # how many skills nobody loaded
+```
+
 ### CI/Scripting
 
 Get machine-readable context metrics and lint results:
@@ -79,6 +87,42 @@ In addition to token analysis, `analyze` runs a built-in lint engine against eve
 | `no-trigger-phrase` | warning | Description lacks trigger phrases (e.g. "Use when…") |
 
 In the TUI, skills with lint issues show ✗ (error) or ⚠ (warning) icons next to their name. The detail panel includes a **Quality** section listing all findings.
+
+### Skill Usage {#skill-usage}
+
+For Claude Code, Codex and Pi targets, `analyze` also shows how often each skill was loaded in the last 30 days. A skill whose description is loaded into every conversation but is never used is the first candidate to disable when a target is over its context budget.
+
+The counts come from the session logs these tools already keep on this computer:
+
+| Tool | Logs read | What counts as a use |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
+| Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/` | Pi reads the skill's `SKILL.md` |
+
+`analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
+
+Things to know when reading the numbers:
+
+- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. Codex names the skill's real folder instead of the target's, so when two Codex targets link to the same source a load counts for both.
+- The logs go back only as far as the tool keeps them. Claude Code deletes transcripts after 30 days by default.
+- A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". Other tools, such as Cursor, keep no log `analyze` can read, and look as before.
+- A log `analyze` cannot read counts as no data. It never makes the command fail.
+
+In text output a target with unused skills gets one more line, and `--verbose` adds the count to each skill it lists:
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+In the TUI, the selected skill's details gain a **Used** line. In the dashboard, the Context page gains a "Last 30 days" column, a count of unused skills and a "Not used" filter.
 
 ## Interactive TUI
 
@@ -197,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -206,13 +256,21 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 Skills with no lint issues omit the `lint_issues` field.
+
+`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. A target or skill without `usage` has no data, which is not the same as unused.
 
 A whole-source run also adds an `mcp` object, omitted when no MCP target receives a server:
 

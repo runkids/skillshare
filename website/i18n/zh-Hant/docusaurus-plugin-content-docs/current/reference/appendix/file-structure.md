@@ -71,6 +71,7 @@ skillshare 的目錄配置與檔案位置。
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 版本檢查快取（24 小時 TTL）
+├── usage/                   # analyze 統計的 skill 使用次數（快取）
 └── ui/                      # Web UI dist 快取
     └── 0.13.0/              # 每個版本各自快取的資源
         ├── index.html

@@ -71,6 +71,7 @@ skillshare 的目录布局与文件位置。
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 版本检查缓存（24 小时 TTL）
+├── usage/                   # analyze 统计的 skill 使用次数（缓存）
 └── ui/                      # Web UI dist 缓存
     └── 0.13.0/              # 按版本缓存的资源
         ├── index.html

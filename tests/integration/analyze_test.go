@@ -5,8 +5,11 @@ package integration
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/testutil"
 )
@@ -432,4 +435,291 @@ targets:
 	if goodSkillIssues != 0 {
 		t.Errorf("good-skill should have no lint issues, got %d", goodSkillIssues)
 	}
+}
+
+// claudeSkillLoad is the note Claude Code logs each time a skill loads; a tool-use
+// id marks a load Claude started, and none marks one the user typed.
+func claudeSkillLoad(id, dir, toolUse string) string {
+	source := ""
+	if toolUse != "" {
+		source = `"sourceToolUseID":"` + toolUse + `",`
+	}
+	return `{"type":"user","isMeta":true,"uuid":"` + id + `",` + source + `"timestamp":"` + time.Now().UTC().Format(time.RFC3339) +
+		`","message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: ` + dir + `\n\nSteps."}]}}` + "\n"
+}
+
+func TestAnalyze_JSON_CountsSkillLoadsFromClaudeLogs(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("used", map[string]string{
+		"SKILL.md": "---\nname: used\ndescription: A skill that gets loaded\n---\n# Used",
+	})
+	sb.CreateSkill("idle", map[string]string{
+		"SKILL.md": "---\nname: idle\ndescription: A skill nobody loads\n---\n# Idle",
+	})
+	claude := sb.CreateTarget("claude")
+	cursor := sb.CreateTarget("cursor")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claude + `
+  cursor:
+    path: ` + cursor + `
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+	// Claude Code names the skill by its place in the target, a link into the source.
+	loaded := filepath.Join(claude, "used")
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "p", "session.jsonl"),
+		claudeSkillLoad("a", loaded, "toolu_1")+claudeSkillLoad("b", loaded, "toolu_2")+claudeSkillLoad("c", loaded, ""))
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+
+	type skillUsage struct {
+		Count   int `json:"count"`
+		ByUser  int `json:"by_user"`
+		ByAgent int `json:"by_agent"`
+	}
+	var out struct {
+		Targets []struct {
+			Name  string `json:"name"`
+			Usage *struct {
+				Days         int  `json:"days"`
+				Who          bool `json:"who"`
+				UnusedSkills int  `json:"unused_skills"`
+				UnusedTokens int  `json:"unused_tokens"`
+			} `json:"usage"`
+			Skills []struct {
+				Name              string      `json:"name"`
+				DescriptionTokens int         `json:"description_tokens"`
+				Usage             *skillUsage `json:"usage"`
+			} `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	for _, target := range out.Targets {
+		switch target.Name {
+		case "claude":
+			if target.Usage == nil || target.Usage.Days != 30 || !target.Usage.Who || target.Usage.UnusedSkills != 1 {
+				t.Fatalf("claude usage = %+v", target.Usage)
+			}
+			for _, skill := range target.Skills {
+				switch skill.Name {
+				case "used":
+					if skill.Usage == nil || *skill.Usage != (skillUsage{Count: 3, ByUser: 1, ByAgent: 2}) {
+						t.Errorf("used = %+v", skill.Usage)
+					}
+				case "idle":
+					if skill.Usage == nil || skill.Usage.Count != 0 {
+						t.Errorf("idle = %+v", skill.Usage)
+					}
+					if target.Usage.UnusedTokens != skill.DescriptionTokens {
+						t.Errorf("unused tokens = %d, want idle's %d", target.Usage.UnusedTokens, skill.DescriptionTokens)
+					}
+				}
+			}
+		case "cursor":
+			// Cursor keeps no log skillshare reads: no data, not "unused".
+			if target.Usage != nil || target.Skills[0].Usage != nil {
+				t.Errorf("cursor must carry no usage: %+v", target.Usage)
+			}
+		}
+	}
+	if len(out.Targets) != 2 {
+		t.Fatalf("targets = %d, want 2", len(out.Targets))
+	}
+
+	plain := sb.RunCLI("analyze", "claude", "--no-tui")
+	plain.AssertSuccess(t)
+	plain.AssertOutputContains(t, "Not used in 30 days  1 skill, ~")
+	plain.AssertOutputContains(t, "tokens · 3 uses")
+	plain.AssertOutputContains(t, "tokens · not used")
+
+	// A filter that leaves only used skills leaves nothing to call unused.
+	filtered := sb.RunCLI("analyze", "claude", "--no-tui", "--filter", "used")
+	filtered.AssertSuccess(t)
+	filtered.AssertOutputNotContains(t, "Not used in 30 days")
+}
+
+func TestAnalyzeProject_JSON_CountsLoadsFromTheProjectFolderOnly(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude")
+	sb.CreateProjectSkill(root, "deploy", map[string]string{
+		"SKILL.md": "---\nname: deploy\ndescription: Ships the app\n---\n# Deploy",
+	})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	// One load from this project's folder, one of a same-named skill from the global folder.
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "p", "session.jsonl"),
+		claudeSkillLoad("a", filepath.Join(root, ".claude", "skills", "deploy"), "toolu_1")+
+			claudeSkillLoad("b", filepath.Join(sb.Home, ".claude", "skills", "deploy"), "toolu_2"))
+
+	result := sb.RunCLIInDir(root, "analyze", "-p", "--json")
+	result.AssertSuccess(t)
+
+	var out struct {
+		Targets []struct {
+			Skills []struct {
+				Name  string `json:"name"`
+				Usage *struct {
+					Count int `json:"count"`
+				} `json:"usage"`
+			} `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	if len(out.Targets) != 1 || len(out.Targets[0].Skills) != 1 {
+		t.Fatalf("unexpected shape:\n%s", result.Stdout)
+	}
+	if u := out.Targets[0].Skills[0].Usage; u == nil || u.Count != 1 {
+		t.Fatalf("deploy usage = %+v, want 1 load", u)
+	}
+}
+
+func TestAnalyze_JSON_NoUsageWithoutRecentSessions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("idle", map[string]string{
+		"SKILL.md": "---\nname: idle\ndescription: A skill nobody loads\n---\n# Idle",
+	})
+	claude := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claude + `
+`)
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+
+	// Claude Code was never run here, so every skill would look unused.
+	if strings.Contains(result.Stdout, `"usage"`) {
+		t.Fatalf("usage reported without any session log:\n%s", result.Stdout)
+	}
+}
+
+func TestSync_BudgetWarningNamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("used", map[string]string{
+		"SKILL.md": "---\nname: used\ndescription: " + strings.Repeat("loaded often ", 40) + "\n---\n# Used",
+	})
+	sb.CreateSkill("idle", map[string]string{
+		"SKILL.md": "---\nname: idle\ndescription: " + strings.Repeat("never loaded ", 40) + "\n---\n# Idle",
+	})
+	claude := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+context_budget:
+  warn_always_loaded_tokens: 50
+targets:
+  claude:
+    path: ` + claude + `
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "p", "session.jsonl"),
+		claudeSkillLoad("a", filepath.Join(claude, "used"), "toolu_1"))
+
+	// sync never reads the logs itself: before analyze has, it says nothing.
+	before := sb.RunCLI("sync")
+	before.AssertSuccess(t)
+	if strings.Contains(before.Output(), "Not used") {
+		t.Fatalf("sync read the session logs:\n%s", before.Output())
+	}
+
+	sb.RunCLI("analyze", "--json").AssertSuccess(t)
+	after := sb.RunCLI("sync")
+	after.AssertSuccess(t)
+	after.AssertOutputContains(t, "Not used in 30 days: 1 skill, ~")
+}
+
+// A project declared in the global config shares the global source and the global
+// Claude logs; a load still counts only for the target whose folder it came from.
+func TestAnalyze_JSON_KeepsManagedProjectLoadsApartFromGlobal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("deploy", map[string]string{
+		"SKILL.md": "---\nname: deploy\ndescription: Ships the app\n---\n# Deploy",
+	})
+	claude := sb.CreateTarget("claude")
+	app := filepath.Join(sb.Home, "work", "app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claude + `
+projects:
+  ` + app + `:
+    targets: [claude]
+    skills: {}
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+	inProject := filepath.Join(app, ".claude", "skills", "deploy")
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "p", "session.jsonl"),
+		claudeSkillLoad("a", inProject, "toolu_1")+claudeSkillLoad("b", inProject, "toolu_2")+
+			claudeSkillLoad("c", filepath.Join(claude, "deploy"), "toolu_3"))
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+
+	var out struct {
+		Targets []struct {
+			Name   string `json:"name"`
+			Skills []struct {
+				Usage *struct {
+					Count int `json:"count"`
+				} `json:"usage"`
+			} `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	got := map[string]int{}
+	for _, target := range out.Targets {
+		if len(target.Skills) != 1 || target.Skills[0].Usage == nil {
+			t.Fatalf("%s: unexpected skills:\n%s", target.Name, result.Stdout)
+		}
+		got[target.Name] = target.Skills[0].Usage.Count
+	}
+	if got["claude"] != 1 || got["app@claude"] != 2 || len(got) != 2 {
+		t.Fatalf("loads per target = %v, want claude 1 and app@claude 2", got)
+	}
+}
+
+// Under standard naming a nested skill's folder in the target is its own name, not
+// the flat one, and that is the folder the agent's log names.
+func TestAnalyze_JSON_CountsLoadsUnderStandardNaming(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateNestedSkill("frontend/dev", map[string]string{
+		"SKILL.md": "---\nname: dev\ndescription: Front-end work\n---\n# Dev",
+	})
+	claude := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+target_naming: standard
+targets:
+  claude:
+    path: ` + claude + `
+    mode: copy
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "p", "session.jsonl"),
+		claudeSkillLoad("a", filepath.Join(claude, "dev"), "toolu_1"))
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"unused_skills": 0`)
+	result.AssertOutputContains(t, `"count": 1`)
 }

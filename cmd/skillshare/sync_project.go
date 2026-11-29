@@ -152,8 +152,10 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 
 		if !jsonOutput && !quiet {
 			printTokenSummary(analyzeEntries)
-			if violations := checkBudget(analyzeEntries, runtime.config.ContextBudget); len(violations) > 0 {
-				printBudgetWarning(violations, true)
+			if len(checkBudget(analyzeEntries, runtime.config.ContextBudget)) > 0 {
+				// Usage comes from the last analyze: sync reads no session log itself.
+				attachUsage(analyzeEntries, runtime.targets, runtime.root, true)
+				printBudgetWarning(checkBudget(analyzeEntries, runtime.config.ContextBudget), true)
 			}
 		}
 	}

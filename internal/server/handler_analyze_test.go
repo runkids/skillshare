@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // The dashboard shows display_name when set: a claude.ai skill in a Claude target
@@ -41,5 +42,54 @@ func TestHandleAnalyze_LabelsClaudeAISkills(t *testing.T) {
 		if l, ok := got[name]; !ok || l != label {
 			t.Errorf("skill %q: display_name = %q (present %v), want %q; all: %v", name, l, ok, label, got)
 		}
+	}
+}
+
+// Usage is read from the agent's own session logs: a Claude target reports how often
+// each skill was loaded, and a target whose tool keeps no such log reports nothing.
+func TestHandleAnalyze_ReportsSkillUsage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	claudeDir := filepath.Join(home, ".claude", "skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir, "cursor": filepath.Join(home, ".cursor", "skills")})
+	addSkill(t, src, "used")
+	addSkill(t, src, "idle")
+	log := filepath.Join(home, ".claude", "projects", "p", "session.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0755)
+	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","sourceToolUseID":"toolu_1","timestamp":"`+
+		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
+		filepath.Join(claudeDir, "used")+`\n\nSteps."}]}}`+"\n"), 0644)
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, tgt := range resp.Targets {
+		if tgt.Name == "cursor" {
+			if tgt.Usage != nil || tgt.Skills[0].Usage != nil {
+				t.Errorf("cursor carries usage: %+v", tgt.Usage)
+			}
+			continue
+		}
+		if tgt.Usage == nil || tgt.Usage.UnusedSkills != 1 || !tgt.Usage.Who {
+			t.Fatalf("claude usage = %+v", tgt.Usage)
+		}
+		for _, sk := range tgt.Skills {
+			want := map[string]int{"used": 1, "idle": 0}[sk.Name]
+			if sk.Usage == nil || sk.Usage.Count != want || sk.Usage.ByAgent != want {
+				t.Errorf("%s usage = %+v, want count %d", sk.Name, sk.Usage, want)
+			}
+		}
+	}
+	if len(resp.Targets) != 2 {
+		t.Fatalf("targets = %d, want 2", len(resp.Targets))
 	}
 }
