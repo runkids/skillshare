@@ -151,7 +151,7 @@ marketplace 安装。Skillshare 拒绝覆盖非自身拥有的文件夹、symlin
 
 发现多个 Herdr mod 时，可以多选或全选后一起预览。每个 mod 独立管理，不会导入布局或主题。Herdr 根据 `place` 自动写入的布局项目不会随 mod 一起删除。
 
-单独添加一个在 `mod.json` 中声明 `left`、`right`、`top` 或 `bottom` 的 mod 时，默认勾选**在 Herdr 中显示 mod 面板**，CLI 无需标志即会放置。让 Herdr 保持打开，预览会包含安装文件，以及把面板添加到正在使用的布局，重装时也一样。窗口会停留在该布局上。官方 Skillshare mod 无论来自 Mod 包还是 Layout 包，都以同样方式添加按钮和面板。已有的位置不会重复添加。Herdr 关闭时，CLI 只安装文件，并提示在 Herdr 打开后再次运行 `add`；传入 `--place` 则会把这种情况视为错误。若只想安装文件，请在预览前取消勾选该选项（在 CLI 中传入 `--no-place`）。
+单独添加一个在 `mod.json` 中声明 `left`、`right`、`top` 或 `bottom` 的 mod 时，默认勾选**在 Herdr 中显示 mod 面板**，CLI 无需标志即会放置。让 Herdr 保持打开，预览会包含安装文件，以及把面板添加到正在使用的布局，重装时也一样。窗口会停留在该布局上。官方 Skillshare mod 无论来自 Mod 包还是 Layout 包，都以同样方式添加按钮和面板。已有的位置不会重复添加。Herdr 关闭时，Dashboard 和 CLI 只安装文件，并提示在 Herdr 打开后再添加一次该 mod；传入 `--place` 则会把这种情况视为错误。若只想安装文件，请在预览前取消勾选该选项（在 CLI 中传入 `--no-place`）。
 
 Herdr 每次启动都会替换自带的布局（`main`、`terminals`、`win98`），所以正在使用其中之一时，Skillshare 会先把它复制一次，命名为 `<name>-skillshare`，并切换到该副本。之后放置的 mod 都会加到这个副本里；如果窗口已回到原布局，会再次切换到该副本。每个 mod 的节点都有自己的 ID（`skillshare-dock-<mod>`；官方 Skillshare mod 则是 `skillshare-toggle` 和 `skillshare-panel`），因此多个 mod 可以共用同一个布局而不会互相覆盖。
 

@@ -412,9 +412,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if err != nil && auto {
 					// Placing is a convenience here: the files still go in.
-					p.HerdrPanel, p.HerdrNote = nil, "Herdr layout unchanged: "+err.Error()
+					p.HerdrPanel = nil
+					p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), "plugins.note.herdrLayoutUnchanged", map[string]string{"reason": err.Error()}
 					if key, _ := ErrorKey(err); key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key {
-						p.HerdrNote = "Herdr layout unchanged: Herdr is not open on this computer. Open it and run this add again to show the panel."
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr is not open on this computer, so only the files are installed. Open Herdr and add the mod again to show its panel.", "plugins.note.herdrNotOpen", nil
 					}
 					err = nil
 				}

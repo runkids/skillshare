@@ -91,5 +91,5 @@ func patchHerdrDock(raw []byte, mod string, dock herdrDock) ([]byte, error) {
 
 var (
 	errHerdrDockShape = agentError{key: "plugins.error.herdrDockShape", message: "This Herdr layout has no room for the requested dock. No layout was changed."}
-	errHerdrDockOpen  = agentError{key: "plugins.error.herdrDockOpen", message: "Open Herdr on this computer to show the mod panel, or uncheck placement to install files only."}
+	errHerdrDockOpen  = agentError{key: "plugins.error.herdrDockOpen", message: "Open Herdr on this computer to show the mod panel, or add it without --place to install the files only."}
 )

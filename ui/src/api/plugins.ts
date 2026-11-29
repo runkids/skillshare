@@ -26,7 +26,8 @@ export type PluginAction =
   | 'disable';
 export interface PluginRequest {
   action: PluginAction;
-  herdrPanel?: boolean;
+  /** Add the mod's panel to Herdr's layout when Herdr is open; otherwise install the files only. */
+  herdrAuto?: boolean;
   name?: string;
   source?: string;
   sourceRef?: string;
@@ -226,6 +227,10 @@ export interface PluginDiscovery {
 }
 export interface PluginPlan {
   herdrPanel?: { from: string; name: string; clone?: boolean; switch?: boolean; mod?: string };
+  /** Why the layout is left alone, when Herdr was asked to show the panel and could not. */
+  herdrNote?: string;
+  herdrNoteKey?: string;
+  herdrNoteArgs?: Record<string, string>;
   revision: string;
   blocked: boolean;
   changes: {

@@ -995,6 +995,15 @@ export default function PluginsPage() {
                 <p className="ss-note info">
                   {t(herdrPreviewKey(review.plan.herdrPanel), review.plan.herdrPanel)}
                 </p>
+              ) : review?.plan.herdrNote ? (
+                <p className="ss-note warn">
+                  {keyedText(
+                    t,
+                    review.plan.herdrNoteKey,
+                    review.plan.herdrNote,
+                    review.plan.herdrNoteArgs,
+                  )}
+                </p>
               ) : (
                 active.some(
                   (c) =>

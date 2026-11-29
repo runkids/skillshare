@@ -188,8 +188,8 @@ without a flag. With the window open on the same computer, the preview includes 
 the files and adding its panel to the layout in use, including on reinstall. The window
 stays on that layout. The first-party Skillshare mod adds its button and panel in the
 same way, from either its Mod or its Layout package. Existing placements are not
-duplicated. With Herdr closed, the CLI installs the files only and says to run `add`
-again once Herdr is open; `--place` makes that an error instead. To only install files,
+duplicated. With Herdr closed, the Dashboard and the CLI install the files only and say
+to add the mod again once Herdr is open; `--place` makes that an error instead. To only install files,
 uncheck the option (on the CLI, pass `--no-place`) before previewing.
 
 Herdr replaces its own layouts (`main`, `terminals`, `win98`) on every start, so on one

@@ -256,7 +256,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			outcome.Status = "unchanged"
 			outcome.Message, outcome.MessageKey, outcome.MessageArgs = c.Message, c.MessageKey, c.MessageArgs
 			if p.HerdrNote != "" && c.Target == "herdr-app" {
-				outcome.Message, outcome.MessageKey, outcome.MessageArgs = p.HerdrNote, "", nil
+				outcome.Message, outcome.MessageKey, outcome.MessageArgs = p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs
 			}
 			if len(stuck) != 0 {
 				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
@@ -381,8 +381,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				default:
 					path := filepath.Join(mod.root, b.ID)
 					if p.HerdrNote != "" {
-						// Only the CLI's automatic placement leaves a note (HerdrAuto is not in the Web API).
-						outcome.Message = "Installed in " + path + ". " + p.HerdrNote
+						outcome.Message, outcome.MessageKey, outcome.MessageArgs = p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs
 					} else {
 						outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
 						outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}

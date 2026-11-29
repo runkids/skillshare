@@ -222,7 +222,7 @@ export default function PluginAddDialog({
           source: discovery.source,
           sourceRef: discovery.sourceRef || undefined,
           ...(canAttachPanel && attachPanel && placementCandidate
-            ? { plugin: placementCandidate.name, herdrPanel: true }
+            ? { plugin: placementCandidate.name, herdrAuto: true }
             : { plugins: chosenMods.map((mod) => mod.name) }),
           targets: ['herdr-app'],
         });
@@ -232,7 +232,7 @@ export default function PluginAddDialog({
           source: discovery!.source,
           sourceRef: discovery!.sourceRef || undefined,
           entry: (launcherMode ? launcherEntry : entry).trim() || undefined,
-          herdrPanel: (canAttachPanel && attachPanel) || undefined,
+          herdrAuto: (canAttachPanel && attachPanel) || undefined,
           plugin: name,
           name: packageName.trim() || undefined,
           targets: chosen,

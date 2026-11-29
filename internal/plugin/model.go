@@ -53,9 +53,9 @@ type Package struct {
 type Request struct {
 	HerdrPanel bool `json:"herdrPanel,omitempty"`
 	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
-	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it;
-	// the Dashboard asks with HerdrPanel from its checkbox instead.
-	HerdrAuto bool     `json:"-"`
+	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it
+	// by default and the Dashboard from its checkbox; HerdrPanel (--place) fails instead.
+	HerdrAuto bool     `json:"herdrAuto,omitempty"`
 	Entry     string   `json:"entry,omitempty"`
 	SourceRef string   `json:"sourceRef,omitempty"`
 	Action    string   `json:"action"`
@@ -283,12 +283,14 @@ type Change struct {
 }
 
 type Plan struct {
-	hosts      map[string]Host
-	HerdrPanel *HerdrPanelPlan `json:"herdrPanel,omitempty"`
-	HerdrNote  string          `json:"herdrNote,omitempty"`
-	Revision   string          `json:"revision"`
-	Blocked    bool            `json:"blocked"`
-	Changes    []Change        `json:"changes"`
+	hosts         map[string]Host
+	HerdrPanel    *HerdrPanelPlan   `json:"herdrPanel,omitempty"`
+	HerdrNote     string            `json:"herdrNote,omitempty"`
+	HerdrNoteKey  string            `json:"herdrNoteKey,omitempty"`
+	HerdrNoteArgs map[string]string `json:"herdrNoteArgs,omitempty"`
+	Revision      string            `json:"revision"`
+	Blocked       bool              `json:"blocked"`
+	Changes       []Change          `json:"changes"`
 }
 
 type Outcome struct {

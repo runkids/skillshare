@@ -278,11 +278,11 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 	// Herdr is closed: the files go in, the layout is left alone, and the plan says why.
 	*active = ""
 	p, err := s.Preview(context.Background(), auto("right-mod"))
-	if err != nil || p.HerdrPanel != nil || p.HerdrNote == "" {
+	if err != nil || p.HerdrPanel != nil || p.HerdrNoteKey != "plugins.note.herdrNotOpen" {
 		t.Fatalf("closed Herdr: plan %+v, err %v", p, err)
 	}
 	result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision)
-	if err != nil || len(result.Results) != 1 || !strings.Contains(result.Results[0].Message, "not open") {
+	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "installed" || result.Results[0].MessageKey != "plugins.note.herdrNotOpen" {
 		t.Fatalf("the install did not say why the panel is missing: %+v %v", result, err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "mods/right-mod/main.js")); err != nil {
@@ -296,7 +296,7 @@ func TestHerdrAutoPlacementWaitsForHerdr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision); err != nil || len(result.Results) != 1 || !strings.Contains(result.Results[0].Message, "not open") {
+	if result, err := s.Apply(context.Background(), auto("right-mod"), p.Revision); err != nil || len(result.Results) != 1 || result.Results[0].MessageKey != "plugins.note.herdrNotOpen" {
 		t.Fatalf("adding again did not say why the panel is missing: %+v %v", result, err)
 	}
 	// Adding it again with Herdr open places the panel.
