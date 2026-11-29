@@ -100,9 +100,12 @@ func stripHerdrPlacement(raw []byte, dockMod string) ([]byte, bool, error) {
 	}
 	prune(root)
 	// A dock wrap moved the old container's identity and spacing to its only child.
+	// Docks share a wrap of the same axis, so the last dock out may not be the one
+	// that made it: undo any dock wrap that has nothing left to wrap.
 	unwrap := func(node map[string]any) {
 		inner, ok := onlyChild(node)
-		if !ok || len(wraps) == 0 || node["id"] != wraps[0] || wraps[0] == "skillshare-tab-row" {
+		id, _ := node["id"].(string)
+		if !ok || !strings.HasPrefix(id, "skillshare-dock-") || !strings.HasSuffix(id, "-root") {
 			return
 		}
 		for _, key := range []string{"id", "type", "children", "gap", "divider", "resizable"} {

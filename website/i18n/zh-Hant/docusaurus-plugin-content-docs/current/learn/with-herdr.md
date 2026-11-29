@@ -62,7 +62,7 @@ tab bar 會出現 **skillshare** 按鈕，用來顯示或隱藏面板。切換 s
 
 若面板是由 skillshare 的 plugin manager 安裝的，請用 `skillshare plugin update skillshare -g` 更新。否則請 agent 更新時，只備份並替換已安裝的 skillshare mod。維持目前選用的 layout，保留所有 layout、自訂狀態列、額度顯示、設定、快捷鍵及其他 mod。若必須調整 layout，只合併 skillshare 自己的節點，不重新套用完整 layout。
 
-面板顯示時，每小時向 GitHub 查詢一次最新的 skillshare release。有新的 release 發布時，面板標題列會出現 **Update panel**。它會先詢問。由 skillshare 的 plugin manager 安裝的面板，接著會用 `skillshare plugin update skillshare -g` 更新；否則會用該 release 附帶的檔案取代 `~/.config/herdr-app/mods/skillshare/` 裡的檔案，被取代的檔案保留在該資料夾的 `.bak-update-<version>`；你對這些檔案做的修改不會保留。兩種情況下 Herdr 都會重新載入面板，你的 layout 不會被更動。
+面板顯示時，每小時向 GitHub 查詢一次最新的 skillshare release。有新的 release 發布時，面板標題列會出現 **Update panel**。它會先詢問。由 skillshare 的 plugin manager 安裝的面板，接著會用 `skillshare plugin update skillshare -g --source-ref <tag>` 更新；否則會用該 release 附帶的檔案取代 `~/.config/herdr-app/mods/skillshare/` 裡的檔案，被取代的檔案保留在該資料夾的 `.bak-update-<version>`；你對這些檔案做的修改不會保留。兩種情況下 Herdr 都會重新載入面板，你的 layout 不會被更動。
 
 在這個按鈕出現之前安裝的面板不會檢查更新。請手動把最新 release 的 `mods/skillshare/` 複製到 `~/.config/herdr-app/mods/skillshare/` 一次；之後的更新就能用按鈕完成。
 

@@ -37,7 +37,7 @@ The [complete layout package](skillshare/README.md) is separate and is not requi
 ## Manage it from Skillshare
 
 Use **Plugins** to check for updates and apply them. The panel's own **Update panel**
-button hands a panel installed this way to `skillshare plugin update skillshare -g`.
+button hands a panel installed this way to `skillshare plugin update skillshare -g --source-ref <tag>`.
 To pause the mod, deselect **Herdr app** and sync: this uninstalls the mod and takes
 its button and panel out of the layout. The window stays where it is. Select
 **Herdr app** and sync again to put them back.

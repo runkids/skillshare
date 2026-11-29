@@ -91,7 +91,7 @@ shown or hidden state is a layout click, which Herdr keeps across spaces and res
 
 When a newer skillshare release is published, the panel's header shows **Update panel**. It asks
 first. A panel Skillshare's plugin manager installed is then updated by
-`skillshare plugin update skillshare -g`, which keeps Skillshare's record of its files. Otherwise
+`skillshare plugin update skillshare -g --source-ref <tag>`, which keeps Skillshare's record of its files. Otherwise
 it replaces the files in `~/.config/herdr-app/mods/skillshare/` with the ones that release ships,
 keeping the replaced files in that folder's `.bak-update-<version>`; changes you made to them are
 not carried over. Herdr reloads the panel either way. The layout is not touched.

@@ -227,3 +227,28 @@ func TestStripHerdrPlacementTakesOnlyItsOwnNodes(t *testing.T) {
 		t.Fatalf("taking both out did not restore the layout: %s %v", left, err)
 	}
 }
+
+func TestStripHerdrPlacementUnwrapsADockWrapItsOwnerLeft(t *testing.T) {
+	// a's top dock wraps the root row in a column; b's bottom dock shares it.
+	withA, err := patchHerdrDock([]byte(herdrLayoutFixture), "a", herdrDock{Place: "top", Size: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	both, err := patchHerdrDock(withA, "b", herdrDock{Place: "bottom", Size: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, _, err := stripHerdrPlacement(both, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, _, err = stripHerdrPlacement(left, "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := canonicalHerdrLayout(left)
+	want, _ := canonicalHerdrLayout([]byte(herdrLayoutFixture))
+	if got != want {
+		t.Fatalf("the wrap a left for b was not undone: %s", left)
+	}
+}

@@ -62,7 +62,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runk
 
 skillshare의 플러그인 관리자로 설치한 패널은 `skillshare plugin update skillshare -g`로 업데이트합니다. 그렇지 않으면 에이전트로 업데이트할 때 설치된 skillshare mod만 백업하고 교체합니다. 현재 선택된 레이아웃, 모든 레이아웃, 사용자 상태 표시줄, 사용량 표시, 설정, 키 바인딩과 다른 mod를 보존하세요. 레이아웃 조정이 필요해도 전체 레이아웃을 다시 적용하지 말고 skillshare 자체 노드만 병합합니다.
 
-패널은 표시되는 동안 한 시간에 한 번 GitHub에 최신 skillshare 릴리스를 확인합니다. 새 릴리스가 게시되면 패널 헤더에 **Update panel**이 나타납니다. 먼저 확인을 받습니다. skillshare의 플러그인 관리자로 설치한 패널은 이어서 `skillshare plugin update skillshare -g`로 업데이트되고, 그렇지 않으면 `~/.config/herdr-app/mods/skillshare/`의 파일을 해당 릴리스에 포함된 파일로 교체하며 교체된 파일은 그 폴더의 `.bak-update-<version>`에 보관됩니다. 그 파일에 직접 한 변경은 유지되지 않습니다. 어느 쪽이든 Herdr가 패널을 다시 불러오며 레이아웃은 바뀌지 않습니다.
+패널은 표시되는 동안 한 시간에 한 번 GitHub에 최신 skillshare 릴리스를 확인합니다. 새 릴리스가 게시되면 패널 헤더에 **Update panel**이 나타납니다. 먼저 확인을 받습니다. skillshare의 플러그인 관리자로 설치한 패널은 이어서 `skillshare plugin update skillshare -g --source-ref <tag>`로 업데이트되고, 그렇지 않으면 `~/.config/herdr-app/mods/skillshare/`의 파일을 해당 릴리스에 포함된 파일로 교체하며 교체된 파일은 그 폴더의 `.bak-update-<version>`에 보관됩니다. 그 파일에 직접 한 변경은 유지되지 않습니다. 어느 쪽이든 Herdr가 패널을 다시 불러오며 레이아웃은 바뀌지 않습니다.
 
 이 버튼이 생기기 전에 설치한 패널은 업데이트를 확인하지 않습니다. 최신 릴리스의 `mods/skillshare/`를 `~/.config/herdr-app/mods/skillshare/`에 한 번 직접 덮어써 주세요. 이후 업데이트는 버튼으로 할 수 있습니다.
 

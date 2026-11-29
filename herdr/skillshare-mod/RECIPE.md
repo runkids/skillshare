@@ -70,7 +70,7 @@ and removal then go through `skillshare plugin`. Use the steps below when it is 
 - Herdr APIs: `exec`, `readTextFile`, `spaces`, `focused`, `machines`, `agents`, `knownAgents`, `layout`, `shared`, `setShared`, `settings`, `theme`, `props`, `openOverlay`, `closeOverlay`, `nextCommand`, `run` and `hc`. Commands: `layout.toggle`, `layout.hide` and `agent.focus`; `hc send` hands off audits.
 - Programs: `skillshare`, `git`, `curl`, `sh` (on Windows, Git for Windows' `bin/sh.exe`) and standard filesystem/process tools. skillshare must be installed on every connected machine in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` or `/usr/local/bin`.
 - Long work uses detached jobs and polled temp files. Preview reads up to 40 file names and 60 kB per file. MCP env/header/token values are redacted.
-- Panel updates fetch `herdr/skillshare/mods/skillshare` from the latest published release. A panel with Skillshare's marker `.skillshare-skillshare.json` in Herdr's home runs `skillshare plugin update skillshare -g --no-tui` instead. Both installation options use that same updater and version. The standalone files are generated from that source with `python3 scripts/herdr/package-mod.py`.
+- Panel updates fetch `herdr/skillshare/mods/skillshare` from the latest published release. A panel with Skillshare's marker `.skillshare-skillshare.json` in Herdr's home runs `skillshare plugin update skillshare -g --no-tui --source-ref <tag>` instead. Both installation options use that same updater and version. The standalone files are generated from that source with `python3 scripts/herdr/package-mod.py`.
 
 ## Watch out
 

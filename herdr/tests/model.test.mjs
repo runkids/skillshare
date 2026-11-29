@@ -816,7 +816,7 @@ test("PANEL_UPDATE hands a panel the plugin manager installed to that manager", 
   writeFileSync(join(root, "home/.skillshare-skillshare.json"), "{}");
   writeFileSync(join(root, "home/mods/skillshare/version.js"), 'VERSION = "0.0.1"');
   const r = spawnSync("sh", ["-c", PANEL_UPDATE, "test", "", "v9.9.9", "0.0.1", join(root, "missing")], { env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}`, HERDR_APP_HOME: join(root, "home"), TMPDIR: root }, encoding: "utf8" });
-  assert.deepEqual([r.status, readFileSync(join(root, "home/called"), "utf8").trim(), readdirSync(join(root, "home/mods/skillshare"))], [0, "plugin update skillshare -g --no-tui", ["version.js"]]);
+  assert.deepEqual([r.status, readFileSync(join(root, "home/called"), "utf8").trim(), readdirSync(join(root, "home/mods/skillshare"))], [0, "plugin update skillshare -g --no-tui --source-ref v9.9.9", ["version.js"]]);
 });
 
 test("PANEL_UPDATE leaves the panel alone when the release has none", (t) => {

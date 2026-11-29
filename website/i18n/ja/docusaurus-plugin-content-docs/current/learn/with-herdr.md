@@ -62,7 +62,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runk
 
 skillshare のプラグインマネージャーでインストールしたパネルは、`skillshare plugin update skillshare -g` で更新します。それ以外の場合、エージェントによる更新ではインストール済みの skillshare mod だけをバックアップして置き換えます。選択中のレイアウト、すべてのレイアウト、独自のステータスバー、使用量表示、設定、キー割り当て、他の mod を保ってください。レイアウトの調整が必要な場合も、完全なレイアウトを再適用せず、skillshare 自身のノードだけをマージします。
 
-パネルは表示中、1 時間に 1 回 GitHub に最新の skillshare リリースを問い合わせます。新しいリリースが公開されると、パネルのヘッダーに **Update panel** が表示されます。まず確認を求めます。skillshare のプラグインマネージャーでインストールしたパネルは、そのあと `skillshare plugin update skillshare -g` で更新されます。それ以外の場合は、`~/.config/herdr-app/mods/skillshare/` のファイルをそのリリースに含まれるものに置き換え、置き換えられたファイルはそのフォルダーの `.bak-update-<version>` に残ります。それらのファイルに加えた変更は引き継がれません。どちらの場合も Herdr がパネルを再読み込みし、レイアウトは変更されません。
+パネルは表示中、1 時間に 1 回 GitHub に最新の skillshare リリースを問い合わせます。新しいリリースが公開されると、パネルのヘッダーに **Update panel** が表示されます。まず確認を求めます。skillshare のプラグインマネージャーでインストールしたパネルは、そのあと `skillshare plugin update skillshare -g --source-ref <tag>` で更新されます。それ以外の場合は、`~/.config/herdr-app/mods/skillshare/` のファイルをそのリリースに含まれるものに置き換え、置き換えられたファイルはそのフォルダーの `.bak-update-<version>` に残ります。それらのファイルに加えた変更は引き継がれません。どちらの場合も Herdr がパネルを再読み込みし、レイアウトは変更されません。
 
 このボタンが追加される前にインストールしたパネルは更新を確認しません。一度だけ手動で最新リリースの `mods/skillshare/` を `~/.config/herdr-app/mods/skillshare/` に上書きコピーしてください。以降の更新はボタンから行えます。
 
