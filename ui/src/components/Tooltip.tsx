@@ -22,8 +22,11 @@ export default function Tooltip({
   delay = 200,
   block,
 }: TooltipProps) {
-  // `above` is where the tip's bottom edge goes when it does not fit below its anchor.
-  const [pos, setPos] = useState<{ x: number; y: number; above?: number } | null>(null);
+  // `above` is where the tip's bottom edge goes above its anchor: always for side top while it fits,
+  // otherwise when the tip does not fit below.
+  const [pos, setPos] = useState<{ x: number; y: number; above?: number; top?: boolean } | null>(
+    null,
+  );
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const visibleRef = useRef(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -41,7 +44,7 @@ export default function Tooltip({
     const vh = window.innerHeight;
 
     let x = pos.x;
-    let y = pos.y;
+    let y = pos.top && pos.above !== undefined && pos.above - h >= MARGIN ? pos.above - h : pos.y;
     if (x + w > vw - MARGIN) x = vw - MARGIN - w;
     if (x < MARGIN) x = MARGIN;
     if (y + h > vh - MARGIN) y = pos.above !== undefined ? pos.above - h : pos.y - h - OFFSET * 2;
@@ -66,11 +69,7 @@ export default function Tooltip({
       } else {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         timerRef.current = setTimeout(() => {
-          setPos({
-            x: rect.left,
-            y: side === 'top' ? rect.top - 4 : rect.bottom + 4,
-            above: rect.top - 4,
-          });
+          setPos({ x: rect.left, y: rect.bottom + 4, above: rect.top - 4, top: side === 'top' });
         }, delay);
       }
     },
