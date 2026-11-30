@@ -433,6 +433,10 @@ func (s *Server) cachedUnused(name string, filtered, discovered []ssync.Discover
 	return nil
 }
 
+// contentChangedReason marks a copy whose content differs from what sync writes;
+// the dashboard offers to show the difference.
+const contentChangedReason = "content changed"
+
 type diffItem struct {
 	Skill  string `json:"skill"`
 	Action string `json:"action"` // "link", "update", "skip", "prune", "local", "kept" (the skill stays at a legacy entry; force changes nothing)

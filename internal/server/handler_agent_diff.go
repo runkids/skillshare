@@ -68,6 +68,9 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		}
 	}
 
+	// Copy mode, or merge where file links are unavailable, writes copies.
+	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+
 	// Missing agents → link
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
@@ -84,6 +87,11 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		// Exists — check if symlink points to correct source
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			if copies {
+				// Sync replaces the link with a full copy.
+				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
+				continue
+			}
 			absLink, err := utils.ResolveLinkTarget(targetPath)
 			if err != nil {
 				items = append(items, diffItem{
@@ -106,13 +114,21 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			continue
 		}
 
-		// Match skills diff semantics: a local file blocks sync unless forced.
-		items = append(items, diffItem{
-			Skill:  flatName,
-			Action: "skip",
-			Reason: "local copy (sync --force to replace)",
-			Kind:   kindAgent,
-		})
+		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		case "":
+		case "update":
+			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
+		case "relink":
+			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: sync.CopyToLinkReason, Kind: kindAgent})
+		default:
+			// Match skills diff semantics: a local file blocks sync unless forced.
+			items = append(items, diffItem{
+				Skill:  flatName,
+				Action: "skip",
+				Reason: "local copy (sync --force to replace)",
+				Kind:   kindAgent,
+			})
+		}
 	}
 
 	// Orphan/local detection

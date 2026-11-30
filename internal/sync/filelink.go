@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -163,4 +164,24 @@ func (t *copyTracker) save() error {
 		return RemoveManifest(t.dir)
 	}
 	return WriteManifest(t.dir, t.m)
+}
+
+// AgentCopyAction is what an agent sync in mode does to agent's file in
+// targetDir when that file is not a link: "" leaves it, as it already holds the
+// source's content; "update" rewrites it; "relink" replaces a copy made while
+// file links were unavailable with a link; "skip" keeps it as a local file
+// unless sync is forced.
+func AgentCopyAction(mode, targetDir string, agent resource.DiscoveredResource) string {
+	copies := loadCopyTracker(targetDir)
+	switch {
+	case EffectiveMode(mode) == "copy": // copy mode overwrites any file that differs
+	case EffectiveMode(mode) != "merge" || !copies.owns(agent.FlatName):
+		return "skip"
+	case canCreateFileLink():
+		return "relink"
+	}
+	if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+		return ""
+	}
+	return "update"
 }

@@ -183,3 +183,71 @@ func TestComputeAgentTargetDiff_KeepsLiveLinkToAnotherLocation(t *testing.T) {
 		t.Fatalf("items = %+v, want only the broken link pruned", items)
 	}
 }
+
+// copiedAgentFixture syncs one agent into a fresh target in mode, as sync would leave it.
+func copiedAgentFixture(t *testing.T, mode string) (targetDir string, agents []resource.DiscoveredResource) {
+	t.Helper()
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents = []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, srcDir, targetDir, mode, false, false); err != nil {
+		t.Fatal(err)
+	}
+	return targetDir, agents
+}
+
+func TestComputeAgentTargetDiff_CopyInSync(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "copy")
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+
+	if len(items) != 0 {
+		t.Fatalf("expected an unchanged copy to be in sync, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_CopyContentChanged(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "copy")
+	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+
+	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
+		t.Fatalf("expected the copy to be updated for changed content, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_CopyReplacesLink(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "merge")
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, agents)
+
+	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
+		t.Fatalf("expected the merge link to be replaced by a copy, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_MergeCopyFallback(t *testing.T) {
+	defer sync.SetFileLinksForTest(false)()
+	targetDir, agents := copiedAgentFixture(t, "merge")
+	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, agents)
+
+	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != "content changed" {
+		t.Fatalf("expected the tracked fallback copy to be updated, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
+	restore := sync.SetFileLinksForTest(false)
+	targetDir, agents := copiedAgentFixture(t, "merge")
+	restore()
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, agents)
+
+	if len(items) != 1 || items[0].Action != "update" || items[0].Reason != sync.CopyToLinkReason {
+		t.Fatalf("expected the tracked copy to be relinked, got %+v", items)
+	}
+}
