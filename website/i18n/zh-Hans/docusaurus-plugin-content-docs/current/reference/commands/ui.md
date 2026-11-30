@@ -258,7 +258,7 @@ handle_path /skillshare/* {
 
 如两个示例所示，请保留浏览器的 `Host` 头，包括端口。dashboard 会把 `Host` 与 trusted origin 比对，并且请求的 `Origin` 与 `Host` 不一致时，dashboard 会拒绝变更，这样其他网站就无法通过你的浏览器进行变更。Caddy 默认保留 `Host`，不要用 `header_up Host` 改写它。
 
-在慢速网络上从大型仓库安装或更新可能需要几分钟。Nginx 默认在 60 秒后中断请求，所以示例把 `proxy_read_timeout` 调高到 600 秒。Caddy 默认会等到完成。
+在慢速网络上从大型仓库安装或更新，或同步大量资源，都可能需要几分钟。Nginx 默认在 60 秒后中断请求，所以示例把 `proxy_read_timeout` 调高到 600 秒。Caddy 默认会等到完成。
 
 :::tip
 不使用 `--base-path` 时，dashboard 的行为与以前完全一致——直接访问 `localhost:19420` 不需要任何配置。
