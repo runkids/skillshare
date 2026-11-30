@@ -9,6 +9,26 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.35.0] - 2026-11-30
+
+
+### New Features
+
+* **mcp:** show when a server follows the default targets ([#1108](https://github.com/runkids/skillshare/issues/1108)) ([29a968a](https://github.com/runkids/skillshare/commit/29a968ac94ccdd0f882eb6f279efb4e4ce54619c)), closes [#1106](https://github.com/runkids/skillshare/issues/1106)
+* **plugin:** place Herdr mod panels in the layout in use ([#1107](https://github.com/runkids/skillshare/issues/1107)) ([87f299f](https://github.com/runkids/skillshare/commit/87f299f5d0b63a24bcd6bbf38cb98c5a86bde793))
+* **ui:** make Context cost tables sortable ([#1114](https://github.com/runkids/skillshare/issues/1114)) ([9df6156](https://github.com/runkids/skillshare/commit/9df6156d8ae1dc724655e09c6fad7e4d7ca3c4a8))
+* **ui:** show what sync would write on the Sync page ([#1113](https://github.com/runkids/skillshare/issues/1113)) ([7679bca](https://github.com/runkids/skillshare/commit/7679bcada7f136bd29f3f4f78660d18811192b48))
+
+
+### Bug Fixes
+
+* **mcp:** keep following the defaults after an Agent tab toggle ([#1110](https://github.com/runkids/skillshare/issues/1110)) ([1b58cf0](https://github.com/runkids/skillshare/commit/1b58cf020dfd335910999655b5258060895cc2e2)), closes [#1106](https://github.com/runkids/skillshare/issues/1106)
+* **plugin:** keep the Herdr panel toggle left of the window controls ([#1104](https://github.com/runkids/skillshare/issues/1104)) ([6a1814e](https://github.com/runkids/skillshare/commit/6a1814e49f7e2e82caa7646ce7a81bdcb8198128)), closes [#1103](https://github.com/runkids/skillshare/issues/1103)
+* **server:** let a long dashboard sync reply past the 30-second write limit ([#1112](https://github.com/runkids/skillshare/issues/1112)) ([d5859f9](https://github.com/runkids/skillshare/commit/d5859f9ea0e58059e8fd2e47796197a5e29722e2)), closes [#1109](https://github.com/runkids/skillshare/issues/1109)
+* **ui:** keep the Sync summary bar pinned past every section ([7102ecb](https://github.com/runkids/skillshare/commit/7102ecb12f7a5e950b2b01182ad4d19115d83842))
+* **ui:** show cut-off skill descriptions in the app tooltip by the cursor ([aa25492](https://github.com/runkids/skillshare/commit/aa25492ba14e98585063303ba0eb701c3abf60ed))
+* **ui:** tidy Context, Sync and Plugins layout and shorten page subtitles ([6c0c31a](https://github.com/runkids/skillshare/commit/6c0c31a2d33dc2e836b8f2af304561044222dd7f))
+
 ## [0.34.2] - 2026-11-29
 
 ### New Features
