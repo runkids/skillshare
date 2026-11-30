@@ -236,6 +236,9 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		}
 	}
 
+	// Copy mode, or merge where file links are unavailable, writes copies.
+	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
@@ -254,6 +257,13 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			if copies {
+				// Sync replaces the link with a full copy.
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: "content changed", isSync: true})
+				r.synced = false
+				r.syncCount++
+				continue
+			}
 			absLink, err := utils.ResolveLinkTarget(targetPath)
 			if err != nil {
 				r.items = append(r.items, copyDiffEntry{
@@ -282,11 +292,20 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			continue
 		}
 
+		reason := "local copy (sync --force to replace)"
+		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		case "":
+			continue
+		case "update":
+			reason = "content changed"
+		case "relink":
+			reason = sync.CopyToLinkReason
+		}
 		r.items = append(r.items, copyDiffEntry{
 			action: "modify",
 			name:   flatName,
 			kind:   "agent",
-			reason: "local copy (sync --force to replace)",
+			reason: reason,
 			isSync: true,
 		})
 		r.synced = false
