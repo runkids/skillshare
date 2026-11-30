@@ -328,25 +328,24 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
                 {sortSkillCosts(filtered, sort)
                   .slice(0, limit)
                   .map((s) => (
-                    <tr key={s.name} className="ss-r !table-row">
+                    <tr key={s.name} className="ss-r link !table-row" onClick={() => setDetail(s)}>
                       <th scope="row">
                         <button
                           type="button"
                           className="ss-cost-detail flex w-full items-center gap-3 overflow-hidden text-start"
-                          onClick={() => setDetail(s)}
                         >
                           <span className="ss-cat sm skill" aria-hidden="true">
                             <Puzzle size={14} />
                           </span>
                           <span
-                            className="nm m relative min-w-0 truncate"
+                            className="nm m min-w-0 truncate"
                             title={s.local ? s.path : undefined}
                           >
                             {skillLabel(s)}
                           </span>
                           {s.lint_issues?.length ? (
                             <span
-                              className="ss-tag warn relative shrink-0"
+                              className="ss-tag warn shrink-0"
                               title={s.lint_issues.map((i) => i.message).join(' · ')}
                             >
                               {ruleLabel(s.lint_issues[0].rule)}
