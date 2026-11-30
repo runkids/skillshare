@@ -2115,6 +2115,7 @@
   "sync.changes.one": "{count} Änderung",
   "sync.changes.other": "{count} Änderungen",
   "sync.copyChanges.open": "Änderungen an {name} ansehen",
+  "sync.copyChanges.view": "Änderungen ansehen",
   "sync.copyChanges.differs": "{count} verschiedene Kopien",
   "sync.copyChanges.loadFailed": "Die Änderungen konnten nicht geladen werden: {message}",
   "sync.checking": "Prüfe, was sich ändert…",

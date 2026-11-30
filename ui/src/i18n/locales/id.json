@@ -2115,6 +2115,7 @@
   "sync.changes.one": "{count} perubahan",
   "sync.changes.other": "{count} perubahan",
   "sync.copyChanges.open": "Lihat perubahan pada {name}",
+  "sync.copyChanges.view": "Lihat perubahan",
   "sync.copyChanges.differs": "{count} salinan berbeda",
   "sync.copyChanges.loadFailed": "Tidak dapat memuat perubahan: {message}",
   "sync.checking": "Memeriksa apa yang akan berubah…",

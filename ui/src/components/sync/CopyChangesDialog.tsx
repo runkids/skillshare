@@ -13,16 +13,16 @@ import Spinner from '../Spinner';
 import { joinList } from '../targets/targetView';
 
 export interface CopyChangesTarget {
-  kind: 'skill' | 'agent' | 'extra';
-  /** The name in the targets: a skill's folder, an agent's file, an extra's name */
+  kind: 'skill' | 'agent' | 'extra' | 'mcp' | 'hooks';
+  /** The name in the targets: a skill's folder, an agent's file, an extra's name; empty for MCP and hooks */
   name: string;
-  /** An extra's file */
+  /** An extra's file; for MCP, the project of Claude Code's off list */
   file?: string;
   title: string;
   targets: string[];
 }
 
-/** What syncing a copied skill, agent or extra file writes: each target's copy against the source. */
+/** What syncing writes: each target's copy of a skill, agent or extra file against the source, or the MCP or hooks entries in one Agent file (`targets` holds its path). */
 export default function CopyChangesDialog({
   open,
   onClose,
@@ -55,7 +55,12 @@ function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void 
   const [shown, setShown] = useState(0);
   const { data, error, isPending } = useQuery({
     queryKey: queryKeys.diffChanges(open.kind, open.name, open.file ?? '', open.targets),
-    queryFn: () => api.diffChanges(open.kind, open.name, open.targets, open.file),
+    queryFn: () =>
+      open.kind === 'mcp'
+        ? api.mcpChanges(open.targets[0], open.file)
+        : open.kind === 'hooks'
+          ? api.hooksChanges(open.targets[0])
+          : api.diffChanges(open.kind, open.name, open.targets, open.file),
     staleTime: 0,
     // Dropped on close, so reopening shows a spinner instead of the last diff.
     gcTime: 0,

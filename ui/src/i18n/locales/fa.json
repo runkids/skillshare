@@ -2115,6 +2115,7 @@
   "sync.changes.one": "{count} تغییر",
   "sync.changes.other": "{count} تغییر",
   "sync.copyChanges.open": "مشاهدهٔ تغییرات {name}",
+  "sync.copyChanges.view": "مشاهده تغییرات",
   "sync.copyChanges.differs": "{count} نسخهٔ متفاوت",
   "sync.copyChanges.loadFailed": "بارگیری تغییرات ممکن نشد: {message}",
   "sync.checking": "در حال بررسی تغییرات…",

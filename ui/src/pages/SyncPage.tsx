@@ -375,6 +375,25 @@ export default function SyncPage() {
           </span>
         )}
         <span className="flex-1" />
+        {g.diffs && g.path && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            onClick={() =>
+              setViewing({
+                kind: g.part === 'mcp' ? 'mcp' : 'hooks',
+                name: '',
+                file: g.project,
+                title: shortenHome(g.path!),
+                targets: [g.path!],
+              })
+            }
+          >
+            <FileDiff size={14} />
+            {t('sync.copyChanges.view')}
+          </Button>
+        )}
         {n > 0 && (
           <span className="shrink-0 text-[12px] text-ink-2">
             {t(plural('sync.changes', n), { count: n })}

@@ -43,6 +43,8 @@ export interface ChangeGroup {
   path?: string;
   /** Set on Claude Code's off list, which sits in the global file: the project it is for */
   project?: string;
+  /** An MCP or hooks file sync writes into, whose changes can be shown */
+  diffs?: boolean;
   rows: ChangeRow[];
 }
 
@@ -208,6 +210,9 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
     }));
 }
 
+/** MCP and hooks actions that write into the file */
+const WRITES = new Set(['add', 'update', 'restore', 'remove']);
+
 const MCP_ICON: Record<string, RowIcon> = {
   add: 'add',
   adopt: 'adopt',
@@ -223,6 +228,7 @@ export function mcpGroups(plan: MCPPlan | null | undefined): ChangeGroup[] {
     name: file.target,
     path: file.path,
     project: file.offListFor,
+    diffs: file.changes.some((c) => WRITES.has(c.action)),
     rows: file.changes.map((c: MCPChange) => ({
       key: `${file.key}/${c.name}`,
       part: 'mcp',
@@ -267,6 +273,8 @@ export function hooksGroups(plan: HookPlan | null | undefined): ChangeGroup[] {
     name: file.target,
     path: file.path,
     project: file.changes[0].root,
+    // Git's hooks are scripts and config lines, which the changes do not cover.
+    diffs: file.target !== 'git' && file.changes.some((c) => WRITES.has(c.action)),
     rows: file.changes.map((c) => ({
       key: `${file.path}/${c.name}`,
       part: 'hooks',

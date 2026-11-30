@@ -2115,6 +2115,7 @@
   "sync.changes.one": "{count} 项变更",
   "sync.changes.other": "{count} 项变更",
   "sync.copyChanges.open": "查看 {name} 的变更",
+  "sync.copyChanges.view": "查看变更",
   "sync.copyChanges.differs": "{count} 种不同的副本",
   "sync.copyChanges.loadFailed": "无法加载变更：{message}",
   "sync.checking": "正在检查会有哪些变更…",

@@ -36,6 +36,16 @@ export const syncApi = {
     http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
       `/diff/changes?${new URLSearchParams([['kind', kind], ['name', name], ['file', file], ...targets.map((t) => ['target', t])])}`,
     ),
+  /** The MCP entries a sync writes into one Agent file, secrets hidden; project picks Claude Code's off list. */
+  mcpChanges: (path: string, project = '') =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/mcp/changes?${new URLSearchParams({ path, project })}`,
+    ),
+  /** The hooks a sync writes into one Agent file, secrets hidden. */
+  hooksChanges: (path: string) =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/hooks/changes?${new URLSearchParams({ path })}`,
+    ),
   diff: (target?: string) =>
     http.get<
       {

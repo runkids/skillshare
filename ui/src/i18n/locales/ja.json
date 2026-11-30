@@ -2115,6 +2115,7 @@
   "sync.changes.one": "{count} 件の変更",
   "sync.changes.other": "{count} 件の変更",
   "sync.copyChanges.open": "{name} の変更を表示",
+  "sync.copyChanges.view": "変更を表示",
   "sync.copyChanges.differs": "{count} 種類のコピー",
   "sync.copyChanges.loadFailed": "変更を読み込めませんでした: {message}",
   "sync.checking": "変更内容を確認中…",

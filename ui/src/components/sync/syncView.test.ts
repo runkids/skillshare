@@ -351,6 +351,31 @@ describe('extraGroups', () => {
   });
 });
 
+describe('config file changes', () => {
+  it('offers them for a file sync writes, not for conflicts or Git hooks', () => {
+    const change = (target: string, action: string) => ({
+      target,
+      path: `/home/u/${target}.json`,
+      name: 'x',
+      action,
+    });
+    const mcp = mcpGroups({
+      revision: 'r',
+      sourcePath: '',
+      blocked: true,
+      changes: [change('claude', 'add'), change('cursor', 'conflict')],
+    } as MCPPlan);
+    const hooks = hooksGroups({
+      revision: 'r',
+      fingerprint: 'fp',
+      sourcePath: '',
+      blocked: false,
+      changes: [change('codex', 'update'), change('git', 'add')],
+    } as HookPlan);
+    expect([...mcp, ...hooks].map((g) => g.diffs)).toEqual([true, false, true, false]);
+  });
+});
+
 describe('hooksGroups', () => {
   it('makes one group per native file and names the project a file belongs to', () => {
     const plan: HookPlan = {
