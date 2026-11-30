@@ -276,3 +276,17 @@ func TestHandleDiffChanges_ProjectExtraUsesTheProjectsFolders(t *testing.T) {
 		t.Fatalf("expected the project copy diffed against the project source, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleDiffChanges_ProjectAgentUsesTheProjectsFolders(t *testing.T) {
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude", Agents: &config.ResourceTargetConfig{Mode: "copy"}}})
+	addAgentFile(t, s.agentsSource(), "reviewer.md")
+	agentsDir := filepath.Join(root, ".claude", "agents")
+	os.MkdirAll(agentsDir, 0755)
+	writeSkillFile(t, agentsDir, "reviewer.md", "# old reviewer")
+	t.Chdir(t.TempDir()) // the built-in agents folder resolves against the project, not the working folder
+
+	rr, resp := getChanges(t, s, "kind=agent&name=reviewer.md&target=claude")
+	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || !strings.Contains(resp.Groups[0].Files[0].Diff, "old reviewer") {
+		t.Fatalf("expected the project's agent copy diffed, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
