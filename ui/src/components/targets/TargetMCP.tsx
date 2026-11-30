@@ -9,6 +9,7 @@ import {
   describeEndpoint,
   describeMessage,
   mcpOrder,
+  followsDefaults,
   reachOf,
   serverCount,
   writes,
@@ -26,6 +27,8 @@ export default function TargetMCP({ name, data }: { name: string; data: MCPList 
   const [busy, setBusy] = useState(false);
   // Held while the dialog is open, so the list it confirms stays put when the queries refresh.
   const [reviewing, setReviewing] = useState<{ plan: MCPPlan; shown: number } | null>(null);
+  // Servers that followed the defaults before a switch here: switched back to them, they follow them again.
+  const [followed, setFollowed] = useState<string[]>([]);
   const order = mcpOrder(data.source.accounts);
   const toggle = useMCPToggle(order);
   const plan = data.plan;
@@ -71,8 +74,11 @@ export default function TargetMCP({ name, data }: { name: string; data: MCPList 
   }
 
   const select = (server: string, on: boolean) => {
+    const s = servers[server];
+    const follow = Boolean(s && followsDefaults(s)) || followed.includes(server);
+    if (follow) setFollowed((prev) => [...prev.filter((x) => x !== server), server]);
     setBusy(true);
-    void toggle(server, name, on).finally(() => setBusy(false));
+    void toggle(server, name, on, follow).finally(() => setBusy(false));
   };
 
   return (

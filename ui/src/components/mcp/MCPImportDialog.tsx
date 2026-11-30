@@ -31,6 +31,7 @@ import {
   otherConflicts,
   targetLabel,
   parsePiOptions,
+  sameTargets,
 } from './mcpView';
 import { MCPTargetOrder } from './targetOrder';
 import type { AddMode } from './mcpServerDraft';
@@ -163,10 +164,7 @@ function importSelection({
     candidates.some((c) => c.problems.length || c.warnings.length || exists(c));
 
   // An import that matches the inherited targets keeps inheriting them, like the server dialog
-  const inherited =
-    targets.length > 0 &&
-    targets.length === defaultTargets.length &&
-    targets.every((x) => defaultTargets.includes(x));
+  const inherited = targets.length > 0 && sameTargets(targets, defaultTargets);
   // A pasted snippet is a new server and may stay in Skillshare only. Importing from an Agent
   // takes over the entry that Agent has, so it still needs somewhere to write.
   const needsTarget = tab === 'target' && targets.length === 0;
