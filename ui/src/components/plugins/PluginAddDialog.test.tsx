@@ -259,7 +259,7 @@ describe('PluginAddDialog targets', () => {
           source,
           plugin: 'demo',
           targets: ['herdr-app'],
-          herdrPanel: true,
+          herdrAuto: true,
         }),
       ),
     );

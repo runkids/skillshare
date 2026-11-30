@@ -23,6 +23,9 @@ type Binding struct {
 	Imported       bool `json:"imported,omitempty" yaml:"-"`
 	Cleanup        bool `json:"cleanup,omitempty" yaml:"-"`
 	ContextChanged bool `json:"contextChanged,omitempty" yaml:"-"`
+	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
+	// to the layout in use but has not, such as one added while Herdr was closed.
+	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`
@@ -51,18 +54,22 @@ type Package struct {
 }
 
 type Request struct {
-	HerdrPanel bool     `json:"herdrPanel,omitempty"`
-	Entry      string   `json:"entry,omitempty"`
-	SourceRef  string   `json:"sourceRef,omitempty"`
-	Action     string   `json:"action"`
-	Name       string   `json:"name,omitempty"`
-	Source     string   `json:"source,omitempty"`
-	Plugin     string   `json:"plugin,omitempty"`
-	Plugins    []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
-	Names      []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
-	Targets    []string `json:"targets,omitempty"`
-	From       string   `json:"from,omitempty"`
-	All        bool     `json:"all,omitempty"`
+	HerdrPanel bool `json:"herdrPanel,omitempty"`
+	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
+	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it
+	// by default and the Dashboard from its checkbox; HerdrPanel (--place) fails instead.
+	HerdrAuto bool     `json:"herdrAuto,omitempty"`
+	Entry     string   `json:"entry,omitempty"`
+	SourceRef string   `json:"sourceRef,omitempty"`
+	Action    string   `json:"action"`
+	Name      string   `json:"name,omitempty"`
+	Source    string   `json:"source,omitempty"`
+	Plugin    string   `json:"plugin,omitempty"`
+	Plugins   []string `json:"plugins,omitempty"` // Batch add of Herdr mods, named by their source IDs.
+	Names     []string `json:"names,omitempty"`   // Several packages at once for remove, enable or disable.
+	Targets   []string `json:"targets,omitempty"`
+	From      string   `json:"from,omitempty"`
+	All       bool     `json:"all,omitempty"`
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
@@ -249,6 +256,7 @@ type Inventory struct {
 type Change struct {
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
+	herdrPlacement     *herdrPlacementChange
 
 	Guidance       bool `json:"guidance,omitempty"`
 	sourceVersion  *string
@@ -278,11 +286,14 @@ type Change struct {
 }
 
 type Plan struct {
-	hosts      map[string]Host
-	HerdrPanel *HerdrPanelPlan `json:"herdrPanel,omitempty"`
-	Revision   string          `json:"revision"`
-	Blocked    bool            `json:"blocked"`
-	Changes    []Change        `json:"changes"`
+	hosts         map[string]Host
+	HerdrPanel    *HerdrPanelPlan   `json:"herdrPanel,omitempty"`
+	HerdrNote     string            `json:"herdrNote,omitempty"`
+	HerdrNoteKey  string            `json:"herdrNoteKey,omitempty"`
+	HerdrNoteArgs map[string]string `json:"herdrNoteArgs,omitempty"`
+	Revision      string            `json:"revision"`
+	Blocked       bool              `json:"blocked"`
+	Changes       []Change          `json:"changes"`
 }
 
 type Outcome struct {

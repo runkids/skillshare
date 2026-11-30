@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -148,17 +149,17 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 	result := &Result{Results: []Outcome{}}
 	var layout herdrLayoutReceipt
 	if p.HerdrPanel != nil && p.HerdrPanel.Mod != "" {
-		// On first install Herdr can dock into an active personal layout as
-		// soon as the folder appears. Switch to the reviewed copy first.
+		// On first install Herdr can dock into the active layout as soon as
+		// the folder appears. Place the reviewed dock first.
 		defer func() {
-			if layout.valid() {
-				resultErr = errors.Join(resultErr, s.removeHerdrLayout(ctx, layout))
+			if layout.placedValid() {
+				resultErr = errors.Join(resultErr, s.takeHerdrPlacement(ctx, d, p.Changes[0].Name, layout, true))
 			}
 		}()
 		if err := s.checkApplyIntent(); err != nil {
 			return nil, err
 		}
-		layout, err = s.applyHerdrPanel(ctx, p.HerdrPanel)
+		layout, err = s.applyHerdrPanel(ctx, d, p.HerdrPanel)
 		if err != nil {
 			return nil, err
 		}
@@ -216,6 +217,23 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				return result, errors.Join(append(failures, err)...)
 			}
 		}
+		var stuck []string
+		if place := c.herdrPlacement; place != nil && (place.Off || c.Action == "noop") {
+			if err := d.checkIntent(s.ConfigPath); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+			if place.Off {
+				if err := s.herdrPlacementOff(ctx, d, &c, &local); err != nil {
+					return result, errors.Join(append(failures, err)...)
+				}
+			} else {
+				stuck = herdrPlacementOn(&local)
+			}
+			d.putLocal(c.Name, c.Target, local)
+			if err := s.saveState(d); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+		}
 
 		if c.Action == "noop" {
 			if r.Action == "add" && !c.Binding.Imported && local.Applied != nil && c.Binding.ID == local.Applied.Binding.ID {
@@ -237,6 +255,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			}
 			outcome.Status = "unchanged"
 			outcome.Message, outcome.MessageKey, outcome.MessageArgs = c.Message, c.MessageKey, c.MessageArgs
+			if len(stuck) != 0 {
+				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
+				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
+			}
 			result.Results = append(result.Results, outcome)
 			continue
 		}
@@ -281,13 +303,25 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		if applyErr == nil && len(c.herdrLayoutCleanup) != 0 {
 			for _, layout := range c.herdrLayoutCleanup {
 				if !layout.Keep {
-					if applyErr = s.removeHerdrLayout(ctx, layout.herdrLayoutReceipt); applyErr != nil {
-						break
-					}
+					applyErr = s.removeHerdrLayout(ctx, layout.herdrLayoutReceipt)
+				} else if home, err := filepath.EvalSymlinks(herdrHome()); err == nil && layout.Home == home {
+					// A copy kept because it changed loses only this mod's nodes. One
+					// that can't be read or rewritten is kept as it is, as before.
+					_, _ = stripHerdrLayout(home, layout.herdrLayoutReceipt)
+				}
+				if applyErr != nil {
+					break
 				}
 			}
 			if applyErr == nil {
 				local.HerdrLayouts = nil
+			}
+		}
+		if place := c.herdrPlacement; applyErr == nil && place != nil {
+			if place.Remove {
+				local.HerdrLayouts = slices.DeleteFunc(local.HerdrLayouts, func(r herdrLayoutReceipt) bool { return r.Placed })
+			} else if place.On {
+				stuck = herdrPlacementOn(&local)
 			}
 		}
 		if s.agentOf(c.Target) == "omp" {
@@ -332,7 +366,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				case c.Action == "remove" || c.Action == "uninstall" || c.Action == "forget":
 					outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Removed.", "plugins.outcome.herdrRemoved", nil
 					if kept := c.MessageArgs["keep"]; kept != "" && len(c.herdrLayoutCleanup) != 0 {
-						outcome.Message = "Kept edited or unverified Herdr layouts: " + kept + "."
+						outcome.Message = "Kept edited or unverified Herdr layouts: " + kept + ". This mod's panel was taken out of the edited ones."
 						outcome.MessageKey, outcome.MessageArgs = "plugins.note.herdrLayoutKeep", map[string]string{"keep": kept}
 					}
 				case b.Entry != "" && c.Action == "update":
@@ -346,6 +380,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
 					outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}
 				}
+			}
+			if len(stuck) != 0 {
+				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
+				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
 			}
 			if s.agentOf(c.Target) == "omp" && (c.Action == "remove" || c.Action == "forget" || c.Action == "uninstall") {
 				outcome.Message, outcome.MessageKey = "Removed from this scope; shared cache, marketplaces and plugin settings were retained.", "plugins.outcome.ompRemoved"
@@ -367,18 +405,36 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			return result, errors.Join(append(failures, err)...)
 		}
 	}
+	if p.HerdrNote != "" && len(failures) == 0 {
+		// Herdr was asked to show the panel and could not: the files went in without it.
+		result.Results = append(result.Results, Outcome{Name: p.Changes[0].Name, Target: "herdr-app", Status: "skipped", Message: p.HerdrNote, MessageKey: p.HerdrNoteKey, MessageArgs: p.HerdrNoteArgs})
+	}
 	if p.HerdrPanel != nil && len(failures) == 0 {
-		outcome := Outcome{Name: p.HerdrPanel.Name, Target: "herdr-app", Status: "installed"}
-		outcome.Message, outcome.MessageKey = "Opened the Skillshare panel in the new Herdr layout.", "plugins.outcome.herdrPanelShown"
+		outcome := Outcome{Name: p.HerdrPanel.Name, Target: "herdr-app", Status: "installed", MessageArgs: map[string]string{"layout": p.HerdrPanel.Name}}
+		outcome.Message, outcome.MessageKey = "Added the Skillshare panel to the Herdr layout "+p.HerdrPanel.Name+".", "plugins.outcome.herdrPanelShown"
 		var err error
 		if p.HerdrPanel.Mod == "" {
-			layout, err = s.applyHerdrPanel(ctx, p.HerdrPanel)
+			layout, err = s.applyHerdrPanel(ctx, d, p.HerdrPanel)
+			if err != nil && layout.placedValid() {
+				err = errors.Join(err, s.takeHerdrPlacement(ctx, d, p.Changes[0].Name, layout, true))
+			}
 		} else {
-			outcome.Message, outcome.MessageKey = "Added the mod panel to the new Herdr layout.", "plugins.outcome.herdrDockShown"
+			outcome.Message, outcome.MessageKey = "Added the mod panel to the Herdr layout "+p.HerdrPanel.Name+".", "plugins.outcome.herdrDockShown"
 		}
 		if err == nil {
 			name := p.Changes[0].Name // Placement previews select exactly one mod and one target.
 			local := d.state.Bindings[name]["herdr-app"]
+			// Placing a paused mod again replaces its paused placement there,
+			// keeping the clone it owns.
+			local.HerdrLayouts = slices.DeleteFunc(local.HerdrLayouts, func(old herdrLayoutReceipt) bool {
+				if !old.Placed || !old.Suspended || old.Home != layout.Home || old.Name != layout.Name || old.DockMod != layout.DockMod {
+					return false
+				}
+				if layout.From == "" {
+					layout.From, layout.Base, layout.Clicks = old.From, old.Base, old.Clicks
+				}
+				return true
+			})
 			local.HerdrLayouts = append(local.HerdrLayouts, layout)
 			d.putLocal(name, "herdr-app", local)
 			err = s.saveState(d)

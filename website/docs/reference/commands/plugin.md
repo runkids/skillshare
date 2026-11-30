@@ -75,6 +75,8 @@ anything to update, or the update names a single `--target`, it is blocked inste
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
 | `--entry PATH` | Explicit built OpenCode JS/TS entry, or a [Herdr launcher](#herdr-app) executable, relative to the package root (`discover` and `add`) |
+| `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
+| `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
 | `--json` | Machine-readable output; disables TUI |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
@@ -181,20 +183,34 @@ then review them together before applying. Skillshare tracks each mod separately
 it does not import layout or theme files.
 
 When adding one mod with an explicit `left`, `right`, `top`, or `bottom` dock in
-`mod.json`, **Show the mod panel in Herdr** is checked by default. With the window
-open on the same computer, the preview includes installing the files and showing
-its panel in a copy of the current layout, including on reinstall. The first-party
-Skillshare mod adds its button and panel in the same way. Existing placements are
-not duplicated. To only install files, uncheck the option before previewing.
-Deselecting Herdr and syncing uninstalls the mod, but keeps the declaration and
-its layout copy. A copy made later from that copy shows its panel too. When either
-is active, Skillshare switches the open Herdr window back to the newest layout
-without the mod's panel. Selecting Herdr and syncing reinstalls the mod and, if the
-window is still on the layout Skillshare switched it to, returns it to the copy it
-left once every mod that copy shows is installed. **Remove** also switches the window off the mod's panel and
-deletes unchanged copies recorded by Skillshare. Edited and unrecorded layouts are
-kept, as is a copy that a remaining mod's copy was made from, which still shows the
-removed mod's panel. Open Herdr for any required layout switch.
+`mod.json`, **Show the mod panel in Herdr** is checked by default, and the CLI places it
+without a flag. With the window open on the same computer, the preview includes installing
+the files and adding its panel to the layout in use, including on reinstall. The window
+stays on that layout. The first-party Skillshare mod adds its button and panel in the
+same way, from either its Mod or its Layout package. Existing placements are not
+duplicated. With Herdr closed, the Dashboard and the CLI install the files only and say
+to add the mod again once Herdr is open; `--place` makes that an error instead. In the
+Dashboard, such a mod's menu then offers **Show panel in Herdr**, which adds only the panel
+and keeps the installed files. To only install files,
+uncheck the option (on the CLI, pass `--no-place`) before previewing.
+
+Herdr replaces its own layouts (`main`, `terminals`, `win98`) on every start, so on one
+of them Skillshare first copies it once as `<name>-skillshare` and switches to the copy.
+The next mod placed goes into that copy, switching to it again if the window went back
+to the original. Each mod's nodes have IDs of their own
+(`skillshare-dock-<mod>`, or `skillshare-toggle` and `skillshare-panel` for the
+Skillshare mod), so several mods share one layout without replacing each other.
+
+Deselecting Herdr and syncing uninstalls the mod and takes its nodes out of the layout,
+keeping the declaration; the window does not move. Selecting Herdr and syncing
+reinstalls the mod and puts its nodes back. If the layout has changed so that they no
+longer fit, the mod is installed and the result says so. **Remove** takes out only the
+mod's own nodes, leaving your edits and other mods. A copy Skillshare made of a Herdr
+layout is deleted, after switching the window back to the original, once no other mod
+is placed in it and neither the layout nor its sizes and theme were changed; otherwise
+it is kept. Layout copies recorded by earlier versions are still switched off and
+deleted when unchanged; an edited one is kept without the removed mod's nodes. Open
+Herdr for any required layout switch.
 
 Links that leave the mod's folder are not copied.
 

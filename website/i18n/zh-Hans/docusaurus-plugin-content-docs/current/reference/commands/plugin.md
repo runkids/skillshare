@@ -64,6 +64,8 @@ target 会保存该选择。下一次 `sync plugins` 会移除其受管理的安
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
 | `--entry PATH` | Explicit built OpenCode JS/TS entry, or a [Herdr launcher](#herdr-app) executable, relative to the package root (`discover` and `add`) |
+| `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
+| `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
 | `--json` | Machine-readable output; disables TUI |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
@@ -149,11 +151,11 @@ marketplace 安装。Skillshare 拒绝覆盖非自身拥有的文件夹、symlin
 
 发现多个 Herdr mod 时，可以多选或全选后一起预览。每个 mod 独立管理，不会导入布局或主题。Herdr 根据 `place` 自动写入的布局项目不会随 mod 一起删除。
 
-单独添加一个在 `mod.json` 中声明 `left`、`right`、`top` 或 `bottom` 的 mod 时，默认勾选**在 Herdr 中显示 mod 面板**。让 Herdr 保持打开，确认后会在当前布局的副本中显示面板，重装时也一样。
+单独添加一个在 `mod.json` 中声明 `left`、`right`、`top` 或 `bottom` 的 mod 时，默认勾选**在 Herdr 中显示 mod 面板**，CLI 无需标志即会放置。让 Herdr 保持打开，预览会包含安装文件，以及把面板添加到正在使用的布局，重装时也一样。窗口会停留在该布局上。官方 Skillshare mod 无论来自 Mod 包还是 Layout 包，都以同样方式添加按钮和面板。已有的位置不会重复添加。Herdr 关闭时，Dashboard 和 CLI 只安装文件，并提示在 Herdr 打开后再添加一次该 mod；传入 `--place` 则会把这种情况视为错误。在 Dashboard 中，该 mod 的菜单随后会提供**在 Herdr 中显示面板**，只添加面板，并保留已安装的文件。若只想安装文件，请在预览前取消勾选该选项（在 CLI 中传入 `--no-place`）。
 
-安装官方 Skillshare mod 时，选择 **在 Herdr 显示 Skillshare 面板**可以预览添加到当前布局副本的内容。打开 Herdr 后应用，会切换到包含按钮和面板的副本，不修改原布局。
+Herdr 每次启动都会替换自带的布局（`main`、`terminals`、`win98`），所以正在使用其中之一时，Skillshare 会先把它复制一次，命名为 `<name>-skillshare`，并切换到该副本。之后放置的 mod 都会加到这个副本里；如果窗口已回到原布局，会再次切换到该副本。每个 mod 的节点都有自己的 ID（`skillshare-dock-<mod>`；官方 Skillshare mod 则是 `skillshare-toggle` 和 `skillshare-panel`），因此多个 mod 可以共用同一个布局而不会互相覆盖。
 
-取消选择 Herdr 后同步会卸载 mod，但保留软件包记录和布局副本，以便重新安装。**移除**也会删除 Skillshare 记录的未修改副本，必要时先把窗口切到没有这个 mod 面板的布局。修改过或没有记录的布局会保留。 之后从这个副本再复制出的副本也会显示它的面板。停用时如果正在使用其中一个，打开的 Herdr 会切到最新一个没有这个 mod 面板的布局。重新勾选并同步时，如果窗口还停在 Skillshare 切过去的布局，等那个副本显示的 mod 都安装好，就会切回原本离开的副本。**移除**时如果留下的其他 mod 的副本是从它的副本复制出来的，那个副本会保留，里面仍有已移除 mod 的面板。
+取消选择 Herdr 后同步会卸载 mod，并从布局中取出它的节点，但保留软件包记录；窗口不会移动。重新勾选并同步会重新安装 mod 并把节点放回去。如果布局已变化、节点不再适用，mod 仍会安装，结果中会说明这一点。**移除**只取出该 mod 自己的节点，保留你的修改和其他 mod。Skillshare 由 Herdr 自带布局复制出的副本，在没有其他 mod 放在其中、且布局及其尺寸和主题都未被修改时，会先把窗口切回原布局再删除；否则会保留。旧版本记录的布局副本，若未修改，仍会照旧切换回去并删除；已修改的会保留，只是去掉被移除 mod 的节点。需要切换布局时请保持 Herdr 打开。
 
 指向 mod 文件夹外部的链接不会被复制。
 

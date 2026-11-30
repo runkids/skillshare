@@ -36,7 +36,8 @@ func runPluginManager(s *plugin.Service) error {
 		if err != nil {
 			return err
 		}
-		if err := pluginWizard(s, pluginOptions{request: plugin.Request{Action: actions[selected[0]]}}); err != nil {
+		action := actions[selected[0]]
+		if err := pluginWizard(s, pluginOptions{request: plugin.Request{Action: action, HerdrAuto: action == "add"}}); err != nil {
 			if err == errMCPCancelled {
 				continue
 			}

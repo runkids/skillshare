@@ -130,7 +130,7 @@ func (s *Service) loadState(d *document) error {
 			}
 			for target, b := range targets {
 				for _, layout := range b.HerdrLayouts {
-					if target != "herdr-app" || !layout.valid() {
+					if target != "herdr-app" || !layout.valid() && !layout.placedValid() {
 						return fmt.Errorf("invalid local Herdr layout receipt for %s", name)
 					}
 				}

@@ -12,6 +12,12 @@ import (
 	"strings"
 )
 
+// herdrPlaceable reports whether a request adds one mod to Herdr app only, the
+// only add that can also put the mod's panel into Herdr's layout.
+func herdrPlaceable(r Request) bool {
+	return r.Action == "add" && r.Entry == "" && len(r.Plugins) == 0 && !isNpmSource(r.Source) && slices.Equal(r.Targets, []string{"herdr-app"})
+}
+
 func hash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 
 func (s *Service) managedRoot() string {
@@ -104,7 +110,7 @@ func (s *Service) validate(r Request) error {
 	if r.Action == "add" && r.Source == "" {
 		return fmt.Errorf("add requires a source")
 	}
-	if r.HerdrPanel && (r.Action != "add" || r.Entry != "" || isNpmSource(r.Source) || !slices.Equal(r.Targets, []string{"herdr-app"})) {
+	if r.HerdrPanel && !herdrPlaceable(r) {
 		return fmt.Errorf("Herdr layout placement requires adding one mod to Herdr app")
 	}
 	if r.Action == "add" && isNpmSource(r.Source) {
@@ -394,14 +400,29 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				appendChange(change)
 			}
-			if r.HerdrPanel && !p.Blocked {
+			auto := r.HerdrAuto && !r.HerdrPanel && herdrPlaceable(r)
+			if (r.HerdrPanel || auto) && !p.Blocked {
 				switch dock := c.TargetInfo["herdr-app"].HerdrDock; {
 				case supportsHerdrPanel(r.Source, c.Name):
-					p.HerdrPanel, err = s.previewHerdrPanel(ctx)
+					p.HerdrPanel, err = s.previewHerdrPanel(ctx, d)
 				case dock != nil:
-					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, c.Name, *dock)
-				default:
+					p.HerdrPanel, err = s.previewHerdrPlacement(ctx, d, c.Name, *dock)
+				case r.HerdrPanel:
 					err = fmt.Errorf("mod %q does not declare a supported Herdr dock", c.Name)
+				}
+				if err != nil && auto {
+					// Placing is a convenience here: the files still go in.
+					p.HerdrPanel = nil
+					switch key, args := ErrorKey(err); {
+					case key == errHerdrLayoutOpen.key || key == errHerdrDockOpen.key:
+						p.HerdrNote, p.HerdrNoteKey = "Herdr is not open on this computer, so the panel was not added. Open Herdr and add the mod again to show it.", "plugins.note.herdrNotOpen"
+					case key != "":
+						// Skillshare's own reason is translated as itself.
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), key, args
+					default:
+						p.HerdrNote, p.HerdrNoteKey, p.HerdrNoteArgs = "Herdr layout unchanged: "+err.Error(), "plugins.note.herdrLayoutUnchanged", map[string]string{"reason": err.Error()}
+					}
+					err = nil
 				}
 				if err != nil {
 					return nil, err
@@ -723,10 +744,12 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, false, false); err != nil {
 					return nil, err
 				}
+				planHerdrPlacement(c, layouts, true)
 			case r.Action == "sync" && (c.Action == "uninstall" || c.Action == "install" || c.Action == "noop"):
 				if err := s.prepareHerdrLayoutView(ctx, c, plan, layouts, c.Binding.Selected(), true); err != nil {
 					return nil, err
 				}
+				planHerdrPlacement(c, layouts, false)
 			}
 		}
 	}

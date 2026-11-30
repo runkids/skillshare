@@ -15,41 +15,54 @@ sidebar_position: 8
 
 ## 设置
 
-### Mod：保留当前 layout（推荐）
+下面每种方式都是把面板添加到你正在使用的 layout，不会改动 layout 的其他部分。Herdr 每次启动都会替换自带的 layout（Herdr、Terminals 和 Herdr 98），所以在这些 layout 上，面板会加入一份只复制一次的副本，Herdr 会切换到该副本。
 
-使用独立的 [Mod 分享包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)，添加面板而不替换整个窗口。把下面这段 prompt 贴给 Herdr 里的 agent：
+### 使用 skillshare 的 plugin manager（推荐）
 
-```text
-Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If my Skillshare Dashboard supports the herdr-app target, use it to preview installing this mod and showing its panel in Herdr. Let me review and apply. Otherwise follow the manual recipe, preserving my current layout and reusing existing Skillshare nodes.
+在同一台电脑上打开 Herdr，到 Dashboard 的 **Plugins → 添加 plugin**，粘贴 [Mod 分享包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) 的链接，保持选中 **在 Herdr 显示 Skillshare 面板**，查看预览后应用。也可以在终端中预览并应用；Herdr 打开时，`add` 无需任何标志即可放置面板：
+
+```bash
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
-这个分享包没有 `layouts/` 文件夹。Recipe 只添加或复用 skillshare 开关和面板，保留你的状态栏、CLI 额度、主题及其他自定义设置。Herdr 内置的 layout 会先复制再修改。
+skillshare 之后会为你更新和移除这个面板。参见[其他 Herdr mod 与启动器](#other-herdr-mods-and-launchers)。
+
+### 使用 Herdr 里的 agent
+
+把下面这段 prompt 贴给 Herdr 里的 agent。如果你的 skillshare 带有 plugin manager，它会用 plugin manager 安装；否则就按 Mod 分享包的 recipe 操作：
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If `skillshare plugin --help` lists --place, install it with Skillshare: run `skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`, show me the preview, and run it again without --dry-run once I agree. Otherwise follow the manual recipe and add the panel to my current layout.
+```
+
+Recipe 只添加或复用 skillshare 开关和面板，保留你的状态栏、CLI 额度、主题及其他自定义设置。
 
 ### 从 Herdr layouts 安装
 
-这个 layout 已上架到 [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/)。把下面这段 prompt 贴给 Herdr 里的 agent：
+这个面板也已上架到 [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/)。把下面这段 prompt 贴给 Herdr 里的 agent：
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare. Follow its RECIPE.md: put the panel in my current window and do not switch layouts.
 ```
 
-agent 会先读完所有文件再添加 layout，你自己的 layout 不会被改动。用 `ctrl-shift-l` 切换 layout。
+agent 会先读完所有文件。这个 layout 的 recipe 会让它把面板添加到你当前的窗口，做法同上；如果想要独立的窗口，请让它应用完整的 layout。
 
 ### 手动安装
 
 面板位于 skillshare 仓库的 [`herdr/skillshare`](https://github.com/runkids/skillshare/tree/main/herdr/skillshare)。
 
 1. 把 `mods/skillshare/` 复制到 `~/.config/herdr-app/mods/skillshare/`。
-2. 把 `layouts/herdr-skillshare.json` 和 `layouts/herdr-skillshare.png` 复制到 `~/.config/herdr-app/layouts/`，再在 Herdr 设置中切换到 `herdr-skillshare` layout。想保留自己的 layout，就按文件夹里 `README.md` 列出的两个 block 加进去。
+2. 把 `README.md` 里列出的两个 block 加到你的 layout 中；请先复制一份 Herdr 自带的 layout 再改。如果想改用完整 layout 作为独立窗口，就把 `layouts/herdr-skillshare.json` 和 `layouts/herdr-skillshare.png` 复制到 `~/.config/herdr-app/layouts/`，再在 Herdr 设置中切换到 `herdr-skillshare`。
 3. 运行 `herdr-app check ~/.config/herdr-app/mods/skillshare`。
 
 tab bar 会出现 **skillshare** 按钮，用来显示或隐藏面板。切换 space 时，面板会保持原来的开关状态。
 
 ## 更新面板
 
-无论使用哪种安装方式，请 agent 更新时，都只备份并替换已安装的 skillshare mod。保持当前选中的 layout，保留所有 layout、自定义状态栏、额度显示、设置、快捷键及其他 mod。如需调整 layout，只合并 skillshare 自己的节点，不重新应用完整 layout。
+如果面板是由 skillshare 的 plugin manager 安装的，请用 `skillshare plugin update skillshare -g` 更新。否则请 agent 更新时，只备份并替换已安装的 skillshare mod。保持当前选中的 layout，保留所有 layout、自定义状态栏、额度显示、设置、快捷键及其他 mod。如需调整 layout，只合并 skillshare 自己的节点，不重新应用完整 layout。
 
-面板显示时，每小时向 GitHub 查询一次最新的 skillshare release。有新的 release 发布时，面板标题栏会出现 **Update panel**。它会先询问，再用该 release 附带的文件替换 `~/.config/herdr-app/mods/skillshare/` 里的文件，随后 Herdr 会重新加载面板。被替换的文件保留在该文件夹的 `.bak-update-<version>`；你对这些文件做的修改不会保留。你的 layout 不会被改动。
+面板显示时，每小时向 GitHub 查询一次最新的 skillshare release。有新的 release 发布时，面板标题栏会出现 **Update panel**。它会先询问。由 skillshare 的 plugin manager 安装的面板，随后会用 `skillshare plugin update skillshare -g --source-ref <tag>` 更新；否则会用该 release 附带的文件替换 `~/.config/herdr-app/mods/skillshare/` 里的文件，被替换的文件保留在该文件夹的 `.bak-update-<version>`；你对这些文件做的修改不会保留。两种情况下 Herdr 都会重新加载面板，你的 layout 不会被改动。
 
 在这个按钮出现之前安装的面板不会检查更新。请手动把最新 release 的 `mods/skillshare/` 复制到 `~/.config/herdr-app/mods/skillshare/` 一次；之后的更新就能用按钮完成。
 
@@ -67,7 +80,7 @@ tab bar 会出现 **skillshare** 按钮，用来显示或隐藏面板。切换 s
 
 面板显示时每 20 秒刷新一次，每 10 分钟运行 `skillshare check`，隐藏时不做任何事。
 
-## 其他 Herdr mod 与启动器
+## 其他 Herdr mod 与启动器 {#other-herdr-mods-and-launchers}
 
 [`skillshare plugin`](/docs/reference/commands/plugin#herdr-app) 的 `herdr-app` target 可以安装其他 Herdr mod，以及 Lantern 这类启动器应用，并像其他 plugin 一样用 `check` 和 `update` 保持最新：
 
@@ -75,7 +88,7 @@ tab bar 会出现 **skillshare** 按钮，用来显示或隐藏面板。切换 s
 skillshare plugin add owner/herdr-mods --target herdr-app -g
 ```
 
-如果 mod 位于大型仓库的子目录中，请把软件包文件夹或 `mods/<id>/main.js` 的 GitHub 链接粘贴到 Dashboard 的添加插件窗口。[这个面板的 Mod 包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)也可以这样安装。在同一台电脑上打开 Herdr，并保持勾选 **在 Herdr 显示 Skillshare 面板**。预览会显示副本名称，应用后会切换到已添加按钮和面板的副本，原布局不变。如果通过 Skillshare 管理面板，请用 `skillshare plugin update skillshare -g` 更新，而不是使用面板的更新按钮。
+如果 mod 位于大型仓库的子目录中，请把软件包文件夹或 `mods/<id>/main.js` 的 GitHub 链接粘贴到 Dashboard 的添加插件窗口。[这个面板的 Mod 包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)和安装同一个面板的 [Layout 包](https://github.com/runkids/skillshare/tree/main/herdr/skillshare)也可以这样安装。在同一台电脑上打开 Herdr，并保持勾选 **在 Herdr 显示 Skillshare 面板**（CLI 默认放置，`--no-place` 则跳过）。预览会显示将加入开关和面板的 layout：你正在使用的那个，或由 Herdr 自带 layout 复制出的副本。有自己 dock 的 mod 也以同样方式放置，各自使用专属的节点，所以多个 mod 可以共用同一个 layout。暂停或移除 mod 时，只会取出它自己的节点。
 
 ## 相关
 

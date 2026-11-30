@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -13,11 +15,14 @@ import (
 	"strings"
 )
 
-// HerdrPanelPlan describes a personal copy of the active layout. The original
-// is never patched, including when it is a user layout rather than a shipped one.
+// HerdrPanelPlan describes where a mod's nodes go: into the active layout
+// itself, or, when that is one of Herdr's own, into a personal clone of it.
+// Clone makes that clone; Switch reuses the one Skillshare already made.
 type HerdrPanelPlan struct {
 	From   string `json:"from"`
 	Name   string `json:"name"`
+	Clone  bool   `json:"clone,omitempty"`
+	Switch bool   `json:"switch,omitempty"`
 	Mod    string `json:"mod,omitempty"`
 	digest string
 	dock   herdrDock
@@ -35,9 +40,18 @@ var (
 // or apply arbitrary layout files from a plugin source.
 func supportsHerdrPanel(source, name string) bool {
 	link, kind := githubPluginLink(source)
-	return name == "skillshare" && link != nil && strings.HasPrefix(link.Path, "/runkids/skillshare/") &&
-		(kind == "tree" && strings.HasSuffix(link.Path, "/herdr/skillshare-mod") ||
-			kind == "blob" && strings.HasSuffix(link.Path, "/herdr/skillshare-mod/mods/skillshare/main.js"))
+	if name != "skillshare" || link == nil || !strings.HasPrefix(link.Path, "/runkids/skillshare/") {
+		return false
+	}
+	dir := link.Path
+	if kind == "blob" {
+		if herdrModName(link) != name {
+			return false
+		}
+		dir = path.Dir(path.Dir(path.Dir(dir))) // the package holding mods/skillshare/main.js
+	}
+	// The gallery's Mod package and its Layout package ship the same panel.
+	return strings.HasSuffix(dir, "/herdr/skillshare-mod") || strings.HasSuffix(dir, "/herdr/skillshare")
 }
 
 func (s *Service) currentHerdrLayout(ctx context.Context) (string, error) {
@@ -68,8 +82,8 @@ func readHerdrLayoutFile(home, rel string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-func (s *Service) previewHerdrPanel(ctx context.Context) (*HerdrPanelPlan, error) {
-	return s.previewHerdrPlacement(ctx, "", herdrDock{})
+func (s *Service) previewHerdrPanel(ctx context.Context, d *document) (*HerdrPanelPlan, error) {
+	return s.previewHerdrPlacement(ctx, d, "", herdrDock{})
 }
 
 func (p *HerdrPanelPlan) patch(raw []byte) ([]byte, error) {
@@ -80,7 +94,7 @@ func (p *HerdrPanelPlan) patch(raw []byte) ([]byte, error) {
 	return patchHerdrPanel(raw, runtime.GOOS)
 }
 
-func (s *Service) previewHerdrPlacement(ctx context.Context, mod string, dock herdrDock) (*HerdrPanelPlan, error) {
+func (s *Service) previewHerdrPlacement(ctx context.Context, d *document, mod string, dock herdrDock) (*HerdrPanelPlan, error) {
 	home := herdrHome()
 	current, err := s.currentHerdrLayout(ctx)
 	if err != nil {
@@ -96,11 +110,25 @@ func (s *Service) previewHerdrPlacement(ctx context.Context, mod string, dock he
 		}
 		return nil, errHerdrLayoutShape
 	}
-	p := &HerdrPanelPlan{From: current, Mod: mod, dock: dock, digest: hash(raw)}
+	p := &HerdrPanelPlan{From: current, Name: current, Mod: mod, dock: dock}
+	if herdrShippedLayout(current) {
+		// Later mods join the clone an earlier one made, so they share a window.
+		if name := herdrCloneOf(d, current); name != "" {
+			if raw, err = readHerdrLayout(home, name); err != nil {
+				return nil, errHerdrLayoutShape
+			}
+			p.Name, p.Switch = name, true
+		}
+	}
+	p.digest = hash(raw)
 	patch, err := p.patch(raw)
 	if err != nil || patch == nil {
 		return nil, err
 	}
+	if !herdrShippedLayout(current) || p.Switch {
+		return p, nil
+	}
+	p.Clone = true
 	for i := 1; i <= 100; i++ {
 		name := current + "-skillshare"
 		if i > 1 {
@@ -116,9 +144,11 @@ func (s *Service) previewHerdrPlacement(ctx context.Context, mod string, dock he
 	return nil, errHerdrLayoutShape
 }
 
-func (s *Service) applyHerdrPanel(ctx context.Context, p *HerdrPanelPlan) (herdrLayoutReceipt, error) {
+// applyHerdrPanel adds the reviewed nodes. The person's own layout is edited
+// in place and stays selected; a shipped layout is cloned first, once.
+func (s *Service) applyHerdrPanel(ctx context.Context, d *document, p *HerdrPanelPlan) (herdrLayoutReceipt, error) {
 	var receipt herdrLayoutReceipt
-	current, err := s.previewHerdrPlacement(ctx, p.Mod, p.dock)
+	current, err := s.previewHerdrPlacement(ctx, d, p.Mod, p.dock)
 	if err != nil || current == nil || *current != *p {
 		return receipt, errHerdrLayoutStale
 	}
@@ -126,54 +156,64 @@ func (s *Service) applyHerdrPanel(ctx context.Context, p *HerdrPanelPlan) (herdr
 	if err != nil {
 		return receipt, err
 	}
-	args, _ := json.Marshal(map[string]string{"name": p.From, "as": p.Name})
-	// Herdr copies window click state, too. Do not use layout.set: it would
-	// replace whichever layout happened to be selected at the time of the write.
-	if _, err := s.run(ctx, "herdr-app", "do", "layout.clone", string(args)); err != nil {
-		return receipt, err
+	receipt = herdrLayoutReceipt{Home: home, Name: p.Name, Placed: true, DockMod: p.Mod}
+	source := p.From
+	if p.Switch {
+		source = p.Name
 	}
-	active, err := s.currentHerdrLayout(ctx)
-	if err != nil || active != p.Name {
-		return receipt, errHerdrLayoutStale
+	target, err := readHerdrLayout(home, source)
+	if err != nil || hash(target) != p.digest {
+		return herdrLayoutReceipt{}, errHerdrLayoutStale
 	}
-	original, err := readHerdrLayout(home, p.From)
-	if err != nil || hash(original) != p.digest {
-		return receipt, errHerdrLayoutStale
+	if p.Clone {
+		args, _ := json.Marshal(map[string]string{"name": p.From, "as": p.Name})
+		// Herdr copies window click state, too. Do not use layout.set: it would
+		// replace whichever layout happened to be selected at the time of the write.
+		if _, err := s.run(ctx, "herdr-app", "do", "layout.clone", string(args)); err != nil {
+			return herdrLayoutReceipt{}, err
+		}
+		if active, err := s.currentHerdrLayout(ctx); err != nil || active != p.Name {
+			return herdrLayoutReceipt{}, errHerdrLayoutStale
+		}
+		if target, err = readHerdrLayout(home, p.Name); err != nil {
+			return herdrLayoutReceipt{}, errHerdrLayoutShape
+		}
+		var clone struct {
+			ClonedFrom struct{ Name string } `json:"cloned_from"`
+		}
+		if json.Unmarshal(target, &clone) != nil || clone.ClonedFrom.Name != p.From {
+			return herdrLayoutReceipt{}, errHerdrLayoutStale
+		}
+		if receipt.Base, err = canonicalHerdrLayout(target); err != nil {
+			return herdrLayoutReceipt{}, err
+		}
+		if receipt.Clicks, _, err = herdrLayoutClicks(home, p.Name); err != nil {
+			return herdrLayoutReceipt{}, err
+		}
+		receipt.From = p.From
 	}
-	copy, err := readHerdrLayout(home, p.Name)
-	if err != nil {
-		return receipt, errHerdrLayoutShape
-	}
-	var clone struct {
-		ClonedFrom struct{ Name string } `json:"cloned_from"`
-	}
-	if json.Unmarshal(copy, &clone) != nil || clone.ClonedFrom.Name != p.From {
-		return receipt, errHerdrLayoutStale
-	}
-	patch, err := p.patch(copy)
+	patch, err := p.patch(target)
 	if err != nil {
 		return receipt, err
 	}
 	if patch == nil {
 		return receipt, errHerdrLayoutStale
 	}
-	clicks, _, err := herdrLayoutClicks(home, p.Name)
-	if err != nil {
+	if p.Mod == "" {
+		patch = append(patch, '\n')
+	}
+	if err := writeHerdrLayout(home, p.Name, patch); err != nil {
 		return receipt, err
 	}
-	root, err := os.OpenRoot(filepath.Join(home, "layouts"))
-	if err != nil {
-		return receipt, err
-	}
-	defer root.Close()
-	if err := rootAtomicWrite(root, p.Name+".json", patch, 0600, false); err != nil {
-		return receipt, err
-	}
-	receipt = herdrLayoutReceipt{Home: home, From: p.From, Name: p.Name, Digest: hash(patch), Clicks: clicks, DockMod: p.Mod}
-	if p.Mod != "" {
+	if p.Mod != "" || p.Switch {
 		// Load the dock before publishing the mod folder. Otherwise Herdr can
-		// discover it and write its own first-seen placement into this copy.
-		if active, err := s.currentHerdrLayout(ctx); err != nil || active != p.Name {
+		// discover it and write its own first-seen placement into this layout.
+		// A reused clone is not shown yet: move the window onto it.
+		want := p.Name
+		if p.Switch {
+			want = p.From
+		}
+		if active, err := s.currentHerdrLayout(ctx); err != nil || active != want {
 			return receipt, errHerdrLayoutStale
 		}
 		args, _ := json.Marshal(map[string]string{"name": p.Name})
@@ -278,4 +318,23 @@ func patchHerdrPanel(raw []byte, goos string) ([]byte, error) {
 		"children": []any{map[string]any{"id": "skillshare", "type": "block", "content": map[string]any{"mod": "skillshare"}}},
 	})
 	return json.MarshalIndent(root, "", "  ")
+}
+
+// markMissingHerdrPanels flags each installed Herdr mod that has a panel Skillshare
+// can add (the Skillshare panel or a mod.json dock) but no placement it still keeps.
+func (s *Service) markMissingHerdrPanels(d *document) {
+	mods, _ := s.herdrLayouts()
+	for name, pack := range d.packages {
+		b, ok := pack.Bindings["herdr-app"]
+		local := d.state.Bindings[name]["herdr-app"]
+		if !ok || local.Applied == nil || !b.Selected() || b.Imported || b.Cleanup || b.Entry != "" || b.Source == "" || isNpmSource(b.Source) ||
+			slices.ContainsFunc(local.HerdrLayouts, func(r herdrLayoutReceipt) bool { return !r.Suspended }) ||
+			!supportsHerdrPanel(b.Source, b.Plugin) && readHerdrDock(mods.root, b.ID) == nil {
+			continue
+		}
+		b.HerdrPanelMissing = true
+		pack.Bindings = maps.Clone(pack.Bindings)
+		pack.Bindings["herdr-app"] = b
+		d.packages[name] = pack
+	}
 }

@@ -6,6 +6,7 @@ import {
   Download,
   FolderOpen,
   Package,
+  PanelRight,
   Pause,
   Play,
   Plus,
@@ -22,6 +23,7 @@ import {
   targetMap,
   type PluginTarget,
   type PluginInventory,
+  type PluginPlan,
 } from '../api/plugins';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
@@ -62,6 +64,27 @@ import ConfirmDialog from '../components/ConfirmDialog';
 
 /** The selection bar's `working` key: a package name has no `:`, so no row's key matches it. */
 const BULK = ':bulk';
+
+/** Preview notes for a Herdr placement: a mod's dock or the Skillshare panel goes into the
+ * layout in use, a new clone of one of Herdr's own layouts, or the clone made earlier. */
+const HERDR_PREVIEW = {
+  dock: {
+    edit: 'plugins.herdrDockPreview',
+    clone: 'plugins.herdrDockClonePreview',
+    switch: 'plugins.herdrDockReusePreview',
+  },
+  panel: {
+    edit: 'plugins.herdrPanelPreview',
+    clone: 'plugins.herdrPanelClonePreview',
+    switch: 'plugins.herdrPanelReusePreview',
+  },
+} as const;
+
+function herdrPreviewKey(plan: NonNullable<PluginPlan['herdrPanel']>) {
+  const keys = HERDR_PREVIEW[plan.mod ? 'dock' : 'panel'];
+  if (plan.clone) return keys.clone;
+  return plan.switch ? keys.switch : keys.edit;
+}
 
 export default function PluginsPage() {
   const t = useT();
@@ -212,6 +235,7 @@ export default function PluginsPage() {
     const bindings = data?.packages[name]?.bindings ?? {};
     const source = Object.values(bindings).find((b) => b?.source)?.source;
     const updatable = updatableTargets(name);
+    const herdr = bindings['herdr-app'];
     setMenu({
       x: r.left,
       y: r.bottom + 4,
@@ -229,6 +253,29 @@ export default function PluginsPage() {
                 label: t('plugins.updateLatest'),
                 icon: <RefreshCw size={14} />,
                 onSelect: () => begin({ action: 'update', name, targets: updatable }, name),
+              },
+            ]
+          : []),
+        // Adding the mod again from where it came from keeps its files and adds only the panel.
+        ...(herdr?.herdrPanelMissing
+          ? [
+              {
+                key: 'herdr-panel',
+                label: t('plugins.showHerdrPanel'),
+                icon: <PanelRight size={14} />,
+                onSelect: () =>
+                  begin(
+                    {
+                      action: 'add',
+                      name,
+                      source: herdr.source,
+                      sourceRef: herdr.sourceRef,
+                      plugin: herdr.plugin,
+                      targets: ['herdr-app'],
+                      herdrAuto: true,
+                    },
+                    name,
+                  ),
               },
             ]
           : []),
@@ -971,11 +1018,15 @@ export default function PluginsPage() {
               )}
               {review?.plan.herdrPanel ? (
                 <p className="ss-note info">
-                  {t(
-                    review.plan.herdrPanel.mod
-                      ? 'plugins.herdrDockPreview'
-                      : 'plugins.herdrPanelPreview',
-                    review.plan.herdrPanel,
+                  {t(herdrPreviewKey(review.plan.herdrPanel), review.plan.herdrPanel)}
+                </p>
+              ) : review?.plan.herdrNote ? (
+                <p className="ss-note warn">
+                  {keyedText(
+                    t,
+                    review.plan.herdrNoteKey,
+                    review.plan.herdrNote,
+                    review.plan.herdrNoteArgs,
                   )}
                 </p>
               ) : (

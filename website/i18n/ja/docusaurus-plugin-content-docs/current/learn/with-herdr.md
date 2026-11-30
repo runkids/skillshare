@@ -15,41 +15,54 @@ sidebar_position: 8
 
 ## セットアップ
 
-### Mod：今のレイアウトを保つ（推奨）
+以下のどの方法も、今使っているレイアウトにパネルを追加するだけで、レイアウトのほかの部分は変更しません。Herdr は自身のレイアウト（Herdr、Terminals、Herdr 98）を起動のたびに置き換えるため、これらのレイアウトではパネルを一度だけ作るコピーに追加し、Herdr はそのコピーに切り替わります。
 
-独立した [Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) を使えば、ウィンドウ全体を置き換えずにパネルを追加できます。Herdr 内のエージェントに次のプロンプトを貼り付けます。
+### skillshare のプラグインマネージャーを使う（推奨）
 
-```text
-Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If my Skillshare Dashboard supports the herdr-app target, use it to preview installing this mod and showing its panel in Herdr. Let me review and apply. Otherwise follow the manual recipe, preserving my current layout and reusing existing Skillshare nodes.
+同じコンピューターで Herdr を開いた状態で、ダッシュボードの **プラグイン → プラグインを追加** を開き、[Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) のリンクを貼り付けます。**Herdr に Skillshare パネルを表示** を選択したままプレビューを確認して適用します。ターミナルからプレビューして適用することもできます。Herdr を開いていれば、`add` はフラグなしでパネルを配置します。
+
+```bash
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
-このパッケージに `layouts/` フォルダーはありません。レシピは skillshare のボタンとパネルだけを追加または再利用し、ステータスバー、CLI の使用量表示、テーマなどのカスタマイズを保ちます。Herdr 標準のレイアウトは複製してから編集します。
+以後、skillshare がパネルの更新と削除を行います。[ほかの Herdr mod とランチャー](#other-herdr-mods-and-launchers)を参照してください。
+
+### Herdr 内のエージェントを使う
+
+Herdr 内のエージェントに次のプロンプトを貼り付けます。お使いの skillshare にプラグインマネージャーがあればそれを使い、なければ Mod パッケージのレシピに従います。
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If `skillshare plugin --help` lists --place, install it with Skillshare: run `skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`, show me the preview, and run it again without --dry-run once I agree. Otherwise follow the manual recipe and add the panel to my current layout.
+```
+
+レシピは skillshare のボタンとパネルだけを追加または再利用し、ステータスバー、CLI の使用量表示、テーマなどのカスタマイズを保ちます。
 
 ### Herdr layouts から
 
-このレイアウトは [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/) に掲載されています。Herdr 内のエージェントに次のプロンプトを貼り付けます。
+このパネルは [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/) にも掲載されています。Herdr 内のエージェントに次のプロンプトを貼り付けます。
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare. Follow its RECIPE.md: put the panel in my current window and do not switch layouts.
 ```
 
-エージェントはすべてのファイルを読んでからレイアウトを追加し、自分のレイアウトはそのまま残ります。レイアウトは `ctrl-shift-l` で切り替えます。
+エージェントは先にすべてのファイルを読みます。このレイアウトのレシピに従い、上記と同じく今のウィンドウにパネルを追加します。別のウィンドウとして完全なレイアウトが欲しい場合は、そのようにエージェントに頼んでください。
 
 ### 手動で
 
 パネルは skillshare リポジトリの [`herdr/skillshare`](https://github.com/runkids/skillshare/tree/main/herdr/skillshare) にあります。
 
 1. `mods/skillshare/` を `~/.config/herdr-app/mods/skillshare/` にコピーします。
-2. `layouts/herdr-skillshare.json` と `layouts/herdr-skillshare.png` を `~/.config/herdr-app/layouts/` にコピーし、Herdr の設定で `herdr-skillshare` レイアウトに切り替えます。自分のレイアウトを使い続ける場合は、フォルダの `README.md` に載っている 2 つのブロックを追加します。
+2. フォルダの `README.md` に載っている 2 つのブロックを自分のレイアウトに追加します。先に Herdr 標準のレイアウトを複製してください。完全なレイアウトを別ウィンドウとして使う場合は、`layouts/herdr-skillshare.json` と `layouts/herdr-skillshare.png` を `~/.config/herdr-app/layouts/` にコピーし、Herdr の設定で `herdr-skillshare` に切り替えます。
 3. `herdr-app check ~/.config/herdr-app/mods/skillshare` を実行します。
 
 タブバーに **skillshare** ボタンが表示され、パネルの表示と非表示を切り替えます。space を切り替えても、パネルの開閉状態はそのまま残ります。
 
 ## パネルの更新
 
-どちらの方法でインストールした場合も、エージェントによる更新ではインストール済みの skillshare mod だけをバックアップして置き換えます。選択中のレイアウト、すべてのレイアウト、独自のステータスバー、使用量表示、設定、キー割り当て、他の mod を保ってください。レイアウトの調整が必要な場合も、完全なレイアウトを再適用せず、skillshare 自身のノードだけをマージします。
+skillshare のプラグインマネージャーでインストールしたパネルは、`skillshare plugin update skillshare -g` で更新します。それ以外の場合、エージェントによる更新ではインストール済みの skillshare mod だけをバックアップして置き換えます。選択中のレイアウト、すべてのレイアウト、独自のステータスバー、使用量表示、設定、キー割り当て、他の mod を保ってください。レイアウトの調整が必要な場合も、完全なレイアウトを再適用せず、skillshare 自身のノードだけをマージします。
 
-パネルは表示中、1 時間に 1 回 GitHub に最新の skillshare リリースを問い合わせます。新しいリリースが公開されると、パネルのヘッダーに **Update panel** が表示されます。確認のあと、`~/.config/herdr-app/mods/skillshare/` のファイルをそのリリースに含まれるものに置き換え、Herdr がパネルを再読み込みします。置き換えられたファイルはそのフォルダーの `.bak-update-<version>` に残ります。それらのファイルに加えた変更は引き継がれません。レイアウトは変更されません。
+パネルは表示中、1 時間に 1 回 GitHub に最新の skillshare リリースを問い合わせます。新しいリリースが公開されると、パネルのヘッダーに **Update panel** が表示されます。まず確認を求めます。skillshare のプラグインマネージャーでインストールしたパネルは、そのあと `skillshare plugin update skillshare -g --source-ref <tag>` で更新されます。それ以外の場合は、`~/.config/herdr-app/mods/skillshare/` のファイルをそのリリースに含まれるものに置き換え、置き換えられたファイルはそのフォルダーの `.bak-update-<version>` に残ります。それらのファイルに加えた変更は引き継がれません。どちらの場合も Herdr がパネルを再読み込みし、レイアウトは変更されません。
 
 このボタンが追加される前にインストールしたパネルは更新を確認しません。一度だけ手動で最新リリースの `mods/skillshare/` を `~/.config/herdr-app/mods/skillshare/` に上書きコピーしてください。以降の更新はボタンから行えます。
 
@@ -67,7 +80,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runk
 
 パネルは表示中 20 秒ごとに更新し、10 分ごとに `skillshare check` を実行します。非表示の間は何もしません。
 
-## ほかの Herdr mod とランチャー
+## ほかの Herdr mod とランチャー {#other-herdr-mods-and-launchers}
 
 [`skillshare plugin`](/docs/reference/commands/plugin#herdr-app) の `herdr-app` target で、ほかの Herdr mod や Lantern のようなランチャーアプリをインストールできます。ほかの plugin と同じく `check` と `update` で最新に保てます。
 
@@ -75,7 +88,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runk
 skillshare plugin add owner/herdr-mods --target herdr-app -g
 ```
 
-大きなリポジトリ内の mod は、パッケージフォルダーや `mods/<id>/main.js` の GitHub リンクをダッシュボードのプラグイン追加画面に貼り付けてインストールできます。[このパネルの Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)も利用できます。同じコンピューターで Herdr を開き、**Herdr に Skillshare パネルを表示**を選択したままにします。プレビューにコピー先が表示され、適用するとボタンとパネルがあるコピーへ切り替わります。元のレイアウトは変更しません。Skillshare で管理する場合は、パネル内の更新ボタンではなく `skillshare plugin update skillshare -g` で更新します。
+大きなリポジトリ内の mod は、パッケージフォルダーや `mods/<id>/main.js` の GitHub リンクをダッシュボードのプラグイン追加画面に貼り付けてインストールできます。[このパネルの Mod パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)と、同じパネルをインストールする [Layout パッケージ](https://github.com/runkids/skillshare/tree/main/herdr/skillshare) も利用できます。同じコンピューターで Herdr を開き、**Herdr に Skillshare パネルを表示**を選択したままにします（CLI は既定で配置します。配置しない場合は `--no-place`）。プレビューには、ボタンとパネルを追加するレイアウトが表示されます。今使っているレイアウト、または Herdr 標準のレイアウトから作ったコピーです。独自の dock を持つ mod も同じ方法で配置され、それぞれ専用のノードを使うため、複数の mod が 1 つのレイアウトを共有できます。mod を一時停止または削除すると、その mod 自身のノードだけが取り除かれます。
 
 ## 関連
 

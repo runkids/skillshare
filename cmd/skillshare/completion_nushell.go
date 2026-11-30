@@ -176,6 +176,8 @@ export extern "skillshare plugin" [
     --name: string
     --source-ref: string
     --entry: string
+    --place
+    --no-place
     --revision: string
     --all(-a)
     --dry-run(-n)
