@@ -84,3 +84,10 @@ func TestScrubbed_HidesSchemesCookiesAndURLPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestScrubbed_RotatedSecretStillChanges(t *testing.T) {
+	got := Scrubbed("#!/bin/sh\nexport API_TOKEN=oldsecret\n", "#!/bin/sh\nexport API_TOKEN=newsecret\n")
+	if !strings.Contains(got, "+") || strings.Contains(got, "oldsecret") || strings.Contains(got, "newsecret") {
+		t.Fatalf("want a hidden change, got:\n%s", got)
+	}
+}

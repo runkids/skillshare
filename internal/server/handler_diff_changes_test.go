@@ -260,3 +260,19 @@ func TestHandleDiffChanges_ExtraWithExtensionIsNotACopy(t *testing.T) {
 		t.Fatalf("expected 400 for a converted extra, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleDiffChanges_ProjectExtraUsesTheProjectsFolders(t *testing.T) {
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: ".cursor/rules", Mode: "copy"}}}
+	s, root := newTestProjectServerWithExtras(t, []config.ExtraConfig{extra})
+	src, tgt := filepath.Join(root, ".skillshare", "extras", "rules"), filepath.Join(root, ".cursor", "rules")
+	os.MkdirAll(src, 0755)
+	os.MkdirAll(tgt, 0755)
+	writeSkillFile(t, src, "a.md", "new rule\n")
+	writeSkillFile(t, tgt, "a.md", "old rule\n")
+	t.Chdir(t.TempDir()) // the relative target resolves against the project, not the working folder
+
+	rr, resp := getChanges(t, s, "kind=extra&name=rules&file=a.md&target=.cursor/rules")
+	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || !strings.Contains(resp.Groups[0].Files[0].Diff, "+ new rule") {
+		t.Fatalf("expected the project copy diffed against the project source, got %d: %s", rr.Code, rr.Body.String())
+	}
+}

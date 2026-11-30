@@ -202,15 +202,23 @@ func unionKeys(a, b map[string]any) []string {
 	return keys
 }
 
-// Scrubbed is Lines with the credentials written inside each line hidden.
+// Scrubbed is Lines with the credentials written inside each line hidden. A
+// new line that reads like an old one only once hidden is marked, as Values
+// marks a changed hidden value, so a rotated secret still shows.
 func Scrubbed(old, new string) string {
-	return Lines(scrubLines(old), scrubLines(new))
-}
-
-func scrubLines(s string) string {
-	lines := strings.Split(s, "\n")
-	for i, line := range lines {
-		lines[i] = scrub(line)
+	oldRaw, newRaw := strings.Split(old, "\n"), strings.Split(new, "\n")
+	rawSeen, hiddenSeen := map[string]bool{}, map[string]bool{}
+	oldLines := make([]string, len(oldRaw))
+	for i, line := range oldRaw {
+		oldLines[i] = scrub(line)
+		rawSeen[line], hiddenSeen[oldLines[i]] = true, true
 	}
-	return strings.Join(lines, "\n")
+	newLines := make([]string, len(newRaw))
+	for i, line := range newRaw {
+		newLines[i] = scrub(line)
+		if !rawSeen[line] && hiddenSeen[newLines[i]] {
+			newLines[i] += "*"
+		}
+	}
+	return Lines(strings.Join(oldLines, "\n"), strings.Join(newLines, "\n"))
 }
