@@ -6,9 +6,12 @@ import { shortenHome } from '../../lib/paths';
 import Reveal from '../Reveal';
 import { mcpOffTargets } from '../../api/mcp';
 import {
+  canFollowDefaults,
   describeEndpoint,
+  followsDefaults,
   hasToolPolicy,
   overrideParts,
+  targetLabel,
   toolSummary,
   usingChanges,
   writes,
@@ -19,13 +22,18 @@ import type { MCPCheckFinding } from '../../api/mcpCheck';
 import MCPCheckFindings, { MCPCheckTag } from './MCPCheckFindings';
 import MCPProjectPicker from './MCPProjectPicker';
 import Button from '../Button';
+import ConfirmDialog from '../ConfirmDialog';
 import SharedStatus, { type SharedLookup } from './SharedStatus';
 
 interface Props {
   rows: MatrixRow[];
   targets: string[];
   targetsOf: (name: string) => string[];
-  onToggle: (name: string, target: string, on: boolean) => void;
+  /**
+   * `follow` is true when the open row followed the defaults before its ticks changed: ticks
+   * that match them again follow them again, so unticking and reticking an Agent changes nothing.
+   */
+  onToggle: (name: string, target: string, on: boolean, follow: boolean) => void;
   onMenu: (e: React.MouseEvent<HTMLButtonElement>, name: string) => void;
   /** Agents a switch-only entry can go to. mcp.projects cannot reach Claude's off list. */
   offTargets?: readonly string[];
@@ -45,6 +53,10 @@ interface Props {
   onOpenProject?: (root: string) => void;
   /** Hears whether any row has project ticks not saved yet, which leaving the page would drop. */
   onUnsavedChange?: (unsaved: boolean) => void;
+  /** mcp.targets, which a server without its own targets follows. */
+  defaults?: string[];
+  /** Drops a server's own targets so it follows the defaults; left out, it is not offered. */
+  onInherit?: (name: string) => void;
 }
 
 /**
@@ -66,9 +78,15 @@ export default function MCPServerList({
   shared,
   onOpenProject,
   onUnsavedChange,
+  defaults = [],
+  onInherit,
 }: Props) {
   const t = useT();
   const [open, setOpen] = useState<string[]>([]);
+  // The server whose own targets are about to be dropped, while the user confirms.
+  const [inheriting, setInheriting] = useState('');
+  // Open rows that followed the defaults before their ticks changed.
+  const [followed, setFollowed] = useState<string[]>([]);
   // Rows whose project ticks are not saved; any of them keeps every project link waiting.
   const [unsavedRows, setUnsavedRows] = useState<string[]>([]);
   const markUnsaved = useCallback(
@@ -129,6 +147,13 @@ export default function MCPServerList({
         const selected = row.server ? targetsOf(row.name).filter((x) => offered.includes(x)) : [];
         const expanded = open.includes(row.name);
         const http = Boolean(row.server?.url);
+        const inherits = Boolean(row.server && followsDefaults(row.server));
+        const canInherit = Boolean(
+          onInherit && row.server && canFollowDefaults(row.server, defaults, offered),
+        );
+        // Dropping a list that names Agents asks first: they have to be ticked again to get it back.
+        const inherit = () =>
+          row.server?.targets?.length ? setInheriting(row.name) : onInherit?.(row.name);
         const exposure = scalarText(row.server?.piOptions?.exposure ?? 'codemode');
         // Pi's exposure mode in a few words; the full wording is in the title. A value Pi adds later shows as written.
         const pi = {
@@ -138,14 +163,15 @@ export default function MCPServerList({
         const targetPill = (
           <TargetPill
             selected={selected}
-            text={`${selected.length}/${offered.length}`}
+            text={inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
             expanded={expanded}
             label={t('mcp.chooseAgents', { name: row.name })}
-            onClick={() =>
+            onClick={() => {
               setOpen((prev) =>
                 expanded ? prev.filter((x) => x !== row.name) : [...prev, row.name],
-              )
-            }
+              );
+              setFollowed((prev) => prev.filter((x) => x !== row.name));
+            }}
           />
         );
         return (
@@ -161,9 +187,10 @@ export default function MCPServerList({
                 {row.server && Object.values(row.cells).some(writes) && (
                   <span className="ss-tag warn">{t('plugins.pending')}</span>
                 )}
-                {row.server && !row.server.disabled && row.server.targets?.length === 0 && (
-                  <span className="ss-tag">{t('plugins.noAgentsYet')}</span>
-                )}
+                {row.server &&
+                  !row.server.disabled &&
+                  row.server.targets?.length === 0 &&
+                  selected.length === 0 && <span className="ss-tag">{t('mcp.notSynced')}</span>}
                 {row.server && users[row.name] && (
                   <span className={`ss-tag ${users[row.name].length === 0 ? 'warn' : ''}`}>
                     {users[row.name].length === 0
@@ -222,8 +249,24 @@ export default function MCPServerList({
                   http={http}
                   disabled={disabled}
                   tags={selected.includes('pi') && !row.server?.disabled ? { pi } : undefined}
-                  onToggle={(target, on) => onToggle(row.name, target, on)}
+                  onToggle={(target, on) => {
+                    if (inherits)
+                      setFollowed((prev) => [...prev.filter((x) => x !== row.name), row.name]);
+                    onToggle(row.name, target, on, inherits || followed.includes(row.name));
+                  }}
                 />
+                {canInherit && (
+                  <div className="flex basis-full justify-end">
+                    <Button
+                      variant="link"
+                      className="min-h-6 !text-xs"
+                      onClick={inherit}
+                      disabled={disabled}
+                    >
+                      {t('mcp.inherit.action')}
+                    </Button>
+                  </div>
+                )}
                 {users[row.name] && onProjects && (
                   <RowProjects
                     // A save changes who uses it, which starts the ticks again from there.
@@ -244,6 +287,21 @@ export default function MCPServerList({
           </Fragment>
         );
       })}
+      <ConfirmDialog
+        open={inheriting !== ''}
+        title={t('mcp.inherit.title', { name: inheriting })}
+        message={t('mcp.inherit.message', {
+          targets: (rows.find((row) => row.name === inheriting)?.server?.targets ?? [])
+            .map(targetLabel)
+            .join(', '),
+        })}
+        confirmText={t('mcp.inherit.action')}
+        onCancel={() => setInheriting('')}
+        onConfirm={() => {
+          setInheriting('');
+          onInherit?.(inheriting);
+        }}
+      />
     </div>
   );
 }

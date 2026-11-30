@@ -122,7 +122,7 @@ claude · 16 skills
     code-review    ~37 tokens · 14 uses
 ```
 
-在 TUI 中，選取 skill 的詳細資訊會多一行 **Used**。在 dashboard 中，Context 頁面會多一個「最近 30 天」欄、未使用 skill 的數量，以及「沒用到」篩選。
+在 TUI 中，選取 skill 的詳細資訊會多一行 **Used**。在 dashboard 中，Context 頁面會多一個「最近 30 天」欄、未使用 skill 的數量，以及「沒用到」篩選。點選「最近 30 天」可依使用次數排序；點選「按需」可依內文 token 數排序。再次點選同一欄可切換升冪或降冪。依使用次數排序時，沒有使用資料的 skill 固定排在最後。
 
 ## Interactive TUI
 

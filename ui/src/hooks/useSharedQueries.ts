@@ -2,6 +2,7 @@ import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { hooksApi } from '../api/hooks';
 import { mcpApi } from '../api/mcp';
+import { mcpCheckApi } from '../api/mcpCheck';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 
 // Queries that several pages share. Each key and its fetcher live here once;
@@ -58,3 +59,15 @@ export const useDiffQuery = (options?: Options<Data<typeof api.diff>>) =>
     staleTime: staleTimes.diff,
     ...options,
   });
+
+/** The MCP targets whose counted tool definitions exceed warn_mcp_tool_tokens, and that budget. */
+export function useMcpOverBudget(enabled = true) {
+  const { data } = useQuery({
+    queryKey: queryKeys.mcpCosts,
+    queryFn: () => mcpCheckApi.costs(),
+    staleTime: staleTimes.check,
+    enabled,
+  });
+  const budget = data?.budget ?? 0;
+  return { budget, over: budget > 0 ? (data?.groups ?? []).filter((g) => g.tokens > budget) : [] };
+}

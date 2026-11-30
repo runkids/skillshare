@@ -22,6 +22,8 @@ import {
   hasToolPolicy,
   targetLabel,
   usingChanges,
+  keepsFollowing,
+  defaultsTakeServer,
 } from './mcpView';
 import { MCPAccountAgents, MCPTargetOrder } from './targetOrder';
 import {
@@ -219,6 +221,12 @@ interface ServerFormProps {
   probe?: MCPMutation;
   /** The server as the fields describe it, once complete; the Tools section previews it. */
   mutation?: MCPMutation;
+  /** Whether the ticks follow the default targets; absent when the dialog does not say. */
+  follows?: boolean;
+  /** The default targets, for the line that names them. */
+  defaultTargets: string[];
+  /** Ticks the default targets and saves the server without targets of its own; absent when it cannot follow them. */
+  onFollow?: () => void;
 }
 
 interface ProjectPick {
@@ -325,6 +333,9 @@ function ServerForm({
   error,
   probe,
   mutation,
+  follows,
+  defaultTargets,
+  onFollow,
 }: ServerFormProps) {
   const t = useT();
   const { isProjectMode } = useAppContext();
@@ -472,9 +483,34 @@ function ServerForm({
         />
       )}
       <div className="ss-fld">
-        <span className="text-[13px] font-semibold">
-          {off ? t('mcp.offTargets') : t('mcp.targets')}
-        </span>
+        <div className="flex min-h-6 items-center gap-2">
+          <span className="text-[13px] font-semibold">
+            {off ? t('mcp.offTargets') : t('mcp.targets')}
+          </span>
+          {follows === true && <span className="ss-tag">{t('mcp.usesDefaults')}</span>}
+          {follows === false && (
+            <>
+              <span className="ss-tag">{t('mcp.custom')}</span>
+              {onFollow && (
+                <Button
+                  variant="link"
+                  className="min-h-6 !text-xs"
+                  onClick={onFollow}
+                  disabled={saving}
+                >
+                  {t('mcp.inherit.action')}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+        {follows !== undefined && targets.length > 0 && (
+          <span className="hp">
+            {follows
+              ? t('mcp.usesDefaultsHint', { targets: defaultTargets.map(targetLabel).join(', ') })
+              : t('mcp.customHint')}
+          </span>
+        )}
         {draft.shared && !off && !isProject && (
           <span className="hp">{t('mcp.shared.targetsHint')}</span>
         )}
@@ -743,11 +779,21 @@ export default function MCPServerDialog({
   const patch: DraftPatch = (change) => setDraft((prev) => ({ ...prev, ...change }));
   const { http, url, tokenEnv, headers, env, targets } = draft;
   const [viewing, setViewing] = useState(false);
+  // Saved without targets of its own: it keeps following the defaults while its ticks match them.
+  const [follow, setFollow] = useState(!server?.targets);
+  const follows = keepsFollowing(follow, targets, defaultTargets, off);
+  // Not said for a switch-only entry, which keeps its list, or a server shared by projects.
+  const saysMode =
+    !off &&
+    !(draft.shared && !isProject) &&
+    defaultTargets.some((x) => availableTargets.includes(x));
   const [copied, setCopied] = useState('');
   const copyServer = (key: string) => {
     setCopied(key);
     const from = copyFrom.find((c) => copyKey(c) === key);
     if (from) setDraft(initialServerDraft(from.server, from.name, defaultTargets, false));
+    // A copy leaves the other project's targets behind, so it follows this one's.
+    setFollow(true);
   };
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -799,13 +845,7 @@ export default function MCPServerDialog({
   const save = async () => {
     if (!canSave) return;
     const next = build();
-    // A server without its own targets keeps inheriting while the selection matches
-    const inherited =
-      !server?.targets &&
-      targets.length > 0 &&
-      targets.length === defaultTargets.length &&
-      targets.every((x) => defaultTargets.includes(x));
-    if (!inherited || off) next.targets = ordered;
+    if (!follows) next.targets = ordered;
     setSaving(true);
     setError('');
     try {
@@ -873,6 +913,16 @@ export default function MCPServerDialog({
           error={error}
           probe={probe}
           mutation={complete ? mutation : undefined}
+          follows={saysMode ? follows : undefined}
+          defaultTargets={defaultTargets}
+          onFollow={
+            defaultsTakeServer(defaultTargets, http)
+              ? () => {
+                  patch({ targets: defaultTargets });
+                  setFollow(true);
+                }
+              : undefined
+          }
         />
       )}
       {viewing ? (

@@ -29,6 +29,16 @@ type ResolvedTargetSkill struct {
 	NameNotFolder bool
 }
 
+// CopyName is the name: a sync writes into a copy of the skill at its entry
+// name: under prefixed naming the entry name, so it matches its folder, and ""
+// when the copy keeps the source's name:.
+func (r ResolvedTargetSkill) CopyName() string {
+	if r.Naming == "prefixed" && r.TargetName != r.SkillName {
+		return r.TargetName
+	}
+	return ""
+}
+
 // TargetSkillResolution contains the resolved target-visible skills for one
 // target after include/exclude filters, target filters, standard validation,
 // and collision handling are applied.

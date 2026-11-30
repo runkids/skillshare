@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, AlertTriangle, ArrowDown, Puzzle, Search, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Puzzle, Search, X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { AnalyzeSkill, AnalyzeTarget, AnalyzeTargetUsage } from '../../api/client';
 import AgentIcon from '../AgentIcon';
@@ -17,7 +17,8 @@ import { formatRelativeTime, plural, useI18n, useT } from '../../i18n';
 import { formatSkillDisplayName } from '../../lib/resourceNames';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
-import { kTokens } from './contextCost';
+import CostSortHeader from './CostSortHeader';
+import { kTokens, nextCostSort, sortSkillCosts, type SkillCostSort } from './contextCost';
 
 const STEP = 100;
 type Filter = 'all' | 'issues' | 'unused';
@@ -71,6 +72,11 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
   });
   const [limit, setLimit] = useState(STEP);
   const [detail, setDetail] = useState<AnalyzeSkill | null>(null);
+  const captionId = useId();
+  const [chosenSort, setChosenSort] = useState<SkillCostSort>({
+    column: 'onDemand',
+    direction: 'descending',
+  });
 
   if (isPending)
     return (
@@ -103,9 +109,7 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     .sort((a, b) => Number(Boolean(projectOf(a.name))) - Number(Boolean(projectOf(b.name))))
     .map((x) => ({ value: x.name, label: x.name, icon: <AgentIcon target={x.name} size={15} /> }));
   const hasLocal = current.skills.some((s) => s.local);
-  const skills = current.skills
-    .filter((s) => !(managedOnly && s.local))
-    .sort((a, b) => b.body_tokens - a.body_tokens);
+  const skills = current.skills.filter((s) => !(managedOnly && s.local));
   // Summed here rather than read from the API totals so they follow the managed-only switch.
   const alwaysLoaded = skills.reduce((n, s) => n + s.description_tokens, 0);
   const onDemand = skills.reduce((n, s) => n + s.body_tokens, 0);
@@ -133,7 +137,15 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     setChosenFilter(f);
     setLimit(STEP);
   };
-  const heaviest = skills[0]?.body_tokens ?? 0;
+  const sort: SkillCostSort =
+    !usage && chosenSort.column === 'usage'
+      ? { column: 'onDemand', direction: 'descending' }
+      : chosenSort;
+  const sortBy = (column: SkillCostSort['column']) => {
+    setChosenSort(nextCostSort(sort, column, 'descending'));
+    setLimit(STEP);
+  };
+  const heaviest = skills.reduce((max, s) => Math.max(max, s.body_tokens), 0);
   const term = search.trim().toLowerCase();
   const filtered = skills.filter(
     (s) =>
@@ -276,73 +288,119 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         />
       ) : (
         <div className="ss-list">
-          <div className="ss-lh">
-            <span className="w-[34px] shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{t('analyze.col.skill')}</span>
-            {usage && (
-              <span className="w-[110px] shrink-0">
-                {t('analyze.col.used', { days: usage.days })}
-              </span>
-            )}
-            <span className="w-[110px] shrink-0">{t('analyze.col.alwaysLoaded')}</span>
-            <span className="flex w-[240px] shrink-0 items-center gap-1.5">
-              {t('analyze.col.onDemand')}
-              <ArrowDown size={13} />
-            </span>
-          </div>
-          {filtered.slice(0, limit).map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              className="ss-r w-full text-left"
-              onClick={() => setDetail(s)}
+          <div
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+            role="region"
+            aria-labelledby={captionId}
+            tabIndex={0}
+          >
+            <table
+              className={`ss-cost-table ${usage ? '!min-w-[550px] sm:!min-w-[660px]' : '!min-w-[440px] sm:!min-w-[540px]'}`}
             >
-              <span className="ss-cat sm skill">
-                <Puzzle size={14} />
-              </span>
-              <span className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
-                <span className="nm m truncate" title={s.local ? s.path : undefined}>
-                  {skillLabel(s)}
-                </span>
-                {s.lint_issues?.length ? (
-                  <span
-                    className="ss-tag warn shrink-0"
-                    title={s.lint_issues.map((i) => i.message).join(' · ')}
-                  >
-                    {ruleLabel(s.lint_issues[0].rule)}
-                  </span>
-                ) : null}
-                {s.local && <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>}
-                {s.disabled && (
-                  <span className="ss-tag warn shrink-0">{t('analyze.tag.disabled')}</span>
-                )}
-              </span>
-              {usage && (
-                <span className="w-[110px] shrink-0 text-[13px]">
-                  {s.usage?.count ? (
-                    <span className="font-semibold">
-                      {t(plural('analyze.used.count', s.usage.count), { count: s.usage.count })}
-                    </span>
-                  ) : (
-                    <span className="text-ink-3">{s.usage ? t('analyze.used.none') : ''}</span>
+              <caption id={captionId} className="sr-only">
+                {t('context.tab.skills')}
+              </caption>
+              <thead>
+                <tr className="ss-lh !table-row">
+                  <th scope="col">
+                    <span>{t('analyze.col.skill')}</span>
+                  </th>
+                  {usage && (
+                    <CostSortHeader
+                      label={t('analyze.col.used', { days: usage.days })}
+                      direction={sort.column === 'usage' ? sort.direction : undefined}
+                      className="w-[110px] sm:w-[122px]"
+                      onSort={() => sortBy('usage')}
+                    />
                   )}
-                </span>
-              )}
-              <span className="w-[110px] shrink-0 font-mono text-[13px]">
-                {s.description_tokens.toLocaleString()}
-              </span>
-              <span className="flex w-[240px] shrink-0 items-center gap-2.5">
-                <span className="ss-prog flex-1">
-                  <i style={{ width: `${heaviest ? (s.body_tokens / heaviest) * 100 : 0}%` }} />
-                </span>
-                <span className="w-[38px] text-right font-mono text-[13px]">
-                  {kTokens(s.body_tokens)}
-                </span>
-              </span>
-            </button>
-          ))}
+                  <th scope="col" className="w-[100px] sm:w-[122px]">
+                    {t('analyze.col.alwaysLoaded')}
+                  </th>
+                  <CostSortHeader
+                    label={t('analyze.col.onDemand')}
+                    direction={sort.column === 'onDemand' ? sort.direction : undefined}
+                    className="w-[164px] sm:w-[252px]"
+                    onSort={() => sortBy('onDemand')}
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {sortSkillCosts(filtered, sort)
+                  .slice(0, limit)
+                  .map((s) => (
+                    <tr key={s.name} className="ss-r !table-row">
+                      <th scope="row">
+                        <button
+                          type="button"
+                          className="ss-cost-detail flex w-full items-center gap-3 overflow-hidden text-start"
+                          onClick={() => setDetail(s)}
+                        >
+                          <span className="ss-cat sm skill" aria-hidden="true">
+                            <Puzzle size={14} />
+                          </span>
+                          <span
+                            className="nm m relative min-w-0 truncate"
+                            title={s.local ? s.path : undefined}
+                          >
+                            {skillLabel(s)}
+                          </span>
+                          {s.lint_issues?.length ? (
+                            <span
+                              className="ss-tag warn relative shrink-0"
+                              title={s.lint_issues.map((i) => i.message).join(' · ')}
+                            >
+                              {ruleLabel(s.lint_issues[0].rule)}
+                            </span>
+                          ) : null}
+                          {s.local && (
+                            <span className="ss-tag shrink-0">{t('analyze.tag.local')}</span>
+                          )}
+                          {s.disabled && (
+                            <span className="ss-tag warn shrink-0">
+                              {t('analyze.tag.disabled')}
+                            </span>
+                          )}
+                        </button>
+                      </th>
+                      {usage && (
+                        <td className="text-[13px]">
+                          {s.usage?.count ? (
+                            <span className="font-semibold">
+                              {t(plural('analyze.used.count', s.usage.count), {
+                                count: s.usage.count,
+                              })}
+                            </span>
+                          ) : (
+                            <span className="text-ink-3">
+                              {s.usage ? t('analyze.used.none') : ''}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                      <td className="font-mono text-[13px]">
+                        {s.description_tokens.toLocaleString()}
+                      </td>
+                      <td>
+                        <span className="flex items-center gap-2.5">
+                          <span className="ss-prog flex-1" aria-hidden="true">
+                            <i
+                              style={{
+                                width: `${heaviest ? (s.body_tokens / heaviest) * 100 : 0}%`,
+                              }}
+                            />
+                          </span>
+                          <span className="w-[38px] text-right font-mono text-[13px]">
+                            {kTokens(s.body_tokens)}
+                          </span>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
           {filtered.length > limit && (
-            <div className="ss-r justify-center">
+            <div className="ss-r justify-center [border-top:var(--sep)]">
               <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + STEP)}>
                 {t('resources.showMore')}
               </Button>

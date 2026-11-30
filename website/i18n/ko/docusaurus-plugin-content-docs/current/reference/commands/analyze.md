@@ -122,7 +122,7 @@ claude · 16 skills
     code-review    ~37 tokens · 14 uses
 ```
 
-TUI에서는 선택한 skill의 세부 정보에 **Used** 줄이 추가됩니다. dashboard에서는 Context 페이지에 "최근 30일" 열, 사용하지 않는 skill의 수, "사용 안 함" 필터가 추가됩니다.
+TUI에서는 선택한 skill의 세부 정보에 **Used** 줄이 추가됩니다. dashboard에서는 Context 페이지에 "최근 30일" 열, 사용하지 않는 skill의 수, "사용 안 함" 필터가 추가됩니다. **최근 30일**을 선택하면 사용 횟수로, **필요 시**를 선택하면 본문 토큰 수로 정렬합니다. 같은 열 제목을 다시 선택하면 오름차순과 내림차순이 전환됩니다. 사용 횟수로 정렬할 때 사용량 데이터가 없는 skill은 항상 마지막에 표시됩니다.
 
 ## Interactive TUI
 

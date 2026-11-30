@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -162,6 +163,32 @@ func TestHandleSync_NoTargets(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if len(resp.Results) != 0 {
 		t.Errorf("expected 0 results for no targets, got %d", len(resp.Results))
+	}
+}
+
+// A sync that outlasts the server's WriteTimeout must still return its result,
+// or the dashboard reports a lost server after a sync that succeeded (#1109).
+func TestHandleSync_AnswersAfterWriteTimeout(t *testing.T) {
+	s, _ := newTestServer(t)
+	srv := httptest.NewUnstartedServer(s.handler)
+	srv.Config.WriteTimeout = 50 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+
+	// Holding the config lock keeps the sync waiting past the write deadline.
+	s.mu.Lock()
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		s.mu.Unlock()
+	}()
+
+	res, err := http.Post(srv.URL+"/api/sync", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("sync past WriteTimeout got no reply: %v", err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
 }
 

@@ -538,7 +538,6 @@ internal/usage/scan.go	writeCache	os.Rename	tmp, path	config
 internal/usage/scan.go	writeCache	os.WriteFile	tmp	config
 internal/utils/frontmatter_write.go	SetFrontmatterList	os.WriteFile	filePath	source-unmigrated
 internal/utils/frontmatter_write.go	SetFrontmatterValue	os.WriteFile	filePath	target
-internal/utils/frontmatter_write.go	SetFrontmatterValue	os.WriteFile	filePath	target
 internal/utils/frontmatter_write.go	ToggleFrontmatterFlag	os.WriteFile	filePath	source-unmigrated
 internal/utils/frontmatter_write.go	ToggleFrontmatterFlag	os.WriteFile	filePath	source-unmigrated
 internal/utils/link_windows.go	CreateJunction	os.Mkdir	linkPath	source-unmigrated

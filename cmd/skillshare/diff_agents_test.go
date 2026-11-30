@@ -80,3 +80,56 @@ func TestComputeAgentDiff_ListsOnlyOrphanLinksSyncPrunes(t *testing.T) {
 		t.Errorf("copy mode prunes no links, but the diff listed %+v", copyMode.items)
 	}
 }
+
+func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, srcDir, targetDir, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	copyMode := config.ResourceTargetConfig{Mode: "copy"}
+
+	if r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents); !r.synced {
+		t.Fatalf("an unchanged copy should be in sync, got %+v", r.items)
+	}
+	os.WriteFile(srcFile, []byte("# Reviewer v2"), 0644)
+	r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents)
+	if len(r.items) != 1 || r.items[0].reason != "content changed" {
+		t.Fatalf("expected the changed copy to be updated, got %+v", r.items)
+	}
+}
+
+func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, srcDir, targetDir, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+
+	if len(r.items) != 1 || r.items[0].action != "remove" || !r.items[0].isSync {
+		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", r.items)
+	}
+}
+
+func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: srcDir, Name: "id", OutputExt: "toml"}
+	if _, err := sync.SyncAgentsTransform(agents, srcDir, targetDir, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+
+	if !slices.ContainsFunc(r.items, func(e copyDiffEntry) bool { return e.name == "reviewer.toml" && e.action == "remove" }) {
+		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
+	}
+}

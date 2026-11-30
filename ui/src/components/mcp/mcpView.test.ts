@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { MCPPlan } from '../../api/mcp';
 import {
   buildMatrix,
+  canFollowDefaults,
+  followsDefaults,
+  keepsFollowing,
+  sameTargets,
   denyRemovesAll,
   describeError,
   describeMessage,
@@ -690,5 +694,71 @@ describe('project overrides', () => {
     expect(overrideParts(t, { piOptions: { exposure: 'direct' } }, source.servers.docs)).toEqual([
       'mcp.override.partExposureFrom{"value":"mcp.piExposureShort.direct","shared":"mcp.piExposureShort.codemode"}',
     ]);
+  });
+});
+
+describe('following the defaults', () => {
+  const url = 'https://docs.example/mcp';
+
+  it('says a server without targets follows the defaults', () => {
+    expect(followsDefaults({ url })).toBe(true);
+  });
+
+  it('says a server with every Agent cleared does not', () => {
+    expect(followsDefaults({ url, targets: [] })).toBe(false);
+  });
+
+  it("leaves a shared server to each project's defaults", () => {
+    expect(followsDefaults({ url, global: false })).toBe(false);
+  });
+
+  it('offers to drop an empty list for the defaults', () => {
+    expect(canFollowDefaults({ url, targets: [] }, ['claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('offers nothing to a server already following them', () => {
+    expect(canFollowDefaults({ url }, ['claude'], ['claude'])).toBe(false);
+  });
+
+  it('offers nothing to a shared server', () => {
+    expect(
+      canFollowDefaults({ url, targets: ['claude'], global: false }, ['claude'], ['claude']),
+    ).toBe(false);
+  });
+
+  it('offers nothing to a switch, which keeps its list', () => {
+    expect(canFollowDefaults({ disabled: true, targets: ['claude'] }, ['claude'], ['claude'])).toBe(
+      false,
+    );
+  });
+
+  it('offers nothing to a URL server when the defaults include Claude Desktop', () => {
+    expect(
+      canFollowDefaults({ url, targets: ['claude'] }, ['claude', 'claude-desktop'], ['claude']),
+    ).toBe(false);
+  });
+});
+
+describe('keepsFollowing', () => {
+  it('follows the defaults again when ticks match them', () => {
+    expect(keepsFollowing(true, ['codex', 'claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('keeps an own list that was not following them', () => {
+    expect(keepsFollowing(false, ['claude'], ['claude'])).toBe(false);
+  });
+
+  it('keeps a switch on its list', () => {
+    expect(keepsFollowing(true, ['claude'], ['claude'], true)).toBe(false);
+  });
+});
+
+describe('sameTargets', () => {
+  it('matches the same Agents in another order', () => {
+    expect(sameTargets(['codex', 'claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('tells a missing Agent apart', () => {
+    expect(sameTargets(['claude'], ['claude', 'codex'])).toBe(false);
   });
 });

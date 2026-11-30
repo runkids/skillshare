@@ -186,7 +186,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					if checksumErr != nil {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "cannot compute checksum", Kind: kindSkill})
 					} else if srcChecksum != oldChecksum {
-						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "content changed", Kind: kindSkill})
+						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: contentChangedReason, Kind: kindSkill})
 					}
 				}
 			}

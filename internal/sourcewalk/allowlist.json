@@ -40,7 +40,7 @@
     "note": "Compare agent target contents"
   },
   {
-    "file": "cmd/skillshare/diff_file.go",
+    "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",
     "root": "root",

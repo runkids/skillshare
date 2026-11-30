@@ -182,7 +182,7 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
-	e.files = diffSkillFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	e.files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
 }
 
 // label is the item's name, plus the old name a kept skill stays at.

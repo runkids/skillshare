@@ -1,0 +1,154 @@
+package sync
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestDiffSkillFiles_IdenticalDirs(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
+	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
+
+	diffs := DiffFiles(src, dst, nil)
+	if len(diffs) != 0 {
+		t.Fatalf("expected 0 diffs for identical dirs, got %d: %+v", len(diffs), diffs)
+	}
+}
+
+func TestDiffSkillFiles_NewFile(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
+	mustWrite(t, filepath.Join(src, "extra.md"), "extra content")
+	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
+
+	diffs := DiffFiles(src, dst, nil)
+	if len(diffs) != 1 {
+		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
+	}
+	if diffs[0].Action != "add" {
+		t.Errorf("expected action 'add', got %q", diffs[0].Action)
+	}
+	if diffs[0].RelPath != "extra.md" {
+		t.Errorf("expected RelPath 'extra.md', got %q", diffs[0].RelPath)
+	}
+}
+
+func TestDiffSkillFiles_DeletedFile(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
+	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
+	mustWrite(t, filepath.Join(dst, "old.md"), "old content")
+
+	diffs := DiffFiles(src, dst, nil)
+	if len(diffs) != 1 {
+		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
+	}
+	if diffs[0].Action != "delete" {
+		t.Errorf("expected action 'delete', got %q", diffs[0].Action)
+	}
+	if diffs[0].RelPath != "old.md" {
+		t.Errorf("expected RelPath 'old.md', got %q", diffs[0].RelPath)
+	}
+}
+
+func TestDiffSkillFiles_ModifiedFile(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello v2")
+	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello v1")
+
+	diffs := DiffFiles(src, dst, nil)
+	if len(diffs) != 1 {
+		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
+	}
+	if diffs[0].Action != "modify" {
+		t.Errorf("expected action 'modify', got %q", diffs[0].Action)
+	}
+}
+
+func TestDiffSkillFiles_SrcOnly(t *testing.T) {
+	src := t.TempDir()
+	mustWrite(t, filepath.Join(src, "a.md"), "aaa")
+	mustWrite(t, filepath.Join(src, "b.md"), "bbb")
+
+	diffs := DiffFiles(src, "/nonexistent_dir_that_does_not_exist", nil)
+	if len(diffs) != 2 {
+		t.Fatalf("expected 2 diffs, got %d: %+v", len(diffs), diffs)
+	}
+	for _, d := range diffs {
+		if d.Action != "add" {
+			t.Errorf("expected action 'add', got %q for %s", d.Action, d.RelPath)
+		}
+	}
+}
+
+func TestDiffSkillFiles_NestedDir(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
+	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
+
+	// Add a nested file only in source
+	subDir := filepath.Join(src, "sub")
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(src, "sub", "extra.md"), "nested content")
+
+	diffs := DiffFiles(src, dst, nil)
+	if len(diffs) != 1 {
+		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
+	}
+	if diffs[0].RelPath != "sub/extra.md" {
+		t.Errorf("expected RelPath 'sub/extra.md', got %q", diffs[0].RelPath)
+	}
+	if diffs[0].Action != "add" {
+		t.Errorf("expected action 'add', got %q", diffs[0].Action)
+	}
+}
+
+// A link left by merge mode stands for no copy: sync replaces it with a full copy.
+func TestCopyChanges_LinkListsEveryFileAsAdded(t *testing.T) {
+	src := t.TempDir()
+	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
+	dst := filepath.Join(t.TempDir(), "hello")
+	if err := os.Symlink(src, dst); err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := CopyChanges(src, dst, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Path != "SKILL.md" || changes[0].Status != "added" {
+		t.Fatalf("expected SKILL.md added, got %+v", changes)
+	}
+}
+
+func TestFileCopyChanges(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "src.md"), filepath.Join(dir, "dst.md")
+	mustWrite(t, src, "new\n")
+
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 1 || got[0].Status != "added" {
+		t.Fatalf("missing copy: want added, got %+v", got)
+	}
+	mustWrite(t, dst, "old\n")
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 1 || got[0].Status != "modified" || got[0].Path != "a.md" {
+		t.Fatalf("differing copy: want modified a.md, got %+v", got)
+	}
+	mustWrite(t, dst, "new\n")
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 0 {
+		t.Fatalf("equal copy: want no changes, got %+v", got)
+	}
+}

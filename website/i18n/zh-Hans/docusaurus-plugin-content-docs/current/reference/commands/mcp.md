@@ -194,10 +194,14 @@ skillshare mcp edit docs --target claude   # 把它加回来
 ```
 
 - **不写 `targets` 则是另一回事。** 此时该 server 会继承 `mcp.targets`，如果
-  那个列表也是空的，它就会被拒绝。
+  那个列表也是空的，它就会被拒绝。在仪表盘中，
+  展开 server 行后的 **改回沿用默认值** 会移除它自己的列表（无论是否为空）。有默认值可沿用时才会出现；
+  只在指定项目加载的 server 跟着各项目的目标走，不提供这个操作。编辑对话框会在 **目标** 旁显示
+  **沿用默认值** 或 **自定义**，并提供同一个链接。在行、对话框或 Agent 的 **MCP** 分页打开期间，
+  沿用默认值的 server 即使取消再勾回某个 Agent，也会继续沿用。
 - `none` 不能与 client 一起使用。
 - 在终端的选择菜单中，不选择任何 client 直接确认。在仪表盘中，取消勾选
-  所有 client；该 server 会被标记为 **尚未选择 Agent**。
+  所有 client；该 server 会被标记为 **不同步到 Agent**。
 - 对 project 的 server 以及 `mcp.projects` 下的 server，行为相同。
 - `disabled` 条目仍然需要至少一个 client，因为它必须在某个地方把该 server
   关闭。
@@ -247,7 +251,7 @@ JSON 条目会按照文件自身的缩进方式，逐字段单独一行写入。
 按分行格式写入。它不拥有的条目，以及由人工手动格式化的条目，会保留原有的格式。
 
 仪表盘只提供当前作用域和主机平台下可用的目标位置。每个 server 是
-一行，右侧的计数按钮显示它会写入的 client 的 logo，并会打开该 server 的完整 client 列表。仅限 Global 的 client
+一行，右侧的计数按钮显示它会写入的 client 的 logo，并会打开该 server 的完整 client 列表。沿用默认值的 server 会以 **沿用默认值** 取代计数。仅限 Global 的 client
 在 project mode 中无法被选中。右侧的 **Sync** 框列出了尚未写入的
 更改：勾选某个 client 只会编辑 source。**Sync MCP** 会列出这些更改，并在你确认后
 只写入 MCP 配置文件，同时为每个文件保留一份备份。同一个框中分隔线下方，

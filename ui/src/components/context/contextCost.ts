@@ -1,4 +1,5 @@
-import type { MCPToolCostGroup } from '../../api/mcpCheck';
+import type { MCPToolCostGroup, MCPToolCostServer } from '../../api/mcpCheck';
+import type { AnalyzeSkill } from '../../api/types/diagnostics';
 import { shortenHome } from '../../lib/paths';
 import { targetLabel } from '../mcp/mcpView';
 
@@ -16,3 +17,49 @@ export const groupKey = (g: Pick<MCPToolCostGroup, 'root' | 'target'>) =>
 
 export const groupLabel = (g: MCPToolCostGroup) =>
   g.root ? `${targetLabel(g.target)} · ${shortenHome(g.root)}` : targetLabel(g.target);
+
+export type SortDirection = 'ascending' | 'descending';
+type CostSort<Column> = { column: Column; direction: SortDirection };
+export type MCPServerSort = CostSort<'server' | 'tools' | 'tokens'>;
+export type SkillCostSort = CostSort<'usage' | 'onDemand'>;
+
+export function nextCostSort<Column>(
+  previous: CostSort<Column>,
+  column: Column,
+  initialDirection: SortDirection,
+): CostSort<Column> {
+  const direction =
+    previous.column !== column
+      ? initialDirection
+      : previous.direction === 'ascending'
+        ? 'descending'
+        : 'ascending';
+  return { column, direction };
+}
+
+const compareNames = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
+
+function compareCounts(a: number | undefined, b: number | undefined, factor: number) {
+  // Missing counts stay last in either direction, unlike measured zeros.
+  if (a === undefined) return b === undefined ? 0 : 1;
+  if (b === undefined) return -1;
+  return factor * (a - b);
+}
+
+export function sortMCPServers(servers: MCPToolCostServer[], { column, direction }: MCPServerSort) {
+  const factor = direction === 'ascending' ? 1 : -1;
+  return [...servers].sort((a, b) =>
+    column === 'server'
+      ? factor * compareNames(a.name, b.name)
+      : compareCounts(a.checked ? a[column] : undefined, b.checked ? b[column] : undefined, factor),
+  );
+}
+
+export function sortSkillCosts(skills: AnalyzeSkill[], { column, direction }: SkillCostSort) {
+  const factor = direction === 'ascending' ? 1 : -1;
+  return [...skills].sort((a, b) =>
+    column === 'usage'
+      ? compareCounts(a.usage?.count, b.usage?.count, factor)
+      : factor * (a.body_tokens - b.body_tokens),
+  );
+}

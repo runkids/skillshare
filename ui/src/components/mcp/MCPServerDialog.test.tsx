@@ -247,6 +247,22 @@ describe('MCP server dialog', () => {
     );
   });
 
+  it('drops its own targets when it goes back to the default targets', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      initial: { name: 'docs', server: { url: 'https://docs.example/mcp', targets: ['codex'] } },
+    });
+    await user.click(screen.getByRole('button', { name: 'Use default targets' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith({
+        name: 'docs',
+        server: { url: 'https://docs.example/mcp' },
+        replace: true,
+      }),
+    );
+  });
+
   it('saves a server that loads only in the projects that use it', async () => {
     const user = userEvent.setup();
     const server = { url: 'https://docs.example/mcp', targets: ['claude'] };
