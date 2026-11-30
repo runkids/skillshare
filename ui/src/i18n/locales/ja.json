@@ -2302,7 +2302,7 @@
   "analyze.stat.alwaysLoaded": "常に読み込まれるトークン",
   "analyze.stat.onDemand": "オンデマンドのトークン（全スキル）",
   "analyze.stat.issues": "問題のあるスキル",
-  "analyze.footnote": "サイズ順に並んでいるため、バーはそのまま重いスキルのグラフになります。行をクリックすると詳細が表示されます。トークン数は概算で、ASCII 約 4 文字または全角 1 文字を 1 トークンとしています。",
+  "analyze.footnote": "行をクリックすると詳細が表示されます。トークン数は概算で、ASCII 約 4 文字または全角 1 文字を 1 トークンとしています。",
   "analyze.col.used": "直近 {days} 日",
   "analyze.used.count.one": "{count} 回",
   "analyze.used.count.other": "{count} 回",

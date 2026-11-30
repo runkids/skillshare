@@ -2302,7 +2302,7 @@
   "analyze.stat.alwaysLoaded": "tokens siempre cargados",
   "analyze.stat.onDemand": "tokens bajo demanda, todos los skills",
   "analyze.stat.issues": "skills con problemas",
-  "analyze.footnote": "Ordenado por tamaño, así las barras muestran también los skills más pesados. Haz clic en una fila para ver el desglose completo. Los recuentos de tokens son estimaciones: unos 4 caracteres ASCII o 1 carácter CJK por token.",
+  "analyze.footnote": "Haz clic en una fila para ver el desglose completo. Los recuentos de tokens son estimaciones: unos 4 caracteres ASCII o 1 carácter CJK por token.",
   "analyze.col.used": "Últimos {days} días",
   "analyze.used.count.one": "{count} vez",
   "analyze.used.count.other": "{count} veces",
