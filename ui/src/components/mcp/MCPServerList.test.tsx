@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
@@ -106,5 +106,44 @@ describe('MCP server list', () => {
     renderList();
     await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+describe('MCP server list targets mode', () => {
+  const renderRow = (targets: string[] | undefined, onInherit = vi.fn()) =>
+    render(
+      <I18nProvider>
+        <MCPServerList
+          rows={[{ name: 'docs', server: { url: 'https://docs.example/mcp', targets }, cells: {} }]}
+          targets={['claude', 'codex']}
+          targetsOf={() => targets ?? ['claude']}
+          onToggle={vi.fn()}
+          onMenu={vi.fn()}
+          defaults={['claude']}
+          onInherit={onInherit}
+        />
+      </I18nProvider>,
+    );
+
+  it("asks before dropping a row's own targets for the defaults", async () => {
+    const user = userEvent.setup();
+    const onInherit = vi.fn();
+    renderRow(['codex'], onInherit);
+    await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
+    await user.click(screen.getByRole('button', { name: 'Use default targets' }));
+    expect(onInherit).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Use default targets' }),
+    );
+    expect(onInherit).toHaveBeenCalledWith('docs');
+  });
+
+  it('returns a row with every Agent cleared to the defaults without asking', async () => {
+    const user = userEvent.setup();
+    const onInherit = vi.fn();
+    renderRow([], onInherit);
+    await user.click(screen.getByRole('button', { name: 'Choose which agents get docs' }));
+    await user.click(screen.getByRole('button', { name: 'Use default targets' }));
+    expect(onInherit).toHaveBeenCalledWith('docs');
   });
 });

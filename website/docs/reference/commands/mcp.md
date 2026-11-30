@@ -208,10 +208,15 @@ skillshare mcp edit docs --target claude   # bring it back
 ```
 
 - **Leaving `targets` out is different.** The server then inherits `mcp.targets`, and
-  it is refused when that list is empty too.
+  it is refused when that list is empty too. In the dashboard,
+  **Use default targets** in a server's expanded row removes its own list, empty or not. It is
+  offered when there are defaults to follow, and not on a server shared with chosen projects,
+  which follows each project's targets. The edit dialog shows **Uses defaults** or **Custom** next to
+  **Targets**, with the same link. While the row or the dialog stays open, a server that follows the
+  defaults keeps following them when an Agent is unticked and ticked again.
 - `none` cannot be combined with a client.
 - In the terminal picker, confirm with no client selected. In the dashboard, untick
-  every client; the server is tagged **No Agents yet**.
+  every client; the server is tagged **Not synced to Agents**.
 - It works the same for a project's servers and for servers under `mcp.projects`.
 - A `disabled` entry still needs at least one client, since it has to turn the server
   off somewhere.
@@ -260,7 +265,7 @@ laid out. Entries it does not own, and entries someone formatted by hand, keep t
 
 The dashboard only offers destinations available in the current scope and host
 platform. Each server is one row; the count button on the right shows the logos of the clients it
-goes to and opens the full client list for that server. Global-only clients cannot be selected in project mode.
+goes to and opens the full client list for that server. A server that follows **Defaults** shows **Uses defaults** in place of the count. Global-only clients cannot be selected in project mode.
 The **Sync** box on the right lists the changes not yet written: ticking a client
 only edits the source. **Sync MCP** lists those changes and, after you confirm, writes
 only the MCP config files, keeping a backup of each. Under a line in the same box,

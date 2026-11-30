@@ -707,6 +707,43 @@ export const reachOf = (server: MCPServer, defaults: string[]) =>
     ? switchTargets(server, defaults, server.targets ?? defaults)
     : (server.targets ?? defaults);
 
+/** Whether a server follows the defaults. A shared server follows each project's instead. */
+export const followsDefaults = (server: MCPServer) => !isShared(server) && !server.targets;
+
+/** Whether two target lists name the same Agents, in any order. A list never repeats one. */
+export const sameTargets = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/** Whether a server reached by URL can go to these defaults: Claude Desktop's file takes stdio only. */
+export const defaultsTakeServer = (defaults: readonly string[], http: boolean) =>
+  !(http && defaults.includes('claude-desktop'));
+
+/**
+ * Whether a server's own list can be dropped to follow the defaults. A switch-only entry keeps
+ * its list, as it can turn off only some Agents.
+ */
+export const canFollowDefaults = (
+  server: MCPServer,
+  defaults: readonly string[],
+  offered: readonly string[],
+) =>
+  !isShared(server) &&
+  !server.disabled &&
+  Boolean(server.targets) &&
+  defaults.some((x) => offered.includes(x)) &&
+  defaultsTakeServer(defaults, Boolean(server.url));
+
+/**
+ * Whether ticks are saved as following the defaults: they match them, and the server followed
+ * them before the ticks changed. A switch-only entry keeps its list.
+ */
+export const keepsFollowing = (
+  follow: boolean,
+  ticks: readonly string[],
+  defaults: readonly string[],
+  disabled = false,
+) => follow && !disabled && ticks.length > 0 && sameTargets(ticks, defaults);
+
 /** Display names for the MCP clients, as in their own docs. */
 export const targetLabel = (target: string) =>
   ({

@@ -43,6 +43,7 @@ import {
   switchTargets,
   targetLabel,
   writes,
+  keepsFollowing,
 } from './mcpView';
 
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
@@ -291,11 +292,14 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
   // One name at a time, so a second switch, or another tab, never undoes the first.
   const toggleShared = (n: string, on: boolean) => save({ name: n, using: on });
 
-  const toggleOwn = (n: string, target: string, on: boolean) => {
+  const toggleOwn = (n: string, target: string, on: boolean, follow: boolean) => {
     const next = mcpTargets.filter((x) => (x === target ? on : targetsOf(n).includes(x)));
     // A switch-only entry needs an Agent to turn the server off for; a server may have none.
     if (next.length === 0 && own[n].disabled) return toast(t('mcp.needTarget'), 'warning');
-    void save({ name: n, replace: true, server: { ...own[n], targets: next } }).then((saved) => {
+    // Ticks back to the project's targets follow them again, as they did when the row opened.
+    const inherit = keepsFollowing(follow, next, targets, own[n].disabled);
+    const server = { ...own[n], targets: inherit ? undefined : next };
+    void save({ name: n, replace: true, server }).then((saved) => {
       if (saved && next.length === 0) toast(t('mcp.noTargetsToast', { name: n }), 'info');
     });
   };
@@ -572,6 +576,10 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
               onMenu={openMenu}
               disabled={busy}
               problems={problemsByServer(check.report, root)}
+              defaults={targets}
+              onInherit={(n) =>
+                void save({ name: n, replace: true, server: { ...own[n], targets: undefined } })
+              }
             />
           ) : (
             <p className="text-[13px] text-ink-3">{t('mcp.projects.noOnlyHere')}</p>
