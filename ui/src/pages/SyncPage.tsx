@@ -384,16 +384,39 @@ export default function SyncPage() {
     );
   };
 
-  const changeRows = (rows: ChangeGroup['rows']) =>
-    rows.map((r) => (
+  /** A name that opens what sync would change in its copies. */
+  const diffButton = (name: string, full: string, open: CopyChangesTarget) => (
+    <button
+      type="button"
+      className="-mx-1.5 -my-[3px] flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] px-1.5 py-[3px] text-ink hover:bg-sel"
+      title={t('sync.copyChanges.open', { name: full })}
+      onClick={() => setViewing(open)}
+    >
+      <span className="truncate">{name}</span>
+      <FileDiff size={13} className="shrink-0 text-ink-3" />
+    </button>
+  );
+
+  const changeRows = (g: ChangeGroup) =>
+    g.rows.map((r) => (
       <div key={r.key} className="ss-r !min-h-[46px]">
         {rowIcon(r.icon)}
         <span className={`ss-cat sm ${r.part}`}>{PART_ICON[r.part]}</span>
         <span
-          className="w-[220px] shrink-0 truncate font-mono text-[13px] font-semibold"
-          title={r.name}
+          className="flex w-[220px] shrink-0 font-mono text-[13px] font-semibold"
+          title={r.diff ? undefined : r.name}
         >
-          {r.name}
+          {r.diff && g.part === 'extra' && g.path ? (
+            diffButton(r.name, r.name, {
+              kind: 'extra',
+              name: g.name,
+              file: r.diff,
+              title: `${g.name}/${r.name}`,
+              targets: [g.path],
+            })
+          ) : (
+            <span className="truncate">{r.name}</span>
+          )}
         </span>
         {r.part === 'hooks' && r.detail ? (
           // A hooks reason is worded for this UI and can be long: hover shows all of it.
@@ -451,22 +474,12 @@ export default function SyncPage() {
                 >
                   {icons && rowIcon(r.icon, true)}
                   {r.diff ? (
-                    <button
-                      type="button"
-                      className="-mx-1.5 -my-[3px] flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] px-1.5 py-[3px] text-ink hover:bg-sel"
-                      title={t('sync.copyChanges.open', { name: folder + name })}
-                      onClick={() =>
-                        setViewing({
-                          kind: r.part === 'agent' ? 'agent' : 'skill',
-                          name: r.diff!,
-                          title: r.name,
-                          targets,
-                        })
-                      }
-                    >
-                      <span className="truncate">{name}</span>
-                      <FileDiff size={13} className="shrink-0 text-ink-3" />
-                    </button>
+                    diffButton(name, folder + name, {
+                      kind: r.part === 'agent' ? 'agent' : 'skill',
+                      name: r.diff,
+                      title: r.name,
+                      targets,
+                    })
                   ) : (
                     <span className="truncate">{name}</span>
                   )}
@@ -732,7 +745,7 @@ export default function SyncPage() {
                       return (
                         <Fragment key={g.key}>
                           <div className="ss-gh">{groupHead(g)}</div>
-                          {changeRows(g.rows)}
+                          {changeRows(g)}
                         </Fragment>
                       );
                     const open = isOpen(g.key, g.rows.length <= OPEN_ROWS);

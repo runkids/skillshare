@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -201,5 +202,37 @@ func TestHandleDiffChanges_AgentLinkIsNotACopy(t *testing.T) {
 	rr, _ := getChanges(t, s, "kind=agent&name=reviewer.md&target=claude")
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for a target that links agents, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDiffChanges_ExtraCopy(t *testing.T) {
+	tgt := t.TempDir()
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt, Mode: "copy"}}}
+	s, src := newTestServerWithExtras(t, []config.ExtraConfig{extra}, "")
+	writeSkillFile(t, config.ResolveExtrasSourceDir(extra, "", src), "a.md", "new rule\n")
+	writeSkillFile(t, tgt, "a.md", "old rule\n")
+
+	rr, resp := getChanges(t, s, "kind=extra&name=rules&file=a.md&target="+url.QueryEscape(tgt))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || resp.Groups[0].Files[0].Status != "modified" {
+		t.Fatalf("expected a.md modified, got %+v", resp.Groups)
+	}
+}
+
+func TestHandleDiffChanges_ExtraFileAppend(t *testing.T) {
+	tgt := t.TempDir()
+	extra := config.ExtraConfig{Name: "team", File: "AGENTS.md", Targets: []config.ExtraTargetConfig{{Path: tgt, As: "CLAUDE.md", Mode: "append"}}}
+	s, src := newTestServerWithExtras(t, []config.ExtraConfig{extra}, "")
+	writeSkillFile(t, config.ResolveExtrasSourceDir(extra, "", src), "AGENTS.md", "team rule\n")
+	writeSkillFile(t, tgt, "CLAUDE.md", "# Mine\n")
+
+	rr, resp := getChanges(t, s, "kind=extra&name=team&file=CLAUDE.md&target="+url.QueryEscape(tgt))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || !strings.Contains(resp.Groups[0].Files[0].Diff, "+ team rule") {
+		t.Fatalf("expected the appended block, got %+v", resp.Groups)
 	}
 }

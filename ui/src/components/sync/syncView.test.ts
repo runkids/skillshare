@@ -316,6 +316,39 @@ describe('extraGroups', () => {
       countEdited(extraGroups(extras, false)),
     ]).toEqual([1, 2, 1]);
   });
+
+  it('offers the changes for each file that differs from the source', () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'copy',
+        items: [
+          { action: 'create', file: 'a.md', reason: 'missing in target' },
+          { action: 'update', file: 'b.md', reason: 'content differs' },
+          { action: 'update', file: 'CLAUDE.md', reason: 'drift' },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(extraGroups(extras, false)[0].rows.map((r) => r.diff)).toEqual([
+      undefined,
+      'b.md',
+      'CLAUDE.md',
+    ]);
+  });
+
+  it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
+    const extras = [
+      { mode: 'symlink', reason: 'drift' },
+      { mode: 'append', reason: 'modified' },
+    ].map((e, n) => ({
+      name: `e${n}`,
+      target: `/home/e${n}`,
+      mode: e.mode,
+      items: [{ action: 'update', file: 'CLAUDE.md', reason: e.reason }],
+    })) as Parameters<typeof extraGroups>[0];
+    expect(extraGroups(extras, false).map((g) => g.rows[0].diff)).toEqual([undefined, undefined]);
+  });
 });
 
 describe('hooksGroups', () => {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -16,6 +17,8 @@ import (
 var (
 	errNotCopyTarget = errors.New("does not sync it as a copy")
 	errNotSynced     = errors.New("is not synced to this target")
+	errUnknownKind   = errors.New("unknown kind")
+	errNotFound      = errors.New("not found")
 )
 
 // diffChangeGroup is the targets whose copies of a skill or agent differ from what sync
@@ -25,8 +28,9 @@ type diffChangeGroup struct {
 	Files   []install.FileChange `json:"files"`
 }
 
-// handleDiffChanges shows what syncing a skill or agent (kind) would change in
-// the copies the named targets hold: each copy against what sync would write.
+// handleDiffChanges shows what syncing a skill, agent or extra (kind) would
+// change in the copies the named targets hold: each against what sync writes.
+// An extra's targets are its configured paths, and file names one of its files.
 func (s *Server) handleDiffChanges(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	name, kind, names := q.Get("name"), q.Get("kind"), q["target"]
@@ -34,57 +38,17 @@ func (s *Server) handleDiffChanges(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name and target are required")
 		return
 	}
-
-	s.mu.RLock()
-	source := s.cfg.EffectiveSkillsSource()
-	agentsSource := s.agentsSource()
-	globalMode := s.cfg.Mode
-	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
-	targets := s.cloneTargets()
-	s.mu.RUnlock()
-	if globalMode == "" {
-		globalMode = "merge"
-	}
-
-	var changes func(target string, tc config.TargetConfig) ([]install.FileChange, error)
-	switch kind {
-	case "", kindSkill:
-		discovered, err := ssync.DiscoverSourceSkills(source, s.skillsWalk())
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		changes = func(target string, tc config.TargetConfig) ([]install.FileChange, error) {
-			return copyChanges(target, tc, globalMode, name, discovered, ignorePatterns)
-		}
-	case kindAgent:
-		agents := discoverActiveAgents(agentsSource)
-		builtin := s.builtinAgentTargets()
-		changes = func(target string, tc config.TargetConfig) ([]install.FileChange, error) {
-			return agentCopyChanges(target, tc, resolveAgentPath(tc, builtin, target, s.IsProjectMode()), name, agents)
-		}
-	default:
-		writeError(w, http.StatusBadRequest, "unknown kind: "+kind)
+	changes, err := s.changesFor(kind, name, q.Get("file"))
+	if err != nil {
+		writeChangesError(w, err)
 		return
 	}
 
 	groups := make([]diffChangeGroup, 0, 1)
 	for _, target := range names {
-		tc, ok := targets[target]
-		if !ok {
-			writeError(w, http.StatusNotFound, "target not found: "+target)
-			return
-		}
-		files, err := changes(target, tc)
-		switch {
-		case errors.Is(err, errNotSynced):
-			writeError(w, http.StatusNotFound, err.Error())
-			return
-		case errors.Is(err, errNotCopyTarget):
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		case err != nil:
-			writeError(w, http.StatusInternalServerError, err.Error())
+		files, err := changes(target)
+		if err != nil {
+			writeChangesError(w, err)
 			return
 		}
 		i := slices.IndexFunc(groups, func(g diffChangeGroup) bool { return slices.Equal(g.Files, files) })
@@ -95,6 +59,124 @@ func (s *Server) handleDiffChanges(w http.ResponseWriter, r *http.Request) {
 		groups[i].Targets = append(groups[i].Targets, target)
 	}
 	writeJSON(w, map[string]any{"groups": groups})
+}
+
+func writeChangesError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errNotSynced), errors.Is(err, errNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, errNotCopyTarget), errors.Is(err, errUnknownKind):
+		writeError(w, http.StatusBadRequest, err.Error())
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+// changesFor returns what diffs name's copy in one target, for kind.
+func (s *Server) changesFor(kind, name, file string) (func(target string) ([]install.FileChange, error), error) {
+	s.mu.RLock()
+	source := s.cfg.EffectiveSkillsSource()
+	agentsSource := s.agentsSource()
+	globalMode := s.cfg.Mode
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
+	targets := s.cloneTargets()
+	extras := s.extrasConfig()
+	projectRoot := s.projectRoot
+	extrasSource := s.cfg.EffectiveExtrasSource()
+	isProject := s.IsProjectMode()
+	var projectExtrasParent string
+	if isProject {
+		projectExtrasParent = s.projectCfg.EffectiveExtrasSource(s.projectRoot)
+	}
+	s.mu.RUnlock()
+	if globalMode == "" {
+		globalMode = "merge"
+	}
+	lookup := func(target string) (config.TargetConfig, error) {
+		tc, ok := targets[target]
+		if !ok {
+			return tc, fmt.Errorf("target %s %w", target, errNotFound)
+		}
+		return tc, nil
+	}
+
+	switch kind {
+	case "", kindSkill:
+		discovered, err := ssync.DiscoverSourceSkills(source, s.skillsWalk())
+		if err != nil {
+			return nil, err
+		}
+		return func(target string) ([]install.FileChange, error) {
+			tc, err := lookup(target)
+			if err != nil {
+				return nil, err
+			}
+			return copyChanges(target, tc, globalMode, name, discovered, ignorePatterns)
+		}, nil
+	case kindAgent:
+		agents := discoverActiveAgents(agentsSource)
+		builtin := s.builtinAgentTargets()
+		return func(target string) ([]install.FileChange, error) {
+			tc, err := lookup(target)
+			if err != nil {
+				return nil, err
+			}
+			return agentCopyChanges(target, tc, resolveAgentPath(tc, builtin, target, s.IsProjectMode()), name, agents)
+		}, nil
+	case "extra":
+		i := slices.IndexFunc(extras, func(e config.ExtraConfig) bool { return e.Name == name })
+		if i < 0 {
+			return nil, fmt.Errorf("extra %s %w", name, errNotFound)
+		}
+		extra := extras[i]
+		sourceDir := config.ResolveExtrasSourceDir(extra, extrasSource, source)
+		if isProject {
+			sourceDir = config.ResolveExtrasSourceDirProject(extra, projectExtrasParent, projectRoot)
+		}
+		return func(target string) ([]install.FileChange, error) {
+			return extraChanges(extra, sourceDir, projectRoot, target, file)
+		}, nil
+	}
+	return nil, fmt.Errorf("%w: %s", errUnknownKind, kind)
+}
+
+// extraChanges diffs file in the extra's target at targetPath against what a
+// sync would leave there.
+func extraChanges(extra config.ExtraConfig, sourceDir, projectRoot, targetPath, file string) ([]install.FileChange, error) {
+	i := slices.IndexFunc(extra.Targets, func(t config.ExtraTargetConfig) bool { return t.Path == targetPath })
+	if i < 0 {
+		return nil, fmt.Errorf("%s %w %s", extra.Name, errNotSynced, targetPath)
+	}
+	t := extra.Targets[i]
+	targetDir := resolveExtrasTargetPath(projectRoot, t.Path)
+	if extra.File != "" {
+		f := ssync.NewExtraFile(sourceDir, extra.File, targetDir, t.As, t.Mode)
+		return ssync.ExtraFileChanges(f, projectRoot, filepath.Base(f.Target))
+	}
+	if t.Extension != "" {
+		// A converted file cannot be compared with its source.
+		return nil, fmt.Errorf("%s %w", targetPath, errNotCopyTarget)
+	}
+	files, _, err := ssync.DiscoverExtraTargetFiles(sourceDir, "", t)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool)
+	for _, rel := range files {
+		tgtRel, ok := ssync.FlattenRel(rel, t.Flatten, seen)
+		if !ok || rel != file {
+			continue
+		}
+		dst := filepath.Join(targetDir, tgtRel)
+		if ssync.ExtraTargetMode(t.Mode, false) != "copy" {
+			// A link has no copy to compare; a file standing in its place does.
+			if info, err := os.Lstat(dst); err != nil || !info.Mode().IsRegular() {
+				return []install.FileChange{}, nil
+			}
+		}
+		return ssync.FileCopyChanges(filepath.Join(sourceDir, rel), dst, rel), nil
+	}
+	return nil, fmt.Errorf("%s %w %s", file, errNotSynced, targetPath)
 }
 
 // agentCopyChanges diffs the target's copy of the agent flatName against its

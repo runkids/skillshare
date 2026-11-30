@@ -31,9 +31,10 @@ export const syncApi = {
   sync: (opts: { dryRun?: boolean; force?: boolean; kind?: 'skill' | 'agent'; project?: string }) =>
     http.post<SyncResponse>('/sync', opts),
   /** The copies of a skill or agent against what sync would write, targets with the same differences grouped. */
-  diffChanges: (kind: 'skill' | 'agent', name: string, targets: string[]) =>
+  /** An extra's targets are its paths, and file names one of its files. */
+  diffChanges: (kind: 'skill' | 'agent' | 'extra', name: string, targets: string[], file = '') =>
     http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
-      `/diff/changes?${new URLSearchParams([['kind', kind], ['name', name], ...targets.map((t) => ['target', t])])}`,
+      `/diff/changes?${new URLSearchParams([['kind', kind], ['name', name], ['file', file], ...targets.map((t) => ['target', t])])}`,
     ),
   diff: (target?: string) =>
     http.get<

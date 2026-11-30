@@ -29,7 +29,7 @@ export interface ChangeRow {
   counts: boolean;
   /** Edited inside the target: sync keeps it unless Force is on */
   edited?: boolean;
-  /** A copy whose files differ from the source: the name its changes are asked for by */
+  /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
   /** An MCP switch: added, it turns a global server off in a project; removed, back on */
   switch?: boolean;
@@ -162,6 +162,14 @@ export function resourceGroups(
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/**
+ * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
+ * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one.
+ */
+const extraDiffs = (reason: string, mode: string) =>
+  EXTRA_EDITED.has(reason) ||
+  (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
+  (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
 
 export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGroup[] {
   return diffs
@@ -187,6 +195,7 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               key: `${d.name}/${d.target}/${i.file}`,
               part: 'extra',
               name: i.file,
+              ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
               ...(EXTRA_EDITED.has(i.reason)
                 ? editedRow(force)
                 : {
