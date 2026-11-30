@@ -455,7 +455,14 @@ export default function SyncPage() {
                       type="button"
                       className="-mx-1.5 -my-[3px] flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] px-1.5 py-[3px] text-ink hover:bg-sel"
                       title={t('sync.copyChanges.open', { name: folder + name })}
-                      onClick={() => setViewing({ skill: r.name, targets })}
+                      onClick={() =>
+                        setViewing({
+                          kind: r.part === 'agent' ? 'agent' : 'skill',
+                          name: r.diff!,
+                          title: r.name,
+                          targets,
+                        })
+                      }
                     >
                       <span className="truncate">{name}</span>
                       <FileDiff size={13} className="shrink-0 text-ink-3" />

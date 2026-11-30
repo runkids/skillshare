@@ -178,7 +178,7 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | POST | `/api/push` | Commit 所有變更後再 push。首次 push 時會設定 upstream。當 remote 有這個 repo 沒有的 commits 時，會以 `409` 與錯誤代碼 `push_rejected` 失敗；先 pull 再 push 即可 |
 | POST | `/api/pull` | Pull 之後同步 repo scope 所涵蓋的內容。已分歧的歷史會被合併；`.metadata.json` 的衝突會自動解決，其他衝突則會失敗並復原 merge。當第一次 pull 無法合併時，會以錯誤代碼 `merge_failed` 失敗；帶 `force: true` 重試可以本機檔案取代 remote 分支。帶 `alwaysSync: true` 時，即使沒有拉到新內容也會同步 targets。remote 沒有任何分支時回傳 `400 remote_empty` |
 | GET | `/api/diff` | Source 與 targets 之間的差異 |
-| GET | `/api/diff/changes?skill=&target=` | copy 模式 skill 的逐檔差異：各目標副本與同步寫入內容之間；差異相同的目標合為一組 |
+| GET | `/api/diff/changes?kind=&name=&target=` | 複製的 skill 或 agent（`kind`）的逐檔差異：各目標副本與同步寫入內容之間；差異相同的目標合為一組 |
 | GET | `/api/search?q=` | 在 GitHub 上搜尋 skills |
 | POST | `/api/install` | 從來源安裝一個 skill |
 | GET | `/api/audit` | 掃描所有 skills 是否存在安全威脅；跟進的 source 連結無法讀取時，會像 `audit --format json` 一樣加上 `warnings` 與 `incomplete: true`。先前已用 `--force` 接受的發現帶有 `acknowledged: true`，計入 `summary.accepted` 而非原本的嚴重程度 |

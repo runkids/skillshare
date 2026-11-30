@@ -30,10 +30,10 @@ export const syncApi = {
   /** `project` (a root under projects) limits the sync to that project's targets. */
   sync: (opts: { dryRun?: boolean; force?: boolean; kind?: 'skill' | 'agent'; project?: string }) =>
     http.post<SyncResponse>('/sync', opts),
-  /** A copy-mode skill's copies against what sync would write, targets with the same differences grouped. */
-  diffChanges: (skill: string, targets: string[]) =>
+  /** The copies of a skill or agent against what sync would write, targets with the same differences grouped. */
+  diffChanges: (kind: 'skill' | 'agent', name: string, targets: string[]) =>
     http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
-      `/diff/changes?skill=${encodeURIComponent(skill)}${targets.map((t) => '&target=' + encodeURIComponent(t)).join('')}`,
+      `/diff/changes?${new URLSearchParams([['kind', kind], ['name', name], ...targets.map((t) => ['target', t])])}`,
     ),
   diff: (target?: string) =>
     http.get<

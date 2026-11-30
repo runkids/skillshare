@@ -72,7 +72,7 @@ func TestHandleDiffChanges_SameCopiesShareOneGroup(t *testing.T) {
 	syncCopy(t, s, src, "cursor")
 	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
 
-	rr, resp := getChanges(t, s, "skill=alpha&target=codex&target=cursor")
+	rr, resp := getChanges(t, s, "name=alpha&target=codex&target=cursor")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -94,7 +94,7 @@ func TestHandleDiffChanges_DifferentCopiesSplitIntoGroups(t *testing.T) {
 	syncCopy(t, s, src, "cursor")
 	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v3")
 
-	_, resp := getChanges(t, s, "skill=alpha&target=codex&target=cursor")
+	_, resp := getChanges(t, s, "name=alpha&target=codex&target=cursor")
 	if len(resp.Groups) != 2 {
 		t.Fatalf("expected codex and cursor in separate groups, got %+v", resp.Groups)
 	}
@@ -107,7 +107,7 @@ func TestHandleDiffChanges_PrefixedNameIsNotAChange(t *testing.T) {
 	syncCopy(t, s, src, "codex")
 	writeSkillFile(t, src, "_emil-design/skills/prototype/notes.md", "new notes")
 
-	rr, resp := getChanges(t, s, "skill=emil-design-prototype&target=codex")
+	rr, resp := getChanges(t, s, "name=emil-design-prototype&target=codex")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -129,7 +129,7 @@ func TestHandleDiffChanges_LeavesOutIgnoredFiles(t *testing.T) {
 	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
 	writeSkillFile(t, src, "alpha/notes.md", "not copied")
 
-	_, resp := getChanges(t, s, "skill=alpha&target=codex")
+	_, resp := getChanges(t, s, "name=alpha&target=codex")
 	if len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || resp.Groups[0].Files[0].Path != "SKILL.md" {
 		t.Fatalf("expected only SKILL.md, got %+v", resp.Groups)
 	}
@@ -145,7 +145,7 @@ func TestHandleDiffChanges_TargetInheritsCopyMode(t *testing.T) {
 	addSkill(t, src, "alpha")
 	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
 
-	rr, resp := getChanges(t, s, "skill=alpha&target=codex")
+	rr, resp := getChanges(t, s, "name=alpha&target=codex")
 	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || resp.Groups[0].Files[0].Status != "added" {
 		t.Fatalf("expected SKILL.md added, got %d %s", rr.Code, rr.Body.String())
 	}
@@ -155,8 +155,51 @@ func TestHandleDiffChanges_UnknownSkill(t *testing.T) {
 	s, _ := newTestServer(t)
 	copyTargets(t, s, "", "codex")
 
-	rr, _ := getChanges(t, s, "skill=missing&target=codex")
+	rr, _ := getChanges(t, s, "name=missing&target=codex")
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDiffChanges_AgentCopy(t *testing.T) {
+	s, _ := newTestServer(t)
+	agentsDir := t.TempDir()
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: t.TempDir()},
+		Agents: &config.ResourceTargetConfig{Path: agentsDir, Mode: "copy"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	addAgentFile(t, s.agentsSource(), "reviewer.md")
+	writeSkillFile(t, agentsDir, "reviewer.md", "# old reviewer")
+
+	rr, resp := getChanges(t, s, "kind=agent&name=reviewer.md&target=claude")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 {
+		t.Fatalf("expected one changed file, got %+v", resp.Groups)
+	}
+	f := resp.Groups[0].Files[0]
+	if f.Path != "reviewer.md" || f.Status != "modified" || !strings.Contains(f.Diff, "old reviewer") {
+		t.Fatalf("expected reviewer.md modified from the old copy, got %+v", f)
+	}
+}
+
+func TestHandleDiffChanges_AgentLinkIsNotACopy(t *testing.T) {
+	s, _ := newTestServer(t)
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: t.TempDir()},
+		Agents: &config.ResourceTargetConfig{Path: t.TempDir(), Mode: "merge"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	addAgentFile(t, s.agentsSource(), "reviewer.md")
+
+	rr, _ := getChanges(t, s, "kind=agent&name=reviewer.md&target=claude")
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a target that links agents, got %d: %s", rr.Code, rr.Body.String())
 	}
 }

@@ -54,23 +54,23 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
-  it('offers the changes only for a copy whose content changed', () => {
-    const items: DiffTarget['items'] = [
-      { skill: 'pdf', action: 'update', reason: 'content changed' },
-      { skill: 'docx', action: 'update', reason: 'renamed from doc (target naming changed)' },
-    ];
+  it('offers the changes for each skill or agent copy whose content changed', () => {
     const groups = resourceGroups(
       [
-        { target: 'codex', items },
-        { target: 'claude', items },
+        {
+          target: 'codex',
+          items: [
+            { skill: 'pdf', action: 'update', reason: 'content changed' },
+            { skill: 'docx', action: 'update', reason: 'renamed from doc (target naming changed)' },
+            { skill: 'reviewer.md', action: 'update', reason: 'content changed', kind: 'agent' },
+          ],
+        },
       ],
-      [target('codex', 'copy'), target('claude')],
-      new Set(['skill']),
+      [{ ...target('codex', 'copy'), agentMode: 'copy' }],
+      new Set(['skill', 'agent']),
       false,
     ).groups;
-    expect(groups.flatMap((g) => g.rows.filter((r) => r.diff).map((r) => r.key))).toEqual([
-      'codex/skill/pdf',
-    ]);
+    expect(groups[0].rows.filter((r) => r.diff).map((r) => r.diff)).toEqual(['pdf', 'reviewer.md']);
   });
   it('shows selection warnings as read-only rows even with force', () => {
     const diffs: DiffTarget[] = [

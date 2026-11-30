@@ -178,7 +178,7 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | POST | `/api/push` | 変更をコミットしてからプッシュ。初回プッシュ時は upstream を設定する。remote にこのリポジトリにないコミットがある場合、`409` とエラーコード `push_rejected` で失敗する。プルしてから再度プッシュする |
 | POST | `/api/pull` | プルしてから、リポジトリのスコープが保持するものを sync する。分岐した履歴はマージされる。`.metadata.json` の競合は自動で解決され、それ以外の競合ではマージを取り消して失敗する。最初のプルがマージできない場合、エラーコード `merge_failed` で失敗する。`force: true` で再試行すると、remote ブランチでローカルファイルを置き換える。`alwaysSync: true` を指定すると、新しく取得したものがなくても target を sync する。ブランチのない remote では `400 remote_empty` を返す |
 | GET | `/api/diff` | Source と Target 間の差分 |
-| GET | `/api/diff/changes?skill=&target=` | copy モードの skill について、各 Target のコピーと同期で書き込む内容のファイルごとの差分。差分が同じ Target はまとめて返す |
+| GET | `/api/diff/changes?kind=&name=&target=` | コピーされた skill または agent（`kind`）について、各 Target のコピーと同期で書き込む内容のファイルごとの差分。差分が同じ Target はまとめて返す |
 | GET | `/api/search?q=` | GitHub で Skill を検索 |
 | POST | `/api/install` | ソースから Skill をインストール |
 | GET | `/api/audit` | すべての Skill をセキュリティ脅威についてスキャン。たどる source link を読み取れなかった場合は、`audit --format json` と同じく `warnings` と `incomplete: true` を加える。以前に `--force` で承認した検出結果は `acknowledged: true` を持ち、重大度ではなく `summary.accepted` に数える |

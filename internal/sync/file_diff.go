@@ -215,3 +215,15 @@ func fileContentsEqual(pathA, pathB string) bool {
 		}
 	}
 }
+
+// FileCopyChanges diffs the copy at dst against src, the file sync copies
+// there, listed as rel. A link or a missing copy lists the file as added.
+func FileCopyChanges(src, dst, rel string) []install.FileChange {
+	if _, err := os.Lstat(dst); err != nil || utils.IsSymlinkOrJunction(dst) {
+		return []install.FileChange{{Path: rel, Status: "added", Diff: textdiff.Files("", src)}}
+	}
+	if fileContentsEqual(src, dst) {
+		return []install.FileChange{}
+	}
+	return []install.FileChange{{Path: rel, Status: "modified", Diff: textdiff.Files(dst, src)}}
+}

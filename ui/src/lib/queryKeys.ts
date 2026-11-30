@@ -29,7 +29,8 @@ export const queryKeys = {
   projects: ['projects'] as const,
 
   diff: (target?: string) => ['diff', target ?? '__all'] as const,
-  diffChanges: (skill: string, targets: string[]) => ['diff-changes', skill, ...targets] as const,
+  diffChanges: (kind: string, name: string, targets: string[]) =>
+    ['diff-changes', kind, name, ...targets] as const,
   // Prefix: every target's diff, where `diff()` is only the all-targets one.
   diffAll: ['diff'] as const,
   collectScan: (target?: string) => ['collect-scan', target ?? '__all'] as const,

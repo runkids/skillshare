@@ -134,3 +134,21 @@ func TestCopyChanges_LinkListsEveryFileAsAdded(t *testing.T) {
 		t.Fatalf("expected SKILL.md added, got %+v", changes)
 	}
 }
+
+func TestFileCopyChanges(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "src.md"), filepath.Join(dir, "dst.md")
+	mustWrite(t, src, "new\n")
+
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 1 || got[0].Status != "added" {
+		t.Fatalf("missing copy: want added, got %+v", got)
+	}
+	mustWrite(t, dst, "old\n")
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 1 || got[0].Status != "modified" || got[0].Path != "a.md" {
+		t.Fatalf("differing copy: want modified a.md, got %+v", got)
+	}
+	mustWrite(t, dst, "new\n")
+	if got := FileCopyChanges(src, dst, "a.md"); len(got) != 0 {
+		t.Fatalf("equal copy: want no changes, got %+v", got)
+	}
+}

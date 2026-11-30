@@ -29,8 +29,8 @@ export interface ChangeRow {
   counts: boolean;
   /** Edited inside the target: sync keeps it unless Force is on */
   edited?: boolean;
-  /** A copy whose files differ from the source: its changes can be shown */
-  diff?: boolean;
+  /** A copy whose files differ from the source: the name its changes are asked for by */
+  diff?: string;
   /** An MCP switch: added, it turns a global server off in a project; removed, back on */
   switch?: boolean;
 }
@@ -84,8 +84,7 @@ export function resourceGroups(
     for (const item of d.items ?? []) {
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
-      // Agents always sync as symlinks, whatever the target mode.
-      const copy = part === 'skill' && target?.mode === 'copy';
+      const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
       const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
@@ -133,7 +132,8 @@ export function resourceGroups(
                 ? 'sync.row.updateCopy'
                 : 'sync.row.updateLink',
           counts: true,
-          ...(copy && item.reason === CONTENT_CHANGED && { diff: true }),
+          // Only a copy is reported with this reason, including an agent copied where file links are unavailable.
+          ...(item.reason === CONTENT_CHANGED && { diff: item.skill }),
         });
       else if (item.action === 'prune')
         rows.push({

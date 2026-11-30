@@ -13,12 +13,14 @@ import Spinner from '../Spinner';
 import { joinList } from '../targets/targetView';
 
 export interface CopyChangesTarget {
-  /** The skill's name in the targets */
-  skill: string;
+  kind: 'skill' | 'agent';
+  /** The name in the targets: a skill's folder, an agent's file */
+  name: string;
+  title: string;
   targets: string[];
 }
 
-/** What syncing a copy-mode skill writes: each target's copy against the source. */
+/** What syncing a copied skill or agent writes: each target's copy against the source. */
 export default function CopyChangesDialog({
   open,
   onClose,
@@ -32,9 +34,11 @@ export default function CopyChangesDialog({
       onClose={onClose}
       maxWidth="3xl"
       padding="none"
-      ariaLabel={open?.skill ?? ''}
+      ariaLabel={open?.title ?? ''}
     >
-      {open && <Body key={open.skill + open.targets.join()} open={open} onClose={onClose} />}
+      {open && (
+        <Body key={open.kind + open.name + open.targets.join()} open={open} onClose={onClose} />
+      )}
     </DialogShell>
   );
 }
@@ -44,8 +48,8 @@ function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void 
   const { locale } = useI18n();
   const [shown, setShown] = useState(0);
   const { data, error, isPending } = useQuery({
-    queryKey: queryKeys.diffChanges(open.skill, open.targets),
-    queryFn: () => api.diffChanges(open.skill, open.targets),
+    queryKey: queryKeys.diffChanges(open.kind, open.name, open.targets),
+    queryFn: () => api.diffChanges(open.kind, open.name, open.targets),
     staleTime: 0,
     // Dropped on close, so reopening shows a spinner instead of the last diff.
     gcTime: 0,
@@ -57,7 +61,7 @@ function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void 
     <>
       <DialogHeader
         className="items-center"
-        title={open.skill}
+        title={open.title}
         titleClassName="font-mono break-all"
         onClose={onClose}
       >

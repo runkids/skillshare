@@ -178,7 +178,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | POST | `/api/push` | 변경 사항을 commit한 후 push합니다. 첫 push 시 upstream을 설정합니다. remote에 이 repo에 없는 커밋이 있으면 `409`와 오류 코드 `push_rejected`로 실패합니다. pull한 후 다시 push하세요 |
 | POST | `/api/pull` | pull한 후 repo scope가 담고 있는 것을 sync합니다. 갈라진 히스토리는 병합되며, `.metadata.json` 충돌은 자동으로 해결되고, 그 외의 충돌은 병합을 되돌린 채 실패합니다. 첫 pull이 병합에 실패하면 오류 코드 `merge_failed`로 실패합니다. 로컬 파일을 remote 브랜치로 교체하려면 `force: true`로 재시도하세요. `alwaysSync: true`를 지정하면 새로 가져온 것이 없어도 target을 sync합니다. 브랜치가 없는 remote에서는 `400 remote_empty`를 반환합니다 |
 | GET | `/api/diff` | source와 target 간의 diff |
-| GET | `/api/diff/changes?skill=&target=` | copy 모드 skill의 파일별 diff: 각 target 사본과 동기화가 쓸 내용 사이; 차이가 같은 target은 한 그룹으로 묶음 |
+| GET | `/api/diff/changes?kind=&name=&target=` | 복사된 skill 또는 agent(`kind`)의 파일별 diff: 각 target 사본과 동기화가 쓸 내용 사이; 차이가 같은 target은 한 그룹으로 묶음 |
 | GET | `/api/search?q=` | GitHub에서 skill 검색 |
 | POST | `/api/install` | source에서 skill 설치 |
 | GET | `/api/audit` | 모든 skill에 대해 보안 위협 스캔. 따라가는 source link를 읽지 못하면 `audit --format json`처럼 `warnings`와 `incomplete: true`를 추가. 이전에 `--force`로 승인한 발견 항목은 `acknowledged: true`를 갖고, 심각도 대신 `summary.accepted`에 집계 |
