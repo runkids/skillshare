@@ -285,6 +285,8 @@
     margin: 0 -12px;
     padding: 12px;
     background: var(--bg);
+    /* The edge fades in as the bar pins, so pinning reads without a jump. */
+    transition: box-shadow 0.15s cubic-bezier(0.23, 1, 0.32, 1);
   }
   .ss-stickbar.stuck {
     box-shadow: 0 1px 0 var(--line);

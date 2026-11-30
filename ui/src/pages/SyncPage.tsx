@@ -832,68 +832,67 @@ export default function SyncPage() {
         />
       </div>
 
-      {/* The bar's own padding already spaces it from the header. */}
-      <div className="-mt-3 flex flex-col">
-        <div ref={sentinel} className="h-px" />
-        <div className={`ss-stickbar ${stuck ? 'stuck' : ''}`}>
-          <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
-            <h2 className="ss-h2">
-              {loading
-                ? t('sync.checking')
-                : count > 0
-                  ? t(plural('sync.pending', count), { count })
-                  : t('sync.pending.none')}
-            </h2>
-            <span className="text-[13px]">
-              <Tally marks={total} />
-            </span>
-            <span className="flex-1" />
-            {showForce && (
-              <span className="flex items-center gap-2 text-[13px]">
-                <Switch
-                  checked={force}
-                  aria-labelledby="sync-force"
-                  aria-describedby="sync-force-hint"
-                  disabled={running}
-                  onChange={setForce}
-                />
-                <span id="sync-force" className="font-semibold">
-                  Force
-                </span>
-                <span id="sync-force-hint" className="text-ink-3">
-                  {t('sync.forceHint')}
-                </span>
-              </span>
-            )}
-            {filterNames.length > 1 && (
-              <Select
-                prefix={t('sync.filter.label')}
-                chip={{ clearValue: '', clearLabel: t('sync.filter.clear') }}
-                value={only}
-                onChange={setFilter}
-                options={filterNames.map((name) => ({
-                  value: name,
-                  label: name,
-                  icon: <AgentIcon target={name} size={14} />,
-                }))}
+      {/* The marker and the bar sit in the page column, so the bar stays pinned past every section.
+          The marker takes back its gap; the bar's own padding already spaces it from the header. */}
+      <div ref={sentinel} aria-hidden className="-mt-5 h-0" />
+      <div className={`ss-stickbar -my-3 ${stuck ? 'stuck' : ''}`}>
+        <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 className="ss-h2">
+            {loading
+              ? t('sync.checking')
+              : count > 0
+                ? t(plural('sync.pending', count), { count })
+                : t('sync.pending.none')}
+          </h2>
+          <span className="text-[13px]">
+            <Tally marks={total} />
+          </span>
+          <span className="flex-1" />
+          {showForce && (
+            <span className="flex items-center gap-2 text-[13px]">
+              <Switch
+                checked={force}
+                aria-labelledby="sync-force"
+                aria-describedby="sync-force-hint"
+                disabled={running}
+                onChange={setForce}
               />
-            )}
-            <div className="flex items-center gap-2" data-tour="sync-actions">
-              {toDiscard.length > 0 && (
-                <Button variant="secondary" disabled={running} onClick={() => setDiscarding(true)}>
-                  {t('sync.discard')}
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                onClick={sync}
-                loading={running}
-                disabled={loading || parts.size === 0}
-              >
-                {!running && <RefreshCw size={16} />}
-                {count > 0 ? t(plural('sync.run', count), { count }) : t('sync.run.none')}
+              <span id="sync-force" className="font-semibold">
+                Force
+              </span>
+              <span id="sync-force-hint" className="text-ink-3">
+                {t('sync.forceHint')}
+              </span>
+            </span>
+          )}
+          {filterNames.length > 1 && (
+            <Select
+              prefix={t('sync.filter.label')}
+              chip={{ clearValue: '', clearLabel: t('sync.filter.clear') }}
+              value={only}
+              onChange={setFilter}
+              options={filterNames.map((name) => ({
+                value: name,
+                label: name,
+                icon: <AgentIcon target={name} size={14} />,
+              }))}
+            />
+          )}
+          <div className="flex items-center gap-2" data-tour="sync-actions">
+            {toDiscard.length > 0 && (
+              <Button variant="secondary" disabled={running} onClick={() => setDiscarding(true)}>
+                {t('sync.discard')}
               </Button>
-            </div>
+            )}
+            <Button
+              variant="primary"
+              onClick={sync}
+              loading={running}
+              disabled={loading || parts.size === 0}
+            >
+              {!running && <RefreshCw size={16} />}
+              {count > 0 ? t(plural('sync.run', count), { count }) : t('sync.run.none')}
+            </Button>
           </div>
         </div>
       </div>

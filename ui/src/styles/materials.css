@@ -19,6 +19,7 @@
        var(), and Chrome reads only the unprefixed one. */
     -webkit-backdrop-filter: var(--mat);
     backdrop-filter: var(--mat);
+    transition: opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1);
   }
   :root:not([data-theme='playful']) :is(.ss-menu, .ss-hud) {
     background: var(--glass-menu);
@@ -328,9 +329,7 @@
   }
   /* The toolbar would be a solid band across the pools at rest; it frosts only once it sticks. */
   :root[data-glass='surfaces']:not([data-theme='playful']) .ss-stickbar:not(.stuck)::before {
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    opacity: 0;
   }
   /* Clean segmented controls: the selected surface is one pill that slides between segments (segSlide). */
   :root:not([data-theme='playful']) .ss-seg[data-slide] {
