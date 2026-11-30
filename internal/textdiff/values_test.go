@@ -102,3 +102,21 @@ func TestScrubbed_SecretTakingAnotherLinesValueStillChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestScrub_HidesCurlUserPasswordInEveryForm(t *testing.T) {
+	got := Scrubbed("", strings.Join([]string{
+		`curl -u admin:pwplain https://x`,
+		`curl -u 'admin:pwsingle' https://x`,
+		`curl --user "admin:pwdouble" https://x`,
+		`curl --user=admin:pwequals https://x`,
+	}, "\n")+"\n")
+	got += Values(nil, map[string]any{"args": []any{"-u", "admin:pwarg"}})
+	for _, secret := range []string{"pwplain", "pwsingle", "pwdouble", "pwequals", "pwarg"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("diff shows %q:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "admin") {
+		t.Errorf("diff hides the user name:\n%s", got)
+	}
+}

@@ -33,8 +33,8 @@ var inlineSecret = regexp.MustCompile(`(?i)([\w-]*(?:(?:authorization|api[-_]?ke
 // cookieHeader is a Cookie header, whose every pair may be a session.
 var cookieHeader = regexp.MustCompile(`(?i)(cookie["']?\s*:\s*)([^"'\n]+)`)
 
-// userFlag is curl's -u user:password.
-var userFlag = regexp.MustCompile(`((?:^|\s)(?:-u|--user)[\s=]+)([^\s:"']+:)([^\s"']+)`)
+// userFlag is curl's -u user:password, quoted or not.
+var userFlag = regexp.MustCompile(`((?:^|\s)(?:-u|--user)(?:\s+|=)["']?)([^\s:"']+:)([^\s"']+)`)
 
 // urlPattern is a URL anywhere in a string.
 var urlPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>]+`)
@@ -130,7 +130,7 @@ func secretFlag(list []any, i int) bool {
 		return false
 	}
 	flag, ok := list[i-1].(string)
-	return ok && strings.HasPrefix(flag, "-") && !strings.Contains(flag, "=") && secretName.MatchString(flag)
+	return ok && strings.HasPrefix(flag, "-") && !strings.Contains(flag, "=") && (secretName.MatchString(flag) || flag == "-u" || flag == "--user")
 }
 
 func leaf(v any, sensitive bool) any {
