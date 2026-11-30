@@ -47,3 +47,40 @@ func TestScrubbed_HidesInlineCredentials(t *testing.T) {
 		t.Fatalf("got:\n%s", got)
 	}
 }
+
+func TestValues_MasksCredentialsInsideLongerNames(t *testing.T) {
+	got := Values(nil, map[string]any{
+		"args":    []any{"run", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN=ghpsecret", "image"},
+		"command": "SLACK_TOKEN=xoxbsecret ./notify.sh",
+	})
+	got += Scrubbed("", "const KEY = \"sk-scriptsecret\"\nheaders: {\"X-Custom-Auth\": \"authsecret\"}\n")
+	for _, secret := range []string{"ghpsecret", "xoxbsecret", "scriptsecret", "authsecret"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("diff shows %q:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "./notify.sh") || !strings.Contains(got, "image") {
+		t.Errorf("diff hides more than the credential:\n%s", got)
+	}
+}
+
+func TestScrubbed_HidesSchemesCookiesAndURLPaths(t *testing.T) {
+	got := Scrubbed("", strings.Join([]string{
+		`curl -H "Authorization: token ghptokensecret" https://api.github.com`,
+		`curl -H "Authorization: Basic basicsecret123"`,
+		`curl -H "Cookie: a=1; sid=cookiesecret"`,
+		`curl -X POST https://hooks.slack.com/services/T0AAAA/B0BBBB/slackwebhooksecret0123`,
+		`curl -u admin:userpasssecret https://x`,
+	}, "\n")+"\n")
+	got += Values(nil, map[string]any{"url": "https://mcp.example.com/s/pathkeysecret0123456789/mcp"})
+	for _, secret := range []string{"ghptokensecret", "basicsecret123", "cookiesecret", "slackwebhooksecret0123", "userpasssecret", "pathkeysecret0123456789"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("diff shows %q:\n%s", secret, got)
+		}
+	}
+	for _, shown := range []string{"hooks.slack.com/services", "mcp.example.com/s/", "/mcp"} {
+		if !strings.Contains(got, shown) {
+			t.Errorf("diff hides %q:\n%s", shown, got)
+		}
+	}
+}

@@ -18,8 +18,19 @@ const mask = "••••"
 var secretName = regexp.MustCompile(`(?i)(env|header|token|secret|passw|api.?key|auth|credential|key|bearer|cookie|jwt|private|session)`)
 
 // inlineSecret is a credential written inside a longer string, such as
-// "Authorization: Bearer x" in a command or "--token=x" in an argument.
-var inlineSecret = regexp.MustCompile(`(?i)\b((?:authorization|x-api-key|api[-_]?key|access[-_]?token|token|secret|password|passwd|bearer|cookie)["']?(?:\s*[:=]\s*|\s+)["']?)((?:bearer\s+)?)([^\s"',;&]+)`)
+// "Authorization: Bearer x" in a command, "--token=x" in an argument or
+// "GH_TOKEN=x" before a command. A name may sit inside a longer one; the
+// generic key and auth count only before ":" or "=".
+var inlineSecret = regexp.MustCompile(`(?i)([\w-]*(?:(?:authorization|api[-_]?key|token|secret|password|passwd|bearer|cookie|credential)[\w-]*["']?(?:\s*[:=]\s*|\s+)|(?:key|auth|sid|session)[\w-]*["']?\s*[:=]\s*)["']?)((?:(?:bearer|basic|token|digest|bot)\s+)?)([^\s"',;&]+)`)
+
+// cookieHeader is a Cookie header, whose every pair may be a session.
+var cookieHeader = regexp.MustCompile(`(?i)(cookie["']?\s*:\s*)([^"'\n]+)`)
+
+// userFlag is curl's -u user:password.
+var userFlag = regexp.MustCompile(`((?:^|\s)(?:-u|--user)[\s=]+)([^\s:"']+:)([^\s"']+)`)
+
+// urlPattern is a URL anywhere in a string.
+var urlPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>]+`)
 
 // envRef is a whole environment reference, which names a secret without holding it.
 var envRef = regexp.MustCompile(`^(\$\{[A-Za-z_]\w*\}|\$[A-Za-z_]\w*|\{env:[A-Za-z_]\w*\}|env:[A-Za-z_]\w*)$`)
@@ -96,10 +107,11 @@ func maskPair(a, b any, sensitive bool) (any, any) {
 	}
 	x, y := leaf(a, sensitive), leaf(b, sensitive)
 	if a != nil && b != nil && reflect.DeepEqual(x, y) && !reflect.DeepEqual(a, b) {
+		// A mark, not a word: the dashboard shows this text in every language.
 		if s, ok := y.(string); ok {
-			y = s + " (changed)"
+			y = s + "*"
 		} else {
-			y = mask + " (changed)"
+			y = mask + "*"
 		}
 	}
 	return x, y
@@ -132,21 +144,48 @@ func leaf(v any, sensitive bool) any {
 	}
 }
 
-// scrub hides the credentials a string may carry: a URL's user and query, and
-// a credential written after its name.
+// scrub hides the credentials a string may carry: in a URL, its user, query and
+// token-like path segments; a Cookie header; curl's -u password; and a
+// credential written after its name.
 func scrub(s string) string {
-	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Host != "" && (u.User != nil || u.RawQuery != "") {
-		out := u.Scheme + "://"
-		if u.User != nil {
-			out += mask + "@"
-		}
-		out += u.Host + u.EscapedPath()
-		if u.RawQuery != "" {
-			out += "?" + mask
-		}
-		return out
-	}
+	s = urlPattern.ReplaceAllStringFunc(s, maskURL)
+	s = cookieHeader.ReplaceAllString(s, "${1}"+mask)
+	s = userFlag.ReplaceAllString(s, "${1}${2}"+mask)
 	return inlineSecret.ReplaceAllString(s, "${1}${2}"+mask)
+}
+
+// maskURL keeps a URL's scheme, host and readable path. A webhook or a keyed
+// endpoint carries its secret as a path segment, which reads as a token: long,
+// or mixing letters and digits.
+func maskURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return mask
+	}
+	out := u.Scheme + "://"
+	if u.User != nil {
+		out += mask + "@"
+	}
+	segments := strings.Split(u.EscapedPath(), "/")
+	for i, seg := range segments {
+		if tokenLike(seg) {
+			segments[i] = mask
+		}
+	}
+	out += u.Host + strings.Join(segments, "/")
+	if u.RawQuery != "" || u.ForceQuery {
+		out += "?" + mask
+	}
+	if u.Fragment != "" {
+		out += "#" + mask
+	}
+	return out
+}
+
+func tokenLike(seg string) bool {
+	letters := strings.IndexFunc(seg, func(r rune) bool { return r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' }) >= 0
+	digits := strings.IndexFunc(seg, func(r rune) bool { return r >= '0' && r <= '9' }) >= 0
+	return len(seg) >= 24 || len(seg) >= 16 && letters && digits
 }
 
 func unionKeys(a, b map[string]any) []string {
@@ -171,7 +210,7 @@ func Scrubbed(old, new string) string {
 func scrubLines(s string) string {
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
-		lines[i] = inlineSecret.ReplaceAllString(line, "${1}${2}"+mask)
+		lines[i] = scrub(line)
 	}
 	return strings.Join(lines, "\n")
 }

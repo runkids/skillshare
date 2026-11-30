@@ -54,3 +54,21 @@ func TestEntryChanges_UpdateShowsTheChangedField(t *testing.T) {
 		t.Fatalf("want docs modified to v2, got %+v", got)
 	}
 }
+
+func TestEntryChanges_OffListIsItsOwnFile(t *testing.T) {
+	s, tmp := projectsService(t, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n  projects:\n    $TMP/p1:\n      targets: [claude]\n      servers:\n        docs:\n          disabled: true\n")
+	plan, err := s.Preview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	claude := filepath.Join(tmp, ".claude.json")
+
+	servers := plan.EntryChanges(claude, "")
+	off := plan.EntryChanges(claude, filepath.Join(tmp, "p1"))
+	if len(servers) != 1 || servers[0].Path != "docs" || !strings.Contains(servers[0].Diff, "example.com/mcp") {
+		t.Fatalf("want the user-scope docs server, got %+v", servers)
+	}
+	if len(off) != 1 || off[0].Path != "docs" || strings.Contains(off[0].Diff, "example.com/mcp") {
+		t.Fatalf("want only the off-list switch for docs, got %+v", off)
+	}
+}
