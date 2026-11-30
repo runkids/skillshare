@@ -8,10 +8,17 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
 // mask stands for a value Values hides.
 const mask = "••••"
+
+// changedMark follows a hidden value that differs from the old one. A mark,
+// not a word: the dashboard shows this text in every language.
+const changedMark = "*"
 
 // secretName is a field whose value may be a credential. It errs towards
 // hiding: env and header values are hidden whatever their own names are.
@@ -107,11 +114,10 @@ func maskPair(a, b any, sensitive bool) (any, any) {
 	}
 	x, y := leaf(a, sensitive), leaf(b, sensitive)
 	if a != nil && b != nil && reflect.DeepEqual(x, y) && !reflect.DeepEqual(a, b) {
-		// A mark, not a word: the dashboard shows this text in every language.
 		if s, ok := y.(string); ok {
-			y = s + "*"
+			y = s + changedMark
 		} else {
-			y = mask + "*"
+			y = mask + changedMark
 		}
 	}
 	return x, y
@@ -203,22 +209,44 @@ func unionKeys(a, b map[string]any) []string {
 }
 
 // Scrubbed is Lines with the credentials written inside each line hidden. A
-// new line that reads like an old one only once hidden is marked, as Values
-// marks a changed hidden value, so a rotated secret still shows.
+// line the raw texts add that reads like an old line only once hidden is
+// marked, as Values marks a changed hidden value, so a rotated secret still
+// shows.
 func Scrubbed(old, new string) string {
-	oldRaw, newRaw := strings.Split(old, "\n"), strings.Split(new, "\n")
-	rawSeen, hiddenSeen := map[string]bool{}, map[string]bool{}
-	oldLines := make([]string, len(oldRaw))
-	for i, line := range oldRaw {
+	oldLines, newLines := strings.Split(old, "\n"), strings.Split(new, "\n")
+	hiddenOld := map[string]bool{}
+	for i, line := range oldLines {
 		oldLines[i] = scrub(line)
-		rawSeen[line], hiddenSeen[oldLines[i]] = true, true
+		hiddenOld[oldLines[i]] = true
 	}
-	newLines := make([]string, len(newRaw))
-	for i, line := range newRaw {
+	added := addedLines(old, new)
+	for i, line := range newLines {
 		newLines[i] = scrub(line)
-		if !rawSeen[line] && hiddenSeen[newLines[i]] {
-			newLines[i] += "*"
+		if added[i] && hiddenOld[newLines[i]] {
+			newLines[i] += changedMark
 		}
 	}
 	return Lines(strings.Join(oldLines, "\n"), strings.Join(newLines, "\n"))
+}
+
+// addedLines reports, by index, the lines of new that a line diff from old
+// inserts, aligned the way Lines aligns them.
+func addedLines(old, new string) map[int]bool {
+	dmp := diffmatchpatch.New()
+	a, b, _ := dmp.DiffLinesToChars(old, new)
+	added := map[int]bool{}
+	i := 0
+	for _, d := range dmp.DiffMain(a, b, false) {
+		n := utf8.RuneCountInString(d.Text)
+		switch d.Type {
+		case diffmatchpatch.DiffInsert:
+			for j := i; j < i+n; j++ {
+				added[j] = true
+			}
+			i += n
+		case diffmatchpatch.DiffEqual:
+			i += n
+		}
+	}
+	return added
 }

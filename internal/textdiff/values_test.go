@@ -91,3 +91,14 @@ func TestScrubbed_RotatedSecretStillChanges(t *testing.T) {
 		t.Fatalf("want a hidden change, got:\n%s", got)
 	}
 }
+
+func TestScrubbed_SecretTakingAnotherLinesValueStillChanges(t *testing.T) {
+	for name, tc := range map[string][2]string{
+		"reused value": {"if x; then\n  export API_TOKEN=aaa\nelse\n  export API_TOKEN=bbb\nfi\n", "if x; then\n  export API_TOKEN=bbb\nelse\n  export API_TOKEN=bbb\nfi\n"},
+		"swapped":      {"A_TOKEN=one\nA_TOKEN=two\n", "A_TOKEN=two\nA_TOKEN=one\n"},
+	} {
+		if got := Scrubbed(tc[0], tc[1]); !strings.Contains(got, "+ ") {
+			t.Errorf("%s: want a hidden change, got:\n%s", name, got)
+		}
+	}
+}
