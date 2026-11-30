@@ -384,7 +384,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**.
 
 ---
 

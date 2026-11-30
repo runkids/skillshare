@@ -53,10 +53,17 @@ const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
 
-const editedRow = (force: boolean) =>
+/** Something sync replaces only with force; a symlink-mode folder linking elsewhere says so. */
+const editedRow = (force: boolean, elsewhere = false) =>
   ({
     icon: force ? 'update' : 'kept',
-    text: force ? 'sync.row.forceReplace' : 'sync.row.kept',
+    text: elsewhere
+      ? force
+        ? 'sync.row.forceRelink'
+        : 'sync.row.linkedElsewhere'
+      : force
+        ? 'sync.row.forceReplace'
+        : 'sync.row.kept',
     counts: force,
     edited: true,
   }) as const;
@@ -163,13 +170,17 @@ export function resourceGroups(
 }
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
+// So is a symlink-mode folder that is a real folder (syncExtraSymlinkMode).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/** The server's reason for a symlink-mode folder that links elsewhere. */
+const LINKED_ELSEWHERE = 'linked elsewhere';
 /**
  * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
- * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one.
+ * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one; a
+ * symlink-mode folder is linked as a whole, so it has no file either.
  */
 const extraDiffs = (reason: string, mode: string) =>
-  EXTRA_EDITED.has(reason) ||
+  (EXTRA_EDITED.has(reason) && mode !== 'symlink') ||
   (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
   (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
 
@@ -198,8 +209,8 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(EXTRA_EDITED.has(i.reason)
-                ? editedRow(force)
+              ...(i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
+                ? editedRow(force, i.reason === LINKED_ELSEWHERE)
                 : {
                     icon: i.action === 'update' ? 'update' : 'add',
                     text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',

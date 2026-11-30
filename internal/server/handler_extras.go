@@ -349,6 +349,9 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 // the expected target file carries the transformed extension (e.g. foo.md →
 // foo.toml) — matching sync and status, which otherwise reports false drift.
 func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) []extrasDiffItem {
+	if mode == "symlink" {
+		return extraDirLinkItems(sourceDir, targetDir)
+	}
 	var items []extrasDiffItem
 	seen := make(map[string]bool)
 
@@ -373,7 +376,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		}
 
 		switch mode {
-		case "symlink", "merge":
+		case "merge":
 			if utils.IsLinkMode(targetFile, info.Mode()) {
 				link, readErr := os.Readlink(targetFile)
 				if readErr != nil || filepath.Clean(resolveExtrasTargetPath(filepath.Dir(targetFile), link)) != filepath.Clean(sourceFile) {
@@ -408,6 +411,20 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	}
 
 	return items
+}
+
+// extraDirLinkItems reports a symlink-mode extra as one item for its target
+// folder, which sync links as a whole, instead of one per source file.
+func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
+	name := filepath.Base(targetDir)
+	switch state := syncpkg.ExtraDirLinkState(sourceDir, targetDir); state {
+	case syncpkg.ExtraLinkSynced:
+		return nil
+	case syncpkg.ExtraLinkMissing:
+		return []extrasDiffItem{{Action: "create", File: name, Reason: "missing in target"}}
+	default:
+		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
+	}
 }
 
 func filesEqual(a, b string) bool {

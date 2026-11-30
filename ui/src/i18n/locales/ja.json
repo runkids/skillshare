@@ -2123,6 +2123,8 @@
   "sync.row.prune": "ソースにありません。削除されます",
   "sync.row.kept": "ターゲットで編集済み。Force を使わない限り残ります",
   "sync.row.forceReplace": "ターゲットで編集済み。置き換えられます（Force）",
+  "sync.row.linkedElsewhere": "別のフォルダーにリンクしています。Force を使わない限り残ります",
+  "sync.row.forceRelink": "別のフォルダーにリンクしています。張り直されます（Force）",
   "sync.row.folder": "フォルダ全体がリンクされます",
   "sync.row.extraCreate": "新しいファイル",
   "sync.row.extraUpdate": "ソースと異なります。置き換えられます",
