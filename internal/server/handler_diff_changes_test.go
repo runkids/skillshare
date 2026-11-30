@@ -1,0 +1,162 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
+)
+
+type changesResponse struct {
+	Groups []struct {
+		Targets []string `json:"targets"`
+		Files   []struct {
+			Path   string `json:"path"`
+			Status string `json:"status"`
+			Diff   string `json:"diff"`
+		} `json:"files"`
+	} `json:"groups"`
+}
+
+// copyTargets configures each name as a copy-mode target in its own folder.
+func copyTargets(t *testing.T, s *Server, naming string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		s.cfg.Targets[name] = config.TargetConfig{Skills: &config.ResourceTargetConfig{
+			Path: filepath.Join(t.TempDir(), name), Mode: "copy", TargetNaming: naming,
+		}}
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+}
+
+func syncCopy(t *testing.T, s *Server, source, name string) {
+	t.Helper()
+	if _, err := ssync.SyncTargetCopy(name, s.cfg.Targets[name], source, false, false); err != nil {
+		t.Fatalf("sync %s: %v", name, err)
+	}
+}
+
+func writeSkillFile(t *testing.T, source, rel, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(source, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func getChanges(t *testing.T, s *Server, query string) (*httptest.ResponseRecorder, changesResponse) {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/diff/changes?"+query, nil))
+	var resp changesResponse
+	if rr.Code == http.StatusOK {
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+	}
+	return rr, resp
+}
+
+func TestHandleDiffChanges_SameCopiesShareOneGroup(t *testing.T) {
+	s, src := newTestServer(t)
+	copyTargets(t, s, "", "codex", "cursor")
+	addSkill(t, src, "alpha")
+	syncCopy(t, s, src, "codex")
+	syncCopy(t, s, src, "cursor")
+	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
+
+	rr, resp := getChanges(t, s, "skill=alpha&target=codex&target=cursor")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if len(resp.Groups) != 1 || strings.Join(resp.Groups[0].Targets, ",") != "codex,cursor" {
+		t.Fatalf("expected one group for codex and cursor, got %+v", resp.Groups)
+	}
+	files := resp.Groups[0].Files
+	if len(files) != 1 || files[0].Path != "SKILL.md" || files[0].Status != "modified" || !strings.Contains(files[0].Diff, "v2") {
+		t.Fatalf("expected SKILL.md modified to v2, got %+v", files)
+	}
+}
+
+func TestHandleDiffChanges_DifferentCopiesSplitIntoGroups(t *testing.T) {
+	s, src := newTestServer(t)
+	copyTargets(t, s, "", "codex", "cursor")
+	addSkill(t, src, "alpha")
+	syncCopy(t, s, src, "codex")
+	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
+	syncCopy(t, s, src, "cursor")
+	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v3")
+
+	_, resp := getChanges(t, s, "skill=alpha&target=codex&target=cursor")
+	if len(resp.Groups) != 2 {
+		t.Fatalf("expected codex and cursor in separate groups, got %+v", resp.Groups)
+	}
+}
+
+func TestHandleDiffChanges_PrefixedNameIsNotAChange(t *testing.T) {
+	s, src := newTestServer(t)
+	copyTargets(t, s, "prefixed", "codex")
+	addSkillNested(t, src, "_emil-design/skills/prototype")
+	syncCopy(t, s, src, "codex")
+	writeSkillFile(t, src, "_emil-design/skills/prototype/notes.md", "new notes")
+
+	rr, resp := getChanges(t, s, "skill=emil-design-prototype&target=codex")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if len(resp.Groups) != 1 {
+		t.Fatalf("expected one group, got %+v", resp.Groups)
+	}
+	files := resp.Groups[0].Files
+	if len(files) != 1 || files[0].Path != "notes.md" || files[0].Status != "added" {
+		t.Fatalf("expected only notes.md added, got %+v", files)
+	}
+}
+
+func TestHandleDiffChanges_LeavesOutIgnoredFiles(t *testing.T) {
+	s, src := newTestServer(t)
+	s.cfg.Ignore = []string{"notes.md"}
+	copyTargets(t, s, "", "codex")
+	addSkill(t, src, "alpha")
+	syncCopy(t, s, src, "codex")
+	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
+	writeSkillFile(t, src, "alpha/notes.md", "not copied")
+
+	_, resp := getChanges(t, s, "skill=alpha&target=codex")
+	if len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || resp.Groups[0].Files[0].Path != "SKILL.md" {
+		t.Fatalf("expected only SKILL.md, got %+v", resp.Groups)
+	}
+}
+
+func TestHandleDiffChanges_TargetInheritsCopyMode(t *testing.T) {
+	s, src := newTestServer(t)
+	s.cfg.Mode = "copy"
+	s.cfg.Targets["codex"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "codex")}}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	addSkill(t, src, "alpha")
+	writeSkillFile(t, src, "alpha/SKILL.md", "---\nname: alpha\n---\n# alpha v2")
+
+	rr, resp := getChanges(t, s, "skill=alpha&target=codex")
+	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || resp.Groups[0].Files[0].Status != "added" {
+		t.Fatalf("expected SKILL.md added, got %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDiffChanges_UnknownSkill(t *testing.T) {
+	s, _ := newTestServer(t)
+	copyTargets(t, s, "", "codex")
+
+	rr, _ := getChanges(t, s, "skill=missing&target=codex")
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rr.Code, rr.Body.String())
+	}
+}

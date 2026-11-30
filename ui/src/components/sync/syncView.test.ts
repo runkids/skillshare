@@ -54,6 +54,24 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it('offers the changes only for a copy whose content changed', () => {
+    const items: DiffTarget['items'] = [
+      { skill: 'pdf', action: 'update', reason: 'content changed' },
+      { skill: 'docx', action: 'update', reason: 'renamed from doc (target naming changed)' },
+    ];
+    const groups = resourceGroups(
+      [
+        { target: 'codex', items },
+        { target: 'claude', items },
+      ],
+      [target('codex', 'copy'), target('claude')],
+      new Set(['skill']),
+      false,
+    ).groups;
+    expect(groups.flatMap((g) => g.rows.filter((r) => r.diff).map((r) => r.key))).toEqual([
+      'codex/skill/pdf',
+    ]);
+  });
   it('shows selection warnings as read-only rows even with force', () => {
     const diffs: DiffTarget[] = [
       {
@@ -193,6 +211,24 @@ describe('changeSets', () => {
     );
     expect(changeSets(groups).map((set) => set.targets.map((g) => g.name))).toEqual([
       ['claude', 'codex'],
+      ['cursor'],
+    ]);
+  });
+  it('keeps a copy whose changes can be shown apart from one re-copied for another reason', () => {
+    const { groups } = resourceGroups(
+      [
+        { target: 'codex', items: [{ skill: 'pdf', action: 'update', reason: 'content changed' }] },
+        {
+          target: 'cursor',
+          items: [{ skill: 'pdf', action: 'update', reason: 'cannot compute checksum' }],
+        },
+      ],
+      [target('codex', 'copy'), target('cursor', 'copy')],
+      new Set(['skill']),
+      false,
+    );
+    expect(changeSets(groups).map((set) => set.targets.map((g) => g.name))).toEqual([
+      ['codex'],
       ['cursor'],
     ]);
   });

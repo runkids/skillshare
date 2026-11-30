@@ -9,6 +9,7 @@ import {
   CircleCheck,
   CircleMinus,
   EyeOff,
+  FileDiff,
   Folder,
   FolderPlus,
   Gauge,
@@ -28,6 +29,7 @@ import AgentStack from '../components/AgentStack';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
+import CopyChangesDialog, { type CopyChangesTarget } from '../components/sync/CopyChangesDialog';
 import { Checkbox } from '../components/Input';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
@@ -210,6 +212,7 @@ export default function SyncPage() {
   const [view, setView] = useState<'change' | 'target'>('change');
   // Explicit open/closed per group; unset follows each group's default.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [viewing, setViewing] = useState<CopyChangesTarget | null>(null);
   const [discarding, setDiscarding] = useState(false);
 
   const plan = mcp.data?.plan;
@@ -415,7 +418,7 @@ export default function SyncPage() {
     ));
 
   /** Skill and agent changes as names by folder, three to a line: hundreds of rows stay readable. */
-  const itemGrid = (rows: ChangeGroup['rows'], icons = true, from = '') => {
+  const itemGrid = (rows: ChangeGroup['rows'], targets: string[], icons = true, from = '') => {
     // A skill and an agent can share a display path, so a path holds a list.
     const byPath = new Map<string, ChangeGroup['rows']>();
     for (const r of rows) byPath.set(display(r), [...(byPath.get(display(r)) ?? []), r]);
@@ -436,18 +439,30 @@ export default function SyncPage() {
             </div>
           )}
           <div
-            className={`grid grid-cols-3 gap-x-6 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
+            className={`flex flex-wrap gap-x-3.5 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
           >
             {entries.map(({ name, r }) => {
               const why = r.text ? t(r.text) : r.detail;
               return (
                 <span
                   key={r.key}
-                  className="flex min-w-0 items-center gap-1.5"
+                  className="flex min-w-0 max-w-full items-center gap-1.5"
                   title={why ? `${folder + name} · ${why}` : folder + name}
                 >
                   {icons && rowIcon(r.icon, true)}
-                  <span className="truncate">{name}</span>
+                  {r.diff ? (
+                    <button
+                      type="button"
+                      className="-mx-1.5 -my-[3px] flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] px-1.5 py-[3px] text-ink hover:bg-sel"
+                      title={t('sync.copyChanges.open', { name: folder + name })}
+                      onClick={() => setViewing({ skill: r.name, targets })}
+                    >
+                      <span className="truncate">{name}</span>
+                      <FileDiff size={13} className="shrink-0 text-ink-3" />
+                    </button>
+                  ) : (
+                    <span className="truncate">{name}</span>
+                  )}
                 </span>
               );
             })}
@@ -511,7 +526,12 @@ export default function SyncPage() {
                   ))}
                 </div>
               </div>
-              {itemGrid(set.rows, shown.length > 1, paths.length > 1 ? from : '')}
+              {itemGrid(
+                set.rows,
+                set.targets.map((g) => g.name),
+                shown.length > 1,
+                paths.length > 1 ? from : '',
+              )}
             </div>
           ) : null}
         </Reveal>
@@ -721,7 +741,9 @@ export default function SyncPage() {
                           {groupHead(g)}
                         </button>
                         <Reveal open={open}>
-                          {open ? <div className={GROUP_BODY}>{itemGrid(g.rows)}</div> : null}
+                          {open ? (
+                            <div className={GROUP_BODY}>{itemGrid(g.rows, [g.name])}</div>
+                          ) : null}
                         </Reveal>
                       </Fragment>
                     );
@@ -1081,6 +1103,7 @@ export default function SyncPage() {
       </div>
 
       {collecting && <CollectDialog onClose={() => setCollecting(false)} />}
+      <CopyChangesDialog open={viewing} onClose={() => setViewing(null)} />
       {discarding && (
         <UninstallDialog
           kind="skill"

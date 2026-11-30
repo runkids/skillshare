@@ -6,6 +6,7 @@ import type {
   SyncMatrixEntry,
   SyncResponse,
 } from './types/sync';
+import type { LocalFileChange } from './types/resources';
 
 export const syncApi = {
   getSyncMatrix: (target?: string) =>
@@ -29,6 +30,11 @@ export const syncApi = {
   /** `project` (a root under projects) limits the sync to that project's targets. */
   sync: (opts: { dryRun?: boolean; force?: boolean; kind?: 'skill' | 'agent'; project?: string }) =>
     http.post<SyncResponse>('/sync', opts),
+  /** A copy-mode skill's copies against what sync would write, targets with the same differences grouped. */
+  diffChanges: (skill: string, targets: string[]) =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/diff/changes?skill=${encodeURIComponent(skill)}${targets.map((t) => '&target=' + encodeURIComponent(t)).join('')}`,
+    ),
   diff: (target?: string) =>
     http.get<
       {

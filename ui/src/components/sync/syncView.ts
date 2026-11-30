@@ -29,6 +29,8 @@ export interface ChangeRow {
   counts: boolean;
   /** Edited inside the target: sync keeps it unless Force is on */
   edited?: boolean;
+  /** A copy whose files differ from the source: its changes can be shown */
+  diff?: boolean;
   /** An MCP switch: added, it turns a global server off in a project; removed, back on */
   switch?: boolean;
 }
@@ -46,6 +48,8 @@ export interface ChangeGroup {
 
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
+/** The server's reason for a copy whose files differ from the source. */
+const CONTENT_CHANGED = 'content changed';
 
 const editedRow = (force: boolean) =>
   ({
@@ -129,6 +133,7 @@ export function resourceGroups(
                 ? 'sync.row.updateCopy'
                 : 'sync.row.updateLink',
           counts: true,
+          ...(copy && item.reason === CONTENT_CHANGED && { diff: true }),
         });
       else if (item.action === 'prune')
         rows.push({
@@ -302,7 +307,7 @@ export function changeSets(
   const sets = new Map<string, { key: string; targets: ChangeGroup[]; rows: ChangeRow[] }>();
   for (const g of groups) {
     const sig = g.rows
-      .map((r) => `${r.part}\t${r.name}\t${r.icon}\t${r.text}\t${r.detail ?? ''}`)
+      .map((r) => `${r.part}\t${r.name}\t${r.icon}\t${r.text}\t${r.detail ?? ''}\t${r.diff ?? ''}`)
       .sort()
       .join('\n');
     const set = sets.get(sig);

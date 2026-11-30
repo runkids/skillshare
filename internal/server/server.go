@@ -565,6 +565,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/sync", withLongWriteDeadline(s.handleSync))
 	s.mux.HandleFunc("GET /api/diff/stream", s.handleDiffStream)
 	s.mux.HandleFunc("GET /api/diff", s.handleDiff)
+	s.mux.HandleFunc("GET /api/diff/changes", s.handleDiffChanges)
 
 	// Collect
 	s.mux.HandleFunc("GET /api/collect/scan", s.handleCollectScan)
