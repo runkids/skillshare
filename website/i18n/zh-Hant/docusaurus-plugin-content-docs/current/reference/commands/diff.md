@@ -217,7 +217,7 @@ skillshare diff agents claude      # 特定 target
 skillshare diff agents --json      # JSON 輸出
 ```
 
-Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立 symlinks 與 copy 模式複本，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
+Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
 
 ---
 

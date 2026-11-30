@@ -1,8 +1,10 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -344,6 +346,14 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 				})
 				r.localCount++
 			}
+		}
+	}
+
+	// Outputs of an extension since cleared are copies too, though not .md.
+	for _, name := range slices.Sorted(maps.Keys(pruned)) {
+		if _, ok := existing[name]; !ok {
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
+			r.syncCount++
 		}
 	}
 

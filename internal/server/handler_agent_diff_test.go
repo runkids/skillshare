@@ -3,6 +3,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -259,5 +260,46 @@ func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_FallbackCopyOfRemovedAgentIsPruned(t *testing.T) {
+	restore := sync.SetFileLinksForTest(false)
+	targetDir, _ := copiedAgentFixture(t, "merge")
+	restore()
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+
+	if len(items) != 1 || items[0].Action != "prune" {
+		t.Fatalf("expected merge sync's prune of the removed agent's copy, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_EditedCopyOfRemovedAgentStaysLocal(t *testing.T) {
+	targetDir, agents := copiedAgentFixture(t, "copy")
+	os.WriteFile(filepath.Join(targetDir, agents[0].FlatName), []byte("# my edits"), 0644)
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+
+	if len(items) != 1 || items[0].Action != "local" {
+		t.Fatalf("expected the edited copy kept as local, got %+v", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: srcDir, Name: "id", OutputExt: "toml"}
+	if _, err := sync.SyncAgentsTransform(agents, srcDir, targetDir, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	items := computeAgentTargetDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+
+	pruned := slices.ContainsFunc(items, func(i diffItem) bool { return i.Skill == "reviewer.toml" && i.Action == "prune" })
+	if !pruned {
+		t.Fatalf("expected sync's prune of the converted output, got %+v", items)
 	}
 }

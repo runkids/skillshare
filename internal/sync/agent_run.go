@@ -51,10 +51,10 @@ func PrunesAgentLink(mode, path, sourceDir string) bool {
 }
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from
-// targetDir as copies it made of agents no longer synced there. Only copy mode
-// prunes copies; edited copies stay.
+// targetDir as copies it made of agents no longer synced there: copy mode's
+// copies, and merge's where file links were unavailable. Edited copies stay.
 func PrunedAgentCopies(mode, targetDir string, agents []resource.DiscoveredResource) map[string]bool {
-	if mode != "copy" {
+	if m := EffectiveMode(mode); m != "copy" && m != "merge" {
 		return nil
 	}
 	// A dry run removes nothing, so it has no removal error to report.

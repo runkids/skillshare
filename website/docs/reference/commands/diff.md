@@ -217,7 +217,7 @@ skillshare diff agents claude      # Specific target
 skillshare diff agents --json      # JSON output
 ```
 
-Agent diff shows missing agents (need sync), orphan symlinks and copy-mode copies that sync will prune, and local-only agent files. Only targets with an `agents` path configuration are included. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
+Agent diff shows missing agents (need sync), orphan links and agent copies that sync will prune, and local-only agent files. Only targets with an `agents` path configuration are included. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
 ---
 

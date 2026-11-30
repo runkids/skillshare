@@ -1,8 +1,10 @@
 package server
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -158,6 +160,12 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				Reason: "local file",
 				Kind:   kindAgent,
 			})
+		}
+	}
+	// Outputs of an extension since cleared are copies too, though not .md.
+	for _, name := range slices.Sorted(maps.Keys(pruned)) {
+		if _, ok := existing[name]; !ok {
+			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
 		}
 	}
 
