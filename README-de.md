@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.34.0 — Herdr-Mods sind jetzt Plugins: Das Ziel `herdr-app` installiert, aktualisiert und entfernt Herdr-Mods und Launcher, das Panel eines Mods kann sich in einer Kopie deines aktuellen Layouts öffnen, und das Dashboard bearbeitet mehrere Plugins auf einmal. `skillshare hooks sync NAME1 NAME2 --replace` übernimmt mehrere kollidierende native Hooks in einem Schritt, und zwei Skills mit demselben Namen werden beide synchronisiert, einer unter seinem vollständigen Pfadnamen, statt dass beide übersprungen werden. Das eigene Theme bekommt **Glass: Everywhere**, sechs weitere Hintergrundtöne und Oberflächenoptionen, und das Dashboard zeigt die MCP-Datei eines Agents direkt auf der Seite. [Herdr-Anleitung →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.35.0 — Die Sync-Seite des Dashboards ist jetzt eine einzige Liste von Änderungen, und eine ausstehende Änderung öffnet einen Diff dessen, was der Sync für Skills, Agents, Extras, MCP-Server und Hooks schreibt, mit verborgenen Geheimnissen. Das Panel eines Herdr-Mods kommt in das Layout, das du verwendest, statt in eine Kopie, und `skillshare plugin add` platziert es ohne Flag. MCP-Server, die den Standardzielen folgen, zeigen das jetzt an und können zu ihnen zurückkehren, die Kostentabellen unter Context lassen sich nach Nutzung oder Tokens sortieren, und ein langer Dashboard-Sync verliert seine Antwort nach 30 Sekunden nicht mehr. [Herdr-Anleitung →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.34.0 — Herdr mods are plugins now: the `herdr-app` target installs, updates and removes Herdr mods and launchers, a mod's panel can open in a copy of your current layout, and the dashboard acts on several plugins at once. `skillshare hooks sync NAME1 NAME2 --replace` takes over several conflicting native hooks in one go, and two skills with the same name both sync, one under its full path name, instead of both being skipped. The custom theme adds **Glass: Everywhere**, six more background tints and surface options, and the dashboard can show an Agent's MCP file in the page. [Herdr guide →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.35.0 — The dashboard's Sync page is now one list of changes, and a pending change opens a diff of what sync will write for skills, agents, extras, MCP servers and hooks, with secrets hidden. A Herdr mod's panel goes into the layout you use instead of a copy, and `skillshare plugin add` places it without a flag. MCP servers that follow the default targets now say so and can go back to them, Context cost tables sort by usage or tokens, and a long dashboard sync no longer loses its reply after 30 seconds. [Herdr guide →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -434,6 +434,8 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/dev-seahouse"><img src="https://github.com/dev-seahouse.png" width="50" style="border-radius:50%" alt="dev-seahouse"></a>
 <a href="https://github.com/cazador481"><img src="https://github.com/cazador481.png" width="50" style="border-radius:50%" alt="cazador481"></a>
 <a href="https://github.com/SaladDay"><img src="https://github.com/SaladDay.png" width="50" style="border-radius:50%" alt="SaladDay"></a>
+<a href="https://github.com/cratexnet"><img src="https://github.com/cratexnet.png" width="50" style="border-radius:50%" alt="cratexnet"></a>
+<a href="https://github.com/GratefulDave"><img src="https://github.com/GratefulDave.png" width="50" style="border-radius:50%" alt="GratefulDave"></a>
 
 ---
 

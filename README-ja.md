@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.34.0 — Herdr の mod が plugin になりました。`herdr-app` ターゲットで Herdr の mod とランチャーをインストール・更新・削除でき、mod のパネルは今のレイアウトのコピーに開けます。dashboard では複数の plugin をまとめて操作できます。`skillshare hooks sync NAME1 NAME2 --replace` で衝突しているネイティブ hooks を一度に複数引き継げます。同じ名前の skill が 2 つあっても両方スキップされず、片方はフルパス名で sync されます。カスタムテーマに **Glass: Everywhere**、6 つの背景の色味、サーフェスのオプションが加わり、dashboard で Agent の MCP ファイルをページ内で確認できます。[Herdr ガイド →](https://skillshare.runkids.cc/ja/docs/learn/with-herdr) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.35.0 — dashboard の Sync ページが 1 つの変更リストになり、保留中の変更を開くと、skills・agents・extras・MCP サーバー・hooks について sync が書き込む内容の差分を、秘密情報を隠した状態で確認できます。Herdr の mod のパネルはコピーではなく今使っているレイアウトに配置され、`skillshare plugin add` はフラグなしで配置します。デフォルトのターゲットに従う MCP サーバーはそのことが表示され、デフォルトに戻すこともできます。Context のコスト表は使用回数やトークン数で並べ替えられ、時間のかかる dashboard の sync が 30 秒で応答を失うこともなくなりました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

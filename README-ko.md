@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.34.0 — Herdr mod가 이제 plugin입니다. `herdr-app` 타깃으로 Herdr mod와 런처를 설치·업데이트·제거할 수 있고, mod의 패널을 현재 레이아웃의 복사본에 열 수 있으며, dashboard에서 여러 plugin을 한 번에 다룰 수 있습니다. `skillshare hooks sync NAME1 NAME2 --replace`로 충돌하는 네이티브 hooks 여러 개를 한 번에 넘겨받을 수 있고, 이름이 같은 skill 두 개도 모두 건너뛰지 않고 하나는 전체 경로 이름으로 sync됩니다. 커스텀 테마에 **Glass: Everywhere**, 배경 색조 6가지, 표면 옵션이 추가되었고, dashboard에서 Agent의 MCP 파일을 페이지 안에서 볼 수 있습니다. [Herdr 가이드 →](https://skillshare.runkids.cc/ko/docs/learn/with-herdr) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.35.0 — dashboard의 Sync 페이지가 하나의 변경 목록이 되었고, 대기 중인 변경을 열면 skills, agents, extras, MCP 서버, hooks에 sync가 쓸 내용의 diff를 비밀 정보를 가린 채 볼 수 있습니다. Herdr mod의 패널은 복사본이 아니라 지금 쓰는 레이아웃에 놓이고, `skillshare plugin add`는 플래그 없이도 패널을 배치합니다. 기본 타깃을 따르는 MCP 서버는 이를 표시하고 다시 기본값으로 돌아갈 수 있으며, Context 비용 표는 사용 횟수나 토큰 수로 정렬되고, 오래 걸리는 dashboard sync가 30초 뒤에 응답을 잃는 일도 없어졌습니다. [Herdr 가이드 →](https://skillshare.runkids.cc/ko/docs/learn/with-herdr) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

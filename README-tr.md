@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.34.0 — Herdr modları artık birer plugin: `herdr-app` hedefi Herdr modlarını ve başlatıcılarını kurar, günceller ve kaldırır; bir modun paneli mevcut düzeninizin bir kopyasında açılabilir ve kontrol paneli birden fazla plugin üzerinde aynı anda işlem yapar. `skillshare hooks sync NAME1 NAME2 --replace` çakışan birden fazla yerel hook'u tek seferde devralır; aynı ada sahip iki skill de artık atlanmak yerine senkronize edilir, biri tam yol adıyla. Özel tema **Glass: Everywhere**, altı yeni arka plan tonu ve yüzey seçenekleri ekler; kontrol paneli bir Agent'ın MCP dosyasını sayfada gösterebilir. [Herdr kılavuzu →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.35.0 — Kontrol panelinin Sync sayfası artık tek bir değişiklik listesi; bekleyen bir değişikliği açtığınızda sync'in skill, agent, extra, MCP sunucusu ve hook'lara yazacağı içeriğin diff'i, gizli bilgiler saklanarak gösterilir. Bir Herdr modunun paneli bir kopyaya değil, kullandığınız düzene yerleşir ve `skillshare plugin add` paneli bayrak olmadan yerleştirir. Varsayılan hedefleri izleyen MCP sunucuları artık bunu gösterir ve varsayılanlara geri dönebilir, Context maliyet tabloları kullanıma veya token sayısına göre sıralanır ve uzun süren bir kontrol paneli sync'i 30 saniye sonra yanıtını kaybetmez. [Herdr kılavuzu →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

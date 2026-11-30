@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Dernière version** : v0.34.0 — Les mods Herdr deviennent des plugins : la cible `herdr-app` installe, met à jour et supprime les mods et lanceurs Herdr, le panneau d'un mod peut s'ouvrir dans une copie de votre layout actuel, et le dashboard agit sur plusieurs plugins à la fois. `skillshare hooks sync NAME1 NAME2 --replace` reprend plusieurs hooks natifs en conflit en une seule fois, et deux skills portant le même nom sont désormais synchronisés tous les deux, l'un sous son nom de chemin complet, au lieu d'être ignorés. Le thème personnalisé ajoute **Glass: Everywhere**, six teintes de fond supplémentaires et des options de surface, et le dashboard peut afficher le fichier MCP d'un Agent dans la page. [Guide Herdr →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Toutes les versions →](https://github.com/runkids/skillshare/releases)
+> **Dernière version** : v0.35.0 — La page Sync du dashboard devient une seule liste de changements, et un changement en attente ouvre un diff de ce que sync écrira pour les skills, agents, extras, serveurs MCP et hooks, avec les secrets masqués. Le panneau d'un mod Herdr s'insère dans le layout que vous utilisez au lieu d'une copie, et `skillshare plugin add` le place sans option. Les serveurs MCP qui suivent les cibles par défaut l'indiquent désormais et peuvent y revenir, les tableaux de coûts de Context se trient par usage ou par tokens, et un long sync depuis le dashboard ne perd plus sa réponse au bout de 30 secondes. [Guide Herdr →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Toutes les versions →](https://github.com/runkids/skillshare/releases)
 
 ## Pourquoi skillshare
 

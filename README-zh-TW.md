@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.34.0 — Herdr 的 mod 現在是 plugin：`herdr-app` target 可以安裝、更新和移除 Herdr 的 mod 與啟動器，mod 的面板可以開在目前版面的副本裡，dashboard 也能一次操作多個 plugin。`skillshare hooks sync NAME1 NAME2 --replace` 能一次接管多個衝突的原生 hooks；兩個同名的 skill 不再都被略過，其中一個會用完整路徑名稱同步。自訂主題新增 **Glass: Everywhere**、6 種背景色調和表面選項，dashboard 也能在頁面裡直接檢視 Agent 的 MCP 檔案。[Herdr 指南 →](https://skillshare.runkids.cc/zh-Hant/docs/learn/with-herdr) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.35.0 — dashboard 的 Sync 頁面現在是一份變更清單，打開待同步的變更就能看到 sync 會寫進 skills、agents、extras、MCP 伺服器和 hooks 的內容差異，密鑰會隱藏。Herdr mod 的面板會放進你正在用的版面，而不是副本，`skillshare plugin add` 不加參數也會放置面板。跟隨預設 targets 的 MCP 伺服器現在會標示出來，也能改回跟隨預設值；Context 的成本表可以依使用次數或 token 數排序；耗時較久的 dashboard 同步也不會在 30 秒後遺失回應。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 
