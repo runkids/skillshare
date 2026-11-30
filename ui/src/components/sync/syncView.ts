@@ -317,22 +317,60 @@ export function groupByFolder(names: string[]) {
   return [...folders].map(([folder, items]) => ({ folder, items }));
 }
 
-/** Targets getting exactly the same changes, as one set: twelve targets adding the same 38 skills read as one list. */
-export function changeSets(
-  groups: ChangeGroup[],
-): { key: string; targets: ChangeGroup[]; rows: ChangeRow[] }[] {
-  const sets = new Map<string, { key: string; targets: ChangeGroup[]; rows: ChangeRow[] }>();
-  for (const g of groups) {
-    const sig = g.rows
-      .map((r) => `${r.part}\t${r.name}\t${r.icon}\t${r.text}\t${r.detail ?? ''}\t${r.diff ?? ''}`)
-      .sort()
-      .join('\n');
-    const set = sets.get(sig);
-    if (set) set.targets.push(g);
-    else sets.set(sig, { key: g.key, targets: [g], rows: g.rows });
-  }
-  return [...sets.values()].sort((a, b) => b.rows.length - a.rows.length);
+/** A link and a copy of the same new or updated skill are one change; only a copy can show its files. */
+const SAME_CHANGE: Record<string, string> = {
+  'sync.row.newLink': 'new',
+  'sync.row.newCopy': 'new',
+  'sync.row.updateLink': 'update',
+  'sync.row.updateCopy': 'update',
+};
+
+/** A synced plugin skill is named synced__<ids>__<name>; the ids say nothing to a reader. */
+export const shortSkillName = (name: string) =>
+  name.startsWith('synced__') ? `synced__…${name.slice(name.lastIndexOf('__'))}` : name;
+
+/** One thing sync changes: a row, with every target that gets exactly that change. */
+export interface SyncItem {
+  key: string;
+  row: ChangeRow;
+  /** The first group holding the row: an extra, MCP or hooks file has only one */
+  group: ChangeGroup;
+  /** The targets getting it; an extra, MCP or hooks row names its own group */
+  targets: string[];
 }
+
+/**
+ * One item per change, so a skill updated in three targets reads, and counts, as one.
+ * A skill or agent merges across targets only when the change is the same in each; an extra,
+ * MCP or hooks row stays per file, since it writes one file and opens that file's changes.
+ */
+export function syncItems(groups: ChangeGroup[]): SyncItem[] {
+  const items = new Map<string, SyncItem>();
+  for (const g of groups) {
+    for (const r of g.rows) {
+      const key =
+        g.part === 'target'
+          ? [
+              r.part,
+              r.name,
+              r.icon,
+              SAME_CHANGE[r.text ?? ''] ?? r.text,
+              r.detail ?? '',
+              r.diff ?? '',
+              r.edited ? 1 : 0,
+            ].join('\t')
+          : `${g.key}\t${r.key}`;
+      const item = items.get(key);
+      if (item) item.targets.push(g.name);
+      else items.set(key, { key, row: r, group: g, targets: [g.name] });
+    }
+  }
+  return [...items.values()];
+}
+
+/** Items sync writes, the count the Sync page and the sidebar badge show. */
+export const countItems = (groups: ChangeGroup[]) =>
+  syncItems(groups).filter((i) => i.row.counts).length;
 
 /** Rows per icon, conflicts counted as kept: both leave the target's copy alone. */
 export function tally(rows: ChangeRow[]): Partial<Record<RowIcon, number>> {
@@ -393,7 +431,7 @@ export function pendingCount(
   const parts = new Set<Part>(['skill', 'agent', 'extra', 'mcp', 'hooks']);
   const config = reviewSyncConfig(plan, hooks);
   return (
-    countChanges(resourceGroups(diffs, targets, parts, false).groups) +
+    countItems(resourceGroups(diffs, targets, parts, false).groups) +
     countChanges(extraGroups(extras, false)) +
     config.count
   );

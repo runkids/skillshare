@@ -379,4 +379,9 @@
   :root[data-theme='playful'] .ss-r.fold {
     background: var(--pe);
   }
+  /* Notices inside a Sync section stay quiet rows, without the tinted border. */
+  :root[data-theme='playful'] .ss-quiet .ss-note {
+    border: 0;
+    border-radius: 0;
+  }
 }

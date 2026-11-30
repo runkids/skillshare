@@ -3,7 +3,6 @@ import { api, type DiffTarget, type Target } from '../../api/client';
 import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import {
-  changeSets,
   countChanges,
   countEdited,
   discardable,
@@ -21,7 +20,9 @@ import {
   receivesSkill,
   resourceGroups,
   runSync,
+  shortSkillName,
   skippedHintKeys,
+  syncItems,
   type SyncFailure,
 } from './syncView';
 
@@ -153,7 +154,7 @@ describe('resourceGroups', () => {
       new Set(['skill'] as const),
       false,
     ).groups;
-    expect(changeSets(groups)).toHaveLength(2);
+    expect(syncItems(groups)).toHaveLength(2);
   });
 
   it('says a copy-mode copy in a merge target is replaced by a link', () => {
@@ -197,8 +198,8 @@ describe('resourceGroups', () => {
   });
 });
 
-describe('changeSets', () => {
-  it('puts targets with the same changes in one set', () => {
+describe('syncItems', () => {
+  it('lists a change shared by several targets once, naming each target', () => {
     const same: DiffTarget[] = ['claude', 'codex', 'cursor'].map((name) => ({
       target: name,
       items: [{ skill: name === 'cursor' ? 'other' : 'pdf', action: 'link', reason: 'new' }],
@@ -209,9 +210,9 @@ describe('changeSets', () => {
       new Set(['skill']),
       false,
     );
-    expect(changeSets(groups).map((set) => set.targets.map((g) => g.name))).toEqual([
-      ['claude', 'codex'],
-      ['cursor'],
+    expect(syncItems(groups).map((i) => [i.row.name, i.targets])).toEqual([
+      ['pdf', ['claude', 'codex']],
+      ['other', ['cursor']],
     ]);
   });
   it('keeps a copy whose changes can be shown apart from one re-copied for another reason', () => {
@@ -227,10 +228,39 @@ describe('changeSets', () => {
       new Set(['skill']),
       false,
     );
-    expect(changeSets(groups).map((set) => set.targets.map((g) => g.name))).toEqual([
-      ['codex'],
-      ['cursor'],
-    ]);
+    expect(syncItems(groups).map((i) => i.targets)).toEqual([['codex'], ['cursor']]);
+  });
+  it('lists a new skill once whether a target links or copies it', () => {
+    const fresh: DiffTarget[] = ['claude', 'cursor'].map((name) => ({
+      target: name,
+      items: [{ skill: 'pdf', action: 'link', reason: 'new' }],
+    }));
+    const { groups } = resourceGroups(
+      fresh,
+      [target('claude'), target('cursor', 'copy')],
+      new Set(['skill']),
+      false,
+    );
+    expect(syncItems(groups).map((i) => i.targets)).toEqual([['claude', 'cursor']]);
+  });
+  it('keeps the same file name in two extras apart', () => {
+    const groups = extraGroups(
+      ['rules', 'team'].map((name) => ({
+        name,
+        target: `/home/me/${name}`,
+        mode: 'copy',
+        synced: false,
+        items: [{ file: 'a.md', action: 'create', reason: 'new' }],
+      })),
+      false,
+    );
+    expect(syncItems(groups)).toHaveLength(2);
+  });
+});
+
+describe('shortSkillName', () => {
+  it('drops the ids of a synced plugin skill', () => {
+    expect(shortSkillName('synced__0a1b2c__pdf')).toBe('synced__…__pdf');
   });
 });
 
@@ -426,6 +456,14 @@ describe('pendingCount', () => {
         changes,
       }),
     ).toBe(2);
+  });
+
+  it('counts a skill synced to several targets once', () => {
+    const both: DiffTarget[] = ['claude', 'codex'].map((name) => ({
+      target: name,
+      items: [{ skill: 'pdf', action: 'link', reason: 'new' }],
+    }));
+    expect(pendingCount(both, [target('claude'), target('codex')], [], null)).toBe(1);
   });
 
   it('leaves out kept copies and a blocked MCP plan', () => {

@@ -29,6 +29,9 @@ vi.mock('../api/mcp', async (load) => ({
   ...(await load<typeof import('../api/mcp')>()),
   mcpApi: { list: vi.fn() },
 }));
+vi.mock('../api/mcpCheck', () => ({
+  mcpCheckApi: { costs: vi.fn(() => Promise.resolve({ budget: 0, groups: [] })) },
+}));
 vi.mock('../api/hooks', async (load) => ({
   ...(await load<typeof import('../api/hooks')>()),
   hooksApi: { list: vi.fn(() => Promise.reject(new Error('offline'))) },
@@ -251,7 +254,6 @@ describe('Sync page last sync', () => {
     } as never);
     renderPage();
 
-    expect(await screen.findByText('2 targets')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Discard all' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('fresh');
