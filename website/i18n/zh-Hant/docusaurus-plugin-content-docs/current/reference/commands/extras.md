@@ -314,7 +314,7 @@ skillshare extras collect rules --force
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
-切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。
+切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。
 
 ---
 

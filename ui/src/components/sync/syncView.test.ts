@@ -367,6 +367,20 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it('keeps a symlink-mode folder linked elsewhere or replaced by a real one, with no file to compare', () => {
+    const extras = ['linked elsewhere', 'not a symlink'].map((reason, n) => ({
+      name: `e${n}`,
+      target: `/home/e${n}`,
+      mode: 'symlink',
+      items: [{ action: 'update', file: `e${n}`, reason }],
+    })) as Parameters<typeof extraGroups>[0];
+    const rows = extraGroups(extras, false).map((g) => g.rows[0]);
+    expect(rows.map((r) => [r.text, r.edited, r.diff])).toEqual([
+      ['sync.row.linkedElsewhere', true, undefined],
+      ['sync.row.kept', true, undefined],
+    ]);
+  });
+
   it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
     const extras = [
       { mode: 'symlink', reason: 'drift' },

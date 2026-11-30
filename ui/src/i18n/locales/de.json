@@ -2123,6 +2123,8 @@
   "sync.row.prune": "Nicht mehr in der Quelle. Wird entfernt",
   "sync.row.kept": "Im Ziel bearbeitet. Bleibt erhalten, außer mit Force",
   "sync.row.forceReplace": "Im Ziel bearbeitet. Wird ersetzt (Force)",
+  "sync.row.linkedElsewhere": "Verweist auf einen anderen Ordner. Bleibt erhalten, außer mit Force",
+  "sync.row.forceRelink": "Verweist auf einen anderen Ordner. Wird neu verknüpft (Force)",
   "sync.row.folder": "Der ganze Ordner wird verknüpft",
   "sync.row.extraCreate": "Neue Datei",
   "sync.row.extraUpdate": "Weicht von der Quelle ab. Wird ersetzt",

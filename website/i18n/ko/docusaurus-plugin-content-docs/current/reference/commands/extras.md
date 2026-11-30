@@ -314,7 +314,7 @@ Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
-mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다.
+mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다.
 
 ---
 

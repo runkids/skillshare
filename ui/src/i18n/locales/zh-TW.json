@@ -2123,6 +2123,8 @@
   "sync.row.prune": "來源中已不存在，將被移除",
   "sync.row.kept": "已在目標中修改，除非使用 Force 否則保留",
   "sync.row.forceReplace": "已在目標中修改，將被取代（Force）",
+  "sync.row.linkedElsewhere": "連結到其他資料夾，除非使用 Force 否則保留",
+  "sync.row.forceRelink": "連結到其他資料夾，將重新連結（Force）",
   "sync.row.folder": "整個資料夾將被連結",
   "sync.row.extraCreate": "新檔案",
   "sync.row.extraUpdate": "與來源不同，將被取代",

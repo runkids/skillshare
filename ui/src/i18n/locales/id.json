@@ -2123,6 +2123,8 @@
   "sync.row.prune": "Tidak ada lagi di sumber. Akan dihapus",
   "sync.row.kept": "Diedit di target. Dipertahankan kecuali memakai Force",
   "sync.row.forceReplace": "Diedit di target. Akan diganti (Force)",
+  "sync.row.linkedElsewhere": "Tertaut ke folder lain. Dipertahankan kecuali memakai Force",
+  "sync.row.forceRelink": "Tertaut ke folder lain. Akan ditautkan ulang (Force)",
   "sync.row.folder": "Seluruh folder akan ditautkan",
   "sync.row.extraCreate": "File baru",
   "sync.row.extraUpdate": "Berbeda dari sumber. Akan diganti",

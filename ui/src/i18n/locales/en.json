@@ -2123,6 +2123,8 @@
   "sync.row.prune": "No longer in source. Will be removed",
   "sync.row.kept": "Edited in target. Kept unless you use Force",
   "sync.row.forceReplace": "Edited in target. Will be replaced (Force)",
+  "sync.row.linkedElsewhere": "Links to another folder. Kept unless you use Force",
+  "sync.row.forceRelink": "Links to another folder. Will be relinked (Force)",
   "sync.row.folder": "Whole folder will be linked",
   "sync.row.extraCreate": "New file",
   "sync.row.extraUpdate": "Differs from source. Will be replaced",

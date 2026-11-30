@@ -74,6 +74,14 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				mode:       mode,
 			}
 
+			// Symlink mode links the whole folder, so only the folder itself is checked.
+			if mode == "symlink" {
+				r.items = extraDirLinkDiff(sourceDir, t.Path)
+				r.synced = len(r.items) == 0
+				results = append(results, r)
+				continue
+			}
+
 			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
 				// Target doesn't exist — all files need to be added
 				for _, f := range files {
@@ -105,7 +113,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				}
 
 				switch mode {
-				case "merge", "symlink":
+				case "merge":
 					if utils.IsLinkMode(targetFile, tInfo.Mode()) {
 						link, _ := os.Readlink(targetFile)
 						if link != sourceFile {
@@ -142,6 +150,20 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 	}
 
 	return results
+}
+
+// extraDirLinkDiff reports a symlink-mode target as one item for its folder.
+func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
+	name := filepath.Base(targetPath)
+	switch sync.ExtraDirLinkState(sourceDir, targetPath) {
+	case sync.ExtraLinkMissing:
+		return []extraDiffItem{{action: "add", file: name, reason: "missing in target"}}
+	case sync.ExtraLinkElsewhere:
+		return []extraDiffItem{{action: "modify", file: name, reason: "linked elsewhere (use --force)"}}
+	case sync.ExtraLinkNotLink:
+		return []extraDiffItem{{action: "modify", file: name, reason: "not a symlink (local folder, use --force)"}}
+	}
+	return nil
 }
 
 // collectExtraFileDiff reports each target of a single-file extra as one item.

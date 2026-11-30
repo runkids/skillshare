@@ -245,6 +245,31 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	return result, nil
 }
 
+// Where the target of a symlink-mode extra stands, as sync judges it.
+const (
+	ExtraLinkSynced    = "synced"           // a link to the source
+	ExtraLinkMissing   = "missing"          // nothing there yet
+	ExtraLinkElsewhere = "linked elsewhere" // a link to another path; replaced only with --force
+	ExtraLinkNotLink   = "not a symlink"    // a real file or folder; replaced only with --force
+)
+
+// ExtraDirLinkState reports where the target of a symlink-mode extra stands.
+// Symlink mode links the whole folder, so only the target itself is checked;
+// a file read through a correct link is the source file, not a change.
+func ExtraDirLinkState(sourcePath, targetPath string) string {
+	info, err := os.Lstat(targetPath)
+	if err != nil {
+		return ExtraLinkMissing
+	}
+	if !utils.IsLinkMode(targetPath, info.Mode()) {
+		return ExtraLinkNotLink
+	}
+	if !LinksTo(targetPath, sourcePath) {
+		return ExtraLinkElsewhere
+	}
+	return ExtraLinkSynced
+}
+
 // syncExtraSymlinkMode symlinks the entire source directory to the target path.
 func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, projectRoot string) (*ExtraResult, error) {
 	result := &ExtraResult{}
@@ -254,52 +279,35 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
 	}
 
-	// Check existing target
-	info, lstatErr := os.Lstat(targetPath)
-	if lstatErr == nil {
-		// Something exists at targetPath
-		if utils.IsLinkMode(targetPath, info.Mode()) {
-			// Already a symlink — check if correct
-			dest, readErr := os.Readlink(targetPath)
-			if readErr == nil {
-				absDest := resolveReadlink(dest, targetPath)
-				if absDest == absSrc {
-					relative := shouldUseRelative(projectRoot, absSrc, targetPath)
-					if !linkNeedsReformat(dest, relative) {
-						result.Synced = 1
-						return result, nil
-					}
-					// Correct target but wrong format (abs↔rel) — recreate
-					if dryRun {
-						result.Synced = 1
-						return result, nil
-					}
-					if err := reformatLink(targetPath, absSrc, relative); err != nil {
-						return nil, fmt.Errorf("failed to reformat directory symlink: %w", err)
-					}
-					result.Synced = 1
-					return result, nil
-				}
+	switch ExtraDirLinkState(absSrc, targetPath) {
+	case ExtraLinkSynced:
+		dest, _ := os.Readlink(targetPath)
+		relative := shouldUseRelative(projectRoot, absSrc, targetPath)
+		// Correct target but wrong format (abs↔rel) — recreate
+		if !dryRun && linkNeedsReformat(dest, relative) {
+			if err := reformatLink(targetPath, absSrc, relative); err != nil {
+				return nil, fmt.Errorf("failed to reformat directory symlink: %w", err)
 			}
-			// Wrong symlink
-			if !force {
-				result.Skipped = 1
-				return result, nil
+		}
+		result.Synced = 1
+		return result, nil
+	case ExtraLinkElsewhere:
+		if !force {
+			result.Skipped = 1
+			return result, nil
+		}
+		if !dryRun {
+			if err := os.Remove(targetPath); err != nil {
+				return nil, fmt.Errorf("failed to remove wrong symlink: %w", err)
 			}
-			if !dryRun {
-				if err := os.Remove(targetPath); err != nil {
-					return nil, fmt.Errorf("failed to remove wrong symlink: %w", err)
-				}
-			}
-		} else {
-			// Real file/dir
-			if !force {
-				result.Skipped = 1
-				return result, nil
-			}
-			if !dryRun {
-				os.RemoveAll(targetPath)
-			}
+		}
+	case ExtraLinkNotLink:
+		if !force {
+			result.Skipped = 1
+			return result, nil
+		}
+		if !dryRun {
+			os.RemoveAll(targetPath)
 		}
 	}
 
@@ -779,6 +787,12 @@ func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, 
 // transform extension is in effect, so the expected target file carries the
 // transformed extension (e.g. foo.md → foo.toml) instead of the source name.
 func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) string {
+	if mode == "symlink" {
+		if ExtraDirLinkState(sourceDir, targetDir) == ExtraLinkSynced {
+			return "synced"
+		}
+		return "drift"
+	}
 	if mode == "merge" && !canCreateFileLink() {
 		mode = "copy"
 	}
@@ -798,7 +812,7 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 		}
 
 		switch mode {
-		case "symlink", "merge":
+		case "merge":
 			if utils.IsSymlinkOrJunction(targetFile) {
 				link, readErr := os.Readlink(targetFile)
 				if readErr != nil || filepath.Clean(resolveReadlink(link, targetFile)) != filepath.Clean(sourceFile) || !fileLinkUsable(targetFile) {

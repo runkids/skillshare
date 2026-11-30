@@ -2123,6 +2123,8 @@
   "sync.row.prune": "دیگر در منبع نیست. حذف می‌شود",
   "sync.row.kept": "در هدف ویرایش شده است. بدون Force حفظ می‌شود",
   "sync.row.forceReplace": "در هدف ویرایش شده است. جایگزین می‌شود (Force)",
+  "sync.row.linkedElsewhere": "به پوشهٔ دیگری لینک شده است. بدون Force حفظ می‌شود",
+  "sync.row.forceRelink": "به پوشهٔ دیگری لینک شده است. دوباره لینک می‌شود (Force)",
   "sync.row.folder": "کل پوشه لینک می‌شود",
   "sync.row.extraCreate": "فایل جدید",
   "sync.row.extraUpdate": "با منبع متفاوت است. جایگزین می‌شود",

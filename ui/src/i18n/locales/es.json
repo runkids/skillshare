@@ -2123,6 +2123,8 @@
   "sync.row.prune": "Ya no está en el origen. Se eliminará",
   "sync.row.kept": "Editado en el destino. Se conserva salvo con Force",
   "sync.row.forceReplace": "Editado en el destino. Se reemplazará (Force)",
+  "sync.row.linkedElsewhere": "Enlaza a otra carpeta. Se conserva salvo con Force",
+  "sync.row.forceRelink": "Enlaza a otra carpeta. Se volverá a enlazar (Force)",
   "sync.row.folder": "Se enlazará la carpeta completa",
   "sync.row.extraCreate": "Archivo nuevo",
   "sync.row.extraUpdate": "Difiere del origen. Se reemplazará",

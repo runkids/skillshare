@@ -2123,6 +2123,8 @@
   "sync.row.prune": "소스에 더 이상 없습니다. 제거됩니다",
   "sync.row.kept": "대상에서 수정됨. Force를 쓰지 않으면 유지됩니다",
   "sync.row.forceReplace": "대상에서 수정됨. 교체됩니다 (Force)",
+  "sync.row.linkedElsewhere": "다른 폴더에 연결되어 있습니다. Force를 쓰지 않으면 유지됩니다",
+  "sync.row.forceRelink": "다른 폴더에 연결되어 있습니다. 다시 연결됩니다 (Force)",
   "sync.row.folder": "폴더 전체가 연결됩니다",
   "sync.row.extraCreate": "새 파일",
   "sync.row.extraUpdate": "소스와 다릅니다. 교체됩니다",
