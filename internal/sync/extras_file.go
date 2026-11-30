@@ -872,12 +872,19 @@ func ExtraFileChanges(f ExtraFile, projectRoot, rel string) ([]install.FileChang
 			return nil, err
 		}
 		return []install.FileChange{{Path: rel, Status: "modified", Diff: textdiff.Lines(string(before), *result.planned)}}, nil
-	case "copy":
-		return FileCopyChanges(f.Source, f.Target, rel), nil
 	default:
-		if info, err := os.Lstat(f.Target); err != nil || !info.Mode().IsRegular() {
-			return []install.FileChange{}, nil
-		}
-		return FileCopyChanges(f.Source, f.Target, rel), nil
+		return ExtraCopyChanges(f.Source, f.Target, f.Mode, rel), nil
 	}
+}
+
+// ExtraCopyChanges diffs an extra's target file against its source. A link
+// has no copy to compare, so in a link mode only a regular file standing where
+// the link belongs is shown.
+func ExtraCopyChanges(src, dst, mode, rel string) []install.FileChange {
+	if mode != "copy" {
+		if info, err := os.Lstat(dst); err != nil || !info.Mode().IsRegular() {
+			return []install.FileChange{}
+		}
+	}
+	return FileCopyChanges(src, dst, rel)
 }

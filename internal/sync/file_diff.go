@@ -1,8 +1,6 @@
 package sync
 
 import (
-	"bytes"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -55,7 +53,7 @@ func DiffFiles(srcDir, dstDir string, copyIgnore []string) []FileDiff {
 			continue
 		}
 		// Both exist — check if content differs
-		if srcInfo.Size() != dstInfo.Size() || !fileContentsEqual(filepath.Join(srcDir, filepath.FromSlash(rel)), filepath.Join(dstDir, filepath.FromSlash(rel))) {
+		if srcInfo.Size() != dstInfo.Size() || !contentEqual(filepath.Join(srcDir, filepath.FromSlash(rel)), filepath.Join(dstDir, filepath.FromSlash(rel))) {
 			entries = append(entries, FileDiff{
 				RelPath:  rel,
 				Action:   "modify",
@@ -183,46 +181,13 @@ func copiedFiles(srcDir string, ignorePatterns []string) map[string]os.FileInfo 
 	return files
 }
 
-// fileContentsEqual compares two files by streaming byte comparison.
-// Returns false if either file is unreadable or contents differ.
-func fileContentsEqual(pathA, pathB string) bool {
-	fA, err := os.Open(pathA)
-	if err != nil {
-		return false
-	}
-	defer fA.Close()
-
-	fB, err := os.Open(pathB)
-	if err != nil {
-		return false
-	}
-	defer fB.Close()
-
-	const bufSize = 32 * 1024
-	bufA := make([]byte, bufSize)
-	bufB := make([]byte, bufSize)
-	for {
-		nA, errA := fA.Read(bufA)
-		nB, errB := fB.Read(bufB)
-		if nA != nB || !bytes.Equal(bufA[:nA], bufB[:nB]) {
-			return false
-		}
-		if errA == io.EOF && errB == io.EOF {
-			return true
-		}
-		if errA != nil || errB != nil {
-			return false
-		}
-	}
-}
-
 // FileCopyChanges diffs the copy at dst against src, the file sync copies
 // there, listed as rel. A link or a missing copy lists the file as added.
 func FileCopyChanges(src, dst, rel string) []install.FileChange {
 	if _, err := os.Lstat(dst); err != nil || utils.IsSymlinkOrJunction(dst) {
 		return []install.FileChange{{Path: rel, Status: "added", Diff: textdiff.Files("", src)}}
 	}
-	if fileContentsEqual(src, dst) {
+	if contentEqual(src, dst) {
 		return []install.FileChange{}
 	}
 	return []install.FileChange{{Path: rel, Status: "modified", Diff: textdiff.Files(dst, src)}}

@@ -12,22 +12,24 @@ import SegmentedControl from '../SegmentedControl';
 import Spinner from '../Spinner';
 import { joinList } from '../targets/targetView';
 
-export interface CopyChangesTarget {
+export interface SyncChangesTarget {
   kind: 'skill' | 'agent' | 'extra' | 'mcp' | 'hooks';
   /** The name in the targets: a skill's folder, an agent's file, an extra's name; empty for MCP and hooks */
   name: string;
-  /** An extra's file; for MCP, the project of Claude Code's off list */
+  /** An extra's file */
   file?: string;
+  /** MCP: the project whose Claude Code off list this is */
+  project?: string;
   title: string;
   targets: string[];
 }
 
 /** What syncing writes: each target's copy of a skill, agent or extra file against the source, or the MCP or hooks entries in one Agent file (`targets` holds its path). */
-export default function CopyChangesDialog({
+export default function SyncChangesDialog({
   open,
   onClose,
 }: {
-  open: CopyChangesTarget | null;
+  open: SyncChangesTarget | null;
   onClose: () => void;
 }) {
   return (
@@ -49,15 +51,20 @@ export default function CopyChangesDialog({
   );
 }
 
-function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void }) {
+function Body({ open, onClose }: { open: SyncChangesTarget; onClose: () => void }) {
   const t = useT();
   const { locale } = useI18n();
   const [shown, setShown] = useState(0);
   const { data, error, isPending } = useQuery({
-    queryKey: queryKeys.diffChanges(open.kind, open.name, open.file ?? '', open.targets),
+    queryKey: queryKeys.diffChanges(
+      open.kind,
+      open.name,
+      open.file ?? open.project ?? '',
+      open.targets,
+    ),
     queryFn: () =>
       open.kind === 'mcp'
-        ? api.mcpChanges(open.targets[0], open.file)
+        ? api.mcpChanges(open.targets[0], open.project)
         : open.kind === 'hooks'
           ? api.hooksChanges(open.targets[0])
           : api.diffChanges(open.kind, open.name, open.targets, open.file),
@@ -67,6 +74,7 @@ function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void 
   });
   const list = (names: string[]) => joinList(names, locale);
   const group = data?.groups[shown];
+  const entries = open.kind === 'mcp' || open.kind === 'hooks';
 
   return (
     <>
@@ -78,7 +86,8 @@ function Body({ open, onClose }: { open: CopyChangesTarget; onClose: () => void 
       >
         {group && group.files.length > 0 && (
           <span className="ml-auto shrink-0 text-[13px] text-ink-2">
-            {t(plural('update.preview.files', group.files.length), {
+            {/* MCP and hooks list entries and events, not files */}
+            {t(plural(entries ? 'sync.changes' : 'update.preview.files', group.files.length), {
               count: formatNumber(group.files.length, locale),
             })}
           </span>

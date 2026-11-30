@@ -172,10 +172,9 @@ func (t *copyTracker) save() error {
 // file links were unavailable with a link; "skip" keeps it as a local file
 // unless sync is forced.
 func AgentCopyAction(mode, targetDir string, agent resource.DiscoveredResource) string {
-	copies := loadCopyTracker(targetDir)
 	switch {
 	case EffectiveMode(mode) == "copy": // copy mode overwrites any file that differs
-	case EffectiveMode(mode) != "merge" || !copies.owns(agent.FlatName):
+	case EffectiveMode(mode) != "merge" || !loadCopyTracker(targetDir).owns(agent.FlatName):
 		return "skip"
 	case canCreateFileLink():
 		return "relink"

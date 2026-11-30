@@ -236,3 +236,27 @@ func TestHandleDiffChanges_ExtraFileAppend(t *testing.T) {
 		t.Fatalf("expected the appended block, got %+v", resp.Groups)
 	}
 }
+
+func TestHandleDiffChanges_ExtraFileInPlaceOfLink(t *testing.T) {
+	tgt := t.TempDir()
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt, Mode: "merge"}}}
+	s, src := newTestServerWithExtras(t, []config.ExtraConfig{extra}, "")
+	writeSkillFile(t, config.ResolveExtrasSourceDir(extra, "", src), "a.md", "new rule\n")
+	writeSkillFile(t, tgt, "a.md", "my rule\n")
+
+	rr, resp := getChanges(t, s, "kind=extra&name=rules&file=a.md&target="+url.QueryEscape(tgt))
+	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || resp.Groups[0].Files[0].Status != "modified" {
+		t.Fatalf("expected the file standing in the link's place to differ, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDiffChanges_ExtraWithExtensionIsNotACopy(t *testing.T) {
+	tgt := t.TempDir()
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt, Extension: "x"}}}
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{extra}, "")
+
+	rr, _ := getChanges(t, s, "kind=extra&name=rules&file=a.md&target="+url.QueryEscape(tgt))
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a converted extra, got %d: %s", rr.Code, rr.Body.String())
+	}
+}

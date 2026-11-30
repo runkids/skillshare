@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -167,14 +166,7 @@ func extraChanges(extra config.ExtraConfig, sourceDir, projectRoot, targetPath, 
 		if !ok || rel != file {
 			continue
 		}
-		dst := filepath.Join(targetDir, tgtRel)
-		if ssync.ExtraTargetMode(t.Mode, false) != "copy" {
-			// A link has no copy to compare; a file standing in its place does.
-			if info, err := os.Lstat(dst); err != nil || !info.Mode().IsRegular() {
-				return []install.FileChange{}, nil
-			}
-		}
-		return ssync.FileCopyChanges(filepath.Join(sourceDir, rel), dst, rel), nil
+		return ssync.ExtraCopyChanges(filepath.Join(sourceDir, rel), filepath.Join(targetDir, tgtRel), ssync.ExtraTargetMode(t.Mode, false), rel), nil
 	}
 	return nil, fmt.Errorf("%s %w %s", file, errNotSynced, targetPath)
 }

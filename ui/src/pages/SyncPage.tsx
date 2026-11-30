@@ -29,7 +29,7 @@ import AgentStack from '../components/AgentStack';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
-import CopyChangesDialog, { type CopyChangesTarget } from '../components/sync/CopyChangesDialog';
+import SyncChangesDialog, { type SyncChangesTarget } from '../components/sync/SyncChangesDialog';
 import { Checkbox } from '../components/Input';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
@@ -212,7 +212,7 @@ export default function SyncPage() {
   const [view, setView] = useState<'change' | 'target'>('change');
   // Explicit open/closed per group; unset follows each group's default.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [viewing, setViewing] = useState<CopyChangesTarget | null>(null);
+  const [viewing, setViewing] = useState<SyncChangesTarget | null>(null);
   const [discarding, setDiscarding] = useState(false);
 
   const plan = mcp.data?.plan;
@@ -384,7 +384,7 @@ export default function SyncPage() {
               setViewing({
                 kind: g.part === 'mcp' ? 'mcp' : 'hooks',
                 name: '',
-                file: g.project,
+                project: g.part === 'mcp' ? g.project : undefined,
                 title: shortenHome(g.path!),
                 targets: [g.path!],
               })
@@ -404,7 +404,7 @@ export default function SyncPage() {
   };
 
   /** A name that opens what sync would change in its copies. */
-  const diffButton = (name: string, full: string, open: CopyChangesTarget) => (
+  const diffButton = (name: string, full: string, open: SyncChangesTarget) => (
     <button
       type="button"
       className="-mx-1.5 -my-[3px] flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] px-1.5 py-[3px] text-ink hover:bg-sel"
@@ -1142,7 +1142,7 @@ export default function SyncPage() {
       </div>
 
       {collecting && <CollectDialog onClose={() => setCollecting(false)} />}
-      <CopyChangesDialog open={viewing} onClose={() => setViewing(null)} />
+      <SyncChangesDialog open={viewing} onClose={() => setViewing(null)} />
       {discarding && (
         <UninstallDialog
           kind="skill"
