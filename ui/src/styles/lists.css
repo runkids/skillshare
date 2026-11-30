@@ -249,13 +249,8 @@
   .ss-cost-table tbody td:last-child {
     padding-inline-end: 16px;
   }
-  /* A skill keeps one native details button while the whole row remains clickable. */
-  .ss-cost-detail::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  .ss-cost-detail:focus-visible::before {
+  /* The row takes the click: an inset overlay escapes a table row in WebKit and covers the page. */
+  .ss-cost-detail:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
