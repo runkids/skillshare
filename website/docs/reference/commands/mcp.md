@@ -212,8 +212,8 @@ skillshare mcp edit docs --target claude   # bring it back
   **Use default targets** in a server's expanded row removes its own list, empty or not. It is
   offered when there are defaults to follow, and not on a server shared with chosen projects,
   which follows each project's targets. The edit dialog shows **Uses defaults** or **Custom** next to
-  **Targets**, with the same link. While the row or the dialog stays open, a server that follows the
-  defaults keeps following them when an Agent is unticked and ticked again.
+  **Targets**, with the same link. While the row, the dialog, or an Agent's **MCP** tab stays open, a server
+  that follows the defaults keeps following them when an Agent is unticked and ticked again.
 - `none` cannot be combined with a client.
 - In the terminal picker, confirm with no client selected. In the dashboard, untick
   every client; the server is tagged **Not synced to Agents**.
