@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "tokens toujours chargés",
   "analyze.stat.onDemand": "tokens à la demande, tous les skills",
   "analyze.stat.issues": "skills avec des problèmes",
-  "analyze.footnote": "Trié par taille : les barres montrent donc aussi les skills les plus lourds. Cliquez sur une ligne pour le détail complet. Les nombres de tokens sont des estimations : environ 4 caractères ASCII ou 1 caractère CJK par token.",
+  "analyze.footnote": "Cliquez sur une ligne pour le détail complet. Les nombres de tokens sont des estimations : environ 4 caractères ASCII ou 1 caractère CJK par token.",
   "analyze.col.used": "{days} derniers jours",
   "analyze.used.count.one": "{count} fois",
   "analyze.used.count.other": "{count} fois",

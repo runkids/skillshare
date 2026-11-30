@@ -122,7 +122,7 @@ claude · 16 skills
     code-review    ~37 tokens · 14 uses
 ```
 
-In the TUI, the selected skill's details gain a **Used** line. In the dashboard, the Context page gains a "Last 30 days" column, a count of unused skills and a "Not used" filter.
+In the TUI, the selected skill's details gain a **Used** line. In the dashboard, the Context page gains a "Last 30 days" column, a count of unused skills and a "Not used" filter. Select **Last 30 days** to sort by usage count, or **On demand** to sort by body tokens. Select the same header again to switch the sort direction. Skills with no usage data stay last when sorting by usage count.
 
 ## Interactive TUI
 

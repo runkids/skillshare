@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "항상 로드되는 토큰",
   "analyze.stat.onDemand": "필요할 때 로드되는 토큰(전체 스킬)",
   "analyze.stat.issues": "문제가 있는 스킬",
-  "analyze.footnote": "크기 순으로 정렬되어 막대가 곧 가장 무거운 스킬 차트입니다. 행을 클릭하면 전체 내역을 볼 수 있습니다. 토큰 수는 ASCII 약 4자 또는 전각 1자를 1토큰으로 본 추정치입니다.",
+  "analyze.footnote": "행을 클릭하면 전체 내역을 볼 수 있습니다. 토큰 수는 ASCII 약 4자 또는 전각 1자를 1토큰으로 본 추정치입니다.",
   "analyze.col.used": "최근 {days}일",
   "analyze.used.count.one": "{count}회",
   "analyze.used.count.other": "{count}회",

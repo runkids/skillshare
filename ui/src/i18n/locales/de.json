@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "Tokens immer geladen",
   "analyze.stat.onDemand": "Tokens bei Bedarf, alle Skills",
   "analyze.stat.issues": "Skills mit Problemen",
-  "analyze.footnote": "Nach Größe sortiert, die Balken zeigen also zugleich die schwersten Skills. Klicke auf eine Zeile für die vollständige Aufschlüsselung. Token-Zahlen sind Schätzungen: etwa 4 ASCII-Zeichen oder 1 CJK-Zeichen pro Token.",
+  "analyze.footnote": "Klicke auf eine Zeile für die vollständige Aufschlüsselung. Token-Zahlen sind Schätzungen: etwa 4 ASCII-Zeichen oder 1 CJK-Zeichen pro Token.",
   "analyze.col.used": "Letzte {days} Tage",
   "analyze.used.count.one": "{count}-mal",
   "analyze.used.count.other": "{count}-mal",

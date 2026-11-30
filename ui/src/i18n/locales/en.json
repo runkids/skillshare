@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "tokens always loaded",
   "analyze.stat.onDemand": "tokens on demand, all skills",
   "analyze.stat.issues": "skills with issues",
-  "analyze.footnote": "Sorted by size, so the bars double as the heaviest-skills chart. Click a row for the full breakdown. Token counts are estimates: about 4 ASCII characters or 1 CJK character per token.",
+  "analyze.footnote": "Click a row for the full breakdown. Token counts are estimates: about 4 ASCII characters or 1 CJK character per token.",
   "analyze.col.used": "Last {days} days",
   "analyze.used.count.one": "{count} time",
   "analyze.used.count.other": "{count} times",

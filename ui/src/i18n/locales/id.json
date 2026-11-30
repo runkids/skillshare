@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "token selalu dimuat",
   "analyze.stat.onDemand": "token sesuai kebutuhan, semua skill",
   "analyze.stat.issues": "skill dengan masalah",
-  "analyze.footnote": "Diurutkan menurut ukuran, jadi batangnya sekaligus menunjukkan skill terberat. Klik satu baris untuk rincian lengkap. Jumlah token adalah perkiraan: sekitar 4 karakter ASCII atau 1 karakter CJK per token.",
+  "analyze.footnote": "Klik satu baris untuk rincian lengkap. Jumlah token adalah perkiraan: sekitar 4 karakter ASCII atau 1 karakter CJK per token.",
   "analyze.col.used": "{days} hari terakhir",
   "analyze.used.count.one": "{count} kali",
   "analyze.used.count.other": "{count} kali",

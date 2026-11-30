@@ -2300,7 +2300,7 @@
   "analyze.stat.alwaysLoaded": "一律載入的 token",
   "analyze.stat.onDemand": "按需載入的 token（全部技能）",
   "analyze.stat.issues": "有問題的技能",
-  "analyze.footnote": "依大小排序，因此這些長條同時就是最重技能的圖表。點任一列可看完整明細。Token 數為估算值：約 4 個 ASCII 字元或 1 個中日韓文字為 1 個 token。",
+  "analyze.footnote": "點任一列可看完整明細。Token 數為估算值：約 4 個 ASCII 字元或 1 個中日韓文字為 1 個 token。",
   "analyze.col.used": "最近 {days} 天",
   "analyze.used.count.one": "{count} 次",
   "analyze.used.count.other": "{count} 次",
