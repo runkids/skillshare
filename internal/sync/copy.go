@@ -121,8 +121,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// Under prefixed naming the copy's name: becomes the entry name, so it
 		// matches its folder. A legacy entry kept under its old name is copied as is.
 		rewriteName := ""
-		if naming == "prefixed" && onDesiredName && resolved.TargetName != resolved.SkillName {
-			rewriteName = resolved.TargetName
+		if onDesiredName {
+			rewriteName = resolved.CopyName()
 		}
 		recordNaming := func() {
 			if dryRun {

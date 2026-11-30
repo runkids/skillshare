@@ -22,6 +22,8 @@ type ExtraResult struct {
 	Errors       []string      // Non-fatal error messages
 	Warnings     []string      // Non-fatal warnings (e.g. flatten collisions)
 	FileWarnings []FileWarning // Structured single-file warnings for API consumers
+
+	planned *string // a dry run of a block or import: the target's new content, nil when unchanged
 }
 
 // reservedMetadataFile is skillshare's per-directory install-tracking store

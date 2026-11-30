@@ -1,21 +1,12 @@
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { Plug } from 'lucide-react';
-import { mcpCheckApi } from '../../api/mcpCheck';
+import type { useMcpOverBudget } from '../../hooks/useSharedQueries';
 import { useT } from '../../i18n';
-import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { groupKey, groupLabel, kTokens } from './contextCost';
 
 /** One warning per MCP target whose counted tool definitions exceed warn_mcp_tool_tokens. */
-export default function MCPBudgetWarnings() {
+export default function MCPBudgetWarnings({ budget, over }: ReturnType<typeof useMcpOverBudget>) {
   const t = useT();
-  const { data } = useQuery({
-    queryKey: queryKeys.mcpCosts,
-    queryFn: () => mcpCheckApi.costs(),
-    staleTime: staleTimes.check,
-  });
-  const budget = data?.budget ?? 0;
-  const over = budget > 0 ? (data?.groups ?? []).filter((g) => g.tokens > budget) : [];
   return over.map((g) => (
     <div key={groupKey(g)} className="ss-note warn !items-center">
       <Plug size={16} />

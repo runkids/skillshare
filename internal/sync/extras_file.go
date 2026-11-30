@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
+	"skillshare/internal/textdiff"
 	"skillshare/internal/utils"
 )
 
@@ -424,6 +426,9 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		result.addFileWarning(warning.Code, warning.Message, warning.Params)
 	}
 	if dryRun {
+		if changed {
+			result.planned = &updated
+		}
 		return result, nil
 	}
 	if !changed {
@@ -840,3 +845,46 @@ func RestoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, resolve
 // ForgetExtraTarget drops the attach-time record of a target that is detached
 // from the config without being restored, so a later attach records afresh.
 func ForgetExtraTarget(f ExtraFile) { clearExtraAttach(f.Target) }
+
+// ExtraFileChanges diffs f's target against what a sync would leave there,
+// listed as rel. A copy is compared whole; an import line or a prepended or
+// appended block is shown inside the file it goes into. A link has no copy to
+// compare, so only a regular file standing where the link belongs is shown.
+func ExtraFileChanges(f ExtraFile, projectRoot, rel string) ([]install.FileChange, error) {
+	switch f.Mode {
+	case "import", "prepend", "append":
+		result, err := SyncExtraFile(f, true, projectRoot)
+		if err != nil {
+			return nil, err
+		}
+		if result.planned == nil {
+			return []install.FileChange{}, nil
+		}
+		f.projectRoot = projectRoot
+		if f.isOurLink() {
+			return []install.FileChange{{Path: rel, Status: "added", Diff: textdiff.Lines("", *result.planned)}}, nil
+		}
+		before, err := os.ReadFile(f.Target)
+		if os.IsNotExist(err) {
+			return []install.FileChange{{Path: rel, Status: "added", Diff: textdiff.Lines("", *result.planned)}}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return []install.FileChange{{Path: rel, Status: "modified", Diff: textdiff.Lines(string(before), *result.planned)}}, nil
+	default:
+		return ExtraCopyChanges(f.Source, f.Target, f.Mode, rel), nil
+	}
+}
+
+// ExtraCopyChanges diffs an extra's target file against its source. A link
+// has no copy to compare, so in a link mode only a regular file standing where
+// the link belongs is shown.
+func ExtraCopyChanges(src, dst, mode, rel string) []install.FileChange {
+	if mode != "copy" {
+		if info, err := os.Lstat(dst); err != nil || !info.Mode().IsRegular() {
+			return []install.FileChange{}
+		}
+	}
+	return FileCopyChanges(src, dst, rel)
+}

@@ -6,6 +6,7 @@ import type {
   SyncMatrixEntry,
   SyncResponse,
 } from './types/sync';
+import type { LocalFileChange } from './types/resources';
 
 export const syncApi = {
   getSyncMatrix: (target?: string) =>
@@ -29,6 +30,22 @@ export const syncApi = {
   /** `project` (a root under projects) limits the sync to that project's targets. */
   sync: (opts: { dryRun?: boolean; force?: boolean; kind?: 'skill' | 'agent'; project?: string }) =>
     http.post<SyncResponse>('/sync', opts),
+  /** The copies of a skill or agent against what sync would write, targets with the same differences grouped. */
+  /** An extra's targets are its paths, and file names one of its files. */
+  diffChanges: (kind: 'skill' | 'agent' | 'extra', name: string, targets: string[], file = '') =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/diff/changes?${new URLSearchParams([['kind', kind], ['name', name], ['file', file], ...targets.map((t) => ['target', t])])}`,
+    ),
+  /** The MCP entries a sync writes into one Agent file, secrets hidden; project picks Claude Code's off list. */
+  mcpChanges: (path: string, project = '') =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/mcp/changes?${new URLSearchParams({ path, project })}`,
+    ),
+  /** The hooks a sync writes into one Agent file, secrets hidden. */
+  hooksChanges: (path: string) =>
+    http.get<{ groups: { targets: string[]; files: LocalFileChange[] }[] }>(
+      `/hooks/changes?${new URLSearchParams({ path })}`,
+    ),
   diff: (target?: string) =>
     http.get<
       {

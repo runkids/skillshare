@@ -217,7 +217,7 @@ skillshare diff agents claude      # 指定 Target
 skillshare diff agents --json      # JSON 输出
 ```
 
-Agent diff 会显示缺失的 Agent（需要 sync）、sync 会清理的孤立 symlink，以及仅本地存在的 Agent 文件。只有配置了 `agents` 路径的 Target 才会被包含在内。完整列表参见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
+Agent diff 会显示缺失的 Agent（需要 sync）、sync 会清理的孤立链接与 agent 副本，以及仅本地存在的 Agent 文件。只有配置了 `agents` 路径的 Target 才会被包含在内。完整列表参见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 
 ---
 

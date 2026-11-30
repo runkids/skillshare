@@ -217,7 +217,7 @@ skillshare diff agents claude      # 特定の Target
 skillshare diff agents --json      # JSON 出力
 ```
 
-Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立した symlink、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
+Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
 
 ---
 

@@ -152,7 +152,7 @@ func TestMCPListIgnoresUnresolvableUnusedTarget(t *testing.T) {
 func TestMCPRoutesRejectRebindingHost(t *testing.T) {
 	s, _ := newTestServerWithExtras(t, nil, "")
 	s.addr = "127.0.0.1:19420"
-	routes := []string{"GET /api/mcp", "GET /api/mcp/check", "POST /api/mcp", "POST /api/mcp/preview", "POST /api/mcp/import", "POST /api/mcp/restore"}
+	routes := []string{"GET /api/mcp", "GET /api/mcp/check", "POST /api/mcp", "POST /api/mcp/preview", "GET /api/mcp/changes", "POST /api/mcp/import", "POST /api/mcp/restore"}
 	for _, route := range routes {
 		method, path, _ := strings.Cut(route, " ")
 		req := httptest.NewRequest(method, path, strings.NewReader(`{}`))
@@ -485,5 +485,39 @@ func TestMCPAPITurnsASharedServerOnForAProject(t *testing.T) {
 	}
 	if got := source.Projects[root].Use; len(got) != 1 || got[0] != "docs" {
 		t.Fatalf("use = %v", got)
+	}
+}
+
+func TestMCPChanges_ShowsTheEntryWithoutTheFilesSecrets(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	body := `{"mutation":{"name":"docs","server":{"url":"https://example.com/mcp","targets":["claude"]}}}`
+	preview := httptest.NewRecorder()
+	s.handleMCPPreview(preview, httptest.NewRequest(http.MethodPost, "/api/mcp/preview", strings.NewReader(body)))
+	var p struct {
+		Revision string `json:"revision"`
+	}
+	if err := json.Unmarshal(preview.Body.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	save := httptest.NewRecorder()
+	s.handleMCPConfigure(save, httptest.NewRequest(http.MethodPost, "/api/mcp", strings.NewReader(strings.TrimSuffix(body, "}")+`,"revision":"`+p.Revision+`"}`)))
+	if save.Code != 200 {
+		t.Fatalf("save: %s", save.Body.String())
+	}
+	claude := filepath.Join(home, ".claude.json")
+	os.WriteFile(claude, []byte(`{"oauthAccount":{"accessToken":"toplevelsecret"},"mcpServers":{"mine":{"command":"run","env":{"KEY":"siblingsecret"}}}}`), 0600)
+
+	rr := httptest.NewRecorder()
+	s.handleMCPChanges(rr, httptest.NewRequest(http.MethodGet, "/api/mcp/changes?path="+url.QueryEscape(claude), nil))
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"path":"docs"`) {
+		t.Fatalf("want the docs entry, got %d: %s", rr.Code, rr.Body.String())
+	}
+	for _, secret := range []string{"toplevelsecret", "siblingsecret"} {
+		if strings.Contains(rr.Body.String(), secret) {
+			t.Errorf("response shows %q: %s", secret, rr.Body.String())
+		}
 	}
 }

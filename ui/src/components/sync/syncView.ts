@@ -29,6 +29,8 @@ export interface ChangeRow {
   counts: boolean;
   /** Edited inside the target: sync keeps it unless Force is on */
   edited?: boolean;
+  /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
+  diff?: string;
   /** An MCP switch: added, it turns a global server off in a project; removed, back on */
   switch?: boolean;
 }
@@ -41,11 +43,15 @@ export interface ChangeGroup {
   path?: string;
   /** Set on Claude Code's off list, which sits in the global file: the project it is for */
   project?: string;
+  /** An MCP or hooks file sync writes into, whose changes can be shown */
+  diffs?: boolean;
   rows: ChangeRow[];
 }
 
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
+/** The server's reason for a copy whose files differ from the source. */
+const CONTENT_CHANGED = 'content changed';
 
 const editedRow = (force: boolean) =>
   ({
@@ -80,8 +86,7 @@ export function resourceGroups(
     for (const item of d.items ?? []) {
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
-      // Agents always sync as symlinks, whatever the target mode.
-      const copy = part === 'skill' && target?.mode === 'copy';
+      const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
       const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
@@ -129,6 +134,8 @@ export function resourceGroups(
                 ? 'sync.row.updateCopy'
                 : 'sync.row.updateLink',
           counts: true,
+          // Only a copy is reported with this reason, including an agent copied where file links are unavailable.
+          ...(item.reason === CONTENT_CHANGED && { diff: item.skill }),
         });
       else if (item.action === 'prune')
         rows.push({
@@ -157,6 +164,14 @@ export function resourceGroups(
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/**
+ * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
+ * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one.
+ */
+const extraDiffs = (reason: string, mode: string) =>
+  EXTRA_EDITED.has(reason) ||
+  (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
+  (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
 
 export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGroup[] {
   return diffs
@@ -182,6 +197,7 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               key: `${d.name}/${d.target}/${i.file}`,
               part: 'extra',
               name: i.file,
+              ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
               ...(EXTRA_EDITED.has(i.reason)
                 ? editedRow(force)
                 : {
@@ -193,6 +209,9 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
       ),
     }));
 }
+
+/** MCP and hooks actions that write into the file */
+const WRITES = new Set(['add', 'update', 'restore', 'remove']);
 
 const MCP_ICON: Record<string, RowIcon> = {
   add: 'add',
@@ -209,6 +228,7 @@ export function mcpGroups(plan: MCPPlan | null | undefined): ChangeGroup[] {
     name: file.target,
     path: file.path,
     project: file.offListFor,
+    diffs: file.changes.some((c) => WRITES.has(c.action)),
     rows: file.changes.map((c: MCPChange) => ({
       key: `${file.key}/${c.name}`,
       part: 'mcp',
@@ -253,6 +273,8 @@ export function hooksGroups(plan: HookPlan | null | undefined): ChangeGroup[] {
     name: file.target,
     path: file.path,
     project: file.changes[0].root,
+    // Git's hooks are scripts and config lines, which the changes do not cover.
+    diffs: file.target !== 'git' && file.changes.some((c) => WRITES.has(c.action)),
     rows: file.changes.map((c) => ({
       key: `${file.path}/${c.name}`,
       part: 'hooks',
@@ -295,22 +317,60 @@ export function groupByFolder(names: string[]) {
   return [...folders].map(([folder, items]) => ({ folder, items }));
 }
 
-/** Targets getting exactly the same changes, as one set: twelve targets adding the same 38 skills read as one list. */
-export function changeSets(
-  groups: ChangeGroup[],
-): { key: string; targets: ChangeGroup[]; rows: ChangeRow[] }[] {
-  const sets = new Map<string, { key: string; targets: ChangeGroup[]; rows: ChangeRow[] }>();
-  for (const g of groups) {
-    const sig = g.rows
-      .map((r) => `${r.part}\t${r.name}\t${r.icon}\t${r.text}\t${r.detail ?? ''}`)
-      .sort()
-      .join('\n');
-    const set = sets.get(sig);
-    if (set) set.targets.push(g);
-    else sets.set(sig, { key: g.key, targets: [g], rows: g.rows });
-  }
-  return [...sets.values()].sort((a, b) => b.rows.length - a.rows.length);
+/** A link and a copy of the same new or updated skill are one change; only a copy can show its files. */
+const SAME_CHANGE: Record<string, string> = {
+  'sync.row.newLink': 'new',
+  'sync.row.newCopy': 'new',
+  'sync.row.updateLink': 'update',
+  'sync.row.updateCopy': 'update',
+};
+
+/** A synced plugin skill is named synced__<ids>__<name>; the ids say nothing to a reader. */
+export const shortSkillName = (name: string) =>
+  name.startsWith('synced__') ? `synced__…${name.slice(name.lastIndexOf('__'))}` : name;
+
+/** One thing sync changes: a row, with every target that gets exactly that change. */
+export interface SyncItem {
+  key: string;
+  row: ChangeRow;
+  /** The first group holding the row: an extra, MCP or hooks file has only one */
+  group: ChangeGroup;
+  /** The targets getting it; an extra, MCP or hooks row names its own group */
+  targets: string[];
 }
+
+/**
+ * One item per change, so a skill updated in three targets reads, and counts, as one.
+ * A skill or agent merges across targets only when the change is the same in each; an extra,
+ * MCP or hooks row stays per file, since it writes one file and opens that file's changes.
+ */
+export function syncItems(groups: ChangeGroup[]): SyncItem[] {
+  const items = new Map<string, SyncItem>();
+  for (const g of groups) {
+    for (const r of g.rows) {
+      const key =
+        g.part === 'target'
+          ? [
+              r.part,
+              r.name,
+              r.icon,
+              SAME_CHANGE[r.text ?? ''] ?? r.text,
+              r.detail ?? '',
+              r.diff ?? '',
+              r.edited ? 1 : 0,
+            ].join('\t')
+          : `${g.key}\t${r.key}`;
+      const item = items.get(key);
+      if (item) item.targets.push(g.name);
+      else items.set(key, { key, row: r, group: g, targets: [g.name] });
+    }
+  }
+  return [...items.values()];
+}
+
+/** Items sync writes, the count the Sync page and the sidebar badge show. */
+export const countItems = (groups: ChangeGroup[]) =>
+  syncItems(groups).filter((i) => i.row.counts).length;
 
 /** Rows per icon, conflicts counted as kept: both leave the target's copy alone. */
 export function tally(rows: ChangeRow[]): Partial<Record<RowIcon, number>> {
@@ -371,7 +431,7 @@ export function pendingCount(
   const parts = new Set<Part>(['skill', 'agent', 'extra', 'mcp', 'hooks']);
   const config = reviewSyncConfig(plan, hooks);
   return (
-    countChanges(resourceGroups(diffs, targets, parts, false).groups) +
+    countItems(resourceGroups(diffs, targets, parts, false).groups) +
     countChanges(extraGroups(extras, false)) +
     config.count
   );
