@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.35.0 — dashboard 的 Sync 頁面現在是一份變更清單，打開待同步的變更就能看到 sync 會寫進 skills、agents、extras、MCP 伺服器和 hooks 的內容差異，密鑰會隱藏。Herdr mod 的面板會放進你正在用的版面，而不是副本，`skillshare plugin add` 不加參數也會放置面板。跟隨預設 targets 的 MCP 伺服器現在會標示出來，也能改回跟隨預設值；Context 的成本表可以依使用次數或 token 數排序；耗時較久的 dashboard 同步也不會在 30 秒後遺失回應。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.35.0 — dashboard 的 Sync 頁面現在依類別分區，打開待同步的變更就能看到 sync 會寫進 skills、agents、extras、MCP 伺服器和 hooks 的內容差異，密鑰會隱藏。Herdr mod 的面板會放進你正在用的版面，而不是副本，`skillshare plugin add` 不加參數也會放置面板。跟隨預設 targets 的 MCP 伺服器現在會標示出來，也能改回跟隨預設值；Context 的成本表可以依使用次數或 token 數排序；耗時較久的 dashboard 同步也不會在 30 秒後遺失回應。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

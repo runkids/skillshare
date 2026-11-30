@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.35.0 — dashboard の Sync ページが 1 つの変更リストになり、保留中の変更を開くと、skills・agents・extras・MCP サーバー・hooks について sync が書き込む内容の差分を、秘密情報を隠した状態で確認できます。Herdr の mod のパネルはコピーではなく今使っているレイアウトに配置され、`skillshare plugin add` はフラグなしで配置します。デフォルトのターゲットに従う MCP サーバーはそのことが表示され、デフォルトに戻すこともできます。Context のコスト表は使用回数やトークン数で並べ替えられ、時間のかかる dashboard の sync が 30 秒で応答を失うこともなくなりました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.35.0 — dashboard の Sync ページが種類ごとのセクションに分かれ、保留中の変更を開くと、skills・agents・extras・MCP サーバー・hooks について sync が書き込む内容の差分を、秘密情報を隠した状態で確認できます。Herdr の mod のパネルはコピーではなく今使っているレイアウトに配置され、`skillshare plugin add` はフラグなしで配置します。デフォルトのターゲットに従う MCP サーバーはそのことが表示され、デフォルトに戻すこともできます。Context のコスト表は使用回数やトークン数で並べ替えられ、時間のかかる dashboard の sync が 30 秒で応答を失うこともなくなりました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

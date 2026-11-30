@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.35.0 — The dashboard's Sync page is now one list of changes, and a pending change opens a diff of what sync will write for skills, agents, extras, MCP servers and hooks, with secrets hidden. A Herdr mod's panel goes into the layout you use instead of a copy, and `skillshare plugin add` places it without a flag. MCP servers that follow the default targets now say so and can go back to them, Context cost tables sort by usage or tokens, and a long dashboard sync no longer loses its reply after 30 seconds. [Herdr guide →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.35.0 — The dashboard's Sync page now has a section for each part, and a pending change opens a diff of what sync will write for skills, agents, extras, MCP servers and hooks, with secrets hidden. A Herdr mod's panel goes into the layout you use instead of a copy, and `skillshare plugin add` places it without a flag. MCP servers that follow the default targets now say so and can go back to them, Context cost tables sort by usage or tokens, and a long dashboard sync no longer loses its reply after 30 seconds. [Herdr guide →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
