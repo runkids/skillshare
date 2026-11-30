@@ -376,6 +376,29 @@ func TestNoTargetsSurvivesSaveAndTheAPI(t *testing.T) {
 	}
 }
 
+// Saving a server without targets drops the key, so it follows mcp.targets again. Refs: #1106.
+func TestSaveWithoutTargetsInheritsDefaults(t *testing.T) {
+	s := testService(t)
+	config := "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n      targets: []\n"
+	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var server Server
+	if err := json.Unmarshal([]byte(`{"url":"https://example.com/mcp"}`), &server); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(Mutation{Name: "docs", Replace: true, Server: &server}, "", false); err != nil {
+		t.Fatal(err)
+	}
+	source, err := LoadSource(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if targets := source.Servers["docs"].Targets; targets != nil {
+		t.Fatalf("saved targets read back as %#v, want none", targets)
+	}
+}
+
 // A switch whose only target was pi loses it on load and stays, turning nothing off.
 func TestDisabledEntryMayHaveNoTargets(t *testing.T) {
 	if err := (Server{Disabled: true, Targets: []string{}}).Validate("docs"); err != nil {

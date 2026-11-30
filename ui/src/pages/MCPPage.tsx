@@ -245,7 +245,8 @@ interface ContentProps {
   allFiles: boolean;
   onShowAll: () => void;
   busy: boolean;
-  onToggle: (name: string, target: string, on: boolean) => void;
+  onToggle: (name: string, target: string, on: boolean, follow: boolean) => void;
+  onInherit: (name: string) => void;
   onProjects: (name: string, picked: string[]) => void;
   onOverride: (name: string, root: string) => void;
   onOpenProject: (root: string) => void;
@@ -269,6 +270,7 @@ function MCPContent({
   onShowAll,
   busy,
   onToggle,
+  onInherit,
   onProjects,
   onOverride,
   onOpenProject,
@@ -323,6 +325,8 @@ function MCPContent({
       shared={{ ...sharedLookup(data.source), onOverride }}
       onOpenProject={onOpenProject}
       onUnsavedChange={onUnsavedChange}
+      defaults={defaults}
+      onInherit={onInherit}
     />
   );
   const actions = {
@@ -735,16 +739,15 @@ export default function MCPPage() {
   const model = mcpPageModel(data, order);
   const { servers, targetsOf } = model;
 
-  const toggle = (name: string, target: string, on: boolean) => {
+  const toggle = (name: string, target: string, on: boolean, follow: boolean) => {
     setBusy(true);
-    void toggleTarget(name, target, on).finally(() => setBusy(false));
+    void toggleTarget(name, target, on, follow).finally(() => setBusy(false));
   };
 
-  // Every project ticked or cleared at once is one save, so a sync never finds half of them.
-  const saveProjects = async (name: string, picked: string[]) => {
+  const saveAndRefresh = async (run: () => Promise<unknown>) => {
     setBusy(true);
     try {
-      await mcpApi.saveBatch(usingChanges(name, model.users[name] ?? [], picked));
+      await run();
     } catch (e) {
       toast(describeError(t, (e as Error).message), 'error');
     } finally {
@@ -752,6 +755,16 @@ export default function MCPPage() {
     }
     refresh();
   };
+
+  // Every project ticked or cleared at once is one save, so a sync never finds half of them.
+  const saveProjects = (name: string, picked: string[]) =>
+    saveAndRefresh(() => mcpApi.saveBatch(usingChanges(name, model.users[name] ?? [], picked)));
+
+  // Without its own targets, the server follows mcp.targets again.
+  const inheritTargets = (name: string) =>
+    saveAndRefresh(() =>
+      mcpApi.save({ name, server: { ...servers[name], targets: undefined }, replace: true }),
+    );
 
   const saveSettings = async (settings: MCPSettings) => {
     try {
@@ -860,7 +873,8 @@ export default function MCPPage() {
               allFiles={allFiles}
               onShowAll={() => setAllFiles(!allFiles)}
               busy={busy}
-              onToggle={(n, x, on) => toggle(n, x, on)}
+              onToggle={toggle}
+              onInherit={(name) => void inheritTargets(name)}
               onProjects={(n, picked) => void saveProjects(n, picked)}
               onOverride={(name, root) => setOverriding({ name, root })}
               onOpenProject={openProject}

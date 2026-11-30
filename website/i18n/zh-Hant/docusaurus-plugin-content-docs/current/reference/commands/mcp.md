@@ -163,10 +163,14 @@ skillshare mcp edit docs --target claude   # 恢復同步
 ```
 
 - **省略 `targets` 是另一回事。** 這時 server 會繼承 `mcp.targets`，
-  而該清單也是空的時候，它會被拒絕。
+  而該清單也是空的時候，它會被拒絕。在 dashboard 中，
+  展開 server 列後的 **改回沿用預設值** 會移除它自己的清單（不論是否為空）。有預設值可沿用時才會出現；
+  只在指定專案載入的 server 跟著各專案的目標走，不提供這個動作。編輯對話框會在 **目標** 旁顯示
+  **沿用預設值** 或 **自訂**，並提供同一個連結。在列或對話框開著的期間，
+  沿用預設值的 server 即使取消再勾回某個 Agent，也會繼續沿用。
 - `none` 不能與其他 client 一起使用。
 - 在終端機的選單中，不選任何 client 直接確認。在 dashboard 中，取消勾選
-  每個 client；該 server 會被標示為 **尚未選擇 Agent**。
+  每個 client；該 server 會被標示為 **不同步到 Agent**。
 - Project 的 servers 與 `mcp.projects` 底下的 servers 也是同樣的運作方式。
 - `disabled` 項目仍然需要至少一個 client，因為它必須在某個地方把 server
   關閉。
@@ -214,7 +218,7 @@ JSON 項目會依照檔案本身的縮排，一行寫入一個欄位。若 Skill
 以及有人手動格式化過的項目，會保留原有排版。
 
 Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 server 各佔一列，右側的計數按鈕
-顯示它會寫入的 clients 的 logo，並會開啟該 server 的完整 client 清單。僅限 Global 的 clients 在 project mode 中無法選擇。
+顯示它會寫入的 clients 的 logo，並會開啟該 server 的完整 client 清單。沿用預設值的 server 會以 **沿用預設值** 取代計數。僅限 Global 的 clients 在 project mode 中無法選擇。
 右側的 **Sync** 框會列出尚未寫入的變更：勾選某個 client 只會編輯 source。
 **Sync MCP** 會列出這些變更，確認後只寫入 MCP 設定檔，並為每個檔案保留備份。
 同一個框中分隔線下方，有 server 時會出現 **檢查**，可[檢查這些 servers](#check-servers-before-an-agent-starts-them)；
