@@ -217,7 +217,7 @@ skillshare diff agents claude      # 특정 target
 skillshare diff agents --json      # JSON 출력
 ```
 
-Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan symlink, local-only agent file을 표시합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
+Agent diff는 누락된 agent(sync 필요), sync가 제거할 orphan symlink와 copy 모드 사본, local-only agent file을 표시합니다. `agents` path가 구성된 target만 포함됩니다. 전체 목록은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)를 참고하세요.
 
 ---
 

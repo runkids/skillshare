@@ -50,6 +50,22 @@ func PrunesAgentLink(mode, path, sourceDir string) bool {
 	return EffectiveMode(mode) == "merge" && PrunableLink(path, sourceDir)
 }
 
+// PrunedAgentCopies is the set of files an agent sync in mode prunes from
+// targetDir as copies it made of agents no longer synced there. Only copy mode
+// prunes copies; edited copies stay.
+func PrunedAgentCopies(mode, targetDir string, agents []resource.DiscoveredResource) map[string]bool {
+	if mode != "copy" {
+		return nil
+	}
+	// A dry run removes nothing, so it has no removal error to report.
+	removed, _ := PruneOrphanAgentCopies(targetDir, agents, "", true)
+	set := make(map[string]bool, len(removed))
+	for _, name := range removed {
+		set[name] = true
+	}
+	return set
+}
+
 // RunAgentSync filters agents for each target, syncs or transforms them into
 // the target's agents path, and prunes orphans left by earlier syncs.
 func RunAgentSync(targets []AgentTarget, agents []resource.DiscoveredResource, opts AgentRunOptions) []AgentTargetResult {

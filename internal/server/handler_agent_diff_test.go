@@ -251,3 +251,13 @@ func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
 		t.Fatalf("expected the tracked copy to be relinked, got %+v", items)
 	}
 }
+
+func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
+	targetDir, _ := copiedAgentFixture(t, "copy")
+
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+
+	if len(items) != 1 || items[0].Action != "prune" {
+		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
+	}
+}

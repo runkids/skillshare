@@ -100,3 +100,19 @@ func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
 		t.Fatalf("expected the changed copy to be updated, got %+v", r.items)
 	}
 }
+
+func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	srcFile := filepath.Join(srcDir, "reviewer.md")
+	os.WriteFile(srcFile, []byte("# Reviewer"), 0644)
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: srcFile, RelPath: "reviewer.md"}}
+	if _, err := sync.SyncAgents(agents, srcDir, targetDir, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+
+	if len(r.items) != 1 || r.items[0].action != "remove" || !r.items[0].isSync {
+		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", r.items)
+	}
+}
