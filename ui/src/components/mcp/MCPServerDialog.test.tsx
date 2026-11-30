@@ -576,6 +576,78 @@ describe('MCP server dialog', () => {
     );
   });
 
+  it('saves the Pi description into piOptions', async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['pi'] } } });
+    await user.type(screen.getByLabelText('Description'), 'Search the docs');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({ piOptions: { description: 'Search the docs' } }),
+        }),
+      ),
+    );
+  });
+
+  it('saves the inserted Pi example and keeps the description', async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['pi'] } } });
+    await user.type(screen.getByLabelText('Description'), 'Docs');
+    await user.click(screen.getByRole('button', { name: 'Insert example into Other Pi settings' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({
+            piOptions: {
+              description: 'Docs',
+              timeout: 120,
+              toolExposure: { 'delete_*': 'hidden' },
+            },
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('inserts a Pi example a server with Tools can save', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      initial: {
+        name: 'docs',
+        server: { command: 'docs', targets: ['pi'], tools: { deny: ['delete_*'] } },
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Insert example into Other Pi settings' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({ piOptions: { timeout: 120 } }),
+        }),
+      ),
+    );
+  });
+
+  it("saves the example inserted into an Agent's settings", async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['codex'] } } });
+    await user.click(
+      screen.getByRole('button', { name: 'Insert example into Codex: other settings' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({
+            options: { codex: { default_tools_approval_mode: 'approve' } },
+          }),
+        }),
+      ),
+    );
+  });
+
   it('turns a server off in Pi through enabled, and back on by removing it', async () => {
     const user = userEvent.setup();
     renderDialog({

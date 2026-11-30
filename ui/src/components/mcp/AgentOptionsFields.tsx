@@ -3,7 +3,7 @@ import AgentIcon from '../AgentIcon';
 import CodeEditor from '../CodeEditor';
 import { Select } from '../Input';
 import { useT } from '../../i18n';
-import { InfoTip } from './PiSettingsFields';
+import { ExampleLabel, InfoTip } from './PiSettingsFields';
 import { targetLabel } from './mcpView';
 
 interface Props {
@@ -48,7 +48,16 @@ export default function AgentOptionsFields({ agents, texts, error, onChange, dis
         />
       </div>
       <div className="ss-fld">
-        <label>{label}</label>
+        {/* Only a real example: a made-up field would be written into the Agent's config. */}
+        <ExampleLabel
+          label={label}
+          disabled={disabled}
+          onInsert={
+            examples[agent] && !texts[agent]?.trim()
+              ? () => onChange(agent, examples[agent])
+              : undefined
+          }
+        />
         <CodeEditor
           key={agent}
           value={texts[agent] ?? ''}

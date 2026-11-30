@@ -14,6 +14,7 @@ import (
 var PiExposures = []string{"codemode", "codemode-deferred", "deferred", "direct", "hidden"}
 
 // Portable Pi options must not introduce commands, including through non-secret keys.
+// The server's description is exempt: Pi reads it as plain text for the system prompt.
 func piOptionCommand(path string, value any) string {
 	switch v := value.(type) {
 	case string:
@@ -27,6 +28,8 @@ func piOptionCommand(path string, value any) string {
 			field := key
 			if path != "" {
 				field = path + "." + key
+			} else if key == "description" {
+				continue
 			}
 			if field = piOptionCommand(field, v[key]); field != "" {
 				return field
@@ -55,7 +58,7 @@ func validPiExposure(value any) bool {
 	return false
 }
 
-// Known fields follow Pi 1.0.4; unknown per-server fields stay available to custom builds.
+// Known fields follow Pi 1.0.4 (description since 0.99.2); unknown per-server fields stay available to custom builds.
 func validatePiBuiltinOptions(name string, options map[string]any) error {
 	if value, ok := options["enabled"]; ok {
 		if _, ok := value.(bool); !ok {
@@ -85,9 +88,11 @@ func validatePiBuiltinOptions(name string, options map[string]any) error {
 			return bad("timeout (positive seconds)")
 		}
 	}
-	if value, ok := options["cwd"]; ok {
-		if _, ok := value.(string); !ok {
-			return bad("cwd")
+	for _, key := range []string{"cwd", "description"} {
+		if value, ok := options[key]; ok {
+			if _, ok := value.(string); !ok {
+				return bad(key)
+			}
 		}
 	}
 	if value, ok := options["oauth"]; ok {

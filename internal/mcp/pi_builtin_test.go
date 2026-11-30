@@ -14,7 +14,7 @@ func TestPiBuiltinRenderAndValidation(t *testing.T) {
 	if err != nil || out["transport"] != nil || out["exposure"] != "deferred" || out["headers"].(map[string]string)["Authorization"] != "Bearer ${TOKEN}" {
 		t.Fatalf("%+v %v", out, err)
 	}
-	for _, options := range []map[string]any{{"exposure": "search"}, {"timeout": 0}, {"toolExposure": map[string]any{"get_*": "search"}}, {"cwd": true}, {"settings": map[string]any{}}, {"oauth": map[string]any{"clientName": 1}}, {"auth": map[string]any{}}, {"auth": "github"}} {
+	for _, options := range []map[string]any{{"exposure": "search"}, {"timeout": 0}, {"toolExposure": map[string]any{"get_*": "search"}}, {"cwd": true}, {"description": 1}, {"settings": map[string]any{}}, {"oauth": map[string]any{"clientName": 1}}, {"auth": map[string]any{}}, {"auth": "github"}} {
 		s.PiOptions = options
 		if err := s.Validate("docs"); err == nil {
 			t.Fatalf("invalid options accepted: %+v", options)
@@ -291,5 +291,18 @@ func TestPiBuiltinNativeDisableDoesNotConflict(t *testing.T) {
 	p, err = s.PreviewMutation(Mutation{Name: "docs", Server: &server, Replace: true})
 	if err != nil || p.Blocked || p.Changes[0].Action != "update" {
 		t.Fatalf("%+v %v", p, err)
+	}
+}
+
+// Pi reads description as plain text, so a leading ! is prose, not a command; other
+// piOptions strings, such as oauth fields, still refuse it.
+func TestPiDescriptionMayStartWithBang(t *testing.T) {
+	s := Server{URL: "https://example.com/mcp", PiOptions: PiOptions{"description": "!!! staging only"}}
+	if err := s.Validate("docs"); err != nil {
+		t.Fatalf("description starting with ! refused: %v", err)
+	}
+	s.PiOptions = PiOptions{"oauth": map[string]any{"description": "!date"}}
+	if err := s.Validate("docs"); err == nil {
+		t.Fatal("a nested description is not Pi's server description and must refuse a command")
 	}
 }

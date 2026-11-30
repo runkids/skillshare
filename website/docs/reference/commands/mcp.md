@@ -184,7 +184,8 @@ servers:
   When the source drops an option, the next sync removes the field it wrote, unless
   the Agent changed it since; that is a conflict to import or replace.
 - In the dashboard, **Other Agent settings** in the server dialog edits them: pick an Agent, then
-  type its fields as a JSON object. Clearing the text removes that Agent's options.
+  type its fields as a JSON object. For Codex and Claude Code, **Insert example** fills an
+  empty box with an example field to edit. Clearing the text removes that Agent's options.
 
 ### Keep a server without syncing it
 
@@ -766,7 +767,8 @@ project has an **MCP** tab.
   shows the same, without the buttons. On a project's **MCP** tab, an
   overridden server is tagged **Overridden**, a line under it names what the project
   changes, and a pencil button opens the same dialog. The dialog shows the connection as
-  read-only and offers the Agents, Pi's tool exposure and the tool policy, each of which
+  read-only and offers the Agents, **Pi tool exposure** (only Pi reads it; its info icon says
+  so) and the tool policy, each of which
   follows the MCP page until you choose a value; **Reset to default** clears one. Saving
   replaces the root's override and keeps the settings the dialog does not show, such as
   other `piOptions` or `options`. Tools are locked when the shared server sets Pi's
@@ -1559,8 +1561,10 @@ them.
   the tools a [`tools`](#tool-policy) allow list keeps are offered. Prefer `tools` over
   `toolExposure`, since it also reaches other Agents; a server cannot set both `tools`
   and `toolExposure`.
-- `timeout` (positive seconds), `cwd`, `enabled`, `oauth` and `auth` are validated. Unknown
-  fields, such as `description`, are passed through.
+- `description` (Pi 0.99.2+) says in one sentence what the server offers. Pi lists the
+  server with it in the system prompt and ranks the server's tools by it in tool search.
+- `timeout` (positive seconds), `cwd`, `description`, `enabled`, `oauth` and `auth` are
+  validated. Unknown fields are passed through.
 - `auth: {provider: NAME}` sends that provider's `/login` token as the bearer token. It
   needs an https `url`, or http on localhost, and only works in global mode, because Pi
   reads it only from its global file.
@@ -1574,7 +1578,8 @@ them.
   directly in Pi; sync preserves them.
 - Keep credentials in environment references. Literal `!command` values in portable
   env/headers are refused, and so are command values anywhere in `piOptions`,
-  including non-secret fields such as `oauth.clientId`.
+  including non-secret fields such as `oauth.clientId`. `description` is the exception:
+  Pi reads it as plain text, so it may start with `!`.
 
 Clearing the JSON, or removing a field from it, removes the field from Pi's file on the
 next sync when Skillshare wrote it and it is unchanged. A field you added in Pi yourself
@@ -1586,8 +1591,9 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-In the dashboard, the Pi block of the server dialog has **Tool exposure** and **Other Pi
-settings**. The info icons beside **Pi settings** and **Tool exposure** explain them, and
+In the dashboard, the Pi block of the server dialog has **Description**, **Tool exposure**
+and **Other Pi settings**. While **Other Pi settings** holds only what the fields above set,
+**Insert example** adds example fields to it to edit. The info icons beside **Pi settings** and **Tool exposure** explain them, and
 a link beside **Pi settings** opens Pi's MCP documentation. The dialog flags
 `pi-mcp-adapter` fields in **Other Pi settings** before you save. **Tool exposure** stays
 editable while the Tools section has a setting; only `toolExposure` in **Other Pi

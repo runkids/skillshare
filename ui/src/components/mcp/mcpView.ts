@@ -462,6 +462,8 @@ export const parsePiOptions = (
     if ('timeout' in options && (typeof options.timeout !== 'number' || options.timeout <= 0))
       return { bad: 'timeout' };
     if ('cwd' in options && typeof options.cwd !== 'string') return { bad: 'cwd' };
+    if ('description' in options && typeof options.description !== 'string')
+      return { bad: 'description' };
     if ('enabled' in options && typeof options.enabled !== 'boolean') return { bad: 'enabled' };
     if ('oauth' in options) {
       if (!object(options.oauth)) return { bad: 'oauth' };

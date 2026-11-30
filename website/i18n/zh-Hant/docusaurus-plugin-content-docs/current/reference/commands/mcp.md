@@ -139,7 +139,7 @@ servers:
 - 當 sync 重新建立項目時，例如重新命名之後，會再次寫入這些欄位。
   當 source 移除某個 option 時，下一次 sync 會移除它寫入的欄位，除非 Agent 在那之後改過它；那屬於需要 import 或 replace 的衝突。
 - 在儀表板中，server 對話框的 **其他 Agent 設定** 可以編輯它們：選擇 Agent，再以 JSON 物件輸入欄位。
-  清空文字會移除該 Agent 的 `options`。
+  對於 Codex 和 Claude Code，**插入範例** 會在空的文字框中填入一個可編輯的範例欄位。清空文字會移除該 Agent 的 `options`。
 
 ### 保留 server 但不同步 {#keep-a-server-without-syncing-it}
 
@@ -644,7 +644,7 @@ root 關閉這個 server、移除它，或把它改回 global，都會在同一�
   **Only in this project** 則列出只存在於該 project 的 servers。
 - 在 MCP 頁面中，server 的對話框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共用 server，清單就會分成 **Global** 與 **Only in chosen projects** 兩區，共用 server 的列會顯示 **N projects**。展開該列，或在對話框選擇 **Chosen projects**，會為 `mcp.projects` 的每個根目錄列出一個勾選框。**Save** 會一次在所有勾選或取消勾選的根目錄的 `use` 中加入或移除該名稱。**Add folder…** 會加入尚未列出的根目錄；它沒有自己的 `targets`，所以使用 `mcp.targets`。若某個根目錄自己定義了同名 server，會標上 **Has its own** 與該名稱。每個列出的根目錄上的箭頭會開啟該 project 的 **MCP** 分頁；它會等到勾選（在對話框中還包括其他欄位）已儲存或放棄後才執行。
-- 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 的 tool exposure，則顯示該值，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、Pi 的 tool exposure 和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
+- 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 的 tool exposure，則顯示該值，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、**Pi tool exposure**（只有 Pi 會讀取，其資訊圖示也這樣說明）和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
 - 已關閉的 server 會顯示它在哪些 Agents 中被關閉的 logo。已開啟的 server 會顯示載入它的 Agents；
   被同名的 project server 取代時則不顯示。當 project 的某個 Agent
   不支援個別 project 開關時，該列會說明這個 server 在那裡仍會載入。如果項目列出了
@@ -1322,8 +1322,9 @@ Pi 1.0.4 的 `--no-mcp` 可停用單次執行的 MCP；`--tools` 只有在選項
   其次是第一個符合的萬用字元。匯入與 JSON／YAML 轉換會保留規則順序。`exposure` 也決定
   [`tools`](#tool-policy) 允許清單保留的工具如何提供。建議用 `tools` 取代 `toolExposure`，
   因為它也會套用到其他 Agents；同一個 server 不能同時設定 `tools` 與 `toolExposure`。
-- `timeout`（正數秒）、`cwd`、`enabled`、`oauth` 和 `auth` 會經過驗證。`description`
-  等未知欄位會原樣傳遞。
+- `description`（Pi 0.99.2 以上）用一句話說明這個 server 提供什麼。Pi 會用它在系統提示詞中列出該 server，
+  並在工具搜尋中用它替該 server 的工具排序。
+- `timeout`（正數秒）、`cwd`、`description`、`enabled`、`oauth` 和 `auth` 會經過驗證。未知欄位會原樣傳遞。
 - `auth: {provider: NAME}` 會把該 provider 的 `/login` token 當成 bearer token 送出。
   它需要 https 的 `url`（localhost 可用 http），而且只能在 global 模式使用，因為 Pi 只從
   global 檔案讀取它。
@@ -1335,7 +1336,7 @@ Pi 1.0.4 的 `--no-mcp` 可停用單次執行的 MCP；`--tools` 只有在選項
 - `settings` 與 `autoEnableCodemode` 是頂層設定，不是 server 選項：請直接在 Pi
   編輯；同步會保留它們。
 - 憑證請使用環境變數參照。可攜式 env／headers 中的 `!command` 字面值會被拒絕，
-  `piOptions` 中任何位置的命令值也一樣，包括 `oauth.clientId` 這類非 secret 欄位。
+  `piOptions` 中任何位置的命令值也一樣，包括 `oauth.clientId` 這類非 secret 欄位。`description` 是例外：Pi 把它當作純文字讀取，所以可以用 `!` 開頭。
 
 清空 JSON 或從中移除某個欄位時，若該欄位是 Skillshare 寫入且未被修改，下一次同步就會把它
 從 Pi 的檔案中移除。你自己在 Pi 加入的欄位會保留。Skillshare 寫入後又在 Pi 中被修改的欄位，
@@ -1346,8 +1347,8 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-在 dashboard 中，server 對話框的 Pi 區塊有 **工具曝光模式** 與 **其他 Pi 設定**。
-**Pi 設定** 與 **工具曝光模式** 旁的資訊圖示會說明它們，**Pi 設定** 旁的連結則會開啟
+在 dashboard 中，server 對話框的 Pi 區塊有 **描述**、**工具曝光模式** 與 **其他 Pi 設定**。
+當 **其他 Pi 設定** 只包含上方欄位所設的內容時，**插入範例** 會向其中加入可編輯的範例欄位。**Pi 設定** 與 **工具曝光模式** 旁的資訊圖示會說明它們，**Pi 設定** 旁的連結則會開啟
 Pi 的 MCP 文件。對話框會在你儲存前標出 **其他 Pi 設定** 中的 `pi-mcp-adapter` 欄位。
 工具區塊有設定時，**工具曝光模式** 仍可編輯；此時只有 **其他 Pi 設定** 中的 `toolExposure`
 會被拒絕，因為它由 `tools` 寫入。在 server 的 client 清單中，Pi 的切換開關會以簡短文字顯示曝光模式，例如
