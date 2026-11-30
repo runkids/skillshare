@@ -562,7 +562,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/sync-matrix/preview", s.handleSyncMatrixPreview)
 
 	// Sync
-	s.mux.HandleFunc("POST /api/sync", s.handleSync)
+	s.mux.HandleFunc("POST /api/sync", withLongWriteDeadline(s.handleSync))
 	s.mux.HandleFunc("GET /api/diff/stream", s.handleDiffStream)
 	s.mux.HandleFunc("GET /api/diff", s.handleDiff)
 
