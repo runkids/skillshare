@@ -485,12 +485,37 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
+	return hashSortedChecksumEntries(entries)
+}
+
+func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	h := sha256.New()
+	separator := []byte{0}
+	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
-		h.Write([]byte{0}) // separator
-		h.Write(e.content)
-		h.Write([]byte{0}) // separator
+		h.Write(separator)
+
+		f, err := os.Open(e.path)
+		if err != nil {
+			return "", err
+		}
+		for {
+			n, readErr := f.Read(buf[:])
+			if n > 0 {
+				h.Write(buf[:n])
+			}
+			if readErr == io.EOF {
+				break
+			}
+			if readErr != nil {
+				_ = f.Close()
+				return "", readErr
+			}
+		}
+		_ = f.Close()
+
+		h.Write(separator)
 	}
 
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
@@ -498,18 +523,14 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 
 type checksumEntry struct {
 	relPath string
-	content []byte
+	path    string
 }
 
 // collectChecksumEntries recursively collects file entries for checksumming.
 // Directory symlinks are dereferenced to hash effective copied content.
 func collectChecksumEntries(root, relPrefix string, entries *[]checksumEntry, active map[string]bool, ignore *skillignore.Matcher) error {
 	return walkCopiedFiles(root, relPrefix, active, ignore, func(relPath, path string) error {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		*entries = append(*entries, checksumEntry{relPath: relPath, content: content})
+		*entries = append(*entries, checksumEntry{relPath: relPath, path: path})
 		return nil
 	})
 }
