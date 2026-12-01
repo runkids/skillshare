@@ -176,6 +176,18 @@ AI CLI에 `/skillshare` command를 추가하는 내장 `skillshare` skill입니�
 
 대시보드 등에서 폴더로 옮긴 경우에도 `upgrade --skill`, `status`, `doctor`, 대시보드가 옮긴 위치에서 찾으며, `upgrade --skill`은 그 자리에서 업데이트합니다.
 
+#### 각 머신에 로컬로 두기 {#local-only}
+
+여러 머신이 Git으로 skills 소스를 공유하면, 내장 skill을 업데이트할 때 추적 중인 파일(skill 폴더와 `.metadata.json`의 항목)이 바뀝니다. pull만 하는 머신이나 pull request만 받는 브랜치에서는 로컬 변경 사항이 생깁니다. 대신 각 머신이 자기 사본을 갖게 하려면, 한 머신에서 skill을 저장소에서 한 번만 빼 주세요.
+
+1. skill 폴더를 `.gitignore`에 추가합니다. 저장소가 설정 폴더 전체이면(`git_root: root`) `skills/skillshare/`, skills 폴더이면 `skillshare/`입니다.
+2. 추적을 중단합니다. 예: `git rm -r --cached skills/skillshare`. 파일은 디스크에 그대로 남습니다.
+3. `skillshare upgrade --skill --force`를 실행합니다. 이제 Git이 이 skill을 무시하므로, 이 명령이 `.metadata.json`에서 해당 항목을 삭제합니다.
+
+변경 사항을 커밋하고 공유 브랜치에 반영하세요. 그 변경을 pull한 뒤, 다른 각 머신에서 `skillshare upgrade --skill`을 한 번 실행하고 설치를 확인하세요. 터미널이 없으면 답이 "아니요"가 되므로 스크립트에서는 `--force`가 필요합니다. 이후에는 `skillshare upgrade`와 대시보드 또는 app의 업데이트 버튼이 그 머신에 새 버전을 설치하고 `.metadata.json`은 건드리지 않으므로 체크아웃이 깨끗하게 유지되며, 결과에는 `local to this machine`이라고 표시됩니다. `skillshare update`는 이 skill을 업데이트하지 않고, `skillshare init`은 새 머신에서도 같은 방식으로 설치합니다.
+
+Git이 아직 이 skill을 추적하는 동안에는 이전처럼 업데이트할 때마다 skill과 그 항목이 기록됩니다.
+
 ## 참고
 
 - [update](/docs/reference/commands/update) — 다른 skill과 repo 업데이트

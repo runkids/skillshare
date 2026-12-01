@@ -35,13 +35,13 @@
 - **Fix**: Create files with different names than synced files, or `rm` the symlink first then create the file
 - **Runbooks affected**: extras_commands_runbook.md (step 18 collect), extras_refactor_json_runbook.md
 
-### [critical] Shell variables do NOT persist across code blocks
+### [critical] Steps share one shell: variables, exports and `cd` carry over
 
-- **Context**: symlinked_dir_sync_runbook defined `REAL_SOURCE`, `CLAUDE_TARGET`, `REAL_TARGET` in Step 0 and Step 6 code blocks, then referenced them in Steps 6–19 (14 code blocks total)
-- **Discovery**: mdproof executes each fenced code block as an isolated `bash -c` invocation. Shell variables, `cd` state, and environment variables set in one block are completely gone in the next block — even within the same step (sub-commands). This caused 9/20 step failures where paths like `$REAL_TARGET/alpha/SKILL.md` expanded to `/alpha/SKILL.md`
-- **Fix**: Re-define all needed variables at the top of EVERY code block that uses them. No shortcuts — `export` doesn't help, sourcing a file isn't built-in
-- **Impact**: This is the #1 source of false failures in multi-step runbooks. Steps may also "pass for wrong reasons" (e.g., `test -d ""` → false → prints "REMOVED OK" matching assertion)
-- **Runbooks affected**: symlinked_dir_sync_runbook.md (14 code blocks fixed)
+- **Context**: An earlier note said each code block runs in its own `bash -c`, so runbooks re-defined every variable in every block. builtin_skill_local_only_runbook then failed in ways that only made sense if state leaked: a step that exported `HOME` changed `$HOME` for every later step, so a helper written under the old `$HOME` could no longer be found
+- **Discovery**: mdproof v0.0.9 runs all steps of a runbook, and all code blocks within a step, in one shell session. A probe runbook (2026-12-01) set `PLAIN=one; export EXPORTED=two; cd /usr` in step 1, and step 2 printed `plain=[one] exported=[two] pwd=[/usr]`; a variable set in one block of step 3 was visible in its second block
+- **Fix**: Treat state as carried over, not reset. Keep helpers at a fixed path such as `/tmp/<name>-helper.sh`, not under `$HOME`. Have each step set the variables it relies on (for example by sourcing the helper) instead of trusting leftovers, and never rely on a variable being empty. A step that changes `HOME` or `cd`s changes it for every later step
+- **Impact**: A step can pass only because an earlier step left state behind, and a variable reused inside a loop, such as `L` overwritten by a helper call, carries its new value into the next iteration and step
+- **Runbooks affected**: builtin_skill_local_only_runbook.md (fixed helper path, `L=${L%-b}` after the second-machine `use`)
 
 ### [gotcha] jq: assertions fail when stdout mixes CLI text with JSON
 

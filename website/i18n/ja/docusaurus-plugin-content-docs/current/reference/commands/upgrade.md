@@ -173,6 +173,18 @@ AI CLI に `/skillshare` コマンドを追加する組み込みの `skillshare`
 
 ダッシュボードなどでフォルダに移動した場合も、`upgrade --skill`、`status`、`doctor`、ダッシュボードは移動先で見つけ、`upgrade --skill` はその場で更新します。
 
+#### 各マシンのローカルに置く {#local-only}
+
+複数のマシンで Git 経由の Skills ソースを共有している場合、組み込み Skill を更新すると追跡対象のファイル（Skill フォルダーと `.metadata.json` 内のエントリ）が変わります。pull するだけのマシンや、pull request しか受け付けないブランチでは、ローカルの変更が残ってしまいます。代わりに各マシンが自分のコピーを持つようにするには、いずれか 1 台のマシンで、Skill をリポジトリから一度だけ外します。
+
+1. Skill フォルダーを `.gitignore` に追加します。リポジトリが設定フォルダー全体の場合（`git_root: root`）は `skills/skillshare/`、Skills フォルダーの場合は `skillshare/` です。
+2. 追跡をやめます。例: `git rm -r --cached skills/skillshare`。ファイルはディスク上に残ります。
+3. `skillshare upgrade --skill --force` を実行します。Git がこの Skill を無視するようになったため、これで `.metadata.json` からそのエントリが削除されます。
+
+変更をコミットし、共有ブランチに反映します。それらを pull したら、ほかの各マシンで `skillshare upgrade --skill` を一度実行し、インストールを確認します。ターミナルがないと答えは「いいえ」になるため、スクリプトでは `--force` が必要です。以降は、`skillshare upgrade` とダッシュボードまたは app の更新ボタンが、そのマシン上に新しいバージョンをインストールし、`.metadata.json` には触れないため、チェックアウトは clean のままです。結果には `local to this machine` と表示されます。`skillshare update` はこの Skill を更新せず、`skillshare init` は新しいマシンでも同じ方法でインストールします。
+
+Git がまだこの Skill を追跡している間は、これまでどおり更新のたびに Skill とそのエントリが書き込まれます。
+
 ## 関連項目
 
 - [update](/docs/reference/commands/update) — 他の Skill やリポジトリを更新

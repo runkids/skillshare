@@ -176,6 +176,18 @@ The built-in `skillshare` skill that adds the `/skillshare` command to AI CLIs. 
 
 If you move it into a folder, for example from the dashboard, `upgrade --skill`, `status`, `doctor` and the dashboard find it there, and `upgrade --skill` updates it in place.
 
+#### Keep it local to each machine {#local-only}
+
+When several machines share your skills source through Git, updating the built-in skill changes tracked files: the skill folder and its entry in `.metadata.json`. A machine that only pulls, or a branch that only accepts pull requests, then has local changes to deal with. To give each machine its own copy instead, take the skill out of the repository once, on one machine:
+
+1. Add the skill folder to `.gitignore`: `skills/skillshare/` when the repository is the whole config folder (`git_root: root`), or `skillshare/` when it is the skills folder.
+2. Stop tracking it, for example `git rm -r --cached skills/skillshare`. The files stay on disk.
+3. Run `skillshare upgrade --skill --force`. Because Git now ignores the skill, this removes its entry from `.metadata.json`.
+
+Commit these changes and get them onto the shared branch. After pulling them, run `skillshare upgrade --skill` once on each other machine and confirm the install; a script needs `--force`, because without a terminal the answer is no. From then on, `skillshare upgrade` and the update button in the dashboard or the app install new versions there without touching `.metadata.json`, so the checkout stays clean, and the result says `local to this machine`. `skillshare update` does not update it, and `skillshare init` installs it the same way on a new machine.
+
+While Git still tracks the skill, updates write it and its entry as before.
+
 ## See Also
 
 - [update](/docs/reference/commands/update) — Update other skills and repos
