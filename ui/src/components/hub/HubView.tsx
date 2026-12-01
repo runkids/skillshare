@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, Tag } from 'lucide-react';
@@ -13,6 +13,7 @@ import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { useT } from '../../i18n';
 import { useSkillsQuery } from '../../hooks/useSharedQueries';
 import { invalidate } from '../../lib/queryEvents';
+import { useStuck } from '../../hooks/useStuck';
 
 interface Props {
   title: string;
@@ -33,15 +34,7 @@ export default function HubView({ title, draftId, url, actions }: Props) {
   const [tag, setTag] = useState('');
   const [installing, setInstalling] = useState<string | null>(null);
   // The bar draws its bottom line once it pins to the top.
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const [sentinel, stuck] = useStuck();
 
   const draft = useQuery({
     queryKey: queryKeys.hub.draft(draftId ?? ''),

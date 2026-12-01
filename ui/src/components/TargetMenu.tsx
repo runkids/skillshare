@@ -34,6 +34,8 @@ export interface ContextMenuItem {
   items?: ContextMenuSubItem[];
   /** Destructive action: red text, separated from the items above. */
   danger?: boolean;
+  /** An on/off option: announced as a checkbox in the menu. */
+  checked?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -91,13 +93,33 @@ export function SkillContextMenu({
     });
   }, [open, anchorPoint, align]);
 
-  // Close on Escape (submenu first, then parent)
+  // Keyboard users land on the first item, and focus goes back to the trigger once the menu closes.
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    const node = menuRef.current;
+    node?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
+    return () => {
+      if (!node?.isConnected || node.contains(document.activeElement)) back?.focus();
+    };
+  }, [open]);
+
+  // Close on Escape (submenu first, then parent); arrows move between items
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (expandedKey) setExpandedKey(null);
         else onClose();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const list = [
+          ...(menuRef.current?.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]') ?? []),
+        ];
+        if (list.length === 0) return;
+        e.preventDefault();
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        list[(at + step + list.length) % list.length].focus();
       }
     };
     document.addEventListener('keydown', handler);
@@ -158,9 +180,16 @@ export function SkillContextMenu({
               <button
                 type="button"
                 className={`${item.danger ? 'dng' : ''} ${item.description ? '!h-auto max-w-[340px] py-1.5' : ''}`}
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked}
                 onMouseDown={(e) => {
                   e.preventDefault();
+                  item.onSelect?.();
+                  onClose();
+                }}
+                // Enter or Space on a focused item: a mouse press already acted on mousedown.
+                onClick={(e) => {
+                  if (e.detail !== 0) return;
                   item.onSelect?.();
                   onClose();
                 }}
