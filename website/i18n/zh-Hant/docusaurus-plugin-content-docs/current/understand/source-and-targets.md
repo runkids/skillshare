@@ -239,6 +239,8 @@ skillshare sync
 ~/.claude/skills/my-skill → ~/.config/skillshare/skills/my-skill
 ```
 
+sync 決定哪些 skill 放進哪個資料夾。當工具讀取的兩個資料夾裡有同名 skill 時（例如 `~/.claude/skills` 與專案的 `.claude/skills`），sync 不決定載入哪一份：每個工具有自己的規則。[`skillshare doctor`](../reference/commands/doctor.md#path-overlap) 會回報 skillshare 能看到的情況，包括兩個 targets 寫入同一個資料夾、某個工具讀取另一個 target 的資料夾、同一個資料夾裡兩個 skill 同名，以及專案 skill 與不同的 global skill 同名。
+
 ### Target → Source（`collect`）
 
 ```bash

@@ -145,7 +145,7 @@ Each target shows sub-items for **skills** and **agents** (when agents are confi
 
 ### Path Overlap
 
-Doctor flags two classes of duplicate-skill risk before they reach the runtime picker:
+Doctor flags three classes of duplicate-skill risk before they reach the runtime picker:
 
 **`shared_target_paths`** — fires when two or more enabled targets resolve to the same primary path. Common cause: enabling both `universal` and a tool that writes to `~/.agents/skills` (e.g. `warp`, `witsy`).
 
@@ -193,6 +193,14 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 If OpenCode starts with a different environment, for example from a desktop launcher, set the variable there as well.
 
 `shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` the skills each target receives.
+
+**`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped.
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md), or keep one of them out of that folder with include/exclude filters.
 
 ### Version
 

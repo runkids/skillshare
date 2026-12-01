@@ -145,7 +145,7 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
 
 ### Path Overlap
 
-Doctor는 런타임 피커에 도달하기 전에 두 가지 종류의 중복 skill 위험을 표시합니다:
+Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 skill 위험을 표시합니다:
 
 **`shared_target_paths`** — 두 개 이상의 활성화된 target이 동일한 기본 경로로 귀결될 때 발생합니다. 흔한 원인: `universal`과 `~/.agents/skills`에 쓰는 도구(예: `warp`, `witsy`)를 동시에 활성화한 경우.
 
@@ -193,6 +193,14 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 OpenCode를 다른 환경(예: 데스크톱 런처)에서 실행한다면 그쪽에도 변수를 설정하세요.
 
 `shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`의 경우 각 target이 받는 skill도 확인합니다.
+
+**`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다.
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+해결 방법: 각 쌍 중 하나의 이름(폴더 이름과 SKILL.md의 `name:`)을 바꾸거나, include/exclude 필터로 하나를 해당 폴더에서 제외하세요.
 
 ### Version
 

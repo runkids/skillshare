@@ -145,7 +145,7 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
 
 ### Path Overlap
 
-Doctor 会在两类重复 skill 风险到达运行时选择器之前将其标记出来：
+Doctor 会在三类重复 skill 风险到达运行时选择器之前将其标记出来：
 
 **`shared_target_paths`** —— 当两个或更多已启用的 targets 解析到同一个主路径时触发。常见原因：
 同时启用了 `universal` 和写入 `~/.agents/skills` 的工具（如 `warp`、`witsy`）。
@@ -197,6 +197,14 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 如果 OpenCode 是从其他环境启动（例如桌面快捷方式），那边也要设置这个变量。
 
 `shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode` 还会看每个 target 拿到哪些 skill。
+
+**`cross_scope_skill_names`** —— 当某个项目文件夹为某个工具提供的 skill，与该工具同样会读取的全局文件夹中另一个 skill 同名（文件夹名或 `name:`）时触发，例如 `~/.claude/skills` 与项目的 `.claude/skills`。skillshare 会同时写入两者。工具加载哪一个由工具自己的规则决定，所以编辑其中一份，实际运行的未必是它。在全局模式下，该检查会将[已注册的项目](./project.md)与全局 targets 比较；`doctor -p` 则将项目与全局配置比较，没有全局配置时跳过此检查。同步到两个范围的同一 skill、或内容相同的副本不会被报告。symlink 模式的 targets 会被跳过。
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+解决方法：为每一对中的一个重命名（其文件夹名以及 SKILL.md 中的 `name:`），或用 include/exclude 过滤器让其中一个不进入该文件夹。
 
 ### Version
 

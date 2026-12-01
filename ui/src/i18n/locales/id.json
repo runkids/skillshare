@@ -399,6 +399,7 @@
   "doctor.check.cli_version": "Versi CLI",
   "doctor.check.duplicate_skills": "Skill Duplikat",
   "doctor.check.shared_skill_names": "Nama Skill Bersama",
+  "doctor.check.cross_scope_skill_names": "Nama Skill Lintas Cakupan",
   "doctor.check.extras": "Extras",
   "doctor.check.mcp": "Server MCP",
   "doctor.check.hooks": "Hook",

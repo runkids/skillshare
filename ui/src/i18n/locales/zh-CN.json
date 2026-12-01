@@ -404,6 +404,7 @@
   "doctor.check.cli_version": "CLI 版本",
   "doctor.check.duplicate_skills": "重复 Skill",
   "doctor.check.shared_skill_names": "重名 Skill",
+  "doctor.check.cross_scope_skill_names": "跨范围重名 Skill",
   "doctor.check.extras": "附加设置",
   "doctor.check.mcp": "MCP",
   "doctor.check.hooks": "Hook 配置",
