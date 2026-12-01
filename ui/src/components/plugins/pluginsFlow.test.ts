@@ -429,28 +429,69 @@ describe('plugins flow', () => {
     plan: plan('old', { action: 'update-available', binding: { id: 'demo', version: '2' } }),
   };
 
-  it.each([0, 120000])('reuses completed checks until stale (freshness %i)', async (staleTime) => {
-    const client = new QueryClient({ defaultOptions: { queries: { staleTime } } });
-    checks(available);
-    const first = mountChecks(client);
-    await waitFor(() => expect(first.result.current.updates.demo.codex.version).toBe('2'));
-    first.unmount();
-    let finish!: () => void;
-    vi.mocked(pluginsApi.check).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const revisit = mountChecks(client);
-    expect(revisit.result.current.updates.demo.codex.version).toBe('2');
-    expect(pluginsApi.check).toHaveBeenCalledTimes(staleTime ? 1 : 2);
-    if (staleTime)
-      act(() => {
-        void invalidate(client, 'pluginsChanged');
-      });
-    await act(async () => finish());
-    await waitFor(() => expect(revisit.result.current.updates).toEqual({}));
+  // A tick after unmount lets a short cache lifetime drop the check before the next visit.
+  const leave = async (view: { unmount: () => void }) => {
+    view.unmount();
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+
+  it('reuses a completed check for a day, past the default cache lifetime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 0, gcTime: 0 } } });
+      checks(available);
+      const first = mountChecks(client);
+      await waitFor(() => expect(first.result.current.updates.demo.codex.version).toBe('2'));
+      await leave(first);
+      vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
+      const revisit = mountChecks(client);
+      expect(revisit.result.current.updates.demo.codex.version).toBe('2');
+      expect(pluginsApi.check).toHaveBeenCalledTimes(1);
+      await leave(revisit);
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      vi.mocked(pluginsApi.check).mockImplementationOnce(() => new Promise(() => {}));
+      const nextDay = mountChecks(client);
+      expect(pluginsApi.check).toHaveBeenCalledTimes(2);
+      expect(nextDay.result.current.updates.demo.codex.version).toBe('2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['an error', { name: 'demo', plan: null, error: 'offline' }],
+    [
+      'an Agent that timed out',
+      {
+        name: 'demo',
+        plan: {
+          ...plan('old', { action: 'blocked', messageKey: 'plugins.error.timeout' }),
+          blocked: true,
+        },
+      },
+    ],
+    [
+      'an Agent it could not read',
+      { name: 'demo', plan: plan('old', { action: 'skip', failed: true }) },
+    ],
+  ])('keeps a check with %s only as long as other data', async (_, answer) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+      checks(answer);
+      const first = mountChecks(client);
+      await waitFor(() => expect(first.result.current.checking).toBe(false));
+      await leave(first);
+      const soon = mountChecks(client);
+      expect(pluginsApi.check).toHaveBeenCalledTimes(1);
+      await leave(soon);
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      checks(available);
+      mountChecks(client);
+      await waitFor(() => expect(pluginsApi.check).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('replaces a cold check invalidated before its first answer', async () => {
