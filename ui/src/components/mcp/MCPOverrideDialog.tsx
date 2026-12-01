@@ -9,6 +9,7 @@ import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import { useToast } from '../Toast';
+import { InfoTip } from './PiSettingsFields';
 import { TargetToggles } from './TargetPicker';
 import ToolPolicyFields from './ToolPolicyFields';
 import {
@@ -179,7 +180,8 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
           </Field>
           {(loaded.includes('pi') || exposure) && (
             <Field
-              label={t('mcp.piExposure')}
+              label={t('mcp.override.piExposure')}
+              tip={{ label: t('mcp.piExposureInfo'), content: t('mcp.override.piExposureTip') }}
               set={Boolean(exposure)}
               onReset={() => setExposure('')}
               disabled={busy}
@@ -188,7 +190,7 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
               }
             >
               <Select
-                ariaLabel={t('mcp.piExposure')}
+                ariaLabel={t('mcp.override.piExposure')}
                 value={exposure}
                 disabled={busy}
                 onChange={setExposure}
@@ -258,6 +260,7 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
 /** One setting the project can override: its label, a mark and a reset while it is set. */
 function Field({
   label,
+  tip,
   set,
   onReset,
   disabled,
@@ -265,6 +268,7 @@ function Field({
   children,
 }: {
   label: string;
+  tip?: { label: string; content: string };
   set: boolean;
   onReset: () => void;
   disabled: boolean;
@@ -275,7 +279,10 @@ function Field({
   return (
     <div className="ss-fld">
       <span className="flex items-center gap-2">
-        <span className="text-[13px] font-semibold">{label}</span>
+        <span className="flex items-center gap-1">
+          <span className="text-[13px] font-semibold">{label}</span>
+          {tip && <InfoTip {...tip} />}
+        </span>
         {set && <span className="ss-tag inf">{t('mcp.override.tag')}</span>}
         {set && (
           <Button variant="link" className="ml-auto min-h-6" onClick={onReset} disabled={disabled}>

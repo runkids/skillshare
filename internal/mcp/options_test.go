@@ -28,9 +28,9 @@ func TestOptionsSyncFollowsSource(t *testing.T) {
 		b, _ := os.ReadFile(filepath.Join(s.Home, ".claude.json"))
 		return string(a), string(b)
 	}
-	options := "      options:\n        codex:\n          default_tools_approval_mode: approve\n        claude:\n          timeout: 600000\n"
+	options := "      options:\n        codex:\n          default_tools_approval_mode: prompt\n        claude:\n          timeout: 600000\n"
 	codex, claude := sync("    docs:\n      url: https://example.com/mcp\n" + options)
-	if !strings.Contains(codex, "default_tools_approval_mode = 'approve'") || strings.Contains(codex, "timeout") {
+	if !strings.Contains(codex, "default_tools_approval_mode = 'prompt'") || strings.Contains(codex, "timeout") {
 		t.Fatalf("codex: %s", codex)
 	}
 	if !strings.Contains(claude, `"timeout": 600000`) || strings.Contains(claude, "approval") {
@@ -38,7 +38,7 @@ func TestOptionsSyncFollowsSource(t *testing.T) {
 	}
 	// A recreated entry gets the fields too, which hand-added ones did not.
 	codex, claude = sync("    renamed:\n      url: https://example.com/mcp\n" + options)
-	if !strings.Contains(codex, "[mcp_servers.renamed]") || !strings.Contains(codex, "default_tools_approval_mode = 'approve'") || strings.Contains(codex, "[mcp_servers.docs]") {
+	if !strings.Contains(codex, "[mcp_servers.renamed]") || !strings.Contains(codex, "default_tools_approval_mode = 'prompt'") || strings.Contains(codex, "[mcp_servers.docs]") {
 		t.Fatalf("codex after rename: %s", codex)
 	}
 	if !strings.Contains(claude, `"timeout": 600000`) || strings.Contains(claude, `"docs"`) {

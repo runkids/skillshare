@@ -3,7 +3,7 @@ import AgentIcon from '../AgentIcon';
 import CodeEditor from '../CodeEditor';
 import { Select } from '../Input';
 import { useT } from '../../i18n';
-import { InfoTip } from './PiSettingsFields';
+import { ExampleLabel, InfoTip } from './PiSettingsFields';
 import { targetLabel } from './mcpView';
 
 interface Props {
@@ -15,8 +15,9 @@ interface Props {
   disabled: boolean;
 }
 
+// Saved unedited, an example must not loosen the Agent: Codex "approve" would run every tool without asking.
 const examples: Record<string, string> = {
-  codex: '{\n  "default_tools_approval_mode": "approve"\n}',
+  codex: '{\n  "default_tools_approval_mode": "prompt"\n}',
   claude: '{\n  "timeout": 600000\n}',
 };
 
@@ -48,7 +49,16 @@ export default function AgentOptionsFields({ agents, texts, error, onChange, dis
         />
       </div>
       <div className="ss-fld">
-        <label>{label}</label>
+        {/* Only a real example: a made-up field would be written into the Agent's config. */}
+        <ExampleLabel
+          label={label}
+          disabled={disabled}
+          onInsert={
+            examples[agent] && !texts[agent]?.trim()
+              ? () => onChange(agent, examples[agent])
+              : undefined
+          }
+        />
         <CodeEditor
           key={agent}
           value={texts[agent] ?? ''}

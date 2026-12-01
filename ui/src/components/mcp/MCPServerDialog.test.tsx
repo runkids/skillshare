@@ -419,7 +419,7 @@ describe('MCP server dialog', () => {
     const server = {
       url: 'https://docs.example/mcp',
       targets: ['codex'],
-      options: { codex: { default_tools_approval_mode: 'approve' } },
+      options: { codex: { default_tools_approval_mode: 'prompt' } },
     };
     renderDialog({ initial: { name: 'docs', server } });
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -443,14 +443,14 @@ describe('MCP server dialog', () => {
     const box = screen.getByLabelText('Codex: other settings');
     await user.clear(box);
     await user.click(box);
-    await user.paste('{"default_tools_approval_mode": "approve"}');
+    await user.paste('{"default_tools_approval_mode": "prompt"}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: expect.objectContaining({
             options: {
-              codex: { default_tools_approval_mode: 'approve' },
+              codex: { default_tools_approval_mode: 'prompt' },
               claude: { timeout: 600000 },
             },
           }),
@@ -513,13 +513,13 @@ describe('MCP server dialog', () => {
       </QueryClientProvider>,
     );
     await user.click(screen.getByLabelText('Codex: other settings'));
-    await user.paste('{"default_tools_approval_mode": "approve"}');
+    await user.paste('{"default_tools_approval_mode": "prompt"}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: expect.objectContaining({
-            options: { codex: { default_tools_approval_mode: 'approve' } },
+            options: { codex: { default_tools_approval_mode: 'prompt' } },
           }),
         }),
       ),
@@ -571,6 +571,78 @@ describe('MCP server dialog', () => {
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: { command: 'docs', targets: ['pi'], piOptions: { cwd: '/work' } },
+        }),
+      ),
+    );
+  });
+
+  it('saves the Pi description into piOptions', async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['pi'] } } });
+    await user.type(screen.getByLabelText('Description'), 'Search the docs');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({ piOptions: { description: 'Search the docs' } }),
+        }),
+      ),
+    );
+  });
+
+  it('saves the inserted Pi example and keeps the description', async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['pi'] } } });
+    await user.type(screen.getByLabelText('Description'), 'Docs');
+    await user.click(screen.getByRole('button', { name: 'Insert example into Other Pi settings' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({
+            piOptions: {
+              description: 'Docs',
+              timeout: 120,
+              toolExposure: { 'delete_*': 'hidden' },
+            },
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('inserts a Pi example a server with Tools can save', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      initial: {
+        name: 'docs',
+        server: { command: 'docs', targets: ['pi'], tools: { deny: ['delete_*'] } },
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Insert example into Other Pi settings' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({ piOptions: { timeout: 120 } }),
+        }),
+      ),
+    );
+  });
+
+  it("saves the example inserted into an Agent's settings", async () => {
+    const user = userEvent.setup();
+    renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['codex'] } } });
+    await user.click(
+      screen.getByRole('button', { name: 'Insert example into Codex: other settings' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({
+            options: { codex: { default_tools_approval_mode: 'prompt' } },
+          }),
         }),
       ),
     );

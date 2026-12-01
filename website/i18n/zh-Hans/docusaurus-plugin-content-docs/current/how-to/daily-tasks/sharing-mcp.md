@@ -56,7 +56,7 @@ Agent，并检查变更内容。**Save and sync** 会立即应用设置；
 `mcp import --file`。粘贴的 JSON 会被自动识别；若要保留只有该 Agent 读取的字段，例如 Claude Code 的 `alwaysLoad`，
 请在 **From** 中选择该 Agent。对于
 TOML，则需要选择它来自 Codex 还是 Grok。如果粘贴的内容只有一个服务器且勾选了 Pi，
-对话框还会显示表单中的 Pi 设置：工具暴露方式和其他 Pi 设置。表单的 **其他 Agent 设置** 以 JSON 输入其他 Agent 的原生字段，例如 Codex 的审批模式，详见 [`options`](../../reference/commands/mcp.md#agent-options)。**Skillshare** 标签页会添加 `skillshare mcp serve`，
+对话框还会显示表单中的 Pi 设置：描述、工具暴露方式和其他 Pi 设置。表单的 **其他 Agent 设置** 以 JSON 输入其他 Agent 的原生字段，例如 Codex 的审批模式，详见 [`options`](../../reference/commands/mcp.md#agent-options)。**Skillshare** 标签页会添加 `skillshare mcp serve`，
 它会[通过 MCP 提供你的 skill](/docs/reference/commands/mcp#serve-skills-over-mcp)，给无法通过 sync
 获得这些 skill 的 Agent：选择要提供哪些 skill、勾选 Agent，它还会标出那些已经同步 skill、
 因而会看到两份的 Agent。在项目的 **MCP** 标签页中，**From another project** 会用其他项目已有的服务器填好表单；复制出来的服务器使用这个项目的 Agent，而不是原项目的。列表可按服务器名称或项目文件夹搜索；多个项目以相同名称、相同设置拥有的服务器只列出一次，并附上拥有它的文件夹。**Import from a target** 是

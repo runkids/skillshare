@@ -137,7 +137,7 @@ mcp:
 | `transport` | Optional `stdio` or `streamable-http`; inferred when omitted. Legacy SSE is not supported |
 | `targets` | Receiving clients for this server. `[]` keeps it in Skillshare only |
 | `tools` | `{allow, deny}`: which tools reach the model, translated per Agent. See [Tool policy](#tool-policy) |
-| `options` | `{<client>: {field: value}}`: other Agents' native per-server fields written as given, e.g. `codex: {default_tools_approval_mode: approve}`, `claude: {timeout: 600000}`. Values: scalars, lists of scalars, or mappings; no `null`. Managed fields (`url`, `command`, `env`, `headers`, `type`, `enabled`, Codex `enabled_tools`…) and `options.pi` (use `piOptions`) are refused; credentials (by field name or a URL password) must be a whole-value environment reference in the Agent's own syntax (`${VAR}`, `{env:VAR}`), never plain text, and options of an Agent that reads no references there (Codex, Antigravity, Claude Desktop, Goose, Junie, LM Studio, Warp) cannot hold one; not allowed with `disabled`. Sync removes an option it wrote once the source drops it. Import puts an Agent's other native fields (e.g. Claude Code `alwaysLoad`) here; a field these rules refuse, one whose name or nested name suggests a credential (`auth`, `key`, `token`, `bearer`, `cookie`…), or any field of a file imported without `--from` or of JSON pasted in the dashboard with **From** at Any Agent (guessed format), is left out with a warning |
+| `options` | `{<client>: {field: value}}`: other Agents' native per-server fields written as given, e.g. `codex: {default_tools_approval_mode: prompt}`, `claude: {timeout: 600000}`. Values: scalars, lists of scalars, or mappings; no `null`. Managed fields (`url`, `command`, `env`, `headers`, `type`, `enabled`, Codex `enabled_tools`…) and `options.pi` (use `piOptions`) are refused; credentials (by field name or a URL password) must be a whole-value environment reference in the Agent's own syntax (`${VAR}`, `{env:VAR}`), never plain text, and options of an Agent that reads no references there (Codex, Antigravity, Claude Desktop, Goose, Junie, LM Studio, Warp) cannot hold one; not allowed with `disabled`. Sync removes an option it wrote once the source drops it. Import puts an Agent's other native fields (e.g. Claude Code `alwaysLoad`) here; a field these rules refuse, one whose name or nested name suggests a credential (`auth`, `key`, `token`, `bearer`, `cookie`…), or any field of a file imported without `--from` or of JSON pasted in the dashboard with **From** at Any Agent (guessed format), is left out with a warning |
 | `piOptions` | Other Pi built-in per-server fields. See [Pi](#pi) |
 | `disabled` | `true` only, no connection fields, and a project must be in scope: project mode, or a root under `mcp.projects`. See [Turn off a global server in one project](#turn-off-a-global-server-in-one-project) |
 | `global` | Global config `mcp.servers` only. `false` loads the server only in roots that list it under `use`. Default `true`. See [Several projects from the global config](#several-projects-from-the-global-config) |
@@ -324,9 +324,10 @@ enabled server to check connections. `pi mcp login NAME` needs user approval.
 `piOptions` holds the other per-server fields of Pi's built-in MCP: `exposure`
 (`codemode`, `codemode-deferred` as its older name, `deferred`, `direct`, `hidden`), `toolExposure`
 (tool names or wildcards; an exact name wins, then the first matching pattern, and
-order is preserved), positive seconds `timeout`, `cwd`, `enabled`, `oauth` and `auth` (`{provider: NAME}`,
-https or localhost url, global mode only). Known values are checked; unknown fields such
-as `description` pass through. Pi reads names that differ only in `-` and `_` as one
+order is preserved), positive seconds `timeout`, `cwd`, `description` (Pi 0.99.2+, one
+sentence Pi shows with the server and ranks its tools by), `enabled`, `oauth` and `auth`
+(`{provider: NAME}`, https or localhost url, global mode only). Known values are checked;
+unknown fields pass through. Pi reads names that differ only in `-` and `_` as one
 server, so sync refuses the second.
 
 ```bash
@@ -346,7 +347,8 @@ skillshare mcp edit docs --pi-options '{}' --no-tui
   `bearerTokenEnv` and so on), which built-in MCP does not read.
 - Keep credentials in environment references. Portable literal `!command` env/header
   values are refused; command values in `piOptions` are rejected even under
-  non-secret keys such as `oauth.clientId`.
+  non-secret keys such as `oauth.clientId`, except `description`, which Pi reads as
+  plain text.
 - Pi server names allow only letters, digits, `_` and `-`.
 - A `.pi/mcp.json` entry with only `enabled`/`exposure`/`toolExposure` is Pi's project
   override (Pi 1.0.1+ `/mcp`), not a server: import skips it, and a same-name project
