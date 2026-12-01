@@ -468,7 +468,7 @@ func TestCheckSharedSkillNames_PassesWithoutSharedNames(t *testing.T) {
 // Global mode without registered projects has nothing to compare.
 func TestCheckCrossScopeSkillNames_PassesWithoutProjects(t *testing.T) {
 	r := &doctorResult{}
-	checkCrossScopeSkillNames(&config.Config{}, r, false, nil, true)
+	checkCrossScopeSkillNames(&config.Config{}, r, false, "", nil, true)
 	if len(r.checks) != 1 || r.checks[0].Status != checkPass {
 		t.Fatalf("checks = %+v; want one pass", r.checks)
 	}
@@ -478,7 +478,7 @@ func TestCheckCrossScopeSkillNames_PassesWithoutProjects(t *testing.T) {
 func TestCheckCrossScopeSkillNames_ProjectModeSkipsWithoutGlobalConfig(t *testing.T) {
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(t.TempDir(), "missing.yaml"))
 	r := &doctorResult{}
-	checkCrossScopeSkillNames(&config.Config{}, r, true, nil, true)
+	checkCrossScopeSkillNames(&config.Config{}, r, true, t.TempDir(), nil, true)
 	if len(r.checks) != 1 || r.checks[0].Status != checkInfo || !strings.Contains(r.checks[0].Message, "no global config") {
 		t.Fatalf("checks = %+v; want one info skip", r.checks)
 	}

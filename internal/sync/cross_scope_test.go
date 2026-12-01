@@ -21,7 +21,7 @@ func crossScopeFixture(t *testing.T) (home string, global, project func(skills .
 		return ScopedTargets{Skills: skills, Targets: target(filepath.Join(home, ".claude", "skills"))}
 	}
 	project = func(skills ...DiscoveredSkill) ScopedTargets {
-		return ScopedTargets{Skills: skills, Targets: target(filepath.Join(home, "app", ".claude", "skills"))}
+		return ScopedTargets{Skills: skills, Targets: target(filepath.Join(home, "app", ".claude", "skills")), Root: filepath.Join(home, "app")}
 	}
 	return home, global, project
 }
@@ -70,12 +70,12 @@ func TestCrossScopeNames_GlobalFolderTheToolDoesNotRead(t *testing.T) {
 	home, _, project := crossScopeFixture(t)
 	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
 	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
-	cursor := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
-		"cursor": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, ".cursor", "skills"), Mode: "merge", TargetNaming: "standard"}},
+	custom := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"notes": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, "notes", "skills"), Mode: "merge", TargetNaming: "standard"}},
 	}}
 
-	if got := CrossScopeNames(cursor, project(p)); len(got) != 0 {
-		t.Fatalf("got %+v, want none: claude does not read cursor's folder", got)
+	if got := CrossScopeNames(custom, project(p)); len(got) != 0 {
+		t.Fatalf("got %+v, want none: no tool reads the custom global folder", got)
 	}
 }
 
@@ -144,5 +144,26 @@ func TestCrossScopeNames_IdenticalToOneOfSeveral(t *testing.T) {
 
 	if len(got) != 1 || got[0].GlobalSkill != "review" {
 		t.Fatalf("got %+v, want a clash with the personal review", got)
+	}
+}
+
+// OpenCode also reads a project's .claude/skills, so a project skill written
+// for Claude clashes with a different skill in OpenCode's global folder.
+func TestCrossScopeNames_ToolReadsAnotherTargetsProjectFolder(t *testing.T) {
+	home, _, project := crossScopeFixture(t)
+	for _, v := range []string{"OPENCODE_DISABLE_CLAUDE_CODE_SKILLS", "OPENCODE_DISABLE_CLAUDE_CODE", "OPENCODE_DISABLE_EXTERNAL_SKILLS"} {
+		t.Setenv(v, "")
+	}
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	opencode := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"opencode": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, ".config", "opencode", "skills"), Mode: "merge", TargetNaming: "standard"}},
+	}}
+
+	got := CrossScopeNames(opencode, project(p))
+
+	want := CrossScopeName{Tool: "opencode", Name: "review", ProjectTarget: "claude", ProjectSkill: "review", GlobalTarget: "opencode", GlobalSkill: "review"}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want [%+v]", got, want)
 	}
 }

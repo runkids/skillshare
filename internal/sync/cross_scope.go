@@ -11,11 +11,13 @@ import (
 	"skillshare/internal/utils"
 )
 
-// ScopedTargets is one scope's skills and the targets that sync them.
+// ScopedTargets is one scope's skills and the targets that sync them. Root is
+// the project folder, which a tool's project scan paths are relative to.
 type ScopedTargets struct {
 	Skills      []DiscoveredSkill
 	Targets     map[string]config.TargetConfig
 	DefaultMode string
+	Root        string
 }
 
 // CrossScopeName is a project skill that a tool sees under the same name as a
@@ -41,20 +43,15 @@ type scopedSkill struct {
 }
 
 // CrossScopeNames returns the project skills that share a name with a
-// different global skill in a global folder the same tool reads. A skill
-// synced to both scopes, or an identical copy, is not reported. Symlink-mode
-// targets are skipped, as in SharedNames.
+// different global skill, where one tool reads both: a project folder among
+// its project scan paths and a global folder among its global ones. Only the
+// tools a target in either scope is for are checked. A skill synced to both scopes, or an
+// identical copy, is not reported. Symlink-mode targets are skipped, as in
+// SharedNames.
 func CrossScopeNames(global, project ScopedTargets) []CrossScopeName {
-	globalByPath := map[string][]scopedSkill{}
-	globalTargets := PerSkillTargets(global.Targets, global.DefaultMode)
-	for _, name := range slices.Sorted(maps.Keys(globalTargets)) {
-		t := globalTargets[name]
-		for _, s := range resolvedSkills(name, t, global.Skills) {
-			path := filepath.Clean(config.ExpandPath(t.SkillsConfig().Path))
-			globalByPath[path] = append(globalByPath[path], s)
-		}
-	}
-	if len(globalByPath) == 0 {
+	globalByPath, globalTools := skillsByPath(global, "")
+	projectByPath, projectTools := skillsByPath(project, project.Root)
+	if len(globalByPath) == 0 || len(projectByPath) == 0 {
 		return nil
 	}
 
@@ -87,41 +84,34 @@ func CrossScopeNames(global, project ScopedTargets) []CrossScopeName {
 
 	seen := map[CrossScopeName]bool{}
 	var out []CrossScopeName
-	for name, t := range PerSkillTargets(project.Targets, project.DefaultMode) {
-		projectSkills := resolvedSkills(name, t, project.Skills)
-		if len(projectSkills) == 0 {
-			continue
-		}
-		for _, tool := range targetTools(name, t) {
-			byKey := map[string][]scopedSkill{}
-			visible := map[string]bool{} // SourcePath of every global skill the tool sees
-			for _, p := range config.RuntimeScanPaths(tool, false) {
-				for _, g := range globalByPath[filepath.Clean(config.ExpandPath(p))] {
-					visible[g.skill.Skill.SourcePath] = true
-					for _, k := range keys(g.skill) {
-						byKey[k] = append(byKey[k], g)
-					}
-				}
+	maps.Copy(globalTools, projectTools)
+	for _, tool := range slices.Sorted(maps.Keys(globalTools)) {
+		byKey := map[string][]scopedSkill{}
+		visible := map[string]bool{} // SourcePath of every global skill the tool sees
+		for _, g := range scanned(globalByPath, tool, false, "") {
+			visible[g.skill.Skill.SourcePath] = true
+			for _, k := range keys(g.skill) {
+				byKey[k] = append(byKey[k], g)
 			}
-			for _, p := range projectSkills {
-				// The same skill in both scopes: any name it shares with another
-				// global skill is a clash within the global folder already.
-				if visible[p.skill.Skill.SourcePath] {
-					continue
-				}
-			match:
-				for _, k := range keys(p.skill) {
-					for _, g := range byKey[k] {
-						if same(g.skill.Skill.SourcePath, p.skill.Skill.SourcePath) {
-							continue
-						}
-						c := CrossScopeName{Tool: tool, Name: k, ProjectTarget: name, ProjectSkill: p.skill.Skill.RelPath, GlobalTarget: g.target, GlobalSkill: g.skill.Skill.RelPath}
-						if !seen[c] {
-							seen[c] = true
-							out = append(out, c)
-						}
-						break match
+		}
+		for _, p := range scanned(projectByPath, tool, true, project.Root) {
+			// The same skill in both scopes: any name it shares with another
+			// global skill is a clash within the global folder already.
+			if visible[p.skill.Skill.SourcePath] {
+				continue
+			}
+		match:
+			for _, k := range keys(p.skill) {
+				for _, g := range byKey[k] {
+					if same(g.skill.Skill.SourcePath, p.skill.Skill.SourcePath) {
+						continue
 					}
+					c := CrossScopeName{Tool: tool, Name: k, ProjectTarget: p.target, ProjectSkill: p.skill.Skill.RelPath, GlobalTarget: g.target, GlobalSkill: g.skill.Skill.RelPath}
+					if !seen[c] {
+						seen[c] = true
+						out = append(out, c)
+					}
+					break match
 				}
 			}
 		}
@@ -150,21 +140,44 @@ func resolvedSkills(name string, t config.TargetConfig, skills []DiscoveredSkill
 	return out
 }
 
-// targetTools returns the known tools that read a target's folder: each tool
-// of a project folder several tools share, else the target's own.
-func targetTools(name string, t config.TargetConfig) []string {
-	ids := []string{name}
-	if shared := t.SkillsConfig().SharedTargets; len(shared) > 0 {
-		ids = ids[:0]
-		for _, s := range shared {
-			ids = append(ids, s.Name)
+// skillsByPath resolves each per-skill target's skills by the absolute folder
+// it writes, relative paths against root, and returns the tools the targets
+// are for: each target's agent, or every tool sharing a project folder.
+func skillsByPath(scope ScopedTargets, root string) (map[string][]scopedSkill, map[string]bool) {
+	byPath := map[string][]scopedSkill{}
+	tools := map[string]bool{}
+	targets := PerSkillTargets(scope.Targets, scope.DefaultMode)
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		t := targets[name]
+		sc := t.SkillsConfig()
+		ids := []string{cmp.Or(sc.Agent, name)}
+		for _, shared := range sc.SharedTargets {
+			ids = append(ids, shared.Name)
 		}
-	}
-	var tools []string
-	for _, id := range ids {
-		if tool := config.CanonicalTargetName(id); tool != "" && !slices.Contains(tools, tool) {
-			tools = append(tools, tool)
+		for _, id := range ids {
+			if tool := config.CanonicalTargetName(id); tool != "" {
+				tools[tool] = true
+			}
 		}
+		path := absPath(sc.Path, root)
+		byPath[path] = append(byPath[path], resolvedSkills(name, t, scope.Skills)...)
 	}
-	return tools
+	return byPath, tools
+}
+
+// scanned returns the skills in the folders a tool reads in one scope.
+func scanned(byPath map[string][]scopedSkill, tool string, isProject bool, root string) []scopedSkill {
+	var out []scopedSkill
+	for _, p := range config.RuntimeScanPaths(tool, isProject) {
+		out = append(out, byPath[absPath(p, root)]...)
+	}
+	return out
+}
+
+func absPath(path, root string) string {
+	path = config.ExpandPath(path)
+	if root != "" && !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+	return filepath.Clean(path)
 }

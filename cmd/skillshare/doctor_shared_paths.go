@@ -303,13 +303,13 @@ func checkSharedSkillNames(cfg *config.Config, result *doctorResult, discovered 
 // also reads. The tool then has two skills by one name and may load either.
 // Global mode compares registered projects; project mode loads the global
 // config and skips the check when there is none.
-func checkCrossScopeSkillNames(cfg *config.Config, result *doctorResult, isProject bool, discovered []sync.DiscoveredSkill, discoveryOK bool) {
+func checkCrossScopeSkillNames(cfg *config.Config, result *doctorResult, isProject bool, projectRoot string, discovered []sync.DiscoveredSkill, discoveryOK bool) {
 	const name = "cross_scope_skill_names"
 	if !discoveryOK {
 		result.addCheck(name, checkInfo, "Cross-scope skill name check skipped (source discovery unavailable)", nil)
 		return
 	}
-	var global, project sync.ScopedTargets
+	var shared []sync.CrossScopeName
 	if isProject {
 		gcfg, skip := loadGlobalForCrossScope()
 		if skip != "" {
@@ -321,20 +321,25 @@ func checkCrossScopeSkillNames(cfg *config.Config, result *doctorResult, isProje
 			result.addCheck(name, checkInfo, "Cross-scope skill name check skipped (global source discovery unavailable)", nil)
 			return
 		}
-		global = sync.ScopedTargets{Skills: gskills, Targets: gcfg.OwnTargets(), DefaultMode: gcfg.Mode}
-		project = sync.ScopedTargets{Skills: discovered, Targets: cfg.Targets, DefaultMode: cfg.Mode}
+		global := sync.ScopedTargets{Skills: gskills, Targets: gcfg.OwnTargets(), DefaultMode: gcfg.Mode}
+		shared = sync.CrossScopeNames(global, sync.ScopedTargets{Skills: discovered, Targets: cfg.Targets, DefaultMode: cfg.Mode, Root: projectRoot})
 	} else {
-		projectTargets := map[string]config.TargetConfig{}
+		// Each registered project is a folder of its own.
+		byRoot := map[string]map[string]config.TargetConfig{}
 		for n, t := range cfg.Targets {
-			if t.ProjectRoot() != "" {
-				projectTargets[n] = t
+			if root := t.ProjectRoot(); root != "" {
+				if byRoot[root] == nil {
+					byRoot[root] = map[string]config.TargetConfig{}
+				}
+				byRoot[root][n] = t
 			}
 		}
-		global = sync.ScopedTargets{Skills: discovered, Targets: cfg.OwnTargets(), DefaultMode: cfg.Mode}
-		project = sync.ScopedTargets{Skills: discovered, Targets: projectTargets, DefaultMode: cfg.Mode}
+		global := sync.ScopedTargets{Skills: discovered, Targets: cfg.OwnTargets(), DefaultMode: cfg.Mode}
+		for _, root := range slices.Sorted(maps.Keys(byRoot)) {
+			shared = append(shared, sync.CrossScopeNames(global, sync.ScopedTargets{Skills: discovered, Targets: byRoot[root], DefaultMode: cfg.Mode, Root: root})...)
+		}
 	}
 
-	shared := sync.CrossScopeNames(global, project)
 	if len(shared) == 0 {
 		result.addCheck(name, checkPass, "No skill names shared between global and project folders", nil)
 		return
