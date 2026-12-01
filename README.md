@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.35.0 — The dashboard's Sync page now has a section for each part, and a pending change opens a diff of what sync will write for skills, agents, extras, MCP servers and hooks, with secrets hidden. A Herdr mod's panel goes into the layout you use instead of a copy, and `skillshare plugin add` places it without a flag. MCP servers that follow the default targets now say so and can go back to them, Context cost tables sort by usage or tokens, and a long dashboard sync no longer loses its reply after 30 seconds. [Herdr guide →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.36.1 — OpenClaw is now an MCP target for sync and import, `skillshare doctor` reports a project skill that shares a name with a different global skill, and `skillshare upgrade` keeps the built-in skill local to each machine once Git ignores it. In the dashboard, the MCP server and hook dialogs are split into sections, the install, Hub and link fields suggest the sources you already use, and the Plugins page shows which Agents an update check is asking. [MCP guide →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-mcp) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -436,6 +436,9 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/SaladDay"><img src="https://github.com/SaladDay.png" width="50" style="border-radius:50%" alt="SaladDay"></a>
 <a href="https://github.com/cratexnet"><img src="https://github.com/cratexnet.png" width="50" style="border-radius:50%" alt="cratexnet"></a>
 <a href="https://github.com/GratefulDave"><img src="https://github.com/GratefulDave.png" width="50" style="border-radius:50%" alt="GratefulDave"></a>
+<a href="https://github.com/robinmanuelthiel"><img src="https://github.com/robinmanuelthiel.png" width="50" style="border-radius:50%" alt="robinmanuelthiel"></a>
+<a href="https://github.com/evgeniyprosvirynGit"><img src="https://github.com/evgeniyprosvirynGit.png" width="50" style="border-radius:50%" alt="evgeniyprosvirynGit"></a>
+<a href="https://github.com/php-prosvirin-dev"><img src="https://github.com/php-prosvirin-dev.png" width="50" style="border-radius:50%" alt="php-prosvirin-dev"></a>
 
 ---
 

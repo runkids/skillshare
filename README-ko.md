@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.35.0 — dashboard의 Sync 페이지가 종류별 섹션으로 나뉘었고, 대기 중인 변경을 열면 skills, agents, extras, MCP 서버, hooks에 sync가 쓸 내용의 diff를 비밀 정보를 가린 채 볼 수 있습니다. Herdr mod의 패널은 복사본이 아니라 지금 쓰는 레이아웃에 놓이고, `skillshare plugin add`는 플래그 없이도 패널을 배치합니다. 기본 타깃을 따르는 MCP 서버는 이를 표시하고 다시 기본값으로 돌아갈 수 있으며, Context 비용 표는 사용 횟수나 토큰 수로 정렬되고, 오래 걸리는 dashboard sync가 30초 뒤에 응답을 잃는 일도 없어졌습니다. [Herdr 가이드 →](https://skillshare.runkids.cc/ko/docs/learn/with-herdr) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.36.1 — OpenClaw가 MCP sync와 import 대상이 되었고, `skillshare doctor`는 다른 전역 skill과 이름이 같은 프로젝트 skill을 알려 주며, `skillshare upgrade`는 Git이 무시하는 내장 skill을 각 컴퓨터에 로컬로 유지합니다. dashboard에서는 MCP 서버와 hooks 대화상자가 섹션으로 나뉘었고, 설치·Hub·링크 입력란이 이미 쓰는 소스를 제안하며, Plugins 페이지는 업데이트 확인이 어떤 Agent에 묻고 있는지 보여 줍니다. [MCP 가이드 →](https://skillshare.runkids.cc/ko/docs/how-to/daily-tasks/sharing-mcp) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.35.0 — Kontrol panelinin Sync sayfası artık her tür için ayrı bir bölüm içeriyor; bekleyen bir değişikliği açtığınızda sync'in skill, agent, extra, MCP sunucusu ve hook'lara yazacağı içeriğin diff'i, gizli bilgiler saklanarak gösterilir. Bir Herdr modunun paneli bir kopyaya değil, kullandığınız düzene yerleşir ve `skillshare plugin add` paneli bayrak olmadan yerleştirir. Varsayılan hedefleri izleyen MCP sunucuları artık bunu gösterir ve varsayılanlara geri dönebilir, Context maliyet tabloları kullanıma veya token sayısına göre sıralanır ve uzun süren bir kontrol paneli sync'i 30 saniye sonra yanıtını kaybetmez. [Herdr kılavuzu →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.36.1 — OpenClaw artık sync ve içe aktarma için bir MCP hedefi; `skillshare doctor`, global bir skill ile aynı adı taşıyan farklı bir proje skill'ini bildiriyor; `skillshare upgrade` ise Git yerleşik skill'i yok saydığında onu her makinede yerel tutuyor. Kontrol panelinde MCP sunucusu ve hook pencereleri bölümlere ayrıldı, kurulum, Hub ve bağlantı alanları zaten kullandığınız kaynakları öneriyor ve Plugins sayfası bir güncelleme kontrolünün hangi Agent'lara sorduğunu gösteriyor. [MCP kılavuzu →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-mcp) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 
