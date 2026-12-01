@@ -95,11 +95,16 @@ func (s *Server) handlePluginList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err.Error())
 		return
 	}
-	// The page links to the file that holds plugins:; added here so `plugins list --json` stays as it is.
-	writeJSON(w, struct {
+	writeJSON(w, s.listedInventory(inventory))
+}
+
+// listedInventory is an inventory as the page reads it, from the list or the hosts stream. The
+// page links to the file that holds plugins:; added here so `plugins list --json` stays as it is.
+func (s *Server) listedInventory(inventory *plugin.Inventory) any {
+	return struct {
 		*plugin.Inventory
 		ConfigPath string `json:"configPath"`
-	}{inventory, s.configPath()})
+	}{inventory, s.configPath()}
 }
 
 // handlePluginHostsStream is the full inventory with each Agent sent as soon as it answers, so
@@ -114,7 +119,7 @@ func (s *Server) handlePluginHostsStream(w http.ResponseWriter, r *http.Request)
 		send("done", map[string]string{"failure": err.Error()})
 		return
 	}
-	send("done", map[string]any{"inventory": inventory})
+	send("done", map[string]any{"inventory": s.listedInventory(inventory)})
 }
 
 func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
