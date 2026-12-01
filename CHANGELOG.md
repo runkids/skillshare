@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.36.1](https://github.com/runkids/skillshare/compare/v0.35.0...v0.36.1) (2026-12-01)
+
+
+* release as 0.36.1 ([e94b00f](https://github.com/runkids/skillshare/commit/e94b00f04d6770a52d53abddaa99f390d6af7b06))
+
+
+### New Features
+
+* **doctor:** report a project skill that shares a name with a global skill ([#1135](https://github.com/runkids/skillshare/issues/1135)) ([874983e](https://github.com/runkids/skillshare/commit/874983e221187b5249381f4e0a07640e4094e36f))
+* **mcp:** edit Pi's server description and insert setting examples in the dashboard ([#1122](https://github.com/runkids/skillshare/issues/1122)) ([23f5cf2](https://github.com/runkids/skillshare/commit/23f5cf2b73f3f8f1db62e7e707a4dda7601ad4e7))
+* **mcp:** sync and import MCP servers for OpenClaw ([#1127](https://github.com/runkids/skillshare/issues/1127)) ([b30f08f](https://github.com/runkids/skillshare/commit/b30f08f0720822a59b00f7898498ffa6daabd880))
+* **ui:** load more install search results on scroll ([c1208af](https://github.com/runkids/skillshare/commit/c1208afd46ac6afa40894743378d893785f91471))
+* **ui:** show which Agents a plugin update check is asking ([#1134](https://github.com/runkids/skillshare/issues/1134)) ([34a17cd](https://github.com/runkids/skillshare/commit/34a17cdfdf37e80d2fd8bdd5343f9ee5127e0b19))
+* **ui:** split the hook dialog into a section list ([#1132](https://github.com/runkids/skillshare/issues/1132)) ([e424272](https://github.com/runkids/skillshare/commit/e42427299a0889775b4e7ff6d34f5fd9bf9b70aa))
+* **ui:** split the MCP server dialog into a section list ([df4f877](https://github.com/runkids/skillshare/commit/df4f8777067bf7e89c99f382b86d63ae9a957d67))
+* **ui:** suggest installed sources in the install, Hub and link fields ([#1124](https://github.com/runkids/skillshare/issues/1124)) ([d00c405](https://github.com/runkids/skillshare/commit/d00c405a5af7d527c757a18e8e6ecf9bb6f22574))
+* **ui:** tighten the Sync page header ([244159d](https://github.com/runkids/skillshare/commit/244159d2d53846c63a01039a65ce1bbcba9cc41f))
+* **upgrade:** keep the built-in skill local when Git ignores it ([#1128](https://github.com/runkids/skillshare/issues/1128)) ([624fb72](https://github.com/runkids/skillshare/commit/624fb722372097789458213a7b2159fd380349e5)), closes [#1041](https://github.com/runkids/skillshare/issues/1041)
+
+
+### Bug Fixes
+
+* **extras:** check a symlink-mode folder link instead of each file ([#1121](https://github.com/runkids/skillshare/issues/1121)) ([c527633](https://github.com/runkids/skillshare/commit/c52763353869ba026c0b0fd1b1002f49e9e4c1d5)), closes [#1115](https://github.com/runkids/skillshare/issues/1115)
+* **sync:** list the same local skills in the count, Sync page and collect ([#1125](https://github.com/runkids/skillshare/issues/1125)) ([d892116](https://github.com/runkids/skillshare/commit/d892116ef2ef55769e976fccd138de5a619388b1))
+* **ui:** hide the expand chevron on groups with nothing to expand ([882d569](https://github.com/runkids/skillshare/commit/882d569c7875f970fb074c865b2e8f50751abdb2))
+* **ui:** let the MCP config view size itself on a phone ([d5bf359](https://github.com/runkids/skillshare/commit/d5bf3597d1ea53f0e9ec6257282d2348577e3a01))
+* **ui:** open the clicked skill on Context in the desktop app ([#1116](https://github.com/runkids/skillshare/issues/1116)) ([2a892e7](https://github.com/runkids/skillshare/commit/2a892e7ca98df4c2de05750d9586b1d2acc3f7df))
+* **ui:** settle the MCP section dialog's edge cases ([8358c0d](https://github.com/runkids/skillshare/commit/8358c0d02ab786ba2a527b7a02203706b768aaf9))
+* **ui:** show side="top" tooltips above their anchor ([03c89c8](https://github.com/runkids/skillshare/commit/03c89c8ce603918a2ca344f6ad3a1ad8757ed9cb))
+* **ui:** widen the MCP server dialog on DialogShell's scale ([2f61902](https://github.com/runkids/skillshare/commit/2f619020ab38964daa156a30742bb3b1a2e88487))
+
+
+### Performance
+
+* **sync:** stream checksum file reads ([#1133](https://github.com/runkids/skillshare/issues/1133)) ([131b1ed](https://github.com/runkids/skillshare/commit/131b1ed1c174795e65c03627dab925837c3525bb))
+* **ui:** keep the plugin update check for a day ([#1136](https://github.com/runkids/skillshare/issues/1136)) ([344abdd](https://github.com/runkids/skillshare/commit/344abddba70dc476e0774c8f944e4e41935d534d))
+
 ## [0.35.0] - 2026-11-30
 
 ### New Features
