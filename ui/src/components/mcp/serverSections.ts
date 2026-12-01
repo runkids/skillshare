@@ -2,24 +2,7 @@ import { plural } from '../../i18n';
 import type { useT } from '../../i18n';
 import { hasToolPolicy, piExposures, targetLabel, toolSummary } from './mcpView';
 import { parseAgentOptions, type ServerDraft, type ServerValidation } from './mcpServerDraft';
-
-/** One entry in the dialog's section list: what it is and what it holds right now. */
-export interface SectionItem {
-  id: string;
-  label: string;
-  summary: string;
-  /** The section holds something that stops the save. */
-  bad?: boolean;
-  /** The section holds all it needs. */
-  done?: boolean;
-  /** The Agent whose own settings the section edits. */
-  agent?: string;
-}
-
-export interface SectionGroup {
-  label: string;
-  items: SectionItem[];
-}
+import type { SectionGroup, SectionItem } from '../SectionNav';
 
 export interface SectionInput {
   t: ReturnType<typeof useT>;

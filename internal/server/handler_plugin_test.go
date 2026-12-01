@@ -34,6 +34,22 @@ func TestPluginAPIRequiresPreviewAndLocalOrigin(t *testing.T) {
 	}
 }
 
+// The Plugins page links to the config file that holds plugins:, as MCP and Hooks do.
+func TestPluginListNamesItsConfigFile(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginList(w, httptest.NewRequest(http.MethodGet, "/api/plugins?hosts=false", nil))
+	var inventory struct {
+		ConfigPath string `json:"configPath"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &inventory) != nil {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	if inventory.ConfigPath != s.configPath() {
+		t.Fatalf("configPath = %q, want %q", inventory.ConfigPath, s.configPath())
+	}
+}
+
 // The Plugins page draws its Agents from targetDefinitions, so a target that is another
 // config directory of an Agent has to be one of them.
 func TestPluginListIncludesAnAccountOfAnAgent(t *testing.T) {
