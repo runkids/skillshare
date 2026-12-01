@@ -10,6 +10,7 @@ vi.mock('../api/plugins', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/plugins')>()),
   pluginsApi: {
     list: vi.fn(),
+    hosts: vi.fn(),
     files: vi.fn(),
     file: vi.fn(),
     discover: vi.fn(),
@@ -55,6 +56,7 @@ function mount(
 describe('PluginsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pluginsApi.hosts).mockImplementation(() => pluginsApi.list());
     // jsdom has no scrolling API; Select scrolls its focused option in browsers.
     HTMLElement.prototype.scrollIntoView = vi.fn();
     synced.targets = [{ name: 'pi' }];

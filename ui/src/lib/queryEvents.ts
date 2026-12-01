@@ -9,6 +9,11 @@ const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
 const sourceLinks = [k.skills.all, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
 const ignoreFile = [k.diff(), k.overview, k.skills.all, k.doctor];
+/** What the Agents report about plugins, without the update check that also sits under `plugins`. */
+const pluginReads = (): InvalidateQueryFilters[] => [
+  { queryKey: k.plugins, exact: true },
+  ...keys(k.pluginPackages, k.config, k.piExtensionsAll, k.ompExtensionsAll),
+];
 
 /**
  * What each event makes stale. A mutation names what happened; the queries to refetch are listed here, once.
@@ -112,10 +117,9 @@ const events = {
   hooksRestored: () => keys(k.hooks),
   pluginsChanged: () => keys(k.plugins, k.config, k.piExtensionsAll, k.ompExtensionsAll),
   // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
-  pluginTargetsToggled: (): InvalidateQueryFilters[] => [
-    { queryKey: k.plugins, exact: true },
-    ...keys(k.pluginPackages, k.config, k.piExtensionsAll, k.ompExtensionsAll),
-  ],
+  pluginTargetsToggled: () => pluginReads(),
+  // The Tools panel asks the Agents again; checking for updates is the header button's job.
+  pluginAgentsRefreshed: () => pluginReads(),
   piExtensionsStale: (target: string) => keys(k.piExtensions(target)),
   piExtensionsChanged: (target: string) => keys(k.piExtensions(target), k.plugins),
   ompExtensionsStale: (target: string) => keys(k.ompExtensions(target)),

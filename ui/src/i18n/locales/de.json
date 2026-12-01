@@ -2953,6 +2953,7 @@
   "plugins.noChanges": "Keine Änderungen",
   "plugins.apply": "Änderungen anwenden",
   "plugins.checkingUpdates": "Suche nach Updates…",
+  "plugins.allCurrent": "Alles aktuell",
   "plugins.checkFailed": "Prüfung fehlgeschlagen",
   "plugins.updateCount.one": "{count} aktualisieren",
   "plugins.updateCount.other": "{count} aktualisieren",
