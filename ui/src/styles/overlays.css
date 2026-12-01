@@ -48,6 +48,14 @@
     padding-bottom: 14px;
     border-bottom: var(--sep);
   }
+  /* A body ruled off under the title (a section list with no tab strip above): the title centres in the header's usual height */
+  .ss-dlg .ruled {
+    border-top: var(--sep);
+  }
+  .ss-dlg:has(.ruled) > .dh {
+    align-items: center;
+    padding-block: 10px;
+  }
   /* The body is what scrolls, so the header and the footer's actions stay in reach on a short window */
   .ss-dlg .db {
     padding: 14px 22px 20px;

@@ -1434,7 +1434,7 @@ in `piOptions`, with a warning. `exposure` always stays in `piOptions`.
 
 ### Tools in the dashboard {#tool-policy-dashboard}
 
-The server dialog has a **Tools** section after the targets, for every server except a
+The server dialog has a **Tools** section for every server except a
 `disabled` entry, and is always shown. Beside the title, an info
 icon explains the section and a summary shows `All tools`, the policy (such as
 `Only 1 allowed, 2 excluded`), or `9 of 14 selected` once the tools are loaded.
@@ -1612,7 +1612,7 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-In the dashboard, the Pi block of the server dialog has **Description**, **Tool exposure**
+In the dashboard, the Pi section of the server dialog has **Description**, **Tool exposure**
 and **Other Pi settings**. While **Other Pi settings** holds only what the fields above set,
 **Insert example** adds example fields to it to edit. The info icons beside **Pi settings** and **Tool exposure** explain them, and
 a link beside **Pi settings** opens Pi's MCP documentation. The dialog flags

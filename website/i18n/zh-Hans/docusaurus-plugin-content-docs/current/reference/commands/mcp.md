@@ -1230,7 +1230,7 @@ Codex 的 `enabled_tools` 和 `disabled_tools` 是受管理字段：清除策略
 
 ### 仪表盘中的工具设置 {#tool-policy-dashboard}
 
-server 对话框在 targets 之后有一个 **工具** 区块，除 `disabled` 条目外每个 server 都有。
+server 对话框有一个 **工具** 区块，除 `disabled` 条目外每个 server 都有。
 这个区块始终显示。标题旁的信息图标说明这个区块，摘要显示 `全部工具`、策略内容
 （例如 `只允许 1 个，排除 2 个`），或加载工具后的 `已选 9 / 14`。
 

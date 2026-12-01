@@ -439,19 +439,30 @@ describe('MCP server dialog', () => {
     );
   });
 
-  it('keeps the open section after viewing the config', async () => {
+  it("saves an Agent's typed settings after viewing the config", async () => {
     const user = userEvent.setup();
     vi.mocked(mcpApi.render).mockResolvedValue({ rendered: [] });
     renderDialog({
       initial: { name: 'docs', server: { url: 'https://docs.example/mcp', targets: ['codex'] } },
     });
     await openSection(user, 'Codex');
+    await user.click(screen.getByLabelText('Codex: other settings'));
+    await user.paste('{"default_tools_approval_mode": "prompt"}');
     await user.click(screen.getByRole('button', { name: 'View them' }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('region', { name: 'Codex' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({
+            options: { codex: { default_tools_approval_mode: 'prompt' } },
+          }),
+        }),
+      ),
+    );
   });
 
-  it("keeps a copied server's unticked Agent section while its settings are retyped", async () => {
+  it("saves a copied server's unticked Agent settings cleared and retyped", async () => {
     const user = userEvent.setup();
     const copyFrom = [
       {
@@ -471,7 +482,16 @@ describe('MCP server dialog', () => {
     await user.click(await screen.findByRole('option', { name: 'docs · /work/web' }));
     await openSection(user, 'Claude');
     await user.clear(screen.getByLabelText('Claude: other settings'));
-    expect(screen.getByRole('region', { name: 'Claude' })).toBeVisible();
+    await user.click(screen.getByLabelText('Claude: other settings'));
+    await user.paste('{"timeout": 2}');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: expect.objectContaining({ options: { claude: { timeout: 2 } } }),
+        }),
+      ),
+    );
   });
 
   it('edits a header, keeping a secret as a reference to the environment', async () => {
