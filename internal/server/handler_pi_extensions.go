@@ -83,6 +83,8 @@ func (s *Server) handlePiExtensionsPreview(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) handlePiExtensionsApply(w http.ResponseWriter, r *http.Request) {
+	// A read that ran while the Agent changed must not answer the reads after it.
+	defer s.pluginReads.Forget()
 	var body piExtensionsRequest
 	if !decodePluginRequest(w, r, &body) {
 		return
