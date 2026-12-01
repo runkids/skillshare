@@ -458,11 +458,27 @@ describe('plugins flow', () => {
     }
   });
 
-  it('keeps a check with a plugin it could not check only as long as other data', async () => {
+  it.each([
+    ['an error', { name: 'demo', plan: null, error: 'offline' }],
+    [
+      'an Agent that timed out',
+      {
+        name: 'demo',
+        plan: {
+          ...plan('old', { action: 'blocked', messageKey: 'plugins.error.timeout' }),
+          blocked: true,
+        },
+      },
+    ],
+    [
+      'an Agent it could not read',
+      { name: 'demo', plan: plan('old', { action: 'skip', failed: true }) },
+    ],
+  ])('keeps a check with %s only as long as other data', async (_, answer) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
-      checks({ name: 'demo', plan: null, error: 'offline' });
+      checks(answer);
       const first = mountChecks(client);
       await waitFor(() => expect(first.result.current.checking).toBe(false));
       await leave(first);

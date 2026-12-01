@@ -387,10 +387,13 @@ export function usePluginsFlow({
     queryKey: key,
     enabled: total > 0,
     // Kept past leaving the page too, so a revisit within the day shows it without asking again.
-    // One it could not check for a plugin keeps the usual freshness instead: asked again soon,
-    // but not on every visit while a plugin keeps failing.
+    // One where an Agent or source did not answer (an error, a blocked plan such as a CLI timeout,
+    // an Agent it could not read) keeps the usual freshness: asked again soon, but not on every
+    // visit while a plugin keeps failing.
     staleTime: ({ state }) =>
-      Object.values(state.data?.answers ?? {}).some((a) => a.error)
+      Object.values(state.data?.answers ?? {}).some(
+        ({ error, plan }) => error || plan?.blocked || plan?.changes.some((c) => c.failed),
+      )
         ? usual
         : staleTimes.pluginCheck,
     gcTime: staleTimes.pluginCheck,
