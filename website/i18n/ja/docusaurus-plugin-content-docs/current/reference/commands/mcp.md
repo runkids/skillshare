@@ -104,7 +104,7 @@ Add、edit、remove、import では、**Save and sync** または **Save only** 
 
 クライアント ID は `claude`、`codex`、`cursor`、`vscode`、`opencode`、`kilocode`、
 `grok`、`antigravity`、`amp`、`claude-desktop`、`cline`、`copilot`、`factory`、`gemini`、
-`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`warp`、`windsurf`、`pi`、`omp` です。
+`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`openclaw`、`warp`、`windsurf`、`pi`、`omp` です。
 `--target` と `--from` は、他のコマンドが Antigravity CLI に使う名前 `agy` と `antigravity-cli` も
 `antigravity` として受け付けます。source には `antigravity` が保存されます。
 `grok` は公式の xAI Grok CLI を意味します。サーバー名には文字、
@@ -206,11 +206,14 @@ Grok の場合、名前は文字またはアンダースコアで始まり、文
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global のみ | `mcpServers` |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global のみ | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global のみ | `mcpServers` |
 | [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/mcp-config.md) | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | `mcpServers` |
 
 Hermes は Global MCP のみ対応し、`mcp_servers`（YAML）を使用します。stdio と Streamable HTTP に対応し、SSE のインポートは拒否します。絶対パスの `HERMES_HOME` で別の home/profile を選択できます。未指定時は default profile（Windows は `%LOCALAPPDATA%/hermes`）を使い、active profile、`--profile`、`HERMES_DATA_DIR_SUFFIX` は追跡しません。`fromEnv` は `${VAR}` を出力し、env/header のインポートは `${env:VAR}` も受け付けます。OAuth は `options.hermes: {auth: oauth}` で指定します。インポートでは `auth`／`oauth` を保持しますが、平文の認証情報は拒否するため、値全体を `${VAR}` 参照に置き換えてください。その他のネイティブフィールドは、他の Agent と同様に `options.hermes` の下に入ります。ログイン、`.env`、token、refresh state は Hermes が管理します。同じ profile で `hermes mcp login NAME` を実行してください。YAML の保持と制限は Goose と同じです。
+
+OpenClaw は `openclaw.json` の `mcp.servers` にサーバーを保持します。同期は OpenClaw と同じ環境変数を同じ順序で参照します: `OPENCLAW_CONFIG_PATH`（ファイル）、`OPENCLAW_STATE_DIR`（そのフォルダ）、`OPENCLAW_PROFILE`（`~/.openclaw-<profile>`）、`OPENCLAW_HOME`（home フォルダ）。各パスは絶対パスである必要があります。Skillshare には OpenClaw の project 用 MCP の書き込み先がありません。編集してもコメント、他の設定、管理対象外のサーバーは保持されます。OpenClaw 自身が書き込むとファイルは通常の JSON になります。引用符なしのキーやシングルクォートなど JSON5 構文で手書きされたファイルは編集できず、設定、`mcp`、`mcp.servers` に `$include` を使っているファイルも編集できません。リモートサーバーには `transport: streamable-http` を書き込みます。指定がないと OpenClaw は SSE で接続するためです。SSE サーバー、または `transport` のない `url` のインポートはブロックされます。`fromEnv` は `${VAR}` を書き込み、OpenClaw は大文字の名前しか読まないため、小文字の `fromEnv` は拒否されます。ツールポリシーは `toolFilter` になります: `allow` は `include`、`deny` は `exclude` で、`*` パターンは同じです。`requestTimeoutMs` などその他のフィールドは `options.openclaw` の下に入り、`timeout` や `workingDirectory` など OpenClaw が拒否する名前もそこでは拒否されます。インポートは `auth` と `oauth` を `options.openclaw` に保持します。サインイン自体は OpenClaw が管理します。
 
 ダッシュボードのサーバーフォームは、HTTP ヘッダーを環境変数と同じ方法で編集し、`fromEnv` 参照にも対応します。サーバーのメニューとフォーム内のファイル数の横にある **View what each Agent gets** は、選択したクライアントに対して Sync が書き込む予定のネイティブテキストを読み取り専用で表示します。フォーム内では、まだ保存されていない編集内容が反映されます。secret は参照のままです。
 
@@ -247,7 +250,7 @@ JSON エントリは、そのファイル自体のインデントに合わせて
 - Kiro は、その「Mcp Approved Env Vars」設定に一覧されている名前についてのみ `${VARIABLE}` を展開し、localhost に限り `http://` URL を受け付けます。
 - VS Code は、デフォルト以外の各プロファイルについて `User/profiles/` 以下に別々の `mcp.json` を保持します。Skillshare はデフォルトプロファイルのファイルを管理します。
 
-環境変数参照は、Amp、Copilot CLI、Factory、Gemini CLI、Kiro については `${VARIABLE}` として、Cline と Windsurf については `${env:VARIABLE}` としてエクスポートされます。
+環境変数参照は、Amp、Copilot CLI、Factory、Gemini CLI、Hermes Agent、Kiro、OpenClaw（大文字の名前のみ）については `${VARIABLE}` として、Cline と Windsurf については `${env:VARIABLE}` としてエクスポートされます。
 Claude Desktop、Goose、Junie、LM Studio、Warp は、そのネイティブな変数展開が検証されていないため、現時点では `fromEnv` と
 `bearerToken` のエクスポートを拒否します。カスタム認証情報を使わない接続を利用するか、対応している受け取り側クライアントで認証してください。Skillshare は参照を平文に解決することは決してありません。
 
@@ -1071,6 +1074,7 @@ Pi の `exposure` で、[`piOptions`](#pi-options) で設定します。
 | [Codex](https://developers.openai.com/codex/config-reference) | `enabled_tools` と `disabled_tools`（完全一致の名前のみ）。Codex は `enabled_tools` の後に `disabled_tools` を適用する | `allow` 内の `*` パターン、完全一致の `allow` リストに畳み込めない `deny` 内の `*` パターン |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `tools`: 許可した完全一致の名前から拒否した名前を除いたもの。それがなければ `["*"]` | `allow` 内の `*` パターン、`allow` が完全一致の名前を列挙していない場合の `deny`（Copilot には拒否リストがないため） |
 | [OpenCode](https://opencode.ai/docs/permissions/)、[Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli#permissions) | なし | すべて。どちらもツールを絞り込めるのは `<server>_<tool>` をキーとするトップレベルの `permission` マップだけで、これはサーバーのエントリの外にある |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `toolFilter`: `allow` から `include`（`*` の場合を除く）、`deny` から `exclude`。`*` パターンは同じ | なし |
 | その他すべての Agent | なし | すべて |
 
 Pi では完全一致のツール名がどのパターンよりも優先されるため、拒否したパターンに一致する許可済みの

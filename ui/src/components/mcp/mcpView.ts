@@ -294,6 +294,15 @@ const importErrorKeys: Record<string, string> = {
   'HERMES_HOME must be absolute': 'mcp.hermesHomeAbsolute',
   'Hermes transport is not supported; only stdio and Streamable HTTP can be imported':
     'mcp.hermesTransportUnsupported',
+  'OPENCLAW_CONFIG_PATH must be absolute': 'mcp.openclawPathAbsolute',
+  'OPENCLAW_STATE_DIR must be absolute': 'mcp.openclawPathAbsolute',
+  'OPENCLAW_HOME must be absolute': 'mcp.openclawPathAbsolute',
+  'OpenClaw transport is not supported; only stdio and Streamable HTTP can be imported':
+    'mcp.openclawTransportUnsupported',
+  'OpenClaw connects to a url without transport with SSE; only Streamable HTTP can be imported':
+    'mcp.openclawSSEDefault',
+  'OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it':
+    'mcp.openclawInclude',
   'invalid JSON/JSONC; target was not changed': 'mcp.importError.json',
   'invalid server JSON': 'mcp.importError.json',
   'invalid TOML; target was not changed': 'mcp.importError.toml',
@@ -341,6 +350,13 @@ const agentOptionErrors: [RegExp, string][] = [
   ],
 ];
 
+// OpenClaw errors that name a field or variable, passed to the sentence as name.
+const openClawErrors: [RegExp, string][] = [
+  [/OpenClaw toolFilter/, 'mcp.openclawToolFilter'],
+  [/OpenClaw reads only upper-case environment variables; rename (\S+)/, 'mcp.openclawEnvUpper'],
+  [/options\.openclaw cannot set (\S+); OpenClaw refuses that name/, 'mcp.openclawOptionRefused'],
+];
+
 export const describeError = (
   t: (key: string, params?: Record<string, string>) => string,
   message = '',
@@ -349,6 +365,10 @@ export const describeError = (
   for (const [pattern, key] of agentOptionErrors) {
     const m = pattern.exec(message);
     if (m) return t(key, { agent: targetLabel(m[1]), field: m[2], ...(m[3] && { example: m[3] }) });
+  }
+  for (const [pattern, key] of openClawErrors) {
+    const m = pattern.exec(message);
+    if (m) return t(key, { name: m[1] ?? '' });
   }
   const start = message.indexOf(kiloProjectEnvPrefix);
   if (start < 0) return message;
@@ -772,6 +792,7 @@ export const targetLabel = (target: string) =>
     junie: 'Junie',
     kiro: 'Kiro',
     lmstudio: 'LM Studio',
+    openclaw: 'OpenClaw',
     warp: 'Warp',
     windsurf: 'Windsurf',
     zed: 'Zed',
