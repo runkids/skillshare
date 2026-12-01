@@ -25,10 +25,6 @@ const formatOf = (path: string) =>
     path.split('.').pop()?.toLowerCase() ?? ''
   ];
 
-/**
- * What Sync would write for one server, per Agent. Read only on purpose: the source keeps
- * secrets as references, and an editable native view would invite pasting them back in as plain text.
- */
 /** Says the view is read-only; a dialog puts it in its footer, beside its buttons. */
 export function MCPConfigHint() {
   const t = useT();
@@ -40,6 +36,10 @@ export function MCPConfigHint() {
   );
 }
 
+/**
+ * What Sync would write for one server, per Agent. Read only on purpose: the source keeps
+ * secrets as references, and an editable native view would invite pasting them back in as plain text.
+ */
 export default function MCPConfigView({
   mutation,
   fill = false,

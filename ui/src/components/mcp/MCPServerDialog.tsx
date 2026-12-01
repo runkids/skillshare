@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import { Check, KeyRound, Link2, Plus, SquareTerminal, X } from 'lucide-react';
 import { mcpApi, mcpOffTargets, mcpTargets, type MCPMutation, type MCPServer } from '../../api/mcp';
 import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
@@ -399,6 +399,7 @@ function ServerForm({
   const listedAgents = groups[1].items.flatMap((item) => (item.agent ? [item.agent] : []));
   // A switch-only entry has a name and targets only, so it stays one short form.
   const nav = ids.length > 2;
+  const pane = useRef<HTMLDivElement>(null);
   // A section can go while open, such as Pi when it is unticked; the connection is always there.
   const shown = ids.includes(section) ? section : 'connection';
   const part = (id: string, children: ReactNode) => {
@@ -442,10 +443,20 @@ function ServerForm({
       )}
       {/* With no tab strip above, a line marks where the section list starts, as the footer's does. */}
       <div
-        className={`flex min-h-0 flex-col md:flex-row ${nav ? 'md:h-[600px]' : 'flex-1'} ${nav && !(onMode && !off) ? '[border-top:var(--sep)]' : ''}`}
+        className={`flex min-h-0 flex-col md:flex-row ${nav ? 'md:h-[600px]' : 'flex-1'} ${nav && !(onMode && !off) ? 'ruled' : ''}`}
       >
-        {nav && <SectionNav groups={groups} active={shown} onPick={onSection} />}
-        <div className="db min-w-0 flex-1">
+        {nav && (
+          <SectionNav
+            groups={groups}
+            active={shown}
+            onPick={(id) => {
+              // The sections share one scrolling pane, so each opens at its top.
+              if (pane.current) pane.current.scrollTop = 0;
+              onSection(id);
+            }}
+          />
+        )}
+        <div ref={pane} className="db min-w-0 flex-1">
           {/* Saving can fail on any section, so the reason shows whichever one is open. */}
           {error && (
             <div className="ss-note bad">
@@ -680,6 +691,7 @@ function ServerForm({
                 <AgentOptionsFields
                   agent={agent}
                   text={draft.agentOptions[agent] ?? ''}
+                  ticked={draft.targets.some((x) => (accountAgents[x] ?? x) === agent)}
                   onChange={(text) => {
                     // Clearing the fields to retype them must not close the section.
                     onKeepAgent(agent);
@@ -969,8 +981,6 @@ export default function MCPServerDialog({
         title={viewing ? t('mcp.viewConfig') : title}
         onClose={onClose}
         closeDisabled={saving}
-        // Over the section list's top line, the title sits centred in the header's usual height.
-        className={!viewing && !onMode && !off ? '!items-center !py-2.5' : undefined}
       />
       {/* The view takes the whole body, so a long file has room; the fields live in state and come back as they were. */}
       {viewing ? (
@@ -1044,7 +1054,9 @@ export default function MCPServerDialog({
           canSave={canSave}
           saving={saving}
           onView={() => {
-            setViewHeight(document.getElementById('mcp-server')?.offsetHeight);
+            // Only the section layout has a set height to keep; a short form's view keeps its own.
+            const form = document.getElementById('mcp-server');
+            setViewHeight(form?.querySelector('.ss-secnav') ? form.offsetHeight : undefined);
             setViewing(true);
           }}
           onClose={onClose}

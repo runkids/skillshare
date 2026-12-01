@@ -60,7 +60,7 @@ equivalent of `mcp import --file`. Pasted JSON is recognized automatically; to k
 fields only its Agent reads, such as Claude Code's `alwaysLoad`, pick that Agent under
 **From**. For TOML, choose whether it came from Codex or Grok. When the paste holds one server
 and Pi is ticked, the dialog also shows the Pi settings of the form: description, tool
-exposure and other Pi settings. Each ticked Agent has its own section in the form for its native fields as
+exposure and other Pi settings. Each ticked Agent, and each unticked one that still has fields set, has its own section in the form for its native fields as
 JSON, such as a Codex approval mode; see [`options`](../../reference/commands/mcp.md#agent-options). The **Skillshare** tab adds `skillshare mcp serve`, which
 [serves your skills over MCP](/docs/reference/commands/mcp#serve-skills-over-mcp) to an
 Agent that does not get them by sync: choose which skills, tick the Agents, and it marks

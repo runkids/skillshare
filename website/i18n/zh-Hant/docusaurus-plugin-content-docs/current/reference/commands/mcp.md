@@ -1205,7 +1205,7 @@ Skillshare 擁有的項目中手動編輯它們會顯示為衝突。匯入時會
 
 ### Dashboard 中的工具 {#tool-policy-dashboard}
 
-Server 對話框在 targets 之後有一個 **工具** 區塊，除了 `disabled` 項目以外的每個 server 都有。
+Server 對話框有一個 **工具** 區塊，除了 `disabled` 項目以外的每個 server 都有。
 這個區塊一律顯示。標題旁的資訊圖示說明這個區塊，摘要則顯示 `全部工具`、政策內容
 （例如 `只允許 1 個，排除 2 個`），或載入工具後的 `已選 9 / 14`。
 

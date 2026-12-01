@@ -7,6 +7,8 @@ import { parseAgentOptions } from './mcpServerDraft';
 interface Props {
   agent: string;
   text: string;
+  /** Whether a ticked target writes to this Agent; unticked, the fields are kept but not written. */
+  ticked: boolean;
   onChange: (text: string) => void;
   disabled: boolean;
 }
@@ -18,7 +20,7 @@ const examples: Record<string, string> = {
 };
 
 /** One Agent's native per-server fields, written as given into its entry. */
-export default function AgentOptionsFields({ agent, text, onChange, disabled }: Props) {
+export default function AgentOptionsFields({ agent, text, ticked, onChange, disabled }: Props) {
   const t = useT();
   const name = targetLabel(agent);
   const label = t('mcp.agentOptions', { agent: name });
@@ -31,7 +33,11 @@ export default function AgentOptionsFields({ agent, text, onChange, disabled }: 
           <span className="text-[13px] font-semibold">{name}</span>
           <InfoTip label={t('mcp.agentSettingsInfo')} content={t('mcp.agentSettingsTip')} />
         </div>
-        <span className="hp">{t('mcp.nav.agentHint', { agent: name })}</span>
+        <span className="hp">
+          {ticked
+            ? t('mcp.nav.agentHint', { agent: name })
+            : t('mcp.nav.agentUnticked', { agent: name, targets: t('mcp.targets') })}
+        </span>
       </div>
       <div className="ss-fld">
         {/* Only a real example: a made-up field would be written into the Agent's config. */}
