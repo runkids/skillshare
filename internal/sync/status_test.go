@@ -152,6 +152,9 @@ func TestCheckStatusMerge_HasFiles(t *testing.T) {
 	if err := os.MkdirAll(localSkill, 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(localSkill, "SKILL.md"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	status, linked, local := CheckStatusMerge(tgt, src)
 	if status != StatusHasFiles {
@@ -183,6 +186,9 @@ func TestCheckStatusMerge_MixedLinkedLocal(t *testing.T) {
 	}
 	// One local skill
 	if err := os.MkdirAll(filepath.Join(tgt, "local"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tgt, "local", "SKILL.md"), []byte("local"), 0644); err != nil {
 		t.Fatal(err)
 	}
 

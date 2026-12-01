@@ -26,7 +26,7 @@ skillshare collect agents claude    # 收集 agents 而不是 skills
 - Skills：`~/.claude/skills/my-skill/`
 - Agents：`~/.claude/agents/tutor.md`
 
-技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。
+技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。
 
 ## 会发生什么
 

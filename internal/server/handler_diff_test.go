@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -157,6 +158,48 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 	}
 }
 
+// A link to another tool's skill is listed with the target's local skills,
+// marked so the dashboard does not offer to collect it; a folder that holds
+// no skill is not listed.
+func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext")} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: x\n---\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.MkdirAll(filepath.Join(target, "notes"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(other, "ext"), filepath.Join(target, "ext")); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			discovered, err := sync.DiscoverSourceSkills(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}, discovered, "merge", source, nil)
+
+			var local []diffItem
+			for _, item := range dt.Items {
+				if item.Action == "local" {
+					local = append(local, item)
+				}
+			}
+			want := []diffItem{{Skill: "ext", Action: "local", Reason: sync.ForeignSkillReason, Kind: kindSkill, Foreign: true}}
+			if !slices.Equal(local, want) {
+				t.Fatalf("local items = %+v, want %+v", local, want)
+			}
+		})
+	}
+}
+
 // Sync keeps a same-name link from another tool, broken or not, and a folder
 // that is only named like skillshare's, so the diff must not predict an update,
 // a new copy or a prune.
@@ -189,10 +232,7 @@ func TestComputeTargetDiff_KeepsEntriesSkillshareDidNotCreate(t *testing.T) {
 			for _, item := range dt.Items {
 				got[item.Skill] = item.Action + ": " + item.Reason
 			}
-			want := map[string]string{"alpha": "skip: " + sync.ForeignLinkReason, "beta": "skip: " + sync.ForeignLinkReason}
-			if mode == "merge" { // the copy-mode diff lists only what sync changes or keeps
-				want["team__shared"] = "local: local only"
-			}
+			want := map[string]string{"alpha": "skip: " + sync.ForeignLinkReason, "beta": "skip: " + sync.ForeignLinkReason, "team__shared": "local: local only"}
 			if !maps.Equal(got, want) {
 				t.Fatalf("items = %v, want %v", got, want)
 			}

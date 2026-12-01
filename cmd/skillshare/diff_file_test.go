@@ -136,3 +136,42 @@ func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 		t.Errorf("want one orphan category, got %+v", cats)
 	}
 }
+
+// Both modes list the same entries no source skill maps to: a folder holding a
+// skill, which collect takes, and another tool's skill, which it leaves alone.
+// A folder without SKILL.md and a plain file are not skills.
+func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
+	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(target, "mine"), filepath.Join(other, "ext")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(target, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "readme.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(other, "ext"), filepath.Join(target, "ext")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	manifest, _ := sync.ReadManifest(target)
+
+	var merge, copyMode targetDiffResult
+	collectMergeDiff(&merge, target, source, map[string]bool{}, map[string]string{}, nil, nil)
+	collectCopyDiff(&copyMode, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
+
+	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode} {
+		got := map[string][]string{}
+		for _, cat := range categorizeItems(r.items) {
+			got[cat.kind] = cat.names
+		}
+		if len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
+			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
+		}
+	}
+}

@@ -139,6 +139,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 	manifest, _ := ssync.ReadManifest(sc.Path)
 	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	renamedFrom := ssync.RenamedFrom(legacyNames)
+	// The target's own entries, for the local skills and orphans listed below.
+	entries, _ := os.ReadDir(sc.Path)
 
 	if mode == "copy" {
 		for _, resolved := range resolution.Skills {
@@ -199,6 +201,14 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 				dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "prune", Reason: "orphan copy", Kind: kindSkill})
 			}
 		}
+		for _, entry := range entries {
+			if _, keepLegacy := legacyNames[entry.Name()]; keepLegacy || validNames[entry.Name()] {
+				continue
+			}
+			if item, ok := localDiffItem(sc.Path, entry.Name(), source, mode, manifest); ok {
+				dt.Items = append(dt.Items, item)
+			}
+		}
 		return dt
 	}
 
@@ -240,7 +250,6 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 	}
 
 	// Orphan check
-	entries, _ := os.ReadDir(sc.Path)
 	for _, entry := range entries {
 		eName := entry.Name()
 		if manifest.SkipsHidden(eName) {
@@ -259,17 +268,31 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 				_, inManifest := manifest.Managed[eName]
 				if ssync.OrphanLink(entryPath, source, inManifest, false).RemoveReason != "" {
 					dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "prune", Reason: "orphan symlink", Kind: kindSkill})
+				} else if item, ok := localDiffItem(sc.Path, eName, source, mode, manifest); ok {
+					dt.Items = append(dt.Items, item)
 				}
 			} else if info.IsDir() {
 				if _, inManifest := manifest.Managed[eName]; inManifest {
 					dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "prune", Reason: "orphan managed directory (manifest)", Kind: kindSkill})
-				} else {
-					// Sync keeps a folder the manifest does not record, whatever its name.
-					dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "local", Reason: "local only", Kind: kindSkill})
+				} else if item, ok := localDiffItem(sc.Path, eName, source, mode, manifest); ok {
+					// Sync keeps a folder the manifest does not record; it is listed when it holds a skill.
+					dt.Items = append(dt.Items, item)
 				}
 			}
 		}
 	}
 
 	return dt
+}
+
+// localDiffItem lists a target entry no source skill maps to: a skill collect
+// can take, or another tool's skill, which sync and collect leave alone.
+func localDiffItem(targetPath, name, source, mode string, manifest *ssync.Manifest) (diffItem, bool) {
+	switch ssync.ClassifyLocal(targetPath, name, source, mode, manifest) {
+	case ssync.LocalSkill:
+		return diffItem{Skill: name, Action: "local", Reason: "local only", Kind: kindSkill}, true
+	case ssync.ForeignSkill:
+		return diffItem{Skill: name, Action: "local", Reason: ssync.ForeignSkillReason, Kind: kindSkill, Foreign: true}, true
+	}
+	return diffItem{}, false
 }

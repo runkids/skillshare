@@ -402,13 +402,7 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
 	for _, entry := range entries {
-		if utils.IsHidden(entry.Name()) {
-			continue
-		}
-		if !entry.IsDir() {
-			continue
-		}
-		if _, isManaged := manifest.Managed[entry.Name()]; !isManaged {
+		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}

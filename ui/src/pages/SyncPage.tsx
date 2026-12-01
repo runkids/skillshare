@@ -286,6 +286,7 @@ export default function SyncPage() {
     }))
     .filter((d) => d.items.length > 0);
   const local = localByTarget.flatMap((d) => d.items);
+  const collectable = local.filter((i) => !i.foreign).length;
   const skillIgnored = parts.has('skill') ? (diff.data?.ignored_skills ?? []) : [];
   const agentIgnored = parts.has('agent') ? (diff.data?.agent_ignored_skills ?? []) : [];
   const ignored = [...skillIgnored, ...agentIgnored];
@@ -987,16 +988,20 @@ export default function SyncPage() {
                       <ArrowDownToLine size={15} className="shrink-0 text-ink-3" />
                       <span>
                         <b>{t(plural('sync.local', local.length), { count: local.length })}</b>{' '}
-                        <span className="text-ink-2">{t('sync.local.hint')}</span>
+                        <span className="text-ink-2">
+                          {t(collectable > 0 ? 'sync.local.hint' : 'sync.local.hintForeign')}
+                        </span>
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      className="shrink-0 font-semibold"
-                      onClick={() => setCollecting(true)}
-                    >
-                      {t('sync.local.collect')}
-                    </button>
+                    {collectable > 0 && (
+                      <button
+                        type="button"
+                        className="shrink-0 font-semibold"
+                        onClick={() => setCollecting(true)}
+                      >
+                        {t('sync.local.collect')}
+                      </button>
+                    )}
                   </div>
                   <Reveal open={open.has('local')}>
                     {open.has('local') ? (
@@ -1023,6 +1028,14 @@ export default function SyncPage() {
                                       <Puzzle size={13} className="shrink-0 text-ink-3" />
                                     )}
                                     <span className="truncate">{name}</span>
+                                    {i.foreign && (
+                                      <span
+                                        className="ss-tag shrink-0 font-sans"
+                                        title={t('sync.local.foreignTip')}
+                                      >
+                                        {t('sync.local.foreign')}
+                                      </span>
+                                    )}
                                   </span>
                                 );
                               })}
