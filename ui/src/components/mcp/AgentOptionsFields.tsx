@@ -1,17 +1,13 @@
-import { useState } from 'react';
-import AgentIcon from '../AgentIcon';
 import CodeEditor from '../CodeEditor';
-import { Select } from '../Input';
 import { useT } from '../../i18n';
 import { ExampleLabel, InfoTip } from './PiSettingsFields';
 import { targetLabel } from './mcpView';
+import { parseAgentOptions } from './mcpServerDraft';
 
 interface Props {
-  /** The Agents to offer, the one to open on first. */
-  agents: string[];
-  texts: Record<string, string>;
-  error: string;
-  onChange: (agent: string, text: string) => void;
+  agent: string;
+  text: string;
+  onChange: (text: string) => void;
   disabled: boolean;
 }
 
@@ -21,48 +17,32 @@ const examples: Record<string, string> = {
   claude: '{\n  "timeout": 600000\n}',
 };
 
-/** Other Agents' native per-server fields, edited one Agent at a time so many ticked Agents stay short. */
-export default function AgentOptionsFields({ agents, texts, error, onChange, disabled }: Props) {
+/** One Agent's native per-server fields, written as given into its entry. */
+export default function AgentOptionsFields({ agent, text, onChange, disabled }: Props) {
   const t = useT();
-  const [picked, setPicked] = useState('');
-  const agent = agents.includes(picked) ? picked : agents[0];
-  const label = t('mcp.agentOptions', { agent: targetLabel(agent) });
+  const name = targetLabel(agent);
+  const label = t('mcp.agentOptions', { agent: name });
+  const error =
+    text.trim() && !parseAgentOptions(text) ? t('mcp.agentOptionsInvalid', { agent: name }) : '';
   return (
     <>
-      <div className="flex items-center gap-1">
-        <span className="text-[13px] font-semibold">{t('mcp.agentSettings')}</span>
-        <InfoTip label={t('mcp.agentSettingsInfo')} content={t('mcp.agentSettingsTip')} />
-      </div>
       <div className="ss-fld">
-        <label>{t('mcp.agentSettingsAgent')}</label>
-        <Select
-          ariaLabel={t('mcp.agentSettingsAgent')}
-          value={agent}
-          onChange={setPicked}
-          disabled={disabled}
-          options={agents.map((a) => ({
-            value: a,
-            label: targetLabel(a),
-            icon: <AgentIcon target={a} size={16} />,
-            ...(texts[a]?.trim() && { note: `· ${t('mcp.agentOptionsSet')}` }),
-          }))}
-        />
+        <div className="flex items-center gap-1">
+          <span className="text-[13px] font-semibold">{name}</span>
+          <InfoTip label={t('mcp.agentSettingsInfo')} content={t('mcp.agentSettingsTip')} />
+        </div>
+        <span className="hp">{t('mcp.nav.agentHint', { agent: name })}</span>
       </div>
       <div className="ss-fld">
         {/* Only a real example: a made-up field would be written into the Agent's config. */}
         <ExampleLabel
           label={label}
           disabled={disabled}
-          onInsert={
-            examples[agent] && !texts[agent]?.trim()
-              ? () => onChange(agent, examples[agent])
-              : undefined
-          }
+          onInsert={examples[agent] && !text.trim() ? () => onChange(examples[agent]) : undefined}
         />
         <CodeEditor
-          key={agent}
-          value={texts[agent] ?? ''}
-          onChange={(text) => onChange(agent, text)}
+          value={text}
+          onChange={onChange}
           lang="json"
           placeholder={examples[agent] ?? '{\n  "field": "value"\n}'}
           ariaLabel={label}

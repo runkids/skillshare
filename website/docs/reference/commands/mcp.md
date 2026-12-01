@@ -183,9 +183,9 @@ servers:
 - Sync writes the fields again when it recreates an entry, for example after a rename.
   When the source drops an option, the next sync removes the field it wrote, unless
   the Agent changed it since; that is a conflict to import or replace.
-- In the dashboard, **Other Agent settings** in the server dialog edits them: pick an Agent, then
-  type its fields as a JSON object. For Codex and Claude Code, **Insert example** fills an
-  empty box with an example field to edit. Clearing the text removes that Agent's options.
+- In the dashboard, the server dialog lists each ticked Agent as its own section: pick one, then
+  type its fields as a JSON object. For Codex and Claude Code, **Insert example** fills an empty box with an example
+  field to edit. Clearing the text removes that Agent's options.
 
 ### Keep a server without syncing it
 

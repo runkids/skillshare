@@ -138,7 +138,7 @@ servers:
 - import 會把 Agent 的原生欄位中此處沒有可攜式形式的部分，放在該 Agent 的 ID 下，例如 Claude Code 的 `alwaysLoad` 會放在 `options.claude` 下。名稱（或其內部名稱）看起來是憑證的欄位（`auth`、`key`、`token`、`secret`、`bearer`、`cookie` 等），以及上述規則拒絕的欄位，會顯示警告並被省略。未指定 `--from` 匯入的檔案或貼上的文字，或在 dashboard 貼上 JSON 且 **From** 維持 **Any Agent** 時，格式是推測出來的，因此原生欄位會列為警告並被省略。
 - 當 sync 重新建立項目時，例如重新命名之後，會再次寫入這些欄位。
   當 source 移除某個 option 時，下一次 sync 會移除它寫入的欄位，除非 Agent 在那之後改過它；那屬於需要 import 或 replace 的衝突。
-- 在儀表板中，server 對話框的 **其他 Agent 設定** 可以編輯它們：選擇 Agent，再以 JSON 物件輸入欄位。
+- 在儀表板中，server 對話框會把每個已勾選的 Agent 列為獨立區塊：選擇 Agent，再以 JSON 物件輸入欄位。
   對於 Codex 和 Claude Code，**插入範例** 會在空的文字框中填入一個可編輯的範例欄位。清空文字會移除該 Agent 的 `options`。
 
 ### 保留 server 但不同步 {#keep-a-server-without-syncing-it}

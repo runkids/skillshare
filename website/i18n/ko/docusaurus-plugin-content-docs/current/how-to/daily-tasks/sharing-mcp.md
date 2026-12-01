@@ -50,10 +50,11 @@ MCP 제공자로부터 받은 URL이나 JSON을 붙여넣고, 이름을 지정�
 `skillshare sync mcp`를 실행하도록 남겨둡니다.
 
 대시보드에서 **Add server**는 두 가지 방식을 지원합니다: 필드를 직접 채우거나 설정을 붙여넣는
-방식입니다. 붙여넣기 쪽에서는 파일을 불러올 수도 있는데, 이는 브라우저에서 `mcp import --file`에
+방식입니다. 폼은 왼쪽에 섹션 목록을 보여 주며, 필수인 것은 **연결** 뿐입니다.
+**명령 또는 URL** 입력란에는 명령이나 `https://` URL을 넣을 수 있고, 입력한 내용으로 전송 방식이 정해집니다. 붙여넣기 쪽에서는 파일을 불러올 수도 있는데, 이는 브라우저에서 `mcp import --file`에
 해당하는 기능입니다. 붙여넣은 JSON은 자동으로 인식됩니다. 해당 Agent만 읽는 필드(예: Claude Code의 `alwaysLoad`)를 유지하려면 **From**에서 그 Agent를 선택하세요. TOML의 경우 Codex에서 온 것인지 Grok에서
 온 것인지 선택해야 합니다. 붙여넣은 내용에 서버가 하나이고 Pi가 체크되어 있으면, 대화상자에
-폼의 Pi 설정인 설명, 도구 노출 방식, 기타 Pi 설정도 표시됩니다. 폼의 **기타 Agent 설정**에서는 Codex 승인 모드처럼 다른 Agent의 네이티브 필드를 JSON으로 입력합니다([`options`](../../reference/commands/mcp.md#agent-options) 참고). **Skillshare** 탭은 `skillshare mcp serve`를 추가합니다.
+폼의 Pi 설정인 설명, 도구 노출 방식, 기타 Pi 설정도 표시됩니다. 체크한 Agent마다 폼에 전용 섹션이 있어, Codex 승인 모드처럼 해당 Agent의 네이티브 필드를 JSON으로 입력합니다([`options`](../../reference/commands/mcp.md#agent-options) 참고). **Skillshare** 탭은 `skillshare mcp serve`를 추가합니다.
 이 명령은 sync로 skill을 받지 않는 Agent에 [MCP로 skill을 제공](/docs/reference/commands/mcp#serve-skills-over-mcp)합니다.
 제공할 skill을 고르고 Agent를 체크하면, 이미 skill을 sync하고 있어 skill이 두 번 보이게 될 Agent가 표시됩니다. 프로젝트의 **MCP** 탭에서는 **From another project**로 다른 프로젝트에 있는 서버를 폼에 불러올 수 있습니다. 복사본은 원래 프로젝트가 아니라 이 프로젝트의 Agent를 사용합니다. 목록은 서버 이름이나 프로젝트 폴더로 검색할 수 있으며, 여러 프로젝트가 같은 이름과 같은 설정으로 가진 서버는 해당 폴더들과 함께 한 번만 표시됩니다. **Import from a target**은 별도 기능으로, 이미 설치된 Agent가 가진
 서버를 읽어옵니다. 어느 경우든 대시보드는 CLI와 동일한 소스, 검증, 미리보기, 충돌 규칙을

@@ -178,6 +178,19 @@ export const piOptionsError = (
               ? t('mcp.piOptionsBad', { field: options.bad })
               : '';
 
+/** An Agent's typed options as an object, or undefined when the text is not a JSON object. */
+export function parseAgentOptions(text: string): Record<string, unknown> | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
 export function validateServerDraft(
   draft: ServerDraft,
   off: boolean,
@@ -204,15 +217,9 @@ export function validateServerDraft(
   let agentOptionsError = '';
   for (const [agent, text] of off ? [] : Object.entries(draft.agentOptions)) {
     if (!text.trim()) continue;
-    let value: unknown;
-    try {
-      value = JSON.parse(text);
-    } catch {
-      value = undefined;
-    }
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      agentOptionsError ||= t('mcp.agentOptionsInvalid', { agent: targetLabel(agent) });
-    else if (Object.keys(value).length > 0) agentOptions[agent] = value as Record<string, unknown>;
+    const value = parseAgentOptions(text);
+    if (!value) agentOptionsError ||= t('mcp.agentOptionsInvalid', { agent: targetLabel(agent) });
+    else if (Object.keys(value).length > 0) agentOptions[agent] = value;
   }
   const canSave =
     Boolean(trimmed) &&

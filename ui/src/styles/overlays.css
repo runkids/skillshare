@@ -61,6 +61,122 @@
   .ss-dlg .db > * {
     flex-shrink: 0;
   }
+  /* A dialog's section list: each entry names a section and says what it holds now, like the sidebar's .ss-nv. */
+  .ss-secnav {
+    width: 248px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 10px 14px;
+    background: var(--side);
+    border-right: var(--sep);
+    overflow-y: auto;
+  }
+  .ss-secnav .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ss-secnav .g {
+    padding: 12px 10px 4px;
+    font: 600 11px/1 var(--f);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .ss-secnav .grp > button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 6px 10px;
+    border: var(--bw) solid transparent;
+    border-radius: var(--r-sm);
+    text-align: left;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  /* The same hover as the sidebar's .ss-nv, so each entry reads as something to open. */
+  .ss-secnav .grp > button:not(.on):hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--sel) 55%, transparent);
+  }
+  :root[data-theme='playful'] .ss-secnav .grp > button:not(.on):hover {
+    background: var(--sunken);
+  }
+  .ss-secnav .grp > button.on {
+    background: var(--sel);
+    color: var(--sel-ink);
+  }
+  .ss-secnav .grp b {
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+  }
+  .ss-secnav .grp small {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--ink-3);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ss-secnav .ic {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: var(--r-in);
+    background: var(--surface);
+  }
+  .ss-secnav .grp small.bad {
+    color: var(--bad);
+  }
+  .ss-secnav .grp i {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+  .ss-secnav .grp i.bad {
+    background: var(--bad);
+  }
+  :root[data-theme='playful'] .ss-secnav .grp > button.on {
+    border-color: var(--line);
+    border-radius: 10px;
+    box-shadow: 2px 2px 0 var(--line);
+  }
+  /* On a phone the sections run in one scrolling row above the fields. */
+  @media (max-width: 767px) {
+    .ss-secnav {
+      width: auto;
+      flex-direction: row;
+      align-items: stretch;
+      padding: 8px 12px;
+      border-right: 0;
+      border-bottom: var(--sep);
+      overflow-x: auto;
+    }
+    .ss-secnav .grp {
+      flex-direction: row;
+    }
+    .ss-secnav .g {
+      display: none;
+    }
+    .ss-secnav .grp > button {
+      flex: none;
+      width: auto;
+      max-width: 200px;
+    }
+    .ss-secnav .grp b {
+      white-space: nowrap;
+    }
+  }
   .ss-dlg .df {
     display: flex;
     align-items: center;
