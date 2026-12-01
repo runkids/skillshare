@@ -34,6 +34,7 @@ import EmptyState from '../components/EmptyState';
 import IconButton from '../components/IconButton';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
+import SourcePathButton from '../components/SourcePathButton';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
 import { Select } from '../components/Select';
 import Spinner from '../components/Spinner';
@@ -569,6 +570,13 @@ export default function PluginsPage() {
         subtitle={t('plugins.subtitle')}
         actions={
           <>
+            {base?.configPath && (
+              <SourcePathButton
+                path={base.configPath}
+                configPath={base.configPath}
+                section="plugins"
+              />
+            )}
             {shareable.length > 0 && (
               <Button
                 variant="ghost"

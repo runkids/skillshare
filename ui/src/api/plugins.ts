@@ -77,6 +77,8 @@ export interface PluginPackage {
   bindings: Partial<Record<PluginTarget, PluginBinding>>;
 }
 export interface PluginInventory {
+  /** The config file that holds `plugins:`, for the page's link to it. */
+  configPath?: string;
   targetDefinitions?: PluginTargetDefinition[];
   /** `source` and the rest are set when the plugin was added, so it stays managed with no Agent bound. */
   packages: Record<string, PluginPackage>;

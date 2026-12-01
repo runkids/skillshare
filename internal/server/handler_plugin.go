@@ -95,7 +95,11 @@ func (s *Server) handlePluginList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, inventory)
+	// The page links to the file that holds plugins:; added here so `plugins list --json` stays as it is.
+	writeJSON(w, struct {
+		*plugin.Inventory
+		ConfigPath string `json:"configPath"`
+	}{inventory, s.configPath()})
 }
 
 func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
