@@ -451,6 +451,18 @@ func (s *MetadataStore) removeByNames(names map[string]bool, matches func(string
 	}
 }
 
+// ForgetEntry removes the entries RemoveByNames would for rel, and nothing
+// else: the skill stays installed, so its accepted audit findings and target
+// overrides still apply.
+func (s *MetadataStore) ForgetEntry(rel string) {
+	rel = cleanName(rel)
+	for _, key := range s.List() {
+		if removedWith(key, s.Get(key), rel) {
+			delete(s.Entries, key)
+		}
+	}
+}
+
 // ForgetTrackedRepo removes a repository declaration and its source-relative
 // audit acceptances. It never reads or changes the path on disk.
 func (s *MetadataStore) ForgetTrackedRepo(rel string) bool {

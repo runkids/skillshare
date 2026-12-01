@@ -472,7 +472,7 @@ func TestEnsureConfigUntracked_RemovesTrackedConfig(t *testing.T) {
 	if !removed {
 		t.Error("expected removed=true for a tracked config.yaml")
 	}
-	if isTracked(dir, "config.yaml") {
+	if IsTracked(dir, "config.yaml") {
 		t.Error("config.yaml must no longer be tracked")
 	}
 	if _, err := os.Stat(cfgPath); err != nil {
@@ -504,7 +504,7 @@ func TestEnsureConfigUntracked_OverridesNegatedIgnore(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitExec(t, dir, "add", "-A")
-	if isTracked(dir, "config.yaml") {
+	if IsTracked(dir, "config.yaml") {
 		t.Fatalf("git add -A tracked config.yaml again; .gitignore:\n%s", readGitignore(t, dir))
 	}
 }

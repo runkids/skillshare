@@ -115,7 +115,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 			meta.FileHashes = hashes
 		}
-		if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+		if err := opts.recordMeta(destPath, meta); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 		}
 
@@ -198,7 +198,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 			// Upstream left this skill alone: keep the local files, record the
 			// new version.
 			if updatedMeta != nil {
-				if err := WriteMetaToStore(opts.SourceDir, destPath, updatedMeta); err != nil {
+				if err := opts.recordMeta(destPath, updatedMeta); err != nil {
 					result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 				}
 			}
@@ -222,7 +222,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	}
 
 	if updatedMeta != nil {
-		if err := WriteMetaToStore(opts.SourceDir, destPath, updatedMeta); err != nil {
+		if err := opts.recordMeta(destPath, updatedMeta); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 		}
 	}

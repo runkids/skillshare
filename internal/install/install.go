@@ -64,6 +64,19 @@ type InstallOptions struct {
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
 	SourceFollow *sourcewalk.Follow
+
+	// NoMetadata leaves .metadata.json alone: the skill stays local to this
+	// machine, outside the record a Git-shared source publishes (#1041).
+	NoMetadata bool
+}
+
+// recordMeta writes meta for the skill at destPath to the metadata store,
+// unless the install keeps the skill out of it.
+func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
+	if o.NoMetadata {
+		return nil
+	}
+	return WriteMetaToStore(o.SourceDir, destPath, meta)
 }
 
 // auditAcceptTarget returns the (sourceDir, path) pair used to key accepted

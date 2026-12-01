@@ -142,6 +142,12 @@ every target and `doctor` and `status` warn. Run `skillshare enable skillshare -
 **pixi installs** (the `skillshare` conda package): the CLI binary is never replaced, even with `--force`;
 `upgrade` prints `pixi global update skillshare`, or `pixi upgrade skillshare` in a pixi project. The skill still updates.
 
+**Built-in skill kept out of Git:** when the source's repository ignores the skill folder and does not
+track it, but does not ignore `.metadata.json`, `upgrade` installs it without writing `.metadata.json`
+and reports `local to this machine`; `update` does not update it (use `upgrade`). If a `.metadata.json`
+that Git tracks still has its entry, the first such `upgrade` removes that entry, which the user
+commits once.
+
 **After upgrading skill:** `skillshare sync`
 
 `list` and `status` warn when an enabled `follow_source_links` policy skips an unavailable first-level source link; healthy skills remain in the inventory. With `--json`, warnings go to stderr so stdout stays valid JSON.

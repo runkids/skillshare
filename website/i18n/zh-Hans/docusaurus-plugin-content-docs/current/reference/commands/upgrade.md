@@ -176,6 +176,18 @@ sudo chown -R "$(id -un)" ~/.config/skillshare/skills
 
 如果把它移到文件夹中（例如在 dashboard 中移动），`upgrade --skill`、`status`、`doctor` 和 dashboard 仍会在那里找到它，`upgrade --skill` 也会就地更新。
 
+#### 只保留在每台机器本地 {#local-only}
+
+多台机器通过 Git 共享 skills 源时，更新内置 skill 会改动已被跟踪的文件：skill 文件夹，以及 `.metadata.json` 中它的条目。这样一来，只执行 pull 的机器，或只接受 pull request 的分支，就会多出本地改动。如果想让每台机器各用自己的副本，只需在其中一台机器上把这个 skill 从仓库中移出一次：
+
+1. 把 skill 文件夹加入 `.gitignore`：仓库是整个配置文件夹时（`git_root: root`）写 `skills/skillshare/`，仓库是 skills 文件夹时写 `skillshare/`。
+2. 停止跟踪它，例如 `git rm -r --cached skills/skillshare`。文件会保留在磁盘上。
+3. 运行 `skillshare upgrade --skill --force`。由于 Git 现在会忽略这个 skill，此命令会从 `.metadata.json` 中删除它的条目。
+
+提交这些改动，并合入共享分支。拉取这些改动后，在其他每台机器上运行一次 `skillshare upgrade --skill` 并确认安装；没有终端时默认回答为否，所以脚本中需要加上 `--force`。此后，`skillshare upgrade` 以及 dashboard 或 app 里的更新按钮，会把新版本安装在本机，并且不会改动 `.metadata.json`，所以检出的目录保持干净，结果中会显示 `local to this machine`。`skillshare update` 不会更新这个 skill，`skillshare init` 在新机器上也以同样方式安装它。
+
+只要 Git 仍在跟踪这个 skill，更新时就会像以前一样写入它及其条目。
+
 ## 另请参阅
 
 - [update](/docs/reference/commands/update) — 更新其他 skills 和仓库

@@ -188,11 +188,11 @@ func appendGitignoreLine(dir, entry string) error {
 // Used by the web UI to warn that a root-scope repo is versioning the
 // machine-specific config.yaml.
 func IsConfigTracked(dir string) bool {
-	return isTracked(dir, "config.yaml")
+	return IsTracked(dir, "config.yaml")
 }
 
-// isTracked reports whether path (relative to dir) is tracked in the repo at dir.
-func isTracked(dir, path string) bool {
+// IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
+func IsTracked(dir, path string) bool {
 	cmd := gitenv.Command("ls-files", "--", path)
 	cmd.Dir = dir
 	out, err := cmd.Output()
@@ -419,7 +419,7 @@ func EnsureConfigUntracked(dir string) (removed bool, err error) {
 			return false, err
 		}
 	}
-	if !isTracked(dir, "config.yaml") {
+	if !IsTracked(dir, "config.yaml") {
 		return false, nil
 	}
 	cmd := gitenv.Command("rm", "-r", "--cached", "--", "config.yaml")
@@ -595,7 +595,7 @@ func NestedRepos(dir string) ([]string, error) {
 		}
 		if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
 			rel, _ := filepath.Rel(root, path)
-			if !isIgnoredUntracked(root, rel) {
+			if !IsIgnoredUntracked(root, rel) {
 				found = append(found, rel)
 			}
 			return filepath.SkipDir // don't descend into a nested repo
@@ -606,12 +606,13 @@ func NestedRepos(dir string) ([]string, error) {
 	return found, err
 }
 
-// isIgnoredUntracked reports whether the repo at dir ignores path and does not
+// IsIgnoredUntracked reports whether the repo at dir ignores path and does not
 // track it. Without --no-index, check-ignore treats a tracked path as not
 // ignored, so a nested repo already committed as a gitlink is still reported.
 // Each path is checked on its own: git refuses the whole query when one path
-// lies inside a gitlink. Any error counts as not ignored, keeping the warning.
-func isIgnoredUntracked(dir, path string) bool {
+// lies inside a gitlink. Any error, such as dir not being in a repo, counts as
+// not ignored.
+func IsIgnoredUntracked(dir, path string) bool {
 	cmd := gitenv.Command("check-ignore", "-q", "--", filepath.ToSlash(path))
 	cmd.Dir = dir
 	return cmd.Run() == nil

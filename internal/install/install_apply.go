@@ -512,7 +512,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
@@ -573,7 +573,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
@@ -905,7 +905,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if err := WriteMetaToStore(opts.SourceDir, destPath, meta); err != nil {
+	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 

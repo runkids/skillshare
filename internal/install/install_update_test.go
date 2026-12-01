@@ -405,3 +405,51 @@ func TestUpdate_SkillDiscoveredThroughLinkUpdates(t *testing.T) {
 		t.Fatalf("SKILL.md = %q, want upstream v2", got)
 	}
 }
+
+// NoMetadata keeps a skill local to the machine: neither its first install nor
+// an update rewrites .metadata.json, which a Git-shared source commits (#1041).
+func TestInstall_NoMetadataLeavesTheStoreAlone(t *testing.T) {
+	repo := initTestRepo(t)
+	writeRepoFile(t, repo, "skills/alpha/SKILL.md", "---\nname: alpha\n---\n# v1\n")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v1")
+
+	sourceDir := t.TempDir()
+	store := NewMetadataStore()
+	store.Set("other", &MetadataEntry{Source: "github.com/acme/other"})
+	if err := store.Save(sourceDir); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(sourceDir, MetadataFileName)
+	before, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := ParseSource("file://" + repo + "//skills/alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(sourceDir, "alpha")
+	opts := InstallOptions{SourceDir: sourceDir, SkipAudit: true, NoMetadata: true}
+	if _, err := Install(source, dest, opts); err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
+
+	writeRepoFile(t, repo, "skills/alpha/SKILL.md", "---\nname: alpha\n---\n# v2\n")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v2")
+	opts.Update, opts.Force = true, true
+	if source, err = ParseSource("file://" + repo + "//skills/alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(source, dest, opts); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+
+	if got := readSkillFile(t, dest, "SKILL.md"); !strings.Contains(got, "# v2") {
+		t.Fatalf("SKILL.md = %q, want upstream v2", got)
+	}
+	if after, _ := os.ReadFile(metaPath); string(after) != string(before) {
+		t.Errorf(".metadata.json changed:\n%s\nwant:\n%s", after, before)
+	}
+}

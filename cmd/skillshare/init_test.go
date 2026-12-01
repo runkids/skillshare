@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	versionpkg "skillshare/internal/version"
 )
 
 func envValue(env []string, key string) (string, bool) {
@@ -133,6 +134,126 @@ func TestHasBuiltinSkill_MovedIntoFolder(t *testing.T) {
 	writeSkill(t, source, "tools/skillshare")
 	if !hasBuiltinSkill(source) {
 		t.Fatal("hasBuiltinSkill = false for a skill moved into tools/")
+	}
+}
+
+// The built-in skill is local to the machine when Git ignores it without
+// tracking it and .metadata.json has no record of it (#1041), for a repo at the
+// source (git_root: skills) or at the folder above it (git_root: root). A
+// tracked .metadata.json that still records it gets its entry dropped once; a
+// record outside Git is kept current as before.
+func TestBuiltinSkillLocalOnly(t *testing.T) {
+	ignore := func(t *testing.T, dir, rule string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(rule+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name       string
+		setup      func(t *testing.T) (source string)
+		want       bool
+		dropRecord bool
+	}{
+		{"git_root root, not installed yet", func(t *testing.T) string {
+			repo := t.TempDir()
+			runGit(t, repo, "init", "-q")
+			ignore(t, repo, "skills/skillshare/")
+			source := filepath.Join(repo, "skills")
+			if err := os.Mkdir(source, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			return source
+		}, true, false},
+		{"git_root skills, installed", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			ignore(t, source, "skillshare/")
+			writeSkill(t, source, "skillshare")
+			return source
+		}, true, false},
+		{"moved into a folder", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			ignore(t, source, "tools/skillshare/")
+			writeSkill(t, source, "tools/skillshare")
+			return source
+		}, true, false},
+		{"ignored but still tracked", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			writeSkill(t, source, "skillshare")
+			runGit(t, source, "add", "skillshare")
+			ignore(t, source, "skillshare/")
+			return source
+		}, false, false},
+		{"ignored but recorded outside Git", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			ignore(t, source, "skillshare/")
+			store := install.NewMetadataStore()
+			store.Set("skillshare", &install.MetadataEntry{Source: skillshareSkillSource})
+			if err := store.Save(source); err != nil {
+				t.Fatal(err)
+			}
+			return source
+		}, false, false},
+		{"ignored but recorded in a tracked .metadata.json", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			ignore(t, source, "skillshare/")
+			store := install.NewMetadataStore()
+			store.Set("skillshare", &install.MetadataEntry{Source: skillshareSkillSource})
+			if err := store.Save(source); err != nil {
+				t.Fatal(err)
+			}
+			runGit(t, source, "add", install.MetadataFileName)
+			return source
+		}, true, true},
+		{"whole source ignored, .metadata.json too", func(t *testing.T) string {
+			repo := t.TempDir()
+			runGit(t, repo, "init", "-q")
+			ignore(t, repo, "skills/")
+			source := filepath.Join(repo, "skills")
+			writeSkill(t, source, "skillshare")
+			return source
+		}, false, false},
+		{"not ignored", func(t *testing.T) string {
+			source := t.TempDir()
+			runGit(t, source, "init", "-q")
+			return source
+		}, false, false},
+		{"not a repo", func(t *testing.T) string { return t.TempDir() }, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := tt.setup(t)
+			skill, found := versionpkg.FindLocalSkill(source)
+			dir := filepath.Join(source, "skillshare")
+			if found {
+				dir = skill.Dir
+			}
+			localOnly, dropRecord := builtinSkillLocalOnly(source, dir)
+			if localOnly != tt.want || dropRecord != tt.dropRecord {
+				t.Errorf("builtinSkillLocalOnly = %v, %v; want %v, %v", localOnly, dropRecord, tt.want, tt.dropRecord)
+			}
+		})
+	}
+}
+
+func TestDropBuiltinSkillRecord_KeepsOtherEntries(t *testing.T) {
+	source := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("tools/skillshare", &install.MetadataEntry{Source: skillshareSkillSource})
+	store.Set("pdf", &install.MetadataEntry{Source: "github.com/acme/skills/pdf"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	if err := dropBuiltinSkillRecord(source, filepath.Join(source, "tools", "skillshare")); err != nil {
+		t.Fatal(err)
+	}
+	if got := install.LoadMetadataOrNew(source).List(); len(got) != 1 || got[0] != "pdf" {
+		t.Errorf("entries = %v, want [pdf]", got)
 	}
 }
 
