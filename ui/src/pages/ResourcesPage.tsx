@@ -933,7 +933,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     ) : null;
   };
 
-  const groupToggle = (key: string, label: string) => {
+  const groupToggle = (key: string, label: string, list: Skill[]) => {
+    // A group with nothing to show, such as an unfollowed link, has nothing to open; the slot
+    // stays so its icon lines up with the others.
+    if (list.length === 0) return <span className="w-6 h-6 -ml-1 shrink-0" aria-hidden />;
     const open = !collapsed.has(groupKey(key));
     return (
       <button
@@ -962,7 +965,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         onContextMenu={g.link ? undefined : (e) => openGroupMenu(e, g.repo)}
       >
         {groupBox(g.items, name)}
-        {!asLabel && groupToggle(g.key, name)}
+        {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
         {g.link ? (
           <b className="font-mono">{g.link.name}</b>
@@ -1000,7 +1003,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       onContextMenu={movable(g) ? (e) => openFolderMenu(e, g.key) : undefined}
     >
       {groupBox(g.items, folderLabel(g))}
-      {!asLabel && groupToggle(folderKey(g.key), folderLabel(g))}
+      {!asLabel && groupToggle(folderKey(g.key), folderLabel(g), g.items)}
       {g.link ? (
         <Link2 size={15} className="shrink-0 text-ink-2" />
       ) : (
