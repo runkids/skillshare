@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,6 +34,7 @@ import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import { SkillContextMenu } from '../components/TargetMenu';
 import { useHeldWhileClosing } from '../hooks/usePresence';
+import { useStuck } from '../hooks/useStuck';
 import Spinner from '../components/Spinner';
 import Tooltip from '../components/Tooltip';
 import { useToast } from '../components/Toast';
@@ -215,17 +216,7 @@ export default function SyncPage() {
   const [syncMenu, setSyncMenu] = useState<{ x: number; y: number } | null>(null);
   const shownSyncMenu = useHeldWhileClosing(syncMenu, syncMenu !== null);
   // The pinned bar shows once the marker under the header scrolls above the viewport.
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) =>
-      setStuck(!e.isIntersecting && e.boundingClientRect.top < 0),
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const [sentinel, stuck] = useStuck();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [collecting, setCollecting] = useState(false);
   const [running, setRunning] = useState(false);
@@ -837,11 +828,11 @@ export default function SyncPage() {
   return (
     <div className="animate-page-in flex flex-col gap-5">
       <PageHeader
-        // The title and status line are short, so the action row can sit beside them sooner, aligned
-        // with the status line like other pages' actions.
-        className="!mb-0 [&_.ss-ph]:!items-end [&_.tt]:basis-52"
+        className="!mb-0"
         title={t('sync.title')}
         actionsOnTitleRow
+        actionsAlign="end"
+        narrowTitle
         actions={syncActions(true)}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
