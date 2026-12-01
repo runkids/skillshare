@@ -6,6 +6,8 @@ sidebar_position: 4
 
 管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步；「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
+hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以直接複製過來。
+
 從 hook 每列的選單可檢視各目標的原生設定或程式碼，包括腳本檔案與目的地路徑。這個唯讀預覽只顯示該 hook 的內容，共用檔案會保留其他設定。停用的 hook 仍可檢視，但不會發布。
 
 ## 指令

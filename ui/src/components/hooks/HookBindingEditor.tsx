@@ -223,7 +223,7 @@ function CommandCards({
               />
             </div>
             <Reveal open={on}>
-              <div className="flex flex-col gap-4 pb-[18px] pl-[41px] pr-4">
+              <div className="flex flex-col gap-4 px-4 pb-[18px]">
                 <div className="flex items-end gap-2.5">
                   <div className="ss-fld min-w-0 flex-1">
                     <span className="text-xs font-semibold text-ink-2">{t('hooks.event')}</span>

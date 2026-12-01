@@ -79,6 +79,14 @@ const pickEvent = async (user: ReturnType<typeof userEvent.setup>, row: number, 
   await user.click(await screen.findByRole('option', { name: new RegExp(`^${event}`) }));
 };
 
+// Ticking stays in Targets; the target's own section is opened from the list.
+const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
+  await user.click(screen.getByRole('checkbox', { name: label }));
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+};
+
 const wrap = (ui: React.ReactNode) =>
   render(
     <MemoryRouter>
@@ -108,7 +116,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -131,7 +139,7 @@ describe('project scope in hooks dialogs', () => {
     const user = userEvent.setup();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Add command' }));
@@ -152,7 +160,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -172,7 +180,7 @@ describe('project scope in hooks dialogs', () => {
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -251,7 +259,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
