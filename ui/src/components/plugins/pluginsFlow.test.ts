@@ -389,7 +389,27 @@ describe('plugins flow', () => {
       tail: 'plugins.error.timeout',
       guard: 'plugins.note.accountChanged',
     });
-    expect(result.current.checkProgress).toEqual({ done: 3, total: 3 });
+    expect(result.current.checkProgress).toEqual({ done: 3, total: 3, agents: {} });
+  });
+
+  it('shows which Agents a running check is still asking', async () => {
+    vi.mocked(pluginsApi.check).mockImplementationOnce(
+      (_on, _signal, agent) =>
+        new Promise(() => {
+          agent?.({ target: 'pi', done: false });
+          agent?.({ target: 'claude', done: false });
+          agent?.({ target: 'claude', done: true });
+        }),
+    );
+    const inventory = { hosts: [], targetDefinitions: [], packages: { tail: { bindings: {} } } };
+    const { result } = renderHook(
+      () => usePluginsFlow({ t, inventory, refresh: vi.fn(), onPreviewed: vi.fn() }),
+      { wrapper: queryWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.checkProgress.agents).toEqual({ pi: false, claude: true }),
+    );
+    expect(result.current.checking).toBe(true);
   });
 
   const inventory = { packages: { demo: { bindings: {} } }, hosts: [], targetDefinitions: [] };
@@ -566,12 +586,35 @@ describe('plugins flow', () => {
     await waitFor(() => expect(offered(now().checked)).toEqual(['driver:claude-work']));
   });
 
-  it('tells whether a check came back, so a check the user asked for can open its result', async () => {
+  it('tells what a check came back with, so a check the user asked for can show its result', async () => {
     const { now } = flow();
-    await act(async () => expect(await now().check()).toBe(true));
+    await act(async () => expect(await now().check()).toBe('current'));
     vi.mocked(pluginsApi.check).mockRejectedValueOnce(new Error('offline'));
-    await act(async () => expect(await now().check()).toBe(false));
+    await act(async () => expect(await now().check()).toBe('failed'));
   });
+
+  it.each<[string, PluginCheckEvent, string]>([
+    ['nothing to look at', { name: 'demo', plan: plan('a', { action: 'noop' }) }, 'current'],
+    [
+      'an Agent it could not verify',
+      { name: 'demo', plan: plan('a', { action: 'native-check' }) },
+      'review',
+    ],
+    [
+      'steps to take in the Agent',
+      { name: 'demo', plan: plan('a', { action: 'noop', guidance: true }) },
+      'review',
+    ],
+    ['a blocked Agent', { name: 'demo', plan: plan('a', { action: 'blocked' }) }, 'review'],
+    ['a plugin it could not check', { name: 'demo', plan: null, error: 'offline' }, 'review'],
+  ])(
+    'tells a check that found %s whether there is anything to look at',
+    async (_, answer, found) => {
+      checks(answer);
+      const { now } = flow();
+      await act(async () => expect(await now().check()).toBe(found));
+    },
+  );
 
   it('drops a pending update for an Agent unticked since the check', () => {
     const inventory = {

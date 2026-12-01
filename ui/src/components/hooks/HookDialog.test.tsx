@@ -47,6 +47,14 @@ const catalog = {
   },
 };
 
+// Ticking stays in Targets; the target's own section is opened from the list.
+const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
+  await user.click(screen.getByRole('checkbox', { name: label }));
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+};
+
 const wrap = (ui: React.ReactNode) =>
   render(
     <MemoryRouter>
@@ -61,7 +69,7 @@ const wrap = (ui: React.ReactNode) =>
 const openClaude = async (user: ReturnType<typeof userEvent.setup>) => {
   wrap(<HookDialog existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
   await user.type(screen.getByLabelText('Name'), 'lint');
-  await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+  await tickTarget(user, 'Claude');
 };
 
 describe('Git raw YAML dialog', () => {
@@ -672,7 +680,7 @@ describe('account hook bindings', () => {
       />,
     );
     await user.type(screen.getByLabelText('Name'), 'account');
-    await user.click(screen.getByRole('checkbox', { name: 'codex-2 (Codex)' }));
+    await tickTarget(user, 'codex-2 (Codex)');
     await user.click(screen.getByRole('combobox', { name: 'Event 1' }));
     await user.click(await screen.findByRole('option', { name: /^SessionStart/ }));
     await user.type(screen.getByLabelText('Command 1'), 'echo account');

@@ -119,6 +119,7 @@ import { useDiffQuery, useSkillsQuery, useSyncedTargetsQuery } from '../hooks/us
 import { invalidate } from '../lib/queryEvents';
 import { bulkGhost } from '../lib/exitGhost';
 import { useHeldWhileClosing } from '../hooks/usePresence';
+import { useStuck } from '../hooks/useStuck';
 import Tabs, { TabLink } from '../components/Tabs';
 
 type Kind = Skill['kind'];
@@ -376,28 +377,15 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     names: new Set(),
   });
   // The toolbar sticks to the top; its height places the list header and group heads under it.
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
+  const [sentinel, stuck] = useStuck();
   const bar = useRef<HTMLDivElement>(null);
   const [barHeight, setBarHeight] = useState(0);
   useEffect(() => {
-    const el = sentinel.current,
-      box = bar.current;
-    if (
-      !el ||
-      !box ||
-      typeof IntersectionObserver === 'undefined' ||
-      typeof ResizeObserver === 'undefined'
-    )
-      return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
+    const box = bar.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setBarHeight(box.offsetHeight));
-    io.observe(el);
     ro.observe(box);
-    return () => {
-      io.disconnect();
-      ro.disconnect();
-    };
+    return () => ro.disconnect();
   }, [tab, isPending]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // The tree view selects folders and skills by row id, apart from the list's checkboxes.

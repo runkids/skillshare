@@ -156,6 +156,8 @@ servers:
         timeout: 600000
 ```
 
+`prompt`를 지정하면 Codex는 이 서버의 도구를 실행하기 전에 확인을 요청합니다. 이 페이지의 이전 예시는 `approve`였으며, 이 값은 확인 없이 실행합니다. Skillshare는 저장된 값을 그대로 쓰고 자동으로 바꾸지 않습니다. 이전 예시를 복사했고 Codex가 확인을 요청하길 원한다면 `prompt`로 바꾸고 `skillshare sync mcp`를 실행하세요.
+
 - 값은 문자열, 숫자, 불리언, 그 목록, 또는 그 매핑입니다. `null`과 매핑의 목록은 거부됩니다. 모든 네이티브 형식이 이를 다시 쓸 수 있는 것은 아니기 때문입니다.
 - `url`, `command`, `env`, `headers`, `type`, `enabled`, Codex `enabled_tools`처럼 Skillshare가 서버 자체 설정에서 작성하는 필드는 거부됩니다.
 - Pi의 필드는 [`piOptions`](#pi-options)에 넣습니다. `options.pi`는 거부됩니다.

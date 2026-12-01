@@ -329,6 +329,8 @@ type Service struct {
 	// extra links into Pi's folder is shown as that extra's file.
 	ExtrasSources map[string]string
 	Run           Runner
+	// HostReads shares an Agent's read between requests that ask for it at the same time.
+	HostReads *HostReads
 	// findCodex stands in for the Codex CLI search in tests; nil searches this machine.
 	findCodex func() (string, []string)
 	// reads keeps what one operation read, so its plugins share one copy (see reads).

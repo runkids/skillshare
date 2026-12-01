@@ -77,6 +77,8 @@ export interface PluginPackage {
   bindings: Partial<Record<PluginTarget, PluginBinding>>;
 }
 export interface PluginInventory {
+  /** The config file that holds `plugins:`, for the page's link to it. */
+  configPath?: string;
   targetDefinitions?: PluginTargetDefinition[];
   /** `source` and the rest are set when the plugin was added, so it stays managed with no Agent bound. */
   packages: Record<string, PluginPackage>;
@@ -350,17 +352,41 @@ async function updateStream(items: PluginUpdateItem[], on: (e: PluginUpdateEvent
   }
 }
 
+type PluginHost = PluginInventory['hosts'][number];
+// A failed inventory could arrive as null; one Agent must not break the whole page.
+const hostOf = (h: PluginHost): PluginHost => ({
+  ...h,
+  installed: (h.installed as NativePlugin[] | null) ?? [],
+});
+const inventoryOf = (inv: PluginInventory) => ({ ...inv, hosts: inv.hosts.map(hostOf) });
+
 export const pluginsApi = {
   /** `hosts: false` answers from config alone, without waiting on any Agent's CLI; `hosts` comes back empty. */
   list: (hosts = true) =>
-    http.get<PluginInventory>(hosts ? '/plugins' : '/plugins?hosts=false').then((inv) => ({
-      ...inv,
-      // A failed inventory could arrive as null; one Agent must not break the whole page.
-      hosts: inv.hosts.map((h) => ({
-        ...h,
-        installed: (h.installed as NativePlugin[] | null) ?? [],
-      })),
-    })),
+    http.get<PluginInventory>(hosts ? '/plugins' : '/plugins?hosts=false').then(inventoryOf),
+  /** The full inventory, with each Agent passed to `on` as soon as it answers. */
+  hosts: (on: (h: PluginHost) => void, signal?: AbortSignal) =>
+    new Promise<PluginInventory>((resolve, reject) => {
+      signal?.throwIfAborted();
+      const stream = createSSEStream(
+        BASE + '/plugins/hosts/stream',
+        {
+          host: (h: PluginHost) => on(hostOf(h)),
+          done: (d: { inventory?: PluginInventory; failure?: string }) =>
+            d.inventory ? resolve(inventoryOf(d.inventory)) : reject(new Error(d.failure)),
+        },
+        reject,
+        'The Agents stopped answering before they all had.',
+      );
+      signal?.addEventListener(
+        'abort',
+        () => {
+          stream.close();
+          reject(signal.reason);
+        },
+        { once: true },
+      );
+    }),
   /** `name` is a plugin already managed here: its reviewed copy answers instead of downloading the source again. */
   discover: (source: string, sourceRef?: string, entry?: string, name?: string) =>
     http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name }),
@@ -372,14 +398,22 @@ export const pluginsApi = {
       `/plugins/${encodeURIComponent(name)}/files/${path.split('/').map(encodeURIComponent).join('/')}`,
     ),
   preview: (request: PluginRequest) => http.post<PluginPlan>('/plugins/preview', { request }),
-  /** Checks every plugin at once on the server; each plugin's answer arrives through `on` as soon as it is ready. */
-  check: (on: (e: PluginCheckEvent) => void, signal?: AbortSignal) =>
+  /**
+   * Checks every plugin at once on the server; each plugin's answer arrives through `on` as soon as it is ready.
+   * `agent` hears each Agent the check asks (done false) before any is asked, then each again once it answers.
+   */
+  check: (
+    on: (e: PluginCheckEvent) => void,
+    signal?: AbortSignal,
+    agent?: (e: { target: string; done: boolean }) => void,
+  ) =>
     new Promise<void>((resolve, reject) => {
       signal?.throwIfAborted();
       const stream = createSSEStream(
         BASE + '/plugins/check/stream',
         {
           plan: on,
+          agent: (e: { target: string; done: boolean }) => agent?.(e),
           done: (d: { failure: string }) => (d.failure ? reject(new Error(d.failure)) : resolve()),
         },
         reject,

@@ -15,6 +15,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/version"
 )
@@ -41,6 +42,8 @@ type Server struct {
 
 	// pluginStop asks the running plugin batch update to start no further plugins.
 	pluginStop atomic.Bool
+	// pluginReads lets the dashboard's Agent list and update check share each Agent's CLI run.
+	pluginReads plugin.HostReads
 
 	// discoveries keeps the clone a skill listing made for the install that follows.
 	discoveries discoveryCache
@@ -646,6 +649,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/plugins/discover", s.requireLocalPlugin(s.handlePluginDiscover))
 	s.mux.HandleFunc("POST /api/plugins/preview", s.requireLocalPlugin(s.handlePluginPreview))
 	s.mux.HandleFunc("POST /api/plugins/apply", s.requireLocalPlugin(s.handlePluginApply))
+	s.mux.HandleFunc("GET /api/plugins/hosts/stream", s.requireLocalPlugin(s.handlePluginHostsStream))
 	s.mux.HandleFunc("GET /api/plugins/check/stream", s.requireLocalPlugin(s.handlePluginCheckStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stream", s.requireLocalPlugin(s.handlePluginUpdateStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stop", s.requireLocalPlugin(s.handlePluginUpdateStop))

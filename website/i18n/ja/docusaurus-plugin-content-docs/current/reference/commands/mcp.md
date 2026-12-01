@@ -129,6 +129,8 @@ servers:
         timeout: 600000
 ```
 
+`prompt` を指定すると、Codex はこのサーバーのツールを実行する前に確認します。このページの以前の例は `approve` で、確認なしで実行されます。Skillshare は保存された値をそのまま書き込み、自動では変更しません。以前の例をコピーしていて Codex に確認させたい場合は、`prompt` に変えて `skillshare sync mcp` を実行してください。
+
 - 値は文字列、数値、真偽値、それらのリスト、またはそれらのマッピングです。`null` とマッピングのリストは拒否されます。すべてのネイティブ形式が書き戻せるとは限らないためです。
 - `url`、`command`、`env`、`headers`、`type`、`enabled`、Codex の `enabled_tools` のように、Skillshare がサーバー自身の設定から書き込むフィールドは拒否されます。
 - Pi のフィールドは [`piOptions`](#pi-options) に置きます。`options.pi` は拒否されます。

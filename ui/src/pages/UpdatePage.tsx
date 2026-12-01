@@ -64,6 +64,7 @@ import { countChanges, resourceGroups } from '../components/sync/syncView';
 import { invalidate } from '../lib/queryEvents';
 import { updateCheckTitle } from '../lib/updateCheckSummary';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
+import { useStuck } from '../hooks/useStuck';
 
 /* -- Types ---------------------------------------- */
 
@@ -299,13 +300,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const esRef = useRef<EventSource | null>(null);
   // The toolbar is marked stuck once it pins to the top. A callback ref, because the list (and the
   // sentinel above it) mounts only after the resources load.
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useCallback((el: HTMLDivElement | null) => {
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const [sentinel, stuck] = useStuck();
 
   useEffect(() => () => esRef.current?.close(), []);
 

@@ -11,6 +11,11 @@ then preview before syncing. Hooks also appear in destination **Targets** and
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 
+The hook dialog lists its sections on the left, each with what it holds now:
+**Name and description**, **Targets**, then one per ticked target for what it
+runs. While a command target is empty and another ticked target has commands,
+it offers to copy them.
+
 Use a hook row's menu to view the native configuration or code for each target,
 including script files and destination paths. This read-only preview shows that
 hook's contribution; shared files keep their other settings. Disabled hooks can

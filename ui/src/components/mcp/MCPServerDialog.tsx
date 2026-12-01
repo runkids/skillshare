@@ -16,7 +16,7 @@ import PiSettingsFields from './PiSettingsFields';
 import ToolPolicyFields from './ToolPolicyFields';
 import MCPConfigView, { MCPConfigHint } from './MCPConfigView';
 import MCPProjectPicker from './MCPProjectPicker';
-import SectionNav from './SectionNav';
+import SectionNav from '../SectionNav';
 import { agentSection, serverSections } from './serverSections';
 import {
   cleanToolPolicy,
@@ -447,6 +447,7 @@ function ServerForm({
       >
         {nav && (
           <SectionNav
+            label={t('mcp.nav.label')}
             groups={groups}
             active={shown}
             onPick={(id) => {

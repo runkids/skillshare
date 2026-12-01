@@ -127,6 +127,54 @@
   .ss-pop {
     animation: ss-pop 0.32s cubic-bezier(0.22, 0.9, 0.24, 1);
   }
+  /* CheckProgress.tsx: the Agents an update check asks. One still asking is greyed like a switched-off
+     Agent (.ss-btn .ss-one) under a turning arc; one that answered comes back and slides under the one
+     before it. The slide is a transform, so nothing beside it reflows. */
+  .ss-ask {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ss-ask > span {
+    position: relative;
+    display: inline-grid;
+    transform: translateX(var(--shift, 0px));
+    transition: transform 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  /* The text sits on the left in a right-to-left language, so the tiles slide the other way. */
+  [dir='rtl'] .ss-ask > span {
+    transform: translateX(calc(-1 * var(--shift, 0px)));
+  }
+  /* Round in every style, Playful's square tiles included, so the arc fits around the tile. */
+  .ss-ask .ss-at,
+  :root[data-theme='playful'] .ss-ask .ss-at {
+    border-radius: 99px;
+    box-shadow: 0 0 0 2px var(--bg);
+    transition:
+      filter 0.18s,
+      opacity 0.18s,
+      transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ss-ask > [data-asking] .ss-at {
+    filter: grayscale(1);
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  .ss-ask > span::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 99px;
+    border: 1.5px solid transparent;
+    border-top-color: var(--ink-3);
+    border-right-color: color-mix(in srgb, var(--ink-3) 30%, transparent);
+    opacity: 0;
+    transition: opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+    animation: ss-turn 0.9s linear infinite;
+  }
+  .ss-ask > [data-asking]::after {
+    opacity: 1;
+  }
   /* DrawnCheck.tsx: the check that ends a run draws itself once. */
   .ss-draw path {
     stroke-dasharray: 24;
@@ -169,6 +217,11 @@
     }
     to {
       background: transparent;
+    }
+  }
+  @keyframes ss-turn {
+    to {
+      transform: rotate(360deg);
     }
   }
   @keyframes ss-pop {
@@ -251,8 +304,16 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .ss-r.flash,
-    .ss-pop {
+    .ss-pop,
+    .ss-ask > span::after {
       animation: none;
+    }
+    /* Agents answer without moving: only their colour comes back. */
+    .ss-ask > span {
+      transition: none;
+    }
+    .ss-ask .ss-at {
+      transition-property: filter, opacity;
     }
     .ss-shimmer {
       background: none;

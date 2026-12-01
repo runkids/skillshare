@@ -34,6 +34,7 @@ import EmptyState from '../components/EmptyState';
 import IconButton from '../components/IconButton';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
+import SourcePathButton from '../components/SourcePathButton';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
 import { Select } from '../components/Select';
 import Spinner from '../components/Spinner';
@@ -43,6 +44,8 @@ import PluginFilesDialog from '../components/plugins/PluginFilesDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import PluginAgents from '../components/plugins/PluginAgents';
+import CheckProgress from '../components/plugins/CheckProgress';
+import DrawnCheck from '../components/DrawnCheck';
 import { keyedMessage, keyedText, outcomeStatus } from '../components/plugins/outcomeText';
 import {
   bulkActions,
@@ -95,7 +98,15 @@ export default function PluginsPage() {
     queryKey: queryKeys.pluginPackages,
     queryFn: () => pluginsApi.list(false),
   });
-  const full = useQuery({ queryKey: queryKeys.plugins, queryFn: () => pluginsApi.list() });
+  // The Agents panel shows each Agent as it answers; the rest of the page waits for all of them.
+  const [answered, setAnswered] = useState<Record<string, PluginInventory['hosts'][number]>>({});
+  const full = useQuery({
+    queryKey: queryKeys.plugins,
+    queryFn: ({ signal }) => {
+      setAnswered({});
+      return pluginsApi.hosts((h) => setAnswered((prev) => ({ ...prev, [h.target]: h })), signal);
+    },
+  });
   const hostsReady = !!full.data;
   const hostsSlow = useSlow(!hostsReady, 10000);
   const base = full.data ?? quick.data;
@@ -174,6 +185,14 @@ export default function PluginsPage() {
     },
   });
   const [updating, setUpdating] = useState(false);
+  // A check the user started that found nothing to update or look at says so on its button for a
+  // moment; anything else opens the update dialog. A later check or update found takes the button back.
+  const [allCurrent, setAllCurrent] = useState(false);
+  useEffect(() => {
+    if (!allCurrent) return;
+    const id = setTimeout(() => setAllCurrent(false), 2500);
+    return () => clearTimeout(id);
+  }, [allCurrent]);
   // A change with no Agent is to Skillshare itself: the plugin was only added to it, or removed from it.
   const agentLabel = (target: string) =>
     pluginTargets[target]?.label ?? (target || t('plugins.skillshareOnly'));
@@ -221,6 +240,7 @@ export default function PluginsPage() {
     .sort((a, b) => Number(a.pi) - Number(b.pi));
   const pending = todo.length;
   const updatable = pendingUpdates.length;
+  const showCurrent = allCurrent && updatable === 0;
   const actionTone = (action: string) =>
     action === 'blocked' ? 'bad' : action === 'noop' ? '' : action === 'skip' ? 'warn' : 'inf';
   // Not every Agent can be updated from here, and a deselected one has nothing installed; the preview names the ones that are.
@@ -554,10 +574,11 @@ export default function PluginsPage() {
       )}
       <PluginAgents
         inventory={data}
+        answered={answered}
         ready={hostsReady}
         refreshing={full.isFetching}
         disabled={busy}
-        onRefresh={refresh}
+        onRefresh={() => void invalidate(cache, 'pluginAgentsRefreshed')}
       />
     </>
   );
@@ -569,6 +590,13 @@ export default function PluginsPage() {
         subtitle={t('plugins.subtitle')}
         actions={
           <>
+            {base?.configPath && (
+              <SourcePathButton
+                path={base.configPath}
+                configPath={base.configPath}
+                section="plugins"
+              />
+            )}
             {shareable.length > 0 && (
               <Button
                 variant="ghost"
@@ -581,29 +609,38 @@ export default function PluginsPage() {
             )}
             {packages.length > 0 &&
               (checking ? (
-                <span className="flex items-center gap-1.5 px-3 text-[13px] text-ink-3">
-                  <Spinner size="sm" />
-                  {t('plugins.checkingUpdates')}
-                  {checkProgress.total > 0 && (
-                    <span className="tabular-nums">
-                      {checkProgress.done}/{checkProgress.total}
-                    </span>
-                  )}
-                </span>
+                <CheckProgress progress={checkProgress} label={agentLabel} />
               ) : (
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  onClick={() =>
-                    updatable > 0
-                      ? setUpdating(true)
-                      : void check().then((ok) => ok && setUpdating(true))
-                  }
+                  title={showCurrent ? t('plugins.updateDialog.justChecked') : undefined}
+                  onClick={() => {
+                    setAllCurrent(false);
+                    if (updatable > 0) setUpdating(true);
+                    else
+                      void check().then((found) =>
+                        found === 'current'
+                          ? setAllCurrent(true)
+                          : found === 'review' && setUpdating(true),
+                      );
+                  }}
                 >
-                  <RefreshCw size={15} />
-                  {updatable > 0
-                    ? t(plural('plugins.updateCount', updatable), { count: updatable })
-                    : t('plugins.check')}
+                  {showCurrent ? (
+                    <>
+                      <span className="inline-flex text-ok">
+                        <DrawnCheck size={15} />
+                      </span>
+                      {t('plugins.allCurrent')}
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw size={15} />
+                      {updatable > 0
+                        ? t(plural('plugins.updateCount', updatable), { count: updatable })
+                        : t('plugins.check')}
+                    </>
+                  )}
                 </Button>
               ))}
             {addActions}
