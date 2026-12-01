@@ -304,6 +304,12 @@ func (s *Service) Packages() (*Inventory, error) {
 }
 
 func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
+	return s.InventoryEach(ctx, nil)
+}
+
+// InventoryEach is Inventory that also passes each Agent to answered as soon as it answers, one
+// call at a time, so a page can show the Agents that answered while it waits on the others.
+func (s *Service) InventoryEach(ctx context.Context, answered func(Host)) (*Inventory, error) {
 	result, err := s.Packages()
 	if err != nil {
 		return nil, err
@@ -312,9 +318,18 @@ func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
 	// one sets the wait instead of the sum of all of them.
 	targets := s.targets()
 	result.Hosts = make([]Host, len(targets))
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, target := range targets {
-		wg.Go(func() { result.Hosts[i] = s.host(ctx, target) })
+		wg.Go(func() {
+			h := s.readHost(ctx, target)
+			result.Hosts[i] = h
+			if answered != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				answered(h)
+			}
+		})
 	}
 	wg.Wait()
 	d, err := s.load()

@@ -14,6 +14,7 @@ import { keyedMessage } from './outcomeText';
 import { Toggle, VersionChange } from './PluginList';
 import {
   installedVersion,
+  unverified as isUnverified,
   updatedTargets,
   versionMoves,
   type BatchItem,
@@ -61,9 +62,7 @@ export default function PluginUpdateDialog({
       pending.some((p) => p.name === c.name && p.targets.includes(c.target)),
   );
   const names = pending.map((p) => p.name);
-  const unverified = changes.filter(
-    (c) => c.action === 'native-check' || (c.action === 'noop' && c.guidance),
-  );
+  const unverified = changes.filter(isUnverified);
   // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there until that changes.
   const blocked = changes.filter((c) => c.action === 'blocked');
   const others = [

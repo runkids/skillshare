@@ -95,7 +95,7 @@ func TestCheckAsksEachAgentOnceForAllPlugins(t *testing.T) {
 			t.Errorf("%s: %+v %v", name, p, err)
 		}
 		checked = append(checked, name)
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if slices.Sort(checked); !slices.Equal(checked, []string{"one", "two"}) || lists != 1 {
@@ -137,7 +137,7 @@ func TestCheckReportsAPluginWithoutWaitingForAnotherPluginsAgent(t *testing.T) {
 		if err != nil || p.Changes[0].Action != "blocked" || p.Changes[0].MessageKey != "plugins.error.timeout" {
 			t.Errorf("two: %+v %v", p, err)
 		}
-	})
+	}, nil)
 	if err != nil || !slices.Equal(order, []string{"one", "two"}) {
 		t.Fatalf("order %v: %v", order, err)
 	}
@@ -180,7 +180,7 @@ func TestCheckChecksEveryPluginAtOnce(t *testing.T) {
 			t.Errorf("%s: %+v %v", name, p, err)
 		}
 		checked++
-	}); err != nil || checked != plugins || ctx.Err() != nil {
+	}, nil); err != nil || checked != plugins || ctx.Err() != nil {
 		t.Fatalf("checked %d of %d: %v %v", checked, plugins, err, ctx.Err())
 	}
 }
@@ -213,7 +213,7 @@ func TestCheckAsksEveryAgentOfAPluginAtOnce(t *testing.T) {
 		if err != nil || len(p.Changes) != 2 || p.Changes[0].Action != "noop" || p.Changes[1].Action != "noop" {
 			t.Errorf("%s: %+v %v", name, p, err)
 		}
-	}); err != nil || ctx.Err() != nil {
+	}, nil); err != nil || ctx.Err() != nil {
 		t.Fatalf("%v %v", err, ctx.Err())
 	}
 }
@@ -255,7 +255,25 @@ func TestCheckDoesNotWaitOnAnotherPluginsLeftoverInstall(t *testing.T) {
 		if name == "one" {
 			close(oneDone)
 		}
-	}); err != nil || ctx.Err() != nil || len(order) != 2 || order[0] != "one" {
+	}, nil); err != nil || ctx.Err() != nil || len(order) != 2 || order[0] != "one" {
 		t.Fatalf("order %v: %v %v", order, err, ctx.Err())
+	}
+}
+
+// The check names each Agent it asks before asking any, then each one again once it answers.
+func TestCheckReportsEachAgentItAsks(t *testing.T) {
+	s, _, _ := fakeClaude(t)
+	addPlugin(t, s, Request{Action: "add", Name: "one", Source: fixture(t), Plugin: "demo", Targets: []string{"claude"}})
+	addPlugin(t, s, Request{Action: "add", Name: "two", Source: fixture(t), Plugin: "demo", Targets: []string{"claude"}})
+	var events []string
+	if err := s.Check(t.Context(), Request{Action: "check"}, func(name string, p *Plan, err error) {
+		events = append(events, "plan "+name)
+	}, func(target string, done bool) {
+		events = append(events, fmt.Sprintf("%s %v", target, done))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 4 || events[0] != "claude false" || !slices.Contains(events, "claude true") {
+		t.Fatalf("events %v", events)
 	}
 }

@@ -108,6 +108,10 @@ export function updatesPending(updates: Updates, inventory?: PluginInventory): U
     .filter((p) => p.targets.length > 0);
 }
 
+/** A change a check could not settle: the Agent checks for itself, or the user has a step to take there. */
+export const unverified = (c: PluginPlan['changes'][number]) =>
+  c.action === 'native-check' || (c.action === 'noop' && !!c.guidance);
+
 /** The server joins each failed target's English text; show the translated messages once each instead. */
 export function failureText(t: T, response: PluginResult) {
   const failed = new Set(
@@ -373,6 +377,8 @@ export function usePluginsFlow({
     updates: Updates;
     answers: Record<string, PluginCheckEvent>;
     done: number;
+    /** The Agents this check asks, each true once it answered. */
+    agents: Record<string, boolean>;
   };
   const total = Object.keys(inventory?.packages ?? {}).length;
   const query = useQuery({
@@ -384,34 +390,39 @@ export function usePluginsFlow({
       let updates = before?.updates ?? {};
       const answers: Snapshot['answers'] = {};
       let done = 0;
-      // An invalidation before the first answer must replace this stream, not join it.
-      cache.setQueryData<Snapshot>(
-        key,
-        { updates, answers: before?.answers ?? {}, done },
-        { updatedAt: 1 },
-      );
-      await pluginsApi.check((answer) => {
-        if (signal.aborted) return;
-        const { name, plan } = answer;
-        updates = withChecked(updates, name, plan);
-        answers[name] = answer;
-        // Partial streams remain stale; only a completed check starts the freshness window.
+      let agents: Snapshot['agents'] = {};
+      // Partial streams remain stale; only a completed check starts the freshness window.
+      const show = () =>
         cache.setQueryData<Snapshot>(
           key,
-          {
-            updates,
-            answers: { ...before?.answers, ...answers },
-            done: ++done,
-          },
+          { updates, answers: { ...before?.answers, ...answers }, done, agents },
           { updatedAt: 1 },
         );
-      }, signal);
+      // An invalidation before the first answer must replace this stream, not join it.
+      show();
+      await pluginsApi.check(
+        (answer) => {
+          if (signal.aborted) return;
+          const { name, plan } = answer;
+          updates = withChecked(updates, name, plan);
+          answers[name] = answer;
+          done++;
+          show();
+        },
+        signal,
+        ({ target, done: answered }) => {
+          if (signal.aborted) return;
+          agents = { ...agents, [target]: answered };
+          show();
+        },
+      );
       return {
         updates: Object.fromEntries(
           Object.entries(updates).filter(([name]) => Object.hasOwn(answers, name)),
         ),
         answers,
         done,
+        agents,
       };
     },
   });
@@ -432,12 +443,27 @@ export function usePluginsFlow({
     else if (plan?.blocked) checkFailures[name] = blockedText(t, plan);
   }
   const checking = query.isFetching;
-  const checkProgress = { done: query.data?.done ?? 0, total };
-  const check = async () => {
+  const checkProgress = { done: query.data?.done ?? 0, total, agents: query.data?.agents ?? {} };
+  /**
+   * Runs a check and tells what it came back with: `review` when it found an update, a failure, a
+   * block or an Agent it could not verify, `current` when it found none of those.
+   */
+  const check = async (): Promise<'failed' | 'current' | 'review'> => {
     setFailure('');
     const result = await query.refetch({ cancelRefetch: false });
-    if (result.error) setFailure(result.error.message);
-    return !result.error;
+    if (result.error) {
+      setFailure(result.error.message);
+      return 'failed';
+    }
+    const review =
+      updatesPending(result.data?.updates ?? {}, inventory).length > 0 ||
+      Object.values(result.data?.answers ?? {}).some(
+        ({ plan, error }) =>
+          !!error ||
+          plan?.blocked ||
+          plan?.changes.some((c) => c.action === 'blocked' || unverified(c)),
+      );
+    return review ? 'review' : 'current';
   };
   const [batch, setBatch] = useState<BatchItem[] | null>(null);
 

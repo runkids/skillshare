@@ -199,6 +199,37 @@ func TestPluginCheckStreamSendsEachPlugin(t *testing.T) {
 	}
 }
 
+// The hosts stream sends each Agent on its own, then the whole inventory.
+// The streamed inventory replaces the listed one on the page, so it links the same config file.
+func TestPluginHostsStreamInventoryNamesTheConfigFile(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginHostsStream(w, httptest.NewRequest(http.MethodGet, "/api/plugins/hosts/stream", nil))
+	_, last, _ := strings.Cut(w.Body.String(), "event: done\ndata: ")
+	var done struct {
+		Inventory struct {
+			ConfigPath string `json:"configPath"`
+		} `json:"inventory"`
+	}
+	if err := json.Unmarshal([]byte(last), &done); err != nil || done.Inventory.ConfigPath != s.configPath() {
+		t.Fatalf("configPath = %q, want %q (%v)", done.Inventory.ConfigPath, s.configPath(), err)
+	}
+}
+
+func TestPluginHostsStreamSendsEachAgentThenTheInventory(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginHostsStream(w, httptest.NewRequest(http.MethodGet, "/api/plugins/hosts/stream", nil))
+	hosts := strings.Count(w.Body.String(), "event: host\n")
+	_, last, _ := strings.Cut(w.Body.String(), "event: done\ndata: ")
+	var done struct {
+		Inventory plugin.Inventory `json:"inventory"`
+	}
+	if err := json.Unmarshal([]byte(last), &done); err != nil || hosts == 0 || hosts != len(done.Inventory.Hosts) {
+		t.Fatalf("%d host events, done %q: %v", hosts, last, err)
+	}
+}
+
 func TestPluginPreviewPreservesLocalizedError(t *testing.T) {
 	s, _ := newTestServerWithExtras(t, nil, "")
 	w := httptest.NewRecorder()
