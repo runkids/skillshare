@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidate } from '../../lib/queryEvents';
-import { queryKeys } from '../../lib/queryKeys';
+import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { bindingVersion, byPlugin, pluginsApi, syncAction, targetMap } from '../../api/plugins';
 import type {
   PluginCheckEvent,
@@ -381,9 +381,19 @@ export function usePluginsFlow({
     agents: Record<string, boolean>;
   };
   const total = Object.keys(inventory?.packages ?? {}).length;
-  const query = useQuery({
+  const fallback = cache.getDefaultOptions().queries?.staleTime;
+  const usual = typeof fallback === 'number' ? fallback : 0;
+  const query = useQuery<Snapshot>({
     queryKey: key,
     enabled: total > 0,
+    // Kept past leaving the page too, so a revisit within the day shows it without asking again.
+    // One it could not check for a plugin keeps the usual freshness instead: asked again soon,
+    // but not on every visit while a plugin keeps failing.
+    staleTime: ({ state }) =>
+      Object.values(state.data?.answers ?? {}).some((a) => a.error)
+        ? usual
+        : staleTimes.pluginCheck,
+    gcTime: staleTimes.pluginCheck,
     retry: false,
     queryFn: async ({ signal }): Promise<Snapshot> => {
       const before = cache.getQueryData<Snapshot>(key);

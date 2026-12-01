@@ -133,8 +133,10 @@ components are not also copied into standalone Skillshare sources.
 
 ## Updates and recovery {#updates-and-recovery}
 
-On a return visit, Plugins reuses checks completed in the last two minutes.
-If cached results are older, they stay visible during the new check.
+While the dashboard stays open, a return visit to Plugins within a day shows the
+last check without asking again. Reloading the page, a plugin that could not be
+checked, adding, syncing, updating or removing plugins here, or **Check updates**
+checks again sooner. Older results stay visible during the new check.
 Use the refresh button in **Tools** to ask the Agents again, and **Check updates**
 in the header to check for updates immediately.
 Plugins are checked at the same time: each row shows its result as soon as its own
