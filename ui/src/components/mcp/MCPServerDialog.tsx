@@ -975,7 +975,7 @@ export default function MCPServerDialog({
       padding="none"
       preventClose={saving}
       ariaLabel={title}
-      className="!max-w-[880px]"
+      maxWidth="6xl"
     >
       <DialogHeader
         title={viewing ? t('mcp.viewConfig') : title}
