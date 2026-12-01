@@ -56,6 +56,8 @@ import DialogShell from './DialogShell';
 import EmptyState from './EmptyState';
 import FindingList from './FindingList';
 import FolderPicker from './FolderPicker';
+import SourceSuggestInput from './SourceSuggestInput';
+import { sourceSuggestions } from '../lib/sourceSuggestions';
 import { useNewFolderStep } from './useNewFolderStep';
 import { Select } from './Select';
 import Spinner from './Spinner';
@@ -190,6 +192,8 @@ export default function InstallDialog({
   const [wanted, setWanted] = useState<SkillsAddCommand | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
+  // The source picked from the installed list, and how many items use it; the hint shows until the source changes.
+  const [filledFrom, setFilledFrom] = useState<{ source: string; count: number } | null>(null);
 
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
   const [kindPick, setKindPick] = useState<Kind>(kind);
@@ -203,6 +207,7 @@ export default function InstallDialog({
     [skillsData, kind],
   );
   const folders = useMemo(() => existingFolders(ofKind), [ofKind]);
+  const usedSources = useMemo(() => sourceSuggestions(ofKind), [ofKind]);
   const installedKeys = useMemo(
     () =>
       new Set(
@@ -1076,21 +1081,37 @@ export default function InstallDialog({
           <label htmlFor={`${ids}src`}>{t('install.url.sourceLabel')}</label>
           <span className="ss-inp">
             <LinkIcon size={15} className="shrink-0 text-ink-3" />
-            <input
+            <SourceSuggestInput
               id={`${ids}src`}
               autoFocus
               value={source}
-              onChange={(e) => {
-                const command = parseSkillsAddCommand(e.target.value);
-                setSource(command?.source ?? e.target.value);
+              suggestions={usedSources}
+              countLabel={(n) => countLabel(kind, n)}
+              onChange={(value) => {
+                const command = parseSkillsAddCommand(value);
+                setSource(command?.source ?? value);
                 setWanted(command);
                 setFound(null);
               }}
-              onKeyDown={(e) => e.key === 'Enter' && !found && primary()}
+              onPick={(row) => {
+                setSource(row.value);
+                setBranch(row.branch);
+                setWanted(null);
+                setFound(null);
+                setNothing(null);
+                setFilledFrom({ source: row.value, count: row.count });
+              }}
+              onEnter={() => {
+                if (!found) primary();
+              }}
               placeholder="owner/repo"
             />
           </span>
-          <span className="hp">{t('install.url.sourceHint')}</span>
+          <span className="hp">
+            {filledFrom?.source === source
+              ? t('install.url.filledIn', { items: countLabel(kind, filledFrom.count) })
+              : t('install.url.sourceHint')}
+          </span>
         </div>
 
         {nothing === src && !found && !tracking && (

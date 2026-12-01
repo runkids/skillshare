@@ -173,6 +173,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Type = entry.Type
 				item.RepoURL = entry.RepoURL
 				item.Version = entry.Version
+				item.Branch = entry.Branch
 			} else if d.RepoRelPath != "" {
 				repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
 				if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
@@ -181,6 +182,9 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				}
 				if version, err := git.GetCurrentFullHash(repoPath); err == nil {
 					item.Version = version
+				}
+				if branch, err := git.GetCurrentBranch(repoPath); err == nil {
+					item.Branch = branch
 				}
 			}
 
@@ -330,6 +334,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 				item.Type = entry.Type
 				item.RepoURL = entry.RepoURL
 				item.Version = entry.Version
+				item.Branch = entry.Branch
 			} else if d.RepoRelPath != "" {
 				repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
 				if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
@@ -338,6 +343,9 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 				}
 				if version, err := git.GetCurrentFullHash(repoPath); err == nil {
 					item.Version = version
+				}
+				if branch, err := git.GetCurrentBranch(repoPath); err == nil {
+					item.Branch = branch
 				}
 			}
 
