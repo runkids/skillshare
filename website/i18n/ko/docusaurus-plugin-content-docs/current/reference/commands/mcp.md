@@ -151,7 +151,7 @@ servers:
     targets: [codex, claude]
     options:
       codex:
-        default_tools_approval_mode: approve
+        default_tools_approval_mode: prompt
       claude:
         timeout: 600000
 ```

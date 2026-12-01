@@ -419,7 +419,7 @@ describe('MCP server dialog', () => {
     const server = {
       url: 'https://docs.example/mcp',
       targets: ['codex'],
-      options: { codex: { default_tools_approval_mode: 'approve' } },
+      options: { codex: { default_tools_approval_mode: 'prompt' } },
     };
     renderDialog({ initial: { name: 'docs', server } });
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -443,14 +443,14 @@ describe('MCP server dialog', () => {
     const box = screen.getByLabelText('Codex: other settings');
     await user.clear(box);
     await user.click(box);
-    await user.paste('{"default_tools_approval_mode": "approve"}');
+    await user.paste('{"default_tools_approval_mode": "prompt"}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: expect.objectContaining({
             options: {
-              codex: { default_tools_approval_mode: 'approve' },
+              codex: { default_tools_approval_mode: 'prompt' },
               claude: { timeout: 600000 },
             },
           }),
@@ -513,13 +513,13 @@ describe('MCP server dialog', () => {
       </QueryClientProvider>,
     );
     await user.click(screen.getByLabelText('Codex: other settings'));
-    await user.paste('{"default_tools_approval_mode": "approve"}');
+    await user.paste('{"default_tools_approval_mode": "prompt"}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: expect.objectContaining({
-            options: { codex: { default_tools_approval_mode: 'approve' } },
+            options: { codex: { default_tools_approval_mode: 'prompt' } },
           }),
         }),
       ),

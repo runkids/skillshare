@@ -28,11 +28,11 @@ func TestOverrideApply_MergesPiOptionsKeyByKey(t *testing.T) {
 
 func TestOverrideApply_MergesOptionsPerAgentAndKey(t *testing.T) {
 	got := Override{Options: map[string]map[string]any{
-		"codex": {"default_tools_approval_mode": "approve"},
+		"codex": {"default_tools_approval_mode": "prompt"},
 		"goose": {"timeout": 5},
 	}}.apply(sharedDocs())
 	want := map[string]map[string]any{
-		"codex": {"default_tools_approval_mode": "approve", "startup_timeout_sec": 10},
+		"codex": {"default_tools_approval_mode": "prompt", "startup_timeout_sec": 10},
 		"goose": {"timeout": 5},
 	}
 	if !reflect.DeepEqual(got.Options, want) {
@@ -58,7 +58,7 @@ func TestOverrideApply_LeavesTheSharedServerAlone(t *testing.T) {
 	shared := sharedDocs()
 	Override{
 		PiOptions: PiOptions{"exposure": "direct"},
-		Options:   map[string]map[string]any{"codex": {"default_tools_approval_mode": "approve"}},
+		Options:   map[string]map[string]any{"codex": {"default_tools_approval_mode": "prompt"}},
 	}.apply(shared)
 	if !reflect.DeepEqual(shared, sharedDocs()) {
 		t.Fatalf("shared server changed: %+v", shared)
