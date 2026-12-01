@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -175,8 +175,21 @@ export default function InstallDialog({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [shown, setShown] = useState(STEP);
+  // The end of the shown results; scrolling it into view shows the next batch.
+  const [moreMark, setMoreMark] = useState<HTMLDivElement | null>(null);
   const [previewing, setPreviewing] = useState<SearchResult | null>(null);
   const [rawPreview, setRawPreview] = useState(false);
+
+  useEffect(() => {
+    if (!moreMark || typeof IntersectionObserver === 'undefined') return;
+    // A new observer reports at once, so a batch that still leaves the mark in view adds another.
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setShown((n) => n + STEP), {
+      root: moreMark.parentElement,
+      rootMargin: '0px 0px 200px 0px',
+    });
+    io.observe(moreMark);
+    return () => io.disconnect();
+  }, [moreMark, shown]);
 
   const [source, setSource] = useState(initialSource ?? '');
   const [track, setTrack] = useState(false);
@@ -971,6 +984,7 @@ export default function InstallDialog({
                   </span>
                 </div>
               ))}
+              {shown < visible.length && <div ref={setMoreMark} aria-hidden className="h-px" />}
             </div>
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -994,11 +1008,6 @@ export default function InstallDialog({
                 hasTags && <span>· {t('install.search.tagHint')}</span>
               )}
             </span>
-            {shown < visible.length && (
-              <Button variant="ghost" size="sm" onClick={() => setShown(shown + STEP)}>
-                {t('resources.showMore')}
-              </Button>
-            )}
           </div>
         </>
       );
