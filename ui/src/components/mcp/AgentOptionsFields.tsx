@@ -15,8 +15,9 @@ interface Props {
   disabled: boolean;
 }
 
+// Saved unedited, an example must not loosen the Agent: Codex "approve" would run every tool without asking.
 const examples: Record<string, string> = {
-  codex: '{\n  "default_tools_approval_mode": "approve"\n}',
+  codex: '{\n  "default_tools_approval_mode": "prompt"\n}',
   claude: '{\n  "timeout": 600000\n}',
 };
 

@@ -641,7 +641,7 @@ describe('MCP server dialog', () => {
       expect(mcpApi.save).toHaveBeenCalledWith(
         expect.objectContaining({
           server: expect.objectContaining({
-            options: { codex: { default_tools_approval_mode: 'approve' } },
+            options: { codex: { default_tools_approval_mode: 'prompt' } },
           }),
         }),
       ),
