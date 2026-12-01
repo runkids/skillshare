@@ -1,41 +1,32 @@
 # Changelog
 
-## [0.36.1] - 2026-12-01
-
-
-* release as 0.36.1 ([e94b00f](https://github.com/runkids/skillshare/commit/e94b00f04d6770a52d53abddaa99f390d6af7b06))
-
+## [0.36.1] - 2026-12-02
 
 ### New Features
 
-* **doctor:** report a project skill that shares a name with a global skill ([#1135](https://github.com/runkids/skillshare/issues/1135)) ([874983e](https://github.com/runkids/skillshare/commit/874983e221187b5249381f4e0a07640e4094e36f))
-* **mcp:** edit Pi's server description and insert setting examples in the dashboard ([#1122](https://github.com/runkids/skillshare/issues/1122)) ([23f5cf2](https://github.com/runkids/skillshare/commit/23f5cf2b73f3f8f1db62e7e707a4dda7601ad4e7))
-* **mcp:** sync and import MCP servers for OpenClaw ([#1127](https://github.com/runkids/skillshare/issues/1127)) ([b30f08f](https://github.com/runkids/skillshare/commit/b30f08f0720822a59b00f7898498ffa6daabd880))
-* **ui:** load more install search results on scroll ([c1208af](https://github.com/runkids/skillshare/commit/c1208afd46ac6afa40894743378d893785f91471))
-* **ui:** show which Agents a plugin update check is asking ([#1134](https://github.com/runkids/skillshare/issues/1134)) ([34a17cd](https://github.com/runkids/skillshare/commit/34a17cdfdf37e80d2fd8bdd5343f9ee5127e0b19))
-* **ui:** split the hook dialog into a section list ([#1132](https://github.com/runkids/skillshare/issues/1132)) ([e424272](https://github.com/runkids/skillshare/commit/e42427299a0889775b4e7ff6d34f5fd9bf9b70aa))
-* **ui:** split the MCP server dialog into a section list ([df4f877](https://github.com/runkids/skillshare/commit/df4f8777067bf7e89c99f382b86d63ae9a957d67))
-* **ui:** suggest installed sources in the install, Hub and link fields ([#1124](https://github.com/runkids/skillshare/issues/1124)) ([d00c405](https://github.com/runkids/skillshare/commit/d00c405a5af7d527c757a18e8e6ecf9bb6f22574))
-* **ui:** tighten the Sync page header ([244159d](https://github.com/runkids/skillshare/commit/244159d2d53846c63a01039a65ce1bbcba9cc41f))
-* **upgrade:** keep the built-in skill local when Git ignores it ([#1128](https://github.com/runkids/skillshare/issues/1128)) ([624fb72](https://github.com/runkids/skillshare/commit/624fb722372097789458213a7b2159fd380349e5)), closes [#1041](https://github.com/runkids/skillshare/issues/1041)
-
+- **Sync MCP servers to OpenClaw** — OpenClaw users had to copy MCP servers into `~/.openclaw/openclaw.json` by hand. OpenClaw is now an MCP target for sync and import, in the CLI and the dashboard, global only because OpenClaw has no project MCP config. Servers go under its `mcp.servers` key, and your comments, other settings and servers skillshare does not manage stay as they are. Entries follow OpenClaw's own loader: remote servers get `transport: streamable-http`, a tool policy becomes `toolFilter`, and an environment variable or option OpenClaw would not accept is refused instead of breaking its Gateway. See [Native destinations](https://skillshare.runkids.cc/docs/reference/commands/mcp#native-destinations). Thanks to @robinmanuelthiel for the request. Refs: #1123, #1127.
+  ```bash
+  skillshare mcp import docs --from openclaw --target claude -g
+  ```
+- **doctor finds a project skill that shares a global skill's name** — a tool such as Claude Code reads both `~/.claude/skills` and a project's `.claude/skills`, and when they hold two different skills with one name it loads one by its own rule, so an edit to one copy may not be the one that runs. `skillshare doctor` now reports this as `cross_scope_skill_names`: in global mode for registered projects, and with `-p` for the current project. A skill synced to both scopes, or an identical copy, is not reported. See [Path overlap](https://skillshare.runkids.cc/docs/reference/commands/doctor#path-overlap). Refs: #1135.
+- **Keep the built-in skill local to each machine** — when machines share the skills source through Git, updating the built-in skill left local changes that blocked the next fast-forward pull on a machine that only pulls. Once the repository ignores the skill's folder, `skillshare upgrade` and `skillshare init` install it without recording it in `.metadata.json`, and upgrade reports it as local to this machine. The first upgrade after that removes the old entry once and says to commit it; the skill, its audit acceptances and target overrides stay. See [Keep it local to each machine](https://skillshare.runkids.cc/docs/reference/commands/upgrade#local-only). Thanks to @vieGPT for the request. Refs: #1041, #1128.
+- **Pi server descriptions and setting examples in the dashboard** — the MCP server dialog has a **Description** field for Pi, which ranks a server's tools by it in tool search. The project override's tool exposure picker is labelled **Pi tool exposure**, since only Pi reads it. The **Other settings** JSON editors for Pi, Codex and Claude Code gain **Insert example**, which fills in a working example instead of leaving you to copy a placeholder. See [Other Pi settings](https://skillshare.runkids.cc/docs/reference/commands/mcp#pi-options). Thanks to @chung1912 for the requests. Refs: #1118, #1119, #1120, #1122.
+- **Pick a source you already use** — the install, Hub **Add skill** and **Link folder** fields list the sources your installed items came from, one row per repo and branch, newest first. Click the empty field or press Down to open the list, and type to narrow it. Picking a row fills in the source and its branch, and both stay editable. Thanks to @chung1912 for the request. Refs: #1124.
+- **MCP server and hook dialogs in sections** — adding or editing an MCP server or a hook showed every field on one long page. Both dialogs now list their sections on the left, each saying what it holds and marked when it has an error, and show the picked one on the right. For MCP, one **Command or URL** field picks stdio or streamable-http from what you type, and each ticked Agent gets a section for its own settings. Refs: #1132.
+- **See which Agents a plugin update check is asking** — while a check runs, the **Plugins** header shows the Agents it asks, greyed until each answers, and how many plugins are checked. A check you start that finds nothing shows **All up to date** on its button instead of opening a dialog. The **Tools** refresh asks the Agents again without re-running the update check, and the Tools list fills in as each Agent answers. Refs: #1134.
+- **Dashboard details** — the **Sync** page header puts its actions beside the title, and **Force** moves into the **Sync** button's menu, which works from the keyboard; install search results load more as you scroll; and the **Plugins** page links to the plugins section of your config file.
 
 ### Bug Fixes
 
-* **extras:** check a symlink-mode folder link instead of each file ([#1121](https://github.com/runkids/skillshare/issues/1121)) ([c527633](https://github.com/runkids/skillshare/commit/c52763353869ba026c0b0fd1b1002f49e9e4c1d5)), closes [#1115](https://github.com/runkids/skillshare/issues/1115)
-* **sync:** list the same local skills in the count, Sync page and collect ([#1125](https://github.com/runkids/skillshare/issues/1125)) ([d892116](https://github.com/runkids/skillshare/commit/d892116ef2ef55769e976fccd138de5a619388b1))
-* **ui:** hide the expand chevron on groups with nothing to expand ([882d569](https://github.com/runkids/skillshare/commit/882d569c7875f970fb074c865b2e8f50751abdb2))
-* **ui:** let the MCP config view size itself on a phone ([d5bf359](https://github.com/runkids/skillshare/commit/d5bf3597d1ea53f0e9ec6257282d2348577e3a01))
-* **ui:** open the clicked skill on Context in the desktop app ([#1116](https://github.com/runkids/skillshare/issues/1116)) ([2a892e7](https://github.com/runkids/skillshare/commit/2a892e7ca98df4c2de05750d9586b1d2acc3f7df))
-* **ui:** settle the MCP section dialog's edge cases ([8358c0d](https://github.com/runkids/skillshare/commit/8358c0d02ab786ba2a527b7a02203706b768aaf9))
-* **ui:** show side="top" tooltips above their anchor ([03c89c8](https://github.com/runkids/skillshare/commit/03c89c8ce603918a2ca344f6ad3a1ad8757ed9cb))
-* **ui:** widen the MCP server dialog on DialogShell's scale ([2f61902](https://github.com/runkids/skillshare/commit/2f619020ab38964daa156a30742bb3b1a2e88487))
-
+- **A symlink-mode extra no longer looks edited** — an extra in symlink mode links the whole target folder to the source, but the Sync page, extras status, `skillshare extras list`, `skillshare diff` and `skillshare doctor` checked each file through that link, so a synced extra showed every file as edited and asked for **Force**. They now check the folder link itself, as sync does. Thanks to @GratefulDave for the report. Refs: #1115, #1121.
+- **Local skills agree across the count, Sync page and collect** — a target page could offer to collect skills that the collect dialog then did not list, and the Sync page left out skills another tool had linked into a shared folder such as `~/.agents/skills`. A folder with a `SKILL.md` is now a local skill everywhere, and a link another tool made is listed as **From another tool**, which sync and collect leave alone. Thanks to @chung1912 for the report. Refs: #1125.
+- **Context rows open the skill you clicked in the desktop app** — on macOS, a click on any row of the **Context** page's Skills table, or on a sort header, opened the last row's details. Refs: #1116.
+- **Dashboard details** — top tooltips appear above their anchor instead of over it; the MCP config view sizes itself on a phone; and a link group with nothing to expand no longer shows a chevron.
 
 ### Performance
 
-* **sync:** stream checksum file reads ([#1133](https://github.com/runkids/skillshare/issues/1133)) ([131b1ed](https://github.com/runkids/skillshare/commit/131b1ed1c174795e65c03627dab925837c3525bb))
-* **ui:** keep the plugin update check for a day ([#1136](https://github.com/runkids/skillshare/issues/1136)) ([344abdd](https://github.com/runkids/skillshare/commit/344abddba70dc476e0774c8f944e4e41935d534d))
+- **Faster plugin pages** — the **Plugins** page's Tools list and update check now share one run of each Agent's CLI when they start together, and a completed update check is reused for a day while the dashboard stays open. Changes made on the page, **Check updates** and a reload check again at once. Refs: #1134, #1136.
+- **Lower memory while syncing** — directory checksums read files as a stream instead of holding each one in memory. Thanks to @evgeniyprosvirynGit and @php-prosvirin-dev. Refs: #1133.
 
 ## [0.35.0] - 2026-11-30
 
