@@ -103,7 +103,7 @@ Add、edit、remove 與 import 在 **Save and sync** 或 **Save only** 之前會
 
 Client ID 有 `claude`、`codex`、`cursor`、`vscode`、`opencode`、`kilocode`、
 `grok`、`antigravity`、`amp`、`claude-desktop`、`cline`、`copilot`、`factory`、`gemini`、
-`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`warp`、`windsurf`、`pi` 與 `omp`。
+`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`openclaw`、`warp`、`windsurf`、`pi` 與 `omp`。
 `--target` 與 `--from` 也接受 `agy` 與 `antigravity-cli`（其他指令對 Antigravity CLI 的稱呼），
 並視為 `antigravity`；source 中儲存的是 `antigravity`。
 `grok` 指的是官方的 xAI Grok CLI。Server 名稱使用字母、
@@ -203,11 +203,14 @@ skillshare mcp edit docs --target claude   # 恢復同步
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | 僅限 Global | `mcpServers` |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | 僅限 Global | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | 僅限 Global | `mcpServers` |
 | [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/mcp-config.md) | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | `mcpServers` |
 
 Hermes 僅支援 Global MCP，使用 `mcp_servers`（YAML）；支援 stdio 與 Streamable HTTP，拒絕匯入 SSE。絕對路徑 `HERMES_HOME` 可選擇其他 home/profile；未指定時使用 default profile，Windows 預設為 `%LOCALAPPDATA%/hermes`。不自動追蹤 active profile、`--profile` 或 `HERMES_DATA_DIR_SUFFIX`。`fromEnv` 寫為 `${VAR}`，env/header 匯入也接受 `${env:VAR}`。使用 `options.hermes: {auth: oauth}` 啟用原生 OAuth；匯入會保留 `auth`／`oauth`，其中的明文憑證會阻擋匯入，請先改為完整的 `${VAR}` 參照。其他原生欄位與任何 Agent 一樣，放在 `options.hermes` 下。登入、`.env`、token 與 refresh state 由 Hermes 管理，在相同 profile 執行 `hermes mcp login NAME`。YAML 保留規則與限制同 Goose。
+
+OpenClaw 在 `openclaw.json` 的 `mcp.servers` 下保存 server。Sync 遵循與 OpenClaw 相同的變數與順序：`OPENCLAW_CONFIG_PATH`（檔案）、`OPENCLAW_STATE_DIR`（其所在資料夾）、`OPENCLAW_PROFILE`（`~/.openclaw-<profile>`）與 `OPENCLAW_HOME`（home 資料夾）；每個路徑都必須是絕對路徑。Skillshare 中 OpenClaw 沒有 project MCP 目標。編輯會保留註解、其他設定與非託管 server。OpenClaw 自己寫入後，檔案會變成純 JSON；以 JSON5 語法手寫的檔案（如不加引號的鍵或單引號）無法編輯，在設定、`mcp` 或 `mcp.servers` 中使用 `$include` 的檔案同樣無法編輯。遠端 server 會寫入 `transport: streamable-http`，因為否則 OpenClaw 會以 SSE 連線；匯入 SSE server，或沒有 `transport` 的 `url`，都會被阻擋。`fromEnv` 寫為 `${VAR}`，而 OpenClaw 只讀取大寫名稱，因此小寫的 `fromEnv` 會被拒絕。工具原則會變成 `toolFilter`：`allow` 對應 `include`，`deny` 對應 `exclude`，`*` 模式相同。其他欄位（如 `requestTimeoutMs`）放在 `options.openclaw` 下；OpenClaw 拒絕的名稱（如 `timeout` 或 `workingDirectory`）在那裡同樣會被拒絕。匯入會在 `options.openclaw` 下保留 `auth` 與 `oauth`；登入本身由 OpenClaw 管理。
 
 Dashboard 的 server 表單編輯 HTTP headers 的方式與環境變數相同，
 包括 `fromEnv` 參照。Server 選單中的 **View what each Agent gets**，以及其表單中檔案數量旁的同名選項，
@@ -292,7 +295,7 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
   `mcp.json`。Skillshare 管理的是預設 profile 的檔案。
 
 環境參照的匯出格式，對 Amp、Copilot CLI、
-Factory、Gemini CLI 與 Kiro 為 `${VARIABLE}`，對 Cline 與 Windsurf 為 `${env:VARIABLE}`。
+Factory、Gemini CLI、Hermes Agent、Kiro 與 OpenClaw（僅限大寫名稱）為 `${VARIABLE}`，對 Cline 與 Windsurf 為 `${env:VARIABLE}`。
 Claude Desktop、Goose、Junie、LM Studio 與 Warp 目前拒絕 `fromEnv` 與
 `bearerToken` 的匯出，因為它們的原生插值行為尚未驗證。
 請使用不含自訂憑證的連線，或在支援的接收端 client 中自行驗證。
@@ -1172,6 +1175,7 @@ Pi 如何提供工具不屬於政策：那是 Pi 的 `exposure`，在 [`piOption
 | [Codex](https://developers.openai.com/codex/config-reference) | `enabled_tools` 與 `disabled_tools`，僅限完整名稱。Codex 會在 `enabled_tools` 之後套用 `disabled_tools` | `allow` 中的 `*` 萬用字元；`deny` 中無法併入完整 `allow` 清單的 `*` 萬用字元 |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `tools`：允許的完整名稱扣除被拒絕的名稱，否則為 `["*"]` | `allow` 中的 `*` 萬用字元；`allow` 未列出完整名稱時的 `deny`，因為 Copilot 沒有拒絕清單 |
 | [OpenCode](https://opencode.ai/docs/permissions/)、[Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli#permissions) | 無 | 全部。兩者都只在 server 項目之外、以 `<server>_<tool>` 為鍵的頂層 `permission` map 中篩選工具 |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `toolFilter`：由 `allow` 產生 `include`（`*` 除外），由 `deny` 產生 `exclude`，`*` 萬用字元相同 | 無 |
 | 其他所有 Agent | 無 | 全部 |
 
 在 Pi 中，完整的工具名稱優先於任何萬用字元，因此若某個允許的完整名稱符合被拒絕的萬用字元，

@@ -159,11 +159,16 @@ func ParseNative(target string, data []byte) (*Native, error) {
 		_ = json.Unmarshal(standard.Pack(), &doc)
 		piEntries = doc.Servers
 	}
-	if raw, ok := document[nativeKey(target)]; ok {
-		servers, ok := raw.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("native MCP section must be an object")
+	if target == "openclaw" {
+		if err := openClawInclude(document); err != nil {
+			return nil, err
 		}
+	}
+	servers, err := nativeSection(document, nativeKey(target))
+	if err != nil {
+		return nil, err
+	}
+	if servers != nil {
 		for name, raw := range servers {
 			entry, ok := raw.(map[string]any)
 			if !ok {
@@ -179,6 +184,42 @@ func ParseNative(target string, data []byte) (*Native, error) {
 		}
 	}
 	return n, nil
+}
+
+// nativeSection finds the servers object at key. Parts of a key are separated by "/" for an
+// Agent that nests the section, such as OpenClaw's mcp/servers; a missing part means no servers.
+func nativeSection(document map[string]any, key string) (map[string]any, error) {
+	var raw any = document
+	for _, part := range strings.Split(key, "/") {
+		parent, ok := raw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("native MCP section must be an object")
+		}
+		if raw, ok = parent[part]; !ok {
+			return nil, nil
+		}
+	}
+	servers, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("native MCP section must be an object")
+	}
+	return servers, nil
+}
+
+// openClawInclude refuses a file that pulls its settings, its mcp section or its servers from
+// another file with $include: OpenClaw's own writes refuse most of them, and an edit here would
+// land in the wrong file.
+func openClawInclude(document map[string]any) error {
+	level := document
+	for _, part := range []string{"", "mcp", "servers"} {
+		if part != "" {
+			level, _ = level[part].(map[string]any)
+		}
+		if _, ok := level["$include"]; ok {
+			return fmt.Errorf("OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it")
+		}
+	}
+	return nil
 }
 
 func pointerKey(s string) string {
@@ -202,8 +243,12 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 	}
 	key := "/" + nativeKey(n.Target)
 	var patches []map[string]any
-	if v.Find(key) == nil {
-		patches = append(patches, map[string]any{"op": "add", "path": key, "value": map[string]any{}})
+	// Each level the file lacks, outermost first: /mcp, then /mcp/servers.
+	parts := strings.Split(nativeKey(n.Target), "/")
+	for i := range parts {
+		if level := "/" + strings.Join(parts[:i+1], "/"); v.Find(level) == nil {
+			patches = append(patches, map[string]any{"op": "add", "path": level, "value": map[string]any{}})
+		}
 	}
 	names := make([]string, 0, len(changes))
 	for name := range changes {
@@ -313,15 +358,33 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			indent = ws
 		}
 	}
-	for i := range root.Members {
-		member := &root.Members[i]
-		section, ok := member.Value.Value.(*hujson.Object)
-		if !ok || literalString(member.Name) != key {
-			continue
+	parts := strings.Split(key, "/")
+	parent := root
+	for depth, part := range parts {
+		pad := strings.Repeat(indent, depth+1)
+		var section *hujson.Object
+		for i := range parent.Members {
+			member := &parent.Members[i]
+			object, ok := member.Value.Value.(*hujson.Object)
+			if !ok || literalString(member.Name) != part {
+				continue
+			}
+			if len(member.Name.BeforeExtra) == 0 { // the section itself was just created
+				member.Name.BeforeExtra = []byte("\n" + pad)
+				member.Value.BeforeExtra = []byte(" ")
+			}
+			section = object
+			break
 		}
-		if len(member.Name.BeforeExtra) == 0 { // the section itself was just created
-			member.Name.BeforeExtra = []byte("\n" + indent)
-			member.Value.BeforeExtra = []byte(" ")
+		if section == nil {
+			return
+		}
+		if depth < len(parts)-1 { // a level above the servers, such as OpenClaw's mcp
+			if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
+				section.AfterExtra = []byte("\n" + pad)
+			}
+			parent = section
+			continue
 		}
 		for j := range section.Members {
 			entry := changes[literalString(section.Members[j].Name)]
@@ -331,7 +394,7 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			var text bytes.Buffer
 			encoder := json.NewEncoder(&text)
 			encoder.SetEscapeHTML(false)
-			encoder.SetIndent(indent+indent, indent)
+			encoder.SetIndent(pad+indent, indent)
 			if encoder.Encode(entry) != nil {
 				continue
 			}
@@ -339,12 +402,12 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			if err != nil {
 				continue
 			}
-			section.Members[j].Name.BeforeExtra = []byte("\n" + indent + indent)
+			section.Members[j].Name.BeforeExtra = []byte("\n" + pad + indent)
 			parsed.BeforeExtra = []byte(" ")
 			section.Members[j].Value = parsed
 		}
 		if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
-			section.AfterExtra = []byte("\n" + indent)
+			section.AfterExtra = []byte("\n" + pad)
 		}
 	}
 	if !bytes.Contains(root.AfterExtra, []byte("\n")) { // a file that started empty

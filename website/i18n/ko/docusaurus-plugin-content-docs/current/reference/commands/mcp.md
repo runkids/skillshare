@@ -132,7 +132,7 @@ source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파�
 
 Client ID는 `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `warp`, `windsurf`, `pi`, `omp`입니다.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`입니다.
 `--target`과 `--from`은 다른 명령이 Antigravity CLI를 부르는 이름인 `agy`와 `antigravity-cli`도
 `antigravity`로 받으며, source에는 `antigravity`가 저장됩니다.
 `grok`은 공식 xAI Grok CLI를 의미합니다. 서버 이름은 문자, 숫자, 점, 밑줄, 하이픈을
@@ -234,11 +234,14 @@ client에서 동작합니다.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
 | [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/mcp-config.md) | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | `mcpServers` |
 
 Hermes는 Global MCP만 지원하며 `mcp_servers`(YAML)를 사용합니다. stdio와 Streamable HTTP를 지원하고 SSE 가져오기는 거부합니다. 절대 경로 `HERMES_HOME`으로 다른 home/profile을 선택할 수 있습니다. 지정하지 않으면 default profile(Windows: `%LOCALAPPDATA%/hermes`)을 사용하며 active profile, `--profile`, `HERMES_DATA_DIR_SUFFIX`는 추적하지 않습니다. `fromEnv`는 `${VAR}`를 출력하고 env/header 가져오기는 `${env:VAR}`도 허용합니다. OAuth는 `options.hermes: {auth: oauth}`로 설정합니다. 가져오기는 `auth`/`oauth`를 유지하지만 일반 텍스트 자격 증명은 거부하므로 전체 값을 `${VAR}` 참조로 바꾸세요. 다른 네이티브 필드는 모든 Agent와 마찬가지로 `options.hermes` 아래에 들어갑니다. 로그인, `.env`, token 및 refresh state는 Hermes가 관리합니다. 같은 profile에서 `hermes mcp login NAME`을 실행하세요. YAML 보존 규칙과 제한은 Goose와 같습니다.
+
+OpenClaw는 `openclaw.json`의 `mcp.servers` 아래에 서버를 보관합니다. Sync는 OpenClaw와 같은 변수를 같은 순서로 따릅니다: `OPENCLAW_CONFIG_PATH`(파일), `OPENCLAW_STATE_DIR`(해당 폴더), `OPENCLAW_PROFILE`(`~/.openclaw-<profile>`), `OPENCLAW_HOME`(home 폴더). 각 경로는 절대 경로여야 합니다. Skillshare에는 OpenClaw용 프로젝트 MCP 대상이 없습니다. 편집해도 주석, 다른 설정, 관리 대상이 아닌 서버는 유지됩니다. OpenClaw가 직접 쓰면 파일이 일반 JSON이 됩니다. 따옴표 없는 키나 작은따옴표 같은 JSON5 문법으로 직접 작성한 파일은 편집할 수 없으며, 설정, `mcp`, `mcp.servers`에 `$include`를 사용하는 파일도 편집할 수 없습니다. 원격 서버에는 `transport: streamable-http`를 작성합니다. 지정하지 않으면 OpenClaw가 SSE로 연결하기 때문입니다. SSE 서버나 `transport` 없는 `url`을 가져오는 것은 차단됩니다. `fromEnv`는 `${VAR}`를 작성하며 OpenClaw는 대문자 이름만 읽으므로 소문자 `fromEnv`는 거부됩니다. 도구 정책은 `toolFilter`가 됩니다: `allow`는 `include`, `deny`는 `exclude`이며 `*` 패턴은 같습니다. `requestTimeoutMs` 같은 다른 필드는 `options.openclaw` 아래에 들어가며, `timeout`이나 `workingDirectory`처럼 OpenClaw가 거부하는 이름은 그곳에서도 거부됩니다. 가져오기는 `auth`와 `oauth`를 `options.openclaw` 아래에 유지합니다. 로그인 자체는 OpenClaw가 관리합니다.
 
 대시보드의 서버 폼은 `fromEnv` 참조를 포함해 HTTP 헤더를 환경 변수와 동일한 방식으로
 편집합니다. 서버 메뉴와 폼의 파일 개수 옆에 있는 **View what each Agent gets**는,
@@ -329,7 +332,7 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
 - VS Code는 `User/profiles/` 아래의 기본이 아닌 각 프로필마다 별도의 `mcp.json`을
   유지합니다. Skillshare는 기본 프로필의 파일을 관리합니다.
 
-환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Kiro에 대해 `${VARIABLE}`로,
+환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
 Cline과 Windsurf에 대해 `${env:VARIABLE}`로 내보내집니다. Claude Desktop, Goose,
 Junie, LM Studio, Warp는 네이티브 보간이 검증되지 않았기 때문에 현재 `fromEnv`와
 `bearerToken` export를 거부합니다. 사용자 정의 자격 증명이 없는 연결을 사용하거나,
@@ -1240,6 +1243,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 | [Codex](https://developers.openai.com/codex/config-reference) | `enabled_tools`와 `disabled_tools`, 정확한 이름만. Codex는 `enabled_tools` 다음에 `disabled_tools`를 적용합니다 | `allow`의 `*` 패턴; 정확한 `allow` 목록으로 합칠 수 없는 `deny`의 `*` 패턴 |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `tools`: 허용된 정확한 이름에서 거부된 이름을 뺀 것, 그렇지 않으면 `["*"]` | `allow`의 `*` 패턴; `allow`가 정확한 이름을 나열하지 않을 때의 `deny`(Copilot에는 거부 목록이 없음) |
 | [OpenCode](https://opencode.ai/docs/permissions/), [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli#permissions) | 없음 | 전부. 둘 다 서버 항목 밖의 최상위 `permission` 맵에서 `<server>_<tool>` 키로만 도구를 거릅니다 |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `toolFilter`: `allow`에서 `include`(`*`인 경우 제외), `deny`에서 `exclude`, `*` 패턴은 동일 | 없음 |
 | 그 밖의 모든 Agent | 없음 | 전부 |
 
 Pi에서는 정확한 도구 이름이 어떤 패턴보다 우선하므로, 거부된 패턴과 일치하는 허용된

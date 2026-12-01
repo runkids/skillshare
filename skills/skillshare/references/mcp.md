@@ -144,7 +144,7 @@ mcp:
 
 Client IDs: `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`, `grok`,
 `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`, `goose`, `hermes`,
-`junie`, `kiro`, `lmstudio`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
+`junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`. `--target` and `--from` also take `agy` and
 `antigravity-cli` as `antigravity`. Scope and transport support vary by
 client; the website's MCP command reference lists every native destination and limit.
 Names such as `company-docs` (letters, digits, hyphens) work across all clients.
@@ -296,6 +296,24 @@ setups usually go wrong.
   block editing, as with Goose. Preview, ownership, backups and removal use the
   shared MCP workflow.
 
+### OpenClaw
+
+- MCP target/import ID: `openclaw`; global only. Writes `mcp.servers` entries in
+  `~/.openclaw/openclaw.json`, keeping comments, other settings and unmanaged servers.
+- Path, as OpenClaw resolves it: `OPENCLAW_CONFIG_PATH` (file), then
+  `OPENCLAW_STATE_DIR` (folder), then `OPENCLAW_PROFILE` (`~/.openclaw-<profile>`),
+  under `OPENCLAW_HOME` when set. Paths must be absolute.
+- Refuses to edit a file with JSON5-only syntax (unquoted keys, single quotes) or
+  `$include` at the root, `mcp` or `mcp.servers`. OpenClaw's own writes produce
+  plain JSON.
+- Remote servers get `transport: streamable-http` (OpenClaw's default is SSE). Import
+  blocks SSE and a `url` without `transport`.
+- `fromEnv` writes `${VAR}`; names must be upper case, as OpenClaw substitutes only
+  those. Tool policy maps to `toolFilter.include`/`exclude` with the same `*` patterns.
+- Other fields, such as `requestTimeoutMs`, go in `options.openclaw`; names OpenClaw
+  refuses (`timeout`, `workingDirectory`, `disabled`, ...) are refused. Import keeps
+  `auth` and `oauth` there; OpenClaw keeps the sign-in.
+
 ### Pi
 
 Pi >= 0.99.0 has built-in MCP, and it is the only Pi format Skillshare writes. The
@@ -388,6 +406,7 @@ allowed tool, and `tools` on a `disabled` entry are errors.
 | `pi` | Everything: `toolExposure` (denied `hidden`, then allowed at `piOptions.exposure` or `codemode`, then `"*": "hidden"` when allow is set) |
 | `codex` | `enabled_tools`/`disabled_tools`, exact names only; not allow patterns |
 | `copilot` | `tools`: exact allowed names minus denied, else `["*"]`; no allow patterns, or deny without exact allow names |
+| `openclaw` | Everything: `toolFilter.include` from allow (omitted for `*`), `toolFilter.exclude` from deny |
 | `opencode`, `kilocode`, all others | Nothing; their tool filters live in a top-level permission map |
 
 Unapplied parts are never dropped silently: the plan prints

@@ -10,7 +10,7 @@ MCP를 사용하면 Agent가 다른 프로그램이나 서비스가 제공하는
 
 지원되는 MCP 클라이언트에는 Claude Code, Codex(CLI, IDE 확장, ChatGPT 데스크톱 앱이 하나의 설정을
 공유), Cursor, VS Code, OpenCode, Kilo Code, Grok CLI, Antigravity(AGY), Amp, Claude Desktop, Cline,
-Copilot CLI, Factory, Gemini CLI, Goose, Junie, Kiro, LM Studio, Warp, Windsurf가 포함되며, Pi ≥ 0.99.0도 [내장 MCP](/docs/reference/commands/mcp#pi)를 통해 지원됩니다.
+Copilot CLI, Factory, Gemini CLI, Goose, Hermes Agent, Junie, Kiro, LM Studio, OpenClaw, Warp, Windsurf가 포함되며, Pi ≥ 0.99.0도 [내장 MCP](/docs/reference/commands/mcp#pi)를 통해 지원됩니다.
 [대상 및 인증 제한](/docs/reference/commands/mcp#native-destinations)을
 참고하세요. 대시보드에는 현재 스코프에서 사용 가능한 클라이언트가 표시됩니다.
 

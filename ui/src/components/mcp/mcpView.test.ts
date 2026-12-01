@@ -93,6 +93,10 @@ describe('MCP view helpers', () => {
   it('offers Hermes as a receiving and import target for its native YAML file', () => {
     expect(mcpTargets).toContain('hermes');
   });
+
+  it('offers OpenClaw as a receiving and import target', () => {
+    expect(mcpTargets).toContain('openclaw');
+  });
   it('keeps source servers and adds rows for entries only the plan removes', () => {
     const plan: MCPPlan = {
       revision: 'r',
@@ -191,6 +195,24 @@ describe('MCP view helpers', () => {
       '[mcp.importError.yamlAliases]',
     );
     expect(describeError(t, 'HERMES_HOME must be absolute')).toBe('[mcp.hermesHomeAbsolute]');
+    expect(describeError(t, 'OPENCLAW_STATE_DIR must be absolute')).toBe(
+      '[mcp.openclawPathAbsolute]',
+    );
+    expect(
+      describeError(
+        t,
+        'OpenClaw connects to a url without transport with SSE; only Streamable HTTP can be imported',
+      ),
+    ).toBe('[mcp.openclawSSEDefault]');
+    expect(
+      describeError(
+        t,
+        'OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it',
+      ),
+    ).toBe('[mcp.openclawInclude]');
+    expect(
+      describeError(t, 'OpenClaw toolFilter.include must be a non-empty list of tool names'),
+    ).toBe('[mcp.openclawToolFilter]');
     expect(
       describeError(
         t,
@@ -201,6 +223,19 @@ describe('MCP view helpers', () => {
       '[mcp.importError.noEntries]',
     );
     expect(describeError(t, 'something else')).toBe('something else');
+  });
+
+  it('names the variable or field in an OpenClaw error', () => {
+    const t = (key: string, params?: Record<string, string>) => `[${key}:${params?.name}]`;
+    expect(
+      describeError(t, 'OpenClaw reads only upper-case environment variables; rename docs_key'),
+    ).toBe('[mcp.openclawEnvUpper:docs_key]');
+    expect(
+      describeError(
+        t,
+        'options.openclaw cannot set timeout; OpenClaw refuses that name and would not start',
+      ),
+    ).toBe('[mcp.openclawOptionRefused:timeout]');
   });
 
   // The owner messages end in a path, so matching them needs the same prefix search

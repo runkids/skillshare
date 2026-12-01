@@ -136,7 +136,7 @@ Skillshare config. The schema is `schemas/mcp.schema.json` in the repository.
 
 Client IDs are `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `warp`, `windsurf`, `pi`, and `omp`.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, and `omp`.
 `--target` and `--from` also take `agy` and `antigravity-cli`, the names other
 commands use for the Antigravity CLI, as `antigravity`; the source stores `antigravity`.
 `grok` means the official xAI Grok CLI. Server names use letters,
@@ -250,6 +250,7 @@ Names such as `company-docs` work across all supported clients.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
 | [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/mcp-config.md) | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | `mcpServers` |
@@ -346,6 +347,24 @@ Additional client details:
             auth: oauth
   ```
 
+- OpenClaw keeps servers under `mcp.servers` in `openclaw.json`. Sync follows the
+  same variables OpenClaw does, in its order: `OPENCLAW_CONFIG_PATH` (the file),
+  `OPENCLAW_STATE_DIR` (its folder), `OPENCLAW_PROFILE` (`~/.openclaw-<profile>`)
+  and `OPENCLAW_HOME` (the home folder); each path must be absolute. OpenClaw has no
+  project MCP destination in Skillshare. Edits keep comments, other settings and
+  unmanaged servers. OpenClaw's own writes turn the file into plain JSON; a file
+  hand-written with JSON5 syntax such as unquoted keys or single quotes cannot be
+  edited, and neither can one that uses `$include` for its settings, `mcp` or
+  `mcp.servers`.
+  Remote servers get `transport: streamable-http`, since OpenClaw otherwise connects
+  with SSE; importing an SSE server, or a `url` without `transport`, is blocked.
+  `fromEnv` writes `${VAR}`, and OpenClaw reads only upper-case names, so a
+  lower-case `fromEnv` is refused. The tool policy becomes `toolFilter`: `allow`
+  is `include`, `deny` is `exclude`, with the same `*` patterns. Other fields, such
+  as `requestTimeoutMs`, go under `options.openclaw`; names OpenClaw refuses, such
+  as `timeout` or `workingDirectory`, are refused there too. Import keeps `auth`
+  and `oauth` under `options.openclaw`; OpenClaw keeps the sign-in itself.
+
 - Claude Code skips a server named `workspace`, `claude-in-chrome` or `computer-use`,
   which it reserves for built-in servers. It also never sends its own credentials to a
   remote server: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`,
@@ -373,7 +392,8 @@ Additional client details:
   `User/profiles/`. Skillshare manages the default profile's file.
 
 Environment references are exported as `${VARIABLE}` for Amp, Copilot CLI,
-Factory, Gemini CLI and Kiro, and `${env:VARIABLE}` for Cline and Windsurf.
+Factory, Gemini CLI, Hermes Agent, Kiro and OpenClaw (upper-case names only), and
+`${env:VARIABLE}` for Cline and Windsurf.
 Claude Desktop, Goose, Junie, LM Studio and Warp currently reject `fromEnv` and
 `bearerToken` exports because their native interpolation has not been verified.
 Use connections without custom credentials or authenticate in the receiving
@@ -1382,6 +1402,7 @@ documented format supports and names the rest; it never drops a part silently.
 | [Codex](https://developers.openai.com/codex/config-reference) | `enabled_tools` and `disabled_tools`, exact names only. Codex applies `disabled_tools` after `enabled_tools` | `*` patterns in `allow`; `*` patterns in `deny` that cannot be folded into an exact `allow` list |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `tools`: the exact allowed names minus the denied ones, otherwise `["*"]` | `*` patterns in `allow`; `deny` when `allow` does not list exact names, since Copilot has no deny list |
 | [OpenCode](https://opencode.ai/docs/permissions/), [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli#permissions) | Nothing | All of it. Both filter tools only in a top-level `permission` map keyed by `<server>_<tool>`, outside the server's entry |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `toolFilter`: `include` from `allow` unless it is `*`, `exclude` from `deny`, with the same `*` patterns | Nothing |
 | Every other Agent | Nothing | All of it |
 
 In Pi an exact tool name beats any pattern, so an allowed exact name that a denied

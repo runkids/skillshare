@@ -147,6 +147,15 @@ func detectJSONFormat(data []byte) string {
 	if kind == "local" && document["command"] != nil {
 		return "copilot"
 	}
+	// OpenClaw nests servers in mcp.servers, as OpenCode 2 does, but its entries have no
+	// OpenCode type and a command string. An OpenCode server named "servers" has string fields.
+	var section map[string]json.RawMessage
+	if json.Unmarshal(document["mcp"], &section) == nil {
+		var servers map[string]map[string]any
+		if json.Unmarshal(section["servers"], &servers) == nil && len(servers) > 0 && !openCodeEntries(servers) {
+			return "openclaw"
+		}
+	}
 	for _, target := range []string{"goose", "hermes", "amp", "claude", "vscode", "opencode"} {
 		if _, ok := document[nativeKey(target)]; ok {
 			return target
@@ -284,16 +293,21 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 			}
 		}
 		allowed := map[string]bool{"type": true, "command": true, "args": true, "url": true, "env": true, "headers": true}
-		if target == "hermes" {
+		if target == "hermes" || target == "openclaw" {
+			// OAuth settings name the flow, not a credential; the tokens stay with the Agent.
 			for _, key := range []string{"auth", "oauth"} {
 				if value, set := entry[key]; set {
 					allowed[key] = true
 					if c.Server.Options == nil {
-						c.Server.Options = map[string]map[string]any{"hermes": {}}
+						c.Server.Options = map[string]map[string]any{target: {}}
 					}
-					c.Server.Options["hermes"][key] = value
+					c.Server.Options[target][key] = value
 				}
 			}
+		}
+		if target == "openclaw" {
+			importOpenClawTools(entry, &c)
+			allowed["toolFilter"] = true
 		}
 		if target == "codex" {
 			allowed = map[string]bool{"command": true, "args": true, "url": true, "env": true, "env_vars": true, "http_headers": true, "env_http_headers": true, "bearer_token_env_var": true}
@@ -749,6 +763,16 @@ func (s *Service) FindUnmanaged(source *Source) []Unmanaged {
 func isServerEntry(entry map[string]any) bool {
 	for _, key := range []string{"command", "cmd", "url", "uri", "serverUrl", "httpUrl"} {
 		if entry[key] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// openCodeEntries reports whether any server has OpenCode's type or its command list.
+func openCodeEntries(servers map[string]map[string]any) bool {
+	for _, entry := range servers {
+		if _, list := entry["command"].([]any); list || entry["type"] == "local" || entry["type"] == "remote" {
 			return true
 		}
 	}
