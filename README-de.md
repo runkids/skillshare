@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.35.0 — Die Sync-Seite des Dashboards hat jetzt einen Abschnitt pro Teil, und eine ausstehende Änderung öffnet einen Diff dessen, was der Sync für Skills, Agents, Extras, MCP-Server und Hooks schreibt, mit verborgenen Geheimnissen. Das Panel eines Herdr-Mods kommt in das Layout, das du verwendest, statt in eine Kopie, und `skillshare plugin add` platziert es ohne Flag. MCP-Server, die den Standardzielen folgen, zeigen das jetzt an und können zu ihnen zurückkehren, die Kostentabellen unter Context lassen sich nach Nutzung oder Tokens sortieren, und ein langer Dashboard-Sync verliert seine Antwort nach 30 Sekunden nicht mehr. [Herdr-Anleitung →](https://skillshare.runkids.cc/docs/learn/with-herdr) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.36.1 — OpenClaw ist jetzt ein MCP-Ziel für Sync und Import, `skillshare doctor` meldet einen Projekt-Skill mit demselben Namen wie ein anderer globaler Skill, und `skillshare upgrade` hält den eingebauten Skill auf jedem Rechner lokal, sobald Git ihn ignoriert. Im Dashboard sind die Dialoge für MCP-Server und Hooks in Abschnitte gegliedert, die Felder für Installation, Hub und Link schlagen bereits genutzte Quellen vor, und die Plugins-Seite zeigt, welche Agents eine Update-Prüfung gerade fragt. [MCP-Anleitung →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-mcp) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

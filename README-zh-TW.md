@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.35.0 — dashboard 的 Sync 頁面現在依類別分區，打開待同步的變更就能看到 sync 會寫進 skills、agents、extras、MCP 伺服器和 hooks 的內容差異，密鑰會隱藏。Herdr mod 的面板會放進你正在用的版面，而不是副本，`skillshare plugin add` 不加參數也會放置面板。跟隨預設 targets 的 MCP 伺服器現在會標示出來，也能改回跟隨預設值；Context 的成本表可以依使用次數或 token 數排序；耗時較久的 dashboard 同步也不會在 30 秒後遺失回應。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.36.1 — OpenClaw 現在是 MCP sync 和 import 的目標；`skillshare doctor` 會回報與另一個全域 skill 同名的專案 skill；Git 忽略內建 skill 後，`skillshare upgrade` 會讓它留在每台機器本地。dashboard 裡，MCP 伺服器和 hooks 的對話框改成分區，安裝、Hub 和連結欄會建議你已經在用的來源，Plugins 頁面會顯示更新檢查正在詢問哪些 Agent。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 
