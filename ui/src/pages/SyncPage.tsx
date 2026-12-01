@@ -5,19 +5,22 @@ import {
   AlertCircle,
   ArrowDownToLine,
   Bot,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   EyeOff,
   Folder,
   Gauge,
   Globe,
-  History,
   Import,
   Minus,
   Plus,
   Puzzle,
   RefreshCw,
+  Square,
+  SquareCheck,
   TriangleAlert,
+  Undo2,
 } from 'lucide-react';
 import { api, formatTokenK, type SyncResponse } from '../api/client';
 import AgentIcon from '../components/AgentIcon';
@@ -29,6 +32,8 @@ import { Checkbox } from '../components/Input';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
+import { SkillContextMenu } from '../components/TargetMenu';
+import { useHeldWhileClosing } from '../hooks/usePresence';
 import Spinner from '../components/Spinner';
 import Tooltip from '../components/Tooltip';
 import { useToast } from '../components/Toast';
@@ -81,7 +86,6 @@ import {
 } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
-import Switch from '../components/Switch';
 
 /** A row's status mark; kept and conflicting rows leave the target's copy alone. */
 const GLYPH: Record<RowIcon, typeof Plus> = {
@@ -208,13 +212,17 @@ export default function SyncPage() {
 
   const [off, setOff] = useState<Set<Part>>(new Set());
   const [force, setForce] = useState(false);
-  // The bar draws its bottom line once the line above it scrolls away.
+  const [syncMenu, setSyncMenu] = useState<{ x: number; y: number } | null>(null);
+  const shownSyncMenu = useHeldWhileClosing(syncMenu, syncMenu !== null);
+  // The pinned bar shows once the marker under the header scrolls above the viewport.
   const [stuck, setStuck] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
+    const io = new IntersectionObserver(([e]) =>
+      setStuck(!e.isIntersecting && e.boundingClientRect.top < 0),
+    );
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -758,43 +766,155 @@ export default function SyncPage() {
   const done =
     written > 0 && !running && failures.length === 0 && !loading && count === 0 && !leftOut;
 
+  // The status line and the pinned bar show the same count; the header and the bar the same actions.
+  // The tour points at the header's.
+  const tallyLine = !loading && Object.values(total).some(Boolean) && (
+    <span className="text-[13px]">
+      <Tally marks={total} />
+    </span>
+  );
+  const filterSelect = filterNames.length > 1 && (
+    <Select
+      // Beside the pill buttons, the field takes their corners and padding, whatever the theme sets.
+      className="min-w-36 [&_.ss-inp]:rounded-btn [&_.ss-inp]:px-3.5"
+      prefix={t('sync.filter.label')}
+      value={only}
+      onChange={setFilter}
+      options={[
+        { value: '', label: t('sync.filter.all') },
+        ...filterNames.map((name) => ({
+          value: name,
+          label: name,
+          icon: <AgentIcon target={name} size={14} />,
+        })),
+      ]}
+    />
+  );
+  const syncActions = (tour: boolean) => (
+    <div
+      className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap"
+      data-tour={tour ? 'sync-actions' : undefined}
+    >
+      {toDiscard.length > 0 && (
+        <Button variant="ghost" disabled={running} onClick={() => setDiscarding(true)}>
+          <Undo2 size={16} />
+          {t('sync.discard')}
+        </Button>
+      )}
+      {filterSelect}
+      <span className="ss-btnpair">
+        <Button
+          variant="primary"
+          onClick={sync}
+          loading={running}
+          disabled={loading || parts.size === 0}
+        >
+          {!running && <RefreshCw size={16} />}
+          {count > 0 ? t(plural('sync.run', count), { count }) : t('sync.run.none')}
+        </Button>
+        {showForce && (
+          <Button
+            variant="primary"
+            aria-label={
+              force ? `${t('sync.moreOptions')}, ${t('sync.forceOn')}` : t('sync.moreOptions')
+            }
+            aria-haspopup="menu"
+            aria-expanded={syncMenu !== null}
+            disabled={running}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setSyncMenu({ x: r.right, y: r.bottom + 4 });
+            }}
+          >
+            <ChevronDown size={15} />
+            {force && <span className="size-1.5 rounded-full bg-warn" aria-hidden="true" />}
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+
   return (
     <div className="animate-page-in flex flex-col gap-5">
       <PageHeader
-        className="!mb-0"
+        // The title and status line are short, so the action row can sit beside them sooner, aligned
+        // with the status line like other pages' actions.
+        className="!mb-0 [&_.ss-ph]:!items-end [&_.tt]:basis-52"
         title={t('sync.title')}
+        actionsOnTitleRow
+        actions={syncActions(true)}
         subtitle={
-          <>
-            <span className="block">{t('sync.subtitle')}</span>
-            <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
-              <History size={14} className="shrink-0" />
-              {last ? (
-                <span title={formatDateTime(last.ts, locale)}>
-                  {t('sync.last.line', { when: formatRelativeTime(last.ts, locale) })}
-                </span>
-              ) : (
-                <span>{t('sync.last.never')}</span>
-              )}
-              {last && (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
+            {tallyLine && (
+              <>
+                {tallyLine}
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            {last ? (
+              <span
+                className="inline-flex items-center gap-1.5"
+                title={formatDateTime(last.ts, locale)}
+              >
                 <span
-                  className={`inline-flex items-center gap-1.5 ${last.status === 'ok' ? 'text-ok' : 'text-bad'}`}
-                >
-                  <span className="size-[7px] rounded-full bg-current" />
-                  {last.status === 'ok' ? t('sync.last.ok') : t('sync.last.failed')}
-                </span>
-              )}
-              <Link to="/log" className="font-semibold">
-                {t('sync.last.openLog')}
-              </Link>
-              <span aria-hidden="true">·</span>
-              <span>{t('sync.backupNote')}</span>
-              <Link to="/backup" className="font-semibold">
-                {t('sync.backupLink')}
-              </Link>
-            </span>
-          </>
+                  className={`size-[7px] rounded-full ${last.status === 'ok' ? 'bg-ok' : 'bg-bad'}`}
+                  aria-hidden="true"
+                />
+                {last.status === 'ok' && <span className="sr-only">{t('sync.last.ok')}:</span>}
+                {t('sync.last.line', { when: formatRelativeTime(last.ts, locale) })}
+                {last.status !== 'ok' && <span className="text-bad">{t('sync.last.failed')}</span>}
+              </span>
+            ) : (
+              <span>{t('sync.last.never')}</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <Link to="/log" className="font-semibold">
+              {t('sync.logLink')}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/backup" className="font-semibold">
+              {t('sync.backupLink')}
+            </Link>
+          </span>
         }
       />
+
+      {/* The actions sit in the header; once it scrolls away, a bar pinned to the top repeats them.
+          The bar mounts already stuck, so it never takes room in the page. The marker and the bar's
+          zero-height holder each take back their gap in the page column. */}
+      <div ref={sentinel} aria-hidden className="-mt-5 h-0" />
+      <div className="sticky top-0 z-20 -mt-5 h-0">
+        {stuck && (
+          <div className="ss-stickbar stuck animate-fade-in">
+            <div className="flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-2">
+              <span className="ss-h2">{t('sync.title')}</span>
+              {tallyLine}
+              <span className="flex-1" />
+              {syncActions(false)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {shownSyncMenu && (
+        <SkillContextMenu
+          // The chevron leaves once nothing needs Force, and its menu goes with it.
+          open={syncMenu !== null && showForce}
+          anchorPoint={shownSyncMenu}
+          align="end"
+          onClose={() => setSyncMenu(null)}
+          items={[
+            {
+              key: 'force',
+              label: 'Force',
+              description: t('sync.forceHint'),
+              checked: force,
+              icon: force ? <SquareCheck size={14} /> : <Square size={14} />,
+              onSelect: () => setForce(!force),
+            },
+          ]}
+        />
+      )}
 
       {lastFailed && (last.msg || lastFailedNames.length > 0) && (
         <div className="ss-list">
@@ -831,71 +951,6 @@ export default function SyncPage() {
           force={force}
           onForce={() => setForce(true)}
         />
-      </div>
-
-      {/* The marker and the bar sit in the page column, so the bar stays pinned past every section.
-          The marker takes back its gap; the bar's own padding already spaces it from the header. */}
-      <div ref={sentinel} aria-hidden className="-mt-5 h-0" />
-      <div className={`ss-stickbar -my-3 ${stuck ? 'stuck' : ''}`}>
-        <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="ss-h2">
-            {loading
-              ? t('sync.checking')
-              : count > 0
-                ? t(plural('sync.pending', count), { count })
-                : t('sync.pending.none')}
-          </h2>
-          <span className="text-[13px]">
-            <Tally marks={total} />
-          </span>
-          <span className="flex-1" />
-          {showForce && (
-            <span className="flex items-center gap-2 text-[13px]">
-              <Switch
-                checked={force}
-                aria-labelledby="sync-force"
-                aria-describedby="sync-force-hint"
-                disabled={running}
-                onChange={setForce}
-              />
-              <span id="sync-force" className="font-semibold">
-                Force
-              </span>
-              <span id="sync-force-hint" className="text-ink-3">
-                {t('sync.forceHint')}
-              </span>
-            </span>
-          )}
-          {filterNames.length > 1 && (
-            <Select
-              prefix={t('sync.filter.label')}
-              chip={{ clearValue: '', clearLabel: t('sync.filter.clear') }}
-              value={only}
-              onChange={setFilter}
-              options={filterNames.map((name) => ({
-                value: name,
-                label: name,
-                icon: <AgentIcon target={name} size={14} />,
-              }))}
-            />
-          )}
-          <div className="flex items-center gap-2" data-tour="sync-actions">
-            {toDiscard.length > 0 && (
-              <Button variant="secondary" disabled={running} onClick={() => setDiscarding(true)}>
-                {t('sync.discard')}
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              onClick={sync}
-              loading={running}
-              disabled={loading || parts.size === 0}
-            >
-              {!running && <RefreshCw size={16} />}
-              {count > 0 ? t(plural('sync.run', count), { count }) : t('sync.run.none')}
-            </Button>
-          </div>
-        </div>
       </div>
 
       {(loading || diff.error || done || (previewEmpty && !leftOut)) && (
