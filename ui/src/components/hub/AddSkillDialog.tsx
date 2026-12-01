@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { DiscoveredSkill } from '../../api/client';
@@ -11,6 +11,9 @@ import Spinner from '../Spinner';
 import { Checkbox, Select } from '../Input';
 import { inHub, refOptions, skillSource } from './hubShared';
 import { queryKeys } from '../../lib/queryKeys';
+import { sourceSuggestions } from '../../lib/sourceSuggestions';
+import { useSkillsQuery } from '../../hooks/useSharedQueries';
+import SourceSuggestInput from '../SourceSuggestInput';
 import { useT, plural } from '../../i18n';
 import Tabs, { TabButton } from '../Tabs';
 
@@ -45,6 +48,18 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [installedPicked, setInstalledPicked] = useState<string[]>([]);
+  // A pick can start a find while another runs; only the latest one may show its result.
+  const lookup = useRef(0);
+
+  const { data: skillsData } = useSkillsQuery();
+  // A hub lists git sources, so local folders are not offered.
+  const usedSources = useMemo(
+    () =>
+      sourceSuggestions((skillsData?.resources ?? []).filter((r) => r.kind === 'skill')).filter(
+        (s) => !s.local,
+      ),
+    [skillsData],
+  );
 
   const candidates = useQuery({
     queryKey: queryKeys.hub.candidates,
@@ -56,42 +71,51 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
   const addable = (skills: DiscoveredSkill[], root: string) =>
     skills.filter((s) => !inHub(entries, skillSource(root, s.path), '', s.name)).map((s) => s.path);
 
-  async function find() {
-    const source = url.trim();
+  /** `branch`: the one a source picked from the installed list was installed at; '' finds at the default. */
+  async function find(source = url.trim(), branch = '') {
     if (!source) return;
+    const id = ++lookup.current;
     setBusy(true);
     setError('');
     try {
-      const [refs, discovered] = await Promise.all([hubRefs(source), api.discover(source)]);
+      const [refs, discovered] = await Promise.all([
+        hubRefs(source),
+        branch ? null : api.discover(source),
+      ]);
+      // A source whose URL cannot pin a version is found at its default branch.
+      const version = branch && refs.pinnable ? branch : refs.current;
       // A pasted GitLab or Bitbucket root has no marker between repo and path;
       // the server's rewrite keeps the skill paths joined onto it apart.
-      const root = refs.pinnable
-        ? ((await hubRefs(source, refs.current)).source ?? source)
-        : source;
-      setFound({ source, refs, version: refs.current, root, skills: discovered.skills });
-      setPicked(addable(discovered.skills, root));
+      const root = refs.pinnable ? ((await hubRefs(source, version)).source ?? source) : source;
+      const skills = discovered?.skills ?? (await api.discover(root, version || undefined)).skills;
+      if (id !== lookup.current) return;
+      setFound({ source, refs, version, root, skills });
+      setPicked(addable(skills, root));
     } catch (e) {
+      if (id !== lookup.current) return;
       setFound(null);
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (id === lookup.current) setBusy(false);
     }
   }
 
   async function changeVersion(version: string) {
     if (!found) return;
+    const id = ++lookup.current;
     setBusy(true);
     setError('');
     try {
       const res = await hubRefs(found.source, version);
       const root = res.source ?? found.source;
       const discovered = await api.discover(root, version || undefined);
+      if (id !== lookup.current) return;
       setFound({ ...found, version, root, skills: discovered.skills });
       setPicked(addable(discovered.skills, root));
     } catch (e) {
-      setError((e as Error).message);
+      if (id === lookup.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (id === lookup.current) setBusy(false);
     }
   }
 
@@ -151,11 +175,26 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
               <label htmlFor="hub-skill-url">{t('hubs.addSkill.url')}</label>
               <div className="flex gap-2">
                 <span className="ss-inp min-w-0 flex-1 font-mono">
-                  <input
+                  <SourceSuggestInput
                     id="hub-skill-url"
                     value={url}
                     placeholder="github.com/owner/repo"
-                    onChange={(e) => setURL(e.target.value)}
+                    suggestions={usedSources}
+                    countLabel={(n) =>
+                      t(n === 1 ? 'resources.count.skill' : 'resources.count.skills', { count: n })
+                    }
+                    onChange={(value) => {
+                      // A lookup still running is for the text that was there before.
+                      if (busy) {
+                        lookup.current++;
+                        setBusy(false);
+                      }
+                      setURL(value);
+                    }}
+                    onPick={(row) => {
+                      setURL(row.value);
+                      void find(row.value, row.branch);
+                    }}
                   />
                 </span>
                 <Button type="submit" variant="secondary" disabled={!url.trim() || busy}>

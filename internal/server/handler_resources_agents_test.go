@@ -104,6 +104,105 @@ func TestHandleListSkills_AgentDisabled(t *testing.T) {
 	}
 }
 
+// The install dialog offers each agent's source with its branch, so the list carries the branch.
+func TestHandleListSkills_AgentBranch(t *testing.T) {
+	s, _ := newTestServer(t)
+	agentsDir := s.agentsSource()
+	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
+		t.Fatalf("create agents dir: %v", err)
+	}
+	addAgent(t, agentsDir, "demo/reviewer.md")
+	store := install.LoadMetadataOrNew(agentsDir)
+	store.Set("demo/reviewer", &install.MetadataEntry{
+		Source:  "github.com/acme/agents/demo/reviewer.md",
+		RepoURL: "https://github.com/acme/agents.git",
+		Branch:  "dev",
+		Kind:    install.MetadataKindAgent,
+		Subdir:  "demo/reviewer.md",
+	})
+	if err := store.Save(agentsDir); err != nil {
+		t.Fatalf("save metadata: %v", err)
+	}
+	s.agentsStore = store
+
+	req := httptest.NewRequest(http.MethodGet, "/api/resources?kind=agent", nil)
+	rr := httptest.NewRecorder()
+	s.handleListSkills(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Resources []struct {
+			Branch string `json:"branch"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp.Resources) != 1 || resp.Resources[0].Branch != "dev" {
+		t.Fatalf("expected one agent on branch dev, got %+v", resp.Resources)
+	}
+	if got := agentDetailBranch(t, s, "demo__reviewer.md"); got != "dev" {
+		t.Fatalf("expected agent detail on branch dev, got %q", got)
+	}
+}
+
+// agentDetailBranch returns the branch the agent's detail page reports.
+func agentDetailBranch(t *testing.T, s *Server, name string) string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/resources/"+name+"?kind=agent", nil)
+	req.SetPathValue("name", name)
+	rr := httptest.NewRecorder()
+	s.handleGetSkill(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("detail expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Resource struct {
+			Branch string `json:"branch"`
+		} `json:"resource"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode detail: %v", err)
+	}
+	return resp.Resource.Branch
+}
+
+// A tracked agents repo has no metadata entry per agent; its checkout gives the branch.
+func TestHandleListSkills_TrackedAgentBranch(t *testing.T) {
+	s, _ := newTestServer(t)
+	repo := filepath.Join(s.agentsSource(), "_team")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatalf("create repo dir: %v", err)
+	}
+	initGitRepo(t, repo)
+	if out, err := exec.Command("git", "-C", repo, "checkout", "-q", "-b", "dev").CombinedOutput(); err != nil {
+		t.Fatalf("git checkout: %s %v", out, err)
+	}
+	addAgent(t, repo, "reviewer.md")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/resources?kind=agent", nil)
+	rr := httptest.NewRecorder()
+	s.handleListSkills(rr, req)
+
+	var resp struct {
+		Resources []struct {
+			IsInRepo bool   `json:"isInRepo"`
+			Branch   string `json:"branch"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp.Resources) != 1 || !resp.Resources[0].IsInRepo || resp.Resources[0].Branch != "dev" {
+		t.Fatalf("expected one tracked agent on branch dev, got %+v", resp.Resources)
+	}
+	if got := agentDetailBranch(t, s, "_team__reviewer.md"); got != "dev" {
+		t.Fatalf("expected tracked agent detail on branch dev, got %q", got)
+	}
+}
+
 func TestHandleToggleSkill_AgentKind(t *testing.T) {
 	s, _ := newTestServer(t)
 	agentsDir := s.agentsSource()
