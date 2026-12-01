@@ -49,10 +49,53 @@ func HasSkillFile(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// FindLocalSkills finds all local (non-symlinked) skills in a target directory.
+// ForeignSkillReason describes a link to another tool's skill in a target.
+const ForeignSkillReason = "skill from another tool"
+
+// LocalKind is what an entry of a target's skills folder is to collect.
+type LocalKind int
+
+const (
+	// NotLocal is an entry sync put there, or one that holds no skill: a plain
+	// file, a folder without SKILL.md, a broken link, a hidden name.
+	NotLocal LocalKind = iota
+	// LocalSkill is a folder holding a skill, which collect copies into the source.
+	LocalSkill
+	// ForeignSkill is a link to a skill outside the source that skillshare did
+	// not make, such as one another tool installed. Sync and collect leave it alone.
+	ForeignSkill
+)
+
+// ClassifyLocal reports what the entry name in targetPath is. The target
+// status count, collect and diff all use it, so they list the same skills.
+// In copy mode, folders the manifest records are skillshare's copies; in merge
+// mode they are listed until sync prunes them, so collect can still keep them.
+func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
+	if utils.IsHidden(name) {
+		return NotLocal
+	}
+	path := filepath.Join(targetPath, name)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return NotLocal
+	}
+	// The SKILL.md check costs a stat, so it runs last.
+	if utils.IsLinkMode(path, info.Mode()) {
+		absSource, absErr := filepath.Abs(sourcePath)
+		if absErr != nil || manifest.Records(name) || linksIntoSource(path, absSource) || !HasSkillFile(path) {
+			return NotLocal
+		}
+		return ForeignSkill
+	}
+	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
+		return NotLocal
+	}
+	return LocalSkill
+}
+
+// FindLocalSkills finds the skills collect can copy from a target directory:
+// the entries ClassifyLocal reports as LocalSkill.
 // syncMode should be the target's current sync mode ("merge", "copy", or "symlink").
-// In copy mode, skills listed in the manifest are considered managed and skipped.
-// In merge mode, managed skills are symlinks (already filtered), so the manifest is ignored.
 func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo, error) {
 	var skills []LocalSkillInfo
 
@@ -83,9 +126,6 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 		// Fall through to scan the resolved directory
 	}
 
-	// Target is a directory (merge or copy mode) - scan for local skills
-
-	// Read manifest to identify copy-mode managed skills
 	manifest, _ := ReadManifest(targetPath)
 
 	entries, err := os.ReadDir(targetPath)
@@ -94,42 +134,14 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string) ([]LocalSkillInfo,
 	}
 
 	for _, entry := range entries {
-		// Skip hidden files/directories
-		if utils.IsHidden(entry.Name()) {
+		if ClassifyLocal(targetPath, entry.Name(), sourcePath, syncMode, manifest) != LocalSkill {
 			continue
 		}
-
 		skillPath := filepath.Join(targetPath, entry.Name())
 		skillInfo, err := os.Lstat(skillPath)
 		if err != nil {
 			continue
 		}
-
-		// Skip symlinks (these are synced from source)
-		if utils.IsLinkMode(skillPath, skillInfo.Mode()) {
-			continue
-		}
-
-		// Only process directories (skills are directories)
-		if !skillInfo.IsDir() {
-			continue
-		}
-
-		if !HasSkillFile(skillPath) {
-			continue
-		}
-
-		// Skip copy-mode managed skills.
-		// Only relevant when the target is still in copy mode; after switching
-		// to merge the old manifest entries are stale (the physical copies are
-		// no longer managed) and should be treated as local.
-		if syncMode == "copy" && manifest != nil {
-			if _, isManaged := manifest.Managed[entry.Name()]; isManaged {
-				continue
-			}
-		}
-
-		// This is a local skill
 		skills = append(skills, LocalSkillInfo{
 			Name:    entry.Name(),
 			Path:    skillPath,

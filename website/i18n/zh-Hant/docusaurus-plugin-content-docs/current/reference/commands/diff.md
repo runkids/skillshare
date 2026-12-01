@@ -98,7 +98,8 @@ cursor
 | Local only, skill kept under old name | 本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊的受管理項目，顯示為 `name (stays at old-name)` | 重新命名或刪除該資料夾後 `sync` |
 | Local override | 本機複本而非 symlink（包含被編輯過的 copy mode 副本） | `sync --force` 以取代 |
 | Orphan | 存在於 manifest 但不在 source 中。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它 |
-| Local only | 只存在於 target，不在 source 中 | 用 `collect` 匯入 |
+| Local only | 只存在於 target、不在 source 中的技能資料夾（含 `SKILL.md`） | 用 `collect` 匯入 |
+| From another tool | 指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的） | 無：sync 與 `collect` 不會處理它 |
 
 ## 檔案層級細節
 
@@ -147,6 +148,7 @@ claude
 - 列出 source 中尚未 symlink 到 target 的 skills
 - 顯示以本機複本存在（而非 symlink）的 skills
 - 找出 target 中僅存在的本機 skills（不在 source 中 — 會被 sync 保留）
+- 列出指向其他工具的 skills 的連結（sync 與 `collect` 不會處理）
 - 顯示指向 source 中已不存在的 skills 的連結（sync 時會被清除）
 
 ### Copy 模式的 Targets
@@ -156,6 +158,7 @@ claude
 - 透過檢查碼比對顯示內容變更
 - 顯示不再存在於 source 中的孤立受管理複本（sync 時會被清除）
 - 找出本機獨有的 skills（不在 source 中且未受管理）
+- 列出指向其他工具的 skills 的連結（sync 與 `collect` 不會處理）
 
 ### Symlink 模式的 Targets
 

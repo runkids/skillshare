@@ -98,7 +98,8 @@ Targets with different results (e.g. due to `include`/`exclude` filters) are sti
 | Local only, skill kept under old name | A local folder holds the name the current `target_naming` gives a skill, so the skill stays under its old managed entry, shown as `name (stays at old-name)` | Rename or remove the folder, then `sync` |
 | Local override | Local copy instead of symlink (including a copy-mode copy you edited) | `sync --force` to replace |
 | Orphan | In manifest but not in source. Not listed while a followed source link is unavailable, since sync then prunes nothing | `sync` will prune it |
-| Local only | Only in target, not in source | `collect` to import |
+| Local only | A skill folder (with `SKILL.md`) only in the target, not in source | `collect` to import |
+| From another tool | A link to a skill outside the source that skillshare did not make, such as one another tool installed | None: sync and `collect` leave it alone |
 
 ## File-Level Details
 
@@ -147,6 +148,7 @@ For targets using merge mode (default):
 - Lists skills in source not yet symlinked to target
 - Shows skills that exist as local copies instead of symlinks
 - Identifies local-only skills in target (not in source — preserved by sync)
+- Lists links to other tools' skills, which sync and `collect` leave alone
 - Shows links to skills no longer in source (will be pruned on sync)
 
 ### Copy Mode Targets
@@ -156,6 +158,7 @@ For targets using copy mode:
 - Shows content changes via checksum comparison
 - Shows orphan managed copies no longer in source (will be pruned on sync)
 - Identifies local-only skills (not in source and not managed)
+- Lists links to other tools' skills, which sync and `collect` leave alone
 
 ### Symlink Mode Targets
 

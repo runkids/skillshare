@@ -98,7 +98,8 @@ cursor
 | Local only, skill kept under old name | 現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill は以前の管理対象エントリのまま（`name (stays at old-name)` と表示） | フォルダーの名前を変えるか削除してから `sync` |
 | Local override | symlink ではなくローカルコピー（編集済みの copy mode コピーを含む） | `sync --force` で置き換え |
 | Orphan | マニフェストにあるが Source にない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る |
-| Local only | Target のみに存在し、Source にない | `collect` でインポート |
+| Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート |
+| From another tool | skillshare が作成していない、Source 外の Skill へのリンク（別のツールがインストールしたものなど） | なし: sync と `collect` は触れない |
 
 ## ファイル単位の詳細
 
@@ -147,6 +148,7 @@ merge mode（デフォルト）を使う Target の場合:
 - まだ Target に symlink されていない、Source 内の Skill を一覧表示する
 - symlink ではなくローカルコピーとして存在する Skill を表示する
 - Target 内のローカル専用の Skill を特定する（Source にない — sync で保持される）
+- 別のツールの Skill へのリンクを一覧表示する（sync と `collect` は触れない）
 - Source にもう存在しない Skill へのリンクを表示する（sync 時に刈り取られる）
 
 ### copy mode の Target
@@ -156,6 +158,7 @@ copy mode を使う Target の場合:
 - チェックサム比較による内容の変更を表示する
 - Source にもう存在しない、孤立した管理下のコピーを表示する（sync 時に刈り取られる）
 - ローカル専用の Skill（Source になく、管理もされていない）を特定する
+- 別のツールの Skill へのリンクを一覧表示する（sync と `collect` は触れない）
 
 ### symlink mode の Target
 

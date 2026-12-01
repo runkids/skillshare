@@ -607,6 +607,9 @@ func TestBuildTargetSkillSyncSummary_PlainTextOmitsZeroCounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := os.WriteFile(filepath.Join(target, "mine", "SKILL.md"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Symlink(filepath.Join(source, "shared"), filepath.Join(target, "shared")); err != nil {
 		t.Fatal(err)
 	}

@@ -98,7 +98,8 @@ cursor
 | Local only, skill kept under old name | 현재 `target_naming`이 skill에 주는 이름을 로컬 폴더가 사용 중이라 skill이 이전 관리 항목에 남음(`name (stays at old-name)`으로 표시) | 폴더 이름을 바꾸거나 삭제한 뒤 `sync` |
 | Local override | symlink 대신 local 사본(편집된 copy mode 복사본 포함) | `sync --force`로 교체 |
 | Orphan | manifest에는 있지만 source에는 없음. 따라가는 source 링크를 사용할 수 없는 동안에는 sync가 아무것도 제거하지 않으므로 표시하지 않음 | `sync`가 제거함 |
-| Local only | target에만 존재, source에는 없음 | `collect`로 가져오기 |
+| Local only | target에만 존재하고 source에는 없는 skill 폴더(`SKILL.md` 포함) | `collect`로 가져오기 |
+| From another tool | skillshare가 만들지 않은, source 밖 skill로 향하는 링크(예: 다른 도구가 설치한 것) | 없음: sync와 `collect`는 건드리지 않음 |
 
 ## File 단위 세부 정보
 
@@ -147,6 +148,7 @@ merge mode(기본값)를 사용하는 target의 경우:
 - source에는 있지만 아직 target에 symlink되지 않은 skill을 나열
 - symlink 대신 local 사본으로 존재하는 skill을 표시
 - target에서 local-only인 skill을 식별(source에는 없음 — sync에 의해 보존됨)
+- 다른 도구의 skill로 향하는 링크를 나열(sync와 `collect`는 건드리지 않음)
 - source에 더 이상 없는 skill을 가리키는 링크를 표시(sync 시 제거됨)
 
 ### Copy Mode Target
@@ -156,6 +158,7 @@ copy mode를 사용하는 target의 경우:
 - checksum 비교를 통해 콘텐츠 변경 사항을 표시
 - source에 더 이상 없는 orphan managed 사본을 표시(sync 시 제거됨)
 - local-only skill을 식별(source에도 없고 관리되지도 않음)
+- 다른 도구의 skill로 향하는 링크를 나열(sync와 `collect`는 건드리지 않음)
 
 ### Symlink Mode Target
 

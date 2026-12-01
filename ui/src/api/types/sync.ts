@@ -117,7 +117,14 @@ export interface FolderConflict {
 export interface DiffTarget {
   target: string;
   warnings?: string[];
-  items: { skill: string; action: string; reason?: string; kind?: 'skill' | 'agent' }[];
+  items: {
+    skill: string;
+    action: string;
+    reason?: string;
+    kind?: 'skill' | 'agent';
+    /** A "local" item that is another tool's skill: listed, but collect leaves it. */
+    foreign?: boolean;
+  }[];
   skippedCount?: number;
   /** How many of skippedCount break naming rules */
   namingSkippedCount?: number;

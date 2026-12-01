@@ -1163,6 +1163,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 	localCount := 0
 
 	manifest, _ := ReadManifest(targetPath)
+	absSource, _ := filepath.Abs(sourcePath)
 	entries, _ := os.ReadDir(targetPath)
 	for _, entry := range entries {
 		if manifest.SkipsHidden(entry.Name()) {
@@ -1171,21 +1172,12 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 		skillPath := filepath.Join(targetPath, entry.Name())
 
 		if utils.IsSymlinkOrJunction(skillPath) {
-			// It's a symlink/junction - check if it points to somewhere in source
-			absLink, err := utils.ResolveLinkTarget(skillPath)
-			if err != nil {
-				localCount++
-				continue
-			}
-			absSource, _ := filepath.Abs(sourcePath)
-
-			// Check if the symlink target is within the source directory
-			if utils.PathHasPrefix(absLink, absSource+string(filepath.Separator)) || utils.PathsEqual(absLink, absSource) {
+			// A link into the source is synced; any other link is not the user's
+			// skill to collect (ClassifyLocal: another tool's, or broken).
+			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
-			} else {
-				localCount++
 			}
-		} else {
+		} else if ClassifyLocal(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
 			localCount++
 		}
 	}
