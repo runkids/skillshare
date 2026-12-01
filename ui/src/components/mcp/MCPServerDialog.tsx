@@ -1054,9 +1054,12 @@ export default function MCPServerDialog({
           canSave={canSave}
           saving={saving}
           onView={() => {
-            // Only the section layout has a set height to keep; a short form's view keeps its own.
+            // Only the section layout's set height, from md up, is kept; a short form's or a phone's view keeps its own.
             const form = document.getElementById('mcp-server');
-            setViewHeight(form?.querySelector('.ss-secnav') ? form.offsetHeight : undefined);
+            const set =
+              form?.querySelector('.ss-secnav') &&
+              window.matchMedia?.('(min-width: 768px)').matches;
+            setViewHeight(set && form ? form.offsetHeight : undefined);
             setViewing(true);
           }}
           onClose={onClose}
