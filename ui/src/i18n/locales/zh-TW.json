@@ -416,6 +416,7 @@
   "doctor.check.bundled_references": "技能套件內參照",
   "doctor.check.duplicate_skills": "重複 Skill",
   "doctor.check.shared_skill_names": "重名 Skill",
+  "doctor.check.cross_scope_skill_names": "跨範圍重名 Skill",
   "doctor.check.extras": "附加設定",
   "doctor.check.mcp": "MCP",
   "doctor.check.hooks": "Hook 設定",

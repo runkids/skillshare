@@ -352,6 +352,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkBrokenSymlinks(cfg, walk.Follow, result, discovered, discoverErr == nil)
 	checkDuplicateSkills(cfg, result, discovered)
 	checkSharedSkillNames(cfg, result, discovered, discoverErr == nil)
+	checkCrossScopeSkillNames(cfg, result, isProject, discovered, discoverErr == nil)
 }
 
 func printDoctorSummary(result *doctorResult) {
