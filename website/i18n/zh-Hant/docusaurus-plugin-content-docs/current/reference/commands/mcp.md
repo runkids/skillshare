@@ -127,6 +127,8 @@ servers:
         timeout: 600000
 ```
 
+`prompt` 會讓 Codex 在執行這個 server 的工具前先詢問。本頁先前的範例用的是 `approve`，會不經詢問直接執行。Skillshare 會照原樣寫入你存下的值，不會自動修改；如果你照舊範例設定過，又希望 Codex 先詢問，請改成 `prompt` 再執行 `skillshare sync mcp`。
+
 - 值可以是字串、數字、布林值、由它們組成的清單，或由它們組成的對應表。`null` 與對應表清單會被拒絕，因為並非每種原生格式都能把它們寫回。
 - Skillshare 依 server 自身設定寫入的欄位會被拒絕，例如 `url`、`command`、`env`、`headers`、`type`、`enabled` 或 Codex 的 `enabled_tools`。
 - Pi 的欄位放在 [`piOptions`](#pi-options) 中；`options.pi` 會被拒絕。

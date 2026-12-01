@@ -161,6 +161,11 @@ servers:
         timeout: 600000
 ```
 
+`prompt` makes Codex ask before it runs one of this server's tools. Earlier versions of
+this page used `approve`, which runs them without asking. Skillshare writes the value you
+saved as given and does not change it, so if you copied that example and want Codex to ask,
+change it to `prompt` and run `skillshare sync mcp`.
+
 - Values are strings, numbers, booleans, lists of those, or mappings of them. `null` and
   lists of mappings are refused, because not every native format writes them back.
 - A field Skillshare writes from the server's own settings, such as `url`, `command`,
