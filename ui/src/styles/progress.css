@@ -154,8 +154,11 @@
       filter 0.18s,
       opacity 0.18s,
       transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+    /* PluginUpdateDialog.tsx: a plugin's Agents come back one after another. */
+    transition-delay: var(--d, 0s);
   }
-  .ss-ask > [data-asking] .ss-at {
+  .ss-ask > [data-asking] .ss-at,
+  .ss-ask > [data-idle] .ss-at {
     filter: grayscale(1);
     opacity: 0.45;
     transform: scale(0.85);
@@ -174,6 +177,27 @@
   }
   .ss-ask > [data-asking]::after {
     opacity: 1;
+  }
+  /* PluginUpdateDialog.tsx: a finished run keeps its bar, which fills, then turns green when every
+     plugin updated; only then does the tile turn and its check draw. */
+  .ss-barslot.keep.shut {
+    grid-template-rows: 1fr;
+  }
+  .ss-barslot.keep .ss-bar.end {
+    opacity: 1;
+  }
+  .ss-barslot.keep.ok .ss-bar > i {
+    background: var(--ok);
+    transition:
+      transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1),
+      background-color 0.25s ease-out 0.45s;
+  }
+  .ss-update-icon.after {
+    transition-delay: 0.45s;
+  }
+  .ss-update-icon.after .ss-draw path {
+    animation-duration: 0.4s;
+    animation-delay: 0.6s;
   }
   /* DrawnCheck.tsx: the check that ends a run draws itself once. */
   .ss-draw path {
@@ -340,8 +364,13 @@
     .ss-btn .ss-one {
       transform: none;
     }
+    /* The tile of a finished update turns at once. */
+    .ss-update-icon.after {
+      transition-delay: 0s;
+    }
     /* .grow and .grow.shut set their own transitions, so they are named to outrank them. */
     .ss-bar > i,
+    .ss-barslot.keep.ok .ss-bar > i,
     .ss-prog i,
     .ss-collapse,
     .ss-collapse.grow,

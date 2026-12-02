@@ -18,6 +18,7 @@ export type PluginAction =
   | 'add'
   | 'import'
   | 'unimport'
+  | 'manage'
   | 'sync'
   | 'check'
   | 'update'
@@ -136,8 +137,9 @@ export const bindingStatus = (b: PluginBinding, host?: PluginInventory['hosts'][
 };
 /**
  * A binding's version: what config recorded, else what the Agent reports installed. On a Pi
- * target Pi's answer comes first: it reads each installed package's package.json, npm, git or
- * local, and a version recorded at import goes stale with the next pi update.
+ * target, and for any import, the Agent's answer comes first: Pi reads each installed package's
+ * package.json, npm, git or local, and an Agent updates an import from its own marketplace, so a
+ * version recorded at import goes stale.
  */
 export const bindingVersion = (
   inventory: Pick<PluginInventory, 'hosts' | 'targetDefinitions'>,
@@ -148,7 +150,19 @@ export const bindingVersion = (
     .find((h) => h.target === target)
     ?.installed.find((i) => i.id === b.id)?.version;
   const pi = inventory.targetDefinitions?.some((d) => d.target === target && d.npm);
-  return pi ? (installed ?? b.version) : (b.version ?? installed);
+  return pi || !b.source ? (installed ?? b.version) : (b.version ?? installed);
+};
+/**
+ * The Agents where a plugin is an import that Skillshare could install from the plugin's source
+ * instead. An npm package already updates through npm, and a target sync skips would be removed
+ * again by the next sync.
+ */
+export const manageableTargets = (inventory: Pick<PluginInventory, 'packages'>, name: string) => {
+  const pkg = inventory.packages[name];
+  if (!pkg?.source || pkg.source.startsWith('npm:')) return [];
+  return Object.entries(pkg.bindings)
+    .filter(([, b]) => b?.imported && b.id && b.sync !== false)
+    .map(([target]) => target);
 };
 /**
  * The command that adds this plugin from its source on another machine, '' when the source is a

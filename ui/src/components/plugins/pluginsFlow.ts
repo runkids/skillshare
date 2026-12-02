@@ -2,7 +2,14 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
-import { bindingVersion, byPlugin, pluginsApi, syncAction, targetMap } from '../../api/plugins';
+import {
+  bindingVersion,
+  byPlugin,
+  manageableTargets,
+  pluginsApi,
+  syncAction,
+  targetMap,
+} from '../../api/plugins';
 import type {
   PluginCheckEvent,
   PluginInventory,
@@ -334,7 +341,7 @@ export function reviewChanges(plan: PluginPlan | undefined, inventory?: PluginIn
       .map((c) => ({
         name: c.name,
         target: c.target,
-        version: c.binding?.version ?? installedVersion(inventory, c.name, c.target),
+        version: installedVersion(inventory, c.name, c.target) ?? c.binding?.version,
       })),
   };
 }
@@ -457,26 +464,34 @@ export function usePluginsFlow({
   }
   const checking = query.isFetching;
   const checkProgress = { done: query.data?.done ?? 0, total, agents: query.data?.agents ?? {} };
+
   /**
    * Runs a check and tells what it came back with: `review` when it found an update, a failure, a
    * block or an Agent it could not verify, `current` when it found none of those.
    */
-  const check = async (): Promise<'failed' | 'current' | 'review'> => {
+  const check = async (): Promise<'failed' | 'current' | 'imported' | 'review'> => {
     setFailure('');
     const result = await query.refetch({ cancelRefetch: false });
     if (result.error) {
       setFailure(result.error.message);
       return 'failed';
     }
+    const changes = Object.values(result.data?.answers ?? {}).flatMap(
+      ({ plan }) => plan?.changes ?? [],
+    );
+    // An import its own Agent keeps does not open the dialog by itself; one Skillshare could
+    // install from the plugin's source instead does, since the dialog offers that switch.
+    const imported = (c: PluginPlan['changes'][number]) =>
+      c.messageKey === 'plugins.note.nativeCheck' &&
+      !(inventory && manageableTargets(inventory, c.name).includes(c.target));
     const review =
       updatesPending(result.data?.updates ?? {}, inventory).length > 0 ||
       Object.values(result.data?.answers ?? {}).some(
-        ({ plan, error }) =>
-          !!error ||
-          plan?.blocked ||
-          plan?.changes.some((c) => c.action === 'blocked' || unverified(c)),
-      );
-    return review ? 'review' : 'current';
+        ({ plan, error }) => !!error || plan?.blocked,
+      ) ||
+      changes.some((c) => c.action === 'blocked' || (unverified(c) && !imported(c)));
+    if (review) return 'review';
+    return changes.some(imported) ? 'imported' : 'current';
   };
   const [batch, setBatch] = useState<BatchItem[] | null>(null);
 

@@ -72,6 +72,13 @@ leaves its shared recipe and other machines' installations unchanged. For source
 review and migration requirements, see
 [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
+When an Agent's copy of a plugin is an import but the plugin has a Git or local
+source, choose **Let Skillshare manage** in its row menu, or on its row in the
+update dialog. The review removes the Agent's own copy and installs the source in
+one step; if the install would be blocked, nothing changes. Skillshare then checks
+and updates it with the other Agents. npm packages and Agents with sync turned off
+do not offer this.
+
 ## Choose where to sync
 
 Each managed binding has a checkbox. The checkbox means **include this target in
@@ -155,7 +162,8 @@ no need to check again. A source that changed since the check installs nothing;
 check again to review the new version. An npm package in Pi is the exception: Pi
 installs the version npm names latest. When a check you start finds
 everything up to date, the header button reads **All up to date** for a moment
-instead of opening the dialog.
+instead of opening the dialog. When the only plugins left are imports, which their own
+Agent checks, it reads **No updates; imports not checked** instead; hover it for why.
 
 Claude can update through its native CLI. Codex adds the plugin again from the
 reviewed snapshot, unless it is disabled in Codex, which adding would turn back
