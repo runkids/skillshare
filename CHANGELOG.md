@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.36.2] - 2026-12-02
+
+### Bug Fixes
+
+- **A skill file named `config.yaml` stays in Git with `git_root: root`** — `skillshare push` added a plain `config.yaml` line to the repository's `.gitignore`, which also ignored every `config.yaml` inside a skill, so a template with that name dropped out of Git once `skillshare move` gave it a new path. skillshare now writes `/config.yaml`, which matches only its own config, and accepts either form already in a repository. `skillshare init -p` likewise writes `/logs/`, `/trash/`, `/backups/` and, with `--config local`, `/config.yaml` into `.skillshare/.gitignore`. A plain line you already have is left as it is: if one of your skills ships a file with that name, change the line to the `/` form once, and upgrade every machine that shares the repository, since older versions add the plain line back. Thanks to @gaodes for the report. Refs: #1137, #1138.
+- **A Claude Code mod is offered only to Claude Code** — a Claude plugin whose `hooks/hooks.json` lists only `modules` is a [Claude Code mod](https://code.claude.com/docs/en/plugins/mods/overview), which no other Agent runs, but `skillshare plugin discover` listed it for Antigravity CLI, Copilot and Grok, and `plugin add` installed it into agy, which then loaded nothing. Those Agents now get the rest of the package without the mod's hooks, and a package that is only a mod is blocked for them with that reason, in the CLI and the dashboard. If you already added one to another Agent, remove it there with `skillshare plugin remove NAME --target AGENT`. Thanks to @salmonumbrella for the report. Refs: #1141, #1142.
+- **Codex no longer times out on the first plugin update check** — when its cached remote plugin catalog is stale, `codex plugin list` downloads it again, which can take 90 seconds, the limit skillshare gave every Agent CLI call. The dashboard's update check then reported Codex as timed out, and the next check worked. skillshare now waits up to 3 minutes for each Agent's CLI. Refs: #1145.
+- **The Plugins page hides the config.yaml link and Share while it checks for updates** — they crowded the check's progress in the header, and come back when the check finishes. Refs: #1144.
+
 ## [0.36.1] - 2026-12-02
 
 ### New Features
