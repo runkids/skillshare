@@ -222,13 +222,14 @@ rules:
     regex: '(?i)<!--.*?(ignore\s+(all\s+)?previous|disregard|you\s+are\s+now|forget\s+everything|override\s+safety|SYSTEM:)'
 
   # ── HIGH: obfuscation ──
-  # Any base64 decode, or base64 piped straight into a shell. Markdown table cells such as
+  # Any base64 decode (-d, a short option cluster with d such as -id, or --decode), or base64
+  # piped straight into a shell. Markdown table cells such as
   # "| base64 | sh |" are not a pipeline: the shell must end the line or take arguments.
   - id: obfuscation-0
     severity: HIGH
     pattern: obfuscation
     message: "Base64 decode pipe may hide malicious content"
-    regex: '(?i)(base64(?:\s+-\S+)*?\s+(?:-d|--decode)|\bbase64\b[^`|]*\|\s*(?:sh|bash|zsh|eval)(?:\s*$|\s+[^|\s]|[;&)"\''`]))'
+    regex: '(?i)(base64(?:\s+-\S+)*?\s+(?:-[a-z]*d|--decode)|\bbase64\b[^`|]*\|\s*(?:sh|bash|zsh|eval)(?:\s*$|\s+[^|\s]|[;&)"\''`]))'
 
   # ── MEDIUM: escape sequence obfuscation ──
   - id: escape-obfuscation-0

