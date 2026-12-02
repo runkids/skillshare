@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "먼저 변경 내용을 검토합니다. 확인하기 전에는 아무것도 설치하거나 제거하지 않습니다.",
   "plugins.syncAgain": "다시 동기화",
   "plugins.hostsAsking": "각 Agent의 CLI에 확인하는 중…",
-  "plugins.hostsSlow": "어떤 Agent의 CLI가 느리게 응답하고 있습니다. Skillshare는 Agent마다 최대 90초까지 기다립니다.",
+  "plugins.hostsSlow": "어떤 Agent의 CLI가 느리게 응답하고 있습니다. Skillshare는 Agent마다 최대 3분까지 기다립니다.",
   "plugins.targetsUsable.one": "Agent {total}개 중 {count}개가 이 plugin을 받을 수 있습니다",
   "plugins.targetsUsable.other": "Agent {total}개 중 {count}개가 이 plugin을 받을 수 있습니다",
   "plugins.targetsExtend.one": "{bound}개에 동기화됨, {count}개 더 추가할 수 있음",

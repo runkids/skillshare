@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "Anda meninjau perubahan terlebih dahulu. Tidak ada yang dipasang atau dihapus sebelum Anda mengonfirmasi.",
   "plugins.syncAgain": "Sinkronkan lagi",
   "plugins.hostsAsking": "Menanyakan CLI setiap Agent…",
-  "plugins.hostsSlow": "CLI salah satu Agent merespons lambat. Skillshare menunggu hingga 90 detik untuk setiap Agent.",
+  "plugins.hostsSlow": "CLI salah satu Agent merespons lambat. Skillshare menunggu hingga 3 menit untuk setiap Agent.",
   "plugins.targetsUsable.one": "{count} dari {total} Agent bisa menerima plugin ini",
   "plugins.targetsUsable.other": "{count} dari {total} Agent bisa menerima plugin ini",
   "plugins.targetsExtend.one": "Tersinkron ke {bound}, {count} lagi bisa ditambahkan",

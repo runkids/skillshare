@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "ابتدا تغییرات را بازبینی می‌کنید. تا زمانی که تأیید نکنید چیزی نصب یا حذف نمی‌شود.",
   "plugins.syncAgain": "همگام‌سازی دوباره",
   "plugins.hostsAsking": "در حال پرس‌وجو از CLI هر Agent…",
-  "plugins.hostsSlow": "CLI یکی از Agentها کند پاسخ می‌دهد. Skillshare برای هر Agent تا ۹۰ ثانیه صبر می‌کند.",
+  "plugins.hostsSlow": "CLI یکی از Agentها کند پاسخ می‌دهد. Skillshare برای هر Agent تا ۳ دقیقه صبر می‌کند.",
   "plugins.targetsUsable.one": "{count} از {total} Agent می‌تواند این plugin را بگیرد",
   "plugins.targetsUsable.other": "{count} از {total} Agent می‌توانند این plugin را بگیرند",
   "plugins.targetsExtend.one": "با {bound} همگام شده، {count} مورد دیگر را می‌توان افزود",

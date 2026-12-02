@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "先に変更内容を確認します。確定するまでインストールも削除も行われません。",
   "plugins.syncAgain": "もう一度同期",
   "plugins.hostsAsking": "各 Agent の CLI に問い合わせ中…",
-  "plugins.hostsSlow": "ある Agent の CLI の応答が遅れています。Skillshare は Agent ごとに最大 90 秒待ちます。",
+  "plugins.hostsSlow": "ある Agent の CLI の応答が遅れています。Skillshare は Agent ごとに最大 3 分待ちます。",
   "plugins.targetsUsable.one": "{total} 件中 {count} 件の Agent がこの plugin を利用できます",
   "plugins.targetsUsable.other": "{total} 件中 {count} 件の Agent がこの plugin を利用できます",
   "plugins.targetsExtend.one": "{bound} 個に同期済み、あと {count} 個追加できます",

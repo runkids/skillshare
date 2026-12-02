@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "点击后会先让你确认，才会真正安装或移除。",
   "plugins.syncAgain": "再同步一次",
   "plugins.hostsAsking": "正在询问各 Agent 的 CLI…",
-  "plugins.hostsSlow": "有 Agent 的 CLI 响应较慢。Skillshare 每个 Agent 最多会等 90 秒。",
+  "plugins.hostsSlow": "有 Agent 的 CLI 响应较慢。Skillshare 每个 Agent 最多会等 3 分钟。",
   "plugins.targetsUsable.one": "{total} 个 Agent 中有 {count} 个可以装这个 plugin",
   "plugins.targetsUsable.other": "{total} 个 Agent 中有 {count} 个可以装这个 plugin",
   "plugins.targetsExtend.one": "已同步到 {bound} 个，还可以加 {count} 个",
