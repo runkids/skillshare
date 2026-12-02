@@ -635,6 +635,63 @@ describe('PluginsPage', () => {
       }),
     );
   });
+  const imported = (): PluginInventory => ({
+    targetDefinitions: [
+      { target: 'codex', label: 'Codex', project: false, operations: ['add', 'check', 'import'] },
+    ],
+    packages: {
+      demo: {
+        source: 'https://github.com/acme/demo',
+        bindings: { codex: { id: 'demo@market', imported: true } },
+      },
+    },
+    hosts: [],
+  });
+  it('offers to let Skillshare manage an import from its row menu', async () => {
+    vi.mocked(pluginsApi.list).mockResolvedValue(imported());
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'mcp.moreActions' }));
+    fireEvent.mouseDown(screen.getByRole('menuitem', { name: /plugins\.manage/ }));
+    await waitFor(() =>
+      expect(pluginsApi.preview).toHaveBeenCalledWith({
+        action: 'manage',
+        name: 'demo',
+        targets: ['codex'],
+      }),
+    );
+  });
+  it('lets the update dialog switch an unchecked import to its source', async () => {
+    vi.mocked(pluginsApi.list).mockResolvedValue(imported());
+    vi.mocked(pluginsApi.check).mockImplementation(async (on) => {
+      on({
+        name: 'demo',
+        plan: {
+          revision: 'a',
+          blocked: false,
+          changes: [
+            {
+              name: 'demo',
+              target: 'codex',
+              id: 'demo@market',
+              action: 'native-check',
+              messageKey: 'plugins.note.nativeCheck',
+            },
+          ],
+        },
+      });
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'plugins.check' }));
+    const dialog = await screen.findByRole('dialog', { name: 'plugins.updateDialog.title' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'plugins.manage' }));
+    await waitFor(() =>
+      expect(pluginsApi.preview).toHaveBeenCalledWith({
+        action: 'manage',
+        name: 'demo',
+        targets: ['codex'],
+      }),
+    );
+  });
   it('adds the Herdr panel of a mod installed without it, from the source it was added from', async () => {
     const source = 'https://github.com/runkids/skillshare/tree/main/herdr/skillshare';
     vi.mocked(pluginsApi.list).mockResolvedValue({

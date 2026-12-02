@@ -38,7 +38,7 @@ export default function CheckProgress({ progress, label }: Props) {
       {t('plugins.checkingUpdates')}
       {progress.total > 0 && (
         <span className="tabular-nums text-ink-3">
-          {progress.done}/{progress.total}
+          {t('plugins.checkedCount', { done: progress.done, total: progress.total })}
         </span>
       )}
     </span>

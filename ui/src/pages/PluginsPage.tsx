@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRightLeft,
   ChevronRight,
   Download,
   FolderOpen,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   byPlugin,
+  manageableTargets,
   piShareCommand,
   pluginShareCommand,
   pluginsApi,
@@ -188,6 +190,8 @@ export default function PluginsPage() {
   // A check the user started that found nothing to update or look at says so on its button for a
   // moment; anything else opens the update dialog. A later check or update found takes the button back.
   const [allCurrent, setAllCurrent] = useState(false);
+  // The last check left imports unchecked, which their own Agents check.
+  const [importsLeft, setImportsLeft] = useState(false);
   useEffect(() => {
     if (!allCurrent) return;
     const id = setTimeout(() => setAllCurrent(false), 2500);
@@ -255,6 +259,7 @@ export default function PluginsPage() {
     const bindings = data?.packages[name]?.bindings ?? {};
     const source = Object.values(bindings).find((b) => b?.source)?.source;
     const updatable = updatableTargets(name);
+    const manageable = data ? manageableTargets(data, name) : [];
     const herdr = bindings['herdr-app'];
     setMenu({
       x: r.left,
@@ -273,6 +278,17 @@ export default function PluginsPage() {
                 label: t('plugins.updateLatest'),
                 icon: <RefreshCw size={14} />,
                 onSelect: () => begin({ action: 'update', name, targets: updatable }, name),
+              },
+            ]
+          : []),
+        ...(manageable.length > 0
+          ? [
+              {
+                key: 'manage',
+                label: t('plugins.manage'),
+                description: manageable.map(agentLabel).join(', '),
+                icon: <ArrowRightLeft size={14} />,
+                onSelect: () => begin({ action: 'manage', name, targets: manageable }, name),
               },
             ]
           : []),
@@ -614,16 +630,22 @@ export default function PluginsPage() {
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  title={showCurrent ? t('plugins.updateDialog.justChecked') : undefined}
+                  title={
+                    showCurrent
+                      ? importsLeft
+                        ? t('plugins.note.nativeCheck')
+                        : t('plugins.updateDialog.justChecked')
+                      : undefined
+                  }
                   onClick={() => {
                     setAllCurrent(false);
                     if (updatable > 0) setUpdating(true);
                     else
-                      void check().then((found) =>
-                        found === 'current'
-                          ? setAllCurrent(true)
-                          : found === 'review' && setUpdating(true),
-                      );
+                      void check().then((found) => {
+                        if (found === 'review') return setUpdating(true);
+                        setImportsLeft(found === 'imported');
+                        setAllCurrent(found === 'current' || found === 'imported');
+                      });
                   }}
                 >
                   {showCurrent ? (
@@ -631,7 +653,7 @@ export default function PluginsPage() {
                       <span className="inline-flex text-ok">
                         <DrawnCheck size={15} />
                       </span>
-                      {t('plugins.allCurrent')}
+                      {importsLeft ? t('plugins.importsUnchecked') : t('plugins.allCurrent')}
                     </>
                   ) : (
                     <>
@@ -822,6 +844,11 @@ export default function PluginsPage() {
           busy={busy}
           isPi={isPi}
           onUpdate={(picks) => void updateMany(picks)}
+          onManage={(name, target) => {
+            setUpdating(false);
+            closeBatch();
+            begin({ action: 'manage', name, targets: [target] }, name);
+          }}
           onStop={stopBatch}
           onClose={() => {
             setUpdating(false);
@@ -1052,6 +1079,13 @@ export default function PluginsPage() {
                     </div>
                   ))}
                 </div>
+              )}
+              {review?.request.action === 'manage' && (
+                <p className="text-[13px] text-ink-2">
+                  {t('plugins.manageNote', {
+                    agents: (review.request.targets ?? []).map(agentLabel).join(', '),
+                  })}
+                </p>
               )}
               {review?.plan.herdrPanel ? (
                 <p className="ss-note info">

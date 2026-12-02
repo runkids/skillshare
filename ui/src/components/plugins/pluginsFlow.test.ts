@@ -78,10 +78,10 @@ function queryWrapper(client = new QueryClient()) {
     createElement(QueryClientProvider, { client }, children);
 }
 
-function flow() {
+function flow(inventory?: PluginInventory) {
   const refresh = vi.fn();
   const onPreviewed = vi.fn();
-  const hook = renderHook(() => usePluginsFlow({ t, refresh, onPreviewed }), {
+  const hook = renderHook(() => usePluginsFlow({ t, inventory, refresh, onPreviewed }), {
     wrapper: queryWrapper(),
   });
   return { hook, refresh, onPreviewed, now: () => hook.result.current };
@@ -637,9 +637,20 @@ describe('plugins flow', () => {
   it.each<[string, PluginCheckEvent, string]>([
     ['nothing to look at', { name: 'demo', plan: plan('a', { action: 'noop' }) }, 'current'],
     [
-      'an Agent it could not verify',
-      { name: 'demo', plan: plan('a', { action: 'native-check' }) },
+      'an install to finish in the Agent',
+      {
+        name: 'demo',
+        plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.installRequired' }),
+      },
       'review',
+    ],
+    [
+      'only imports, which their Agent checks',
+      {
+        name: 'demo',
+        plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.nativeCheck' }),
+      },
+      'imported',
     ],
     [
       'steps to take in the Agent',
@@ -656,6 +667,23 @@ describe('plugins flow', () => {
       await act(async () => expect(await now().check()).toBe(found));
     },
   );
+
+  it('opens the dialog for an import Skillshare could install from its source', async () => {
+    checks({
+      name: 'demo',
+      plan: plan('a', { action: 'native-check', messageKey: 'plugins.note.nativeCheck' }),
+    });
+    const { now } = flow({
+      hosts: [],
+      packages: {
+        demo: {
+          source: 'https://github.com/acme/demo',
+          bindings: { codex: { id: 'demo@market', imported: true } },
+        },
+      },
+    });
+    await act(async () => expect(await now().check()).toBe('review'));
+  });
 
   it('drops a pending update for an Agent unticked since the check', () => {
     const inventory = {
@@ -1190,6 +1218,29 @@ describe('plugins flow rules', () => {
     expect(['lantern', 'mixed', 'unbound', 'gone'].filter(herdrPackageTest(herdr))).toEqual([
       'lantern',
     ]);
+  });
+  it('folds an import away with the version its Agent reports, not the one recorded at import', () => {
+    const imported: PluginInventory = {
+      packages: {
+        demo: { bindings: { codex: { id: 'demo@market', imported: true, version: '0.3.0' } } },
+      },
+      hosts: [
+        {
+          target: 'codex',
+          version: '1',
+          status: 'ready',
+          installed: [{ id: 'demo@market', version: '0.4.1', enabled: true }],
+        },
+      ],
+    };
+    const { idle } = reviewChanges(
+      plan('r', {
+        action: 'noop',
+        binding: { id: 'demo@market', imported: true, version: '0.3.0' },
+      }),
+      imported,
+    );
+    expect(idle).toEqual([{ name: 'demo', target: 'codex', version: '0.4.1' }]);
   });
   it('splits a preview into what it changes and what it leaves alone, with the version each has', () => {
     const { active, idle } = reviewChanges(

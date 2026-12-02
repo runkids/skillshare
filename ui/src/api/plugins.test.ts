@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type PluginBinding,
   bindingStatus,
+  bindingVersion,
+  manageableTargets,
   piShareCommand,
   pluginShareCommand,
   pluginsApi,
@@ -155,4 +157,54 @@ describe('shared ref reconciliation', () => {
       expect(syncAction({ ...binding, ...changes }, host)).toBe(action);
     },
   );
+});
+
+describe('bindingVersion', () => {
+  const inventory = {
+    targetDefinitions: [],
+    hosts: [{ target: 'codex', installed: [{ id: 'demo@market', version: '0.4.1' }] }],
+  } as unknown as Parameters<typeof bindingVersion>[0];
+
+  it('reads an imported plugin from the Agent, which updates it on its own', () => {
+    expect(
+      bindingVersion(inventory, 'codex', { id: 'demo@market', version: '0.3.0', imported: true }),
+    ).toBe('0.4.1');
+  });
+
+  it('keeps the version reviewed from a source', () => {
+    expect(
+      bindingVersion(inventory, 'codex', {
+        id: 'demo@market',
+        version: '0.3.0',
+        source: 'acme/demo',
+      }),
+    ).toBe('0.3.0');
+  });
+});
+
+describe('manageableTargets', () => {
+  const inventory = (source: string, sync?: boolean) => ({
+    packages: {
+      demo: {
+        source,
+        bindings: {
+          claude: { id: 'demo@skillshare-demo-1', source },
+          codex: { id: 'demo@team', imported: true, sync },
+        },
+      },
+    },
+    hosts: [],
+  });
+
+  it('offers an import of a plugin that has a source', () => {
+    expect(manageableTargets(inventory('https://github.com/acme/demo'), 'demo')).toEqual(['codex']);
+  });
+
+  it('leaves an npm package to npm', () => {
+    expect(manageableTargets(inventory('npm:demo'), 'demo')).toEqual([]);
+  });
+
+  it('leaves out an import that sync skips, which the next sync would remove', () => {
+    expect(manageableTargets(inventory('https://github.com/acme/demo', false), 'demo')).toEqual([]);
+  });
 });

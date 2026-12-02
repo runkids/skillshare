@@ -101,6 +101,51 @@ function Tile({ kind, logo }: { kind: Props['kind']; logo?: string }) {
   );
 }
 
+/**
+ * What a plugin's source offers: its candidate and the logo its Codex manifest names. These are the
+ * source's answer, not config's, so it is asked. Its own key, outside `plugins`: a toggle must not
+ * send it back to the network.
+ */
+// ponytail: one discovery per plugin per session; give it a refresh control if sources change under an open dashboard.
+function useSourceCandidate(inventory: PluginInventory, name: string) {
+  const pack = inventory.packages[name];
+  const bindings = Object.values(pack.bindings);
+  const from = bindings.find((b) => b?.source);
+  // A plugin with no Agent yet has only what was recorded when it was added.
+  const recipe = from?.source ?? pack.source;
+  const source = recipe?.startsWith('npm:') ? undefined : recipe;
+  const sourceRef = from?.sourceRef ?? pack.sourceRef;
+  const entry = bindings.find((b) => b?.entry)?.entry ?? pack.entry;
+  const found = useQuery({
+    // The name picks the snapshot: two plugins of one source can be at different commits.
+    queryKey: queryKeys.pluginDiscover(source, sourceRef, entry, name),
+    queryFn: () => pluginsApi.discover(source!, sourceRef, entry, name),
+    enabled: !!source,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const plugin = bindings.find((b) => b?.plugin)?.plugin ?? pack.plugin;
+  const candidate =
+    found.data?.candidates.find((c) => c.name === plugin) ??
+    (found.data?.candidates.length === 1 ? found.data.candidates[0] : undefined);
+  const codex = candidate?.targets.includes('codex') ? candidate.targetInfo?.codex : undefined;
+  const logo = codex && !codex.problem ? codex.logo : undefined;
+  return { recipe, source, entry, found, candidate, logo };
+}
+
+/** A plugin's tile, as its row shows it. */
+export function PluginTile({
+  inventory,
+  name,
+  kind,
+}: {
+  inventory: PluginInventory;
+  name: string;
+  kind: Props['kind'];
+}) {
+  return <Tile kind={kind} logo={useSourceCandidate(inventory, name).logo} />;
+}
+
 function Group({ members, ...props }: Props & { members: string[] }) {
   const { inventory, busy, working, onGroupMenu, ticked, onTick } = props;
   const t = useT();
@@ -238,35 +283,13 @@ function Row({
   // With no Agent yet, the version recorded when the plugin was added is all there is; a plugin
   // added before that was recorded asks its source, through the same query the row opens with.
   const parts = [...new Set(bindings.flatMap(([, b]) => b.components ?? []))];
-  const from = bindings.find(([, b]) => b.source)?.[1];
-  // A plugin with no Agent yet has only what was recorded when it was added.
-  const recipe = from?.source ?? pack.source;
-  const source = recipe?.startsWith('npm:') ? undefined : recipe;
-  const sourceRef = from?.sourceRef ?? pack.sourceRef;
-  const entry = bindings.find(([, b]) => b.entry)?.[1].entry ?? pack.entry;
+  const { recipe, source, entry, found, candidate, logo } = useSourceCandidate(inventory, name);
   const meta = parts.join(', ');
   const rowBusy = working === name;
-  // Which other Agents can take it, and the logo its Codex manifest names, are the source's answer,
-  // not config's, so the row asks for them. Its own key, outside `plugins`: a toggle must not send it back to the network.
-  // ponytail: one discovery per plugin per session; give it a refresh control if sources change under an open dashboard.
-  const found = useQuery({
-    // The name picks the snapshot: two plugins of one source can be at different commits.
-    queryKey: queryKeys.pluginDiscover(source, sourceRef, entry, name),
-    queryFn: () => pluginsApi.discover(source!, sourceRef, entry, name),
-    enabled: !!source,
-    staleTime: Infinity,
-    retry: false,
-  });
-  const plugin = bindings.find(([, b]) => b.plugin)?.[1].plugin ?? pack.plugin;
-  const candidate =
-    found.data?.candidates.find((c) => c.name === plugin) ??
-    (found.data?.candidates.length === 1 ? found.data.candidates[0] : undefined);
   if (bindings.length === 0) {
     const known = pack.version ?? candidate?.version;
     if (known) versions.push(known);
   }
-  const codex = candidate?.targets.includes('codex') ? candidate.targetInfo?.codex : undefined;
-  const logo = codex && !codex.problem ? codex.logo : undefined;
   const others = candidate
     ? agentReasons(candidate, pluginTargets, isProjectMode, t).filter(
         (r) => !pack.bindings[r.target],
