@@ -204,3 +204,64 @@ func TestInstallFrozen_DirtyTrackedRepoFails(t *testing.T) {
 
 	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertFailure(t)
 }
+
+// A tracked repo restored after upstream moved on sits at the pin, so a
+// fresh checkout passes.
+func TestInstallFrozen_TrackedRepoPassesAfterUpstreamMoves(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, bump := lockRemote(t, sb)
+	repo := strings.TrimSuffix(source, "//skills/demo")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", repo, "--track", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	bump("v2")
+
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+}
+
+// A skill that is a whole repository has no tree hash in the lock; an edit to
+// it still fails.
+func TestInstallFrozen_EditedWholeRepoSkillFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := filepath.Join(sb.Root, "whole.git")
+	testutil.RunGit(t, "", "init", "--bare", "--initial-branch=main", remote)
+	seed := filepath.Join(sb.Root, "seed-whole")
+	testutil.RunGit(t, "", "clone", remote, seed)
+	testutil.ConfigureGitUser(t, seed)
+	sb.WriteFile(filepath.Join(seed, "SKILL.md"), "---\nname: whole\n---\n# v1\n")
+	testutil.RunGit(t, seed, "add", ".")
+	testutil.RunGit(t, seed, "commit", "-m", "v1")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "-p", "--name", "whole").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(other, ".skillshare", "skills", "whole", "SKILL.md"), "---\nname: whole\n---\n# edited\n")
+
+	result := sb.RunCLIInDir(other, "install", "-p", "--frozen", "--json")
+	result.AssertFailure(t)
+	if got := frozenStatus(t, result.Stdout); got != string(install.FrozenTreeDiffers) {
+		t.Fatalf("status = %q, want %q", got, install.FrozenTreeDiffers)
+	}
+}
+
+// Real projects are git repositories with uncommitted work; that is not a
+// change to the skills. Project mode is also found without -p.
+func TestInstallFrozen_ProjectGitRepoWithUncommittedFilesPasses(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	testutil.RunGit(t, other, "init", "--initial-branch=main")
+	sb.WriteFile(filepath.Join(other, "notes.txt"), "work in progress\n")
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(other, "install", "--frozen")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "demo", "matches lock")
+}
