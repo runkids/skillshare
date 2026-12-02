@@ -2846,7 +2846,7 @@
   "plugins.syncHint": "Primero revisas los cambios. No se instala ni se elimina nada hasta que confirmes.",
   "plugins.syncAgain": "Sincronizar de nuevo",
   "plugins.hostsAsking": "Consultando la CLI de cada Agent…",
-  "plugins.hostsSlow": "La CLI de un Agent está respondiendo con lentitud. Skillshare espera hasta 90 segundos por cada Agent.",
+  "plugins.hostsSlow": "La CLI de un Agent está respondiendo con lentitud. Skillshare espera hasta 3 minutos por cada Agent.",
   "plugins.targetsUsable.one": "{count} de {total} Agent puede recibir este plugin",
   "plugins.targetsUsable.other": "{count} de {total} Agents pueden recibir este plugin",
   "plugins.targetsExtend.one": "Sincronizado con {bound}, se puede añadir {count} más",
