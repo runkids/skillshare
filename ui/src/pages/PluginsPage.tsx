@@ -590,14 +590,14 @@ export default function PluginsPage() {
         subtitle={t('plugins.subtitle')}
         actions={
           <>
-            {base?.configPath && (
+            {!checking && base?.configPath && (
               <SourcePathButton
                 path={base.configPath}
                 configPath={base.configPath}
                 section="plugins"
               />
             )}
-            {shareable.length > 0 && (
+            {!checking && shareable.length > 0 && (
               <Button
                 variant="ghost"
                 disabled={busy}
