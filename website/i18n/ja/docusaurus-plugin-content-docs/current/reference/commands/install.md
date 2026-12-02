@@ -237,7 +237,7 @@ skillshare sync
 
 ### CI 向け frozen インストール {#frozen-install}
 
-`-p` と併用すると、`--frozen` は引数なしの install を `.skillshare/skills.lock.json` との照合に変えます。ロックファイルには書き込みません。`config.yaml` のリモート skill が次のいずれかに該当すると、終了コード 1 で失敗します。
+`-p` と併用すると、`--frozen` は引数なしの install を `.skillshare/skills.lock.json` との照合に変えます。ロックファイルにも `config.yaml` にも書き込みません。`config.yaml` のリモート skill が次のいずれかに該当すると、終了コード 1 で失敗します。
 
 - ロックのエントリがない、またはエントリが別のソースで作られている。
 - エントリに完全なコミット SHA がなく、検証できない。

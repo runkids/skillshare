@@ -32,9 +32,10 @@ func ReconcileProjectInstall(projectRoot string, projectCfg *ProjectConfig, befo
 	return reconcileProjectFull(projectRoot, projectCfg, before, nil, store, sourcePath, true)
 }
 
-// ReconcileProjectSkillsKeepLock is ReconcileProjectSkills for `install
-// --frozen`, which must leave the lockfile exactly as committed.
-func ReconcileProjectSkillsKeepLock(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
+// ReconcileProjectSkillsFrozen is ReconcileProjectSkills for `install
+// --frozen`, which must leave config.yaml and the lockfile exactly as
+// committed: a copy the config no longer declares is not declared again.
+func ReconcileProjectSkillsFrozen(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
 	return reconcileProjectFull(projectRoot, projectCfg, nil, nil, store, sourcePath, false)
 }
 
@@ -45,8 +46,8 @@ func ReconcileProjectMove(projectRoot string, projectCfg *ProjectConfig, store *
 	return reconcileProjectFull(projectRoot, projectCfg, nil, moved, store, sourcePath, true)
 }
 
-func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, moved map[string]string, store *install.MetadataStore, sourcePath string, writeLock bool) error {
-	if err := reconcileProjectSkills(projectRoot, projectCfg, before, moved, store, sourcePath, true, writeLock); err != nil {
+func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, moved map[string]string, store *install.MetadataStore, sourcePath string, writeManifest bool) error {
+	if err := reconcileProjectSkills(projectRoot, projectCfg, before, moved, store, sourcePath, true, writeManifest); err != nil {
 		return err
 	}
 	agentsSource := filepath.Join(projectdir.Resolve(projectRoot), "agents")
@@ -172,7 +173,7 @@ func AdoptMovedProjectSkills(projectRoot string, projectCfg *ProjectConfig, stor
 
 // reconcileProjectSkills with a non-nil before also runs followInstalledSources.
 // movedByCommand holds the old paths of skills the calling command moved.
-func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeLock bool) error {
+func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeManifest bool) error {
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
 	}
@@ -291,13 +292,13 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 			projectCfg.Skills = kept
 		}
 	}
-	if configChanged {
+	if configChanged && writeManifest {
 		if err := projectCfg.Save(projectRoot); err != nil {
 			return fmt.Errorf("failed to save project config after reconcile: %w", err)
 		}
 	}
 
-	if projectCfg != nil && writeLock {
+	if projectCfg != nil && writeManifest {
 		// The pin must follow first, or WriteProjectLock pins the local commit.
 		if len(result.moved) > 0 {
 			if err := install.MoveLockPins(projectdir.Resolve(projectRoot), result.moved); err != nil {

@@ -237,7 +237,7 @@ skillshare sync
 
 ### CI용 frozen 설치 {#frozen-install}
 
-`-p`와 함께 사용하면 `--frozen`은 인자 없는 install을 `.skillshare/skills.lock.json`과 대조하는 검사로 바꿉니다. 잠금 파일은 쓰지 않습니다. `config.yaml`의 원격 skill이 다음 중 하나에 해당하면 종료 코드 1로 실패합니다.
+`-p`와 함께 사용하면 `--frozen`은 인자 없는 install을 `.skillshare/skills.lock.json`과 대조하는 검사로 바꿉니다. 잠금 파일과 `config.yaml`은 쓰지 않습니다. `config.yaml`의 원격 skill이 다음 중 하나에 해당하면 종료 코드 1로 실패합니다.
 
 - 잠금 항목이 없거나, 항목이 다른 source로 만들어졌습니다.
 - 항목에 전체 커밋 SHA가 없어 검증할 수 없습니다.

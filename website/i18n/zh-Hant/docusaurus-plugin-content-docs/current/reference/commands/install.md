@@ -237,7 +237,7 @@ skillshare sync
 
 ### CI 中的 frozen 安裝 {#frozen-install}
 
-與 `-p` 一起使用時，`--frozen` 會把無參數的 install 變成對 `.skillshare/skills.lock.json` 的檢查，且不會寫入鎖定檔。當 `config.yaml` 中的遠端 skill 出現以下任一情況時，指令以結束碼 1 失敗：
+與 `-p` 一起使用時，`--frozen` 會把無參數的 install 變成對 `.skillshare/skills.lock.json` 的檢查，且不會寫入鎖定檔或 `config.yaml`。當 `config.yaml` 中的遠端 skill 出現以下任一情況時，指令以結束碼 1 失敗：
 
 - 沒有鎖定項目，或項目是針對其他 source 建立的；
 - 項目沒有完整的 commit SHA，因此無法驗證；

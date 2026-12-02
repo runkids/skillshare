@@ -13,7 +13,8 @@ import (
 )
 
 // frozenInstallContext is the project context for `install --frozen`: it
-// reconciles like any install but leaves the lockfile as committed.
+// reconciles like any install but leaves config.yaml and the lockfile as
+// committed.
 type frozenInstallContext struct {
 	*projectInstallContext
 }
@@ -21,7 +22,7 @@ type frozenInstallContext struct {
 func (f *frozenInstallContext) Reconcile() error {
 	rt := f.runtime
 	reloadProjectSkillsStore(rt)
-	return config.ReconcileProjectSkillsKeepLock(rt.root, rt.config, rt.skillsStore, rt.sourcePath)
+	return config.ReconcileProjectSkillsFrozen(rt.root, rt.config, rt.skillsStore, rt.sourcePath)
 }
 
 // installFromProjectConfigFrozen installs the config's remote skills at their

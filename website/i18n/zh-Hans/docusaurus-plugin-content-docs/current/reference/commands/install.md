@@ -237,7 +237,7 @@ skillshare sync
 
 ### CI 中的 frozen 安装 {#frozen-install}
 
-与 `-p` 一起使用时，`--frozen` 会把不带参数的 install 变成对 `.skillshare/skills.lock.json` 的校验，并且不会写入锁定文件。当 `config.yaml` 中的远程 Skill 出现以下任一情况时，命令以退出码 1 失败：
+与 `-p` 一起使用时，`--frozen` 会把不带参数的 install 变成对 `.skillshare/skills.lock.json` 的校验，并且不会写入锁定文件或 `config.yaml`。当 `config.yaml` 中的远程 Skill 出现以下任一情况时，命令以退出码 1 失败：
 
 - 没有锁定条目，或条目是针对其他 source 创建的；
 - 条目没有完整的 commit SHA，因此无法校验；

@@ -265,3 +265,28 @@ func TestInstallFrozen_ProjectGitRepoWithUncommittedFilesPasses(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "demo", "matches lock")
 }
+
+// A teammate replaced one skill with another. This machine still has the old
+// copy; --frozen installs the new one and must not declare the old one again,
+// which would leave config.yaml out of step with the lock.
+func TestInstallFrozen_KeepsConfigAsCommitted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+
+	sb.RunCLIInDir(project, "uninstall", "demo", "-p", "--force").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", strings.Replace(source, "skills/demo", "skills/other", 1), "-p").AssertSuccess(t)
+	teammate(t, sb, project)
+	cfg := filepath.Join(other, ".skillshare", "config.yaml")
+	before := sb.ReadFile(cfg)
+
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+	if after := sb.ReadFile(cfg); after != before {
+		t.Fatalf("config.yaml changed under --frozen:\n%s\nwas:\n%s", after, before)
+	}
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+}

@@ -243,7 +243,7 @@ When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`
 
 ### Frozen install for CI {#frozen-install}
 
-With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile. The install fails with exit code 1 when a remote skill in `config.yaml`:
+With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile or `config.yaml`. The install fails with exit code 1 when a remote skill in `config.yaml`:
 
 - has no lock entry, or its entry was made for another source;
 - has an entry without a full commit SHA, so it cannot be verified;
