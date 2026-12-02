@@ -2,13 +2,12 @@
 
 ## [0.36.2] - 2026-12-02
 
-
 ### Bug Fixes
 
-* **git:** anchor skillshare's own gitignore rules to their directory ([#1138](https://github.com/runkids/skillshare/issues/1138)) ([521aec8](https://github.com/runkids/skillshare/commit/521aec8c1ba865813bf7df6d2528e7175da91424)), closes [#1137](https://github.com/runkids/skillshare/issues/1137)
-* **plugin:** give Agent CLI calls 3 minutes before timing out ([#1145](https://github.com/runkids/skillshare/issues/1145)) ([36a3f2f](https://github.com/runkids/skillshare/commit/36a3f2f4320c598b60d54e3c95ce24a786e20ab6))
-* **plugin:** offer a Claude Code mod only to Claude Code ([#1142](https://github.com/runkids/skillshare/issues/1142)) ([8aee2a2](https://github.com/runkids/skillshare/commit/8aee2a25d6dac651e3267f60c23a94c46396e1ea)), closes [#1141](https://github.com/runkids/skillshare/issues/1141)
-* **ui:** hide the config link and Share while plugin updates are checked ([#1144](https://github.com/runkids/skillshare/issues/1144)) ([55ce7b0](https://github.com/runkids/skillshare/commit/55ce7b0e7f73b2c75eae4c0eae3a59624e43017b))
+- **A skill file named `config.yaml` stays in Git with `git_root: root`** — `skillshare push` added a plain `config.yaml` line to the repository's `.gitignore`, which also ignored every `config.yaml` inside a skill, so a template with that name dropped out of Git once `skillshare move` gave it a new path. skillshare now writes `/config.yaml`, which matches only its own config, and accepts either form already in a repository. `skillshare init -p` likewise writes `/logs/`, `/trash/`, `/backups/` and, with `--config local`, `/config.yaml` into `.skillshare/.gitignore`. A plain line you already have is left as it is: if one of your skills ships a file with that name, change the line to the `/` form once, and upgrade every machine that shares the repository, since older versions add the plain line back. Thanks to @gaodes for the report. Refs: #1137, #1138.
+- **A Claude Code mod is offered only to Claude Code** — a Claude plugin whose `hooks/hooks.json` lists only `modules` is a [Claude Code mod](https://code.claude.com/docs/en/plugins/mods/overview), which no other Agent runs, but `skillshare plugin discover` listed it for Antigravity CLI, Copilot and Grok, and `plugin add` installed it into agy, which then loaded nothing. Those Agents now get the rest of the package without the mod's hooks, and a package that is only a mod is blocked for them with that reason, in the CLI and the dashboard. If you already added one to another Agent, remove it there with `skillshare plugin remove NAME --target AGENT`. Thanks to @salmonumbrella for the report. Refs: #1141, #1142.
+- **Codex no longer times out on the first plugin update check** — when its cached remote plugin catalog is stale, `codex plugin list` downloads it again, which can take 90 seconds, the limit skillshare gave every Agent CLI call. The dashboard's update check then reported Codex as timed out, and the next check worked. skillshare now waits up to 3 minutes for each Agent's CLI. Refs: #1145.
+- **The Plugins page hides the config.yaml link and Share while it checks for updates** — they crowded the check's progress in the header, and come back when the check finishes. Refs: #1144.
 
 ## [0.36.1] - 2026-12-02
 
