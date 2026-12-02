@@ -205,7 +205,7 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 
 ## In-place Upgrade
 
-When the dashboard detects that a newer CLI release is available, the **Update** dialog and the **Doctor** page's *Version* card both expose an **Update now** button:
+When the dashboard detects that a newer CLI release is available, the **Update** dialog and the **Updates** section of **Settings → General** both expose an **Update now** button:
 
 1. The UI calls `POST /api/upgrade`, which runs `skillshare upgrade` on the host.
 2. Once the new binary is in place, the UI calls `POST /api/restart` to restart the local server.

@@ -205,7 +205,7 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 
 ## 就地升级
 
-当 dashboard 检测到有新的 CLI 发布版本可用时，**Update** 对话框和 **Doctor** 页面的 *Version* 卡片都会出现 **Update now** 按钮：
+当 dashboard 检测到有新的 CLI 发布版本可用时，**Update** 对话框和 **Settings → General** 的 **Updates** 区块都会出现 **Update now** 按钮：
 
 1. UI 调用 `POST /api/upgrade`，在宿主机上运行 `skillshare upgrade`。
 2. 新二进制文件就位后，UI 调用 `POST /api/restart` 重启本地 server。

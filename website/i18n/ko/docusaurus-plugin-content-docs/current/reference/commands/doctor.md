@@ -420,7 +420,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-web dashboard(`skillshare ui`)의 **Health Check** 페이지는 필터 토글과 펼칠 수 있는 상세 정보가 포함된 `doctor --json`의 시각화 버전을 제공합니다.
+web dashboard(`skillshare ui`)의 **Settings** 아래 **Health** 탭은 `doctor --json`과 같은 검사를 영역별로 나열하고 필터 토글을 제공합니다. 끊어진 링크마다 bundled reference가 하나씩 보고되는 것처럼 여러 번 보고된 검사는 한 항목으로 표시되며, 선택하면 모든 결과를 파일별로 묶어 보여 줍니다. 페이지는 결과가 아니라 검사를 세므로 합계가 `doctor` 요약보다 적을 수 있습니다.
 :::
 
 ## 참고

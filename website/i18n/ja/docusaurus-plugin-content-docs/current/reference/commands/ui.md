@@ -205,7 +205,7 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 
 ## インプレースアップグレード
 
-ダッシュボードが新しい CLI リリースが利用可能であることを検出すると、**Update** ダイアログと **Doctor** ページの *Version* カードの両方に **Update now** ボタンが表示されます。
+ダッシュボードが新しい CLI リリースが利用可能であることを検出すると、**Update** ダイアログと **Settings → General** の **Updates** セクションの両方に **Update now** ボタンが表示されます。
 
 1. UI が `POST /api/upgrade` を呼び出し、ホスト上で `skillshare upgrade` を実行します。
 2. 新しいバイナリが配置されると、UI が `POST /api/restart` を呼び出してローカルサーバーを再起動します。

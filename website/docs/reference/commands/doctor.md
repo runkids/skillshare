@@ -425,7 +425,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-The **Health Check** page in the web dashboard (`skillshare ui`) provides a visual version of `doctor --json` with filter toggles and expandable details.
+The **Health** tab under **Settings** in the web dashboard (`skillshare ui`) shows the same checks as `doctor --json`, listed by area with filter toggles. A check reported many times, such as one bundled reference per broken link, shows as one entry; select it to see every finding, grouped by file. The page counts checks, not findings, so its totals can be lower than the `doctor` summary.
 :::
 
 ## See Also
