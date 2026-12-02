@@ -100,6 +100,14 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				pack.Bindings[c.Target] = decl
 			}
 			d.intent[c.Name] = pack
+		case "manage":
+			// Only the install carries the recipe; the removal before it leaves intent alone.
+			if c.recipe != nil {
+				decl := *c.recipe
+				decl.Sync = pack.Bindings[c.Target].Sync
+				pack.Bindings[c.Target] = decl
+				d.intent[c.Name] = pack
+			}
 		case "import":
 			// Importing an existing declaration records only local evidence.
 			if old, exists := pack.Bindings[c.Target]; !exists {

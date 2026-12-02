@@ -52,7 +52,7 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 
 func (s *Service) validate(r Request) error {
 	switch r.Action {
-	case "add", "import", "unimport", "sync", "remove", "update", "check", "enable", "disable":
+	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable":
 	default:
 		return fmt.Errorf("unknown plugin action %q", r.Action)
 	}
@@ -147,11 +147,14 @@ func (s *Service) validate(r Request) error {
 	if r.Action == "update" && r.Name == "" && !r.All {
 		return fmt.Errorf("update requires a package name or --all")
 	}
-	if (r.Action == "unimport" || r.Action == "remove" || r.Action == "enable" || r.Action == "disable") && r.Name == "" && len(r.Names) == 0 {
+	if (r.Action == "unimport" || r.Action == "manage" || r.Action == "remove" || r.Action == "enable" || r.Action == "disable") && r.Name == "" && len(r.Names) == 0 {
 		return fmt.Errorf("%s requires a package name", r.Action)
 	}
 	if r.Action == "unimport" && len(r.Targets) == 0 {
 		return agentError{key: "plugins.error.unimportTargetRequired", message: "unimport requires --target to select a local import receipt"}
+	}
+	if r.Action == "manage" && len(r.Targets) == 0 {
+		return agentError{key: "plugins.error.manageTargetRequired", message: "manage requires a target to select a local import"}
 	}
 	return nil
 }
@@ -201,6 +204,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		own = append(own, r.Name)
 	}
 	s.adoptLegacy(d, host, own...)
+	// A source replacement previews its install as if the binding it replaces were already
+	// cleaned up. adoptLegacy recomposes the packages, so the mark is set after it.
+	if r.replacing != "" {
+		if b, ok := d.packages[r.Name].Bindings[r.replacing]; ok {
+			b.Cleanup = true
+			d.packages[r.Name].Bindings[r.replacing] = b
+		}
+	}
 	// ownMarket reports whether the marketplace Skillshare registered for b is still in place.
 	ownMarket := func(target string, b Binding) bool {
 		_, market, _ := strings.Cut(b.ID, "@")
@@ -503,6 +514,16 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		slices.Sort(names)
 		for _, name := range names {
 			if len(picked) > 0 && !slices.Contains(picked, name) {
+				continue
+			}
+			if r.Action == "manage" {
+				changes, err := s.manageChanges(ctx, r, d, host, name)
+				if err != nil {
+					return nil, err
+				}
+				for _, c := range changes {
+					appendPrepared(c)
+				}
 				continue
 			}
 			if r.Action == "unimport" {

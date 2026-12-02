@@ -70,6 +70,9 @@ type Request struct {
 	Targets   []string `json:"targets,omitempty"`
 	From      string   `json:"from,omitempty"`
 	All       bool     `json:"all,omitempty"`
+	// replacing names the target whose existing binding a source replacement is about to
+	// remove. Only manageChanges sets it, so a request body cannot.
+	replacing string
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
