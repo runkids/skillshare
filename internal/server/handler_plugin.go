@@ -256,8 +256,10 @@ func (s *Server) handlePluginUpdateStream(w http.ResponseWriter, r *http.Request
 }
 
 // pluginCheckTimeout bounds an update check, so an Agent CLI or source that does not answer
-// fails its own plugins in time instead of keeping the page waiting.
-const pluginCheckTimeout = 60 * time.Second
+// fails its own plugins in time instead of keeping the page waiting. It outlasts one Agent CLI
+// call, which may take its whole limit (Codex downloading its plugin catalog again), with a
+// minute to spare for that Agent's other calls and the sources.
+const pluginCheckTimeout = plugin.CommandTimeout + time.Minute
 
 // handlePluginCheckStream checks every plugin at once and sends each plugin's plan as soon as it
 // is ready, so the page marks rows while slower plugins are still being checked.

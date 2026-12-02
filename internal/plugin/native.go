@@ -85,13 +85,13 @@ func missingPath(bin string, err error) bool {
 	return errors.Is(statErr, os.ErrNotExist)
 }
 
-// nativeCommandTimeout bounds one Agent CLI call. Codex's plugin list refreshes its remote
+// CommandTimeout bounds one Agent CLI call. Codex's plugin list refreshes its remote
 // plugin catalog (over 100 MB) when the cached copy is stale, which took 90 seconds, so the
 // limit leaves room for that while staying well inside the dashboard's 10-minute reply limit.
-const nativeCommandTimeout = 3 * time.Minute
+const CommandTimeout = 3 * time.Minute
 
 func runCommand(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, nativeCommandTimeout)
+	ctx, cancel := context.WithTimeout(ctx, CommandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	// A CLI that is a shim leaves the real client holding its output after it is killed; stop

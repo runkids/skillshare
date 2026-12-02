@@ -143,7 +143,7 @@ Plugins are checked at the same time: each row shows its result as soon as its o
 check finishes, and the header shows the Agents the check asks, grey until each
 answers, and counts the plugins checked so far. When the check and the **Tools** column
 run together, as they do when the page opens, they share each Agent's CLI ask. A plugin that cannot be checked shows **Check failed**, including
-one whose Agent's CLI does not answer within 60 seconds; hover it for the reason. A row whose source has a newer version shows `old → new`, and
+one whose Agent's CLI does not answer within 3 minutes; hover it for the reason. A row whose source has a newer version shows `old → new`, and
 the header button reads **Update N**. It opens one dialog that lists every plugin
 with an update, ticked by default, with the Agents it is installed on; untick a
 plugin or an Agent to leave it out. **Update N plugins** runs the picks one at a
