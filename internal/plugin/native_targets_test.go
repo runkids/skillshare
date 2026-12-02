@@ -366,3 +366,75 @@ func TestGrokInstallStillRequiresNativeTrust(t *testing.T) {
 		t.Fatalf("a Grok install that runs a native command must still be verified: %+v %v", plan.Changes, err)
 	}
 }
+
+// Adding a Claude Code mod to an Agent that reads Claude packages is blocked with the reason,
+// not reported as installed.
+func TestAddingAClaudeModToAnotherAgentSaysWhy(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	source := t.TempDir()
+	writeFile(t, source, ".claude-plugin/plugin.json", `{"name":"kata"}`)
+	writeFile(t, source, "hooks/hooks.json", `{"modules":["./register.ts"]}`)
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
+		switch command := strings.Join(args, " "); {
+		case command == "--version":
+			return []byte("1"), nil
+		case strings.Contains(command, "--help"):
+			return []byte("install"), nil
+		case command == "plugin list --json":
+			return []byte(`[]`), nil
+		}
+		return nil, fmt.Errorf("unexpected native call: %v", args)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: source, Targets: []string{"copilot"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "blocked" || !strings.Contains(p.Changes[0].Message, "Claude Code mod") {
+		t.Fatalf("plan = %+v", p)
+	}
+}
+
+// A package already added to Copilot that the source turns into a Claude Code mod cannot update
+// there; the update says why, and removing it still works.
+func TestUpdateToAClaudeModSaysWhyAndRemoveStillWorks(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	source := t.TempDir()
+	writeFile(t, source, ".claude-plugin/plugin.json", `{"name":"kata"}`)
+	writeFile(t, source, "hooks/hooks.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	installed := false
+	s.Run = func(_ context.Context, _ string, _ []string, _ string, args ...string) ([]byte, error) {
+		switch command := strings.Join(args, " "); {
+		case command == "--version":
+			return []byte("1"), nil
+		case strings.Contains(command, "--help"):
+			return []byte("install"), nil
+		case command == "plugin list --json":
+			if installed {
+				return []byte(`[{"name":"kata","enabled":true}]`), nil
+			}
+			return []byte(`[]`), nil
+		case strings.HasPrefix(command, "plugin install"):
+			installed = true
+		case strings.HasPrefix(command, "plugin uninstall"):
+			installed = false
+		}
+		return nil, nil
+	}
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"copilot"}})
+	writeFile(t, source, "hooks/hooks.json", `{"modules":["./register.ts"]}`)
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "kata"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Changes) != 1 || !strings.Contains(p.Changes[0].Message, "Claude Code mod") {
+		t.Fatalf("update plan = %+v", p)
+	}
+	applyPluginRequest(t, s, Request{Action: "remove", Name: "kata"})
+	if installed {
+		t.Fatal("remove left the Copilot install")
+	}
+}

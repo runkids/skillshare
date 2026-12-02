@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "npm-, Git- und verlinkte OMP-Pakete werden in OMP verwaltet. Skillshare importiert nur Marketplace-Plugins.",
   "plugins.error.ompRootEnv": "Ein OMP-Profil oder Verzeichnispfad wurde überschrieben. Plugin-Pfade können nicht bestätigt werden; Schreibzugriffe sind gesperrt.",
   "plugins.error.ompProjectAnchor": "OMP verwendet für dieses Projekt einen anderen übergeordneten Plugin-Pfad. Dort verwalten oder diesem Projekt einen .omp-Ordner hinzufügen.",
+  "plugins.problem.claudeMod": "Dies ist ein Claude-Code-Mod, den nur Claude Code ausführt.",
   "plugins.problem.ompName": "OMP-Namen dürfen maximal 64 ASCII-Buchstaben, Ziffern, Bindestriche oder Punkte enthalten und müssen mit einem Buchstaben oder einer Ziffer beginnen und enden.",
   "plugins.reason.omp": "Geprüfte Marketplace-Installationen, Updates und bereichsbezogenes Entfernen werden unterstützt. Updates installieren in einen neuen Cache; Entfernen behält gemeinsamen Cache und Einstellungen, unsichere native Upgrades laufen nie.",
   "plugins.note.opencode": "Nur Plugin-Registrierungen. OpenCode lädt den Code und löst Abhängigkeiten beim Start auf.",

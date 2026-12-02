@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "OMP의 npm, Git, 링크 패키지는 OMP에서 관리합니다. Skillshare는 marketplace plugins만 가져옵니다.",
   "plugins.error.ompRootEnv": "OMP profile 또는 디렉터리 재정의가 활성화되어 있습니다. plugin 루트를 확인할 수 없어 쓰기를 차단합니다.",
   "plugins.error.ompProjectAnchor": "OMP가 이 프로젝트의 plugins를 다른 상위 디렉터리에 배치합니다. 그곳에서 관리하거나 이 프로젝트에 .omp 폴더를 추가하세요.",
+  "plugins.problem.claudeMod": "Claude Code mod이므로 Claude Code에서만 실행됩니다.",
   "plugins.problem.ompName": "OMP 이름은 영문자, 숫자, 하이픈, 마침표만 사용할 수 있고 영문자나 숫자로 시작하고 끝나야 하며 최대 64자입니다.",
   "plugins.reason.omp": "검토한 marketplace 설치, 업데이트, 범위별 제거를 지원합니다. 업데이트는 새 캐시에 다시 설치하고, 제거는 공유 캐시와 설정을 보존하며, 안전하지 않은 네이티브 업그레이드는 실행하지 않습니다.",
   "plugins.note.opencode": "plugin 등록만 지원합니다. OpenCode는 시작할 때 코드를 불러오고 의존성을 해결합니다.",

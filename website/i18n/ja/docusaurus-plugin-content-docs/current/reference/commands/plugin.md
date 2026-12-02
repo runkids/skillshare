@@ -92,6 +92,8 @@ JSON 出力には source パスとネイティブ識別子が含まれます。s
 Kimi の非インタラクティブなライフサイクル、Hermes のプロファイルインベントリ/同意、Devin のローカルインベントリ/trust/クラウド区別は、これらのアダプタではまだ検証されていません。フォーマットは discovery 中に表示されますが、インストールは理由付きで無効化されています。source が target を宣言していても、Skillshare がそれを管理できることを意味しません。
 `list --json` と `discover --json` には、許可された操作を含む `targetDefinitions` が含まれます。discovery ではさらに、各フォーマットの version、コンポーネント、entry、検証上の問題を示す `targetInfo` も公開されます。壊れたマニフェストはその target に限定され、不正なカタログは有効なフォーマットを隠すことなく警告として報告されます。
 
+Claude Code の [mod](https://code.claude.com/docs/en/plugins/mods/overview) は Claude Code の中でだけ動きます。Claude package の `hooks/hooks.json` が `modules` だけを持ち hook イベントを持たない場合、Claude マニフェストを読む他の Agent には hooks 以外の部分だけが提示され、mod だけの package は提示されません。
+
 ### Agent の別のアカウント {#accounts}
 
 [Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi` については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR` を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。

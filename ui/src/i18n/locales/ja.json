@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "OMP の npm、Git、リンクパッケージは OMP で管理してください。Skillshare は marketplace plugins のみインポートします。",
   "plugins.error.ompRootEnv": "OMP profile またはディレクトリの上書きが有効です。plugin ルートを確認できないため書き込みません。",
   "plugins.error.ompProjectAnchor": "OMP はこのプロジェクトの plugins を別の親ディレクトリに配置します。そこで管理するか、このプロジェクトに .omp フォルダを追加してください。",
+  "plugins.problem.claudeMod": "これは Claude Code の mod で、Claude Code でしか動きません。",
   "plugins.problem.ompName": "OMP 名は英数字、ハイフン、ピリオドのみ使用でき、英数字で始まり終わる64文字以内の名前にしてください。",
   "plugins.reason.omp": "確認済み marketplace のインストール、更新、スコープ別削除に対応します。更新は新しいキャッシュに再インストールし、削除は共有キャッシュと設定を保持します。安全でないネイティブ upgrade は実行しません。",
   "plugins.note.opencode": "plugin の登録のみです。OpenCode は起動時にコードを読み込み、依存関係を解決します。",

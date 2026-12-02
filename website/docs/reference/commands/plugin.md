@@ -116,6 +116,8 @@ operations; discovery also exposes `targetInfo` for each format's version,
 components, entry, and validation problem. A broken manifest is isolated to its
 target; a malformed catalog is reported as a warning without hiding valid formats.
 
+A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs only inside Claude Code. When a Claude package's `hooks/hooks.json` lists `modules` and no hook events, the other Agents that read Claude manifests are offered the rest of the package without its hooks, and are not offered a package that is only the mod.
+
 ### Another account of an Agent {#accounts}
 
 A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
