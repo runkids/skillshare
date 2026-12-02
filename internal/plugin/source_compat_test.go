@@ -280,3 +280,91 @@ func TestCodexLogoComesFromTheManifestInsideThePlugin(t *testing.T) {
 		t.Fatalf("logo outside the plugin was read: %q", got)
 	}
 }
+
+func TestClaudeModuleHooksAreClaudeOnly(t *testing.T) {
+	t.Run("kata-cc mod-only hooks exclude command-hook targets", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".claude-plugin/marketplace.json", `{"name":"kata-plugin","plugins":[{"name":"kata-cc","version":"1.4.1","source":"./plugins/claude-code"}]}`)
+		writeFile(t, root, "plugins/claude-code/.claude-plugin/plugin.json", `{"name":"kata-cc","version":"1.4.1"}`)
+		writeFile(t, root, "plugins/claude-code/hooks/hooks.json", `{"modules":["./register.ts"]}`)
+		d, err := Discover(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := d.Candidates[0]
+		if !slices.Equal(c.Targets, []string{"claude"}) {
+			t.Fatalf("expected only claude target, got %v", c.Targets)
+		}
+		if got := c.TargetInfo["claude"].Components; !slices.Equal(got, []string{"hooks"}) {
+			t.Fatalf("claude components = %v, want [hooks]", got)
+		}
+	})
+
+	t.Run("explicit custom hooks path with empty hooks map stays claude only", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".claude-plugin/plugin.json", `{"name":"mod","version":"1.0.0","hooks":"./mod-hooks.json"}`)
+		writeFile(t, root, "mod-hooks.json", `{"modules":["./register.ts"],"hooks":{}}`)
+		d, err := Discover(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := d.Candidates[0]
+		if !slices.Equal(c.Targets, []string{"claude"}) {
+			t.Fatalf("expected only claude target, got %v", c.Targets)
+		}
+	})
+
+	t.Run("skills remain offered while module hooks stay claude only", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".claude-plugin/plugin.json", `{"name":"combo","version":"1.0.0","hooks":"./hooks/hooks.json","skills":"./skills"}`)
+		writeFile(t, root, "hooks/hooks.json", `{"modules":["./register.ts"]}`)
+		writeFile(t, root, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\n")
+		d, err := Discover(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := d.Candidates[0]
+		if !slices.Equal(c.TargetInfo["claude"].Components, []string{"hooks", "skills"}) {
+			t.Fatalf("claude components = %v", c.TargetInfo["claude"].Components)
+		}
+		for _, target := range []string{"antigravity-cli", "codex", "copilot", "grok", "omp"} {
+			if !slices.Contains(c.Targets, target) {
+				t.Fatalf("expected target %s in %v", target, c.Targets)
+			}
+			if got := c.TargetInfo[target].Components; !slices.Equal(got, []string{"skills"}) {
+				t.Fatalf("%s components = %v, want [skills]", target, got)
+			}
+		}
+	})
+
+	t.Run("hybrid modules and hooks events still list command-hook targets", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".claude-plugin/plugin.json", `{"name":"hybrid","version":"1.0.0"}`)
+		writeFile(t, root, "hooks/hooks.json", `{"modules":["./register.ts"],"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo ok"}]}]}}`)
+		d, err := Discover(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := d.Candidates[0]
+		for _, target := range []string{"antigravity-cli", "claude", "copilot", "grok", "omp"} {
+			if !slices.Contains(c.Targets, target) {
+				t.Fatalf("expected %s in targets %v", target, c.Targets)
+			}
+		}
+	})
+
+	t.Run("omp native package does not inherit module-only hooks from claude", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".claude-plugin/plugin.json", `{"name":"dual","version":"1.0.0"}`)
+		writeFile(t, root, "hooks/hooks.json", `{"modules":["./register.ts"]}`)
+		writeFile(t, root, "package.json", `{"name":"dual","omp":{"extensions":["./ext.ts"]}}`)
+		writeFile(t, root, "ext.ts", "export default function () {}")
+		d, err := Discover(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := d.Candidates[0].TargetInfo["omp"].Components; !slices.Equal(got, []string{"extensions"}) {
+			t.Fatalf("omp components = %v, want [extensions]", got)
+		}
+	})
+}

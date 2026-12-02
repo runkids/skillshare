@@ -157,12 +157,19 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 			}
 		}
 	}
+	moduleOnlyHooks := false
+	if claude, ok := c.TargetInfo["claude"]; ok && claude.Problem == "" && slices.Contains(claude.Components, "hooks") {
+		moduleOnlyHooks = claudeHasModuleOnlyHooks(root, claudeFields)
+	}
 	// Codex reads a Claude manifest when none of its own comes first, but only the fields it
 	// understands, so Claude's other components (agents, for example) are not offered to it.
 	if claude, ok := c.TargetInfo["claude"]; ok && claude.Problem == "" && claudeFields != nil {
 		if codexUsesClaudeManifest(root) {
 			fields := map[string]json.RawMessage{}
 			for _, key := range []string{"skills", "commands", "hooks", "mcpServers", "apps"} {
+				if key == "hooks" && moduleOnlyHooks {
+					continue
+				}
 				if raw, ok := claudeFields[key]; ok {
 					fields[key] = raw
 				}
@@ -174,9 +181,17 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		}
 	}
 	if info, ok := c.TargetInfo["claude"]; ok && info.Problem == "" {
-		for _, target := range []string{"copilot", "grok", "antigravity-cli", "omp"} {
-			if _, exists := c.TargetInfo[target]; !exists {
-				c.TargetInfo[target] = info
+		derived := info
+		if moduleOnlyHooks {
+			derived.Components = slices.DeleteFunc(slices.Clone(info.Components), func(component string) bool {
+				return component == "hooks"
+			})
+		}
+		if len(derived.Components) > 0 {
+			for _, target := range []string{"copilot", "grok", "antigravity-cli", "omp"} {
+				if _, exists := c.TargetInfo[target]; !exists {
+					c.TargetInfo[target] = derived
+				}
 			}
 		}
 	}
@@ -186,6 +201,9 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		info.Components = slices.Clone(info.Components)
 		if claude, ok := c.TargetInfo["claude"]; ok && claude.Problem == "" {
 			for _, component := range claude.Components {
+				if moduleOnlyHooks && component == "hooks" {
+					continue
+				}
 				if !slices.Contains(info.Components, component) {
 					info.Components = append(info.Components, component)
 				}
@@ -323,6 +341,9 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 	}
 	for _, entry := range entries {
 		if _, err := os.Stat(filepath.Join(root, entry.path)); err == nil && !slices.Contains(components, entry.kind) {
+			if entry.kind == "hooks" && target != "claude" && isModuleOnlyHooksFile(root, entry.path) {
+				continue
+			}
 			components = append(components, entry.kind)
 		}
 	}
@@ -366,4 +387,107 @@ func codexLogo(root string, raw json.RawMessage) string {
 		return ""
 	}
 	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+}
+
+const maxHooksManifest = 1 << 20
+
+// inspectHookBytes classifies one hooks JSON document as defining module hooks and/or hook events.
+// Invalid JSON is treated as having events so unknown formats are not hidden from targets.
+func inspectHookBytes(data []byte) (hasMod, hasEvents bool) {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(data, &obj) != nil || obj == nil {
+		return false, true
+	}
+	if nonEmptyJSONValue(obj["hooks"]) {
+		return false, true
+	}
+	return nonEmptyJSONValue(obj["modules"]), false
+}
+
+func readHookFile(r *os.Root, rel string) (hasMod, hasEvents bool) {
+	f, err := r.Open(filepath.FromSlash(strings.TrimPrefix(rel, "./")))
+	if err != nil {
+		return false, true
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxHooksManifest+1))
+	if err != nil || len(data) > maxHooksManifest {
+		return false, true
+	}
+	return inspectHookBytes(data)
+}
+
+func isModuleOnlyHooksFile(root, rel string) bool {
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return false
+	}
+	defer r.Close()
+	hasMod, hasEvents := readHookFile(r, rel)
+	return hasMod && !hasEvents
+}
+
+// claudeHasModuleOnlyHooks reports whether a Claude plugin's hooks consist solely of Claude Code
+// "modules" mods with no command/HTTP hook events, so command-hook targets do not advertise it.
+func claudeHasModuleOnlyHooks(root string, m map[string]json.RawMessage) bool {
+	if nonEmptyJSONValue(m["sessionStart"]) || nonEmptyJSONValue(m["provides_hooks"]) {
+		return false
+	}
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return false
+	}
+	defer r.Close()
+
+	var hasMod, hasEvents bool
+	record := func(mod, events bool) {
+		hasMod = hasMod || mod
+		hasEvents = hasEvents || events
+	}
+	var inspectSpec func(json.RawMessage)
+	inspectSpec = func(raw json.RawMessage) {
+		var path string
+		if json.Unmarshal(raw, &path) == nil && path != "" {
+			record(readHookFile(r, path))
+			return
+		}
+		var arr []json.RawMessage
+		if json.Unmarshal(raw, &arr) == nil {
+			for _, item := range arr {
+				inspectSpec(item)
+			}
+			return
+		}
+		record(inspectHookBytes(raw))
+	}
+
+	if raw, ok := m["hooks"]; ok && nonEmptyJSONValue(raw) {
+		inspectSpec(raw)
+	}
+	if _, err := r.Stat(filepath.FromSlash("hooks/hooks.json")); err == nil {
+		record(readHookFile(r, "hooks/hooks.json"))
+	} else if !os.IsNotExist(err) {
+		hasEvents = true
+	}
+	return hasMod && !hasEvents
+}
+
+func nonEmptyJSONValue(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil || v == nil {
+		return false
+	}
+	switch x := v.(type) {
+	case map[string]any:
+		return len(x) > 0
+	case []any:
+		return len(x) > 0
+	case string:
+		return x != ""
+	default:
+		return true
+	}
 }
