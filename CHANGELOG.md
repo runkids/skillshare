@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.36.2](https://github.com/runkids/skillshare/compare/v0.36.1...v0.36.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **git:** anchor skillshare's own gitignore rules to their directory ([#1138](https://github.com/runkids/skillshare/issues/1138)) ([521aec8](https://github.com/runkids/skillshare/commit/521aec8c1ba865813bf7df6d2528e7175da91424)), closes [#1137](https://github.com/runkids/skillshare/issues/1137)
+* **plugin:** give Agent CLI calls 3 minutes before timing out ([#1145](https://github.com/runkids/skillshare/issues/1145)) ([36a3f2f](https://github.com/runkids/skillshare/commit/36a3f2f4320c598b60d54e3c95ce24a786e20ab6))
+* **plugin:** offer a Claude Code mod only to Claude Code ([#1142](https://github.com/runkids/skillshare/issues/1142)) ([8aee2a2](https://github.com/runkids/skillshare/commit/8aee2a25d6dac651e3267f60c23a94c46396e1ea)), closes [#1141](https://github.com/runkids/skillshare/issues/1141)
+* **ui:** hide the config link and Share while plugin updates are checked ([#1144](https://github.com/runkids/skillshare/issues/1144)) ([55ce7b0](https://github.com/runkids/skillshare/commit/55ce7b0e7f73b2c75eae4c0eae3a59624e43017b))
+
 ## [0.36.1] - 2026-12-02
 
 ### New Features
