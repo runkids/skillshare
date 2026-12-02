@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "OMP 的 npm、Git 与链接包仍由 OMP 管理；Skillshare 只导入 marketplace plugins。",
   "plugins.error.ompRootEnv": "当前启用了 OMP profile 或目录覆盖。Skillshare 无法确认 plugin 根目录，因此不会写入。",
   "plugins.error.ompProjectAnchor": "OMP 将这个项目的 plugins 定位在另一层上级目录。请到该目录管理，或在这个项目添加 .omp 文件夹。",
+  "plugins.problem.claudeMod": "这是 Claude Code mod，只有 Claude Code 会运行。",
   "plugins.problem.ompName": "OMP 名称只能使用英文字母、数字、连字符与句点，首尾必须是字母或数字，最长 64 个字符。",
   "plugins.reason.omp": "支持已审阅的 marketplace 安装、更新与指定范围移除。更新会重新安装到全新缓存；移除保留共享缓存和设置，不安全的原生升级从不执行。",
   "plugins.note.opencode": "Skillshare 会把 plugin 加入 OpenCode 的设置。请重启 OpenCode 才会加载；若提示缺少软件包或启动失败，请按照 OpenCode 的错误信息处理。",

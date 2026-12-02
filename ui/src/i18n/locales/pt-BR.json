@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "Pacotes npm, Git e vinculados do OMP continuam gerenciados no OMP. O Skillshare importa apenas plugins de marketplace.",
   "plugins.error.ompRootEnv": "Um perfil ou diretório OMP foi sobrescrito. Não é possível verificar as raízes dos plugins, então as gravações estão bloqueadas.",
   "plugins.error.ompProjectAnchor": "O OMP resolve os plugins deste projeto em outro diretório superior. Gerencie-os lá ou adicione uma pasta .omp a este projeto.",
+  "plugins.problem.claudeMod": "Este é um mod do Claude Code, que só o Claude Code executa.",
   "plugins.problem.ompName": "Nomes OMP aceitam letras ASCII, dígitos, hífens e pontos, devem começar e terminar com letra ou dígito e ter no máximo 64 caracteres.",
   "plugins.reason.omp": "Instalações revisadas de marketplace, atualizações e remoções por escopo são aceitas. Atualizações reinstalam em um cache novo; a remoção preserva o cache compartilhado e as configurações, e atualizações nativas inseguras nunca são executadas.",
   "plugins.note.opencode": "Somente registros de plugin. O OpenCode carrega o código e resolve as dependências na inicialização.",

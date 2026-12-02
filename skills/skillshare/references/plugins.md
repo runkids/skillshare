@@ -277,6 +277,8 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
   updates require known native enabled state (`agy plugin list --json`); disabled or
   imported installations must be updated in agy.
 - Grok install/update requires native trust; never add `--trust` automatically.
+- A Claude Code mod (`hooks/hooks.json` with `modules` and no hook events) runs only in
+  Claude Code; other Agents that read Claude manifests are not offered its hooks.
 - Kimi, Hermes, and Devin discovery does not authorize native installation,
   capability consent, or cloud changes. Explain the adapter limitation.
 - Registration is not proof of resource loading. Verify inside the target Agent.

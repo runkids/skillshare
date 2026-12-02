@@ -103,6 +103,8 @@ Kimi 的非交互式生命周期、Hermes 的 profile 清单/同意流程，以�
 组件、entry 和验证问题。损坏的 manifest 只会隔离到其对应的 target；格式错误的 catalog
 会以警告形式报告，而不会隐藏有效的格式。
 
+Claude Code 的 [mod](https://code.claude.com/docs/en/plugins/mods/overview) 只在 Claude Code 中运行。Claude package 的 `hooks/hooks.json` 只列出 `modules`、没有 hook 事件时，其他读取 Claude manifest 的 Agent 只会看到 package 中 hooks 以外的部分；整个 package 只有 mod 时，就不会列给它们。
+
 ### 某个 Agent 的另一个账号 {#accounts}
 
 声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，针对该账号的配置目录运行该 Agent 自己的 CLI：

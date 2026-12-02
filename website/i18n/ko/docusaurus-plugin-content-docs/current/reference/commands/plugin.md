@@ -91,6 +91,8 @@ JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. so
 
 Kimi의 비대화형 lifecycle, Hermes의 profile inventory/consent, Devin의 로컬 inventory/trust/cloud 구분은 아직 이러한 adapter들에 의해 검증되지 않았습니다. 이들의 형식은 discovery 중에 표시되지만, 설치는 사유와 함께 비활성화됩니다. source가 target을 선언한다고 해서 Skillshare가 이를 관리할 수 있다는 의미는 아닙니다. `list --json`과 `discover --json`은 허용된 작업과 함께 `targetDefinitions`를 포함합니다. discovery는 또한 각 형식의 버전, 구성 요소, entry, 검증 문제에 대한 `targetInfo`를 노출합니다. 손상된 매니페스트는 해당 target에만 격리되며, 잘못된 카탈로그는 유효한 형식을 숨기지 않고 경고로 보고됩니다.
 
+Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 Claude Code 안에서만 실행됩니다. Claude package의 `hooks/hooks.json`에 `modules`만 있고 hook 이벤트가 없으면, Claude 매니페스트를 읽는 다른 Agent에는 hooks를 뺀 나머지만 제시되고, mod만 있는 package는 제시되지 않습니다.
+
 ### Another account of an Agent {#accounts}
 
 [Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:

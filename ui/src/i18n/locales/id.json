@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "Paket npm, Git dan tertaut tetap dikelola di OMP. Skillshare hanya mengimpor plugin marketplace.",
   "plugins.error.ompRootEnv": "Profil atau direktori OMP sedang ditimpa. Akar plugin tidak dapat diverifikasi, sehingga penulisan diblokir.",
   "plugins.error.ompProjectAnchor": "OMP menempatkan plugin proyek ini di direktori induk lain. Kelola di sana atau tambahkan folder .omp ke proyek ini.",
+  "plugins.problem.claudeMod": "Ini mod Claude Code, yang hanya dijalankan oleh Claude Code.",
   "plugins.problem.ompName": "Nama OMP hanya boleh berisi huruf ASCII, angka, tanda hubung atau titik, diawali dan diakhiri huruf atau angka, maksimal 64 karakter.",
   "plugins.reason.omp": "Pemasangan marketplace yang ditinjau, pembaruan, dan penghapusan per lingkup didukung. Pembaruan dipasang ulang ke cache baru; penghapusan mempertahankan cache bersama dan pengaturan, dan peningkatan native yang tidak aman tidak pernah dijalankan.",
   "plugins.note.opencode": "Hanya pendaftaran plugin. OpenCode memuat kode dan menyelesaikan dependensi saat mulai.",

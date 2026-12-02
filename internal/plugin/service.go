@@ -40,6 +40,9 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 			continue
 		}
 		if candidate.Problem != "" || !slices.Contains(candidate.Targets, agent) {
+			if problem := candidate.TargetInfo[agent].Problem; problem != "" {
+				return &candidate, fmt.Errorf("Updated source no longer provides a compatible native plugin: %s", problem)
+			}
 			return &candidate, fmt.Errorf("Updated source no longer provides a compatible native plugin")
 		}
 		return &candidate, nil

@@ -280,3 +280,48 @@ func TestCodexLogoComesFromTheManifestInsideThePlugin(t *testing.T) {
 		t.Fatalf("logo outside the plugin was read: %q", got)
 	}
 }
+
+// A mod's hooks.json lists modules that only Claude Code runs, so the Agents that read Claude
+// packages are offered only the rest of the package, and are told why when that is all it has.
+func TestClaudeModHooksAreOfferedOnlyToClaude(t *testing.T) {
+	const mod = `{"modules":["./register.ts"]}`
+	for _, test := range []struct {
+		name, manifest, hooks string
+		skill                 bool
+		want                  []string // components every other Agent is offered; nil: not offered
+	}{
+		{name: "mod", manifest: `{"name":"kata"}`, hooks: mod},
+		{name: "mod named in manifest", manifest: `{"name":"kata","hooks":"./hooks/hooks.json"}`, hooks: mod},
+		{name: "mod with skills", manifest: `{"name":"kata"}`, hooks: mod, skill: true, want: []string{"skills"}},
+		{name: "mod with command hooks", manifest: `{"name":"kata"}`, hooks: `{"modules":["./register.ts"],"hooks":{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}}`, want: []string{"hooks"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, root, ".claude-plugin/plugin.json", test.manifest)
+			writeFile(t, root, "hooks/hooks.json", test.hooks)
+			if test.skill {
+				writeFile(t, root, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\n")
+			}
+			d, err := Discover(context.Background(), root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := d.Candidates[0]
+			if !slices.Contains(c.TargetInfo["claude"].Components, "hooks") {
+				t.Fatalf("Claude lost the mod: %+v", c.TargetInfo["claude"])
+			}
+			for _, target := range []string{"copilot", "grok", "antigravity-cli", "omp"} {
+				info, offered := c.TargetInfo[target], slices.Contains(c.Targets, target)
+				if test.want == nil && (offered || info.ProblemKey != "plugins.problem.claudeMod") {
+					t.Errorf("%s: offered=%v problem=%q; want blocked as a Claude Code mod", target, offered, info.ProblemKey)
+				}
+				if test.want != nil && (!offered || !slices.Equal(info.Components, test.want)) {
+					t.Errorf("%s: offered=%v components=%v; want %v", target, offered, info.Components, test.want)
+				}
+			}
+			if !slices.Contains(test.want, "hooks") && slices.Contains(c.TargetInfo["codex"].Components, "hooks") {
+				t.Errorf("codex offered the mod: %+v", c.TargetInfo["codex"])
+			}
+		})
+	}
+}

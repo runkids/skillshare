@@ -2883,6 +2883,7 @@
   "plugins.error.ompPackageImport": "OMP npm, Git and linked packages remain managed in OMP; Skillshare imports marketplace plugins only.",
   "plugins.error.ompRootEnv": "An OMP profile or directory override is active. Skillshare cannot verify plugin roots, so writes are blocked.",
   "plugins.error.ompProjectAnchor": "OMP resolves this project's plugins under another ancestor. Manage them there or add a .omp folder to this project.",
+  "plugins.problem.claudeMod": "This is a Claude Code mod, which only Claude Code runs.",
   "plugins.problem.ompName": "OMP names must use ASCII letters, digits, hyphens or dots, begin and end with a letter or digit, and contain at most 64 characters.",
   "plugins.reason.omp": "Reviewed marketplace installs, updates and scoped removals are supported. Updates reinstall into a fresh cache; removal retains shared cache and settings, and unsafe native upgrades never run.",
   "plugins.note.opencode": "Skillshare adds the plugin to OpenCode’s settings. Restart OpenCode to load it; any missing dependencies or startup errors must be resolved there.",

@@ -102,6 +102,8 @@ source 宣告某個 target 不代表 Skillshare 就能管理它。`list --json` 
 版本、元件、進入點與驗證問題。損壞的 manifest 只會影響該 target；損壞的 catalog 則以警告方式
 回報，不會隱藏有效的格式。
 
+Claude Code 的 [mod](https://code.claude.com/docs/en/plugins/mods/overview) 只在 Claude Code 裡執行。Claude package 的 `hooks/hooks.json` 只列 `modules`、沒有 hook 事件時，其他讀取 Claude manifest 的 Agent 只會看到 package 裡 hooks 以外的部分；整個 package 只有 mod 時，就不會列給它們。
+
 ### 某個 Agent 的另一個帳號 {#accounts}
 
 宣告為[某個 Agent 的另一個帳號](/docs/reference/targets/configuration#agent-config-dir)的 target 同時也是 plugin target，適用於 `claude`、`codex`、`opencode` 與 `pi`。Skillshare 會透過 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，對該帳號的 config 目錄執行該 Agent 自己的 CLI：
