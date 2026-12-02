@@ -336,7 +336,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
-	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered)
+	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {
@@ -983,16 +983,25 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	)
 }
 
-func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill) {
+func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill, stats *skillignore.IgnoreStats) {
 	entries, err := sourcewalk.ReadDir(source, walk)
 	if err != nil {
 		return
 	}
 
 	hasNestedSkills := make(map[string]bool)
+	markGroup := func(relPath string) {
+		if idx := strings.Index(relPath, "/"); idx > 0 {
+			hasNestedSkills[relPath[:idx]] = true
+		}
+	}
 	for _, skill := range discovered {
-		if idx := strings.Index(skill.RelPath, "/"); idx > 0 {
-			hasNestedSkills[skill.RelPath[:idx]] = true
+		markGroup(skill.RelPath)
+	}
+	// A group whose skills are all disabled in .skillignore is still a group.
+	if stats != nil {
+		for _, relPath := range stats.IgnoredSkills {
+			markGroup(relPath)
 		}
 	}
 

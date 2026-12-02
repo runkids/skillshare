@@ -357,6 +357,29 @@ targets: {}
 	result.AssertOutputNotContains(t, "without SKILL.md")
 }
 
+func TestDoctor_GroupWithOnlyDisabledSkills_DoesNotWarn(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// Disabling every skill in a group leaves the folder a group, not a skill without SKILL.md.
+	sb.CreateNestedSkill("video/intro", map[string]string{"SKILL.md": "# Intro"})
+	sb.CreateNestedSkill("video/outro", map[string]string{"SKILL.md": "# Outro"})
+	os.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), []byte("video/intro\nvideo/outro\n"), 0644)
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+`)
+
+	result := sb.RunCLI("doctor", "--json")
+
+	result.AssertSuccess(t)
+	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
+		if c.Name == "skills_validity" && c.Status != "pass" {
+			t.Errorf("skills_validity = %s (%s), want pass", c.Status, c.Message)
+		}
+	}
+}
+
 func TestDoctor_BrokenSymlink_ShowsError(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
