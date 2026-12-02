@@ -32,7 +32,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	summary.Source = parsed.sourceArg
 	summary.Into = parsed.opts.Into
 	summary.SkipAudit = parsed.opts.SkipAudit
+	summary.FrozenMode = parsed.frozen
 
+	// A check never creates the project it checks.
+	if parsed.frozen && !projectConfigExists(root) {
+		return summary, fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")
+	}
 	if err := ensureProjectConfig(root); err != nil {
 		return summary, err
 	}
@@ -59,11 +64,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		summary.Source = "project-config"
 		// Ordinary config installs follow lock advances; JSON alone preserves
 		// installed copies until the caller explicitly requests --force.
+		if parsed.frozen {
+			// Existing copies are verified, never moved.
+			return installFromProjectConfigFrozen(runtime, parsed.opts)
+		}
 		if !parsed.jsonOutput {
 			parsed.opts.Update = true
-		}
-		if parsed.frozen {
-			return installFromProjectConfigFrozen(runtime, parsed.opts)
 		}
 		return installFromProjectConfig(runtime, parsed.opts)
 	}

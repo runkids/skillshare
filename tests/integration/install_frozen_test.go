@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
 
@@ -113,4 +115,92 @@ func TestInstallFrozen_RejectsGlobalMode(t *testing.T) {
 
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "global mode has none")
+}
+
+// A copy behind the lock is a mismatch in text mode too: --frozen must not
+// move it, which would overwrite local edits, and then report a pass.
+func TestInstallFrozen_ExistingCopyAtOtherCommitFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, bump := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	bump("v2")
+	sb.RunCLIInDir(project, "update", "demo", "-p").AssertSuccess(t)
+	sb.WriteFile(frozenLockPath(other), sb.ReadFile(frozenLockPath(project)))
+	const edited = "---\nname: demo\n---\n# Local edit\n"
+	skill := filepath.Join(other, ".skillshare", "skills", "demo", "SKILL.md")
+	sb.WriteFile(skill, edited)
+
+	result := sb.RunCLIInDir(other, "install", "-p", "--frozen")
+
+	result.AssertFailure(t)
+	result.AssertRowContains(t, "demo", "not at the locked commit")
+	if got := sb.ReadFile(skill); got != edited {
+		t.Fatalf("--frozen overwrote the local copy:\n%s", got)
+	}
+	entries, err := oplog.Read(config.ProjectConfigPath(other), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("oplog = %+v, %v", entries, err)
+	}
+	if entries[0].Args["frozen"] != true || entries[0].Args["frozen_mismatched"] == nil {
+		t.Errorf("oplog args = %v, want frozen and frozen_mismatched", entries[0].Args)
+	}
+}
+
+func TestInstallFrozen_FailedLocalInstallFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(project, `targets:
+  - claude
+skills:
+  - name: gone
+    source: `+filepath.Join(sb.Root, "does-not-exist")+`
+`)
+
+	result := sb.RunCLIInDir(project, "install", "-p", "--frozen", "--json")
+
+	result.AssertExitCode(t, 1)
+	if got := frozenStatus(t, result.Stdout); got != string(install.FrozenInstallFailed) {
+		t.Fatalf("status = %q, want install_failed", got)
+	}
+}
+
+func TestInstallFrozen_NeverInitializesProject(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := filepath.Join(sb.Root, "bare")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	result := sb.RunCLIInDir(dir, "install", "-p", "--frozen")
+
+	result.AssertFailure(t)
+	if sb.FileExists(filepath.Join(dir, ".skillshare", "config.yaml")) {
+		t.Fatal("--frozen created a project config")
+	}
+}
+
+// A tracked repo has no tree hash to compare, but local changes in its
+// checkout still make it differ from what was locked.
+func TestInstallFrozen_DirtyTrackedRepoFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	repo := strings.TrimSuffix(source, "//skills/demo")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", repo, "--track", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+	checkout, _ := filepath.Glob(filepath.Join(other, ".skillshare", "skills", "_*"))
+	if len(checkout) != 1 {
+		t.Fatalf("want one tracked checkout, got %v", checkout)
+	}
+	sb.WriteFile(filepath.Join(checkout[0], "skills", "demo", "SKILL.md"), "# edited\n")
+
+	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertFailure(t)
 }

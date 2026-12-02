@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
@@ -28,7 +29,7 @@ func (f *frozenInstallContext) Reconcile() error {
 // does not match the lock.
 func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
 	start := time.Now()
-	summary := installLogSummary{Mode: "project", Source: "project-config", DryRun: opts.DryRun}
+	summary := installLogSummary{Mode: "project", Source: "project-config", FrozenMode: true}
 	ctx := &frozenInstallContext{&projectInstallContext{runtime: runtime}}
 
 	lock, err := install.LoadLock(projectdir.Resolve(runtime.root))
@@ -72,9 +73,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 	for _, s := range install.MissingFromConfig(ctx) {
 		missing[s.FullName()] = true
 	}
-	if !opts.DryRun {
-		opts.Quiet = true // the rows below report each skill
-	}
+	opts.Quiet = true // the rows below report each skill
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %d skill(s) from config...", len(checks)))
 	result, err := install.InstallFromConfig(ctx, opts)
 	spinner.Stop()
@@ -85,25 +84,27 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 	if err != nil {
 		return summary, err
 	}
-	if opts.DryRun {
-		return summary, nil
-	}
-
 	store := install.LoadMetadataOrNew(runtime.sourcePath)
 	reasons := map[string]string{}
 	for _, f := range result.Failures {
-		reasons[f.Name] = firstWarningLine(f.Err.Error())
+		reasons[f.Name], _ = installFailureReason(f.Err)
 	}
 	for i, c := range checks {
-		if c.Status == install.FrozenLocal {
-			continue
-		}
 		if _, bad := reasons[c.Name]; bad {
 			checks[i].Status = install.FrozenInstallFailed
 			continue
 		}
+		if c.Status == install.FrozenLocal {
+			continue
+		}
 		dest := filepath.Join(runtime.sourcePath, filepath.FromSlash(c.Name))
 		checks[i].Status = install.VerifyFrozen(pins[c.Name], dest, store.GetByPath(c.Name), opts.SourceFollow)
+		// A git checkout is not covered by file hashes.
+		if checks[i].Status == install.FrozenMatch && install.IsGitRepo(dest) {
+			if dirty, err := git.IsDirty(dest); err != nil || dirty {
+				checks[i].Status = install.FrozenTreeDiffers
+			}
+		}
 	}
 	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks)
 	return summary, renderFrozen(checks, lockPath, start, missing, reasons)
@@ -131,7 +132,7 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 	}
 	width := ui.RowWidth(labels...)
 	fmt.Println()
-	var notLocked, repin, treeDiffers string
+	var notLocked, repin, behind, treeDiffers string
 	for _, c := range checks {
 		short := c.Commit
 		if len(short) > 7 {
@@ -160,7 +161,7 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 			repin = c.Name
 			ui.Row(ui.MarkFail, c.Name, "lock has no full commit to verify", width)
 		case install.FrozenCommitDiffers:
-			repin = c.Name
+			behind = c.Name
 			ui.Row(ui.MarkFail, c.Name, "not at the locked commit · "+short, width)
 		case install.FrozenTreeDiffers:
 			treeDiffers = c.Name
@@ -185,8 +186,13 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 	ui.Done(ui.MarkFail, fmt.Sprintf("Lock mismatch · %d of %s", failed, plural(checked, "skill")), took)
 	ui.Note(lockPath + " unchanged")
 	var next []string
-	if notLocked != "" {
+	switch {
+	case notLocked != "" && behind != "":
+		next = append(next, "skillshare install -p", "pin new skills and move copies to the locked commit")
+	case notLocked != "":
 		next = append(next, "skillshare install -p", "pin the new skills in the lock, then commit it")
+	case behind != "":
+		next = append(next, "skillshare install -p", "move the copies to the locked commit")
 	}
 	if repin != "" {
 		next = append(next, "skillshare update -p "+repin, "move its pin, then commit the lock")

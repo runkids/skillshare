@@ -44,7 +44,7 @@ func TestVerifyFrozen_Tree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	meta := &MetadataEntry{Commit: sha, TreeHash: "tree1", FileHashes: hashes}
+	meta := &MetadataEntry{Commit: sha, TreeHash: "tree1", RepoURL: "https://example.com/r.git", FileHashes: hashes}
 	pin := LockEntry{Source: "s", Commit: sha, TreeHash: "tree1"}
 
 	if got := VerifyFrozen(pin, dir, meta); got != FrozenMatch {
@@ -64,5 +64,27 @@ func TestVerifyFrozen_Tree(t *testing.T) {
 	pin.Commit = strings.Repeat("c", 40)
 	if got := VerifyFrozen(pin, dir, meta); got != FrozenCommitDiffers {
 		t.Fatalf("other commit = %q, want commit_differs", got)
+	}
+}
+
+// Without a tree hash in the pin (a whole-repo skill), edited files still differ.
+func TestVerifyFrozen_EditedFilesWithoutPinnedTree(t *testing.T) {
+	sha := strings.Repeat("d", 40)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := &MetadataEntry{Commit: sha, RepoURL: "https://example.com/r.git", FileHashes: hashes}
+	pin := LockEntry{Source: "s", Commit: sha}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# edited\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := VerifyFrozen(pin, dir, meta); got != FrozenTreeDiffers {
+		t.Fatalf("edited skill = %q, want tree_differs", got)
 	}
 }

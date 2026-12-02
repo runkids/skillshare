@@ -1,10 +1,6 @@
 package install
 
-import (
-	"maps"
-
-	"skillshare/internal/sourcewalk"
-)
+import "skillshare/internal/sourcewalk"
 
 // FrozenStatus is how one skill stands against the lockfile under
 // `install --frozen`.
@@ -53,23 +49,19 @@ func (l *Lock) entry(name string) (LockEntry, bool) {
 }
 
 // VerifyFrozen compares the installed skill at skillPath with its pin: it must
-// be at the pinned commit and, when the pin records a tree hash, hold that
-// tree with none of its files edited since install.
+// be at the pinned commit, hold the pinned tree when the pin records a tree
+// hash, and have no file edited since install. A git checkout (tracked repo,
+// whole-repo skill) is not covered by file hashes; its caller checks it for
+// uncommitted changes.
 func VerifyFrozen(pin LockEntry, skillPath string, meta *MetadataEntry, follow ...*sourcewalk.Follow) FrozenStatus {
 	if InstalledCommit(skillPath, meta) != pin.Commit {
 		return FrozenCommitDiffers
 	}
-	if pin.TreeHash == "" {
-		return FrozenMatch
-	}
-	if meta == nil || meta.TreeHash != pin.TreeHash {
+	if pin.TreeHash != "" && (meta == nil || meta.TreeHash != pin.TreeHash) {
 		return FrozenTreeDiffers
 	}
-	if len(meta.FileHashes) > 0 {
-		local, err := ComputeFileHashes(skillPath, follow...)
-		if err != nil || !maps.Equal(local, meta.FileHashes) {
-			return FrozenTreeDiffers
-		}
+	if meta.LocallyModified(skillPath, follow...) {
+		return FrozenTreeDiffers
 	}
 	return FrozenMatch
 }
