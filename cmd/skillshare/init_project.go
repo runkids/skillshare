@@ -597,14 +597,15 @@ func ensureProjectGitignore(gitignoreDir string, gitignoreConfig bool) error {
 		}
 	}
 
-	// Always ignore operational directories to avoid committing noise.
-	if err := install.UpdateGitIgnoreBatch(gitignoreDir, []string{"logs", "trash", "backups"}); err != nil {
+	// Always ignore operational directories to avoid committing noise. The
+	// leading slash keeps a skill's own logs/ or config.yaml trackable.
+	if err := install.UpdateGitIgnoreBatch(gitignoreDir, []string{"/logs", "/trash", "/backups"}); err != nil {
 		return fmt.Errorf("failed to update %s/.gitignore: %w", dirName, err)
 	}
 
 	// --config local: gitignore config.yaml so each developer manages own targets.
 	if gitignoreConfig {
-		if err := install.UpdateGitIgnoreFiles(gitignoreDir, []string{"config.yaml"}); err != nil {
+		if err := install.UpdateGitIgnoreFiles(gitignoreDir, []string{"/config.yaml"}); err != nil {
 			return fmt.Errorf("failed to gitignore config.yaml: %w", err)
 		}
 	}

@@ -116,6 +116,40 @@ func TestGitignoreContains_Found(t *testing.T) {
 	}
 }
 
+func TestGitignoreContains_AnchoredEntry(t *testing.T) {
+	gi := filepath.Join(t.TempDir(), ".gitignore")
+	os.WriteFile(gi, []byte("/logs/\n/config.yaml\n"), 0644)
+
+	found, err := GitignoreContains(gi, "config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found {
+		t.Error("expected /config.yaml to count as config.yaml")
+	}
+}
+
+// Older versions wrote unanchored entries; a leading slash names the same path.
+func TestUpdateGitIgnore_AnchoredAndUnanchoredAreOneEntry(t *testing.T) {
+	for _, tc := range []struct{ existing, add string }{
+		{existing: "/logs/", add: "logs"},
+		{existing: "logs/", add: "/logs"},
+	} {
+		t.Run(tc.existing, func(t *testing.T) {
+			dir := t.TempDir()
+			content := gitignoreMarkerStart + "\n" + tc.existing + "\n" + gitignoreMarkerEnd + "\n"
+			os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(content), 0644)
+
+			if err := UpdateGitIgnore(dir, tc.add); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := os.ReadFile(filepath.Join(dir, ".gitignore")); string(got) != content {
+				t.Errorf(".gitignore = %q; want it unchanged", got)
+			}
+		})
+	}
+}
+
 func TestGitignoreContains_NotFound(t *testing.T) {
 	dir := t.TempDir()
 	gi := filepath.Join(dir, ".gitignore")

@@ -4,6 +4,7 @@ package integration
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -148,6 +149,33 @@ func TestInitProject_Discover_WithMode_AddsTargetMode(t *testing.T) {
 	}
 	if !strings.Contains(cfg, "- claude") {
 		t.Errorf("existing target should remain unchanged, got:\n%s", cfg)
+	}
+}
+
+// The project .gitignore names its own config.yaml, logs, trash and backups,
+// not same-named files a skill ships (such as a template config.yaml).
+func TestInitProject_ConfigLocalIgnoresOnlyProjectFiles(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+	testutil.RunGit(t, projectRoot, "init")
+	sb.RunCLIInDir(projectRoot, "init", "-p", "--config", "local", "--targets", "claude").AssertSuccess(t)
+
+	ignored := func(path string) bool {
+		return exec.Command("git", "-C", projectRoot, "check-ignore", "-q", "--no-index", "--", path).Run() == nil
+	}
+	for _, path := range []string{".skillshare/config.yaml", ".skillshare/logs/a.log", ".skillshare/trash/x", ".skillshare/backups/x"} {
+		if !ignored(path) {
+			t.Errorf("%s must be ignored", path)
+		}
+	}
+	for _, path := range []string{".skillshare/skills/svc/templates/config.yaml", ".skillshare/skills/svc/logs/a.log"} {
+		if ignored(path) {
+			t.Errorf("%s must stay trackable", path)
+		}
 	}
 }
 

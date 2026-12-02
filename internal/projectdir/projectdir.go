@@ -95,7 +95,8 @@ func hasResourceDir(dir string) bool {
 }
 
 // hasGitignoredConfig reports whether dir has a .gitignore listing config.yaml,
-// the marker written by "init -p --config local".
+// the marker written by "init -p --config local": "/config.yaml", or
+// "config.yaml" from older versions.
 //
 // This repeats what install.GitignoreContains does for that one pattern rather
 // than calling it, because this package must not depend on other internal
@@ -111,7 +112,7 @@ func hasGitignoredConfig(dir string) bool {
 
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
-		if strings.TrimSpace(scanner.Text()) == ConfigFileName {
+		if strings.TrimPrefix(strings.TrimSpace(scanner.Text()), "/") == ConfigFileName {
 			return true
 		}
 	}

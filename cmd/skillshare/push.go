@@ -135,7 +135,7 @@ func commitConfigSafety(source string) error {
 }
 
 // gitignoreOnlyGainedConfigRule reports whether .gitignore differs from its
-// staged version only by appended config.yaml lines, the change
+// staged version only by appended config.yaml rules, the change
 // EnsureConfigUntracked makes.
 func gitignoreOnlyGainedConfigRule(source string) bool {
 	show := gitenv.Command("show", ":.gitignore")
@@ -153,7 +153,7 @@ func gitignoreOnlyGainedConfigRule(source string) bool {
 		added = strings.TrimPrefix(added, "\n")
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(added, "\n"), "\n") {
-		if line != "" && line != "config.yaml" {
+		if line != "" && line != gitops.ConfigIgnoreRule {
 			return false
 		}
 	}
