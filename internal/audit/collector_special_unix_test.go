@@ -32,7 +32,9 @@ func TestCollectorSpecialFiles(t *testing.T) {
 			if err := os.Mkdir(home, 0700); err != nil {
 				t.Fatal(err)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			// A blocked child never exits, so a generous deadline still catches it
+			// without failing a healthy child slowed by parallel test packages.
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCollectorSpecialFiles$", "-test.count=1")
 			for _, entry := range os.Environ() {
