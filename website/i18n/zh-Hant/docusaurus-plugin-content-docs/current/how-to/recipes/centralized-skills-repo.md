@@ -78,7 +78,7 @@ flowchart TD
 
 ```bash
 cat .skillshare/.gitignore
-# 應包含：config.yaml
+# 應包含：/config.yaml
 ```
 
 團隊成員 clone 並執行 `init -p` 之後：

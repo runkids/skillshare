@@ -68,7 +68,7 @@ func inspectRemote(url string) *remoteRepo {
 
 	skillsDir := repo
 	switch {
-	case gitignoreHasLine(filepath.Join(repo, ".gitignore"), "config.yaml") && isDir(filepath.Join(repo, "skills")):
+	case gitops.HasConfigIgnoreRule(repo) && isDir(filepath.Join(repo, "skills")):
 		r.rootScope = true
 		skillsDir = filepath.Join(repo, "skills")
 		r.agents = countEntries(filepath.Join(repo, "agents"))
@@ -143,19 +143,6 @@ func resetToRemoteBranch(gitRoot, branch string) error {
 	track.Dir = gitRoot
 	track.Run() // best-effort
 	return nil
-}
-
-func gitignoreHasLine(path, line string) bool {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	for _, l := range strings.Split(string(data), "\n") {
-		if strings.TrimSpace(l) == line {
-			return true
-		}
-	}
-	return false
 }
 
 // hasSkillDirsBesides reports whether dir holds a skill folder other than

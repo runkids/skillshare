@@ -407,7 +407,7 @@ func TestGitRoot_PushPullCommitsGitignoreRepair(t *testing.T) {
 	if out := testutil.RunGit(t, base, "status", "--porcelain"); strings.TrimSpace(out) != "" {
 		t.Fatalf("working tree not clean after push --pull: %q", out)
 	}
-	if out := testutil.RunGit(t, bareRepo, "show", "main:.gitignore"); !strings.HasSuffix(out, "!config.yaml\nconfig.yaml") {
+	if out := testutil.RunGit(t, bareRepo, "show", "main:.gitignore"); !strings.HasSuffix(out, "!config.yaml\n/config.yaml") {
 		t.Fatalf("remote .gitignore = %q; want the repair that ignores config.yaml again", out)
 	}
 }

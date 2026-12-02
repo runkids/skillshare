@@ -114,7 +114,7 @@ func ensureProjectLogGitignore(configPath string) {
 	if !ok {
 		return
 	}
-	_ = install.UpdateGitIgnore(configDir, "logs")
+	_ = install.UpdateGitIgnore(configDir, "/logs")
 }
 
 // WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
