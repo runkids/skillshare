@@ -62,6 +62,9 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		if !parsed.jsonOutput {
 			parsed.opts.Update = true
 		}
+		if parsed.frozen {
+			return installFromProjectConfigFrozen(runtime, parsed.opts)
+		}
 		return installFromProjectConfig(runtime, parsed.opts)
 	}
 

@@ -235,6 +235,25 @@ skillshare sync
 
 인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
 
+### CI용 frozen 설치 {#frozen-install}
+
+`-p`와 함께 사용하면 `--frozen`은 인자 없는 install을 `.skillshare/skills.lock.json`과 대조하는 검사로 바꿉니다. 잠금 파일은 쓰지 않습니다. `config.yaml`의 원격 skill이 다음 중 하나에 해당하면 종료 코드 1로 실패합니다.
+
+- 잠금 항목이 없거나, 항목이 다른 source로 만들어졌습니다.
+- 항목에 전체 커밋 SHA가 없어 검증할 수 없습니다.
+- 다른 커밋으로 설치되어 있거나, 잠긴 `tree_hash`와 다른 파일이 있습니다(예: 설치 후 수정됨).
+
+신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill은 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+첫 번째 명령은 잠금과 config가 어긋나면 작업을 실패시킵니다. 두 번째 명령은 upstream에 잠금에 아직 없는 커밋이 있으면 실패시킵니다. `--frozen`은 source 인자를 받지 않으며 project 모드에서만 동작합니다(`-p`를 쓰거나 프로젝트 안에서 실행하세요. 글로벌 모드에는 잠금 파일이 없습니다). 자동으로 켜지지 않습니다.
+
+`--json`을 쓰면 `frozen` 배열에 skill마다 `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
+
 ## Project 모드
 
 프로젝트의 `.skillshare/skills/` 디렉터리에 skill을 설치합니다.
@@ -303,6 +322,7 @@ skillshare sync
 | `--project` | `-p` | 프로젝트 `.skillshare/skills/`에 설치 |
 | `--global` | `-g` | global `~/.config/skillshare/skills/`에 설치 |
 | `--dry-run` | `-n` | 미리보기만 |
+| `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과 일치하지 않으면 실패하며 잠금 파일은 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
 | `--json` | | 비인터랙티브 JSON 출력. `--skill`/`--agent` 필터가 없으면 모두 선택. 기존 skill과 agent를 덮어쓰려면 `--force`가 필요하며 감사 차단은 계속 적용됨 |
 
 ## JSON 출력

@@ -178,6 +178,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l name -r -
 complete -c skillshare -n '__fish_skillshare_using_command install' -l force -s f -d 'Overwrite existing'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l update -s u -d 'Update if exists'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_command install' -l frozen -d 'Fail unless skills match the lockfile'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-verbose -d 'Verbose audit output'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-threshold -r -a 'low medium high critical' -d 'Set audit threshold'

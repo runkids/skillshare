@@ -241,6 +241,25 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 
 When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
+### Frozen install for CI {#frozen-install}
+
+With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile. The install fails with exit code 1 when a remote skill in `config.yaml`:
+
+- has no lock entry, or its entry was made for another source;
+- has an entry without a full commit SHA, so it cannot be verified;
+- is installed at another commit, or has files that differ from the locked `tree_hash` (for example, edited after install).
+
+A lock that cannot be relied on fails before anything is installed. Skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` takes no source argument and works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
+
+With `--json`, a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+
 ## Project Mode
 
 Install skills into a project's `.skillshare/skills/` directory:
@@ -309,6 +328,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--project` | `-p` | Install into project `.skillshare/skills/` |
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
+| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output

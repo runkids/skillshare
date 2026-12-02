@@ -235,6 +235,25 @@ skillshare sync
 
 使用無參數 install 時，不支援 `--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 與 `--update`（它們都需要 source 參數）。`--dry-run`、`--force`、`--skip-audit` 以及門檻覆寫（`--audit-threshold` / `--threshold` / `-T`）則能正常運作。
 
+### CI 中的 frozen 安裝 {#frozen-install}
+
+與 `-p` 一起使用時，`--frozen` 會把無參數的 install 變成對 `.skillshare/skills.lock.json` 的檢查，且不會寫入鎖定檔。當 `config.yaml` 中的遠端 skill 出現以下任一情況時，指令以結束碼 1 失敗：
+
+- 沒有鎖定項目，或項目是針對其他 source 建立的；
+- 項目沒有完整的 commit SHA，因此無法驗證；
+- 安裝在其他 commit 上，或檔案與鎖定的 `tree_hash` 不同（例如安裝後被編輯過）。
+
+不可信的鎖定檔會在安裝任何東西之前失敗。缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示。
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+第一個指令在鎖定檔與 config 不一致時讓工作失敗；第二個指令在 upstream 有鎖定檔尚未包含的 commit 時讓工作失敗。`--frozen` 不接受 source 參數，且只適用於 project 模式（使用 `-p`，或在專案內執行；global 模式沒有鎖定檔）。它不會自動開啟。
+
+使用 `--json` 時，`frozen` 陣列會為每個 skill 列出 `{name, status, commit}`。`status` 的值為 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+
 ## Project Mode
 
 把 skills 安裝到專案的 `.skillshare/skills/` 目錄：
@@ -303,6 +322,7 @@ skillshare sync
 | `--project` | `-p` | 安裝到專案的 `.skillshare/skills/` |
 | `--global` | `-g` | 安裝到全域的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 只預覽 |
+| `--frozen` | | 與 `-p` 一起使用，且不帶 source 參數。任何遠端 skill 與 `.skillshare/skills.lock.json` 不一致時失敗，且不會寫入鎖定檔（見[CI 中的 frozen 安裝](#frozen-install)） |
 | `--json` | | 以非互動式 JSON 輸出；未指定 `--skill`/`--agent` 篩選時全選。覆寫既有 skill 或 agent 需要 `--force`；安全稽核阻擋仍然有效 |
 
 ## JSON 輸出

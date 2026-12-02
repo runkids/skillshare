@@ -372,6 +372,7 @@ export extern "skillshare install" [
     --force(-f)              # Overwrite existing
     --update(-u)             # Update if exists
     --dry-run(-n)            # Preview changes
+    --frozen                 # Fail unless skills match the lockfile
     --skip-audit             # Skip security audit
     --audit-verbose          # Verbose audit output
     --audit-threshold: string@"nu-complete skillshare audit-threshold"
