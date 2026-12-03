@@ -59,6 +59,7 @@ import {
 import { formatNumber, formatRelativeTime, plural, useI18n, useT } from '../i18n';
 import Button from '../components/Button';
 import DrawnCheck from '../components/DrawnCheck';
+import BusyStatus from '../components/BusyStatus';
 import ProgressBar from '../components/ProgressBar';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
@@ -73,6 +74,7 @@ import { useDiffQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
 import { invalidate } from '../lib/queryEvents';
 import { updateCheckTitle } from '../lib/updateCheckSummary';
+import { groupBySharedFetch, sharedFetchKey, sharesOneFetch } from '../lib/sharedFetch';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 import { useStuck } from '../hooks/useStuck';
 
@@ -315,6 +317,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     () => updateUnits(resources, kind, linkedRepos),
     [resources, kind, linkedRepos],
   );
+  const fetchKeys = useMemo(() => new Map(units.map((u) => [u.name, sharedFetchKey(u)])), [units]);
 
   const [statuses, setStatuses] = useCheckStatuses();
   const [branches, recordBranches] = useDefaultBranches();
@@ -546,8 +549,18 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   }, []);
 
   const startUpdate = useCallback(
-    (names: string[], forceUpdate: boolean, merge = false) => {
-      if (names.length === 0) return;
+    (requested: string[], forceUpdate: boolean, merge = false) => {
+      if (requested.length === 0) return;
+      // Skills sharing a download finish together, so they are sent side by side and shown under way
+      // together; results still arrive one per name, in the order sent.
+      const runs = groupBySharedFetch(requested, (name) => fetchKeys.get(name));
+      const names = runs.flat();
+      const runFrom = new Map(runs.map((r) => [r[0], r]));
+      // Only the first name of a run starts it; the others are already under way by then.
+      const begin = (index: number) => {
+        for (const name of runFrom.get(names[index]) ?? [])
+          patchRun(name, { status: 'in-progress' });
+      };
       esRef.current?.close();
       setRun(new Map(names.map((n) => [n, { status: 'pending' }])));
       setRetried(new Set());
@@ -557,7 +570,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
       let index = 0;
       esRef.current = api.updateAllStream(
-        () => patchRun(names[0], { status: 'in-progress' }),
+        () => begin(0),
         (item) => {
           const name = names[index++];
           if (name)
@@ -566,7 +579,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               message: item.message,
               auditRiskLabel: item.auditRiskLabel,
             });
-          if (names[index]) patchRun(names[index], { status: 'in-progress' });
+          if (names[index]) begin(index);
         },
         (data) => {
           // A merged item still differs from its install, so its check result stands.
@@ -595,7 +608,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         merge ? { names, kind, merge } : { names, kind, force: forceUpdate },
       );
     },
-    [kind, patchRun, applyUpdateResults, invalidateSkillData, toast],
+    [kind, fetchKeys, patchRun, applyUpdateResults, invalidateSkillData, toast],
   );
 
   // Force overwrites local edits; merge keeps them and applies the upstream changes.
@@ -890,9 +903,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const runDone = [...run.values()].filter(
     (s) => s.status !== 'pending' && s.status !== 'in-progress',
   ).length;
-  const current = running
-    ? units.find((u) => run.get(u.name)?.status === 'in-progress')
-    : undefined;
+  // The rows under way: one, or every skill of a download they share.
+  const underWay = running ? units.filter((u) => run.get(u.name)?.status === 'in-progress') : [];
+  const current = underWay[0];
+  const shared = sharesOneFetch(underWay.map((u) => fetchKeys.get(u.name)));
   const available = countUpdates(statuses, units);
 
   const checkCell = (unit: UpdateUnit) => {
@@ -944,11 +958,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     if (!r) return checkCell(unit);
     switch (r.status) {
       case 'pending':
-        return <span className="ss-st off">{t('update.status.pending')}</span>;
+        return <span className="ss-st wait">{t('update.status.pending')}</span>;
       case 'in-progress':
-        return (
-          <span className="ss-st on ss-shimmer">{r.message ?? t('update.status.updating')}</span>
-        );
+        return <BusyStatus>{r.message ?? t('update.status.updating')}</BusyStatus>;
       case 'success':
         return (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
@@ -1157,20 +1169,39 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       sub: t('update.tab.audited'),
     };
   } else if (running) {
+    const note = [
+      shared &&
+        t(plural('update.hero.sharedFetch', underWay.length), {
+          count: formatNumber(underWay.length, locale),
+        }),
+      !tallyText && t('update.tab.audited'),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const sub = [
+      t('update.hero.done', {
+        done: formatNumber(runDone, locale),
+        total: formatNumber(run.size, locale),
+      }),
+      tallyText,
+      note,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     hero = {
       icon: <CircleArrowUp size={20} />,
       tone: '',
       title: (
         <>
-          {t('update.hero.running', { current: Math.min(runDone + 1, run.size), total: run.size })}
+          {t('update.hero.updating')}
           {current && (
             <span className="ml-3 font-mono text-[14px] font-medium text-ink-2">
-              {current.label}
+              {shared ? sourceLabel(current.items[0]?.repoUrl) : current.label}
             </span>
           )}
         </>
       ),
-      sub: tallyText || t('update.tab.audited'),
+      sub,
     };
   } else if (showDone) {
     const troubled = tally.blocked + tally.error > 0;
@@ -1324,6 +1355,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             active={busy}
             value={checking ? undefined : runDone}
             max={run.size}
+            waiting={shared}
             label={checking ? t('update.tab.checking') : t('update.status.updating')}
             className="[--bar-gap:16px]"
           />
@@ -1434,9 +1466,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                       {unitName(unit)}
                       <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
                         {p ? (
-                          <span className="ss-st on ss-shimmer">
-                            {t('update.updating.purging')}
-                          </span>
+                          <BusyStatus>{t('update.updating.purging')}</BusyStatus>
                         ) : (
                           <>
                             <span className="ss-st warn">{t('update.check.stale')}</span>
@@ -1508,9 +1538,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                   <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
                     <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
                       {state?.status === 'installing' ? (
-                        <span className="ss-st on ss-shimmer">
-                          {t('update.newUpstream.installing')}
-                        </span>
+                        <BusyStatus>{t('update.newUpstream.installing')}</BusyStatus>
                       ) : state?.status === 'installed' ? (
                         <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
                           <Check size={15} strokeWidth={2.6} className="ss-pop" />

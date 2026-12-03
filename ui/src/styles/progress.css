@@ -1,6 +1,6 @@
 @layer components {
-  /* Update progress: a bar on the status card, a light that sweeps the status text of the row being updated, and a pop when a row finishes.
-   Those two are the only things that keep moving; icons stay still. */
+  /* Update progress: a bar on the status card, a turning arc beside the status of each row under way, and a pop when a row finishes.
+   Beside those, only a hint's shimmer keeps moving; other icons stay still. */
   .ss-update-icon {
     width: 40px;
     height: 40px;
@@ -53,7 +53,9 @@
     transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
   }
   /* Nothing to count: the runner alone, at full strength. */
-  .ss-bar.indet::before {
+  /* With no count, or while one step settles several items at once and the count stands still, the runner shows at full strength. */
+  .ss-bar.indet::before,
+  .ss-bar.wait::before {
     width: 35%;
     opacity: 1;
   }
@@ -99,15 +101,27 @@
   .ss-barslot.shut:has(.indet) {
     transition-delay: 0.2s;
   }
-  /* A row status that is under way: a dot in the primary colour, no spinner. */
+  /* A row status that is under way: the turning arc in its markup takes the dot's place. */
   .ss-st.on {
     font-weight: 600;
+    color: var(--ink);
   }
   .ss-st.on::before {
-    background: var(--pri);
+    display: none;
+  }
+  /* Waiting its turn: a hollow dot, so it never reads as the row under way. */
+  .ss-st.wait {
+    color: var(--ink-3);
+  }
+  .ss-st.wait::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
   }
   .ss-r.dim .nm {
     color: var(--ink-3);
+  }
+  .ss-r.dim .ss-cat {
+    opacity: 0.55;
   }
   .ss-r.updating {
     background: var(--sunken);
