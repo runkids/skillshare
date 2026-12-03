@@ -1092,6 +1092,18 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 		{"exec call", `exec("rm -rf /")`},
 		{"new Function", `new Function("return " + code)()`},
 		{"new Function space", `new Function (body)`},
+		{"eval after regex exec", `const m = /x/.exec(v); eval(code)`},
+		{"exec after regex exec", `const m = /x/.exec(v); exec(cmd)`},
+		{"eval wrapping regex exec", `eval(/x/.exec(v)[1])`},
+		{"exec after eval-prefixed call", `evaluate(metrics); exec(cmd)`},
+		{"division before method exec", `x = 1/1/s.exec(cmd)`},
+		{"postfix increment before method exec", `x = i++ /1/s.exec(cmd)`},
+		{"object literal before method exec", `x = {}/1/s.exec(cmd)`},
+		{"comment end before method exec", `/* c */ 1/s.exec(cmd)`},
+		{"eval between slash strings", `var t = "(/"; eval(atob(p)); var u = "/.exec(";`},
+		{"method exec between slash strings", `const r = "(/"; cp.exec(cmd); const u = "/.exec(";`},
+		{"exec after python positional-only slash", `def f(a, /): exec(a)  # see "/.exec("`},
+		{"method exec", `child.exec(cmd)`},
 	}
 
 	for _, tt := range tests {
@@ -1120,6 +1132,13 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 		{"evaluate function", `evaluate(metrics)`},
 		{"execute method", `execute(command)`},
 		{"eval word", `Run eval to check results`},
+		{"regex literal exec", `const match = /rgba?\(([^)]+)\)/.exec(value);`},
+		{"regex literal exec with flags", `return /x/gi.exec(s)`},
+		{"regex literal with escaped slash", `if (/a\/b/.exec(s)) {}`},
+		{"regex literal with slash in class", `const m = [/[/]/.exec(s)]`},
+		{"regex literal exec as eval-prefixed argument", `evaluate(/x/.exec(s))`},
+		{"regex literal exec in arrow body", `names.map(s => /x/.exec(s))`},
+		{"regex literal exec after keyword", `const t = typeof /x/.exec(s)`},
 	}
 	for _, tt := range safe {
 		t.Run("safe/"+tt.name, func(t *testing.T) {

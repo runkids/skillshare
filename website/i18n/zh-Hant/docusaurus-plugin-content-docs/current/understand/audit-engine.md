@@ -72,7 +72,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | `hidden-unicode` | 對人類審查隱藏內容的零寬度字元（U+200B–U+FEFF）以及雙向文字控制字元（U+202A–U+2069，Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解碼管線 |
-| `dynamic-code-exec` | 透過語言內建功能進行的動態程式碼執行 |
+| `dynamic-code-exec` | 透過語言內建功能進行的動態程式碼執行。常見的 JavaScript regex literal `RegExp.prototype.exec()` 呼叫（如 `const m = /x/.exec(s)`）不會回報；同一行的其他呼叫仍會回報 |
 | `shell-execution` | 透過 system 或 subprocess 呼叫進行的 Python shell 呼叫 |
 | `hidden-comment-injection` | 隱藏在 HTML 註解或 markdown reference-link 註解（`[//]: #`）中的 prompt injection 關鍵字 |
 | `fetch-with-pipe` | `curl`/`wget` 的輸出被導向 `sh`、`bash`、`python`、`node` 或其他直譯器 — 遠端程式碼執行 |

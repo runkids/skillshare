@@ -200,7 +200,12 @@ rules:
     pattern: dynamic-code-exec
     message: "Dynamic code execution (eval/exec) detected"
     regex: '(?i)\b(eval|exec)\s*\('
-    exclude: '(?i)\b(eval|exec)\w+\s*\('
+    # RegExp.prototype.exec on a regex literal, excluded per match so a real
+    # call on the same line still reports. `keep` is the token before the
+    # literal, kept so `eval(/x/.exec(v))` still reports. `+`, `-`, `}` and `*`
+    # are left out: after `i++`, `{}` or a `*/` comment end a slash divides, so
+    # `i++ /1/s.exec(cmd)` is a real call.
+    exclude: '(?i)(?P<keep>^|[=(,:\[!&|?{;>]|\b(?:return|await|yield|typeof|void|case|throw))\s*/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[dgimsuvy]*\s*\.\s*exec\s*\('
 
   - id: dynamic-code-exec-1
     severity: HIGH

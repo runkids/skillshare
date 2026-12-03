@@ -72,7 +72,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解码管道 |
-| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值 |
+| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。常见的 JavaScript regex literal `RegExp.prototype.exec()` 调用（如 `const m = /x/.exec(s)`）不会报告；同一行的其他调用仍会报告 |
 | `shell-execution` | 通过 system 或 subprocess 调用发起的 Python shell 调用 |
 | `hidden-comment-injection` | 隐藏在 HTML 注释或 markdown 引用链接注释（`[//]: #`）中的 prompt injection 关键词 |
 | `fetch-with-pipe` | `curl`/`wget` 的输出通过管道传给 `sh`、`bash`、`python`、`node` 或其他解释器——远程代码执行 |

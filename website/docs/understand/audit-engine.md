@@ -72,7 +72,7 @@ These patterns warrant **careful review**. They can indicate dangerous behavior 
 | `hidden-unicode` | Zero-width characters (U+200B–U+FEFF) and bidirectional text control characters (U+202A–U+2069, Trojan Source CVE-2021-42574) that hide content from human review |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode pipes |
-| `dynamic-code-exec` | Dynamic code evaluation via language built-ins |
+| `dynamic-code-exec` | Dynamic code evaluation via language built-ins. Common `RegExp.prototype.exec()` calls on a JavaScript regex literal, such as `const m = /x/.exec(s)`, are not reported; other calls on the same line still are |
 | `shell-execution` | Python shell invocation via system or subprocess calls |
 | `hidden-comment-injection` | Prompt injection keywords hidden inside HTML comments or markdown reference-link comments (`[//]: #`) |
 | `fetch-with-pipe` | `curl`/`wget` output piped to `sh`, `bash`, `python`, `node`, or other interpreters — remote code execution |

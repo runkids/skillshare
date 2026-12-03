@@ -155,10 +155,32 @@ func (r rule) matchesLine(line string) bool {
 		return true
 	}
 	if r.excludePhrase {
-		// Exclude explicit-concealment phrases, not separate generic directives.
-		return r.Regex.MatchString(r.Exclude.ReplaceAllString(line, " "))
+		return r.Regex.MatchString(r.removeExcludedSpans(line))
 	}
 	return false
+}
+
+// removeExcludedSpans blanks each exclude match, so another match on the line
+// still reports. A `keep` group survives the removal. A span holding more than
+// one rule match stays: it cannot be a single benign construct, such as a
+// "regex literal" that opens inside a string and swallows a real call.
+func (r rule) removeExcludedSpans(line string) string {
+	keep := r.Exclude.SubexpIndex("keep")
+	var b strings.Builder
+	last := 0
+	for _, m := range r.Exclude.FindAllStringSubmatchIndex(line, -1) {
+		if len(r.Regex.FindAllStringIndex(line[m[0]:m[1]], 2)) > 1 {
+			continue
+		}
+		b.WriteString(line[last:m[0]])
+		if keep > 0 && m[2*keep] >= 0 {
+			b.WriteString(line[m[2*keep]:m[2*keep+1]])
+		}
+		b.WriteByte(' ')
+		last = m[1]
+	}
+	b.WriteString(line[last:])
+	return b.String()
 }
 
 //go:embed rules.yaml
@@ -298,7 +320,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 		}
 	}
 	for i := range rules {
-		rules[i].excludePhrase = rules[i].ID == "prompt-injection-5"
+		rules[i].excludePhrase = rules[i].ID == "prompt-injection-5" || rules[i].ID == "dynamic-code-exec-0"
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"
 		rules[i].pythonInertContext = rules[i].Pattern == "credential-access"
 		switch rules[i].ID {

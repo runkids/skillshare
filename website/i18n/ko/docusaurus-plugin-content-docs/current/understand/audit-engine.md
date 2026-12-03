@@ -72,7 +72,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `hidden-unicode` | 사람의 검토에서 콘텐츠를 숨기는 zero-width 문자 (U+200B–U+FEFF)와 양방향 텍스트 제어 문자 (U+202A–U+2069, Trojan Source CVE-2021-42574) |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode 파이프 |
-| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가 |
+| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가. JavaScript 정규식 리터럴에 대한 일반적인 `RegExp.prototype.exec()` 호출(예: `const m = /x/.exec(s)`)은 보고하지 않으며, 같은 줄의 다른 호출은 계속 보고합니다 |
 | `shell-execution` | system 또는 subprocess 호출을 통한 Python 셸 실행 |
 | `hidden-comment-injection` | HTML 주석이나 markdown reference-link 주석(`[//]: #`) 안에 숨겨진 프롬프트 인젝션 키워드 |
 | `fetch-with-pipe` | `sh`, `bash`, `python`, `node` 또는 그 외 인터프리터로 파이프되는 `curl`/`wget` 출력 — 원격 코드 실행 |

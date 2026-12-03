@@ -72,7 +72,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `hidden-unicode` | 人間のレビューからコンテンツを隠すゼロ幅文字（U+200B–U+FEFF）および双方向テキスト制御文字（U+202A–U+2069、Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 デコードのパイプ |
-| `dynamic-code-exec` | 言語組み込み機能による動的コード評価 |
+| `dynamic-code-exec` | 言語組み込み機能による動的コード評価。JavaScript の正規表現リテラルに対する一般的な `RegExp.prototype.exec()` 呼び出し（`const m = /x/.exec(s)` など）は報告されません。同じ行にある他の呼び出しは引き続き報告されます |
 | `shell-execution` | system や subprocess の呼び出しによる Python のシェル起動 |
 | `hidden-comment-injection` | HTML コメントや markdown の参照リンクコメント（`[//]: #`）内に隠されたプロンプトインジェクションのキーワード |
 | `fetch-with-pipe` | `curl`/`wget` の出力を `sh`、`bash`、`python`、`node`、その他のインタプリタにパイプ — リモートコード実行 |
