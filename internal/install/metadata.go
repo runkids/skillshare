@@ -40,6 +40,10 @@ type MetadataStore struct {
 	// SKILL.md stays untouched and the clone stays clean for update. An empty
 	// list means "all targets"; a missing key falls back to the frontmatter.
 	TargetOverrides map[string][]string `json:"target_overrides,omitempty"`
+	// Baselines record, per source repository, the skills it held the last
+	// time the user installed or updated from it, so check can tell a skill
+	// added upstream since from one the user chose not to install.
+	Baselines []*SourceBaseline `json:"source_baselines,omitempty"`
 }
 
 // MetadataEntry merges the old SkillMeta + RegistryEntry fields.
@@ -449,6 +453,7 @@ func (s *MetadataStore) removeByNames(names map[string]bool, matches func(string
 			}
 		}
 	}
+	s.pruneBaselines()
 }
 
 // ForgetEntry removes the entries RemoveByNames would for rel, and nothing

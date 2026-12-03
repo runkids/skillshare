@@ -174,6 +174,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		AuditAcceptRoot:  opts.SourceDir,
 		AuditAcceptPath:  destPath,
 		skillFileOnly:    isSkillFileOnlyLocalInstall(source, destPath, opts.SourceDir),
+		noBaseline:       true,
 	})
 	if err != nil {
 		// Installation failed - original skill is preserved
@@ -231,6 +232,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		result.AuditSkipped = innerResult.AuditSkipped
 		result.AuditThreshold = innerResult.AuditThreshold
 		result.Warnings = append(result.Warnings, innerResult.Warnings...)
+		result.upstream = innerResult.upstream
 	}
 
 	// Installation succeeded - now safe to remove original and move new
@@ -349,6 +351,9 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		return true, err
 	}
 
+	if paths, ok := discovery.upstreamPaths(); ok {
+		result.upstream = &upstreamListing{source: discovery.Source, paths: paths}
+	}
 	fullSource, fullSubdir := discoveredSkillSourceParts(discovery, rootSkill)
 	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))

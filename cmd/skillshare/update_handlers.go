@@ -283,6 +283,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	}
 
 	spinner.Stop()
+	uc.noteNewUpstream(result.NewUpstream)
 	if result.Action == "up-to-date" {
 		printUpdateRow(ui.MarkOK, skillName, "no upstream changes to merge", time.Since(startUpdate))
 		return updateResult{upToDate: 1}, nil
@@ -298,7 +299,10 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		renderHashDiffSummary(beforeHashes, afterHashes)
 	}
 
-	ui.Next("skillshare sync", "link the changes into your targets")
+	// updateSingleSkill prints this with what the update found upstream.
+	if len(uc.newUpstream) == 0 {
+		ui.Next("skillshare sync", "link the changes into your targets")
+	}
 
 	if modified {
 		return updateResult{updated: 1, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "merged"}}}, nil
@@ -376,6 +380,7 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 	if err != nil {
 		return false, nil, err
 	}
+	uc.noteNewUpstream(result.NewUpstream)
 
 	return true, result, nil
 }

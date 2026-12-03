@@ -24,6 +24,12 @@ type updateContext struct {
 	opts        *updateOptions
 	parseOpts   install.ParseOptions
 	follow      *sourcewalk.Follow // writes pass through followed source links; nil follows none
+
+	// newUpstream collects the skills this run found added to the sources it
+	// updated; --discover installs them.
+	newUpstream []install.NewUpstreamSkill
+	// reconcile records installed skills in the config; nil when there is none.
+	reconcile func() error
 }
 
 func (uc *updateContext) isProject() bool {
@@ -243,6 +249,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		}
 
 		batchResult, err := install.UpdateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
+		if err == nil {
+			uc.noteNewUpstream(batchResult.NewUpstream)
+		}
 		if err != nil {
 			fetchFailedEntries = append(fetchFailedEntries, fetchFailedEntry(repoURL, err))
 			for _, t := range pathToTarget {
@@ -342,6 +351,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 
 	// Render results
+	installedNew := 0
+	var upstreamErr error
 	if !uc.opts.dryRun {
 		displayUpdateBlockedSection(blockedEntries)
 		for _, e := range fetchFailedEntries {
@@ -356,6 +367,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		displayNotMergedSection(notMergedEntries)
 		displayMissingTrackedReposWarning(missingRepoNames, uc.isProject())
 		displayUpdateAuditResults(auditEntries, uc.opts.auditVerbose)
+		installedNew, upstreamErr = uc.reportUpstream(&result)
 		ui.UpdateSummary(ui.UpdateStats{
 			Updated:        result.updated,
 			UpToDate:       result.upToDate,
@@ -386,11 +398,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		ui.DryRun()
 	}
 
-	if (result.updated > 0 || result.pruned > 0) && !uc.opts.dryRun {
-		ui.Next("skillshare sync", "link the changes into your targets")
+	var next []string
+	if (result.updated > 0 || result.pruned > 0 || installedNew > 0) && !uc.opts.dryRun {
+		next = append(next, "skillshare sync", "link the changes into your targets")
 	}
+	ui.Next(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
+	if upstreamErr != nil {
+		errs = append(errs, upstreamErr)
+	}
 	if result.securityFailed > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) blocked by security audit", result.securityFailed))
 	}

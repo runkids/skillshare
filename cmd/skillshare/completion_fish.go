@@ -349,6 +349,7 @@ complete -c skillshare -n '__fish_skillshare_using_command update' -l threshold 
 complete -c skillshare -n '__fish_skillshare_using_command update' -l diff -d 'Show changes'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l audit-verbose -d 'Verbose audit output'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l prune -d 'Prune items'
+complete -c skillshare -n '__fish_skillshare_using_command update' -l discover -d 'Also install skills added upstream'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l group -s G -r -d 'Update by group'
 complete -c skillshare -n '__fish_skillshare_using_command update' -l help -s h -d 'Show help'

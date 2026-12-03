@@ -16,7 +16,7 @@ import (
 //   - "discovering" → {"phase":"..."}                    immediately on connect
 //   - "start"       → {"total": N, "repos": R, "sources": S}  after discovery (N = work units)
 //   - "progress"    → {"checked": N}                     every 200ms
-//   - "done"        → {"tracked_repos":…,"skills":…,"agents":…}  final payload (GET /api/check plus agents)
+//   - "done"        → {"tracked_repos":…,"skills":…,"new_skills":…,"agents":…}  final payload (GET /api/check plus agents)
 //
 // "total" counts actual work units (repos + remote URL groups), NOT individual skills.
 // This ensures the progress bar advances evenly — one tick per network call.
@@ -124,6 +124,7 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 		"tracked_repos": repoResults,
 		"linked_repos":  linked,
 		"skills":        dashboardSkillResults(resolved),
+		"new_skills":    dashboardNewSkills(plan),
 		"agents":        dashboardAgentResults(agents),
 	})
 }

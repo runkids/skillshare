@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/check/checktest"
 	"skillshare/internal/config"
@@ -162,6 +163,9 @@ func TestCheck_ResolvesEveryStatus(t *testing.T) {
 
 	t.Run("all", func(t *testing.T) {
 		result := runJSON(t)
+		if result.NewSkills == nil {
+			t.Error("new_skills must be an empty array, not null, when nothing is new")
+		}
 		if result.Skills[0].Name != "plain" {
 			t.Errorf("skills without a remote must come first, got %+v", result.Skills[0])
 		}
@@ -200,4 +204,36 @@ func TestCheck_ResolvesEveryStatus(t *testing.T) {
 			t.Errorf("summary %q missing from:\n%s", summary, output)
 		}
 	})
+}
+
+func TestRenderCheckResults_ListsNewUpstreamSkills(t *testing.T) {
+	newSkills := []checkNewSkill{
+		{Name: "alpha", Source: "https://github.com/acme/tools.git", Path: "skills/alpha"},
+		{Name: "tools", Source: "https://github.com/acme/tools.git", Path: "."},
+	}
+	skills := []checkSkillResult{{Name: "beta", Status: "up_to_date"}}
+	output := captureStdoutStderr(t, func() {
+		renderCheckResults(nil, skills, newSkills, false, nil, time.Now())
+	})
+	for _, want := range []string{
+		"New upstream",
+		"acme/tools · skills/alpha",
+		"acme/tools · .",
+		"1 skill up to date, 2 new upstream",
+		"skillshare update --all --discover",
+		"also install the 2 new skills",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output missing %q:\n%s", want, output)
+		}
+	}
+}
+
+func TestRenderCheckResults_NoNewSkillsPrintsNoSection(t *testing.T) {
+	output := captureStdoutStderr(t, func() {
+		renderCheckResults(nil, []checkSkillResult{{Name: "beta", Status: "up_to_date"}}, nil, false, nil, time.Now())
+	})
+	if strings.Contains(output, "New upstream") || strings.Contains(output, "--discover") {
+		t.Errorf("a check with nothing new mentions it:\n%s", output)
+	}
 }

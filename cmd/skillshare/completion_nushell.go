@@ -614,6 +614,7 @@ export extern "skillshare update" [
     --diff                   # Show changes
     --audit-verbose          # Verbose audit output
     --prune                  # Prune items
+    --discover               # Also install skills added upstream
     --json                   # JSON output
     --group(-G): string      # Update by group
     --project(-p)            # Use project-level config

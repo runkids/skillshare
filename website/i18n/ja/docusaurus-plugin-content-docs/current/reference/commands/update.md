@@ -76,12 +76,13 @@ flowchart TD
 | `--diff` | skill/repo 更新後にファイルレベルの変更サマリーを表示 |
 | `--audit-verbose` | batch mode で skill ごとの詳細な audit 検出結果を表示 |
 | `--prune` | 古い skill（upstream で削除済み）を警告ではなく削除 |
+| `--discover` | 前回インストールまたは更新した後にソースリポジトリへ追加された skill もインストールします。[新しい Skill のインストール](#discover)を参照。`--dry-run` とは併用できません |
 | `--project, -p` | カレントディレクトリの project レベルの config を使用 |
 | `--global, -g` | global config を使用（`~/.config/skillshare`） |
 | `--json` | JSON として出力 |
 | `--help, -h` | ヘルプを表示 |
 
-`update agents` は以下をサポートします: `--all`、`--group`、`--force`、`--merge`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`、加えて `--project` / `--global`。`--diff`、`--audit-verbose`、`--prune` は**サポートされません**。
+`update agents` は以下をサポートします: `--all`、`--group`、`--force`、`--merge`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`、加えて `--project` / `--global`。`--diff`、`--audit-verbose`、`--prune`、`--discover` は**サポートされません**。
 
 ## JSON 出力
 
@@ -106,7 +107,7 @@ skillshare update --all --json
 }
 ```
 
-取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。
+取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。
 
 バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
@@ -243,6 +244,18 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
+更新で、ソースリポジトリに追加されたもののインストールされていない skill が見つかると、サマリーの上でそれを知らせ、手を付けません。
+
+```
+  2 new skills upstream were not installed
+
+✓ Updated 4, 12 up to date · 6.2s
+
+Next
+  skillshare sync                     link the changes into your targets
+  skillshare update --all --discover  install them too
+```
+
 ### 欠落しているトラック対象リポジトリ
 
 `.metadata.json` が tracked repo（`tracked: true`）を宣言しているが、そのクローンディレクトリがディスク上に存在しない場合 — クローンディレクトリは管理された `.gitignore` ブロック内にあるため、新しいマシンでよく発生します — `update --all` はもはや黙ってスキップしません。欠落している各リポジトリを報告し、再水和（rehydrate）の方法を案内します。
@@ -256,6 +269,34 @@ Next
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
+
+## 新しい Skill のインストール（`--discover`） {#discover}
+
+`update` は既にある skill だけを更新します。`--discover` を付けると、前回インストールまたは更新した後にソースリポジトリへ追加された skill もインストールします。
+
+```bash
+skillshare check                      # See what is new upstream
+skillshare update --all --discover    # Update everything and install the new skills
+skillshare update my-skill --discover # Scan only the source of my-skill
+```
+
+```text
+$ skillshare update --all --discover
+...
+
+New upstream
+✓ pptx  anthropics/skills · skills/pptx
+✓ xlsx  anthropics/skills · skills/xlsx
+! docx  anthropics/skills · skills/docx · name already in use
+```
+
+- **対象の skill。** [`check`](/docs/reference/commands/check#new-skills-upstream) が一覧表示するものと同じです。`--all` または `--group` では更新対象の skill のすべてのソースを、名前を指定した場合はその skill のソースだけをスキャンします。
+- **インストール先。** 各 skill は同じソースから既にインストールされている skill の隣に入ります。それらが 1 つのフォルダを共有していればそこへ、そうでなければ skills source の最上位に入ります。
+- **セキュリティ。** どの skill も `skillshare install` と同じインストールと audit を通ります。ターミナルでは、しきい値以上の検出があるとインストールを続けるか確認します。ターミナルがない場合や `--json` ではその skill をブロックし、`✗` と表示し、コマンドは 0 以外で終了します。`--skip-audit` と `-T` は更新と同じように使えます。 `--force` では、これらの skill の audit は省略されません。
+- **名前が使用済み。** 既にある skill と名前が同じ skill はスキップして一覧に出し、何も上書きしません。
+- **一度だけ。** 更新はリポジトリの記録を進めるため、インストール済み・スキップ・ブロックされた skill は、次の `check` や `update --discover` では再び提示されません。スキップされたものは `skillshare install` で手動インストールできます。
+
+`--discover` は `--dry-run` と併用できません。対象は skill で、agent とトラック対象リポジトリはスキャンされません。
 
 ## 古い Skill のクリーンアップ（`--prune`）
 

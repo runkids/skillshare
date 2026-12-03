@@ -200,8 +200,12 @@ func TestUpdate_NothingNewKeepsMetadata(t *testing.T) {
 	runUpdateAllJSON(t, sb)
 	assertUnchanged("update --all, unchanged upstream")
 
-	writeGroupedSkill(t, work, "unrelated", "v1")
-	gitAddCommit(t, work, "add an unrelated skill")
+	// A commit that adds no skill: one that did would move the upstream
+	// baseline, which is recorded in the metadata.
+	if err := os.WriteFile(filepath.Join(work, "README.md"), []byte("# unrelated\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitAddCommit(t, work, "add an unrelated file")
 	gitPush(t, work)
 	runUpdateAllJSON(t, sb)
 	assertUnchanged("update --all, unrelated upstream commit")

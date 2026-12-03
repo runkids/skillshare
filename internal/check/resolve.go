@@ -2,6 +2,7 @@ package check
 
 import (
 	"context"
+	"path"
 	"strings"
 	"sync"
 
@@ -85,6 +86,27 @@ type Options struct {
 type Resolution struct {
 	local  []SkillResult
 	groups []remoteGroup
+
+	// store holds the upstream baselines and the installed skills that tell a
+	// skill added upstream from one never installed; nil looks for none.
+	store *install.MetadataStore
+	// newSkills are the skills Run found added upstream, one slot per group so
+	// the remotes can be asked at once.
+	newSkills [][]NewSkill
+}
+
+// NewSkill is a skill added to a source repository since the user last
+// installed or updated from it, and not installed.
+type NewSkill struct {
+	// Name is the skill folder's name; for the repository root, the repository's.
+	Name string
+	// RepoURL and Branch identify the source; Path is the skill's folder in it.
+	RepoURL string
+	Branch  string
+	Path    string
+	// Group is the folder the skills already installed from the source share,
+	// where this one belongs beside them; empty when they share none.
+	Group string
 }
 
 type remoteKey struct{ url, branch string }
@@ -119,6 +141,23 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 	return r
 }
 
+// FindNew makes Run also look for skills added upstream: of each remote it
+// fetches the tree of, those absent from the source's baseline in store and
+// not installed. store covers every installed skill, not only the planned
+// ones, so a filtered check does not report a skill installed another way.
+func (r *Resolution) FindNew(store *install.MetadataStore) { r.store = store }
+
+// NewSkills returns what the last Run found added upstream, in the order of
+// the remotes. It needs FindNew, and a remote whose baseline or tree is
+// unknown reports none.
+func (r *Resolution) NewSkills() []NewSkill {
+	var all []NewSkill
+	for _, group := range r.newSkills {
+		all = append(all, group...)
+	}
+	return all
+}
+
 // Remotes returns how many remotes Run asks.
 func (r *Resolution) Remotes() int { return len(r.groups) }
 
@@ -142,9 +181,10 @@ func (r *Resolution) Run(ctx context.Context, opts Options) ([]SkillResult, erro
 	}
 
 	resolved := make([][]SkillResult, len(r.groups))
+	r.newSkills = make([][]NewSkill, len(r.groups))
 	resolve := func(i int) {
 		g := r.groups[i]
-		resolved[i] = g.resolve(remote)
+		resolved[i], r.newSkills[i] = g.resolve(remote, r.store)
 		g.markModified(resolved[i])
 		if opts.OnRemoteDone != nil {
 			opts.OnRemoteDone(len(g.skills))
@@ -188,7 +228,7 @@ func (r *Resolution) Run(ctx context.Context, opts Options) ([]SkillResult, erro
 	return results, nil
 }
 
-func (g remoteGroup) resolve(remote Remote) []SkillResult {
+func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]SkillResult, []NewSkill) {
 	results := make([]SkillResult, len(g.skills))
 	for i, s := range g.skills {
 		results[i] = baseResult(s)
@@ -203,25 +243,70 @@ func (g remoteGroup) resolve(remote Remote) []SkillResult {
 			results[i].Status = "error"
 			results[i].Message = err.Error()
 		}
-		return results
+		return results, nil
 	}
 
 	// Tree hashes cost a fetch, so they are skipped when every skill is at the
-	// remote commit and when no skill recorded one.
+	// remote commit and when no skill recorded one, unless the source has a
+	// baseline to compare its skill list with.
 	allMatch, hasTreeHash := true, false
 	for _, s := range g.skills {
 		allMatch = allMatch && s.Entry.Version == remoteHash
 		hasTreeHash = hasTreeHash || (s.Entry.TreeHash != "" && s.Entry.Subdir != "")
 	}
+	hasBaseline := store.Baseline(g.url, g.branch) != nil
 	var trees *RemoteTrees
-	if !allMatch && hasTreeHash {
+	if !allMatch && (hasTreeHash || hasBaseline) {
 		trees = remote.TreeHashes(g.url, g.branch)
 	}
 
 	for i, s := range g.skills {
 		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
 	}
-	return results
+	return results, g.newSkills(store, trees)
+}
+
+// newSkills lists the skills the fetched tree holds that were added upstream.
+func (g remoteGroup) newSkills(store *install.MetadataStore, trees *RemoteTrees) []NewSkill {
+	if trees == nil || !trees.SkillPathsKnown {
+		return nil
+	}
+	var fresh []NewSkill
+	group := ""
+	if groups := store.InstalledGroups(g.url, g.branch); len(groups) == 1 {
+		group = groups[0]
+	}
+	for _, p := range store.NewUpstreamPaths(g.url, g.branch, trees.SkillPaths) {
+		name := path.Base(p)
+		if p == "." {
+			name = RepoName(g.url)
+		}
+		fresh = append(fresh, NewSkill{Name: name, RepoURL: g.url, Branch: g.branch, Path: p, Group: group})
+	}
+	return fresh
+}
+
+// RepoName is the last path segment of a clone URL, without ".git": the name
+// of the skill at a repository's root.
+func RepoName(url string) string {
+	url = strings.TrimSuffix(strings.TrimRight(url, "/"), ".git")
+	if i := strings.LastIndexAny(url, "/:"); i >= 0 {
+		return url[i+1:]
+	}
+	return url
+}
+
+// RepoLabel shortens a clone URL to its last two path segments, "owner/repo".
+func RepoLabel(url string) string {
+	url = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(url), "/"), ".git")
+	i := strings.LastIndexAny(url, "/:")
+	if i < 0 {
+		return url
+	}
+	if j := strings.LastIndexAny(url[:i], "/:"); j >= 0 {
+		return url[j+1:]
+	}
+	return url[i+1:]
 }
 
 // UpstreamChangedNote ends the message of a modified skill whose upstream

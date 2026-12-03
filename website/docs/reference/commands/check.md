@@ -54,6 +54,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 5. **Local-path installs** — Compares the files at the path you installed from with the files recorded at install time (see [Local-Path Installs](#local-path-installs))
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
 7. **Skill-level `targets` validation** — Warns about unknown target names in SKILL.md `targets` frontmatter fields
+8. **New skills upstream** — Lists skills added to a source repository since you last installed or updated from it (see [New Skills Upstream](#new-skills-upstream))
 
 Unlike `update`, `check` never modifies any files.
 
@@ -80,6 +81,20 @@ Skills installed before file hashes were recorded keep the "local source" status
 
 When the dashboard installs the root of a directory that also contains child skills, it copies only that root's `SKILL.md`. `check` then compares only `SKILL.md`, and `update` re-copies only `SKILL.md`.
 
+## New Skills Upstream {#new-skills-upstream}
+
+A skill counts as new when it is in the source repository now, is not installed, and was not in that repository the last time you installed or updated from it. `check` lists these skills in a **New upstream** section and counts them in its last line; `skillshare update --all --discover` installs them (see [Install New Skills](/docs/reference/commands/update#discover)).
+
+Every install and update of a skill records the skills its repository held at that moment. `check` compares the repository's current list with that record, so:
+
+- A skill you left out when you installed from a repository with several is not new: the repository already had it.
+- A source installed before this record existed reports nothing until you next install or update from it.
+- Updating without `--discover` moves the record, so those skills are not listed again.
+- Tracked repositories (`_repo`) and agents are not part of it: a tracked repository checks out every skill in it.
+- A skill that is reachable only through a symlink is reported by neither `check` nor `--discover`.
+
+`check` finds them from the repository listing it already fetches for the update check, so it makes no extra request, and it never installs anything. New skills do not count for `--exit-code`.
+
 ## Example Output
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## Check Specific Skills
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` lists the [skills added upstream](#new-skills-upstream) and is `[]` when there are none. Each item has the skill's `name`, the repository's clone URL as `source`, and its folder in the repository as `path` (`.` for a skill at the repository root); `branch` is added when the source is not on its default branch.
 
 Skills with `"status": "error"` include a `message` field when the reason is known, for example `"message": "local source not found: /path/to/skill"`.
 

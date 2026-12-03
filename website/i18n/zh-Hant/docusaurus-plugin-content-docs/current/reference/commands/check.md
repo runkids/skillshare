@@ -54,6 +54,7 @@ result=$(skillshare check --json)
 5. **從本機路徑安裝的 skills** — 將安裝來源路徑中的檔案與安裝時記錄的檔案比對（參見[從本機路徑安裝](#local-path-installs)）
 6. **本機 skills** — 將沒有安裝 metadata 的 skill 標記為「local source」（沒有可比對的對象）
 7. **Skill 層級的 `targets` 驗證** — 對 SKILL.md `targets` frontmatter 欄位中未知的 target 名稱發出警告
+8. **上游新增的 skills** — 列出自你上次安裝或更新後才加進來源儲存庫的 skills（參見[上游新增的 Skills](#new-skills-upstream)）
 
 與 `update` 不同，`check` 絕不會修改任何檔案。
 
@@ -80,6 +81,20 @@ skillshare sync
 
 在 dashboard 中安裝一個還包含子 skill 的目錄的根時，只會複製該根目錄的 `SKILL.md`。此時 `check` 只比對 `SKILL.md`，`update` 也只重新複製 `SKILL.md`。
 
+## 上游新增的 Skills {#new-skills-upstream}
+
+當一個 skill 現在存在於來源儲存庫、尚未安裝，而且在你上次安裝或更新該來源時還不在儲存庫裡，它就算「新增」。`check` 會把這些 skill 列在 **New upstream** 區塊並計入最後一行；`skillshare update --all --discover` 會安裝它們（參見[安裝新增的 Skills](/docs/reference/commands/update#discover)）。
+
+每次安裝或更新 skill 時，都會記錄當下儲存庫裡有哪些 skills。`check` 把儲存庫目前的清單和這份紀錄比對，因此：
+
+- 從有多個 skill 的儲存庫安裝時，你沒選的 skill 不算新增：儲存庫當時就有它。
+- 在這份紀錄出現之前安裝的來源，要等你下次安裝或更新後才會開始回報。
+- 不加 `--discover` 的更新會移動這份紀錄，所以那些 skills 不會再被列出。
+- Tracked 儲存庫（`_repo`）和 agents 不在此範圍：tracked 儲存庫會檢出其中所有 skills。
+- 只能透過 symlink 到達的 skill，`check` 與 `--discover` 都不會回報。
+
+`check` 利用更新檢查本來就會取得的儲存庫清單找出它們，不會多發出請求，也絕不會安裝任何東西。新增的 skills 不計入 `--exit-code`。
+
 ## 輸出範例
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 檢查特定 Skills
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` 列出[上游新增的 skills](#new-skills-upstream)，沒有時為 `[]`。每一項有 skill 的 `name`、儲存庫的 clone URL（`source`），以及它在儲存庫中的資料夾（`path`，位於儲存庫根目錄時為 `.`）；來源不在預設 branch 時另有 `branch`。
 
 `"status": "error"` 的 skill 在已知原因時會包含 `message` 欄位，例如 `"message": "local source not found: /path/to/skill"`。
 

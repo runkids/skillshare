@@ -155,7 +155,10 @@ ignore:
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -170,6 +173,7 @@ ignore:
 | `installed_at`, `layout` | 설치 시각과 로컬 설치가 단일 파일인지 디렉터리인지 여부 |
 | `audit_accepted` | `--force`로 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
 | `target_overrides` | Tracked 저장소 안의 Skill에 Dashboard에서 지정한 Targets. 저장소의 `SKILL.md`는 변경되지 않습니다 |
+| `source_baselines` | 각 소스 저장소가 마지막 설치 또는 업데이트 시점에 가지고 있던 skill. `check`가 그 이후 추가된 skill을 판단하는 데 씁니다([upstream에 새로 추가된 Skill](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---
 

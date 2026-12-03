@@ -127,6 +127,13 @@ export function mergeMetadata(base, ours, theirs) {
   for (const name of Object.keys(th.entries)) {
     if (!(name in o.entries) && b.entries[name] != null && same(th.entries[name], b.entries[name])) delete merged.entries[name];
   }
+  // A source's upstream baseline only grows: the union of both sides.
+  for (const mine of o.source_baselines ?? []) {
+    merged.source_baselines ??= [];
+    const have = merged.source_baselines.find((x) => x.repo_url === mine.repo_url && (x.branch ?? "") === (mine.branch ?? ""));
+    if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
+    else merged.source_baselines.push(mine);
+  }
   return JSON.stringify(merged, null, 2) + "\n";
 }
 

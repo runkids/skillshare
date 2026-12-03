@@ -25,9 +25,16 @@ import {
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { formatVersion } from '../lib/format';
 import { api } from '../api/client';
-import type { CheckResult, LinkedRepo, Skill, UpdateResultItem } from '../api/client';
+import type {
+  CheckResult,
+  LinkedRepo,
+  NewUpstreamSkill,
+  Skill,
+  UpdateResultItem,
+} from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
+import { isAuditBlock } from '../lib/auditMessage';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
 import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
@@ -157,6 +164,29 @@ export function useCheckStatuses() {
   return [data ?? NO_STATUSES, setStatuses] as const;
 }
 
+const NO_NEW_SKILLS: NewUpstreamSkill[] = [];
+
+/** Skills the last full check found added upstream; they survive navigation but not a reload. */
+function useNewSkills() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: queryKeys.updateNewSkills,
+    queryFn: () => NO_NEW_SKILLS,
+    initialData: NO_NEW_SKILLS,
+    staleTime: Infinity,
+  });
+  const set = useCallback(
+    (skills: NewUpstreamSkill[]) => queryClient.setQueryData(queryKeys.updateNewSkills, skills),
+    [queryClient],
+  );
+  return [data ?? NO_NEW_SKILLS, set] as const;
+}
+
+/** One new skill's identity: its source, branch and folder. */
+const newKey = (s: NewUpstreamSkill) => `${s.source}\0${s.branch ?? ''}\0${s.path}`;
+
+type NewState = { status: 'installing' | 'installed' | 'blocked' | 'failed'; message?: string };
+
 const DEFAULT_BRANCHES_KEY = 'skillshare.defaultBranches';
 const NO_BRANCHES: DefaultBranches = {};
 
@@ -277,6 +307,13 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const [statuses, setStatuses] = useCheckStatuses();
   const [branches, recordBranches] = useDefaultBranches();
+  const [newSkills, setNewSkills] = useNewSkills();
+  const [newRun, setNewRun] = useState<Map<string, NewState>>(new Map());
+  // Not installing, installed or blocked yet: what Install all would send.
+  const pendingNew = newSkills.filter((s) => {
+    const st = newRun.get(newKey(s))?.status;
+    return !st || st === 'failed';
+  });
   const [checking, setChecking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [force, setForce] = useState(false);
@@ -314,7 +351,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   /* -- Check -- */
 
   const applyCheckResult = useCallback(
-    (result: CheckResult) => {
+    (result: CheckResult, full: boolean) => {
+      // A check of some units says nothing of the other sources.
+      if (full) {
+        setNewSkills(result.new_skills ?? []);
+        setNewRun(new Map());
+      }
       queryClient.setQueryData<Awaited<ReturnType<typeof api.listSkills>>>(
         queryKeys.skills.all,
         (prev) =>
@@ -411,7 +453,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       });
       recordBranches(reports);
     },
-    [updatable, setStatuses, recordBranches, queryClient],
+    [updatable, setStatuses, recordBranches, queryClient, setNewSkills],
   );
 
   // Checks the given units, leaving every other result as it is; all of them when omitted.
@@ -433,7 +475,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         () => {},
         () => {},
         (result) => {
-          applyCheckResult(result);
+          applyCheckResult(result, !only);
           setChecking(false);
         },
         (err) => {
@@ -588,6 +630,50 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const id = setTimeout(missing.dismiss, 3000);
     return () => clearTimeout(id);
   }, [missing.phase, missing.failed.size, missing.dismiss]);
+
+  /* -- Install (added upstream) -- */
+
+  // Like `update --discover`: each source's new skills install in one request, through the same audit as install.
+  const installNew = useCallback(
+    async (list: NewUpstreamSkill[]) => {
+      const patch = (skills: NewUpstreamSkill[], state: NewState) =>
+        setNewRun((prev) => {
+          const next = new Map(prev);
+          for (const s of skills) next.set(newKey(s), state);
+          return next;
+        });
+      patch(list, { status: 'installing' });
+      const bySource = new Map<string, NewUpstreamSkill[]>();
+      for (const s of list) {
+        const key = `${s.source}\0${s.branch ?? ''}\0${s.into ?? ''}`;
+        bySource.set(key, [...(bySource.get(key) ?? []), s]);
+      }
+      for (const group of bySource.values()) {
+        const { source, branch, into } = group[0];
+        try {
+          const res = await api.installBatch({
+            source,
+            branch,
+            into,
+            skills: group.map((s) => ({ name: s.name, path: s.path })),
+          });
+          for (const s of group) {
+            const item = res.results.find((r) => r.name === s.name);
+            if (!item || item.error)
+              patch([s], {
+                status: item?.error && isAuditBlock(item.error) ? 'blocked' : 'failed',
+                message: item?.error,
+              });
+            else patch([s], { status: 'installed' });
+          }
+        } catch (err) {
+          patch(group, { status: 'failed', message: (err as Error).message });
+        }
+      }
+      invalidateSkillData();
+    },
+    [invalidateSkillData],
+  );
 
   /* -- Prune (deleted upstream) -- */
 
@@ -1051,6 +1137,14 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               {' · '}
             </>
           )}
+          {kind === 'skill' && newSkills.length > 0 && (
+            <>
+              {t(plural('update.hero.newUpstream', newSkills.length), {
+                count: formatNumber(newSkills.length, locale),
+              })}
+              {' · '}
+            </>
+          )}
           {`${summary} ${t('update.tab.audited')}`.trim()}
         </>
       ),
@@ -1280,6 +1374,91 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             <p className="m-0 text-[13px] text-ink-3">{t('update.stale.note')}</p>
           </section>
         </div>
+      )}
+      {kind === 'skill' && newSkills.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="update-new-title">
+          <div className="flex items-center gap-3">
+            <h2 id="update-new-title" className="m-0 flex-1 text-[13px] font-semibold text-link">
+              {t('update.newUpstream.title', { count: newSkills.length })}
+            </h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy || pendingNew.length === 0}
+              onClick={() => void installNew(pendingNew)}
+            >
+              <Download size={14} />
+              {t('update.newUpstream.installAll')}
+            </Button>
+          </div>
+          <div className="ss-list">
+            {newSkills.map((skill) => {
+              const state = newRun.get(newKey(skill));
+              const message = state?.message
+                ? failureSummary(stripCliHint(state.message) ?? '')
+                : '';
+              return (
+                <div key={newKey(skill)} className="ss-r flex-wrap md:flex-nowrap">
+                  <span className="ss-cat sm skill">
+                    <Puzzle size={14} />
+                  </span>
+                  <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                    <span className="flex flex-wrap md:flex-nowrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                      <span
+                        className="nm m truncate max-w-full md:shrink-0 md:max-w-[60%]"
+                        title={skill.path}
+                      >
+                        {skill.name}
+                      </span>
+                      <span className="ss-tag self-center">new</span>
+                      <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
+                        {sourceLabel(skill.source)} · {skill.path}
+                      </span>
+                    </span>
+                    {(state?.status === 'blocked' || state?.status === 'failed') && message && (
+                      <span className="text-[13px] text-bad truncate" title={state.message}>
+                        {message}
+                      </span>
+                    )}
+                  </span>
+                  <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
+                    <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
+                      {state?.status === 'installing' ? (
+                        <span className="ss-st on ss-shimmer">
+                          {t('update.newUpstream.installing')}
+                        </span>
+                      ) : state?.status === 'installed' ? (
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
+                          <Check size={15} strokeWidth={2.6} className="ss-pop" />
+                          {t('update.newUpstream.installed')}
+                        </span>
+                      ) : state?.status === 'blocked' ? (
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-bad">
+                          <X size={15} strokeWidth={2.6} className="ss-pop" />
+                          {t('update.status.blocked')}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void installNew([skill])}
+                        >
+                          {t(
+                            state?.status === 'failed'
+                              ? 'install.preview.retry'
+                              : 'update.newUpstream.install',
+                          )}
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="m-0 text-[13px] text-ink-3">{t('update.newUpstream.note')}</p>
+        </section>
       )}
       {pruned > 0 && staleUnits.length === 0 && (
         <p className="m-0 -mt-3 flex items-center gap-2 text-[13px] text-ink-2 animate-fade-in">

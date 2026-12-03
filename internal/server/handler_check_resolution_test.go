@@ -20,10 +20,11 @@ type checkPayload struct {
 	TrackedRepos []repoCheckResult  `json:"tracked_repos"`
 	LinkedRepos  []any              `json:"linked_repos"`
 	Skills       []skillCheckResult `json:"skills"`
+	NewSkills    []newSkillResult   `json:"new_skills"`
 	Agents       []skillCheckResult `json:"agents"`
 }
 
-// decodeCheckPayload decodes a check payload that must hold exactly the three
+// decodeCheckPayload decodes a check payload that must hold exactly the four
 // keys of GET /api/check and the extra ones named.
 func decodeCheckPayload(t *testing.T, raw string, extra ...string) checkPayload {
 	t.Helper()
@@ -31,12 +32,12 @@ func decodeCheckPayload(t *testing.T, raw string, extra ...string) checkPayload 
 	if err := json.Unmarshal([]byte(raw), &keys); err != nil {
 		t.Fatalf("invalid payload: %v: %s", err, raw)
 	}
-	for _, key := range append([]string{"tracked_repos", "linked_repos", "skills"}, extra...) {
+	for _, key := range append([]string{"tracked_repos", "linked_repos", "skills", "new_skills"}, extra...) {
 		if _, ok := keys[key]; !ok {
 			t.Errorf("payload lacks %q: %s", key, raw)
 		}
 	}
-	if len(keys) != 3+len(extra) {
+	if len(keys) != 4+len(extra) {
 		t.Errorf("payload has unexpected keys: %s", raw)
 	}
 	var payload checkPayload
