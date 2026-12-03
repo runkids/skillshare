@@ -103,7 +103,7 @@ mcp:
 ```
 
 `internal-docs` を一度編集すれば、次の `skillshare sync mcp` で両方の project が更新されます。ダッシュボードでは、
-project の **MCP** タブの **Opt-in servers** からオンにします。
+project の **MCP** タブの **Opt-in MCPs** からオンにします。
 
 フィールドと制限事項については、[`mcp`: 複数の project を管理する](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config)を参照してください。
 

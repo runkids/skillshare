@@ -51,7 +51,7 @@ skillshare mcp add
 Agent，并检查变更内容。**Save and sync** 会立即应用设置；
 **Save only** 会保留该定义，供之后执行 `skillshare sync mcp` 时使用。
 
-在控制台中，**Add server** 接受两种形式：填写字段，或粘贴
+在控制台中，**Add MCP** 接受两种形式：填写字段，或粘贴
 一份配置。表单在左侧列出各个区块，只有 **连接** 是必填的。
 它的 **命令或网址** 字段可输入命令或 `https://` URL，并根据输入内容决定传输方式。粘贴选项也可以加载一个文件，其作用相当于浏览器版本的
 `mcp import --file`。粘贴的 JSON 会被自动识别；若要保留只有该 Agent 读取的字段，例如 Claude Code 的 `alwaysLoad`，

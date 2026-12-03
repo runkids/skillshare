@@ -102,7 +102,7 @@ mcp:
       use: [internal-docs]
 ```
 
-只需编辑一次 `internal-docs`，下次执行 `skillshare sync mcp` 时两个项目都会更新。在仪表盘中，可在项目的 **MCP** 标签页的 **Opt-in servers** 下打开它。
+只需编辑一次 `internal-docs`，下次执行 `skillshare sync mcp` 时两个项目都会更新。在仪表盘中，可在项目的 **MCP** 标签页的 **Opt-in MCPs** 下打开它。
 
 字段和限制参见 [`mcp`：管理多个项目](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config)。
 

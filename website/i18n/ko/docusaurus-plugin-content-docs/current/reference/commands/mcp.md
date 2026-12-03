@@ -687,7 +687,7 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
 - **MCP** 탭에는 세 개의 섹션이 있습니다. **On in every project**는 global 서버를
   스위치와 함께 나열합니다. 하나를 끄면 `targets` 없이 `disabled` 항목이 저장되므로,
   [위](#turn-off-a-global-server-in-one-project)에서 설명한 대로 프로젝트의
-  target을 따릅니다. 다시 켜면 그 항목이 제거됩니다. **Opt-in servers**는
+  target을 따릅니다. 다시 켜면 그 항목이 제거됩니다. **Opt-in MCPs**는
   [shared 서버](#share-a-server-with-chosen-projects)를 나열하며 기본적으로 꺼져 있습니다.
   이 스위치는 프로젝트의 `use`에 이름을 추가하거나 제거합니다.
   **Only in this project**는 해당 프로젝트에만 존재하는 서버를 나열합니다.
@@ -1022,7 +1022,7 @@ Agent를 연결하려면 다른 서버와 똑같이 추가하고 sync하세요. 
 skillshare mcp add skillshare --target codex --sync -- skillshare mcp serve --target codex
 ```
 
-대시보드에서는 **Add server** → **Skillshare**가 선택한 skill로 같은 명령을 만듭니다(project mode에서는 `-p` 포함).
+대시보드에서는 **Add MCP** → **Skillshare**가 선택한 skill로 같은 명령을 만듭니다(project mode에서는 `-p` 포함).
 Agent를 체크하고 저장한 뒤 sync하세요. 그 서버를 편집하면 같은 탭이 열립니다.
 
 다른 컴퓨터의 Agent라면 skill이 있는 곳에서 인증서와 함께 `mcp serve --http`를 실행하고,

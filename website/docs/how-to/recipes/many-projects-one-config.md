@@ -101,7 +101,7 @@ mcp:
       use: [internal-docs]
 ```
 
-Editing `internal-docs` once updates both projects on the next `skillshare sync mcp`. In the dashboard, turn it on from a project's **MCP** tab, under **Opt-in servers**.
+Editing `internal-docs` once updates both projects on the next `skillshare sync mcp`. In the dashboard, turn it on from a project's **MCP** tab, under **Opt-in MCPs**.
 
 See [`mcp`: manage several projects](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) for the fields and limits.
 

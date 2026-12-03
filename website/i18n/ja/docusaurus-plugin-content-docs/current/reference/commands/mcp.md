@@ -565,7 +565,7 @@ global mode では、ダッシュボードに **プロジェクト** ページ�
 - **MCP** タブには 3 つのセクションがあります。**On in every project** には global サーバーがスイッチ付きで
   一覧表示されます。オフにすると、`targets` を持たない `disabled` エントリが保存されるため、
   [上記](#turn-off-a-global-server-in-one-project)のとおり project の target に従います。オンに戻すとそのエントリは
-  削除されます。**Opt-in servers** には[共有サーバー](#share-a-server-with-chosen-projects)が一覧表示され、
+  削除されます。**Opt-in MCPs** には[共有サーバー](#share-a-server-with-chosen-projects)が一覧表示され、
   デフォルトではオフです。そのスイッチは project の `use` に名前を追加または削除します。
   **Only in this project** には、その project にのみ存在するサーバーが並びます。
 - MCP ページでは、サーバーのダイアログに **Loads in** があり、**Every project** または
@@ -882,7 +882,7 @@ Agent を接続するには、他のサーバーと同様にサーバーを追�
 skillshare mcp add skillshare --target codex --sync -- skillshare mcp serve --target codex
 ```
 
-ダッシュボードでは、**Add server** → **Skillshare** が、選択した Skill から同じコマンド（project mode では `-p` 付き）を組み立てます。Agent にチェックを入れ、保存して同期してください。そのサーバーを編集すると同じタブが開きます。
+ダッシュボードでは、**Add MCP** → **Skillshare** が、選択した Skill から同じコマンド（project mode では `-p` 付き）を組み立てます。Agent にチェックを入れ、保存して同期してください。そのサーバーを編集すると同じタブが開きます。
 
 別のマシン上の Agent には、Skill があるマシンで証明書付きの `mcp serve --http` を実行し、リモートサーバーでそれを指定します。トークンは環境変数に保持してください。
 

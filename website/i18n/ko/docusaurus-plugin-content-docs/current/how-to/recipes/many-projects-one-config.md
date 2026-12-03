@@ -102,7 +102,7 @@ mcp:
       use: [internal-docs]
 ```
 
-`internal-docs`를 한 번 수정하면 다음 `skillshare sync mcp`에서 두 프로젝트가 모두 갱신됩니다. 대시보드에서는 프로젝트의 **MCP** 탭에서 **Opt-in servers** 아래의 스위치로 켭니다.
+`internal-docs`를 한 번 수정하면 다음 `skillshare sync mcp`에서 두 프로젝트가 모두 갱신됩니다. 대시보드에서는 프로젝트의 **MCP** 탭에서 **Opt-in MCPs** 아래의 스위치로 켭니다.
 
 필드와 제한 사항은 [`mcp`: manage several projects](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config)를 참고하세요.
 
