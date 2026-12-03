@@ -23,6 +23,7 @@ type installArgs struct {
 	sourceArg  string
 	opts       install.InstallOptions
 	jsonOutput bool
+	frozen     bool
 }
 
 // installJSONOutput is the JSON representation for install --json output.
@@ -37,6 +38,7 @@ type installJSONOutput struct {
 	Duration string                 `json:"duration"`
 	Error    string                 `json:"error,omitempty"`
 	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
+	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
 }
 
 type installLogSummary struct {
@@ -53,6 +55,8 @@ type installLogSummary struct {
 	SkipAudit       bool
 	AuditVerbose    bool
 	AuditThreshold  string
+	FrozenMode      bool
+	Frozen          []install.FrozenCheck
 }
 
 type installBatchSummary struct {
@@ -61,6 +65,15 @@ type installBatchSummary struct {
 	FailedSkills    []string
 	Failures        []install.SkillFailure // why each FailedSkills entry failed
 	Err             error                  // the batch could not start, e.g. a refused --into folder
+}
+
+// installFailureReason is why a skill failed to install, in one line, and
+// whether the security audit blocked it.
+func installFailureReason(err error) (reason string, blocked bool) {
+	if errors.Is(err, audit.ErrBlocked) {
+		return "blocked by security audit", true
+	}
+	return firstWarningLine(err.Error()), false
 }
 
 // allSkillsFailedError reports an install in which every skill failed, so the
@@ -73,11 +86,8 @@ func allSkillsFailedError(succeeded int, failures []install.SkillFailure) error 
 	reasons := make([]string, len(failures))
 	blocked := false
 	for i, f := range failures {
-		reason := firstWarningLine(f.Err.Error())
-		if errors.Is(f.Err, audit.ErrBlocked) {
-			reason = "blocked by security audit"
-			blocked = true
-		}
+		reason, isBlocked := installFailureReason(f.Err)
+		blocked = blocked || isBlocked
 		reasons[i] = f.Name + ": " + reason
 	}
 	err := fmt.Errorf("%s failed to install: %s", plural(len(failures), "skill"), strings.Join(reasons, "; "))
@@ -205,6 +215,8 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			result.opts.Yes = true
 		case arg == "--json":
 			result.jsonOutput = true
+		case arg == "--frozen":
+			result.frozen = true
 		case arg == "--help" || arg == "-h":
 			return nil, true, nil // showHelp = true
 		case strings.HasPrefix(arg, "-"):
@@ -243,6 +255,17 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			}
 		}
 		result.opts.Exclude = cleaned
+	}
+
+	if result.frozen {
+		switch {
+		case result.sourceArg != "":
+			return nil, false, fmt.Errorf("--frozen checks the project's lockfile and cannot be used with a source argument")
+		case result.opts.DryRun:
+			return nil, false, fmt.Errorf("--frozen cannot be used with --dry-run: it already writes nothing to the lockfile")
+		case result.opts.Force:
+			return nil, false, fmt.Errorf("--frozen cannot be used with --force: it never changes an installed skill")
+		}
 	}
 
 	// Validate mutual exclusion
@@ -496,6 +519,14 @@ func cmdInstall(args []string) error {
 		return installOutputJSON(summary, start, cmdErr)
 	}
 
+	if parsed.frozen {
+		err := fmt.Errorf("--frozen checks the project's lockfile, and global mode has none: use -p or run inside the project")
+		if parsed.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		if parsed.jsonOutput {
@@ -614,6 +645,7 @@ func installOutputJSON(summary installLogSummary, start time.Time, installErr er
 	if summary.PlannedSkills != nil {
 		output.Planned = &summary.PlannedSkills
 	}
+	output.Frozen = summary.Frozen
 	if installErr != nil {
 		output.Error = installErr.Error()
 	}
@@ -650,6 +682,12 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if summary.SkipAudit {
 		fields["skip_audit"] = true
+	}
+	if summary.FrozenMode {
+		fields["frozen"] = true
+		if failed := frozenFailedNames(summary.Frozen); len(failed) > 0 {
+			fields["frozen_mismatched"] = failed
+		}
 	}
 	if summary.AuditVerbose {
 		fields["audit_verbose"] = true
@@ -710,6 +748,7 @@ func printInstallHelp() {
 			{"--audit-verbose", "Show full audit finding lines (default: compact summary)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block install by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i)"},
+			{"--frozen", "With -p and no source: fail unless every remote skill matches\n.skillshare/skills.lock.json, and never write it"},
 			{"--json", "Noninteractive JSON; selects all unless --skill/--agent is given.\nExisting items require --force to overwrite; audit blocking still applies"},
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -759,6 +798,7 @@ func printInstallHelp() {
 		helpGroup{title: "Install from config (no arguments)", examples: true, rows: []helpRow{
 			{"skillshare install", "Install all skills from config.yaml"},
 			{"skillshare install --dry-run", "Preview config-based install"},
+			{"skillshare install -p --frozen", "CI: fail if a skill does not match the lockfile"},
 		}},
 		helpGroup{title: "Update existing skills", examples: true, rows: []helpRow{
 			{"skillshare install my-skill --update", "Update using stored source"},

@@ -241,6 +241,26 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 
 When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
+### Frozen install for CI {#frozen-install}
+
+With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile or `config.yaml`. The install fails with exit code 1 when a remote skill in `config.yaml`:
+
+- has no lock entry, or its entry was made for another source;
+- has an entry without a full commit SHA, so it cannot be verified;
+- is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
+
+A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
+
+With `--json`, `failed` also lists the mismatched skills, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+
 ## Project Mode
 
 Install skills into a project's `.skillshare/skills/` directory:
@@ -309,6 +329,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--project` | `-p` | Install into project `.skillshare/skills/` |
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
+| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output
@@ -370,7 +391,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {

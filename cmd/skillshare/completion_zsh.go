@@ -181,6 +181,7 @@ _skillshare() {
                         '-u[Update if exists]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--frozen[Fail unless skills match the lockfile]' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--audit-threshold[Set audit threshold]:level:(low medium high critical)' \

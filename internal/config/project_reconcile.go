@@ -29,18 +29,25 @@ func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store
 // install what this machine has (#858). Every other entry keeps what the
 // config declares: a teammate may have changed it since this copy was installed.
 func ReconcileProjectInstall(projectRoot string, projectCfg *ProjectConfig, before, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, before, nil, store, sourcePath)
+	return reconcileProjectFull(projectRoot, projectCfg, before, nil, store, sourcePath, true)
+}
+
+// ReconcileProjectSkillsFrozen is ReconcileProjectSkills for `install
+// --frozen`, which must leave config.yaml and the lockfile exactly as
+// committed: a copy the config no longer declares is not declared again.
+func ReconcileProjectSkillsFrozen(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
+	return reconcileProjectFull(projectRoot, projectCfg, nil, nil, store, sourcePath, false)
 }
 
 // ReconcileProjectMove is ReconcileProjectSkills after a command moved skills:
 // moved maps each old source-relative path to its new one, so the config
 // entry of the old path goes.
 func ReconcileProjectMove(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string, moved map[string]string) error {
-	return reconcileProjectFull(projectRoot, projectCfg, nil, moved, store, sourcePath)
+	return reconcileProjectFull(projectRoot, projectCfg, nil, moved, store, sourcePath, true)
 }
 
-func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, moved map[string]string, store *install.MetadataStore, sourcePath string) error {
-	if err := reconcileProjectSkills(projectRoot, projectCfg, before, moved, store, sourcePath, true); err != nil {
+func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, moved map[string]string, store *install.MetadataStore, sourcePath string, writeManifest bool) error {
+	if err := reconcileProjectSkills(projectRoot, projectCfg, before, moved, store, sourcePath, true, writeManifest); err != nil {
 		return err
 	}
 	agentsSource := filepath.Join(projectdir.Resolve(projectRoot), "agents")
@@ -161,12 +168,12 @@ func ignoreProjectMetadata(projectRoot string, sourcePaths ...string) error {
 // AdoptMovedProjectSkills follows hand-moved declared skills without pruning
 // records or reconciling unrelated project entries.
 func AdoptMovedProjectSkills(projectRoot string, projectCfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return reconcileProjectSkills(projectRoot, projectCfg, nil, nil, store, sourcePath, false)
+	return reconcileProjectSkills(projectRoot, projectCfg, nil, nil, store, sourcePath, false, true)
 }
 
 // reconcileProjectSkills with a non-nil before also runs followInstalledSources.
 // movedByCommand holds the old paths of skills the calling command moved.
-func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune bool) error {
+func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, before *install.MetadataStore, movedByCommand map[string]string, store *install.MetadataStore, sourcePath string, prune, writeManifest bool) error {
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
 	}
@@ -285,13 +292,13 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 			projectCfg.Skills = kept
 		}
 	}
-	if configChanged {
+	if configChanged && writeManifest {
 		if err := projectCfg.Save(projectRoot); err != nil {
 			return fmt.Errorf("failed to save project config after reconcile: %w", err)
 		}
 	}
 
-	if projectCfg != nil {
+	if projectCfg != nil && writeManifest {
 		// The pin must follow first, or WriteProjectLock pins the local commit.
 		if len(result.moved) > 0 {
 			if err := install.MoveLockPins(projectdir.Resolve(projectRoot), result.moved); err != nil {

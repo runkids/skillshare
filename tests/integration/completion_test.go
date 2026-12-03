@@ -185,6 +185,23 @@ func TestCompletion_CheckExitCode_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--yes -y --frozen --json",
+		"zsh":        "'--frozen[Fail unless skills match the lockfile]'",
+		"fish":       "install' -l frozen",
+		"powershell": "'-y', '--frozen'",
+		"nushell":    "--frozen                 # Fail unless skills match the lockfile",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_AuditRespectAccepted_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
