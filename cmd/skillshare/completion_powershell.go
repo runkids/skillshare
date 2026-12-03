@@ -191,7 +191,7 @@ $_skillshareCompleter = {
 
     $flags = @{
         'init' = '--source', '-s', '--remote', '--copy-from', '-c', '--no-copy', '--targets', '-t', '--all-targets', '--no-targets', '--mode', '-m', '--git', '--no-git', '--git-root', '--skill', '--no-skill', '--discover', '-d', '--select', '--subdir', '--visible', '--config', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
-        'install' = '--name', '--force', '-f', '--update', '-u', '--dry-run', '-n', '--skip-audit', '--audit-verbose', '--audit-threshold', '--threshold', '-T', '--branch', '-b', '--track', '-t', '--kind', '--agent', '-a', '--skill', '--exclude', '--into', '--all', '--yes', '-y', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'install' = '--name', '--force', '-f', '--update', '-u', '--dry-run', '-n', '--skip-audit', '--audit-verbose', '--audit-threshold', '--threshold', '-T', '--branch', '-b', '--track', '-t', '--kind', '--agent', '-a', '--skill', '--exclude', '--into', '--all', '--yes', '-y', '--frozen', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'uninstall' = '--all', '--force', '-f', '--dry-run', '-n', '--json', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
         'link' = '--name', '--enable', '--help', '-h', '--project', '-p', '--global', '-g'
         'unlink' = '--help', '-h', '--project', '-p', '--global', '-g'

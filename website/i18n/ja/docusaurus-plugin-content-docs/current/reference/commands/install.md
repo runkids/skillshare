@@ -235,6 +235,26 @@ skillshare sync
 
 引数なしの install では、`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes`、`--update` はサポートされません（これらはソース引数が必要です）。`--dry-run`、`--force`、`--skip-audit`、および閾値の上書き（`--audit-threshold` / `--threshold` / `-T`）は通常どおり動作します。
 
+### CI 向け frozen インストール {#frozen-install}
+
+`-p` と併用すると、`--frozen` は引数なしの install を `.skillshare/skills.lock.json` との照合に変えます。ロックファイルにも `config.yaml` にも書き込みません。`config.yaml` のリモート skill が次のいずれかに該当すると、終了コード 1 で失敗します。
+
+- ロックのエントリがない、またはエントリが別のソースで作られている。
+- エントリに完全なコミット SHA がなく、検証できない。
+- 別のコミットでインストールされている。`--frozen` はインストール済みのコピーを動かさないため、`skillshare install -p` でロックされたコミットに合わせてください。
+- ローカルに変更がある。ロックされた `tree_hash` やインストール時の内容と異なるファイルがある、または tracked リポジトリのチェックアウトにコミットされていない変更がある。
+
+信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+最初のコマンドは、ロックと config が食い違うとジョブを失敗させます。2 つ目は、ロックにまだ含まれていないコミットが upstream にある場合に失敗させます。`--frozen` はソース引数、`--dry-run`、`--force` と併用できず、プロジェクトに `.skillshare/config.yaml` がない場合は作成せずに失敗します。プロジェクトモードでのみ動作します（`-p` を付けるか、プロジェクト内で実行します。グローバルモードにはロックファイルがありません）。自動的に有効になることはありません。
+
+`--json` を付けると、不一致の skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
+
 ## プロジェクトモード
 
 プロジェクトの `.skillshare/skills/` ディレクトリに Skill をインストールします。
@@ -303,6 +323,7 @@ skillshare sync
 | `--project` | `-p` | プロジェクトの `.skillshare/skills/` へインストール |
 | `--global` | `-g` | グローバルの `~/.config/skillshare/skills/` へインストール |
 | `--dry-run` | `-n` | プレビューのみ |
+| `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と一致しない場合は失敗し、ロックファイルは書き込みません（[CI 向け frozen インストール](#frozen-install)） |
 | `--json` | | 非インタラクティブな JSON 出力。`--skill`/`--agent` フィルターがなければ全選択。既存の skill や agent の上書きには `--force` が必要。監査によるブロックは引き続き適用 |
 
 ## JSON 出力
@@ -364,7 +385,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。
+tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
 
 ```json
 {
