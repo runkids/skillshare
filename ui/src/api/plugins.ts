@@ -11,7 +11,12 @@ export interface PluginTargetDefinition {
   reason?: string;
   reasonKey?: string;
   npm?: boolean;
+  /** The Agent an account is another config directory of; a built-in target is its own. */
+  agent?: string;
 }
+/** Whether a target is Oh My Pi or one of its accounts, which installs Skillshare's npm copy. */
+export const ompTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
+  (definitions.find((d) => d.target === target)?.agent ?? target) === 'omp';
 export const targetMap = (definitions: PluginTargetDefinition[] = []) =>
   Object.fromEntries(definitions.map((d) => [d.target, d]));
 export type PluginAction =
@@ -149,7 +154,9 @@ export const bindingVersion = (
   const installed = inventory.hosts
     .find((h) => h.target === target)
     ?.installed.find((i) => i.id === b.id)?.version;
-  const pi = inventory.targetDefinitions?.some((d) => d.target === target && d.npm);
+  const pi =
+    !ompTarget(inventory.targetDefinitions, target) &&
+    inventory.targetDefinitions?.some((d) => d.target === target && d.npm);
   return pi || !b.source ? (installed ?? b.version) : (b.version ?? installed);
 };
 /**
@@ -196,16 +203,29 @@ export function npmDefaultName(source: string) {
   return name.slice(name.lastIndexOf('/') + 1);
 }
 /**
- * The command that has Pi install an npm package on another machine, '' for a package Pi has from
- * Git or a local path. Pi downloads the package, so an add needs a Pi target: `ask` leaves it to the
- * prompt, otherwise the built-in one is named, since the sharer's own may be an account of theirs.
+ * Whether Oh My Pi can install an npm source, as the server decides (ompNpmSource): a bare name,
+ * for npm's latest, or an exact version. A range or tag could change after the review.
  */
-export const piShareCommand = (name: string, id: string, ask: boolean) => {
+export function ompNpmSource(source: string) {
+  const spec = source.slice('npm:'.length).trim();
+  const at = spec.indexOf('@', 1);
+  return at < 0 || /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(spec.slice(at + 1));
+}
+/**
+ * The command that installs an npm package on another machine, '' for a package Pi has from Git or
+ * a local path. An npm add needs a Pi or Oh My Pi target: `ask` leaves it to the prompt, otherwise
+ * `target` is named, the built-in one, since the sharer's own may be an account of theirs.
+ */
+export const piShareCommand = (name: string, id: string, ask: boolean, target = 'pi') => {
   if (!/^npm:\S+$/.test(id)) return '';
   const named = npmDefaultName(id) === name ? [] : [`--name ${quote(name)}`];
-  return ['skillshare plugin add', quote(id), ...named, ...(ask ? [] : ['--target pi']), '-g'].join(
-    ' ',
-  );
+  return [
+    'skillshare plugin add',
+    quote(id),
+    ...named,
+    ...(ask ? [] : [`--target ${target}`]),
+    '-g',
+  ].join(' ');
 };
 export interface PluginCandidate {
   herdrPanel?: boolean;

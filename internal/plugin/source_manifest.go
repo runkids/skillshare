@@ -62,7 +62,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 			info.Logo = codexLogo(root, m["interface"])
 		}
 		if spec.path == "package.json" {
-			name = strings.ReplaceAll(strings.TrimPrefix(name, "@"), "/", "-")
+			name = packagePluginName(name)
 			if spec.target == "omp" {
 				if !ompExtensions(root) {
 					continue

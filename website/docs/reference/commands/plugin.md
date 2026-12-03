@@ -44,12 +44,12 @@ removed. `remove NAME` without `--target` removes it from Skillshare.
 |---|---|
 | `list` | Configured bindings and native installation state; interactive manager in a terminal |
 | `discover SOURCE` | Inspect a local directory, `owner/repo`, an HTTPS Git repository, or a GitHub package folder or Herdr mod link |
-| `add [SOURCE]` | Choose and install a whole plugin with its target adapter, or an `npm:` package through Pi |
+| `add [SOURCE]` | Choose and install a whole plugin with its target adapter, or an `npm:` package through Pi or Oh My Pi |
 | `import [NATIVE-ID]` | Adopt an existing installation without reinstalling or enabling it |
 | `unimport NAME` | Uninstall this machine’s imported bindings for explicit targets; keep shared source declarations |
 | `inspect NAME` | Inspect one managed package |
 | `sync [NAME]` | Reconcile selected targets and retry incomplete native operations |
-| `check [NAME]` | Compare source content with the recorded digest, or a Pi npm package's version with npm's latest; never update |
+| `check [NAME]` | Compare source content with the recorded digest, or an npm package's version with npm's latest; never update |
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
@@ -96,7 +96,7 @@ the CLI exits nonzero when any target fails. Inspect the result before retrying.
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
-| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache |
+| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache |
 | OpenCode | `package.json` with an SDK dependency, `.opencode/plugins/` entry, or explicit `--entry` | Yes | Yes | Refresh managed source snapshot |
 | Herdr app | Root `mods/<id>/main.js` in a source with no plugin manifest, or a launcher named by `--entry` | Yes | No | Replace the files Skillshare installed |
 
@@ -357,9 +357,44 @@ invalidates an existing preview. An arbitrary account `config_dir` does not redi
 plugin store, so OMP account plugin targets are not supported.
 
 Native npm/Git/link packages are visible in inventory but are not imported as
-marketplace plugins. Manage those packages in OMP; `plugin add npm:...` remains a
-Pi-only workflow. Do not separately copy a plugin's extensions, hooks, skills or
-MCP entries into Skillshare's other resources.
+marketplace plugins. Manage those packages in OMP, or add the npm package with
+Skillshare as described below. Do not separately copy a plugin's extensions, hooks,
+skills or MCP entries into Skillshare's other resources.
+
+#### npm packages for Oh My Pi
+
+`plugin add npm:<package>` also installs a package published to npm into OMP, at user
+or project scope:
+
+```bash
+skillshare plugin add npm:@scope/package --target omp --dry-run --json -g
+skillshare plugin add npm:@scope/package@1.2.0 --target omp --no-tui -p
+```
+
+OMP's own `omp plugin install --scope project` does not accept npm sources, and
+Skillshare does not run it with one. Instead Skillshare asks the public npm registry
+(`registry.npmjs.org`) for the package, downloads its tarball, checks it against the
+sha512 integrity the registry publishes, and unpacks it. The preview lists that copy,
+and OMP installs it through the marketplace path above, followed by the bun step for
+its npm dependencies. No install script runs. The package's `package.json` must declare
+`omp.extensions` or `pi.extensions`; otherwise the OMP row is blocked and a Pi target in the
+same add is still installed. When the package holds several plugins, choose one with
+`--plugin`. Links and other special entries in the tarball are skipped, and an entry whose
+path leaves the package refuses the whole package.
+
+OMP takes the package name alone, for npm's latest version, or an exact version such as
+`npm:<package>@1.2.0`. A range or tag is refused, because it can change after the review.
+If npm publishes a new version between the preview and the apply, the apply asks you to
+preview again. `check` compares the recorded version with npm's latest without downloading
+the package, and `update` installs the new version through the same refresh as any OMP
+source; a package added with an exact version stays on it. Skillshare always asks the
+public registry, even when an `.npmrc` names another registry for the package, so a
+package published only to a private registry cannot be added to OMP.
+
+Adding with both Pi and OMP targets records one package. Pi downloads its own copy and
+runs its install scripts, as described under npm packages from pi.dev; OMP installs the
+copy Skillshare downloaded. `import --from omp` still does not import an npm package OMP
+installed with bun.
 
 #### Choosing standalone OMP extensions
 
@@ -417,9 +452,11 @@ skillshare plugin add npm:@scope/package@1.2.0 --target pi --no-tui -g
 
 Pi downloads the package and runs its install scripts, so Skillshare can't review its
 content first; check the package on pi.dev or npm before adding it. `discover` does not
-accept npm sources, and an npm source takes no `--source-ref`, `--entry` or `--plugin`.
-Only Pi targets take npm sources, including a Pi account that runs `pi`. For an account
-that runs another executable, install the package with that executable, then import it.
+accept npm sources, and an npm source takes no `--source-ref` or `--entry`, nor `--plugin`
+unless an OMP target is chosen.
+Only Pi targets, including a Pi account that runs `pi`, and Oh My Pi take npm sources;
+Oh My Pi installs them differently, as described under npm packages for Oh My Pi. For a Pi
+account that runs another executable, install the package with that executable, then import it.
 With `--project`, Pi installs the package into the project's settings; once the project
 has a `.pi` folder, Pi changes its packages only after you trust the project in Pi.
 

@@ -148,7 +148,8 @@ func TestPluginDiscoverNpmPointsToAdd(t *testing.T) {
 func TestPluginJSONFailuresKeepStdoutJSON(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        omp:\n          source: npm:demo\n")
+	// OMP takes no npm range: one could move under the copy it installed.
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        omp:\n          source: npm:demo@^1.0.0\n")
 	r := sb.RunCLI("plugin", "sync", "demo", "--dry-run", "--json", "-g")
 	r.AssertFailure(t)
 	var failure struct {

@@ -130,11 +130,12 @@ without prompting; whoever runs it then ticks Agents on the Plugins page to inst
 one** to leave out `--no-tui`, so each add opens its Agent picker instead. Plugins from a local directory are not listed, because the path
 only exists on your machine.
 
-The same dialog lists the Pi packages that Pi installed from npm, after the plugins. Pi
-downloads an npm package itself, so its add names a target: `skillshare plugin add
-npm:<package> --target pi -g --no-tui` installs it into Pi right away. With **Ask where
-to install each one** ticked, the command leaves out `--target pi` and asks which Pi
-targets to use. Pi packages from Git or a local path are not listed.
+The same dialog lists the npm packages, after the plugins. An npm package is downloaded
+when it is added, so its add names a target: `skillshare plugin add npm:<package>
+--target pi -g --no-tui` installs it into Pi right away, and a package only Oh My Pi has
+names `--target omp`. With **Ask where to install each one** ticked, the command leaves
+out the target and asks which targets to use. Pi packages from Git or a local path are
+not listed.
 
 Plugins are separate from ordinary skills and MCP synchronization. Their bundled
 components are not also copied into standalone Skillshare sources.
@@ -178,7 +179,9 @@ the Agent**; see the command reference for imported-package limits. A source tha
 no longer provides a compatible plugin is listed under **Cannot update**. An unreachable target is reported as failed with the reason, and the plugin's other Agents still update.
 
 An npm package in Pi has no source to compare, so the check compares its
-installed version with the latest version on npm.
+installed version with the latest version on npm. An npm package in Oh My Pi is
+checked the same way, against the version Skillshare installed; its update installs
+the new version like any other source.
 
 If one target fails, the result keeps the successful outcomes. Resolve the native
 client's authentication or configuration issue, then sync that target again:

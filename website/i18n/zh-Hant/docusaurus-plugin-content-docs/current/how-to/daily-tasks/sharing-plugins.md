@@ -94,9 +94,9 @@ plugin 的選單中有 **View files**：即已審閱過的來源本機副本，�
 勾選「每個項目都詢問要裝到哪裡」會拿掉 `--no-tui`，每次加入都會開啟 Agent 選擇畫面。
 來自本機目錄的 plugin 不會列出，因為那個路徑只存在你的機器上。
 
-同一個對話框還會在 plugin 之後列出 Pi 從 npm 安裝的 Pi 套件。npm 套件由 Pi 自己下載，所以指令會指定 target：
-`skillshare plugin add npm:<package> --target pi -g --no-tui` 會直接裝進 Pi。
-勾選「每個項目都詢問要裝到哪裡」時，指令不帶 `--target pi`，改為詢問要用哪些 Pi target。
+同一個對話框還會在 plugin 之後列出 npm 套件。npm 套件在加入時下載，所以指令會指定 target：
+`skillshare plugin add npm:<package> --target pi -g --no-tui` 會直接裝進 Pi；只有 Oh My Pi 有的套件則指定 `--target omp`。
+勾選「每個項目都詢問要裝到哪裡」時，指令不帶 target，改為詢問要用哪些 target。
 來自 Git 或本機路徑的 Pi 套件不會列出。
 
 plugin 與一般的 Skill 及 MCP 同步是分開的。它們所包含的元件不會同時複製到獨立的
@@ -108,7 +108,7 @@ Skillshare Source 中。
 
 Claude 可透過其原生 CLI 更新。Codex 會以已審閱的快照再次 add 該 plugin；但若它在 Codex 中被停用則不會更新，因為 add 會把它重新啟用；匯入的 Codex plugin 則以升級其 marketplace 的方式更新。Cursor 與 Antigravity 會在檢查過本機是否有編輯後，取代受管理的本機副本。Pi 與 OpenCode 會更新已審閱的快照。Oh My Pi 會先移除自己的安裝，再重新安裝已審閱的 commit，不會執行 OMP 原生的 upgrade。Copilot 與 Antigravity CLI 可以在保留已知啟用狀態的同時重新整理已審閱的來源。Grok 的更新仍留在原生工具中進行，對話框會把這類安裝獨立列在 **Update inside the Agent** 下；匯入套件的限制請參閱指令參考。不再提供相容 plugin 的 source 會列在 **Cannot update** 下。無法連接的 target 會連同原因回報為失敗，該 plugin 的其他 Agent 仍會照常更新。
 
-Pi 的 npm 套件沒有可比對的 source，所以檢查時會拿已安裝版本和 npm 上的最新版本比較。
+Pi 的 npm 套件沒有可比對的 source，所以檢查時會拿已安裝版本和 npm 上的最新版本比較。Oh My Pi 的 npm 套件也以同樣方式檢查，拿 Skillshare 安裝的版本來比較；更新時和其他 source 一樣安裝新版本。
 
 如果某個 target 失敗，結果會保留其餘成功的結果。請先解決原生 client 的驗證或設定問題，
 再重新同步該 target：

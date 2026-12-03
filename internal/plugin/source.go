@@ -57,7 +57,7 @@ func acquireRef(ctx context.Context, source, ref string) (string, string, func()
 		return root, p, cleanup, err
 	}
 	if isNpmSource(source) {
-		return "", "", cleanup, fmt.Errorf("npm packages can't be previewed: Pi downloads them when it installs them. Add one to a Pi target with: skillshare plugin add %s --target pi", source)
+		return acquireNpm(ctx, source, ref)
 	}
 	var normalized, subdir, branch string
 	if link, kind := githubPluginLink(source); link != nil {
@@ -213,6 +213,9 @@ func Discover(ctx context.Context, source string) (*Discovery, error) {
 }
 
 func DiscoverRef(ctx context.Context, source, ref string) (*Discovery, error) {
+	if isNpmSource(source) {
+		return nil, npmDiscoverError(source)
+	}
 	return DiscoverOptions(ctx, source, ref, "")
 }
 
@@ -255,6 +258,10 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 	d, err := discoverRoot(root, normalized, entry)
 	if err == nil {
 		d.SourceRef = ref
+		// An npm release is immutable: its version pins the snapshot as a commit pins a Git one.
+		if isNpmSource(normalized) {
+			d.Commit = npmPackageVersion(root)
+		}
 		if strings.HasPrefix(normalized, "https://") {
 			if commit, e := runCommand(ctx, root, nil, "git", "rev-parse", "HEAD"); e == nil {
 				d.Commit = strings.TrimSpace(string(commit))

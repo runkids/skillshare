@@ -12,6 +12,8 @@ type TargetDefinition struct {
 	ReasonKey string `json:"reasonKey,omitempty"`
 	// Npm marks a target that installs npm: packages (see pi_npm.go).
 	Npm bool `json:"npm,omitempty"`
+	// Agent names the Agent an account is another config directory of; a built-in target is its own.
+	Agent string `json:"agent,omitempty"`
 }
 
 func TargetDefinitions() []TargetDefinition {

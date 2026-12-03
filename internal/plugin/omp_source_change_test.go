@@ -17,6 +17,20 @@ import (
 // before the install runner can register a marketplace or create a replacement.
 func ompSourceChangeFixture(t *testing.T, project bool, module string, cachedCatalog ...string) (*Service, string, string, Binding) {
 	t.Helper()
+	s, root, install, emulate := ompFake(t, project, cachedCatalog...)
+	source := ompReplacementSource(t, module)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"omp"}})
+	old := hostPackages(t, s)["demo"].Bindings["omp"]
+	install(old.ID, s.snapshotPath(old, "omp"), "")
+	emulate()
+	return s, source, root, old
+}
+
+// ompFake is a Service whose omp records installs the way OMP does once emulate is called:
+// its registry, lock file, cache folder and runtime link. install records one by hand. root is
+// the scope's plugin folder.
+func ompFake(t *testing.T, project bool, cachedCatalog ...string) (*Service, string, func(id, snapshot, catalogPath string), func()) {
+	t.Helper()
 	agents := &fakeAgents{version: "1.0.0"}
 	s := agents.service(t)
 	for _, key := range []string{"XDG_DATA_HOME", "PI_CONFIG_DIR", "PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE"} {
@@ -28,9 +42,6 @@ func ompSourceChangeFixture(t *testing.T, project bool, module string, cachedCat
 		s.ConfigPath = filepath.Join(s.ProjectRoot, ".skillshare", "config.yaml")
 		root = filepath.Join(s.ProjectRoot, ".omp", "plugins")
 	}
-	source := ompReplacementSource(t, module)
-	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"omp"}})
-	old := hostPackages(t, s)["demo"].Bindings["omp"]
 	cacheRoot := filepath.Join(os.Getenv("HOME"), ".omp", "plugins", "cache", "plugins")
 	install := func(id, snapshot, catalogPath string) {
 		t.Helper()
@@ -104,48 +115,49 @@ func ompSourceChangeFixture(t *testing.T, project bool, module string, cachedCat
 			t.Fatal(err)
 		}
 	}
-	install(old.ID, s.snapshotPath(old, "omp"), "")
-	run := s.Run
-	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
-		command := strings.Join(args, " ")
-		if bin == "omp" && command == "plugin list --json" {
-			reg := readJSON(t, filepath.Join(root, "installed_plugins.json"))
-			agents.installed["omp"] = nil
-			for _, id := range slices.Sorted(maps.Keys(reg["plugins"].(map[string]any))) {
-				scope := "user"
-				if project {
-					scope = "project"
+	emulate := func() {
+		run := s.Run
+		s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+			command := strings.Join(args, " ")
+			if bin == "omp" && command == "plugin list --json" {
+				reg := readJSON(t, filepath.Join(root, "installed_plugins.json"))
+				agents.installed["omp"] = nil
+				for _, id := range slices.Sorted(maps.Keys(reg["plugins"].(map[string]any))) {
+					scope := "user"
+					if project {
+						scope = "project"
+					}
+					agents.installed["omp"] = append(agents.installed["omp"], Installed{ID: id, Version: "1.0.0", Scope: scope, Installed: true, Enabled: true})
 				}
-				agents.installed["omp"] = append(agents.installed["omp"], Installed{ID: id, Version: "1.0.0", Scope: scope, Installed: true, Enabled: true})
 			}
-		}
-		mutating := bin == "omp" && !slices.Contains(args, "--help") && (strings.HasPrefix(command, "plugin marketplace add ") || strings.HasPrefix(command, "plugin install "))
-		if mutating {
-			snapshot := args[len(args)-1]
-			if args[1] == "install" {
+			mutating := bin == "omp" && !slices.Contains(args, "--help") && (strings.HasPrefix(command, "plugin marketplace add ") || strings.HasPrefix(command, "plugin install "))
+			if mutating {
+				snapshot := args[len(args)-1]
+				if args[1] == "install" {
+					_, market, _ := strings.Cut(args[2], "@")
+					snapshot = agents.markets["omp"][market]
+				}
+				var pkg struct{ Name string }
+				raw, _ := os.ReadFile(filepath.Join(snapshot, "content", "package.json"))
+				if json.Unmarshal(raw, &pkg) == nil && pkg.Name != "" {
+					if _, err := os.Lstat(filepath.Join(root, "node_modules", filepath.FromSlash(pkg.Name))); !os.IsNotExist(err) {
+						return nil, fmt.Errorf("old runtime link still present before native mutation")
+					}
+				}
+			}
+			out, err := run(ctx, dir, env, bin, args...)
+			if err == nil && mutating && args[1] == "install" {
 				_, market, _ := strings.Cut(args[2], "@")
-				snapshot = agents.markets["omp"][market]
-			}
-			var pkg struct{ Name string }
-			raw, _ := os.ReadFile(filepath.Join(snapshot, "content", "package.json"))
-			if json.Unmarshal(raw, &pkg) == nil && pkg.Name != "" {
-				if _, err := os.Lstat(filepath.Join(root, "node_modules", filepath.FromSlash(pkg.Name))); !os.IsNotExist(err) {
-					return nil, fmt.Errorf("old runtime link still present before native mutation")
+				catalogPath := ""
+				if len(cachedCatalog) != 0 {
+					catalogPath = cachedCatalog[0]
 				}
+				install(args[2], agents.markets["omp"][market], catalogPath)
 			}
+			return out, err
 		}
-		out, err := run(ctx, dir, env, bin, args...)
-		if err == nil && mutating && args[1] == "install" {
-			_, market, _ := strings.Cut(args[2], "@")
-			catalogPath := ""
-			if len(cachedCatalog) != 0 {
-				catalogPath = cachedCatalog[0]
-			}
-			install(args[2], agents.markets["omp"][market], catalogPath)
-		}
-		return out, err
 	}
-	return s, source, root, old
+	return s, root, install, emulate
 }
 
 func ompReplacementSource(t *testing.T, module string) string {

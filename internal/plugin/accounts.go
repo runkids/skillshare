@@ -94,7 +94,7 @@ func (s *Service) TargetDefinitions() []TargetDefinition {
 	for _, name := range s.accountNames() {
 		for _, d := range definitions {
 			if d.Target == s.Accounts[name].Agent {
-				d.Target, d.Label, d.Project = name, name, false
+				d.Target, d.Label, d.Project, d.Agent = name, name, false, s.Accounts[name].Agent
 				d.Npm = s.npmTarget(name)
 				accounts = append(accounts, d)
 				break
@@ -107,6 +107,9 @@ func (s *Service) TargetDefinitions() []TargetDefinition {
 // Discover resolves a source for this configuration. An account takes the entries of the
 // Agent it is another config directory of, so it is offered wherever that Agent is.
 func (s *Service) Discover(ctx context.Context, source, ref, entry string) (*Discovery, error) {
+	if isNpmSource(source) {
+		return nil, npmDiscoverError(source)
+	}
 	d, err := DiscoverOptions(ctx, source, ref, entry)
 	if err != nil {
 		return nil, err

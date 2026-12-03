@@ -6,6 +6,7 @@ import {
   bindingVersion,
   byPlugin,
   manageableTargets,
+  ompTarget,
   pluginsApi,
   syncAction,
   targetMap,
@@ -266,22 +267,30 @@ export function syncTodo(inventory?: PluginInventory) {
 }
 
 /**
- * A package Pi installs itself (no source Skillshare copies from) and bound only to Pi targets
- * is a Pi package: it gets its own list, in the same rows. A plugin Skillshare installs stays above.
+ * A Pi package gets its own list, in the same rows; a plugin Skillshare installs stays above. It
+ * is a package Pi installs itself (no source Skillshare copies from) bound only to Pi targets, or
+ * an npm: package, which Oh My Pi may install too.
  */
 export function piPackageTest(inventory: PluginInventory | undefined) {
   const piTargets = new Set(
-    (inventory?.targetDefinitions ?? []).filter((d) => d.npm).map((d) => d.target),
+    (inventory?.targetDefinitions ?? [])
+      .filter((d) => d.npm && !ompTarget(inventory?.targetDefinitions, d.target))
+      .map((d) => d.target),
   );
+  const npm = (source?: string) => !!source?.startsWith('npm:');
   return (name: string) => {
     // A run can name a package config no longer has, such as one it just removed.
     const pack = inventory?.packages[name];
     if (!pack) return false;
     const bound = Object.entries(pack.bindings);
     return (
-      !pack.source &&
+      (!pack.source || npm(pack.source)) &&
       bound.length > 0 &&
-      bound.every(([target, b]) => piTargets.has(target) && !b?.source)
+      bound.every(
+        ([target, b]) =>
+          (piTargets.has(target) && !b?.source) ||
+          (ompTarget(inventory?.targetDefinitions, target) && npm(b?.source)),
+      )
     );
   };
 }

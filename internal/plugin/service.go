@@ -120,11 +120,18 @@ func (s *Service) validate(r Request) error {
 		if !validNpmSource(r.Source) {
 			return fmt.Errorf("invalid npm source; use npm:<package> or npm:<package>@<version>")
 		}
-		if r.SourceRef != "" || r.Entry != "" || r.Plugin != "" {
+		// OMP installs a plugin from the package's tarball, so a selector chooses among several.
+		omp := slices.ContainsFunc(r.Targets, func(t string) bool { return s.agentOf(t) == "omp" })
+		if r.SourceRef != "" || r.Entry != "" || r.Plugin != "" && !omp {
 			return fmt.Errorf("an npm source takes no source ref, entry or plugin selector")
 		}
 		if len(r.Targets) == 0 {
-			return fmt.Errorf("npm packages are installed by Pi; choose a Pi target")
+			return fmt.Errorf("npm packages are installed by Pi or Oh My Pi; choose one of their targets")
+		}
+		if omp {
+			if err := ompNpmSpecError(r.Source); err != nil {
+				return err
+			}
 		}
 	}
 	if r.Action == "import" && s.agentOf(r.From) == "omp" && !validID(r.Plugin) && ompPackageName.MatchString(r.Plugin) {
@@ -245,7 +252,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 		return Installed{}, false
 	}
-	if r.Action == "add" && isNpmSource(r.Source) {
+	// Pi downloads an npm package itself; OMP installs the copy Skillshare downloads and lists,
+	// through the generic source path below.
+	addTargets := r.Targets
+	npmAdd := r.Action == "add" && isNpmSource(r.Source)
+	if npmAdd {
+		var piTargets []string
+		addTargets = nil
+		for _, target := range r.Targets {
+			if s.agentOf(target) == "omp" {
+				addTargets = append(addTargets, target)
+			} else {
+				piTargets = append(piTargets, target)
+			}
+		}
 		name := r.Name
 		if name == "" {
 			if name = logicalName(r.Source); name == "" {
@@ -259,7 +279,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 		}
 		slices.Sort(others)
-		for _, target := range slices.Compact(slices.Sorted(slices.Values(r.Targets))) {
+		for _, target := range slices.Compact(slices.Sorted(slices.Values(piTargets))) {
 			owner := ""
 			for _, other := range others {
 				if b, ok := d.packages[other].Bindings[target]; ok && sameNpmPackage(b.ID, r.Source) {
@@ -287,14 +307,25 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			c.piRecordAfter = c.Action == "install" && filtered(c.ID)
 			appendChange(c)
 		}
-	} else if r.Action == "add" {
+	}
+	if r.Action == "add" && (!npmAdd || len(addTargets) != 0) {
 		discovered, err := s.discover(ctx, r.Source, r.SourceRef, r.Entry)
+		if key, _ := ErrorKey(err); npmAdd && key == "plugins.error.noPluginSource" {
+			discovered, err = &Discovery{}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
 		selectors := r.Plugins
 		if len(selectors) == 0 {
 			selectors = []string{r.Plugin}
+		}
+		if npmAdd && len(discovered.Candidates) == 0 {
+			// Nothing in the package for OMP; Pi's rows above still stand.
+			for _, target := range addTargets {
+				appendChange(ompNpmNoPlugin(Change{Name: npmPackageName(r), Target: target}))
+			}
+			selectors = nil
 		}
 		for _, selector := range selectors {
 			idx := slices.IndexFunc(discovered.Candidates, func(c Candidate) bool {
@@ -311,6 +342,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				return nil, fmt.Errorf("%q is a Herdr launcher, not a mod", c.Name)
 			}
 			name := r.Name
+			if npmAdd {
+				// Pi and OMP share the package an npm source names.
+				name = npmPackageName(r)
+			}
 			if name == "" {
 				name = c.Name
 			}
@@ -318,7 +353,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			// The recorded source is where Agents are bound from later. It does not stop one Agent
 			// from using another distribution under the same name.
 			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef)
-			if len(r.Targets) == 0 {
+			if len(addTargets) == 0 {
 				// Only record the package; Agents are bound later from the same source.
 				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
 				if slices.Contains(c.Targets, "codex") {
@@ -339,7 +374,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				p.Blocked = change.Action == "blocked"
 				p.Changes = append(p.Changes, change)
 			}
-			for _, target := range slices.Compact(slices.Sorted(slices.Values(r.Targets))) {
+			for _, target := range slices.Compact(slices.Sorted(slices.Values(addTargets))) {
 				agent := s.agentOf(target)
 				// Name the plugin so native marketplace lists show what Skillshare added.
 				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
@@ -373,6 +408,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					if change.Message == "" {
 						change.Message = "No native manifest for this target; plugin components will not be silently converted or omitted."
+					}
+					// Only a package with nothing for OMP at all; any other refusal keeps its reason.
+					if _, found := c.TargetInfo[agent]; npmAdd && agent == "omp" && !found {
+						change = ompNpmNoPlugin(change)
 					}
 				}
 				if agent == "opencode" {
@@ -496,7 +535,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 
 		appendChange(change)
-	} else {
+	} else if r.Action != "add" {
 		// The packages the request names; none named means every package.
 		picked := r.Names
 		if r.Name != "" {
@@ -1044,12 +1083,12 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Action = "noop"
 		return c, nil
 	}
-	if r.Action == "check" && b.Cleanup && (!declared || decl.Imported || isNpmSource(decl.Source)) {
+	if r.Action == "check" && b.Cleanup && (!declared || decl.Imported || piNpm(decl)) {
 		c.Action, c.Message = "native-check", "Previous installation requires cleanup; sync to reconcile current intent."
 		c.MessageKey = "plugins.note.cleanupRequired"
 		return c, nil
 	}
-	if b.Source == "" && (r.Action != "check" || !declared || b.Imported || decl.Imported || isNpmSource(decl.Source)) {
+	if b.Source == "" && (r.Action != "check" || !declared || b.Imported || decl.Imported || piNpm(decl)) {
 		// An npm package has no source snapshot to compare; npm names its latest version instead.
 		installed, latest := s.npmVersions(ctx, target, b.ID, host)
 		known := installed != nil && latest != nil

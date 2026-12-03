@@ -70,9 +70,9 @@ npm view ${PKG#npm:}@1.1.0 version scripts
 ss plugin discover $PKG --json -g; echo "exit=$?"
 ```
 
-**Expected**: a JSON `error` object reading `npm packages can't be previewed: Pi downloads them
-when it installs them. Add one to a Pi target with: skillshare plugin add
-npm:@evoclock/pi-agentic-driver --target pi`, then `exit=1`.
+**Expected**: a JSON `error` object reading `npm packages are listed when you add them. Add one
+with: skillshare plugin add npm:@evoclock/pi-agentic-driver --target pi (or --target omp for Oh
+My Pi)`, then `exit=1`.
 
 ### 3. Targets and flags that can't take npm packages are refused
 
@@ -86,10 +86,10 @@ ls -A $PI_CODING_AGENT_DIR $HOME/.pi-omo/agent
 
 **Expected**:
 - opencode is `blocked` with key `plugins.error.npmPiOnly` and the message `npm packages are
-  installed by Pi; choose a Pi target.`, even though opencode is not installed here.
+  installed by Pi or Oh My Pi; choose one of their targets.`, even though opencode is not installed here.
 - pi-omo is `blocked` with key `plugins.error.npmOtherCli` and a message naming `omo`, without
   running `omo`.
-- No target: `{"error": "npm packages are installed by Pi; choose a Pi target"}`, `exit=1`.
+- No target: `{"error": "npm packages are installed by Pi or Oh My Pi; choose one of their targets"}`, `exit=1`.
 - `--entry`: `{"error": "an npm source takes no source ref, entry or plugin selector"}`, `exit=1`.
 - Both directories are empty.
 

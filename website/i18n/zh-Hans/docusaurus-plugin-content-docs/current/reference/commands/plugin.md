@@ -38,12 +38,12 @@ target 会保存该选择。下一次 `sync plugins` 会移除其受管理的安
 |---|---|
 | `list` | Configured bindings and native installation state; interactive manager in a terminal |
 | `discover SOURCE` | 检查本地文件夹、`owner/repo`、HTTPS Git 仓库、GitHub 软件包文件夹或 Herdr mod 链接 |
-| `add [SOURCE]` | Choose and install a whole plugin with its target adapter, or an `npm:` package through Pi |
+| `add [SOURCE]` | Choose and install a whole plugin with its target adapter, or an `npm:` package through Pi or Oh My Pi |
 | `import [NATIVE-ID]` | Adopt an existing installation without reinstalling or enabling it |
 | `unimport NAME` | 卸载明确指定目标的本机导入安装，保留共享来源声明 |
 | `inspect NAME` | Inspect one managed package |
 | `sync [NAME]` | Reconcile selected targets and retry incomplete native operations |
-| `check [NAME]` | 比对 source 内容与记录的 digest，或 Pi npm 包版本与 npm 最新版；绝不更新 |
+| `check [NAME]` | 比对 source 内容与记录的 digest，或 npm 包版本与 npm 最新版；绝不更新 |
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
@@ -85,7 +85,7 @@ JSON 输出包含来源路径和原生标识符。不要在来源 URL 中放置�
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目录下的 `plugin.json`（须明确指定名称） | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
-| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache |
+| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache |
 | OpenCode | `package.json` with an SDK dependency, `.opencode/plugins/` entry, or explicit `--entry` | Yes | Yes | Refresh managed source snapshot |
 | Herdr app | 无 plugin manifest 的 source 根目录下的 `mods/<id>/main.js`，或用 `--entry` 指定的启动器 | Yes | No | 替换 Skillshare 安装的文件 |
 
@@ -247,8 +247,33 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 不会重定向 OMP 的 plugin store，因此不支持 OMP 账号 plugin target。
 
 原生的 npm/Git/link package 会出现在清单中，但不会作为 marketplace plugin 导入。请在 OMP 中管理
-这些 package；`plugin add npm:...` 仍是 Pi 专用的工作流程。不要另外把 plugin 的 extension、hook、
+这些 package，或按下文所述用 Skillshare 添加 npm 包。不要另外把 plugin 的 extension、hook、
 skill 或 MCP 条目复制到 Skillshare 的其他资源中。
+
+#### Oh My Pi 的 npm 包
+
+`plugin add npm:<package>` 也能把发布在 npm 上的包安装到 OMP，作用范围可以是用户或项目：
+
+```bash
+skillshare plugin add npm:@scope/package --target omp --dry-run --json -g
+skillshare plugin add npm:@scope/package@1.2.0 --target omp --no-tui -p
+```
+
+OMP 自己的 `omp plugin install --scope project` 不接受 npm 来源，Skillshare 也不会拿 npm 来源去运行它。
+Skillshare 改为向公开的 npm registry（`registry.npmjs.org`）查询该包，下载它的 tarball，用 registry 公布的
+sha512 integrity 校验，然后解包。预览会列出这份副本，OMP 再通过上面的 marketplace 路径安装它，
+接着用 bun 安装它的 npm 依赖。不会运行任何 install script。包的 `package.json` 必须声明
+`omp.extensions` 或 `pi.extensions`；否则 OMP 那一行会被阻止，同一次 add 中的 Pi target 仍会安装。包中有多个 plugin 时，
+用 `--plugin` 选择其中一个。tarball 中的链接和其他特殊条目会被跳过，路径跳出包范围的条目会让整个包被拒绝。
+
+OMP 只接受单独的包名（取 npm 的最新版本），或精确版本，例如 `npm:<package>@1.2.0`。版本范围或标签会被拒绝，
+因为它们在你查看之后可能改变。如果 npm 在预览与应用之间发布了新版本，应用时会要求你重新预览。
+`check` 会拿记录的版本与 npm 的最新版本比较，不会下载包；`update` 通过与其他 OMP 来源相同的刷新流程安装新版本；
+用精确版本添加的包会停留在该版本。即使 `.npmrc` 为该包指定了其他 registry，Skillshare 也总是查询公开 registry，
+因此只发布在私有 registry 的包无法添加到 OMP。
+
+同时以 Pi 和 OMP 为 target 添加时，只会记录一个包。Pi 会下载自己的副本并运行它的 install script，
+详见「pi.dev 的 npm 包」一节；OMP 安装的则是 Skillshare 下载的那份副本。`import --from omp` 仍然不会导入 OMP 用 bun 安装的 npm 包。
 
 #### 选择独立的 OMP extension
 
@@ -289,7 +314,7 @@ skillshare plugin add npm:@scope/package --target pi --dry-run --json -g
 skillshare plugin add npm:@scope/package@1.2.0 --target pi --no-tui -g
 ```
 
-Pi 会下载包并运行它的 install script，Skillshare 无法事先检查内容；添加前请先在 pi.dev 或 npm 确认包。`discover` 不接受 npm 来源，npm 来源也不接受 `--source-ref`、`--entry` 或 `--plugin`。只有 Pi target 能接受 npm 来源，包括运行 `pi` 的 Pi 账号；运行其他可执行文件的账号，请用那个可执行文件安装后再导入。搭配 `--project` 时，Pi 会把包装进项目的设置；项目一旦有 `.pi` 文件夹，要先在 Pi 信任这个项目，Pi 才会修改它的包。
+Pi 会下载包并运行它的 install script，Skillshare 无法事先检查内容；添加前请先在 pi.dev 或 npm 确认包。`discover` 不接受 npm 来源，npm 来源也不接受 `--source-ref` 或 `--entry`，除非选择了 OMP target，否则也不接受 `--plugin`。只有 Pi target（包括运行 `pi` 的 Pi 账号）和 Oh My Pi 能接受 npm 来源；Oh My Pi 的安装方式不同，详见「Oh My Pi 的 npm 包」一节。运行其他可执行文件的 Pi 账号，请用那个可执行文件安装后再导入。搭配 `--project` 时，Pi 会把包装进项目的设置；项目一旦有 `.pi` 文件夹，要先在 Pi 信任这个项目，Pi 才会修改它的包。
 
 Pi 每个包名只保留一条。Pi 已经有相同来源时，`add` 会导入它；同一包的其他版本则会安装，由 Pi 替换那一条的来源。`update` 会运行 `pi update`，但固定在精确版本的包 Pi 会保持原版本，请改用新版本重新添加。对于没有指定版本就添加的包，`check` 会拿已安装包 `package.json` 里的版本，和公开 registry 上 npm `latest` 标签指向的版本比较；`update` 遇到已经是该版本的包时不做任何事。带版本范围或标签添加的包、被环境变量或 `.npmrc` 指向其他 registry 的包，或版本不是单纯 `X.Y.Z` 的包，会显示为需要在 Pi 里检查。dashboard 会在 Plugins 页面和 Pi target 的 Extensions 分页显示每个 Pi 包的已安装版本。如果你关闭了包里的某些 extension，Pi 会把这些规则保留到新版本，Skillshare 也会重新记录，之后重装时会还原。已经由另一个 Skillshare 包管理的 Pi 包会被拒绝，请改为更新或移除那一个。
 

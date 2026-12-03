@@ -20,6 +20,7 @@ import {
   byPlugin,
   manageableTargets,
   piShareCommand,
+  ompTarget,
   pluginShareCommand,
   pluginsApi,
   targetMap,
@@ -233,11 +234,15 @@ export default function PluginsPage() {
         [pack.source, ...bound.flatMap((b) => [b?.source, b?.id])].find((s) =>
           s?.startsWith('npm:'),
         ) ?? '';
+      // A package only Oh My Pi has is shared to Oh My Pi; Pi installs any other.
+      const target = Object.keys(pack.bindings).every((t) => ompTarget(data?.targetDefinitions, t))
+        ? 'omp'
+        : 'pi';
       return {
         name,
         pi: true,
         command: piShareCommand(name, npm, true),
-        quiet: `${piShareCommand(name, npm, false)} --no-tui`,
+        quiet: `${piShareCommand(name, npm, false, target)} --no-tui`,
       };
     })
     .filter((p) => p.command)

@@ -4,6 +4,8 @@ import { Check, ChevronDown, Ellipsis, Loader2, Package } from 'lucide-react';
 import {
   bindingStatus,
   bindingVersion,
+  ompNpmSource,
+  ompTarget,
   pluginsApi,
   syncAction,
   targetMap,
@@ -306,6 +308,7 @@ function Row({
     ? (inventory.targetDefinitions ?? []).filter(
         (d) =>
           d.npm &&
+          (!ompTarget(inventory.targetDefinitions, d.target) || ompNpmSource(npm)) &&
           d.operations.includes('add') &&
           (!isProjectMode || d.project) &&
           !pack.bindings[d.target],

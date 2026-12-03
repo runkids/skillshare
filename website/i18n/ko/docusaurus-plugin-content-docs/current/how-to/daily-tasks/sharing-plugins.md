@@ -111,9 +111,9 @@ skillshare sync plugins --no-tui
 선택해 설치합니다. 「항목마다 설치할 위치 묻기」를 선택하면 `--no-tui`가 빠지고 추가할 때마다 Agent 선택 화면이 열립니다.
 로컬 디렉터리에서 추가한 플러그인은 그 경로가 내 기기에만 있으므로 나열되지 않습니다.
 
-같은 대화상자는 플러그인 다음에 Pi가 npm에서 설치한 Pi 패키지도 나열합니다. npm 패키지는 Pi가 직접 내려받으므로
-명령이 target을 지정합니다. `skillshare plugin add npm:<package> --target pi -g --no-tui`는 바로 Pi에 설치합니다.
-「항목마다 설치할 위치 묻기」를 선택하면 `--target pi`가 빠지고 어떤 Pi target을 쓸지 묻습니다. Git이나 로컬 경로에서
+같은 대화상자는 플러그인 다음에 npm 패키지도 나열합니다. npm 패키지는 추가할 때 내려받으므로
+명령이 target을 지정합니다. `skillshare plugin add npm:<package> --target pi -g --no-tui`는 바로 Pi에 설치하고, Oh My Pi에만 있는 패키지는
+`--target omp`를 지정합니다. 「항목마다 설치할 위치 묻기」를 선택하면 target 지정이 빠지고 어떤 target을 쓸지 묻습니다. Git이나 로컬 경로에서
 설치한 Pi 패키지는 나열되지 않습니다.
 
 플러그인은 일반 Skill 및 MCP 동기화와는 별개입니다. 이들의 번들 구성 요소는
@@ -125,7 +125,7 @@ skillshare sync plugins --no-tui
 
 Claude는 네이티브 CLI를 통해 업데이트할 수 있습니다. Codex는 검토된 스냅샷에서 플러그인을 다시 add합니다. 단, Codex에서 비활성화된 플러그인은 add하면 다시 활성화되므로 업데이트하지 않습니다. Import한 Codex 플러그인은 마켓플레이스를 업그레이드하여 업데이트합니다. Cursor와 Antigravity는 로컬 편집을 확인한 후 관리되는 로컬 복사본을 교체합니다. Pi와 OpenCode는 검토된 스냅샷을 업데이트합니다. Oh My Pi는 자신의 설치를 제거한 뒤 검토된 commit을 다시 설치하며, OMP의 네이티브 upgrade는 실행하지 않습니다. Copilot과 Antigravity CLI는 알려진 활성화 상태를 보존하면서 검토된 Source를 새로고침할 수 있습니다. Grok의 업데이트는 네이티브 도구 안에 머무르며, 대화상자는 이런 설치를 **Update inside the Agent** 아래에 따로 나열합니다. Import된 패키지의 제한 사항은 명령어 레퍼런스를 참고하세요. 호환되는 plugin을 더 이상 제공하지 않는 source는 **Cannot update** 아래에 표시됩니다. 연결할 수 없는 Target은 이유와 함께 실패로 보고되며, 해당 플러그인의 다른 Agent는 그대로 업데이트됩니다.
 
-Pi의 npm 패키지에는 비교할 source가 없으므로 확인 시 설치된 버전을 npm의 최신 버전과 비교합니다.
+Pi의 npm 패키지에는 비교할 source가 없으므로 확인 시 설치된 버전을 npm의 최신 버전과 비교합니다. Oh My Pi의 npm 패키지도 Skillshare가 설치한 버전을 기준으로 같은 방식으로 확인하며, 업데이트는 다른 source와 마찬가지로 새 버전을 설치합니다.
 
 한 Target이 실패하면 결과는 성공한 부분을 그대로 유지합니다. 네이티브 클라이언트의
 인증이나 설정 문제를 해결한 다음 해당 Target을 다시 동기화하세요:
