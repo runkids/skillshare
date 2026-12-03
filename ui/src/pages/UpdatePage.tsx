@@ -1411,7 +1411,6 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                       >
                         {skill.name}
                       </span>
-                      <span className="ss-tag self-center">new</span>
                       <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
                         {sourceLabel(skill.source)} · {skill.path}
                       </span>
