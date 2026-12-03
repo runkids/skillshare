@@ -293,9 +293,9 @@ New upstream
 
 - **哪些 skills。** 与 [`check`](/docs/reference/commands/check#new-skills-upstream) 列出的相同。使用 `--all` 或 `--group` 时，会扫描所有被更新 skills 的来源；指定名称时，只扫描这些 skills 的来源。
 - **安装到哪里。** 每个 skill 会装在同一来源已有 skills 旁边：它们共用一个文件夹时就放在那里，否则放在 skills source 的最上层。
-- **安全性。** 每个 skill 都走和 `skillshare install` 相同的安装与 audit。在终端中，达到或超过阈值的发现会询问是否仍要安装；没有终端或使用 `--json` 时则会拦下该 skill，列为 `✗`，并让命令以非零退出码结束。`--skip-audit` 与 `-T` 的用法和更新相同。 `--force` 不会让这些 skills 跳过 audit。
+- **安全性。** 每个 skill 都走和 `skillshare install` 相同的安装与 audit。在终端中，达到或超过阈值的发现会询问是否仍要安装；没有终端或使用 `--json` 时则会拦下该 skill，列为 `✗` 并附上第一条发现（加上 `--audit-verbose` 则列出全部发现），并让命令以非零退出码结束。低于阈值的发现会以 skill 名称列在各行下方。`--skip-audit` 与 `-T` 的用法和更新相同。 `--force` 不会让这些 skills 跳过 audit；Next 会为每个被拦下的 skill 给出一条 `skillshare install`，它会显示发现，并在终端中再次询问，或在你读完发现后用 `--force` 安装。
 - **名称已被占用。** 名称与你现有 skill 相同的 skill 会被跳过并列出，不会覆盖任何东西。
-- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。被跳过的可以用 `skillshare install` 手动安装。
+- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下或安装失败的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
 
 `--discover` 不能与 `--dry-run` 同时使用。它只适用于 skills；agents 与 tracked 仓库不会被扫描。
 

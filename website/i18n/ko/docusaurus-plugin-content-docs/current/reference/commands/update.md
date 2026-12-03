@@ -293,9 +293,9 @@ New upstream
 
 - **대상 skill.** [`check`](/docs/reference/commands/check#new-skills-upstream)가 나열하는 것과 같습니다. `--all`이나 `--group`을 쓰면 업데이트하는 skill의 모든 소스를, 이름을 지정하면 그 skill의 소스만 스캔합니다.
 - **설치 위치.** 각 skill은 같은 소스에서 이미 설치된 skill 옆에 들어갑니다. 그 skill들이 한 폴더를 공유하면 그곳에, 아니면 skills source의 최상위에 들어갑니다.
-- **보안.** 모든 skill은 `skillshare install`과 같은 설치와 audit을 거칩니다. 터미널에서는 임계값 이상의 발견이 있으면 그래도 설치할지 묻습니다. 터미널이 없거나 `--json`이면 해당 skill을 차단하고 `✗`로 표시하며, 명령은 0이 아닌 코드로 종료합니다. `--skip-audit`과 `-T`는 업데이트와 같게 동작합니다. `--force`는 이 skill들의 audit을 건너뛰게 하지 않습니다.
+- **보안.** 모든 skill은 `skillshare install`과 같은 설치와 audit을 거칩니다. 터미널에서는 임계값 이상의 발견이 있으면 그래도 설치할지 묻습니다. 터미널이 없거나 `--json`이면 해당 skill을 차단하고 첫 번째 발견과 함께 `✗`로 표시하며(`--audit-verbose`를 쓰면 모든 발견), 명령은 0이 아닌 코드로 종료합니다. 임계값 미만의 발견은 skill 이름과 함께 행 아래에 나열됩니다. `--skip-audit`과 `-T`는 업데이트와 같게 동작합니다. `--force`는 이 skill들의 audit을 건너뛰게 하지 않습니다. Next는 차단된 skill마다 `skillshare install`을 알려 주며, 이 명령은 발견을 보여 주고 터미널에서는 다시 묻습니다. 발견을 읽은 뒤 `--force`로 설치할 수도 있습니다.
 - **이미 사용 중인 이름.** 이미 가진 skill과 이름이 같은 skill은 건너뛰고 나열하며, 아무것도 덮어쓰지 않습니다.
-- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
+- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. Next는 차단된 skill이나 설치에 실패한 skill의 설치 명령을 알려 줍니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
 
 `--discover`는 `--dry-run`과 함께 쓸 수 없습니다. skill에만 적용되며 agent와 tracked 저장소는 스캔하지 않습니다.
 

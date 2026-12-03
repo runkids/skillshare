@@ -293,9 +293,9 @@ New upstream
 
 - **Which skills.** The same ones [`check`](/docs/reference/commands/check#new-skills-upstream) lists. With `--all` or `--group`, every source of the skills being updated is scanned; with names, only the sources of those skills.
 - **Where they go.** Each skill installs beside the skills already installed from its source, in their folder when they share one, otherwise at the top level of the skills source.
-- **Security.** Each one goes through the same install and audit as `skillshare install`. In a terminal, findings at or above the threshold ask whether to install anyway; without a terminal, or with `--json`, they block the skill, which is listed as `✗` and makes the command exit non-zero. `--skip-audit` and `-T` apply as for an update. `--force` does not override the audit for these skills.
+- **Security.** Each one goes through the same install and audit as `skillshare install`. In a terminal, findings at or above the threshold ask whether to install anyway; without a terminal, or with `--json`, they block the skill, which is listed as `✗` with its first finding (every finding with `--audit-verbose`) and makes the command exit non-zero. Findings below the threshold are listed under the rows, named by skill. `--skip-audit` and `-T` apply as for an update. `--force` does not override the audit for these skills; Next names a `skillshare install` for each blocked one, which shows the findings and asks again in a terminal, or installs with `--force` once you have read them.
 - **Name already in use.** A skill whose name is taken by a skill you already have is skipped and listed; nothing is overwritten.
-- **Once.** The update moves the repository's record, so a skill that was installed, skipped or blocked is not offered again by the next `check` or `update --discover`. Install a skipped one by hand with `skillshare install`.
+- **Once.** The update moves the repository's record, so a skill that was installed, skipped or blocked is not offered again by the next `check` or `update --discover`. Next names the install for a blocked skill or one whose install failed; install a skipped one by hand with `skillshare install`.
 
 `--discover` cannot be combined with `--dry-run`. It applies to skills; agents and tracked repositories are not scanned.
 

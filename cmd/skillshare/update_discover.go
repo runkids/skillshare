@@ -66,6 +66,11 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 	installed, blocked := 0, 0
 	for _, res := range results {
 		ui.Row(res.mark, res.name, res.detail, width)
+		if uc.opts.auditVerbose {
+			for _, line := range res.findings {
+				fmt.Println("  " + line)
+			}
+		}
 		switch res.item.Status {
 		case "installed":
 			installed++
@@ -75,7 +80,17 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		case "skipped", "failed":
 			r.skipped++
 		}
+		if res.left != nil {
+			uc.newLeft = append(uc.newLeft, *res.left)
+		}
 		r.items = append(r.items, res.item)
+	}
+	// Findings below the threshold, under the rows they belong to, as a batch
+	// install shows them.
+	for _, res := range results {
+		if len(res.warnings) > 0 {
+			renderInstallWarningsWithResult(res.name, res.warnings, uc.opts.auditVerbose, res.result)
+		}
 	}
 	fmt.Println()
 	if installed > 0 && uc.reconcile != nil {
@@ -89,16 +104,21 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 	return installed, nil
 }
 
-// upstreamNext is the Next row that installs the skills an update left. The
-// update recorded them as seen, so it names an install: a later
-// update --discover would not find them again.
+// upstreamNext is the Next rows that install the new skills an update left.
+// The update recorded them as seen, so a later update --discover would not
+// find them again: without --discover that is every new skill, with it the
+// ones the audit blocked or whose install failed.
 func (uc *updateContext) upstreamNext() []string {
-	if len(uc.newUpstream) == 0 || uc.opts.discover || uc.opts.dryRun {
+	if uc.opts.dryRun {
 		return nil
+	}
+	left, verb := uc.newUpstream, "install "
+	if uc.opts.discover {
+		left, verb = uc.newLeft, "review and install "
 	}
 	store := install.LoadMetadataOrNew(uc.sourcePath)
 	var next []string
-	for _, n := range uc.newUpstream {
+	for _, n := range left {
 		// The path selects exactly the skill; --skill matches the name in
 		// SKILL.md, which the update has not read.
 		src := n.RepoURL
@@ -114,7 +134,7 @@ func (uc *updateContext) upstreamNext() []string {
 		if groups := store.InstalledGroups(n.RepoURL, n.Branch); len(groups) == 1 && groups[0] != "" {
 			cmd += " --into " + groups[0]
 		}
-		next = append(next, cmd, "install "+skillNameOf(n.RepoURL, n.Path))
+		next = append(next, cmd, verb+skillNameOf(n.RepoURL, n.Path))
 	}
 	return next
 }
@@ -123,6 +143,13 @@ func (uc *updateContext) upstreamNext() []string {
 type upstreamResult struct {
 	mark, name, detail string
 	item               updateJSONItem
+	// left is the skill when the audit blocked it or its install failed.
+	left *install.NewUpstreamSkill
+	// findings are the lines of a blocked audit, shown with --audit-verbose.
+	findings []string
+	// warnings and result are an installed skill's audit below the threshold.
+	warnings []string
+	result   *install.InstallResult
 }
 
 // installNewUpstream installs the skills the update found added upstream, each
@@ -157,6 +184,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			out = append(out, upstreamResult{
 				mark: ui.MarkFail, name: name, detail: ui.DimText(label + " · " + p + " · " + msg),
 				item: updateJSONItem{Name: name, Type: "skill", Status: "failed", Error: msg},
+				left: &install.NewUpstreamSkill{RepoURL: repoURL, Branch: branch, Path: p},
 			})
 		}
 		return out
@@ -212,10 +240,12 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			})
 			continue
 		}
+		left := &install.NewUpstreamSkill{RepoURL: repoURL, Branch: branch, Path: p}
 		if err := ensureIntoDirExists(uc.sourcePath, opts); err != nil {
 			out = append(out, upstreamResult{
 				mark: ui.MarkFail, name: skill.Name, detail: where + " " + ui.DimText("· "+err.Error()),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "failed", Error: err.Error()},
+				left: left,
 			})
 			continue
 		}
@@ -227,18 +257,23 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		case err == nil:
 			out = append(out, upstreamResult{
 				mark: ui.MarkOK, name: skill.Name, detail: where,
-				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "installed"},
+				item:     updateJSONItem{Name: skill.Name, Type: "skill", Status: "installed"},
+				warnings: res.Warnings, result: res,
 			})
-			renderInstallWarningsWithResult("", res.Warnings, uc.opts.auditVerbose, res)
 		case isSecurityError(err):
+			// The same digest a batch install shows for a blocked skill.
+			blocked := skillInstallResult{skill: skill, message: err.Error(), err: err}
 			out = append(out, upstreamResult{
-				mark: ui.MarkFail, name: skill.Name, detail: where + " " + ui.DimText("· blocked by security audit"),
-				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "security_blocked", Error: err.Error()},
+				mark: ui.MarkFail, name: skill.Name, detail: where + " " + ui.DimText("· "+compactInstallFailureMessage(blocked)),
+				item:     updateJSONItem{Name: skill.Name, Type: "skill", Status: "security_blocked", Error: err.Error()},
+				left:     left,
+				findings: parseAuditBlockedFailure(err.Error()).findings,
 			})
 		default:
 			out = append(out, upstreamResult{
 				mark: ui.MarkFail, name: skill.Name, detail: where + " " + ui.DimText("· "+firstWarningLine(err.Error())),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "failed", Error: err.Error()},
+				left: left,
 			})
 		}
 	}

@@ -627,24 +627,44 @@ describe('UpdatePage', () => {
       expect(rowOf('other/foo').queryByText('Installed')).not.toBeInTheDocument();
     });
 
-    it('marks a skill the audit blocked and offers no install for it', async () => {
-      vi.mocked(api.installBatch).mockResolvedValue({
-        results: [
-          {
-            name: 'fresh',
-            error:
-              'security audit failed — findings at/above HIGH detected:\nHIGH: curl pipe to shell',
-          },
-        ],
-        summary: '',
+    const blockedResult = {
+      name: 'fresh',
+      error: 'security audit failed — findings at/above HIGH detected:\nHIGH: curl pipe to shell',
+    };
+
+    it('force installs only the skill the audit blocked', async () => {
+      vi.mocked(api.installBatch)
+        .mockResolvedValueOnce({
+          results: [blockedResult, { name: 'other', action: 'installed' }],
+          summary: '',
+        })
+        .mockResolvedValueOnce({ results: [{ name: 'fresh', action: 'installed' }], summary: '' });
+      const user = await checkWith([fresh, { ...fresh, name: 'other', path: 'skills/other' }]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Force install' }));
+
+      await waitFor(() => expect(api.installBatch).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.installBatch).mock.calls[1][0]).toEqual({
+        source: fresh.source,
+        branch: undefined,
+        into: 'tools',
+        skills: [{ name: 'fresh', path: 'skills/fresh' }],
+        force: true,
       });
+    });
+
+    it('installs nothing more when the block is cancelled', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({ results: [blockedResult], summary: '' });
       const user = await checkWith([fresh]);
 
-      const row = await findRow('fresh');
-      await user.click(row.getByRole('button', { name: 'Install' }));
+      await user.click((await findRow('fresh')).getByRole('button', { name: 'Install' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-      expect(await row.findByText('Blocked')).toBeInTheDocument();
-      expect(row.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(api.installBatch).toHaveBeenCalledTimes(1);
     });
   });
 

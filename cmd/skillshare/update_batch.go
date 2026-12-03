@@ -28,6 +28,9 @@ type updateContext struct {
 	// newUpstream collects the skills this run found added to the sources it
 	// updated; --discover installs them.
 	newUpstream []install.NewUpstreamSkill
+	// newLeft is the new skills --discover could not install, because the
+	// audit blocked them or the install failed; Next names an install for each.
+	newLeft []install.NewUpstreamSkill
 	// reconcile records installed skills in the config; nil when there is none.
 	reconcile func() error
 }

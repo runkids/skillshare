@@ -242,7 +242,7 @@ skillshare update _repo --force -p  # Discard local changes
 | `--diff` | Show file-level change summary after update |
 | `--discover` | Also install skills added to a source repo since the last install or update from it, through the same audit as `install`; not with `--dry-run`, skills only |
 
-`--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them.
+`--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. A blocked skill's row names its first finding, and Next names a `skillshare install` for each blocked or failed one, since the update records it as seen. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them.
 
 With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.

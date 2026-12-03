@@ -67,6 +67,7 @@ type auditBlockedFailureDigest struct {
 	threshold    string
 	findingCount int
 	firstFinding string
+	findings     []string // every finding line, in order
 }
 
 // normalizeInstallAuditThreshold normalizes install threshold values and
@@ -696,6 +697,7 @@ func parseAuditBlockedFailure(message string) auditBlockedFailureDigest {
 			continue
 		}
 		digest.findingCount++
+		digest.findings = append(digest.findings, line)
 		if digest.firstFinding == "" {
 			digest.firstFinding = line
 		}

@@ -191,13 +191,7 @@ func TestUpdate_WithoutDiscoverHintInstallsASkillNamedApartFromItsFolder(t *test
 	if err != nil {
 		t.Fatalf("update --all: %v\n%s", err, output)
 	}
-	var hint string
-	for _, line := range strings.Split(output, "\n") {
-		if i := strings.Index(line, "skillshare install "); i >= 0 {
-			// The Next row pads the command from its description.
-			hint, _, _ = strings.Cut(strings.TrimSpace(line[i+len("skillshare install "):]), "  ")
-		}
-	}
+	hint := installHint(output)
 	if hint == "" || strings.Contains(hint, "--skill") {
 		t.Fatalf("hint = %q, want an install of the skill's path:\n%s", hint, output)
 	}
@@ -207,6 +201,18 @@ func TestUpdate_WithoutDiscoverHintInstallsASkillNamedApartFromItsFolder(t *test
 	if !f.installed("tools") {
 		t.Errorf("the hinted install left the skill out of %s", f.source)
 	}
+}
+
+// installHint is the arguments of the last `skillshare install` Next row.
+func installHint(output string) string {
+	var hint string
+	for _, line := range strings.Split(output, "\n") {
+		if i := strings.Index(line, "skillshare install "); i >= 0 {
+			// The Next row pads the command from its description.
+			hint, _, _ = strings.Cut(strings.TrimSpace(line[i+len("skillshare install "):]), "  ")
+		}
+	}
+	return hint
 }
 
 func TestUpdateDiscover_NamesScanOnlyTheirSources(t *testing.T) {
@@ -279,6 +285,72 @@ func TestUpdateDiscover_BlockedByAudit(t *testing.T) {
 	}
 	if !strings.Contains(output, "blocked by security audit") {
 		t.Errorf("output does not show the block:\n%s", output)
+	}
+}
+
+// The update records a blocked skill as seen, so its row says what blocked it
+// and Next names the install that reaches it again.
+func TestUpdateDiscover_BlockedShowsTheFinding(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", evilSkillC)
+
+	output, _ := f.update(t, "--all", "--discover", "--audit-threshold", "high")
+	if !strings.Contains(output, "Prompt injection attempt detected") {
+		t.Errorf("the blocked row does not name the finding:\n%s", output)
+	}
+}
+
+func TestUpdateDiscover_BlockedHintInstallsTheSkill(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", evilSkillC)
+
+	output, _ := f.update(t, "--all", "--discover", "--audit-threshold", "high")
+	hint := installHint(output)
+	if hint == "" {
+		t.Fatalf("Next names no install for the blocked c:\n%s", output)
+	}
+	// Without a terminal the user overrides the findings with --force.
+	if err := cmdInstall(append([]string{"-g", "--force", "--audit-threshold", "high"}, strings.Fields(hint)...)); err != nil {
+		t.Fatalf("install %s: %v", hint, err)
+	}
+	if !f.installed("c") {
+		t.Errorf("the hinted install left c out of %s", f.source)
+	}
+}
+
+// An update of one skill names the install the same way.
+func TestUpdateDiscover_OneSkillBlockedHint(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", evilSkillC)
+
+	output, _ := f.update(t, "a", "--discover", "--audit-threshold", "high")
+	if installHint(output) == "" {
+		t.Errorf("Next names no install for the blocked c:\n%s", output)
+	}
+}
+
+// --json prints only the document: no rows, findings or Next.
+func TestUpdateDiscover_JSONPrintsOnlyTheDocument(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", evilSkillC)
+
+	output, _ := f.update(t, "--all", "--discover", "--json", "--audit-verbose", "--audit-threshold", "high")
+	if trimmed := strings.TrimSpace(output); !strings.HasPrefix(trimmed, "{") || !strings.HasSuffix(trimmed, "}") {
+		t.Errorf("output is not only JSON:\n%s", output)
+	}
+}
+
+// Findings below the threshold are shown under the rows, named by skill.
+func TestUpdateDiscover_NamesTheSkillOfItsWarnings(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", "---\nname: c\n---\n# c\nRun npx -y some-tool to format.\n")
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("update: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "c: MEDIUM: Auto-execute untrusted npm package") {
+		t.Errorf("the finding is not named by its skill:\n%s", output)
 	}
 }
 

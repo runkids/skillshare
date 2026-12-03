@@ -34,7 +34,7 @@ import type {
 } from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
-import { isAuditBlock } from '../lib/auditMessage';
+import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
 import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
@@ -61,6 +61,8 @@ import DrawnCheck from '../components/DrawnCheck';
 import ProgressBar from '../components/ProgressBar';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
+import InstallAuditDialog from '../components/InstallAuditDialog';
+import { useInstallAuditViews, type BlockedInstall } from '../components/useInstallAuditViews';
 import { Select } from '../components/Select';
 import SyncPreviewModal from '../components/SyncPreviewModal';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
@@ -187,6 +189,14 @@ const newKey = (s: NewUpstreamSkill) => `${s.source}\0${s.branch ?? ''}\0${s.pat
 
 type NewState = { status: 'installing' | 'installed' | 'blocked' | 'failed'; message?: string };
 
+/** New skills of one source, branch and folder: one batch install. */
+type NewGroup = Pick<NewUpstreamSkill, 'source' | 'branch' | 'into'> & {
+  skills: NewUpstreamSkill[];
+};
+
+/** The audit step a New upstream install opened: what it blocked, and the warnings of what it installed. */
+type NewAudit = { warnings: string[]; blocked?: BlockedInstall & { retry: NewGroup[] } };
+
 const DEFAULT_BRANCHES_KEY = 'skillshare.defaultBranches';
 const NO_BRANCHES: DefaultBranches = {};
 
@@ -309,6 +319,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const [branches, recordBranches] = useDefaultBranches();
   const [newSkills, setNewSkills] = useNewSkills();
   const [newRun, setNewRun] = useState<Map<string, NewState>>(new Map());
+  const [newAudit, setNewAudit] = useState<NewAudit | null>(null);
+  const [forcingNew, setForcingNew] = useState(false);
+  const auditViews = useInstallAuditViews();
   // Not installing, installed or blocked yet: what Install all would send.
   const pendingNew = newSkills.filter((s) => {
     const st = newRun.get(newKey(s))?.status;
@@ -634,47 +647,97 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   /* -- Install (added upstream) -- */
 
   // Like `update --discover`: each source's new skills install in one request, through the same audit as install.
-  const installNew = useCallback(
-    async (list: NewUpstreamSkill[]) => {
+  // What the audit blocked or let through opens the install dialog's own steps.
+  const installNewGroups = useCallback(
+    async (groups: NewGroup[], force: boolean, carried: string[]) => {
       const patch = (skills: NewUpstreamSkill[], state: NewState) =>
         setNewRun((prev) => {
           const next = new Map(prev);
           for (const s of skills) next.set(newKey(s), state);
           return next;
         });
-      patch(list, { status: 'installing' });
-      const bySource = new Map<string, NewUpstreamSkill[]>();
-      for (const s of list) {
-        const key = `${s.source}\0${s.branch ?? ''}\0${s.into ?? ''}`;
-        bySource.set(key, [...(bySource.get(key) ?? []), s]);
-      }
-      for (const group of bySource.values()) {
-        const { source, branch, into } = group[0];
+      for (const g of groups) patch(g.skills, { status: 'installing' });
+      const held: NewGroup[] = [];
+      const findings: Finding[] = [];
+      const warnings = [...carried];
+      let threshold = '';
+      for (const g of groups) {
         try {
           const res = await api.installBatch({
-            source,
-            branch,
-            into,
-            skills: group.map((s) => ({ name: s.name, path: s.path })),
+            source: g.source,
+            branch: g.branch,
+            into: g.into,
+            skills: g.skills.map((s) => ({ name: s.name, path: s.path })),
+            ...(force && { force: true }),
           });
+          const blocked: NewUpstreamSkill[] = [];
           // The batch install answers in request order; names can repeat across folders.
-          for (const [i, s] of group.entries()) {
+          for (const [i, s] of g.skills.entries()) {
             const item = res.results[i];
-            if (!item || item.error)
-              patch([s], {
-                status: item?.error && isAuditBlock(item.error) ? 'blocked' : 'failed',
-                message: item?.error,
-              });
-            else patch([s], { status: 'installed' });
+            if (item?.error && isAuditBlock(item.error)) {
+              blocked.push(s);
+              threshold = threshold || thresholdOf(item.error);
+              findings.push(
+                ...parseFindings(item.error.split('\n'), false).map((f) => ({
+                  ...f,
+                  name: s.name,
+                })),
+              );
+              patch([s], { status: 'blocked', message: item.error });
+            } else if (!item || item.error) {
+              patch([s], { status: 'failed', message: item?.error });
+            } else {
+              patch([s], { status: 'installed' });
+            }
+            for (const w of item?.warnings ?? []) warnings.push(`${s.name}: ${w}`);
           }
+          if (blocked.length > 0) held.push({ ...g, skills: blocked });
         } catch (err) {
-          patch(group, { status: 'failed', message: (err as Error).message });
+          patch(g.skills, { status: 'failed', message: (err as Error).message });
         }
       }
       invalidateSkillData();
+      if (held.length > 0) {
+        const blocked: BlockedInstall = {
+          source: [...new Set(held.map((g) => sourceLabel(g.source)))].join(', '),
+          names: held.flatMap((g) => g.skills.map((s) => s.name)),
+          threshold,
+          findings,
+        };
+        setNewAudit({ blocked: { ...blocked, retry: held }, warnings });
+      } else if (warnings.length > 0) {
+        setNewAudit({ warnings });
+      } else {
+        setNewAudit(null);
+      }
     },
     [invalidateSkillData],
   );
+
+  const installNew = (list: NewUpstreamSkill[]) => {
+    const bySource = new Map<string, NewGroup>();
+    for (const s of list) {
+      const key = `${s.source}\0${s.branch ?? ''}\0${s.into ?? ''}`;
+      const g = bySource.get(key);
+      if (g) g.skills.push(s);
+      else bySource.set(key, { source: s.source, branch: s.branch, into: s.into, skills: [s] });
+    }
+    return installNewGroups([...bySource.values()], false, []);
+  };
+
+  const forceNew = async (audit: NewAudit) => {
+    if (!audit.blocked) return;
+    setForcingNew(true);
+    try {
+      await installNewGroups(audit.blocked.retry, true, audit.warnings);
+    } finally {
+      setForcingNew(false);
+    }
+  };
+
+  // Cancelling a block still shows what the audit let through.
+  const cancelNew = (audit: NewAudit) =>
+    setNewAudit(audit.blocked && audit.warnings.length > 0 ? { warnings: audit.warnings } : null);
 
   /* -- Prune (deleted upstream) -- */
 
@@ -1432,11 +1495,6 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                           <Check size={15} strokeWidth={2.6} className="ss-pop" />
                           {t('update.newUpstream.installed')}
                         </span>
-                      ) : state?.status === 'blocked' ? (
-                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-bad">
-                          <X size={15} strokeWidth={2.6} className="ss-pop" />
-                          {t('update.status.blocked')}
-                        </span>
                       ) : (
                         <Button
                           variant="secondary"
@@ -1445,7 +1503,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                           onClick={() => void installNew([skill])}
                         >
                           {t(
-                            state?.status === 'failed'
+                            // A blocked skill asks again, with Force install.
+                            state?.status === 'failed' || state?.status === 'blocked'
                               ? 'install.preview.retry'
                               : 'update.newUpstream.install',
                           )}
@@ -1459,6 +1518,28 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           </div>
           <p className="m-0 text-[13px] text-ink-3">{t('update.newUpstream.note')}</p>
         </section>
+      )}
+      {newAudit && (
+        <InstallAuditDialog
+          locked={forcingNew}
+          onClose={() => cancelNew(newAudit)}
+          view={
+            newAudit.blocked
+              ? auditViews.blocked(newAudit.blocked, {
+                  forcing: forcingNew,
+                  locked: forcingNew,
+                  onForce: () => void forceNew(newAudit),
+                  onCancel: () => cancelNew(newAudit),
+                })
+              : auditViews.warnings(
+                  parseFindings(
+                    newAudit.warnings.flatMap((w) => w.split('\n')),
+                    true,
+                  ),
+                  () => setNewAudit(null),
+                )
+          }
+        />
       )}
       {pruned > 0 && staleUnits.length === 0 && (
         <p className="m-0 -mt-3 flex items-center gap-2 text-[13px] text-ink-2 animate-fade-in">
