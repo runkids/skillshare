@@ -343,14 +343,13 @@ Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked rep
 当检测到达到或超过生效阈值的 findings 时，会提示你做出决定。这适用于 tracked repos、普通 skills 和 agents，包括 `update --all` 与 `update --group` 中的每个 skill：
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
 - **Yes** — 接受更新，忽略 findings。这些 findings 会被记录为已接受（见 [Accepted Findings](#accepted-findings)），因此该 skill 的下次更新不会再就它们询问
-- **No**（默认）— 丢弃候选并输出 `Candidate rejected; installed version unchanged`。已安装的 skill 或 checkout 保持不变。命令仍会将该 skill 报告为被阻断，并以非零代码退出
+- **No**（默认）— 丢弃候选并输出 `Cancelled. Nothing was applied.`。已安装的 skill 或 checkout 保持不变。命令仍以非零代码退出。`update --all` 和 `update --group` 的结尾摘要会将该 skill 计为 declined，不会再列入被阻断的 skill
 
 `--force` 仍会不经询问直接覆盖，`--skip-audit` 仍会跳过扫描。
 

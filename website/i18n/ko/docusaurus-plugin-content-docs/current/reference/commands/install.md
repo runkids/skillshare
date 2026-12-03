@@ -683,14 +683,13 @@ findings로 인한 차단 결정을 재정의하려면 `--force`를, 스캔 자�
 터미널에서는 findings가 threshold에 도달한 skill이나 agent를 곧바로 차단하지 않습니다. `install`은 findings를 나열하고 기본값을 **No**로 하여 묻습니다. 이는 `--all` 또는 여러 skill 설치의 모든 skill과 config로부터의 설치에도 적용됩니다:
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Destructive command in a shell snippet (SKILL.md:12)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Install anyway?   Yes   No
 ```
 
 - **Yes**는 skill을 설치하고, `--force`와 같이 수락한 findings를 `.metadata.json`에 기록하므로 이후 `skillshare update`는 해당 findings에서 다시 차단되지 않습니다
-- **No**는 `Candidate rejected; nothing installed`를 출력하고 아무것도 쓰지 않습니다. 이미 설치된 skill은 그대로 유지됩니다. 명령은 이를 security audit에 의한 차단으로 보고하고 0이 아닌 코드로 종료합니다
+- **No**는 `Cancelled. Nothing was installed.`를 출력하고 아무것도 쓰지 않습니다. 이미 설치된 skill은 그대로 유지됩니다. 명령은 이를 security audit에 의한 차단으로 보고하고 0이 아닌 코드로 종료합니다
 
 터미널이 없거나 `--json`을 사용하면 아무것도 묻지 않습니다. 설치는 차단되고 명령은 이전처럼 0이 아닌 코드로 종료됩니다. `--force`와 `--skip-audit`의 의미는 그대로입니다. 실행할 수 없는 스캔은 확인 대상으로 제시되지 않습니다. `--yes`는 모든 skill을 선택할 뿐 이 질문에는 답하지 않습니다. `--track`으로 설치하는 tracked 저장소는 묻지 않으며, `--force`를 사용하지 않으면 계속 차단됩니다. 잠금 파일에 고정된 커밋으로 옮기는 체크아웃도 묻지 않습니다.
 

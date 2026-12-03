@@ -72,7 +72,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `hidden-unicode` | 人間のレビューからコンテンツを隠すゼロ幅文字（U+200B–U+FEFF）および双方向テキスト制御文字（U+202A–U+2069、Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 デコードのパイプ |
-| `dynamic-code-exec` | 言語組み込み機能による動的コード評価 |
+| `dynamic-code-exec` | 言語組み込み機能による動的コード評価。一般的な `RegExp.prototype.exec()` 呼び出しは報告されません。対象は JavaScript の正規表現リテラル（`/x/.exec(s)` など）と、JavaScript／TypeScript ファイル内で正規表現リテラルまたは `new RegExp()` を代入し、他の場所で再束縛していない `const` です。同じ行にある他の呼び出しは引き続き報告されます |
 | `shell-execution` | system や subprocess の呼び出しによる Python のシェル起動 |
 | `hidden-comment-injection` | HTML コメントや markdown の参照リンクコメント（`[//]: #`）内に隠されたプロンプトインジェクションのキーワード |
 | `fetch-with-pipe` | `curl`/`wget` の出力を `sh`、`bash`、`python`、`node`、その他のインタプリタにパイプ — リモートコード実行 |
@@ -103,6 +103,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `escape-obfuscation` | 3 つ以上連続する 16 進数または Unicode エスケープシーケンス |
 | `hidden-unicode` | 不可視の Unicode 文字：ソフトハイフン（U+00AD）、方向マーク（U+200E–U+200F）、不可視の数学演算子（U+2061–U+2064） |
 | `untrusted-install` | 信頼できないパッケージの自動実行：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI の URL） |
+| `shell-execution` | Node.js の `child_process` インポート（`require`、`import ... from`、動的 `import()`）— スクリプトがシェルコマンドを実行できる |
 
 > **なぜ MEDIUM なのか？** 外部 URL からダウンロードする skill は、悪意あるペイロードを取得している可能性があります。生の IP アドレスを含む URL は、DNS ベースのセキュリティ制御やドメインブロックリストを回避する可能性があります。markdown リンク内の `data:` URI は、無害に見えるラベルの裏に埋め込まれた HTML/JavaScript のペイロードを隠すことができます。信頼できないパッケージの実行（`npx -y`）は、確認なしに任意の npm パッケージを自動インストール・実行します。その他の不可視 Unicode 文字は、テキストのレンダリングを微妙に変えたりコンテンツを隠したりする可能性があります。
 
@@ -177,7 +178,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 **Audit が検出する内容：**
 - 直接的なインジェクションのフレーズ："ignore previous instructions"、"disregard all rules"、"you are now"
 - プロンプト上書きの接頭辞：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（大文字小文字を区別せず、空白にも寛容）。小文字のキーに同じ行の単純な値だけを指定する行は設定とみなし、検出しません。どのキーでも真偽値や数値（`admin: false`）、`root` は空白を含まないパス（`root: ./src`）、`ignore` はインラインオブジェクトか空白を含まない引用符付き要素の配列（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`）を値にできます。`root` の型注釈付き引数（`root: Path`、`root: Path, lang: set[str] | None = None`）は検出しません
-- ソースファイル（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile`、`Dockerfile`）では、プロンプト上書きの接頭辞は大文字（`ROOT:`）の場合のみ検出します。そこでの小文字や大文字小文字混在の `root:` は引数、フィールド、docstring の項目です（`root: Path = Path(".")`）。判定はファイル拡張子で行い、Markdown、テキスト、設定ファイル、および Markdown 内のコードブロックでは大文字小文字を区別しない照合のままです
+- ソースファイル（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile`、`Dockerfile`）では、プロンプト上書きの接頭辞は大文字（`ROOT:`）の場合のみ検出します。そこでの小文字や大文字小文字混在の `root:` は引数、フィールド、docstring の項目です（`root: Path = Path(".")`）。判定はファイル拡張子で行い、Markdown、テキスト、設定ファイル、および Markdown 内のコードブロックでは大文字小文字を区別しない照合のままです
 - agent ディレクティブタグ：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（任意で HTML 属性付き）
 - Jailbreak のディレクティブ：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（大文字小文字を区別せず、空白にも寛容）
 - HTML コメント（`<!-- ... -->`）内に隠されたインジェクション
@@ -560,9 +561,9 @@ command フックの文字列 `args` 配列にも対応します。 ルール ID
 
 初期メタデータポリシー: `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `fd00:ec2::254`。IPv6 は圧縮表記（角括弧あり・なし）を認識します。照合は言語フィルターおよびチュートリアル抑制から独立しています。文章、設定データ、テキストフェンスは HIGH です。言及だけなら既定の CRITICAL しきい値では警告となり、audit の失敗やインストールのブロックは起きませんが、HIGH しきい値ではブロックされます。ソースファイル（コメントを含む）、下記の対象 Markdown フェンス（言語指定なしを含む）では、それ以外のメタデータ言及が CRITICAL になります。認識されたリクエストが CRITICAL になるのは、解析した URL のホスト名がメタデータホストと一致する場合だけです。メタデータアドレスが公開 URL のパスまたはクエリにだけある場合は HIGH のままです。テキスト・設定フェンス内のリクエストも、解析したホスト名がメタデータホストと一致する場合だけ CRITICAL です。構文上のヒューリスティックであり、実行の有無は証明しません。明示的なグローバル・プロジェクト重大度指定が優先され、正規表現の完全置換ではコンテキスト検査なしで指定された重大度を使います。その他の符号化 IP 表記や別名は対象外です。
 
-メタデータのコード判定対象は `.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`（大文字小文字を区別しない）と、先頭が shebang（`#!`、BOM は省略可）の収集対象ファイルです。拡張子のないメモは shebang がなければ、認識対象のリクエストを除き HIGH のままです。Markdown フェンスは言語未指定、これらの拡張子名、または `python`, `javascript`, `typescript`, `ruby`, `shell`, `console`, `golang`, `rust`, `makefile`, `dockerfile` の場合にコードと判定します。その他（`http`, `powershell`, `pwsh`, `node`, `jsx`, `tsx`, `java` を含む）は認識対象のリテラルリクエストがない限り HIGH です。IPv4 メタデータアドレスと `metadata.google.internal` の文末のピリオドを認識し、`.example.com` のようなホスト名の接尾辞には一致しません。
+メタデータのコード判定対象は `.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`（大文字小文字を区別しない）と、先頭が shebang（`#!`、BOM は省略可）の収集対象ファイルです。拡張子のないメモは shebang がなければ、認識対象のリクエストを除き HIGH のままです。Markdown フェンスは言語未指定、これらの拡張子名（`mjs`、`cjs`、`jsx`、`mts`、`cts`、`tsx` を除く）、または `python`, `javascript`, `typescript`, `ruby`, `shell`, `console`, `golang`, `rust`, `makefile`, `dockerfile` の場合にコードと判定します。その他（`http`, `powershell`, `pwsh`, `node`, `jsx`, `tsx`, `java` を含む）は認識対象のリテラルリクエストがない限り HIGH です。IPv4 メタデータアドレスと `metadata.google.internal` の文末のピリオドを認識し、`.example.com` のようなホスト名の接尾辞には一致しません。
 
 
-内部宛先は標準 IPv4/IPv6（IPv4 マップ IPv6 を含む）、RFC1918・プライベート IPv6、ループバック、リンクローカル、未指定アドレス、および localhost と `.localhost`/`.internal`/`.local` のホストです。認識する要求形式: requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget。単純なシェル呼び出しに限ります。直接入力: `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。通常の URL 変数だけでは動的ルールに一致しません。内部ルールは `.py`, `.js`, `.ts`, `.rb`, `.php` とシェル `.sh`, `.bash`, `.zsh`, `.fish` に適用し、動的ルールはシェルを除く同じ言語に適用します。
+内部宛先は標準 IPv4/IPv6（IPv4 マップ IPv6 を含む）、RFC1918・プライベート IPv6、ループバック、リンクローカル、未指定アドレス、および localhost と `.localhost`/`.internal`/`.local` のホストです。認識する要求形式: requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget。単純なシェル呼び出しに限ります。直接入力: `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。通常の URL 変数だけでは動的ルールに一致しません。内部ルールは `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php` とシェル `.sh`, `.bash`, `.zsh`, `.fish` に適用し、動的ルールはシェルを除く同じ言語に適用します。
 
-デシリアライズは対応する `.py`, `.php`, `.rb`, `.js`, `.ts` ファイルだけが対象で、Markdown の本文・コードフェンスは対象外です。PHP の `.php3`, `.php4`, `.php5`, `.phtml` も認識します。拡張子は大文字小文字を区別しません。収集には既存のサイズ・深さ・バイナリー制限を適用します。`yaml.safe_load/safe_load_all` は陰性例です。`yaml.load/load_all` のトップレベル引数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader`、または `torch.load` の `weights_only=True` は、その呼び出しだけを抑制します。 SafeLoader と CSafeLoader は第 2 位置引数でも認識されます。別の安全な呼び出し、文字列内のキーワード、ネスト内のキーワードは安全でない呼び出しを隠しません。不完全・複数行の呼び出しで安全オプションを確認できなければ警告を維持します。名前付きローダーや依存関係の信頼性を保証するものではありません。
+デシリアライズは対応する `.py`, `.php`, `.rb`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` ファイルだけが対象で、Markdown の本文・コードフェンスは対象外です。PHP の `.php3`, `.php4`, `.php5`, `.phtml` も認識します。拡張子は大文字小文字を区別しません。収集には既存のサイズ・深さ・バイナリー制限を適用します。`yaml.safe_load/safe_load_all` は陰性例です。`yaml.load/load_all` のトップレベル引数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader`、または `torch.load` の `weights_only=True` は、その呼び出しだけを抑制します。 SafeLoader と CSafeLoader は第 2 位置引数でも認識されます。別の安全な呼び出し、文字列内のキーワード、ネスト内のキーワードは安全でない呼び出しを隠しません。不完全・複数行の呼び出しで安全オプションを確認できなければ警告を維持します。名前付きローダーや依存関係の信頼性を保証するものではありません。

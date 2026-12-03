@@ -72,7 +72,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解码管道 |
-| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值 |
+| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。常见的 `RegExp.prototype.exec()` 调用不会报告：对 JavaScript regex literal 调用（如 `/x/.exec(s)`），或在 JavaScript／TypeScript 文件中，对文件里设为 regex literal 或 `new RegExp()`、且没有在其他地方重新绑定的 `const` 调用；同一行的其他调用仍会报告 |
 | `shell-execution` | 通过 system 或 subprocess 调用发起的 Python shell 调用 |
 | `hidden-comment-injection` | 隐藏在 HTML 注释或 markdown 引用链接注释（`[//]: #`）中的 prompt injection 关键词 |
 | `fetch-with-pipe` | `curl`/`wget` 的输出通过管道传给 `sh`、`bash`、`python`、`node` 或其他解释器——远程代码执行 |
@@ -103,6 +103,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `escape-obfuscation` | 连续 3 个及以上的十六进制或 Unicode 转义序列 |
 | `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064） |
 | `untrusted-install` | 自动执行不受信任的包：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
+| `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、动态 `import()`）——脚本能执行 shell 命令 |
 
 > **为什么是 medium？** 从外部 URL 下载内容的 skill 可能拉取恶意 payload。带原始 IP 地址的 URL 可能绕过基于 DNS 的安全控制和域名黑名单。markdown 链接中的 `data:` URI 可以在看似无害的标签背后隐藏嵌入式 HTML/JavaScript payload。不受信任的包执行（`npx -y`）会在未经确认的情况下自动安装并运行任意 npm 包。其他不可见的 Unicode 字符可能微妙地改变文本渲染或隐藏内容。
 
@@ -177,7 +178,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 **audit 检测的内容：**
 - 直接注入短语："ignore previous instructions"、"disregard all rules"、"you are now"
 - Prompt 覆盖前缀：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不区分大小写，容忍空白字符）。小写键在同一行只带简单值的行会视为配置，不会被检测：所有键可用布尔值或数字（`admin: false`），`root` 可用不含空格的路径（`root: ./src`），`ignore` 可用内联对象或加引号且不含空格的元素数组（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 带类型注解的参数（`root: Path`、`root: Path, lang: set[str] | None = None`）也不会被检测
-- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
+- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
 - Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）
 - Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）
 - 隐藏在 HTML 注释（`<!-- ... -->`）中的注入
@@ -559,9 +560,9 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 初始元数据策略识别 `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `fd00:ec2::254`；IPv6 支持带括号或不带括号的压缩形式。元数据匹配独立于语言过滤和教程抑制。散文、配置数据及文本围栏为 HIGH，因此仅提及地址在默认 CRITICAL 阈值下只会警告，不会使 audit 失败或阻止安装；HIGH 阈值仍会阻止。源文件（包括注释）、下文列出的 Markdown 代码围栏（包括未标注语言的围栏）会让其他元数据提及具有 CRITICAL 上下文。只有当识别请求解析后的 URL 主机名匹配元数据主机时，请求才为 CRITICAL；若元数据地址只出现在公共 URL 的路径或查询中，则保持 HIGH。文本/配置围栏中的请求也只有在解析后的主机名匹配元数据主机时才为 CRITICAL。这只是语法启发式，无法确定请求是否执行。显式全局/项目严重级别覆盖优先；完整自定义正则替换直接使用配置的严重级别，不进行此上下文检查。其他编码 IP 形式和别名不在初始范围内。
 
-元数据代码上下文识别 `.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile` 和 `Dockerfile`（不区分大小写），以及以首行 shebang（`#!`，前面可有 BOM）开头的允许扫描的文件。没有 shebang 的无扩展名笔记保持 HIGH，除非包含识别出的请求。Markdown 围栏限于未标注语言、上述扩展名，或 `python`、`javascript`、`typescript`、`ruby`、`shell`、`console`、`golang`、`rust`、`makefile`、`dockerfile`。其他标签（包括 `http`、`powershell`、`pwsh`、`node`、`jsx`、`tsx`、`java`）保持 HIGH，除非识别出的字面量请求以元数据为目标。IPv4 元数据地址或 `metadata.google.internal` 后的句末句点可被识别；`.example.com` 等主机名后缀不会匹配。
+元数据代码上下文识别 `.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile` 和 `Dockerfile`（不区分大小写），以及以首行 shebang（`#!`，前面可有 BOM）开头的允许扫描的文件。没有 shebang 的无扩展名笔记保持 HIGH，除非包含识别出的请求。Markdown 围栏限于未标注语言、上述扩展名（`mjs`、`cjs`、`jsx`、`mts`、`cts`、`tsx` 除外），或 `python`、`javascript`、`typescript`、`ruby`、`shell`、`console`、`golang`、`rust`、`makefile`、`dockerfile`。其他标签（包括 `http`、`powershell`、`pwsh`、`node`、`jsx`、`tsx`、`java`）保持 HIGH，除非识别出的字面量请求以元数据为目标。IPv4 元数据地址或 `metadata.google.internal` 后的句末句点可被识别；`.example.com` 等主机名后缀不会匹配。
 
 
-内部目标包括标准 IPv4/IPv6（含 IPv4 映射 IPv6）、RFC1918/私有 IPv6、回环、链路本地、未指定地址，以及 localhost 和 `.localhost`/`.internal`/`.local` 主机。识别的请求形式：requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget；shell 仅支持简单调用。直接请求输入指 `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。普通 URL 变量不足以触发动态规则。内部规则适用于 `.py`、`.js`、`.ts`、`.rb`、`.php` 和 shell 扩展名 `.sh`、`.bash`、`.zsh`、`.fish`；动态规则使用同样的代码类型，但不含 shell。
+内部目标包括标准 IPv4/IPv6（含 IPv4 映射 IPv6）、RFC1918/私有 IPv6、回环、链路本地、未指定地址，以及 localhost 和 `.localhost`/`.internal`/`.local` 主机。识别的请求形式：requests/httpx/axios HTTP methods, fetch, urlopen, urllib.request.urlopen, file_get_contents/fopen, Net::HTTP.get/post, URI.open, curl/wget；shell 仅支持简单调用。直接请求输入指 `req/request.query/body/params/args/GET`, `$_GET/$_POST/$_REQUEST`, `params[...]`。普通 URL 变量不足以触发动态规则。内部规则适用于 `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php` 和 shell 扩展名 `.sh`、`.bash`、`.zsh`、`.fish`；动态规则使用同样的代码类型，但不含 shell。
 
-反序列化规则只适用于对应的 `.py`、`.php`、`.rb`、`.js`、`.ts` 文件，不扫描 Markdown 正文或代码围栏。还支持 PHP 别名 `.php3`、`.php4`、`.php5`、`.phtml`。扩展名匹配不区分大小写，文件收集仍受现有大小、深度和二进制限制。`yaml.safe_load/safe_load_all` 是阴性例。`yaml.load/load_all` 的显式顶层参数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 或 `torch.load` 的 `weights_only=True` 只抑制对应调用。 SafeLoader 和 CSafeLoader 也可作为第二个位置参数识别。其他安全调用、字符串中的关键字和嵌套关键字都不会隐藏不安全调用。无法在同一行确认安全选项的不完整或多行调用仍会产生警告。这些签名检查不保证加载器名称或依赖可信。
+反序列化规则只适用于对应的 `.py`、`.php`、`.rb`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx` 文件，不扫描 Markdown 正文或代码围栏。还支持 PHP 别名 `.php3`、`.php4`、`.php5`、`.phtml`。扩展名匹配不区分大小写，文件收集仍受现有大小、深度和二进制限制。`yaml.safe_load/safe_load_all` 是阴性例。`yaml.load/load_all` 的显式顶层参数 `Loader=SafeLoader`, `Loader=CSafeLoader`, `Loader=yaml.SafeLoader`, `Loader=yaml.CSafeLoader` 或 `torch.load` 的 `weights_only=True` 只抑制对应调用。 SafeLoader 和 CSafeLoader 也可作为第二个位置参数识别。其他安全调用、字符串中的关键字和嵌套关键字都不会隐藏不安全调用。无法在同一行确认安全选项的不完整或多行调用仍会产生警告。这些签名检查不保证加载器名称或依赖可信。

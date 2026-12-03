@@ -343,14 +343,13 @@ Tracked 업데이트를 게시하기 전에 `update`는 격리된 후보 checkou
 findings가 활성 threshold 이상에서 감지되면 결정하라는 프롬프트가 표시됩니다. tracked 저장소, 일반 skill, agent에 적용되며, `update --all` 및 `update --group`의 각 skill도 포함됩니다:
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
 - **Yes** — findings에도 불구하고 업데이트를 수락. findings는 수락된 것으로 기록되므로([수락된 Findings](#accepted-findings) 참고) 해당 skill의 다음 업데이트에서는 같은 findings에 대해 다시 묻지 않음
-- **No**(기본값) — 후보를 폐기하고 `Candidate rejected; installed version unchanged`를 출력. 설치된 skill 또는 checkout은 그대로 유지됨. 명령은 여전히 해당 skill을 차단된 것으로 보고하고 0이 아닌 코드로 종료
+- **No**(기본값) — 후보를 폐기하고 `Cancelled. Nothing was applied.`를 출력. 설치된 skill 또는 checkout은 그대로 유지됨. 명령은 여전히 0이 아닌 코드로 종료. `update --all`과 `update --group`의 마지막 요약에서는 해당 skill을 차단된 skill로 다시 나열하지 않고 declined로 집계
 
 `--force`는 여전히 묻지 않고 재정의하며, `--skip-audit`은 여전히 스캔을 건너뜁니다.
 

@@ -351,7 +351,7 @@ The audit scans text-based files in skill directories:
 
 - `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
 - `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
+- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
 - Files without extensions (e.g., `Makefile`, `Dockerfile`)
 
 Text scanning skips hidden directories and is recursive within the remaining skill directory, so `SKILL.md`, nested `references/*.md`, and `scripts/*.sh` are all inspected when they match supported text file types. A whole-repository scan, such as the one `install --track` and tracked updates run, measures hidden directories inside each skill it contains, so a skill in `.agents/skills/` or `.curated/` gets the full text scan while target copies such as `.claude/skills/` stay header-only.

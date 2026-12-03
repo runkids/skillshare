@@ -1092,6 +1092,21 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 		{"exec call", `exec("rm -rf /")`},
 		{"new Function", `new Function("return " + code)()`},
 		{"new Function space", `new Function (body)`},
+		{"eval after regex exec", `const m = /x/.exec(v); eval(code)`},
+		{"exec after regex exec", `const m = /x/.exec(v); exec(cmd)`},
+		{"eval wrapping regex exec", `eval(/x/.exec(v)[1])`},
+		{"exec after eval-prefixed call", `evaluate(metrics); exec(cmd)`},
+		{"division before method exec", `x = 1/1/s.exec(cmd)`},
+		{"postfix increment before method exec", `x = i++ /1/s.exec(cmd)`},
+		{"object literal before method exec", `x = {}/1/s.exec(cmd)`},
+		{"comment end before method exec", `/* c */ 1/s.exec(cmd)`},
+		{"uppercase keyword-like identifier", `x = RETURN /1/s.exec(cmd)`},
+		{"keyword-named property", `x = obj.return /1/s.exec(cmd)`},
+		{"dollar keyword-like identifier", `x = $typeof /1/s.exec(cmd)`},
+		{"eval between slash strings", `var t = "(/"; eval(atob(p)); var u = "/.exec(";`},
+		{"method exec between slash strings", `const r = "(/"; cp.exec(cmd); const u = "/.exec(";`},
+		{"exec after python positional-only slash", `def f(a, /): exec(a)  # see "/.exec("`},
+		{"method exec", `child.exec(cmd)`},
 	}
 
 	for _, tt := range tests {
@@ -1120,6 +1135,13 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 		{"evaluate function", `evaluate(metrics)`},
 		{"execute method", `execute(command)`},
 		{"eval word", `Run eval to check results`},
+		{"regex literal exec", `const match = /rgba?\(([^)]+)\)/.exec(value);`},
+		{"regex literal exec with flags", `return /x/gi.exec(s)`},
+		{"regex literal with escaped slash", `if (/a\/b/.exec(s)) {}`},
+		{"regex literal with slash in class", `const m = [/[/]/.exec(s)]`},
+		{"regex literal exec as eval-prefixed argument", `evaluate(/x/.exec(s))`},
+		{"regex literal exec in arrow body", `names.map(s => /x/.exec(s))`},
+		{"regex literal exec after keyword", `const t = typeof /x/.exec(s)`},
 	}
 	for _, tt := range safe {
 		t.Run("safe/"+tt.name, func(t *testing.T) {
@@ -1128,6 +1150,70 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 				if f.Pattern == "dynamic-code-exec" {
 					t.Errorf("should NOT trigger dynamic-code-exec for %q", tt.content)
 				}
+			}
+		})
+	}
+}
+
+func TestScanContent_DynamicCodeExecRegexVariable(t *testing.T) {
+	dynamicExec := func(content string) bool {
+		for _, f := range ScanContent([]byte(content), "run.js") {
+			if f.RuleID == "dynamic-code-exec-0" {
+				return true
+			}
+		}
+		return false
+	}
+
+	safe := []struct{ name, content string }{
+		{"const regex literal", "const urlRe = /url\\((.+?)\\)/g;\nwhile ((m = urlRe.exec(css))) urls.add(m[1]);\nreturn css.replace(urlRe, (orig, q, url) => url);"},
+		{"const new RegExp", "const re = new RegExp(pattern, 'g');\nconst m = re.exec(text);"},
+		{"regex in a while condition", "const re = /x/g;\nwhile ((m = re.exec(s))) {\n  out.push(m[1]);\n}"},
+	}
+	for _, tt := range safe {
+		t.Run("safe/"+tt.name, func(t *testing.T) {
+			if dynamicExec(tt.content) {
+				t.Errorf("should NOT trigger dynamic-code-exec-0 for %q", tt.content)
+			}
+		})
+	}
+
+	detect := []struct{ name, content string }{
+		{"function parameter shadows", "const e = /x/;\nfunction run(e, t) { e.exec(t) }"},
+		{"minified parameter shadows", "const e=/x/,n=1;var f=function(e,t){return e.exec(t)};"},
+		{"arrow parameter shadows", "const re = /x/;\nconst run = re => re.exec(cmd);"},
+		{"destructuring shadows", "const re = /x/;\n{ const { re } = deps; re.exec(cmd) }"},
+		{"var reassigned in function", "const re = /x/;\nfunction run() { var n = 1, re = cp; re.exec(cmd) }"},
+		{"declaration without initializer", "const re = /x/;\nfor (let re of [cp]) re.exec(cmd);"},
+		{"catch binding shadows", "const re = /x/;\ntry { f() } catch (re) { re.exec(cmd) }"},
+		{"import shadows", "import { re } from './cp.js';\nconst re = /x/;\nre.exec(cmd);"},
+		{"property receiver", "const re = /x/;\nobj.re.exec(cmd);"},
+		{"regex only starts the initializer", "const cp = /x/ && require(\"child_process\");\ncp.exec(cmd);"},
+		{"regex only starts the assigned value", "const re = /x/;\nfunction run() { var re = /y/.test(s) ? cp : 0; re.exec(cmd) }"},
+		{"regex continued on the next line", "const cp = /x/\n  .test(s) ? require(\"child_process\") : 0;\ncp.exec(cmd);"},
+		{"parameter after a call default", "const re = /x/;\nfunction run(a = f(), re) { return re.exec(cmd) }"},
+		{"arrow parameter after a call default", "const re = /x/;\nconst run = (a = f(), re) => re.exec(cmd);"},
+		{"typed parameter after a function type", "const re = /x/;\nfunction run(cb: () => void, re: X): void { re.exec(cmd) }"},
+		{"eval beside regex variable", "const re = /x/;\nconst m = re.exec(s); eval(code);"},
+	}
+	for _, tt := range detect {
+		t.Run(tt.name, func(t *testing.T) {
+			if !dynamicExec(tt.content) {
+				t.Errorf("expected dynamic-code-exec-0 for %q", tt.content)
+			}
+		})
+	}
+}
+
+func TestScanContent_RegexVariableOnlyInJavaScript(t *testing.T) {
+	for _, file := range []string{"run.rb", "SKILL.md"} {
+		t.Run(file, func(t *testing.T) {
+			found := false
+			for _, f := range ScanContent([]byte("# const Kernel = /x/\nKernel.exec(cmd)\n"), file) {
+				found = found || f.RuleID == "dynamic-code-exec-0"
+			}
+			if !found {
+				t.Error("expected dynamic-code-exec-0")
 			}
 		})
 	}
@@ -1159,6 +1245,56 @@ func TestScanContent_ShellExecution(t *testing.T) {
 			}
 			if !found {
 				t.Errorf("expected shell-execution finding for %q, got: %+v", tt.content, findings)
+			}
+		})
+	}
+}
+
+func TestScanContent_NodeChildProcess(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+	}{
+		{"require", `const cp = require('child_process');`},
+		{"require node prefix", `const { exec } = require("node:child_process");`},
+		{"import from", `import { spawn } from 'child_process';`},
+		{"import from node prefix", `import cp from "node:child_process";`},
+		{"dynamic import", "const cp = await import(`child_process`);"},
+		{"typescript import equals", `import cp = require('child_process');`},
+		{"minified import", `import{spawn as o}from"child_process";`},
+		{"bundler require shim", `var cp = __require("child_process");`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			found := false
+			for _, f := range ScanContent([]byte(tt.content), "run.js") {
+				if f.RuleID == "shell-execution-1" {
+					found = true
+					if f.Severity != SeverityMedium {
+						t.Errorf("expected MEDIUM, got %s", f.Severity)
+					}
+				}
+			}
+			if !found {
+				t.Errorf("expected shell-execution-1 finding for %q", tt.content)
+			}
+		})
+	}
+
+	safe := []struct {
+		name    string
+		content string
+	}{
+		{"similar module name", `const h = require('child_process_helper');`},
+		{"identifier", `const child_process = getRunner();`},
+		{"prose", `This script never uses child_process.`},
+	}
+	for _, tt := range safe {
+		t.Run("safe/"+tt.name, func(t *testing.T) {
+			for _, f := range ScanContent([]byte(tt.content), "run.js") {
+				if f.RuleID == "shell-execution-1" {
+					t.Errorf("should NOT trigger shell-execution-1 for %q", tt.content)
+				}
 			}
 		})
 	}

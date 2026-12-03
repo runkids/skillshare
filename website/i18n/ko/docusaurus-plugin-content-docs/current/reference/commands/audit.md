@@ -351,7 +351,7 @@ audit는 skill 디렉터리 내 텍스트 기반 파일을 스캔합니다:
 
 - `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
 - `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
+- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
 - 확장자가 없는 파일 (예: `Makefile`, `Dockerfile`)
 
 텍스트 스캔은 숨김 디렉터리를 제외하고 각 skill 디렉터리 내에서 재귀적으로 수행되므로, `SKILL.md`, 중첩된 `references/*.md`, `scripts/*.sh` 모두 지원되는 텍스트 파일 형식에 해당하면 검사됩니다. 저장소 전체 스캔(`install --track`과 tracked repo 업데이트 시의 감사)에서는 숨김 디렉터리를 저장소 안의 각 skill을 기준으로 판단하므로, `.agents/skills/`나 `.curated/` 안의 skill도 텍스트 스캔을 받고 `.claude/skills/` 같은 타깃 복사본은 계속 헤더만 검사합니다.

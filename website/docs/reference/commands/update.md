@@ -343,14 +343,13 @@ Before publishing tracked updates, `update` audits an isolated candidate. The ac
 When findings are detected at or above the active threshold, you're prompted to decide. This applies to tracked repos, to regular skills and to agents, including each skill of `update --all` and `update --group`:
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
 - **Yes** — Accept the update despite findings. The findings are recorded as accepted (see [Accepted Findings](#accepted-findings)), so the next update of that skill does not ask about them again
-- **No** (default) — Discard the candidate and print `Candidate rejected; installed version unchanged`. The installed skill or checkout stays as it was. The command still reports the skill as blocked and exits with a non-zero code
+- **No** (default) — Discard the candidate and print `Cancelled. Nothing was applied.`. The installed skill or checkout stays as it was. The command still exits with a non-zero code. The closing summary of `update --all` and `update --group` counts the skill as declined instead of listing it again under the blocked skills
 
 `--force` still overrides without asking, and `--skip-audit` still skips the scan.
 

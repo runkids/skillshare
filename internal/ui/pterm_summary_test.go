@@ -1,8 +1,13 @@
 package ui
 
 import (
+	"io"
+	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestFormatSummaryLine_Plain(t *testing.T) {
@@ -37,5 +42,22 @@ func TestFormatSummaryLine_ZeroCounts(t *testing.T) {
 	want := "Uninstall complete: 0 removed, 0 skipped, 0 failed (0.5s)"
 	if line != want {
 		t.Fatalf("got %q, want %q", line, want)
+	}
+}
+
+func TestUpdateSummary_CountsDeclinedApartFromBlocked(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdout
+	os.Stdout = w
+	UpdateSummary(UpdateStats{UpToDate: 1, Declined: 2})
+	os.Stdout = old
+	w.Close()
+	out, _ := io.ReadAll(r)
+
+	if got := ansi.Strip(string(out)); !strings.Contains(got, "Nothing updated, 1 up to date, 2 declined") {
+		t.Errorf("summary = %q", got)
 	}
 }

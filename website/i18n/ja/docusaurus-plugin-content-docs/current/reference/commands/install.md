@@ -683,14 +683,13 @@ skillshare install suspicious-skill -T h
 ターミナルでは、検出結果が閾値に達した skill や agent は、すぐにはブロックされません。`install` は検出結果を一覧表示し、確認します。デフォルトは **No** です。これは `--all` や複数 skill のインストールのすべての skill と、config からのインストールにも適用されます。
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Destructive command in a shell snippet (SKILL.md:12)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Install anyway?   Yes   No
 ```
 
 - **Yes** は skill をインストールし、`--force` と同様に、受け入れた検出結果を `.metadata.json` に記録します。そのため、以降の `skillshare update` ではそれらの検出結果で再びブロックされません
-- **No** は `Candidate rejected; nothing installed` と表示し、何も書き込みません。すでにインストール済みの skill はそのまま残ります。コマンドはセキュリティ監査によるブロックとして報告し、非ゼロのコードで終了します
+- **No** は `Cancelled. Nothing was installed.` と表示し、何も書き込みません。すでにインストール済みの skill はそのまま残ります。コマンドはセキュリティ監査によるブロックとして報告し、非ゼロのコードで終了します
 
 ターミナルがない場合と `--json` を使う場合は、何も確認されません。インストールはブロックされ、コマンドは従来どおり非ゼロのコードで終了します。`--force` と `--skip-audit` の意味は変わりません。スキャンを実行できない場合は、確認の対象になりません。`--yes` はすべての skill を選ぶだけで、この確認には答えません。`--track` でインストールする tracked repository は確認されず、`--force` を使わない限りブロックされたままです。ロックファイルで固定されたコミットへ移動するチェックアウトも確認されません。
 
