@@ -84,7 +84,7 @@ func FetchRemoteTreeHashesForRef(repoURL, ref string, opts install.ParseOptions)
 	}
 
 	// Blobless fetch: downloads only tree + commit objects (~150-200KB)
-	fetchArgs := []string{"fetch", "--filter=blob:none", "--depth=1", repoURL, ref}
+	fetchArgs := []string{"fetch", "--filter=blob:none", "--depth=1", "--", repoURL, ref}
 	fetchCmd := gitenv.Command(fetchArgs...)
 	fetchCmd.Dir = tmpDir
 	// Inject auth env for private repos
@@ -156,7 +156,7 @@ func fetchLinkTexts(dir, repoURL string, extraEnv []string, oids map[string]stri
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), linkFetchTimeout)
 	defer cancel()
-	fetchCmd := gitenv.CommandContext(ctx, "fetch", "--quiet", "--filter=blob:none", "--depth=1", "--stdin", repoURL)
+	fetchCmd := gitenv.CommandContext(ctx, "fetch", "--quiet", "--filter=blob:none", "--depth=1", "--stdin", "--", repoURL)
 	fetchCmd.Dir = dir
 	fetchCmd.Env = append(fetchCmd.Env, extraEnv...)
 	fetchCmd.Stdin = strings.NewReader(stdin.String())

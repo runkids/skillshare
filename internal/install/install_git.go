@@ -291,7 +291,7 @@ func cloneRepoWithEnv(url, destPath, branch string, shallow bool, extraEnv []str
 	if branch != "" {
 		args = append(args, "--branch", branch)
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 	return runGitCommandWithProgress(args, "", extraEnv, onProgress)
 }
 

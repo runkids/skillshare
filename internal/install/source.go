@@ -230,6 +230,14 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	if input == "" {
 		return nil, fmt.Errorf("source cannot be empty")
 	}
+	// git reads a leading dash as an option, and control characters have no
+	// place in a URL or path.
+	if strings.HasPrefix(input, "-") {
+		return nil, fmt.Errorf("source cannot start with '-': %q", input)
+	}
+	if strings.IndexFunc(input, unicode.IsControl) >= 0 {
+		return nil, fmt.Errorf("source contains a control character: %q", input)
+	}
 
 	// Expand GitHub shorthand: owner/repo -> github.com/owner/repo
 	input = expandGitHubShorthand(input)
@@ -513,6 +521,9 @@ func parseSSHURL(matches []string, source *Source) (*Source, error) {
 	user := matches[1]
 	host := matches[2]
 	port := matches[3]
+	if strings.HasPrefix(user, "-") || strings.HasPrefix(host, "-") {
+		return nil, fmt.Errorf("SSH user or host cannot start with '-': %q", source.Raw)
+	}
 	repoPath := strings.TrimSuffix(matches[4], ".git")
 	subdir := ""
 	if len(matches) > 5 {

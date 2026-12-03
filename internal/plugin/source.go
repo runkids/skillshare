@@ -234,7 +234,7 @@ func remoteHead(ctx context.Context, source string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := runCommand(ctx, "", nil, "git", "ls-remote", source, "HEAD")
+	out, err := runCommand(ctx, "", nil, "git", "ls-remote", "--", source, "HEAD")
 	if err != nil {
 		return "", err
 	}

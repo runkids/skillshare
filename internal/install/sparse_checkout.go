@@ -66,12 +66,12 @@ func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, 
 	} else {
 		cloneArgs = append(cloneArgs, "--quiet")
 	}
-	cloneArgs = append(cloneArgs, url, destPath)
+	cloneArgs = append(cloneArgs, "--", url, destPath)
 	if err := runGitCommandWithProgress(cloneArgs, "", extraEnv, onProgress); err != nil {
 		return err
 	}
 
-	if err := runGitCommandWithProgress([]string{"sparse-checkout", "set", subdir}, destPath, extraEnv, nil); err != nil {
+	if err := runGitCommandWithProgress([]string{"sparse-checkout", "set", "--", subdir}, destPath, extraEnv, nil); err != nil {
 		return err
 	}
 
