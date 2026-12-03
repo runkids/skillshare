@@ -645,7 +645,7 @@ install-skills:
 
 すべての Skill は、インストール時に自動的にセキュリティ脅威をスキャンされます。
 
-- `audit.block_threshold` 以上の検出結果は **インストールをブロック** します（デフォルト: `CRITICAL`）
+- `audit.block_threshold` 以上の検出結果は **インストールをブロック** します（デフォルト: `CRITICAL`）。ターミナルでは先に確認されます: [対話式の確認](#interactive-confirmation) を参照
 - スキャンを実行できない場合（例えば `audit-rules.yaml` に無効な正規表現がある）、インストールはブロックされ削除されます。`--force` では上書きできません。原因を修正するか `--skip-audit` を使用してください
 - それより低い検出結果は警告として表示され、リスクスコアのコンテキストも含まれます
 - `audit.block_threshold` はブロックのレベルのみを制御し、スキャン自体を無効化するものでは **ありません**
@@ -677,6 +677,22 @@ skillshare install suspicious-skill -T h
 ```
 
 検出結果によるブロック判定を上書きするには `--force`、スキャンを完全にバイパスするには `--skip-audit` を使用します。スキャンの詳細は [audit](/docs/reference/commands/audit) を参照してください。
+
+### 対話式の確認 {#interactive-confirmation}
+
+ターミナルでは、検出結果が閾値に達した skill や agent は、すぐにはブロックされません。`install` は検出結果を一覧表示し、確認します。デフォルトは **No** です。これは `--all` や複数 skill のインストールのすべての skill と、config からのインストールにも適用されます。
+
+```
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+
+  Security findings at HIGH or above detected in my-skill.
+? Install anyway?   Yes   No
+```
+
+- **Yes** は skill をインストールし、`--force` と同様に、受け入れた検出結果を `.metadata.json` に記録します。そのため、以降の `skillshare update` ではそれらの検出結果で再びブロックされません
+- **No** は `Candidate rejected; nothing installed` と表示し、何も書き込みません。すでにインストール済みの skill はそのまま残ります。コマンドはセキュリティ監査によるブロックとして報告し、非ゼロのコードで終了します
+
+ターミナルがない場合と `--json` を使う場合は、何も確認されません。インストールはブロックされ、コマンドは従来どおり非ゼロのコードで終了します。`--force` と `--skip-audit` の意味は変わりません。スキャンを実行できない場合は、確認の対象になりません。`--yes` はすべての skill を選ぶだけで、この確認には答えません。`--track` でインストールする tracked repository は確認されず、`--force` を使わない限りブロックされたままです。ロックファイルで固定されたコミットへ移動するチェックアウトも確認されません。
 
 インストールの判定は **検出結果の重大度 vs 閾値** で行われます。リスクスコア／ラベルは参考情報として報告されるだけで、それ単体でインストールをブロックすることはありません。デフォルトでは、監査結果は（重大度とメッセージでグルーピングされた）コンパクトな要約として表示されます。完全なリストを見るには `--audit-verbose` を使用してください。
 

@@ -32,14 +32,7 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 		if res.Audit == nil {
 			return
 		}
-		if res.AcceptedSkipped > 0 {
-			ui.Note(plural(res.AcceptedSkipped, "previously accepted finding") + " skipped")
-		}
-		for _, f := range res.Audit.Findings {
-			if !f.Acknowledged && audit.SeverityRank(f.Severity) <= audit.SeverityRank(res.Threshold) {
-				ui.Warning("[%s] %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
-			}
-		}
+		printBlockingFindings(res.Audit, res.AcceptedSkipped, res.Threshold)
 	}
 
 	opts := update.TrackedRepoOptions{
@@ -56,9 +49,12 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 	declined := false
 	if ui.IsTTY() {
 		opts.Confirm = func(res *update.TrackedRepoResult) (bool, error) {
-			printAudit(res)
-			fmt.Printf("\n  Security findings at %s or above detected.\n", res.Threshold)
-			apply, err := ui.ConfirmAction("Apply anyway?", false)
+			var apply bool
+			var err error
+			ui.WithLivePaused(func() { // a batch update has a progress bar running
+				printAudit(res)
+				apply, err = askOverrideFindings(res.Threshold, "", "Apply anyway?")
+			})
 			declined = err == nil && !apply
 			return apply, err
 		}

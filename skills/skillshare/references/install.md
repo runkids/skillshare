@@ -169,7 +169,7 @@ Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
 **License display:** If a SKILL.md has a `license` frontmatter field, it's shown in selection prompts (e.g., `my-skill (MIT)`) and in the single-skill confirmation box.
 
-**Security audit:** Install auto-scans skills after download. Blocking follows the active threshold (default `CRITICAL`), while aggregate risk is reported separately for context. Use `--force` to override blocking, `--skip-audit` to skip scanning, or `--audit-threshold` / `--threshold` / `-T` to override threshold per command. A scan that cannot run (for example, an invalid `audit-rules.yaml`) blocks the install, and `--force` does not override it.
+**Security audit:** Install auto-scans skills after download. Blocking follows the active threshold (default `CRITICAL`), while aggregate risk is reported separately for context. Use `--force` to override blocking, `--skip-audit` to skip scanning, or `--audit-threshold` / `--threshold` / `-T` to override threshold per command. On a terminal, findings at/above the threshold are listed and `install` asks "Install anyway?" (default No) instead of only blocking: yes installs and records the accepted findings, no installs nothing. Without a terminal or with `--json` it never asks and blocks as before. A scan that cannot run (for example, an invalid `audit-rules.yaml`) blocks the install, and `--force` does not override it.
 
 **Private repos (HTTPS):** Provider tokens are sent only over HTTPS on the default port (or 443): `github.com`, `gitlab.com`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `gitea.com`, and `cnb.cool`. Self-hosted Gitea/CNB requires an exact hostname in `gitea_hosts`/`cnb_hosts`, even if its name contains the provider name. For self-hosted GitHub/GitLab or other hosts, use a host-scoped Git credential helper, or set `SKILLSHARE_GIT_TOKEN` only for the intended invocation. That generic fallback can be sent to **any HTTPS source**; provider-looking names do not authorize provider tokens. SSH and host-scoped Git credential helpers work as usual.
 
@@ -253,6 +253,9 @@ keep reading old content until approval. Publication is not an atomic multi-file
 `--audit-threshold` / `--threshold` / `-T` overrides the threshold for the run.
 Explicit `--force` can discard local changes and override findings, but not scan errors;
 `--skip-audit` skips scanning. Review findings before selecting either override.
+On a terminal, `update` (tracked repos and regular skills) lists blocking findings and asks
+"Apply anyway?" (default No); yes records the accepted findings, no keeps the installed
+version. Without a terminal or with `--json` it never asks: the update is blocked and exits non-zero.
 
 **After update:** `skillshare sync` applies remaining target changes. Existing symlinks already read updated source content; managed copies and added, removed, or renamed links may still need sync. The dashboard's Updates tab checks that kind's pending changes before offering **Sync Now**, reports when no sync is needed, and offers **Retry** if the check fails.
 

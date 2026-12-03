@@ -86,14 +86,14 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		// Post-pull audit gate: rollback on findings at/above threshold unless skipped.
 		if !opts.SkipAudit {
 			if afterHash != beforeHash {
-				scanResult, err := auditGateFailClosed(opts.SourceDir, destPath, beforeHash, threshold, opts.AuditProjectRoot, opts.AuditOverride, opts.SourceFollow)
+				gate, err := auditGateFailClosed(opts.SourceDir, destPath, beforeHash, threshold, opts.AuditProjectRoot, opts.AuditOverride, opts.auditConfirmFor(destPath), opts.SourceFollow)
 				if err != nil {
 					return nil, err
 				}
-				result.AuditRiskScore = scanResult.RiskScore
-				result.AuditRiskLabel = scanResult.RiskLabel
-				if opts.AuditOverride {
-					result.Warnings = append(result.Warnings, recordAcceptedWarning(opts.SourceDir, destPath, scanResult, threshold)...)
+				result.AuditRiskScore = gate.Audit.RiskScore
+				result.AuditRiskLabel = gate.Audit.RiskLabel
+				if gate.Overridden {
+					result.Warnings = append(result.Warnings, recordAcceptedWarning(opts.SourceDir, destPath, gate.Audit, threshold)...)
 				}
 			}
 		} else {
@@ -148,6 +148,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		Name:             opts.Name,
 		Force:            false,
 		AuditOverride:    opts.AuditOverride,
+		AuditConfirm:     opts.AuditConfirm,
 		DryRun:           false,
 		Update:           false,
 		OnProgress:       opts.OnProgress,
@@ -307,6 +308,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		Name:             opts.Name,
 		Force:            false,
 		AuditOverride:    opts.AuditOverride,
+		AuditConfirm:     opts.AuditConfirm,
 		DryRun:           false,
 		Update:           false,
 		OnProgress:       opts.OnProgress,

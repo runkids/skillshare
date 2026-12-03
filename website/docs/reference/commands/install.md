@@ -653,7 +653,7 @@ install-skills:
 
 Every skill is automatically scanned for security threats during installation:
 
-- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`)
+- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`). On a terminal you are asked first: see [Interactive confirmation](#interactive-confirmation)
 - If the scan cannot run (for example, `audit-rules.yaml` has an invalid regex), the install is blocked and removed. `--force` does not override this; fix the cause or use `--skip-audit`
 - Lower findings are shown as warnings and include risk score context
 - `audit.block_threshold` only controls block level; it does **not** disable scanning
@@ -685,6 +685,22 @@ skillshare install suspicious-skill -T h
 ```
 
 Use `--force` to override block decisions from findings, or `--skip-audit` to bypass scanning entirely. See [audit](/docs/reference/commands/audit) for scanning details.
+
+### Interactive confirmation {#interactive-confirmation}
+
+On a terminal, a skill or agent whose findings reach the threshold is not blocked outright. `install` lists the findings and asks, with **No** as the default. This covers every skill of an `--all` or multi-skill install and an install from config:
+
+```
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+
+  Security findings at HIGH or above detected in my-skill.
+? Install anyway?   Yes   No
+```
+
+- **Yes** installs the skill and records the accepted findings in `.metadata.json`, as `--force` does, so a later `skillshare update` does not block on those findings again
+- **No** prints `Candidate rejected; nothing installed` and writes nothing. A skill that was already installed stays as it was. The command reports it as blocked by the security audit and exits with a non-zero code
+
+Without a terminal, and with `--json`, nothing is asked: the install is blocked and the command exits with a non-zero code, as before. `--force` and `--skip-audit` keep their meaning. A scan that cannot run is never offered for confirmation. `--yes` only selects every skill; it does not answer this question. Tracked repositories installed with `--track` are not asked; they stay blocked unless you use `--force`. Checkouts moved to a commit pinned in the lock file are not asked either.
 
 The install decision uses **finding severity vs threshold**. Risk score/label is reported for context and does not by itself block installs. By default, audit findings are shown as a compact summary (grouped by severity and message). Use `--audit-verbose` to see the full list.
 

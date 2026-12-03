@@ -63,7 +63,7 @@ func auditInstalledResource(
 	}
 	scanResult.Threshold = threshold
 	acceptRoot, acceptPath := opts.auditAcceptTarget(destPath)
-	ApplyAcceptedFindings(acceptRoot, acceptPath, scanResult)
+	acceptedSkipped := ApplyAcceptedFindings(acceptRoot, acceptPath, scanResult)
 	scanResult.IsBlocked = scanResult.HasSeverityAtOrAbove(threshold)
 
 	if len(scanResult.Findings) == 0 {
@@ -74,8 +74,23 @@ func auditInstalledResource(
 		result.Warnings = append(result.Warnings, auditFindingWarning(f))
 	}
 
-	if scanResult.IsBlocked && !opts.AuditOverride {
+	// --force overrides first; otherwise the terminal's answer decides. The
+	// accepted findings are recorded either way, so the next update does not
+	// ask about them again.
+	override, how := opts.AuditOverride, "--force"
+	var confirmErr error
+	if scanResult.IsBlocked && !override {
+		if confirm := opts.auditConfirmFor(destPath); confirm != nil {
+			ok, err := confirm(&AuditGateResult{Audit: scanResult, Threshold: threshold, AcceptedSkipped: acceptedSkipped})
+			override, how, confirmErr = ok && err == nil, "confirmation", err
+		}
+	}
+
+	if scanResult.IsBlocked && !override {
 		details := blockedFindingDetails(scanResult.Findings, threshold)
+		if confirmErr != nil {
+			details = append(details, fmt.Sprintf("(confirmation failed: %v)", confirmErr))
+		}
 		if cleanupErr := cleanupOnBlock(); cleanupErr != nil {
 			return fmt.Errorf(
 				"security audit failed — findings at/above %s detected:\n%s\n\nAutomatic cleanup failed for %s: %v\nManual removal is required: %w",
@@ -94,9 +109,9 @@ func auditInstalledResource(
 		)
 	}
 
-	if scanResult.IsBlocked && opts.AuditOverride {
+	if scanResult.IsBlocked && override {
 		result.Warnings = append(result.Warnings,
-			fmt.Sprintf("audit findings at/above block threshold (%s); proceeding due to --force", threshold))
+			fmt.Sprintf("audit findings at/above block threshold (%s); proceeding due to %s", threshold, how))
 		result.Warnings = append(result.Warnings, recordAcceptedWarning(acceptRoot, acceptPath, scanResult, threshold)...)
 	} else if !scanResult.IsBlocked {
 		result.Warnings = append(result.Warnings,
@@ -277,6 +292,7 @@ type AuditGate struct {
 // AuditGateResult is what the scan found. It is also returned next to an
 // *AuditGateError when findings blocked.
 type AuditGateResult struct {
+	Name            string // the resource the findings belong to; set for installs, not for tracked repos
 	Audit           *audit.Result
 	Threshold       string // normalized
 	AcceptedSkipped int    // findings an earlier override accepted
@@ -413,7 +429,7 @@ func blockedDetailsError(e *AuditGateError, res *AuditGateResult, subject string
 // auditGateFailClosed gates a pulled non-tracked skill checkout (update and
 // relock). The dashboard reads "post-update audit failed" as "force will not
 // help", so this wording stays separate from AuditGateError's.
-func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot string, auditOverride bool, follow ...*sourcewalk.Follow) (*audit.Result, error) {
+func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot string, auditOverride bool, confirm func(*AuditGateResult) (bool, error), follow ...*sourcewalk.Follow) (*AuditGateResult, error) {
 	gate := AuditGate{
 		SourceDir:   sourceDir,
 		RepoPath:    repoPath,
@@ -421,6 +437,7 @@ func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot
 		Threshold:   threshold,
 		ProjectRoot: projectRoot,
 		Override:    auditOverride,
+		Confirm:     confirm,
 	}
 	if len(follow) > 0 {
 		gate.Follow = follow[0]
@@ -429,7 +446,7 @@ func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot
 	var blocked *AuditGateError
 	switch {
 	case err == nil:
-		return res.Audit, nil
+		return res, nil
 	case !errors.As(err, &blocked):
 		return nil, err
 	case blocked.ScanErr != nil || blocked.Rollback == RollbackUnavailable:

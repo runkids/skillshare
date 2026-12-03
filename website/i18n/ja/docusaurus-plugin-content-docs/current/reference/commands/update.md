@@ -296,23 +296,25 @@ Tracked 更新の公開前に、`update` は隔離された候補 checkout を�
 → risk: LOW (12/100)
 ```
 
-### 対話モード（TTY、tracked repos）
+### 対話モード（TTY） {#interactive-mode}
 
-有効なしきい値以上の検出結果がある場合、決定を求められます。
+有効なしきい値以上の検出結果がある場合、決定を求められます。tracked repo と通常の skill の両方が対象で、`update --all` と `update --group` の各 skill も含まれます。
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
 
-  Security findings at or above active threshold detected.
+  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — 検出結果があっても更新を受け入れる
-- **No**（デフォルト） — 候補を破棄し、既存の checkout を変更しない
+- **Yes** — 検出結果があっても更新を受け入れる。検出結果は承認済みとして記録される（[承認済みの検出結果](#accepted-findings) を参照）ため、その skill の次回の更新では同じ検出結果について再度確認されない
+- **No**（デフォルト） — 候補を破棄し、`Candidate rejected; installed version unchanged` と表示する。インストール済みの skill または checkout は変更されない。コマンドはその skill をブロックされたものとして報告し、非ゼロのコードで終了する
+
+`--force` は引き続き確認なしで上書きし、`--skip-audit` は引き続きスキャンをスキップします。
 
 ### 非対話モード（CI/CD）
 
-非対話環境では、ブロック対象の検出結果があると候補を拒否し、非ゼロのコードで終了します。スキャンエラーでも既存の checkout と metadata は変更されず、`--force` でも上書きできません。公開は複数ファイルのアトミックな切り替えではありません。
+ターミナルがない場合や `--json` を使う場合は、何も確認されません。ブロック対象の検出結果があると候補を拒否し、非ゼロのコードで終了します。スキャンエラーでも既存の checkout と metadata は変更されず、`--force` でも上書きできません。公開は複数ファイルのアトミックな切り替えではありません。
 
 ```bash
 # source を信頼している場合は audit gate をバイパスする

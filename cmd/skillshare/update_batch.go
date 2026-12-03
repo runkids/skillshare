@@ -41,6 +41,7 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 		AuditThreshold: uc.opts.threshold,
 		SourceDir:      uc.sourcePath,
 		SourceFollow:   uc.follow,
+		AuditConfirm:   interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "Candidate rejected; installed version unchanged"),
 	}
 	if uc.isProject() {
 		opts.AuditProjectRoot = uc.projectRoot

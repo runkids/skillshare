@@ -296,23 +296,25 @@ Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked rep
 → risk: LOW (12/100)
 ```
 
-### 交互模式（TTY，tracked repos）
+### 交互模式（TTY） {#interactive-mode}
 
-当检测到达到或超过生效阈值的 findings 时，会提示你做出决定：
+当检测到达到或超过生效阈值的 findings 时，会提示你做出决定。这适用于 tracked repos 和普通 skills，包括 `update --all` 与 `update --group` 中的每个 skill：
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
 
-  Security findings at or above active threshold detected.
+  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — 接受更新，忽略 findings
-- **No**（默认）— 丢弃候选，正式 checkout 保持不变
+- **Yes** — 接受更新，忽略 findings。这些 findings 会被记录为已接受（见 [Accepted Findings](#accepted-findings)），因此该 skill 的下次更新不会再就它们询问
+- **No**（默认）— 丢弃候选并输出 `Candidate rejected; installed version unchanged`。已安装的 skill 或 checkout 保持不变。命令仍会将该 skill 报告为被阻断，并以非零代码退出
+
+`--force` 仍会不经询问直接覆盖，`--skip-audit` 仍会跳过扫描。
 
 ### 非交互模式（CI/CD）
 
-在非交互环境中，阻断级别的发现会拒绝候选，命令以非零代码退出。扫描错误也会保留正式 checkout 和 metadata，即使使用 `--force`。发布并非多文件原子切换。
+没有终端时，以及使用 `--json` 时，不会询问任何内容：阻断级别的发现会拒绝候选，命令以非零代码退出。扫描错误也会保留正式 checkout 和 metadata，即使使用 `--force`。发布并非多文件原子切换。
 
 ```bash
 # Bypass the audit gate when you trust the source
