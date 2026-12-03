@@ -416,6 +416,92 @@ func TestUpdateDiscover_JSONItems(t *testing.T) {
 	}
 }
 
+// updateJSON runs update with args and --json and parses the document.
+func (f *discoverFixture) updateJSON(t *testing.T, args ...string) updateJSONOutput {
+	t.Helper()
+	output, _ := f.update(t, append(args, "--json")...)
+	var out updateJSONOutput
+	if err := json.Unmarshal([]byte(output[strings.Index(output, "{"):]), &out); err != nil {
+		t.Fatalf("invalid output: %v\n%s", err, output)
+	}
+	return out
+}
+
+// newSkillPaths lists the paths of new_skills.
+func newSkillPaths(out updateJSONOutput) []string {
+	var paths []string
+	for _, n := range out.NewSkills {
+		paths = append(paths, n.Path)
+	}
+	return paths
+}
+
+// Without --discover, --json names the new skills the update recorded as
+// seen, since a later update would not report them again.
+func TestUpdate_JSONListsNewSkillsItLeft(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		installed []string
+		args      []string
+	}{{"single", []string{"a"}, []string{"a"}}, {"batch", []string{"a", "b"}, []string{"--all"}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDiscoverFixture(t, false, tc.installed, "")
+			f.publish(t, "c", skillC)
+
+			out := f.updateJSON(t, tc.args...)
+			if got := newSkillPaths(out); !slices.Equal(got, []string{"skills/c"}) {
+				t.Errorf("new_skills paths = %v, want [skills/c]\n%+v", got, out.NewSkills)
+			}
+		})
+	}
+}
+
+// Project mode hands the same list to its JSON writer.
+func TestUpdateProject_ResultListsNewSkillsItLeft(t *testing.T) {
+	f := newDiscoverFixture(t, true, []string{"a", "b"}, "")
+	f.publish(t, "c", skillC)
+
+	r, err := cmdUpdateProject([]string{"--all", "--json"}, f.project)
+	if err != nil {
+		t.Fatalf("update -p --all: %v", err)
+	}
+	if r == nil || len(r.newSkills) != 1 || r.newSkills[0].Path != "skills/c" {
+		t.Errorf("newSkills = %+v, want skills/c", r)
+	}
+}
+
+// A dry run records nothing, so it leaves nothing to list.
+func TestUpdate_JSONDryRunListsNoNewSkills(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", skillC)
+
+	if out := f.updateJSON(t, "--all", "--dry-run"); len(out.NewSkills) != 0 {
+		t.Errorf("new_skills = %+v, want none on a dry run", out.NewSkills)
+	}
+}
+
+// With --discover, new_skills holds only what it could not install.
+func TestUpdateDiscover_JSONListsOnlyBlockedNewSkills(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+	f.publish(t, "c", evilSkillC)
+	f.publish(t, "d", skillC)
+
+	out := f.updateJSON(t, "--all", "--discover", "--audit-threshold", "high")
+	if got := newSkillPaths(out); !slices.Equal(got, []string{"skills/c"}) {
+		t.Errorf("new_skills paths = %v, want only the blocked skills/c\n%+v", got, out.NewSkills)
+	}
+}
+
+// With nothing new, new_skills is an empty list, not missing.
+func TestUpdate_JSONNewSkillsEmpty(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a", "b"}, "")
+
+	output, _ := f.update(t, "--all", "--json")
+	if !strings.Contains(output, `"new_skills": []`) {
+		t.Errorf("output has no empty new_skills:\n%s", output)
+	}
+}
+
 func TestParseUpdateArgs_Discover(t *testing.T) {
 	opts, _, err := parseUpdateArgs([]string{"--all", "--discover"})
 	if err != nil || !opts.discover {

@@ -53,6 +53,7 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 			verb = "was"
 		}
 		ui.Note(fmt.Sprintf("%s upstream %s not installed", plural(n, "new skill"), verb))
+		r.newSkills = uc.newSkillsJSON()
 		return 0, nil
 	}
 
@@ -85,6 +86,7 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		}
 		r.items = append(r.items, res.item)
 	}
+	r.newSkills = uc.newSkillsJSON()
 	// Findings below the threshold, under the rows they belong to, as a batch
 	// install shows them.
 	for _, res := range results {
@@ -104,21 +106,40 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 	return installed, nil
 }
 
-// upstreamNext is the Next rows that install the new skills an update left.
-// The update recorded them as seen, so a later update --discover would not
-// find them again: without --discover that is every new skill, with it the
-// ones the audit blocked or whose install failed.
-func (uc *updateContext) upstreamNext() []string {
-	if uc.opts.dryRun {
+// newSkillsLeft is the new skills an update left uninstalled. The update
+// recorded them as seen, so a later update --discover would not find them
+// again: without --discover that is every new skill, with it the ones the
+// audit blocked or whose install failed. A dry run records nothing.
+func (uc *updateContext) newSkillsLeft() []install.NewUpstreamSkill {
+	switch {
+	case uc.opts.dryRun:
 		return nil
+	case uc.opts.discover:
+		return uc.newLeft
+	default:
+		return uc.newUpstream
 	}
-	left, verb := uc.newUpstream, "install "
+}
+
+// newSkillsJSON is newSkillsLeft in the form check --json reports new skills.
+func (uc *updateContext) newSkillsJSON() []checkNewSkill {
+	var out []checkNewSkill
+	for _, n := range uc.newSkillsLeft() {
+		src, _ := install.RedactRepoURL(n.RepoURL)
+		out = append(out, checkNewSkill{Name: skillNameOf(n.RepoURL, n.Path), Source: src, Branch: n.Branch, Path: n.Path})
+	}
+	return out
+}
+
+// upstreamNext is the Next rows that install the skills newSkillsLeft names.
+func (uc *updateContext) upstreamNext() []string {
+	verb := "install "
 	if uc.opts.discover {
-		left, verb = uc.newLeft, "review and install "
+		verb = "review and install "
 	}
 	store := install.LoadMetadataOrNew(uc.sourcePath)
 	var next []string
-	for _, n := range left {
+	for _, n := range uc.newSkillsLeft() {
 		// The path selects exactly the skill; --skill matches the name in
 		// SKILL.md, which the update has not read.
 		src := n.RepoURL

@@ -103,6 +103,9 @@ skillshare update --all --json
     {"name": "my-skill", "type": "skill", "status": "updated"},
     {"name": "another-skill", "type": "skill", "status": "updated"},
     {"name": "local-only", "type": "skill", "status": "skipped"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
@@ -110,6 +113,8 @@ skillshare update --all --json
 Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, and `installed` for a new skill that `--discover` installed. When an item fails, the `error` field is included. A remote skill skipped for its local changes is a `skipped` item with `"error": "local changes since install"`. With `--merge`, a skill whose upstream changes were merged into its edits is a `merged` item and counts as updated; one that could not be merged is a `conflict` item whose `error` names the conflicting files, and counts as skipped.
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
+
+`new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
 When tracked repos are declared in metadata but missing on disk, each is reported as a skipped `repo` item with a concise `error` (`clone directory absent`), and an aggregated `missing_tracked_repos` summary carries the names plus a one-shot rehydration hint:
 

@@ -103,6 +103,9 @@ skillshare update --all --json
     {"name": "my-skill", "type": "skill", "status": "updated"},
     {"name": "another-skill", "type": "skill", "status": "updated"},
     {"name": "local-only", "type": "skill", "status": "skipped"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
@@ -110,6 +113,8 @@ skillshare update --all --json
 取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。
 
 バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
+
+`new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
 tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
 
