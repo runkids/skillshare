@@ -252,8 +252,9 @@ Next
 ✓ Updated 4, 12 up to date · 6.2s
 
 Next
-  skillshare sync                                                  link the changes into your targets
-  skillshare install github.com/acme/skills --skill review,deploy  install 2 new skills
+  skillshare sync                                          link the changes into your targets
+  skillshare install github.com/acme/skills/skills/review  install review
+  skillshare install github.com/acme/skills/skills/deploy  install deploy
 ```
 
 ### 누락된 Tracked 저장소

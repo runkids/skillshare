@@ -127,10 +127,17 @@ export function mergeMetadata(base, ours, theirs) {
   for (const name of Object.keys(th.entries)) {
     if (!(name in o.entries) && b.entries[name] != null && same(th.entries[name], b.entries[name])) delete merged.entries[name];
   }
-  // A source's upstream baseline only grows: the union of both sides.
+  // A source's upstream baseline only grows: the union of both sides. Clone URLs match the way
+  // normalizeCloneURL does in Go: HTTPS and SSH forms of one repository are one source.
+  const cloneKey = (u) => {
+    u = String(u ?? "").trim().replace(/\.git$/, "").replace(/\/$/, "");
+    const at = u.indexOf("@");
+    if (at > 0 && !u.includes("://")) u = u.slice(at + 1).replace(":", "/");
+    return u.replace(/^https?:\/\//, "").toLowerCase();
+  };
   for (const mine of o.source_baselines ?? []) {
     merged.source_baselines ??= [];
-    const have = merged.source_baselines.find((x) => x.repo_url === mine.repo_url && (x.branch ?? "") === (mine.branch ?? ""));
+    const have = merged.source_baselines.find((x) => cloneKey(x.repo_url) === cloneKey(mine.repo_url) && (x.branch ?? "") === (mine.branch ?? ""));
     if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
     else merged.source_baselines.push(mine);
   }

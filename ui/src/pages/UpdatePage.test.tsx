@@ -604,6 +604,29 @@ describe('UpdatePage', () => {
       ]);
     });
 
+    it('marks each of two same-named skills by its own result', async () => {
+      // The batch install answers in request order, and both skills are named foo.
+      vi.mocked(api.installBatch).mockResolvedValue({
+        results: [
+          { name: 'foo', action: 'installed' },
+          { name: 'foo', error: 'name already in use' },
+        ],
+        summary: '',
+      });
+      const user = await checkWith([
+        { ...fresh, name: 'foo', path: 'tools/foo' },
+        { ...fresh, name: 'foo', path: 'other/foo' },
+      ]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+
+      const rowOf = (path: string) =>
+        within(screen.getByText(new RegExp(`· ${path}$`)).closest('.ss-r') as HTMLElement);
+      expect(await rowOf('tools/foo').findByText('Installed')).toBeInTheDocument();
+      expect(await rowOf('other/foo').findByText('name already in use')).toBeInTheDocument();
+      expect(rowOf('other/foo').queryByText('Installed')).not.toBeInTheDocument();
+    });
+
     it('marks a skill the audit blocked and offers no install for it', async () => {
       vi.mocked(api.installBatch).mockResolvedValue({
         results: [

@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 
 	"skillshare/internal/check"
 	"skillshare/internal/install"
@@ -97,28 +96,25 @@ func (uc *updateContext) upstreamNext() []string {
 	if len(uc.newUpstream) == 0 || uc.opts.discover || uc.opts.dryRun {
 		return nil
 	}
-	type repoKey struct{ url, branch string }
-	var order []repoKey
-	names := map[repoKey][]string{}
-	for _, n := range uc.newUpstream {
-		k := repoKey{n.RepoURL, n.Branch}
-		if _, ok := names[k]; !ok {
-			order = append(order, k)
-		}
-		names[k] = append(names[k], skillNameOf(n.RepoURL, n.Path))
-	}
 	store := install.LoadMetadataOrNew(uc.sourcePath)
 	var next []string
-	for _, k := range order {
-		url, _ := install.RedactRepoURL(k.url)
-		cmd := "skillshare install " + url + " --skill " + strings.Join(names[k], ",")
-		if k.branch != "" {
-			cmd += " --branch " + k.branch
+	for _, n := range uc.newUpstream {
+		// The path selects exactly the skill; --skill matches the name in
+		// SKILL.md, which the update has not read.
+		src := n.RepoURL
+		if source, err := install.ParseSourceWithOptions(n.RepoURL, uc.parseOpts); err == nil {
+			source.ApplyRecordedBranch(n.Branch)
+			src = install.UpstreamSkillSource(source, n.Path)
 		}
-		if groups := store.InstalledGroups(k.url, k.branch); len(groups) == 1 {
+		src, _ = install.RedactRepoURL(src)
+		cmd := "skillshare install " + src
+		if n.Branch != "" {
+			cmd += " --branch " + n.Branch
+		}
+		if groups := store.InstalledGroups(n.RepoURL, n.Branch); len(groups) == 1 && groups[0] != "" {
 			cmd += " --into " + groups[0]
 		}
-		next = append(next, cmd, "install "+plural(len(names[k]), "new skill"))
+		next = append(next, cmd, "install "+skillNameOf(n.RepoURL, n.Path))
 	}
 	return next
 }

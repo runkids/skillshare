@@ -211,6 +211,35 @@ func TestMergeUpdate_UpstreamUnchangedIsUpToDate(t *testing.T) {
 	}
 }
 
+// A merge that finds the skill itself unchanged upstream still reads the
+// repository, so a sibling added there is reported, not absorbed unseen.
+func TestMergeUpdate_UnchangedSkillStillReportsNewSiblings(t *testing.T) {
+	repo, add := upstreamRepo(t)
+	sourceDir := t.TempDir()
+	dest := filepath.Join(sourceDir, "a")
+	source, err := ParseSource("file://" + repo + "//skills/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+	editSkillFile(t, dest, "SKILL.md", "name: a", "name: a\ndescription: mine")
+	add("c")
+
+	source, _ = ParseSource("file://" + repo + "//skills/a")
+	result, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, Update: true, SkipAudit: true, MergeBase: LoadMetadataOrNew(sourceDir).Get("a")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Action != "up-to-date" {
+		t.Fatalf("action = %q, want up-to-date", result.Action)
+	}
+	if len(result.NewUpstream) != 1 || result.NewUpstream[0].Path != "skills/c" {
+		t.Errorf("new upstream = %+v, want skills/c", result.NewUpstream)
+	}
+}
+
 // A base that is not what was installed would turn upstream changes into
 // apparent local ones, so the merge refuses instead of guessing.
 func TestMergeUpdate_RefusesUnverifiableBase(t *testing.T) {

@@ -657,8 +657,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             into,
             skills: group.map((s) => ({ name: s.name, path: s.path })),
           });
-          for (const s of group) {
-            const item = res.results.find((r) => r.name === s.name);
+          // The batch install answers in request order; names can repeat across folders.
+          for (const [i, s] of group.entries()) {
+            const item = res.results[i];
             if (!item || item.error)
               patch([s], {
                 status: item?.error && isAuditBlock(item.error) ? 'blocked' : 'failed',

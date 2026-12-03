@@ -207,6 +207,11 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
 		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
 	}
+	// The repository listing reaches the caller even when the merge leaves this
+	// skill alone, so a sibling added upstream is reported and not absorbed.
+	if innerResult != nil {
+		result.upstream = innerResult.upstream
+	}
 	if opts.MergeBase != nil {
 		changed, err := mergeLocalEdits(opts.MergeBase, destPath, tempDest, opts)
 		if err != nil {
@@ -232,7 +237,6 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		result.AuditSkipped = innerResult.AuditSkipped
 		result.AuditThreshold = innerResult.AuditThreshold
 		result.Warnings = append(result.Warnings, innerResult.Warnings...)
-		result.upstream = innerResult.upstream
 	}
 
 	// Installation succeeded - now safe to remove original and move new

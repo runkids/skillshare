@@ -31,6 +31,12 @@ type NewUpstreamSkill struct {
 	Path string
 }
 
+// UpstreamSkillSource is the source that installs the skill at path of the
+// repository at repoURL, in the form its source type takes for a subdirectory.
+func UpstreamSkillSource(source *Source, path string) string {
+	return buildDiscoverySkillSource(source, path)
+}
+
 // Baseline returns the baseline recorded for repoURL and branch, or nil when
 // the source has none (it was installed before baselines existed).
 func (s *MetadataStore) Baseline(repoURL, branch string) *SourceBaseline {

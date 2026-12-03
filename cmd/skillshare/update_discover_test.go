@@ -164,7 +164,7 @@ func TestUpdate_WithoutDiscoverSaysWhatItLeft(t *testing.T) {
 			}
 			// The update records c as seen, so the hint names an install, not
 			// an update --discover that would find nothing.
-			for _, want := range []string{"1 new skill upstream was not installed", "skillshare install ", "--skill c"} {
+			for _, want := range []string{"1 new skill upstream was not installed", "skillshare install ", "//skills/c"} {
 				if !strings.Contains(output, want) {
 					t.Errorf("output missing %q:\n%s", want, output)
 				}
@@ -177,6 +177,35 @@ func TestUpdate_WithoutDiscoverSaysWhatItLeft(t *testing.T) {
 				t.Errorf("a second update repeats the note:\n%s", output)
 			}
 		})
+	}
+}
+
+// The hint must select the skill by what install can match. A folder name is
+// not it when SKILL.md names the skill differently, so the hint names the
+// skill's path in the repository, which install takes for any source.
+func TestUpdate_WithoutDiscoverHintInstallsASkillNamedApartFromItsFolder(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "tools", "---\nname: MinerU Document Extractor\n---\n# m\n")
+
+	output, err := f.update(t, "--all")
+	if err != nil {
+		t.Fatalf("update --all: %v\n%s", err, output)
+	}
+	var hint string
+	for _, line := range strings.Split(output, "\n") {
+		if i := strings.Index(line, "skillshare install "); i >= 0 {
+			// The Next row pads the command from its description.
+			hint, _, _ = strings.Cut(strings.TrimSpace(line[i+len("skillshare install "):]), "  ")
+		}
+	}
+	if hint == "" || strings.Contains(hint, "--skill") {
+		t.Fatalf("hint = %q, want an install of the skill's path:\n%s", hint, output)
+	}
+	if err := cmdInstall(append([]string{"-g"}, strings.Fields(hint)...)); err != nil {
+		t.Fatalf("install %s: %v", hint, err)
+	}
+	if !f.installed("tools") {
+		t.Errorf("the hinted install left the skill out of %s", f.source)
 	}
 }
 
