@@ -3,6 +3,7 @@ import { ArrowRightLeft, Check, CircleAlert, CircleArrowUp, Package, X } from 'l
 import { manageableTargets, targetMap } from '../../api/plugins';
 import type { PluginInventory, PluginPlan, PluginTarget } from '../../api/plugins';
 import AgentTile from '../AgentTile';
+import BusyStatus from '../BusyStatus';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import DialogShell from '../DialogShell';
@@ -474,7 +475,7 @@ function Running({
   const current = batch.find((i) => i.status === 'running');
   const status = (item: BatchItem) => {
     if (item.status === 'running')
-      return <span className="ss-st on ss-shimmer">{t('plugins.updateDialog.updating')}</span>;
+      return <BusyStatus>{t('plugins.updateDialog.updating')}</BusyStatus>;
     if (item.status === 'waiting')
       return <span className="text-[13px] text-ink-3">{t('plugins.updateDialog.waiting')}</span>;
     if (item.status === 'done')
