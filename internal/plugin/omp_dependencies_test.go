@@ -269,3 +269,21 @@ func TestOMPSyncKeepsPluginWhenDependenciesCannotBeInstalled(t *testing.T) {
 		t.Fatalf("missing bun blocked sync or went unreported: %+v %v", p, err)
 	}
 }
+
+// A disabled binding is left alone until sync uninstalls it, so update must not install
+// its dependencies either.
+func TestOMPUpdateSkipsRepairForDisabledPlugin(t *testing.T) {
+	s, _, calls := ompMissingDependencies(t, false, nil, nil)
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"omp"}})
+	r := Request{Action: "update", Name: "demo"}
+	p, err := s.Preview(context.Background(), r)
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Guidance {
+		t.Fatalf("disabled plugin planned a dependency repair: %+v %v", p, err)
+	}
+	if _, err := s.Apply(context.Background(), r, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if installs := bunInstalls(*calls); len(installs) != 0 {
+		t.Fatalf("bun ran for a disabled plugin: %+v", installs)
+	}
+}
