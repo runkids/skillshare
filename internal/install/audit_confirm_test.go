@@ -2,6 +2,7 @@ package install
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -273,5 +274,79 @@ func TestAuditConfirm_PullInPlaceKeepsOldVersionWhileAsking(t *testing.T) {
 	}
 	if got := readDemoSkill(t, dest); got != flaggedSkill {
 		t.Fatalf("SKILL.md after yes = %q, want the pulled version", got)
+	}
+}
+
+// Uncommitted edits that the pull merged around survive the question.
+func TestAuditConfirm_PullInPlaceKeepsUncommittedEdits(t *testing.T) {
+	for _, yes := range []bool{true, false} {
+		t.Run(fmt.Sprintf("yes=%v", yes), func(t *testing.T) { pullWithLocalEdit(t, yes) })
+	}
+}
+
+func pullWithLocalEdit(t *testing.T, yes bool) {
+	t.Helper()
+	repo := initTestRepo(t)
+	writeDemoSkill(t, repo, cleanSkill)
+	if err := os.WriteFile(filepath.Join(repo, "notes.md"), []byte("upstream notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v1")
+	sourceDir := t.TempDir()
+	dest := filepath.Join(sourceDir, "demo")
+	if err := cloneRepo("file://"+repo, dest, "", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMetaToStore(sourceDir, dest, &SkillMeta{Source: "file://" + repo, Type: SourceTypeGitHTTPS.String(), InstalledAt: time.Now(), RepoURL: "file://" + repo}); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ParseSource("file://" + repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeDemoSkill(t, repo, flaggedSkill)
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v2")
+	if err := os.WriteFile(filepath.Join(dest, "notes.md"), []byte("my notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var asked []AuditGateResult
+	opts := InstallOptions{SourceDir: sourceDir, Update: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(yes, nil, &asked)}
+
+	_, err = Install(source, dest, opts)
+	if yes != (err == nil) {
+		t.Fatalf("yes=%v: err = %v", yes, err)
+	}
+	want := cleanSkill
+	if yes {
+		want = flaggedSkill
+	}
+	if got := readDemoSkill(t, dest); got != want {
+		t.Fatalf("SKILL.md = %q, want %q", got, want)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "notes.md")); string(got) != "my notes\n" {
+		t.Fatalf("notes.md = %q, want the uncommitted edit kept", got)
+	}
+}
+
+// A yes while following a lock pin is remembered like any other yes.
+func TestAuditConfirm_RelockRecordsAcceptedFindings(t *testing.T) {
+	_, sourceDir, dest, repo := gitSkillClone(t)
+	pinned, err := getGitFullHash(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked []AuditGateResult
+	opts := InstallOptions{SourceDir: sourceDir, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(true, nil, &asked)}
+
+	if err := relockGitRepo(dest, pinned, opts); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 {
+		t.Fatalf("asked %d times, want 1", len(asked))
+	}
+	if len(LoadMetadataOrNew(sourceDir).AuditAccepted["demo"]) == 0 {
+		t.Fatal("accepted findings were not recorded")
 	}
 }

@@ -582,6 +582,33 @@ func gitResetHard(repoPath, rev string) error {
 	return cmd.Run()
 }
 
+// gitStashTracked stashes uncommitted changes to tracked files and reports
+// whether there were any. Untracked files are left alone, as a hard reset
+// leaves them.
+func gitStashTracked(repoPath string) (bool, error) {
+	status := gitenv.Command("status", "--porcelain", "--untracked-files=no")
+	status.Dir = repoPath
+	out, err := status.Output()
+	if err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(string(out)) == "" {
+		return false, nil
+	}
+	// The stash commit needs an identity, which a machine may not have set.
+	cmd := gitenv.Command("-c", "user.name=skillshare", "-c", "user.email=skillshare@localhost",
+		"stash", "push", "-m", "skillshare: local edits kept while asking about audit findings")
+	cmd.Dir = repoPath
+	return true, cmd.Run()
+}
+
+// gitStashPop restores the newest stash entry.
+func gitStashPop(repoPath string) error {
+	cmd := gitenv.Command("stash", "pop")
+	cmd.Dir = repoPath
+	return cmd.Run()
+}
+
 // getSubdirTreeHash returns the git tree hash for a subdirectory within a repo.
 // This is the SHA of the tree object for that directory — it changes only when
 // files inside the subdir change, even if the repo HEAD moves.

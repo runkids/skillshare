@@ -383,16 +383,20 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 		return res, nil
 	}
 	var confirmErr error
+	stashed := false
 	if g.Confirm != nil {
 		// A live checkout goes back to its old commit while the question is
 		// open: a process killed at the prompt must not leave the unaudited
 		// commit published, where the next update would find nothing to audit.
+		// Uncommitted edits are stashed first so the reset cannot lose them.
 		pulled := ""
 		if !g.Candidate {
 			if pulled, err = getGitFullHash(g.RepoPath); err != nil {
 				return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
 			}
-			if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
+			if stashed, err = gitStashTracked(g.RepoPath); err != nil {
+				pulled, stashed = "", false // cannot keep the edits safe; ask with the pull in place
+			} else if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
 				return nil, &AuditGateError{Threshold: threshold, BeforeHash: g.BeforeHash, Rollback: RollbackFailed, ResetErr: err}
 			}
 		}
@@ -402,6 +406,11 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 				if err := gitResetHard(g.RepoPath, pulled); err != nil {
 					return nil, fmt.Errorf("failed to apply %s after confirmation: %w", shortHash(pulled), err)
 				}
+				if stashed {
+					if err := gitStashPop(g.RepoPath); err != nil {
+						return nil, fmt.Errorf("applied %s but could not restore local edits; they are in `git stash list`: %w", shortHash(pulled), err)
+					}
+				}
 			}
 			res.Overridden = true
 			return res, nil
@@ -409,6 +418,13 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 		confirmErr = err
 	}
 	blocked := g.block(&AuditGateError{Threshold: threshold})
+	if stashed && blocked.Rollback != RollbackFailed {
+		// The edits were made on the old commit; put them back there.
+		if err := gitStashPop(g.RepoPath); err != nil {
+			_ = gitResetHard(g.RepoPath, g.BeforeHash)
+			return res, fmt.Errorf("%w (local edits are in `git stash list`)", blocked)
+		}
+	}
 	if confirmErr != nil {
 		return res, fmt.Errorf("%w (confirmation failed: %v)", blocked, confirmErr)
 	}
