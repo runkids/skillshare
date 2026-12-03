@@ -1018,6 +1018,9 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		if c.Action == "install" {
 			s.prepareOMPInstall(ctx, h, &c, cleanup)
 		}
+		if c.Action == "noop" && !c.Guidance && c.Binding.Selected() && c.Binding.Source != "" && (r.Action == "sync" || r.Action == "update") {
+			s.prepareOMPRepair(ctx, h, &c)
+		}
 		if c.Action == "remove" || c.Action == "uninstall" || c.Action == "forget" {
 			local := d.state.Bindings[c.Name][c.Target]
 			reviewedVersion := c.Binding.Version

@@ -162,7 +162,8 @@ func checkHooksEntries(service *hooks.Service, result *doctorResult) {
 }
 
 // checkPluginPackages previews `plugin sync` without fetching any source. It only asks
-// each bound Agent's native CLI what is installed, so nothing runs when no package exists.
+// each bound Agent's native CLI what is installed, and bun whether it runs when an OMP plugin
+// needs npm dependencies, so nothing runs when no package exists.
 // The native CLIs are slow, so a streamed doctor runs the preview in the background.
 func checkPluginPackages(service *plugin.Service, result *doctorResult) {
 	inv, err := service.Packages()

@@ -149,12 +149,21 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 	return s, rest, nil
 }
 
-func cmdPlugin(args []string) (resultErr error) {
-	defer func() {
-		if errors.Is(resultErr, errMCPCancelled) {
-			resultErr = nil
-		}
-	}()
+func cmdPlugin(args []string) error {
+	err := runPluginCommand(args)
+	if errors.Is(err, errMCPCancelled) {
+		return nil
+	}
+	// With --json every failure is a JSON object on stdout, unless the plan or
+	// result was already written there.
+	var silent *jsonSilentError
+	if err != nil && isStructuredOutput(args) && !errors.As(err, &silent) {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+func runPluginCommand(args []string) error {
 	if wantsHelp(args) {
 		printPluginHelp()
 		return nil
@@ -289,12 +298,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			return err
 		}
 		if p.Blocked {
-			return fmt.Errorf("plugin changes are blocked")
+			return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
 		}
 		if o.dryRun {
 			for _, c := range p.Changes {
 				if c.Failed {
-					return fmt.Errorf("some plugin changes failed")
+					return pluginJSONWritten(o, fmt.Errorf("some plugin changes failed"))
 				}
 			}
 		}
@@ -333,6 +342,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				}
 			}
 		}
+		return pluginJSONWritten(o, err)
+	}
+	return err
+}
+
+// pluginJSONWritten keeps an error from adding a line after the plan or result
+// written with --json; the error goes to stderr, since an apply can stop for a
+// reason no result names.
+func pluginJSONWritten(o pluginOptions, err error) error {
+	if err != nil && o.json {
+		fmt.Fprintf(os.Stderr, "✗ %v\n", err)
+		return &jsonSilentError{cause: err}
 	}
 	return err
 }

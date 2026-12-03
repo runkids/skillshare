@@ -66,7 +66,7 @@ target 會儲存這個選擇。下一次 `sync plugins` 會移除其受管理的
 | `--place` | 要求把 mod 的面板加到正在使用的 Herdr 版面，無法加入時就失敗（對 `--target herdr-app` 新增單一 mod 的 `add`；參見 [Herdr app](#herdr-app)） |
 | `--no-place` | 只新增 Herdr mod 的檔案，不把它的面板加到版面（僅限 `add`） |
 | `--revision ID` | 若自預覽以來 source、設定或原生清單已變更，則拒絕套用 |
-| `--json` | 機器可讀輸出；停用 TUI |
+| `--json` | 機器可讀輸出；停用 TUI。失敗時以非零狀態結束：已輸出的計畫或結果會說明失敗，其他失敗（例如設定無效）輸出 `{"error": "..."}` |
 | `--no-tui` | 停用互動式選單；同時遵循 `tui: false` |
 | `--global`, `-g` | 全域 Skillshare 設定與原生使用者範圍 |
 | `--project`, `-p` | 專案設定；Claude、Antigravity、Pi、OMP 或 OpenCode（絕不會回退到全域） |
@@ -203,6 +203,18 @@ skillshare plugin import demo@my-market --from omp --dry-run --json -g
 不選 Agent 加入管理時不會記錄任意一個 build 的版本。只要 OMP catalog 存在，缺少或無效的 OMP entry 都不會退回 Claude build。預覽不會呼叫 OMP 原生的 `--dry-run`，因為它可能會寫入檔案。
 套用前請先審閱 source：OMP 可能在下次啟動時於同一個 process 中執行 plugin 的 extensions
 與 tools，且沒有 project 信任提示。安裝完成不代表這些資源已成功載入。
+
+**npm dependencies：** `omp plugin install` 只複製 plugin，不會安裝 plugin import 的套件。
+當 plugin 的 `package.json` 列有 `dependencies` 或 `optionalDependencies` 時，Skillshare 接著會在 OMP 安裝它的 cache 資料夾執行
+`bun install --production --omit=peer --ignore-scripts`，所以 source 不需要附上 `node_modules`。bun 使用 plugin 自己資料夾裡的 lockfile；較大 repository 根目錄的 lockfile 不會被複製。
+不執行任何 install script，包括 plugin 自己的 `postinstall`，因此含原生程式碼的 dependency 必須附上 prebuild。
+OMP 自己提供 Pi runtime，所以略過 peer dependencies。這些 dependencies 不屬於已審閱的 snapshot。
+執行 Skillshare 的電腦 `PATH` 上必須有 bun，否則安裝會被擋下。
+bun 失敗時，Skillshare 會用下文的 scope 層級 adapter 把 plugin 從該 scope 再次移除，並保留 cache：
+在該資料夾執行訊息中顯示的 `bun install` 指令查看原因，再重新同步。
+更新會先移除舊版本再安裝新版本，所以更新失敗後，在那次同步之前該 scope 裡兩個版本都沒有。
+更新會重新安裝到新的 cache，所以 dependencies 也會重新安裝。
+cache 資料夾缺少 `package.json` 所列 dependencies 的 plugin（例如由較早版本的 Skillshare 安裝的，或 bun 安裝中斷的），`sync` 或 `update` 發現時會在計畫中說明，套用後在那裡執行同樣的 `bun install`。失敗時 plugin 維持原狀；沒有 bun 時，計畫只說明缺了什麼，其餘同步照常進行。`doctor` 也會回報這類 plugin。
 
 **OMP 18.6.1+ 的共用 cache 限制：** 它的原生解除安裝與升級可能會刪除或取代仍被其他 project
 參照的 plugin cache 檔案。原生清單只列出 user registry 與目前 project 的 registry，

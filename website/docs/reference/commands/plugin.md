@@ -78,7 +78,7 @@ anything to update, or the update names a single `--target`, it is blocked inste
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
-| `--json` | Machine-readable output; disables TUI |
+| `--json` | Machine-readable output; disables TUI. A failure exits nonzero: a printed plan or result reports it, and any other failure, such as an invalid configuration, prints `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
 | `--project`, `-p` | Project config; Claude, Antigravity, Pi, OMP, or OpenCode (never global fallback) |
@@ -285,6 +285,29 @@ Preview does not invoke OMP's native `--dry-run`, which can write files. Review
 the source before applying: OMP can execute plugin
 extensions and tools in-process at the next startup, without a project trust
 prompt. Installation is not proof that those resources loaded successfully.
+
+**npm dependencies:** `omp plugin install` copies a plugin without installing the
+packages it imports. When the plugin's `package.json` lists `dependencies` or
+`optionalDependencies`, Skillshare then runs
+`bun install --production --omit=peer --ignore-scripts` in the cache folder OMP
+installed it to, so a source does not need to ship `node_modules`. bun uses a
+lockfile in the plugin's own folder; one at the root of a larger repository is
+not copied. No install script runs, including the plugin's own `postinstall`, so a
+dependency with native code must ship a prebuild. Peer dependencies are skipped
+because OMP supplies the Pi runtime itself. The dependencies are not part of the
+reviewed snapshot. bun must be on `PATH` on the machine running Skillshare;
+without it the install is blocked. If bun fails, Skillshare removes the plugin
+from that scope again with the scoped adapter described below and keeps the
+cache: run the `bun install` command shown in the message in that folder to see
+why, then sync again. An update removes the previous version before installing
+the new one, so a failed update leaves neither in that scope until that sync.
+Updates reinstall into a fresh cache, so they install the dependencies again.
+When `sync` or `update` finds a plugin whose cache folder lacks dependencies its
+`package.json` lists, as an install by an earlier Skillshare version or an
+interrupted bun install left it, the plan says so and applying it runs the same
+`bun install` there. If that fails, the plugin stays installed as it was; without
+bun, the plan only says what is missing and the rest of the sync goes ahead.
+`doctor` reports such a plugin too.
 
 **Shared-cache limitation in OMP 18.6.1+:** its native uninstall and upgrade can
 delete or replace plugin cache files still referenced by a different project.
