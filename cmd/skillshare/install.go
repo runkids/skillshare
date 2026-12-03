@@ -302,7 +302,10 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 
 	// On a terminal, findings at/above the threshold are put to the user
 	// instead of only blocking; --force and --skip-audit keep their meaning.
-	result.opts.AuditConfirm = interactiveAuditConfirm(result.jsonOutput, "Install anyway?", "Candidate rejected; nothing installed")
+	// --frozen refuses --force, and a yes would be the same override.
+	if !result.frozen {
+		result.opts.AuditConfirm = interactiveAuditConfirm(result.jsonOutput, "Install anyway?", "Candidate rejected; nothing installed")
+	}
 
 	return result, false, nil
 }

@@ -31,6 +31,8 @@ func TestParseInstallArgs_ConfirmationFollowsTheTerminal(t *testing.T) {
 		{"terminal", true, []string{"owner/repo", "--all"}, true},
 		{"no terminal", false, []string{"owner/repo", "--all"}, false},
 		{"json", true, []string{"owner/repo", "--all", "--json"}, false},
+		// --frozen refuses --force, and a yes would be the same override.
+		{"frozen", true, []string{"--frozen"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			prev := canAsk
