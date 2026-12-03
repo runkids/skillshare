@@ -205,7 +205,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 
 ## 제자리 업그레이드
 
-대시보드가 더 최신 CLI 릴리스가 있음을 감지하면, **Update** 대화상자와 **Doctor** 페이지의 *Version* 카드 모두에 **Update now** 버튼이 표시됩니다:
+대시보드가 더 최신 CLI 릴리스가 있음을 감지하면, **Update** 대화상자와 **Settings → General**의 **Updates** 섹션 모두에 **Update now** 버튼이 표시됩니다:
 
 1. UI가 `POST /api/upgrade`를 호출하여 호스트에서 `skillshare upgrade`를 실행합니다.
 2. 새 바이너리가 준비되면 UI가 `POST /api/restart`를 호출하여 로컬 서버를 재시작합니다.

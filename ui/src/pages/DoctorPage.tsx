@@ -1,14 +1,20 @@
-import { upgradeAndReconnect } from '../lib/upgradeWorkflow';
-import { useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  type MouseEvent,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  ArrowUpCircle,
+  ArrowUpRight,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   CircleDashed,
+  FileText,
   Info,
   Pencil,
   RefreshCw,
@@ -17,7 +23,6 @@ import {
 import { api, type DoctorCheck } from '../api/client';
 import Button from '../components/Button';
 import CopyButton from '../components/CopyButton';
-import { upgradeErrorMessage } from '../lib/upgradeError';
 import PageHeader from '../components/PageHeader';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import { useAppContext } from '../context/AppContext';
@@ -25,15 +30,24 @@ import { useT, plural } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
-import { useOverviewQuery } from '../hooks/useSharedQueries';
-import { invalidate } from '../lib/queryEvents';
+import { useOverviewQuery, useSkillsQuery } from '../hooks/useSharedQueries';
+import { resourceHref } from '../lib/resourceNames';
 import { segSlide } from '../lib/segSlide';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
+import { useStuck } from '../hooks/useStuck';
 import { doctorFromChecks, doctorWithUpdatePolicy, withStreamedCheck } from '../lib/doctorUpdates';
+import {
+  DOCTOR_CATEGORIES,
+  doctorCategory,
+  findingsByFile,
+  groupDoctorChecks,
+  type DoctorFilter,
+  type DoctorGroup,
+  skillForFile,
+  problemCount,
+} from '../lib/doctorGroups';
 
-type Filter = 'all' | 'error' | 'warning' | 'pass';
-
-const FILTERS: Filter[] = ['all', 'error', 'warning', 'pass'];
+const FILTERS: DoctorFilter[] = ['all', 'error', 'warning', 'pass'];
 const ICON = {
   pass: CheckCircle2,
   warning: AlertTriangle,
@@ -48,6 +62,8 @@ const TONE = {
   info: 'text-accent',
   pending: 'text-ink-3',
 } as const;
+/** The `.ss-st` tone for each status. */
+const ST = { pass: 'ok', warning: 'warn', error: 'bad', info: 'off', pending: 'off' } as const;
 
 /** Check names come from the CLI; a missing translation still reads as a phrase. */
 const checkLabel = (name: string) => name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -55,13 +71,23 @@ const checkLabel = (name: string) => name.replace(/_/g, ' ').replace(/^./, (c) =
 export default function DoctorPage() {
   const t = useT();
   const { isProjectMode } = useAppContext();
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<Filter>('all');
-  const [open, setOpen] = useState<string | null>(null);
-  const [upgrading, setUpgrading] = useState(false);
-  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
+  const [filter, setFilter] = useState<DoctorFilter>('all');
+  // The check the user picked; until then, the first problem found.
+  const [picked, setPicked] = useState<string | null>(null);
+  // On narrow screens the selected check opens in place; tapping it again closes it until another is selected.
+  const [closed, setClosed] = useState<string | null>(null);
+  const detailRef = useRef<HTMLElement>(null);
   // Checks already found while the first run is still going.
   const [streamed, setStreamed] = useState<DoctorCheck[]>([]);
+  // The filter bar sticks to the top; its height places the panes and the file heads under it.
+  const [sentinel, stuck] = useStuck();
+  const [barHeight, setBarHeight] = useState(0);
+  const bar = useCallback((el: HTMLElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const overview = useOverviewQuery();
   const policy = useUpdatePolicy();
@@ -91,16 +117,20 @@ export default function DoctorPage() {
     [shown, policy.data?.enabled],
   );
 
-  const checks = useMemo(() => {
-    const all = data?.checks ?? [];
-    if (filter === 'all') return all;
-    // A check still running shows under every filter: its result may belong to any.
-    if (filter === 'pass')
-      return all.filter(
-        (c) => c.status === 'pass' || c.status === 'info' || c.status === 'pending',
-      );
-    return all.filter((c) => c.status === filter || c.status === 'pending');
-  }, [data, filter]);
+  // Counted per check name, so one check reporting ten broken links counts once, as it shows once.
+  const counts = useMemo(() => {
+    const checks = data?.checks ?? [];
+    const settled = checks.filter((c) => c.status !== 'pending');
+    return Object.fromEntries(
+      FILTERS.map((f) => [f, groupDoctorChecks(f === 'all' ? checks : settled, f).length]),
+    ) as Record<DoctorFilter, number>;
+  }, [data]);
+  const visible = useMemo(() => groupDoctorChecks(data?.checks ?? [], filter), [data, filter]);
+  const selected =
+    visible.find((g) => g.name === picked) ??
+    visible.find((g) => g.status === 'error') ??
+    visible.find((g) => g.status === 'warning') ??
+    visible[0];
 
   const report = useMemo(
     () =>
@@ -115,25 +145,20 @@ export default function DoctorPage() {
     [data],
   );
 
-  const upgrade = async () => {
-    setUpgrading(true);
-    setUpgradeMessage(t('updateDialog.updating'));
-    try {
-      const outcome = await upgradeAndReconnect(() =>
-        setUpgradeMessage(t('updateDialog.restarting')),
-      );
-      if (outcome === 'dev') {
-        setUpgradeMessage(t('updateDialog.restartDev'));
-        await Promise.all([refetch(), invalidate(queryClient, 'appUpgraded')]);
-        setUpgrading(false);
-        return;
-      }
-      if (outcome === 'reloaded') return;
-      setUpgradeMessage(t('updateDialog.restartManual'));
-      setUpgrading(false);
-    } catch (e) {
-      setUpgradeMessage(upgradeErrorMessage(e, t));
-      setUpgrading(false);
+  const pick = (name: string, row: HTMLElement) => {
+    if (name === selected?.name) {
+      setClosed((was) => (was === name ? null : name));
+      return;
+    }
+    setPicked(name);
+    setClosed(null);
+    const pane = detailRef.current;
+    if (pane?.offsetParent) {
+      // Scrolled past the top of a long detail: bring the new one's start into view.
+      if (pane.getBoundingClientRect().top < barHeight) pane.scrollIntoView({ block: 'start' });
+    } else {
+      // On narrow screens a long detail closing above the row can push it out of view.
+      requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }));
     }
   };
 
@@ -166,32 +191,36 @@ export default function DoctorPage() {
     );
   }
 
-  const summary = data!.summary;
-  const counts: Record<Filter, number> = {
-    all: summary.total,
-    error: summary.errors,
-    warning: summary.warnings,
-    pass: summary.pass,
-  };
-  // Only the parts that have something to report, so a healthy setup reads "13 passed."
-  const summaryLine = [
-    summary.errors > 0 &&
-      t(plural('doctor.summary.errors', summary.errors), { count: summary.errors }),
-    summary.warnings > 0 &&
-      t(plural('doctor.summary.warnings', summary.warnings), { count: summary.warnings }),
-    t('doctor.summary.passed', { count: summary.pass }),
-  ]
-    .filter(Boolean)
-    .join(', ');
-
   return (
     <div className="ss-wrap animate-page-in">
       {header}
 
-      <div className="flex items-center justify-between gap-6">
-        <p className="max-w-[560px] text-[13px] leading-relaxed text-ink-2">
-          {t('doctor.subtitle')} <b className="font-semibold text-ink">{summaryLine}</b>
-        </p>
+      <div ref={sentinel} aria-hidden className="-mb-7 h-0" />
+      <div
+        ref={bar}
+        className={`ss-stickbar -my-3 flex flex-wrap items-center justify-between gap-3 ${stuck ? 'stuck' : ''}`}
+      >
+        <div
+          ref={segSlide}
+          className="ss-seg"
+          role="radiogroup"
+          aria-label={t('doctor.filter.all')}
+        >
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={filter === f}
+              className={filter === f ? 'on' : ''}
+              disabled={counts[f] === 0 && f !== 'all' && f !== filter}
+              onClick={() => setFilter(f)}
+            >
+              {t(`doctor.filter.${f}`)}
+              <span className="ss-cnt">{counts[f]}</span>
+            </button>
+          ))}
+        </div>
         <div className="flex items-center gap-2">
           <CopyButton
             unstyled
@@ -209,135 +238,251 @@ export default function DoctorPage() {
         </div>
       </div>
 
+      {/* The page scrolls as one; on wide screens both panes stay in view under the filter bar, and the
+          list scrolls on its own when taller. The list leaves 56px below it, more than the page's bottom
+          padding: a list reaching into that padding could not stay stuck once the page is scrolled to the end. */}
       <div
-        ref={segSlide}
-        className="ss-seg self-start"
-        role="radiogroup"
-        aria-label={t('doctor.filter.all')}
+        className="flex flex-col gap-5 lg:flex-row lg:items-start"
+        style={{ '--stick': `${barHeight}px` } as CSSProperties}
       >
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="radio"
-            aria-checked={filter === f}
-            className={filter === f ? 'on' : ''}
-            disabled={counts[f] === 0 && f !== 'all'}
-            onClick={() => {
-              setFilter(f);
-              setOpen(null);
-            }}
-          >
-            {t(`doctor.filter.${f}`)}
-            <span className="ss-cnt">{counts[f]}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="ss-list">
-        {checks.length === 0 && !isPending ? (
-          <p className="px-4 py-8 text-center text-[13px] text-ink-3">
-            {t('doctor.filter.noMatch')}
-          </p>
-        ) : (
-          checks.map((check, i) => (
-            <CheckRow
-              key={`${check.name}-${i}`}
-              check={check}
-              open={open === `${check.name}-${i}`}
-              onToggle={() => setOpen(open === `${check.name}-${i}` ? null : `${check.name}-${i}`)}
-            />
-          ))
-        )}
-        {/* A named pending row already shows what is still running. */}
-        {isPending && !data?.checks.some((c) => c.status === 'pending') && (
-          <div className="ss-r" aria-hidden="true">
-            <Skeleton className="h-4 w-4 shrink-0" />
-            <Skeleton className="h-4 w-[160px] shrink-0" />
-            <Skeleton className="h-4 flex-1" />
-          </div>
-        )}
-      </div>
-
-      {data!.version && (
-        <div className="ss-box flex items-center gap-4 !py-3.5">
-          {data!.version.update_available ? (
-            <ArrowUpCircle size={18} className="shrink-0 text-accent" />
-          ) : (
-            <CheckCircle2 size={18} className="shrink-0 text-ok" />
+        <nav
+          aria-label={t('doctor.checks')}
+          className="ss-list px-1.5 pb-1.5 [scrollbar-width:none] max-lg:overflow-clip lg:sticky lg:top-[calc(var(--stick)+16px)] lg:max-h-[calc(100vh-var(--stick)-72px)] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto [&::-webkit-scrollbar]:hidden"
+        >
+          {visible.length === 0 && !isPending && (
+            <p className="px-4 py-8 text-center text-[13px] text-ink-3">
+              {t('doctor.filter.noMatch')}
+            </p>
           )}
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[13px] font-semibold">{t('doctor.version.title')}</span>
-            <span className="font-mono text-[12.5px] text-ink-2">
-              {data!.version.current}
-              {data!.version.latest && data!.version.latest !== data!.version.current
-                ? ` → ${data!.version.latest}`
-                : ''}
-            </span>
-          </span>
-          {upgradeMessage && <span className="text-[13px] text-ink-2">{upgradeMessage}</span>}
-          {policy.data?.enabled === true &&
-            (data!.version.update_available ? (
-              <Button variant="primary" size="sm" onClick={upgrade} loading={upgrading}>
-                <ArrowUpCircle size={14} />
-                {t('updateDialog.updateNow')}
-              </Button>
-            ) : (
-              <span className="ss-st ok">{t('dashboard.version.upToDate')}</span>
-            ))}
-        </div>
-      )}
+          {DOCTOR_CATEGORIES.map((category) => {
+            const inCategory = visible.filter((g) => doctorCategory(g.name) === category);
+            if (inCategory.length === 0) return null;
+            return (
+              <Fragment key={category}>
+                {/* Labelled like the sidebar's groups, so the only grey rows are the hovered and the current check.
+                    The list has no top padding: a label stuck under padding would let rows show above it.
+                    A stuck label's last 8px fade, so the row passing under it fades out instead of being cut. */}
+                <div className="ss-nvg flex items-center pb-2.5 first:!pt-3 lg:sticky lg:top-0 lg:z-[2] lg:-mx-1.5 lg:bg-[linear-gradient(var(--surface)_calc(100%-8px),transparent)] lg:px-4 lg:pb-3">
+                  <span className="flex-1">{t(`doctor.group.${category}`)}</span>
+                  <span>{inCategory.length}</span>
+                </div>
+                {inCategory.map((group) => {
+                  const on = group === selected;
+                  return (
+                    <Fragment key={group.name}>
+                      <CheckRow
+                        group={group}
+                        on={on}
+                        onClick={(e) => pick(group.name, e.currentTarget)}
+                      />
+                      {on && closed !== group.name && (
+                        <div className="ss-list stick my-1 lg:hidden">
+                          <CheckDetail group={group} inline />
+                        </div>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
+          {/* A named pending row already shows what is still running. */}
+          {isPending && !data?.checks.some((c) => c.status === 'pending') && (
+            <div className="ss-nv" aria-hidden="true">
+              <Skeleton className="h-4 w-4 shrink-0" />
+              <Skeleton className="h-4 flex-1" />
+            </div>
+          )}
+        </nav>
+
+        {selected && (
+          <article
+            ref={detailRef}
+            aria-label={t(`doctor.check.${selected.name}`, {}, checkLabel(selected.name))}
+            className="ss-list stick hidden min-w-0 flex-1 scroll-mt-[calc(var(--stick)+16px)] lg:sticky lg:top-[calc(var(--stick)+16px)] lg:block"
+          >
+            <CheckDetail group={selected} />
+          </article>
+        )}
+      </div>
     </div>
   );
 }
 
 function CheckRow({
-  check,
-  open,
-  onToggle,
+  group,
+  on,
+  onClick,
 }: {
-  check: DoctorCheck;
-  open: boolean;
-  onToggle: () => void;
+  group: DoctorGroup;
+  on: boolean;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const t = useT();
-  const details = check.details ?? [];
-  const suggestions = check.suggestions ?? [];
-  const expandable = details.length > 0 || suggestions.length > 0;
-  const Icon = ICON[check.status];
-  const label = t(`doctor.check.${check.name}`, {}, checkLabel(check.name));
-
-  const row = (
-    <>
-      <Icon size={16} className={`shrink-0 ${TONE[check.status]}`} />
-      <span className="nm m w-[210px] shrink-0 truncate">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
-        {check.status === 'pending' ? t('update.check.checking') : check.message}
+  const Icon = ICON[group.status];
+  const problems = problemCount(group);
+  const problem = problems > 0;
+  // A sidebar item, not a list row: this list picks one check to show, like the sidebar picks a page,
+  // and the blue of a selected list row means rows checked to act on.
+  return (
+    <button
+      type="button"
+      className={`ss-nv w-full scroll-my-6 text-left max-lg:scroll-mt-[calc(var(--stick)+16px)] ${on ? 'on' : ''}`}
+      aria-current={on || undefined}
+      onClick={onClick}
+    >
+      <Icon size={15} className={`shrink-0 ${TONE[group.status]}`} />
+      <span
+        className={`min-w-0 flex-1 truncate text-[13px] ${problem || on ? 'font-semibold text-ink' : 'text-ink-2'}`}
+      >
+        {t(`doctor.check.${group.name}`, {}, checkLabel(group.name))}
       </span>
-      {expandable &&
-        (open ? (
-          <ChevronDown size={15} className="shrink-0 text-ink-3" />
-        ) : (
-          <ChevronRight size={15} className="shrink-0 text-ink-3" />
-        ))}
-    </>
+      {problems > 1 && <span className="ss-cnt">{problems}</span>}
+    </button>
   );
+}
 
-  if (!expandable) return <div className="ss-r">{row}</div>;
+/**
+ * Everything doctor reported under one check name: its findings by file, then its other results.
+ * Opened in place under its row, it leaves out the name the row already shows.
+ */
+function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: boolean }) {
+  const t = useT();
+  const Icon = ICON[group.status];
+  const { files, others } = findingsByFile(group.checks);
+  // Doctor names a file by its skill's folder; the skill list says where that folder ends.
+  const skills = (useSkillsQuery({ enabled: files.length > 0 }).data?.resources ?? []).filter(
+    (r) => r.kind === 'skill',
+  );
+  const rules = [...new Set(files.flatMap((f) => f.findings.map((x) => x.rule)))];
+  const single = group.checks.length === 1 ? group.checks[0] : null;
+  const counts = (['error', 'warning'] as const)
+    .map((status) => {
+      const n = group.checks.filter((c) => c.status === status).length;
+      return (
+        n > 0 &&
+        t(plural(`doctor.summary.${status === 'error' ? 'errors' : 'warnings'}`, n), { count: n })
+      );
+    })
+    .filter(Boolean)
+    .join(', ');
+  const message = (check: DoctorCheck) =>
+    check.status === 'pending' ? t('update.check.checking') : check.message;
+  // One check speaks for itself; several are summed up, and listed one by one below.
+  const summary = single && files.length === 0 ? message(single) : counts;
 
   return (
-    <div>
-      <button
-        type="button"
-        className="ss-r link w-full text-left"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        {row}
-      </button>
-      {open && (
-        <div className="ss-r fold !items-start !py-3.5 !pl-[44px]">
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+    <>
+      <div className={`flex items-start gap-3 px-4 py-3.5 ${inline ? 'pl-11' : ''}`}>
+        {!inline && <Icon size={16} className={`mt-0.5 shrink-0 ${TONE[group.status]}`} />}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {(!inline || rules.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {!inline && (
+                <h2 className="ss-h2">
+                  {t(`doctor.check.${group.name}`, {}, checkLabel(group.name))}
+                </h2>
+              )}
+              {rules.map((rule) => (
+                <span key={rule} className="ss-tag">
+                  {rule}
+                </span>
+              ))}
+            </div>
+          )}
+          {summary && <p className="text-[13px] break-words text-ink-2">{summary}</p>}
+        </div>
+      </div>
+
+      {files.map((file) => {
+        const skill = skillForFile(file.path, skills);
+        return (
+          <Fragment key={file.path}>
+            <div className="ss-gh group/fh sticky top-[var(--stick,0px)] z-[2]">
+              <FileText size={14} className="shrink-0 text-ink-3" />
+              <span className="min-w-0 flex-1 font-mono text-[12.5px] break-all">
+                {skill ? (
+                  <>
+                    <b className="font-semibold">{skill.relPath}</b>
+                    <span className="text-ink-3">{file.path.slice(skill.relPath.length)}</span>
+                  </>
+                ) : (
+                  file.path
+                )}
+              </span>
+              <span className="ss-cnt">{file.findings.length}</span>
+              {skill && (
+                <Link
+                  to={resourceHref(skill)}
+                  // Shown while the pointer is over the file's head or its findings; a keyboard focus or a
+                  // touch screen always shows it.
+                  className="ss-btn sm shrink-0 opacity-0 transition-opacity group-hover/fh:opacity-100 focus-visible:opacity-100 [.ss-gh:has(+div:hover)_&]:opacity-100 [@media(hover:none)]:opacity-100"
+                >
+                  {t('resources.tree.pane.openSkill')}
+                  <ArrowUpRight size={14} />
+                </Link>
+              )}
+            </div>
+            {/* Its findings in one box, so hovering any of them counts as hovering the file. */}
+            <div>
+              {file.findings.map((finding, i) => {
+                const StatusIcon = ICON[finding.status];
+                return (
+                  <div
+                    key={`${finding.line}-${i}`}
+                    className="ss-r !min-h-0 !items-start !py-2 text-[13px]"
+                  >
+                    <StatusIcon
+                      size={13}
+                      role="img"
+                      className={`mt-0.5 shrink-0 ${TONE[finding.status]}`}
+                      aria-label={t(
+                        `doctor.filter.${finding.status === 'error' ? 'error' : 'warning'}`,
+                      )}
+                    />
+                    <span className="w-10 shrink-0 text-right font-mono text-[12px] text-ink-3">
+                      {finding.line}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-mono text-[12.5px] break-all text-ink-2">
+                        {finding.text}
+                      </span>
+                      {finding.snippet && (
+                        <span
+                          className="truncate font-mono text-[12px] text-ink-3"
+                          title={finding.snippet}
+                        >
+                          {finding.snippet.trim()}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Fragment>
+        );
+      })}
+
+      {others.map((check, i) => {
+        const details = check.details ?? [];
+        const suggestions = check.suggestions ?? [];
+        const showMessage = !single;
+        if (
+          !showMessage &&
+          details.length === 0 &&
+          suggestions.length === 0 &&
+          check.name !== 'skillignore'
+        )
+          return null;
+        return (
+          <div
+            key={`${check.message}-${i}`}
+            className="flex flex-col gap-3 border-t border-line-soft px-4 py-3.5 pl-11"
+          >
+            {showMessage && (
+              <span className={`ss-st wrap ${ST[check.status]}`}>{message(check)}</span>
+            )}
             {details.length > 0 && <DetailList name={check.name} details={details} />}
             {check.name === 'skillignore' && (
               <Link to="/config?tab=skillignore" className="ss-btn sm self-start">
@@ -358,9 +503,9 @@ function CheckRow({
               </div>
             )}
           </div>
-        </div>
-      )}
-    </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -393,7 +538,7 @@ function DetailList({ name, details }: { name: string; details: string[] }) {
     );
   }
   return (
-    <ul className="flex flex-col gap-1 text-[13px] text-ink-2">
+    <ul className="flex flex-col gap-1 text-[13px] break-words text-ink-2">
       {details.map((d) => (
         <li key={d}>· {d}</li>
       ))}

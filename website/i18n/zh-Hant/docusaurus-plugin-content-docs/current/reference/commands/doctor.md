@@ -420,7 +420,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-Web dashboard 中的 **Health Check** 頁面（`skillshare ui`）提供 `doctor --json` 的視覺化版本，具備篩選開關與可展開的詳細內容。
+Web dashboard（`skillshare ui`）中 **Settings** 底下的 **Health** 分頁顯示與 `doctor --json` 相同的檢查，依類別列出並具備篩選開關。被回報多次的檢查（例如每個失效連結各回報一次 bundled reference）只顯示為一項；選取後可看到依檔案分組的所有結果。此頁面以檢查而非結果計數，因此合計可能少於 `doctor` 的摘要。
 :::
 
 ## 另請參閱
