@@ -32,6 +32,7 @@ import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
 import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
 import {
+  failedRowShows,
   foldsAway,
   hasUpstreamPreview,
   matchesFilters,
@@ -688,7 +689,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   );
   const listUnits = units.filter((u) => !failedUnits.includes(u) && !staleUnits.includes(u));
 
-  // Search and filters narrow the main list only; failed and stale sections report every unit.
+  // Search and filters narrow the failed rows and the main list; the stale section reports every
+  // unit, since Prune all acts on all of them.
   const statusOf = (u: UpdateUnit) => unitCheck(statuses, u).status;
   // Update all skips what the last check found current or deleted upstream (Prune handles those);
   // unchecked, failed and locally edited units still go.
@@ -697,6 +699,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const filtering =
     query !== '' || filters.source !== 'all' || filters.status !== 'all' || filters.folder !== null;
   const matched = listUnits.filter((u) => matchesFilters(u, filters, statusOf(u)));
+  const failedShown = failedUnits.filter((u) =>
+    failedRowShows(u, filters, statusOf(u), retried.has(u.name)),
+  );
+  const filterable = [...failedUnits, ...listUnits];
+  const shownCount = matched.length + failedShown.length;
   const foldable = matched
     .filter((u) => foldsAway(filters, statusOf(u), run.has(u.name)))
     .map((u) => u.name);
@@ -710,7 +717,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     setFilters((prev) => ({ ...prev, ...patch }));
 
   const chipCounts = (skip: 'source' | 'status' | 'folder') =>
-    listUnits.filter((u) => matchesFilters(u, filters, statusOf(u), skip));
+    filterable.filter((u) => matchesFilters(u, filters, statusOf(u), skip));
   const chipOf = (key: string) => ({
     clearValue: 'all',
     clearLabel: t('resources.toolbar.clearFilter', { name: t(key) }),
@@ -722,7 +729,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     disabled: count === 0 && value !== current && value !== 'all',
   });
   const folders = new Map<string, number>();
-  for (const u of listUnits) folders.set(unitFolder(u), (folders.get(unitFolder(u)) ?? 0) + 1);
+  for (const u of filterable) folders.set(unitFolder(u), (folders.get(unitFolder(u)) ?? 0) + 1);
   const statusLabel: Record<UpdateStatus, string> = {
     updates: t('update.check.updateAvailable'),
     modified: t('update.check.dirty'),
@@ -957,16 +964,30 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     ];
   };
 
-  const failureActions = (unit: UpdateUnit) => {
+  const canForceRetry = (unit: UpdateUnit) => {
     const r = run.get(unit.name);
-    if (r?.status === 'blocked' || (r?.status === 'error' && isForceRetryable(r.message))) {
+    return r?.status === 'blocked' || (r?.status === 'error' && isForceRetryable(r.message));
+  };
+  const canPurge = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    return r?.status === 'error' && isStaleError(r.message);
+  };
+
+  // The failed section explains only the buttons its rows show.
+  const failedNotes = [
+    failedShown.some(canForceRetry) && t('update.failed.forceRetryNote'),
+    failedShown.some(canPurge) && t('update.failed.pruneNote'),
+  ].filter(Boolean);
+
+  const failureActions = (unit: UpdateUnit) => {
+    if (canForceRetry(unit)) {
       return (
         <Button variant="secondary" size="sm" onClick={() => retryUpdate(unit.name, 'force')}>
           {t('update.updating.forceRetry')}
         </Button>
       );
     }
-    if (r?.status === 'error' && isStaleError(r.message)) {
+    if (canPurge(unit)) {
       return (
         <Button variant="secondary" size="sm" onClick={() => purge(unit.name)}>
           <Trash2 size={14} />
@@ -1288,74 +1309,6 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         </p>
       )}
 
-      {failedUnits.length > 0 && (
-        <section
-          className="flex flex-col gap-2 animate-fade-in"
-          aria-labelledby="update-failed-title"
-        >
-          <h2 id="update-failed-title" className="m-0 text-[13px] font-semibold text-bad">
-            {t('update.failed.title', { count: failedUnits.length })}
-          </h2>
-          <div className="ss-list">
-            {failedUnits.map((unit) => {
-              const r = run.get(unit.name);
-              const message = stripCliHint(r?.message);
-              const open = openDetails.has(unit.name);
-              const trouble = r?.status === 'blocked' || r?.status === 'error';
-              return (
-                <div key={unit.name} className="ss-r flex-col !items-stretch gap-2 py-3">
-                  <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
-                    {r?.status === 'blocked' ? (
-                      <span className="w-[26px] grid place-items-center text-bad">
-                        <ShieldAlert size={16} />
-                      </span>
-                    ) : (
-                      unitIcon(unit)
-                    )}
-                    <span className="flex flex-col min-w-0 flex-1 gap-0.5">
-                      {unitName(unit)}
-                      {trouble && message && (
-                        <span className="text-[13px] text-bad truncate">
-                          {failureSummary(message)}
-                        </span>
-                      )}
-                    </span>
-                    <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
-                      {riskTag(unit)}
-                      {trouble && message && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-expanded={open}
-                          onClick={() =>
-                            setOpenDetails((prev) => {
-                              const next = new Set(prev);
-                              if (!next.delete(unit.name)) next.add(unit.name);
-                              return next;
-                            })
-                          }
-                        >
-                          {t(open ? 'update.failed.hideDetails' : 'update.failed.showDetails')}
-                        </Button>
-                      )}
-                      <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
-                        {trouble ? failureActions(unit) : statusCell(unit)}
-                      </span>
-                    </div>
-                  </div>
-                  {trouble && open && message && (
-                    <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
-                      {message}
-                    </pre>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <p className="m-0 text-[13px] text-ink-3">{t('update.tab.footer')}</p>
-        </section>
-      )}
-
       {linkedRepos.length > 0 && (
         <div className="ss-list">
           {linkedRepos.map((repo) => (
@@ -1384,7 +1337,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               )}
             />
           )
-        : listUnits.length > 0 && (
+        : filterable.length > 0 && (
             <div className="flex flex-col gap-3">
               <div ref={sentinel} className="-mb-[13px] h-px" />
               <div
@@ -1421,7 +1374,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                 </label>
                 {filtering && (
                   <span className="shrink-0 text-[13px] text-ink-3">
-                    {matched.length} / {countLabel(t, kind, listUnits.length)}
+                    {shownCount} / {countLabel(t, kind, filterable.length)}
                   </span>
                 )}
                 <Select
@@ -1493,7 +1446,96 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                   />
                 )}
               </div>
-              {matched.length === 0 ? (
+              {failedShown.length > 0 && (
+                <section
+                  className="flex flex-col gap-2 mb-3 animate-fade-in"
+                  aria-labelledby="update-failed-title"
+                >
+                  <h2 id="update-failed-title" className="m-0 text-[13px] font-semibold text-bad">
+                    {t('update.failed.title', { count: failedShown.length })}
+                  </h2>
+                  <div className="ss-list">
+                    {failedShown.map((unit) => {
+                      const r = run.get(unit.name);
+                      const message = stripCliHint(r?.message);
+                      const open = openDetails.has(unit.name);
+                      const trouble = r?.status === 'blocked' || r?.status === 'error';
+                      return (
+                        <div key={unit.name} className="ss-r flex-col !items-stretch gap-2 py-3">
+                          <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
+                            {r?.status === 'blocked' ? (
+                              <span className="w-[26px] grid place-items-center text-bad">
+                                <ShieldAlert size={16} />
+                              </span>
+                            ) : (
+                              unitIcon(unit)
+                            )}
+                            <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                              {unitName(unit)}
+                              {trouble && message && (
+                                <span className="text-[13px] text-bad truncate">
+                                  {failureSummary(message)}
+                                </span>
+                              )}
+                            </span>
+                            <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
+                              {riskTag(unit)}
+                              {trouble && message && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-expanded={open}
+                                  onClick={() =>
+                                    setOpenDetails((prev) => {
+                                      const next = new Set(prev);
+                                      if (!next.delete(unit.name)) next.add(unit.name);
+                                      return next;
+                                    })
+                                  }
+                                >
+                                  {t(
+                                    open
+                                      ? 'update.failed.hideDetails'
+                                      : 'update.failed.showDetails',
+                                  )}
+                                </Button>
+                              )}
+                              <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
+                                {trouble ? failureActions(unit) : statusCell(unit)}
+                              </span>
+                            </div>
+                          </div>
+                          {trouble && open && message && (
+                            <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
+                              {message}
+                            </pre>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {failedNotes.length > 0 && (
+                    <div className="flex flex-col gap-0.5 text-[13px] text-ink-3">
+                      {failedNotes.map((note) => (
+                        <p key={String(note)} className="m-0">
+                          {note}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+              {failedShown.length < failedUnits.length && (
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-bad">
+                  {t(plural('update.failed.hidden', failedUnits.length - failedShown.length), {
+                    count: failedUnits.length - failedShown.length,
+                  })}
+                  <Button variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                    {t('resources.clearFilters')}
+                  </Button>
+                </p>
+              )}
+              {shownCount === 0 && (
                 <EmptyState
                   icon={SearchX}
                   title={t('resources.noMatches.title')}
@@ -1504,7 +1546,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     </Button>
                   }
                 />
-              ) : (
+              )}
+              {matched.length > 0 && (
                 <div className="ss-list">
                   {visible.length > 0 && (
                     <div className="ss-lh">

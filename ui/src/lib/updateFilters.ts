@@ -85,6 +85,19 @@ export function matchesFilters(
 }
 
 /**
+ * Whether a row of the failed section passes the filters. A retried row skips the Status filter:
+ * a successful retry marks it up to date, and it stays to show how the retry went.
+ */
+export function failedRowShows(
+  unit: FilterUnit,
+  filters: UpdateFilters,
+  status: string,
+  retried: boolean,
+): boolean {
+  return matchesFilters(unit, filters, status, retried ? 'status' : undefined);
+}
+
+/**
  * Whether an up-to-date row folds away: only while nothing is searched for or filtered by status,
  * so what needs attention leads, and never while an update run reports on it.
  */
