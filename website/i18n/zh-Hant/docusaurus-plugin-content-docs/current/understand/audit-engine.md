@@ -103,6 +103,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | `escape-obfuscation` | 連續 3 個以上的十六進位或 unicode 逸出序列 |
 | `hidden-unicode` | 不可見的 Unicode 字元：軟連字號（U+00AD）、方向標記（U+200E–U+200F）、不可見的數學運算子（U+2061–U+2064） |
 | `untrusted-install` | 自動執行不受信任的套件：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
+| `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、動態 `import()`）— 腳本能執行 shell 指令 |
 
 > **為什麼是 medium？** 從外部 URL 下載的 skill 可能是在拉取惡意 payload。使用原始 IP 位址的 URL 可能繞過以 DNS 為基礎的安全控制與網域封鎖清單。markdown 連結中的 `data:` URI 可以把嵌入的 HTML/JavaScript payload 藏在看似無害的標籤後面。不受信任的套件執行（`npx -y`）會在未經確認的情況下自動安裝並執行任意的 npm 套件。額外的不可見 Unicode 字元可能微妙地改變文字顯示或隱藏內容。
 

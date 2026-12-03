@@ -369,6 +369,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings를 프로그래밍
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
+| `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
 | `obfuscation-0` | obfuscation | HIGH |
 | `fetch-with-pipe-0` | fetch-with-pipe | HIGH |

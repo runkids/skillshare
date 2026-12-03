@@ -103,6 +103,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `escape-obfuscation` | 连续 3 个及以上的十六进制或 Unicode 转义序列 |
 | `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064） |
 | `untrusted-install` | 自动执行不受信任的包：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
+| `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、动态 `import()`）——脚本能执行 shell 命令 |
 
 > **为什么是 medium？** 从外部 URL 下载内容的 skill 可能拉取恶意 payload。带原始 IP 地址的 URL 可能绕过基于 DNS 的安全控制和域名黑名单。markdown 链接中的 `data:` URI 可以在看似无害的标签背后隐藏嵌入式 HTML/JavaScript payload。不受信任的包执行（`npx -y`）会在未经确认的情况下自动安装并运行任意 npm 包。其他不可见的 Unicode 字符可能微妙地改变文本渲染或隐藏内容。
 
