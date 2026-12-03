@@ -204,8 +204,9 @@ rules:
     # call on the same line still reports. `keep` is the token before the
     # literal, kept so `eval(/x/.exec(v))` still reports. `+`, `-`, `}` and `*`
     # are left out: after `i++`, `{}` or a `*/` comment end a slash divides, so
-    # `i++ /1/s.exec(cmd)` is a real call.
-    exclude: '(?i)(?P<keep>^|[=(,:\[!&|?{;>]|\b(?:return|await|yield|typeof|void|case|throw))\s*/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[dgimsuvy]*\s*\.\s*exec\s*\('
+    # `i++ /1/s.exec(cmd)` is a real call. Keywords match case-sensitively and
+    # not after `.` or `$`, since `RETURN` or `obj.return` is a variable.
+    exclude: '(?P<keep>^|[=(,:\[!&|?{;>]|(?:^|[^\w$.])(?:return|await|yield|typeof|void|case|throw))\s*/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[dgimsuvy]*\s*\.\s*exec\s*\('
 
   - id: dynamic-code-exec-1
     severity: HIGH
