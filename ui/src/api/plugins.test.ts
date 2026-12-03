@@ -9,6 +9,7 @@ import {
   piShareCommand,
   pluginShareCommand,
   pluginsApi,
+  shareAgent,
   syncAction,
 } from './plugins';
 
@@ -78,6 +79,13 @@ describe('ompTarget', () => {
       true,
       false,
       false,
+    ]);
+  });
+  it('shares a package to Oh My Pi only when Oh My Pi alone has it', () => {
+    expect([['omp-work'], ['omp', 'pi'], []].map((t) => shareAgent(definitions, t))).toEqual([
+      'omp',
+      'pi',
+      'pi',
     ]);
   });
   it('keeps the reviewed npm version for an Oh My Pi account', () => {

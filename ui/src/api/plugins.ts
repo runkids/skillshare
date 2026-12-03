@@ -17,6 +17,9 @@ export interface PluginTargetDefinition {
 /** Whether a target is Oh My Pi or one of its accounts, which installs Skillshare's npm copy. */
 export const ompTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
   (definitions.find((d) => d.target === target)?.agent ?? target) === 'omp';
+/** The Agent a Pi package is shared to: Oh My Pi when only Oh My Pi targets have it, else Pi. */
+export const shareAgent = (definitions: PluginTargetDefinition[] = [], targets: string[]) =>
+  targets.length > 0 && targets.every((t) => ompTarget(definitions, t)) ? 'omp' : 'pi';
 export const targetMap = (definitions: PluginTargetDefinition[] = []) =>
   Object.fromEntries(definitions.map((d) => [d.target, d]));
 export type PluginAction =
