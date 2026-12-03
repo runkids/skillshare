@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.37.0](https://github.com/runkids/skillshare/compare/v0.36.2...v0.37.0) (2026-12-03)
+
+
+### New Features
+
+* **audit:** ask before applying findings on install and update ([#1155](https://github.com/runkids/skillshare/issues/1155)) ([c63d066](https://github.com/runkids/skillshare/commit/c63d06603b3a98667d65e11b37b307c9112e5db7))
+* **install:** add --frozen to verify the project lockfile in CI ([#1153](https://github.com/runkids/skillshare/issues/1153)) ([22ee886](https://github.com/runkids/skillshare/commit/22ee886e97f12c8ff507025b2d967b0caeda7577))
+* **plugin:** install npm packages for Oh My Pi ([#1165](https://github.com/runkids/skillshare/issues/1165)) ([22cfe34](https://github.com/runkids/skillshare/commit/22cfe3403f7c5f89beded60555bf80468de8f999)), closes [#1152](https://github.com/runkids/skillshare/issues/1152)
+* **plugin:** install OMP plugin npm dependencies with bun ([#1163](https://github.com/runkids/skillshare/issues/1163)) ([e121b58](https://github.com/runkids/skillshare/commit/e121b58a23a66e1ecf933cddd8c7c123006c098d)), closes [#1152](https://github.com/runkids/skillshare/issues/1152)
+* **plugin:** let Skillshare manage an imported plugin ([#1148](https://github.com/runkids/skillshare/issues/1148)) ([b83af21](https://github.com/runkids/skillshare/commit/b83af2150753003aa7bde070b3ca3b6b7ed87df9))
+* **ui:** keep the update filters above blocked updates ([ba346cd](https://github.com/runkids/skillshare/commit/ba346cdcd844a415e56f2c52fdf940b52c7481ec))
+* **ui:** show Doctor checks as a list with a detail pane ([#1151](https://github.com/runkids/skillshare/issues/1151)) ([459cc4b](https://github.com/runkids/skillshare/commit/459cc4b9e52829005c077b7e46e11f9882e9f9c8))
+* **ui:** show skills that share a download updating together ([#1166](https://github.com/runkids/skillshare/issues/1166)) ([486b192](https://github.com/runkids/skillshare/commit/486b19258cc8373952e641f3b963d0e889ac732b))
+* **update:** list new upstream skills in update --json ([#1164](https://github.com/runkids/skillshare/issues/1164)) ([f12a9b8](https://github.com/runkids/skillshare/commit/f12a9b84228bc884b2a2be6e023150df4e16086c))
+* **update:** report and install skills added upstream ([#1156](https://github.com/runkids/skillshare/issues/1156)) ([54b0124](https://github.com/runkids/skillshare/commit/54b01247d9363159f13054c62347792ecc6ec1dd))
+
+
+### Bug Fixes
+
+* **audit:** group each audit question with the findings it is about ([46b60e5](https://github.com/runkids/skillshare/commit/46b60e53d94d95ce1a478138c3d1d1aae1510a90))
+* **audit:** stop command rules from matching across Markdown prose ([#1147](https://github.com/runkids/skillshare/issues/1147)) ([7d4ecfb](https://github.com/runkids/skillshare/commit/7d4ecfb6263952067b7bb125d9ea339c92e01ef4)), closes [#1146](https://github.com/runkids/skillshare/issues/1146)
+* **audit:** stop flagging dev-mode config keys as prompt injection ([#1160](https://github.com/runkids/skillshare/issues/1160)) ([59b6ff7](https://github.com/runkids/skillshare/commit/59b6ff7c366ccea7e274897732c9ccfb0382081a)), closes [#1159](https://github.com/runkids/skillshare/issues/1159)
+* **audit:** stop flagging RegExp exec and scan JavaScript module files ([#1157](https://github.com/runkids/skillshare/issues/1157)) ([af5928e](https://github.com/runkids/skillshare/commit/af5928e3ab016d9ac63471fe85033886f3727fac)), closes [#1154](https://github.com/runkids/skillshare/issues/1154)
+* **doctor:** keep a folder of disabled skills a group ([#1150](https://github.com/runkids/skillshare/issues/1150)) ([6b4b54d](https://github.com/runkids/skillshare/commit/6b4b54d68a45651126c96e58dcf8e6f41dc0413b))
+* **install:** refuse sources git would read as options ([#1162](https://github.com/runkids/skillshare/issues/1162)) ([4654899](https://github.com/runkids/skillshare/commit/4654899b3c425c1ca58cb142c82c2871820664b4))
+* **update:** say what was left out when a discovered skill is declined ([c88ee98](https://github.com/runkids/skillshare/commit/c88ee98c21fb8ffc14523a267446e75705ef6e9d))
+
 ## [0.36.2] - 2026-12-02
 
 ### Bug Fixes
