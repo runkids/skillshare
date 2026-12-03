@@ -81,6 +81,9 @@ func TestSensitiveEvidence(t *testing.T) {
 		{"x.php", `unserialize($data);`, "unsafe-deserialization-php", SeverityHigh},
 		{"x.rb", `Marshal.load(data)`, "unsafe-deserialization-ruby", SeverityHigh},
 		{"x.js", `require('node-serialize').unserialize(data)`, "unsafe-deserialization-js", SeverityHigh},
+		{"x.cjs", `require('node-serialize').unserialize(data)`, "unsafe-deserialization-js", SeverityHigh},
+		{"x.mjs", `fetch("http://[fd12::1]/")`, "ssrf-internal-0", SeverityMedium},
+		{"x.tsx", "fetch(`https://${host}/admin`)", "ssrf-dynamic-0", SeverityMedium},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file+tc.code, func(t *testing.T) {
@@ -493,6 +496,25 @@ func TestSensitiveMaintainerRegressions(t *testing.T) {
 	} {
 		if got := hasRule(ScanContentWithRules([]byte(tc.line), tc.file, rules), tc.id); got != tc.want {
 			t.Errorf("%s: %s present=%v, want %v", tc.file, tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestMetadataCodeModuleFilesNotFenceLabels(t *testing.T) {
+	for _, ext := range []string{"mjs", "cjs", "mts", "cts", "jsx", "tsx"} {
+		if !metadataCodeFile("app." + ext) {
+			t.Errorf("app.%s should be a source file", ext)
+		}
+		if metadataCodeFence(ext) {
+			t.Errorf("fence label %q should keep prose severity", ext)
+		}
+	}
+}
+
+func TestMetadataCodeFenceFileLabels(t *testing.T) {
+	for _, label := range []string{"python:fetch.py", "scripts/run.sh"} {
+		if !metadataCodeFence(label) {
+			t.Errorf("fence label %q should be code", label)
 		}
 	}
 }

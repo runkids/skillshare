@@ -25,10 +25,10 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 		}
 	}
 
-	activeRules = rulesForFile(activeRules, filename)
-	findings := scanWhitespacePadding(content, filename, activeRules)
 	// A BOM at the very start is the file's encoding mark, not a hidden character.
 	text := utils.TrimBOM(string(content))
+	activeRules = rulesForFile(activeRules, filename, text)
+	findings := scanWhitespacePadding(content, filename, activeRules)
 	// Admitted scripts need not have an extension. A first-line shebang is
 	// code evidence; extensionless notes without one retain prose severity.
 	scriptContext := strings.HasPrefix(text, "#!")

@@ -200,7 +200,13 @@ rules:
     pattern: dynamic-code-exec
     message: "Dynamic code execution (eval/exec) detected"
     regex: '(?i)\b(eval|exec)\s*\('
-    exclude: '(?i)\b(eval|exec)\w+\s*\('
+    # RegExp.prototype.exec on a regex literal, excluded per match so a real
+    # call on the same line still reports. `keep` is the token before the
+    # literal, kept so `eval(/x/.exec(v))` still reports. `+`, `-`, `}` and `*`
+    # are left out: after `i++`, `{}` or a `*/` comment end a slash divides, so
+    # `i++ /1/s.exec(cmd)` is a real call. Keywords match case-sensitively and
+    # not after `.` or `$`, since `RETURN` or `obj.return` is a variable.
+    exclude: '(?P<keep>^|[=(,:\[!&|?{;>]|(?:^|[^\w$.])(?:return|await|yield|typeof|void|case|throw))\s*/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[dgimsuvy]*\s*\.\s*exec\s*\('
 
   - id: dynamic-code-exec-1
     severity: HIGH
@@ -422,7 +428,7 @@ rules:
     severity: MEDIUM
     pattern: ssrf-internal
     message: "Request to a loopback, private, link-local or internal destination (static evidence)"
-    files: ['*.py', '*.js', '*.ts', '*.rb', '*.php', '*.php3', '*.php4', '*.php5', '*.phtml', '*.sh', '*.bash', '*.zsh', '*.fish']
+    files: ['*.py', '*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.mts', '*.cts', '*.tsx', '*.rb', '*.php', '*.php3', '*.php4', '*.php5', '*.phtml', '*.sh', '*.bash', '*.zsh', '*.fish']
     regex: '(?:\b(?:requests|httpx|axios)\.(?:get|post|put|patch|delete|head|options)|\b(?:fetch|urlopen|file_get_contents|fopen)|\burllib\.request\.urlopen|\bNet::HTTP\.(?:get|post)|\bURI\.open)\s*\(\s*(?:URI\s*\(\s*)?["''](https?://[^"''\s]+)|\b(?:curl|wget)\b[^\n;|]*?["'']?(https?://[^"''\s;|)]+)'
 
   - id: ssrf-dynamic-0
@@ -430,7 +436,7 @@ rules:
     confidence: 0.6
     pattern: ssrf-dynamic
     message: "Dynamic request target — destination or validation unknown; review source and validation"
-    files: ['*.py', '*.js', '*.ts', '*.rb', '*.php', '*.php3', '*.php4', '*.php5', '*.phtml']
+    files: ['*.py', '*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.mts', '*.cts', '*.tsx', '*.rb', '*.php', '*.php3', '*.php4', '*.php5', '*.phtml']
     regex: '(?:\b(?:requests|httpx|axios)\.(?:get|post|put|patch|delete|head|options)|\b(?:fetch|urlopen|file_get_contents|fopen)|\burllib\.request\.urlopen|\bURI\.open)\s*\(\s*(?:(?:req|request)\.(?:query|body|params|args|GET)\b|\$_(?:GET|POST|REQUEST)\s*\[|params\s*\[|f["'']https?://\{|`https?://\$\{)'
 
   - id: unsafe-deserialization-python
@@ -472,7 +478,7 @@ rules:
     severity: HIGH
     pattern: unsafe-deserialization
     message: "node-serialize dependency can deserialize executable values; review usage"
-    files: ['*.js', '*.ts']
+    files: ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.mts', '*.cts', '*.tsx']
     regex: '(?:\brequire\s*\(\s*["'']node-serialize["'']\s*\)|\bfrom\s+["'']node-serialize["''])'
 
   # File-level detector: thresholds and Markdown exemptions live in Go.

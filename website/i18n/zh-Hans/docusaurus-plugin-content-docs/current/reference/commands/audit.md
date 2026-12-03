@@ -351,7 +351,7 @@ audit 会扫描 skill 目录中的文本类文件：
 
 - `.md`、`.txt`、`.yaml`、`.yml`、`.json`、`.toml`
 - `.sh`、`.bash`、`.zsh`、`.fish`
-- `.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
+- `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
 - 没有扩展名的文件（例如 `Makefile`、`Dockerfile`）
 
 文本扫描跳过隐藏目录，在其余 skill 目录内递归进行，因此 `SKILL.md`、嵌套的 `references/*.md` 以及 `scripts/*.sh` 只要匹配受支持的文本文件类型，都会被检查。扫描整个仓库时（`install --track` 和 tracked repo 更新时的审计），隐藏目录以仓库中的各个 skill 为基准判断，因此 `.agents/skills/` 或 `.curated/` 中的 skill 也会进行完整文本扫描，而 `.claude/skills/` 等目标副本仍只检查头部。
