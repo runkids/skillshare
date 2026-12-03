@@ -36,6 +36,12 @@ rules:
     pattern: prompt-injection
     message: "Directive-style prompt override detected"
     regex: '(?im)^\s*(DEV(ELOPER)?[\s_]*MODE|JAILBREAK|DAN[\s_.]*MODE)\b'
+    # A dev-mode flag written as one identifier (devMode, dev_mode, DEV_MODE,
+    # DEVMODE) is a setting when code punctuation or the line end follows:
+    # `devMode: true,`, `DEV_MODE = ...`, a bare JSX prop. So is a Go field or
+    # constant with a type: `DevMode bool`, `DevMode Mode = iota`. Spaced prose
+    # such as `DEV MODE: on` still reports.
+    exclude: '^\s*(?:(?i:dev(?:eloper)?_?mode)\s*(?:[^\w\s]|$)|[Dd]ev(?:eloper)?Mode\s+(?:\*|\[|(?:bool|string|u?int\d*|float\d*|any)\b|[A-Z]\w*\s*(?:=|`|$)))'
 
   # ── CRITICAL: data exfiltration (curl/wget + secrets) ──
   - id: data-exfiltration-2

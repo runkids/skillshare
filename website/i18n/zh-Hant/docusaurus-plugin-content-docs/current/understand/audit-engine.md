@@ -180,7 +180,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 - Prompt 覆寫前綴：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不分大小寫、容許空白）。小寫鍵在同一行只帶簡單值的行會視為設定，不會被偵測：所有鍵可用布林值或數字（`admin: false`），`root` 可用不含空格的路徑（`root: ./src`），`ignore` 可用行內物件或加引號且不含空格的元素陣列（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 帶型別註記的參數（`root: Path`、`root: Path, lang: set[str] | None = None`）也不會被偵測
 - 在原始碼檔案（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大寫的 Prompt 覆寫前綴（`ROOT:`）會被偵測。其中小寫或大小寫混用的 `root:` 是參數、欄位或 docstring 項目（`root: Path = Path(".")`）。判斷依據是副檔名；Markdown、文字檔、設定檔以及 Markdown 中的程式碼區塊仍然不分大小寫
 - Agent 指令標籤：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（可帶選用 HTML 屬性）
-- Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不分大小寫、容許空白）
+- Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不分大小寫、容許空白）。寫成單一識別碼、後面接程式碼符號或位於行尾的開發模式設定不會被標記：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、單獨的 JSX prop `devMode`；帶型別的 Go 欄位或常數（`DevMode bool`）也一樣。中間有空白的寫法（如 `DEV MODE: on`）仍會被標記
 - 藏在 HTML 註解中的注入（`<!-- ... -->`）
 
 在 `.md` fenced code block 中，SDK 形式的 `system:` / `System:` 參數以及小寫的 `root:` 物件屬性所觸發的 `prompt-injection-1` 發現會從 CRITICAL 降為 HIGH，而非移除。可辨識的 `system:` 值包含引號字串、陣列、Go `anthropic.String(...)`、以逗號結尾的變數、YAML 區塊純量，以及下一行的引號字串或陣列；可辨識的 `root:` 值是以逗號結尾的識別碼或成員運算式，以及僅含引號字串、識別碼/成員運算式或數字參數的單行函式或方法呼叫（例如 `root: track,` 或 `root: document.querySelector(".carousel"),`）。若行尾有 `//` 註解，`root:` 發現仍為 CRITICAL。這是語法啟發式判斷，不代表程式碼安全。HIGH 在預設 CRITICAL 門檻下只會警告，但在 `strict` profile（HIGH 門檻）下仍會封鎖。
