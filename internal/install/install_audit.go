@@ -395,8 +395,11 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 				return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
 			}
 			if stashed, err = gitStashTracked(g.RepoPath); err != nil {
-				pulled, stashed = "", false // cannot keep the edits safe; ask with the pull in place
-			} else if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
+				// Asking with the pull in place would leave it live if the
+				// process dies at the prompt; block as without a terminal.
+				return res, fmt.Errorf("%w (not asked: local edits could not be set aside: %v)", g.block(&AuditGateError{Threshold: threshold}), err)
+			}
+			if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
 				return nil, &AuditGateError{Threshold: threshold, BeforeHash: g.BeforeHash, Rollback: RollbackFailed, ResetErr: err}
 			}
 		}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -348,5 +349,31 @@ func TestAuditConfirm_RelockRecordsAcceptedFindings(t *testing.T) {
 	}
 	if len(LoadMetadataOrNew(sourceDir).AuditAccepted["demo"]) == 0 {
 		t.Fatal("accepted findings were not recorded")
+	}
+}
+
+// When the edits cannot be set aside, asking would leave the pulled commit
+// live; the update blocks as it does without a terminal.
+func TestAuditConfirm_BlocksWithoutAskingWhenEditsCannotBeSetAside(t *testing.T) {
+	source, sourceDir, dest, _ := gitSkillClone(t)
+	if err := os.WriteFile(filepath.Join(dest, "new.md"), []byte("draft\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", dest, "add", "-N", "new.md").CombinedOutput(); err != nil {
+		t.Fatalf("git add -N: %v\n%s", err, out)
+	}
+	var asked []AuditGateResult
+	opts := InstallOptions{SourceDir: sourceDir, Update: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(true, nil, &asked)}
+
+	_, err := Install(source, dest, opts)
+
+	if !errors.Is(err, audit.ErrBlocked) {
+		t.Fatalf("err = %v, want audit.ErrBlocked", err)
+	}
+	if len(asked) != 0 {
+		t.Fatalf("asked %d times, want no question", len(asked))
+	}
+	if got := readDemoSkill(t, dest); got != cleanSkill {
+		t.Fatalf("SKILL.md = %q, want the old version", got)
 	}
 }
