@@ -88,7 +88,7 @@ You can keep using `npx skills` for skills it already manages, or hand selected 
 
 **There is no automatic npx lock import or ownership transfer.** Collecting preserves local skill files, not their upstream tracking. Reinstalling from a repository creates Skillshare tracking, but may fetch different content from your existing installation.
 
-The paths and lock fields below refer to **skills v1.8.1**: [global lock source](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/skill-lock.ts), [project lock source](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/local-lock.ts), and [CLI reference](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/docs/commands.md).
+The paths and lock fields below refer to **skills v1.10.0**: [global lock source](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/global.ts), [project lock source](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/local.ts), and [CLI reference](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/docs/commands.md).
 
 | Item | Global | Project |
 |------|--------|---------|
@@ -96,7 +96,7 @@ The paths and lock fields below refer to **skills v1.8.1**: [global lock source]
 | Agent directories | Usually links to the shared skills; `--copy` creates independent copies | Same |
 | Lock file | `$XDG_STATE_HOME/skills/.skill-lock.json` when set; otherwise `~/.agents/.skill-lock.json` | `skills-lock.json` |
 
-Skills linked by `experimental_sync` can point into npm dependencies rather than being real directories. Inspect the actual paths before collecting.
+Skills linked by `skills sync` can point into npm dependencies rather than being real directories. Inspect the actual paths before collecting.
 
 ### Step 1: Decide scope and preserve the original setup
 
@@ -180,7 +180,7 @@ Force applies across the configured targets; it is not a per-skill migration swi
 
 Check the resulting files/links and confirm the intended skills load in each AI tool. Run `skillshare status -g` and review preserved local skills or warnings; a successful sync alone does not prove every original skill was transferred.
 
-Skillshare does not remove the old npx lock entries. After handover, do not use `npx skills update`, `remove`, `experimental_install`, or `experimental_sync` on the migrated skills. For partial migrations, avoid unqualified bulk commands that include them.
+Skillshare does not remove the old npx lock entries. After handover, do not use `npx skills update`, `remove`, `install`, or `sync` on the migrated skills. For partial migrations, avoid unqualified bulk commands that include them.
 
 To roll back, pause both managers and restore the saved original files, link layout, and lock together. Skillshare target backups can help recover local files, but cannot recreate the original npx symlinks or lock by themselves.
 
@@ -188,7 +188,7 @@ To roll back, pause both managers and restore the saved original files, link lay
 
 Preserve the project's files and lock before changes, including uncommitted or ignored local edits. Initialize with `skillshare init -p`, configure the project targets, then use `collect`, `install`, and `sync` with `-p` rather than the global commands above. The same source-tracking and symlink limitations apply. Skillshare does not create skill-target backups in project mode; use a verified project snapshot or version control that actually includes the files.
 
-If `experimental_sync` is called from `package.json` scripts or CI, adjust those jobs and skill declarations before handing over overlapping skills. Otherwise a later dependency installation can relink them. Keeping npm-managed skills with npx skills is valid; do not copy links into `.skillshare/skills/` and assume they have become independently managed.
+If `skills sync` / `experimental_sync` is called from `package.json` scripts or CI, adjust those jobs and skill declarations before handing over overlapping skills. Otherwise a later dependency installation can relink them. Keeping npm-managed skills with npx skills is valid; do not copy links into `.skillshare/skills/` and assume they have become independently managed.
 
 ---
 

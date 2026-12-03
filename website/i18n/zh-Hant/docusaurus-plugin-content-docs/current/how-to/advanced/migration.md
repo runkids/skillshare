@@ -88,7 +88,7 @@ skillshare sync
 
 **目前沒有自動匯入 npx lock 或移交管理權的功能。** Collect 保留本地 skill 檔案，不會匯入上游追蹤資訊。從 repository 重新安裝會建立 Skillshare 的追蹤資訊，但取得的內容可能與既有安裝不同。
 
-以下路徑與 lock 欄位依據 **skills v1.8.1**：[全域 lock 原始碼](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/skill-lock.ts)、[專案 lock 原始碼](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/src/local-lock.ts)及 [CLI 文件](https://github.com/vercel-labs/skills/blob/e781cb4d07433dfe1d19e924ed45cc61738c55ec/docs/commands.md)。
+以下路徑與 lock 欄位依據 **skills v1.10.0**：[全域 lock 原始碼](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/global.ts)、[專案 lock 原始碼](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/src/lock/local.ts)及 [CLI 文件](https://github.com/vercel-labs/skills/blob/45961128e9e3ef2e3e7d4214bef9d4a1a3949bd6/docs/commands.md)。
 
 | 項目 | Global | Project |
 |------|--------|---------|
@@ -96,7 +96,7 @@ skillshare sync
 | Agent 目錄 | 通常是指向共用 skills 的連結；`--copy` 會建立獨立副本 | 同左 |
 | Lock 檔案 | 有設定時使用 `$XDG_STATE_HOME/skills/.skill-lock.json`，否則為 `~/.agents/.skill-lock.json` | `skills-lock.json` |
 
-`experimental_sync` 建立的 skills 可能是指向 npm 依賴的連結，而非實體目錄。收集前先檢查實際路徑。
+`skills sync` 建立的 skills 可能是指向 npm 依賴的連結，而非實體目錄。收集前先檢查實際路徑。
 
 ### 步驟 1：決定範圍並保存原始設定
 
@@ -180,7 +180,7 @@ Force 會作用於設定的 targets，不是單一 skill 的遷移開關。若�
 
 檢查結果檔案／連結，並確認各 AI 工具能載入預期的 skills。執行 `skillshare status -g`，檢查保留的本地 skills 或警告；sync 成功不代表每個原始 skill 都已移轉。
 
-Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skills 使用 `npx skills update`、`remove`、`experimental_install` 或 `experimental_sync`。部分遷移時，避免未指定範圍而包含它們的批次命令。
+Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skills 使用 `npx skills update`、`remove`、`install` 或 `sync`。部分遷移時，避免未指定範圍而包含它們的批次命令。
 
 若要回復，先暫停兩個管理工具，再一起還原保存的原始檔案、連結配置與 lock。Skillshare target 備份可協助復原本地檔案，但無法單獨重建原始 npx symlink 或 lock。
 
@@ -188,7 +188,7 @@ Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skil
 
 變更前保存專案檔案與 lock，包含尚未提交或被忽略的本地修改。以 `skillshare init -p` 初始化並設定專案 targets，再對 `collect`、`install`、`sync` 使用 `-p`，而非上述全域指令。相同的來源追蹤與 symlink 限制仍適用。Skillshare 不會在專案模式建立 skill-target 備份；請使用已驗證的專案快照，或確實包含相關檔案的版本控制。
 
-若 `package.json` scripts 或 CI 會呼叫 `experimental_sync`，交接重疊的 skills 前先調整工作與 skill 宣告，否則下次安裝依賴可能重新連結它們。繼續讓 npx skills 管理 npm skills 完全合理；不要把連結複製到 `.skillshare/skills/` 就以為已改為獨立管理。
+若 `package.json` scripts 或 CI 會呼叫 `skills sync` / `experimental_sync`，交接重疊的 skills 前先調整工作與 skill 宣告，否則下次安裝依賴可能重新連結它們。繼續讓 npx skills 管理 npm skills 完全合理；不要把連結複製到 `.skillshare/skills/` 就以為已改為獨立管理。
 
 ---
 
