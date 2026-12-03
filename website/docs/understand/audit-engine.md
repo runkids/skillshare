@@ -103,6 +103,7 @@ These patterns are **suspicious in context** — they may be legitimate but dese
 | `escape-obfuscation` | 3+ consecutive hex or unicode escape sequences |
 | `hidden-unicode` | Invisible Unicode characters: soft hyphens (U+00AD), directional marks (U+200E–U+200F), invisible math operators (U+2061–U+2064) |
 | `untrusted-install` | Auto-execute untrusted packages: `npx -y`/`npx --yes` (npm), `pip install https://` (non-PyPI URL) |
+| `shell-execution` | Node.js `child_process` imports (`require`, `import ... from`, dynamic `import()`) — the script can run shell commands |
 
 > **Why medium?** A skill that downloads from external URLs could be pulling malicious payloads. URLs with raw IP addresses may bypass DNS-based security controls and domain blocklists. `data:` URIs in markdown links can hide embedded HTML/JavaScript payloads behind innocent-looking labels. Untrusted package execution (`npx -y`) auto-installs and runs arbitrary npm packages without confirmation. Additional invisible Unicode characters can subtly alter text rendering or hide content.
 

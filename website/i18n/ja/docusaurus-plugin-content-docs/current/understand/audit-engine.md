@@ -103,6 +103,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `escape-obfuscation` | 3 つ以上連続する 16 進数または Unicode エスケープシーケンス |
 | `hidden-unicode` | 不可視の Unicode 文字：ソフトハイフン（U+00AD）、方向マーク（U+200E–U+200F）、不可視の数学演算子（U+2061–U+2064） |
 | `untrusted-install` | 信頼できないパッケージの自動実行：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI の URL） |
+| `shell-execution` | Node.js の `child_process` インポート（`require`、`import ... from`、動的 `import()`）— スクリプトがシェルコマンドを実行できる |
 
 > **なぜ MEDIUM なのか？** 外部 URL からダウンロードする skill は、悪意あるペイロードを取得している可能性があります。生の IP アドレスを含む URL は、DNS ベースのセキュリティ制御やドメインブロックリストを回避する可能性があります。markdown リンク内の `data:` URI は、無害に見えるラベルの裏に埋め込まれた HTML/JavaScript のペイロードを隠すことができます。信頼できないパッケージの実行（`npx -y`）は、確認なしに任意の npm パッケージを自動インストール・実行します。その他の不可視 Unicode 文字は、テキストのレンダリングを微妙に変えたりコンテンツを隠したりする可能性があります。
 

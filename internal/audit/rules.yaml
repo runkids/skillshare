@@ -215,6 +215,15 @@ rules:
     message: "Python shell execution detected"
     regex: '(?i)\b(os\.system|subprocess\.(run|call|Popen|check_output|check_call))\s*\('
 
+  # ── MEDIUM: Node.js child_process import ──
+  # A capability signal, not proof of execution: many skills shell out to git.
+  # `_*` and `from\s*` cover bundler output: `__require(` and minified `}from"`.
+  - id: shell-execution-1
+    severity: MEDIUM
+    pattern: shell-execution
+    message: "Node.js child_process import — can run shell commands"
+    regex: '(?:\b_*(?:require|import)\s*\(\s*|\bfrom\s*)[''"`](?:node:)?child_process[''"`]'
+
   # ── HIGH: hidden injection in HTML comments ──
   - id: hidden-comment-injection-0
     severity: HIGH

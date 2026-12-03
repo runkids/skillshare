@@ -1164,6 +1164,56 @@ func TestScanContent_ShellExecution(t *testing.T) {
 	}
 }
 
+func TestScanContent_NodeChildProcess(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+	}{
+		{"require", `const cp = require('child_process');`},
+		{"require node prefix", `const { exec } = require("node:child_process");`},
+		{"import from", `import { spawn } from 'child_process';`},
+		{"import from node prefix", `import cp from "node:child_process";`},
+		{"dynamic import", "const cp = await import(`child_process`);"},
+		{"typescript import equals", `import cp = require('child_process');`},
+		{"minified import", `import{spawn as o}from"child_process";`},
+		{"bundler require shim", `var cp = __require("child_process");`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			found := false
+			for _, f := range ScanContent([]byte(tt.content), "run.js") {
+				if f.RuleID == "shell-execution-1" {
+					found = true
+					if f.Severity != SeverityMedium {
+						t.Errorf("expected MEDIUM, got %s", f.Severity)
+					}
+				}
+			}
+			if !found {
+				t.Errorf("expected shell-execution-1 finding for %q", tt.content)
+			}
+		})
+	}
+
+	safe := []struct {
+		name    string
+		content string
+	}{
+		{"similar module name", `const h = require('child_process_helper');`},
+		{"identifier", `const child_process = getRunner();`},
+		{"prose", `This script never uses child_process.`},
+	}
+	for _, tt := range safe {
+		t.Run("safe/"+tt.name, func(t *testing.T) {
+			for _, f := range ScanContent([]byte(tt.content), "run.js") {
+				if f.RuleID == "shell-execution-1" {
+					t.Errorf("should NOT trigger shell-execution-1 for %q", tt.content)
+				}
+			}
+		})
+	}
+}
+
 func TestScanContent_EnvAccessRuleRemoved(t *testing.T) {
 	cases := []string{
 		`process.env.SECRET_KEY`,

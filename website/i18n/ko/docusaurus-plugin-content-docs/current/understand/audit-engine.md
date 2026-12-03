@@ -103,6 +103,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `escape-obfuscation` | 연속 3개 이상의 hex 또는 유니코드 이스케이프 시퀀스 |
 | `hidden-unicode` | 보이지 않는 유니코드 문자: soft hyphen (U+00AD), 방향 마크 (U+200E–U+200F), 보이지 않는 수학 연산자 (U+2061–U+2064) |
 | `untrusted-install` | 신뢰할 수 없는 패키지 자동 실행: `npx -y`/`npx --yes` (npm), `pip install https://` (비-PyPI URL) |
+| `shell-execution` | Node.js `child_process` 가져오기 (`require`, `import ... from`, 동적 `import()`) — 스크립트가 셸 명령을 실행할 수 있음 |
 
 > **왜 medium인가?** 외부 URL에서 다운로드하는 skill은 악성 페이로드를 가져오는 것일 수 있습니다. 원시 IP 주소가 있는 URL은 DNS 기반 보안 통제와 도메인 차단 목록을 우회할 수 있습니다. markdown 링크 안의 `data:` URI는 무해해 보이는 라벨 뒤에 임베드된 HTML/JavaScript 페이로드를 숨길 수 있습니다. 신뢰할 수 없는 패키지 실행(`npx -y`)은 확인 없이 임의의 npm 패키지를 자동으로 설치하고 실행합니다. 그 외 보이지 않는 유니코드 문자는 텍스트 렌더링을 미묘하게 바꾸거나 콘텐츠를 숨길 수 있습니다.
 
