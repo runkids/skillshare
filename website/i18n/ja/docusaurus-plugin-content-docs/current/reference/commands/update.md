@@ -244,7 +244,7 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
-更新で、ソースリポジトリに追加されたもののインストールされていない skill が見つかると、サマリーの上でそれを知らせ、手を付けません。
+更新で、ソースリポジトリに追加されたもののインストールされていない skill が見つかると、サマリーの上でそれを知らせ、手を付けません。更新はそれらを確認済みとして記録するため、`check` やその後の `update --discover` には表示されなくなります。Next にはそれらを追加する `install` コマンドが表示されます。
 
 ```
   2 new skills upstream were not installed
@@ -252,8 +252,8 @@ Next
 ✓ Updated 4, 12 up to date · 6.2s
 
 Next
-  skillshare sync                     link the changes into your targets
-  skillshare update --all --discover  install them too
+  skillshare sync                                                  link the changes into your targets
+  skillshare install github.com/acme/skills --skill review,deploy  install 2 new skills
 ```
 
 ### 欠落しているトラック対象リポジトリ

@@ -244,7 +244,7 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
-When an update finds skills that were added to a source repository and are not installed, it says so above the summary and leaves them alone:
+When an update finds skills that were added to a source repository and are not installed, it says so above the summary and leaves them alone. The update records them as seen, so `check` and a later `update --discover` no longer list them; Next names the `install` command that adds them:
 
 ```
   2 new skills upstream were not installed
@@ -252,8 +252,8 @@ When an update finds skills that were added to a source repository and are not i
 ✓ Updated 4, 12 up to date · 6.2s
 
 Next
-  skillshare sync                     link the changes into your targets
-  skillshare update --all --discover  install them too
+  skillshare sync                                                  link the changes into your targets
+  skillshare install github.com/acme/skills --skill review,deploy  install 2 new skills
 ```
 
 ### Missing Tracked Repositories

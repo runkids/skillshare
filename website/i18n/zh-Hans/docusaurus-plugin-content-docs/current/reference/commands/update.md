@@ -244,7 +244,7 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
-更新时若发现来源仓库有新增、但尚未安装的 skills，会在摘要上方告知，并且不去动它们：
+更新时若发现来源仓库有新增、但尚未安装的 skills，会在摘要上方告知，并且不去动它们。更新会把它们记为已看过，所以 `check` 和之后的 `update --discover` 不会再列出；Next 会给出安装它们的 `install` 命令：
 
 ```
   2 new skills upstream were not installed
@@ -252,8 +252,8 @@ Next
 ✓ Updated 4, 12 up to date · 6.2s
 
 Next
-  skillshare sync                     link the changes into your targets
-  skillshare update --all --discover  install them too
+  skillshare sync                                                  link the changes into your targets
+  skillshare install github.com/acme/skills --skill review,deploy  install 2 new skills
 ```
 
 ### 缺失的 Tracked Repositories

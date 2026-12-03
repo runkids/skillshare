@@ -244,7 +244,7 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
-업데이트에서 소스 저장소에 추가되었지만 설치되지 않은 skill을 발견하면, 요약 위에 알리고 건드리지 않습니다.
+업데이트에서 소스 저장소에 추가되었지만 설치되지 않은 skill을 발견하면, 요약 위에 알리고 건드리지 않습니다. 업데이트는 이를 확인한 것으로 기록하므로 `check`와 이후의 `update --discover`에는 더 이상 표시되지 않습니다. Next에는 이를 추가하는 `install` 명령이 표시됩니다.
 
 ```
   2 new skills upstream were not installed
@@ -252,8 +252,8 @@ Next
 ✓ Updated 4, 12 up to date · 6.2s
 
 Next
-  skillshare sync                     link the changes into your targets
-  skillshare update --all --discover  install them too
+  skillshare sync                                                  link the changes into your targets
+  skillshare install github.com/acme/skills --skill review,deploy  install 2 new skills
 ```
 
 ### 누락된 Tracked 저장소

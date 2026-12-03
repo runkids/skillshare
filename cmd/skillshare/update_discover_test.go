@@ -162,10 +162,15 @@ func TestUpdate_WithoutDiscoverSaysWhatItLeft(t *testing.T) {
 			if f.installed("c") {
 				t.Error("update --all installed a skill it was not asked to")
 			}
-			for _, want := range []string{"1 new skill upstream was not installed", "skillshare update --all --discover"} {
+			// The update records c as seen, so the hint names an install, not
+			// an update --discover that would find nothing.
+			for _, want := range []string{"1 new skill upstream was not installed", "skillshare install ", "--skill c"} {
 				if !strings.Contains(output, want) {
 					t.Errorf("output missing %q:\n%s", want, output)
 				}
+			}
+			if strings.Contains(output, "--discover") {
+				t.Errorf("hint points at update --discover, which would find nothing:\n%s", output)
 			}
 			// The update moved the baseline, so the next one is quiet.
 			if output, _ = f.update(t, "--all"); strings.Contains(output, "not installed") {

@@ -90,25 +90,37 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 	return installed, nil
 }
 
-// upstreamNext is the Next row that installs the skills an update left.
+// upstreamNext is the Next row that installs the skills an update left. The
+// update recorded them as seen, so it names an install: a later
+// update --discover would not find them again.
 func (uc *updateContext) upstreamNext() []string {
 	if len(uc.newUpstream) == 0 || uc.opts.discover || uc.opts.dryRun {
 		return nil
 	}
-	return []string{discoverCommand(uc.opts), "install them too"}
-}
-
-// discoverCommand is the update command that repeats opts with --discover.
-func discoverCommand(opts *updateOptions) string {
-	parts := []string{"skillshare update"}
-	if opts.all {
-		parts = append(parts, "--all")
+	type repoKey struct{ url, branch string }
+	var order []repoKey
+	names := map[repoKey][]string{}
+	for _, n := range uc.newUpstream {
+		k := repoKey{n.RepoURL, n.Branch}
+		if _, ok := names[k]; !ok {
+			order = append(order, k)
+		}
+		names[k] = append(names[k], skillNameOf(n.RepoURL, n.Path))
 	}
-	parts = append(parts, opts.names...)
-	for _, g := range opts.groups {
-		parts = append(parts, "--group", g)
+	store := install.LoadMetadataOrNew(uc.sourcePath)
+	var next []string
+	for _, k := range order {
+		url, _ := install.RedactRepoURL(k.url)
+		cmd := "skillshare install " + url + " --skill " + strings.Join(names[k], ",")
+		if k.branch != "" {
+			cmd += " --branch " + k.branch
+		}
+		if groups := store.InstalledGroups(k.url, k.branch); len(groups) == 1 {
+			cmd += " --into " + groups[0]
+		}
+		next = append(next, cmd, "install "+plural(len(names[k]), "new skill"))
 	}
-	return strings.Join(append(parts, "--discover"), " ")
+	return next
 }
 
 // upstreamResult is one row of the New upstream section.
