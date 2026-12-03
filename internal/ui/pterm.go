@@ -730,21 +730,21 @@ func UpdateSummary(stats UpdateStats) {
 	text := "Nothing to update"
 	if stats.Updated > 0 {
 		text = fmt.Sprintf("Updated %d", stats.Updated)
-	} else if stats.UpToDate > 0 && stats.Skipped == 0 && stats.Pruned == 0 && stats.SecurityFailed == 0 {
+	} else if stats.UpToDate > 0 && stats.Skipped == 0 && stats.Pruned == 0 && stats.Declined == 0 && stats.SecurityFailed == 0 {
 		text = "Everything up to date"
-	} else if stats.Skipped > 0 || stats.Pruned > 0 || stats.SecurityFailed > 0 || stats.UpToDate > 0 {
+	} else if stats.Skipped > 0 || stats.Pruned > 0 || stats.Declined > 0 || stats.SecurityFailed > 0 || stats.UpToDate > 0 {
 		text = "Nothing updated"
 	}
 	for _, m := range []struct {
 		n     int
 		label string
-	}{{stats.UpToDate, "up to date"}, {stats.Skipped, "skipped"}, {stats.Pruned, "pruned"}, {stats.SecurityFailed, "blocked by security audit"}} {
+	}{{stats.UpToDate, "up to date"}, {stats.Skipped, "skipped"}, {stats.Pruned, "pruned"}, {stats.Declined, "declined"}, {stats.SecurityFailed, "blocked by security audit"}} {
 		if m.n > 0 {
 			text += fmt.Sprintf(", %d %s", m.n, m.label)
 		}
 	}
 	mark := MarkOK
-	if stats.SecurityFailed > 0 {
+	if stats.SecurityFailed > 0 || stats.Declined > 0 {
 		mark = MarkWarn
 	}
 	fmt.Println()
@@ -757,6 +757,7 @@ type UpdateStats struct {
 	UpToDate       int
 	Skipped        int
 	Pruned         int
+	Declined       int // blocked by the audit after the user answered no
 	SecurityFailed int
 	Duration       time.Duration
 }

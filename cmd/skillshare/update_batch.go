@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -24,6 +25,49 @@ type updateContext struct {
 	opts        *updateOptions
 	parseOpts   install.ParseOptions
 	follow      *sourcewalk.Follow // writes pass through followed source links; nil follows none
+	declined    map[string]bool    // resources whose findings the user declined at the prompt
+}
+
+func (uc *updateContext) markDeclined(name string) {
+	if uc.declined == nil {
+		uc.declined = map[string]bool{}
+	}
+	uc.declined[filepath.ToSlash(name)] = true
+}
+
+func (uc *updateContext) wasDeclined(name string) bool {
+	return uc.declined[filepath.ToSlash(name)]
+}
+
+// recordDeclined wraps an audit confirmation so a no is remembered: the batch
+// summary then counts it as declined instead of listing it again. A nil
+// confirmation (no terminal) stays nil.
+func (uc *updateContext) recordDeclined(confirm func(*install.AuditGateResult) (bool, error)) func(*install.AuditGateResult) (bool, error) {
+	if confirm == nil {
+		return nil
+	}
+	return func(g *install.AuditGateResult) (bool, error) {
+		ok, err := confirm(g)
+		if err == nil && !ok {
+			uc.markDeclined(g.Name)
+		}
+		return ok, err
+	}
+}
+
+// splitDeclined drops the blocks the user already answered at the prompt and
+// counts them.
+func (uc *updateContext) splitDeclined(entries []batchBlockedEntry) ([]batchBlockedEntry, int) {
+	var blocked []batchBlockedEntry
+	declined := 0
+	for _, e := range entries {
+		if uc.wasDeclined(e.name) {
+			declined++
+			continue
+		}
+		blocked = append(blocked, e)
+	}
+	return blocked, declined
 }
 
 func (uc *updateContext) isProject() bool {
@@ -41,7 +85,7 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 		AuditThreshold: uc.opts.threshold,
 		SourceDir:      uc.sourcePath,
 		SourceFollow:   uc.follow,
-		AuditConfirm:   interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "Candidate rejected; installed version unchanged"),
+		AuditConfirm:   uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {
 		opts.AuditProjectRoot = uc.projectRoot
@@ -343,7 +387,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 
 	// Render results
 	if !uc.opts.dryRun {
-		displayUpdateBlockedSection(blockedEntries)
+		blocked, declined := uc.splitDeclined(blockedEntries)
+		displayUpdateBlockedSection(blocked)
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
@@ -361,7 +406,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			UpToDate:       result.upToDate,
 			Skipped:        result.skipped,
 			Pruned:         result.pruned,
-			SecurityFailed: result.securityFailed,
+			Declined:       declined,
+			SecurityFailed: len(blocked),
 			Duration:       time.Since(start),
 		})
 	} else {
@@ -392,7 +438,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 
 	var errs []error
 	if result.securityFailed > 0 {
-		errs = append(errs, fmt.Errorf("%d repo(s) blocked by security audit", result.securityFailed))
+		errs = append(errs, fmt.Errorf("%s blocked by security audit", plural(result.securityFailed, "update")))
 	}
 	if len(statusFailedEntries) > 0 {
 		errs = append(errs, fmt.Errorf("%d repo(s) failed to check git status", len(statusFailedEntries)))

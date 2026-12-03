@@ -683,14 +683,13 @@ skillshare install suspicious-skill -T h
 在終端機中，發現項目達到門檻的 skill 或 agent 不會被直接阻擋。`install` 會列出發現項目並詢問，預設為 **No**。這適用於 `--all` 或多個 skill 安裝中的每個 skill，也適用於依設定檔進行的安裝：
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Destructive command in a shell snippet (SKILL.md:12)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Install anyway?   Yes   No
 ```
 
 - **Yes** 會安裝該 skill，並像 `--force` 一樣把已接受的發現項目記錄在 `.metadata.json` 中，因此之後的 `skillshare update` 不會再因這些發現項目而阻擋
-- **No** 會輸出 `Candidate rejected; nothing installed`，且不寫入任何內容。已安裝的 skill 保持不變。指令會將其回報為被安全 audit 阻擋，並以非零狀態碼結束
+- **No** 會輸出 `Cancelled. Nothing was installed.`，且不寫入任何內容。已安裝的 skill 保持不變。指令會將其回報為被安全 audit 阻擋，並以非零狀態碼結束
 
 沒有終端機時，以及使用 `--json` 時，不會詢問任何事：安裝會被阻擋，指令如以往以非零狀態碼結束。`--force` 與 `--skip-audit` 的意義不變。無法執行的掃描不會提供確認選項。`--yes` 只會選取所有 skill，不會回答這個詢問。以 `--track` 安裝的 tracked 儲存庫不會詢問；除非使用 `--force`，否則仍會被阻擋。移到 lock 檔所固定 commit 的 checkout 同樣不會詢問。
 

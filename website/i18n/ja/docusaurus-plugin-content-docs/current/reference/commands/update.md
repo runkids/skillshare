@@ -301,14 +301,13 @@ Tracked 更新の公開前に、`update` は隔離された候補 checkout を�
 有効なしきい値以上の検出結果がある場合、決定を求められます。tracked repo、通常の skill、agent が対象で、`update --all` と `update --group` の各 skill も含まれます。
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
 - **Yes** — 検出結果があっても更新を受け入れる。検出結果は承認済みとして記録される（[承認済みの検出結果](#accepted-findings) を参照）ため、その skill の次回の更新では同じ検出結果について再度確認されない
-- **No**（デフォルト） — 候補を破棄し、`Candidate rejected; installed version unchanged` と表示する。インストール済みの skill または checkout は変更されない。コマンドはその skill をブロックされたものとして報告し、非ゼロのコードで終了する
+- **No**（デフォルト） — 候補を破棄し、`Cancelled. Nothing was applied.` と表示する。インストール済みの skill または checkout は変更されない。コマンドは引き続き非ゼロのコードで終了する。`update --all` と `update --group` の最後のサマリーでは、その skill はブロックされた skill として再度表示されず、declined として数えられる
 
 `--force` は引き続き確認なしで上書きし、`--skip-audit` は引き続きスキャンをスキップします。
 

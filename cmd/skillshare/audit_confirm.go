@@ -8,31 +8,37 @@ import (
 	"skillshare/internal/ui"
 )
 
-// printBlockingFindings lists the findings the audit gate stopped on.
-func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold string) {
+// printBlockingFindings prints one block for the findings the audit gate
+// stopped on: a blank line, a header naming the resource, then each finding
+// indented under it. With nothing at or above the threshold it prints no header.
+func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, name string) {
 	if res == nil {
 		return
+	}
+	var blocking []audit.Finding
+	for _, f := range res.Findings {
+		if !f.Acknowledged && audit.SeverityRank(f.Severity) <= audit.SeverityRank(threshold) {
+			blocking = append(blocking, f)
+		}
+	}
+	if len(blocking) == 0 {
+		if acceptedSkipped > 0 {
+			ui.Note(plural(acceptedSkipped, "previously accepted finding") + " skipped")
+		}
+		return
+	}
+	subject := ""
+	if name != "" {
+		subject = name + ": "
+	}
+	fmt.Println() // one block per resource, also between the skills of --all
+	ui.Warning("%s%s at %s or above", subject, plural(len(blocking), "finding"), threshold)
+	for _, f := range blocking {
+		fmt.Printf("  %s %s (%s:%d)\n", "["+formatSeverity(f.Severity)+"]", f.ExplainedMessage(), f.File, f.Line)
 	}
 	if acceptedSkipped > 0 {
 		ui.Note(plural(acceptedSkipped, "previously accepted finding") + " skipped")
 	}
-	for _, f := range res.Findings {
-		if !f.Acknowledged && audit.SeverityRank(f.Severity) <= audit.SeverityRank(threshold) {
-			ui.Warning("[%s] %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
-		}
-	}
-}
-
-// askOverrideFindings asks whether to let blocking findings through. name
-// is the resource they belong to, or empty for a tracked repository. No is the
-// default, and esc answers no.
-func askOverrideFindings(threshold, name, question string) (bool, error) {
-	subject := ""
-	if name != "" {
-		subject = " in " + name
-	}
-	fmt.Printf("\n  Security findings at %s or above detected%s.\n", threshold, subject)
-	return ui.ConfirmAction(question, false)
 }
 
 // canAsk reports whether both stdin and stdout are terminals, so a piped answer
@@ -42,9 +48,9 @@ var canAsk = runningInInteractiveTTY
 // interactiveAuditConfirm is install.InstallOptions.AuditConfirm for a command
 // that may ask: it lists the findings, then asks question. It returns nil
 // without a terminal or with --json, so the audit blocks as it always has. A
-// no prints declinedNote, which says what stays as it was. Any running spinner
-// or progress bar is cleared while the question is open.
-func interactiveAuditConfirm(jsonOutput bool, question, declinedNote string) func(*install.AuditGateResult) (bool, error) {
+// no prints ui.Cancelled(nothingWas). Any running spinner or progress bar is
+// cleared while the question is open.
+func interactiveAuditConfirm(jsonOutput bool, question, nothingWas string) func(*install.AuditGateResult) (bool, error) {
 	if jsonOutput || !canAsk() {
 		return nil
 	}
@@ -52,10 +58,10 @@ func interactiveAuditConfirm(jsonOutput bool, question, declinedNote string) fun
 		var apply bool
 		var err error
 		ui.WithLivePaused(func() {
-			printBlockingFindings(g.Audit, g.AcceptedSkipped, g.Threshold)
-			apply, err = askOverrideFindings(g.Threshold, g.Name, question)
+			printBlockingFindings(g.Audit, g.AcceptedSkipped, g.Threshold, g.Name)
+			apply, err = ui.ConfirmAction(question, false)
 			if err == nil && !apply {
-				ui.Note(declinedNote)
+				ui.Cancelled(nothingWas)
 			}
 		})
 		return apply, err

@@ -301,14 +301,13 @@ Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內
 當偵測到達到或超過目前生效門檻的發現時，你會被提示做出決定。這適用於 tracked 儲存庫、一般 skill 與 agent，包括 `update --all` 與 `update --group` 中的每個 skill：
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
 - **Yes** — 接受更新，即使有發現的問題。這些發現會記錄為已接受（見[已接受的發現](#accepted-findings)），因此該 skill 下次更新時不會再詢問
-- **No**（預設）— 捨棄候選並輸出 `Candidate rejected; installed version unchanged`。已安裝的 skill 或 checkout 保持不變。指令仍會將該 skill 回報為被阻擋，並以非零狀態碼結束
+- **No**（預設）— 捨棄候選並輸出 `Cancelled. Nothing was applied.`。已安裝的 skill 或 checkout 保持不變。指令仍以非零狀態碼結束。`update --all` 與 `update --group` 的結尾摘要會將該 skill 計為 declined，不會再列入被阻擋的 skill
 
 `--force` 仍會不經詢問直接覆寫，`--skip-audit` 仍會略過掃描。
 

@@ -32,7 +32,7 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 		if res.Audit == nil {
 			return
 		}
-		printBlockingFindings(res.Audit, res.AcceptedSkipped, res.Threshold)
+		printBlockingFindings(res.Audit, res.AcceptedSkipped, res.Threshold, trackedRepoName(uc, repoPath))
 	}
 
 	opts := update.TrackedRepoOptions{
@@ -53,7 +53,7 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 			var err error
 			ui.WithLivePaused(func() { // a batch update has a progress bar running
 				printAudit(res)
-				apply, err = askOverrideFindings(res.Threshold, "", "Apply anyway?")
+				apply, err = ui.ConfirmAction("Apply anyway?", false)
 			})
 			declined = err == nil && !apply
 			return apply, err
@@ -75,13 +75,24 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 	}
 	var blocked *install.AuditGateError
 	if declined && errors.As(err, &blocked) && blocked.Rollback == install.CheckoutUnchanged {
-		ui.Note("Candidate rejected; checkout unchanged")
+		ui.Cancelled("applied")
+		uc.markDeclined(trackedRepoName(uc, repoPath))
 	}
 	var opErr *update.Error
 	if errors.As(err, &opErr) && opErr.Stage == update.StageStatus {
 		return res, &gitStatusError{err: opErr.Err}
 	}
 	return res, err
+}
+
+// trackedRepoName is the repository's path under the source, as the batch
+// lists it.
+func trackedRepoName(uc *updateContext, repoPath string) string {
+	name, err := filepath.Rel(uc.sourcePath, repoPath)
+	if err != nil {
+		return filepath.Base(repoPath)
+	}
+	return filepath.ToSlash(name)
 }
 
 func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error) {
