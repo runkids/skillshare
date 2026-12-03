@@ -109,7 +109,10 @@ type rule struct {
 	excludePhrase      bool
 	pythonInertContext bool // built-in credential rule; see inertSeverity
 	upperLabelInSource bool // built-in prompt-injection-1; see rulesForFile
-	upperLabelOnly     bool // set per file by rulesForFile
+	regexReceivers     bool // built-in dynamic-code-exec-0; see rulesForFile
+	// fileExclude is set per file by rulesForFile: exec on the file's RegExp constants.
+	fileExclude    *regexp.Regexp
+	upperLabelOnly bool // set per file by rulesForFile
 	// prefilter is a conservative literal that must appear in a candidate line
 	// before running the full regex. Empty means no fast prefilter is available.
 	prefilter     string
@@ -135,6 +138,7 @@ type yamlRule struct {
 	confidenceOverridden bool      `yaml:"-"`
 	excludePhrase        bool      `yaml:"-"`
 	upperLabelInSource   bool      `yaml:"-"`
+	regexReceivers       bool      `yaml:"-"`
 	pythonInertContext   bool      `yaml:"-"`
 }
 
@@ -151,11 +155,21 @@ func (r rule) matchesLine(line string) bool {
 			return false
 		}
 	}
-	if r.Exclude == nil || !r.Exclude.MatchString(line) {
+	if !matchesAny(line, r.Exclude, r.fileExclude) {
 		return true
 	}
 	if r.excludePhrase {
-		return r.Regex.MatchString(r.removeExcludedSpans(line))
+		line = removeExcludedSpans(r.Regex, r.Exclude, line)
+		return r.Regex.MatchString(removeExcludedSpans(r.Regex, r.fileExclude, line))
+	}
+	return false
+}
+
+func matchesAny(line string, res ...*regexp.Regexp) bool {
+	for _, re := range res {
+		if re != nil && re.MatchString(line) {
+			return true
+		}
 	}
 	return false
 }
@@ -164,12 +178,15 @@ func (r rule) matchesLine(line string) bool {
 // still reports. A `keep` group survives the removal. A span holding more than
 // one rule match stays: it cannot be a single benign construct, such as a
 // "regex literal" that opens inside a string and swallows a real call.
-func (r rule) removeExcludedSpans(line string) string {
-	keep := r.Exclude.SubexpIndex("keep")
+func removeExcludedSpans(match, exclude *regexp.Regexp, line string) string {
+	if exclude == nil {
+		return line
+	}
+	keep := exclude.SubexpIndex("keep")
 	var b strings.Builder
 	last := 0
-	for _, m := range r.Exclude.FindAllStringSubmatchIndex(line, -1) {
-		if len(r.Regex.FindAllStringIndex(line[m[0]:m[1]], 2)) > 1 {
+	for _, m := range exclude.FindAllStringSubmatchIndex(line, -1) {
+		if len(match.FindAllStringIndex(line[m[0]:m[1]], 2)) > 1 {
 			continue
 		}
 		b.WriteString(line[last:m[0]])
@@ -322,6 +339,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 	for i := range rules {
 		rules[i].excludePhrase = rules[i].ID == "prompt-injection-5" || rules[i].ID == "dynamic-code-exec-0"
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"
+		rules[i].regexReceivers = rules[i].ID == "dynamic-code-exec-0"
 		rules[i].pythonInertContext = rules[i].Pattern == "credential-access"
 		switch rules[i].ID {
 		case "ssrf-metadata-0":
@@ -393,6 +411,7 @@ func compileRules(yr []yamlRule) ([]rule, error) {
 			severityOverridden: y.severityOverridden,
 			excludePhrase:      y.excludePhrase,
 			upperLabelInSource: y.upperLabelInSource,
+			regexReceivers:     y.regexReceivers,
 			pythonInertContext: y.pythonInertContext,
 		}
 		r.prefilter, r.prefilterFold = deriveRulePrefilter(y.Regex, re)

@@ -1155,6 +1155,70 @@ func TestScanContent_DynamicCodeExec(t *testing.T) {
 	}
 }
 
+func TestScanContent_DynamicCodeExecRegexVariable(t *testing.T) {
+	dynamicExec := func(content string) bool {
+		for _, f := range ScanContent([]byte(content), "run.js") {
+			if f.RuleID == "dynamic-code-exec-0" {
+				return true
+			}
+		}
+		return false
+	}
+
+	safe := []struct{ name, content string }{
+		{"const regex literal", "const urlRe = /url\\((.+?)\\)/g;\nwhile ((m = urlRe.exec(css))) urls.add(m[1]);\nreturn css.replace(urlRe, (orig, q, url) => url);"},
+		{"const new RegExp", "const re = new RegExp(pattern, 'g');\nconst m = re.exec(text);"},
+		{"regex in a while condition", "const re = /x/g;\nwhile ((m = re.exec(s))) {\n  out.push(m[1]);\n}"},
+	}
+	for _, tt := range safe {
+		t.Run("safe/"+tt.name, func(t *testing.T) {
+			if dynamicExec(tt.content) {
+				t.Errorf("should NOT trigger dynamic-code-exec-0 for %q", tt.content)
+			}
+		})
+	}
+
+	detect := []struct{ name, content string }{
+		{"function parameter shadows", "const e = /x/;\nfunction run(e, t) { e.exec(t) }"},
+		{"minified parameter shadows", "const e=/x/,n=1;var f=function(e,t){return e.exec(t)};"},
+		{"arrow parameter shadows", "const re = /x/;\nconst run = re => re.exec(cmd);"},
+		{"destructuring shadows", "const re = /x/;\n{ const { re } = deps; re.exec(cmd) }"},
+		{"var reassigned in function", "const re = /x/;\nfunction run() { var n = 1, re = cp; re.exec(cmd) }"},
+		{"declaration without initializer", "const re = /x/;\nfor (let re of [cp]) re.exec(cmd);"},
+		{"catch binding shadows", "const re = /x/;\ntry { f() } catch (re) { re.exec(cmd) }"},
+		{"import shadows", "import { re } from './cp.js';\nconst re = /x/;\nre.exec(cmd);"},
+		{"property receiver", "const re = /x/;\nobj.re.exec(cmd);"},
+		{"regex only starts the initializer", "const cp = /x/ && require(\"child_process\");\ncp.exec(cmd);"},
+		{"regex only starts the assigned value", "const re = /x/;\nfunction run() { var re = /y/.test(s) ? cp : 0; re.exec(cmd) }"},
+		{"regex continued on the next line", "const cp = /x/\n  .test(s) ? require(\"child_process\") : 0;\ncp.exec(cmd);"},
+		{"parameter after a call default", "const re = /x/;\nfunction run(a = f(), re) { return re.exec(cmd) }"},
+		{"arrow parameter after a call default", "const re = /x/;\nconst run = (a = f(), re) => re.exec(cmd);"},
+		{"typed parameter after a function type", "const re = /x/;\nfunction run(cb: () => void, re: X): void { re.exec(cmd) }"},
+		{"eval beside regex variable", "const re = /x/;\nconst m = re.exec(s); eval(code);"},
+	}
+	for _, tt := range detect {
+		t.Run(tt.name, func(t *testing.T) {
+			if !dynamicExec(tt.content) {
+				t.Errorf("expected dynamic-code-exec-0 for %q", tt.content)
+			}
+		})
+	}
+}
+
+func TestScanContent_RegexVariableOnlyInJavaScript(t *testing.T) {
+	for _, file := range []string{"run.rb", "SKILL.md"} {
+		t.Run(file, func(t *testing.T) {
+			found := false
+			for _, f := range ScanContent([]byte("# const Kernel = /x/\nKernel.exec(cmd)\n"), file) {
+				found = found || f.RuleID == "dynamic-code-exec-0"
+			}
+			if !found {
+				t.Error("expected dynamic-code-exec-0")
+			}
+		})
+	}
+}
+
 func TestScanContent_ShellExecution(t *testing.T) {
 	tests := []struct {
 		name    string
