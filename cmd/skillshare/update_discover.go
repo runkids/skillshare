@@ -235,7 +235,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	// A skill the user has never seen has no earlier trust that --force could
 	// carry over: the audit stays on unless --skip-audit says otherwise.
 	opts.Force, opts.Update, opts.Reinstall, opts.AuditOverride = false, false, false, false
-	opts.AuditConfirm = interactiveAuditConfirm(uc.opts.jsonOutput, "Install anyway?", "Skill not installed")
+	opts.AuditConfirm = interactiveAuditConfirm(uc.opts.jsonOutput, "Install anyway?", "installed")
 	// Beside the skills already installed from this source, when they agree.
 	if groups := install.LoadMetadataOrNew(uc.sourcePath).InstalledGroups(repoURL, branch); len(groups) == 1 {
 		opts.Into = groups[0]
