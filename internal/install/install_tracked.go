@@ -353,7 +353,7 @@ func cloneRepoFull(url, destPath, branch string, onProgress ProgressCallback) er
 	if branch != "" {
 		args = append(args, "--branch", branch)
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 	return runGitCommandWithProgress(args, "", authEnv(url), onProgress)
 }
 
@@ -453,7 +453,7 @@ func cloneTrackedRepoWithEnv(url, subdir, destPath, branch string, extraEnv []st
 	} else {
 		args = append(args, "--quiet")
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 
 	err := runGitCommandWithProgress(args, "", extraEnv, onProgress)
 	if err == nil {

@@ -912,7 +912,7 @@ func GetRemoteHeadHashWithEnv(repoURL string, extraEnv []string) (string, error)
 // --symref only prints what git already asks the remote for, so it adds no
 // round trip.
 func GetRemoteHeadWithEnv(repoURL string, extraEnv []string) (hash, branch string, err error) {
-	out, err := runRemoteLsRemote([]string{"--symref", repoURL, "HEAD"}, extraEnv)
+	out, err := runRemoteLsRemote([]string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
 	if err != nil {
 		return "", "", err
 	}
@@ -954,10 +954,10 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 	if len(branch) == 40 && install.IsCommitSHA(branch) {
 		return abbrevHash(branch), nil
 	}
-	args := []string{repoURL, "HEAD"}
+	args := []string{"--", repoURL, "HEAD"}
 	if branch != "" {
 		// refs/tags/<name>^{} is the peeled commit of an annotated tag.
-		args = []string{repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
+		args = []string{"--", repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
 	}
 
 	out, err := runRemoteLsRemote(args, extraEnv)

@@ -340,7 +340,7 @@ func liveRemoteCommits(dir, remote, branch string, opts install.ParseOptions) (o
 	var ids []string
 	usable := 0
 	for _, url := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		lsRemote := gitenv.Command("ls-remote", "--symref", url)
+		lsRemote := gitenv.Command("ls-remote", "--symref", "--", url)
 		lsRemote.Dir = dir
 		lsRemote.Env = append(lsRemote.Env, install.AuthEnvForURL(url, opts)...)
 		refs, err := lsRemote.Output()
