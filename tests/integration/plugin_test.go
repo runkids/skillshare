@@ -142,3 +142,36 @@ func TestPluginDiscoverNpmPointsToAdd(t *testing.T) {
 	r.AssertFailure(t)
 	r.AssertAnyOutputContains(t, "skillshare plugin add npm:demo --target pi")
 }
+
+// With --json, stdout is one JSON value even when the command fails: the error itself, or
+// the plan or result that was already written, never followed by a plain-text error line.
+func TestPluginJSONFailuresKeepStdoutJSON(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        omp:\n          source: npm:demo\n")
+	r := sb.RunCLI("plugin", "sync", "demo", "--dry-run", "--json", "-g")
+	r.AssertFailure(t)
+	var failure struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &failure); err != nil || !strings.Contains(failure.Error, "invalid npm declaration") {
+		t.Fatalf("configuration error is not JSON: %v %q", err, r.Stdout)
+	}
+
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        pi:\n          source: npm:demo\n")
+	empty := filepath.Join(sb.Home, "empty-bin")
+	if err := os.MkdirAll(empty, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r = sb.RunCLIEnv(map[string]string{"PATH": empty}, "plugin", "sync", "demo", "--dry-run", "--json", "-g")
+	r.AssertFailure(t)
+	var plan struct {
+		Blocked bool `json:"blocked"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &plan); err != nil || !plan.Blocked {
+		t.Fatalf("blocked plan is not the only JSON on stdout: %v %q", err, r.Stdout)
+	}
+	if !strings.Contains(r.Stderr, "plugin changes are blocked") {
+		t.Fatalf("error not reported on stderr: %q", r.Stderr)
+	}
+}

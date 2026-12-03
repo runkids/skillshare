@@ -300,6 +300,9 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			} else if c.Action == "update" && b.Version != "" && item.Version != b.Version {
 				return fmt.Errorf("native update returned version %s; expected %s", item.Version, b.Version)
 			}
+			if agent == "omp" && c.Action == "install" {
+				return s.installOMPDependencies(ctx, h, c.Target, *b)
+			}
 			return nil
 		}
 	}

@@ -267,6 +267,15 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
 				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
 			}
+			if c.ompDependencies != "" {
+				outcome.Guidance = false
+				outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Installed the plugin's npm dependencies with bun in OMP's cache. OMP loads its extensions at its next startup.", "plugins.outcome.ompDependenciesInstalled", nil
+				if err := s.repairOMPDependencies(ctx, c.ompDependencies); err != nil {
+					outcome.Status, outcome.Message = "failed", err.Error()
+					outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+					failures = append(failures, err)
+				}
+			}
 			result.Results = append(result.Results, outcome)
 			continue
 		}

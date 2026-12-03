@@ -62,7 +62,7 @@ skillshare plugin remove review --no-tui
 | `--place` | mod のパネルを使用中の Herdr レイアウトへ必ず追加し、追加できない場合は失敗にする（`--target herdr-app` での mod 1 つの `add`。[Herdr app](#herdr-app) を参照） |
 | `--no-place` | Herdr mod のファイルだけを追加し、パネルはレイアウトに追加しない（`add` のみ） |
 | `--revision ID` | プレビュー以降に source、設定、またはネイティブインベントリが変わっていた場合に適用を拒否 |
-| `--json` | 機械可読な出力。TUI を無効化 |
+| `--json` | 機械可読な出力。TUI を無効化。失敗時は 0 以外で終了します。出力済みのプラン・結果がその失敗を示し、無効な設定などその他の失敗では `{"error": "..."}` を出力します |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false` でも同様 |
 | `--global`, `-g` | global Skillshare config とネイティブユーザースコープ |
 | `--project`, `-p` | project config。Claude、Antigravity、Pi、OMP、または OpenCode（global へのフォールバックはなし） |
@@ -190,6 +190,19 @@ OMP カタログが存在する限り、OMP entry が欠落または無効でも
 プレビューでは、ファイルを書き込む可能性がある OMP ネイティブの `--dry-run` は呼び出しません。適用前に
 source を確認してください。OMP は plugin の
 extension とツールを、project の信頼確認なしに、次回起動時にプロセス内で実行できます。インストールは、それらのリソースが正常に読み込まれたことの証明ではありません。
+
+**npm 依存関係:** `omp plugin install` はプラグインをコピーするだけで、プラグインが import するパッケージはインストールしません。
+プラグインの `package.json` に `dependencies` または `optionalDependencies` がある場合、Skillshare は続けて
+OMP がインストールした cache フォルダで `bun install --production --omit=peer --ignore-scripts` を実行します。
+そのため source に `node_modules` を同梱する必要はありません。bun はプラグイン自身のフォルダにある lockfile を使います。より大きなリポジトリのルートにある lockfile はコピーされません。
+プラグイン自身の `postinstall` を含め、インストールスクリプトは実行しないため、ネイティブコードを含む依存関係は prebuild を同梱している必要があります。
+OMP が Pi のランタイムを自分で提供するため、peer 依存関係はスキップします。依存関係はレビュー済みのスナップショットには含まれません。
+Skillshare を実行するマシンの `PATH` に bun が必要で、ない場合はインストールがブロックされます。
+bun が失敗すると、Skillshare は後述のスコープ単位の adapter でプラグインをそのスコープから再び削除し、cache は保持します。
+メッセージに表示された `bun install` コマンドをそのフォルダで実行して原因を確認し、もう一度同期してください。
+更新は新しいバージョンをインストールする前に以前のバージョンを削除するため、更新が失敗すると、その同期までスコープにはどちらも残りません。
+更新は新しい cache に再インストールするため、依存関係もあらためてインストールされます。
+`package.json` にある依存関係が cache フォルダにそろっていないプラグイン（以前の Skillshare でインストールしたものや、bun のインストールが中断されたものなど）を `sync` や `update` が見つけると、プランにそう表示され、適用するとそこで同じ `bun install` を実行します。失敗してもプラグインはそのまま残ります。bun がない場合、プランは不足を伝えるだけで、残りの同期は続行されます。`doctor` もこのようなプラグインを報告します。
 
 **OMP 18.6.1+ の共有 cache の制限:** ネイティブの uninstall と upgrade は、
 別の project がまだ参照している plugin の cache ファイルを削除または置き換える可能性があります。

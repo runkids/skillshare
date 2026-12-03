@@ -760,6 +760,12 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 				}
 			}
 			f.installed[bin] = []Installed{{ID: args[2], PluginID: args[2], Installed: true, Enabled: enabled, Version: f.version, Scope: scope, ProjectPath: dir}}
+			// Like omp, leave the cache folder its plugin list names.
+			if bin == "omp" {
+				if err := os.MkdirAll(ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), args[2], f.version), 0755); err != nil {
+					return nil, err
+				}
+			}
 		case args[1] == "remove" || args[1] == "uninstall":
 			f.installed[bin] = nil
 		}

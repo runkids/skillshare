@@ -209,6 +209,14 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   targets: `config_dir` does not redirect its plugin store. Preview never calls native
   `--dry-run`. OMP has no project trust prompt; plugin extensions/tools may execute
   in-process on its next startup. Keep every plugin's resources together.
+  When the plugin's `package.json` lists `dependencies` or `optionalDependencies`,
+  Skillshare runs `bun install --production --omit=peer --ignore-scripts` in OMP's cache
+  folder after installing; no install script runs. bun must be on `PATH`, or the install
+  is blocked. If bun fails, the plugin is removed from that scope again (cache kept); an
+  update has already removed the previous version, so sync again after fixing the cause.
+  `sync`/`update` install missing dependencies in place for a plugin whose cache lacks one
+  its `package.json` lists (earlier installs, interrupted bun runs); a failure leaves the plugin as it was, and a
+  missing bun only adds a note without blocking the sync.
   The target's Extensions tab groups plugins by inspected package root and other
   files by source/scope/directory. Plugin headers use the native package name and
   known manifest version; shared folders are plugin-relative, with full paths in
