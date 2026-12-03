@@ -270,7 +270,7 @@ skillshare mcp add company-docs --disabled --target opencode
 skillshare sync mcp
 ```
 
-ダッシュボードでは、`skillshare ui` でプロジェクトフォルダから開き、**サーバーを追加** の
+ダッシュボードでは、`skillshare ui` でプロジェクトフォルダから開き、**MCP を追加** の
 横にある **名前でオフにする** ボタンを選びます。
 
 これは Claude Code、OpenCode、Kilo Code、Pi 1.0.1 以降で動作します。他の Agent は拒否されます。各 Agent に対して

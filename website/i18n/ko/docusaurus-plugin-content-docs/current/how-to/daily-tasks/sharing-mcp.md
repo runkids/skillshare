@@ -267,7 +267,7 @@ skillshare mcp add company-docs --disabled --target opencode
 skillshare sync mcp
 ```
 
-대시보드에서는 `skillshare ui`로 프로젝트 폴더에서 열어 **서버 추가** 옆에 있는
+대시보드에서는 `skillshare ui`로 프로젝트 폴더에서 열어 **MCP 추가** 옆에 있는
 **이름으로 끄기** 버튼을 선택하세요.
 
 이 기능은 Claude Code, OpenCode, Kilo Code, Pi 1.0.1 이상에서 작동합니다. 다른 Agent는

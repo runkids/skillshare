@@ -438,7 +438,7 @@ skill은 AI agent를 위한 지시문입니다 — 악의적인 skill은 AI에�
 
 ### What if audit blocks my install?
 
-skill이 CRITICAL 발견 항목을 유발하면, 설치가 차단됩니다. 두 가지 선택지가 있습니다.
+skill에 audit threshold 이상의 발견 항목이 있으면, 설치가 차단됩니다. 터미널에서는 `skillshare install`이 먼저 발견 항목을 나열하고 **Install anyway?**라고 묻습니다(기본값 No). yes로 답하면 skill을 설치하고 발견 항목을 수락한 것으로 기록합니다. 터미널이 없거나 `--json`을 사용하면 두 가지 선택지가 있습니다.
 
 1. **발견 항목 검토** — 오탐인지 확인하세요 (예: 문서 예시)
 2. **강제 설치** — Source를 신뢰한다면 검사를 우회하기 위해 `--force` 사용

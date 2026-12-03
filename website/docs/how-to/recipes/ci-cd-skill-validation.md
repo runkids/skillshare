@@ -208,6 +208,7 @@ skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | ma
 ## Variations
 
 - **Block on HIGH severity**: Add `--threshold HIGH` (or `-T HIGH`) to `audit` — any HIGH+ finding exits non-zero
+- **Verify the project lockfile**: Run `skillshare install -p --frozen` to fail the job when the project's skills and `.skillshare/skills.lock.json` disagree; see [Frozen install for CI](/docs/reference/commands/install#frozen-install)
 - **SARIF for Code Scanning**: Use `--format sarif` with `github/codeql-action/upload-sarif@v3` for inline PR annotations
 - **Parallel validation**: Run audit and sync in separate CI jobs for faster feedback
 - **Scheduled audits**: Run nightly to catch newly detected patterns in existing skills

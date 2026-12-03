@@ -691,7 +691,7 @@ skillshare install suspicious-skill -T h
 - **Yes** 會安裝該 skill，並像 `--force` 一樣把已接受的發現項目記錄在 `.metadata.json` 中，因此之後的 `skillshare update` 不會再因這些發現項目而阻擋
 - **No** 會輸出 `Cancelled. Nothing was installed.`，且不寫入任何內容。已安裝的 skill 保持不變。指令會將其回報為被安全 audit 阻擋，並以非零狀態碼結束
 
-沒有終端機時，以及使用 `--json` 時，不會詢問任何事：安裝會被阻擋，指令如以往以非零狀態碼結束。`--force` 與 `--skip-audit` 的意義不變。無法執行的掃描不會提供確認選項。`--yes` 只會選取所有 skill，不會回答這個詢問。以 `--track` 安裝的 tracked 儲存庫不會詢問；除非使用 `--force`，否則仍會被阻擋。移到 lock 檔所固定 commit 的 checkout 同樣不會詢問。
+沒有終端機時，以及使用 `--json` 時，不會詢問任何事：安裝會被阻擋，指令如以往以非零狀態碼結束。`--force` 與 `--skip-audit` 的意義不變。無法執行的掃描不會提供確認選項。`--yes` 只會選取所有 skill，不會回答這個詢問。以 `--track` 安裝的 tracked 儲存庫不會詢問；除非使用 `--force`，否則仍會被阻擋。移到 lock 檔所固定 commit 的 checkout 也會以同樣方式詢問，但使用 `--frozen` 時一律不會詢問。
 
 Install 的決定使用**發現的嚴重程度 vs 門檻**。風險分數／標籤僅作為情境參考，本身不會阻擋安裝。預設情況下，audit 的發現會以精簡摘要顯示（依嚴重程度與訊息分組）。用 `--audit-verbose` 可查看完整清單。
 

@@ -408,7 +408,7 @@ skillshare sync mcp
 - **Skillshare 自身が定義したサーバーにはこれは不要です。** 代わりにそのサーバーで Agent の選択を外せば、
   次の sync でそのエントリが削除されます。
 
-ダッシュボードでは、**名前でオフにする** ボタンがこれに当たります。project mode では **サーバー** 見出しの横に、project の MCP タブでは **サーバーを追加** の横にあります。
+ダッシュボードでは、**名前でオフにする** ボタンがこれに当たります。project mode では **サーバー** 見出しの横に、project の MCP タブでは **MCP を追加** の横にあります。
 
 ## global config から複数の project を管理する {#manage-several-projects-from-the-global-config}
 

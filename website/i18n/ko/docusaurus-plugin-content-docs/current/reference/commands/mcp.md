@@ -524,7 +524,7 @@ skillshare sync mcp
   Agent 선택을 해제하면, 다음 sync에서 그 항목이 제거됩니다.
 
 대시보드에서는 **이름으로 끄기** 버튼이 이에 해당합니다. project mode에서는 **서버** 제목 옆에,
-프로젝트의 MCP 탭에서는 **서버 추가** 옆에 있습니다.
+프로젝트의 MCP 탭에서는 **MCP 추가** 옆에 있습니다.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 

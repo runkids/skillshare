@@ -691,7 +691,7 @@ findings로 인한 차단 결정을 재정의하려면 `--force`를, 스캔 자�
 - **Yes**는 skill을 설치하고, `--force`와 같이 수락한 findings를 `.metadata.json`에 기록하므로 이후 `skillshare update`는 해당 findings에서 다시 차단되지 않습니다
 - **No**는 `Cancelled. Nothing was installed.`를 출력하고 아무것도 쓰지 않습니다. 이미 설치된 skill은 그대로 유지됩니다. 명령은 이를 security audit에 의한 차단으로 보고하고 0이 아닌 코드로 종료합니다
 
-터미널이 없거나 `--json`을 사용하면 아무것도 묻지 않습니다. 설치는 차단되고 명령은 이전처럼 0이 아닌 코드로 종료됩니다. `--force`와 `--skip-audit`의 의미는 그대로입니다. 실행할 수 없는 스캔은 확인 대상으로 제시되지 않습니다. `--yes`는 모든 skill을 선택할 뿐 이 질문에는 답하지 않습니다. `--track`으로 설치하는 tracked 저장소는 묻지 않으며, `--force`를 사용하지 않으면 계속 차단됩니다. 잠금 파일에 고정된 커밋으로 옮기는 체크아웃도 묻지 않습니다.
+터미널이 없거나 `--json`을 사용하면 아무것도 묻지 않습니다. 설치는 차단되고 명령은 이전처럼 0이 아닌 코드로 종료됩니다. `--force`와 `--skip-audit`의 의미는 그대로입니다. 실행할 수 없는 스캔은 확인 대상으로 제시되지 않습니다. `--yes`는 모든 skill을 선택할 뿐 이 질문에는 답하지 않습니다. `--track`으로 설치하는 tracked 저장소는 묻지 않으며, `--force`를 사용하지 않으면 계속 차단됩니다. 잠금 파일에 고정된 커밋으로 옮기는 체크아웃은 같은 방식으로 묻습니다. 단, `--frozen`에서는 절대 묻지 않습니다.
 
 install 결정은 **finding severity vs threshold**를 기준으로 합니다. Risk score/label은 컨텍스트로 보고될 뿐 그 자체로 설치를 차단하지 않습니다. 기본적으로 audit findings는 (severity와 메시지로 그룹화된) 요약으로 표시됩니다. 전체 목록을 보려면 `--audit-verbose`를 사용하세요.
 

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.36.1 — O OpenClaw agora é um destino MCP para sync e importação, `skillshare doctor` avisa quando um skill de projeto tem o mesmo nome de outro skill global diferente, e `skillshare upgrade` mantém o skill embutido local em cada máquina quando o Git o ignora. No dashboard, os diálogos de servidores MCP e de hooks foram divididos em seções, os campos de instalação, Hub e link sugerem as fontes que você já usa, e a página Plugins mostra quais Agents uma verificação de atualizações está consultando. [Guia de MCP →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-mcp) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.37.0 — no terminal, `skillshare install` e `update` agora listam os achados da auditoria e perguntam antes de continuar em vez de apenas bloquear, `skillshare install -p --frozen` verifica um projeto contra o lockfile no CI, e `skillshare check` informa os skills adicionados a uma fonte desde que você a instalou, que `update --discover` instala. O Oh My Pi instala pacotes `npm:` por meio de `plugin add`, e no dashboard o Doctor mostra suas verificações como uma lista com um painel de detalhes e a aba Updates marca juntos os skills que compartilham um mesmo download. [Referência do install →](https://skillshare.runkids.cc/docs/reference/commands/install) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

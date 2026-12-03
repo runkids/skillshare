@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.36.1 — OpenClaw 現在是 MCP sync 和 import 的目標；`skillshare doctor` 會回報與另一個全域 skill 同名的專案 skill；Git 忽略內建 skill 後，`skillshare upgrade` 會讓它留在每台機器本地。dashboard 裡，MCP 伺服器和 hooks 的對話框改成分區，安裝、Hub 和連結欄會建議你已經在用的來源，Plugins 頁面會顯示更新檢查正在詢問哪些 Agent。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.37.0 — 在終端機上，`skillshare install` 和 `update` 現在會列出稽核發現的問題，並在繼續前詢問，不再只是直接擋下；`skillshare install -p --frozen` 會在 CI 中依 lockfile 檢查專案；`skillshare check` 會回報你安裝某個來源後該來源新增的 skill，這些 skill 由 `update --discover` 安裝。Oh My Pi 透過 `plugin add` 安裝 `npm:` 套件；dashboard 裡，Doctor 改用清單加詳細面板顯示檢查項目，Updates 分頁會把共用同一次下載的 skill 標在一起。 [install 指令參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/install) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

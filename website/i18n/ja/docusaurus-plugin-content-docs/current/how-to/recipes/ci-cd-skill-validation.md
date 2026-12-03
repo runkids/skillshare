@@ -213,6 +213,8 @@ skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | ma
 
 - **HIGH の重大度でブロックする**: `audit` に `--threshold HIGH`（または `-T HIGH`）を追加する —
   HIGH 以上の検出結果があれば非ゼロで終了する
+- **プロジェクトのロックファイルを検証する**: `skillshare install -p --frozen` を実行すると、プロジェクトの Skill と
+  `.skillshare/skills.lock.json` が一致しない場合にジョブを失敗させる。[CI 向け frozen インストール](/docs/reference/commands/install#frozen-install) を参照
 - **Code Scanning 用の SARIF**: インライン PR アノテーションには `github/codeql-action/upload-sarif@v3`
   とともに `--format sarif` を使う
 - **並列検証**: audit と sync を別々の CI ジョブで実行し、フィードバックを速くする

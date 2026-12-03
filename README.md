@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.36.1 — OpenClaw is now an MCP target for sync and import, `skillshare doctor` reports a project skill that shares a name with a different global skill, and `skillshare upgrade` keeps the built-in skill local to each machine once Git ignores it. In the dashboard, the MCP server and hook dialogs are split into sections, the install, Hub and link fields suggest the sources you already use, and the Plugins page shows which Agents an update check is asking. [MCP guide →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-mcp) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.37.0 — on a terminal, `skillshare install` and `update` now list audit findings and ask before going on instead of only blocking, `skillshare install -p --frozen` checks a project against its lockfile in CI, and `skillshare check` reports skills added to a source since you installed it, which `update --discover` installs. Oh My Pi installs `npm:` packages through `plugin add`, and in the dashboard Doctor shows its checks as a list with a detail pane and the Updates tab marks skills that share one download together. [Install reference →](https://skillshare.runkids.cc/docs/reference/commands/install) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -439,6 +439,7 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/robinmanuelthiel"><img src="https://github.com/robinmanuelthiel.png" width="50" style="border-radius:50%" alt="robinmanuelthiel"></a>
 <a href="https://github.com/evgeniyprosvirynGit"><img src="https://github.com/evgeniyprosvirynGit.png" width="50" style="border-radius:50%" alt="evgeniyprosvirynGit"></a>
 <a href="https://github.com/php-prosvirin-dev"><img src="https://github.com/php-prosvirin-dev.png" width="50" style="border-radius:50%" alt="php-prosvirin-dev"></a>
+<a href="https://github.com/lscborges1"><img src="https://github.com/lscborges1.png" width="50" style="border-radius:50%" alt="lscborges1"></a>
 
 ---
 

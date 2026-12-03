@@ -125,6 +125,7 @@ flowchart TD
 - **Tracked repo 安裝關卡** — 全新的 `--track` 安裝會在接受前對整個被 clone 的 repo 進行稽核
 - **Tracked repo 更新關卡** — `skillshare update` 會拉取並稽核隔離的候選副本；拒絕時不修改實際 checkout，核准後只發布已稽核的 revision
 - **完整性驗證範圍** — `content-*` 雜湊值檢查只有在存在 `file_hashes` metadata 時才會執行
+- **互動式確認** — 在終端機中，install 與 update 會列出達到或超過門檻的發現，並在繼續前詢問（預設 No）；回答 yes 會像 `--force` 一樣把它們記錄為已接受。沒有終端機時，或使用 `--json` 時，會直接阻擋。見[互動式確認](/docs/reference/commands/install#interactive-confirmation)
 
 ## 安全檢查清單
 
