@@ -62,6 +62,24 @@ func StageGitUpdate(repoPath string, discard bool, opts ParseOptions) (_ *GitUpd
 	if err = runGitCommandEnv([]string{"clone", "--quiet", "--shared", "--no-checkout", repoPath, c.Path}, "", c.env); err != nil {
 		return nil, err
 	}
+	// The clone records repoPath's local branches as its remote-tracking refs.
+	// Replace them, reflogs included, with repoPath's own: a pull --rebase
+	// would otherwise find an unpushed commit in the upstream's reflog and
+	// drop it, and Publish would copy local branches back as remote ones.
+	clonedRemotes, err := gitOutput(c.Path, "for-each-ref", "--format=option no-deref%0adelete %(refname)", "refs/remotes")
+	if err != nil {
+		return nil, err
+	}
+	if clonedRemotes != "" {
+		cmd := gitenv.Command("update-ref", "--stdin")
+		cmd.Dir, cmd.Stdin = c.Path, strings.NewReader(clonedRemotes+"\n")
+		if out, e := cmd.CombinedOutput(); e != nil {
+			return nil, fmt.Errorf("cannot reset candidate remote refs: %w: %s", e, out)
+		}
+	}
+	if err = runGitCommandEnv([]string{"fetch", "--quiet", "--no-tags", repoPath, "+refs/remotes/*:refs/remotes/*"}, c.Path, c.env); err != nil {
+		return nil, err
+	}
 	configPath, err := gitOutput(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "config")
 	if err != nil {
 		return nil, err

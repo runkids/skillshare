@@ -444,8 +444,8 @@ func blockedDetailsError(e *AuditGateError, res *AuditGateResult, subject string
 	)
 }
 
-// auditGateFailClosed gates a pulled non-tracked skill checkout (update and
-// relock). The dashboard reads "post-update audit failed" as "force will not
+// auditGateFailClosed gates a non-tracked skill update (its candidate) and
+// relock (the live checkout). The dashboard reads "post-update audit failed" as "force will not
 // help", so this wording stays separate from AuditGateError's.
 func auditGateFailClosed(gate AuditGate) (*AuditGateResult, error) {
 	res, err := gate.Run()

@@ -247,8 +247,8 @@ func TestInstall_WholeRepoRefusesLinkOutsideRepository(t *testing.T) {
 	assertRefused(t, err, dest)
 }
 
-// A whole-repository install updates with git pull in place; a link the
-// upstream added must be rolled back.
+// A whole-repository install updates through an isolated candidate; a link
+// the upstream added is refused before it reaches the checkout.
 func TestInstall_WholeRepoUpdateRefusesLinkOutsideRepository(t *testing.T) {
 	repo := linkedRepo(t, "ref.md", filepath.Join("shared", "ref.md"))
 	if err := os.WriteFile(filepath.Join(repo, "SKILL.md"), []byte("---\nname: whole\n---\n"), 0o644); err != nil {
@@ -275,6 +275,29 @@ func TestInstall_WholeRepoUpdateRefusesLinkOutsideRepository(t *testing.T) {
 	_, err = Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true, Update: true})
 
 	assertRefused(t, err, filepath.Join(dest, "notes.md"))
+}
+
+// --force overrides findings but not an escaping link, and it discards local
+// edits only when it publishes, so a refused forced update keeps them.
+func TestInstall_ForcedUpdateRefusedForLinkKeepsLocalEdits(t *testing.T) {
+	source, sourceDir, dest, repo := gitSkillClone(t)
+	if err := os.Symlink(outsideFile(t), filepath.Join(t.TempDir(), "probe")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	commitLink(t, repo, "notes.md", outsideFile(t))
+	edited := filepath.Join(dest, "SKILL.md")
+	if err := os.WriteFile(edited, []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, Update: true, Reinstall: true, AuditOverride: true})
+
+	if !errors.Is(err, ErrLinkOutside) {
+		t.Fatalf("err = %v, want ErrLinkOutside", err)
+	}
+	if got, _ := os.ReadFile(edited); string(got) != "local edit\n" {
+		t.Fatalf("SKILL.md = %q, want the local edit kept", got)
+	}
 }
 
 // commitLink commits a link at rel in repo pointing at target.

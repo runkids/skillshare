@@ -55,7 +55,8 @@ func readDemoSkill(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(got)
+	// Git checks text out with CRLF where core.autocrlf is set (Windows CI).
+	return strings.ReplaceAll(string(got), "\r\n", "\n")
 }
 
 func TestAuditConfirm_YesInstallsAndNextUpdateDoesNotBlock(t *testing.T) {
