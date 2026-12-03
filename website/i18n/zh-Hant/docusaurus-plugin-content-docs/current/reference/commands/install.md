@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | 從 repo 中選擇特定 agents（以逗號分隔） |
 | `--skill` | `-s` | 從多 skill repo 中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
-| `--all` | | 安裝所有發現的 skills，不進行提示 |
-| `--yes` | `-y` | 自動接受所有提示（適合 CI/CD） |
+| `--all` | | 安裝所有發現的 skills，不顯示選擇提示 |
+| `--yes` | `-y` | 自動接受所有提示（適合 CI/CD）。在終端機上仍會詢問 audit findings |
 | `--skip-audit` | | 為此次安裝跳過安全 audit |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 為此指令覆寫 audit 阻擋門檻（`critical\|high\|medium\|low\|info`；簡寫：`c\|h\|m\|l\|i`，另有 `crit`、`med`） |
 | `--audit-verbose` | | 顯示每個 skill 完整的 audit 結果（預設：精簡摘要） |

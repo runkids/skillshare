@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
 | `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
-| `--all` | | 不经提示安装所有发现的 Skill |
-| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好） |
+| `--all` | | 不经选择提示安装所有发现的 Skill |
+| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
 | `--skip-audit` | | 为本次安装跳过安全扫描 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 覆盖本次命令的 audit 拦截阈值（`critical\|high\|medium\|low\|info`；简写：`c\|h\|m\|l\|i`，另有 `crit`、`med`） |
 | `--audit-verbose` | | 显示每个 Skill 的完整 audit 发现（默认：精简摘要） |

@@ -298,7 +298,7 @@ Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內
 
 ### 互動模式（TTY） {#interactive-mode}
 
-當偵測到達到或超過目前生效門檻的發現時，你會被提示做出決定。這適用於 tracked 儲存庫與一般 skill，包括 `update --all` 與 `update --group` 中的每個 skill：
+當偵測到達到或超過目前生效門檻的發現時，你會被提示做出決定。這適用於 tracked 儲存庫、一般 skill 與 agent，包括 `update --all` 與 `update --group` 中的每個 skill：
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)

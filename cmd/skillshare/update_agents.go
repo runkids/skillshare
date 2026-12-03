@@ -288,6 +288,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				AuditThreshold:   opts.threshold,
 				AuditProjectRoot: projectRoot,
 				SourceDir:        agentsDir,
+				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "Candidate rejected; installed version unchanged"),
 			}
 			if m.UpstreamChanged {
 				installOpts.MergeBase = store.GetByPath(m.Name)
@@ -434,6 +435,7 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		AuditThreshold:   opts.threshold,
 		AuditProjectRoot: projectRoot,
 		SourceDir:        agentsDir,
+		AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "Candidate rejected; installed version unchanged"),
 	}
 	_, installErr := install.UpdateAgentFromDiscovery(discovery, *targetAgent, destDir, installOpts)
 	return installErr

@@ -298,7 +298,7 @@ Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked rep
 
 ### 交互模式（TTY） {#interactive-mode}
 
-当检测到达到或超过生效阈值的 findings 时，会提示你做出决定。这适用于 tracked repos 和普通 skills，包括 `update --all` 与 `update --group` 中的每个 skill：
+当检测到达到或超过生效阈值的 findings 时，会提示你做出决定。这适用于 tracked repos、普通 skills 和 agents，包括 `update --all` 与 `update --group` 中的每个 skill：
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)

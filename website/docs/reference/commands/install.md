@@ -321,8 +321,8 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
 | `--skill` | `-s` | Select specific skills from multi-skill repo (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
-| `--all` | | Install all discovered skills without prompting |
-| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly) |
+| `--all` | | Install all discovered skills without the selection prompt |
+| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
 | `--skip-audit` | | Skip security audit for this install |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | Override audit block threshold for this command (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--audit-verbose` | | Show full audit findings per skill (default: compact summary) |

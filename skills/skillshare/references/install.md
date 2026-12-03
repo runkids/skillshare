@@ -143,8 +143,8 @@ or `--kind agent` to choose which resource to manage.
 | `--track, -t` | Track for updates (preserves .git); a local path works if it is a git repository. Rejects `--all`, `--yes`, `--skill`, and `--agent` |
 | `--skill, -s <names>` | Select specific skills from multi-skill repo (comma-separated). Rejects `--track`, `--all`, and `--yes` |
 | `--into <dir>` | Install into subdirectory (e.g., `--into frontend`) |
-| `--all` | Install all discovered skills without prompting |
-| `--yes, -y` | Auto-accept all prompts (CI/CD friendly) |
+| `--all` | Install all discovered skills without the selection prompt |
+| `--yes, -y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
 | `--exclude <name>` | Skip specific skills during multi-skill install (repeatable) |
 | `--skip-audit` | Skip security audit for this install |
 | `--audit-threshold <t>` / `--threshold <t>` / `-T <t>` | Override block threshold for this run (`critical\|high\|medium\|low\|info`; shorthand: `c\|h\|m\|l\|i`, plus `crit`, `med`) |

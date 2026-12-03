@@ -384,8 +384,25 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 	}
 	var confirmErr error
 	if g.Confirm != nil {
+		// A live checkout goes back to its old commit while the question is
+		// open: a process killed at the prompt must not leave the unaudited
+		// commit published, where the next update would find nothing to audit.
+		pulled := ""
+		if !g.Candidate {
+			if pulled, err = getGitFullHash(g.RepoPath); err != nil {
+				return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
+			}
+			if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
+				return nil, &AuditGateError{Threshold: threshold, BeforeHash: g.BeforeHash, Rollback: RollbackFailed, ResetErr: err}
+			}
+		}
 		ok, err := g.Confirm(res)
 		if err == nil && ok {
+			if pulled != "" {
+				if err := gitResetHard(g.RepoPath, pulled); err != nil {
+					return nil, fmt.Errorf("failed to apply %s after confirmation: %w", shortHash(pulled), err)
+				}
+			}
 			res.Overridden = true
 			return res, nil
 		}

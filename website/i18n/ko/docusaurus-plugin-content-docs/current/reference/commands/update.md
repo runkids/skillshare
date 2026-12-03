@@ -298,7 +298,7 @@ Tracked 업데이트를 게시하기 전에 `update`는 격리된 후보 checkou
 
 ### 대화형 Mode (TTY) {#interactive-mode}
 
-findings가 활성 threshold 이상에서 감지되면 결정하라는 프롬프트가 표시됩니다. tracked 저장소와 일반 skill 모두에 적용되며, `update --all` 및 `update --group`의 각 skill도 포함됩니다:
+findings가 활성 threshold 이상에서 감지되면 결정하라는 프롬프트가 표시됩니다. tracked 저장소, 일반 skill, agent에 적용되며, `update --all` 및 `update --group`의 각 skill도 포함됩니다:
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)

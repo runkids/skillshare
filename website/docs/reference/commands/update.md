@@ -298,7 +298,7 @@ Before publishing tracked updates, `update` audits an isolated candidate. The ac
 
 ### Interactive Mode (TTY) {#interactive-mode}
 
-When findings are detected at or above the active threshold, you're prompted to decide. This applies to tracked repos and to regular skills, including each skill of `update --all` and `update --group`:
+When findings are detected at or above the active threshold, you're prompted to decide. This applies to tracked repos, to regular skills and to agents, including each skill of `update --all` and `update --group`:
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)

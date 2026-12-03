@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
 | `--skill` | `-s` | 複数 Skill リポジトリから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
-| `--all` | | プロンプトなしで検出されたすべての Skill をインストール |
-| `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け） |
+| `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
+| `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
 | `--skip-audit` | | このインストールでセキュリティ監査をスキップ |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | このコマンドの監査ブロック閾値を上書き（`critical|high|medium|low|info`。省略形: `c|h|m|l|i`、加えて `crit`、`med`） |
 | `--audit-verbose` | | Skill ごとの完全な監査結果を表示（デフォルト: コンパクトな要約） |

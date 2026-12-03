@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
 | `--skill` | `-s` | multi-skill repo에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
-| `--all` | | 프롬프트 없이 발견된 모든 skill 설치 |
-| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합) |
+| `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
+| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |
 | `--skip-audit` | | 이번 설치에 대한 보안 감사를 건너뜀 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 이 명령의 audit 차단 threshold를 재정의 (`critical\|high\|medium\|low\|info`; 축약형: `c\|h\|m\|l\|i`, 추가로 `crit`, `med`) |
 | `--audit-verbose` | | skill별 전체 audit 결과 표시 (기본값: 요약) |

@@ -252,3 +252,26 @@ func TestAuditConfirm_PullInPlace(t *testing.T) {
 		})
 	}
 }
+
+// While the question is open the pulled commit is not live, so a process
+// killed at the prompt leaves the old version and the next update audits the
+// new commit again instead of finding nothing to do.
+func TestAuditConfirm_PullInPlaceKeepsOldVersionWhileAsking(t *testing.T) {
+	source, sourceDir, dest, _ := gitSkillClone(t)
+	var during string
+	opts := InstallOptions{SourceDir: sourceDir, Update: true, AuditThreshold: audit.SeverityHigh,
+		AuditConfirm: func(*AuditGateResult) (bool, error) {
+			during = readDemoSkill(t, dest)
+			return true, nil
+		}}
+
+	if _, err := Install(source, dest, opts); err != nil {
+		t.Fatal(err)
+	}
+	if during != cleanSkill {
+		t.Fatalf("SKILL.md while asking = %q, want the old version", during)
+	}
+	if got := readDemoSkill(t, dest); got != flaggedSkill {
+		t.Fatalf("SKILL.md after yes = %q, want the pulled version", got)
+	}
+}

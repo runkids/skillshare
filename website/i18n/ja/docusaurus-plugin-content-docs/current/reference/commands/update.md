@@ -298,7 +298,7 @@ Tracked 更新の公開前に、`update` は隔離された候補 checkout を�
 
 ### 対話モード（TTY） {#interactive-mode}
 
-有効なしきい値以上の検出結果がある場合、決定を求められます。tracked repo と通常の skill の両方が対象で、`update --all` と `update --group` の各 skill も含まれます。
+有効なしきい値以上の検出結果がある場合、決定を求められます。tracked repo、通常の skill、agent が対象で、`update --all` と `update --group` の各 skill も含まれます。
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
