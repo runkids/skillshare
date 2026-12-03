@@ -188,6 +188,7 @@ const sidebars: SidebarsConfig = {
               label: 'Security & Utilities',
               items: [
                 'reference/commands/analyze',
+                'reference/commands/quality',
                 'reference/commands/audit',
                 'reference/commands/audit-rules',
                 'reference/commands/hub',

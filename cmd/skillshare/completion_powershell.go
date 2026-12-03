@@ -37,6 +37,7 @@ $_skillshareCompleter = {
             @{ Name = 'new'; Desc = 'Create a new skill' }
             @{ Name = 'trash'; Desc = 'Manage trashed skills/agents' }
             @{ Name = 'analyze'; Desc = 'Analyze skills/agents' }
+            @{ Name = 'quality'; Desc = 'Score a skill''s deterministic quality' }
             @{ Name = 'audit'; Desc = 'Scan skills/agents for security threats' }
             @{ Name = 'hub'; Desc = 'Manage hubs' }
             @{ Name = 'log'; Desc = 'View operation log' }
@@ -219,6 +220,7 @@ $_skillshareCompleter = {
         'enable' = '--dry-run', '-n', '--kind', '--help', '-h', '--project', '-p', '--global', '-g'
         'disable' = '--dry-run', '-n', '--kind', '--help', '-h', '--project', '-p', '--global', '-g'
         'analyze' = '--verbose', '-v', '--filter', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'quality' = '--fail-under', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras memory' = '--from', '--version', '--search', '--update-mode', '--json', '--help', '-h', '--project', '-p', '--global', '-g'

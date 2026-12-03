@@ -34,6 +34,7 @@ def "nu-complete skillshare commands" [] {
         { value: "new", description: "Create a new skill" }
         { value: "trash", description: "Manage trashed skills/agents" }
         { value: "analyze", description: "Analyze skills/agents" }
+        { value: "quality", description: "Score a skill's deterministic quality" }
         { value: "audit", description: "Scan skills/agents for security threats" }
         { value: "hub", description: "Manage hubs" }
         { value: "log", description: "View operation log" }
@@ -828,6 +829,16 @@ export extern "skillshare analyze" [
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help
+]
+
+# Quality
+export extern "skillshare quality" [
+    skill?: string              # Skill path or flat name
+    --fail-under: int           # Minimum passing score (0-100)
+    --json                      # JSON output
+    --project(-p)               # Use project-level config
+    --global(-g)                # Use global config
+    --help(-h)                  # Show help
 ]
 
 # Completion
