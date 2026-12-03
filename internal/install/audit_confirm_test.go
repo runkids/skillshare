@@ -352,28 +352,26 @@ func TestAuditConfirm_RelockRecordsAcceptedFindings(t *testing.T) {
 	}
 }
 
-// When the edits cannot be set aside, asking would leave the pulled commit
-// live; the update blocks as it does without a terminal.
-func TestAuditConfirm_BlocksWithoutAskingWhenEditsCannotBeSetAside(t *testing.T) {
+// The pull is audited apart from the checkout, so a rejected update leaves
+// every local edit in place, including a file only marked with git add -N.
+func TestAuditConfirm_RejectedPullKeepsIntentToAddDraft(t *testing.T) {
 	source, sourceDir, dest, _ := gitSkillClone(t)
-	if err := os.WriteFile(filepath.Join(dest, "new.md"), []byte("draft\n"), 0o644); err != nil {
+	draft := filepath.Join(dest, "new.md")
+	if err := os.WriteFile(draft, []byte("draft\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command("git", "-C", dest, "add", "-N", "new.md").CombinedOutput(); err != nil {
 		t.Fatalf("git add -N: %v\n%s", err, out)
 	}
 	var asked []AuditGateResult
-	opts := InstallOptions{SourceDir: sourceDir, Update: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(true, nil, &asked)}
+	opts := InstallOptions{SourceDir: sourceDir, Update: true, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(false, nil, &asked)}
 
 	_, err := Install(source, dest, opts)
 
-	if !errors.Is(err, audit.ErrBlocked) {
-		t.Fatalf("err = %v, want audit.ErrBlocked", err)
+	if !errors.Is(err, audit.ErrBlocked) || len(asked) != 1 {
+		t.Fatalf("err = %v, asked %d times; want one question and audit.ErrBlocked", err, len(asked))
 	}
-	if len(asked) != 0 {
-		t.Fatalf("asked %d times, want no question", len(asked))
-	}
-	if got := readDemoSkill(t, dest); got != cleanSkill {
-		t.Fatalf("SKILL.md = %q, want the old version", got)
+	if got, err := os.ReadFile(draft); err != nil || string(got) != "draft\n" {
+		t.Fatalf("draft = %q, %v; want it kept", got, err)
 	}
 }

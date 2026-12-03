@@ -383,21 +383,15 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 		return res, nil
 	}
 	var confirmErr error
-	stashed := false
 	if g.Confirm != nil {
-		// A live checkout goes back to its old commit while the question is
-		// open: a process killed at the prompt must not leave the unaudited
-		// commit published, where the next update would find nothing to audit.
-		// Uncommitted edits are stashed first so the reset cannot lose them.
+		// A live checkout (relock, which refuses one with local edits) goes
+		// back to its old commit while the question is open: a process killed
+		// at the prompt must not leave the unaudited commit published. A
+		// candidate is not published, so it needs nothing.
 		pulled := ""
 		if !g.Candidate {
 			if pulled, err = getGitFullHash(g.RepoPath); err != nil {
 				return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
-			}
-			if stashed, err = gitStashTracked(g.RepoPath); err != nil {
-				// Asking with the pull in place would leave it live if the
-				// process dies at the prompt; block as without a terminal.
-				return res, fmt.Errorf("%w (not asked: local edits could not be set aside: %v)", g.block(&AuditGateError{Threshold: threshold}), err)
 			}
 			if err := gitResetHard(g.RepoPath, g.BeforeHash); err != nil {
 				return nil, &AuditGateError{Threshold: threshold, BeforeHash: g.BeforeHash, Rollback: RollbackFailed, ResetErr: err}
@@ -409,11 +403,6 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 				if err := gitResetHard(g.RepoPath, pulled); err != nil {
 					return nil, fmt.Errorf("failed to apply %s after confirmation: %w", shortHash(pulled), err)
 				}
-				if stashed {
-					if err := gitStashPop(g.RepoPath); err != nil {
-						return nil, fmt.Errorf("applied %s but could not restore local edits; they are in `git stash list`: %w", shortHash(pulled), err)
-					}
-				}
 			}
 			res.Overridden = true
 			return res, nil
@@ -421,13 +410,6 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 		confirmErr = err
 	}
 	blocked := g.block(&AuditGateError{Threshold: threshold})
-	if stashed && blocked.Rollback != RollbackFailed {
-		// The edits were made on the old commit; put them back there.
-		if err := gitStashPop(g.RepoPath); err != nil {
-			_ = gitResetHard(g.RepoPath, g.BeforeHash)
-			return res, fmt.Errorf("%w (local edits are in `git stash list`)", blocked)
-		}
-	}
 	if confirmErr != nil {
 		return res, fmt.Errorf("%w (confirmation failed: %v)", blocked, confirmErr)
 	}
@@ -465,19 +447,7 @@ func blockedDetailsError(e *AuditGateError, res *AuditGateResult, subject string
 // auditGateFailClosed gates a pulled non-tracked skill checkout (update and
 // relock). The dashboard reads "post-update audit failed" as "force will not
 // help", so this wording stays separate from AuditGateError's.
-func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot string, auditOverride bool, confirm func(*AuditGateResult) (bool, error), follow ...*sourcewalk.Follow) (*AuditGateResult, error) {
-	gate := AuditGate{
-		SourceDir:   sourceDir,
-		RepoPath:    repoPath,
-		BeforeHash:  beforeHash,
-		Threshold:   threshold,
-		ProjectRoot: projectRoot,
-		Override:    auditOverride,
-		Confirm:     confirm,
-	}
-	if len(follow) > 0 {
-		gate.Follow = follow[0]
-	}
+func auditGateFailClosed(gate AuditGate) (*AuditGateResult, error) {
 	res, err := gate.Run()
 	var blocked *AuditGateError
 	switch {
@@ -487,7 +457,7 @@ func auditGateFailClosed(sourceDir, repoPath, beforeHash, threshold, projectRoot
 		return nil, err
 	case blocked.ScanErr != nil || blocked.Rollback == RollbackUnavailable:
 		return nil, fmt.Errorf("%s: %w", blocked.message("post-update audit failed"), audit.ErrBlocked)
-	case blocked.Rollback == RolledBack:
+	case blocked.Rollback == RolledBack || blocked.Rollback == CheckoutUnchanged:
 		return nil, blockedDetailsError(blocked, res,
 			fmt.Sprintf("post-update audit failed — findings at/above %s detected", blocked.Threshold))
 	}

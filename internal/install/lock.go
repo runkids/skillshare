@@ -186,7 +186,15 @@ func relockGitRepo(repoPath, sha string, opts InstallOptions) error {
 	if err != nil {
 		threshold = audit.DefaultThreshold()
 	}
-	gate, err := auditGateFailClosed(opts.SourceDir, repoPath, before, threshold, opts.AuditProjectRoot, opts.AuditOverride, opts.auditConfirmFor(repoPath))
+	gate, err := auditGateFailClosed(AuditGate{
+		SourceDir:   opts.SourceDir,
+		RepoPath:    repoPath,
+		BeforeHash:  before,
+		Threshold:   threshold,
+		ProjectRoot: opts.AuditProjectRoot,
+		Override:    opts.AuditOverride,
+		Confirm:     opts.auditConfirmFor(repoPath),
+	})
 	if err != nil {
 		return err
 	}
