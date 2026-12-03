@@ -55,49 +55,65 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		}
 		result.AuditThreshold = threshold
 
-		// Record hash before pull for rollback
-		beforeHash, err := getGitFullHash(destPath)
-		if err != nil {
-			return nil, fmt.Errorf("failed to determine rollback commit before update (aborting for safety): %w", err)
-		}
-		if beforeHash == "" {
-			return nil, fmt.Errorf("failed to determine rollback commit before update (aborting for safety): empty commit hash")
-		}
-
+		// Pull and audit an isolated candidate. The checkout that tools read
+		// moves only to an approved revision, so nothing unaudited is published
+		// while a question is open, after a block, or if the process dies.
 		// update --force discards local edits, which a pull refuses to merge over. A
 		// followed checkout is the user's own clone and must be clean, so it keeps pulling.
+		_, followed := opts.SourceFollow.Resolve(destPath)
+		discard := opts.Reinstall && !followed
+		candidate, err := StageGitUpdate(destPath, discard, opts.ParseOptions)
+		if err != nil {
+			return nil, fmt.Errorf("failed to stage update: %w", err)
+		}
+		defer candidate.Close()
 		pull := gitPull
-		if _, followed := opts.SourceFollow.Resolve(destPath); opts.Reinstall && !followed {
+		if discard {
 			pull = gitForcePull
 		}
-		if err := pull(destPath, source.authEnv(), opts.OnProgress); err != nil {
+		if err := pull(candidate.Path, source.authEnv(), opts.OnProgress); err != nil {
 			return nil, fmt.Errorf("failed to update: %w", err)
 		}
-		afterHash, _ := getGitFullHash(destPath)
-		if afterHash != beforeHash {
-			if err := checkoutLinksWithin(destPath); err != nil {
-				if resetErr := gitResetHard(destPath, beforeHash); resetErr != nil {
-					return nil, fmt.Errorf("%w; rolling back to %s failed: %v", err, beforeHash, resetErr)
-				}
-				return nil, fmt.Errorf("%w; rolled back to %s", err, beforeHash)
-			}
+		afterHash, err := getGitFullHash(candidate.Path)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read the updated commit: %w", err)
 		}
 
-		// Post-pull audit gate: rollback on findings at/above threshold unless skipped.
-		if !opts.SkipAudit {
-			if afterHash != beforeHash {
-				scanResult, err := auditGateFailClosed(opts.SourceDir, destPath, beforeHash, threshold, opts.AuditProjectRoot, opts.AuditOverride, opts.SourceFollow)
-				if err != nil {
-					return nil, err
-				}
-				result.AuditRiskScore = scanResult.RiskScore
-				result.AuditRiskLabel = scanResult.RiskLabel
-				if opts.AuditOverride {
-					result.Warnings = append(result.Warnings, recordAcceptedWarning(opts.SourceDir, destPath, scanResult, threshold)...)
-				}
-			}
-		} else {
+		var gate *AuditGateResult
+		if opts.SkipAudit {
 			result.AuditSkipped = true
+		} else if afterHash != candidate.BeforeHash {
+			// Checked before the audit, whose block offers --force and
+			// --skip-audit, neither of which lets such a link through.
+			if err := candidate.LinksWithin(); err != nil {
+				return nil, err
+			}
+			acceptRoot, acceptPath := opts.auditAcceptTarget(destPath)
+			gate, err = auditGateFailClosed(AuditGate{
+				SourceDir:   acceptRoot,
+				RepoPath:    candidate.Path,
+				AcceptPath:  acceptPath,
+				BeforeHash:  candidate.BeforeHash,
+				Candidate:   true,
+				Threshold:   threshold,
+				ProjectRoot: opts.AuditProjectRoot,
+				Follow:      opts.SourceFollow,
+				Override:    opts.AuditOverride,
+				Confirm:     opts.auditConfirmFor(destPath),
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+		if err := candidate.Publish(afterHash); err != nil {
+			return nil, fmt.Errorf("failed to publish audited update: %w", err)
+		}
+		if gate != nil {
+			result.AuditRiskScore = gate.Audit.RiskScore
+			result.AuditRiskLabel = gate.Audit.RiskLabel
+			if gate.Overridden {
+				result.Warnings = append(result.Warnings, recordAcceptedWarning(opts.SourceDir, destPath, gate.Audit, threshold)...)
+			}
 		}
 
 		// Update centralized metadata timestamp and file hashes.
@@ -148,6 +164,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		Name:             opts.Name,
 		Force:            false,
 		AuditOverride:    opts.AuditOverride,
+		AuditConfirm:     opts.AuditConfirm,
 		DryRun:           false,
 		Update:           false,
 		OnProgress:       opts.OnProgress,
@@ -307,6 +324,7 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		Name:             opts.Name,
 		Force:            false,
 		AuditOverride:    opts.AuditOverride,
+		AuditConfirm:     opts.AuditConfirm,
 		DryRun:           false,
 		Update:           false,
 		OnProgress:       opts.OnProgress,

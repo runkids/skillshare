@@ -51,18 +51,16 @@ func TestInstallUpdateFollowedCheckoutCleanAuditRollback(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			source, link, checkout, remote, before := setupInstallUpdateFollowedCheckout(t)
 			err := runInstallUpdateFollowedCheckout(source, link, remote, tracked)
-			note := "rolled back"
-			if tracked {
-				note = "checkout unchanged"
-			}
+			// Both audit an isolated candidate; the checkout never moves.
+			note := "checkout unchanged"
 			if !errors.Is(err, audit.ErrBlocked) || !strings.Contains(err.Error(), note) {
 				t.Fatalf("expected audit rejection (%s), got %v", note, err)
 			}
 			if got := testutil.RunGit(t, checkout, "rev-parse", "HEAD"); got != before {
 				t.Errorf("HEAD = %s, want rollback to %s", got, before)
 			}
-			if got := testutil.RunGit(t, checkout, "rev-parse", "origin/main"); (got == before) != tracked {
-				t.Errorf("unexpected remote-tracking branch after rejection: %s (tracked=%t)", got, tracked)
+			if got := testutil.RunGit(t, checkout, "rev-parse", "origin/main"); got != before {
+				t.Errorf("remote-tracking branch moved after rejection: %s, want %s", got, before)
 			}
 			if got, err := os.ReadFile(filepath.Join(checkout, "SKILL.md")); err != nil || strings.ReplaceAll(string(got), "\r\n", "\n") != "# Safe skill\n" { // git may check out CRLF on Windows
 				t.Errorf("SKILL.md was not restored: %q, %v", got, err)

@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
 | `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
-| `--all` | | 不经提示安装所有发现的 Skill |
-| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好） |
+| `--all` | | 不经选择提示安装所有发现的 Skill |
+| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
 | `--skip-audit` | | 为本次安装跳过安全扫描 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 覆盖本次命令的 audit 拦截阈值（`critical\|high\|medium\|low\|info`；简写：`c\|h\|m\|l\|i`，另有 `crit`、`med`） |
 | `--audit-verbose` | | 显示每个 Skill 的完整 audit 发现（默认：精简摘要） |
@@ -645,7 +645,7 @@ install-skills:
 
 每个 Skill 在安装期间都会自动扫描安全威胁：
 
-- 达到或超过 `audit.block_threshold` 的发现项会**阻止安装**（默认：`CRITICAL`）
+- 达到或超过 `audit.block_threshold` 的发现项会**阻止安装**（默认：`CRITICAL`）。在终端中会先询问你：参见 [交互式确认](#interactive-confirmation)
 - 如果扫描无法运行（例如 `audit-rules.yaml` 含有无效的正则表达式），安装会被拦截并移除。`--force` 无法覆盖；请修正原因或使用 `--skip-audit`
 - 较低级别的发现项会以警告形式显示，并附带风险评分上下文
 - `audit.block_threshold` 只控制拦截级别；它**不会**禁用扫描本身
@@ -677,6 +677,22 @@ skillshare install suspicious-skill -T h
 ```
 
 使用 `--force` 覆盖由发现项造成的拦截判定，或使用 `--skip-audit` 完全绕过扫描。扫描细节参见 [audit](/docs/reference/commands/audit)。
+
+### 交互式确认 {#interactive-confirmation}
+
+在终端中，发现项达到阈值的 skill 或 agent 不会被直接拦截。`install` 会列出发现项并询问，默认是 **No**。这适用于 `--all` 或多 skill 安装中的每个 skill，也适用于根据配置进行的安装：
+
+```
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+
+  Security findings at HIGH or above detected in my-skill.
+? Install anyway?   Yes   No
+```
+
+- **Yes** 会安装该 skill，并像 `--force` 一样把已接受的发现项记录在 `.metadata.json` 中，因此之后的 `skillshare update` 不会再因这些发现项而拦截
+- **No** 会输出 `Candidate rejected; nothing installed`，且不写入任何内容。已安装的 skill 保持不变。命令会将其报告为被安全 audit 拦截，并以非零代码退出
+
+没有终端时，以及使用 `--json` 时，不会询问任何内容：安装会被拦截，命令像以前一样以非零代码退出。`--force` 和 `--skip-audit` 的含义不变。无法运行的扫描不会提供确认选项。`--yes` 只会选中所有 skill，不会回答这个询问。使用 `--track` 安装的 tracked repository 不会询问；除非使用 `--force`，否则仍会被拦截。移到锁定文件所固定提交的 checkout 同样不会询问。
 
 安装判定使用的是**发现项严重级别 vs 阈值**。风险评分/标签仅作为上下文提供参考，本身并不会阻止安装。默认情况下，audit 发现项会以精简摘要形式显示（按严重级别和消息分组）。使用 `--audit-verbose` 可查看完整列表。
 

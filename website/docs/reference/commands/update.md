@@ -296,23 +296,25 @@ Before publishing tracked updates, `update` audits an isolated candidate. The ac
 → risk: LOW (12/100)
 ```
 
-### Interactive Mode (TTY, tracked repos)
+### Interactive Mode (TTY) {#interactive-mode}
 
-When findings are detected at or above the active threshold, you're prompted to decide:
+When findings are detected at or above the active threshold, you're prompted to decide. This applies to tracked repos, to regular skills and to agents, including each skill of `update --all` and `update --group`:
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
 
-  Security findings at or above active threshold detected.
+  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — Accept the update despite findings
-- **No** (default) — Discard the candidate; the active checkout stays unchanged
+- **Yes** — Accept the update despite findings. The findings are recorded as accepted (see [Accepted Findings](#accepted-findings)), so the next update of that skill does not ask about them again
+- **No** (default) — Discard the candidate and print `Candidate rejected; installed version unchanged`. The installed skill or checkout stays as it was. The command still reports the skill as blocked and exits with a non-zero code
+
+`--force` still overrides without asking, and `--skip-audit` still skips the scan.
 
 ### Non-Interactive Mode (CI/CD)
 
-In non-interactive environments, blocking findings reject the candidate and the command exits with a non-zero code. Scan errors also leave the active checkout and metadata unchanged, even with `--force`. Publication is not an atomic multi-file switch.
+Without a terminal, and with `--json`, nothing is asked: blocking findings reject the candidate and the command exits with a non-zero code. Scan errors also leave the active checkout and metadata unchanged, even with `--force`. Publication is not an atomic multi-file switch.
 
 ```bash
 # Bypass the audit gate when you trust the source

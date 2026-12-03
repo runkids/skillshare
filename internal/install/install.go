@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -42,6 +43,11 @@ type InstallOptions struct {
 	// "overwrite what is already there" and is set unconditionally by updates
 	// — routing the audit gate through Force would disable it there.
 	AuditOverride bool
+	// AuditConfirm is asked once per resource when its findings reach the
+	// block threshold and AuditOverride is unset. Yes lets the install through
+	// and records the accepted findings, as --force does; nil, no or an error
+	// blocks. Only the CLI sets it, and only on a terminal.
+	AuditConfirm func(*AuditGateResult) (bool, error)
 	// Reinstall makes a batch update copy every skill again even when its
 	// recorded commit or tree hash already matches upstream (update --force).
 	// A git-installed skill is reset to upstream instead of pulled, discarding
@@ -86,6 +92,23 @@ func (o InstallOptions) auditAcceptTarget(path string) (string, string) {
 		return o.AuditAcceptRoot, o.AuditAcceptPath
 	}
 	return o.SourceDir, path
+}
+
+// auditConfirmFor returns AuditConfirm for the resource that lands at path,
+// naming it in the result it passes on; nil when no confirmation is set.
+func (o InstallOptions) auditConfirmFor(path string) func(*AuditGateResult) (bool, error) {
+	if o.AuditConfirm == nil {
+		return nil
+	}
+	root, accept := o.auditAcceptTarget(path)
+	name := filepath.Base(accept)
+	if _, rel, ok := acceptedKeyPath(root, accept); ok {
+		name = rel
+	}
+	return func(g *AuditGateResult) (bool, error) {
+		g.Name = name
+		return o.AuditConfirm(g)
+	}
 }
 
 // IsAgentMode returns true if explicitly installing agents.

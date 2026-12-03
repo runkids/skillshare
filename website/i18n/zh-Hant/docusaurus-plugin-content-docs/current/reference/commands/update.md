@@ -296,23 +296,25 @@ Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內
 → risk: LOW (12/100)
 ```
 
-### 互動模式（TTY，Tracked 儲存庫）
+### 互動模式（TTY） {#interactive-mode}
 
-當偵測到達到或超過目前生效門檻的發現時，你會被提示做出決定：
+當偵測到達到或超過目前生效門檻的發現時，你會被提示做出決定。這適用於 tracked 儲存庫、一般 skill 與 agent，包括 `update --all` 與 `update --group` 中的每個 skill：
 
 ```
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
 
-  Security findings at or above active threshold detected.
+  Security findings at HIGH or above detected in my-skill.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — 接受更新，即使有發現的問題
-- **No**（預設）— 捨棄候選，正式 checkout 保持不變
+- **Yes** — 接受更新，即使有發現的問題。這些發現會記錄為已接受（見[已接受的發現](#accepted-findings)），因此該 skill 下次更新時不會再詢問
+- **No**（預設）— 捨棄候選並輸出 `Candidate rejected; installed version unchanged`。已安裝的 skill 或 checkout 保持不變。指令仍會將該 skill 回報為被阻擋，並以非零狀態碼結束
+
+`--force` 仍會不經詢問直接覆寫，`--skip-audit` 仍會略過掃描。
 
 ### 非互動模式（CI/CD）
 
-在非互動環境中，阻擋性發現會拒絕候選，指令以非零狀態碼結束。掃描錯誤也會保留正式 checkout 與 metadata，即使使用 `--force`。發布並非多檔案原子切換。
+沒有終端機時，以及使用 `--json` 時，不會詢問任何事：阻擋性發現會拒絕候選，指令以非零狀態碼結束。掃描錯誤也會保留正式 checkout 與 metadata，即使使用 `--force`。發布並非多檔案原子切換。
 
 ```bash
 # 當你信任來源時，可繞過 audit 關卡

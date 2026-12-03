@@ -300,6 +300,13 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		}
 	}
 
+	// On a terminal, findings at/above the threshold are put to the user
+	// instead of only blocking; --force and --skip-audit keep their meaning.
+	// --frozen refuses --force, and a yes would be the same override.
+	if !result.frozen {
+		result.opts.AuditConfirm = interactiveAuditConfirm(result.jsonOutput, "Install anyway?", "Candidate rejected; nothing installed")
+	}
+
 	return result, false, nil
 }
 
@@ -741,8 +748,8 @@ func printInstallHelp() {
 			{"-a, --agent <names>", "Select specific agents from a multi-agent repo (comma-separated)"},
 			{"-s, --skill <names>", "Select specific skills from multi-skill repo (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
 			{"--exclude <names>", "Skip specific skills during install (comma-separated;\nsupports glob patterns like \"test-*\")"},
-			{"--all", "Install all discovered skills without prompting"},
-			{"-y, --yes", "Auto-accept all prompts (equivalent to --all for multi-skill repos)"},
+			{"--all", "Install all discovered skills without the selection prompt"},
+			{"-y, --yes", "Auto-accept all prompts (equivalent to --all for multi-skill repos); audit findings are still asked about"},
 			{"-n, --dry-run", "Preview the installation without making changes"},
 			{"--skip-audit", "Skip security audit entirely for this install"},
 			{"--audit-verbose", "Show full audit finding lines (default: compact summary)"},

@@ -315,8 +315,8 @@ skillshare sync
 | `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
 | `--skill` | `-s` | multi-skill repo에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
-| `--all` | | 프롬프트 없이 발견된 모든 skill 설치 |
-| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합) |
+| `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
+| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |
 | `--skip-audit` | | 이번 설치에 대한 보안 감사를 건너뜀 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 이 명령의 audit 차단 threshold를 재정의 (`critical\|high\|medium\|low\|info`; 축약형: `c\|h\|m\|l\|i`, 추가로 `crit`, `med`) |
 | `--audit-verbose` | | skill별 전체 audit 결과 표시 (기본값: 요약) |
@@ -645,7 +645,7 @@ install-skills:
 
 모든 skill은 설치 중에 보안 위협에 대해 자동으로 스캔됩니다.
 
-- `audit.block_threshold` 이상의 findings는 **설치를 차단합니다** (기본값: `CRITICAL`)
+- `audit.block_threshold` 이상의 findings는 **설치를 차단합니다** (기본값: `CRITICAL`). 터미널에서는 먼저 확인합니다: [대화형 확인](#interactive-confirmation) 참고
 - 스캔을 실행할 수 없으면(예: `audit-rules.yaml`에 잘못된 정규식이 있음) 설치가 차단되고 제거됩니다. `--force`로는 무시할 수 없으니 원인을 고치거나 `--skip-audit`을 사용하세요
 - 그보다 낮은 findings는 경고로 표시되며 위험 점수 컨텍스트를 포함합니다
 - `audit.block_threshold`는 차단 레벨만 제어합니다; 스캔 자체를 비활성화하지는 **않습니다**
@@ -677,6 +677,22 @@ skillshare install suspicious-skill -T h
 ```
 
 findings로 인한 차단 결정을 재정의하려면 `--force`를, 스캔 자체를 우회하려면 `--skip-audit`을 사용하세요. 스캐닝에 대한 자세한 내용은 [audit](/docs/reference/commands/audit)을 참고하세요.
+
+### 대화형 확인 {#interactive-confirmation}
+
+터미널에서는 findings가 threshold에 도달한 skill이나 agent를 곧바로 차단하지 않습니다. `install`은 findings를 나열하고 기본값을 **No**로 하여 묻습니다. 이는 `--all` 또는 여러 skill 설치의 모든 skill과 config로부터의 설치에도 적용됩니다:
+
+```
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+
+  Security findings at HIGH or above detected in my-skill.
+? Install anyway?   Yes   No
+```
+
+- **Yes**는 skill을 설치하고, `--force`와 같이 수락한 findings를 `.metadata.json`에 기록하므로 이후 `skillshare update`는 해당 findings에서 다시 차단되지 않습니다
+- **No**는 `Candidate rejected; nothing installed`를 출력하고 아무것도 쓰지 않습니다. 이미 설치된 skill은 그대로 유지됩니다. 명령은 이를 security audit에 의한 차단으로 보고하고 0이 아닌 코드로 종료합니다
+
+터미널이 없거나 `--json`을 사용하면 아무것도 묻지 않습니다. 설치는 차단되고 명령은 이전처럼 0이 아닌 코드로 종료됩니다. `--force`와 `--skip-audit`의 의미는 그대로입니다. 실행할 수 없는 스캔은 확인 대상으로 제시되지 않습니다. `--yes`는 모든 skill을 선택할 뿐 이 질문에는 답하지 않습니다. `--track`으로 설치하는 tracked 저장소는 묻지 않으며, `--force`를 사용하지 않으면 계속 차단됩니다. 잠금 파일에 고정된 커밋으로 옮기는 체크아웃도 묻지 않습니다.
 
 install 결정은 **finding severity vs threshold**를 기준으로 합니다. Risk score/label은 컨텍스트로 보고될 뿐 그 자체로 설치를 차단하지 않습니다. 기본적으로 audit findings는 (severity와 메시지로 그룹화된) 요약으로 표시됩니다. 전체 목록을 보려면 `--audit-verbose`를 사용하세요.
 
