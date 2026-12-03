@@ -286,7 +286,7 @@ func TestInstallFromDiscovery_RecordsTheWholeRepoAsBaseline(t *testing.T) {
 func TestInstall_OfASubdirRecordsTheWholeRepoAsBaseline(t *testing.T) {
 	repo, _ := upstreamRepo(t)
 	url := localFileURL(repo)
-	source, err := ParseSource("file://" + repo + "//skills/a")
+	source, err := ParseSource(localFileURL(repo) + "//skills/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestInstall_OfASubdirRecordsTheWholeRepoAsBaseline(t *testing.T) {
 
 func TestInstall_NoMetadataRecordsNoBaseline(t *testing.T) {
 	repo, _ := upstreamRepo(t)
-	source, err := ParseSource("file://" + repo + "//skills/a")
+	source, err := ParseSource(localFileURL(repo) + "//skills/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,13 +320,13 @@ func TestInstall_UpdateReportsAndMovesTheBaseline(t *testing.T) {
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "a")
 	installOpts := InstallOptions{SourceDir: sourceDir, SkipAudit: true}
-	source, _ := ParseSource("file://" + repo + "//skills/a")
+	source, _ := ParseSource(localFileURL(repo) + "//skills/a")
 	if _, err := Install(source, dest, installOpts); err != nil {
 		t.Fatal(err)
 	}
 
 	add("c")
-	source, _ = ParseSource("file://" + repo + "//skills/a")
+	source, _ = ParseSource(localFileURL(repo) + "//skills/a")
 	installOpts.Update, installOpts.Force = true, true
 	res, err := Install(source, dest, installOpts)
 	if err != nil {
@@ -339,7 +339,7 @@ func TestInstall_UpdateReportsAndMovesTheBaseline(t *testing.T) {
 		t.Errorf("baseline = %v, want it moved to include c", got)
 	}
 
-	source, _ = ParseSource("file://" + repo + "//skills/a")
+	source, _ = ParseSource(localFileURL(repo) + "//skills/a")
 	res, err = Install(source, dest, installOpts)
 	if err != nil || len(res.NewUpstream) != 0 {
 		t.Errorf("second update: new = %+v, err = %v; want none", res.NewUpstream, err)
@@ -351,7 +351,7 @@ func TestUpdateSkillsFromRepo_ReportsAndMovesTheBaseline(t *testing.T) {
 	url := localFileURL(repo)
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "a")
-	source, _ := ParseSource("file://" + repo + "//skills/a")
+	source, _ := ParseSource(localFileURL(repo) + "//skills/a")
 	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestUpdateSkillsFromRepo_DryRunLeavesTheBaselineAlone(t *testing.T) {
 	url := localFileURL(repo)
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "a")
-	source, _ := ParseSource("file://" + repo + "//skills/a")
+	source, _ := ParseSource(localFileURL(repo) + "//skills/a")
 	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
 		t.Fatal(err)
 	}

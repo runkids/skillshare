@@ -217,7 +217,7 @@ func TestMergeUpdate_UnchangedSkillStillReportsNewSiblings(t *testing.T) {
 	repo, add := upstreamRepo(t)
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "a")
-	source, err := ParseSource("file://" + repo + "//skills/a")
+	source, err := ParseSource(localFileURL(repo) + "//skills/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestMergeUpdate_UnchangedSkillStillReportsNewSiblings(t *testing.T) {
 	editSkillFile(t, dest, "SKILL.md", "name: a", "name: a\ndescription: mine")
 	add("c")
 
-	source, _ = ParseSource("file://" + repo + "//skills/a")
+	source, _ = ParseSource(localFileURL(repo) + "//skills/a")
 	result, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, Update: true, SkipAudit: true, MergeBase: LoadMetadataOrNew(sourceDir).Get("a")})
 	if err != nil {
 		t.Fatal(err)
