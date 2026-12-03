@@ -54,6 +54,7 @@ result=$(skillshare check --json)
 5. **从本地路径安装的 skills**——将安装来源路径中的文件与安装时记录的文件进行比较（参见[从本地路径安装](#local-path-installs)）
 6. **本地 skills**——将没有安装 metadata 的 skill 标记为 "local source"（没有可比较的对象）
 7. **Skill 级别的 `targets` 校验**——对 SKILL.md `targets` frontmatter 字段中的未知 target 名称发出警告
+8. **上游新增的 skills** —— 列出自你上次安装或更新后才加入来源仓库的 skills（参见[上游新增的 Skills](#new-skills-upstream)）
 
 与 `update` 不同，`check` 绝不会修改任何文件。
 
@@ -80,6 +81,20 @@ skillshare sync
 
 在仪表板中安装一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
 
+## 上游新增的 Skills {#new-skills-upstream}
+
+当一个 skill 现在存在于来源仓库、尚未安装，并且在你上次安装或更新该来源时还不在仓库里，它就算“新增”。`check` 会把这些 skill 列在 **New upstream** 部分并计入最后一行；`skillshare update --all --discover` 会安装它们（参见[安装新增的 Skills](/docs/reference/commands/update#discover)）。
+
+每次安装或更新 skill 时，都会记录当时仓库里有哪些 skills。`check` 把仓库当前的清单与这份记录比对，因此：
+
+- 从包含多个 skill 的仓库安装时，你没选的 skill 不算新增：仓库当时就有它。
+- 在这份记录出现之前安装的来源，要等你下次安装或更新后才会开始报告。
+- 不带 `--discover` 的更新会移动这份记录，所以那些 skills 不会再被列出。
+- Tracked 仓库（`_repo`）和 agents 不在此范围：tracked 仓库会检出其中所有 skills。
+- 只能通过 symlink 到达的 skill，`check` 与 `--discover` 都不会报告。
+
+`check` 利用更新检查本来就会获取的仓库清单找出它们，不会多发出请求，也绝不会安装任何东西。新增的 skills 不计入 `--exit-code`。
+
 ## 示例输出
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 检查指定的 Skills
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` 列出[上游新增的 skills](#new-skills-upstream)，没有时为 `[]`。每一项有 skill 的 `name`、仓库的 clone URL（`source`），以及它在仓库中的文件夹（`path`，位于仓库根目录时为 `.`）；来源不在默认 branch 时另有 `branch`。
 
 `"status": "error"` 的 skill 在已知原因时会包含 `message` 字段，例如 `"message": "local source not found: /path/to/skill"`。
 

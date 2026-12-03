@@ -22,6 +22,7 @@ vi.mock('../api/client', async (importOriginal) => {
       missingConfigEntries: vi.fn(),
       installFromConfig: vi.fn(),
       batchUninstall: vi.fn(),
+      installBatch: vi.fn(),
       sync: vi.fn().mockResolvedValue({ results: [] }),
       diff: vi.fn(),
       listTargets: vi.fn(),
@@ -545,6 +546,126 @@ describe('UpdatePage', () => {
         force: true,
       }),
     );
+  });
+
+  describe('skills added upstream', () => {
+    const fresh = {
+      name: 'fresh',
+      source: 'https://github.com/acme/tools.git',
+      path: 'skills/fresh',
+      into: 'tools',
+    };
+
+    async function checkWith(newSkills: (typeof fresh)[]) {
+      vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+      vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, onDone) => {
+        queueMicrotask(() => onDone({ tracked_repos: [], skills: [], new_skills: newSkills }));
+        return { close: vi.fn() } as unknown as EventSource;
+      });
+      const user = userEvent.setup();
+      renderUpdatePage();
+      await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+      return user;
+    }
+
+    it('installs one from its row into the folder its siblings share', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({
+        results: [{ name: 'fresh', action: 'installed' }],
+        summary: '1 installed',
+      });
+      const user = await checkWith([fresh]);
+
+      expect(await screen.findByRole('heading', { name: 'New upstream · 1' })).toBeInTheDocument();
+      const row = await findRow('fresh');
+      await user.click(row.getByRole('button', { name: 'Install' }));
+
+      // The install goes through the batch install: the audit runs there.
+      await waitFor(() =>
+        expect(api.installBatch).toHaveBeenCalledWith({
+          source: fresh.source,
+          branch: undefined,
+          into: 'tools',
+          skills: [{ name: 'fresh', path: 'skills/fresh' }],
+        }),
+      );
+      expect(await row.findByText('Installed')).toBeInTheDocument();
+    });
+
+    it('installs every listed skill of one source in a single request', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({ results: [], summary: '' });
+      const user = await checkWith([fresh, { ...fresh, name: 'other', path: 'skills/other' }]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+
+      await waitFor(() => expect(api.installBatch).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(api.installBatch).mock.calls[0][0].skills).toEqual([
+        { name: 'fresh', path: 'skills/fresh' },
+        { name: 'other', path: 'skills/other' },
+      ]);
+    });
+
+    it('marks each of two same-named skills by its own result', async () => {
+      // The batch install answers in request order, and both skills are named foo.
+      vi.mocked(api.installBatch).mockResolvedValue({
+        results: [
+          { name: 'foo', action: 'installed' },
+          { name: 'foo', error: 'name already in use' },
+        ],
+        summary: '',
+      });
+      const user = await checkWith([
+        { ...fresh, name: 'foo', path: 'tools/foo' },
+        { ...fresh, name: 'foo', path: 'other/foo' },
+      ]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+
+      const rowOf = (path: string) =>
+        within(screen.getByText(new RegExp(`· ${path}$`)).closest('.ss-r') as HTMLElement);
+      expect(await rowOf('tools/foo').findByText('Installed')).toBeInTheDocument();
+      expect(await rowOf('other/foo').findByText('name already in use')).toBeInTheDocument();
+      expect(rowOf('other/foo').queryByText('Installed')).not.toBeInTheDocument();
+    });
+
+    const blockedResult = {
+      name: 'fresh',
+      error: 'security audit failed — findings at/above HIGH detected:\nHIGH: curl pipe to shell',
+    };
+
+    it('force installs only the skill the audit blocked', async () => {
+      vi.mocked(api.installBatch)
+        .mockResolvedValueOnce({
+          results: [blockedResult, { name: 'other', action: 'installed' }],
+          summary: '',
+        })
+        .mockResolvedValueOnce({ results: [{ name: 'fresh', action: 'installed' }], summary: '' });
+      const user = await checkWith([fresh, { ...fresh, name: 'other', path: 'skills/other' }]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Force install' }));
+
+      await waitFor(() => expect(api.installBatch).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.installBatch).mock.calls[1][0]).toEqual({
+        source: fresh.source,
+        branch: undefined,
+        into: 'tools',
+        skills: [{ name: 'fresh', path: 'skills/fresh' }],
+        force: true,
+      });
+    });
+
+    it('installs nothing more when the block is cancelled', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({ results: [blockedResult], summary: '' });
+      const user = await checkWith([fresh]);
+
+      await user.click((await findRow('fresh')).getByRole('button', { name: 'Install' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(api.installBatch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not offer prune from a stale status saved by an earlier session', async () => {

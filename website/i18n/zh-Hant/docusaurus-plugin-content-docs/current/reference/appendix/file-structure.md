@@ -155,7 +155,10 @@ ignore:
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -170,6 +173,7 @@ ignore:
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
 | `target_overrides` | 在 dashboard 為 tracked repo 內的 skill 設定的 targets，讓該 repo 的 `SKILL.md` 保持不變 |
+| `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
 

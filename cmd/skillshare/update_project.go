@@ -60,13 +60,14 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 
 	if opts.all {
 		uc := &updateContext{sourcePath: sourcePath, projectRoot: root, opts: opts, parseOpts: parseOptsFromProjectConfig(runtime.config), follow: runtime.skillsWalk().Follow}
+		uc.reconcile = func() error { return reconcileProjectInstalledSkills(runtime) }
 		return updateAllProjectSkills(uc, runtime.skillsWalk())
 	}
 
-	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow)
+	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, func() error { return reconcileProjectInstalledSkills(runtime) })
 }
 
-func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow) (*updateResult, error) {
+func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func() error) (*updateResult, error) {
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}
@@ -154,7 +155,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 
 	// --- Execute ---
-	uc := &updateContext{sourcePath: sourcePath, projectRoot: projectRoot, opts: opts, parseOpts: pOpts, follow: follow}
+	uc := &updateContext{sourcePath: sourcePath, projectRoot: projectRoot, opts: opts, parseOpts: pOpts, follow: follow, reconcile: reconcile}
 
 	if len(targets) == 1 {
 		t := targets[0]
@@ -163,7 +164,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		if t.isRepo {
 			r, updateErr = updateTrackedRepo(uc, t.name)
 		} else {
-			r, updateErr = updateRegularSkill(uc, t.name)
+			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 		return &r, updateErr
 	}
@@ -264,7 +265,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				r, updateErr = updateTrackedRepo(uc, t.name)
 			}
 		} else {
-			r, updateErr = updateRegularSkill(uc, t.name)
+			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 		return &r, updateErr
 	}

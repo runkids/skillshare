@@ -409,6 +409,20 @@ test("metadata keeps skills installed on both machines, the later install winnin
   assert.deepEqual([Object.keys(e).sort(), e.x.source], [["a", "b", "x"], "mine"]);
 });
 
+test("metadata keeps every skill either side absorbed in a source's upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","b"]},{"repo_url":"v","skills":["x"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "u", skills: ["a", "b", "d"] }, { repo_url: "v", skills: ["x"] }]);
+});
+
+test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"git@github.com:Org/Repo.git","skills":["a","b"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"https://github.com/org/repo","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "https://github.com/org/repo", skills: ["a", "b", "d"] }]);
+});
+
 test("MCP and plugin rows name no targets", () => {
   const items = buildItems("global", {
     mcp: { changes: [{ name: "github", target: "claude", action: "add" }, { name: "github", target: "codex", action: "update" }] },

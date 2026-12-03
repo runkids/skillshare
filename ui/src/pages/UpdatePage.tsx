@@ -25,9 +25,16 @@ import {
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { formatVersion } from '../lib/format';
 import { api } from '../api/client';
-import type { CheckResult, LinkedRepo, Skill, UpdateResultItem } from '../api/client';
+import type {
+  CheckResult,
+  LinkedRepo,
+  NewUpstreamSkill,
+  Skill,
+  UpdateResultItem,
+} from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
+import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
 import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
@@ -55,6 +62,8 @@ import DrawnCheck from '../components/DrawnCheck';
 import ProgressBar from '../components/ProgressBar';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
+import InstallAuditDialog from '../components/InstallAuditDialog';
+import { useInstallAuditViews, type BlockedInstall } from '../components/useInstallAuditViews';
 import { Select } from '../components/Select';
 import SyncPreviewModal from '../components/SyncPreviewModal';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
@@ -157,6 +166,37 @@ export function useCheckStatuses() {
   );
   return [data ?? NO_STATUSES, setStatuses] as const;
 }
+
+const NO_NEW_SKILLS: NewUpstreamSkill[] = [];
+
+/** Skills the last full check found added upstream; they survive navigation but not a reload. */
+function useNewSkills() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: queryKeys.updateNewSkills,
+    queryFn: () => NO_NEW_SKILLS,
+    initialData: NO_NEW_SKILLS,
+    staleTime: Infinity,
+  });
+  const set = useCallback(
+    (skills: NewUpstreamSkill[]) => queryClient.setQueryData(queryKeys.updateNewSkills, skills),
+    [queryClient],
+  );
+  return [data ?? NO_NEW_SKILLS, set] as const;
+}
+
+/** One new skill's identity: its source, branch and folder. */
+const newKey = (s: NewUpstreamSkill) => `${s.source}\0${s.branch ?? ''}\0${s.path}`;
+
+type NewState = { status: 'installing' | 'installed' | 'blocked' | 'failed'; message?: string };
+
+/** New skills of one source, branch and folder: one batch install. */
+type NewGroup = Pick<NewUpstreamSkill, 'source' | 'branch' | 'into'> & {
+  skills: NewUpstreamSkill[];
+};
+
+/** The audit step a New upstream install opened: what it blocked, and the warnings of what it installed. */
+type NewAudit = { warnings: string[]; blocked?: BlockedInstall & { retry: NewGroup[] } };
 
 const DEFAULT_BRANCHES_KEY = 'skillshare.defaultBranches';
 const NO_BRANCHES: DefaultBranches = {};
@@ -278,6 +318,16 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const [statuses, setStatuses] = useCheckStatuses();
   const [branches, recordBranches] = useDefaultBranches();
+  const [newSkills, setNewSkills] = useNewSkills();
+  const [newRun, setNewRun] = useState<Map<string, NewState>>(new Map());
+  const [newAudit, setNewAudit] = useState<NewAudit | null>(null);
+  const [forcingNew, setForcingNew] = useState(false);
+  const auditViews = useInstallAuditViews();
+  // Not installing, installed or blocked yet: what Install all would send.
+  const pendingNew = newSkills.filter((s) => {
+    const st = newRun.get(newKey(s))?.status;
+    return !st || st === 'failed';
+  });
   const [checking, setChecking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [force, setForce] = useState(false);
@@ -315,7 +365,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   /* -- Check -- */
 
   const applyCheckResult = useCallback(
-    (result: CheckResult) => {
+    (result: CheckResult, full: boolean) => {
+      // A check of some units says nothing of the other sources.
+      if (full) {
+        setNewSkills(result.new_skills ?? []);
+        setNewRun(new Map());
+      }
       queryClient.setQueryData<Awaited<ReturnType<typeof api.listSkills>>>(
         queryKeys.skills.all,
         (prev) =>
@@ -412,7 +467,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       });
       recordBranches(reports);
     },
-    [updatable, setStatuses, recordBranches, queryClient],
+    [updatable, setStatuses, recordBranches, queryClient, setNewSkills],
   );
 
   // Checks the given units, leaving every other result as it is; all of them when omitted.
@@ -434,7 +489,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         () => {},
         () => {},
         (result) => {
-          applyCheckResult(result);
+          applyCheckResult(result, !only);
           setChecking(false);
         },
         (err) => {
@@ -589,6 +644,101 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const id = setTimeout(missing.dismiss, 3000);
     return () => clearTimeout(id);
   }, [missing.phase, missing.failed.size, missing.dismiss]);
+
+  /* -- Install (added upstream) -- */
+
+  // Like `update --discover`: each source's new skills install in one request, through the same audit as install.
+  // What the audit blocked or let through opens the install dialog's own steps.
+  const installNewGroups = useCallback(
+    async (groups: NewGroup[], force: boolean, carried: string[]) => {
+      const patch = (skills: NewUpstreamSkill[], state: NewState) =>
+        setNewRun((prev) => {
+          const next = new Map(prev);
+          for (const s of skills) next.set(newKey(s), state);
+          return next;
+        });
+      for (const g of groups) patch(g.skills, { status: 'installing' });
+      const held: NewGroup[] = [];
+      const findings: Finding[] = [];
+      const warnings = [...carried];
+      let threshold = '';
+      for (const g of groups) {
+        try {
+          const res = await api.installBatch({
+            source: g.source,
+            branch: g.branch,
+            into: g.into,
+            skills: g.skills.map((s) => ({ name: s.name, path: s.path })),
+            ...(force && { force: true }),
+          });
+          const blocked: NewUpstreamSkill[] = [];
+          // The batch install answers in request order; names can repeat across folders.
+          for (const [i, s] of g.skills.entries()) {
+            const item = res.results[i];
+            if (item?.error && isAuditBlock(item.error)) {
+              blocked.push(s);
+              threshold = threshold || thresholdOf(item.error);
+              findings.push(
+                ...parseFindings(item.error.split('\n'), false).map((f) => ({
+                  ...f,
+                  name: s.name,
+                })),
+              );
+              patch([s], { status: 'blocked', message: item.error });
+            } else if (!item || item.error) {
+              patch([s], { status: 'failed', message: item?.error });
+            } else {
+              patch([s], { status: 'installed' });
+            }
+            for (const w of item?.warnings ?? []) warnings.push(`${s.name}: ${w}`);
+          }
+          if (blocked.length > 0) held.push({ ...g, skills: blocked });
+        } catch (err) {
+          patch(g.skills, { status: 'failed', message: (err as Error).message });
+        }
+      }
+      invalidateSkillData();
+      if (held.length > 0) {
+        const blocked: BlockedInstall = {
+          source: [...new Set(held.map((g) => sourceLabel(g.source)))].join(', '),
+          names: held.flatMap((g) => g.skills.map((s) => s.name)),
+          threshold,
+          findings,
+        };
+        setNewAudit({ blocked: { ...blocked, retry: held }, warnings });
+      } else if (warnings.length > 0) {
+        setNewAudit({ warnings });
+      } else {
+        setNewAudit(null);
+      }
+    },
+    [invalidateSkillData],
+  );
+
+  const installNew = (list: NewUpstreamSkill[]) => {
+    const bySource = new Map<string, NewGroup>();
+    for (const s of list) {
+      const key = `${s.source}\0${s.branch ?? ''}\0${s.into ?? ''}`;
+      const g = bySource.get(key);
+      if (g) g.skills.push(s);
+      else bySource.set(key, { source: s.source, branch: s.branch, into: s.into, skills: [s] });
+    }
+    return installNewGroups([...bySource.values()], false, []);
+  };
+
+  const forceNew = async (audit: NewAudit) => {
+    if (!audit.blocked) return;
+    setForcingNew(true);
+    try {
+      await installNewGroups(audit.blocked.retry, true, audit.warnings);
+    } finally {
+      setForcingNew(false);
+    }
+  };
+
+  // Cancelling a block still shows what the audit let through.
+  const cancelNew = (audit: NewAudit) =>
+    setNewAudit(audit.blocked && audit.warnings.length > 0 ? { warnings: audit.warnings } : null);
 
   /* -- Prune (deleted upstream) -- */
 
@@ -1072,6 +1222,14 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               {' · '}
             </>
           )}
+          {kind === 'skill' && newSkills.length > 0 && (
+            <>
+              {t(plural('update.hero.newUpstream', newSkills.length), {
+                count: formatNumber(newSkills.length, locale),
+              })}
+              {' · '}
+            </>
+          )}
           {`${summary} ${t('update.tab.audited')}`.trim()}
         </>
       ),
@@ -1301,6 +1459,108 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             <p className="m-0 text-[13px] text-ink-3">{t('update.stale.note')}</p>
           </section>
         </div>
+      )}
+      {kind === 'skill' && newSkills.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="update-new-title">
+          <div className="flex items-center gap-3">
+            <h2 id="update-new-title" className="m-0 flex-1 text-[13px] font-semibold text-link">
+              {t('update.newUpstream.title', { count: newSkills.length })}
+            </h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy || pendingNew.length === 0}
+              onClick={() => void installNew(pendingNew)}
+            >
+              <Download size={14} />
+              {t('update.newUpstream.installAll')}
+            </Button>
+          </div>
+          <div className="ss-list">
+            {newSkills.map((skill) => {
+              const state = newRun.get(newKey(skill));
+              const message = state?.message
+                ? failureSummary(stripCliHint(state.message) ?? '')
+                : '';
+              return (
+                <div key={newKey(skill)} className="ss-r flex-wrap md:flex-nowrap">
+                  <span className="ss-cat sm skill">
+                    <Puzzle size={14} />
+                  </span>
+                  <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                    <span className="flex flex-wrap md:flex-nowrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                      <span
+                        className="nm m truncate max-w-full md:shrink-0 md:max-w-[60%]"
+                        title={skill.path}
+                      >
+                        {skill.name}
+                      </span>
+                      <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
+                        {sourceLabel(skill.source)} · {skill.path}
+                      </span>
+                    </span>
+                    {(state?.status === 'blocked' || state?.status === 'failed') && message && (
+                      <span className="text-[13px] text-bad truncate" title={state.message}>
+                        {message}
+                      </span>
+                    )}
+                  </span>
+                  <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
+                    <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
+                      {state?.status === 'installing' ? (
+                        <span className="ss-st on ss-shimmer">
+                          {t('update.newUpstream.installing')}
+                        </span>
+                      ) : state?.status === 'installed' ? (
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
+                          <Check size={15} strokeWidth={2.6} className="ss-pop" />
+                          {t('update.newUpstream.installed')}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void installNew([skill])}
+                        >
+                          {t(
+                            // A blocked skill asks again, with Force install.
+                            state?.status === 'failed' || state?.status === 'blocked'
+                              ? 'install.preview.retry'
+                              : 'update.newUpstream.install',
+                          )}
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="m-0 text-[13px] text-ink-3">{t('update.newUpstream.note')}</p>
+        </section>
+      )}
+      {newAudit && (
+        <InstallAuditDialog
+          locked={forcingNew}
+          onClose={() => cancelNew(newAudit)}
+          view={
+            newAudit.blocked
+              ? auditViews.blocked(newAudit.blocked, {
+                  forcing: forcingNew,
+                  locked: forcingNew,
+                  onForce: () => void forceNew(newAudit),
+                  onCancel: () => cancelNew(newAudit),
+                })
+              : auditViews.warnings(
+                  parseFindings(
+                    newAudit.warnings.flatMap((w) => w.split('\n')),
+                    true,
+                  ),
+                  () => setNewAudit(null),
+                )
+          }
+        />
       )}
       {pruned > 0 && staleUnits.length === 0 && (
         <p className="m-0 -mt-3 flex items-center gap-2 text-[13px] text-ink-2 animate-fade-in">

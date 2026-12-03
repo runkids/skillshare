@@ -706,3 +706,20 @@ func TestCompletion_UpdateMerge_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, want)
 	}
 }
+
+func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       "--prune --discover --json",
+		"zsh":        "'--discover[Also install skills added upstream]'",
+		"fish":       "using_command update' -l discover",
+		"powershell": "'--prune', '--discover', '--json'",
+		"nushell":    "--discover               # Also install skills added upstream",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}

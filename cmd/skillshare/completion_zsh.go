@@ -503,6 +503,7 @@ _skillshare() {
                         '--diff[Show changes]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--prune[Prune items]' \
+                        '--discover[Also install skills added upstream]' \
                         '--json[JSON output]' \
                         '--group[Update by group]:group:' \
                         '-G[Update by group]:group:' \

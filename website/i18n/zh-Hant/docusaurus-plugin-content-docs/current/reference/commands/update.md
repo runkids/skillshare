@@ -76,12 +76,13 @@ flowchart TD
 | `--diff` | 在 skill/儲存庫更新後顯示檔案層級的變更摘要 |
 | `--audit-verbose` | 在批次模式下顯示每個 skill 的詳細 audit 發現 |
 | `--prune` | 移除過期的 skills（上游已刪除），而非僅發出警告 |
+| `--discover` | 同時安裝自你上次安裝或更新後才加進來源儲存庫的 skills；參見[安裝新增的 Skills](#discover)。不能與 `--dry-run` 同時使用 |
 | `--project, -p` | 使用目前目錄的 project 層級設定 |
 | `--global, -g` | 使用 global 設定（`~/.config/skillshare`） |
 | `--json` | 以 JSON 輸出 |
 | `--help, -h` | 顯示說明 |
 
-`update agents` 支援：`--all`、`--group`、`--force`、`--merge`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`，以及 `--project` / `--global`。它**不**支援 `--diff`、`--audit-verbose` 或 `--prune`。
+`update agents` 支援：`--all`、`--group`、`--force`、`--merge`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`，以及 `--project` / `--global`。它**不**支援 `--diff`、`--audit-verbose` 、`--prune` 或 `--discover`。
 
 ## JSON 輸出
 
@@ -106,7 +107,7 @@ skillshare update --all --json
 }
 ```
 
-可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。
+可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。
 
 批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
 
@@ -243,6 +244,19 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
+更新時若發現來源儲存庫有新增、但尚未安裝的 skills，會在摘要上方告知，並且不去動它們。更新會把它們記為已看過，所以 `check` 和之後的 `update --discover` 不會再列出；Next 會給出安裝它們的 `install` 指令：
+
+```
+  2 new skills upstream were not installed
+
+✓ Updated 4, 12 up to date · 6.2s
+
+Next
+  skillshare sync                                          link the changes into your targets
+  skillshare install github.com/acme/skills/skills/review  install review
+  skillshare install github.com/acme/skills/skills/deploy  install deploy
+```
+
 ### 缺失的 Tracked 儲存庫
 
 若 `.metadata.json` 宣告了某個 tracked 儲存庫（`tracked: true`），但其 clone 目錄在磁碟上不存在 — 這在全新的機器上很常見，因為 clone 目錄位於受管理的 `.gitignore` 區塊中 — `update --all` 不會再靜默跳過它。它會回報每個缺失的儲存庫，並提示你進行復原：
@@ -256,6 +270,34 @@ Next
 這適用於 global 與 project（`-p`）模式。若要從 metadata 重新建立 clones，執行不帶參數的 [install](/docs/reference/commands/install)（詳見 [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
 在 global 模式下，也可以執行 `skillshare uninstall <name> -g` 移除沒有 checkout 的多餘宣告；不會移入 trash，因此無法透過 trash 復原。project 模式僅提示 `skillshare install -p`，不支援只移除宣告。
+
+## 安裝新增的 Skills（`--discover`） {#discover}
+
+`update` 只會更新你已有的 skills。加上 `--discover` 後，它也會安裝自你上次安裝或更新後才加進來源儲存庫的 skills：
+
+```bash
+skillshare check                      # See what is new upstream
+skillshare update --all --discover    # Update everything and install the new skills
+skillshare update my-skill --discover # Scan only the source of my-skill
+```
+
+```text
+$ skillshare update --all --discover
+...
+
+New upstream
+✓ pptx  anthropics/skills · skills/pptx
+✓ xlsx  anthropics/skills · skills/xlsx
+! docx  anthropics/skills · skills/docx · name already in use
+```
+
+- **哪些 skills。** 和 [`check`](/docs/reference/commands/check#new-skills-upstream) 列出的相同。使用 `--all` 或 `--group` 時，會掃描所有被更新 skills 的來源；指定名稱時，只掃描這些 skills 的來源。
+- **安裝到哪裡。** 每個 skill 會裝在同一來源既有 skills 旁邊：它們共用一個資料夾時就放在那裡，否則放在 skills source 的最上層。
+- **安全性。** 每個 skill 都走和 `skillshare install` 相同的安裝與 audit。在終端機中，達到或超過門檻的發現會詢問是否仍要安裝；沒有終端機或使用 `--json` 時則會擋下該 skill，列為 `✗` 並附上第一筆發現（加上 `--audit-verbose` 則列出全部發現），並讓指令以非零結束代碼結束。低於門檻的發現會以 skill 名稱列在各列下方。`--skip-audit` 與 `-T` 的用法和更新相同。 `--force` 不會讓這些 skills 略過 audit；Next 會為每個被擋下的 skill 給出一條 `skillshare install`，它會顯示發現，並在終端機中再次詢問，或在你讀完發現後用 `--force` 安裝。
+- **名稱已被使用。** 名稱與你現有 skill 相同的 skill 會被略過並列出，不會覆蓋任何東西。
+- **只提示一次。** 更新會移動儲存庫的紀錄，所以已安裝、被略過或被擋下的 skill，下次 `check` 或 `update --discover` 不會再提供。Next 會給出被擋下或安裝失敗的 skill 的安裝指令；被略過的可以用 `skillshare install` 手動安裝。
+
+`--discover` 不能與 `--dry-run` 同時使用。它只適用於 skills；agents 與 tracked 儲存庫不會被掃描。
 
 ## 清理過期 Skills（`--prune`）
 

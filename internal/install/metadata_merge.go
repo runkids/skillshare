@@ -4,13 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 )
 
 // MergeMetadata three-way merges .metadata.json contents per entry, for a git
 // merge where two machines both installed or updated skills. An entry changed
 // on one side only takes that side; changed on both, the later installed_at
 // wins (the remote on a tie), and an edit beats a delete. An empty base means
-// the file did not exist in the common ancestor. The Herdr panel mirrors this
+// the file did not exist in the common ancestor. A source's upstream baseline
+// is the union of both sides. The Herdr panel mirrors this
 // rule in herdr/skillshare/mods/skillshare/model.js (mergeMetadata); keep both in step.
 func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
 	parse := func(data []byte, side string) (*MetadataStore, error) {
@@ -52,6 +54,16 @@ func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
 		if _, kept := o.Entries[name]; !kept && b.Entries[name] != nil && reflect.DeepEqual(th.Entries[name], b.Entries[name]) {
 			delete(merged.Entries, name) // deleted here, untouched remotely
 		}
+	}
+
+	// A baseline only grows: a skill either side has absorbed stays absorbed,
+	// so a merge never offers an upstream skill as new again.
+	for _, mine := range o.Baselines {
+		skills := slices.Clone(mine.Skills)
+		if have := merged.Baseline(mine.RepoURL, mine.Branch); have != nil {
+			skills = append(skills, have.Skills...)
+		}
+		merged.SetBaseline(mine.RepoURL, mine.Branch, skills)
 	}
 
 	data, err := json.MarshalIndent(merged, "", "  ")

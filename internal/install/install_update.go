@@ -174,6 +174,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		AuditAcceptRoot:  opts.SourceDir,
 		AuditAcceptPath:  destPath,
 		skillFileOnly:    isSkillFileOnlyLocalInstall(source, destPath, opts.SourceDir),
+		noBaseline:       true,
 	})
 	if err != nil {
 		// Installation failed - original skill is preserved
@@ -205,6 +206,11 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// with a plain folder.
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
 		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
+	}
+	// The repository listing reaches the caller even when the merge leaves this
+	// skill alone, so a sibling added upstream is reported and not absorbed.
+	if innerResult != nil {
+		result.upstream = innerResult.upstream
 	}
 	if opts.MergeBase != nil {
 		changed, err := mergeLocalEdits(opts.MergeBase, destPath, tempDest, opts)
@@ -349,6 +355,9 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		return true, err
 	}
 
+	if paths, ok := discovery.upstreamPaths(); ok {
+		result.upstream = &upstreamListing{source: discovery.Source, paths: paths}
+	}
 	fullSource, fullSubdir := discoveredSkillSourceParts(discovery, rootSkill)
 	if err := writeDiscoveredSkillMetadata(discovery, rootSkill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))

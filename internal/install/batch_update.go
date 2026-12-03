@@ -23,6 +23,10 @@ type BatchUpdateResult struct {
 	// Current lists subdirs skipped because the installed copy already matches
 	// the fetched repo state.
 	Current map[string]bool
+	// NewUpstream lists the skills added to the repository since the last
+	// install or update from it that are not installed. The update moved the
+	// repository's baseline, so they are not reported again.
+	NewUpstream []NewUpstreamSkill
 }
 
 // UpdateSkillsFromRepo updates multiple skills that belong to the same git repository.
@@ -61,6 +65,13 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	if result.CommitHash == "" {
 		if hash, hashErr := getGitCommit(repoPath); hashErr == nil {
 			result.CommitHash = hash
+		}
+	}
+
+	// Before any install, so what is new is told from what is installed now.
+	if !opts.DryRun && !opts.NoMetadata && opts.SourceDir != "" {
+		if paths, ok := discovery.upstreamPaths(); ok {
+			result.NewUpstream, _ = RecordUpstream(opts.SourceDir, source.CloneURL, source.Branch, paths)
 		}
 	}
 
@@ -116,7 +127,8 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 
 		// Use a local copy of options to avoid side effects
 		skillOpts := opts
-		skillOpts.OnProgress = nil // Progress handled by clone stage
+		skillOpts.OnProgress = nil  // Progress handled by clone stage
+		skillOpts.noBaseline = true // recorded once above
 
 		installResult, err := InstallFromDiscovery(discovery, skillInfo, destPath, skillOpts)
 		if err != nil {

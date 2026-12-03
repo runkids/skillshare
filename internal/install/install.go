@@ -66,6 +66,9 @@ type InstallOptions struct {
 	// skillFileOnly makes a local install copy only SKILL.md. Updates set it
 	// to keep the shape of a collection root installed that way.
 	skillFileOnly bool
+	// noBaseline leaves the source's upstream baseline alone: the install is a
+	// step of a larger one, or of an update that records it once itself.
+	noBaseline bool
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
@@ -134,6 +137,20 @@ type InstallResult struct {
 	AuditRiskScore int
 	AuditRiskLabel string
 	AuditSkipped   bool
+	// NewUpstream lists the skills added to the source repository since the
+	// last install or update from it, which this update did not install. It
+	// is set by an update of a git skill whose repository was listed.
+	NewUpstream []NewUpstreamSkill
+
+	// upstream is what the clone behind this install said the repository
+	// holds; Install records it once the install is done.
+	upstream *upstreamListing
+}
+
+// upstreamListing is the skill list of a source repository at one moment.
+type upstreamListing struct {
+	source *Source
+	paths  []string
 }
 
 // SkillInfo represents a discovered skill in a repository
@@ -159,6 +176,11 @@ type DiscoveryResult struct {
 	Source     *Source     // Original source
 	CommitHash string      // Source commit hash when available
 	Warnings   []string    // Non-fatal warnings during discovery
+
+	// upstream caches the repository's skill list for the baseline, which a
+	// batch of installs from one discovery would otherwise list again for each.
+	upstream     []string
+	upstreamDone bool
 }
 
 // HasAgents reports whether the discovery found any agents.
@@ -297,7 +319,11 @@ func cleanupTempRepo(path string) {
 // Install executes the installation from source to destination.
 // This file is intentionally a thin facade; implementation lives in split files.
 func Install(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
-	return installImpl(source, destPath, opts)
+	result, err := installImpl(source, destPath, opts)
+	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
+		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
+	}
+	return result, err
 }
 
 // DiscoverFromGit clones a repository and discovers skills inside it.

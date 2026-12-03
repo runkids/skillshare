@@ -54,6 +54,7 @@ result=$(skillshare check --json)
 5. **ローカルパスからのインストール** — インストール元のパスにあるファイルを、インストール時に記録したファイルと比較（[ローカルパスからのインストール](#local-path-installs)を参照）
 6. **ローカルの Skill** — インストールメタデータのない Skill を「local source」としてマーク（比較対象がない）
 7. **Skill レベルの `targets` 検証** — SKILL.md の `targets` フロントマターフィールドにある未知の Target 名について警告
+8. **upstream で追加された skill** — 前回インストールまたは更新した後にソースリポジトリへ追加された skill を一覧表示します（[upstream で追加された Skill](#new-skills-upstream) を参照）
 
 `update` とは異なり、`check` はファイルを一切変更しません。
 
@@ -80,6 +81,20 @@ skillshare sync
 
 ダッシュボードで、子 Skill を含むディレクトリのルートをインストールすると、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
 
+## upstream で追加された Skill {#new-skills-upstream}
+
+skill は、今ソースリポジトリにあり、インストールされておらず、前回そのソースからインストールまたは更新した時点ではリポジトリになかった場合に「新規」と数えられます。`check` はこれらを **New upstream** セクションに一覧表示し、最後の行にも数えます。`skillshare update --all --discover` がそれらをインストールします（[新しい Skill のインストール](/docs/reference/commands/update#discover)を参照）。
+
+skill をインストールまたは更新するたびに、その時点でリポジトリが持っていた skill が記録されます。`check` はリポジトリの現在の一覧をこの記録と比べるため、次のようになります。
+
+- 複数の skill があるリポジトリからインストールしたとき選ばなかった skill は新規ではありません。リポジトリには最初からあったものです。
+- この記録ができる前にインストールしたソースは、次にインストールまたは更新するまで何も報告しません。
+- `--discover` なしの更新は記録を進めるため、それらの skill は二度と一覧に出ません。
+- トラック対象リポジトリ（`_repo`）と agent は対象外です。トラック対象リポジトリは中の skill をすべてチェックアウトします。
+- シンボリックリンク経由でしか到達できない skill は、`check` も `--discover` も報告しません。
+
+`check` は更新確認のために取得済みのリポジトリ一覧から見つけるので、追加のリクエストは発生せず、何もインストールしません。新しい skill は `--exit-code` の対象になりません。
+
 ## 出力例
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 特定の Skill を確認する
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` は[upstream で追加された skill](#new-skills-upstream)の一覧で、ない場合は `[]` です。各項目は skill の `name`、リポジトリの clone URL（`source`）、リポジトリ内のフォルダ（`path`。リポジトリのルートでは `.`）を持ち、ソースがデフォルトブランチでない場合は `branch` が加わります。
 
 `"status": "error"` の Skill には、原因がわかる場合に `message` フィールドが含まれます（例: `"message": "local source not found: /path/to/skill"`）。
 

@@ -18,6 +18,11 @@ type RemoteTrees struct {
 	Links  map[string]string
 	// LinksUnread holds the link paths whose text could not be read.
 	LinksUnread map[string]bool
+	// SkillPaths are the repository's skill folders by the rule install
+	// discovers them with. They are valid only when SkillPathsKnown is set:
+	// a .skillignore that could not be read leaves them unknown.
+	SkillPaths      []string
+	SkillPathsKnown bool
 }
 
 // Hash returns the tree hash of subdir, following the links along it as
@@ -101,6 +106,10 @@ func FetchRemoteTreeHashesForRef(repoURL, ref string, opts install.ParseOptions)
 	}
 
 	trees := &RemoteTrees{Hashes: parseLsTreeOutput(string(out))}
+	trees.SkillPaths, err = install.SkillPathsInTree(out, func(oids map[string]string) (map[string]string, error) {
+		return fetchLinkTexts(tmpDir, repoURL, extraEnv, oids)
+	})
+	trees.SkillPathsKnown = err == nil
 	oids := linkOids(string(out))
 	links, err := fetchLinkTexts(tmpDir, repoURL, extraEnv, oids)
 	if err != nil {
