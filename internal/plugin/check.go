@@ -147,6 +147,19 @@ func (s *Service) sourceUnmoved(ctx context.Context, b Binding, source, ref, plu
 	if ref != "" || b.Commit == "" || b.Digest == "" || b.Pending != "" || source != b.Source || ref != b.SourceRef || plugin != b.Plugin || entry != b.Entry {
 		return false
 	}
+	// An npm release is immutable, so the version npm resolves stands for its content.
+	if isNpmSource(source) {
+		name, spec := npmSpec(source)
+		if spec != "" {
+			// An exact version never moves; ask npm only for the latest.
+			return strings.TrimPrefix(spec, "v") == b.Commit
+		}
+		version, err := s.reads.heads.get(source, func() (string, error) {
+			release, err := npmResolve(ctx, name, spec)
+			return release.Version, err
+		})
+		return err == nil && version == b.Commit
+	}
 	// A GitHub web link may name a different ref than the clone's HEAD.
 	if link, _ := githubPluginLink(source); link != nil {
 		return false

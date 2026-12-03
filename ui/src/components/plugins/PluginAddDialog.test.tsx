@@ -317,10 +317,12 @@ describe('PluginAddDialog targets', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'plugins.npmContinue' }));
-    expect(screen.getByText('plugins.npmNotice')).toBeInTheDocument();
+    expect(screen.queryByText('plugins.npmNotice')).not.toBeInTheDocument();
     expect(screen.getByLabelText('resources.col.name')).toHaveAttribute('placeholder', 'tools');
     expect(screen.queryByRole('checkbox', { name: 'OpenCode' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pi' }));
+    expect(screen.getByText('plugins.npmNotice')).toBeInTheDocument();
+    expect(screen.queryByText('plugins.npmOmpNotice')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
     await waitFor(() =>
       expect(preview).toHaveBeenCalledWith({
@@ -331,6 +333,30 @@ describe('PluginAddDialog targets', () => {
       }),
     );
     expect(pluginsApi.discover).not.toHaveBeenCalled();
+  });
+  it("says Oh My Pi installs Skillshare's copy only when an Oh My Pi account is ticked", () => {
+    render(
+      <PluginAddDialog
+        initialSource="npm:tools"
+        definitions={[
+          ...piDefinitions,
+          {
+            target: 'omp-work',
+            label: 'omp-work',
+            project: false,
+            operations: ['add'],
+            npm: true,
+            agent: 'omp',
+          },
+        ]}
+        onClose={() => {}}
+        onPreview={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.npmContinue' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'omp-work' }));
+    expect(screen.getByText('plugins.npmOmpNotice')).toBeInTheDocument();
+    expect(screen.queryByText('plugins.npmNotice')).not.toBeInTheDocument();
   });
   it('keeps the npm source of a pasted pi install command', () => {
     render(<PluginAddDialog definitions={piDefinitions} onClose={() => {}} onPreview={vi.fn()} />);

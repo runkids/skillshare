@@ -1206,6 +1206,32 @@ describe('plugins flow rules', () => {
       ['demo', 'driver', 'powers', 'unbound', 'gone'].filter(piPackageTest(inventory)),
     ).toEqual(['driver']);
   });
+  it('counts an npm: package an Oh My Pi account installs as a Pi package', () => {
+    const accounts: PluginInventory = {
+      packages: {
+        tool: {
+          source: 'npm:tool',
+          bindings: {
+            pi: { id: 'npm:tool' },
+            'omp-work': { id: 'tool@skillshare-1', source: 'npm:tool' },
+          },
+        },
+      },
+      hosts: [],
+      targetDefinitions: [
+        { target: 'pi', label: 'Pi', project: true, operations: [], npm: true },
+        {
+          target: 'omp-work',
+          label: 'omp-work',
+          project: false,
+          operations: [],
+          npm: true,
+          agent: 'omp',
+        },
+      ],
+    };
+    expect(['tool'].filter(piPackageTest(accounts))).toEqual(['tool']);
+  });
   it('calls a package bound only to the Herdr app a Herdr package', () => {
     const herdr: PluginInventory = {
       packages: {

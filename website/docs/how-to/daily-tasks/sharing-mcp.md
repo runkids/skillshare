@@ -52,7 +52,7 @@ Paste the URL or JSON supplied by your MCP provider, give it a name, select your
 Agents, and review the changes. **Save and sync** applies the settings immediately;
 **Save only** keeps the definition for a later `skillshare sync mcp`.
 
-In the dashboard, **Add server** takes either shape: fill in the fields, or paste
+In the dashboard, **Add MCP** takes either shape: fill in the fields, or paste
 a configuration. The form lists its sections on the left, each with what it holds now;
 only **Connection** is required. Its **Command or URL** field takes a command or an
 `https://` URL and picks the transport from what you enter. The paste side also loads a file, which is the browser's
@@ -291,7 +291,7 @@ skillshare sync mcp
 ```
 
 In the dashboard, open it from the project folder with `skillshare ui` and choose
-**Turn off by name**, the button beside **Add server**.
+**Turn off by name**, the button beside **Add MCP**.
 
 This works with Claude Code, OpenCode, Kilo Code and Pi 1.0.1 or later. Other Agents
 are refused. The

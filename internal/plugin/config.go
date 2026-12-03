@@ -202,14 +202,26 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 					return nil, fmt.Errorf("imported binding cannot have a source for %s", name)
 				}
 			} else {
-				if b.Source == "" {
+				inherited := b.Source == ""
+				if inherited {
 					b.Source, b.SourceRef, b.Plugin, b.Entry = p.Source, p.SourceRef, p.Plugin, p.Entry
 				}
 				b.Source = canonicalSource(b.Source)
 				if b.Source == "" {
 					return nil, fmt.Errorf("source or imported required for %s", name)
 				}
-				if isNpmSource(b.Source) && (agent != "pi" || !validNpmSource(b.Source) || b.SourceRef != "" || b.Plugin != "" || b.Entry != "") {
+				// Pi downloads the package itself; OMP installs a plugin from its reviewed tarball,
+				// the one discovery names after the package unless the binding names another.
+				if isNpmSource(b.Source) && agent == "pi" && inherited {
+					b.Plugin = ""
+				}
+				if isNpmSource(b.Source) && agent == "omp" && b.Plugin == "" {
+					name, _ := npmSpec(b.Source)
+					b.Plugin = packagePluginName(name)
+				}
+				piPackage := agent == "pi" && b.Plugin == ""
+				ompPackage := agent == "omp" && b.Plugin != "" && ompNpmSource(b.Source)
+				if isNpmSource(b.Source) && (!piPackage && !ompPackage || !validNpmSource(b.Source) || b.SourceRef != "" || b.Entry != "") {
 					return nil, fmt.Errorf("invalid npm declaration for %s", name)
 				}
 			}

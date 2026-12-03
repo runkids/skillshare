@@ -21,6 +21,10 @@ import (
 
 func isNpmSource(source string) bool { return strings.HasPrefix(source, "npm:") }
 
+// piNpm reports whether decl is an npm package Pi downloads itself, with no snapshot. An OMP
+// npm declaration names the plugin Skillshare unpacked from the package's tarball.
+func piNpm(decl declaration) bool { return isNpmSource(decl.Source) && decl.Plugin == "" }
+
 // npmSpec splits a source the way Pi does: the name keeps a leading @scope.
 func npmSpec(source string) (name, version string) {
 	spec := strings.TrimSpace(strings.TrimPrefix(source, "npm:"))
@@ -62,7 +66,8 @@ func (s *Service) otherPiCLI(target string) string {
 }
 
 func (s *Service) npmTarget(target string) bool {
-	return s.agentOf(target) == "pi" && s.otherPiCLI(target) == ""
+	agent := s.agentOf(target)
+	return agent == "pi" && s.otherPiCLI(target) == "" || agent == "omp"
 }
 
 // npmChange plans adding an npm package to one target. installed is that target's native
@@ -71,7 +76,7 @@ func (s *Service) npmTarget(target string) bool {
 func (s *Service) npmChange(name, target, source, owner string, old Binding, bound bool, installed []Installed) Change {
 	c := Change{Name: name, Target: target, ID: source, Binding: Binding{ID: source}, Action: "install"}
 	if s.agentOf(target) != "pi" {
-		c.Action, c.Message, c.MessageKey = "blocked", "npm packages are installed by Pi; choose a Pi target.", "plugins.error.npmPiOnly"
+		c.Action, c.Message, c.MessageKey = "blocked", "npm packages are installed by Pi or Oh My Pi; choose one of their targets.", "plugins.error.npmPiOnly"
 		return c
 	}
 	if cli := s.otherPiCLI(target); cli != "" {

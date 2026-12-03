@@ -604,7 +604,7 @@ skillshare sync mcp
   that server instead, and the next sync removes its entry.
 
 In the dashboard, this is the **Turn off by name** button. In project mode it
-sits beside the **Servers** heading; on a project's MCP tab, beside **Add server**.
+sits beside the **MCPs** heading; on a project's MCP tab, beside **Add MCP**.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
@@ -772,7 +772,7 @@ project has an **MCP** tab.
   with a switch: turning one off saves a `disabled` entry without `targets`, so it
   follows the project's targets as described
   [above](#turn-off-a-global-server-in-one-project); turning it back on removes the
-  entry. **Opt-in servers** lists the [shared servers](#share-a-server-with-chosen-projects),
+  entry. **Opt-in MCPs** lists the [shared servers](#share-a-server-with-chosen-projects),
   off by default; its switch adds or removes the name in the project's `use`.
   **Only in this project** lists the servers that exist in that project only.
 - On the MCP page, a server's dialog has **Loads in**: **Every project** or **Chosen
@@ -1160,7 +1160,7 @@ runs the Agent:
 skillshare mcp add skillshare --target codex --sync -- skillshare mcp serve --target codex
 ```
 
-In the dashboard, **Add server** → **Skillshare** builds the same command (with `-p` in
+In the dashboard, **Add MCP** → **Skillshare** builds the same command (with `-p` in
 project mode) from a choice of skills; tick the Agent, save and sync. Editing that server
 opens the same tab.
 

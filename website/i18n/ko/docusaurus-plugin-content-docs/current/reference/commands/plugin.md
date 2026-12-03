@@ -35,12 +35,12 @@ skillshare plugin remove review --no-tui
 |---|---|
 | `list` | 구성된 바인딩과 네이티브 설치 상태. 터미널에서는 대화형 관리자 |
 | `discover SOURCE` | 로컬 폴더, `owner/repo`, HTTPS Git 저장소, GitHub 패키지 폴더 또는 Herdr 모드 링크를 검사 |
-| `add [SOURCE]` | target adapter와 함께 전체 plugin을 선택하여 설치하거나, Pi를 통해 `npm:` 패키지를 설치 |
+| `add [SOURCE]` | target adapter와 함께 전체 plugin을 선택하여 설치하거나, Pi나 Oh My Pi를 통해 `npm:` 패키지를 설치 |
 | `import [NATIVE-ID]` | 재설치하거나 활성화하지 않고 기존 설치를 채택 |
 | `unimport NAME` | 명시한 대상에서 이 기기의 가져온 설치를 제거하고 공유 소스 선언은 유지 |
 | `inspect NAME` | 관리되는 패키지 하나를 검사 |
 | `sync [NAME]` | 선택된 target을 재조정하고 미완료된 네이티브 작업을 재시도 |
-| `check [NAME]` | source 내용을 기록된 digest와, 또는 Pi npm 패키지 버전을 npm 최신 버전과 비교. 업데이트는 절대 하지 않음 |
+| `check [NAME]` | source 내용을 기록된 digest와, 또는 npm 패키지 버전을 npm 최신 버전과 비교. 업데이트는 절대 하지 않음 |
 | `update [NAME \| --all]` | source 변경 사항을 검토하고 지원되는 네이티브 업데이트 작업을 사용 |
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
@@ -78,7 +78,7 @@ JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. so
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |
 | Pi | `pi` 리소스가 있는 `package.json`, 또는 `pi-package` 키워드와 관례적인 리소스 폴더 | 예 | 예, 네이티브 project trust 사용 시 | 관리되는 source 스냅샷 새로고침 |
-| Oh My Pi | 네이티브 호환 메타데이터를 가진 marketplace 기반 로컬/Git plugin | 새 cache 설치/재설치, import, scope 단위 제거 | OMP의 project anchor에서 | 업데이트는 새 cache에 재설치, 제거 시 공유 cache 유지 |
+| Oh My Pi | 네이티브 호환 메타데이터를 가진 marketplace 기반 로컬/Git plugin, 그리고 `npm:` 패키지 | 새 cache 설치/재설치, import, scope 단위 제거 | OMP의 project anchor에서 | 업데이트는 새 cache에 재설치, 제거 시 공유 cache 유지 |
 | OpenCode | SDK dependency가 있는 `package.json`, `.opencode/plugins/` entry, 또는 명시적 `--entry` | 예 | 예 | 관리되는 source 스냅샷 새로고침 |
 | Herdr app | plugin 매니페스트가 없는 source 루트의 `mods/<id>/main.js`, 또는 `--entry`로 지정한 launcher | 예 | 아니요 | Skillshare가 설치한 파일 교체 |
 
@@ -183,7 +183,22 @@ adapter는 Skillshare의 제거 작업을 직렬화하고 네이티브 파일 re
 
 project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 네이티브 profile/config-root override(`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `OMP_PROFILE` 또는 `PI_PROFILE`)가 있으면 plugin 관리가 차단됩니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다. 임의의 계정 `config_dir`은 OMP의 plugin store를 바꾸지 않으므로 OMP 계정 plugin target은 지원되지 않습니다.
 
-네이티브 npm/Git/link 패키지는 inventory에 표시되지만 marketplace plugin으로 import되지 않습니다. 이런 패키지는 OMP에서 관리하세요. `plugin add npm:...`은 여전히 Pi 전용 workflow입니다. plugin의 extension, hooks, skills, MCP 항목을 Skillshare의 다른 리소스로 따로 복사하지 마세요.
+네이티브 npm/Git/link 패키지는 inventory에 표시되지만 marketplace plugin으로 import되지 않습니다. 이런 패키지는 OMP에서 관리하거나, 아래 설명처럼 Skillshare로 npm 패키지를 추가하세요. plugin의 extension, hooks, skills, MCP 항목을 Skillshare의 다른 리소스로 따로 복사하지 마세요.
+
+#### Oh My Pi용 npm 패키지
+
+`plugin add npm:<package>`는 npm에 게시된 패키지를 user 또는 project scope의 OMP에도 설치합니다.
+
+```bash
+skillshare plugin add npm:@scope/package --target omp --dry-run --json -g
+skillshare plugin add npm:@scope/package@1.2.0 --target omp --no-tui -p
+```
+
+OMP 자체의 `omp plugin install --scope project`는 npm 소스를 받지 않으며, Skillshare도 npm 소스로 그 명령을 실행하지 않습니다. 대신 Skillshare가 공개 npm registry(`registry.npmjs.org`)에 패키지를 요청해 tarball을 내려받고, registry가 게시한 sha512 integrity와 대조한 뒤 압축을 풉니다. 미리보기에는 그 복사본이 표시되고, OMP는 위의 marketplace 경로로 이를 설치한 다음 npm 의존성을 위해 bun 단계를 실행합니다. install script는 실행되지 않습니다. 패키지의 `package.json`에는 `omp.extensions` 또는 `pi.extensions`가 선언되어 있어야 합니다. 그렇지 않으면 OMP 행은 차단되고, 같은 추가 작업의 Pi target은 그대로 설치됩니다. 패키지에 plugin이 여러 개 있으면 `--plugin`으로 하나를 고르세요. tarball 안의 링크와 그 밖의 특수 항목은 건너뛰며, 경로가 패키지 밖으로 벗어나는 항목이 있으면 패키지 전체를 거부합니다.
+
+OMP는 패키지 이름만 쓰면 npm의 최신 버전을, `npm:<package>@1.2.0`처럼 정확한 버전을 쓰면 그 버전을 받습니다. 범위나 태그는 검토 후에 바뀔 수 있으므로 거부됩니다. 미리보기와 적용 사이에 npm이 새 버전을 게시하면 적용 시 미리보기를 다시 하라고 안내합니다. `check`는 패키지를 내려받지 않고 기록된 버전을 npm의 최신 버전과 비교하며, `update`는 다른 OMP 소스와 같은 갱신 과정으로 새 버전을 설치합니다. 정확한 버전으로 추가한 패키지는 그 버전에 머뭅니다. Skillshare는 `.npmrc`가 패키지에 다른 registry를 지정하더라도 항상 공개 registry에 요청하므로, 비공개 registry에만 게시된 패키지는 OMP에 추가할 수 없습니다.
+
+Pi와 OMP target을 함께 지정해 추가하면 패키지 하나만 기록됩니다. Pi는 자체 복사본을 내려받아 install script를 실행하며, 이는 pi.dev의 npm 패키지에서 설명한 대로입니다. OMP는 Skillshare가 내려받은 복사본을 설치합니다. `import --from omp`는 OMP가 bun으로 설치한 npm 패키지를 여전히 가져오지 않습니다.
 
 #### 독립형 OMP extension 선택
 
@@ -208,7 +223,7 @@ skillshare plugin add npm:@scope/package --target pi --dry-run --json -g
 skillshare plugin add npm:@scope/package@1.2.0 --target pi --no-tui -g
 ```
 
-Pi가 패키지를 내려받고 install script를 실행하므로 Skillshare는 내용을 미리 검토할 수 없습니다. 추가하기 전에 pi.dev나 npm에서 패키지를 확인하세요. `discover`는 npm 소스를 받지 않으며, npm 소스에는 `--source-ref`, `--entry`, `--plugin`을 쓸 수 없습니다. npm 소스는 Pi target만 받으며, `pi`를 실행하는 Pi 계정도 포함됩니다. 다른 실행 파일을 쓰는 계정은 그 실행 파일로 설치한 뒤 가져오세요. `--project`를 쓰면 Pi가 패키지를 프로젝트 설정에 설치합니다. 프로젝트에 `.pi` 폴더가 있으면 Pi에서 프로젝트를 신뢰해야 Pi가 패키지를 변경합니다.
+Pi가 패키지를 내려받고 install script를 실행하므로 Skillshare는 내용을 미리 검토할 수 없습니다. 추가하기 전에 pi.dev나 npm에서 패키지를 확인하세요. `discover`는 npm 소스를 받지 않으며, npm 소스에는 `--source-ref`나 `--entry`를 쓸 수 없으며, OMP target을 선택하지 않으면 `--plugin`도 쓸 수 없습니다. npm 소스는 Pi target(`pi`를 실행하는 Pi 계정 포함)과 Oh My Pi만 받으며, Oh My Pi는 Oh My Pi용 npm 패키지에서 설명한 대로 다르게 설치합니다. 다른 실행 파일을 쓰는 Pi 계정은 그 실행 파일로 설치한 뒤 가져오세요. `--project`를 쓰면 Pi가 패키지를 프로젝트 설정에 설치합니다. 프로젝트에 `.pi` 폴더가 있으면 Pi에서 프로젝트를 신뢰해야 Pi가 패키지를 변경합니다.
 
 Pi는 패키지 이름마다 항목을 하나만 유지합니다. Pi에 같은 소스가 이미 있으면 `add`는 그것을 가져옵니다. 같은 패키지의 다른 버전은 설치되며, Pi가 그 항목의 소스를 바꿉니다. `update`는 `pi update`를 실행하지만, 정확한 버전에 고정된 패키지는 Pi가 그대로 유지하므로 새 버전으로 다시 추가하세요. 버전 없이 추가한 패키지라면 `check`는 설치된 패키지의 `package.json` 버전을 공개 registry에서 npm의 `latest` 태그가 가리키는 버전과 비교하고, `update`는 이미 그 버전인 패키지는 그대로 둡니다. 버전 범위나 태그를 붙여 추가한 패키지, 환경 변수나 `.npmrc`가 다른 registry로 보내는 패키지, 버전이 단순한 `X.Y.Z`가 아닌 패키지는 Pi에서 확인할 항목으로 표시됩니다. dashboard는 Plugins 페이지와 Pi Target의 Extensions 탭에서 모든 Pi 패키지의 설치된 버전을 보여 줍니다. 패키지의 일부 extension을 꺼 두었다면 Pi가 그 규칙을 새 버전에도 유지하고, Skillshare도 다시 기록하므로 나중에 다시 설치해도 복원됩니다. 다른 Skillshare 패키지가 이미 관리하는 Pi 패키지는 거부됩니다. 그 패키지를 업데이트하거나 제거하세요.
 

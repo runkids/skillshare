@@ -281,6 +281,14 @@ internal/plugin/local_bundle.go	atomicNativeWrite	os.CreateTemp	filepath.Dir(pat
 internal/plugin/local_bundle.go	atomicNativeWrite	os.MkdirAll	filepath.Dir(path)	plugin
 internal/plugin/local_bundle.go	atomicNativeWrite	os.Remove	f.Name()	plugin
 internal/plugin/local_bundle.go	atomicNativeWrite	os.Rename	f.Name(), path	plugin
+internal/plugin/npm_fetch.go	acquireNpm	os.MkdirTemp	""	clone
+internal/plugin/npm_fetch.go	acquireNpm	os.Remove	archive	clone
+internal/plugin/npm_fetch.go	acquireNpm	os.RemoveAll	dir	clone
+internal/plugin/npm_fetch.go	npmDownload	os.OpenFile	dest	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.Mkdir	dest	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.MkdirAll	filepath.Dir(path)	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.MkdirAll	path	clone
+internal/plugin/npm_fetch.go	unpackNpmTarball	os.OpenFile	path	clone
 internal/plugin/omp_extensions_write.go	(*Service).ApplyOMPExtensions	os.MkdirAll	parent	plugin
 internal/plugin/omp_extensions_yaml.go	(*Service).ompBackup	os.MkdirAll	dir	plugin
 internal/plugin/package_config.go	(*Service).applyOpenCode	os.MkdirAll	filepath.Dir(path)	plugin

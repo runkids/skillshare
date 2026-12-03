@@ -671,7 +671,7 @@ mcp:
   `mcp.projects` 下。
 - **MCP** 标签页分为三个区块。**On in every project** 列出 global server，并各带一个开关：
   关闭其中一个，会保存一条不带 `targets` 的 `disabled` 条目，因此它会如[上文](#turn-off-a-global-server-in-one-project)所述
-  跟随项目的 targets；重新打开则会移除该条目。**Opt-in servers** 列出[共享 server](#share-a-server-with-chosen-projects)，
+  跟随项目的 targets；重新打开则会移除该条目。**Opt-in MCPs** 列出[共享 server](#share-a-server-with-chosen-projects)，
   默认关闭；它的开关会在项目的 `use` 中添加或移除该名称。
   **Only in this project** 列出只存在于该项目中的 server。
 - 在 MCP 页面上，server 的对话框有 **Loads in**：**Every project**，或 **Chosen
@@ -986,7 +986,7 @@ skillshare mcp serve --http 0.0.0.0:8765 --http-allow-insecure
 skillshare mcp add skillshare --target codex --sync -- skillshare mcp serve --target codex
 ```
 
-在仪表盘中，**Add server** → **Skillshare** 会根据所选的 skill 生成同样的命令（project mode
+在仪表盘中，**Add MCP** → **Skillshare** 会根据所选的 skill 生成同样的命令（project mode
 下会加上 `-p`）；勾选 Agent，保存并同步。编辑该 server 时会打开同一个标签页。
 
 对于另一台机器上的 Agent，请在 skill 所在的机器上带证书运行 `mcp serve --http`，并让一个远程

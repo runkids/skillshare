@@ -55,7 +55,7 @@ const renderDialog = (props: Partial<Parameters<typeof MCPServerDialog>[0]> = {}
 // Each section's fields show once its entry in the section list is picked.
 const openSection = (user: ReturnType<typeof userEvent.setup>, label: string) =>
   user.click(
-    within(screen.getByRole('navigation', { name: 'Server sections' })).getByRole('button', {
+    within(screen.getByRole('navigation', { name: 'MCP sections' })).getByRole('button', {
       name: (name) => name.startsWith(label),
     }),
   );
@@ -116,7 +116,7 @@ describe('MCP server dialog', () => {
       },
     ];
     renderDialog({ project: '/work/app', copy: true, copyFrom, onMode: vi.fn() });
-    await user.click(screen.getByRole('combobox', { name: 'Server to copy' }));
+    await user.click(screen.getByRole('combobox', { name: 'MCP to copy' }));
     await user.click(await screen.findByRole('option', { name: 'docs · /work/web' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -230,7 +230,7 @@ describe('MCP server dialog', () => {
   it('saves an off switch with its name and the Agents it is off for', async () => {
     const user = userEvent.setup();
     renderDialog({ off: true, defaultTargets: [] });
-    expect(screen.queryByRole('navigation', { name: 'Server sections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'MCP sections' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Name in the Agent's config"), 'github');
     await user.click(screen.getByRole('checkbox', { name: 'Claude' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -478,7 +478,7 @@ describe('MCP server dialog', () => {
       onMode: vi.fn(),
       defaultTargets: ['codex'],
     });
-    await user.click(screen.getByRole('combobox', { name: 'Server to copy' }));
+    await user.click(screen.getByRole('combobox', { name: 'MCP to copy' }));
     await user.click(await screen.findByRole('option', { name: 'docs · /work/web' }));
     await openSection(user, 'Claude');
     await user.clear(screen.getByLabelText('Claude: other settings'));
@@ -860,7 +860,7 @@ describe('MCP server dialog', () => {
     renderDialog({ existingNames: ['docs'] });
     await user.type(screen.getByLabelText('Name'), 'docs');
     await user.type(screen.getByLabelText('Command or URL'), 'npx docs');
-    expect(screen.getByText('A server with this name already exists.')).toBeInTheDocument();
+    expect(screen.getByText('An MCP with this name already exists.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });

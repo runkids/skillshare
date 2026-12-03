@@ -53,9 +53,9 @@ type localState struct {
 func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
 func (b declaration) runtime() Binding {
 	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported}
-	if isNpmSource(b.Source) {
+	if piNpm(b) {
 		r.Source = ""
-	} // The adapter's npm contract has no snapshot.
+	} // Pi's npm contract has no snapshot.
 	return r
 }
 func declareBinding(b Binding) declaration {
@@ -242,6 +242,7 @@ func (d *document) manageRecipe(name, target string) (declaration, bool) {
 		pack := d.intent[name]
 		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry, Sync: decl.Sync}
 	}
+	// An npm package offers no manage: Pi installs it from npm, and OMP's copy is its own add.
 	return decl, decl.Source != "" && !isNpmSource(decl.Source)
 }
 
@@ -556,7 +557,7 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 // importMatchesRecipe compares package identities, not a dashboard's logical alias.
 // Native paths need their manifest identity; their basename may just be index.js.
 func (s *Service) importMatchesRecipe(ctx context.Context, target string, installed Installed, decl declaration) (bool, error) {
-	if isNpmSource(decl.Source) {
+	if piNpm(decl) {
 		return sameNpmPackage(installed.ID, decl.Source), nil
 	}
 	nativeName := installed.Name

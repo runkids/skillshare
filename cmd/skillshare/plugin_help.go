@@ -4,7 +4,7 @@ func printPluginHelp() {
 	printHelp("skillshare plugin [command] [options]", "",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list", "Browse managed plugins (default; TUI in a terminal)"},
-			{"add [source]", "Choose a plugin from a directory or HTTPS Git repository,\nor add npm:<package> to Pi"},
+			{"add [source]", "Choose a plugin from a directory or HTTPS Git repository,\nor add npm:<package> to Pi or Oh My Pi"},
 			{"discover <source>", "Inspect source candidates without installing"},
 			{"import [native-id]", "Adopt an existing native install with --from"},
 			{"unimport <name>", "Uninstall this machine's import with --target; keep shared intent"},
@@ -54,7 +54,8 @@ func printPluginHelp() {
 			"Grok requires native trust: install there first, then import.",
 			"Cursor/Antigravity sync whole local folders; OpenCode syncs registrations.",
 			"Pi project operations require native project trust.",
-			"npm:<package> (as on pi.dev) is installed by Pi, which runs its install scripts.",
+			"npm:<package> (as on pi.dev) is installed by Pi, which runs its install scripts;",
+			"for OMP, Skillshare downloads it from npm and OMP installs that copy without scripts.",
 			"Codex has no project installation; update re-adds a plugin enabled in Codex.",
 			"OMP manages marketplace plugins only and loads their extension modules at its next start.",
 			"Enable/disable saves sync selection only; run sync to install/remove the target.",

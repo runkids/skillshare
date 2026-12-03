@@ -644,7 +644,7 @@ root 關閉這個 server、移除它，或把它改回 global，都會在同一�
 - **MCP** 分頁有三個區段。**On in every project** 列出 global servers，並各附一個開關：
   關閉其中一個會儲存一筆不含 `targets` 的 `disabled` 項目，因此它會如
   [上方說明](#turn-off-a-global-server-in-one-project)所述跟著 project 的 targets；
-  重新開啟則會移除該項目。**Opt-in servers** 列出[共用 server](#share-a-server-with-chosen-projects)，
+  重新開啟則會移除該項目。**Opt-in MCPs** 列出[共用 server](#share-a-server-with-chosen-projects)，
   預設為關閉；它的開關會在 project 的 `use` 中加入或移除該名稱。
   **Only in this project** 則列出只存在於該 project 的 servers。
 - 在 MCP 頁面中，server 的對話框有 **Loads in**：**Every project**，或 **Chosen

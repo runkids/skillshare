@@ -56,6 +56,10 @@ svg.lucide {
   flex: none;
   stroke-width: var(--isw);
 }
+/* A check mark at the icon stroke is too thin to read on the filled box. */
+.ss-chk svg.lucide {
+  stroke-width: 3;
+}
 :root:not([data-theme='playful']) .ss-only-playful,
 :root[data-theme='playful'] .ss-only-clean {
   display: none !important;

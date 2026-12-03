@@ -56,12 +56,16 @@ skillshare plugin add ./plugin-directory --plugin demo --target claude --dry-run
 skillshare plugin add npm:@scope/package --target pi --dry-run --json -g
 ```
 
-`add` accepts a local folder, owner/repo, or HTTPS Git URL. For Pi it also accepts
-`npm:<package>[@version]` (packages listed on pi.dev): Pi downloads it and runs its install
-scripts, so nothing is reviewed first. Given a pi.dev page (`https://pi.dev/packages/<package>`)
+`add` accepts a local folder, owner/repo, or HTTPS Git URL. For Pi and Oh My Pi it also
+accepts `npm:<package>[@version]` (packages listed on pi.dev). Pi downloads it and runs its
+install scripts, so nothing is reviewed first. For Oh My Pi, Skillshare downloads the tarball
+from the public npm registry, verifies its sha512 integrity, previews that copy, and OMP
+installs it like a marketplace plugin (then bun, without install scripts); OMP takes only a
+bare name or an exact version, and `check`/`update` follow npm's latest. Given a pi.dev page (`https://pi.dev/packages/<package>`)
 or a `pi install npm:<package>` command, pass `npm:<package>`; the CLI does not convert them.
-It needs a Pi `--target` (not an account running
-another executable), takes no `--source-ref`, `--entry` or `--plugin`, and `discover` rejects
+It needs a Pi or `omp` `--target` (not a Pi account running
+another executable), takes no `--source-ref` or `--entry` (nor `--plugin`, except to choose
+among several plugins for OMP), and `discover` rejects
 it. Pi keeps one entry per package name; another version replaces it and keeps its extension
 filters, and `update` skips a package pinned to an exact version. `check` compares a
 package added without a version with npm's latest; a range, tag or private registry is left
@@ -181,7 +185,7 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   settings and `trust.json` are never written and Skillshare never trusts the project. A
   global source with credentials or a query, or a project/global entry it can't read
   exactly, keeps the affected packages read-only.
-- OMP (`omp`): marketplace-backed local/Git plugins use reviewed snapshots and native
+- OMP (`omp`): marketplace-backed local/Git plugins and `npm:` packages use reviewed snapshots and native
   fresh-cache installation with post-operation inventory verification. The reviewed
   runtime destination must also be absent; existing directories and links are never
   replaced. Preview binds that path and install rechecks it. Native 18.6.1+

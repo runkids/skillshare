@@ -35,12 +35,12 @@ skillshare plugin remove review --no-tui
 |---|---|
 | `list` | 設定済みのバインディングとネイティブインストール状態。ターミナルではインタラクティブマネージャー |
 | `discover SOURCE` | ローカルフォルダー、`owner/repo`、HTTPS Git リポジトリ、GitHub のパッケージフォルダーや Herdr mod のリンクを検査 |
-| `add [SOURCE]` | plugin 全体とその target アダプタを選択してインストール。または Pi 経由で `npm:` パッケージをインストール |
+| `add [SOURCE]` | plugin 全体とその target アダプタを選択してインストール。または Pi・Oh My Pi 経由で `npm:` パッケージをインストール |
 | `import [NATIVE-ID]` | 再インストールや有効化を行わずに既存のインストールを取り込む |
 | `unimport NAME` | 指定したターゲットのローカル import をアンインストールし、共有ソース宣言を保持 |
 | `inspect NAME` | 管理下の 1 つの package を検査 |
 | `sync [NAME]` | 選択済みの target を整合させ、未完了のネイティブ操作を再試行 |
-| `check [NAME]` | Source の内容を記録済みのダイジェストと、または Pi の npm パッケージのバージョンを npm の最新と比較。更新は行わない |
+| `check [NAME]` | Source の内容を記録済みのダイジェストと、または npm パッケージのバージョンを npm の最新と比較。更新は行わない |
 | `update [NAME \| --all]` | Source の変更を確認し、対応するネイティブ更新操作を使用 |
 | `enable / disable [NAME]` | 次の sync に target を含める / 除外する |
 | `remove [NAME]` | 管理下のバインディングをアンインストールし、その定義を削除 |
@@ -78,7 +78,7 @@ JSON 出力には source パスとネイティブ識別子が含まれます。s
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
 | Pi | `pi` resources を持つ `package.json`、または `pi-package` キーワードと慣例的な resource フォルダ | Yes | Yes（ネイティブな project trust が必要） | 管理下 source スナップショットを更新 |
-| Oh My Pi | ネイティブ互換のメタデータを持つ、マーケットプレイス経由のローカル/Git plugin | 新しい cache へのインストール/再インストール、インポート、スコープを限定した削除 | OMP の project アンカーで | 更新は新しい cache に再インストール。削除しても共有 cache は保持 |
+| Oh My Pi | ネイティブ互換のメタデータを持つ、マーケットプレイス経由のローカル/Git plugin、および `npm:` パッケージ | 新しい cache へのインストール/再インストール、インポート、スコープを限定した削除 | OMP の project アンカーで | 更新は新しい cache に再インストール。削除しても共有 cache は保持 |
 | OpenCode | SDK 依存を持つ `package.json`、`.opencode/plugins/` エントリ、または明示的な `--entry` | Yes | Yes | 管理下 source スナップショットを更新 |
 | Herdr app | plugin マニフェストのない source のルートにある `mods/<id>/main.js`、または `--entry` で指定したランチャー | Yes | No | Skillshare がインストールしたファイルを置き換え |
 
@@ -243,9 +243,37 @@ project の操作では、選択したルートが OMP ネイティブの projec
 plugin ストアをリダイレクトしないため、OMP アカウントの plugin target はサポートされません。
 
 ネイティブの npm/Git/link package はインベントリに表示されますが、
-マーケットプレイスの plugin としてはインポートされません。それらの package は OMP で管理してください。`plugin add npm:...` は
-引き続き Pi 専用のワークフローです。plugin の extension、hooks、skills、
-MCP エントリを、Skillshare の他のリソースに別途コピーしないでください。
+マーケットプレイスの plugin としてはインポートされません。それらの package は OMP で管理するか、後述のとおり Skillshare で npm package を追加してください。
+plugin の extension、hooks、skills、MCP エントリを、Skillshare の他のリソースに別途コピーしないでください。
+
+#### Oh My Pi の npm パッケージ
+
+`plugin add npm:<package>` は、npm で公開されたパッケージを OMP にもインストールできます。ユーザースコープでも
+プロジェクトスコープでも使えます。
+
+```bash
+skillshare plugin add npm:@scope/package --target omp --dry-run --json -g
+skillshare plugin add npm:@scope/package@1.2.0 --target omp --no-tui -p
+```
+
+OMP 自身の `omp plugin install --scope project` は npm ソースを受け付けず、Skillshare も npm ソースを付けてそれを実行しません。
+代わりに Skillshare が公開 npm registry（`registry.npmjs.org`）にパッケージを問い合わせ、tarball をダウンロードし、
+registry が公開する sha512 integrity と照合してから展開します。プレビューにはそのコピーが表示され、OMP は上記の
+マーケットプレイス経路でインストールし、続けて npm 依存関係のための bun の手順を実行します。install script は実行されません。
+パッケージの `package.json` は `omp.extensions` または `pi.extensions` を宣言している必要があります。宣言していない場合は OMP の行がブロックされ、
+同じ追加で選んだ Pi の target には引き続きインストールされます。パッケージに複数の plugin が含まれる場合は、`--plugin` で 1 つを選んでください。
+tarball 内のリンクやその他の特殊なエントリはスキップされ、パスがパッケージの外に出るエントリがある場合はパッケージ全体が拒否されます。
+
+OMP では、パッケージ名だけを指定して npm の最新バージョンを使うか、`npm:<package>@1.2.0` のように正確なバージョンを指定します。
+範囲やタグは、レビュー後に変わる可能性があるため拒否されます。プレビューから適用までの間に npm が新しいバージョンを公開した場合、
+適用時に再度プレビューするよう求められます。`check` はパッケージをダウンロードせずに、記録済みのバージョンを npm の最新と比較します。
+`update` は他の OMP ソースと同じ更新処理で新しいバージョンをインストールします。正確なバージョンで追加したパッケージはそのバージョンに留まります。
+`.npmrc` がパッケージに別の registry を指定していても、Skillshare は常に公開 registry に問い合わせます。そのため、
+プライベート registry にのみ公開されたパッケージは OMP に追加できません。
+
+Pi と OMP の両方の target を指定して追加しても、記録されるパッケージは 1 つです。Pi は自分用のコピーをダウンロードして
+install script を実行します（pi.dev の npm パッケージの項を参照）。OMP は Skillshare がダウンロードしたコピーをインストールします。
+`import --from omp` は、OMP が bun でインストールした npm パッケージを引き続きインポートしません。
 
 #### スタンドアロンの OMP extension を選ぶ
 
@@ -293,7 +321,7 @@ skillshare plugin add npm:@scope/package --target pi --dry-run --json -g
 skillshare plugin add npm:@scope/package@1.2.0 --target pi --no-tui -g
 ```
 
-Pi がパッケージをダウンロードして install script を実行するため、Skillshare は事前に内容を確認できません。追加する前に pi.dev または npm でパッケージを確認してください。`discover` は npm ソースを受け付けず、npm ソースには `--source-ref`、`--entry`、`--plugin` を指定できません。npm ソースを受け付けるのは Pi の target だけで、`pi` を実行する Pi アカウントも含みます。別の実行ファイルを使うアカウントでは、その実行ファイルでインストールしてからインポートしてください。`--project` を付けると、Pi はパッケージをプロジェクトの設定にインストールします。プロジェクトに `.pi` フォルダがある場合、Pi でプロジェクトを信頼するまで Pi はそのパッケージを変更しません。
+Pi がパッケージをダウンロードして install script を実行するため、Skillshare は事前に内容を確認できません。追加する前に pi.dev または npm でパッケージを確認してください。`discover` は npm ソースを受け付けず、npm ソースには `--source-ref` と `--entry` を指定できず、OMP の target を選んだ場合を除き `--plugin` も指定できません。npm ソースを受け付けるのは Pi の target（`pi` を実行する Pi アカウントを含む）と Oh My Pi だけで、Oh My Pi は後述の Oh My Pi の npm パッケージの項のとおり異なる方法でインストールします。別の実行ファイルを使う Pi アカウントでは、その実行ファイルでインストールしてからインポートしてください。`--project` を付けると、Pi はパッケージをプロジェクトの設定にインストールします。プロジェクトに `.pi` フォルダがある場合、Pi でプロジェクトを信頼するまで Pi はそのパッケージを変更しません。
 
 Pi はパッケージ名ごとに 1 つのエントリだけを保持します。Pi に同じソースがすでにある場合、`add` はそれをインポートします。同じパッケージの別バージョンはインストールされ、Pi がそのエントリのソースを置き換えます。`update` は `pi update` を実行しますが、正確なバージョンに固定されたパッケージは Pi がそのまま維持するため、新しいバージョンで追加し直してください。バージョンを指定せずに追加したパッケージでは、`check` はインストール済みパッケージの `package.json` のバージョンを、公開 registry で npm の `latest` タグが示すバージョンと比べます。`update` はすでにそのバージョンのパッケージには何もしません。バージョン範囲やタグを付けて追加したパッケージ、環境変数や `.npmrc` で別の registry に向けられたパッケージ、バージョンが単純な `X.Y.Z` でないパッケージは、Pi で確認するものとして表示されます。dashboard は Plugins ページと Pi Target の Extensions タブで、すべての Pi パッケージのインストール済みバージョンを表示します。パッケージの一部の extension をオフにしている場合、Pi はそのルールを新しいバージョンにも引き継ぎ、Skillshare も記録し直すため、後で再インストールしても元に戻ります。別の Skillshare パッケージがすでに管理している Pi パッケージは拒否されます。そちらを更新または削除してください。
 

@@ -47,7 +47,7 @@ skillshare mcp add
 貼上你的 MCP 提供者所提供的 URL 或 JSON，為它取一個名稱，選擇你的 Agents，並檢視變更。
 **Save and sync** 會立即套用設定；**Save only** 則只保留該定義，供之後的 `skillshare sync mcp` 使用。
 
-在 dashboard 中，**Add server** 支援兩種形式：填寫欄位，或貼上一份設定。表單在左側列出各個區塊，只有 **連線** 是必填的。
+在 dashboard 中，**Add MCP** 支援兩種形式：填寫欄位，或貼上一份設定。表單在左側列出各個區塊，只有 **連線** 是必填的。
 它的 **指令或網址** 欄位可輸入指令或 `https://` URL，並依輸入內容決定傳輸方式。貼上這一側也支援載入檔案，等同於瀏覽器版的 `mcp import --file`。貼上的 JSON 會自動被辨識；若要保留只有該 Agent 讀取的欄位，例如 Claude Code 的 `alwaysLoad`，
 請在 **From** 選擇該 Agent。若是 TOML，則需選擇它來自 Codex 還是 Grok。若貼上的內容只有一個伺服器且勾選了 Pi，
 對話框也會顯示表單中的 Pi 設定：描述、工具曝光模式與其他 Pi 設定。表單中每個已勾選的 Agent，以及每個未勾選但仍設定了欄位的 Agent，都有各自的區塊，以 JSON 輸入該 Agent 的原生欄位，例如 Codex 的核准模式，詳見 [`options`](../../reference/commands/mcp.md#agent-options)。**Skillshare** 分頁會加入 `skillshare mcp serve`，

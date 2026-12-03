@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
+  ompTarget,
   pluginsApi,
   targetMap,
   type PluginBinding,
@@ -12,7 +13,15 @@ import {
   type PluginTargetDefinition,
   npmDefaultName,
 } from '../../api/plugins';
-import { AlertCircle, Check, ChevronRight, Package, Search, TriangleAlert } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronRight,
+  Info,
+  Package,
+  Search,
+  TriangleAlert,
+} from 'lucide-react';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import { agentReasons } from './agentReasons';
@@ -109,11 +118,15 @@ export default function PluginAddDialog({
   const chooseId = `${id}-choose`;
   const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
   const launcherMode = showLauncher && !!launcherEntry.trim();
-  // An npm: source is installed by Pi, which downloads it: there is nothing to discover first.
+  // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
+  // there is nothing to discover first.
   const [npmSource, setNpmSource] = useState('');
   const npmTargets = definitions.filter(
     (d) => d.npm && d.operations.includes('add') && (!isProjectMode || d.project),
   );
+  // Each note follows the Agents ticked: Pi runs install scripts, Oh My Pi does not.
+  const npmPi = targets.some((target) => !ompTarget(definitions, target));
+  const npmOmp = targets.some((target) => ompTarget(definitions, target));
   const pluginTargets = targetMap(discovery?.targetDefinitions);
   const selected = discovery?.candidates.find((c) => c.name === name);
   const herdrOnly = isHerdrOnly(selected);
@@ -289,10 +302,18 @@ export default function PluginAddDialog({
           </div>
         ) : npmSource ? (
           <>
-            <div role="note" className="ss-note warn">
-              <TriangleAlert size={16} aria-hidden="true" />
-              <span className="flex-1">{t('plugins.npmNotice')}</span>
-            </div>
+            {npmPi && (
+              <div role="note" className="ss-note warn">
+                <TriangleAlert size={16} aria-hidden="true" />
+                <span className="flex-1">{t('plugins.npmNotice')}</span>
+              </div>
+            )}
+            {npmOmp && (
+              <div role="note" className="ss-note">
+                <Info size={16} aria-hidden="true" />
+                <span className="flex-1">{t('plugins.npmOmpNotice')}</span>
+              </div>
+            )}
             <Input
               label={t('resources.col.name')}
               value={packageName}

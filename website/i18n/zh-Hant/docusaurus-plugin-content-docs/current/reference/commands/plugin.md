@@ -38,12 +38,12 @@ target 會儲存這個選擇。下一次 `sync plugins` 會移除其受管理的
 |---|---|
 | `list` | 已設定的綁定與原生安裝狀態；在終端機中提供互動式管理介面 |
 | `discover SOURCE` | 檢查本機資料夾、`owner/repo`、HTTPS Git 儲存庫、GitHub 套件資料夾或 Herdr mod 連結 |
-| `add [SOURCE]` | 選擇並安裝整個 plugin 及其 target adapter，或透過 Pi 安裝 `npm:` 套件 |
+| `add [SOURCE]` | 選擇並安裝整個 plugin 及其 target adapter，或透過 Pi 或 Oh My Pi 安裝 `npm:` 套件 |
 | `import [NATIVE-ID]` | 採用既有安裝，不重新安裝也不啟用 |
 | `unimport NAME` | 解除明確指定目標的本機匯入安裝，保留共用來源宣告 |
 | `inspect NAME` | 檢查單一受管理的套件 |
 | `sync [NAME]` | 協調已選的 target 並重試未完成的原生操作 |
-| `check [NAME]` | 比對 source 內容與記錄的 digest，或 Pi npm 套件版本與 npm 最新版；絕不更新 |
+| `check [NAME]` | 比對 source 內容與記錄的 digest，或 npm 套件版本與 npm 最新版；絕不更新 |
 | `update [NAME \| --all]` | 檢視 source 變更並使用支援的原生更新操作 |
 | `enable / disable [NAME]` | 在下一次 sync 中納入/排除某個 target |
 | `remove [NAME]` | 解除安裝受管理的綁定並移除其定義 |
@@ -84,7 +84,7 @@ JSON 輸出包含 source 路徑與原生識別碼。請勿在 source URL 中放�
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
-| Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache |
+| Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins，以及 `npm:` 套件 | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache |
 | OpenCode | 含 SDK 依賴的 `package.json`、`.opencode/plugins/` 項目，或明確的 `--entry` | Yes | Yes | 重新整理受管理的 source 快照 |
 | Herdr app | 無 plugin manifest 的 source 根目錄下的 `mods/<id>/main.js`，或以 `--entry` 指定的啟動器 | Yes | No | 取代 Skillshare 安裝的檔案 |
 
@@ -247,8 +247,33 @@ Project 操作要求所選的根目錄與 OMP 原生的 project anchor 相符；
 任意帳號的 `config_dir` 不會改變 OMP 的 plugin 儲存位置，因此不支援 OMP 帳號作為 plugin target。
 
 原生的 npm/Git/link 套件會出現在清單中，但不會作為 marketplace plugin 匯入。請在 OMP 中
-管理這些套件；`plugin add npm:...` 仍是僅限 Pi 的流程。請勿另外把 plugin 的 extensions、
+管理這些套件，或依下方說明用 Skillshare 加入 npm 套件。請勿另外把 plugin 的 extensions、
 hooks、skills 或 MCP 項目複製到 Skillshare 的其他資源中。
+
+#### Oh My Pi 的 npm 套件
+
+`plugin add npm:<套件>` 也能把發布在 npm 上的套件安裝到 OMP，scope 可為使用者或專案：
+
+```bash
+skillshare plugin add npm:@scope/package --target omp --dry-run --json -g
+skillshare plugin add npm:@scope/package@1.2.0 --target omp --no-tui -p
+```
+
+OMP 自己的 `omp plugin install --scope project` 不接受 npm 來源，Skillshare 也不會用 npm 來源執行它。
+Skillshare 改為向公開的 npm registry（`registry.npmjs.org`）查詢套件、下載它的 tarball，
+用 registry 發布的 sha512 integrity 驗證，再解開。預覽會列出這份副本，OMP 透過上方的 marketplace 流程安裝它，
+接著執行 bun 步驟安裝它的 npm 依賴。不會執行任何 install script。套件的 `package.json` 必須宣告
+`omp.extensions` 或 `pi.extensions`；否則 OMP 那一列會被擋下，同一次 add 中的 Pi target 仍會安裝。套件包含多個 plugin 時，請用
+`--plugin` 選擇其中一個。tarball 中的連結與其他特殊項目會被略過；項目路徑跳出套件範圍時，整個套件都會被拒絕。
+
+OMP 只接受單獨的套件名稱（使用 npm 的最新版本），或精確版本，例如 `npm:<套件>@1.2.0`。版本範圍或標籤會被拒絕，
+因為它們在預覽之後可能改變。如果 npm 在預覽與套用之間發布了新版本，套用時會要求你重新預覽。
+`check` 會拿記錄的版本和 npm 最新版比較，不會下載套件；`update` 會用和其他 OMP 來源相同的重新整理流程安裝新版本；
+以精確版本加入的套件會維持在該版本。即使 `.npmrc` 為這個套件指定了其他 registry，Skillshare 仍一律向公開 registry 查詢，
+因此只發布在私有 registry 的套件無法加入 OMP。
+
+同時用 Pi 與 OMP target 加入時只會記錄一個套件。Pi 會下載自己的副本並執行它的 install script，
+如 pi.dev 的 npm 套件所述；OMP 則安裝 Skillshare 下載的那份副本。`import --from omp` 仍不會匯入 OMP 用 bun 安裝的 npm 套件。
 
 #### 選擇獨立的 OMP extension
 
@@ -290,7 +315,7 @@ skillshare plugin add npm:@scope/package --target pi --dry-run --json -g
 skillshare plugin add npm:@scope/package@1.2.0 --target pi --no-tui -g
 ```
 
-Pi 會下載套件並執行它的 install script，Skillshare 無法事先檢查內容；加入前請先在 pi.dev 或 npm 確認套件。`discover` 不接受 npm 來源，npm 來源也不接受 `--source-ref`、`--entry` 或 `--plugin`。只有 Pi target 能接受 npm 來源，包括執行 `pi` 的 Pi 帳號；執行其他執行檔的帳號，請用那個執行檔安裝後再匯入。搭配 `--project` 時，Pi 會把套件裝進專案的設定；專案一旦有 `.pi` 資料夾，要先在 Pi 信任這個專案，Pi 才會修改它的套件。
+Pi 會下載套件並執行它的 install script，Skillshare 無法事先檢查內容；加入前請先在 pi.dev 或 npm 確認套件。`discover` 不接受 npm 來源，npm 來源也不接受 `--source-ref` 或 `--entry`；除非選了 OMP target，否則也不接受 `--plugin`。只有 Pi target（包括執行 `pi` 的 Pi 帳號）與 Oh My Pi 能接受 npm 來源；Oh My Pi 的安裝方式不同，請見 Oh My Pi 的 npm 套件。執行其他執行檔的 Pi 帳號，請用那個執行檔安裝後再匯入。搭配 `--project` 時，Pi 會把套件裝進專案的設定；專案一旦有 `.pi` 資料夾，要先在 Pi 信任這個專案，Pi 才會修改它的套件。
 
 Pi 每個套件名稱只保留一筆。Pi 已經有相同來源時，`add` 會匯入它；同一套件的其他版本則會安裝，由 Pi 替換那一筆的來源。`update` 會執行 `pi update`，但釘在精確版本的套件 Pi 會維持原版本，請改用新版本重新加入。對於沒有指定版本就加入的套件，`check` 會拿已安裝套件 `package.json` 裡的版本，和公開 registry 上 npm `latest` 標籤指向的版本比較；`update` 遇到已經是該版本的套件時不做任何事。帶版本範圍或標籤加入的套件、被環境變數或 `.npmrc` 指向其他 registry 的套件，或版本不是單純 `X.Y.Z` 的套件，會顯示為需要在 Pi 裡檢查。dashboard 會在 Plugins 頁面和 Pi target 的 Extensions 分頁顯示每個 Pi 套件的已安裝版本。如果你關掉了套件裡的某些 extension，Pi 會把這些規則保留到新版本，Skillshare 也會重新記錄，之後重裝時會還原。已經由另一個 Skillshare 套件管理的 Pi 套件會被拒絕，請改為更新或移除那一個。
 
