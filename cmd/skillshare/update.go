@@ -35,14 +35,17 @@ type updateOptions struct {
 
 // updateJSONOutput is the JSON representation for update --json output.
 type updateJSONOutput struct {
-	Updated             int                         `json:"updated"`
-	UpToDate            int                         `json:"up_to_date,omitempty"`
-	Skipped             int                         `json:"skipped"`
-	SecurityFailed      int                         `json:"security_failed"`
-	Pruned              int                         `json:"pruned"`
-	DryRun              bool                        `json:"dry_run"`
-	Duration            string                      `json:"duration"`
-	Items               []updateJSONItem            `json:"items"`
+	Updated        int              `json:"updated"`
+	UpToDate       int              `json:"up_to_date,omitempty"`
+	Skipped        int              `json:"skipped"`
+	SecurityFailed int              `json:"security_failed"`
+	Pruned         int              `json:"pruned"`
+	DryRun         bool             `json:"dry_run"`
+	Duration       string           `json:"duration"`
+	Items          []updateJSONItem `json:"items"`
+	// NewSkills are the skills added upstream that this update recorded as
+	// seen without installing them, in the form check --json reports them.
+	NewSkills           []checkNewSkill             `json:"new_skills"`
 	MissingTrackedRepos *missingTrackedReposSummary `json:"missing_tracked_repos,omitempty"`
 }
 
@@ -452,8 +455,9 @@ func cmdUpdate(args []string) error {
 // updateOutputJSON converts an update result to JSON and writes to stdout.
 func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.Time, updateErr error) error {
 	output := updateJSONOutput{
-		DryRun:   dryRun,
-		Duration: formatDuration(start),
+		DryRun:    dryRun,
+		Duration:  formatDuration(start),
+		NewSkills: []checkNewSkill{},
 	}
 	if result != nil {
 		output.Updated = result.updated
@@ -462,6 +466,9 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 		output.SecurityFailed = result.securityFailed + result.newBlocked
 		output.Pruned = result.pruned
 		output.Items = result.items
+		if result.newSkills != nil {
+			output.NewSkills = result.newSkills
+		}
 		if len(result.missingTrackedRepos) > 0 {
 			output.MissingTrackedRepos = &missingTrackedReposSummary{
 				Names: result.missingTrackedRepos,
