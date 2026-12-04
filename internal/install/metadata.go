@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/gitenv"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -842,6 +843,13 @@ func OffTrackedBranch(sourceDir, repoPath string) (branch, tracked string, off b
 	tracked, err = trackedRepoBranch(sourceDir, rel)
 	if err != nil || tracked == "" || tracked == "HEAD" {
 		return "", "", false
+	}
+	// Reconcile once recorded the branch with rev-parse --abbrev-ref, which writes
+	// "heads/main" when a tag is also named main; that record means main unless a
+	// branch is really named heads/main.
+	if short, ok := strings.CutPrefix(tracked, "heads/"); ok &&
+		gitenv.Command("-C", repoPath, "show-ref", "--verify", "--quiet", "refs/heads/"+tracked).Run() != nil {
+		tracked = short
 	}
 	branch, err = currentBranch(repoPath)
 	if err != nil {

@@ -877,3 +877,18 @@ func TestGitRemoteOrigin_IgnoresCallerGitDir(t *testing.T) {
 		t.Errorf("gitRemoteOrigin() = %q, want the repo's origin", got)
 	}
 }
+
+// Reconcile records the branch by its full ref, so a tag of the same name does not
+// make it write "heads/main", which update would read as another branch (#1172).
+func TestGitCurrentBranch_SameNameTag(t *testing.T) {
+	repo := t.TempDir()
+	testutil.RunGit(t, "", "init", "-q", "-b", "main", repo)
+	testutil.RunGit(t, repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "v1")
+	testutil.RunGit(t, repo, "tag", "main")
+	got := []string{gitCurrentBranch(repo)}
+	testutil.RunGit(t, repo, "switch", "-q", "--detach")
+	got = append(got, gitCurrentBranch(repo))
+	if want := []string{"main", "HEAD"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("branches = %q; want %q", got, want)
+	}
+}

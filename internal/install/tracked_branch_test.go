@@ -31,9 +31,14 @@ func TestOffTrackedBranch(t *testing.T) {
 	}{
 		{name: "no branch recorded follows the checkout", recorded: "", setup: func() {}, off: false},
 		{name: "on the recorded branch, beside a tag of the same name", recorded: "main", setup: func() { testutil.RunGit(t, repo, "tag", "main") }, off: false},
+		{name: "a record of heads/main that the same-name tag made reconcile write", recorded: "heads/main", setup: func() {}, off: false},
 		{name: "reconcile's HEAD for a detached checkout is no record", recorded: "HEAD", setup: func() { testutil.RunGit(t, repo, "switch", "-q", "-c", "feature") }, off: false},
 		{name: "another branch", recorded: "main", setup: func() {}, branch: "feature", off: true},
 		{name: "detached", recorded: "main", setup: func() { testutil.RunGit(t, repo, "switch", "-q", "--detach") }, branch: "HEAD", off: true},
+		{name: "a real branch named heads/main", recorded: "heads/main", setup: func() {
+			testutil.RunGit(t, repo, "switch", "-q", "main")
+			testutil.RunGit(t, repo, "update-ref", "refs/heads/heads/main", "HEAD")
+		}, branch: "main", off: true},
 	}
 	for _, c := range cases {
 		record(c.recorded)
