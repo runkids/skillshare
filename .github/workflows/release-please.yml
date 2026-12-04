@@ -30,8 +30,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged \
-            --label 'autorelease: pending' --limit 2 --json number,mergeCommit > "$RUNNER_TEMP/pending.json"
+          # The pulls API, not search: search can keep a merged PR as only closed.
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "autorelease: pending")) | {number, mergeCommit: {oid: .merge_commit_sha}}][:2]' \
+            > "$RUNNER_TEMP/pending.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -102,8 +104,10 @@ jobs:
         run: |
           VERSION=$(python3 scripts/release/release.py check --sha "$APPROVED_SHA")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged \
-            --label 'autorelease: pending' --limit 2 --json number,mergeCommit > "$RUNNER_TEMP/pending.json"
+          # The pulls API, not search: search can keep a merged PR as only closed.
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "autorelease: pending")) | {number, mergeCommit: {oid: .merge_commit_sha}}][:2]' \
+            > "$RUNNER_TEMP/pending.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
