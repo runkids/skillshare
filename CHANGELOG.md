@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.37.1] - 2026-12-04
+
+### New Features
+
+- **Clean up old Oh My Pi marketplaces** — every OMP update installs into a fresh marketplace and cache and keeps the old one, because another project may still use it. Nothing ever removed them, so a month of hourly updates could leave dozens of marketplaces and hundreds of megabytes of cache. `skillshare plugin prune --target omp` removes the ones this configuration created that nothing uses. A marketplace stays while this configuration's plugin state names it, OMP lists it as installed, or the user registry, the current project, a project in OMP's `project_registries.json` index or a project any Skillshare configuration installed into still refers to its cache; if one of those can't be read, nothing is removed. In a terminal, prune lists what it would remove and asks first; with `--no-tui` or `--json` it removes without asking, and `--json` reports `removed` and `kept` with each cache folder, snapshot and size. `update` still never prunes. See [Cleaning up old OMP marketplaces](https://skillshare.runkids.cc/docs/reference/commands/plugin#omp-prune). Thanks to @salmonumbrella for the report. Refs: #1168, #1180.
+  ```bash
+  skillshare plugin prune --target omp --dry-run -g   # list what would be removed
+  skillshare plugin prune --target omp -g             # remove it
+  ```
+
+### Bug Fixes
+
+- **An OMP update downloads before it removes the old install** — an OMP update removed this scope's registration and only then downloaded the new version, so a network failure left OMP with no plugin at all. An update, a source change and managing an import now download and check the new source first; if that fails, nothing is removed and the update reports one failed outcome. Thanks to @salmonumbrella for the report. Refs: #1167, #1176, #1177.
+- **`update` skips a tracked repo checked out on another branch** — a tracked repo records the branch it was cloned on, but `update` pulled upstream into whatever branch was checked out and reported success, merging it into a feature branch while the recorded branch never moved. `update` now skips such a repo with the reason, such as `checked out feature, tracking main`, and exits with an error, with `--all`, `--force` and `--dry-run` too; it never switches branches for you. `install --track --update` refuses it the same way, `check` reports it as an error, and the dashboard's **Updates** tab skips it. The dashboard's tracked repositories list shows each repo's recorded branch and marks such a repo **On another branch**. A repo whose metadata records no branch keeps following its checkout. See [Handling Conflicts](https://skillshare.runkids.cc/docs/reference/commands/update#handling-conflicts). Thanks to @salmonumbrella for the report. Refs: #1172, #1174.
+- **`plugin enable` and `disable` fail for a target the plugin has no binding for** — they skipped that target, saved nothing and exited 0, so it looked as if `enable` had added the target. Now `enable` fails and prints the `plugin add` command that adds it, and `disable` says there is nothing to disable. Thanks to @salmonumbrella for the report. Refs: #1170, #1178.
+- **Python bytecode no longer blocks plugin sync** — when a plugin's Python script ran from its managed folder, the `__pycache__` it left made the next sync, update or remove refuse with `managed plugin snapshot was modified`, in snapshots and in the local copies Cursor and Antigravity use. Those folders no longer count as edits, unless the plugin's source ships `__pycache__` itself. A refusal now names the folder and the files that changed. On the dashboard's **Plugins** page, sync and update use the same icons as the rest of the dashboard, and the pending-sync box no longer has a brown fill in dark mode. Refs: #1179.
+
 ## [0.37.0] - 2026-12-03
 
 ### New Features
