@@ -85,6 +85,7 @@ skillshare 명령 치트시트입니다.
 | `plugin enable [name] --target codex` | 다음 Sync에 포함할 Target 선택 |
 | `plugin disable [name] --target codex` | 다음 Sync에서 Target 선택 해제 |
 | `plugin remove [name]` | 관리 중인 바인딩을 제거하고 정의 삭제 |
+| `plugin prune --target omp` | 이전 업데이트가 남기고 아무도 사용하지 않는 OMP marketplace와 cache 삭제 |
 | `sync plugins [name]` | 플러그인 Sync 선택 적용. `plugin sync`의 별칭 |
 
 Target: Claude Code, Codex, Cursor, Antigravity (`agy`), Pi, OpenCode.

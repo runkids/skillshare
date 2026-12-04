@@ -25,6 +25,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --target omp --dry-run
 ```
 
 `enable` and `disable` change **Skillshare's sync selection**, not the Agent's native
@@ -55,6 +56,7 @@ removed. `remove NAME` without `--target` removes it from Skillshare.
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
+| `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 Bare commands prompt for missing inputs in a terminal. Noninteractive mutation
 commands require explicit inputs. `sync` and `check` may operate on all packages;
@@ -98,7 +100,7 @@ the CLI exits nonzero when any target fails. Inspect the result before retrying.
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
-| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache |
+| Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache; [`prune`](#omp-prune) removes what nothing uses |
 | OpenCode | `package.json` with an SDK dependency, `.opencode/plugins/` entry, or explicit `--entry` | Yes | Yes | Refresh managed source snapshot |
 | Herdr app | Root `mods/<id>/main.js` in a source with no plugin manifest, or a launcher named by `--entry` | Yes | No | Replace the files Skillshare installed |
 
@@ -313,13 +315,15 @@ bun, the plan only says what is missing and the rest of the sync goes ahead.
 
 **Shared-cache limitation in OMP 18.6.1+:** its native uninstall and upgrade can
 delete or replace plugin cache files still referenced by a different project.
-Native inventory lists only the user registry and the current project's registry,
-so it cannot establish the safety of those operations across other projects.
+Before 18.13.0 they check only the user registry and the current project's
+registry. From 18.13.0 they also check the projects in OMP's
+`project_registries.json` index, which lists only projects installed into since
+that release. Neither establishes the safety of those operations across every project.
 Skillshare does not invoke those destructive commands. **Remove** and
 disable-plus-sync instead use a scoped adapter that deletes the installation's
 registry entry, runtime selection and verified `node_modules` link. The plugin
 is uninstalled from that scope, not merely disabled. Shared cache, marketplaces
-and plugin settings are retained; no cache garbage collection is attempted.
+and plugin settings are retained; [`plugin prune`](#omp-prune) removes the ones nothing uses.
 Reinstall automatically chooses a fresh marketplace/cache identity when the old
 cache still exists, without replacing files another project may use. Unreadable,
 linked or non-directory cache destinations remain blocked. When an owned marketplace
@@ -365,6 +369,40 @@ Native npm/Git/link packages are visible in inventory but are not imported as
 marketplace plugins. Manage those packages in OMP, or add the npm package with
 Skillshare as described below. Do not separately copy a plugin's extensions, hooks,
 skills or MCP entries into Skillshare's other resources.
+
+#### Cleaning up old OMP marketplaces {#omp-prune}
+
+Each OMP update installs into a fresh marketplace and cache identity and keeps the
+old one, because another project may still use it. `plugin prune` removes the ones
+nothing uses:
+
+```bash
+skillshare plugin prune --target omp --dry-run -g   # List what would be removed
+skillshare plugin prune --target omp -g             # Remove it
+```
+
+Only marketplaces this configuration created are candidates: a `skillshare-*`
+marketplace registered from this configuration's snapshot folder, or a cache folder
+whose snapshot is still there. One stays when this configuration's plugin state
+still names it, OMP lists it as installed, or one of these refers to its cache by a
+registry entry or a `node_modules` link:
+
+- the user plugin registry;
+- the current project's registry, in project mode;
+- each project in OMP's `project_registries.json` index;
+- each project any Skillshare configuration on this machine installed OMP plugins into.
+
+For each one it removes, Skillshare runs `omp plugin marketplace remove`, which drops
+only the registration and OMP's catalog copy, then deletes its plugin cache folders
+and its snapshot. If one of those registries, the index or a plugin state can't be
+read, nothing is removed. A project neither source knows of is not checked: one where
+you installed a Skillshare marketplace's plugin with `omp plugin install` yourself,
+using an OMP release before 18.13.0. Marketplaces another configuration created, such
+as a project's own, are left to that configuration's `prune`.
+
+In a terminal, prune lists what it would remove and asks first; with `--no-tui` or
+`--json` it removes without asking. `--json` reports `removed` and `kept` entries
+with their cache folders, snapshot and size. `update` never prunes.
 
 #### npm packages for Oh My Pi
 

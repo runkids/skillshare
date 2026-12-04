@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --target omp --dry-run
 ```
 
 `enable` と `disable` は **Skillshare の sync 選択**を変更するものであり、Agent 側のネイティブな enabled 状態を変更するものではありません。Target の選択を外すとその選択が保存されます。次の `sync plugins` で、定義自体は残したままその管理下インストールが削除されます。再び選択すると、次の sync で再インストールできるようになります。管理外の plugin には影響しません。target を追加することはなく、パッケージにバインディングのない target を指定すると、それを追加する `plugin add` コマンドを示して失敗します。
@@ -44,6 +45,7 @@ skillshare plugin remove review --no-tui
 | `update [NAME \| --all]` | Source の変更を確認し、対応するネイティブ更新操作を使用 |
 | `enable / disable [NAME]` | 次の sync に target を含める / 除外する |
 | `remove [NAME]` | 管理下のバインディングをアンインストールし、その定義を削除 |
+| `prune --target omp` | 以前の更新が残した、どこからも使われていない [OMP のマーケットプレイスと cache](#omp-prune) を削除 |
 
 引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません** — `sync plugins` を明示的に使ってください。
 
@@ -78,7 +80,7 @@ JSON 出力には source パスとネイティブ識別子が含まれます。s
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
 | Pi | `pi` resources を持つ `package.json`、または `pi-package` キーワードと慣例的な resource フォルダ | Yes | Yes（ネイティブな project trust が必要） | 管理下 source スナップショットを更新 |
-| Oh My Pi | ネイティブ互換のメタデータを持つ、マーケットプレイス経由のローカル/Git plugin、および `npm:` パッケージ | 新しい cache へのインストール/再インストール、インポート、スコープを限定した削除 | OMP の project アンカーで | 更新は新しい cache に再インストール。削除しても共有 cache は保持 |
+| Oh My Pi | ネイティブ互換のメタデータを持つ、マーケットプレイス経由のローカル/Git plugin、および `npm:` パッケージ | 新しい cache へのインストール/再インストール、インポート、スコープを限定した削除 | OMP の project アンカーで | 更新は新しい cache に再インストール。削除しても共有 cache は保持。使われていないものは [`prune`](#omp-prune) で削除 |
 | OpenCode | SDK 依存を持つ `package.json`、`.opencode/plugins/` エントリ、または明示的な `--entry` | Yes | Yes | 管理下 source スナップショットを更新 |
 | Herdr app | plugin マニフェストのない source のルートにある `mods/<id>/main.js`、または `--entry` で指定したランチャー | Yes | No | Skillshare がインストールしたファイルを置き換え |
 
@@ -206,13 +208,15 @@ bun が失敗すると、Skillshare は後述のスコープ単位の adapter �
 
 **OMP 18.6.1+ の共有 cache の制限:** ネイティブの uninstall と upgrade は、
 別の project がまだ参照している plugin の cache ファイルを削除または置き換える可能性があります。
-ネイティブのインベントリはユーザーレジストリと現在の project のレジストリしか一覧表示しないため、
-他の project をまたいだそれらの操作の安全性を確認できません。
+18.13.0 より前は、ユーザーレジストリと現在の project のレジストリしか確認しません。
+18.13.0 以降は、OMP の `project_registries.json` インデックスにある project も確認しますが、
+このインデックスにはそのリリース以降にインストール先となった project しか載りません。
+どちらも、すべての project をまたいだそれらの操作の安全性は確認できません。
 Skillshare はそれらの破壊的なコマンドを呼び出しません。**Remove** と
 disable のあとの sync は、代わりにスコープを限定したアダプタを使い、そのインストールの
 レジストリエントリ、ランタイムの選択、検証済みの `node_modules` リンクを削除します。plugin は
 単に無効化されるのではなく、そのスコープからアンインストールされます。共有 cache、マーケットプレイス、
-plugin 設定は保持され、cache のガベージコレクションは行いません。
+plugin 設定は保持されます。どこからも使われていないものは [`plugin prune`](#omp-prune) で削除できます。
 古い cache がまだ存在する場合、再インストールでは新しいマーケットプレイス/cache の identity が自動的に選ばれ、
 別の project が使っている可能性のあるファイルは置き換えられません。読み取れない、
 リンクである、またはディレクトリでない cache の配置先は引き続きブロックされます。登録済みの所有 marketplace へのインストール前にはカタログを更新します。
@@ -247,6 +251,26 @@ plugin ストアをリダイレクトしないため、OMP アカウントの pl
 ネイティブの npm/Git/link package はインベントリに表示されますが、
 マーケットプレイスの plugin としてはインポートされません。それらの package は OMP で管理するか、後述のとおり Skillshare で npm package を追加してください。
 plugin の extension、hooks、skills、MCP エントリを、Skillshare の他のリソースに別途コピーしないでください。
+
+#### 古い OMP マーケットプレイスの整理 {#omp-prune}
+
+OMP は更新のたびに新しいマーケットプレイスと cache の identity にインストールし、古いものは残します。別の project がまだ使っているかもしれないためです。`plugin prune` は、どこからも使われていないものを削除します。
+
+```bash
+skillshare plugin prune --target omp --dry-run -g   # 削除対象を一覧表示
+skillshare plugin prune --target omp -g             # 削除を実行
+```
+
+候補になるのは、この設定が作成したマーケットプレイスだけです。この設定のスナップショットフォルダから登録された `skillshare-*` マーケットプレイス、またはスナップショットがまだ残っている cache フォルダが対象です。次のいずれかに該当する場合は残されます。この設定の plugin 状態がそのマーケットプレイスをまだ指している、OMP がインストール済みとして一覧表示している、または次のいずれかがレジストリエントリまたは `node_modules` リンクでその cache を参照している場合です。
+
+- ユーザー plugin レジストリ
+- project モードでは、現在の project のレジストリ
+- OMP の `project_registries.json` インデックスにある各 project
+- この PC 上の Skillshare 設定のいずれかが OMP plugin をインストールした各 project
+
+削除対象ごとに、Skillshare は `omp plugin marketplace remove` を実行します。これは登録と OMP のカタログコピーだけを削除します。そのあとで plugin cache フォルダとスナップショットを削除します。これらのレジストリ、インデックス、plugin 状態のいずれかを読み取れない場合、何も削除されません。どちらの情報源にもない project はチェックされません。たとえば、18.13.0 より前の OMP リリースで、Skillshare のマーケットプレイスの plugin を自分で `omp plugin install` した project です。project 専用など、別の設定が作成したマーケットプレイスは、その設定の `prune` に任されます。
+
+ターミナルでは、prune は削除対象を一覧表示して先に確認します。`--no-tui` または `--json` を付けると確認なしで削除します。`--json` は、cache フォルダ、スナップショット、サイズとともに `removed` と `kept` のエントリを報告します。`update` は prune を行いません。
 
 #### Oh My Pi の npm パッケージ
 

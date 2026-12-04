@@ -83,6 +83,7 @@ $_skillshareCompleter = {
             @{ Name = 'enable'; Desc = 'Plugin enable' }
             @{ Name = 'disable'; Desc = 'Plugin disable' }
             @{ Name = 'remove'; Desc = 'Plugin remove' }
+            @{ Name = 'prune'; Desc = 'Plugin prune' }
         )
         'target' = @(
             @{ Name = 'add'; Desc = 'Add a target' }

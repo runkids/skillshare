@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --target omp --dry-run
 ```
 
 `enable`과 `disable`은 Agent의 네이티브 활성화 상태가 아니라 **Skillshare의 sync 선택**을 변경합니다. target 선택을 해제하면 그 선택이 저장됩니다. 다음 `sync plugins`는 정의는 유지한 채 관리되는 설치를 제거합니다. 다시 선택하면 다음 sync에서 재설치할 수 있습니다. 관리되지 않는 plugin은 영향을 받지 않습니다. target을 추가하지는 않으며, 패키지에 바인딩이 없는 target을 지정하면 그것을 추가하는 `plugin add` 명령을 알려 주고 실패합니다.
@@ -44,6 +45,7 @@ skillshare plugin remove review --no-tui
 | `update [NAME \| --all]` | source 변경 사항을 검토하고 지원되는 네이티브 업데이트 작업을 사용 |
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
+| `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하세요.
 
@@ -78,7 +80,7 @@ JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. so
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |
 | Pi | `pi` 리소스가 있는 `package.json`, 또는 `pi-package` 키워드와 관례적인 리소스 폴더 | 예 | 예, 네이티브 project trust 사용 시 | 관리되는 source 스냅샷 새로고침 |
-| Oh My Pi | 네이티브 호환 메타데이터를 가진 marketplace 기반 로컬/Git plugin, 그리고 `npm:` 패키지 | 새 cache 설치/재설치, import, scope 단위 제거 | OMP의 project anchor에서 | 업데이트는 새 cache에 재설치, 제거 시 공유 cache 유지 |
+| Oh My Pi | 네이티브 호환 메타데이터를 가진 marketplace 기반 로컬/Git plugin, 그리고 `npm:` 패키지 | 새 cache 설치/재설치, import, scope 단위 제거 | OMP의 project anchor에서 | 업데이트는 새 cache에 재설치, 제거 시 공유 cache 유지, 쓰이지 않는 것은 [`prune`](#omp-prune)으로 제거 |
 | OpenCode | SDK dependency가 있는 `package.json`, `.opencode/plugins/` entry, 또는 명시적 `--entry` | 예 | 예 | 관리되는 source 스냅샷 새로고침 |
 | Herdr app | plugin 매니페스트가 없는 source 루트의 `mods/<id>/main.js`, 또는 `--entry`로 지정한 launcher | 예 | 아니요 | Skillshare가 설치한 파일 교체 |
 
@@ -175,7 +177,7 @@ skillshare plugin import demo@my-market --from omp --dry-run --json -g
 
 **npm 의존성:** `omp plugin install`은 plugin을 복사할 뿐, plugin이 import하는 패키지는 설치하지 않습니다. plugin의 `package.json`에 `dependencies` 또는 `optionalDependencies`가 있으면 Skillshare는 이어서 OMP가 설치한 cache 폴더에서 `bun install --production --omit=peer --ignore-scripts`를 실행하므로, source에 `node_modules`를 함께 넣을 필요가 없습니다. bun은 plugin 자체 폴더에 있는 lockfile을 사용하며, 더 큰 저장소의 루트에 있는 lockfile은 복사되지 않습니다. plugin 자체의 `postinstall`을 포함해 어떤 설치 스크립트도 실행하지 않으므로, 네이티브 코드가 있는 의존성은 prebuild를 함께 제공해야 합니다. OMP가 Pi 런타임을 직접 제공하므로 peer 의존성은 건너뜁니다. 의존성은 검토한 스냅샷에 포함되지 않습니다. Skillshare를 실행하는 컴퓨터의 `PATH`에 bun이 있어야 하며, 없으면 설치가 차단됩니다. bun이 실패하면 Skillshare는 아래에서 설명하는 scope 단위 adapter로 plugin을 그 scope에서 다시 제거하고 cache는 유지합니다. 메시지에 표시된 `bun install` 명령을 그 폴더에서 실행해 원인을 확인한 뒤 다시 sync하세요. 업데이트는 새 버전을 설치하기 전에 이전 버전을 제거하므로, 업데이트가 실패하면 그 sync 전까지 scope에 어느 버전도 남지 않습니다. 업데이트는 새 cache에 다시 설치하므로 의존성도 다시 설치됩니다. `package.json`에 있는 의존성이 cache 폴더에 빠져 있는 plugin(이전 Skillshare 버전으로 설치했거나 bun 설치가 중단된 경우 등)을 `sync`나 `update`가 찾으면 계획에 그렇게 표시되고, 적용하면 그곳에서 같은 `bun install`을 실행합니다. 실패해도 plugin은 그대로 설치되어 있습니다. bun이 없으면 계획은 무엇이 빠졌는지만 알리고 나머지 sync는 계속 진행됩니다. `doctor`도 이런 plugin을 보고합니다.
 
-**OMP 18.6.1+의 공유 cache 제한:** 네이티브 uninstall과 upgrade는 다른 프로젝트가 아직 참조하는 plugin cache 파일을 삭제하거나 교체할 수 있습니다. 네이티브 inventory는 사용자 레지스트리와 현재 프로젝트의 레지스트리만 나열하므로, 다른 프로젝트에 대해 이 작업이 안전한지 확인할 수 없습니다. Skillshare는 이런 파괴적인 명령을 호출하지 않습니다. **Remove**와 disable 후 sync는 대신 scope 단위 adapter를 사용해 해당 설치의 레지스트리 항목, 런타임 선택, 검증된 `node_modules` 링크를 삭제합니다. plugin은 단순히 비활성화되는 것이 아니라 그 scope에서 제거됩니다. 공유 cache, marketplace, plugin 설정은 유지되며 cache garbage collection은 시도하지 않습니다. 이전 cache가 아직 남아 있으면 재설치 시 다른 프로젝트가 사용할 수 있는 파일을 교체하지 않고 새로운 marketplace/cache identity를 자동으로 선택합니다. 읽을 수 없거나, 링크이거나, 디렉터리가 아닌 cache 대상 경로는 계속 차단됩니다.
+**OMP 18.6.1+의 공유 cache 제한:** 네이티브 uninstall과 upgrade는 다른 프로젝트가 아직 참조하는 plugin cache 파일을 삭제하거나 교체할 수 있습니다. 18.13.0 이전에는 사용자 레지스트리와 현재 프로젝트의 레지스트리만 확인합니다. 18.13.0부터는 OMP의 `project_registries.json` 인덱스에 있는 프로젝트도 확인하지만, 이 인덱스에는 해당 릴리스 이후 설치가 이루어진 프로젝트만 나열됩니다. 어느 쪽도 모든 프로젝트에 대해 이 작업이 안전한지 확인할 수는 없습니다. Skillshare는 이런 파괴적인 명령을 호출하지 않습니다. **Remove**와 disable 후 sync는 대신 scope 단위 adapter를 사용해 해당 설치의 레지스트리 항목, 런타임 선택, 검증된 `node_modules` 링크를 삭제합니다. plugin은 단순히 비활성화되는 것이 아니라 그 scope에서 제거됩니다. 공유 cache, marketplace, plugin 설정은 유지되며, 아무도 쓰지 않는 것은 [`plugin prune`](#omp-prune)이 제거합니다. 이전 cache가 아직 남아 있으면 재설치 시 다른 프로젝트가 사용할 수 있는 파일을 교체하지 않고 새로운 marketplace/cache identity를 자동으로 선택합니다. 읽을 수 없거나, 링크이거나, 디렉터리가 아닌 cache 대상 경로는 계속 차단됩니다.
 
 제거하려면 검증된 18.6.1+ 메타데이터 계약, 모호하지 않은 JSON, 증명된 런타임 링크 소유권이 필요합니다. 네이티브 등록이 있으면 binding 버전이 다르더라도 scope가 일치하고 검증된 버전과 cache 경로를 가져야 합니다. 실제 모듈 폴더, 외부 링크, npm dependency 충돌, 모호한 런타임 소유자는 거부됩니다. 이미 등록된 소유 marketplace에 설치하기 전에 카탈로그를 갱신합니다. cache manifest가 없으면 adapter는 scope-local 링크가 해당 설치의 cache를 가리키는 고유한 runtime-lock 키를 요구합니다. marketplace 이름을 추측하지 않으며, 실제 런타임 링크가 여전히 설치된 상태에서 성공을 보고하지도 않습니다. 검증할 수 없는 활성 설치는 계속 차단됩니다. 네이티브 uninstall이 이미 cache, 등록, 런타임 링크/선택을 제거했다면 Forget은 오래된 Skillshare binding만 삭제합니다. 다른 plugin의 `node_modules` 디렉터리는 이를 막지 않습니다. 네이티브 파일이 바뀌면 미리보기는 무효가 됩니다. 일부만 완료된 제거는 전체 네이티브 설정 백업을 저장하지 않고 유지된 cache와 binding identity에서 다시 시도할 수 있습니다. Windows에서 쓰려면 추가로 검증 가능한 비공개 ACL이 필요합니다. Skillshare는 통과시키기 위해 권한을 변경하지 않습니다. extension 코드는 실행되지 않습니다.
 
@@ -184,6 +186,26 @@ adapter는 Skillshare의 제거 작업을 직렬화하고 네이티브 파일 re
 project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 네이티브 profile/config-root override(`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `OMP_PROFILE` 또는 `PI_PROFILE`)가 있으면 plugin 관리가 차단됩니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다. 임의의 계정 `config_dir`은 OMP의 plugin store를 바꾸지 않으므로 OMP 계정 plugin target은 지원되지 않습니다.
 
 네이티브 npm/Git/link 패키지는 inventory에 표시되지만 marketplace plugin으로 import되지 않습니다. 이런 패키지는 OMP에서 관리하거나, 아래 설명처럼 Skillshare로 npm 패키지를 추가하세요. plugin의 extension, hooks, skills, MCP 항목을 Skillshare의 다른 리소스로 따로 복사하지 마세요.
+
+#### 오래된 OMP marketplace 정리 {#omp-prune}
+
+OMP는 업데이트할 때마다 새로운 marketplace와 cache identity에 설치하고 이전 것은 그대로 둡니다. 다른 프로젝트가 아직 사용 중일 수 있기 때문입니다. `plugin prune`은 아무도 쓰지 않는 것을 제거합니다.
+
+```bash
+skillshare plugin prune --target omp --dry-run -g   # 제거될 항목 나열
+skillshare plugin prune --target omp -g             # 제거
+```
+
+이 구성이 만든 marketplace만 후보가 됩니다. 이 구성의 스냅샷 폴더에서 등록된 `skillshare-*` marketplace이거나, 스냅샷이 아직 남아 있는 cache 폴더입니다. 이 구성의 plugin 상태가 아직 해당 marketplace를 가리키거나, OMP가 설치된 것으로 나열하거나, 다음 중 하나가 레지스트리 항목 또는 `node_modules` 링크로 해당 cache를 참조하면 남겨 둡니다.
+
+- 사용자 plugin 레지스트리
+- project 모드에서는 현재 프로젝트의 레지스트리
+- OMP의 `project_registries.json` 인덱스에 있는 각 프로젝트
+- 이 컴퓨터의 Skillshare 구성이 OMP plugin을 설치한 각 프로젝트
+
+제거할 각 항목에 대해 Skillshare는 `omp plugin marketplace remove`를 실행합니다. 이 명령은 등록과 OMP의 카탈로그 사본만 지웁니다. 그런 다음 plugin cache 폴더와 스냅샷을 삭제합니다. 이 레지스트리, 인덱스, plugin 상태 중 하나라도 읽을 수 없으면 아무것도 제거하지 않습니다. 두 출처 어느 쪽도 모르는 프로젝트는 확인하지 않습니다. 예를 들어 18.13.0 이전 OMP 릴리스에서 Skillshare marketplace의 plugin을 직접 `omp plugin install`한 프로젝트입니다. 프로젝트 자체 구성처럼 다른 구성이 만든 marketplace는 그 구성의 `prune`에 맡깁니다.
+
+터미널에서는 prune이 제거할 항목을 나열하고 먼저 확인을 받습니다. `--no-tui` 또는 `--json`을 쓰면 묻지 않고 제거합니다. `--json`은 cache 폴더, 스냅샷, 크기와 함께 `removed`와 `kept` 항목을 보고합니다. `update`는 prune하지 않습니다.
 
 #### Oh My Pi용 npm 패키지
 

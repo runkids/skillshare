@@ -15,6 +15,7 @@ func printPluginHelp() {
 			{"enable [name]", "Select managed targets for the next sync"},
 			{"disable [name]", "Deselect managed targets; the next sync removes their installs"},
 			{"remove [name]", "Uninstall managed bindings; retain shared marketplaces"},
+			{"prune --target omp", "Remove OMP marketplaces and cache that earlier updates\nleft behind and nothing uses"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--target <target>", "Receiving client (repeat to select several; add without\nit keeps the plugin in Skillshare only)"},

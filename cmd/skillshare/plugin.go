@@ -87,6 +87,14 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 		o.request.Source = positional
 	case "import":
 		o.request.Plugin = positional
+	case "prune":
+		r := o.request
+		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
+			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
+		}
+		if len(o.request.Targets) != 1 || plugin.NormalizeTarget(o.request.Targets[0]) != "omp" {
+			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
 			if o.request.Name != "" {
@@ -202,6 +210,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 		printPluginDiscovery(d)
 		return nil
+	case "prune":
+		return prunePlugins(ctx, s, o)
 	case "list", "inspect":
 		inventory, err := s.Inventory(ctx)
 		if err != nil {

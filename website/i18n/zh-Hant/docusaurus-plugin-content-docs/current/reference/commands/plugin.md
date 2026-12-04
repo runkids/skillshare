@@ -24,6 +24,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --target omp --dry-run
 ```
 
 `enable` 和 `disable` 改變的是 **Skillshare 的同步選擇**，而非 Agent 原生的啟用狀態。取消選取某個
@@ -48,6 +49,7 @@ target：指定套件沒有綁定的 target 會失敗，並提示新增它的 `p
 | `update [NAME \| --all]` | 檢視 source 變更並使用支援的原生更新操作 |
 | `enable / disable [NAME]` | 在下一次 sync 中納入/排除某個 target |
 | `remove [NAME]` | 解除安裝受管理的綁定並移除其定義 |
+| `prune --target omp` | 移除先前更新留下、且沒有任何地方使用的 [OMP marketplace 與 cache](#omp-prune) |
 
 在終端機中執行不帶參數的指令會提示輸入缺少的內容。非互動式的異動指令則需要明確的輸入。
 `sync` 和 `check` 可以對所有套件操作；`update` 傳入 `--all`（`-a`）時會更新所有受管理的套件。為多個 Agent 更新單一套件時（不帶 `--target`，或指定多個），各個 Agent 也以同樣方式處理：失敗的 Agent 會連同原因回報，其他 Agent 照常更新，指令以非零狀態結束。沒有其他 Agent 需要更新，或只指定一個 `--target` 時，更新會被擋下。`sync --all` **不會**包含 plugin；請明確使用 `sync plugins`。
@@ -85,7 +87,7 @@ JSON 輸出包含 source 路徑與原生識別碼。請勿在 source URL 中放�
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
-| Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins，以及 `npm:` 套件 | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache |
+| Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins，以及 `npm:` 套件 | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache；沒有人使用的部分由 [`prune`](#omp-prune) 移除 |
 | OpenCode | 含 SDK 依賴的 `package.json`、`.opencode/plugins/` 項目，或明確的 `--entry` | Yes | Yes | 重新整理受管理的 source 快照 |
 | Herdr app | 無 plugin manifest 的 source 根目錄下的 `mods/<id>/main.js`，或以 `--entry` 指定的啟動器 | Yes | No | 取代 Skillshare 安裝的檔案 |
 
@@ -218,11 +220,12 @@ bun 失敗時，Skillshare 會用下文的 scope 層級 adapter 把 plugin 從�
 cache 資料夾缺少 `package.json` 所列 dependencies 的 plugin（例如由較早版本的 Skillshare 安裝的，或 bun 安裝中斷的），`sync` 或 `update` 發現時會在計畫中說明，套用後在那裡執行同樣的 `bun install`。失敗時 plugin 維持原狀；沒有 bun 時，計畫只說明缺了什麼，其餘同步照常進行。`doctor` 也會回報這類 plugin。
 
 **OMP 18.6.1+ 的共用 cache 限制：** 它的原生解除安裝與升級可能會刪除或取代仍被其他 project
-參照的 plugin cache 檔案。原生清單只列出 user registry 與目前 project 的 registry，
-因此無法確認這些操作對其他 project 是否安全。Skillshare 不會呼叫這些具破壞性的指令。
+參照的 plugin cache 檔案。18.13.0 之前，它們只檢查 user registry 與目前 project 的 registry。
+從 18.13.0 起，它們也會檢查 OMP 的 `project_registries.json` 索引中的 project，
+該索引只列出自該版本起安裝過的 project。兩者都無法確認這些操作對所有 project 是否安全。Skillshare 不會呼叫這些具破壞性的指令。
 **Remove** 以及停用後同步，改用一個限定 scope 的 adapter，刪除該安裝的 registry 項目、
 runtime 選取以及經過驗證的 `node_modules` 連結。Plugin 會從該 scope 解除安裝，而不只是停用。
-共用 cache、marketplaces 與 plugin 設定會保留；不會嘗試清理 cache。舊 cache 仍存在時，
+共用 cache、marketplaces 與 plugin 設定會保留；沒有人使用的部分由 [`plugin prune`](#omp-prune) 移除。舊 cache 仍存在時，
 重新安裝會自動選擇新的 marketplace/cache 身分，不會取代其他 project 可能使用的檔案。
 無法讀取、被連結或不是目錄的 cache 目的地仍會被擋下。安裝至已註冊且歸屬已驗證的 marketplace 前會重新整理目錄。
 
@@ -252,6 +255,26 @@ Project 操作要求所選的根目錄與 OMP 原生的 project anchor 相符；
 原生的 npm/Git/link 套件會出現在清單中，但不會作為 marketplace plugin 匯入。請在 OMP 中
 管理這些套件，或依下方說明用 Skillshare 加入 npm 套件。請勿另外把 plugin 的 extensions、
 hooks、skills 或 MCP 項目複製到 Skillshare 的其他資源中。
+
+#### 清理舊的 OMP marketplace {#omp-prune}
+
+OMP 每次更新都會安裝到新的 marketplace 與 cache 身分，並保留舊的，因為其他 project 可能仍在使用。`plugin prune` 會移除沒有人使用的部分：
+
+```bash
+skillshare plugin prune --target omp --dry-run -g   # 列出將被移除的內容
+skillshare plugin prune --target omp -g             # 移除
+```
+
+只有此設定建立的 marketplace 才是候選：從此設定的快照資料夾註冊的 `skillshare-*` marketplace，或快照仍在的 cache 資料夾。若此設定的 plugin 狀態仍指向它、OMP 將它列為已安裝，或下列任一來源以 registry 項目或 `node_modules` 連結參照其 cache，就會保留：
+
+- user plugin registry；
+- project 模式下目前 project 的 registry；
+- OMP 的 `project_registries.json` 索引中的每個 project；
+- 此機器上任何 Skillshare 設定安裝過 OMP plugin 的每個 project。
+
+對每個要移除的項目，Skillshare 會執行 `omp plugin marketplace remove`，它只會刪除註冊與 OMP 的 catalog 副本，接著刪除其 plugin cache 資料夾與快照。若其中任一 registry、索引或 plugin 狀態無法讀取，就不會移除任何東西。兩個來源都不知道的 project 不會被檢查：例如在 18.13.0 之前的 OMP 版本中，你自己用 `omp plugin install` 安裝了 Skillshare marketplace 的 plugin 的 project。其他設定建立的 marketplace（例如某個 project 自己的）留給該設定的 `prune` 處理。
+
+在終端機中，prune 會列出將移除的內容並先詢問；使用 `--no-tui` 或 `--json` 時不詢問直接移除。`--json` 會回報 `removed` 與 `kept` 項目，包含其 cache 資料夾、快照與大小。`update` 不會執行 prune。
 
 #### Oh My Pi 的 npm 套件
 

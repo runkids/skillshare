@@ -9,6 +9,12 @@ The inspected source is `can1357/oh-my-pi` tag `v18.6.1`, commit
   lists the user registry and only the current project's registry. Its uninstall
   code (around lines 616–636) deletes an install directory when neither of those
   two registries references it. Other projects are not considered.
+- From v18.13.0 (upstream commit `0c9057cda7`, #16830) a project-scope install
+  records its registry in `project_registries.json` beside the user registry, and
+  uninstall/upgrade also keep cache that an indexed project references. Projects
+  installed into before 18.13.0 are not in the index, so the boundary below still
+  holds. `removeMarketplace` deletes only the registry entry and
+  `cache/marketplaces/<name>` (same code in v18.6.1 and v19.4.3), never plugin cache.
 - [`marketplace/cache.ts`](https://github.com/can1357/oh-my-pi/blob/v18.6.1/packages/coding-agent/src/extensibility/plugins/marketplace/cache.ts)
   identifies cached installations by marketplace, plugin name and version, not
   by project. Installing/upgrading the same identity can replace shared contents.
@@ -101,4 +107,18 @@ No native trust prompt is bypassed and no extension code runs during management.
   user removal/reinstall preserves an invisible project's cache; project
   deselection-plus-sync preserves the user installation.
 
-The scoped removal adapter also supports reviewed updates through removal and fresh-cache installation. Native cache collection and native upgrades remain outside its scope. macOS and Windows runtime behavior remains unverified.
+The scoped removal adapter also supports reviewed updates through removal and fresh-cache installation. Native upgrades remain outside its scope.
+
+## Pruning retained identities
+
+`plugin prune --target omp` (`omp_prune.go`) removes the identities a configuration
+created that nothing uses: its `skillshare-*` marketplace (through native
+`marketplace remove`), the `<marketplace>___*` cache folders and the snapshot. An
+identity stays when the configuration's receipts name it, native inventory lists it,
+or a registry entry or `node_modules` link refers to its cache in the user root, the
+current project, any project in `project_registries.json`, or any project whose root
+appears in an OMP receipt of any plugin state under the state directory. Any
+unreadable or ambiguous registry, index or state removes nothing. The remaining gap
+is a hand-made native install of a Skillshare marketplace's plugin in a project
+neither source knows (installed with OMP before 18.13.0). Evidence:
+`TestOMPPrune*` in `internal/plugin/omp_prune_test.go`. macOS and Windows runtime behavior remains unverified.
