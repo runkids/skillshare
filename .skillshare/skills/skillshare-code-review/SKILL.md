@@ -12,6 +12,9 @@ description: >-
 argument-hint: "[base ref | PR number | path] [fix]"
 metadata:
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Review one change in five independent passes, verify every finding, and report them by pass. $ARGUMENTS names the target (a base ref, a PR number, or a path) and may end with `fix`.

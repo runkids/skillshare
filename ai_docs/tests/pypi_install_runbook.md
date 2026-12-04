@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Installs from PyPI Wheels"
+title: Installs from PyPI Wheels
 description: End-to-end steps that verify a skillshare-cli wheel installed by uv, pipx, pip or uvx is recognized, that skillshare upgrade prints the installer's command, and that each installer removes it cleanly.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

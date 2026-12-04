@@ -9,6 +9,9 @@ description: >-
 argument-hint: "[version]"
 metadata:
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Prepare or review a skillshare release. An optional version argument is an explicit requested version, not permission to commit, merge, tag, push, or publish.

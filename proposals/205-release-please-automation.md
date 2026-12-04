@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: "Feature Proposal: Automate versioning and changelog generation with release-please"
+title: Automate versioning and changelog generation with release-please
 description: Proposal and implemented design for a version-first, draft-first release process using Release Please, covering the version policy, Release PR review and the publication workflow.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

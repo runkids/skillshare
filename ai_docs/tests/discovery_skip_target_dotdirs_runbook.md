@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "Discovery: Skip Target Dotdirs Runbook"
+title: Discovery Skips Target Dotdirs
 description: End-to-end checks that install discovery skips target dotdirs such as .claude, .cursor and .skillshare, still finds skills in other hidden dirs, and uses root .agents/skills only when no other skills exist.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

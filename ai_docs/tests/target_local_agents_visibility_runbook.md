@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Target Local Agents Visibility"
+title: Target Local Agents Visibility
 description: Validates that ss target text and JSON output report local-only agents and agentLocalCount in global and project mode instead of showing no agents.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

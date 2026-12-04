@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: "Feature Proposal: Custom Project Source Directories"
+title: Custom Project Source Directories
 description: Proposal, shipped in v0.19.15, to let project mode read skills, agents and extras from custom directories through the sources map in .skillshare/config.yaml.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Agents Commands"
+title: Agents Commands
 description: End-to-end checks for the agent commands list, sync, status, diff, collect, uninstall, trash, update, backup and doctor, including kind filters and JSON output.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

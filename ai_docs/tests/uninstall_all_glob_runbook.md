@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Uninstall --all + Shell Glob Detection"
+title: Uninstall --all and Shell Glob Detection
 description: Validates uninstall --all batch removal in global and project mode, its dry-run and force options, and detection of shell-expanded * arguments that suggests --all instead.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

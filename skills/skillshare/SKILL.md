@@ -10,6 +10,9 @@ description: |
 argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
   version: v0.37.1
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 # Skillshare CLI

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 type: Guide
-title: "Recipe: CI/CD Skill Validation"
+title: CI/CD Skill Validation
 description: Run skillshare security audits, SKILL.md validation and sync checks on every pull request with the setup-skillshare GitHub Action and other CI pipelines.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---

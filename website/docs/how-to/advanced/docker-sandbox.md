@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 type: Guide
-title: "Docker: Test, Develop, and Deploy"
+title: Test, Develop, and Deploy with Docker
 description: How to use skillshare's Docker setup for regression testing, the dev profile, devcontainers, production deployment and CI skill validation, and which mode fits each goal.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---

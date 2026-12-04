@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Auto-Create Missing Target Directory"
+title: Auto-Create Missing Target Directory
 description: End-to-end checks that sync creates a missing target skills directory when its parent exists, fails fast with a typo hint when the parent is missing, and previews creation in dry-run.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

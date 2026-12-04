@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Installs from pixi"
+title: Installs from pixi
 description: End-to-end steps that verify a skillshare binary installed by pixi global, pixi add or pixi PyPI is recognized, and that skillshare upgrade prints the pixi command instead of replacing the binary.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

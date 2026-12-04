@@ -13,6 +13,9 @@ description: >-
 argument-hint: "[tag-version]"
 metadata:
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Review or generate a user-facing changelog entry. Prefer the open Release Please PR and its manifest version for an upcoming release. For historical work, $ARGUMENTS specifies the requested tag or commit range.

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Native plugin lifecycle"
+title: Native plugin lifecycle
 description: End-to-end steps for native plugin management, covering source discovery, stale previews, Claude and Codex install, update and removal, project scope, sync selection and two-machine import reconciliation.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

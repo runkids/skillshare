@@ -1,6 +1,6 @@
 ---
 type: Design
-title: "Pi extensions — Phase 0 contract evidence (issue #342)"
+title: Pi extensions Phase 0 contract evidence
 description: Research evidence on how Pi 0.99.2 and 1.0.0 load, configure and trust package extensions, from executed contract scenarios, source reading and version comparison, before the Pi Extensions tab was built.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

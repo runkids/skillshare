@@ -10,6 +10,9 @@ description: >-
 argument-hint: "[auto | manual] [git-ref]"
 metadata:
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Linux tests cannot show Windows link behavior. This skill drives the local UTM guest with

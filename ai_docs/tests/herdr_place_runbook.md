@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Herdr Mod Placement"
+title: Herdr Mod Placement
 description: Verifies that skillshare plugin add places a Herdr mod panel in the active layout without switching or copying a personal layout, clones Herdr's main layout once, and restores layouts on removal.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: update --prune + check stale detection"
+title: update --prune and check stale detection
 description: Validates that skillshare check reports skills deleted upstream as stale and that update --all --prune moves them to trash while updating the surviving skills.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

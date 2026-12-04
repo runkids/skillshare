@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Pre-commit Audit Hook"
+title: Pre-commit Audit Hook
 description: End-to-end steps that verify skillshare audit -p works as a pre-commit hook, returning exit codes by threshold, honoring config and -T overrides, JSON output and custom audit rules.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

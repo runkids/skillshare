@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Collect Skills and Agents"
+title: Collect Skills and Agents
 description: End-to-end checks of ss collect for skills and agents in global and project modes, covering --dry-run --json previews and real writes into the source or .skillshare/agents.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

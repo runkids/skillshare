@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 type: Guide
-title: "Recipe: Project Mode Workflow"
+title: Project Mode Workflow
 description: Commit project-scoped skills to a repository with skillshare init -p and install -p, so every contributor gets the same versioned skills after cloning.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---

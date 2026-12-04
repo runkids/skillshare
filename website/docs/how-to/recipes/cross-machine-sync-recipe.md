@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 type: Guide
-title: "Recipe: Cross-Machine Sync"
+title: Cross-Machine Sync Recipe
 description: Keep the same skill library on several machines by pushing the skillshare source to a Git remote with skillshare push and pulling it elsewhere.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---

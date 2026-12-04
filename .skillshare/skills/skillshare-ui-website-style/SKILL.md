@@ -12,6 +12,9 @@ description: >-
   just says "fix the styling" or "add a card", use this skill to ensure consistency.
 metadata: 
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Enforce the skillshare design system across the two frontends. $ARGUMENTS is the file or area being worked on.

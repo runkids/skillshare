@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: "Feature Proposal: Skill descriptions in the installed list"
+title: Skill descriptions in the installed list
 description: Proposal to show each skill's SKILL.md description beside its name in the dashboard's installed skills list without one eager request per skill.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

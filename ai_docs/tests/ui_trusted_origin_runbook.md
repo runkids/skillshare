@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: UI Trusted Origins and Host Check"
+title: UI Trusted Origins and Host Check
 description: Verifies that the dashboard answers only at localhost, IP addresses, its --host name and each --trusted-origin, blocking DNS rebinding while trusted reverse proxy domains still work.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

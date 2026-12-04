@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 type: Guide
-title: "Recipe: Many Projects, One Config"
+title: Many Projects, One Config
 description: Register several project folders under projects in the global config so one sync sends each project its own set of skills and MCP servers.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---

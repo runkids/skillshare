@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Registry Source Dir Migration"
+title: Registry Source Dir Migration
 description: End-to-end steps that verify registry.yaml lives in the skills source directory and that an old registry in the config directory migrates there once, with the new location winning when both exist.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

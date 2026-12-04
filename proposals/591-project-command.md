@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: "Feature Proposal: Manage global project registrations from the CLI"
+title: Manage global project registrations from the CLI
 description: Proposal for a skillshare project command with list, show, add, edit, sync and remove subcommands that manage the global config's projects mapping without editing YAML.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

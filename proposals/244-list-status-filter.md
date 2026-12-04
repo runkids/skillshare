@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: "Feature Proposal: Non-interactive status filtering for list"
+title: Non-interactive status filtering for list
 description: Proposal for a skillshare list --status flag with all, enabled and disabled values so plain-text and JSON output can filter skills by status like the TUI does.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

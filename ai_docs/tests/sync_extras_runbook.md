@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Extras Sync (Merge, Copy, Symlink modes)"
+title: Extras Sync in Merge, Copy and Symlink Modes
 description: Validates sync extras for rules and commands in merge, copy and symlink modes, covering conflicts with and without --force, orphan pruning, sync --all, and missing extras configuration.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

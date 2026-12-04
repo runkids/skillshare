@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: check per-skill tree hash precision"
+title: check per-skill tree hash precision
 description: End-to-end checks that check reports up_to_date for freshly installed monorepo subdir skills using per-skill tree hashes, and falls back to commit comparison when tree_hash is missing.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

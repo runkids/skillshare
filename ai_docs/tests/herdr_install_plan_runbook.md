@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Herdr Install Plan"
+title: Herdr Install Plan
 description: Verifies that the Herdr panel offers the same canonical skill names and paths the CLI install plan reports, excluding target copies and .skillignore entries, and treats missing plans and non-zero exits as failures.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

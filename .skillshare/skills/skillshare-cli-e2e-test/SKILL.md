@@ -12,6 +12,9 @@ description: >-
 argument-hint: "[runbook-name | new]"
 metadata: 
   targets: [claude, universal]
+  type: Skill
+  status: stable
+  generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T07:42:15Z" }
 ---
 
 Run isolated E2E tests in devcontainer. $ARGUMENTS specifies runbook name or "new".

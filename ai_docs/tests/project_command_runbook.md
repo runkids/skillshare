@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: "CLI E2E Runbook: Project registrations"
+title: Project registrations
 description: End-to-end steps for the global project command, covering defaults, selection, resource settings, previews, JSON failures, partial sync and retry, link removal modes and registering Git checkouts with --scan.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---
