@@ -148,7 +148,10 @@ scanning/recognizers and doctor checks are not implemented in this phase.
 Inspect old hookdir copies manually before migration; Git can execute both.
 Management never executes hooks. Native Windows execution is unverified.
 
-OpenCode probes the installed major with `--version`: v1 keeps flat `.ts` output;
+OpenCode probes the installed major with `--version`. Without an account `cli`,
+the probe runs `SKILLSHARE_OPENCODE_CLI` (machine-local), else `opencode` on
+`PATH`, else the CLI OpenCode Desktop bundles; an account `cli` runs as given.
+v1 keeps flat `.ts` output;
 v2 writes a package directory, manifest and directory URL in `opencode.json(c)`.
 Use `package` instead of `code`/`codeFile` to retain a relative-filename → UTF-8
 contents map, including package.json and dependencies. Native directory imports

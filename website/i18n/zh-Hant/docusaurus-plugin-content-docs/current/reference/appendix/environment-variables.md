@@ -471,7 +471,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin 與 hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -494,6 +494,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 自己設了 `cli` 的 [account target](/docs/reference/commands/plugin#accounts) 仍使用那個 `cli`。
+
+### SKILLSHARE_OPENCODE_CLI
+
+[Plugin 指令](/docs/reference/commands/plugin)和 [hooks](/docs/reference/commands/hooks) 要執行的 OpenCode CLI，只對這台機器有效。兩者都會向它查詢版本，以在 OpenCode v1 和 v2 之間選擇。Skillshare 自己找不到 OpenCode 時再設定，例如使用 AppImage 的情況。它從環境變數讀取，所以多台機器共用的 `config.yaml` 不需要寫某台機器專用的路徑。
+
+沒有設定時，Skillshare 先從 `PATH` 執行 `opencode`，再嘗試 OpenCode Desktop 內附的 CLI，順序是：先穩定版應用程式，再 Beta 和 Dev，最後是更早版本安裝到的資料夾。
+
+| 作業系統 | 位置 |
+|---|---|
+| macOS | `/Applications` 或 `~/Applications` 裡的 `OpenCode.app`、`OpenCode Beta.app` 或 `OpenCode Dev.app`，位於 `Contents/Resources/opencode-cli`（更早版本：`Contents/MacOS/opencode-cli`） |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`，其他頻道在應用程式 ID 後加 `.beta` 或 `.dev`（更早版本：`%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`，或 `%LOCALAPPDATA%\OpenCode`、`OpenCode Beta`、`OpenCode Dev` 中的 `opencode-cli.exe`） |
+| Linux | deb 或 rpm 套件安裝的 `/opt/OpenCode/resources/opencode-cli`，其他頻道是 `/opt/OpenCode Beta/…` 或 `/opt/OpenCode Dev/…`（更早版本：`/usr/bin/opencode-cli`） |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+自己設了 `cli` 的 account target，無論用於 [plugins](/docs/reference/commands/plugin#accounts) 還是 [hooks](/docs/reference/commands/hooks#accounts)，仍使用那個 `cli`。
 
 ---
 
@@ -634,6 +657,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 驗證 | 無 |
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 驗證（備援） | 無 |
 | `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
+| `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
 | `GIT_SSL_CAINFO` | 自訂 CA 憑證組合檔路徑 | 系統預設值 |
 | `GIT_SSL_NO_VERIFY` | 停用 SSL 憑證驗證 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 指令 | Git 的預設值；`init --remote` 檢查使用 batch 模式 |

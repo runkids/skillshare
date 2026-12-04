@@ -471,7 +471,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin 和 hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -494,6 +494,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 自己设置了 `cli` 的 [account target](/docs/reference/commands/plugin#accounts) 仍使用那个 `cli`。
+
+### SKILLSHARE_OPENCODE_CLI
+
+[Plugin 命令](/docs/reference/commands/plugin)和 [hooks](/docs/reference/commands/hooks) 要运行的 OpenCode CLI，只对这台机器有效。两者都会向它查询版本，以在 OpenCode v1 和 v2 之间选择。Skillshare 自己找不到 OpenCode 时再设置，例如使用 AppImage 的情况。它从环境变量读取，所以多台机器共用的 `config.yaml` 不需要写某台机器专用的路径。
+
+没有设置时，Skillshare 先从 `PATH` 运行 `opencode`，再尝试 OpenCode Desktop 内置的 CLI，顺序是：先稳定版应用，再 Beta 和 Dev，最后是更早版本安装到的文件夹。
+
+| 操作系统 | 位置 |
+|---|---|
+| macOS | `/Applications` 或 `~/Applications` 里的 `OpenCode.app`、`OpenCode Beta.app` 或 `OpenCode Dev.app`，位于 `Contents/Resources/opencode-cli`（更早版本：`Contents/MacOS/opencode-cli`） |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`，其他渠道在应用 ID 后加 `.beta` 或 `.dev`（更早版本：`%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`，或 `%LOCALAPPDATA%\OpenCode`、`OpenCode Beta`、`OpenCode Dev` 中的 `opencode-cli.exe`） |
+| Linux | deb 或 rpm 包安装的 `/opt/OpenCode/resources/opencode-cli`，其他渠道是 `/opt/OpenCode Beta/…` 或 `/opt/OpenCode Dev/…`（更早版本：`/usr/bin/opencode-cli`） |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+自己设置了 `cli` 的 account target，无论用于 [plugins](/docs/reference/commands/plugin#accounts) 还是 [hooks](/docs/reference/commands/hooks#accounts)，仍使用那个 `cli`。
 
 ---
 
@@ -634,6 +657,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 认证 | 无 |
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 认证（回退） | 无 |
 | `SKILLSHARE_CODEX_CLI` | 这台机器上 plugin 命令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安装位置 |
+| `SKILLSHARE_OPENCODE_CLI` | 这台机器上 plugin 命令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
 | `GIT_SSL_CAINFO` | 自定义 CA 证书包路径 | 系统默认 |
 | `GIT_SSL_NO_VERIFY` | 禁用 SSL 证书验证 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 命令 | Git 的默认值；`init --remote` 检查使用 batch 模式 |

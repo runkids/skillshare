@@ -498,7 +498,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin と hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -521,6 +521,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 独自の `cli` を設定した [account target](/docs/reference/commands/plugin#accounts) は、その `cli` を使い続けます。
+
+### SKILLSHARE_OPENCODE_CLI
+
+[plugin コマンド](/docs/reference/commands/plugin)と [hooks](/docs/reference/commands/hooks) が実行する OpenCode CLI を、このマシンだけで指定します。どちらも CLI にバージョンを問い合わせ、OpenCode v1 と v2 のどちらかを選びます。AppImage など、Skillshare が OpenCode を自分で見つけられないときに設定します。環境変数から読むため、複数のマシンで共有する `config.yaml` にマシン固有のパスを書く必要はありません。
+
+設定しない場合、Skillshare はまず `PATH` の `opencode` を実行し、次に OpenCode Desktop に同梱の CLI を次の順に試します。安定版アプリが先、次に Beta と Dev、最後に以前のリリースがインストールしていたフォルダーです。
+
+| OS | 場所 |
+|---|---|
+| macOS | `/Applications` または `~/Applications` の `OpenCode.app`、`OpenCode Beta.app`、`OpenCode Dev.app` にある `Contents/Resources/opencode-cli`（以前のリリース：`Contents/MacOS/opencode-cli`） |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`。他のチャンネルはアプリ ID の後ろに `.beta` または `.dev` が付きます（以前のリリース：`%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`、または `%LOCALAPPDATA%\OpenCode`、`OpenCode Beta`、`OpenCode Dev` の `opencode-cli.exe`） |
+| Linux | deb または rpm パッケージの `/opt/OpenCode/resources/opencode-cli`。他のチャンネルは `/opt/OpenCode Beta/…` または `/opt/OpenCode Dev/…`（以前のリリース：`/usr/bin/opencode-cli`） |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+独自の `cli` を設定した account target は、[plugins](/docs/reference/commands/plugin#accounts) でも [hooks](/docs/reference/commands/hooks#accounts) でも、その `cli` を使い続けます。
 
 ---
 
@@ -665,6 +688,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 認証 | なし |
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
 | `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
+| `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
 | `GIT_SSL_CAINFO` | カスタム CA 証明書バンドルのパス | システムデフォルト |
 | `GIT_SSL_NO_VERIFY` | SSL 証明書の検証を無効化する | `false` |
 | `GIT_SSH_COMMAND` | git が使う SSH コマンド | git のデフォルト。`init --remote` の確認ではバッチモード |

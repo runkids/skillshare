@@ -471,7 +471,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin과 hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -494,6 +494,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 자체 `cli`를 설정한 [account target](/docs/reference/commands/plugin#accounts)은 그 `cli`를 계속 사용합니다.
+
+### SKILLSHARE_OPENCODE_CLI
+
+[plugin 명령](/docs/reference/commands/plugin)과 [hooks](/docs/reference/commands/hooks)가 실행할 OpenCode CLI를 이 머신에서만 지정합니다. 둘 다 CLI에 버전을 물어 OpenCode v1과 v2 중 하나를 고릅니다. AppImage처럼 Skillshare가 OpenCode를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 여러 머신이 공유하는 `config.yaml`에 머신별 경로를 적을 필요가 없습니다.
+
+설정하지 않으면 Skillshare는 먼저 `PATH`의 `opencode`를 실행하고, 그다음 OpenCode Desktop에 포함된 CLI를 아래 순서로 시도합니다. 안정 버전 앱이 먼저, 그다음 Beta와 Dev, 마지막으로 이전 릴리스가 설치하던 폴더입니다.
+
+| OS | 위치 |
+|---|---|
+| macOS | `/Applications` 또는 `~/Applications`의 `OpenCode.app`, `OpenCode Beta.app`, `OpenCode Dev.app` 안 `Contents/Resources/opencode-cli`(이전 릴리스: `Contents/MacOS/opencode-cli`) |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`. 다른 채널은 앱 ID 뒤에 `.beta` 또는 `.dev`가 붙습니다(이전 릴리스: `%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`, 또는 `%LOCALAPPDATA%\OpenCode`, `OpenCode Beta`, `OpenCode Dev`의 `opencode-cli.exe`) |
+| Linux | deb 또는 rpm 패키지의 `/opt/OpenCode/resources/opencode-cli`. 다른 채널은 `/opt/OpenCode Beta/…` 또는 `/opt/OpenCode Dev/…`(이전 릴리스: `/usr/bin/opencode-cli`) |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+자체 `cli`를 설정한 account target은 [plugins](/docs/reference/commands/plugin#accounts)와 [hooks](/docs/reference/commands/hooks#accounts) 모두에서 그 `cli`를 계속 사용합니다.
 
 ---
 
@@ -634,6 +657,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 인증 | 없음 |
 | `SKILLSHARE_GIT_TOKEN` | 범용 git clone 인증 (대체 값) | 없음 |
 | `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
+| `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령과 hooks가 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
 | `GIT_SSL_CAINFO` | 커스텀 CA 인증서 번들 경로 | 시스템 기본값 |
 | `GIT_SSL_NO_VERIFY` | SSL 인증서 검증 비활성화 | `false` |
 | `GIT_SSH_COMMAND` | git용 SSH 명령 | git 기본값, `init --remote` 확인에는 배치 모드 |
