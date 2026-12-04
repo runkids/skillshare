@@ -7,14 +7,14 @@ import (
 )
 
 func TestTargets_DeepSeekHarnessAndGitLabDuo(t *testing.T) {
-	for _, key := range []string{"CLAW_CONFIG_HOME", "DSH_HOME", "GLAB_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA"} {
+	for _, key := range []string{"CLAW_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "DSH_HOME", "GLAB_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA"} {
 		t.Setenv(key, "")
 	}
 	for _, tt := range []struct {
 		name, global, project     string
 		globalScans, projectScans []string
 	}{
-		{"claw", "~/.claw/skills", ".claw/skills", []string{"~/.omc/skills", "~/.agents/skills", "~/.codex/skills", "~/.claude/skills", "~/.claude/skills/omc-learned"}, []string{".omc/skills", ".agents/skills", ".codex/skills", ".claude/skills"}},
+		{"claw", "~/.claw/skills", ".claw/skills", []string{"~/.omc/skills", "~/.codex/skills", "~/.claude/skills", "~/.claude/skills/omc-learned"}, []string{".omc/skills", ".agents/skills", ".codex/skills", ".claude/skills"}},
 		{"deepseek-harness", "~/.dsh/skills", ".dsh/skills", []string{"~/.agents/skills"}, []string{".agents/skills"}},
 		{"gitlab-duo", "~/.gitlab/duo/skills", "skills", []string{"~/.agents/skills"}, nil},
 	} {
