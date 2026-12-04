@@ -603,7 +603,9 @@ OpenCode v1 registers the managed entry file; v2 registers the package directory
 existing `opencode.jsonc`, preserving comments and unrelated entries. Version 1
 uses `plugin`; version 2 uses `plugins`. `XDG_CONFIG_HOME` and an absolute global
 `OPENCODE_CONFIG` are respected; ambiguous or unsupported overrides are rejected.
-OpenCode must be on PATH so Skillshare can choose the version's schema.
+Skillshare asks the OpenCode CLI for its version to choose the schema: the one
+[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli)
+names, otherwise `opencode` on PATH, otherwise the CLI that OpenCode Desktop bundles.
 A v2 directory package that [`hooks`](./hooks.md) registers in the same `plugins`
 array (`plugins/skillshare-NAME`) belongs to hooks; `plugin list` and
 `plugin import` do not show it.
