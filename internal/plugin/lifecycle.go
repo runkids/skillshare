@@ -53,13 +53,19 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 	return s.applyPlan(ctx, r, p)
 }
 
-// ompRefreshInstall is the install that follows c when c is the removal half of an OMP refresh.
-func ompRefreshInstall(changes []Change, c Change) *Change {
-	if !c.ompRefresh || c.ompRemoval == nil {
+// ompReplacementInstall is the install from a source that follows c when c removes an OMP
+// registration to replace it: an update's refresh, or a changed source. It is nil when
+// that install would use the snapshot of the installation c removes.
+func (s *Service) ompReplacementInstall(changes []Change, c Change) *Change {
+	if c.ompRemoval == nil {
 		return nil
 	}
 	for i := range changes {
-		if next := &changes[i]; next.ompRefresh && next.Action == "install" && next.Name == c.Name && next.Target == c.Target {
+		next := &changes[i]
+		if next.Action == "install" && next.Binding.Source != "" && next.Name == c.Name && next.Target == c.Target {
+			if s.snapshotPath(next.Binding, c.Target) == s.snapshotPath(c.Binding, c.Target) {
+				return nil
+			}
 			return next
 		}
 	}
@@ -303,10 +309,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
-		// An OMP refresh removes this scope's registration before it installs the new
-		// version, so download and check that version first: a source that can't be
+		// Replacing an OMP plugin removes this scope's registration before it installs
+		// the new source, so download and check that source first: one that can't be
 		// read must leave the old install as it is (#1167).
-		if replacement := ompRefreshInstall(p.Changes, c); replacement != nil {
+		if replacement := s.ompReplacementInstall(p.Changes, c); replacement != nil {
 			if _, err := s.materialize(ctx, replacement.Binding, c.Target); err != nil {
 				outcome.Status, outcome.Message = "failed", err.Error()
 				outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
@@ -315,8 +321,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				result.Results = append(result.Results, outcome)
 				continue
 			}
-			// The refresh's identity is one no marketplace uses, so a snapshot this replaced
-			// is an earlier attempt's download, not a backup the install may need.
+			// The replacement's identity is not the installation this removes, and nothing
+			// installed in this scope comes from it, so a snapshot this replaced backs up no
+			// installation; keeping it would stop the install. materialize already refused a
+			// backup left by an unfinished replacement.
 			_ = os.RemoveAll(s.snapshotPath(replacement.Binding, c.Target) + ".previous")
 		}
 		if err := d.checkIntent(s.ConfigPath); err != nil {

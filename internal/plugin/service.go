@@ -734,7 +734,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					// Refresh the way a source change does: remove only this scope's
 					// registration, keep the cache, and install the new commit under a
 					// cache identity no project uses.
-					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "remove", Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal", ompRefresh: true}, nil)
+					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "remove", Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
 					if removal.Action != "remove" {
 						// Installing over a registration that stays would be the destructive upgrade.
 						appendPrepared(removal)

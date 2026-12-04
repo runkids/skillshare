@@ -51,11 +51,14 @@ exec %[3]q "$@"
 	}, count
 }
 
-// ompGitFixture is ompSourceChangeFixture with a remote Git source: an HTTPS URL that git
-// rewrites to a local repository, so every download goes through git. commit records an edit.
-func ompGitFixture(t *testing.T) (s *Service, root string, old Binding, commit func(file, content string)) {
+// ompGitConfigs is the git config each test's ompGitSource calls add their URL rewrites to.
+var ompGitConfigs = map[*testing.T]string{}
+
+// ompGitSource is a Git repository for module that git fetches from url, an HTTPS URL it
+// rewrites to the local copy, so every download goes through git. commit records an edit.
+func ompGitSource(t *testing.T, module, url string) (commit func(file, content string)) {
 	t.Helper()
-	src := ompReplacementSource(t, "demo-runtime")
+	src := ompReplacementSource(t, module)
 	git := func(args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"}, args...)...)
@@ -67,20 +70,39 @@ func ompGitFixture(t *testing.T) (s *Service, root string, old Binding, commit f
 	git("init", "-q", "-b", "main")
 	git("add", ".")
 	git("commit", "-q", "-m", "one")
+	cfg, ok := ompGitConfigs[t]
+	if !ok {
+		cfg = filepath.Join(t.TempDir(), "gitconfig")
+		t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+		ompGitConfigs[t] = cfg
+		t.Cleanup(func() { delete(ompGitConfigs, t) })
+	}
+	f, err := os.OpenFile(cfg, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := fmt.Fprintf(f, "[url \"file://%s\"]\n  insteadOf = %s\n", src, url); err != nil {
+		t.Fatal(err)
+	}
+	return func(file, content string) {
+		t.Helper()
+		writeFile(t, src, file, content)
+		git("commit", "-q", "-am", "edit")
+	}
+}
+
+// ompGitFixture is ompSourceChangeFixture with a remote Git source, from ompGitSource.
+func ompGitFixture(t *testing.T) (s *Service, root string, old Binding, commit func(file, content string)) {
+	t.Helper()
 	url := "https://fixture.invalid/omp-demo.git"
-	cfg := filepath.Join(t.TempDir(), "gitconfig")
-	writeFile(t, filepath.Dir(cfg), filepath.Base(cfg), "[url \"file://"+src+"\"]\n  insteadOf = "+url+"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	commit = ompGitSource(t, "demo-runtime", url)
 	s, root, install, emulate := ompFake(t, false)
 	applyPluginRequest(t, s, Request{Action: "add", Source: url, Targets: []string{"omp"}})
 	old = hostPackages(t, s)["demo"].Bindings["omp"]
 	install(old.ID, s.snapshotPath(old, "omp"), "")
 	emulate()
-	return s, root, old, func(file, content string) {
-		t.Helper()
-		writeFile(t, src, file, content)
-		git("commit", "-q", "-am", "edit")
-	}
+	return s, root, old, commit
 }
 
 // Issue #1167: an OMP update downloads the new version before it removes this scope's
@@ -118,6 +140,66 @@ func TestOMPUpdateDownloadsBeforeRemoving(t *testing.T) {
 				t.Errorf("binding changed: %+v", b)
 			}
 		})
+	}
+}
+
+// A changed source is downloaded before the old source's registration is removed too, by
+// sync and by update.
+func TestOMPSourceChangeDownloadsBeforeRemoving(t *testing.T) {
+	for _, action := range []string{"sync", "update"} {
+		t.Run(action, func(t *testing.T) {
+			s, root, old, _ := ompGitFixture(t)
+			url := "https://fixture.invalid/omp-other.git"
+			ompGitSource(t, "demo-runtime", url)
+			receiveOMPSource(t, s, url)
+			drop, count := gitDropsDownloads(t)
+			r := Request{Action: action, Name: "demo"}
+			before := count()
+			p, err := s.Preview(context.Background(), r)
+			if err != nil || len(p.Changes) != 2 || p.Changes[0].Action != "remove" {
+				t.Fatalf("source change is not a removal and an install: %+v %v", p, err)
+			}
+			drop(count() - before)
+			if _, err := s.Apply(context.Background(), r, p.Revision); err == nil || !strings.Contains(err.Error(), "download plugin source") {
+				t.Errorf("Apply error = %v; want the download failure", err)
+			}
+			if reg := readJSON(t, filepath.Join(root, "installed_plugins.json")); reg["plugins"].(map[string]any)[old.ID] == nil {
+				t.Errorf("old registration removed: %v", reg)
+			}
+			if b := hostPackages(t, s)["demo"].Bindings["omp"]; b.ID != old.ID || b.Pending != "" {
+				t.Errorf("binding changed: %+v", b)
+			}
+		})
+	}
+}
+
+// Managing an OMP import with its shared source downloads that source before it removes
+// the import.
+func TestOMPManageDownloadsBeforeRemoving(t *testing.T) {
+	url := "https://fixture.invalid/omp-demo.git"
+	ompGitSource(t, "demo-runtime", url)
+	s, root, install, emulate := ompFake(t, false)
+	snapshot := t.TempDir()
+	if err := os.CopyFS(filepath.Join(snapshot, "content"), os.DirFS(ompReplacementSource(t, "demo-runtime"))); err != nil {
+		t.Fatal(err)
+	}
+	install("demo@team", snapshot, "")
+	emulate()
+	writePluginFile(t, filepath.Dir(s.ConfigPath), filepath.Base(s.ConfigPath), "plugins:\n  version: 2\n  packages:\n    review:\n      source: "+url+"\n      plugin: demo\n      bindings:\n        omp: {imported: true, sync: true}\n")
+	applyPluginRequest(t, s, Request{Action: "import", From: "omp", Plugin: "demo@team", Name: "review"})
+	drop, count := gitDropsDownloads(t)
+	r := Request{Action: "manage", Name: "review", Targets: []string{"omp"}}
+	before := count()
+	p, err := s.Preview(context.Background(), r)
+	if err != nil || len(p.Changes) != 2 || p.Changes[0].Action != "remove" {
+		t.Fatalf("manage is not a removal and an install: %+v %v", p, err)
+	}
+	drop(count() - before)
+	if _, err := s.Apply(context.Background(), r, p.Revision); err == nil || !strings.Contains(err.Error(), "download plugin source") {
+		t.Errorf("Apply error = %v; want the download failure", err)
+	}
+	if reg := readJSON(t, filepath.Join(root, "installed_plugins.json")); reg["plugins"].(map[string]any)["demo@team"] == nil {
+		t.Errorf("import removed: %v", reg)
 	}
 }
 
