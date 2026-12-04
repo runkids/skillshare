@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare extras, which manages non-skill resources such as rules, commands and prompts synced alongside skills, covering sync modes, flatten, extension transforms and single-file extras.
 ---
 
 # extras

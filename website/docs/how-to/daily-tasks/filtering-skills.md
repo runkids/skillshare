@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: How to use skillshare's three filtering layers, such as metadata.targets in SKILL.md and per-target include and exclude rules, to control which skills reach which targets and verify the result.
 ---
 
 # Filtering Skills

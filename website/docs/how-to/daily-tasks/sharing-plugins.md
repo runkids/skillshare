@@ -1,5 +1,6 @@
 ---
 sidebar_position: 9
+description: How to add a plugin bundling skills, MCP connections and hooks in the dashboard, adopt one already installed, choose which tools receive it, and handle updates and recovery.
 ---
 
 # Manage plugins across tools

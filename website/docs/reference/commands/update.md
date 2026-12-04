@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare update, which updates installed skills, groups, agents or tracked repositories to their latest version, optionally merging local edits.
 ---
 
 # update

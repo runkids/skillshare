@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: How git repos installed with --track keep their .git directory for team sharing, covering the underscore prefix, nested skill flattening, rehydration, updates, branch tracking and collision detection.
 ---
 
 # Tracked Repositories

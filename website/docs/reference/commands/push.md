@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare push, which commits the skills source and pushes it to its git remote, optionally merging remote changes first.
 ---
 
 # push

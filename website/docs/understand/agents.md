@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: How skillshare manages agents, single-file .md resources kept apart from skill directories, covering their source directory, file format, supported targets, sync and collect behavior and .agentignore.
 ---
 
 # Agents

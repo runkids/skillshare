@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare collect, which copies local skills or agents from one or all targets back into the source, with dry-run, JSON output and conflict handling.
 ---
 
 # collect

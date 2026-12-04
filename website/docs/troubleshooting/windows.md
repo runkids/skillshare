@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Windows-specific skillshare issues and fixes, including PowerShell install, NTFS junctions, Developer Mode for file symlinks, file locations, environment variables and WSL.
 ---
 
 # Windows

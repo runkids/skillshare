@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Build and host a skillshare-hub.json index as an organization skill catalog that teammates search and install from without the GitHub API or a token.
 ---
 
 # Hub Index Guide

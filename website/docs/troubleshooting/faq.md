@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Answers to frequent skillshare questions about how it differs from plain symlinks, installation, sync, targets, tracked repos, performance, backups, agents and security.
 ---
 
 # FAQ

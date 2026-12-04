@@ -1,5 +1,6 @@
 ---
 sidebar_position: 8
+description: How to add the skillshare panel to a Herdr layout with skillshare plugin add or the Herdr dashboard, keep it updated, and use it to see and act on skills needing an update or sync.
 ---
 
 # Using skillshare in Herdr

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare analyze, which reports per-target context window usage, skill lint issues and unused skills through a TUI or JSON output.
 ---
 
 # analyze

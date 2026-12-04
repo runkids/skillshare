@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for the skillshare config.yaml file and its fields, project config, JSON Schema IDE support, custom audit rules, skill metadata and platform paths.
 ---
 
 # Configuration

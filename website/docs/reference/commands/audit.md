@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare audit, which scans installed skills or paths for security threats, with severity thresholds, policy profiles, accepted findings, CI use and exit codes.
 ---
 
 # audit

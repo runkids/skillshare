@@ -1,5 +1,6 @@
 ---
 sidebar_position: 10
+description: How to store MCP server connections once in skillshare and write each agent's native config, covering guided setup, tool limits, credentials, importing, per-project overrides and removal.
 ---
 
 # Set up MCP once for your Agents

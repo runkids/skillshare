@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The 80 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets

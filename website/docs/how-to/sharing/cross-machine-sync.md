@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Sync skills, plugins, MCP servers and hooks across computers through a Git remote, covering first and second machine setup, daily push and pull, and conflict handling.
 ---
 
 # Cross-Machine Sync

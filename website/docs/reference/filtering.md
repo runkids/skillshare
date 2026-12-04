@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Specification of .skillignore, SKILL.md and agent targets fields, and per-target include/exclude filters that decide which skills reach which targets, with their evaluation order.
 ---
 
 # Filtering Reference

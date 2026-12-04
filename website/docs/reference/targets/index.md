@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Explains skillshare targets, the AI CLI skill directories it syncs to, with commands to list, inspect, add, remove, and change the sync mode of a target, and how init auto-detects them.
 ---
 
 # Targets
