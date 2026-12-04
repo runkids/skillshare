@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.37.0 — no terminal, `skillshare install` e `update` agora listam os achados da auditoria e perguntam antes de continuar em vez de apenas bloquear, `skillshare install -p --frozen` verifica um projeto contra o lockfile no CI, e `skillshare check` informa os skills adicionados a uma fonte desde que você a instalou, que `update --discover` instala. O Oh My Pi instala pacotes `npm:` por meio de `plugin add`, e no dashboard o Doctor mostra suas verificações como uma lista com um painel de detalhes e a aba Updates marca juntos os skills que compartilham um mesmo download. [Referência do install →](https://skillshare.runkids.cc/docs/reference/commands/install) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.37.1 — `skillshare plugin prune --target omp` remove os marketplaces e o cache do Oh My Pi que atualizações anteriores deixaram para trás e que nada mais usa, e uma atualização do OMP agora baixa a nova versão antes de remover a antiga, então um download com falha mantém o plugin instalado. `update` pula um repositório rastreado com outro branch em checkout que não o registrado em vez de fazer merge nele, `plugin enable` e `disable` falham para um destino em que o plugin não tem vínculo, e as pastas `__pycache__` do Python que os scripts de um plugin deixam não bloqueiam mais o sync. [Referência do plugin →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

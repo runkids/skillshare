@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.37.0 — terminalde `skillshare install` ve `update` artık yalnızca engellemek yerine denetim bulgularını listeliyor ve devam etmeden önce soruyor; `skillshare install -p --frozen` CI'da bir projeyi lockfile'ına göre denetliyor; `skillshare check` ise bir kaynağı kurduğunuzdan beri ona eklenen skill'leri bildiriyor, bunları da `update --discover` kuruyor. Oh My Pi `npm:` paketlerini `plugin add` ile kuruyor; kontrol panelinde Doctor denetimlerini ayrıntı bölmesi olan bir liste olarak gösteriyor ve Updates sekmesi tek bir indirmeyi paylaşan skill'leri birlikte işaretliyor. [install başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/install) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.37.1 — `skillshare plugin prune --target omp`, önceki güncellemelerin geride bıraktığı ve artık hiçbir şeyin kullanmadığı Oh My Pi marketplace'lerini ve önbelleğini kaldırıyor; bir OMP güncellemesi artık eskisini kaldırmadan önce yeni sürümü indiriyor, böylece indirme başarısız olursa plugin kurulu kalıyor. `update`, kaydettiği dalın dışında bir dalda checkout edilmiş takip edilen bir repoyu içine merge etmek yerine atlıyor; `plugin enable` ve `disable`, plugin'in bağlantısı olmayan bir hedefte başarısız oluyor; bir plugin'in betiklerinin bıraktığı Python `__pycache__` klasörleri artık sync'i engellemiyor. [plugin başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

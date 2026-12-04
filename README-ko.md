@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.37.0 — 터미널에서 `skillshare install`과 `update`는 이제 차단만 하지 않고 감사 결과를 나열한 뒤 계속할지 묻습니다. `skillshare install -p --frozen`은 CI에서 프로젝트를 lockfile과 대조해 확인하고, `skillshare check`는 설치 후 소스에 추가된 skill을 알려 주며, 이 skill은 `update --discover`로 설치합니다. Oh My Pi는 `plugin add`로 `npm:` 패키지를 설치하고, dashboard에서는 Doctor가 검사 항목을 목록과 상세 패널로 보여 주며 Updates 탭은 같은 다운로드를 공유하는 skill을 함께 표시합니다. [install 레퍼런스 →](https://skillshare.runkids.cc/ko/docs/reference/commands/install) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.37.1 — `skillshare plugin prune --target omp`는 이전 업데이트가 남기고 더 이상 아무것도 쓰지 않는 Oh My Pi marketplace와 캐시를 지웁니다. OMP 업데이트는 이제 이전 버전을 제거하기 전에 새 버전을 내려받으므로, 다운로드가 실패해도 plugin은 설치된 채로 남습니다. `update`는 기록된 브랜치가 아닌 다른 브랜치가 체크아웃된 추적 저장소를 병합하지 않고 건너뛰며, `plugin enable`과 `disable`은 plugin에 바인딩이 없는 대상에서 실패하고, plugin 스크립트가 남기는 Python `__pycache__` 폴더는 더 이상 sync를 막지 않습니다. [plugin 레퍼런스 →](https://skillshare.runkids.cc/ko/docs/reference/commands/plugin) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

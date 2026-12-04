@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.37.0 — 在終端機上，`skillshare install` 和 `update` 現在會列出稽核發現的問題，並在繼續前詢問，不再只是直接擋下；`skillshare install -p --frozen` 會在 CI 中依 lockfile 檢查專案；`skillshare check` 會回報你安裝某個來源後該來源新增的 skill，這些 skill 由 `update --discover` 安裝。Oh My Pi 透過 `plugin add` 安裝 `npm:` 套件；dashboard 裡，Doctor 改用清單加詳細面板顯示檢查項目，Updates 分頁會把共用同一次下載的 skill 標在一起。 [install 指令參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/install) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.37.1 — `skillshare plugin prune --target omp` 會刪除之前更新留下、已經沒有任何地方使用的 Oh My Pi marketplace 和快取；OMP 更新現在會先下載新版本再移除舊版本，下載失敗時 plugin 仍保持安裝。`update` 遇到 checkout 在其他分支（不是它記錄的分支）的追蹤 repo 會跳過，不再合併進去；`plugin enable` 和 `disable` 對 plugin 沒有綁定的目標會直接失敗；plugin 腳本留下的 Python `__pycache__` 資料夾不再擋住 sync。 [plugin 指令參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/plugin) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 
