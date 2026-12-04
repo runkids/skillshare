@@ -420,6 +420,8 @@ skillshare install anthropics/skills/skills/pdf
 
 只有同一个仓库中的同一个 Skill 会被跳过。如果同一个仓库的另一个 Skill（例如通过 `--name`）要使用同一个文件夹，安装会像[下文](#conflict-with-different-repo)所述那样以冲突失败。
 
+对检出分支与所记录分支不同的 tracked repo 使用 `--update` 时，会像 [`update`](./update.md#处理冲突) 一样拒绝拉取。
+
 对位于[被跟随的 source link](../targets/configuration.md#follow_source_links)背后的 tracked repo 使用 `--update` 时，如果该 checkout 存在未提交的修改，会拒绝拉取。请先 commit 或 stash。
 
 ### 跨路径重复

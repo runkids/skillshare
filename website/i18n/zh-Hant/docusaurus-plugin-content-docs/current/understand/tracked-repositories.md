@@ -153,8 +153,10 @@ skillshare sync
 
 **會發生什麼事：**
 ```text
-隔離候選 → git pull → 稽核 → 發布核准的 commit
+檢查分支 → 隔離候選 → git pull → 稽核 → 發布核准的 commit
 ```
+
+檢出分支與所記錄分支不同、或處於 detached HEAD 的儲存庫會被略過：pull 會把 upstream 合併進該分支。參見 [update — 處理衝突](/docs/reference/commands/update#處理衝突)。
 
 **更新期間的安全行為：**
 - 在隔離候選中拉取與稽核；既有 target 連結繼續讀取正式 checkout。
@@ -257,7 +259,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-Tracked repo 會 clone 並跟隨指定的 branch。透過 `skillshare update` 更新時，會自動從該 branch 拉取。
+Tracked repo 會 clone 並跟隨指定的 branch。透過 `skillshare update` 更新時，只要該 branch 處於檢出狀態，就會從該 branch 拉取；如果你把檢出切換到其他 branch，`update` 會略過該 repo，直到你切換回來。不帶 `--branch` 時，repo 會記錄 remote 的預設 branch。
 
 若要在多個 branch 上安裝同一個 repo，用 `--name` 避免名稱衝突：
 

@@ -146,7 +146,7 @@ func TestUpdateTrackedRepo_DirtySkippedUnlessForced(t *testing.T) {
 	}
 
 	got := f.s.updateSingle("_team", false, false)
-	want := updateResultItem{Name: "_team", Action: "skipped", Message: "has uncommitted changes (use force to discard)", IsRepo: true}
+	want := updateResultItem{Name: "_team", Action: "skipped", Message: "has uncommitted changes (use force to discard)", IsRepo: true, repoSkip: "dirty"}
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}

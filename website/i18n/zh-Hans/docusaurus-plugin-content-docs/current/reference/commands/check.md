@@ -47,7 +47,7 @@ result=$(skillshare check --json)
 
 `check` 会检查你的 source 目录，并报告以下内容的更新状态：
 
-1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit
+1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它
 2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较。两者不同时，从仓库子文件夹安装的 skill 只要该子文件夹没有变化，仍算 up to date
 3. **过时的 skills**——检测哪些 skill 的子目录已在 upstream 仓库中被删除
 4. **本地修改过的 skills**——将从仓库安装的 skill 的文件与安装时记录的文件进行比较，如果你编辑、添加或删除了其中任何文件，则报告 `"status": "modified"`

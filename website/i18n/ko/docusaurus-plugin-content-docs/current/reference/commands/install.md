@@ -420,6 +420,8 @@ skillshare install anthropics/skills/skills/pdf
 
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.
 
+tracked repo가 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 상태에서 `--update`를 사용하면, [`update`](./update.md#충돌-처리)와 마찬가지로 pull을 거부합니다.
+
 [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤의 tracked repo에 `--update`를 사용하면, checkout에 커밋되지 않은 변경 사항이 있을 때 pull을 거부합니다. 먼저 commit하거나 stash하세요.
 
 ### Cross-path 중복

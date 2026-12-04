@@ -153,8 +153,10 @@ skillshare sync
 
 **发生了什么：**
 ```text
-隔离候选 → git pull → 审计 → 发布获批 commit
+检查分支 → 隔离候选 → git pull → 审计 → 发布获批 commit
 ```
+
+检出分支与所记录分支不同、或处于 detached HEAD 的仓库会被跳过：pull 会把 upstream 合并进该分支。参见 [update — 处理冲突](/docs/reference/commands/update#处理冲突)。
 
 **更新过程中的安全行为：**
 - 在隔离候选中拉取并审计；已有 target 链接继续读取正式 checkout。
@@ -257,7 +259,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时会自动从该分支拉取。
+Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时，只要该分支处于检出状态，就会从该分支拉取；如果你把检出切换到其他分支，`update` 会跳过该仓库，直到你切换回来。不带 `--branch` 时，仓库会记录远程的默认分支。
 
 如果要在多个分支上安装同一个仓库，请使用 `--name` 避免名称冲突：
 

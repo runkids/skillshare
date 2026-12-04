@@ -455,3 +455,55 @@ func TestHandleUpdateStream_KeepsRecordedSourceSpelling(t *testing.T) {
 		t.Fatalf("recorded source = %q, want %q", got, spelling)
 	}
 }
+
+// The dashboard words a tracked repo that update and check skip because it is
+// off its recorded branch (#1172).
+func TestUpdateSingle_TrackedRepoOffRecordedBranch(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team")
+	os.MkdirAll(repoDir, 0755)
+	initGitRepo(t, repoDir)
+	runGit(t, repoDir, "checkout", "-b", "feature")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	const reason = "checked out feature, tracking main"
+	if result := s.updateSingle("_team", true, true); result.Action != "skipped" || !strings.Contains(result.Message, reason) {
+		t.Errorf("update = %+v; want skipped with %q", result, reason)
+	}
+	if got := checkTrackedRepo(src, "_team", install.ParseOptions{}); got.Status != "error" || got.Message != reason {
+		t.Errorf("check = %+v; want error %q", got, reason)
+	}
+}
+
+// The ops log records an off-branch skip as the CLI does: a failure, alone or in Update all.
+func TestHandleUpdate_TrackedRepoOffRecordedBranchLogsError(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team")
+	os.MkdirAll(repoDir, 0755)
+	initGitRepo(t, repoDir)
+	runGit(t, repoDir, "checkout", "-b", "feature")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, body := range []string{`{"name":"_team","skipAudit":true}`, `{"all":true,"skipAudit":true}`} {
+		rr := httptest.NewRecorder()
+		s.handleUpdate(rr, httptest.NewRequest(http.MethodPost, "/api/update", strings.NewReader(body)))
+		e := latestOpsEntry(t, s)
+		got = append(got, e.Status+": "+e.Message)
+	}
+	want := []string{
+		"error: checked out feature, tracking main; switch back to update it",
+		"partial: 1 repo(s) not on the tracked branch",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("ops log = %q; want %q", got, want)
+	}
+}

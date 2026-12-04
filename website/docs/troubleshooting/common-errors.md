@@ -504,6 +504,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>` (tracked repository)
+
+**Cause:** The tracked repository's checkout is on another branch, or on a detached HEAD, than the branch it records. Pulling would merge upstream into the checked-out branch, so `update` skips the repository and exits with an error, also with `--force`. `check` reports the same reason.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # the branch after "tracking"
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` and `skillshare install` now show actionable error messages for git failures (authentication, SSL, divergent branches) instead of raw exit codes.
 :::

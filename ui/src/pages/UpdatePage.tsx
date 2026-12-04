@@ -35,6 +35,7 @@ import type {
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
+import { describeOffBranch, offBranch } from '../lib/offBranch';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
 import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
@@ -90,6 +91,8 @@ type CheckStatus =
   | 'up-to-date'
   | 'update-available'
   | 'stale'
+  // A tracked repo checked out off its recorded branch: update skips it (#1172).
+  | 'off-branch'
   | 'error';
 
 interface CheckItemStatus {
@@ -109,6 +112,7 @@ const CHECK_STATUS_VALUES: CheckStatus[] = [
   'up-to-date',
   'update-available',
   'stale',
+  'off-branch',
   'error',
 ];
 const UPDATE_CHECK_CACHE_KEY = 'skillshare.updateCheckCache.global';
@@ -407,7 +411,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               : repo.status === 'dirty'
                 ? { status: 'dirty', message: repo.message, checkedAt }
                 : repo.status === 'error'
-                  ? { status: 'error', message: repo.message, checkedAt }
+                  ? {
+                      status: offBranch(repo.message) ? 'off-branch' : 'error',
+                      message: repo.message,
+                      checkedAt,
+                    }
                   : { status: 'up-to-date', message: repo.message, checkedAt };
           for (const item of updatable) {
             if (item.kind !== 'skill' || repoOf(item) !== repo.name) continue;
@@ -454,7 +462,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                 : edited
                   ? 'dirty'
                   : agent.status === 'error'
-                    ? 'error'
+                    ? offBranch(agent.message)
+                      ? 'off-branch'
+                      : 'error'
                     : 'up-to-date',
             // As for a modified skill, the translated label says it.
             message: edited ? undefined : agent.message,
@@ -909,6 +919,16 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const shared = sharesOneFetch(underWay.map((u) => fetchKeys.get(u.name)));
   const available = countUpdates(statuses, units);
 
+  // A tracked repo off its recorded branch is skipped, not failed: say so, with both branches on hover.
+  const offBranchStatus = (message?: string) => {
+    const reason = offBranchReason(message, t);
+    return reason ? (
+      <span className="ss-st warn" title={reason}>
+        {t('update.check.offBranch')}
+      </span>
+    ) : undefined;
+  };
+
   const checkCell = (unit: UpdateUnit) => {
     const c = unitCheck(statuses, unit);
     switch (c.status) {
@@ -941,6 +961,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         );
       case 'up-to-date':
         return <span className="ss-st ok">{t('update.check.upToDate')}</span>;
+      case 'off-branch':
+        return offBranchStatus(c.message);
       case 'error':
         return (
           <span className="ss-st bad" title={c.message}>
@@ -990,7 +1012,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             </span>
           );
         }
-        return <span className="ss-st off">{t('update.status.skipped')}</span>;
+        return (
+          offBranchStatus(r.message) ?? (
+            <span className="ss-st off">{t('update.status.skipped')}</span>
+          )
+        );
       case 'blocked':
         return (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-bad">
@@ -1065,6 +1091,17 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   // A failed check says why under the name, where it can be read without hovering.
   const listName = (unit: UpdateUnit) => {
     const c = unitCheck(statuses, unit);
+    const offReason = c.status === 'off-branch' ? offBranchReason(c.message, t) : undefined;
+    if (offReason && !run.has(unit.name)) {
+      return (
+        <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+          {unitName(unit)}
+          <span className="text-[12.5px] text-warn truncate" title={offReason}>
+            {offReason}
+          </span>
+        </span>
+      );
+    }
     if (c.status !== 'error' || !c.message || run.has(unit.name)) return unitName(unit);
     return (
       <span className="flex flex-col min-w-0 flex-1 gap-0.5">
@@ -1228,7 +1265,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const summary = lastChecked
       ? t('update.check.checkedAt', { time: formatRelativeTime(lastChecked, locale) })
       : '';
-    const failedChecks = units.filter((u) => unitCheck(statuses, u).status === 'error').length;
+    // An off-branch repo counts as failed, as in the CLI, so the hero never says all is current.
+    const failedChecks = units.filter((u) =>
+      ['error', 'off-branch'].includes(unitCheck(statuses, u).status),
+    ).length;
     // Failures headline only when nothing can be updated; otherwise the updates lead.
     const failedLead = failedChecks > 0 && available === 0;
     hero = {
@@ -2040,6 +2080,12 @@ function isStaleError(message?: string): boolean {
   return (
     message.includes('does not exist in repository') || message.includes('not found in repository')
   );
+}
+
+// Why update and check skip a tracked repo off its recorded branch, in the dashboard's language.
+export function offBranchReason(message: string | undefined, t: ReturnType<typeof useT>) {
+  const off = offBranch(message);
+  return off && describeOffBranch(off, t);
 }
 
 // Force Retry only helps for failures force actually changes: an audit block,

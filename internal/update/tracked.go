@@ -19,6 +19,9 @@ const (
 	StatusUpToDate Status = "up-to-date"
 	// StatusDirty means uncommitted changes stopped the update before the pull.
 	StatusDirty Status = "dirty"
+	// StatusOffBranch means the checkout is not on the branch the repo tracks,
+	// so the update did not pull. Force does not change this.
+	StatusOffBranch Status = "off-branch"
 	// StatusDryRun means the pull was not run.
 	StatusDryRun Status = "dry-run"
 )
@@ -78,12 +81,16 @@ type TrackedRepoOptions struct {
 // TrackedRepoResult is always returned, also next to an error, filled as far
 // as the update got.
 type TrackedRepoResult struct {
-	Status    Status
-	Discarded bool             // Force discarded uncommitted changes (in a dry run: would)
-	Info      *git.UpdateInfo  // set once the candidate pull succeeded
-	Changes   []git.FileChange // candidate diff, also available before publication
-	Audit     *audit.Result    // nil when the audit was skipped or could not scan
-	Threshold string           // normalized block threshold of the audit
+	Status Status
+	// Branch and TrackedBranch are what the checkout has checked out ("HEAD"
+	// when detached) and the branch its metadata records; set with StatusOffBranch.
+	Branch        string
+	TrackedBranch string
+	Discarded     bool             // Force discarded uncommitted changes (in a dry run: would)
+	Info          *git.UpdateInfo  // set once the candidate pull succeeded
+	Changes       []git.FileChange // candidate diff, also available before publication
+	Audit         *audit.Result    // nil when the audit was skipped or could not scan
+	Threshold     string           // normalized block threshold of the audit
 
 	AcceptedSkipped int      // findings ignored because they were accepted earlier
 	Overridden      bool     // blocking findings were let through by Force or Confirm
@@ -106,6 +113,13 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			return res, err
 		}
 		defer unlock()
+	}
+
+	// Before the dirty check and dry run: neither --force nor a discard makes
+	// a pull here safe, since it would merge upstream into the wrong branch.
+	if branch, tracked, off := install.OffTrackedBranch(opts.SourceDir, repoPath); off {
+		res.Status, res.Branch, res.TrackedBranch = StatusOffBranch, branch, tracked
+		return res, nil
 	}
 
 	// Force resets the checkout anyway, so it does not need a readable status.

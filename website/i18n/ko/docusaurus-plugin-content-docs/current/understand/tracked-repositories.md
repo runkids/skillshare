@@ -153,8 +153,10 @@ skillshare sync
 
 **일어나는 일:**
 ```text
-격리 후보 → git pull → 감사 → 승인한 commit 게시
+브랜치 확인 → 격리 후보 → git pull → 감사 → 승인한 commit 게시
 ```
+
+기록된 브랜치가 아닌 다른 브랜치나 detached HEAD를 체크아웃한 저장소는 건너뜁니다. pull하면 upstream이 그 브랜치에 병합되기 때문입니다. [update — 충돌 처리](/docs/reference/commands/update#충돌-처리)를 참고하세요.
 
 **업데이트 중 보안 동작:**
 - 격리된 후보에서 pull과 감사를 실행하며 기존 target 링크는 기존 checkout을 계속 읽습니다.
@@ -257,7 +259,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-Tracked repo는 clone된 뒤 지정된 브랜치를 따릅니다. `skillshare update`를 통한 업데이트는 자동으로 해당 브랜치에서 pull합니다.
+Tracked repo는 clone된 뒤 지정된 브랜치를 따릅니다. `skillshare update`를 통한 업데이트는 해당 브랜치를 체크아웃한 동안에는 그 브랜치에서 pull합니다. 체크아웃을 다른 브랜치로 바꾸면, 되돌릴 때까지 `update`는 해당 저장소를 건너뜁니다. `--branch`를 지정하지 않으면 저장소는 remote의 기본 브랜치를 기록합니다.
 
 동일한 repo를 여러 브랜치로 설치하려면, 이름 충돌을 피하기 위해 `--name`을 사용하세요:
 

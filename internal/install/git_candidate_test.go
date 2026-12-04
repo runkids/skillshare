@@ -185,7 +185,7 @@ func TestInstallTrackedUpdatePublishesExactCandidate(t *testing.T) {
 	approved := testutil.RunGit(t, filepath.Join(filepath.Dir(repo), "seed-main"), "rev-parse", "HEAD")
 	barrier := false
 	result := &TrackedRepoResult{}
-	_, err := updateTrackedRepo(repo, result, InstallOptions{
+	_, err := updateTrackedRepo(source, repo, result, InstallOptions{
 		SourceDir: source, AuditOverride: true,
 		OnProgress: func(message string) {
 			if message != "Auditing update candidate..." {
@@ -241,7 +241,7 @@ func TestInstallTrackedUpdateAcceptsSparseDanglingSymlink(t *testing.T) {
 	testutil.RunGit(t, seed, "commit", "-am", "update skill")
 	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
 
-	if _, err := updateTrackedRepo(repo, &TrackedRepoResult{}, InstallOptions{SourceDir: source}); err != nil {
+	if _, err := updateTrackedRepo(source, repo, &TrackedRepoResult{}, InstallOptions{SourceDir: source}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := testutil.RunGit(t, repo, "rev-parse", "HEAD"), testutil.RunGit(t, seed, "rev-parse", "HEAD"); got != want {

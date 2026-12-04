@@ -247,7 +247,7 @@ skillshare update _repo --force -p  # Discard local changes
 With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.
 
-**Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again.
+**Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again. A tracked repo checked out on another branch than the one it records is skipped with an error (`checked out feature, tracking main`), and `--force` does not change that; `git switch` back first.
 
 Only one skillshare process updates a Git checkout at a time; another waits up to a minute, then fails with `another skillshare process is still updating <path>`.
 

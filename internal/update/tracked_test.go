@@ -282,6 +282,39 @@ func TestTrackedRepo_Dirty(t *testing.T) {
 	}
 }
 
+func TestTrackedRepo_OffRecordedBranch(t *testing.T) {
+	f := newFixture(t, cleanSkill+"More help.\n")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(f.source); err != nil {
+		t.Fatal(err)
+	}
+	// A tracked install fetches only its branch, so a pull on another branch
+	// without an upstream merges that one instead of failing (#1172).
+	testutil.RunGit(t, f.repo, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+	testutil.RunGit(t, f.repo, "checkout", "-q", "-b", "feature")
+	if err := os.WriteFile(filepath.Join(f.repo, "NOTES.md"), []byte("note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "add", "-A")
+	testutil.RunGit(t, f.repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "feature work")
+	feature := f.head(t)
+
+	for _, opts := range []TrackedRepoOptions{
+		f.opts(),
+		{SourceDir: f.source, Force: true},
+		{SourceDir: f.source, DryRun: true},
+	} {
+		res, err := TrackedRepo(f.repo, opts)
+		if err != nil || res.Status != StatusOffBranch || res.Branch != "feature" || res.TrackedBranch != "main" {
+			t.Fatalf("update with force=%v dry-run=%v = %+v, %v; want off-branch", opts.Force, opts.DryRun, res, err)
+		}
+	}
+	if f.head(t) != feature || testutil.RunGit(t, f.repo, "rev-parse", "main") != f.before {
+		t.Error("an off-branch update moved a branch")
+	}
+}
+
 func TestTrackedRepo_UnreadableStatusFails(t *testing.T) {
 	f := newFixture(t, cleanSkill+"More help.\n")
 	if err := os.WriteFile(filepath.Join(f.repo, ".git", "index"), []byte("garbage"), 0o644); err != nil {

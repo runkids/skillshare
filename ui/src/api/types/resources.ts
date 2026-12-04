@@ -4,6 +4,10 @@ export interface TrackedRepo {
   variantCount: number;
   dirty: boolean;
   noCheckout?: boolean;
+  /** The branch the repo records. */
+  trackedBranch?: string;
+  /** The checkout, set only when it differs from trackedBranch ("HEAD" when detached); update skips the repo. */
+  branch?: string;
 }
 
 export interface Overview {

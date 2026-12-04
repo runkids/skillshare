@@ -153,6 +153,46 @@ describe('DashboardPage', () => {
     });
   });
 
+  describe('a tracked repo on another branch than it records', () => {
+    beforeEach(() => {
+      vi.mocked(api.getOverview).mockResolvedValue({
+        skillCount: 3,
+        agentCount: 0,
+        source: '/home/dev/skills',
+        trackedRepos: [
+          { name: '_team', skillCount: 1, dirty: false, trackedBranch: 'main', branch: 'feature' },
+        ],
+      } as unknown as Overview);
+      vi.mocked(api.check).mockResolvedValue({
+        tracked_repos: [
+          { name: '_team', status: 'error', message: 'checked out feature, tracking main' },
+        ],
+        linked_repos: [],
+        skills: [],
+      } as unknown as Awaited<ReturnType<typeof api.check>>);
+    });
+
+    it('shows the branch it records and why update skips it', async () => {
+      renderPage();
+      const row = (await screen.findByRole('button', { name: 'Repo actions' })).closest('.ss-r')!;
+      expect([
+        within(row as HTMLElement).getByText('main').textContent,
+        within(row as HTMLElement).getByText('On another branch').textContent,
+        within(row as HTMLElement).getByText(
+          'Checked out feature, tracking main. Switch back to main to update it.',
+        ).textContent,
+      ]).toHaveLength(3);
+    });
+
+    it('warns that a check failed instead of reporting all up to date', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Check for updates' }));
+      // One in the toast, one in Needs attention.
+      expect(await screen.findAllByText('1 check failed')).toHaveLength(2);
+      expect(screen.queryByText('All up to date')).not.toBeInTheDocument();
+    });
+  });
+
   describe('removing a tracked declaration without a checkout', () => {
     beforeEach(() => {
       vi.mocked(api.getOverview).mockResolvedValue({

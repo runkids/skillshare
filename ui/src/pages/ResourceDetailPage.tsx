@@ -79,6 +79,7 @@ import {
   hasUpdate,
   isForceRetryable,
   isMergeable,
+  offBranchReason,
   updateUnits,
   useCheckStatuses,
 } from './UpdatePage';
@@ -289,7 +290,10 @@ export default function ResourceDetailPage() {
         setCanMerge(isMergeable(item.message));
         setModified(true);
       } else {
-        toast(item?.message ?? t('resourceDetail.toast.skipped'), 'warning');
+        toast(
+          offBranchReason(item?.message, t) ?? item?.message ?? t('resourceDetail.toast.skipped'),
+          'warning',
+        );
       }
     } catch (e) {
       setSwitchTo(null);

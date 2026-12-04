@@ -9,6 +9,7 @@ import {
   Ellipsis,
   FilePen,
   FolderPlus,
+  GitBranch,
   Github,
   Info,
   Package,
@@ -30,6 +31,7 @@ import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { auditSourceLinkNote } from '../lib/auditDisplay';
 import { formatLogDetail } from '../lib/logFormat';
+import { describeOffBranch } from '../lib/offBranch';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
@@ -440,6 +442,13 @@ function TargetBoard({
 
 /* ── Needs attention ── */
 
+// Checks that failed, such as a tracked repo off its recorded branch, by the name the Dashboard shows.
+function failedChecks(check: CheckResult): string[] {
+  return [...check.tracked_repos, ...check.skills, ...(check.agents ?? [])]
+    .filter((r) => r.status === 'error')
+    .map((r) => r.name.replace(/^_/, ''));
+}
+
 function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Health[] }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -468,7 +477,11 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
     try {
       const res = await api.check();
       queryClient.setQueryData(queryKeys.check, res);
-      if (
+      // A failed check would otherwise vanish behind "All up to date".
+      const failed = failedChecks(res).length;
+      if (failed > 0) {
+        toast(t(plural('update.hero.failedChecks', failed), { count: failed }), 'warning');
+      } else if (
         !res.tracked_repos.some((r) => r.status === 'behind') &&
         !res.skills.some((s) => s.status === 'update_available' || s.status === 'modified')
       ) {
@@ -528,6 +541,18 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
         title: t('dashboard.attention.updates', { count: names.length }),
         sub: names.join(', '),
         action: t('dashboard.trackedRepos.update'),
+        to: '/skills?tab=updates',
+      });
+    }
+    const failed = failedChecks(check);
+    if (failed.length > 0) {
+      rows.push({
+        key: 'failed',
+        kind: 'bad',
+        icon: TriangleAlert,
+        title: t(plural('update.hero.failedChecks', failed.length), { count: failed.length }),
+        sub: failed.join(', '),
+        action: t('dashboard.attention.review'),
         to: '/skills?tab=updates',
       });
     }
@@ -784,83 +809,113 @@ function TrackedRepos({ repos }: { repos: Overview['trackedRepos'] }) {
         <span className="ss-cnt">{repos.length}</span>
       </div>
       <div className="ss-list !overflow-visible">
-        {repos.map((repo) => (
-          <div key={repo.name} className="ss-r">
-            <Github size={15} />
-            <span className="flex flex-col min-w-0 flex-1 gap-px">
-              <span className="font-mono text-[13px] font-semibold truncate">
-                {repo.name.replace(/^_/, '')}
-              </span>
-              <span className="text-[13px] text-ink-2">
-                {repo.noCheckout ? (
-                  t('dashboard.trackedRepos.noCheckout')
-                ) : (
-                  <>
-                    {t(plural('dashboard.trackedRepos.skillCount', repo.skillCount), {
-                      count: repo.skillCount,
-                    })}
-                    {(repo.variantCount ?? repo.skillCount) > repo.skillCount && (
-                      <>
-                        {', '}
-                        {t('dashboard.trackedRepos.variantCount', { count: repo.variantCount! })}
-                      </>
-                    )}
-                  </>
+        {repos.map((repo) => {
+          const offReason =
+            repo.branch && repo.trackedBranch
+              ? describeOffBranch(
+                  {
+                    branch: repo.branch === 'HEAD' ? undefined : repo.branch,
+                    tracked: repo.trackedBranch,
+                  },
+                  t,
+                )
+              : undefined;
+          return (
+            <div key={repo.name} className="ss-r">
+              <Github size={15} />
+              <span className="flex flex-col min-w-0 flex-1 gap-px">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono text-[13px] font-semibold truncate">
+                    {repo.name.replace(/^_/, '')}
+                  </span>
+                  {repo.trackedBranch && (
+                    <span className="ss-tag shrink-0 max-w-[40%]" title={repo.trackedBranch}>
+                      <GitBranch size={11} className="shrink-0" />
+                      <span className="truncate">{repo.trackedBranch}</span>
+                    </span>
+                  )}
+                </span>
+                <span className="text-[13px] text-ink-2">
+                  {repo.noCheckout ? (
+                    t('dashboard.trackedRepos.noCheckout')
+                  ) : (
+                    <>
+                      {t(plural('dashboard.trackedRepos.skillCount', repo.skillCount), {
+                        count: repo.skillCount,
+                      })}
+                      {(repo.variantCount ?? repo.skillCount) > repo.skillCount && (
+                        <>
+                          {', '}
+                          {t('dashboard.trackedRepos.variantCount', { count: repo.variantCount! })}
+                        </>
+                      )}
+                    </>
+                  )}
+                </span>
+                {offReason && (
+                  <span className="text-[12.5px] text-warn truncate" title={offReason}>
+                    {offReason}
+                  </span>
                 )}
               </span>
-            </span>
-            {!repo.noCheckout && (
-              <span className={`ss-st ${repo.dirty ? 'warn' : 'ok'}`}>
-                {repo.dirty
-                  ? t('dashboard.trackedRepos.modified')
-                  : t('dashboard.trackedRepos.clean')}
-              </span>
-            )}
-            {!repo.noCheckout && behind.has(repo.name) && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => update(repo.name)}
-                loading={updating === repo.name}
-                disabled={updating !== null || deleting}
-              >
-                {t('dashboard.trackedRepos.update')}
-              </Button>
-            )}
-            <div className="relative" ref={menuFor === repo.name ? menuRef : undefined}>
-              <button
-                type="button"
-                className="ss-ib"
-                aria-label={t('dashboard.trackedRepos.actions')}
-                aria-expanded={menuFor === repo.name}
-                onClick={() => setMenuFor(menuFor === repo.name ? null : repo.name)}
-              >
-                <Ellipsis size={16} />
-              </button>
-              {menuShownFor === repo.name && (
-                <div
-                  {...menu.exitProps}
-                  className={`ss-menu absolute right-0 top-full mt-1 z-20 !w-44 origin-top-right ${menu.motion}`}
-                  role="menu"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dng"
-                    onClick={() => {
-                      setMenuFor(null);
-                      setToDelete(repo);
-                      setRefusal(null);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                    {t('dashboard.trackedRepos.uninstall')}
-                  </button>
-                </div>
+              {offReason && (
+                <span className="ss-st warn" title={offReason}>
+                  {t('update.check.offBranch')}
+                </span>
               )}
+              {!repo.noCheckout && (
+                <span className={`ss-st ${repo.dirty ? 'warn' : 'ok'}`}>
+                  {repo.dirty
+                    ? t('dashboard.trackedRepos.modified')
+                    : t('dashboard.trackedRepos.clean')}
+                </span>
+              )}
+              {!repo.noCheckout && behind.has(repo.name) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => update(repo.name)}
+                  loading={updating === repo.name}
+                  disabled={updating !== null || deleting}
+                >
+                  {t('dashboard.trackedRepos.update')}
+                </Button>
+              )}
+              <div className="relative" ref={menuFor === repo.name ? menuRef : undefined}>
+                <button
+                  type="button"
+                  className="ss-ib"
+                  aria-label={t('dashboard.trackedRepos.actions')}
+                  aria-expanded={menuFor === repo.name}
+                  onClick={() => setMenuFor(menuFor === repo.name ? null : repo.name)}
+                >
+                  <Ellipsis size={16} />
+                </button>
+                {menuShownFor === repo.name && (
+                  <div
+                    {...menu.exitProps}
+                    className={`ss-menu absolute right-0 top-full mt-1 z-20 !w-44 origin-top-right ${menu.motion}`}
+                    role="menu"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="dng"
+                      onClick={() => {
+                        setMenuFor(null);
+                        setToDelete(repo);
+                        setRefusal(null);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                      {t('dashboard.trackedRepos.uninstall')}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <ConfirmDialog
         open={toDelete !== null}

@@ -468,6 +468,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>`（tracked 仓库）
+
+**原因：** tracked 仓库的检出处于所记录分支以外的其他分支，或处于 detached HEAD。pull 会把 upstream 合并进当前检出的分支，因此 `update` 会跳过该仓库并以错误退出，加上 `--force` 也一样。`check` 会报告同样的原因。
+
+**解决方式：**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 后面的分支
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` 和 `skillshare install` 现在会针对 git 失败（身份验证、SSL、分支分歧）显示可操作的错误信息，而不是原始退出码。
 :::

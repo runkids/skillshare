@@ -90,6 +90,14 @@ func checkTrackedAgentRepo(agentsDir string, d resource.DiscoveredResource) Agen
 		return result
 	}
 
+	// Update skips such a checkout. Returned before RepoURL is set, so the
+	// remote probe, which would compare the wrong branch, leaves it out too.
+	if branch, tracked, off := install.OffTrackedBranch(agentsDir, result.RepoPath); off {
+		result.Status = "error"
+		result.Message = install.OffBranchReason(branch, tracked)
+		return result
+	}
+
 	repoURL, _ := git.GetRemoteURL(result.RepoPath)
 	version, _ := git.GetCurrentFullHash(result.RepoPath)
 	result.Source = repoURL

@@ -50,6 +50,7 @@ export function statusGroup(status: string): UpdateStatus | null {
     case 'dirty':
       return 'modified';
     case 'error':
+    case 'off-branch':
       return 'failed';
     case 'up-to-date':
       return 'current';

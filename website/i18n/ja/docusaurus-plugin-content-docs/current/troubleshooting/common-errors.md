@@ -504,6 +504,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
+
+**原因:** Tracked リポジトリのチェックアウトが、記録されているブランチとは別のブランチ、または detached HEAD になっている。pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` はそのリポジトリをスキップし、`--force` を付けてもエラーで終了する。`check` も同じ理由を報告する。
+
+**解決策:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" の後ろのブランチ
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` と `skillshare install` は現在、git の失敗（認証、SSL、分岐したブランチ）に
 対して、生の終了コードの代わりに実用的なエラーメッセージを表示します。
