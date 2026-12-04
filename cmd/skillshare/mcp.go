@@ -258,7 +258,7 @@ func cmdSyncMCP(args []string) error {
 		}
 		if p.Blocked {
 			if !o.json {
-				printMCPConflictReplaceHint(p, o.replaceEntries)
+				printMCPConflictReplaceHint(service, p, o.replaceEntries)
 			}
 			return fmt.Errorf("MCP conflicts found; no files changed")
 		}
@@ -272,7 +272,7 @@ func cmdSyncMCP(args []string) error {
 			return outputErr
 		}
 		if result.Plan != nil && result.Plan.Blocked && !o.json {
-			printMCPConflictReplaceHint(result.Plan, o.replaceEntries)
+			printMCPConflictReplaceHint(service, result.Plan, o.replaceEntries)
 		}
 	}
 	if err == nil && !o.json {
@@ -281,32 +281,44 @@ func cmdSyncMCP(args []string) error {
 	return err
 }
 
-// printMCPConflictReplaceHint offers --replace-entry for each conflict it can settle,
-// keeping the entries this run already named so the suggested command settles them all.
-func printMCPConflictReplaceHint(p *mcp.Plan, named []mcp.Resolution) {
-	if flags := replaceEntryFlags(p, named); len(flags) > 0 {
-		ui.Next("skillshare sync mcp "+strings.Join(flags, " "), "back up and overwrite the listed unmanaged entries")
+// printMCPConflictReplaceHint suggests the sync mcp command that settles a blocked plan
+// with --replace-entry, when one exists.
+func printMCPConflictReplaceHint(service *mcp.Service, p *mcp.Plan, named []mcp.Resolution) {
+	if command := replaceEntryCommand(service, p, named); command != "" {
+		ui.Next(command, "back up and overwrite the listed unmanaged entries")
 	}
 }
 
-// replaceEntryFlags lists each flag once per target and name: one resolution covers that
-// name in every project root.
-func replaceEntryFlags(p *mcp.Plan, named []mcp.Resolution) []string {
+// replaceEntryCommand returns the sync mcp command that settles every conflict in p, or ""
+// when there is none: an entry another live config owns stays a conflict whatever the
+// flags say. The command keeps the scope of this run, so a project folder does not turn a
+// global retry into a project one, and the entries already named. A flag is listed once
+// per target and name, since one resolution covers that name in every project root.
+func replaceEntryCommand(service *mcp.Service, p *mcp.Plan, named []mcp.Resolution) string {
 	var flags []string
 	for _, r := range named {
 		flags = append(flags, fmt.Sprintf("--replace-entry %s:%s", r.Target, r.Name))
 	}
 	found := len(flags)
 	for _, c := range p.Changes {
-		flag := fmt.Sprintf("--replace-entry %s:%s", c.Target, c.Name)
-		if c.ReplaceableConflict() && !slices.Contains(flags, flag) {
+		if c.Action != "conflict" {
+			continue
+		}
+		if !c.ReplaceableConflict() {
+			return ""
+		}
+		if flag := fmt.Sprintf("--replace-entry %s:%s", c.Target, c.Name); !slices.Contains(flags, flag) {
 			flags = append(flags, flag)
 		}
 	}
 	if len(flags) == found {
-		return nil
+		return ""
 	}
-	return flags
+	scope := "-g"
+	if service.ProjectRoot != "" {
+		scope = "-p"
+	}
+	return "skillshare sync mcp " + scope + " " + strings.Join(flags, " ")
 }
 
 // mcpServersWithoutTargets lists the servers kept in Skillshare only, as a name and a note
@@ -451,7 +463,7 @@ func printMCPHelp() {
 			{"--json", "Machine-readable, credential-free sync results"},
 			{"--no-tui", "Disable interactive menus (also honors tui: false)"},
 			{"--revision <id>", "Require the matching preview revision"},
-			{"--replace-entry <target>:<server>", "sync mcp only: back up and overwrite this unmanaged\nAgent entry with the source definition (repeatable)"},
+			{"--replace-entry <target>:<server>", "sync mcp only: back up and overwrite that Agent's unmanaged\nentry with the source definition, in every project root\nwhere it conflicts (repeatable)"},
 			{"-g, --global", "Global configuration"},
 			{"-p, --project", "Project configuration"},
 		}},

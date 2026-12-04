@@ -60,7 +60,7 @@ skillshare sync --all
 | `--check` | With `serve`: list the skills it would skip and why, how many are editable, and what the Executor index would serve, then exit without serving |
 | `--no-tui` | Disable interactive menus; also disabled by `tui: false`, `--json`, or non-terminal input/output |
 | `--revision ID` | Require a matching preview for add/import/remove or `sync mcp` |
-| `--replace-entry TARGET:SERVER` | With `sync mcp`: replace that Agent's conflicting entry with the source definition, after a backup. Repeatable. See [below](#take-over-an-entry-an-agent-already-has) |
+| `--replace-entry TARGET:SERVER` | With `sync mcp`: replace that Agent's conflicting entry for the server with the source definition, after a backup, in every `mcp.projects` root where it conflicts. Repeatable. See [below](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | Use global Skillshare configuration |
 | `--project`, `-p` | Use project Skillshare configuration |
 
@@ -1068,9 +1068,11 @@ and writes no files until you choose for that entry:
   `mcp.projects`, the button reads that folder's file and imports into that project.
 - Replace it with the source definition: **Replace with source** in the dashboard, or
   `--replace` on import. The dashboard button replaces every Agent's conflicting entry
-  of that server at once. From the terminal, name each entry to replace:
-  `skillshare sync mcp --replace-entry cursor:docs`. Repeat the flag for more entries;
-  any other conflict still blocks the sync, and `--dry-run` previews the result.
+  of that server at once. From the terminal, name the Agent and server to replace:
+  `skillshare sync mcp --replace-entry cursor:docs`. One flag covers that server's
+  entry in the Agent's global file and in every `mcp.projects` folder where it
+  conflicts. Repeat the flag for more entries; any other conflict still blocks the
+  sync, and `--dry-run` previews the result.
 
 If Agents hold different versions of the server, import the one you want first. The
 import adopts that Agent's entry even while others still conflict; replace those next.

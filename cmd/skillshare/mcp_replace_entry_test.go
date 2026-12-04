@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -114,25 +113,41 @@ func TestCLI_MCP_ReplaceEntryOnlyForSync(t *testing.T) {
 	}
 }
 
-func TestReplaceEntryFlags(t *testing.T) {
-	p := &mcp.Plan{Changes: []mcp.Change{
-		{Target: "antigravity", Name: "aws-mcp", Action: "conflict", Message: "existing entry is not managed"},
-		{Target: "antigravity", Name: "aws-mcp", Root: "/work/api", Action: "conflict", Message: "existing entry is not managed"},
-		{Target: "claude", Name: "docs", Action: "conflict", Message: "managed by another Skillshare config: /other/config.yaml"},
-		{Target: "claude", Name: "notes", Action: "create"},
-	}}
-	want := []string{"--replace-entry antigravity:aws-mcp"}
-	if got := replaceEntryFlags(p, nil); !slices.Equal(got, want) {
-		t.Fatalf("replaceEntryFlags = %q, want %q", got, want)
-	}
-	// Entries already named stay in the suggestion, ahead of the new ones.
+func TestReplaceEntryCommand(t *testing.T) {
+	unmanaged := mcp.Change{Target: "antigravity", Name: "aws-mcp", Action: "conflict", Message: "existing entry is not managed"}
+	inRoot := unmanaged
+	inRoot.Root = "/work/api"
+	liveOwner := mcp.Change{Target: "claude", Name: "docs", Action: "conflict", Message: "managed by another Skillshare config: /other/config.yaml"}
+	create := mcp.Change{Target: "claude", Name: "notes", Action: "create"}
 	named := []mcp.Resolution{{Target: "cursor", Name: "search", Action: "replace"}}
-	want = []string{"--replace-entry cursor:search", "--replace-entry antigravity:aws-mcp"}
-	if got := replaceEntryFlags(p, named); !slices.Equal(got, want) {
-		t.Fatalf("replaceEntryFlags with named = %q, want %q", got, want)
-	}
-	// Nothing new to settle: no suggestion.
-	if got := replaceEntryFlags(&mcp.Plan{Changes: p.Changes[2:]}, named); got != nil {
-		t.Fatalf("replaceEntryFlags without a replaceable conflict = %q, want nil", got)
+
+	for _, tc := range []struct {
+		name    string
+		changes []mcp.Change
+		named   []mcp.Resolution
+		project bool
+		want    string
+	}{
+		{"one flag per target and name, global scope kept", []mcp.Change{unmanaged, inRoot, create}, nil, false,
+			"skillshare sync mcp -g --replace-entry antigravity:aws-mcp"},
+		{"project scope kept", []mcp.Change{unmanaged}, nil, true,
+			"skillshare sync mcp -p --replace-entry antigravity:aws-mcp"},
+		{"entries already named come first", []mcp.Change{unmanaged}, named, false,
+			"skillshare sync mcp -g --replace-entry cursor:search --replace-entry antigravity:aws-mcp"},
+		{"nothing new to settle", []mcp.Change{create}, named, false, ""},
+		// A live owner keeps its entry whatever the flags say, so no command settles the sync.
+		{"a live-owner conflict suppresses the hint", []mcp.Change{unmanaged, liveOwner}, nil, false, ""},
+		{"a named live-owner entry suppresses the hint", []mcp.Change{unmanaged, liveOwner},
+			[]mcp.Resolution{{Target: "claude", Name: "docs", Action: "replace"}}, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &mcp.Service{}
+			if tc.project {
+				service.ProjectRoot = "/work/api"
+			}
+			if got := replaceEntryCommand(service, &mcp.Plan{Changes: tc.changes}, tc.named); got != tc.want {
+				t.Fatalf("replaceEntryCommand = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
