@@ -134,7 +134,8 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 スナップショットは skillshare が所有します。その内容が外部で編集されていた場合、skillshare はまず
-その編集を保持できるよう置き換えをブロックします。Source のダイジェストは変更を検出しますが、
+その編集を保持できるよう置き換えをブロックします。plugin のスクリプトの実行時にスナップショットや Cursor・Antigravity のローカルコピーに残る Python の
+`__pycache__` フォルダーは（スナップショットでは、plugin の source 自体が `__pycache__` を含む場合を除き）編集として扱われず、更新時にも保持されません。Source のダイジェストは変更を検出しますが、
 すべてのネイティブインストールやインポートされた marketplace がマシン間で再現可能であることを
 保証するものではありません。
 

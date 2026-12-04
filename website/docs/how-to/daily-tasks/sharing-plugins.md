@@ -191,7 +191,9 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 Snapshots are owned by Skillshare. If their content has been edited externally,
-Skillshare blocks replacement so you can preserve those edits first. Source
+Skillshare blocks replacement so you can preserve those edits first. Python
+`__pycache__` folders that a plugin's scripts leave behind when they run, in a
+snapshot or in the local copy Cursor and Antigravity use, are not counted as edits (in a snapshot, unless the plugin's source includes `__pycache__` itself), and an update does not keep them. Source
 digests detect changes; they are not a guarantee that every native installation
 or imported marketplace is reproducible across machines.
 

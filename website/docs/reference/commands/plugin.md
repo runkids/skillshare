@@ -163,7 +163,9 @@ They do not require a CLI executable or modify marketplace registries:
 
 Use `plugin add` for these local packages. Importing pre-existing local folders or
 marketplace installs is not supported. Skillshare refuses to overwrite unowned
-folders, symlinks, or locally edited managed content. An explicit Antigravity
+folders, symlinks, or locally edited managed content. Python `__pycache__`
+folders that a plugin's hooks leave behind when they run are not counted as edits.
+An explicit Antigravity
 manifest name keeps the identity stable across Git checkouts and snapshots.
 
 ### Herdr app {#herdr-app}

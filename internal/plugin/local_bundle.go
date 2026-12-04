@@ -107,7 +107,7 @@ func (s *Service) localInventory(target string) ([]Installed, string, error) {
 		if !slices.Contains(candidate.Targets, target) {
 			continue
 		}
-		digest, err := treeDigest(dir)
+		digest, _, err := hashTree(dir, isPycache)
 		if err != nil {
 			return nil, "", err
 		}
@@ -127,7 +127,7 @@ func (s *Service) applyLocal(c Change, b Binding, source string) error {
 	if err != nil {
 		return err
 	}
-	return s.applyLocalIn(localFolderLayout{root, base, root, nil}, c, b, source)
+	return s.applyLocalIn(localFolderLayout{root, base, root, isPycache}, c, b, source)
 }
 
 func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, source string) error {
@@ -158,15 +158,20 @@ func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, so
 		existed = true
 		data, readErr := os.ReadFile(marker)
 		var owner cursorOwner
-		if readErr != nil || json.Unmarshal(data, &owner) != nil || owner.Config != config {
-			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration")
+		switch {
+		case readErr != nil:
+			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, no ownership record at %s)", dest, marker)
+		case json.Unmarshal(data, &owner) != nil:
+			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, unreadable ownership record at %s)", dest, marker)
+		case owner.Config != config:
+			return fmt.Errorf("Local plugin directory is not owned by this Skillshare configuration (%s, installed by %s, not %s)", dest, owner.Config, config)
 		}
-		digest, _, err := hashTree(dest, layout.ignore)
+		unchanged, err := folderUnchanged(dest, owner.Digest, layout.ignore)
 		if err != nil {
-			return err
+			return fmt.Errorf("check local plugin folder %s: %w", dest, err)
 		}
-		if digest != owner.Digest {
-			return fmt.Errorf("Local plugin files were edited locally; preserve those changes before syncing")
+		if !unchanged {
+			return fmt.Errorf("Local plugin files were edited locally (%s); preserve those changes before syncing", editedDetail(dest, marker, layout.ignore))
 		}
 	} else if !os.IsNotExist(err) {
 		return err

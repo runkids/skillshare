@@ -17,9 +17,9 @@ const MaxSize = 1 << 20
 // ErrTooLarge reports a file over MaxSize.
 var ErrTooLarge = errors.New("too large to preview")
 
-// List returns the files under dir as sorted slash paths, skipping node_modules: dependencies
-// are not what the author wrote, and there can be tens of thousands of them. A missing dir
-// lists nothing.
+// List returns the files under dir as sorted slash paths, skipping node_modules and
+// __pycache__: dependencies and bytecode are not what the author wrote, and there can be tens of
+// thousands of them. A missing dir lists nothing.
 func List(dir string) ([]string, error) {
 	// WalkDir does not enter a root that is a symlink, such as a config folder kept in a
 	// dotfiles repo; Read follows it through os.OpenRoot, so List must too.
@@ -35,7 +35,7 @@ func List(dir string) ([]string, error) {
 			return err
 		}
 		if entry.IsDir() {
-			if entry.Name() == "node_modules" {
+			if entry.Name() == "node_modules" || entry.Name() == "__pycache__" {
 				return filepath.SkipDir
 			}
 			return nil

@@ -141,7 +141,7 @@ marketplace registry：
   `--target antigravity-cli` 代表獨立的 CLI；`--target agy` 則維持其既有的 desktop 意涵。
 
 對這類本機套件請使用 `plugin add`。不支援匯入既有的本機資料夾或 marketplace 安裝。Skillshare
-拒絕覆寫非自身擁有的資料夾、symlink，或本機已編輯過的受管理內容。明確的 Antigravity manifest
+拒絕覆寫非自身擁有的資料夾、symlink，或本機已編輯過的受管理內容。plugin 的 hook 執行時留下的 Python `__pycache__` 資料夾不算編輯。明確的 Antigravity manifest
 名稱能讓身分識別在 Git checkout 與快照之間保持穩定。
 
 ### Herdr app {#herdr-app}

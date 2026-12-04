@@ -45,11 +45,15 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 		if err != nil || string(owner) != b.Source+"\n"+b.Plugin {
 			return "", fmt.Errorf("snapshot ownership conflict")
 		}
-		actual, err := treeDigest(filepath.Join(expected, "content"))
-		if err != nil || actual != string(recorded) {
-			return "", fmt.Errorf("managed plugin snapshot was modified; preserve your edits before retrying")
+		content := filepath.Join(expected, "content")
+		unchanged, err := folderUnchanged(content, string(recorded), isPycache)
+		if err != nil {
+			return "", fmt.Errorf("check managed plugin snapshot %s: %w", content, err)
 		}
-		if actual == b.Digest {
+		if !unchanged {
+			return "", fmt.Errorf("managed plugin snapshot was modified (%s); preserve your edits before retrying", editedDetail(content, filepath.Join(expected, ".skillshare-digest"), isPycache))
+		}
+		if string(recorded) == b.Digest {
 			return expected, nil
 		}
 	}
@@ -127,7 +131,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	} else if !os.IsNotExist(err) {
 		return "", err
 	} else if _, err := os.Stat(expected); err == nil {
-		return "", fmt.Errorf("unowned snapshot directory")
+		return "", fmt.Errorf("unowned snapshot directory at %s", expected)
 	}
 	if err := os.WriteFile(filepath.Join(temp, ".skillshare-owner"), marker, 0600); err != nil {
 		return "", err
@@ -163,7 +167,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	}
 	if b.Source != "" && (c.Action == "install" || c.Action == "update") {
 		if _, err := os.Stat(s.snapshotPath(*b, c.Target) + ".previous"); err == nil {
-			return fmt.Errorf("unfinished snapshot replacement; inspect previous snapshot before retrying")
+			return fmt.Errorf("unfinished snapshot replacement at %s.previous; inspect previous snapshot before retrying", s.snapshotPath(*b, c.Target))
 		}
 		defer func() {
 			path := s.snapshotPath(*b, c.Target)

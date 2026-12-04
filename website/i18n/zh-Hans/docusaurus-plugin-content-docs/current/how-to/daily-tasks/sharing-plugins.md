@@ -132,7 +132,8 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 快照由 Skillshare 拥有。如果其内容已在外部被编辑过，Skillshare 会阻止
-替换操作，以便你先保留那些编辑内容。Source 摘要（digest）用于侦测
+替换操作，以便你先保留那些编辑内容。plugin 的脚本运行时在快照或 Cursor、Antigravity 的本地副本中留下的 Python
+`__pycache__` 文件夹不算编辑（快照的例外是 plugin 的来源本身就带有 `__pycache__`），更新时也不会保留。Source 摘要（digest）用于侦测
 变更；它们并不保证每一次原生安装或被 import 的 marketplace 都能在
 不同机器间可重现。
 

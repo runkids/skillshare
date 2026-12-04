@@ -141,7 +141,7 @@ skillshare plugin import demo@market --from claude-work
   使用 `--target antigravity-cli` 表示独立 CLI，`--target agy` 保留其原有的 desktop 含义。
 
 对这些本地 packages 使用 `plugin add`。不支持导入预先存在的本地文件夹或
-marketplace 安装。Skillshare 拒绝覆盖非自身拥有的文件夹、symlinks 或本地已编辑的受管理内容。
+marketplace 安装。Skillshare 拒绝覆盖非自身拥有的文件夹、symlinks 或本地已编辑的受管理内容。plugin 的 hook 运行时留下的 Python `__pycache__` 文件夹不算编辑。
 显式的 Antigravity manifest 名称可以在 Git 检出和快照之间保持身份稳定。
 
 ### Herdr app {#herdr-app}

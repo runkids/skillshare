@@ -407,8 +407,7 @@ func (s *Service) ownedSnapshot(b Binding, target string) bool {
 	if err != nil || string(recorded) != b.Digest {
 		return false
 	}
-	actual, err := treeDigest(filepath.Join(root, "content"))
-	if err != nil || actual != b.Digest {
+	if unchanged, err := folderUnchanged(filepath.Join(root, "content"), b.Digest, isPycache); err != nil || !unchanged {
 		return false
 	}
 	agent := s.agentOf(target)
