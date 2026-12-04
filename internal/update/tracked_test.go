@@ -297,7 +297,7 @@ func TestTrackedRepo_OffRecordedBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	testutil.RunGit(t, f.repo, "add", "-A")
-	testutil.RunGit(t, f.repo, "commit", "-q", "-m", "feature work")
+	testutil.RunGit(t, f.repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "feature work")
 	feature := f.head(t)
 
 	for _, opts := range []TrackedRepoOptions{
