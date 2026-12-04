@@ -1208,11 +1208,11 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 			}
 		}
 	}
-	quote := func(v string) string {
-		if strings.ContainsAny(v, " \t'\"$`") {
-			return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
+	quote := func(v string) string { // single-quote anything beyond characters a shell leaves alone
+		if strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
+			return v
 		}
-		return v
+		return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
 	}
 	// A source with a credential or query in it is not repeated in an error.
 	source := "<source>"

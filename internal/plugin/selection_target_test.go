@@ -41,7 +41,7 @@ func TestEnableNamesABindingSourceAndTheProjectScope(t *testing.T) {
 	s := (&fakeAgents{}).service(t)
 	s.ProjectRoot = filepath.Join(filepath.Dir(s.ConfigPath), "project")
 	s.ConfigPath = filepath.Join(s.ProjectRoot, ".skillshare", "config.yaml")
-	source := filepath.Join(t.TempDir(), "my plugins")
+	source := filepath.Join(t.TempDir(), "plugins(v2)")
 	if err := os.CopyFS(source, os.DirFS(fixture(t))); err != nil {
 		t.Fatal(err)
 	}
