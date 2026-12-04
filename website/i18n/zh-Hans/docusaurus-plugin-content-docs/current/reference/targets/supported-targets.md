@@ -235,7 +235,7 @@ OMP 没有项目信任提示。同步 hooks 前请先审查代码：写入的 ex
 
 上表显示的是默认路径。对于内置的全局路径，skillshare 还会遵循：
 
-- **Claw Code：** `CLAW_CONFIG_HOME` 选择 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值会使用默认的 `~/.claw/skills`。其项目 target 为 `.claw/skills`。Claw Code 也会读取共享的 `.agents/skills`、`.codex/skills` 和 `.claude/skills` 路径 It also scans `~/.claw/skills` when overridden, `$CODEX_HOME/skills`, `$CLAUDE_CONFIG_DIR/skills`, `$CLAUDE_CONFIG_DIR/skills/omc-learned`, and the shared `.omc/skills` root when configured.
+- **Claw Code：** `CLAW_CONFIG_HOME` 选择 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值会使用默认的 `~/.claw/skills`。其项目 target 为 `.claw/skills`。Claw Code 还会读取项目的 `.agents/skills`、共享的 `.codex/skills` 和 `.claude/skills` 路径。覆盖时还会扫描 `~/.claw/skills`、`$CODEX_HOME/skills`、`$CLAUDE_CONFIG_DIR/skills`、`$CLAUDE_CONFIG_DIR/skills/omc-learned`，以及配置后的共享 `.omc/skills` 根目录。
 - **DeepSeek Harness：** `DSH_HOME` 会选择 `<DSH_HOME>/skills`。空值或只有空白的值会使用默认路径。该工具也会读取 `~/.agents/skills` 和项目的 `.agents/skills`；它的项目 target 仍为 `.dsh/skills`。参见[原生 skill 发现文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)。
 - **GitLab Duo：** `GLAB_CONFIG_DIR` 会选择 `<GLAB_CONFIG_DIR>/skills`；否则由 `XDG_CONFIG_HOME` 选择 `<XDG_CONFIG_HOME>/gitlab/duo/skills`。两者都未设置时，Windows 使用 `%APPDATA%\GitLab\duo\skills`，macOS/Linux 使用 `~/.gitlab/duo/skills`。它的项目 target 是 `skills`，而不是 `.gitlab/duo/skills`。
 
