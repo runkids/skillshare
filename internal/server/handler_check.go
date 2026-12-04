@@ -123,8 +123,8 @@ func dashboardAgentResults(results []check.AgentCheckResult) []skillCheckResult 
 
 // checkTrackedRepo checks one tracked repo with the same logic as the CLI:
 // auth-aware fetch and a reported dirty-check error.
-func checkTrackedRepo(name, repoPath string, parseOpts install.ParseOptions) repoCheckResult {
-	out := check.ParallelCheckRepos([]check.RepoCheckInput{{Name: name, RepoPath: repoPath, ParseOptions: parseOpts}}, nil)[0]
+func checkTrackedRepo(sourceDir, name string, parseOpts install.ParseOptions) repoCheckResult {
+	out := check.ParallelCheckRepos([]check.RepoCheckInput{{Name: name, RepoPath: filepath.Join(sourceDir, name), SourceDir: sourceDir, ParseOptions: parseOpts}}, nil)[0]
 	return repoCheckResult{Name: out.Name, Status: out.Status, Behind: out.Behind, Message: out.Message}
 }
 
@@ -142,7 +142,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 
 	var repoResults []repoCheckResult
 	for _, repo := range repos {
-		repoResults = append(repoResults, checkTrackedRepo(repo, filepath.Join(sourceDir, repo), parseOpts))
+		repoResults = append(repoResults, checkTrackedRepo(sourceDir, repo, parseOpts))
 	}
 
 	// Without a context the check runs to completion, so the error is always nil.

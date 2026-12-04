@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -175,20 +174,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// Only relevant for the update-all flow, not targeted updates.
 	// Write ops log
 	s.mu.Lock()
-	status := "ok"
-	msg := ""
-	if summary.Blocked > 0 {
-		status = "partial"
-		msg = fmt.Sprintf("%d update(s) blocked by security audit", summary.Blocked)
-	}
-	if summary.Errors > 0 {
-		status = "partial"
-		if msg != "" {
-			msg += fmt.Sprintf(", %d update(s) failed", summary.Errors)
-		} else {
-			msg = fmt.Sprintf("%d update(s) failed", summary.Errors)
-		}
-	}
+	status, msg, _, _ := updateAllLogOutcome(results)
 	s.writeOpsLog("update", status, start, map[string]any{
 		"name":            "--all-stream",
 		"force":           force,

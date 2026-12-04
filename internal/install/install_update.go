@@ -1,8 +1,10 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -386,6 +388,18 @@ func checkoutOnBranch(repoPath, branch string) bool {
 	if branch == "" || IsCommitSHA(branch) {
 		return true
 	}
-	out, err := gitenv.Command("-C", repoPath, "rev-parse", "--abbrev-ref", "HEAD").Output()
-	return err == nil && strings.TrimSpace(string(out)) == branch
+	current, err := currentBranch(repoPath)
+	return err == nil && current == branch
+}
+
+// currentBranch returns the branch repoPath has checked out, or "HEAD" when
+// it is detached. It reads the full ref: a tag of the same name makes the
+// short forms print "heads/<branch>".
+func currentBranch(repoPath string) (string, error) {
+	out, err := gitenv.Command("-C", repoPath, "symbolic-ref", "-q", "HEAD").Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return "HEAD", nil
+	}
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/"), err
 }

@@ -420,6 +420,8 @@ skillshare install anthropics/skills/skills/pdf
 
 スキップされるのは、同じリポジトリの同じ Skill だけです。`--name` などで同じリポジトリの別の Skill が同じフォルダを使う場合は、[下記](#conflict-with-different-repo)と同様に競合として失敗します。
 
+`--update` を使った tracked repo が、記録されたブランチとは別のブランチをチェックアウトしている場合は、[`update`](./update.md#コンフリクトの処理) と同様に pull を拒否します。
+
 [たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にある tracked repo への `--update` は、checkout に未コミットの変更がある場合 pull を拒否します。先に commit または stash してください。
 
 ### クロスパスの重複

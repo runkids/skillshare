@@ -153,8 +153,10 @@ skillshare sync
 
 **何が起こるか:**
 ```text
-隔離候補 → git pull → 監査 → 承認済み commit の公開
+ブランチの確認 → 隔離候補 → git pull → 監査 → 承認済み commit の公開
 ```
+
+記録されているブランチとは別のブランチ、または detached HEAD をチェックアウトしているリポジトリはスキップされます。pull すると upstream がそのブランチにマージされてしまうためです。[update — コンフリクトの処理](/docs/reference/commands/update#コンフリクトの処理)を参照してください。
 
 **更新時のセキュリティ動作:**
 - 隔離された候補で pull と監査を実行し、既存の target リンクは既存の checkout を読み続けます。
@@ -257,7 +259,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-追跡リポジトリは指定されたブランチをクローンし、それに追従します。`skillshare update` による更新は、自動的にそのブランチから pull します。
+追跡リポジトリは指定されたブランチをクローンし、それに追従します。`skillshare update` による更新は、そのブランチがチェックアウトされている間はそのブランチから pull します。チェックアウトを別のブランチに切り替えると、元に戻すまで `update` はそのリポジトリをスキップします。`--branch` を指定しない場合、リポジトリはリモートのデフォルトブランチを記録します。
 
 同じリポジトリを複数のブランチにインストールするには、名前の衝突を避けるために `--name` を使用します。
 

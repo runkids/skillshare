@@ -468,6 +468,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>`（Tracked repository）
+
+**原因：** Tracked repository 的檢出處於所記錄分支以外的其他分支，或處於 detached HEAD。pull 會把 upstream 合併進目前檢出的分支，因此 `update` 會略過該 repository 並以錯誤結束，加上 `--force` 也一樣。`check` 會回報同樣的原因。
+
+**解決方法：**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 後面的分支
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update` 與 `skillshare install` 現在會針對 git 失敗（身分驗證、SSL、分歧分支）提供可行動的錯誤訊息，而非原始的結束碼。
 :::

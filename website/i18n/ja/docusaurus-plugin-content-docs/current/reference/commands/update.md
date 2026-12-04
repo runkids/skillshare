@@ -38,7 +38,7 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. Check for uncommitted changes"]
+    S1["1. Check the branch and uncommitted changes"]
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
@@ -68,7 +68,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | すべての tracked repos/skills を更新、または `update agents --all` として使う場合はすべての agents を更新。[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にある tracked repo は、あなた自身のチェックアウトであるため警告付きでスキップされます。名前を指定して更新してください |
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
-| `--force, -f` | ローカルの変更を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール |
+| `--force, -f` | ローカルの変更を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 | `--skip-audit` | security audit gate をスキップ |
@@ -433,6 +433,16 @@ skillshare update _team-skills --force
 
 skillshare がリポジトリの git status を読み取れない場合、そのリポジトリの更新は `failed to check git status` で失敗します。`--force` を使うとこのチェックをスキップします。
 
+tracked repo は、クローンしたブランチを記録します。`--branch` で指定したブランチ、または指定しなかった場合はリモートのデフォルトブランチです。チェックアウトが別のブランチや detached HEAD になっているとき、pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` は pull しません。`checked out feature, tracking main` のような理由を示してそのリポジトリをスキップし、エラーで終了します。これは `--all` や `--force` を使っても同じで、`--dry-run` でも同じように報告されます。元のブランチに切り替えてから、もう一度更新してください:
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update` も同じ理由でそのリポジトリを拒否し、ダッシュボードの **Updates** タブも同じ理由を示してスキップし、[`check`](./check.md) はエラーとして報告します。ダッシュボードの追跡リポジトリ一覧には各 repo が記録しているブランチが表示され、このような repo には **別のブランチ** と表示されます。metadata にブランチが記録されていない repo は、チェックアウト中のブランチをそのまま追い続けます。
+
 リポジトリからインストールした skill も同様に保護されます。ファイルがインストール時に記録したものと一致しなくなると、`update` はその skill をスキップして `local changes since install` と報告し、`skillshare check` は modified として一覧表示し、`skillshare check <name> --diff` は加えた変更を表示します。変更を残したい場合は別の場所にコピーしてから、破棄します。
 
 ```bash
@@ -517,6 +527,8 @@ skillshare update team-skills -p --force
 ```
 
 skillshare がリポジトリの git status を読み取れない場合、そのリポジトリの更新は `failed to check git status` で失敗します。`--force` を使うとこのチェックをスキップします。
+
+記録されているブランチとは別のブランチをチェックアウトしている tracked repo は、[グローバルモード](#コンフリクトの処理)と同様にスキップされます。
 
 ### 典型的なワークフロー
 

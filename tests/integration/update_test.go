@@ -1099,3 +1099,63 @@ func TestUpdate_TrackedRepo_RepairsRewrittenEntry(t *testing.T) {
 		t.Errorf("entry not restored to a tracked entry: %+v", e)
 	}
 }
+
+// A tracked repo checked out on another branch than the one it tracks is
+// skipped by every update path instead of merging upstream into that branch
+// (#1172).
+func TestUpdate_TrackedRepo_OffRecordedBranchSkipped(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+
+	remoteDir := filepath.Join(sb.Root, "offbranch-remote.git")
+	run(t, "", "git", "init", "--bare", remoteDir)
+	workDir := filepath.Join(sb.Root, "offbranch-work")
+	run(t, sb.Root, "git", "clone", remoteDir, workDir)
+	sb.WriteFile(filepath.Join(workDir, "my-skill", "SKILL.md"), "---\nname: offbranch\n---\n# v1")
+	run(t, workDir, "git", "add", "-A")
+	run(t, workDir, "git", "commit", "-m", "v1")
+	run(t, workDir, "git", "push", "origin", "HEAD:main")
+
+	sb.RunCLI("install", "file://"+remoteDir, "--track", "--branch", "main", "--name", "offbranch", "--skip-audit").AssertSuccess(t)
+	repoPath := filepath.Join(sb.SourcePath, "_offbranch")
+	run(t, repoPath, "git", "checkout", "-b", "feature")
+	sb.WriteFile(filepath.Join(repoPath, "NOTES.md"), "note")
+	run(t, repoPath, "git", "add", "-A")
+	run(t, repoPath, "git", "commit", "-m", "feature work")
+
+	sb.WriteFile(filepath.Join(workDir, "my-skill", "SKILL.md"), "---\nname: offbranch\n---\n# v2")
+	run(t, workDir, "git", "commit", "-am", "v2")
+	run(t, workDir, "git", "push", "origin", "HEAD:main")
+	heads := func() string {
+		return testutil.RunGit(t, repoPath, "rev-parse", "feature", "main")
+	}
+	before := heads()
+
+	// A second repo sends --all through the batch path.
+	otherName := setupCleanTrackedRepo(t, sb, "offbranch-other")
+
+	const reason = "checked out feature, tracking main"
+	single := sb.RunCLI("update", "_offbranch", "--force")
+	single.AssertFailure(t)
+	single.AssertAnyOutputContains(t, reason)
+
+	dry := sb.RunCLI("update", "--all", "--dry-run")
+	dry.AssertAnyOutputContains(t, reason+"; would skip")
+	dry.AssertOutputNotContains(t, ", 1 skill") // the skipped repo is not counted as a skill
+
+	all := sb.RunCLI("update", "--all", "--json")
+	all.AssertFailure(t)
+	all.AssertOutputContains(t, `"status": "skipped"`)
+	all.AssertOutputContains(t, reason)
+	if got := sb.ReadFile(filepath.Join(sb.SourcePath, otherName, "my-skill", "SKILL.md")); !contains(got, "Updated clean") {
+		t.Error("the repo on its branch should still be updated")
+	}
+
+	sb.RunCLI("install", "file://"+remoteDir, "--track", "--update", "--name", "offbranch", "--skip-audit").AssertAnyOutputContains(t, reason)
+	sb.RunCLI("check").AssertAnyOutputContains(t, reason)
+
+	if after := heads(); after != before {
+		t.Errorf("an off-branch update moved a branch:\nbefore %s\nafter  %s", before, after)
+	}
+}

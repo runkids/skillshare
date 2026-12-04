@@ -745,7 +745,7 @@ func TestUpdateTrackedRepo_BeforeHashFailure_FailsClosed(t *testing.T) {
 		RepoPath: repoPath,
 	}
 
-	_, err := updateTrackedRepo(repoPath, result, InstallOptions{})
+	_, err := updateTrackedRepo("", repoPath, result, InstallOptions{})
 	if err == nil {
 		t.Fatal("expected error when rollback commit cannot be determined")
 	}

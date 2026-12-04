@@ -38,7 +38,7 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. 檢查是否有未提交的變更"]
+    S1["1. 檢查分支與未提交的變更"]
     S2["2. Pull into isolated candidate"]
     S3["3. 安全性 Audit 關卡"]
     S4["4. Publish audited commit"]
@@ -68,7 +68,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 更新所有 tracked 儲存庫/skills，或在 `update agents --all` 中更新所有 agents。位於[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後的 tracked repo 會被略過並顯示警告，因為那是你自己的 checkout；請以名稱更新它 |
 | `--group, -G <name>` | 更新群組中所有可更新的 skills，或某個 agent 子目錄中所有 agents |
-| `--force, -f` | 捨棄本機變更並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill |
+| `--force, -f` | 捨棄本機變更並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
 | `--merge` | 保留從儲存庫安裝的 skill 或 agent 的本機變更，並把 upstream 變更合併進去；見[合併 upstream 變更](#merging-upstream-changes)。不能與 `--force` 併用 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
 | `--skip-audit` | 跳過安全性 audit 關卡 |
@@ -433,6 +433,16 @@ skillshare update _team-skills --force
 
 如果 skillshare 無法讀取該儲存庫的 git status，該儲存庫的更新會以 `failed to check git status` 失敗；`--force` 會略過此檢查。
 
+tracked 儲存庫會記錄它 clone 時所在的分支：用 `--branch` 指定的分支，未指定時則是 remote 的預設分支。當它的檢出處於其他分支或 detached HEAD 時，`update` 不會 pull，因為 pull 會把 upstream 合併進你目前檢出的分支。它會略過該儲存庫並給出原因，例如 `checked out feature, tracking main`，然後以錯誤結束。使用 `--all` 或 `--force` 時同樣如此，`--dry-run` 也會以同樣方式回報該儲存庫。切換回原分支後再更新：
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update` 會以同樣方式拒絕該儲存庫，dashboard 的 **Updates** 分頁會以相同原因略過它，[`check`](./check.md) 則將其回報為錯誤。dashboard 的追蹤儲存庫清單會顯示每個儲存庫記錄的分支，並把這類儲存庫標為 **在其他分支**。metadata 中沒有記錄分支的儲存庫會繼續跟隨它目前檢出的分支。
+
 從儲存庫安裝的 skill 同樣受到保護。當它的檔案與安裝時記錄的檔案不再一致時，`update` 會略過它並回報 `local changes since install`；`skillshare check` 會將其列為 modified，`skillshare check <name> --diff` 會顯示你改了什麼。如果想保留你的修改，請先複製到別處，再捨棄它們：
 
 ```bash
@@ -517,6 +527,8 @@ skillshare update team-skills -p --force
 ```
 
 如果 skillshare 無法讀取該儲存庫的 git status，該儲存庫的更新會以 `failed to check git status` 失敗；`--force` 會略過此檢查。
+
+檢出的分支與所記錄分支不同的 tracked 儲存庫會被略過，與[全域模式](#處理衝突)相同。
 
 ### 典型工作流程
 

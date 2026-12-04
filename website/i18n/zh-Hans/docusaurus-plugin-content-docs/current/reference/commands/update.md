@@ -38,7 +38,7 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. Check for uncommitted changes"]
+    S1["1. Check the branch and uncommitted changes"]
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
@@ -68,7 +68,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit |
+| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip the security audit gate |
@@ -433,6 +433,16 @@ skillshare update _team-skills --force
 
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
 
+tracked repo 会记录它克隆时所在的分支：用 `--branch` 指定的分支，未指定时则是远程的默认分支。当它的检出处于其他分支或 detached HEAD 时，`update` 不会 pull，因为 pull 会把 upstream 合并进你当前检出的分支。它会跳过该仓库并给出原因，例如 `checked out feature, tracking main`，然后以错误退出。使用 `--all` 或 `--force` 时同样如此，`--dry-run` 也会以同样方式报告该仓库。切换回原分支后再更新：
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update` 会以同样方式拒绝该仓库，dashboard 的 **Updates** 标签页会以相同原因跳过它，[`check`](./check.md) 则将其报告为错误。dashboard 的追踪仓库列表会显示每个 repo 记录的分支，并把这类 repo 标为 **在其他分支**。metadata 中没有记录分支的 repo 会继续跟随它当前检出的分支。
+
 从仓库安装的 skill 同样受到保护。当它的文件与安装时记录的文件不再一致时，`update` 会跳过它并报告 `local changes since install`；`skillshare check` 会将其列为 modified，`skillshare check <name> --diff` 会显示你改了什么。如果想保留你的修改，请先复制到别处，然后再丢弃它们：
 
 ```bash
@@ -517,6 +527,8 @@ skillshare update team-skills -p --force
 ```
 
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
+
+检出的分支与所记录分支不同的 tracked repo 会被跳过，与[全局模式](#处理冲突)相同。
 
 ### 典型工作流
 

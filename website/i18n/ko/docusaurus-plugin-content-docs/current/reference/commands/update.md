@@ -38,7 +38,7 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. Check for uncommitted changes"]
+    S1["1. Check the branch and uncommitted changes"]
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
@@ -68,7 +68,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 모든 tracked 저장소/skill을 업데이트하거나, `update agents --all`로 사용 시 모든 agent를 업데이트. [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤의 tracked repo는 여러분 자신의 checkout이므로 경고와 함께 건너뜁니다. 이름을 지정해 update하세요 |
 | `--group, -G <name>` | 그룹 내 업데이트 가능한 모든 skill을 업데이트하거나, agent 하위 디렉터리의 모든 agent를 업데이트 |
-| `--force, -f` | 로컬 변경 사항을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치 |
+| `--force, -f` | 로컬 변경 사항을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
 | `--merge` | 저장소에서 설치한 skill 또는 agent의 로컬 변경 사항을 유지한 채 upstream 변경 사항을 그 위에 병합합니다. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요. `--force`와 함께 사용할 수 없습니다 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 | `--skip-audit` | 보안 audit gate를 건너뜀 |
@@ -433,6 +433,16 @@ skillshare update _team-skills --force
 
 skillshare가 repo의 git status를 읽을 수 없으면 해당 repo의 업데이트는 `failed to check git status`로 실패합니다. `--force`를 사용하면 이 확인을 건너뜁니다.
 
+tracked 저장소는 clone한 브랜치를 기록합니다. `--branch`로 지정한 브랜치이며, 지정하지 않았다면 remote의 기본 브랜치입니다. 체크아웃이 다른 브랜치나 detached HEAD 상태이면 pull할 때 upstream이 현재 체크아웃한 브랜치에 병합되므로 `update`는 pull하지 않습니다. `checked out feature, tracking main`과 같은 이유를 표시하며 해당 저장소를 건너뛰고 오류로 종료합니다. `--all`이나 `--force`를 사용해도 마찬가지이며, `--dry-run`도 같은 방식으로 보고합니다. 원래 브랜치로 되돌린 뒤 다시 업데이트하세요:
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update`도 같은 방식으로 해당 저장소를 거부하고, 대시보드의 **Updates** 탭도 같은 이유로 건너뛰며, [`check`](./check.md)는 이를 오류로 보고합니다. 대시보드의 추적 저장소 목록은 각 저장소가 기록한 브랜치를 보여 주고, 이런 저장소에는 **다른 브랜치** 표시를 붙입니다. metadata에 브랜치가 기록되지 않은 저장소는 현재 체크아웃한 브랜치를 계속 따라갑니다.
+
 저장소에서 설치한 skill도 같은 방식으로 보호됩니다. 파일이 설치 시 기록된 파일과 더 이상 일치하지 않으면 `update`는 해당 skill을 건너뛰고 `local changes since install`을 보고하며, `skillshare check`는 이를 modified로 나열하고, `skillshare check <name> --diff`는 변경한 내용을 보여줍니다. 변경 사항을 보존하려면 다른 곳에 복사해 둔 뒤 버리세요.
 
 ```bash
@@ -517,6 +527,8 @@ skillshare update team-skills -p --force
 ```
 
 skillshare가 repo의 git status를 읽을 수 없으면 해당 repo의 업데이트는 `failed to check git status`로 실패합니다. `--force`를 사용하면 이 확인을 건너뜁니다.
+
+기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 [전역 모드](#충돌-처리)와 마찬가지로 건너뜁니다.
 
 ### 일반적인 워크플로
 

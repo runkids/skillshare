@@ -153,8 +153,10 @@ skillshare sync
 
 **What happens:**
 ```text
-Isolated candidate → git pull → audit → publish approved commit
+Branch check → isolated candidate → git pull → audit → publish approved commit
 ```
+
+A repo checked out on another branch than the one it records, or on a detached HEAD, is skipped: the pull would merge upstream into that branch. See [update — Handling Conflicts](/docs/reference/commands/update#handling-conflicts).
 
 **Security behavior during updates:**
 - Pull and audit run in an isolated candidate; existing target links keep reading the active checkout.
@@ -257,7 +259,7 @@ You can track a specific branch of a repository:
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-The tracked repo clones and follows the specified branch. Updates via `skillshare update` pull from that branch automatically.
+The tracked repo clones and follows the specified branch. Updates via `skillshare update` pull from that branch while it is checked out; if you switch the checkout to another branch, `update` skips the repo until you switch back. Without `--branch`, the repo records the remote's default branch.
 
 To install the same repo on multiple branches, use `--name` to avoid name collisions:
 

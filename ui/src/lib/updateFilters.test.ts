@@ -57,6 +57,11 @@ describe('matchesFilters', () => {
     ]).toEqual([true, true]);
   });
 
+  it('lists a repo on another branch under Failed, as the CLI check reports it', () => {
+    const f = { ...NO_FILTERS, status: 'failed' as const };
+    expect(matchesFilters(repo('_team'), f, 'off-branch')).toBe(true);
+  });
+
   it('ignores the filter a chip counts for', () => {
     const f = { ...NO_FILTERS, source: 'tracked' as const };
     expect(matchesFilters(unit('a'), f, 'up-to-date', 'source')).toBe(true);

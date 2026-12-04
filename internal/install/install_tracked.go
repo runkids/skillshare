@@ -134,7 +134,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	replacing := false
 	if _, err := os.Stat(destPath); err == nil {
 		if opts.Update {
-			return updateTrackedRepo(destPath, result, opts)
+			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
 			hint := buildForceHint(source.Raw, opts.Into) // includes --into if set
@@ -287,9 +287,13 @@ func errTrackedNeedsBranch(ref string) error {
 }
 
 // updateTrackedRepo performs git pull on an existing tracked repo
-func updateTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
+func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
 	if !IsGitRepo(repoPath) {
 		return nil, fmt.Errorf("'%s' is not a git repository", repoPath)
+	}
+	// A pull would merge upstream into the checked-out branch (#1172).
+	if branch, tracked, off := OffTrackedBranch(sourceDir, repoPath); off {
+		return nil, fmt.Errorf("'%s' is not on its tracked branch (%s); switch back to update it", result.RepoName, OffBranchReason(branch, tracked))
 	}
 
 	if opts.DryRun {

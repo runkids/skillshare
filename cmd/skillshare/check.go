@@ -89,6 +89,7 @@ func collectCheckItems(sourceDir, projectRoot string, repos []string, skills []s
 		repoInputs = append(repoInputs, check.RepoCheckInput{
 			Name:         repo,
 			RepoPath:     filepath.Join(sourceDir, repo),
+			SourceDir:    sourceDir,
 			ParseOptions: parseOpts,
 		})
 	}

@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -97,7 +96,7 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 		default:
 		}
 
-		repoResults = append(repoResults, checkTrackedRepo(repo, filepath.Join(sourceDir, repo), parseOpts))
+		repoResults = append(repoResults, checkTrackedRepo(sourceDir, repo, parseOpts))
 		checked.Add(1)
 	}
 

@@ -468,6 +468,17 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
+### `checked out <branch>, tracking <branch>` (tracked 저장소)
+
+**Cause:** tracked 저장소의 체크아웃이 기록된 브랜치가 아닌 다른 브랜치이거나 detached HEAD 상태입니다. pull하면 upstream이 현재 체크아웃한 브랜치에 병합되므로, `update`는 해당 저장소를 건너뛰고 `--force`를 써도 오류로 종료합니다. `check`도 같은 이유를 보고합니다.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 뒤에 나온 브랜치
+skillshare update _repo-name
+```
+
 :::tip
 `skillshare update`와 `skillshare install`은 이제 원시 종료 코드 대신 git 실패(인증, SSL, 갈라진 브랜치)에 대한 실행 가능한 오류 메시지를 보여줍니다.
 :::
