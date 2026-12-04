@@ -153,6 +153,26 @@ func loadTargetSpecs() ([]targetSpec, error) {
 		if home := targetConfigHome(spec.Name, runtime.GOOS); home != "" {
 			specs[i].Skills.Global = filepath.Join(home, "skills")
 		}
+		if spec.Name == "claw" {
+			// loadTargetSpecs shallow-copies the templates, so copy nested scan
+			// paths before adding environment-dependent entries.
+			globalScans := append([]string(nil), specs[i].AlsoScans.Global...)
+			// Claw always scans its default home in addition to CLAW_CONFIG_HOME.
+			if custom := strings.TrimSpace(os.Getenv("CLAW_CONFIG_HOME")); custom != "" {
+				globalScans = append(globalScans, "~/.claw/skills")
+			}
+			for _, env := range []string{"CODEX_HOME", "CLAUDE_CONFIG_DIR"} {
+				if value := strings.TrimSpace(os.Getenv(env)); value != "" {
+					if absolute, err := filepath.Abs(expandPath(value)); err == nil {
+						globalScans = append(globalScans, filepath.Join(absolute, "skills"))
+						if env == "CLAUDE_CONFIG_DIR" {
+							globalScans = append(globalScans, filepath.Join(absolute, "skills", "omc-learned"))
+						}
+					}
+				}
+			}
+			specs[i].AlsoScans.Global = globalScans
+		}
 	}
 	return specs, loadTargetsErr
 }

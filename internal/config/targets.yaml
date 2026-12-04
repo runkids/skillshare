@@ -102,6 +102,7 @@ targets:
       - {global: "~/.claude/skills", project: ".claude/skills"}
       - {global: "~/.claude/skills/omc-learned"}
     aliases: [claw-code]
+    one_skill_per_name: true
   - name: codearts
     skills:
       global: "~/.codeartsdoer/skills"

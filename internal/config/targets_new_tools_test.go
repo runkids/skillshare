@@ -58,6 +58,34 @@ func TestTargets_ClawConfigHomeOverride(t *testing.T) {
 	}
 }
 
+func TestTargets_ClawRuntimeFallbacks(t *testing.T) {
+	base := t.TempDir()
+	clawHome := filepath.Join(base, "claw")
+	codexHome := filepath.Join(base, "codex")
+	claudeHome := filepath.Join(base, "claude")
+	t.Setenv("CLAW_CONFIG_HOME", clawHome)
+	t.Setenv("CODEX_HOME", codexHome)
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+
+	spec := alsoScansSpec(t, "claw")
+	for _, want := range []string{
+		"~/.claw/skills",
+		filepath.Join(codexHome, "skills"),
+		filepath.Join(claudeHome, "skills"),
+		filepath.Join(claudeHome, "skills", "omc-learned"),
+	} {
+		if !slices.Contains(spec.Global, want) {
+			t.Errorf("claw runtime scans = %v, missing %q", spec.Global, want)
+		}
+	}
+
+	// Repeated loads must not accumulate environment-dependent paths.
+	specAgain := alsoScansSpec(t, "claw")
+	if len(specAgain.Global) != len(spec.Global) {
+		t.Fatalf("repeated claw load changed scan count from %d to %d", len(spec.Global), len(specAgain.Global))
+	}
+}
+
 func TestTargetConfigHome(t *testing.T) {
 	base := t.TempDir()
 	for _, tt := range []struct {
