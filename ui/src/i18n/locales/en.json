@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "This remote recipe has no plugin identity. Set plugin: to the native package name in the shared declaration before importing; import does not download source.",
   "plugins.error.unimportTargetRequired": "unimport requires --target to select a local import receipt",
   "plugins.error.unimportTargetMissing": "{name} has no binding for target {target}",
+  "plugins.error.enableTargetMissing": "{name} has no {target} binding; add it with {command}",
+  "plugins.error.disableTargetMissing": "{name} has no {target} binding; there is nothing to disable",
   "plugins.error.unimportReceiptRequired": "{name}/{target} has no local import backed by a shared source recipe",
   "plugins.error.manageTargetRequired": "manage requires a target to select a local import",
   "plugins.error.manageSourceRequired": "{name}/{target} has no local import to manage, or no shared Git or local source recipe to install",

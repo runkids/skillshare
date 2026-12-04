@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "Esta receta remota no tiene una identidad de plugin. Antes de importar, establece plugin: con el nombre del paquete nativo en la declaración compartida; la importación no descarga el código fuente.",
   "plugins.error.unimportTargetRequired": "unimport requiere --target para seleccionar un registro de importación local",
   "plugins.error.unimportTargetMissing": "{name} no tiene un enlace para el destino {target}",
+  "plugins.error.enableTargetMissing": "{name} no tiene un enlace para {target}; añádelo con {command}",
+  "plugins.error.disableTargetMissing": "{name} no tiene un enlace para {target}; no hay nada que desactivar",
   "plugins.error.unimportReceiptRequired": "{name}/{target} no tiene una importación local respaldada por una receta de fuente compartida",
   "plugins.error.manageTargetRequired": "manage requiere un destino para seleccionar una importación local",
   "plugins.error.manageSourceRequired": "{name}/{target} no tiene una importación local que gestionar, ni una receta de fuente Git o local compartida que instalar",

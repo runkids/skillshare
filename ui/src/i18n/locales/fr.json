@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "Cette recette distante ne définit pas l’identité du plugin. Avant l’import, définissez plugin: avec le nom du paquet natif dans la déclaration partagée ; l’import ne télécharge pas le code source.",
   "plugins.error.unimportTargetRequired": "unimport nécessite --target pour sélectionner un enregistrement d’import local",
   "plugins.error.unimportTargetMissing": "{name} n’a aucune liaison pour la cible {target}",
+  "plugins.error.enableTargetMissing": "{name} n’a aucune liaison pour {target} ; ajoutez-la avec {command}",
+  "plugins.error.disableTargetMissing": "{name} n’a aucune liaison pour {target} ; il n’y a rien à désactiver",
   "plugins.error.unimportReceiptRequired": "{name}/{target} n’a aucun import local associé à une recette de source partagée",
   "plugins.error.manageTargetRequired": "manage nécessite une cible pour sélectionner un import local",
   "plugins.error.manageSourceRequired": "{name}/{target} n’a aucun import local à gérer, ou aucune recette de source Git ou locale partagée à installer",

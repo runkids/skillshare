@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "このリモートレシピにはプラグインの識別情報がありません。インポート前に、共有宣言の plugin: にネイティブパッケージ名を設定してください。インポートではソースをダウンロードしません。",
   "plugins.error.unimportTargetRequired": "unimport にはローカルのインポート記録を選択する --target が必要です",
   "plugins.error.unimportTargetMissing": "{name} にはターゲット {target} のバインディングがありません",
+  "plugins.error.enableTargetMissing": "{name} には {target} のバインディングがありません。{command} で追加してください",
+  "plugins.error.disableTargetMissing": "{name} には {target} のバインディングがないため、無効にするものはありません",
   "plugins.error.unimportReceiptRequired": "{name}/{target} には共有ソースレシピに対応するローカルのインポートがありません",
   "plugins.error.manageTargetRequired": "manage にはローカルのインポートを選択するターゲットが必要です",
   "plugins.error.manageSourceRequired": "{name}/{target} には管理できるローカルのインポートがないか、インストールできる共有の Git またはローカルのソースレシピがありません",

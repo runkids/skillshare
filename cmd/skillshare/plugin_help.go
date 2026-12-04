@@ -58,7 +58,7 @@ func printPluginHelp() {
 			"for OMP, Skillshare downloads it from npm and OMP installs that copy without scripts.",
 			"Codex has no project installation; update re-adds a plugin enabled in Codex.",
 			"OMP manages marketplace plugins only and loads their extension modules at its next start.",
-			"Enable/disable saves sync selection only; run sync to install/remove the target.",
+			"Enable/disable saves sync selection for a target the plugin is bound to; run sync to install/remove it.",
 			"Authentication, hook trust and command-source approval remain in the native client.",
 			"Unimport also removes native-client config or login associated with that install.",
 			"Use check before update. Import does not reinstall or change enabled state.",

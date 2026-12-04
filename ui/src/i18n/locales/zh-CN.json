@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "此远程安装配方没有插件标识。导入前，请将共享声明中的 plugin: 设为原生包名；导入不会下载源代码。",
   "plugins.error.unimportTargetRequired": "unimport 需要 --target 来选择本机导入记录",
   "plugins.error.unimportTargetMissing": "{name} 没有目标 {target} 的绑定",
+  "plugins.error.enableTargetMissing": "{name} 没有 {target} 的绑定；请用 {command} 添加",
+  "plugins.error.disableTargetMissing": "{name} 没有 {target} 的绑定，没有可停用的项目",
   "plugins.error.unimportReceiptRequired": "{name}/{target} 没有共享来源配置支持的本机导入",
   "plugins.error.manageTargetRequired": "manage 需要指定目标来选择本机导入",
   "plugins.error.manageSourceRequired": "{name}/{target} 没有可管理的本机导入，或没有可安装的共享 Git 或本机来源配置",

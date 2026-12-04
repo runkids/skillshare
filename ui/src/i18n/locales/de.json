@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "Dieses entfernte Installationsrezept enthält keine Plugin-Identität. Setze plugin: in der gemeinsamen Deklaration vor dem Import auf den nativen Paketnamen; beim Import wird kein Quellcode heruntergeladen.",
   "plugins.error.unimportTargetRequired": "unimport benötigt --target zur Auswahl eines lokalen Importbelegs",
   "plugins.error.unimportTargetMissing": "{name} hat keine Bindung für das Ziel {target}",
+  "plugins.error.enableTargetMissing": "{name} hat keine Bindung für {target}; füge sie mit {command} hinzu",
+  "plugins.error.disableTargetMissing": "{name} hat keine Bindung für {target}; es gibt nichts zu deaktivieren",
   "plugins.error.unimportReceiptRequired": "{name}/{target} hat keinen lokalen Import mit einem gemeinsamen Quellrezept",
   "plugins.error.manageTargetRequired": "manage benötigt ein Ziel, um einen lokalen Import auszuwählen",
   "plugins.error.manageSourceRequired": "{name}/{target} hat keinen lokalen Import zum Verwalten oder kein gemeinsames Git- oder lokales Quellrezept zum Installieren",

@@ -31,6 +31,8 @@ skillshare plugin remove review --no-tui
 enabled state. Deselecting a target saves the choice. The next `sync plugins`
 removes its managed installation while retaining the definition. Selecting it
 again allows the next sync to reinstall it. Unmanaged plugins are unaffected.
+`enable` and `disable` never add a target: one the package has no binding for
+fails with the `plugin add` command that adds it.
 
 `add` without `--target` (or with nothing selected in the interactive picker) keeps
 the plugin in Skillshare without installing it anywhere. Add targets later with the

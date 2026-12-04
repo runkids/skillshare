@@ -112,6 +112,7 @@ skillshare plugin enable demo --target codex --no-tui -g
 
 Enable/disable only select targets for synchronization. Deselecting a managed
 binding removes its installation on the next sync, but keeps the definition.
+A target the package has no binding for fails; add it with `plugin add SOURCE --name NAME --target TARGET`.
 This is not native enable/disable. `sync --all` does not include plugins.
 
 ## Update and remove

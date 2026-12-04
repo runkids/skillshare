@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "이 원격 설치 설정에는 플러그인 식별 정보가 없습니다. 가져오기 전에 공유 선언의 plugin:을 네이티브 패키지 이름으로 설정하세요. 가져오기는 소스를 다운로드하지 않습니다.",
   "plugins.error.unimportTargetRequired": "unimport에는 로컬 가져오기 기록을 선택하는 --target이 필요합니다",
   "plugins.error.unimportTargetMissing": "{name}에 대상 {target}의 바인딩이 없습니다",
+  "plugins.error.enableTargetMissing": "{name}에 {target} 바인딩이 없습니다. {command}(으)로 추가하세요",
+  "plugins.error.disableTargetMissing": "{name}에 {target} 바인딩이 없어 비활성화할 항목이 없습니다",
   "plugins.error.unimportReceiptRequired": "{name}/{target}에 공유 소스 설정에 연결된 로컬 가져오기가 없습니다",
   "plugins.error.manageTargetRequired": "manage에는 로컬 가져오기를 선택하는 대상이 필요합니다",
   "plugins.error.manageSourceRequired": "{name}/{target}에 관리할 로컬 가져오기가 없거나 설치할 공유 Git 또는 로컬 소스 설정이 없습니다",
