@@ -54,6 +54,37 @@ rules:
     threshold: 500
     message: "Skill body is {lines} lines; keep SKILL.md under 500 and move detail into reference files"
 
+  # --- Context Budgets (warning) ---
+  # Estimated tokens, so text that costs more per character than English
+  # (Chinese, Japanese, Korean) is caught where the character rules miss it.
+  - id: description-over-token-budget
+    severity: warning
+    category: quality
+    check: description-tokens-max
+    threshold: 300
+    message: "Name and description use about {tokens} tokens; every request loads them, so keep them under 300"
+
+  # The Agent Skills specification recommends under 5000 tokens of instructions.
+  - id: body-over-token-budget
+    severity: warning
+    category: quality
+    check: body-tokens-max
+    threshold: 5000
+    message: "Skill body uses about {tokens} tokens; keep SKILL.md under 5000 and move detail into reference files"
+
+  # --- Files (warning) ---
+  - id: hidden-files
+    severity: warning
+    category: files
+    check: hidden-files
+    message: "Hidden files in the skill folder ({names}) are synced to targets with it"
+
+  - id: symlinks
+    severity: warning
+    category: files
+    check: symlinks
+    message: "Symlinks in the skill folder ({names}) may not resolve where the skill is copied or installed"
+
   # --- Description Format (warning) ---
   - id: no-trigger-phrase
     severity: warning

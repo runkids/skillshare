@@ -122,6 +122,7 @@ plugin は `sync --all` の対象外です。変更内容を事前確認する�
 | `analyze` | コンテキストウィンドウの使用量を分析（対話式 TUI） |
 | `analyze --filter <text>` | 名前・パスの部分一致で Skill を絞り込み |
 | `analyze --json` | コンテキスト使用量を JSON で出力 |
+| `analyze --fail-on <severity>` | 指定した重大度（`error` または `warning`）以上の lint 問題があれば終了コード 1 |
 | `doctor` | 問題を診断 |
 | `doctor --json` | 問題を診断（CI 向け JSON 出力） |
 | `log` | 操作ログと監査ログを表示 |

@@ -112,7 +112,7 @@ func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
 	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","timestamp":"`+
 		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
 		filepath.Join(claudeDir, "used")+`"}]}}`+"\n"), 0644)
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), nil, s.skillsWalk())
 	if err != nil {
 		t.Fatal(err)
 	}

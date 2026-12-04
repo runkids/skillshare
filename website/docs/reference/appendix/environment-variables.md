@@ -1,11 +1,11 @@
 ---
 sidebar_position: 2
-description: Every environment variable skillshare reads, covering configuration, web UI, GitHub API tokens, Git authentication, plugins, Git SSL/TLS and testing.
+description: Environment variables skillshare reads for configuration, web UI, MCP server, terminal colors, Git tokens, plugins, Git SSL/TLS, testing and other tools' homes.
 ---
 
 # Environment Variables
 
-All environment variables recognized by skillshare.
+The environment variables that change how skillshare behaves. Variables that belong to other tools, which skillshare follows to find their files, are listed under [Other tools' variables](#other-tools).
 
 ## Configuration
 
@@ -189,6 +189,91 @@ Equivalent to `--trusted-origin https://tools.example.com`. When the flag is giv
 **Default:** None
 
 See [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
+
+### SKILLSHARE_UI_HOST
+
+The address `skillshare ui start` binds, and the one `skillshare ui stop` stops.
+
+```bash
+SKILLSHARE_UI_HOST=0.0.0.0 skillshare ui start --no-open
+```
+
+`--host` takes precedence. Plain `skillshare ui` does not read it; pass `--host` there. When this, `SKILLSHARE_UI_PORT` or `SKILLSHARE_UI_BASE_PATH` is set, `start` and `stop` use the variables instead of the address the last background server recorded.
+
+**Default:** `127.0.0.1`
+
+### SKILLSHARE_UI_PORT
+
+The port `skillshare ui start` listens on, and the one `skillshare ui stop` stops.
+
+```bash
+SKILLSHARE_UI_PORT=8080 skillshare ui start
+```
+
+`--port` takes precedence. Plain `skillshare ui` does not read it; pass `--port` there.
+
+**Default:** `19420`
+
+### SKILLSHARE_HEADLESS
+
+Set it to `1` where nobody sits at the server's screen, such as a remote host or a container. The dashboard then answers its buttons that open a file manager or an editor on the server's machine with an error, instead of opening a window there. Any other value has no effect.
+
+```bash
+SKILLSHARE_HEADLESS=1 skillshare ui --host 0.0.0.0 --no-open
+```
+
+**Default:** None
+
+### VISUAL / EDITOR
+
+When the dashboard opens a file in an editor and no editor was picked, it tries `$VISUAL`, then `$EDITOR`. A value may include arguments, such as `code --wait`. Terminal editors (`vi`, `vim`, `nvim`, `nano`, `pico`, `micro`, `hx`, `helix`) are skipped, because the dashboard has no terminal to run them in.
+
+```bash
+export VISUAL="code --wait"
+```
+
+**Default:** Without a usable value, the first of `code`, `cursor`, `zed`, `subl`, `windsurf` and `idea` found on `PATH`, then the operating system's default app for the file.
+
+---
+
+## MCP Server {#mcp-server}
+
+### SKILLSHARE_MCP_TOKEN
+
+The bearer token HTTP clients must send to [`skillshare mcp serve --http`](/docs/reference/commands/mcp#serve-skills-over-mcp). It is required when the address is not a loopback address. When it is set, every request must carry it.
+
+```bash
+SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
+  --tls-cert cert.pem --tls-key key.pem
+```
+
+**Default:** None
+
+---
+
+## Terminal Colors {#terminal-colors}
+
+### SKILLSHARE_THEME
+
+The palette of CLI and TUI output: `light`, `dark` or `auto`. With `auto`, an unknown value, or nothing set, skillshare asks the terminal for its background color and uses `dark` when it cannot ask or gets no answer. [`doctor`](/docs/reference/commands/doctor) reports the theme in use.
+
+```bash
+export SKILLSHARE_THEME=light
+```
+
+**Default:** `auto`
+
+### NO_COLOR
+
+Any non-empty value turns colors off, as [no-color.org](https://no-color.org/) defines. It takes precedence over `SKILLSHARE_THEME`.
+
+```bash
+NO_COLOR=1 skillshare status
+```
+
+### CI / TERM
+
+Outside Windows, skillshare asks the terminal for its background color only when stdin and stdout are terminals, `CI` is not set, and `TERM` is neither empty nor `dumb`. Otherwise, without `SKILLSHARE_THEME`, it uses the `dark` palette.
 
 ---
 
@@ -471,6 +556,16 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 skillshare install git@gitlab.internal.company.com:team/skills.git --track
 ```
 
+### GIT_SSH_COMMAND
+
+Git's SSH command, passed through to git like the variables above, for a custom key or proxy.
+
+```bash
+GIT_SSH_COMMAND="ssh -i ~/.ssh/skills_key" skillshare install git@github.com:org/skills.git --track
+```
+
+When it is not set, the remote check of [`init --remote`](/docs/reference/commands/init) runs `ssh -o BatchMode=yes -o ConnectTimeout=8`, so a missing key fails within seconds instead of waiting for a passphrase.
+
 ---
 
 ## Testing
@@ -484,6 +579,24 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 ```
 
 **Default:** `bin/skillshare` in project root
+
+---
+
+## Other Tools' Variables {#other-tools}
+
+These belong to the tools skillshare syncs to. Set them as each tool documents; skillshare reads them to find the files that tool uses.
+
+| Variable | Tool | What skillshare does |
+|----------|------|----------------------|
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` and other Agent homes | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot and others | Writes that Agent's global MCP and hook files in the home the variable names; [native destinations](/docs/reference/commands/mcp#native-destinations) lists them. For Claude Code, Codex, OpenCode, Pi and Oh My Pi, a value that matches a declared [account's `config_dir`](/docs/reference/targets/configuration#agent-config-dir) leaves the plain target at its default home |
+| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | Global [plugin](/docs/reference/commands/plugin) sync follows an absolute `OPENCODE_CONFIG`. Project plugin sync refuses while `OPENCODE_CONFIG` or `OPENCODE_CONFIG_DIR` is set, and plugin sync refuses while `OPENCODE_CONFIG_CONTENT` is set. [Hooks](/docs/reference/commands/hooks) refuse to manage OpenCode registrations while `OPENCODE_CONFIG` or `OPENCODE_CONFIG_CONTENT` is set |
+| `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | Stops counting the folders OpenCode then skips, such as `~/.claude/skills` and `.claude/skills`, as ones OpenCode reads; [`doctor`](/docs/reference/commands/doctor) reports them |
+| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | Block OMP [plugin management](/docs/reference/commands/plugin), as `PI_CODING_AGENT_DIR` also does |
+| `PI_CONFIG_FILES` | Oh My Pi | Reports which OMP extensions are enabled as unknown, since config overlays can change it |
+| `HERDR_APP_HOME` | Herdr | The home of the [`herdr-app`](/docs/reference/commands/plugin) target, instead of `~/.config/herdr-app` |
+| `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
+| `GLAB_CONFIG_DIR` | GitLab Duo | Global skills go to `<GLAB_CONFIG_DIR>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
+| `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) add their include to this file instead of the usual global Git config |
 
 ---
 
@@ -521,9 +634,17 @@ export GITHUB_TOKEN="ghp_your_token_here"
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
+| `SKILLSHARE_AUTO_UPDATE_CHECK` | Automatic release-version checks | `updates.auto_check`, or `true` |
 | `SKILLSHARE_CONFIG` | Config file path | `~/.config/skillshare/config.yaml` |
 | `SKILLSHARE_UI_BASE_PATH` | Web UI sub-path for reverse proxy | None |
 | `SKILLSHARE_UI_TRUSTED_ORIGINS` | Web UI addresses besides localhost and IPs (comma-separated) | None |
+| `SKILLSHARE_UI_HOST` | Address for `ui start` and `ui stop` | `127.0.0.1` |
+| `SKILLSHARE_UI_PORT` | Port for `ui start` and `ui stop` | `19420` |
+| `SKILLSHARE_HEADLESS` | `1` stops the dashboard opening a file manager or editor | None |
+| `VISUAL`, `EDITOR` | Editor the dashboard opens files in | Known editors on `PATH`, then the system default |
+| `SKILLSHARE_MCP_TOKEN` | Bearer token for `mcp serve --http` | None |
+| `SKILLSHARE_THEME` | CLI and TUI palette (`light`, `dark`, `auto`) | `auto` |
+| `NO_COLOR` | Turn colors off | None |
 | `SKILLSHARE_GITLAB_HOSTS` | Custom GitLab hostnames (comma-separated) | None |
 | `SKILLSHARE_AZURE_HOSTS` | Custom Azure DevOps Server hostnames (comma-separated) | None |
 | `SKILLSHARE_GITEA_HOSTS` | Custom Gitea hostnames (comma-separated) | None |
@@ -545,6 +666,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI for plugin commands and hooks on this machine | `opencode` on `PATH`, then OpenCode Desktop |
 | `GIT_SSL_CAINFO` | Custom CA certificate bundle path | System default |
 | `GIT_SSL_NO_VERIFY` | Disable SSL certificate verification | `false` |
+| `GIT_SSH_COMMAND` | SSH command for git | Git's default; batch mode for the `init --remote` check |
 | `SKILLSHARE_TEST_BINARY` | Test binary path | `bin/skillshare` |
 
 ---

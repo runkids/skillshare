@@ -121,6 +121,7 @@ Plugins 不包含在 `sync --all` 之中。可用 `--dry-run --json` 預覽變�
 | `analyze` | 分析 context window 使用量（互動式 TUI） |
 | `analyze --filter <text>` | 依名稱／路徑子字串過濾 skills |
 | `analyze --json` | 以 JSON 輸出 context 使用量 |
+| `analyze --fail-on <severity>` | 有該嚴重程度（`error` 或 `warning`）以上的 lint 問題時以結束碼 1 結束 |
 | `doctor` | 診斷問題 |
 | `doctor --json` | 診斷問題（供 CI 使用的 JSON 輸出） |
 | `log` | 檢視操作與稽核日誌 |

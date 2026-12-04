@@ -122,6 +122,7 @@ Plugins 不包含在 `sync --all` 中。用 `--dry-run --json` 预览将要发�
 | `analyze` | 分析上下文窗口占用（交互式 TUI） |
 | `analyze --filter <text>` | 按名称／路径子串过滤 skills |
 | `analyze --json` | 以 JSON 输出上下文占用 |
+| `analyze --fail-on <severity>` | 存在该严重级别（`error` 或 `warning`）及以上的 lint 问题时以退出码 1 结束 |
 | `doctor` | 诊断问题 |
 | `doctor --json` | 诊断问题（JSON 输出，供 CI 使用） |
 | `log` | 查看操作日志与审计日志 |

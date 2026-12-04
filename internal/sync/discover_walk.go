@@ -17,11 +17,12 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
-	parseFrontmatter bool // parse SKILL.md frontmatter for targets
-	collectIgnored   bool // collect ignored skill paths into IgnoreStats
-	collectTracked   bool // collect tracked repo paths (for Lite mode)
-	collectContext   bool // compute DescChars/BodyChars during walk (for analyze)
-	includeIgnored   bool // include ignored skills in results with Disabled=true
+	parseFrontmatter bool                 // parse SKILL.md frontmatter for targets
+	collectIgnored   bool                 // collect ignored skill paths into IgnoreStats
+	collectTracked   bool                 // collect tracked repo paths (for Lite mode)
+	collectContext   bool                 // compute DescChars/BodyChars during walk (for analyze)
+	includeIgnored   bool                 // include ignored skills in results with Disabled=true
+	fileIgnore       *skillignore.Matcher // copy-sync file ignores; hidden-files skips what they match
 	walk             sourcewalk.Options
 }
 
@@ -138,6 +139,11 @@ func matchesHostSkillPath(relPath, targetName, targetPath string) bool {
 func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]DiscoveredSkill, []string, *skillignore.IgnoreStats, error) {
 	var skills []DiscoveredSkill
 	var trackedRepos []string
+	// Lint runs after the walk: a skill's SKILL.md is visited before most of
+	// its sibling entries, which the file rules need.
+	var lintQueue []pendingLint
+	hiddenFiles := map[string][]string{} // by parent folder
+	symlinks := map[string][]string{}
 	ignoreMatchers := make(map[string]*skillignore.Matcher) // tracked repo slash rel path → .skillignore matcher
 	repoRoots := make(map[string]bool)                      // slash rel paths of _-prefixed git repos seen so far, e.g. org/_team from --into
 
@@ -181,6 +187,17 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil // Skip inaccessible paths
+		}
+
+		if opts.collectContext && path != walkRoot {
+			dir, name := filepath.Dir(path), info.Name()
+			if strings.HasPrefix(name, ".") && !lintIgnoredDotfiles[name] && !utils.IsOSMetadataFile(name) &&
+				!isFileIgnored(opts.fileIgnore, name, info.IsDir()) {
+				hiddenFiles[dir] = append(hiddenFiles[dir], name)
+			}
+			if utils.IsLinkMode(path, info.Mode()) {
+				symlinks[dir] = append(symlinks[dir], name)
+			}
 		}
 
 		// Skip .git and nested target dotdirs (.claude, .cursor, ...) so a skill
@@ -291,7 +308,15 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 			if opts.collectContext {
 				// Single read: parse targets + context from one os.ReadFile
 				content, readErr := os.ReadFile(skillFile)
-				if readErr == nil {
+				if readErr != nil {
+					// Without this a skill nobody could read would pass as clean.
+					lintIssues = append(lintIssues, LintIssue{
+						Rule:     "unreadable-skill-file",
+						Severity: LintError,
+						Category: "structure",
+						Message:  fmt.Sprintf("SKILL.md could not be read: %v", readErr),
+					})
+				} else {
 					targets = utils.ParseFrontmatterListFromBytes(content, "targets")
 					var yamlErr error
 					ctx, yamlErr = calcContextFromContent(content)
@@ -303,12 +328,15 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 							Message:  fmt.Sprintf("frontmatter YAML is malformed: %v", yamlErr),
 						})
 					}
-					lintResults, err := LintSkill(ctx.Name, ctx.Description, ctx.BodyChars, ctx.BodyLines)
-					if err != nil {
-						return fmt.Errorf("lint skill %s: %w", relPath, err)
-					}
-					lintIssues = append(lintIssues, lintResults...)
 				}
+				lintQueue = append(lintQueue, pendingLint{
+					skill: len(skills), dir: skillDir, readable: readErr == nil,
+					input: LintInput{
+						Name: ctx.Name, Description: ctx.Description,
+						BodyChars: ctx.BodyChars, BodyLines: ctx.BodyLines,
+						DescTokens: ctx.DescTokens, BodyTokens: ctx.BodyTokens,
+					},
+				})
 			} else if opts.parseFrontmatter {
 				targets = utils.ParseFrontmatterList(skillFile, "targets")
 			}
@@ -354,6 +382,14 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to walk source directory: %w", err)
 	}
+	for _, p := range lintQueue {
+		p.input.HiddenFiles, p.input.Symlinks = hiddenFiles[p.dir], symlinks[p.dir]
+		issues, err := lintSkillInput(p)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("failed to walk source directory: lint skill %s: %w", skills[p.skill].RelPath, err)
+		}
+		skills[p.skill].LintIssues = append(skills[p.skill].LintIssues, issues...)
+	}
 
 	confirmSkillVariants(skills, walkRoot)
 	if opts.parseFrontmatter || opts.collectContext {
@@ -361,6 +397,38 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	}
 
 	return skills, trackedRepos, stats, nil
+}
+
+// pendingLint is one skill waiting for the walk to finish before it is linted.
+type pendingLint struct {
+	skill    int    // index in the discovered skills
+	dir      string // the skill's folder as the walk reports it
+	readable bool   // SKILL.md was read
+	input    LintInput
+}
+
+// lintIgnoredDotfiles are dot-prefixed entries git and skillshare keep in a
+// skill folder themselves, so the hidden-files rule does not report them.
+var lintIgnoredDotfiles = map[string]bool{
+	".git": true, ".gitignore": true, ".gitattributes": true, ".gitmodules": true,
+	".gitkeep": true, ".github": true,
+	".skillignore": true, ".skillignore.local": true, ".skillshare-meta.json": true,
+}
+
+// lintSkillInput lints a queued skill. An unreadable SKILL.md gets only the
+// file rules; its missing content is already reported.
+func lintSkillInput(p pendingLint) ([]LintIssue, error) {
+	issues, err := LintSkill(p.input)
+	if err != nil || p.readable {
+		return issues, err
+	}
+	kept := issues[:0]
+	for _, issue := range issues {
+		if issue.Category == "files" {
+			kept = append(kept, issue)
+		}
+	}
+	return kept, nil
 }
 
 // walkRepoAgentsSkills walks the .agents/skills directory of each tracked repo

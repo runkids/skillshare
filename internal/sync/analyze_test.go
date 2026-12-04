@@ -47,7 +47,7 @@ func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 	writeAnalyzeSkill(t, src, "off", "body")
 	os.WriteFile(filepath.Join(src, ".skillignore"), []byte("off\n"), 0644)
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
