@@ -89,7 +89,7 @@ token 估算採用 `chars / 4` 作為近似值。
 | `unreadable-skill-file` | error | 無法讀取 SKILL.md（例如連結失效） |
 | `description-over-token-budget` | warning | name 與 description 超過約 300 個估算 token |
 | `body-over-token-budget` | warning | Skill 內文超過約 5000 個估算 token（Agent Skills 規範建議的上限） |
-| `hidden-files` | warning | Skill 資料夾頂層有以點開頭的檔案或資料夾（git 的檔案與 `.skillignore` 除外） |
+| `hidden-files` | warning | Skill 資料夾頂層有以點開頭的檔案或資料夾（git 的檔案、`.skillignore`、`.DS_Store` 等系統中繼資料檔案，以及設定中 `ignore:` 規則排除在同步之外的檔案除外） |
 | `symlinks` | warning | Skill 資料夾頂層有連結；複製或安裝到別處後可能無法解析 |
 
 在 TUI 中，有 lint 問題的 skill 名稱旁會顯示 ✗（error）或 ⚠（warning）圖示。詳細資訊面板包含一個 **Quality** 區塊，列出所有發現的問題。

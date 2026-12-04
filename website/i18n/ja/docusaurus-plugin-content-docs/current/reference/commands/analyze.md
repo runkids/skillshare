@@ -89,7 +89,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 | `unreadable-skill-file` | error | SKILL.md を読み込めない（リンク切れなど） |
 | `description-over-token-budget` | warning | name と説明文が推定約 300 トークンを超えている |
 | `body-over-token-budget` | warning | Skill 本文が推定約 5000 トークンを超えている（Agent Skills 仕様の推奨上限） |
-| `hidden-files` | warning | Skill フォルダ直下にドットで始まるファイルやフォルダがある（git のものと `.skillignore` を除く） |
+| `hidden-files` | warning | Skill フォルダ直下にドットで始まるファイルやフォルダがある（git のもの、`.skillignore`、`.DS_Store` などの OS メタデータ、設定の `ignore:` パターンで同期から外したファイルを除く） |
 | `symlinks` | warning | Skill フォルダ直下にリンクがある。コピー先やインストール先で解決できない場合がある |
 
 TUI では、Lint 上の問題がある Skill は名前の横に ✗（error）または ⚠（warning）アイコンが表示されます。詳細パネルには、すべての検出結果を一覧する **Quality** セクションが含まれます。

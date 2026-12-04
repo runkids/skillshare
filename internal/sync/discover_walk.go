@@ -17,11 +17,12 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
-	parseFrontmatter bool // parse SKILL.md frontmatter for targets
-	collectIgnored   bool // collect ignored skill paths into IgnoreStats
-	collectTracked   bool // collect tracked repo paths (for Lite mode)
-	collectContext   bool // compute DescChars/BodyChars during walk (for analyze)
-	includeIgnored   bool // include ignored skills in results with Disabled=true
+	parseFrontmatter bool                 // parse SKILL.md frontmatter for targets
+	collectIgnored   bool                 // collect ignored skill paths into IgnoreStats
+	collectTracked   bool                 // collect tracked repo paths (for Lite mode)
+	collectContext   bool                 // compute DescChars/BodyChars during walk (for analyze)
+	includeIgnored   bool                 // include ignored skills in results with Disabled=true
+	fileIgnore       *skillignore.Matcher // copy-sync file ignores; hidden-files skips what they match
 	walk             sourcewalk.Options
 }
 
@@ -190,7 +191,8 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 		if opts.collectContext && path != walkRoot {
 			dir, name := filepath.Dir(path), info.Name()
-			if strings.HasPrefix(name, ".") && !lintIgnoredDotfiles[name] {
+			if strings.HasPrefix(name, ".") && !lintIgnoredDotfiles[name] && !utils.IsOSMetadataFile(name) &&
+				!isFileIgnored(opts.fileIgnore, name, info.IsDir()) {
 				hiddenFiles[dir] = append(hiddenFiles[dir], name)
 			}
 			if utils.IsLinkMode(path, info.Mode()) {

@@ -90,7 +90,7 @@ In addition to token analysis, `analyze` runs a built-in lint engine against eve
 | `unreadable-skill-file` | error | SKILL.md could not be read (for example a broken link) |
 | `description-over-token-budget` | warning | Name and description are over about 300 estimated tokens |
 | `body-over-token-budget` | warning | Skill body is over about 5000 estimated tokens, the limit the Agent Skills specification recommends |
-| `hidden-files` | warning | Dot-prefixed files or folders directly in the skill folder, other than git's and `.skillignore` |
+| `hidden-files` | warning | Dot-prefixed files or folders directly in the skill folder, other than git's, `.skillignore`, OS metadata such as `.DS_Store`, and files the config's `ignore:` patterns keep out of sync |
 | `symlinks` | warning | Links directly in the skill folder, which may not resolve where the skill is copied or installed |
 
 In the TUI, skills with lint issues show ✗ (error) or ⚠ (warning) icons next to their name. The detail panel includes a **Quality** section listing all findings.

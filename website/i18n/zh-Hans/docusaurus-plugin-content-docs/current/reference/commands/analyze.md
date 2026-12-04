@@ -89,7 +89,7 @@ token 估算使用 `chars / 4` 作为近似值。
 | `unreadable-skill-file` | error | 无法读取 SKILL.md（例如链接失效） |
 | `description-over-token-budget` | warning | name 和描述超过约 300 个估算 token |
 | `body-over-token-budget` | warning | Skill 正文超过约 5000 个估算 token（Agent Skills 规范建议的上限） |
-| `hidden-files` | warning | Skill 文件夹顶层有以点开头的文件或文件夹（git 的文件和 `.skillignore` 除外） |
+| `hidden-files` | warning | Skill 文件夹顶层有以点开头的文件或文件夹（git 的文件、`.skillignore`、`.DS_Store` 等系统元数据文件，以及配置中 `ignore:` 规则排除在同步之外的文件除外） |
 | `symlinks` | warning | Skill 文件夹顶层有链接；复制或安装到别处后可能无法解析 |
 
 在 TUI 中，存在 lint 问题的 skills 会在名称旁显示 ✗（error）或 ⚠（warning）图标。详情面板包含一个 **Quality** 区块，列出所有 findings。

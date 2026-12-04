@@ -518,6 +518,18 @@ func TestAnalyze_FailOn_ChecksTargetLocalSkillsWhenTheSourceIsEmpty(t *testing.T
 	jsonRun.AssertOutputContains(t, "local-bad")
 }
 
+func TestAnalyze_ReportsTargetErrorWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n    include: [\"[\"]\n")
+
+	result := sb.RunCLI("analyze", "claude", "--no-tui")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "target claude")
+	result.AssertOutputNotContains(t, "No skills to analyze")
+}
+
 func TestAnalyze_FailOn_RejectsUnknownSeverity(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

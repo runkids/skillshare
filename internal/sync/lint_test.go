@@ -189,7 +189,7 @@ Body
 		t.Fatal(err)
 	}
 
-	_, err := DiscoverSourceSkillsForAnalyze(dir)
+	_, err := DiscoverSourceSkillsForAnalyze(dir, nil)
 	if err == nil {
 		t.Fatal("expected discovery to return lint rule load error")
 	}
@@ -298,7 +298,7 @@ func TestDiscoverSourceSkillsForAnalyze_LintsSkillFolderEntries(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 
-	skills, err := DiscoverSourceSkillsForAnalyze(dir)
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,6 +318,37 @@ func TestDiscoverSourceSkillsForAnalyze_LintsSkillFolderEntries(t *testing.T) {
 	}
 }
 
+func TestDiscoverSourceSkillsForAnalyze_HiddenFilesSkipsWhatSyncSkips(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, "demo")
+	if err := os.MkdirAll(skillDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"SKILL.md":      "---\nname: demo\ndescription: Use this skill when the user needs a demonstration of the lint rules\n---\nBody\n",
+		".DS_Store":     "finder\n", // OS metadata, and a built-in sync ignore
+		".editorconfig": "root = true\n",
+		".env":          "TOKEN=x\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(skillDir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, EffectiveFileIgnorePatterns([]string{".editorconfig"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues := lintIssuesOf(t, skills, "demo")
+	assertHasIssue(t, issues, "hidden-files", LintWarning)
+	for _, issue := range issues {
+		if issue.Rule == "hidden-files" && !strings.Contains(issue.Message, "(.env)") {
+			t.Errorf("hidden-files should name only .env, got: %s", issue.Message)
+		}
+	}
+}
+
 func TestDiscoverSourceSkillsForAnalyze_UnreadableSkillFileIsAnError(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "broken")
@@ -328,7 +359,7 @@ func TestDiscoverSourceSkillsForAnalyze_UnreadableSkillFileIsAnError(t *testing.
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 
-	skills, err := DiscoverSourceSkillsForAnalyze(dir)
+	skills, err := DiscoverSourceSkillsForAnalyze(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

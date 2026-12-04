@@ -89,7 +89,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 | `unreadable-skill-file` | error | SKILL.md를 읽을 수 없음 (예: 끊어진 링크) |
 | `description-over-token-budget` | warning | name과 description이 추정 약 300 토큰을 초과함 |
 | `body-over-token-budget` | warning | skill 본문이 추정 약 5000 토큰을 초과함 (Agent Skills 사양의 권장 한도) |
-| `hidden-files` | warning | skill 폴더 바로 아래에 점으로 시작하는 파일이나 폴더가 있음 (git 파일과 `.skillignore` 제외) |
+| `hidden-files` | warning | skill 폴더 바로 아래에 점으로 시작하는 파일이나 폴더가 있음 (git 파일, `.skillignore`, `.DS_Store` 같은 OS 메타데이터, 설정의 `ignore:` 패턴으로 동기화에서 빠진 파일 제외) |
 | `symlinks` | warning | skill 폴더 바로 아래에 링크가 있음; 복사되거나 설치된 위치에서 해석되지 않을 수 있음 |
 
 TUI에서는 lint 문제가 있는 skill의 이름 옆에 ✗ (error) 또는 ⚠ (warning) 아이콘이 표시됩니다. detail 패널에는 모든 결과를 나열하는 **Quality** 섹션이 있습니다.

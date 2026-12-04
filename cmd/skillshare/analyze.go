@@ -332,7 +332,7 @@ func runAnalyze(opts *analyzeOptions) error {
 	}
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, cfg) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), cfg.SkillsWalk())
+			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.SkillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -345,18 +345,18 @@ func runAnalyze(opts *analyzeOptions) error {
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
-	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
+	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", opts)
 }
 
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
-func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
 	}
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, walk)
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, ignorePatterns, walk)
 	if err != nil {
 		if sp != nil {
 			sp.Fail("Analysis failed")
@@ -381,6 +381,12 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 	if sp != nil {
 		sp.Stop()
 	}
+	if err != nil {
+		if opts.json {
+			return writeJSONError(err)
+		}
+		return err
+	}
 	if len(discovered) == 0 && len(entries) == 0 {
 		if opts.json {
 			out := &analyzeOutput{}
@@ -394,12 +400,6 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 			printAnalyzeMCP(mcpScope, budget.MCPToolThreshold())
 		}
 		return nil
-	}
-	if err != nil {
-		if opts.json {
-			return writeJSONError(err)
-		}
-		return err
 	}
 	attachUsage(entries, targets, projectRoot, false)
 	failures := lintFailures(discovered, entries, opts)
