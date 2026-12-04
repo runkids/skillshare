@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: Conventions for naming, organizing, version-controlling, writing and maintaining skills, plus team collaboration and security habits, with a closing checklist.
 ---
 
 # Best Practices

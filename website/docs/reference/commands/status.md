@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: Reference for skillshare status, which shows the source, tracked repositories, targets, audit policy and version state.
 ---
 
 # status

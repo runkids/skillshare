@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: Set up one project as a shared skills repository with skillshare init -p --config local, so each developer clones it and points targets at their own projects.
 ---
 
 # Centralized Skills Repo

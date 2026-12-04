@@ -1,5 +1,6 @@
 ---
 sidebar_position: 9
+description: How skillshare audit detects threats in skill files, including its threat model, detection rules, risk scoring, command safety tiering, analyzability score and finding schema.
 ---
 
 # Audit Engine

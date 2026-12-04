@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Starting point for fixing skillshare problems, covering skillshare doctor, quick fixes for missing skills, broken symlinks, and config issues, and what to include in a GitHub issue.
 ---
 
 # Troubleshooting

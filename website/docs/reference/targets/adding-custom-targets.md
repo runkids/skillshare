@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Add an AI tool that is not built in with skillshare target add, plus path requirements, verification, sync mode changes, removal and troubleshooting.
 ---
 
 # Adding Custom Targets

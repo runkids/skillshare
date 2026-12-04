@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Reference for skillshare target, which adds, removes, lists and configures sync targets, including sync mode, naming and include or exclude filters.
 ---
 
 # target

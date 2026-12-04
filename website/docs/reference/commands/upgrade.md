@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare upgrade, which upgrades the skillshare CLI binary, the built-in skillshare skill, or both.
 ---
 
 # upgrade

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Points to skillshare reference pages for environment variables, file structure, and URL formats, with a quick table of key Unix paths for config, backups, trash, logs, and cache.
 ---
 
 # Appendix

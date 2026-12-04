@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Share an organization skills repository with install --track and update, including nested skill flattening, collision detection, multiple org repos and private repositories.
 ---
 
 # Organization-Wide Skills

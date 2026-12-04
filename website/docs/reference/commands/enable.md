@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Reference for skillshare enable and disable, which turn skills or agents off and on by name or pattern through .skillignore without removing them, including whole folders.
 ---
 
 # enable / disable

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Reference for skillshare sync, which pushes skills from source to all targets.
 ---
 
 # sync

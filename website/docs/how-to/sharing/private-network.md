@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Use skillshare across machines reachable over SSH by syncing through a bare repository on one machine, opening a remote dashboard, and serving skills over MCP.
 ---
 
 # Machines on a Private Network

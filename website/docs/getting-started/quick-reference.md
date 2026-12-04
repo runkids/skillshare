@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: A command cheat sheet for skillshare covering skill, target, extras, agent and plugin management, sync operations, common workflows, key paths and shared flags.
 ---
 
 # Quick Reference

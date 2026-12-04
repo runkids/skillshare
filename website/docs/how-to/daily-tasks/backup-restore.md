@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: How skillshare's automatic backups work and how to use skillshare backup and restore to list, restore and clean up target backups and recover from common mistakes.
 ---
 
 # Backup & Restore

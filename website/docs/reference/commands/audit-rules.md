@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare audit rules, which browses, enables, disables and customizes audit rules, including custom rules, built-in rule IDs and fixing a false positive.
 ---
 
 # audit rules

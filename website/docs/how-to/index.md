@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Index of skillshare task guides for creating and organizing skills, team and cross-machine sharing, project setup, security, migration, and Docker sandbox testing.
 ---
 
 # How-To Guides

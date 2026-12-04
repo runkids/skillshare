@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: How to install and sync skillshare from postCreateCommand in a VS Code devcontainer.json, add project skills, run it in GitHub Codespaces and test in isolation with ssenv.
 ---
 
 # Using skillshare in Dev Containers

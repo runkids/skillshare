@@ -1,5 +1,6 @@
 ---
 sidebar_position: 10
+description: The architectural trade-offs between centralized skill platforms and local-first tools like skillshare, covering where data lives, discovery, and how to choose an approach.
 ---
 
 # Centralized vs Local-First

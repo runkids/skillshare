@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Run skillshare security audits, SKILL.md validation and sync checks on every pull request with the setup-skillshare GitHub Action and other CI pipelines.
 ---
 
 # Recipe: CI/CD Skill Validation

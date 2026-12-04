@@ -1,5 +1,6 @@
 ---
 sidebar_position: 10
+description: How to guard against AI skill supply-chain risks with skillshare audit, layered defenses, a security checklist, organizational policy and CI/CD integration.
 ---
 
 # Securing Your Skills

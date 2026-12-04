@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: How project mode scopes skills to one repository through a committed .skillshare/ directory, covering auto-detection, config format, custom source directories and when to choose project over global.
 ---
 
 # Project Skills

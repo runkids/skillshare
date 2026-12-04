@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare install, which adds skills from GitHub repos, git URLs or local paths, covering source formats, discovery mode, selective install, install from config and duplicate detection.
 ---
 
 # install

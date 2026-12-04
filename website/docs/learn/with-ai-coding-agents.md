@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+description: How to sync the skillshare repository's own project skills with skillshare sync -p so an AI coding agent such as Claude Code or Codex can contribute to the codebase.
 ---
 
 # AI-Assisted Development

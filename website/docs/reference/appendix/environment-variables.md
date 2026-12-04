@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: Every environment variable skillshare reads, covering configuration, web UI, GitHub API tokens, Git authentication, plugins, Git SSL/TLS and testing.
 ---
 
 # Environment Variables
