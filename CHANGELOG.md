@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.37.1](https://github.com/runkids/skillshare/compare/v0.37.0...v0.37.1) (2026-12-04)
+
+
+* **readme:** describe v0.37.1 ([d83f1a7](https://github.com/runkids/skillshare/commit/d83f1a764caad329cc6b453b8b6888472be1ac52))
+
+
+### New Features
+
+* **plugin:** prune OMP marketplaces and cache nothing uses ([#1180](https://github.com/runkids/skillshare/issues/1180)) ([f6344fa](https://github.com/runkids/skillshare/commit/f6344face5c402afd83a5de1c128fa405849bf27))
+
+
+### Bug Fixes
+
+* **plugin:** download a changed OMP source before removing the old install ([#1177](https://github.com/runkids/skillshare/issues/1177)) ([e7b6d2a](https://github.com/runkids/skillshare/commit/e7b6d2af2727ce7be83f70a87b2c1bb31c18e440))
+* **plugin:** download an OMP update before removing the old install ([#1176](https://github.com/runkids/skillshare/issues/1176)) ([19bcad3](https://github.com/runkids/skillshare/commit/19bcad3520976d0df0404df558b4a330a0581e11)), closes [#1167](https://github.com/runkids/skillshare/issues/1167)
+* **plugin:** fail enable or disable for a target the plugin has no binding for ([#1178](https://github.com/runkids/skillshare/issues/1178)) ([7fb27b3](https://github.com/runkids/skillshare/commit/7fb27b3cefffae4e491f4c26cb4df841b61fc350))
+* **plugin:** stop counting Python bytecode as edits to managed plugin folders ([#1179](https://github.com/runkids/skillshare/issues/1179)) ([0dce4f6](https://github.com/runkids/skillshare/commit/0dce4f65630f0e0c59ab56e22bb1adcae3ffb51b))
+* **update:** skip a tracked repo checked out off its recorded branch ([#1174](https://github.com/runkids/skillshare/issues/1174)) ([e5758ba](https://github.com/runkids/skillshare/commit/e5758bad8b28308b22dc1be81dc62d78381f3fd0))
+
 ## [0.37.0] - 2026-12-03
 
 ### New Features
