@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **80 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **81 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -28,6 +28,7 @@ skillshare 提供 **80 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -119,6 +120,7 @@ skillshare 提供 **80 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -229,10 +231,11 @@ OMP 的启用/停用列表和原生 server 设置。对于具名 profile，请�
 OMP 没有项目信任提示。同步 hooks 前请先审查代码：写入的 extension 可能会在下一次 OMP
 启动时执行。
 
-## DeepSeek Harness 和 GitLab Duo
+## Claw Code、DeepSeek Harness 和 GitLab Duo
 
 上表显示的是默认路径。对于内置的全局路径，skillshare 还会遵循：
 
+- **Claw Code：** `CLAW_CONFIG_HOME` 选择 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值会使用默认的 `~/.claw/skills`。其项目 target 为 `.claw/skills`。Claw Code 也会读取共享的 `.agents/skills`、`.codex/skills` 和 `.claude/skills` 路径。
 - **DeepSeek Harness：** `DSH_HOME` 会选择 `<DSH_HOME>/skills`。空值或只有空白的值会使用默认路径。该工具也会读取 `~/.agents/skills` 和项目的 `.agents/skills`；它的项目 target 仍为 `.dsh/skills`。参见[原生 skill 发现文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)。
 - **GitLab Duo：** `GLAB_CONFIG_DIR` 会选择 `<GLAB_CONFIG_DIR>/skills`；否则由 `XDG_CONFIG_HOME` 选择 `<XDG_CONFIG_HOME>/gitlab/duo/skills`。两者都未设置时，Windows 使用 `%APPDATA%\GitLab\duo\skills`，macOS/Linux 使用 `~/.gitlab/duo/skills`。它的项目 target 是 `skills`，而不是 `.gitlab/duo/skills`。
 
@@ -248,6 +251,7 @@ GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --ena
 |-------|-------------|-------|
 | `agents` | `universal` | 旧版名称 |
 | `claude-code` | `claude` | 旧版名称 |
+| `claw-code` | `claw` | Full product name |
 | `aider-desk` | `aiderdesk` | 带连字符的变体 |
 | `codearts-agent` | `codearts` | 带 agent 后缀 |
 | `code-studio` | `codestudio` | 带连字符的变体 |

@@ -897,6 +897,15 @@ func normalizeTargetPath(path string) string {
 
 func targetConfigHome(name, goos string) string {
 	switch name {
+	case "claw":
+		// Claw Code resolves CLAW_CONFIG_HOME as its user-level config root.
+		// Match its relative-path behavior while returning an absolute target
+		// path, as the other environment-controlled targets do.
+		if home := strings.TrimSpace(os.Getenv("CLAW_CONFIG_HOME")); home != "" {
+			if path, err := filepath.Abs(expandPath(home)); err == nil {
+				return filepath.Clean(path)
+			}
+		}
 	case "omp":
 		// Match MCP: trim the override and never resolve it against the working directory.
 		if home := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); filepath.IsAbs(home) {

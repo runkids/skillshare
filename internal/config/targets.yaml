@@ -91,6 +91,17 @@ targets:
         global: "~/.claude/rules"
         project: ".claude/rules"
     aliases: [claude-code]
+  - name: claw
+    skills:
+      global: "~/.claw/skills"
+      project: ".claw/skills"
+    also_scans:
+      - {global: "~/.omc/skills", project: ".omc/skills"}
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      - {global: "~/.codex/skills", project: ".codex/skills"}
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+      - {global: "~/.claude/skills/omc-learned"}
+    aliases: [claw-code]
   - name: codearts
     skills:
       global: "~/.codeartsdoer/skills"
