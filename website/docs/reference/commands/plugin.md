@@ -789,7 +789,8 @@ When a shared source-managed target changes source, `plugin sync NAME` (or
 `plugin update NAME`) reviews cleanup and replacement together. For OMP, a runtime
 link is treated as about to be freed only when the same plan verifies its old
 installation owns that exact link. Cleanup runs before the replacement installs;
-shared cache and plugin settings are retained. Foreign links, real directories,
+for OMP, the new source is downloaded and checked first, so when it can't be read
+the old installation stays as it was. Shared cache and plugin settings are retained. Foreign links, real directories,
 and competing owners still block replacement. If cleanup or installation fails,
 run sync again to retry the remaining local work.
 

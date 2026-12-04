@@ -273,7 +273,7 @@ type Change struct {
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
 	piRecordAfter   bool
 	Failed          bool   `json:"failed,omitempty"`
-	ompRefresh      bool   // either half of an OMP update's removal and fresh reinstall
+	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
 	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs
 	Name            string `json:"name"`
 	Target          string `json:"target"`
