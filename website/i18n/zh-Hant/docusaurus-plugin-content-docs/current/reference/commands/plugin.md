@@ -238,7 +238,9 @@ Forget 只會移除過時的 Skillshare 綁定；其他 plugin 的 `node_modules
 Adapter 會將 Skillshare 的移除操作序列化並檢查原生檔案的版本，但 OMP 的 plugin 指令
 不參與它的鎖；請勿同時執行原生 plugin 變更。這不是原子性的多檔案原生交易。
 更新絕不會執行 OMP 原生的 upgrade：它用同一個 adapter 移除這個 scope 的註冊，再把已審閱的 commit
-安裝到全新的 cache identity，因此保留的 cache 會繼續留給其他專案。無法驗證移除時，更新會被擋下；
+安裝到全新的 cache identity，因此保留的 cache 會繼續留給其他專案。移除前會先下載並檢查該 commit：
+讀不到 source 時，舊的安裝維持原樣，更新回報為失敗。移除後安裝失敗時，綁定會停在 `pending: install`，
+下一次 `update` 會完成它。無法驗證移除時，更新會被擋下；
 `update --all` 會回報失敗與原因，並繼續處理其他目標。匯入的程式碼絕不會在沒有已審閱 source 的情況下升級。
 
 Project 操作要求所選的根目錄與 OMP 原生的 project anchor 相符；絕不會默默改為全域安裝或

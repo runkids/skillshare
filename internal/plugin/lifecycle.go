@@ -27,6 +27,17 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return nil, err
 	}
 	if p.Revision != revision {
+		// A source that answered the preview but not this second look is a likely
+		// change: name it, so a flaky network does not read as an edit (#1167).
+		var unread []string
+		for _, c := range p.Changes {
+			if c.Failed {
+				unread = append(unread, c.Name+" ("+c.Target+"): "+c.Message)
+			}
+		}
+		if len(unread) != 0 {
+			return nil, fmt.Errorf("plugin state changed since preview; preview again. Could not read: %s", strings.Join(unread, "; "))
+		}
 		return nil, fmt.Errorf("plugin state changed since preview; preview again")
 	}
 	if len(r.Plugins) > 1 {
@@ -40,6 +51,19 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return batch.applyPlan(ctx, r, p)
 	}
 	return s.applyPlan(ctx, r, p)
+}
+
+// ompRefreshInstall is the install that follows c when c is the removal half of an OMP refresh.
+func ompRefreshInstall(changes []Change, c Change) *Change {
+	if !c.ompRefresh || c.ompRemoval == nil {
+		return nil
+	}
+	for i := range changes {
+		if next := &changes[i]; next.ompRefresh && next.Action == "install" && next.Name == c.Name && next.Target == c.Target {
+			return next
+		}
+	}
+	return nil
 }
 
 // Lock serializes CLI and UI mutations across processes, not just HTTP requests.
@@ -278,6 +302,22 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			}
 			result.Results = append(result.Results, outcome)
 			continue
+		}
+		// An OMP refresh removes this scope's registration before it installs the new
+		// version, so download and check that version first: a source that can't be
+		// read must leave the old install as it is (#1167).
+		if replacement := ompRefreshInstall(p.Changes, c); replacement != nil {
+			if _, err := s.materialize(ctx, replacement.Binding, c.Target); err != nil {
+				outcome.Status, outcome.Message = "failed", err.Error()
+				outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+				failures = append(failures, err)
+				failed[key] = true
+				result.Results = append(result.Results, outcome)
+				continue
+			}
+			// The refresh's identity is one no marketplace uses, so a snapshot this replaced
+			// is an earlier attempt's download, not a backup the install may need.
+			_ = os.RemoveAll(s.snapshotPath(replacement.Binding, c.Target) + ".previous")
 		}
 		if err := d.checkIntent(s.ConfigPath); err != nil {
 			return result, errors.Join(append(failures, err)...)

@@ -238,7 +238,9 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 适配器会将 Skillshare 的移除操作串行化，并检查原生文件的 revision，但 OMP 的 plugin 命令不参与
 它的锁；请不要同时运行原生 plugin 变更操作。这不是一个原子的多文件原生事务。
 更新从不运行 OMP 原生的 upgrade：它用同一个适配器移除这个 scope 的注册，再把经审核的 commit
-安装到新的 cache identity，因此保留的 cache 会继续留给其他项目。无法验证移除时，更新会被阻止；
+安装到新的 cache identity，因此保留的 cache 会继续留给其他项目。移除前会先下载并检查该 commit：
+无法读取来源时，旧的安装保持原样，更新报告为失败。移除后安装失败时，绑定会停在 `pending: install`，
+下一次 `update` 会完成它。无法验证移除时，更新会被阻止；
 `update --all` 会报告失败及原因，并继续处理其他目标。没有经审核的来源，导入的代码永远不会被升级。
 
 项目操作要求所选的根目录与 OMP 原生的项目锚点相符；它们绝不会悄悄地安装到 global 或某个上层项目中。
