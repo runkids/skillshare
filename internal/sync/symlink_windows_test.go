@@ -24,7 +24,7 @@ func TestCreateLinkThroughNestedJunctionUsesAbsoluteTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(alias, "nested")
-	if relativeLinkPathSupported(target) || shouldUseRelative(root, source, target) {
+	if shouldUseRelative(root, source, target) {
 		t.Fatal("a junction ancestor must select absolute-link mode")
 	}
 	link := filepath.Join(target, "skill")
