@@ -19,9 +19,14 @@ import (
 const openCodeDependencyWarning = "OpenCode v2: package files and registration only; provision the declared dependencies yourself before loading. Skillshare does not execute plugins or install dependencies."
 
 func (s *Service) openCode2() (bool, error) {
-	bin := "opencode"
+	bin, explicit := "opencode", false
 	if s.scopedAccount != "" && s.Accounts[s.scopedAccount].CLI != "" {
-		bin = s.Accounts[s.scopedAccount].CLI
+		bin, explicit = s.Accounts[s.scopedAccount].CLI, true
+	}
+	// OpenCode Desktop keeps its CLI outside PATH, so only the default opencode is
+	// searched for. An account's cli, even "opencode", is probed as configured.
+	if !explicit {
+		bin = opencode.FindCLI()
 	}
 	version, err := s.versionProbe()(bin)
 	if err != nil {

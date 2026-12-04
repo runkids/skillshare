@@ -392,7 +392,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugins {#plugins}
+## Plugins and hooks {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -415,6 +415,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 An [account target](/docs/reference/commands/plugin#accounts) with its own `cli` keeps that `cli`.
+
+### SKILLSHARE_OPENCODE_CLI
+
+The OpenCode CLI that [plugin commands](/docs/reference/commands/plugin) and [hooks](/docs/reference/commands/hooks) run, on this machine only. Both ask it for its version to choose between OpenCode v1 and v2. Set it when Skillshare cannot find OpenCode by itself, for example for an AppImage. It is read from the environment, so a `config.yaml` shared between machines does not need a machine-specific path.
+
+Without it, Skillshare runs `opencode` from `PATH`, then tries the CLI that OpenCode Desktop bundles, in this order: the stable app first, then Beta and Dev, then the folders earlier releases installed into:
+
+| OS | Places |
+|---|---|
+| macOS | `OpenCode.app`, `OpenCode Beta.app` or `OpenCode Dev.app` in `/Applications` or `~/Applications`, at `Contents/Resources/opencode-cli` (earlier releases: `Contents/MacOS/opencode-cli`) |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`, with `.beta` or `.dev` after the app ID for the other channels (earlier releases: `%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`, or `opencode-cli.exe` in `%LOCALAPPDATA%\OpenCode`, `OpenCode Beta` or `OpenCode Dev`) |
+| Linux | `/opt/OpenCode/resources/opencode-cli` from the deb or rpm package, `/opt/OpenCode Beta/…` or `/opt/OpenCode Dev/…` for the other channels (earlier releases: `/usr/bin/opencode-cli`) |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+An account target with its own `cli`, for [plugins](/docs/reference/commands/plugin#accounts) or [hooks](/docs/reference/commands/hooks#accounts), keeps that `cli`.
 
 ---
 
@@ -519,6 +542,7 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API auth | None |
 | `SKILLSHARE_GIT_TOKEN` | Generic git clone auth (fallback) | None |
 | `SKILLSHARE_CODEX_CLI` | Codex CLI for plugin commands on this machine | `codex` on `PATH`, then known install places |
+| `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI for plugin commands and hooks on this machine | `opencode` on `PATH`, then OpenCode Desktop |
 | `GIT_SSL_CAINFO` | Custom CA certificate bundle path | System default |
 | `GIT_SSL_NO_VERIFY` | Disable SSL certificate verification | `false` |
 | `SKILLSHARE_TEST_BINARY` | Test binary path | `bin/skillshare` |

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"skillshare/internal/gitenv"
+	"skillshare/internal/opencode"
 )
 
 // ErrCLIMissing marks the one host failure fixed by installing something rather than
@@ -166,6 +167,11 @@ func (s *Service) run(ctx context.Context, target string, args ...string) ([]byt
 		if account.CLI != "" {
 			bin, explicit = account.CLI, true
 		}
+	}
+	// OpenCode Desktop keeps its CLI outside PATH, so the default opencode is searched for
+	// the same way hooks search for it. An account's cli, even "opencode", is kept.
+	if bin == "opencode" && !explicit {
+		return run(ctx, dir, env, opencode.FindCLI(), args...)
 	}
 	// Only the default codex is searched for; an account's cli, even "codex", is kept.
 	if bin != "codex" || explicit {
