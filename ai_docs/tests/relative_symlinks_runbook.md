@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Relative Symlinks E2E Test
+title: Relative symlinks in project-mode sync
 description: Checks that project-mode sync creates relative symlinks that can be committed to git, while global-mode sync and targets outside the project root keep absolute symlinks.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

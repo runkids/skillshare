@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: OpenCode directory package regression
+title: OpenCode hook directory packages by version
 description: End-to-end steps that verify a hook bound to OpenCode becomes a directory package on OpenCode v2, stays a flat file on v1, and is held back alone when the version cannot be detected.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

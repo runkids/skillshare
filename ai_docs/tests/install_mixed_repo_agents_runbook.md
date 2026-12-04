@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Install Mixed Repo with Skills and Agents
+title: Install from a repo with skills and agents
 description: Verifies that skillshare install from a repository with both skills and agents puts each in its own source directory, and that sync sends agents only to targets with an agents path, in global and project mode.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

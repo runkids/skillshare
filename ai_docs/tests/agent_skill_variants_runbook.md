@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Agent skill variants
+title: Per-agent skill variants in tracked repositories
 description: End-to-end checks that per-agent skill variants in tracked repositories get logical counts, account routing, project ambiguity handling, explicit include selection and pruning on sync.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

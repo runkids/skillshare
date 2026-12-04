@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Collect Multiple Targets
+title: collect with multiple configured targets
 description: End-to-end checks that ss collect warns or returns a JSON error unless given a target name or --all when several targets are configured, for skills and agents in global and project modes.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Git Sync Conflict Resolution Runbook
+title: Git Sync conflict resolution in the dashboard
 description: Verifies diverged-commit merges and explicit whole-file conflict choices through the dashboard Git API and Git Sync page, including previews, cancelled reviews and invalid choices that must leave HEAD unchanged.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

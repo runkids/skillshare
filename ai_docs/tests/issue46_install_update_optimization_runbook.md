@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Install and Update Optimization for Issue 46
+title: Install and update optimization for large repos
 description: Verifies large-repository install and update optimizations, including GitHub subdir installs, shallow tracked clones, sparse checkout with full-clone fallback, GHE API base derivation, and quiet non-TTY output.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

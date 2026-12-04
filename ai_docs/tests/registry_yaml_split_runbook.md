@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: registry.yaml Split
+title: registry.yaml split from config.yaml
 description: End-to-end steps that verify installed skills are stored in registry.yaml rather than config.yaml, including migration of an old skills list, uninstall and project mode.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

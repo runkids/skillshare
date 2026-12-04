@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Built-in Skill Kept Local to Each Machine
+title: Built-in skill kept local to each machine
 description: End-to-end checks that the built-in skillshare skill, once untracked in a Git-shared source, upgrades without changing git status under both git_root layouts and drops its metadata entry once.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

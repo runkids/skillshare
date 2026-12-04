@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Interrupted Backup Staging Cleanup
+title: Cleanup of interrupted backup staging
 description: End-to-end checks on Linux that backup cleanup reclaims orphaned .snapshot staging, respects the lock held by a running backup, keeps recent snapshots, and runs automatically after global sync.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

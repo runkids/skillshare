@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Audit Output for Batch Install and Update
+title: Audit output for batch install and update
 description: End-to-end checks that install --all and update --all on the antigravity-awesome-skills repo print structured blocked, installed and audit findings sections with matching formats.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

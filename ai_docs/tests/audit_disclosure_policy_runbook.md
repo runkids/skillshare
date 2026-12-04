@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Audit Disclosure Policy
+title: Audit policy for disclosure restrictions
 description: End-to-end checks that SDK documentation and generic disclosure restrictions warn under the default audit profile, block under strict, and that explicit concealment still blocks install and update.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

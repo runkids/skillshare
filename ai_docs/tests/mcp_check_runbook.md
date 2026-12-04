@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: skillshare mcp check
+title: mcp check findings and live probes
 description: Verifies skillshare mcp check findings, JSON shape, exit codes and the /api/mcp/check endpoint, plus --live probes of local stdio and HTTP servers, unpinned package checks, and tool-definition pins with --accept-tools.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

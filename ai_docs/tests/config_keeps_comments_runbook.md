@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: config.yaml Keeps Its Comments
+title: config.yaml keeps its comments
 description: End-to-end checks that target set and remove rewrite config.yaml while keeping every comment, a single schema header, and YAML anchors, aliases and merge keys.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

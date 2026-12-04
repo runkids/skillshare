@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: OMP Plugin Removal and Reinstall E2E
+title: Oh My Pi plugin removal and reinstall
 description: End-to-end steps with native OMP that verify scoped plugin removal keeps a cache an invisible project still uses, and that reinstalling creates a new cache identity.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

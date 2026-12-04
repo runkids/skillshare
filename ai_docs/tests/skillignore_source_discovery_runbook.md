@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: .skillignore Source Discovery Runbook
+title: Source skill discovery with .skillignore
 description: Verifies that source skill discovery honors .skillignore inside tracked repos, so vendored SKILL.md files such as those under .venv stay out of doctor, status, list, sync and targets (issue 83).
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

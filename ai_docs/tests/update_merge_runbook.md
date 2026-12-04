@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: update --merge
+title: update --merge for locally edited skills
 description: Validates that update --merge 3-way merges upstream changes into a locally edited skill or agent, rejects --force, and leaves files unchanged on a conflict.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

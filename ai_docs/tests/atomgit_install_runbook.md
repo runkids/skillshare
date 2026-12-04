@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: AtomGit Install E2E Test
+title: Install from AtomGit HTTPS URLs
 description: End-to-end check that skillshare installs, lists, syncs and uninstalls a skill from an AtomGit full HTTPS URL, noting that AtomGit clones may be geo-blocked outside China.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

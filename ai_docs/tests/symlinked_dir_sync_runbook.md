@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Symlinked Source and Target Directories
+title: Commands with symlinked source and target directories
 description: Validates sync, status, diff, list, collect, update, uninstall, backup, restore and target remove when the source or target directory is a symlink, as with a dotfiles manager.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

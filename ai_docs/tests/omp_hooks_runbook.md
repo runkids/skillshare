@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Oh My Pi Hooks
+title: Oh My Pi hooks adapter
 description: End-to-end steps for the Oh My Pi hooks adapter, covering extension files, global, project and account directories, disable and remove, backups, stale revisions and read-only listing of OMP hook factories.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

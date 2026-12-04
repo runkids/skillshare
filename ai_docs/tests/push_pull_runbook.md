@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: push --pull
+title: push --pull round trip between machines
 description: End-to-end steps that validate the skillshare push --pull round trip between two machines sharing a git remote, including first push, merges, conflicts, dry run and rejecting commit --pull.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

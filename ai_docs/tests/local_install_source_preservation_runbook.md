@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Local Install Source Preservation
+title: Local install preserving source files
 description: Verifies that installing skills from a local path through the CLI, the discover API, the batch install API or the full UI flow never deletes the original source files.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

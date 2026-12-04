@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Sensitive Destinations and Deserialization
+title: Audit detection of sensitive destinations and deserialization
 description: End-to-end checks of audit severity for cloud metadata hosts in prose, Markdown and shebang scripts, unsafe PHP and Python deserialization calls, and rule language file filters.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

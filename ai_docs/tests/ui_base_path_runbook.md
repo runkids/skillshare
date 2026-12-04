@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: UI Base Path for Reverse Proxy
+title: ui --base-path for reverse proxies
 description: Verifies that skillshare ui --base-path, its -b short flag and SKILLSHARE_UI_BASE_PATH serve the dashboard and API under a sub-path prefix for reverse proxy deployments.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

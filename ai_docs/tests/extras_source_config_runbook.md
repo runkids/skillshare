@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Extras Source Config with extras_source and per-extra source
+title: Extras source priority with extras_source
 description: Verifies the three-level extras source priority (per-extra source, top-level extras_source, default), the extras init --source flag, source_type in JSON output, and sync, collect and doctor with custom source paths.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

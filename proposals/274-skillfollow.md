@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: Opt-in .skillfollow for declared first-level links in the skills source
+title: Opt-in .skillfollow for first-level source links
 description: Proposal for an opt-in .skillfollow file that lets discovery, sync and update follow declared first-level symlinks or Windows junctions to repositories kept outside the skills source.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

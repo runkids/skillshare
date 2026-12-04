@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: OpenCode Skill Discovery vs Doctor
+title: OpenCode skill discovery against doctor results
 description: End-to-end steps that compare the skillshare doctor cross_target_discovery check with the skills a real OpenCode loads from its own, Claude and agents folders when claude and opencode are both targets.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Proposal
-title: Select audit and supply-chain improvements
+title: Audit and supply-chain improvement selection
 description: One numbered list of independent audit and install hardening ideas, each with its size and the decision it needs, replacing earlier separate proposal PRs and issues.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---

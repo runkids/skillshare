@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Upgrade Auto-Sudo Detection
+title: upgrade auto-sudo for non-writable binaries
 description: Verifies that ss upgrade detects a non-writable binary location and re-executes itself with sudo, and that upgrade --skill --dry-run still works.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

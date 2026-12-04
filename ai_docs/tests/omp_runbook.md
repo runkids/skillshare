@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Native Oh My Pi Support
+title: Native Oh My Pi support
 description: End-to-end steps for native Oh My Pi support, covering dry run detection, OMP skills and MCP paths, global and project sync, import, setting preservation, removal, backup restore and account directories.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

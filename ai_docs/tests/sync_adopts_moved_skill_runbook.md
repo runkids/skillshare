@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: sync Adopts a Hand-Moved Skill
+title: sync adoption of a hand-moved skill
 description: Verifies that skillshare sync re-keys the install record of a skill moved with plain mv, never prunes a record whose skill is gone, and that sync --dry-run changes no record.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

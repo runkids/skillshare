@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Dashboard CSS Split Runbook
+title: Dashboard stylesheet split without visual change
 description: Checks that cutting or regrouping the dashboard stylesheets keeps layers and rule order, keeps both backdrop-filter prefixes in production, and matches screenshots across themes.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

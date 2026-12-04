@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: OMP Plugin Dependencies E2E
+title: Oh My Pi plugin npm dependencies with bun
 description: End-to-end steps that verify Skillshare installs an OMP plugin's npm dependencies with bun from its lockfile, skips peers and install scripts, and rolls back the plugin when the bun install fails.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: First-Time ss User
+title: First use of ss from init to doctor
 description: Walks a first-time ss user through global init, the first skill sync, per-target mode changes with target --mode, and a doctor health check in an isolated HOME.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

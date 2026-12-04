@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Disguised Executable Headers
+title: Audit detection of disguised executable headers
 description: End-to-end checks that audit flags renamed ELF files and cached Python bytecode as HIGH, reports ZIP, JAR and uncertain PE headers as INFO, and leaves ordinary scripts and images alone.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

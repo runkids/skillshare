@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Portable MCP Configuration
+title: Portable MCP configuration
 description: End-to-end steps for portable MCP configuration, covering inline and external declarations, global and project destinations, preview, removal, import, conflict protection, Pi built-in MCP migration and per-Agent tool policy.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

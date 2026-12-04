@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Native plugin lifecycle
+title: Native plugin lifecycle for Claude and Codex
 description: End-to-end steps for native plugin management, covering source discovery, stale previews, Claude and Codex install, update and removal, project scope, sync selection and two-machine import reconciliation.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Security Boundaries
+title: Credential, discovery and agent write security boundaries
 description: Regression checks with dummy tokens and local fixtures for credential origin authorization, repository .agents/skills fallback discovery, and discovered-agent destination writes.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

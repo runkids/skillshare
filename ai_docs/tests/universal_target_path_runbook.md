@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Universal Target Path Verification
+title: Universal target path matching npx skills
 description: Verifies that the universal target path in targets.yaml matches the ~/.agents/skills directory that npx skills actually installs to and lists from.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

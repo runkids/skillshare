@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Extras Commands init, list, remove, collect and doctor
+title: extras subcommands and doctor checks
 description: End-to-end checks of the extras init, list, remove and collect subcommands, including flag validation, JSON output, tilde path expansion, and doctor warnings for unreachable extras targets.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

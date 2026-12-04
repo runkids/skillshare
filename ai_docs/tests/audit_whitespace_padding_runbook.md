@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Whitespace Padding
+title: Audit detection of whitespace-padded content
 description: End-to-end checks that forty blank lines raise one HIGH whitespace-padding audit finding, fenced examples stay benign, rule severity can be changed or disabled, and reports keep the rule ID.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

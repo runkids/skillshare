@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Collect Overwrite Semantics
+title: collect overwrite semantics
 description: End-to-end checks that ss collect skips existing source content by default while --force and --json overwrite it, for skills and agents in global and project modes.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

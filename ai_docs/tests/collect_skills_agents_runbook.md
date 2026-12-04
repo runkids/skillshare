@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Collect Skills and Agents
+title: collect for skills and agents
 description: End-to-end checks of ss collect for skills and agents in global and project modes, covering --dry-run --json previews and real writes into the source or .skillshare/agents.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

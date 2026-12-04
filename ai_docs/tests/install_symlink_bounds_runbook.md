@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Install Keeps Symlinks Inside the Repository
+title: Install keeping symlinks inside the repository
 description: Verifies that installing from a Git repository refuses symlinks that point outside it or into its .git folder, across subdir, discovery, agent and --track installs, while in-repo links are copied as content.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

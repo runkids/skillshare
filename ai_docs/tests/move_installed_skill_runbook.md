@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Move Installed Skills and Folders
+title: Move installed skills and folders
 description: End-to-end steps that verify skillshare move and the batch move API relocate installed skills and folders while install records, audit state and project lock pins follow without a new download.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

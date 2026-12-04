@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: audit --respect-accepted
+title: audit --respect-accepted for accepted findings
 description: End-to-end checks that audit --respect-accepted marks findings accepted via install --force as acknowledged for local and tracked-repo skills, while plain audit still fails and changed findings need re-acceptance.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

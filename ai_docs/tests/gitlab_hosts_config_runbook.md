@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: GitLab Hosts Config Override E2E Runbook
+title: Custom GitLab domains with gitlab_hosts
 description: Verifies the gitlab_hosts config field and SKILLSHARE_GITLAB_HOSTS environment variable for custom GitLab domains, covering validation, source parsing, project config, env merging and save behavior.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

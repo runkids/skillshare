@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Orphan Directory Cleanup on Sync after Uninstall
+title: Orphan directory pruning on sync after uninstall
 description: Validates that sync uses the merge-mode manifest to prune orphan real directories left after uninstall while preserving user-created directories in the target.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
 ---

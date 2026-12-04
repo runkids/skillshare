@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Pi Target Extensions Tab
+title: Pi extensions tab in the dashboard
 description: End-to-end steps that validate the dashboard Pi Extensions API against a real Pi, covering preview and apply, settings locks, stale revisions, read-only accounts, project settings and oplog backups.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Orchestrator Repo Install for Issue 124
+title: Install from an orchestrator repo with child skills
 description: Verifies that a repository with a root SKILL.md and child skills installs each child as an independent skill, lists the root in selection, and resolves blob URLs correctly.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

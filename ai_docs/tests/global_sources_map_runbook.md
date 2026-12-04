@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Global Config sources map and legacy fields interop
+title: Global config sources map and legacy fields
 description: Verifies that the global config sources map and the legacy source and agents_source fields behave identically, that the new map wins in mixed configs, and that init -g writes only the new shape.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

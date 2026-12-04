@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: GitLab Subgroup URL Parsing E2E Runbook
+title: GitLab subgroup URL parsing
 description: Verifies that ParseSource treats nested GitLab subgroup paths as full repository paths, uses a .git suffix as the repo and subdir boundary, handles /-/tree web URLs, and produces correct TrackName output.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

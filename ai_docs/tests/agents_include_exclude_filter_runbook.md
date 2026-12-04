@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Agent Include and Exclude Filters
+title: Agent include and exclude target filters
 description: End-to-end checks that targets.<name>.agents.include and exclude filters apply during sync agents, pruning previously synced agents and matching nested agents by flattened filename.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
 ---

@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: Init Skip Skill Prompt When Remote Has Skills
+title: init --remote skipping the skill prompt
 description: Verifies that skillshare init --remote skips the built-in skill install prompt when the remote repository already has skills, while --skill and --no-skill keep working without a remote.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
 ---

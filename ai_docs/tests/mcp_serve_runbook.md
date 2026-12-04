@@ -1,6 +1,6 @@
 ---
 type: Runbook
-title: skillshare mcp serve
+title: mcp serve skills server
 description: End-to-end steps that validate the skillshare mcp serve skills server over stdio and Streamable HTTP, including token and TLS checks, opt-in skill editing and the Executor skills index.
 generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
 ---
