@@ -212,11 +212,17 @@ func (s *Source) forget(state ledger, current string) {
 // Preview reads source, ownership and native files without writing. Writes
 // recover an interrupted operation first, while holding the lock.
 func (s *Service) Preview() (*Plan, error) {
+	return s.PreviewResolved(nil)
+}
+
+// PreviewResolved is Preview with explicit per-entry conflict resolutions
+// (for example, replacing a named unmanaged entry in a specific target).
+func (s *Service) PreviewResolved(resolutions []Resolution) (*Plan, error) {
 	source, err := LoadSource(s.ConfigPath)
 	if err != nil {
 		return nil, err
 	}
-	return s.previewSource(source)
+	return s.previewResolved(source, resolutions)
 }
 
 func (s *Service) previewSource(source *Source) (*Plan, error) {
