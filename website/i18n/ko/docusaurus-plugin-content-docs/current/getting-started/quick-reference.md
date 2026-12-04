@@ -122,6 +122,7 @@ enable/disable은 선택 상태만 저장합니다. 다음 플러그인 Sync에�
 | `analyze` | 컨텍스트 윈도우 사용량 분석 (대화형 TUI) |
 | `analyze --filter <text>` | 이름/경로 부분 문자열로 Skill 필터링 |
 | `analyze --json` | 컨텍스트 사용량을 JSON으로 출력 |
+| `analyze --fail-on <severity>` | 지정한 심각도(`error` 또는 `warning`) 이상의 lint 문제가 있으면 종료 코드 1 |
 | `doctor` | 문제 진단 |
 | `doctor --json` | 문제 진단 (CI용 JSON 출력) |
 | `log` | 작업 및 감사 로그 보기 |
