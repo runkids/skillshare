@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: commit
+description: Reference for skillshare commit, which creates a local git commit of source skills without pushing, covering its message and dry-run options and git root scope.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # commit

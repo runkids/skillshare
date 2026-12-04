@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: push --pull"
+description: End-to-end steps that validate the skillshare push --pull round trip between two machines sharing a git remote, including first push, merges, conflicts, dry run and rejecting commit --pull.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: push --pull
 
 Validates the two-way `skillshare push --pull` round trip between two machines sharing one git remote.

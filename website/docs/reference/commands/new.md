@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: new
+description: Reference for skillshare new, which creates a skill directory with a SKILL.md template, optionally from a design pattern or in project mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # new

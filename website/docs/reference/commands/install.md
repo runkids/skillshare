@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: install
+description: Reference for skillshare install, which adds skills from GitHub repos, git URLs or local paths, covering source formats, discovery mode, selective install, install from config and duplicate detection.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # install

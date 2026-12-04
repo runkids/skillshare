@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Where project registrations are saved"
+description: Verifies that project registrations default to config.yaml, that --machine-local and projects_storage keep them local, and that localize, share and remove --shared edit only the layer that owns each project.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Where project registrations are saved
 
 Projects are saved in `config.yaml` by default, machine-local projects are opt-in, and each edit or removal stays in the layer that owns the project.

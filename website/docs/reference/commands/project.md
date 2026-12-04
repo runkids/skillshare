@@ -1,5 +1,9 @@
 ---
 sidebar_position: 21
+type: Reference
+title: project
+description: Reference for skillshare project, which registers project folders in the global config so skills and agents sync into them without a per-repo .skillshare/ setup.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # project

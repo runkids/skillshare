@@ -1,3 +1,10 @@
+---
+type: Report
+title: "OMP 18.6.1: shared plugin cache prevents a complete safe lifecycle"
+description: Report showing that Oh My Pi 18.6.1 native plugin uninstall and upgrade can delete a shared plugin cache still used by another project, and the boundary skillshare keeps as a result.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # OMP 18.6.1: shared plugin cache prevents a complete safe lifecycle
 
 ## Verified upstream contract

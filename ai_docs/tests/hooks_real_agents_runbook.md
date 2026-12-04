@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Hooks Fire in Real Agents"
+description: Proves that hook files written by skillshare hooks are loaded and fired by real Agent CLIs such as Claude Code, Codex, Gemini CLI and Pi, in project and global scope, using throwaway HOMEs and marker files.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Hooks Fire in Real Agents
 
 ## Scope

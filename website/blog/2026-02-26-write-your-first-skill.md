@@ -3,6 +3,9 @@ slug: write-your-first-skill
 title: "Writing Your First Skill: A Step-by-Step Guide"
 authors: [runkids]
 tags: [skill-authoring, tutorial]
+type: Article
+description: Step-by-step guide to writing a first SKILL.md, from scaffolding it with skillshare new to auditing and sharing it.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 Skills are just Markdown files with frontmatter. If you can write a README, you can write a skill. Here's how to create one from scratch, audit it, and share it.

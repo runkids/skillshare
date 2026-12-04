@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Azure DevOps URL Parsing E2E Runbook
+description: Offline Go test runs verifying ParseSource, TrackName and GitHubOwner for dev.azure.com, visualstudio.com, ssh.dev.azure.com and ado shorthand URLs, plus install package regressions.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # Azure DevOps URL Parsing E2E Runbook
 
 ## Scope

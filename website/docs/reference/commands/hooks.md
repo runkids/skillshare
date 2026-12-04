@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: hooks
+description: Reference for skillshare hooks, which manages named hooks and syncs them into each Agent's or Git's native hook configuration, covering source fields, accounts, Git hooks and recovery.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # hooks

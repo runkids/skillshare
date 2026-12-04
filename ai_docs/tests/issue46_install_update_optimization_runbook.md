@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Issue #46 Install/Update Optimization"
+description: Verifies large-repository install and update optimizations, including GitHub subdir installs, shallow tracked clones, sparse checkout with full-clone fallback, GHE API base derivation, and quiet non-TTY output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Issue #46 Install/Update Optimization
 
 Validates large-repo install/update optimization behavior for:

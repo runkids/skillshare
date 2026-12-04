@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Hub Builder E2E Runbook
+description: Verifies Hub builder draft import, save and revision checks through the API, export of a portable v1 index without author paths, and search and install of that Hub by a separate recipient ssenv.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # Hub Builder E2E Runbook
 
 Verify author drafts, portable export, and installation by a separate recipient.

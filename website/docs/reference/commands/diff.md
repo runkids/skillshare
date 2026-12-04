@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: diff
+description: Reference for skillshare diff, which shows differences between the source and skill or agent targets in a TUI, with file-level stat and patch views and JSON output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # diff

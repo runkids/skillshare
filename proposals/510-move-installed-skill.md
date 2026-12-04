@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Move an installed skill into another folder"
+description: Proposal for a skillshare move command and dashboard actions that relocate installed skills or folders within the source while keeping their install metadata records.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Move an installed skill into another folder
 
 Issue: [#510](https://github.com/runkids/skillshare/issues/510). Related: #247 (second half asks for the same), #108 (folder view; move was a non-goal there).

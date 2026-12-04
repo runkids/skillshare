@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: Agent-specific variants of a tracked skill
+description: Proposal and implemented behavior for counting per-agent copies of a skill in a tracked repository as one logical skill and syncing each variant only to its matching agent.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Agent-specific variants of a tracked skill
 
 ## Problem

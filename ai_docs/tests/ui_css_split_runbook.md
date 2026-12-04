@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Dashboard CSS Split Runbook
+description: Checks that cutting or regrouping the dashboard stylesheets keeps layers and rule order, keeps both backdrop-filter prefixes in production, and matches screenshots across themes.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # Dashboard CSS Split Runbook
 
 Verify that cutting or regrouping the dashboard stylesheets does not change what the dashboard looks like.

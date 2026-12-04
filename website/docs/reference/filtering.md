@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: Filtering Reference
+description: Specification of .skillignore, SKILL.md and agent targets fields, and per-target include/exclude filters that decide which skills reach which targets, with their evaluation order.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Filtering Reference

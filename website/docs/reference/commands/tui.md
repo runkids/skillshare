@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: tui
+description: Reference for skillshare tui, which turns interactive TUI mode on or off for all commands through the tui key in config.yaml.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # tui

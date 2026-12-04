@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Organization-Wide Skills
+description: Share an organization skills repository with install --track and update, including nested skill flattening, collision detection, multiple org repos and private repositories.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Organization-Wide Skills

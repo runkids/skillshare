@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: .skillignore Source Discovery Runbook
+description: Verifies that source skill discovery honors .skillignore inside tracked repos, so vendored SKILL.md files such as those under .venv stay out of doctor, status, list, sync and targets (issue 83).
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # .skillignore Source Discovery Runbook
 
 Verifies that `DiscoverSourceSkills` and `DiscoverSourceSkillsLite` respect `.skillignore` files inside tracked repos. Covers the fix for [#83](https://github.com/runkids/skillshare/issues/83): vendored `SKILL.md` files (e.g. inside `.venv/`) should not appear in `doctor`, `status`, `list`, `sync`, or any other source-scanning command.

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Reference
+title: move
+description: Reference for skillshare move, which moves installed skills or whole folders within the source and carries their install records, audit acceptances and lock pins.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # move

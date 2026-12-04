@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: ui
+description: Reference for skillshare ui, which runs the web dashboard in the foreground or as a background server, with its flags and request security checks.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # ui

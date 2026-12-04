@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Windows Pi lock and private registration verification
+description: Windows verification that Pi native locks are reclaimed only when unchanged, empty and expired, and that preserved filtered registrations are protected by ACLs across Pi 0.99.2 and 1.0.0.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # Windows Pi lock and private registration verification
 
 ## Scope

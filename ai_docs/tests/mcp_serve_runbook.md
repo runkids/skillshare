@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: skillshare mcp serve"
+description: End-to-end steps that validate the skillshare mcp serve skills server over stdio and Streamable HTTP, including token and TLS checks, opt-in skill editing and the Executor skills index.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: `skillshare mcp serve`
 
 Validates the SEP-2640 skills server over stdio and Streamable HTTP, and its opt-in skill editing.

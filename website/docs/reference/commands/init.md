@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: init
+description: Reference for skillshare init, the first-time setup that detects installed AI CLIs, imports their existing skills and syncs them, with project mode, discover mode and source subdirectory options.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # init

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Machines on a Private Network
+description: Use skillshare across machines reachable over SSH by syncing through a bare repository on one machine, opening a remote dashboard, and serving skills over MCP.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Machines on a Private Network

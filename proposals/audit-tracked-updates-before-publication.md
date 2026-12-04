@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Audit tracked updates before publication"
+description: Proposal, implemented in PR 647, to audit tracked repository updates in an isolated staging clone so rejected candidate files are never visible in the active checkout.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Audit tracked updates before publication
 
 ## Status

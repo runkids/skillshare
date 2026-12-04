@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: unlink
+description: Reference for skillshare unlink, which moves a first-level source link to the trash while leaving the folder it points at untouched.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # unlink

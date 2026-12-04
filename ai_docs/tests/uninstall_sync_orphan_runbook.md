@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Uninstall → Sync Orphan Directory Cleanup"
+description: Validates that sync uses the merge-mode manifest to prune orphan real directories left after uninstall while preserving user-created directories in the target.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: Uninstall → Sync Orphan Directory Cleanup
 
 Validates that `sync` correctly prunes orphan real directories after `uninstall`,

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: backup
+description: Reference for skillshare backup, which creates, lists, cleans up and deletes backups of skill and agent target directories, and explains what gets backed up and disk usage.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # backup

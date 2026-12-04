@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Extras Refactor — JSON Purity & New Path Layout"
+description: Verifies that sync --all --json emits one valid JSON object with an extras array, that extras use the extras/<name>/ layout with legacy migration, and that extras init, list and copy mode behave in global and project mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Extras Refactor — JSON Purity & New Path Layout
 
 Validates the refactored extras sync after consolidating duplicate logic:

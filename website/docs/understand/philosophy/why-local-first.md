@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: Why Local-First
+description: Why skillshare ships as a single Go binary with no runtime dependencies, covering zero dependency chain, identical cross-platform behavior, offline by default and the trade-offs of that choice.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Why Local-First

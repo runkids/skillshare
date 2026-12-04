@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Init Skip Skill Prompt When Remote Has Skills"
+description: Verifies that skillshare init --remote skips the built-in skill install prompt when the remote repository already has skills, while --skill and --no-skill keep working without a remote.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Init Skip Skill Prompt When Remote Has Skills
 
 Verifies that `skillshare init --remote <url>` skips the built-in skill install prompt when the remote repo already contains skills (issue #102).

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Windows Runbook: File Links and Copy Fallback"
+description: Manual Windows check that file-based link modes never create a junction to a file, fall back to copies without file-symlink rights, and keep skills as directory junctions.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # Windows Runbook: File Links and Copy Fallback
 
 Manual runbook (not mdproof): it runs on a real Windows machine, driven from a macOS

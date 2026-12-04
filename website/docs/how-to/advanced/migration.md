@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Migration
+description: How to move to skillshare from manual copying, other install tools, npx skills, Git submodules, committed project skills or team setups, including preserving history and rolling back.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Migration

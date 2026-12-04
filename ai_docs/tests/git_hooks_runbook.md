@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Git hooks execution proof
+description: Explains how to run scripts/hooks/git-e2e.sh in a devcontainer ssenv HOME to prove that managed Git hooks actually execute on commit, amend, push and linked worktrees.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # Git hooks execution proof
 
 The Go/CLI/API suites manage configuration and use read-only `git hook list`;

@@ -1,3 +1,10 @@
+---
+type: Design
+title: Audit tracked updates before publication
+description: Design for auditing tracked-repo updates in an isolated temporary clone and publishing only the approved commit, for update and install --track --update, with its verification results.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Audit tracked updates before publication
 
 ## Goal and scope

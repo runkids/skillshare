@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: npm Packages through Pi"
+description: End-to-end steps that validate plugin add npm against a real Pi and the npm registry, covering refused targets, preview, pi install, pinned updates, version replacement, project installs and removal.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: npm Packages through Pi
 
 Validates `plugin add npm:<package>` against a real Pi 0.99.2 and the npm registry, on an

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: target_naming"
+description: Validates the target_naming setting with flat, standard and prefixed values, covering global defaults, per-target overrides, name collisions, managed entry migrations and symlink-mode handling.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: target_naming
 
 Validates `target_naming` for flat-only clients, including global default,

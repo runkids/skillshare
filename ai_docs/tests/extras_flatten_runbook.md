@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Extras Flatten Option"
+description: End-to-end checks that flatten true syncs extras files from subdirectories into the target root, covering the --flatten flags, filename collisions, symlink-mode rejection, pruning and JSON output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Extras Flatten Option
 
 Validates `flatten: true` for extras targets — syncing subdirectory files

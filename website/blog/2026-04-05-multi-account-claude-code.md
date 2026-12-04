@@ -3,6 +3,9 @@ slug: multi-account-claude-code
 title: "Running Multiple Claude Code Accounts? Here's How to Keep Them in Sync"
 authors: [runkids]
 tags: [tutorial, extras, multi-account]
+type: Article
+description: How to run several Claude Code accounts with CLAUDE_CONFIG_DIR and keep their skills, rules, hooks and agents in sync with skillshare.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 You have a personal Claude Code subscription and a work one. Or maybe a client gave you access to their team account. Either way, you now have two (or three) separate Claude Code environments — and they're already drifting apart.

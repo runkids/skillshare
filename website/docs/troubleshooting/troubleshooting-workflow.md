@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Troubleshooting Workflow
+description: A step-by-step process for diagnosing skillshare problems with doctor and status, identifying the cause, applying a fix, verifying it, and recovering from backups.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Troubleshooting Workflow

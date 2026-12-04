@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Project Workflow
+description: The edit, sync and commit cycle for project-level skills in .skillshare/skills/, including team collaboration, managing project targets, status checks and the web dashboard.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Project Workflow

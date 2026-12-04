@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: "Recipe: One project command at session start"
+description: Declare one hooks.projects Entry in the global config that runs a read-only project script when a Claude Code, Codex, Pi or OpenCode session starts and passes its output to the model.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Recipe: One project command at session start

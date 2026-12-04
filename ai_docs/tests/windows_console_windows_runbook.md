@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Windows Runbook: Console Windows and Child Lifetime"
+description: Manual Windows check that skillshare started without a console opens no console window per git or native child, and that terminating it stops foreground children while ui start servers survive.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # Windows Runbook: Console Windows and Child Lifetime
 
 Manual runbook (not mdproof): it runs on a real Windows machine, driven from a macOS

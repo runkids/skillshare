@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Gitignore Batch Update Performance"
+description: Verifies that project-mode install finishes quickly with a 100K-line .skillshare/.gitignore after the batched UpdateGitIgnoreBatch fix, and that the managed block gains new entries without duplicates.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Gitignore Batch Update Performance
 
 Validates that project-mode install completes within a reasonable time

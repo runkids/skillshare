@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: plugin
+description: Reference for skillshare plugin and its subcommands, which add, import, enable, disable, update and remove native plugins across supported AI tools.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # plugin

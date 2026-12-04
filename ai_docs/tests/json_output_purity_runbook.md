@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: JSON Output Purity E2E Runbook
+description: Verifies that --json on status, sync, install, uninstall, diff, collect and update writes only pure JSON to stdout, and that the same commands without --json still print human-readable output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # JSON Output Purity E2E Runbook
 
 Validates that `--json` mode outputs pure JSON to stdout (no UI noise) and that non-JSON mode remains unaffected by the `--json` refactoring.

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Collect: Nested Git Repo Skill"
+description: End-to-end checks that skillshare collect copies nested files from a git-cloned multi-skill repo in a target into source, skips its .git directory, and also collects root-level files.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # Collect: Nested Git Repo Skill
 
 ## Scope

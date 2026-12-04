@@ -1,5 +1,9 @@
 ---
 sidebar_position: 11
+type: Guide
+title: Share one AGENTS.md across your tools
+description: How to use the skillshare ui dashboard to view and edit each tool's instruction file, convert CLAUDE.md to AGENTS.md, and link several tools to one shared AGENTS.md.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Share one AGENTS.md across your tools

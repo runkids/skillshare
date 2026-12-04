@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Symlinked Source/Target Directories"
+description: Validates sync, status, diff, list, collect, update, uninstall, backup, restore and target remove when the source or target directory is a symlink, as with a dotfiles manager.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: Symlinked Source/Target Directories
 
 Validates that all commands (sync, status, diff, list, collect, update, uninstall,

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Shared MCP Servers"
+description: End-to-end steps that verify an MCP server defined once with global false reaches only the project roots listing it under use, and that edits, invalid use names and removal propagate correctly.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: Shared MCP Servers
 
 Verify a server defined once with `global: false` loads only in the project roots that list it under `use`.

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: trash
+description: Reference for skillshare trash, which lists, restores, deletes and empties uninstalled skills and agents kept in the trash for 7 days.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # trash

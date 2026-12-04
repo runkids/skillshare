@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Reference
+title: status
+description: Reference for skillshare status, which shows the source, tracked repositories, targets, audit policy and version state.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # status

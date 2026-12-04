@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Install Pinned to Commit SHA or Tag"
+description: Verifies that install --branch accepts a tag, a full commit SHA or an abbreviated SHA, that check treats a SHA pin as up to date offline, and that --track with a pin is rejected.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Install Pinned to Commit SHA or Tag
 
 Validates that `--branch` accepts a tag or commit SHA (issue #281), installs exactly that revision, and that `check`/`update` treat a SHA pin as fixed.

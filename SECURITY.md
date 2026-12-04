@@ -1,3 +1,10 @@
+---
+type: Reference
+title: Security
+description: How to report a skillshare vulnerability privately through GitHub, what details to include, and which release is supported.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Security
 
 Report vulnerabilities privately through [GitHub's Report a vulnerability](https://github.com/runkids/skillshare/security/advisories/new). Don't post exploit details in a public issue.

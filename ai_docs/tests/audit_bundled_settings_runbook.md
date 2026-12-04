@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Bundled hooks and settings"
+description: End-to-end checks that audit inspects bundled Claude settings and hooks without running them, redacts secrets in reports, blocks under a high threshold and grades narrow versus broad permissions.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Bundled hooks and settings
 
 Validate bundled declarations, redacted reports, strict gating, and benign twins.

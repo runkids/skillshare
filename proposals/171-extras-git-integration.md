@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Include extras in skillshare's git integration"
+description: Proposal for skillshare commit, push and pull to version extras such as hooks, rules, commands and prompts alongside the skills source instead of requiring a manual workaround.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Include extras in skillshare's git integration
 
 Issue: [#171](https://github.com/runkids/skillshare/issues/171)

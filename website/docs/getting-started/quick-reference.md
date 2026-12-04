@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Quick Reference
+description: A command cheat sheet for skillshare covering skill, target, extras, agent and plugin management, sync operations, common workflows, key paths and shared flags.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Quick Reference

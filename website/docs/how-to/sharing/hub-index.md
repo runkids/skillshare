@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Hub Index Guide
+description: Build and host a skillshare-hub.json index as an organization skill catalog that teammates search and install from without the GitHub API or a token.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Hub Index Guide

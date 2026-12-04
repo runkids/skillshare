@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: extras
+description: Reference for skillshare extras, which manages non-skill resources such as rules, commands and prompts synced alongside skills, covering sync modes, flatten, extension transforms and single-file extras.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # extras

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Source & Targets
+description: The one-source, many-targets model behind skillshare, covering the skills and agents source directories, targets, how sync works, why sync is a separate step and where to edit skills.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Source & Targets

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: updates
+description: Reference for skillshare updates, which turns automatic version checks and update notifications for the CLI, skill, dashboard and desktop app on or off.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # updates

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: push
+description: Reference for skillshare push, which commits the skills source and pushes it to its git remote, optionally merging remote changes first.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # push

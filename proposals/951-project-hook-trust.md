@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Review Codex hook trust for one project"
+description: Proposal for hooks sync -p --trust and a matching dashboard action that preview and confirm Codex trust for the managed hooks of one checkout in each Codex account.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Review Codex hook trust for one project
 
 ## Problem

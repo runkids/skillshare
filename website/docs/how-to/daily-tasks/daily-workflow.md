@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Daily Workflow
+description: The everyday edit, sync, commit, push and pull cycle for global skills, including Git checkpoints and keeping skills in step across machines.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Daily Workflow

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Creating Skills
+description: How to create a skill from scratch, write its SKILL.md, deploy and test it across targets, optionally publish it, and start from the provided skill templates.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Creating Skills

@@ -3,6 +3,9 @@ slug: team-sharing-patterns
 title: 3 Patterns for Team Skill Sharing
 authors: [runkids]
 tags: [team, tutorial]
+type: Article
+description: Three patterns for sharing AI skills across a team with skillshare, from a shared Git repository to more structured setups.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 Every team eventually faces the question: "How do we share AI skills across the team?" Here are three patterns, from simplest to most structured, with skillshare handling the mechanics.

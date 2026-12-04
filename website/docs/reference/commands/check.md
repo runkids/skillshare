@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: check
+description: Reference for skillshare check, which reports available updates for tracked repositories and installed skills without applying them, with exit status, JSON output and local edit diffs.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # check

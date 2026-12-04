@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Project Setup
+description: Set up project mode skills scoped to one repository and shared through Git, including when to use it, onboarding, custom target paths and coexistence with global mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Project Setup

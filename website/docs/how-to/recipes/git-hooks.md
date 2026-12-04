@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: "Recipe: Git hooks with portable helpers"
+description: Declare Git config hooks in a skillshare Entry with helpers that resolve the executable from PATH, using Roborev rewrite and pre-push hooks as the example.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Recipe: Git hooks with portable helpers

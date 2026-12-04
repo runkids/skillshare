@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: "Recipe: Team Onboarding"
+description: Give a new teammate the organization and project skills across Claude Code, Codex and Pi with an onboarding script and a committed project config and lockfile.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Recipe: Team Onboarding

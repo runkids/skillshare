@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: upgrade
+description: Reference for skillshare upgrade, which upgrades the skillshare CLI binary, the built-in skillshare skill, or both.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # upgrade

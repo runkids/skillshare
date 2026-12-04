@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Best Practices
+description: Conventions for naming, organizing, version-controlling, writing and maintaining skills, plus team collaboration and security habits, with a closing checklist.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Best Practices

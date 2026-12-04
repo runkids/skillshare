@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: enable / disable
+description: Reference for skillshare enable and disable, which turn skills or agents off and on by name or pattern through .skillignore without removing them, including whole folders.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # enable / disable

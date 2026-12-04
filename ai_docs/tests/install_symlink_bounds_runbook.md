@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Install Keeps Symlinks Inside the Repository"
+description: Verifies that installing from a Git repository refuses symlinks that point outside it or into its .git folder, across subdir, discovery, agent and --track installs, while in-repo links are copied as content.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Install Keeps Symlinks Inside the Repository
 
 Validates that installing from a Git repository refuses a symlink that leads outside the repository or into its `.git` folder, before writing anything, while a link to another file in the same repository is still copied.

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Issue #124: Orchestrator Repo Install"
+description: Verifies that a repository with a root SKILL.md and child skills installs each child as an independent skill, lists the root in selection, and resolves blob URLs correctly.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # Issue #124: Orchestrator Repo Install
 
 Verify that repos with root + child skills install children as independent skills, root appears in selection, and blob URLs resolve correctly.

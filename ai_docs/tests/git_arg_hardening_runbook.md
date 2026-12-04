@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: Git Argument Hardening E2E Runbook
+description: Verifies that skillshare install refuses project config sources and ssh URLs that git would read as options because they start with a dash, while still installing the valid skills.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # Git Argument Hardening E2E Runbook
 
 ## Scope

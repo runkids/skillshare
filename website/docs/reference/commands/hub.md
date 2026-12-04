@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Reference
+title: hub
+description: Reference for skillshare hub, which adds, lists, removes and sets the default saved hub sources that search queries, and builds a hub index.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # hub

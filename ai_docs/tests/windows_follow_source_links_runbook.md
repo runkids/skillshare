@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Windows Runbook: Followed Source Links (Junctions)"
+description: Manual Windows check that follow_source_links discovers skills behind a source junction, blocks pruning when the checkout is missing, and that uninstall and trash never damage the checkout.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # Windows Runbook: Followed Source Links (Junctions)
 
 Manual runbook (not mdproof): it runs on a real Windows machine, driven from a macOS

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: FAQ
+description: Answers to frequent skillshare questions about how it differs from plain symlinks, installation, sync, targets, tracked repos, performance, backups, agents and security.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # FAQ

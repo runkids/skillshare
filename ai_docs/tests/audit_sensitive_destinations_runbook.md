@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Sensitive Destinations and Deserialization"
+description: End-to-end checks of audit severity for cloud metadata hosts in prose, Markdown and shebang scripts, unsafe PHP and Python deserialization calls, and rule language file filters.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Sensitive Destinations and Deserialization
 
 Validate static destination/deserializer evidence, language filters and rule applicability. Fixture content is written as text and never executed.

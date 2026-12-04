@@ -3,6 +3,9 @@ slug: managing-50-skills
 title: How I Manage 50+ Skills Across 3 AI Tools
 authors: [runkids]
 tags: [tutorial, advanced]
+type: Article
+description: How the author organizes more than 50 skills with skillshare across Claude Code, Cursor and Codex, using folders, tracked repositories and one sync workflow.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 When you use Claude Code, Cursor, and Codex daily, skill management gets chaotic fast. Here's how I keep 50+ skills organized across all three tools with a single workflow.

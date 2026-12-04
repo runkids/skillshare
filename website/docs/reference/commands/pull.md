@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: pull
+description: Reference for skillshare pull, which pulls the skills source from its git remote and then syncs to all targets.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # pull

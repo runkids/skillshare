@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Shared Memory Notes"
+description: Verifies skillshare extras memory init, Markdown search, versioned writes that reject stale edits, project source overrides, and exclusion of linked or hidden notes.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Shared Memory Notes
 
 ## Scope

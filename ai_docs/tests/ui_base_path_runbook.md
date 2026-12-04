@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: UI Base Path for Reverse Proxy"
+description: Verifies that skillshare ui --base-path, its -b short flag and SKILLSHARE_UI_BASE_PATH serve the dashboard and API under a sub-path prefix for reverse proxy deployments.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: UI Base Path for Reverse Proxy
 
 Verifies `skillshare ui --base-path` serves the dashboard and API under a sub-path prefix, as required for reverse proxy deployments (issue #85).

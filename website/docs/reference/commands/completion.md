@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: completion
+description: Reference for skillshare completion, which generates and installs shell tab-completion scripts for supported shells, including alias support and post-install steps.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # completion

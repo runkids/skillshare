@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: OMP Plugin Prune E2E
+description: End-to-end steps that verify plugin prune with an OMP target removes unused marketplace and cache identities left by updates, keeps installed and natively project-installed ones, and writes nothing on a dry run.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # OMP Plugin Prune E2E
 
 ## Scope

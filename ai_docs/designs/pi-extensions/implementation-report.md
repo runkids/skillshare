@@ -1,3 +1,10 @@
+---
+type: Design
+title: "#342 Pi Extensions tab — implementation report"
+description: Implementation and verification record for the Pi Extensions tab from issue 342, covering the read model, API endpoints, dashboard UI, project settings writes and supported Pi versions.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # #342 Pi Extensions tab — implementation report
 
 Branch `runkids/feat-pi-target-extensions` (base `84bbd407`), worktree

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "Discovery: Skip Target Dotdirs Runbook"
+description: End-to-end checks that install discovery skips target dotdirs such as .claude, .cursor and .skillshare, still finds skills in other hidden dirs, and uses root .agents/skills only when no other skills exist.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # Discovery: Skip Target Dotdirs Runbook
 
 Verifies that `discoverSkills` skips known target directories (`.claude/`, `.cursor/`, `.skillshare/`) during install discovery, while still finding skills in non-target hidden directories (`.curated/`, `.system/`). A repository-root `.agents/skills/` is discovered only when the repository has no other skills.

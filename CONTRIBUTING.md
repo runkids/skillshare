@@ -1,3 +1,10 @@
+---
+type: Guide
+title: Contributing to skillshare
+description: How to contribute to skillshare, from opening an issue first and submitting proposals to sending small focused PRs and following the rules for AI-assisted contributions.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Contributing to skillshare
 
 Thanks for your interest in contributing! This guide helps you get started.

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Automatic Version Check Preference"
+description: End-to-end checks that ss updates off persists a global opt-out, SKILLSHARE_AUTO_UPDATE_CHECK overrides it without saving, doctor stays quiet, and manual checks and upgrades still work.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Automatic Version Check Preference
 
 Verify issue #846: global opt-out, environment precedence, silent doctor output and manual check availability.

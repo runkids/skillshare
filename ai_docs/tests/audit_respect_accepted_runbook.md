@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: audit --respect-accepted"
+description: End-to-end checks that audit --respect-accepted marks findings accepted via install --force as acknowledged for local and tracked-repo skills, while plain audit still fails and changed findings need re-acceptance.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: audit --respect-accepted
 
 Validate that `audit --respect-accepted` honors findings accepted with `install --force`, for a local skill and a skill inside a tracked repository.

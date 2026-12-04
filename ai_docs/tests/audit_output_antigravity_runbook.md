@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Audit Output for Batch Install & Update"
+description: End-to-end checks that install --all and update --all on the antigravity-awesome-skills repo print structured blocked, installed and audit findings sections with matching formats.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Audit Output for Batch Install & Update
 
 Validates audit output richness and parity between `install --all` and `update --all`

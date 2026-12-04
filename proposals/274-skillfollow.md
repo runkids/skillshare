@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Opt-in .skillfollow for declared first-level links in the skills source"
+description: Proposal for an opt-in .skillfollow file that lets discovery, sync and update follow declared first-level symlinks or Windows junctions to repositories kept outside the skills source.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Opt-in `.skillfollow` for declared first-level links in the skills source
 
 Issue: [#274](https://github.com/runkids/skillshare/issues/274). Related: [#314](https://github.com/runkids/skillshare/issues/314) (fixed by #315), [#253](https://github.com/runkids/skillshare/issues/253), [#206](https://github.com/runkids/skillshare/issues/206) (closed by #334).

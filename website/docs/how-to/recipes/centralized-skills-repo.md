@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Centralized Skills Repo
+description: Set up one project as a shared skills repository with skillshare init -p --config local, so each developer clones it and points targets at their own projects.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Centralized Skills Repo

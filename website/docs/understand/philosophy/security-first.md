@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Security-First Design
+description: Why skillshare treats installed skills as untrusted input, covering the threat model, the built-in audit scanner, defense in depth, supply chain risks and audit configuration.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Security-First Design

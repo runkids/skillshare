@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: list
+description: Reference for skillshare list, which lists installed skills in the source through a TUI, verbose text or JSON, with search, filtering, directory grouping and global versus project views.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # list

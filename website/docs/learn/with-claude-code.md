@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Tutorial
+title: Using skillshare with Claude Code
+description: A step-by-step walkthrough for Claude Code users that installs skillshare, runs init, installs a first skill, syncs it into Claude Code and verifies the result.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Using skillshare with Claude Code

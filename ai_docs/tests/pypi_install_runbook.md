@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Installs from PyPI Wheels"
+description: End-to-end steps that verify a skillshare-cli wheel installed by uv, pipx, pip or uvx is recognized, that skillshare upgrade prints the installer's command, and that each installer removes it cleanly.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: Installs from PyPI Wheels
 
 Verify issue #236: a binary installed from a `skillshare-cli` wheel by uv, pipx or pip is recognized, `skillshare upgrade` prints the installer's command instead of replacing the binary, a direct install is not mistaken for one, and each installer removes the binary cleanly.

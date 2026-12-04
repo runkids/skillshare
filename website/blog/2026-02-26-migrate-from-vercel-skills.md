@@ -3,6 +3,9 @@ slug: migrate-from-vercel-skills
 title: skillshare vs. vercel/skills — When to Use Which
 authors: [runkids]
 tags: [comparison]
+type: Article
+description: Comparison of skillshare and vercel/skills for managing AI coding skills, with when to use each and how to migrate.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 [vercel/skills](https://github.com/vercel-labs/skills) and skillshare are both CLI tools for managing AI coding skills across multiple agents. If you're choosing between them — or considering a migration — here's an honest comparison.

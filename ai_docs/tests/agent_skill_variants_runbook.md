@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Agent skill variants"
+description: End-to-end checks that per-agent skill variants in tracked repositories get logical counts, account routing, project ambiguity handling, explicit include selection and pruning on sync.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Agent skill variants
 
 Verify logical counts, account routing, ambiguity, explicit selection and pruning.

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Cross-Machine Sync
+description: Sync skills, plugins, MCP servers and hooks across computers through a Git remote, covering first and second machine setup, daily push and pull, and conflict handling.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Cross-Machine Sync

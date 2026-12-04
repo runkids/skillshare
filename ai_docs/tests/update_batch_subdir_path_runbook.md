@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: update --all batch subdir path duplication fix"
+description: Validates that update --all no longer writes leaked skill copies under the repo-internal meta.Subdir path when it differs from the local install path, in project and global mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: update --all batch subdir path duplication fix
 
 Validates that `update --all` in project mode does not write skills to the

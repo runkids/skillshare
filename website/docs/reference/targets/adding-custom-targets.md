@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: Adding Custom Targets
+description: Add an AI tool that is not built in with skillshare target add, plus path requirements, verification, sync mode changes, removal and troubleshooting.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:19Z" }
 ---
 
 # Adding Custom Targets

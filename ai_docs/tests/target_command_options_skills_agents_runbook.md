@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Target Command Options (Skills + Agents)"
+description: Validates skillshare target help, list and per-target settings for skill and agent options such as --mode, --agent-mode and include/exclude filters in global and project mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: Target Command Options (Skills + Agents)
 
 Validates `skillshare target` command options across plain list, JSON list,

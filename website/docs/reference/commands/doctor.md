@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: doctor
+description: Reference for skillshare doctor, which checks the environment and diagnoses setup problems in global or project mode, listing each check performed, common issues and JSON output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:08Z" }
 ---
 
 # doctor

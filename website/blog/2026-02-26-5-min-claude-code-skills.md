@@ -3,6 +3,9 @@ slug: 5-min-claude-code-skills
 title: 5 Minutes to Manage Your Claude Code Skills
 authors: [runkids]
 tags: [tutorial, claude-code]
+type: Article
+description: Walkthrough for installing skillshare, initializing it and syncing a managed Claude Code skill library in about five minutes.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
 ---
 
 Getting Claude Code skills organized shouldn't take more than a coffee break. Here's how to go from zero to a fully managed skill library in under 5 minutes.

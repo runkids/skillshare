@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Extras Source Config — extras_source and per-extra source"
+description: Verifies the three-level extras source priority (per-extra source, top-level extras_source, default), the extras init --source flag, source_type in JSON output, and sync, collect and doctor with custom source paths.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Extras Source Config — extras_source and per-extra source
 
 Validates configurable extras source paths: top-level `extras_source` in

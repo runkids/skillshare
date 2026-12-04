@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Common Errors
+description: skillshare error messages with their causes and fixes, grouped by config, target, sync, extras, Git, install, update, audit, upgrade, skill, agent and plugin errors.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Common Errors

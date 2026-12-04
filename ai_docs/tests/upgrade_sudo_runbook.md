@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Upgrade Auto-Sudo Detection"
+description: Verifies that ss upgrade detects a non-writable binary location and re-executes itself with sudo, and that upgrade --skill --dry-run still works.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:04Z" }
+---
+
 # CLI E2E Runbook: Upgrade Auto-Sudo Detection
 
 Verifies that `ss upgrade` detects non-writable binary locations and attempts `sudo` re-execution (Issue #105).

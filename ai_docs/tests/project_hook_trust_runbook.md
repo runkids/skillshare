@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Trust a project hook in one of two Codex accounts"
+description: End-to-end steps that verify hooks sync -p --trust keeps two Codex accounts isolated and reports partial completion when only one account already trusts the project folder.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: Trust a project hook in one of two Codex accounts
 
 Use a fresh devcontainer ssenv with the current Skillshare binary and Codex on PATH. Never run these steps against a real home. No Codex login or model call is needed.

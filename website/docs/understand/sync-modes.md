@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Sync Modes
+description: How the merge, copy and symlink sync modes link source to targets, with a decision matrix, how to change a target's mode, orphan cleanup and extras sync modes.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Sync Modes

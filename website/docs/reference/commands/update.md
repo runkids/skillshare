@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: update
+description: Reference for skillshare update, which updates installed skills, groups, agents or tracked repositories to their latest version, optionally merging local edits.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # update

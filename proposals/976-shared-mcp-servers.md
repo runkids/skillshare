@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: Shared MCP servers for chosen projects
+description: Proposal to define each MCP server once in mcp.servers, let it opt out of global files, and let each project root name the servers it uses so one edit reaches every project.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Shared MCP servers for chosen projects
 
 ## Problem

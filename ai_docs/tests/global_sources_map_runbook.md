@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Global Config — sources map ↔ legacy fields interop"
+description: Verifies that the global config sources map and the legacy source and agents_source fields behave identically, that the new map wins in mixed configs, and that init -g writes only the new shape.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Global Config — sources map ↔ legacy fields interop
 
 Validates v0.19.16's `sources:` map for global config alongside the legacy

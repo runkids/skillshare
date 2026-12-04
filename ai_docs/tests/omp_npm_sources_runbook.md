@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: OMP npm Sources E2E
+description: End-to-end steps that verify plugin add npm with an OMP target downloads and integrity-checks the tarball, installs at user and project scope without install scripts, and refuses version ranges.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # OMP npm Sources E2E
 
 ## Scope

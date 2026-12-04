@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Reference
+title: version
+description: Reference for skillshare version, which prints the installed version and explains how update notifications detect Homebrew, Nix and PyPI installs.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # version

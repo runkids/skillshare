@@ -1,3 +1,10 @@
+---
+type: Proposal
+title: "Feature Proposal: Expandable skill package rows"
+description: Proposal to show nested skills under their parent skill package as collapsible rows in the dashboard's installed skills list, based on real directory ancestry.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:28Z" }
+---
+
 # Feature Proposal: Expandable skill package rows
 
 Tracking issue: [#624](https://github.com/runkids/skillshare/issues/624).

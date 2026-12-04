@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Sync Modes Explained
+description: The trade-offs between the merge, copy and symlink sync modes, when to use each, and how nested paths, orphan cleanup and per-target mode overrides work.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Sync Modes Explained

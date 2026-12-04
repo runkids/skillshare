@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Bundled References"
+description: End-to-end checks that audit flags missing links and images as LOW and parent or symlink escapes as HIGH, resolves nested code paths correctly, and matches doctor JSON output.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Bundled References
 
 Validate contained reference checks and doctor parity using synthetic paths only.

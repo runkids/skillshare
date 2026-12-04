@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Tutorial
+title: Using skillshare with Codex
+description: A step-by-step walkthrough for OpenAI Codex CLI users that installs skillshare, installs and syncs a first skill into Codex, verifies it and covers Codex-specific notes.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:23Z" }
 ---
 
 # Using skillshare with Codex

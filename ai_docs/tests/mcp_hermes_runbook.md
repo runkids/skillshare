@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Hermes MCP"
+description: End-to-end steps that verify MCP sync into Hermes YAML, covering OAuth options, portable environment references, SSE refusal, preview, conflict protection, backups and managed removal.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: Hermes MCP
 
 ## Scope

@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Local Install Source Preservation"
+description: Verifies that installing skills from a local path through the CLI, the discover API, the batch install API or the full UI flow never deletes the original source files.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Local Install Source Preservation
 
 Verifies that installing skills from a local path does NOT delete the

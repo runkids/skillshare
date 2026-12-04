@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Install Mixed Repo (Skills + Agents)"
+description: Verifies that skillshare install from a repository with both skills and agents puts each in its own source directory, and that sync sends agents only to targets with an agents path, in global and project mode.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Install Mixed Repo (Skills + Agents)
 
 Validates that `skillshare install` from a repo containing both skills and agents

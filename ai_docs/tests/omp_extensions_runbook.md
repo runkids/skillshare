@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: OMP Extension Selection E2E
+description: End-to-end steps that use the dashboard API with a real OMP 18.6.1 or later install to discover an extension, preview and apply a disable, and reject a stale preview without running extension code.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # OMP Extension Selection E2E
 
 ## Scope

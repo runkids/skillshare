@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Git Token Auth Stays Out of Process Arguments"
+description: Verifies that HTTPS token auth reaches git through an environment-reading credential helper, so the token never appears in git process arguments, stale tokens do not break public installs, and the user's own credential helper is never called.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:57Z" }
+---
+
 # CLI E2E Runbook: Git Token Auth Stays Out of Process Arguments
 
 Validates that HTTPS token auth (issue #565) reaches git through a credential helper that reads the token from the environment, so the token never appears in a git process's arguments, a stale token does not break public repos, and the user's own credential helper (their keychain) is never asked or erased for that host.

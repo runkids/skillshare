@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: Built-in Skill Kept Local to Each Machine"
+description: End-to-end checks that the built-in skillshare skill, once untracked in a Git-shared source, upgrades without changing git status under both git_root layouts and drops its metadata entry once.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:32:55Z" }
+---
+
 # CLI E2E Runbook: Built-in Skill Kept Local to Each Machine
 
 Verifies that the built-in `skillshare` skill updates without changing a Git-shared source once the repository ignores it and stops tracking it (#1041), on both `git_root: root` and `git_root: skills`. The first upgrade after that removes its `.metadata.json` entry once.

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: search
+description: Reference for skillshare search, which finds skills in GitHub repositories and hub indexes by keyword or browses popular ones before installing.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:11Z" }
 ---
 
 # search

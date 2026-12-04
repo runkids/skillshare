@@ -1,3 +1,10 @@
+---
+type: Runbook
+title: "CLI E2E Runbook: OpenClaw MCP"
+description: End-to-end steps that verify MCP sync into the mcp.servers section of openclaw.json, covering path variables, Streamable HTTP, tool filters, SSE and $include refusal, preview, conflicts, backups and removal.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:00Z" }
+---
+
 # CLI E2E Runbook: OpenClaw MCP
 
 ## Scope

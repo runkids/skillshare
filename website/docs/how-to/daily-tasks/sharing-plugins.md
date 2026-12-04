@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: Manage plugins across tools
+description: How to add a plugin bundling skills, MCP connections and hooks in the dashboard, adopt one already installed, choose which tools receive it, and handle updates and recovery.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:33:16Z" }
 ---
 
 # Manage plugins across tools
