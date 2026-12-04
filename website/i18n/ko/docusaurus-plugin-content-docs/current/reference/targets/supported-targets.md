@@ -237,7 +237,7 @@ extension은 다음 OMP 시작 시 실행될 수 있습니다.
 
 위 경로는 기본값입니다. 내장 global 경로에 대해 skillshare는 다음도 따릅니다:
 
-- **Claw Code:** `CLAW_CONFIG_HOME`은 `<CLAW_CONFIG_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값인 `~/.claw/skills`를 사용합니다. project target은 `.claw/skills`입니다. Claw Code는 공유 `.agents/skills`, `.codex/skills`, `.claude/skills` 경로도 읽습니다. It also scans `~/.claw/skills` when overridden, `$CODEX_HOME/skills`, `$CLAUDE_CONFIG_DIR/skills`, `$CLAUDE_CONFIG_DIR/skills/omc-learned`, and the shared `.omc/skills` root when configured.
+- **Claw Code:** `CLAW_CONFIG_HOME`은 `<CLAW_CONFIG_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값인 `~/.claw/skills`를 사용합니다. project target은 `.claw/skills`입니다. Claw Code는 프로젝트의 `.agents/skills`와 공유 `.codex/skills`, `.claude/skills` 경로도 읽습니다. 재정의된 경우 `~/.claw/skills`, `$CODEX_HOME/skills`, `$CLAUDE_CONFIG_DIR/skills`, `$CLAUDE_CONFIG_DIR/skills/omc-learned`, 그리고 설정된 공유 `.omc/skills` 루트도 검색합니다.
 - **DeepSeek Harness:** `DSH_HOME`은 `<DSH_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값을 사용합니다. 이 도구는 `~/.agents/skills`와 project의 `.agents/skills`도 읽으며, project target은 `.dsh/skills`로 유지됩니다. [네이티브 skill discovery 문서](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)를 참고하세요.
 - **GitLab Duo:** `GLAB_CONFIG_DIR`은 `<GLAB_CONFIG_DIR>/skills`를 선택하고, 없으면 `XDG_CONFIG_HOME`이 `<XDG_CONFIG_HOME>/gitlab/duo/skills`를 선택합니다. 둘 다 없으면 Windows는 `%APPDATA%\GitLab\duo\skills`, macOS/Linux는 `~/.gitlab/duo/skills`를 사용합니다. project target은 `.gitlab/duo/skills`가 아니라 `skills`입니다.
 
