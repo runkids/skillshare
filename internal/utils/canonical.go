@@ -42,7 +42,7 @@ func physical(path string) (string, error) {
 		}
 		// firstLink guarantees no unresolved link in this parent; bypass
 		// parent canonicalization to avoid recursing into the same chain.
-		target, err := resolveLinkTarget(link, false)
+		target, err := ResolveLinkTarget(link)
 		if err != nil {
 			return "", err
 		}
