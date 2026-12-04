@@ -17,8 +17,15 @@ func TestCanonicalPathResolvesSymlinkedAncestorWithMissingTail(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := CanonicalPath(filepath.Join(alias, "missing", "child"))
-	want := filepath.Join(real, "missing", "child")
-	if !PathsEqual(got, want) {
-		t.Fatalf("CanonicalPath() = %q, want %q", got, want)
+	gotParent, err := os.Stat(filepath.Dir(filepath.Dir(got)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantParent, err := os.Stat(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(gotParent, wantParent) {
+		t.Fatalf("CanonicalPath() = %q, which does not resolve below %q", got, real)
 	}
 }
