@@ -33,6 +33,10 @@ const (
 	checkFieldNotMatches  = "field-not-matches"
 	checkFieldMatches     = "field-matches"
 	checkBodyLinesMax     = "body-lines-max"
+	checkDescTokensMax    = "description-tokens-max"
+	checkBodyTokensMax    = "body-tokens-max"
+	checkHiddenFiles      = "hidden-files"
+	checkSymlinks         = "symlinks"
 )
 
 // LintIssue represents a single lint finding for a skill.
@@ -96,10 +100,20 @@ func loadLintRules() ([]compiledLintRule, error) {
 	return compiledLintRules, lintLoadErr
 }
 
-// LintSkill runs all lint rules against a skill's metadata.
-// name and description come from SKILL.md frontmatter.
-// bodyChars and bodyLines are the rune and line counts of the skill body after frontmatter.
-func LintSkill(name, description string, bodyChars, bodyLines int) ([]LintIssue, error) {
+// LintInput is what the lint rules read about one skill.
+type LintInput struct {
+	Name        string   // frontmatter name
+	Description string   // frontmatter description
+	BodyChars   int      // rune count of the body after the frontmatter
+	BodyLines   int      // line count of the body after the frontmatter
+	DescTokens  int      // estimated tokens of name + description
+	BodyTokens  int      // estimated tokens of the body
+	HiddenFiles []string // dot-prefixed entries directly in the skill folder
+	Symlinks    []string // links directly in the skill folder
+}
+
+// LintSkill runs all lint rules against one skill.
+func LintSkill(in LintInput) ([]LintIssue, error) {
 	rules, err := loadLintRules()
 	if err != nil {
 		return nil, err
@@ -107,25 +121,39 @@ func LintSkill(name, description string, bodyChars, bodyLines int) ([]LintIssue,
 
 	var issues []LintIssue
 	for _, r := range rules {
-		if issue, ok := evalLintRule(r, name, description, bodyChars, bodyLines); ok {
+		if issue, ok := evalLintRule(r, in); ok {
 			issues = append(issues, issue)
 		}
 	}
 	return issues, nil
 }
 
-func evalLintRule(r compiledLintRule, name, description string, bodyChars, bodyLines int) (LintIssue, bool) {
-	fieldValue := resolveField(r.Field, name, description)
+func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
+	fieldValue := resolveField(r.Field, in.Name, in.Description)
 	charCount := utf8.RuneCountInString(fieldValue)
+	var tokens int
+	var names []string
 
 	var triggered bool
 	switch r.Check {
 	case checkFieldEmpty:
 		triggered = strings.TrimSpace(fieldValue) == ""
 	case checkBodyEmpty:
-		triggered = bodyChars == 0
+		triggered = in.BodyChars == 0
 	case checkBodyLinesMax:
-		triggered = bodyLines > r.Threshold
+		triggered = in.BodyLines > r.Threshold
+	case checkDescTokensMax:
+		tokens = in.DescTokens
+		triggered = tokens > r.Threshold
+	case checkBodyTokensMax:
+		tokens = in.BodyTokens
+		triggered = tokens > r.Threshold
+	case checkHiddenFiles:
+		names = in.HiddenFiles
+		triggered = len(names) > 0
+	case checkSymlinks:
+		names = in.Symlinks
+		triggered = len(names) > 0
 	case checkFieldLengthMin:
 		triggered = charCount > 0 && charCount < r.Threshold
 	case checkFieldLengthMax:
@@ -146,9 +174,12 @@ func evalLintRule(r compiledLintRule, name, description string, bodyChars, bodyL
 		return LintIssue{}, false
 	}
 
-	msg := r.Message
-	msg = strings.ReplaceAll(msg, "{chars}", strconv.Itoa(charCount))
-	msg = strings.ReplaceAll(msg, "{lines}", strconv.Itoa(bodyLines))
+	msg := strings.NewReplacer(
+		"{chars}", strconv.Itoa(charCount),
+		"{lines}", strconv.Itoa(in.BodyLines),
+		"{tokens}", strconv.Itoa(tokens),
+		"{names}", strings.Join(names, ", "),
+	).Replace(r.Message)
 
 	return LintIssue{
 		Rule:     r.ID,
@@ -156,6 +187,11 @@ func evalLintRule(r compiledLintRule, name, description string, bodyChars, bodyL
 		Category: r.Category,
 		Message:  msg,
 	}, true
+}
+
+// LintSeverityAtLeast reports whether severity is min or worse.
+func LintSeverityAtLeast(severity, min LintSeverity) bool {
+	return severity == LintError || min == LintWarning
 }
 
 func resolveField(field, name, description string) string {

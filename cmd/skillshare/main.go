@@ -49,7 +49,6 @@ var commands = map[string]func([]string) error{
 	"search":       cmdSearch,
 	"trash":        cmdTrash,
 	"analyze":      cmdAnalyze,
-	"quality":      cmdQuality,
 	"audit":        cmdAudit,
 	"hub":          cmdHub,
 	"log":          cmdLog,
@@ -225,7 +224,6 @@ func printUsage() {
 			{"collect", "Bring local skills from a Target into the source"},
 			{"audit", "Scan for security problems"},
 			{"analyze", "Show how much context each Target's skills use"},
-			{"quality", "Score a skill's deterministic quality"},
 		}},
 		helpGroup{title: "More to sync", rows: []helpRow{
 			{"extras", "Rules, commands and other shared files"},

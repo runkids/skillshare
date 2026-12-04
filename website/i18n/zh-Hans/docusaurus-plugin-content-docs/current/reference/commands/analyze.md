@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 有多少 skills 没人加载过
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 它做了什么
@@ -85,6 +86,11 @@ token 估算使用 `chars / 4` 作为近似值。
 | `description-near-limit` | warning | 描述介于 900–1024 字符之间 |
 | `body-too-long` | warning | Skill 正文（front matter 之后）超过 500 行；请把细节移到参考文件中 |
 | `no-trigger-phrase` | warning | 描述缺少触发短语（例如 "Use when…"） |
+| `unreadable-skill-file` | error | 无法读取 SKILL.md（例如链接失效） |
+| `description-over-token-budget` | warning | name 和描述超过约 300 个估算 token |
+| `body-over-token-budget` | warning | Skill 正文超过约 5000 个估算 token（Agent Skills 规范建议的上限） |
+| `hidden-files` | warning | Skill 文件夹顶层有以点开头的文件或文件夹（git 的文件和 `.skillignore` 除外） |
+| `symlinks` | warning | Skill 文件夹顶层有链接；复制或安装到别处后可能无法解析 |
 
 在 TUI 中，存在 lint 问题的 skills 会在名称旁显示 ✗（error）或 ⚠（warning）图标。详情面板包含一个 **Quality** 区块，列出所有 findings。
 
@@ -207,8 +213,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 分析 project 级 skills（`.skillshare/`） |
 | `--global`, `-g` | 分析 global 级 skills（`~/.config/skillshare`） |
 | `--filter <text>` | 按名称/路径子串过滤 skills |
+| `--fail-on <severity>` | 有 skill 存在 `error` 或 `warning` 及以上级别的 lint 问题时以退出码 1 结束；不启动 TUI |
 | `--json` | 以 JSON 格式输出（用于脚本/CI） |
 | `--help`, `-h` | 显示帮助信息 |
+
+`--fail-on` 会检查 source 中所有未被 `.skillignore` 禁用的 skill，包括不会同步到任何 target 的 skill。指定 target 参数时检查该 target 的 skill，`--filter` 可进一步缩小两者的范围。纯文本输出会列出导致失败的问题；使用 `--json` 时输出不变，只有退出码不同。
 
 :::tip 自动检测
 如果既没有指定 `--project` 也没有指定 `--global`，skillshare 会自动检测：如果当前目录存在 `.skillshare/config.yaml`，默认使用 project mode；否则使用 global mode。

@@ -56,6 +56,7 @@ Get machine-readable context metrics and lint results:
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## What It Does
@@ -86,6 +87,11 @@ In addition to token analysis, `analyze` runs a built-in lint engine against eve
 | `description-near-limit` | warning | Description between 900–1024 characters |
 | `body-too-long` | warning | Skill body (after frontmatter) is more than 500 lines; move detail into reference files |
 | `no-trigger-phrase` | warning | Description lacks trigger phrases (e.g. "Use when…") |
+| `unreadable-skill-file` | error | SKILL.md could not be read (for example a broken link) |
+| `description-over-token-budget` | warning | Name and description are over about 300 estimated tokens |
+| `body-over-token-budget` | warning | Skill body is over about 5000 estimated tokens, the limit the Agent Skills specification recommends |
+| `hidden-files` | warning | Dot-prefixed files or folders directly in the skill folder, other than git's and `.skillignore` |
+| `symlinks` | warning | Links directly in the skill folder, which may not resolve where the skill is copied or installed |
 
 In the TUI, skills with lint issues show ✗ (error) or ⚠ (warning) icons next to their name. The detail panel includes a **Quality** section listing all findings.
 
@@ -208,8 +214,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Analyze project-level skills (`.skillshare/`) |
 | `--global`, `-g` | Analyze global skills (`~/.config/skillshare`) |
 | `--filter <text>` | Filter skills by name/path substring |
+| `--fail-on <severity>` | Exit 1 when a skill has lint issues at or above `error` or `warning`; skips the TUI |
 | `--json` | Output as JSON (for scripting/CI) |
 | `--help`, `-h` | Show help |
+
+`--fail-on` checks every skill in the source that `.skillignore` does not disable, including skills that reach no target. With a target argument it checks that target's skills, and `--filter` narrows either set. The plain text output lists the failing issues; with `--json` the output is unchanged and only the exit code differs.
 
 :::tip Auto-detection
 If neither `--project` nor `--global` is specified, skillshare auto-detects: if `.skillshare/config.yaml` exists in the current directory, it defaults to project mode; otherwise global mode.

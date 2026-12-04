@@ -14,7 +14,7 @@ _skillshare() {
         cword=$COMP_CWORD
     fi
 
-    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect pull push commit doctor target project upgrade updates update check new trash analyze quality audit hub log ui tui extras enable disable completion version help"
+    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect pull push commit doctor target project upgrade updates update check new trash analyze audit hub log ui tui extras enable disable completion version help"
 
     local global_flags="--project -p --global -g"
 
@@ -70,8 +70,7 @@ _skillshare() {
     local tui_flags="--help -h"
     local enable_flags="--dry-run -n --kind --help -h"
     local disable_flags="--dry-run -n --kind --help -h"
-    local analyze_flags="--verbose -v --filter --no-tui --json --help -h"
-    local quality_flags="--fail-under --json --help -h"
+    local analyze_flags="--verbose -v --filter --fail-on --no-tui --json --help -h"
     local extras_flags="--mode --target --flatten --no-flatten --add-include --add-exclude --remove-include --remove-exclude --add-target --as --remove-target --prune --help -h"
     local extras_init_flags="--target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
     local extras_list_flags="--json --no-tui --help -h"
@@ -309,7 +308,6 @@ _skillshare() {
         enable)     COMPREPLY=($(compgen -W "${enable_flags} ${global_flags}" -- "${cur}")) ;;
         disable)    COMPREPLY=($(compgen -W "${disable_flags} ${global_flags}" -- "${cur}")) ;;
         analyze)    COMPREPLY=($(compgen -W "${analyze_flags} ${global_flags}" -- "${cur}")) ;;
-        quality)    COMPREPLY=($(compgen -W "${quality_flags} ${global_flags}" -- "${cur}")) ;;
         extras)     COMPREPLY=($(compgen -W "${extras_flags} ${global_flags}" -- "${cur}")) ;;
         completion) COMPREPLY=($(compgen -W "${completion_flags}" -- "${cur}")) ;;
         new)        COMPREPLY=($(compgen -W "${new_flags} ${global_flags}" -- "${cur}")) ;;

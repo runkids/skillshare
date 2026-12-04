@@ -35,7 +35,6 @@ _skillshare() {
         'new:Create a new skill'
         'trash:Manage trashed skills/agents'
         'analyze:Analyze skills/agents'
-        'quality:Score a skill'\''s deterministic quality'
         'audit:Scan skills/agents for security threats'
         'hub:Manage hubs'
         'log:View operation log'
@@ -826,16 +825,8 @@ _skillshare() {
                         '--verbose[Show detailed information]' \
                         '-v[Show detailed information]' \
                         '--filter[Filter skills by name or path]:text:' \
+                        '--fail-on[Exit 1 on lint issues at or above a severity]:severity:(error warning)' \
                         '--no-tui[Skip interactive TUI]' \
-                        '--json[JSON output]' \
-                        $global_flags \
-                        '--help[Show help]' \
-                        '-h[Show help]'
-                    ;;
-                quality)
-                    _arguments \
-                        '1:skill:' \
-                        '--fail-under[Minimum passing score]:score:' \
                         '--json[JSON output]' \
                         $global_flags \
                         '--help[Show help]' \

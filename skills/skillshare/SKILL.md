@@ -227,7 +227,7 @@ references for a single task.
 | Sync/collect/commit/push/pull | [sync.md](references/sync.md) |
 | Install/update/uninstall/move/new | [install.md](references/install.md) |
 | Status/diff/list/search/check/updates | [status.md](references/status.md) |
-| Quality score and security audit | [quality.md](references/quality.md) and [audit.md](references/audit.md) |
+| Security audit | [audit.md](references/audit.md) |
 | Reviewing an untrusted skill before install | [audit-review.md](references/audit-review.md) |
 | Trash | [trash.md](references/trash.md) |
 | Operation log | [log.md](references/log.md) |

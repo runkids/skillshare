@@ -88,7 +88,10 @@ Use `skillshare analyze --json` to inspect description/body size and estimated c
 cost per target. Estimates describe loaded skill text, not measured billing or cache savings.
 Use `--no-tui` for plain terminal output. A whole-source run also lists MCP tool-definition
 tokens per MCP target (and `--json` adds `mcp`) once `skillshare mcp check --live` has counted
-servers. The lint warns when a SKILL.md body passes 500 lines (`body-too-long`).
+servers. The lint warns when a SKILL.md body passes 500 lines (`body-too-long`) or about 5000
+tokens, when name and description pass about 300 tokens, and on hidden files or symlinks in
+the skill folder. `skillshare analyze --fail-on error` (or `warning`) exits 1 when any source
+skill has lint issues at that severity or worse, for CI.
 
 For Claude Code, Codex and Pi targets, `analyze` also reads the tool's own session logs
 (read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for

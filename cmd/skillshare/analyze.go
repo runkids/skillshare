@@ -20,6 +20,7 @@ type analyzeOptions struct {
 	json       bool
 	noTUI      bool
 	filter     string
+	failOn     ssync.LintSeverity // exit 1 on lint issues at or above it; empty means never
 }
 
 type analyzeSkillEntry struct {
@@ -143,6 +144,18 @@ func parseAnalyzeArgs(args []string) (*analyzeOptions, bool, error) {
 			if opts.filter == "" {
 				return nil, false, fmt.Errorf("--filter requires a non-empty value")
 			}
+		case arg == "--fail-on":
+			if i+1 >= len(args) {
+				return nil, false, fmt.Errorf("--fail-on requires a value")
+			}
+			i++
+			if err := setAnalyzeFailOn(opts, args[i]); err != nil {
+				return nil, false, err
+			}
+		case strings.HasPrefix(arg, "--fail-on="):
+			if err := setAnalyzeFailOn(opts, strings.TrimPrefix(arg, "--fail-on=")); err != nil {
+				return nil, false, err
+			}
 		case arg == "--help" || arg == "-h":
 			return nil, true, nil
 		case strings.HasPrefix(arg, "-"):
@@ -157,11 +170,111 @@ func parseAnalyzeArgs(args []string) (*analyzeOptions, bool, error) {
 	if opts.targetName != "" {
 		opts.verbose = true
 	}
+	if opts.failOn != "" {
+		opts.noTUI = true // a gate reports and exits
+	}
 	return opts, false, nil
 }
 
+func setAnalyzeFailOn(opts *analyzeOptions, raw string) error {
+	switch severity := ssync.LintSeverity(raw); severity {
+	case ssync.LintError, ssync.LintWarning:
+		opts.failOn = severity
+		return nil
+	}
+	return fmt.Errorf("--fail-on must be error or warning")
+}
+
+// lintFailure is one skill that fails the --fail-on gate.
+type lintFailure struct {
+	name   string
+	issues []ssync.LintIssue
+}
+
+// lintFailures lists the skills --fail-on rejects. It checks every skill in
+// the source, so a skill that reaches no target still counts; with a target
+// named it checks that target's skills. --filter narrows both.
+func lintFailures(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEntry, opts *analyzeOptions) []lintFailure {
+	if opts.failOn == "" {
+		return nil
+	}
+	lower := strings.ToLower(opts.filter)
+	var failures []lintFailure
+	add := func(name string, issues []ssync.LintIssue) {
+		var failing []ssync.LintIssue
+		for _, issue := range issues {
+			if ssync.LintSeverityAtLeast(issue.Severity, opts.failOn) {
+				failing = append(failing, issue)
+			}
+		}
+		if len(failing) > 0 {
+			failures = append(failures, lintFailure{name: name, issues: failing})
+		}
+	}
+	if opts.targetName != "" {
+		for _, entry := range entries {
+			for _, s := range entry.Skills {
+				if skillMatchesFilter(s, lower) {
+					add(s.label(), s.LintIssues)
+				}
+			}
+		}
+	} else {
+		for _, s := range discovered {
+			if !s.Disabled && strings.Contains(strings.ToLower(s.RelPath), lower) {
+				add(s.RelPath, s.LintIssues)
+			}
+		}
+	}
+	slices.SortFunc(failures, func(a, b lintFailure) int { return cmp.Compare(a.name, b.name) })
+	return failures
+}
+
+// lintGateError is the error --fail-on exits with, or nil when the gate passes.
+func lintGateError(failures []lintFailure, opts *analyzeOptions) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	level := "errors"
+	if opts.failOn == ssync.LintWarning {
+		level = "warnings or errors"
+	}
+	verb := "have"
+	if len(failures) == 1 {
+		verb = "has"
+	}
+	return fmt.Errorf("%s %s lint %s (--fail-on %s)", plural(len(failures), "skill"), verb, level, opts.failOn)
+}
+
+// reportLintFailures prints the issues behind a failed gate and returns its error.
+func reportLintFailures(failures []lintFailure, opts *analyzeOptions) error {
+	err := lintGateError(failures, opts)
+	if err == nil {
+		return nil
+	}
+	ui.Section("Lint issues")
+	labels := make([]string, len(failures))
+	for i, f := range failures {
+		labels[i] = f.name
+	}
+	width := ui.RowWidth(labels...)
+	for _, f := range failures {
+		for i, issue := range f.issues {
+			mark, label := ui.MarkWarn, ""
+			if issue.Severity == ssync.LintError {
+				mark = ui.MarkFail
+			}
+			if i == 0 {
+				label = f.name
+			}
+			ui.Row(mark, label, issue.Message, width)
+		}
+	}
+	return err
+}
+
 func cmdAnalyze(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--filter")
+	mode, rest, err := parseModeArgs(args, "--filter", "--fail-on")
 	if err != nil {
 		return err
 	}
@@ -196,6 +309,7 @@ func printAnalyzeHelp() {
 			{"-g, --global", "Analyze global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON"},
 			{"--filter <text>", "Filter skills by name/path (case-insensitive substring)"},
+			{"--fail-on <severity>", "Exit 1 when a skill has lint issues at or above error or warning"},
 			{"--no-tui", "Disable interactive TUI"},
 		}},
 		helpExamples(
@@ -204,6 +318,7 @@ func printAnalyzeHelp() {
 			helpRow{"skillshare analyze claude", "Details for claude target"},
 			helpRow{"skillshare analyze --json", "JSON output"},
 			helpRow{"skillshare analyze --filter api", "Show only skills matching \"api\""},
+			helpRow{"skillshare analyze --fail-on error", "Fail a CI check on lint errors"},
 			helpRow{"skillshare analyze -p", "Project mode"},
 		),
 	)
@@ -290,30 +405,32 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		return err
 	}
 	attachUsage(entries, targets, projectRoot, false)
+	failures := lintFailures(discovered, entries, opts)
 
 	if opts.json {
+		gateErr := lintGateError(failures, opts)
 		if opts.filter != "" && len(entries) > 0 {
 			entry := entries[0]
 			total := len(entry.Skills)
 			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
 			entry.Skills = matched
 			summarizeUsage(&entry)
-			return writeJSON(&analyzeFilteredOutput{
+			return writeJSONResult(&analyzeFilteredOutput{
 				Usage:           entry.Usage,
 				Filter:          opts.filter,
 				MatchedCount:    len(matched),
 				TotalCount:      total,
 				FilteredSummary: summary,
 				Skills:          matched,
-			})
+			}, gateErr)
 		} else if opts.filter != "" {
-			return writeJSON(&analyzeFilteredOutput{Filter: opts.filter})
+			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
 		out := &analyzeOutput{Targets: entries}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
-		return writeJSON(out)
+		return writeJSONResult(out, gateErr)
 	}
 
 	if opts.filter != "" {
@@ -337,7 +454,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		if wantMCP {
 			printAnalyzeMCP(mcpScope, budget.MCPToolThreshold())
 		}
-		return nil
+		return reportLintFailures(failures, opts)
 	}
 	printAnalyze(entries, opts.verbose)
 
@@ -349,7 +466,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 	if wantMCP {
 		printAnalyzeMCP(mcpScope, budget.MCPToolThreshold())
 	}
-	return nil
+	return reportLintFailures(failures, opts)
 }
 
 // printAnalyzeMCP lists the MCP targets' tool definitions after the skill targets.

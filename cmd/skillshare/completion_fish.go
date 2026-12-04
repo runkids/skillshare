@@ -135,7 +135,6 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a check -d 'Check for
 complete -c skillshare -n __fish_skillshare_no_subcommand -a new -d 'Create a new skill'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a trash -d 'Manage trashed skills/agents'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a analyze -d 'Analyze skills/agents'
-complete -c skillshare -n __fish_skillshare_no_subcommand -a quality -d "Score a skill's deterministic quality"
 complete -c skillshare -n __fish_skillshare_no_subcommand -a audit -d 'Scan skills/agents for security threats'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a hub -d 'Manage hubs'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a log -d 'View operation log'
@@ -515,16 +514,10 @@ complete -c skillshare -n '__fish_skillshare_using_command disable' -l help -s h
 # analyze
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l verbose -s v -d 'Show detailed information'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l filter -r -d 'Filter skills by name or path'
+complete -c skillshare -n '__fish_skillshare_using_command analyze' -l fail-on -r -a 'error warning' -d 'Exit 1 on lint issues at or above a severity'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l help -s h -d 'Show help'
-
-# quality
-complete -c skillshare -n '__fish_skillshare_using_command quality' -l fail-under -r -d 'Minimum passing score (0-100)'
-complete -c skillshare -n '__fish_skillshare_using_command quality' -l json -d 'JSON output'
-complete -c skillshare -n '__fish_skillshare_using_command quality' -l project -s p -d 'Use project-level config'
-complete -c skillshare -n '__fish_skillshare_using_command quality' -l global -s g -d 'Use global config'
-complete -c skillshare -n '__fish_skillshare_using_command quality' -l help -s h -d 'Show help'
 
 # completion
 complete -c skillshare -n '__fish_skillshare_using_command completion' -a 'bash zsh fish powershell nushell' -d 'Shell type'

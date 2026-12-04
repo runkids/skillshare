@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 誰もロードしていない Skill の
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 実行内容
@@ -85,6 +86,11 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `description-near-limit` | warning | 説明文が 900〜1024 文字の範囲にある |
 | `body-too-long` | warning | Skill 本文（front matter の後）が 500 行を超えている。詳細は参照ファイルへ移す |
 | `no-trigger-phrase` | warning | 説明文にトリガーフレーズ（例: "Use when…"）がない |
+| `unreadable-skill-file` | error | SKILL.md を読み込めない（リンク切れなど） |
+| `description-over-token-budget` | warning | name と説明文が推定約 300 トークンを超えている |
+| `body-over-token-budget` | warning | Skill 本文が推定約 5000 トークンを超えている（Agent Skills 仕様の推奨上限） |
+| `hidden-files` | warning | Skill フォルダ直下にドットで始まるファイルやフォルダがある（git のものと `.skillignore` を除く） |
+| `symlinks` | warning | Skill フォルダ直下にリンクがある。コピー先やインストール先で解決できない場合がある |
 
 TUI では、Lint 上の問題がある Skill は名前の横に ✗（error）または ⚠（warning）アイコンが表示されます。詳細パネルには、すべての検出結果を一覧する **Quality** セクションが含まれます。
 
@@ -207,8 +213,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Project レベルの Skill（`.skillshare/`）を分析 |
 | `--global`, `-g` | グローバルの Skill（`~/.config/skillshare`）を分析 |
 | `--filter <text>` | 名前/パスの部分文字列で Skill をフィルタ |
+| `--fail-on <severity>` | `error` または `warning` 以上の lint 問題を持つ Skill があれば終了コード 1 で終了。TUI は起動しない |
 | `--json` | JSON として出力（スクリプト/CI 向け） |
 | `--help`, `-h` | ヘルプを表示 |
+
+`--fail-on` は、`.skillignore` で無効化されていないソース内のすべての Skill を検査します。どのターゲットにも届かない Skill も対象です。ターゲットを指定した場合はそのターゲットの Skill を検査し、`--filter` はどちらの対象も絞り込みます。プレーンテキスト出力には失敗の原因となった問題が表示されます。`--json` では出力は変わらず、終了コードだけが変わります。
 
 :::tip 自動検出
 `--project` も `--global` も指定しない場合、skillshare は自動検出します。カレントディレクトリに `.skillshare/config.yaml` が存在すれば Project mode、それ以外はグローバルモードになります。
