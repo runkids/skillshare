@@ -1220,8 +1220,12 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 		source = quote(from.Source)
 	}
 	args := []string{"skillshare plugin add", source, "--name", name, "--target", target}
-	if isNpmSource(from.Source) { // add takes none of these with an npm source
+	if isNpmSource(from.Source) { // add takes none of these with an npm source, but OMP takes a plugin
+		plugin := from.Plugin
 		from = declaration{}
+		if s.agentOf(target) == "omp" {
+			from.Plugin = plugin
+		}
 	}
 	for _, f := range [][2]string{{"--plugin", from.Plugin}, {"--source-ref", from.SourceRef}, {"--entry", from.Entry}} {
 		if f[1] != "" {

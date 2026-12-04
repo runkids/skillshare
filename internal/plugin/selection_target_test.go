@@ -72,3 +72,17 @@ func TestEnableNamesNoPluginForAnNpmSource(t *testing.T) {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
 }
+
+// OMP takes a plugin selector with an npm source, choosing one of the package's plugins, so the
+// command for an OMP binding keeps the one the package records.
+func TestEnableKeepsTheNpmPluginSelectorForOMP(t *testing.T) {
+	s, _, _ := ompNpmFixture(t, false)
+	writePluginFile(t, filepath.Dir(s.ConfigPath), filepath.Base(s.ConfigPath), "plugins:\n  version: 2\n  packages:\n    omp-tool:\n      source: 'npm:omp-tool'\n      plugin: omp-tool\n      bindings:\n        pi: {}\n")
+	_, err := s.Preview(context.Background(), Request{Action: "enable", Name: "omp-tool", Targets: []string{"omp"}})
+	if want := "add it with skillshare plugin add npm:omp-tool --name omp-tool --target omp --plugin omp-tool -g"; err == nil || !strings.HasSuffix(err.Error(), want) {
+		t.Fatalf("error = %v, want %q", err, want)
+	}
+	if _, err := s.Preview(context.Background(), Request{Action: "add", Source: "npm:omp-tool", Name: "omp-tool", Plugin: "omp-tool", Targets: []string{"omp"}}); err != nil {
+		t.Fatalf("the suggested add fails: %v", err)
+	}
+}
