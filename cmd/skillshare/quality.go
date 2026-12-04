@@ -154,7 +154,12 @@ func qualityThresholdError(report quality.Result, threshold *int) error {
 func selectQualitySkill(skills []ssync.DiscoveredSkill, query string) (ssync.DiscoveredSkill, bool) {
 	query = filepath.ToSlash(query)
 	for _, skill := range skills {
-		if skill.RelPath == query || skill.FlatName == query {
+		if skill.RelPath == query {
+			return skill, true
+		}
+	}
+	for _, skill := range skills {
+		if skill.FlatName == query {
 			return skill, true
 		}
 	}

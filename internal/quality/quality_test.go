@@ -25,6 +25,9 @@ func TestGradeBoundaries(t *testing.T) {
 
 func TestEvaluateUsesLintTokensAndHygiene(t *testing.T) {
 	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# Demo\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -44,5 +47,19 @@ func TestEvaluateUsesLintTokensAndHygiene(t *testing.T) {
 	}
 	if got.Grade != "D" {
 		t.Fatalf("grade = %q, want D", got.Grade)
+	}
+}
+
+func TestEvaluateRejectsUnreadableSkillFile(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Evaluate(ssync.DiscoveredSkill{RelPath: "demo", SourcePath: dir}); err == nil {
+		t.Fatal("expected missing SKILL.md to be rejected")
+	}
+	link := filepath.Join(dir, "SKILL.md")
+	if err := os.Symlink(filepath.Join(dir, "missing"), link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Evaluate(ssync.DiscoveredSkill{RelPath: "demo", SourcePath: dir}); err == nil {
+		t.Fatal("expected dangling SKILL.md symlink to be rejected")
 	}
 }

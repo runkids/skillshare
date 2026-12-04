@@ -135,7 +135,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a check -d 'Check for
 complete -c skillshare -n __fish_skillshare_no_subcommand -a new -d 'Create a new skill'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a trash -d 'Manage trashed skills/agents'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a analyze -d 'Analyze skills/agents'
-complete -c skillshare -n __fish_skillshare_no_subcommand -a quality -d 'Score a skill's deterministic quality'
+complete -c skillshare -n __fish_skillshare_no_subcommand -a quality -d "Score a skill's deterministic quality"
 complete -c skillshare -n __fish_skillshare_no_subcommand -a audit -d 'Scan skills/agents for security threats'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a hub -d 'Manage hubs'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a log -d 'View operation log'

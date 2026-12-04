@@ -35,7 +35,7 @@ _skillshare() {
         'new:Create a new skill'
         'trash:Manage trashed skills/agents'
         'analyze:Analyze skills/agents'
-        'quality:Score a skill's deterministic quality'
+        'quality:Score a skill'\''s deterministic quality'
         'audit:Scan skills/agents for security threats'
         'hub:Manage hubs'
         'log:View operation log'

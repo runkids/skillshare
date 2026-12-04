@@ -87,6 +87,28 @@ func TestCompletion_Fish_OutputsScript(t *testing.T) {
 	result.AssertOutputContains(t, "__fish_skillshare_no_subcommand")
 }
 
+func TestCompletion_QualityDescriptionsLoad(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, shell := range []string{"zsh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			if _, err := exec.LookPath(shell); err != nil {
+				t.Skipf("%s is unavailable in this test environment", shell)
+			}
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			path := filepath.Join(sb.Home, "skillshare."+shell)
+			if err := os.WriteFile(path, []byte(result.Stdout), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(shell, "-n", path)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("generated %s completion did not load: %v\n%s", shell, err, output)
+			}
+		})
+	}
+}
+
 func TestCompletion_PowerShell_OutputsScript(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

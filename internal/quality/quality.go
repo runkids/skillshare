@@ -4,6 +4,7 @@ package quality
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	ssync "skillshare/internal/sync"
@@ -29,6 +30,9 @@ type Check struct {
 // DiscoverSourceSkillsForAnalyze so lint issues and token counts are already
 // populated from the same SKILL.md read.
 func Evaluate(skill ssync.DiscoveredSkill) (Result, error) {
+	if _, err := os.ReadFile(filepath.Join(skill.SourcePath, "SKILL.md")); err != nil {
+		return Result{}, fmt.Errorf("read SKILL.md: %w", err)
+	}
 	result := Result{
 		Name:       skill.RelPath,
 		Checks:     []Check{},
