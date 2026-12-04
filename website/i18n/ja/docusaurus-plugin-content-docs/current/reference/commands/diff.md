@@ -97,8 +97,9 @@ cursor
 | Renamed | 管理対象のエントリが以前の `target_naming` による名前のまま | `sync` が名前を変更する |
 | Local only, skill kept under old name | 現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill は以前の管理対象エントリのまま（`name (stays at old-name)` と表示） | フォルダーの名前を変えるか削除してから `sync` |
 | Local override | symlink ではなくローカルコピー（編集済みの copy mode コピーを含む） | `sync --force` で置き換え |
-| Orphan | マニフェストにあるが Source にない | `sync` が刈り取る |
-| Local only | Target のみに存在し、Source にない | `collect` でインポート |
+| Orphan | マニフェストにあるが Source にない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る |
+| Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート |
+| From another tool | skillshare が作成していない、Source 外の Skill へのリンク（別のツールがインストールしたものなど） | なし: sync と `collect` は触れない |
 
 ## ファイル単位の詳細
 
@@ -137,6 +138,8 @@ claude
 
 `--stat` と `--patch` はどちらも `--no-tui`（プレーンテキスト出力）を暗黙的に指定します。
 
+copy モードのターゲットでは、ファイル単位の詳細に sync がコピーしないファイル（[`ignore`](/docs/reference/targets/configuration#ignore) またはそのデフォルトパターンに一致するもの）は含まれません。
+
 ## diff が示す内容
 
 ### merge mode の Target
@@ -145,6 +148,7 @@ merge mode（デフォルト）を使う Target の場合:
 - まだ Target に symlink されていない、Source 内の Skill を一覧表示する
 - symlink ではなくローカルコピーとして存在する Skill を表示する
 - Target 内のローカル専用の Skill を特定する（Source にない — sync で保持される）
+- 別のツールの Skill へのリンクを一覧表示する（sync と `collect` は触れない）
 - Source にもう存在しない Skill へのリンクを表示する（sync 時に刈り取られる）
 
 ### copy mode の Target
@@ -154,12 +158,15 @@ copy mode を使う Target の場合:
 - チェックサム比較による内容の変更を表示する
 - Source にもう存在しない、孤立した管理下のコピーを表示する（sync 時に刈り取られる）
 - ローカル専用の Skill（Source になく、管理もされていない）を特定する
+- 別のツールの Skill へのリンクを一覧表示する（sync と `collect` は触れない）
 
 ### symlink mode の Target
 
 symlink mode を使う Target の場合:
 - symlink が正しい Source を指しているかを単純に確認する
 - 「in sync」を表示するか、誤った symlink について警告する
+
+merge mode または copy mode の Target でも、フォルダーが Source へのリンクのままであれば、同じ方法で確認されます。フォルダーが別のツールのリンク（dotfiles manager）である場合は、リンク先のディレクトリとして比較されます。そのリンクの行き先が存在しない場合、`diff` はすべての Skill を列挙する代わりに、その状態を報告します。
 
 ## ユースケース
 
@@ -213,7 +220,7 @@ skillshare diff agents claude      # 特定の Target
 skillshare diff agents --json      # JSON 出力
 ```
 
-Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立した symlink、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
+Agent diff は、不足している agent（sync が必要）、sync が刈り取る孤立したリンクと agent のコピー、ローカル専用の agent ファイルを表示します。`agents` パス設定を持つ Target のみが対象です。全リストは [Agents — 対応 Target](/docs/understand/agents#supported-targets) を参照してください。
 
 ---
 

@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"skillshare/internal/filepreview"
 )
 
 func TestFilesListsTheSnapshotAndReadsOnlyInsideIt(t *testing.T) {
@@ -19,7 +21,7 @@ func TestFilesListsTheSnapshotAndReadsOnlyInsideIt(t *testing.T) {
 	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
 	writePluginFile(t, home, "config.yaml", "plugins:\n  packages:\n    demo:\n      bindings:\n        claude:\n          id: demo@skillshare-abc\n          source: /src/demo\n          plugin: demo\n    imported:\n      bindings:\n        claude:\n          id: other@market\n")
 	content := filepath.Join(s.snapshotPath(Binding{ID: "demo@skillshare-abc", Source: "/src/demo", Plugin: "demo"}, "claude"), "content")
-	for path, body := range map[string]string{"skills/hi/SKILL.md": "# hi", "node_modules/dep/index.js": "x", "../secret": "no"} {
+	for path, body := range map[string]string{"skills/hi/SKILL.md": "# hi", "big.js": strings.Repeat("a", filepreview.MaxSize+1), "node_modules/dep/index.js": "x", "skills/hi/__pycache__/run.cpython-314.pyc": "x", "../secret": "no"} {
 		full := filepath.Join(content, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
@@ -34,11 +36,14 @@ func TestFilesListsTheSnapshotAndReadsOnlyInsideIt(t *testing.T) {
 	writePluginFile(t, filepath.Dir(content), ".skillshare-digest", b.Digest)
 	seedLocalBinding(t, s, "demo", "claude", b)
 	files, err := s.Files("demo")
-	if err != nil || !slices.Equal(files, []string{"skills/hi/SKILL.md"}) {
+	if err != nil || !slices.Equal(files, []string{"big.js", "skills/hi/SKILL.md"}) {
 		t.Fatalf("files = %v, %v", files, err)
 	}
 	if data, err := s.ReadFile("demo", "skills/hi/SKILL.md"); err != nil || string(data) != "# hi" {
 		t.Fatalf("read = %q, %v", data, err)
+	}
+	if _, err := s.ReadFile("demo", "big.js"); !errors.Is(err, filepreview.ErrTooLarge) {
+		t.Fatalf("an oversized file: %v", err)
 	}
 	if _, err := s.ReadFile("demo", "../secret"); err == nil {
 		t.Fatal("a path outside the snapshot was read")
@@ -70,7 +75,8 @@ func TestSaveKeepsTwoSpaceIndent(t *testing.T) {
 }
 
 // Opening a managed plugin asks which other Agents can take it. Its reviewed snapshot answers,
-// so nothing is cloned: with no git on PATH, a clone would fail.
+// so nothing is cloned: with no git on PATH, a clone would fail. Bytecode an Agent left by
+// running the plugin's Python scripts does not stop the snapshot answering.
 func TestDiscoverManagedReadsTheSnapshotWithoutGit(t *testing.T) {
 	var calls []string
 	s := accountPluginService(t, &calls)
@@ -80,9 +86,11 @@ func TestDiscoverManagedReadsTheSnapshotWithoutGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := Binding{ID: "demo@skillshare-abc", Source: source, Plugin: "demo", Digest: digest, Commit: "abc123"}
-	if err := copyTree(fixture(t), filepath.Join(s.snapshotPath(b, "claude"), "content")); err != nil {
+	content := filepath.Join(s.snapshotPath(b, "claude"), "content")
+	if err := copyTree(fixture(t), content); err != nil {
 		t.Fatal(err)
 	}
+	writeBytecode(t, content)
 	writePluginFile(t, filepath.Dir(s.ConfigPath), "config.yaml", "plugins:\n  packages:\n    demo:\n      bindings:\n        claude:\n          id: demo@skillshare-abc\n          source: "+source+"\n          plugin: demo\n          commit: abc123\n          digest: "+digest+"\n")
 	writePluginFile(t, s.snapshotPath(b, "claude"), ".skillshare-owner", b.Source+"\n"+b.Plugin)
 	writePluginFile(t, s.snapshotPath(b, "claude"), ".skillshare-digest", b.Digest)

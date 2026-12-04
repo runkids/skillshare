@@ -36,7 +36,8 @@ func runPluginManager(s *plugin.Service) error {
 		if err != nil {
 			return err
 		}
-		if err := pluginWizard(s, pluginOptions{request: plugin.Request{Action: actions[selected[0]]}}); err != nil {
+		action := actions[selected[0]]
+		if err := pluginWizard(s, pluginOptions{request: plugin.Request{Action: action, HerdrAuto: action == "add"}}); err != nil {
 			if err == errMCPCancelled {
 				continue
 			}
@@ -45,8 +46,9 @@ func runPluginManager(s *plugin.Service) error {
 	}
 }
 
-// pluginNpmTargets asks which Pi targets install an npm package. Pi downloads the package, so
-// there is nothing to choose from a source first.
+// pluginNpmTargets asks which Pi or Oh My Pi targets install an npm package. The package is
+// downloaded when it is added, by Pi itself or by Skillshare for OMP, so there is nothing to
+// choose from a source first.
 func pluginNpmTargets(s *plugin.Service, r *plugin.Request) error {
 	if len(r.Targets) > 0 {
 		return nil
@@ -60,9 +62,9 @@ func pluginNpmTargets(s *plugin.Service, r *plugin.Request) error {
 		}
 	}
 	if len(items) == 0 {
-		return fmt.Errorf("no Pi target in this scope can install npm packages")
+		return fmt.Errorf("no Pi or Oh My Pi target in this scope can install npm packages")
 	}
-	idx, err := runChecklistTUI(checklistConfig{title: "2/3 · Which Pi targets should install this package?", items: items, itemName: "target"})
+	idx, err := runChecklistTUI(checklistConfig{title: "2/3 · Which targets should install this package?", items: items, itemName: "target"})
 	if err != nil {
 		return err
 	}
@@ -85,7 +87,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	switch r.Action {
 	case "add":
 		if r.Source == "" {
-			v, err := promptMCPText("1/3 · Paste a GitHub repository, local plugin directory, or npm:<package> for Pi", "")
+			v, err := promptMCPText("1/3 · Paste a GitHub repository, local plugin directory, or npm:<package> for Pi or Oh My Pi", "")
 			if err != nil {
 				return err
 			}

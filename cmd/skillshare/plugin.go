@@ -18,9 +18,9 @@ import (
 )
 
 type pluginOptions struct {
-	request             plugin.Request
-	json, dryRun, noTUI bool
-	revision            string
+	request                      plugin.Request
+	json, dryRun, noTUI, noPlace bool
+	revision                     string
 }
 
 func parsePluginOptions(args []string) (pluginOptions, error) {
@@ -41,6 +41,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.noTUI = true
 		case "--all", "-a":
 			o.request.All = true
+		case "--place":
+			o.request.HerdrPanel = true
+		case "--no-place":
+			o.noPlace = true
 		case "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--entry":
 			if i+1 == len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
@@ -73,11 +77,24 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			positional = a
 		}
 	}
+	if o.noPlace && (o.request.Action != "add" || o.request.HerdrPanel) {
+		return o, fmt.Errorf("--no-place is only for add, without --place")
+	}
+	// A Herdr mod's panel goes into the layout in use when the mod can show one.
+	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
 	switch o.request.Action {
 	case "add", "discover":
 		o.request.Source = positional
 	case "import":
 		o.request.Plugin = positional
+	case "prune":
+		r := o.request
+		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
+			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
+		}
+		if len(o.request.Targets) != 1 || plugin.NormalizeTarget(o.request.Targets[0]) != "omp" {
+			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
 			if o.request.Name != "" {
@@ -140,12 +157,21 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 	return s, rest, nil
 }
 
-func cmdPlugin(args []string) (resultErr error) {
-	defer func() {
-		if errors.Is(resultErr, errMCPCancelled) {
-			resultErr = nil
-		}
-	}()
+func cmdPlugin(args []string) error {
+	err := runPluginCommand(args)
+	if errors.Is(err, errMCPCancelled) {
+		return nil
+	}
+	// With --json every failure is a JSON object on stdout, unless the plan or
+	// result was already written there.
+	var silent *jsonSilentError
+	if err != nil && isStructuredOutput(args) && !errors.As(err, &silent) {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+func runPluginCommand(args []string) error {
 	if wantsHelp(args) {
 		printPluginHelp()
 		return nil
@@ -184,6 +210,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 		printPluginDiscovery(d)
 		return nil
+	case "prune":
+		return prunePlugins(ctx, s, o)
 	case "list", "inspect":
 		inventory, err := s.Inventory(ctx)
 		if err != nil {
@@ -280,12 +308,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			return err
 		}
 		if p.Blocked {
-			return fmt.Errorf("plugin changes are blocked")
+			return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
 		}
 		if o.dryRun {
 			for _, c := range p.Changes {
 				if c.Failed {
-					return fmt.Errorf("some plugin changes failed")
+					return pluginJSONWritten(o, fmt.Errorf("some plugin changes failed"))
 				}
 			}
 		}
@@ -324,6 +352,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				}
 			}
 		}
+		return pluginJSONWritten(o, err)
+	}
+	return err
+}
+
+// pluginJSONWritten keeps an error from adding a line after the plan or result
+// written with --json; the error goes to stderr, since an apply can stop for a
+// reason no result names.
+func pluginJSONWritten(o pluginOptions, err error) error {
+	if err != nil && o.json {
+		fmt.Fprintf(os.Stderr, "✗ %v\n", err)
+		return &jsonSilentError{cause: err}
 	}
 	return err
 }
@@ -356,6 +396,18 @@ func printPluginPlan(p *plugin.Plan) {
 		if c.Message != "" {
 			ui.Note(c.Message)
 		}
+	}
+	if h := p.HerdrPanel; h != nil {
+		if h.Clone {
+			ui.Note("Herdr layout: copy " + h.From + " (Herdr replaces its own layouts) as " + h.Name + ", add the panel there and switch to it")
+		} else if h.Switch {
+			ui.Note("Herdr layout: add the panel to " + h.Name + ", the copy of " + h.From + " Skillshare made, and switch to it")
+		} else {
+			ui.Note("Herdr layout: add the panel to " + h.Name + "; the window stays on it")
+		}
+	}
+	if p.HerdrNote != "" {
+		ui.Note(p.HerdrNote)
 	}
 	ui.Note("revision " + p.Revision)
 }

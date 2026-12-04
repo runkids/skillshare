@@ -457,6 +457,21 @@ Disabling SSL verification is a security risk. Prefer Option 1 or 2.
 
 See [Environment Variables — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls).
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**Cause:** The repository stores large files, such as videos, with [Git LFS](https://git-lfs.com). Your Git setup asks Git LFS to download them, but the `git-lfs` program is not installed, so the download stops.
+
+**Solution:** Install Git LFS, then install again:
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows includes Git LFS.
+
+If the message says the files *could not be downloaded* instead, Git LFS is installed but the repository's storage refused the download, for example because the owner's Git LFS quota is used up. Try again later, or ask the repository owner.
+
 ### `invalid skill: SKILL.md not found`
 
 **Cause:** The source doesn't have a valid SKILL.md file.
@@ -487,6 +502,17 @@ cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # Edit the conflicted files, then
 git add . && git commit --no-edit
+```
+
+### `checked out <branch>, tracking <branch>` (tracked repository)
+
+**Cause:** The tracked repository's checkout is on another branch, or on a detached HEAD, than the branch it records. Pulling would merge upstream into the checked-out branch, so `update` skips the repository and exits with an error, also with `--force`. `check` reports the same reason.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # the branch after "tracking"
+skillshare update _repo-name
 ```
 
 :::tip
@@ -593,9 +619,9 @@ Either way, restart Antigravity to reload skills.
 
 **Cause:** Multiple skills have the same `name` field and land on the same target.
 
-**Solution:** Rename one in SKILL.md or use `include`/`exclude` filters to route them to different targets:
+**Solution:** Rename one of them (its folder and the name in its SKILL.md) or use `include`/`exclude` filters to route them to different targets:
 ```yaml
-# Option 1: Namespace in SKILL.md
+# Option 1: Rename the folder and the name in its SKILL.md
 name: team-a-skill-name
 
 # Option 2: Route with filters (global config)
@@ -680,7 +706,7 @@ skillshare install <repo> --kind agent --all --force
 1. The file is in the wrong location. It must live at the agents source root: `~/.config/skillshare/agents/.agentignore` (global) or `.skillshare/agents/.agentignore` (project).
 2. Your pattern matches a different segment than you expect — the file uses [gitignore syntax](https://git-scm.com/docs/gitignore).
 
-**Solution:** Confirm the file path with `skillshare doctor` and re-check the pattern. Agents are matched by basename (without `.md`), so `draft-*` matches `draft-experiment.md`. Use `skillshare disable <agent> --kind agent` to let the CLI write the entry for you.
+**Solution:** Confirm the file path with `skillshare doctor` and re-check the pattern. Patterns match the agent's file path, `.md` included: `draft-*` matches `draft-experiment.md`, but a hand-written `draft-experiment` line matches nothing. Use `skillshare disable <agent> --kind agent` to let the CLI write the entry for you; it adds the `.md`.
 
 ---
 

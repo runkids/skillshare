@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Extra, ExtraEditResult, ExtraTarget } from '../../api/client';
 import { queryKeys } from '../../lib/queryKeys';
@@ -9,9 +8,11 @@ import { shortenHome } from '../../lib/paths';
 import { useToast } from '../Toast';
 import { useT, plural } from '../../i18n';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import FilterSection from '../targets/FilterSection';
+import Switch from '../Switch';
 
 /** <folder>/<file>, for a single-file extra's source or target file, with the separator the folder already uses (a backslash on Windows). */
 export const joinFile = (dir: string, file: string) => {
@@ -99,21 +100,13 @@ function DialogFrame({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="truncate text-[13px] text-ink-2">{subtitle}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={saving}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={subtitle}
+        subtitleProps={{ className: 'truncate text-[13px] text-ink-2' }}
+        onClose={onClose}
+        closeDisabled={saving}
+      />
       <div className="db">{children}</div>
       <div className="df">
         <span className="flex-1" />
@@ -291,17 +284,12 @@ export function EditTargetDialog({
           <div className="ss-fld w-[110px]">
             <span className="text-[13px] font-semibold">{t('extras.flatten')}</span>
             <span className="flex h-9 items-center gap-2">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={flat}
+              <Switch
+                checked={flat}
                 aria-label={t('extras.flatten')}
-                className={`ss-sw ${flat ? 'on' : ''} disabled:opacity-50`}
-                onClick={() => change({ flatten: !flatten })}
+                onChange={() => change({ flatten: !flatten })}
                 disabled={saving || mode === 'symlink'}
-              >
-                <i />
-              </button>
+              />
               <span className="text-xs text-ink-2">
                 {t(flat ? 'extras.flattenOn' : 'extras.flattenOff')}
               </span>
@@ -334,8 +322,6 @@ export function EditTargetDialog({
           ) : (
             <>
               <FilterSection
-                kind="file"
-                mode={mode}
                 name={shortenHome(trimmed)}
                 include={filters.include}
                 exclude={filters.exclude}

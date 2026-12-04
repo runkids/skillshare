@@ -196,7 +196,7 @@ skillshare sync
 
 - source 루트 또는 그 상위 디렉터리를 가리키는 링크는 건너뜁니다.
 - sync target과 겹치는 링크는 건너뜁니다. 이는 링크 텍스트로 판단하므로, target 디렉터리가 아직 존재하지 않는 경우에도 적용됩니다.
-- 대상이 없거나 읽을 수 없는 링크는 경고와 함께 건너뜁니다. 대상이나 그 하위 디렉터리를 순회하는 중 읽기에 실패해도, 일부 skill이 이미 발견되었더라도 해당 링크를 사용할 수 없는 것으로 처리합니다. 그 실행에서는 **pruning, orphan 복사본 삭제, 메타데이터 삭제를 전혀 수행하지 않습니다**. 마운트되지 않은 외장 드라이브는 안전합니다. 다시 마운트하고 sync를 다시 실행하세요. `skillshare doctor`는 그 source 링크 뒤에 있는 dangling target 링크를 prune할 깨진 링크가 아니라, 해당 source 링크를 기다리는 중으로 표시합니다. 이 분류는 링크에 저장된 경로를 사용하므로 `target_naming: standard`에서도 동작합니다.
+- 대상이 없거나 읽을 수 없는 링크는 경고와 함께 건너뜁니다. 대상이나 그 하위 디렉터리를 순회하는 중 읽기에 실패해도, 일부 skill이 이미 발견되었더라도 해당 링크를 사용할 수 없는 것으로 처리합니다. 그 실행에서는 **pruning, orphan 복사본 삭제, 메타데이터 삭제를 전혀 수행하지 않습니다**. 링크 안의 skill과 이름이 같은 skill은 그 실행에서는 겹치지 않는 것처럼 보이므로 자기 이름을 쓰고, 링크가 돌아오면 전체 경로 이름으로 돌아갑니다. copy 모드에서는 그때마다 다시 복사됩니다. 마운트되지 않은 외장 드라이브는 안전합니다. 다시 마운트하고 sync를 다시 실행하세요. `skillshare doctor`는 그 source 링크 뒤에 있는 dangling target 링크를 prune할 깨진 링크가 아니라, 해당 source 링크를 기다리는 중으로 표시합니다. 이 분류는 링크에 저장된 경로를 사용하므로 `target_naming: standard`에서도 동작합니다.
 - 파일을 가리키는 링크(예: 공유 `.skillignore`)는 디렉터리 링크가 아닙니다. 일반 항목으로 남으며 pruning에 영향을 주지 않습니다.
 
 #### discovery의 판단 방식 {#how-discovery-decides}
@@ -679,7 +679,7 @@ projects:
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
 
-같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
+같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. `global: false`로 설정한 서버는 `use`에 나열한 폴더에서만 로드됩니다. [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)를 참고하세요. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
 
 ### `projects_storage` {#projects-storage}
 
@@ -753,7 +753,7 @@ Extras는 global mode와 project mode 모두에서 동작합니다. Project mode
 
 ### `ignore`
 
-Sync 중 건너뛸 파일에 대한 glob 패턴.
+Sync 중 건너뛸 파일에 대한 glob 패턴. `diff`도 copy 모드 target을 비교할 때 같은 파일을 제외합니다.
 
 ```yaml
 ignore:
@@ -763,8 +763,11 @@ ignore:
 ```
 
 **Default patterns:**
-- `**/.DS_Store`
-- `**/.git/**`
+- `.DS_Store`
+- `.git/`
+- `__pycache__/`
+
+뒤에 오는 `!` 패턴은 무시된 폴더 안의 파일이라도 경로를 다시 포함합니다. `docs/`와 `!docs/keep.md`를 지정하면 `docs/`에서는 `docs/keep.md`만 복사됩니다. `!*.md`처럼 고정되지 않은 부정 패턴은 무시된 모든 폴더 안의 일치하는 파일을 다시 포함하므로, sync는 해당 폴더도 탐색합니다.
 
 ### `gitlab_hosts`
 
@@ -933,14 +936,16 @@ audit:
 context_budget:
   warn_always_loaded_tokens: 10000
   warn_on_demand_tokens: 100000
+  warn_mcp_tool_tokens: 30000
 ```
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `warn_always_loaded_tokens` | integer | `10000` | Always-loaded 토큰이 이 값을 초과하면 경고. `0`은 비활성화 |
 | `warn_on_demand_tokens` | integer | `100000` | On-demand 토큰이 이 값을 초과하면 경고. `0`은 비활성화 |
+| `warn_mcp_tool_tokens` | integer | `30000` | 한 곳(global 목록 또는 각 `mcp.projects` 루트)에서 MCP target 하나(skill target이 아니라 `claude` 같은 `mcp.targets` Agent)의 MCP 도구 정의가 이 값을 초과하면 경고. 집계 값은 `mcp check --live`에서 가져오며, 아직 집계되지 않은 서버는 제외됨. `0`은 비활성화 |
 
-생략하면 기본값(10K / 100K)이 적용됩니다. 경고를 억제하려면 `skillshare sync --quiet`를 사용하세요. 출력 형식은 [sync — Context Cost](/docs/reference/commands/sync#context-cost)를 참고하세요.
+생략하면 기본값(10K / 100K / 30K)이 적용됩니다. 경고를 억제하려면 `skillshare sync --quiet`를 사용하세요. 출력 형식은 [sync — Context Cost](/docs/reference/commands/sync#context-cost)를 참고하세요.
 
 ### `preserve_tilde_on_save`
 

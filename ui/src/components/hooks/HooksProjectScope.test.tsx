@@ -79,6 +79,14 @@ const pickEvent = async (user: ReturnType<typeof userEvent.setup>, row: number, 
   await user.click(await screen.findByRole('option', { name: new RegExp(`^${event}`) }));
 };
 
+// Ticking stays in Targets; the target's own section is opened from the list.
+const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
+  await user.click(screen.getByRole('checkbox', { name: label }));
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+};
+
 const wrap = (ui: React.ReactNode) =>
   render(
     <MemoryRouter>
@@ -108,7 +116,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -131,7 +139,7 @@ describe('project scope in hooks dialogs', () => {
     const user = userEvent.setup();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Add command' }));
@@ -152,7 +160,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -172,7 +180,7 @@ describe('project scope in hooks dialogs', () => {
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -251,7 +259,7 @@ describe('project scope in hooks dialogs', () => {
     const onSaved = vi.fn();
     wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
-    await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -312,6 +320,32 @@ describe('project row preview', () => {
     await waitFor(() => expect(hooksApi.configure).toHaveBeenCalledWith(takeover, 'rev-all', true));
   });
 
+  it('stops managing the project only after the confirmation, without syncing', async () => {
+    const user = userEvent.setup();
+    vi.mocked(hooksApi.save).mockResolvedValue(undefined as never);
+    const onRemoved = vi.fn();
+    wrap(<HooksScope data={conflictData()} project={APP} onRemoved={onRemoved} />);
+    await user.click(screen.getByRole('button', { name: 'Stop managing hooks here' }));
+    expect(hooksApi.save).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Stop managing hooks here' }));
+    await waitFor(() => expect(onRemoved).toHaveBeenCalled());
+    expect(hooksApi.save).toHaveBeenCalledWith({ project: APP, remove: true });
+    expect(hooksApi.configure).not.toHaveBeenCalled();
+  });
+
+  it('keeps the page when stopping fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(hooksApi.save).mockRejectedValue(new Error('refused'));
+    const onRemoved = vi.fn();
+    wrap(<HooksScope data={conflictData()} project={APP} onRemoved={onRemoved} />);
+    await user.click(screen.getByRole('button', { name: 'Stop managing hooks here' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Stop managing hooks here' }));
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(onRemoved).not.toHaveBeenCalled();
+  });
+
   it('offers no Codex trust in a project, even with a Codex hook', () => {
     wrap(
       <HooksSyncBox
@@ -325,5 +359,93 @@ describe('project row preview', () => {
     );
     expect(screen.getByRole('button', { name: 'Sync hooks' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trust Codex hooks' })).not.toBeInTheDocument();
+  });
+
+  it('allows taking over all conflicting native hooks when multiple hooks conflict', async () => {
+    const user = userEvent.setup();
+    const conflictMsg =
+      'an identical hook exists that Skillshare does not manage; import it or explicitly replace it';
+    vi.mocked(hooksApi.preview).mockImplementation(async (m) => {
+      const taken = new Set([
+        ...(m?.replaceNames ?? []),
+        ...(m?.replace && m.name ? [m.name] : []),
+      ]);
+      const changes = ['claude-stop', 'claude-pretooluse'].map((name) =>
+        change({
+          target: 'claude',
+          name,
+          action: taken.has(name) ? 'adopt' : 'conflict',
+          message: taken.has(name) ? undefined : conflictMsg,
+        }),
+      );
+      return {
+        ...plan(changes),
+        blocked: changes.some((c) => c.action === 'conflict'),
+      };
+    });
+    vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
+
+    wrap(
+      <HooksSyncDialog
+        takeover={{ name: 'claude-stop', entry: { bindings: { claude: { events: {} } } } }}
+        canTakeOver={(c) => c.action === 'conflict' && !c.root}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const takeoverAllBtn = await screen.findByRole('button', {
+      name: 'Take over the conflicting native hooks',
+    });
+    expect(screen.getByRole('button', { name: 'Sync Now' })).toBeDisabled();
+
+    await user.click(takeoverAllBtn);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync Now' })).toBeEnabled());
+    expect(
+      screen.queryByRole('button', { name: 'Take over the conflicting native hooks' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sync Now' }));
+    await waitFor(() =>
+      expect(hooksApi.configure).toHaveBeenCalledWith(
+        { replaceNames: ['claude-stop', 'claude-pretooluse'] },
+        expect.any(String),
+        true,
+      ),
+    );
+  });
+
+  it('hides take-over controls once staged even when a conflict cannot be replaced', async () => {
+    const user = userEvent.setup();
+    vi.mocked(hooksApi.preview).mockResolvedValue({
+      ...plan([
+        change({
+          target: 'claude',
+          name: 'claude-stop',
+          action: 'conflict',
+          message: 'managed by another Skillshare config',
+        }),
+      ]),
+      blocked: true,
+    });
+
+    wrap(
+      <HooksSyncDialog canTakeOver={(c) => c.action === 'conflict' && !c.root} onClose={vi.fn()} />,
+    );
+
+    const takeoverAllBtn = await screen.findByRole('button', {
+      name: 'Take over the conflicting native hooks',
+    });
+    await user.click(takeoverAllBtn);
+
+    await waitFor(() =>
+      expect(hooksApi.preview).toHaveBeenCalledWith({ replaceNames: ['claude-stop'] }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Take over the conflicting native hooks' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Take over native hooks/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sync Now' })).toBeDisabled();
   });
 });

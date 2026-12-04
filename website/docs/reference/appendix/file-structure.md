@@ -65,11 +65,13 @@ Directory layout and file locations for skillshare.
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
+│   ├── tool-costs.json      # Tool token counts from mcp check --live (cache)
 │   └── backups/             # Agent files before each write (newest 20 per file)
 └── plugins/                 # Reviewed local copies of plugin sources
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # Version check cache (24h TTL)
+├── usage/                   # Skill usage counts from analyze (cache)
 └── ui/                      # Web UI dist cache
     └── 0.13.0/              # Per-version cached assets
         ├── index.html
@@ -153,7 +155,10 @@ Stores metadata about installed and tracked skills. Lives inside the source dire
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -168,6 +173,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
 | `target_overrides` | Targets set from the dashboard for skills inside a tracked repo, so the repo's `SKILL.md` stays untouched |
+| `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---
 
@@ -311,7 +317,7 @@ Excludes agents from sync. Lives at the agents source root:
 draft-*
 
 # Disable a specific agent
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 Uses [gitignore syntax](https://git-scm.com/docs/gitignore). The same pattern rules as `.skillignore` apply (`*`, `**`, `!negation`, `#` comments, etc.). Disabled agents remain in the source directory but are excluded from sync.

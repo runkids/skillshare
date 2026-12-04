@@ -166,15 +166,18 @@ type liveSpinner struct {
 	printer *pterm.SpinnerPrinter
 	mu      sync.Mutex
 	stopped bool
+	paused  bool
+	text    string
 	out     io.Writer
 }
 
 func startLiveSpinner(text string) *liveSpinner {
-	ls := &liveSpinner{out: ProgressWriter}
+	ls := &liveSpinner{out: ProgressWriter, text: text}
 	ls.printer, _ = pterm.DefaultSpinner.
 		WithRemoveWhenDone(true).
 		WithWriter(ls).
 		Start(text)
+	registerLive(ls)
 	return ls
 }
 
@@ -187,17 +190,104 @@ func (ls *liveSpinner) Write(p []byte) (int, error) {
 	return ls.out.Write(p)
 }
 
-func (ls *liveSpinner) UpdateText(text string) { ls.printer.UpdateText(text) }
+func (ls *liveSpinner) UpdateText(text string) {
+	ls.mu.Lock()
+	ls.text = text
+	printer := ls.printer
+	ls.mu.Unlock()
+	printer.UpdateText(text)
+}
 
 // Stop clears the spinner's line; later writes from pterm are dropped.
 func (ls *liveSpinner) Stop() error {
+	unregisterLive(ls)
 	ls.mu.Lock()
+	ls.paused = false
 	if !ls.stopped {
 		ls.stopped = true
 		fmt.Fprint(ls.out, "\r\x1b[2K")
 	}
+	printer := ls.printer
 	ls.mu.Unlock()
-	return ls.printer.Stop()
+	return printer.Stop()
+}
+
+// pause clears the spinner until the returned function draws it again.
+func (ls *liveSpinner) pause() func() {
+	ls.mu.Lock()
+	if ls.stopped {
+		ls.mu.Unlock()
+		return func() {}
+	}
+	ls.stopped, ls.paused = true, true
+	fmt.Fprint(ls.out, "\r\x1b[2K")
+	printer := ls.printer
+	ls.mu.Unlock()
+	printer.Stop() //nolint:errcheck
+	return func() {
+		ls.mu.Lock()
+		if !ls.paused {
+			ls.mu.Unlock()
+			return
+		}
+		ls.stopped, ls.paused = false, false
+		text := ls.text
+		ls.mu.Unlock()
+		next, _ := pterm.DefaultSpinner.WithRemoveWhenDone(true).WithWriter(ls).Start(text)
+		ls.mu.Lock()
+		ls.printer = next
+		stopped := ls.stopped // Stop ran while the new spinner started
+		ls.mu.Unlock()
+		if stopped {
+			next.Stop() //nolint:errcheck
+		}
+	}
+}
+
+// liveIndicator is a spinner or progress bar that can clear itself for a prompt.
+type liveIndicator interface {
+	pause() (resume func())
+}
+
+var (
+	liveMu sync.Mutex
+	live   []liveIndicator
+)
+
+func registerLive(l liveIndicator) {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	live = append(live, l)
+}
+
+func unregisterLive(l liveIndicator) {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	for i, x := range live {
+		if x == l {
+			live = append(live[:i], live[i+1:]...)
+			return
+		}
+	}
+}
+
+// WithLivePaused runs fn, usually a prompt, with every running spinner and
+// progress bar cleared, and draws them again afterwards. A prompt printed over
+// a spinner that redraws itself from its own goroutine is garbled.
+func WithLivePaused(fn func()) {
+	liveMu.Lock()
+	active := append([]liveIndicator(nil), live...)
+	liveMu.Unlock()
+	resumes := make([]func(), 0, len(active))
+	for i := len(active) - 1; i >= 0; i-- {
+		resumes = append(resumes, active[i].pause())
+	}
+	defer func() {
+		for i := len(resumes) - 1; i >= 0; i-- {
+			resumes[i]()
+		}
+	}()
+	fn()
 }
 
 // Spinner wraps pterm spinner with step tracking
@@ -369,6 +459,7 @@ type ProgressBar struct {
 	stopped    bool
 	lastRender time.Time
 	dirty      bool // state changed since last render
+	paused     bool // cleared for a prompt
 }
 
 const (
@@ -397,6 +488,7 @@ func StartProgress(title string, total int) *ProgressBar {
 	fmt.Fprint(ProgressWriter, hideCursor)
 	p := &ProgressBar{total: total, title: title, tty: true}
 	p.renderNow()
+	registerLive(p)
 	return p
 }
 
@@ -463,7 +555,8 @@ func (p *ProgressBar) SetHeader(header string) {
 	}
 	if !p.hasHeader {
 		// First header: push bar down one line so the header can occupy the line above.
-		if p.tty {
+		// A paused bar has no line on screen; resume pushes it down.
+		if p.tty && !p.paused {
 			fmt.Fprint(ProgressWriter, "\n")
 		}
 		p.hasHeader = true
@@ -477,18 +570,49 @@ func (p *ProgressBar) SetHeader(header string) {
 // Stop clears the progress bar and its phase header and restores the cursor;
 // the result that follows says what happened. Safe for concurrent use.
 func (p *ProgressBar) Stop() {
+	unregisterLive(p)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.stopped {
 		return
 	}
 	p.stopped = true
-	if p.tty {
-		fmt.Fprint(ProgressWriter, clearLine)
-		if p.hasHeader {
-			fmt.Fprint(ProgressWriter, "\x1b[1A"+clearLine)
+	if p.tty && !p.paused {
+		p.clear()
+	}
+}
+
+// clear erases the bar and its header and restores the cursor.
+func (p *ProgressBar) clear() {
+	fmt.Fprint(ProgressWriter, clearLine)
+	if p.hasHeader {
+		fmt.Fprint(ProgressWriter, "\x1b[1A"+clearLine)
+	}
+	fmt.Fprint(ProgressWriter, showCursor)
+}
+
+// pause clears the bar until the returned function draws it again.
+func (p *ProgressBar) pause() func() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stopped || !p.tty || p.paused {
+		return func() {}
+	}
+	p.paused = true
+	p.clear()
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.stopped || !p.paused {
+			return
 		}
-		fmt.Fprint(ProgressWriter, showCursor)
+		p.paused = false
+		fmt.Fprint(ProgressWriter, hideCursor)
+		if p.hasHeader {
+			// The header sits on the line above the bar.
+			fmt.Fprint(ProgressWriter, "\n")
+		}
+		p.renderNow()
 	}
 }
 
@@ -505,6 +629,9 @@ func (p *ProgressBar) renderThrottled() {
 // renderNow draws the progress bar unconditionally.
 // In 2-line mode (hasHeader), it also rewrites the header line above the bar.
 func (p *ProgressBar) renderNow() {
+	if p.paused {
+		return // the prompt owns the terminal; resume draws the bar again
+	}
 	p.dirty = false
 	p.lastRender = time.Now()
 
@@ -603,21 +730,21 @@ func UpdateSummary(stats UpdateStats) {
 	text := "Nothing to update"
 	if stats.Updated > 0 {
 		text = fmt.Sprintf("Updated %d", stats.Updated)
-	} else if stats.UpToDate > 0 && stats.Skipped == 0 && stats.Pruned == 0 && stats.SecurityFailed == 0 {
+	} else if stats.UpToDate > 0 && stats.Skipped == 0 && stats.Pruned == 0 && stats.Declined == 0 && stats.SecurityFailed == 0 {
 		text = "Everything up to date"
-	} else if stats.Skipped > 0 || stats.Pruned > 0 || stats.SecurityFailed > 0 || stats.UpToDate > 0 {
+	} else if stats.Skipped > 0 || stats.Pruned > 0 || stats.Declined > 0 || stats.SecurityFailed > 0 || stats.UpToDate > 0 {
 		text = "Nothing updated"
 	}
 	for _, m := range []struct {
 		n     int
 		label string
-	}{{stats.UpToDate, "up to date"}, {stats.Skipped, "skipped"}, {stats.Pruned, "pruned"}, {stats.SecurityFailed, "blocked by security audit"}} {
+	}{{stats.UpToDate, "up to date"}, {stats.Skipped, "skipped"}, {stats.Pruned, "pruned"}, {stats.Declined, "declined"}, {stats.SecurityFailed, "blocked by security audit"}} {
 		if m.n > 0 {
 			text += fmt.Sprintf(", %d %s", m.n, m.label)
 		}
 	}
 	mark := MarkOK
-	if stats.SecurityFailed > 0 {
+	if stats.SecurityFailed > 0 || stats.Declined > 0 {
 		mark = MarkWarn
 	}
 	fmt.Println()
@@ -630,6 +757,7 @@ type UpdateStats struct {
 	UpToDate       int
 	Skipped        int
 	Pruned         int
+	Declined       int // blocked by the audit after the user answered no
 	SecurityFailed int
 	Duration       time.Duration
 }

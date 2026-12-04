@@ -127,9 +127,9 @@ $ skillshare install anthropics/skills
   ↑↓ move · space toggle · ctrl+a all · enter confirm · / filter · esc cancel
 ```
 
-Discovery 會掃描所有目錄尋找 `SKILL.md` 檔案，但會跳過 `.git` 以及 `.claude/`、`.agents/` 等 target 目錄，這些目錄通常放的是 repo 中 skills 的副本。其他隱藏目錄（如 `.curated/` 或 `.system/`）會被掃描，其中的 skills 也會被自動發現。如果 repo 沒有其他 skills，則改為掃描根目錄的 `.agents/skills/`。當找到多個 skills 時，選擇提示會把同一個資料夾的 skills 排在一起，並顯示每個 skill 的說明與所在資料夾；清單很長時按 `/` 篩選。
+Discovery 會掃描所有目錄尋找 `SKILL.md` 檔案，但會跳過 `.git` 以及 `.claude/`、`.agents/` 等 target 目錄，這些目錄通常放的是 repo 中 skills 的副本。其他隱藏目錄（如 `.curated/` 或 `.system/`）會被掃描，其中的 skills 也會被自動發現。如果 repo 沒有其他 skills，則改為掃描根目錄的 `.agents/skills/`。Discovery 也會跟隨指向 repo 內資料夾的 link，但不會進入 `.git`，也不會跟隨 skill 資料夾內的 link（那是該 skill 的一部分）。同一個 skill 既能直接到達、也能經由 link 到達時，只會以直接路徑列出一次。`--track` 安裝不跟隨這些 link，與 `sync` 看到的一致。當找到多個 skills 時，選擇提示會把同一個資料夾的 skills 排在一起，並顯示每個 skill 的說明與所在資料夾；清單很長時按 `/` 篩選。
 
-`.agents/skills/` fallback 要求 `.agents` 和 `skills` 均為實際目錄，即使啟用 `follow_source_links: true` 也不接受符號連結或 junction。仍支援刻意跟隨的儲存庫根目錄。探索到的 agent 在安裝及更新時會拒絕目標路徑中間或末尾的連結，並在發佈前稽核；稽核阻擋操作時，現有 agent 內容保持不變。
+`.agents/skills/` fallback 要求 `.agents` 和 `skills` 均為實際目錄，即使啟用 `follow_source_links: true` 也不接受符號連結或 junction。仍支援刻意跟隨的儲存庫根目錄。探索到的 agent 在安裝及更新時會拒絕目標路徑中間或末尾的連結，並在發佈前稽核；稽核阻擋操作時，現有 agent 內容保持不變。從 Git 來源安裝的 skill、agent 或追蹤儲存庫中，符號連結指向儲存庫之外或其 `.git` 資料夾時，安裝與更新會報錯停止，不會裝入該儲存庫或該 commit 的任何內容，因此儲存庫無法把你電腦上其他位置的檔案複製進 skill 或 copy 模式的 target。指向同一儲存庫內其他檔案或資料夾的連結，會以該檔案或資料夾的形式複製；只安裝儲存庫中的單一資料夾時也一樣。若同一個資料夾經由第二個連結再次到達，或有連結指回正在複製的資料夾，安裝會以錯誤停止。
 
 如果 repository 根目錄有 `.skillignore` 檔案，符合的 skills 會自動從 discovery 中排除。見下方 [.skillignore](#skillignore)。
 
@@ -235,6 +235,26 @@ skillshare sync
 
 使用無參數 install 時，不支援 `--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 與 `--update`（它們都需要 source 參數）。`--dry-run`、`--force`、`--skip-audit` 以及門檻覆寫（`--audit-threshold` / `--threshold` / `-T`）則能正常運作。
 
+### CI 中的 frozen 安裝 {#frozen-install}
+
+與 `-p` 一起使用時，`--frozen` 會把無參數的 install 變成對 `.skillshare/skills.lock.json` 的檢查，且不會寫入鎖定檔或 `config.yaml`。當 `config.yaml` 中的遠端 skill 出現以下任一情況時，指令以結束碼 1 失敗：
+
+- 沒有鎖定項目，或項目是針對其他 source 建立的；
+- 項目沒有完整的 commit SHA，因此無法驗證；
+- 安裝在其他 commit 上。`--frozen` 不會移動已安裝的副本，請執行 `skillshare install -p` 讓它回到鎖定的 commit；
+- 有本機變更：檔案與鎖定的 `tree_hash` 或安裝時的內容不同，或 tracked repo 的 checkout 中有未提交的變更。
+
+不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示。
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+第一個指令在鎖定檔與 config 不一致時讓工作失敗；第二個指令在 upstream 有鎖定檔尚未包含的 commit 時讓工作失敗。`--frozen` 不能與 source 參數、`--dry-run` 或 `--force` 併用；專案沒有 `.skillshare/config.yaml` 時它會失敗，而不會建立。它只適用於 project 模式（使用 `-p`，或在專案內執行；global 模式沒有鎖定檔）。它不會自動開啟。
+
+使用 `--json` 時，不一致的 skill 也會列在 `failed` 中，且 `frozen` 陣列會為每個 skill 列出 `{name, status, commit}`。`status` 的值為 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+
 ## Project Mode
 
 把 skills 安裝到專案的 `.skillshare/skills/` 目錄：
@@ -287,7 +307,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 只安裝一個 skill 時覆寫其安裝名稱 |
 | `--into <dir>` | | 安裝到子目錄中（例如 `--into frontend` 或 `--into frontend/react`） |
-| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查 |
+| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變 |
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
@@ -295,14 +315,15 @@ skillshare sync
 | `--agent <names>` | `-a` | 從 repo 中選擇特定 agents（以逗號分隔） |
 | `--skill` | `-s` | 從多 skill repo 中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
-| `--all` | | 安裝所有發現的 skills，不進行提示 |
-| `--yes` | `-y` | 自動接受所有提示（適合 CI/CD） |
+| `--all` | | 安裝所有發現的 skills，不顯示選擇提示 |
+| `--yes` | `-y` | 自動接受所有提示（適合 CI/CD）。在終端機上仍會詢問 audit findings |
 | `--skip-audit` | | 為此次安裝跳過安全 audit |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 為此指令覆寫 audit 阻擋門檻（`critical\|high\|medium\|low\|info`；簡寫：`c\|h\|m\|l\|i`，另有 `crit`、`med`） |
 | `--audit-verbose` | | 顯示每個 skill 完整的 audit 結果（預設：精簡摘要） |
 | `--project` | `-p` | 安裝到專案的 `.skillshare/skills/` |
 | `--global` | `-g` | 安裝到全域的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 只預覽 |
+| `--frozen` | | 與 `-p` 一起使用，且不帶 source 參數。任何遠端 skill 與 `.skillshare/skills.lock.json` 不一致時失敗，且不會寫入鎖定檔（見[CI 中的 frozen 安裝](#frozen-install)） |
 | `--json` | | 以非互動式 JSON 輸出；未指定 `--skill`/`--agent` 篩選時全選。覆寫既有 skill 或 agent 需要 `--force`；安全稽核阻擋仍然有效 |
 
 ## JSON 輸出
@@ -364,7 +385,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。若要在有稽核發現時仍然安裝，請加上 `--force`。
+整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
 
 ```json
 {
@@ -398,6 +419,8 @@ skillshare install anthropics/skills/skills/pdf
 用 `--update` 更新，或用 `--force` 覆蓋。
 
 只有同一個 repo 中的同一個 skill 會被跳過。如果同一個 repo 的另一個 skill（例如透過 `--name`）要使用同一個資料夾，安裝會像[下文](#conflict-with-different-repo)所述以衝突失敗。
+
+對檢出分支與所記錄分支不同的 tracked repo 使用 `--update` 時，會像 [`update`](./update.md#處理衝突) 一樣拒絕拉取。
 
 對位於[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後的 tracked repo 使用 `--update` 時，若該 checkout 有未提交的變更，會拒絕拉取。請先 commit 或 stash。
 
@@ -624,7 +647,7 @@ install-skills:
 
 每個 skill 在安裝時都會自動掃描安全威脅：
 
-- 達到或超過 `audit.block_threshold` 的發現會**阻擋安裝**（預設：`CRITICAL`）
+- 達到或超過 `audit.block_threshold` 的發現會**阻擋安裝**（預設：`CRITICAL`）。在終端機中會先詢問你：見[互動式確認](#interactive-confirmation)
 - 如果掃描無法執行（例如 `audit-rules.yaml` 含有無效的 regex），安裝會被阻擋並移除。`--force` 無法覆寫；請修正原因或使用 `--skip-audit`
 - 較低等級的發現會以警告顯示，並包含風險分數的說明
 - `audit.block_threshold` 只控制阻擋等級；它**不會**停用掃描
@@ -656,6 +679,21 @@ skillshare install suspicious-skill -T h
 ```
 
 用 `--force` 覆寫由發現項目造成的阻擋決定，或用 `--skip-audit` 完全略過掃描。掃描細節見 [audit](/docs/reference/commands/audit)。
+
+### 互動式確認 {#interactive-confirmation}
+
+在終端機中，發現項目達到門檻的 skill 或 agent 不會被直接阻擋。`install` 會列出發現項目並詢問，預設為 **No**。這適用於 `--all` 或多個 skill 安裝中的每個 skill，也適用於依設定檔進行的安裝：
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes** 會安裝該 skill，並像 `--force` 一樣把已接受的發現項目記錄在 `.metadata.json` 中，因此之後的 `skillshare update` 不會再因這些發現項目而阻擋
+- **No** 會輸出 `Cancelled. Nothing was installed.`，且不寫入任何內容。已安裝的 skill 保持不變。指令會將其回報為被安全 audit 阻擋，並以非零狀態碼結束
+
+沒有終端機時，以及使用 `--json` 時，不會詢問任何事：安裝會被阻擋，指令如以往以非零狀態碼結束。`--force` 與 `--skip-audit` 的意義不變。無法執行的掃描不會提供確認選項。`--yes` 只會選取所有 skill，不會回答這個詢問。以 `--track` 安裝的 tracked 儲存庫不會詢問；除非使用 `--force`，否則仍會被阻擋。移到 lock 檔所固定 commit 的 checkout 也會以同樣方式詢問，但使用 `--frozen` 時一律不會詢問。
 
 Install 的決定使用**發現的嚴重程度 vs 門檻**。風險分數／標籤僅作為情境參考，本身不會阻擋安裝。預設情況下，audit 的發現會以精簡摘要顯示（依嚴重程度與訊息分組）。用 `--audit-verbose` 可查看完整清單。
 
@@ -808,11 +846,16 @@ skillshare install github.com/user/repo --kind agent
 # 依名稱安裝特定 agents（-a 簡寫）
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 用檔案路徑安裝單一 agent
+skillshare install github.com/user/repo/agents/tutor.md
+
 # 與 project mode 組合
 skillshare install github.com/user/repo --kind agent -p
 ```
 
 `-a <name>` 旗標是 skills 中 `-s <name>` 的 agent 對應版本。Agents 會安裝到 `~/.config/skillshare/agents/`（global）或 `.skillshare/agents/`（project）。完整概念見 [Agents](/docs/understand/agents)。
+
+指向單一 agent 檔案的路徑只會安裝那個 agent，記錄的 source 與 `-a` 相同，之後的更新會讀取檔案所在的目錄。這種寫法不能搭配 `--track`。
 
 ### 在混合 repo 中界定 skills 與 agents 的範圍
 

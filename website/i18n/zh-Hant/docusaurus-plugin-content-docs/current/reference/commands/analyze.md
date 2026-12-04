@@ -40,6 +40,14 @@ skillshare analyze           # 在 TUI 中按 Tab 切換 target
 skillshare analyze           # Lint 圖示（✗/⚠）會顯示在 TUI 中
 ```
 
+### Find Skills You Never Use
+
+查看過去 30 天內哪些 skill 被載入過，哪些只是佔用 context：
+
+```bash
+skillshare analyze claude --no-tui    # 有多少 skill 沒有人載入過
+```
+
 ### CI/Scripting
 
 取得機器可讀的 context 指標與 lint 結果：
@@ -58,6 +66,11 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 
 token 估算採用 `chars / 4` 作為近似值。
 
+每個 target 都依照工具實際看到的內容計算：
+
+- **merge / copy 模式**：通過 target 的 include/exclude 與 `targets:` 篩選的 source skills，扣掉 `.skillignore` 停用的項目，再加上原本就放在 target 資料夾、並非來自 source 的 skills（JSON 中標為 `local`）。在 Claude target 上，Claude Code 從 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文字輸出與 dashboard 中顯示為 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
+- **symlink 模式**：整個 source 資料夾，包含被 `.skillignore` 排除的 skills（JSON 中標為 `disabled`），因為 symlink 本來就會讓工具看到它們。
+
 ### Skill Quality Lint
 
 除了 token 分析之外，`analyze` 還會對每個 skill 執行內建的 lint 引擎。Lint 規則會檢查 SKILL.md 的結構與 description 品質，並直接在 TUI 與 JSON 輸出中呈現問題。
@@ -70,13 +83,50 @@ token 估算採用 `chars / 4` 作為近似值。
 | `description-too-short` | warning | Description 少於 50 個字元 |
 | `description-too-long` | warning | Description 超過 1024 個字元的目標上限 |
 | `description-near-limit` | warning | Description 介於 900–1024 個字元之間 |
+| `body-too-long` | warning | Skill 內文（front matter 之後）超過 500 行；請把細節移到 reference 檔案 |
 | `no-trigger-phrase` | warning | Description 缺少觸發詞句（例如「Use when…」） |
 
 在 TUI 中，有 lint 問題的 skill 名稱旁會顯示 ✗（error）或 ⚠（warning）圖示。詳細資訊面板包含一個 **Quality** 區塊，列出所有發現的問題。
 
+### Skill Usage {#skill-usage}
+
+對 Claude Code、Codex 與 Pi 的 target，`analyze` 還會顯示每個 skill 在過去 30 天內被載入的次數。description 每次對話都會載入、卻從來沒被使用的 skill，是 target 超過 context 預算時第一個該停用的對象。
+
+這些次數來自這些工具原本就存在這台電腦上的 session 記錄：
+
+| Tool | Logs read | What counts as a use |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude 載入該 skill，或你輸入 `/skill-name`。兩者分開計算 |
+| Codex | `~/.codex/sessions/` | Codex 讀取該 skill 的 `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/` | Pi 讀取該 skill 的 `SKILL.md` |
+
+`analyze` 只會讀取這些記錄。它不安裝任何 hook、不更動工具的任何檔案，也不會把任何資料傳到任何地方：它會把記錄檔的檔名，以及在其中找到的 skill 資料夾與時間，存在 skillshare 的快取資料夾（`usage/`），所以下一次執行只讀取有變動的記錄。這個資料夾可以放心刪除。第二個帳號的 target 會讀取它自己設定目錄中的記錄。
+
+解讀數字時要知道的事：
+
+- 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以兩個 Codex target 連到同一個 source 時，一次載入會同時算在兩者上。
+- 記錄只能回溯到工具保留的範圍。Claude Code 預設會在 30 天後刪除對話記錄。
+- 過去 30 天內沒有任何 session 的 target 完全不會顯示用量，因為「沒有資料」不等於「沒有使用」。其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，顯示方式與以前相同。
+- `analyze` 無法讀取的記錄會視為沒有資料，絕不會讓指令失敗。
+
+在文字輸出中，有未使用 skill 的 target 會多一行，`--verbose` 則會在列出的每個 skill 後加上次數：
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+在 TUI 中，選取 skill 的詳細資訊會多一行 **Used**。在 dashboard 中，Context 頁面會多一個「最近 30 天」欄、未使用 skill 的數量，以及「沒用到」篩選。點選「最近 30 天」可依使用次數排序；點選「按需」可依內文 token 數排序。再次點選同一欄可切換升冪或降冪。依使用次數排序時，沒有使用資料的 skill 固定排在最後。
+
 ## Interactive TUI
 
-在 TTY 中，`analyze` 會開啟互動式畫面，一次看一個 target：左側是依 token 用量排序的 skills，右側是選取 skill 的 token 明細、lint 問題與描述。打開 skill 會顯示檔案原文（含 front matter），可以直接對照 lint 問題。按鍵列在畫面底部。使用 `--no-tui` 改印純文字。
+在 TTY 中，`analyze` 會開啟互動式畫面，一次看一個 target：左側是依 token 用量排序的 skills，右側是選取 skill 的 token 明細、lint 問題與描述。打開 skill 會顯示檔案原文（含 front matter），可以直接對照 lint 問題。按鍵列在畫面底部。使用 `--no-tui` 改印純文字。TUI 不會顯示 MCP 工具定義；要看請用 `--no-tui` 或 `--json`。
 
 ### Color Coding
 
@@ -114,6 +164,20 @@ claude · 7 skills
     another-skill  ~120 tokens
     …
 ```
+
+### MCP 工具定義 {#mcp-tool-definitions}
+
+整個 source 的執行（沒有 target 參數，也沒有 `--filter`）還會加入 MCP servers 的工具定義，並依 MCP target 分別計算（即 `mcp.targets` 中的 Agent，例如 `claude`、`codex` 或 `cursor`，與 skill targets 是各自獨立的清單）：
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
+  1 MCP server not counted yet; run skillshare mcp check --live
+```
+
+數字來自 [`mcp check --live`](/docs/reference/commands/mcp#probe-servers-live)，它會估算每個 server 的工具名稱、描述與輸入 schema；`analyze` 不會啟動任何 server。尚未被即時檢查計算過的 server 會列為未計算，絕不當成 0。完全沒有計算過時，`analyze` 會印出 `MCP tool definitions have not been counted yet; run skillshare mcp check --live`。每個地方各自成組：全域清單，以及每個 `mcp.projects` 根目錄，該根目錄的群組還包含該 project 沒有關閉的全域 server，因為 Agent 在那裡也會載入它們。工具政策不會套用，所以總數是上限。警告使用 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget)。
 
 ### Single Target
 
@@ -177,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -186,13 +256,39 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 沒有 lint 問題的 skill 會省略 `lint_issues` 欄位。
+
+只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
+
+整個 source 的執行還會加入一個 `mcp` 物件；沒有任何 MCP target 收到 server 時會省略：
+
+```json
+"mcp": {
+  "budget": 30000,
+  "groups": [
+    {
+      "target": "claude", "agent": "claude", "tokens": 6750, "measured": 4,
+      "servers": [
+        { "name": "github", "tools": 26, "tokens": 3276, "checked": "2026-11-25T08:30:00Z" }
+      ]
+    }
+  ]
+}
+```
+
+`root`（`mcp.projects` 資料夾）會設在 project 群組上。來自 project 的 server 有 `project`；只有被即時檢查計算過的 server 才有 `checked`，沒有它時 `tokens` 不是實際計數。群組的 `tokens` 是已計算 server 的加總，`measured` 則是這類 server 的數量。
 
 ## Project Mode
 
@@ -229,11 +325,13 @@ skillshare analyze -p --json           # JSON 輸出
 }
 ```
 
+對有[使用資料](#skill-usage)的 target，輸出還會有 `usage`，只統計符合篩選的 skill。
+
 當搜尋或篩選啟用時，Web UI 也會顯示動態的 token 摘要列。
 
 ## Budget Warnings
 
-當設定了 `context_budget` 門檻時，只要任何 target 超過該預算，`analyze` 就會顯示警告。設定細節請參閱 [sync — Context Cost](/docs/reference/commands/sync#context-cost)。
+當設定了 `context_budget` 門檻時，只要任何 target 超過該預算，`analyze` 就會顯示警告（MCP 工具定義則看 `warn_mcp_tool_tokens`）。設定細節請參閱 [sync — Context Cost](/docs/reference/commands/sync#context-cost)。
 
 ## See Also
 

@@ -106,8 +106,8 @@ _skillshare() {
                         '--tools-allow[Only these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--tools-deny[Never these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--pi-options[Other Pi built-in per-server fields as JSON]:json:' \
-                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio warp windsurf pi omp)' \
-                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio warp windsurf pi omp)' \
+                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp)' \
+                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp)' \
                         '--url[MCP endpoint]:url:' \
                         '--file[Import file]:file:_files' \
                         '--sync[Sync after saving]' \
@@ -151,13 +151,15 @@ _skillshare() {
                     ;;
                 plugin)
                     _arguments \
-                        '1:command:(add discover import unimport list inspect sync check update enable disable remove)' \
-                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp)' \
+                        '1:command:(add discover import unimport list inspect sync check update enable disable remove prune)' \
+                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app)' \
                         '--from[Import target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp)' \
                         '--plugin[Source plugin]:name:' \
                         '--name[Logical package name]:name:' \
                         '--source-ref[Git branch, tag or commit]:ref:' \
-                        '--entry[OpenCode entry path]:path:' \
+                        '--entry[OpenCode or Herdr entry path]:path:' \
+                        '--place[Require adding the Herdr mod panel to the current layout]' \
+                        '--no-place[Install a Herdr mod without changing the layout]' \
                         '--revision[Preview revision]:revision:' \
                         '--all[Update all managed plugins (update only)]' \
                         '-a[Update all managed plugins (update only)]' \
@@ -179,6 +181,7 @@ _skillshare() {
                         '-u[Update if exists]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--frozen[Fail unless skills match the lockfile]' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--audit-threshold[Set audit threshold]:level:(low medium high critical)' \
@@ -404,7 +407,7 @@ _skillshare() {
                     _arguments \
                         '1:project command:(list show add edit sync remove localize share)' \
                         '2:project: ' \
-                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
+                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
                         '--name[Set project name]:name: ' \
                         '--skills[Enable skills]' \
                         '--no-skills[Disable skills]' \
@@ -492,6 +495,7 @@ _skillshare() {
                         '-n[Preview changes]' \
                         '--force[Force update]' \
                         '-f[Force update]' \
+                        '--merge[Merge upstream changes into local edits]' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-threshold[Set audit threshold]:level:(low medium high critical)' \
                         '--threshold[Set audit threshold]:level:(low medium high critical)' \
@@ -499,6 +503,7 @@ _skillshare() {
                         '--diff[Show changes]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--prune[Prune items]' \
+                        '--discover[Also install skills added upstream]' \
                         '--json[JSON output]' \
                         '--group[Update by group]:group:' \
                         '-G[Update by group]:group:' \

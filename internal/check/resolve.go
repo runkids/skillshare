@@ -2,6 +2,7 @@ package check
 
 import (
 	"context"
+	"path"
 	"strings"
 	"sync"
 
@@ -29,16 +30,24 @@ type SkillResult struct {
 	Status      string // "up_to_date", "update_available", "stale", "modified", "local", "error"
 	Message     string
 	Local       bool // the skill has no remote; Status comes from LocalSourceStatus
+	// DefaultBranch is the branch the remote HEAD points at, for a skill that
+	// recorded no branch of its own; empty when unknown.
+	DefaultBranch string
+	// UpstreamChanged marks a modified skill whose upstream has also moved on,
+	// so update --merge has changes to merge into it.
+	UpstreamChanged bool
 }
 
 // Remote reports the state of a remote repository. An empty branch means the
 // remote HEAD.
 type Remote interface {
-	// Hash returns the commit the ref points at.
-	Hash(repoURL, branch string) (string, error)
-	// TreeHashes maps every directory at the ref to its git tree hash. It
-	// returns nil when the hashes cannot be fetched.
-	TreeHashes(repoURL, branch string) map[string]string
+	// Hash returns the commit the ref points at and, for an empty branch, the
+	// branch the remote HEAD points at, if the remote names one.
+	Hash(repoURL, branch string) (hash, defaultBranch string, err error)
+	// TreeHashes maps every directory at the ref to its git tree hash and
+	// every file to its blob hash, and carries the link texts. It returns nil
+	// when the hashes cannot be fetched.
+	TreeHashes(repoURL, branch string) *RemoteTrees
 }
 
 // GitRemote is the Remote backed by git, with token auth for private repos.
@@ -46,14 +55,15 @@ type GitRemote struct {
 	ParseOptions install.ParseOptions
 }
 
-func (r GitRemote) Hash(repoURL, branch string) (string, error) {
+func (r GitRemote) Hash(repoURL, branch string) (string, string, error) {
 	if branch != "" {
-		return git.GetRemoteRefHashWithAuth(repoURL, branch, r.ParseOptions)
+		hash, err := git.GetRemoteRefHashWithAuth(repoURL, branch, r.ParseOptions)
+		return hash, "", err
 	}
-	return git.GetRemoteHeadHashWithAuth(repoURL, r.ParseOptions)
+	return git.GetRemoteHeadWithAuth(repoURL, r.ParseOptions)
 }
 
-func (r GitRemote) TreeHashes(repoURL, branch string) map[string]string {
+func (r GitRemote) TreeHashes(repoURL, branch string) *RemoteTrees {
 	return FetchRemoteTreeHashesForRef(repoURL, branch, r.ParseOptions)
 }
 
@@ -76,6 +86,27 @@ type Options struct {
 type Resolution struct {
 	local  []SkillResult
 	groups []remoteGroup
+
+	// store holds the upstream baselines and the installed skills that tell a
+	// skill added upstream from one never installed; nil looks for none.
+	store *install.MetadataStore
+	// newSkills are the skills Run found added upstream, one slot per group so
+	// the remotes can be asked at once.
+	newSkills [][]NewSkill
+}
+
+// NewSkill is a skill added to a source repository since the user last
+// installed or updated from it, and not installed.
+type NewSkill struct {
+	// Name is the skill folder's name; for the repository root, the repository's.
+	Name string
+	// RepoURL and Branch identify the source; Path is the skill's folder in it.
+	RepoURL string
+	Branch  string
+	Path    string
+	// Group is the folder the skills already installed from the source share,
+	// where this one belongs beside them; empty when they share none.
+	Group string
 }
 
 type remoteKey struct{ url, branch string }
@@ -110,6 +141,23 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 	return r
 }
 
+// FindNew makes Run also look for skills added upstream: of each remote it
+// fetches the tree of, those absent from the source's baseline in store and
+// not installed. store covers every installed skill, not only the planned
+// ones, so a filtered check does not report a skill installed another way.
+func (r *Resolution) FindNew(store *install.MetadataStore) { r.store = store }
+
+// NewSkills returns what the last Run found added upstream, in the order of
+// the remotes. It needs FindNew, and a remote whose baseline or tree is
+// unknown reports none.
+func (r *Resolution) NewSkills() []NewSkill {
+	var all []NewSkill
+	for _, group := range r.newSkills {
+		all = append(all, group...)
+	}
+	return all
+}
+
 // Remotes returns how many remotes Run asks.
 func (r *Resolution) Remotes() int { return len(r.groups) }
 
@@ -133,9 +181,10 @@ func (r *Resolution) Run(ctx context.Context, opts Options) ([]SkillResult, erro
 	}
 
 	resolved := make([][]SkillResult, len(r.groups))
+	r.newSkills = make([][]NewSkill, len(r.groups))
 	resolve := func(i int) {
 		g := r.groups[i]
-		resolved[i] = g.resolve(remote)
+		resolved[i], r.newSkills[i] = g.resolve(remote, r.store)
 		g.markModified(resolved[i])
 		if opts.OnRemoteDone != nil {
 			opts.OnRemoteDone(len(g.skills))
@@ -179,37 +228,90 @@ func (r *Resolution) Run(ctx context.Context, opts Options) ([]SkillResult, erro
 	return results, nil
 }
 
-func (g remoteGroup) resolve(remote Remote) []SkillResult {
+func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]SkillResult, []NewSkill) {
 	results := make([]SkillResult, len(g.skills))
 	for i, s := range g.skills {
 		results[i] = baseResult(s)
 	}
 
-	remoteHash, err := remote.Hash(g.url, g.branch)
+	remoteHash, defaultBranch, err := remote.Hash(g.url, g.branch)
+	for i := range results {
+		results[i].DefaultBranch = defaultBranch
+	}
 	if err != nil {
 		for i := range results {
 			results[i].Status = "error"
+			results[i].Message = err.Error()
 		}
-		return results
+		return results, nil
 	}
 
 	// Tree hashes cost a fetch, so they are skipped when every skill is at the
-	// remote commit and when no skill recorded one.
+	// remote commit and when no skill recorded one, unless the source has a
+	// baseline to compare its skill list with.
 	allMatch, hasTreeHash := true, false
 	for _, s := range g.skills {
 		allMatch = allMatch && s.Entry.Version == remoteHash
 		hasTreeHash = hasTreeHash || (s.Entry.TreeHash != "" && s.Entry.Subdir != "")
 	}
-	var trees map[string]string
-	if !allMatch && hasTreeHash {
+	hasBaseline := store.Baseline(g.url, g.branch) != nil
+	var trees *RemoteTrees
+	if !allMatch && (hasTreeHash || hasBaseline) {
 		trees = remote.TreeHashes(g.url, g.branch)
 	}
 
 	for i, s := range g.skills {
 		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
 	}
-	return results
+	return results, g.newSkills(store, trees)
 }
+
+// newSkills lists the skills the fetched tree holds that were added upstream.
+func (g remoteGroup) newSkills(store *install.MetadataStore, trees *RemoteTrees) []NewSkill {
+	if trees == nil || !trees.SkillPathsKnown {
+		return nil
+	}
+	var fresh []NewSkill
+	group := ""
+	if groups := store.InstalledGroups(g.url, g.branch); len(groups) == 1 {
+		group = groups[0]
+	}
+	for _, p := range store.NewUpstreamPaths(g.url, g.branch, trees.SkillPaths) {
+		name := path.Base(p)
+		if p == "." {
+			name = RepoName(g.url)
+		}
+		fresh = append(fresh, NewSkill{Name: name, RepoURL: g.url, Branch: g.branch, Path: p, Group: group})
+	}
+	return fresh
+}
+
+// RepoName is the last path segment of a clone URL, without ".git": the name
+// of the skill at a repository's root.
+func RepoName(url string) string {
+	url = strings.TrimSuffix(strings.TrimRight(url, "/"), ".git")
+	if i := strings.LastIndexAny(url, "/:"); i >= 0 {
+		return url[i+1:]
+	}
+	return url
+}
+
+// RepoLabel shortens a clone URL to its last two path segments, "owner/repo".
+func RepoLabel(url string) string {
+	url = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(url), "/"), ".git")
+	i := strings.LastIndexAny(url, "/:")
+	if i < 0 {
+		return url
+	}
+	if j := strings.LastIndexAny(url[:i], "/:"); j >= 0 {
+		return url[j+1:]
+	}
+	return url[i+1:]
+}
+
+// UpstreamChangedNote ends the message of a modified skill whose upstream
+// has also moved on: update --merge has changes to merge into it.
+const UpstreamChangedNote = "; update available upstream"
 
 // markModified reports skills whose files changed since install as
 // "modified": update skips them unless forced, so they are not counted as
@@ -221,7 +323,8 @@ func (g remoteGroup) markModified(results []SkillResult) {
 		}
 		results[i].Message = "local changes since install"
 		if results[i].Status == "update_available" {
-			results[i].Message += "; update available upstream"
+			results[i].Message += UpstreamChangedNote
+			results[i].UpstreamChanged = true
 		}
 		results[i].Status = "modified"
 	}
@@ -230,7 +333,7 @@ func (g remoteGroup) markModified(results []SkillResult) {
 // remoteStatus compares one skill with its remote. A moved commit alone does
 // not mean the skill changed: when the skill's subdir tree hash is known on
 // both sides, that decides. trees is nil when it was not fetched.
-func remoteStatus(entry *install.MetadataEntry, remoteHash string, trees map[string]string) string {
+func remoteStatus(entry *install.MetadataEntry, remoteHash string, trees *RemoteTrees) string {
 	if entry.Version == remoteHash {
 		return "up_to_date"
 	}
@@ -238,7 +341,7 @@ func remoteStatus(entry *install.MetadataEntry, remoteHash string, trees map[str
 		return "update_available"
 	}
 	// ls-tree paths never have a leading "/", but Subdir may.
-	tree, ok := trees[strings.TrimPrefix(entry.Subdir, "/")]
+	tree, ok := trees.Hash(strings.TrimPrefix(entry.Subdir, "/"))
 	switch {
 	case !ok:
 		return "stale" // removed upstream

@@ -47,13 +47,14 @@ result=$(skillshare check --json)
 
 `check` 会检查你的 source 目录，并报告以下内容的更新状态：
 
-1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit
-2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较
+1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它
+2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较。两者不同时，从仓库子文件夹安装的 skill 只要该子文件夹没有变化，仍算 up to date
 3. **过时的 skills**——检测哪些 skill 的子目录已在 upstream 仓库中被删除
 4. **本地修改过的 skills**——将从仓库安装的 skill 的文件与安装时记录的文件进行比较，如果你编辑、添加或删除了其中任何文件，则报告 `"status": "modified"`
 5. **从本地路径安装的 skills**——将安装来源路径中的文件与安装时记录的文件进行比较（参见[从本地路径安装](#local-path-installs)）
 6. **本地 skills**——将没有安装 metadata 的 skill 标记为 "local source"（没有可比较的对象）
 7. **Skill 级别的 `targets` 校验**——对 SKILL.md `targets` frontmatter 字段中的未知 target 名称发出警告
+8. **上游新增的 skills** —— 列出自你上次安装或更新后才加入来源仓库的 skills（参见[上游新增的 Skills](#new-skills-upstream)）
 
 与 `update` 不同，`check` 绝不会修改任何文件。
 
@@ -80,6 +81,20 @@ skillshare sync
 
 在仪表板中安装一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
 
+## 上游新增的 Skills {#new-skills-upstream}
+
+当一个 skill 现在存在于来源仓库、尚未安装，并且在你上次安装或更新该来源时还不在仓库里，它就算“新增”。`check` 会把这些 skill 列在 **New upstream** 部分并计入最后一行；`skillshare update --all --discover` 会安装它们（参见[安装新增的 Skills](/docs/reference/commands/update#discover)）。
+
+每次安装或更新 skill 时，都会记录当时仓库里有哪些 skills。`check` 把仓库当前的清单与这份记录比对，因此：
+
+- 从包含多个 skill 的仓库安装时，你没选的 skill 不算新增：仓库当时就有它。
+- 在这份记录出现之前安装的来源，要等你下次安装或更新后才会开始报告。
+- 不带 `--discover` 的更新会移动这份记录，所以那些 skills 不会再被列出。
+- Tracked 仓库（`_repo`）和 agents 不在此范围：tracked 仓库会检出其中所有 skills。
+- 只能通过 symlink 到达的 skill，`check` 与 `--discover` 都不会报告。
+
+`check` 利用更新检查本来就会获取的仓库清单找出它们，不会多发出请求，也绝不会安装任何东西。新增的 skills 不计入 `--exit-code`。
+
 ## 示例输出
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 检查指定的 Skills
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` 列出[上游新增的 skills](#new-skills-upstream)，没有时为 `[]`。每一项有 skill 的 `name`、仓库的 clone URL（`source`），以及它在仓库中的文件夹（`path`，位于仓库根目录时为 `.`）；来源不在默认 branch 时另有 `branch`。
 
 `"status": "error"` 的 skill 在已知原因时会包含 `message` 字段，例如 `"message": "local source not found: /path/to/skill"`。
 
@@ -185,7 +210,7 @@ skillshare check --json
 :::
 
 :::info 本地修改过的 skills
-安装后被你编辑过的 skill 会被报告为 **modified**，即使 upstream 已有更新版本；此时其 `message` 以 `update available upstream` 结尾。在你运行 `skillshare update <name> --force` 之前，`update` 不会处理它；该命令会丢弃你的更改并重新安装。操作系统的元数据文件（`.DS_Store`、`Thumbs.db`、`desktop.ini`）不算作本地修改。
+安装后被你编辑过的 skill 会被报告为 **modified**，即使 upstream 已有更新版本；此时其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstream_changed": true`。在你运行 `skillshare update <name> --merge`（保留你的更改并把 upstream 的更改合并进去）或 `skillshare update <name> --force`（丢弃你的更改并重新安装）之前，`update` 不会处理它。操作系统的元数据文件（`.DS_Store`、`Thumbs.db`、`desktop.ini`）不算作本地修改。
 
 如需先查看更改内容，请运行 `skillshare check <name> --diff`。它会获取该 skill 安装时所在的 commit，因此即使 upstream 已经前进，diff 也只显示你自己的修改：
 
@@ -201,7 +226,7 @@ skillshare check --json
 :::
 
 :::tip Monorepo 感知
-对于从子目录安装的 skills，`check` 只有在该特定目录发生变化时才会报告 "update available"——而不是仓库中其他不相关部分有新 commit 时。
+对于从子目录安装的 skills，`check` 只有在该特定目录发生变化时才会报告 "update available"——而不是仓库中其他不相关部分有新 commit 时。对于通过指向文件夹的 link 安装的 skill（例如 `.agents/skills/<name>`），比较的是 link 指向的文件夹。
 :::
 
 ## Project Mode
@@ -224,7 +249,7 @@ skillshare check agents -p           # 检查 project agents
 skillshare check --all               # 同时检查 skills 和 agents
 ```
 
-每个 agent 都会与安装时的分支比较。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
+每个 agent 都会与安装时的分支比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
 
 不带 `agents` 参数或 `--all` 时，`check` 仅对 skills 起作用（默认行为）。关于背景信息，参见 [Agents](/docs/understand/agents)。
 

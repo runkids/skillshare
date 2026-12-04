@@ -336,7 +336,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
-	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered)
+	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {
@@ -351,6 +351,8 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkSyncDrift(cfg, result, discovered, targetCache)
 	checkBrokenSymlinks(cfg, walk.Follow, result, discovered, discoverErr == nil)
 	checkDuplicateSkills(cfg, result, discovered)
+	checkSharedSkillNames(cfg, result, discovered, discoverErr == nil)
+	checkCrossScopeSkillNames(cfg, result, isProject, projectRoot, discovered, discoverErr == nil)
 }
 
 func printDoctorSummary(result *doctorResult) {
@@ -801,7 +803,7 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 			statusWord = status.String()
 		}
 	case "copy":
-		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path)
+		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path, source)
 		cached.status = status
 		cached.syncedCount = managedCount
 		switch status {
@@ -981,16 +983,25 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	)
 }
 
-func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill) {
+func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorResult, discovered []sync.DiscoveredSkill, stats *skillignore.IgnoreStats) {
 	entries, err := sourcewalk.ReadDir(source, walk)
 	if err != nil {
 		return
 	}
 
 	hasNestedSkills := make(map[string]bool)
+	markGroup := func(relPath string) {
+		if idx := strings.Index(relPath, "/"); idx > 0 {
+			hasNestedSkills[relPath[:idx]] = true
+		}
+	}
 	for _, skill := range discovered {
-		if idx := strings.Index(skill.RelPath, "/"); idx > 0 {
-			hasNestedSkills[skill.RelPath[:idx]] = true
+		markGroup(skill.RelPath)
+	}
+	// A group whose skills are all disabled in .skillignore is still a group.
+	if stats != nil {
+		for _, relPath := range stats.IgnoredSkills {
+			markGroup(relPath)
 		}
 	}
 
@@ -1177,9 +1188,10 @@ func checkSkillTargetsField(result *doctorResult, discovered []sync.DiscoveredSk
 // broken and are kept by sync, so they are reported as waiting, not as errors.
 // So are broken links skillshare did not create: sync keeps those too, and only
 // the user can say whether they should go. A broken link that sync would prune
-// is an error either way, so the split follows what sync does.
+// is an error either way, so the split follows what sync does, except while a
+// source link is unavailable: sync prunes nothing then, so it is kept too.
 func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *doctorResult, discovered []sync.DiscoveredSkill, discoveredOK bool) {
-	var allBroken, allWaiting, allForeign []string
+	var allBroken, allWaiting, allForeign, allKept []string
 	unavailable := follow.Unavailable()
 	names := targetNamesFromConfig(cfg.Targets)
 	sort.Strings(names)
@@ -1189,7 +1201,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		var broken, waiting, foreign []string
+		var broken, waiting, foreign, kept []string
 		manifest, _ := sync.ReadManifest(target.SkillsConfig().Path)
 		orphan := orphanNames(name, target, cfg.Mode, manifest, discovered, discoveredOK)
 		for _, b := range findBrokenSymlinks(target.SkillsConfig().Path) {
@@ -1198,7 +1210,11 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				waiting = append(waiting, b)
 			} else if manifest.OwnsLink(b, link, cfg.EffectiveSkillsSource()) ||
 				(orphan != nil && orphan(b) && sync.OrphanLink(link, cfg.EffectiveSkillsSource(), manifest.Records(b), false).RemoveReason != "") {
-				broken = append(broken, b)
+				if len(unavailable) > 0 {
+					kept = append(kept, b)
+				} else {
+					broken = append(broken, b)
+				}
 			} else {
 				foreign = append(foreign, b)
 			}
@@ -1218,6 +1234,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				allWaiting = append(allWaiting, fmt.Sprintf("%s/%s", name, b))
 			}
 		}
+		if len(kept) > 0 {
+			ui.Row(ui.MarkWarn, name, plural(len(kept), "broken symlink")+" kept while a source link is unavailable: "+strings.Join(kept, ", ")+" (sync removes them once it is back)", width)
+			result.addWarning()
+			for _, b := range kept {
+				allKept = append(allKept, fmt.Sprintf("%s/%s", name, b))
+			}
+		}
 		if len(foreign) > 0 {
 			ui.Row(ui.MarkWarn, name, plural(len(foreign), "broken link")+" skillshare did not create, kept: "+strings.Join(foreign, ", ")+" (delete by hand if stale)", width)
 			result.addWarning()
@@ -1230,15 +1253,18 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 	case len(allBroken) > 0:
 		result.addCheck("broken_symlinks", checkError,
 			fmt.Sprintf("%d broken symlink(s) found", len(allBroken)), append(allBroken, allForeign...))
-	case len(allWaiting)+len(allForeign) > 0:
+	case len(allWaiting)+len(allKept)+len(allForeign) > 0:
 		var parts []string
 		if len(allWaiting) > 0 {
 			parts = append(parts, fmt.Sprintf("%d link(s) behind an unavailable source link", len(allWaiting)))
 		}
+		if len(allKept) > 0 {
+			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
+		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
 		}
-		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), append(allWaiting, allForeign...))
+		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allForeign))
 	default:
 		result.addCheck("broken_symlinks", checkPass, "No broken symlinks", nil)
 	}
@@ -1636,18 +1662,18 @@ func checkVersionDoctor(cfg *config.Config, result *doctorResult, isProject bool
 	result.addCheck("cli_version", checkPass, fmt.Sprintf("CLI: %s", version), nil)
 
 	// Skill version: try SKILL.md frontmatter first, then metadata store
-	localVersion := versioncheck.ReadLocalSkillVersion(cfg.EffectiveSkillsSource())
-	if localVersion == "" {
+	skill, found := versioncheck.FindLocalSkill(cfg.EffectiveSkillsSource(), cfg.SkillsWalk())
+	localVersion := skill.Version
+	if localVersion == "" && found {
 		// Try metadata store (tracks installed version even without metadata.version in SKILL.md)
 		store := install.LoadMetadataOrNew(cfg.EffectiveSkillsSource())
-		if entry := store.Get("skillshare"); entry != nil && entry.Version != "" {
+		if entry := store.GetByPath(skill.RelPath); entry != nil && entry.Version != "" {
 			localVersion = strings.TrimPrefix(entry.Version, "v")
 		}
 	}
 
 	if localVersion == "" {
-		skillFile := filepath.Join(cfg.EffectiveSkillsSource(), "skillshare", "SKILL.md")
-		if _, err := os.Stat(skillFile); os.IsNotExist(err) {
+		if !found {
 			if isProject {
 				ui.Row(ui.MarkNone, "Skill", "not installed", doctorWidth)
 				result.addCheck("skill_version", checkInfo, "Skill: not installed in project", nil)
@@ -1662,6 +1688,19 @@ func checkVersionDoctor(cfg *config.Config, result *doctorResult, isProject bool
 			result.addCheck("skill_version", checkWarning, "Skill: missing version", nil)
 			result.addWarning()
 		}
+		return
+	}
+
+	if skill.Disabled {
+		ui.Row(ui.MarkWarn, "Skill", localVersion+" (disabled)", doctorWidth)
+		// Name the mode: without it, both commands pick project mode inside a project folder.
+		enable := "skillshare enable skillshare -g && skillshare sync -g"
+		if isProject {
+			enable = "skillshare enable skillshare -p && skillshare sync -p"
+		}
+		result.suggest(enable, "sync the built-in skill to your tools again")
+		result.addCheck("skill_version", checkWarning, fmt.Sprintf("Skill: %s (disabled)", localVersion), nil)
+		result.addWarning()
 		return
 	}
 

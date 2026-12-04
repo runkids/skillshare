@@ -1,0 +1,84 @@
+package main
+
+import (
+	"testing"
+
+	xansi "github.com/charmbracelet/x/ansi"
+
+	"skillshare/internal/audit"
+)
+
+func TestInteractiveAuditConfirm_AsksOnlyOnATerminalWithoutJSON(t *testing.T) {
+	for _, tc := range []struct {
+		tty, json, asks bool
+	}{
+		{tty: true, json: false, asks: true},
+		{tty: true, json: true, asks: false},
+		{tty: false, json: false, asks: false},
+	} {
+		prev := canAsk
+		canAsk = func() bool { return tc.tty }
+		got := interactiveAuditConfirm(tc.json, "Apply anyway?", "rejected")
+		canAsk = prev
+
+		if (got != nil) != tc.asks {
+			t.Errorf("tty=%v json=%v: asks=%v, want %v", tc.tty, tc.json, got != nil, tc.asks)
+		}
+	}
+}
+
+func TestParseInstallArgs_ConfirmationFollowsTheTerminal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tty  bool
+		args []string
+		asks bool
+	}{
+		{"terminal", true, []string{"owner/repo", "--all"}, true},
+		{"no terminal", false, []string{"owner/repo", "--all"}, false},
+		{"json", true, []string{"owner/repo", "--all", "--json"}, false},
+		// --frozen refuses --force, and a yes would be the same override.
+		{"frozen", true, []string{"--frozen"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prev := canAsk
+			canAsk = func() bool { return tc.tty }
+			defer func() { canAsk = prev }()
+
+			parsed, _, err := parseInstallArgs(tc.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := parsed.opts.AuditConfirm != nil; got != tc.asks {
+				t.Errorf("install asks = %v, want %v", got, tc.asks)
+			}
+		})
+	}
+}
+
+func TestPrintBlockingFindings_NamesTheResourceAboveItsFindings(t *testing.T) {
+	res := &audit.Result{Findings: []audit.Finding{
+		{Severity: "HIGH", Message: "Remote code execution", File: "scripts/setup.sh", Line: 2},
+		{Severity: "MEDIUM", Message: "below the threshold", File: "SKILL.md", Line: 1},
+		{Severity: "CRITICAL", Message: "accepted earlier", File: "SKILL.md", Line: 3, Acknowledged: true},
+	}}
+
+	got := xansi.Strip(captureStdout(t, func() { printBlockingFindings(res, 1, "HIGH", "notes-helper") }))
+
+	want := "\n! notes-helper: 1 finding at HIGH or above\n" +
+		"  [HIGH] Remote code execution (scripts/setup.sh:2)\n" +
+		"  1 previously accepted finding skipped\n"
+	if got != want {
+		t.Errorf("output =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestPrintBlockingFindings_PrintsNoHeaderWhenNothingBlocks(t *testing.T) {
+	res := &audit.Result{Findings: []audit.Finding{{Severity: "MEDIUM", Message: "below", File: "a.sh", Line: 1}}}
+
+	got := xansi.Strip(captureStdout(t, func() { printBlockingFindings(res, 1, "HIGH", "") }))
+
+	if want := "  1 previously accepted finding skipped\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
+}

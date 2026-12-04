@@ -12,7 +12,7 @@ export default function HooksPage() {
     <div className="animate-page-in">
       {error && (
         <div className="ss-note bad mb-4">
-          <span className="flex-1">{error.message}</span>
+          <span className="flex-1 whitespace-pre-wrap">{error.message}</span>
         </div>
       )}
       {data ? (

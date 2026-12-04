@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.30.11 — ダッシュボードから Pi パッケージを共有できます。Plugins ページの「共有」は、プラグインに続けて Pi が npm からインストールしたパッケージも一覧表示し、`skillshare plugin add npm:<package> --target pi -g --no-tui` のようにすべてを追加するコマンドを 1 つコピーします。「ターゲット内の hook」ダイアログでは、Antigravity と Copilot の hook もインポートせずに編集・削除できます。 [プラグインガイド →](https://skillshare.runkids.cc/ja/docs/how-to/daily-tasks/sharing-plugins) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.37.1 — `skillshare plugin prune --target omp` は、以前の更新で残り、もう何も使っていない Oh My Pi の marketplace とキャッシュを削除します。OMP の更新は古いバージョンを外す前に新しいバージョンをダウンロードするようになり、ダウンロードに失敗しても plugin はインストールされたままです。`update` は記録したブランチとは別のブランチがチェックアウトされている追跡リポジトリをマージせずにスキップし、`plugin enable` と `disable` は plugin のバインディングがないターゲットに対して失敗し、plugin のスクリプトが残す Python の `__pycache__` フォルダーで sync が止まることはなくなりました。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 更新には `nix profile upgrade skillshare` を使います。flakes を有効にした Nix 2.30 以降が必要です。古い Nix や Lix では `nix profile install` を使ってください。NixOS や Home Manager の設定では flake の `overlays.default` を使えます。
+
+### CLI：PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+`pipx install skillshare-cli` や `pip install skillshare-cli` でもインストールできます。インストールせずに試すには `uvx --from skillshare-cli skillshare` を実行します。更新はインストーラーで行います（`uv tool upgrade skillshare-cli` や `pipx upgrade skillshare-cli` など）。
 
 ### GitHub Actions
 

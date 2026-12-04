@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"time"
 
@@ -24,7 +23,7 @@ func (s *Server) pluginServiceSnapshot() *plugin.Service {
 }
 
 func (s *Server) pluginService() *plugin.Service {
-	service := &plugin.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir()}
+	service := &plugin.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), HostReads: &s.pluginReads}
 	if s.IsProjectMode() {
 		service.GlobalConfigPath = config.ConfigPath()
 	} else {
@@ -52,9 +51,7 @@ func (s *Server) requireLocalPlugin(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		// Native downloads can exceed the dashboard's normal 30-second deadline.
-		// Limit this extension to the local plugin endpoints.
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
-		next(w, r)
+		withLongWriteDeadline(next)(w, r)
 	}
 }
 
@@ -86,7 +83,7 @@ func decodePluginRequest(w http.ResponseWriter, r *http.Request, v any) bool {
 func (s *Server) handlePluginList(w http.ResponseWriter, r *http.Request) {
 	service := s.pluginServiceSnapshot()
 	// hosts=false skips the Agent CLIs: the page draws the plugin list from this answer
-	// and fills in the Agents when the full one arrives.
+	// and fills in the Agents as they answer (handlePluginHostsStream).
 	var inventory *plugin.Inventory
 	var err error
 	if r.URL.Query().Get("hosts") == "false" {
@@ -98,7 +95,31 @@ func (s *Server) handlePluginList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, inventory)
+	writeJSON(w, s.listedInventory(inventory))
+}
+
+// listedInventory is an inventory as the page reads it, from the list or the hosts stream. The
+// page links to the file that holds plugins:; added here so `plugins list --json` stays as it is.
+func (s *Server) listedInventory(inventory *plugin.Inventory) any {
+	return struct {
+		*plugin.Inventory
+		ConfigPath string `json:"configPath"`
+	}{inventory, s.configPath()}
+}
+
+// handlePluginHostsStream is the full inventory with each Agent sent as soon as it answers, so
+// one slow CLI does not hide the Agents that already answered.
+func (s *Server) handlePluginHostsStream(w http.ResponseWriter, r *http.Request) {
+	send, ok := initSSE(w)
+	if !ok {
+		return
+	}
+	inventory, err := s.pluginServiceSnapshot().InventoryEach(r.Context(), func(h plugin.Host) { send("host", h) })
+	if err != nil {
+		send("done", map[string]string{"failure": err.Error()})
+		return
+	}
+	send("done", map[string]any{"inventory": s.listedInventory(inventory)})
 }
 
 func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +164,8 @@ func (s *Server) handlePluginPreview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePluginApply(w http.ResponseWriter, r *http.Request) {
+	// A read that ran while the Agent changed must not answer the reads after it.
+	defer s.pluginReads.Forget()
 	var body pluginRequest
 	if !decodePluginRequest(w, r, &body) {
 		return
@@ -177,6 +200,8 @@ func (s *Server) handlePluginApply(w http.ResponseWriter, r *http.Request) {
 //
 // Plugins from one source share a single read of it, and config reloads once at the end.
 func (s *Server) handlePluginUpdateStream(w http.ResponseWriter, r *http.Request) {
+	// A read that ran while the Agent changed must not answer the reads after it.
+	defer s.pluginReads.Forget()
 	var body struct {
 		Items []plugin.UpdateItem `json:"items"`
 	}
@@ -231,8 +256,10 @@ func (s *Server) handlePluginUpdateStream(w http.ResponseWriter, r *http.Request
 }
 
 // pluginCheckTimeout bounds an update check, so an Agent CLI or source that does not answer
-// fails its own plugins in time instead of keeping the page waiting.
-const pluginCheckTimeout = 60 * time.Second
+// fails its own plugins in time instead of keeping the page waiting. It outlasts one Agent CLI
+// call, which may take its whole limit (Codex downloading its plugin catalog again), with a
+// minute to spare for that Agent's other calls and the sources.
+const pluginCheckTimeout = plugin.CommandTimeout + time.Minute
 
 // handlePluginCheckStream checks every plugin at once and sends each plugin's plan as soon as it
 // is ready, so the page marks rows while slower plugins are still being checked.
@@ -250,6 +277,8 @@ func (s *Server) handlePluginCheckStream(w http.ResponseWriter, r *http.Request)
 			out["error"], out["error_code"], out["error_params"] = err.Error(), code, params
 		}
 		send("plan", out)
+	}, func(target string, done bool) {
+		send("agent", map[string]any{"target": target, "done": done})
 	})
 	failure := ""
 	if err != nil {
@@ -280,12 +309,8 @@ func (s *Server) handlePluginFile(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	data, err := s.pluginService().ReadFile(r.PathValue("name"), r.PathValue("filepath"))
-	if errors.Is(err, fs.ErrNotExist) {
-		writeError(w, http.StatusNotFound, "file not found: "+r.PathValue("filepath"))
-		return
-	}
 	if err != nil {
-		writeError(w, 400, err.Error())
+		writePreviewError(w, err, r.PathValue("filepath"))
 		return
 	}
 	writeJSON(w, map[string]any{"content": string(data)})

@@ -40,6 +40,14 @@ skillshare analyze           # TUI 内で Tab キーを押して Target を切�
 skillshare analyze           # TUI 内に Lint アイコン（✗/⚠）が表示される
 ```
 
+### 使っていない Skill を見つける
+
+直近 30 日間にロードされた Skill と、コンテキストを占有しているだけの Skill を確認する。
+
+```bash
+skillshare analyze claude --no-tui    # 誰もロードしていない Skill の数
+```
+
 ### CI/スクリプト
 
 機械可読なコンテキストメトリクスと Lint 結果を取得する。
@@ -58,6 +66,11 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 
 トークン数の見積もりには近似値として `chars / 4` を使用します。
 
+各 target は、ツールが実際に見る内容で計測します。
+
+- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
+- **symlink モード** — `.skillignore` で除外した skills を含む source フォルダ全体（JSON では `disabled` が付きます）。symlink によってツールからはそれらも見えるためです。
+
 ### Skill 品質 Lint
 
 トークン分析に加えて、`analyze` はすべての Skill に対して組み込みの Lint エンジンを実行します。Lint ルールは SKILL.md の構造と説明文の品質をチェックし、問題を TUI と JSON 出力に直接表示します。
@@ -70,13 +83,50 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `description-too-short` | warning | 説明文が 50 文字未満 |
 | `description-too-long` | warning | 説明文が目標上限の 1024 文字を超えている |
 | `description-near-limit` | warning | 説明文が 900〜1024 文字の範囲にある |
+| `body-too-long` | warning | Skill 本文（front matter の後）が 500 行を超えている。詳細は参照ファイルへ移す |
 | `no-trigger-phrase` | warning | 説明文にトリガーフレーズ（例: "Use when…"）がない |
 
 TUI では、Lint 上の問題がある Skill は名前の横に ✗（error）または ⚠（warning）アイコンが表示されます。詳細パネルには、すべての検出結果を一覧する **Quality** セクションが含まれます。
 
+### Skill の使用状況 {#skill-usage}
+
+Claude Code、Codex、Pi の Target では、`analyze` は各 Skill が直近 30 日間に何回ロードされたかも表示します。説明文がすべての会話にロードされるのに一度も使われていない Skill は、Target がコンテキスト予算を超えているときに最初に無効化を検討する候補です。
+
+回数は、これらのツールがこのコンピューター上にすでに保存しているセッションログから取得します。
+
+| ツール | 読み取るログ | 使用として数えるもの |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
+| Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
+| Pi | `~/.pi/agent/sessions/` | Pi が Skill の `SKILL.md` を読んだとき |
+
+`analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
+
+数値を読むときに知っておくべきこと:
+
+- 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、2 つの Codex Target が同じ source にリンクしている場合、1 回のロードは両方に数えられます。
+- ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
+- 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。Cursor など他のツールは `analyze` が読み取れるログを保持しないため、表示はこれまでと変わりません。
+- `analyze` が読み取れないログは、データなしとして扱われます。そのためにコマンドが失敗することはありません。
+
+テキスト出力では、未使用の Skill がある Target に 1 行追加され、`--verbose` では一覧に出る各 Skill に回数が付きます。
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+TUI では、選択した Skill の詳細に **Used** 行が追加されます。dashboard では、Context ページに「直近 30 日」列、未使用の Skill の数、「未使用」フィルタが追加されます。**直近 30 日**を選ぶと使用回数順、**オンデマンド**を選ぶと本文のトークン数順に並べ替えられます。同じ列見出しをもう一度選ぶと昇順と降順が切り替わります。使用回数で並べ替えると、使用データのない Skill は常に末尾に並びます。
+
 ## インタラクティブ TUI
 
-TTY 上では、`analyze` はターゲットごとにインタラクティブな画面を開きます。左側にトークン量順の Skill、右側に選択した Skill のトークン内訳、lint の問題、説明が表示されます。Skill を開くと、front matter を含むファイルの原文が表示され、lint の問題と照らし合わせられます。キーは画面下部に表示されます。プレーンテキストにするには `--no-tui` を使用します。
+TTY 上では、`analyze` はターゲットごとにインタラクティブな画面を開きます。左側にトークン量順の Skill、右側に選択した Skill のトークン内訳、lint の問題、説明が表示されます。Skill を開くと、front matter を含むファイルの原文が表示され、lint の問題と照らし合わせられます。キーは画面下部に表示されます。プレーンテキストにするには `--no-tui` を使用します。TUI には MCP のツール定義は表示されません。表示するには `--no-tui` または `--json` を使用します。
 
 ### 色分け
 
@@ -114,6 +164,20 @@ claude · 7 skills
     another-skill  ~120 tokens
     …
 ```
+
+### MCP ツール定義 {#mcp-tool-definitions}
+
+source 全体を対象にした実行（Target 引数も `--filter` もなし）では、MCP サーバーのツール定義も追加され、MCP Target ごとに数えられます（`claude`、`codex`、`cursor` などの `mcp.targets` の Agent で、Skill の Target とは別のリストです）:
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
+  1 MCP server not counted yet; run skillshare mcp check --live
+```
+
+数は [`mcp check --live`](/docs/reference/commands/mcp#probe-servers-live) から取得され、各サーバーのツール名、説明、入力スキーマを見積もったものです。`analyze` はサーバーを起動しません。ライブチェックがまだ数えていないサーバーは、0 ではなく「未カウント」として表示されます。どのサーバーも数えていない場合、`analyze` は `MCP tool definitions have not been counted yet; run skillshare mcp check --live` と表示します。場所ごとに別のグループになります: global の一覧と、各 `mcp.projects` ルートです。ルートのグループには、そのプロジェクトが無効にしていない global のサーバーも含まれます。Agent はそこでそれらも読み込むためです。ツールポリシーは適用されないため、合計は上限値です。警告には [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget) を使います。
 
 ### 単一 Target
 
@@ -177,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -186,13 +256,39 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 Lint の問題がない Skill では `lint_issues` フィールドは省略されます。
+
+`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
+
+source 全体を対象にした実行では `mcp` オブジェクトも追加されます。どの MCP Target にもサーバーが渡されない場合は省略されます:
+
+```json
+"mcp": {
+  "budget": 30000,
+  "groups": [
+    {
+      "target": "claude", "agent": "claude", "tokens": 6750, "measured": 4,
+      "servers": [
+        { "name": "github", "tools": 26, "tokens": 3276, "checked": "2026-11-25T08:30:00Z" }
+      ]
+    }
+  ]
+}
+```
+
+`root`（`mcp.projects` のフォルダ）は project のグループに設定されます。サーバーに `project` があるのは project 由来の場合で、`checked` があるのはライブチェックが数えた場合だけです。`checked` がなければ `tokens` は実際の数ではありません。グループの `tokens` は数えたサーバーの合計で、`measured` はその数です。
 
 ## Project mode
 
@@ -229,11 +325,13 @@ JSON モードでは、出力に集計済みのトークン数を含む `filtere
 }
 ```
 
+[使用状況データ](#skill-usage)のある Target では、出力に `usage` も含まれ、一致した Skill だけを集計します。
+
 Web UI でも、検索やフィルタが有効なときは動的なトークンサマリーバーが表示されます。
 
 ## 予算の警告
 
-`context_budget` の閾値が設定されている場合、`analyze` はいずれかの Target が予算を超えていると警告を表示します。設定の詳細については [sync — Context Cost](/docs/reference/commands/sync#context-cost) を参照してください。
+`context_budget` の閾値が設定されている場合、`analyze` はいずれかの Target が予算を超えていると警告を表示します（MCP ツール定義には `warn_mcp_tool_tokens`）。設定の詳細については [sync — Context Cost](/docs/reference/commands/sync#context-cost) を参照してください。
 
 ## 関連項目
 

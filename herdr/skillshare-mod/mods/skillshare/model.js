@@ -127,6 +127,20 @@ export function mergeMetadata(base, ours, theirs) {
   for (const name of Object.keys(th.entries)) {
     if (!(name in o.entries) && b.entries[name] != null && same(th.entries[name], b.entries[name])) delete merged.entries[name];
   }
+  // A source's upstream baseline only grows: the union of both sides. Clone URLs match the way
+  // normalizeCloneURL does in Go: HTTPS and SSH forms of one repository are one source.
+  const cloneKey = (u) => {
+    u = String(u ?? "").trim().replace(/\.git$/, "").replace(/\/$/, "");
+    const at = u.indexOf("@");
+    if (at > 0 && !u.includes("://")) u = u.slice(at + 1).replace(":", "/");
+    return u.replace(/^https?:\/\//, "").toLowerCase();
+  };
+  for (const mine of o.source_baselines ?? []) {
+    merged.source_baselines ??= [];
+    const have = merged.source_baselines.find((x) => cloneKey(x.repo_url) === cloneKey(mine.repo_url) && (x.branch ?? "") === (mine.branch ?? ""));
+    if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
+    else merged.source_baselines.push(mine);
+  }
   return JSON.stringify(merged, null, 2) + "\n";
 }
 
@@ -717,9 +731,12 @@ export const panelUpdate = (version, latest) => (latest && newerVersion(version,
 // replaces are copied once to .bak-update-<from> inside the folder (hidden, so Herdr does not load
 // it), so a retry keeps the first copy. Herdr reloads the panel on every file it saves, so
 // main.js goes after the modules it imports and version.js last: the build that reads the new
-// version has every new file.
+// version has every new file. A panel Skillshare's plugin manager installed (its marker sits in
+// Herdr's home) is updated by that manager instead, which would refuse files changed behind it;
+// it fetches release <tag> too, and follows that tag from then on.
 export const PANEL_UPDATE = `set -e
-tag=$2; from=$3; repo=\${4:-${REPO}.git}; dest="\${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/skillshare"
+tag=$2; from=$3; repo=\${4:-${REPO}.git}; home="\${HERDR_APP_HOME:-$HOME/.config/herdr-app}"; dest="$home/mods/skillshare"
+if [ -f "$home/.skillshare-skillshare.json" ]; then exec skillshare plugin update skillshare -g --no-tui --source-ref "$tag"; fi
 grep -qsF '"'"$from"'"' "$dest/version.js" || { echo "The panel is not in $dest; update it by hand" >&2; exit 1; }
 t=$(mktemp -d "\${TMPDIR:-/tmp}/skillshare-panel.XXXXXX"); trap 'rm -rf "$t"' EXIT
 export GIT_TERMINAL_PROMPT=0

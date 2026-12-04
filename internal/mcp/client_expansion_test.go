@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var expandedClients = []string{"amp", "claude-desktop", "cline", "copilot", "factory", "gemini", "goose", "junie", "kiro", "lmstudio", "warp", "windsurf"}
+var expandedClients = []string{"amp", "claude-desktop", "cline", "copilot", "factory", "gemini", "goose", "junie", "kiro", "lmstudio", "openclaw", "warp", "windsurf"}
 
 func TestExpandedScopeProtection(t *testing.T) {
 	s := testService(t)

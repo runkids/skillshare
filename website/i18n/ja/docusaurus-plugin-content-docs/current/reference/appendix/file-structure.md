@@ -65,11 +65,13 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
+│   ├── tool-costs.json      # mcp check --live が数えたツールのトークン数（キャッシュ）
 │   └── backups/             # Agent files before each write (newest 20 per file)
 └── plugins/                 # Reviewed local copies of plugin sources
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # Version check cache (24h TTL)
+├── usage/                   # Skill usage counts from analyze (cache)
 └── ui/                      # Web UI dist cache
     └── 0.13.0/              # Per-version cached assets
         ├── index.html
@@ -158,7 +160,10 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -173,6 +178,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
 | `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
 | `target_overrides` | Tracked repo 内の Skill に Dashboard から設定した Targets。repo の `SKILL.md` は変更されません |
+| `source_baselines` | 各ソースリポジトリが前回のインストールまたは更新時点で持っていた skill。`check` がその後に追加された skill を判断するために使います（[upstream で追加された Skill](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
 
@@ -334,7 +340,7 @@ Sync から Agent を除外します。Agent の Source ルートに置きます
 draft-*
 
 # Disable a specific agent
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 [gitignore の構文](https://git-scm.com/docs/gitignore) を使用します。`.skillignore` と同じ

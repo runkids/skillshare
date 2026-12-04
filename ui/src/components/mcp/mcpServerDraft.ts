@@ -48,6 +48,8 @@ export interface ServerDraft {
   url: string;
   tokenEnv: string;
   targets: string[];
+  /** Loads only in the projects that use it (`global: false`) instead of in every folder. */
+  shared: boolean;
 }
 
 export type DraftPatch = (patch: Partial<ServerDraft>) => void;
@@ -76,6 +78,7 @@ export function initialServerDraft(
     tokenEnv: server?.bearerToken?.fromEnv ?? '',
     targets:
       server?.targets ?? (off ? defaultTargets.filter((x) => offTargetSet.has(x)) : defaultTargets),
+    shared: server?.global === false,
   };
 }
 
@@ -83,26 +86,45 @@ export function initialServerDraft(
 export type AddMode = 'form' | 'paste' | 'serve' | 'copy';
 
 export interface CopyableServer {
-  root: string;
+  /** Every project that has this server under the same name with the same settings. */
+  roots: string[];
   name: string;
   server: MCPServer;
 }
 
-/** Tells copyable servers apart: two projects may each have one by the same name. */
-export const copyKey = (c: CopyableServer) => `${c.root}\0${c.name}`;
+/** Tells copyable servers apart: two projects may each have one by the same name, set up differently. */
+export const copyKey = (c: CopyableServer) => `${c.roots.join('\n')}\0${c.name}`;
 
-/** The servers of every other mcp.projects root, without their targets so the copy follows this project's. Off switches are left out. */
+/** JSON with object keys sorted, so servers with the same settings compare equal. */
+const settingsKey = (server: MCPServer) =>
+  JSON.stringify(server, (_, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+
+/**
+ * The servers of every other mcp.projects root, without their targets so the copy follows this project's.
+ * Projects that share a server by the same name and settings get one entry. Off switches are left out.
+ */
 export const copyableServers = (
   projects: Record<string, MCPProject> = {},
   root: string,
-): CopyableServer[] =>
-  Object.entries(projects)
-    .filter(([r]) => r !== root)
-    .flatMap(([r, p]) =>
-      Object.entries(p.servers ?? {})
-        .filter(([, s]) => !s.disabled)
-        .map(([name, server]) => ({ root: r, name, server: { ...server, targets: undefined } })),
-    );
+): CopyableServer[] => {
+  const shared = new Map<string, CopyableServer>();
+  for (const [r, p] of Object.entries(projects)) {
+    if (r === root) continue;
+    for (const [name, s] of Object.entries(p.servers ?? {})) {
+      if (s.disabled) continue;
+      const server = { ...s, targets: undefined };
+      const key = `${name}\0${settingsKey(server)}`;
+      const seen = shared.get(key);
+      if (seen) seen.roots.push(r);
+      else shared.set(key, { roots: [r], name, server });
+    }
+  }
+  return [...shared.values()];
+};
 
 /** The command that serves skills over MCP: every enabled skill, or those of one skills target. */
 export const serveSkillsCommand = (target: string, project: boolean) =>
@@ -156,6 +178,19 @@ export const piOptionsError = (
               ? t('mcp.piOptionsBad', { field: options.bad })
               : '';
 
+/** An Agent's typed options as an object, or undefined when the text is not a JSON object. */
+export function parseAgentOptions(text: string): Record<string, unknown> | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
 export function validateServerDraft(
   draft: ServerDraft,
   off: boolean,
@@ -182,15 +217,9 @@ export function validateServerDraft(
   let agentOptionsError = '';
   for (const [agent, text] of off ? [] : Object.entries(draft.agentOptions)) {
     if (!text.trim()) continue;
-    let value: unknown;
-    try {
-      value = JSON.parse(text);
-    } catch {
-      value = undefined;
-    }
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      agentOptionsError ||= t('mcp.agentOptionsInvalid', { agent: targetLabel(agent) });
-    else if (Object.keys(value).length > 0) agentOptions[agent] = value as Record<string, unknown>;
+    const value = parseAgentOptions(text);
+    if (!value) agentOptionsError ||= t('mcp.agentOptionsInvalid', { agent: targetLabel(agent) });
+    else if (Object.keys(value).length > 0) agentOptions[agent] = value;
   }
   const canSave =
     Boolean(trimmed) &&

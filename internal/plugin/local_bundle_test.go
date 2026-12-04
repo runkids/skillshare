@@ -2,7 +2,10 @@ package plugin
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -72,5 +75,72 @@ func TestNoSymlinkTrustsOnlyTheRootAndAbove(t *testing.T) {
 				t.Fatalf("noSymlink(%s, %s) = %v", tc.root, tc.path, err)
 			}
 		})
+	}
+}
+
+// installLocalCopy installs the fixture as the Agent's managed local plugin folder.
+func installLocalCopy(t *testing.T, target string) (*Service, string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml")}
+	if err := s.applyLocal(Change{Target: target, Action: "install"}, Binding{ID: "demo"}, fixture(t)); err != nil {
+		t.Fatal(err)
+	}
+	root, _, err := s.localRoot(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, filepath.Join(root, "demo")
+}
+
+// Cursor and Antigravity run a plugin's hooks from its local folder, so Python leaves bytecode there.
+func TestLocalCopyWithPythonBytecodeCanBeRemoved(t *testing.T) {
+	s, dest := installLocalCopy(t, "cursor")
+	writeBytecode(t, dest)
+	if err := s.applyLocal(Change{Target: "cursor", Action: "remove"}, Binding{ID: "demo"}, ""); err != nil {
+		t.Fatalf("bytecode Python wrote at run time was read as a local edit: %v", err)
+	}
+}
+
+func TestLocalCopyWithAnEditedFileIsRefused(t *testing.T) {
+	s, dest := installLocalCopy(t, "cursor")
+	editLater(t, filepath.Join(dest, "skills", "demo", "SKILL.md"))
+	err := s.applyLocal(Change{Target: "cursor", Action: "remove"}, Binding{ID: "demo"}, "")
+	if err == nil || !strings.Contains(err.Error(), dest) || !strings.Contains(err.Error(), "skills/demo/SKILL.md") {
+		t.Fatalf("refusal does not say what changed: %v", err)
+	}
+}
+
+// A folder of the same name the Agent installed itself is refused with where it is and why.
+func TestLocalCopyNotOwnedSaysWhereAndWhy(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml")}
+	root, _, err := s.localRoot("cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, filepath.Join(root, "demo"), "main.js", "the Agent's own")
+	err = s.applyLocal(Change{Target: "cursor", Action: "install"}, Binding{ID: "demo"}, fixture(t))
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(root, "demo")) || !strings.Contains(err.Error(), "no ownership record") {
+		t.Fatalf("refusal does not say where or why: %v", err)
+	}
+}
+
+// A file the folder digest cannot read is reported as itself, not as an edit.
+func TestLocalCopyWithASpecialFileSaysSo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX FIFO")
+	}
+	s, dest := installLocalCopy(t, "cursor")
+	if err := exec.Command("mkfifo", filepath.Join(dest, "pipe")).Run(); err != nil {
+		t.Fatal(err)
+	}
+	err := s.applyLocal(Change{Target: "cursor", Action: "remove"}, Binding{ID: "demo"}, "")
+	if err == nil || !strings.Contains(err.Error(), "unsupported special file") {
+		t.Fatalf("special file reported as: %v", err)
 	}
 }

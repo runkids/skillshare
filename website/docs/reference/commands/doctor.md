@@ -132,19 +132,20 @@ Source-link checks apply in both global and project mode. The source root is res
 
 Each target shows sub-items for **skills** and **agents** (when agents are configured):
 - Skills: path, sync mode, sync state, shared/local counts
-  - "N skills not synced" counts only skills `sync` would place; ones it skips on purpose (an invalid name under `standard` or `prefixed` naming, or a name collision) are left out
+  - "N skills not synced" counts only skills `sync` would place; ones it skips on purpose (an invalid name under `standard` or `prefixed` naming) are left out
 - Agents: sync mode, linked count, drift detection. On Windows without Developer Mode, `merge` shows as `copy`; up-to-date managed copies count as linked. Identical local files that skillshare does not own are preserved. In copy fallback, agent counts show them separately as `local preserved`, for example `0/1 linked, 1 local preserved`.
 - No broken symlinks
 - Duplicate-skill checks for unintended local collisions:
   - `merge` mode: skipped (local skills are expected)
   - `copy` mode: manifest-managed copies are ignored; only local colliding copies are warned
+- Shared skill names: under `standard` or `prefixed` naming, two skills a target syncs share a `name:`. Sync gives them their full path names, but a tool that loads skills by name may load only one, so doctor warns and lists them
 - Valid include/exclude glob patterns
 - Naming and mode: a target that resolves to `prefixed` outside copy mode is an error, because sync would skip it
 - Info-level per-target compatibility hint when applicable (example target priority: `cursor` → `antigravity` → `copilot` → `opencode`; no hint when these targets are absent)
 
 ### Path Overlap
 
-Doctor flags two classes of duplicate-skill risk before they reach the runtime picker:
+Doctor flags three classes of duplicate-skill risk before they reach the runtime picker:
 
 **`shared_target_paths`** — fires when two or more enabled targets resolve to the same primary path. Common cause: enabling both `universal` and a tool that writes to `~/.agents/skills` (e.g. `warp`, `witsy`).
 
@@ -193,10 +194,18 @@ If OpenCode starts with a different environment, for example from a desktop laun
 
 `shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` the skills each target receives.
 
+**`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped.
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md), or keep one of them out of that folder with include/exclude filters.
+
 ### Version
 
 - CLI version
-- skillshare skill version, with a warning when a newer skill is published (`skillshare upgrade --skill`)
+- skillshare skill version, with a warning when a newer skill is published (`skillshare upgrade --skill`) or when `.skillignore` disables it (`skillshare enable skillshare`)
 - Checks for available updates
 
 ### Skill Integrity
@@ -309,6 +318,8 @@ skillshare sync  # Will prune orphaned symlinks
 
 If the line says `behind an unavailable source link, kept until it is back` instead, the skill lives behind a [followed source link](../targets/configuration.md#follow_source_links) whose target is away. Nothing to prune: mount the drive or restore the checkout and run `skillshare sync`.
 
+While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
+
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 
 ### "Skills without SKILL.md"
@@ -368,6 +379,8 @@ Next
 
 A `nix profile` install gets `nix profile upgrade skillshare` as its Next line. When NixOS or Home Manager provides skillshare, the Update row says to update your Nix configuration and rebuild, and there is no Next line for it.
 
+A uv, pipx or pip install gets its installer's command as its Next line, such as `uv tool upgrade skillshare-cli`.
+
 ## JSON Output
 
 Use `--json` for machine-readable output in CI pipelines and automation:
@@ -412,7 +425,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-The **Health Check** page in the web dashboard (`skillshare ui`) provides a visual version of `doctor --json` with filter toggles and expandable details.
+The **Health** tab under **Settings** in the web dashboard (`skillshare ui`) shows the same checks as `doctor --json`, listed by area with filter toggles. A check reported many times, such as one bundled reference per broken link, shows as one entry; select it to see every finding, grouped by file. The page counts checks, not findings, so its totals can be lower than the `doctor` summary.
 :::
 
 ## See Also

@@ -127,9 +127,9 @@ $ skillshare install anthropics/skills
   ↑↓ move · space toggle · ctrl+a all · enter confirm · / filter · esc cancel
 ```
 
-Discovery는 `.git`과, 보통 저장소 skill의 복사본을 담는 `.claude/`, `.agents/` 같은 타깃 디렉터리를 제외한 모든 디렉터리에서 `SKILL.md` 파일을 스캔합니다. `.curated/`나 `.system/`과 같은 그 밖의 숨김 디렉터리는 스캔되므로 그 안의 skill도 자동으로 발견됩니다. 다른 skill이 없는 저장소는 대신 루트의 `.agents/skills/`를 스캔합니다. 여러 skill이 발견되면, 선택 화면은 같은 폴더의 skill을 함께 나열하고 각 skill의 설명과 폴더를 보여 줍니다. 목록이 길면 `/`로 필터링할 수 있습니다.
+Discovery는 `.git`과, 보통 저장소 skill의 복사본을 담는 `.claude/`, `.agents/` 같은 타깃 디렉터리를 제외한 모든 디렉터리에서 `SKILL.md` 파일을 스캔합니다. `.curated/`나 `.system/`과 같은 그 밖의 숨김 디렉터리는 스캔되므로 그 안의 skill도 자동으로 발견됩니다. 다른 skill이 없는 저장소는 대신 루트의 `.agents/skills/`를 스캔합니다. Discovery는 저장소 안의 폴더를 가리키는 링크도 따라가지만, `.git` 안으로는 따라가지 않고, skill 폴더 안의 링크는 그 skill의 일부이므로 따라가지 않습니다. 직접 경로와 링크 양쪽으로 도달할 수 있는 skill은 직접 경로로 한 번만 표시됩니다. `--track` 설치는 이 링크를 따라가지 않으며, `sync`가 보는 내용과 일치합니다. 여러 skill이 발견되면, 선택 화면은 같은 폴더의 skill을 함께 나열하고 각 skill의 설명과 폴더를 보여 줍니다. 목록이 길면 `/`로 필터링할 수 있습니다.
 
-`.agents/skills/` 폴백은 `.agents`와 `skills` 모두 실제 디렉터리여야 하며, `follow_source_links: true`여도 symlink나 junction은 허용하지 않습니다. 의도적으로 따라가는 저장소 루트는 계속 지원됩니다. 발견한 agent 설치 및 업데이트는 중간 또는 최종 대상 링크를 거부하고 게시 전에 감사합니다. 감사가 차단되면 기존 agent 내용은 유지됩니다.
+`.agents/skills/` 폴백은 `.agents`와 `skills` 모두 실제 디렉터리여야 하며, `follow_source_links: true`여도 symlink나 junction은 허용하지 않습니다. 의도적으로 따라가는 저장소 루트는 계속 지원됩니다. 발견한 agent 설치 및 업데이트는 중간 또는 최종 대상 링크를 거부하고 게시 전에 감사합니다. 감사가 차단되면 기존 agent 내용은 유지됩니다. Git 소스에서 설치하는 skill, agent, 추적 저장소의 symlink가 저장소 밖이나 `.git` 폴더를 가리키면, 설치와 업데이트는 오류로 중단되며, 그 저장소나 커밋의 내용은 아무것도 설치되지 않습니다. 따라서 저장소가 컴퓨터의 다른 위치에 있는 파일을 skill이나 copy 모드 target으로 복사할 수 없습니다. 같은 저장소의 다른 파일이나 폴더를 가리키는 링크는 그 파일이나 폴더로 복사되며, 저장소의 폴더 하나만 설치할 때도 마찬가지입니다. 두 번째 링크로 같은 폴더에 다시 도달하거나, 복사 중인 폴더로 되돌아가는 링크가 있으면 설치가 오류로 멈춥니다.
 
 repository 루트에 `.skillignore` 파일이 있으면, 일치하는 skill은 discovery에서 자동으로 제외됩니다. 아래 [.skillignore](#skillignore)를 참고하세요.
 
@@ -235,6 +235,26 @@ skillshare sync
 
 인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
 
+### CI용 frozen 설치 {#frozen-install}
+
+`-p`와 함께 사용하면 `--frozen`은 인자 없는 install을 `.skillshare/skills.lock.json`과 대조하는 검사로 바꿉니다. 잠금 파일과 `config.yaml`은 쓰지 않습니다. `config.yaml`의 원격 skill이 다음 중 하나에 해당하면 종료 코드 1로 실패합니다.
+
+- 잠금 항목이 없거나, 항목이 다른 source로 만들어졌습니다.
+- 항목에 전체 커밋 SHA가 없어 검증할 수 없습니다.
+- 다른 커밋으로 설치되어 있습니다. `--frozen`은 설치된 복사본을 옮기지 않으므로 `skillshare install -p`로 잠긴 커밋에 맞추세요.
+- 로컬 변경이 있습니다. 잠긴 `tree_hash` 또는 설치된 내용과 다른 파일이 있거나, tracked 저장소 checkout에 커밋되지 않은 변경이 있습니다.
+
+신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+첫 번째 명령은 잠금과 config가 어긋나면 작업을 실패시킵니다. 두 번째 명령은 upstream에 잠금에 아직 없는 커밋이 있으면 실패시킵니다. `--frozen`은 source 인자, `--dry-run`, `--force`와 함께 쓸 수 없고, 프로젝트에 `.skillshare/config.yaml`이 없으면 만들지 않고 실패합니다. project 모드에서만 동작합니다(`-p`를 쓰거나 프로젝트 안에서 실행하세요. 글로벌 모드에는 잠금 파일이 없습니다). 자동으로 켜지지 않습니다.
+
+`--json`을 쓰면 불일치한 skill이 `failed`에도 담기고 `frozen` 배열에 skill마다 `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
+
 ## Project 모드
 
 프로젝트의 `.skillshare/skills/` 디렉터리에 skill을 설치합니다.
@@ -287,7 +307,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 정확히 하나의 skill이 설치될 때 설치된 이름을 재정의 |
 | `--into <dir>` | | 하위 디렉터리에 설치 (예: `--into frontend` 또는 `--into frontend/react`) |
-| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의 |
+| `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨 |
 | `--update` | `-u` | 존재하면 업데이트 (git pull 또는 재설치) |
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
@@ -295,14 +315,15 @@ skillshare sync
 | `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
 | `--skill` | `-s` | multi-skill repo에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
-| `--all` | | 프롬프트 없이 발견된 모든 skill 설치 |
-| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합) |
+| `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
+| `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |
 | `--skip-audit` | | 이번 설치에 대한 보안 감사를 건너뜀 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 이 명령의 audit 차단 threshold를 재정의 (`critical\|high\|medium\|low\|info`; 축약형: `c\|h\|m\|l\|i`, 추가로 `crit`, `med`) |
 | `--audit-verbose` | | skill별 전체 audit 결과 표시 (기본값: 요약) |
 | `--project` | `-p` | 프로젝트 `.skillshare/skills/`에 설치 |
 | `--global` | `-g` | global `~/.config/skillshare/skills/`에 설치 |
 | `--dry-run` | `-n` | 미리보기만 |
+| `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과 일치하지 않으면 실패하며 잠금 파일은 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
 | `--json` | | 비인터랙티브 JSON 출력. `--skill`/`--agent` 필터가 없으면 모두 선택. 기존 skill과 agent를 덮어쓰려면 `--force`가 필요하며 감사 차단은 계속 적용됨 |
 
 ## JSON 출력
@@ -364,7 +385,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요.
+tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
 
 ```json
 {
@@ -398,6 +419,8 @@ skillshare install anthropics/skills/skills/pdf
 새로고침하려면 `--update`를, 덮어쓰려면 `--force`를 사용하세요.
 
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.
+
+tracked repo가 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 상태에서 `--update`를 사용하면, [`update`](./update.md#충돌-처리)와 마찬가지로 pull을 거부합니다.
 
 [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤의 tracked repo에 `--update`를 사용하면, checkout에 커밋되지 않은 변경 사항이 있을 때 pull을 거부합니다. 먼저 commit하거나 stash하세요.
 
@@ -624,7 +647,7 @@ install-skills:
 
 모든 skill은 설치 중에 보안 위협에 대해 자동으로 스캔됩니다.
 
-- `audit.block_threshold` 이상의 findings는 **설치를 차단합니다** (기본값: `CRITICAL`)
+- `audit.block_threshold` 이상의 findings는 **설치를 차단합니다** (기본값: `CRITICAL`). 터미널에서는 먼저 확인합니다: [대화형 확인](#interactive-confirmation) 참고
 - 스캔을 실행할 수 없으면(예: `audit-rules.yaml`에 잘못된 정규식이 있음) 설치가 차단되고 제거됩니다. `--force`로는 무시할 수 없으니 원인을 고치거나 `--skip-audit`을 사용하세요
 - 그보다 낮은 findings는 경고로 표시되며 위험 점수 컨텍스트를 포함합니다
 - `audit.block_threshold`는 차단 레벨만 제어합니다; 스캔 자체를 비활성화하지는 **않습니다**
@@ -656,6 +679,21 @@ skillshare install suspicious-skill -T h
 ```
 
 findings로 인한 차단 결정을 재정의하려면 `--force`를, 스캔 자체를 우회하려면 `--skip-audit`을 사용하세요. 스캐닝에 대한 자세한 내용은 [audit](/docs/reference/commands/audit)을 참고하세요.
+
+### 대화형 확인 {#interactive-confirmation}
+
+터미널에서는 findings가 threshold에 도달한 skill이나 agent를 곧바로 차단하지 않습니다. `install`은 findings를 나열하고 기본값을 **No**로 하여 묻습니다. 이는 `--all` 또는 여러 skill 설치의 모든 skill과 config로부터의 설치에도 적용됩니다:
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes**는 skill을 설치하고, `--force`와 같이 수락한 findings를 `.metadata.json`에 기록하므로 이후 `skillshare update`는 해당 findings에서 다시 차단되지 않습니다
+- **No**는 `Cancelled. Nothing was installed.`를 출력하고 아무것도 쓰지 않습니다. 이미 설치된 skill은 그대로 유지됩니다. 명령은 이를 security audit에 의한 차단으로 보고하고 0이 아닌 코드로 종료합니다
+
+터미널이 없거나 `--json`을 사용하면 아무것도 묻지 않습니다. 설치는 차단되고 명령은 이전처럼 0이 아닌 코드로 종료됩니다. `--force`와 `--skip-audit`의 의미는 그대로입니다. 실행할 수 없는 스캔은 확인 대상으로 제시되지 않습니다. `--yes`는 모든 skill을 선택할 뿐 이 질문에는 답하지 않습니다. `--track`으로 설치하는 tracked 저장소는 묻지 않으며, `--force`를 사용하지 않으면 계속 차단됩니다. 잠금 파일에 고정된 커밋으로 옮기는 체크아웃은 같은 방식으로 묻습니다. 단, `--frozen`에서는 절대 묻지 않습니다.
 
 install 결정은 **finding severity vs threshold**를 기준으로 합니다. Risk score/label은 컨텍스트로 보고될 뿐 그 자체로 설치를 차단하지 않습니다. 기본적으로 audit findings는 (severity와 메시지로 그룹화된) 요약으로 표시됩니다. 전체 목록을 보려면 `--audit-verbose`를 사용하세요.
 
@@ -808,11 +846,16 @@ skillshare install github.com/user/repo --kind agent
 # 이름으로 특정 agent 설치 (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 파일 경로로 agent 하나 설치
+skillshare install github.com/user/repo/agents/tutor.md
+
 # project 모드와 조합
 skillshare install github.com/user/repo --kind agent -p
 ```
 
 `-a <name>` 플래그는 skill의 `-s <name>`에 해당하는 agent용 플래그입니다. Agent는 `~/.config/skillshare/agents/`(global) 또는 `.skillshare/agents/`(project)에 설치됩니다. 전체 개념은 [Agents](/docs/understand/agents)를 참고하세요.
+
+agent 파일 하나를 가리키는 경로는 그 agent만 설치하고 `-a`와 같은 source를 기록하므로, 이후 업데이트는 파일이 있는 디렉터리를 읽습니다. `--track`과 함께 쓸 수 없습니다.
 
 ### 혼합 Repo에서 Skill과 Agent 범위 지정
 

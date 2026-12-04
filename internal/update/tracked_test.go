@@ -282,6 +282,39 @@ func TestTrackedRepo_Dirty(t *testing.T) {
 	}
 }
 
+func TestTrackedRepo_OffRecordedBranch(t *testing.T) {
+	f := newFixture(t, cleanSkill+"More help.\n")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "local", Tracked: true, Branch: "main"})
+	if err := store.Save(f.source); err != nil {
+		t.Fatal(err)
+	}
+	// A tracked install fetches only its branch, so a pull on another branch
+	// without an upstream merges that one instead of failing (#1172).
+	testutil.RunGit(t, f.repo, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+	testutil.RunGit(t, f.repo, "checkout", "-q", "-b", "feature")
+	if err := os.WriteFile(filepath.Join(f.repo, "NOTES.md"), []byte("note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "add", "-A")
+	testutil.RunGit(t, f.repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "feature work")
+	feature := f.head(t)
+
+	for _, opts := range []TrackedRepoOptions{
+		f.opts(),
+		{SourceDir: f.source, Force: true},
+		{SourceDir: f.source, DryRun: true},
+	} {
+		res, err := TrackedRepo(f.repo, opts)
+		if err != nil || res.Status != StatusOffBranch || res.Branch != "feature" || res.TrackedBranch != "main" {
+			t.Fatalf("update with force=%v dry-run=%v = %+v, %v; want off-branch", opts.Force, opts.DryRun, res, err)
+		}
+	}
+	if f.head(t) != feature || testutil.RunGit(t, f.repo, "rev-parse", "main") != f.before {
+		t.Error("an off-branch update moved a branch")
+	}
+}
+
 func TestTrackedRepo_UnreadableStatusFails(t *testing.T) {
 	f := newFixture(t, cleanSkill+"More help.\n")
 	if err := os.WriteFile(filepath.Join(f.repo, ".git", "index"), []byte("garbage"), 0o644); err != nil {
@@ -342,5 +375,34 @@ func TestTrackedRepo_WarnsWhenPullAddsSubmodule(t *testing.T) {
 	}
 	if got := strings.Join(res.Warnings, "\n"); !strings.Contains(got, `skipped git submodule "vendor/up"`) {
 		t.Fatalf("warnings = %q, want a skipped-submodule warning", got)
+	}
+}
+
+// A link out of the repository is refused whether or not the audit runs, and
+// not as an audit block, whose hints (--force, --skip-audit) cannot get past it.
+func TestTrackedRepo_RefusesLinkOutsideRepository(t *testing.T) {
+	f := newFixture(t, cleanSkill+"More help.\n")
+	outside := filepath.Join(t.TempDir(), "id_ed25519")
+	if err := os.WriteFile(outside, []byte("PRIVATE KEY"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(f.seed, "notes.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	f.push(t, cleanSkill+"Even more help.\n")
+
+	for _, skipAudit := range []bool{false, true} {
+		opts := f.opts()
+		opts.SkipAudit = skipAudit
+		_, err := TrackedRepo(f.repo, opts)
+		if !errors.Is(err, install.ErrLinkOutside) || errors.Is(err, audit.ErrBlocked) {
+			t.Fatalf("skipAudit=%t: err = %v; want a link refusal that is not an audit block", skipAudit, err)
+		}
+		if strings.Contains(err.Error(), "git pull failed") {
+			t.Errorf("skipAudit=%t: err = %v; the pull did not fail", skipAudit, err)
+		}
+		if f.head(t) != f.before {
+			t.Fatalf("skipAudit=%t: checkout moved to the refused commit", skipAudit)
+		}
 	}
 }

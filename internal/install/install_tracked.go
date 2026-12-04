@@ -134,7 +134,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	replacing := false
 	if _, err := os.Stat(destPath); err == nil {
 		if opts.Update {
-			return updateTrackedRepo(destPath, result, opts)
+			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
 			hint := buildForceHint(source.Raw, opts.Into) // includes --into if set
@@ -192,7 +192,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		if IsCommitSHA(cloneBranch) {
 			return nil, errTrackedNeedsBranch(cloneBranch)
 		}
-		return nil, fmt.Errorf("failed to clone repository: %w", err)
+		return nil, downloadError(source, err)
 	}
 	if isDetachedHead(clonePath) {
 		return nil, errTrackedNeedsBranch(cloneBranch)
@@ -207,6 +207,10 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		if err := submoduleError(clonePath, source.Subdir, source.authEnv()); err != nil {
 			return nil, err
 		}
+	}
+
+	if err := checkoutLinksWithin(clonePath); err != nil {
+		return nil, err
 	}
 
 	// Discover skills in the cloned repo. Include root SKILL.md so the count
@@ -283,9 +287,13 @@ func errTrackedNeedsBranch(ref string) error {
 }
 
 // updateTrackedRepo performs git pull on an existing tracked repo
-func updateTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
+func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, opts InstallOptions) (*TrackedRepoResult, error) {
 	if !IsGitRepo(repoPath) {
 		return nil, fmt.Errorf("'%s' is not a git repository", repoPath)
+	}
+	// A pull would merge upstream into the checked-out branch (#1172).
+	if branch, tracked, off := OffTrackedBranch(sourceDir, repoPath); off {
+		return nil, fmt.Errorf("'%s' is not on its tracked branch (%s); switch back to update it", result.RepoName, OffBranchReason(branch, tracked))
 	}
 
 	if opts.DryRun {
@@ -349,7 +357,7 @@ func cloneRepoFull(url, destPath, branch string, onProgress ProgressCallback) er
 	if branch != "" {
 		args = append(args, "--branch", branch)
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 	return runGitCommandWithProgress(args, "", authEnv(url), onProgress)
 }
 
@@ -449,7 +457,7 @@ func cloneTrackedRepoWithEnv(url, subdir, destPath, branch string, extraEnv []st
 	} else {
 		args = append(args, "--quiet")
 	}
-	args = append(args, url, destPath)
+	args = append(args, "--", url, destPath)
 
 	err := runGitCommandWithProgress(args, "", extraEnv, onProgress)
 	if err == nil {

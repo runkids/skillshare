@@ -2,9 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type PluginBinding,
   bindingStatus,
+  bindingVersion,
+  manageableTargets,
+  ompNpmSource,
+  ompTarget,
   piShareCommand,
   pluginShareCommand,
   pluginsApi,
+  shareAgent,
   syncAction,
 } from './plugins';
 
@@ -56,10 +61,72 @@ describe('pluginShareCommand', () => {
   });
 });
 
+describe('ompTarget', () => {
+  const definitions = [
+    {
+      target: 'omp-work',
+      label: 'omp-work',
+      project: false,
+      operations: [],
+      npm: true,
+      agent: 'omp',
+    },
+    { target: 'pi-work', label: 'pi-work', project: false, operations: [], npm: true, agent: 'pi' },
+  ];
+  it('knows Oh My Pi and its accounts by their Agent', () => {
+    expect(['omp', 'omp-work', 'pi-work', 'pi'].map((t) => ompTarget(definitions, t))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+  it('shares a package to Oh My Pi only when Oh My Pi alone has it', () => {
+    expect([['omp-work'], ['omp', 'pi'], []].map((t) => shareAgent(definitions, t))).toEqual([
+      'omp',
+      'pi',
+      'pi',
+    ]);
+  });
+  it('keeps the reviewed npm version for an Oh My Pi account', () => {
+    const inventory = {
+      targetDefinitions: definitions,
+      hosts: [{ target: 'omp-work', installed: [{ id: 'tool@skillshare-1', version: '9.9.9' }] }],
+    } as unknown as Parameters<typeof bindingVersion>[0];
+    expect(
+      bindingVersion(inventory, 'omp-work', {
+        id: 'tool@skillshare-1',
+        version: '1.0.0',
+        source: 'npm:tool',
+      }),
+    ).toBe('1.0.0');
+  });
+});
+describe('ompNpmSource', () => {
+  it('takes a bare name or an exact version', () => {
+    expect(
+      ['npm:tool', 'npm:@acme/tool', 'npm:@acme/tool@1.2.0', 'npm:tool@v2.0.0-rc.1'].map(
+        ompNpmSource,
+      ),
+    ).toEqual([true, true, true, true]);
+  });
+  it('refuses a range or tag, which can change after review', () => {
+    expect(
+      ['npm:tool@^1.2.0', 'npm:@acme/tool@next', 'npm:tool@1.x', 'npm:tool@1.2.0+build'].map(
+        ompNpmSource,
+      ),
+    ).toEqual([false, false, false, false]);
+  });
+});
 describe('piShareCommand', () => {
   it('names the built-in Pi target when nobody is asked', () => {
     expect(piShareCommand('pi-subagents', 'npm:pi-subagents', false)).toBe(
       'skillshare plugin add npm:pi-subagents --target pi -g',
+    );
+  });
+  it('names Oh My Pi for a package only Oh My Pi has', () => {
+    expect(piShareCommand('omp-tool', 'npm:omp-tool', false, 'omp')).toBe(
+      'skillshare plugin add npm:omp-tool --target omp -g',
     );
   });
   it('leaves the target to the prompt when asking', () => {
@@ -155,4 +222,54 @@ describe('shared ref reconciliation', () => {
       expect(syncAction({ ...binding, ...changes }, host)).toBe(action);
     },
   );
+});
+
+describe('bindingVersion', () => {
+  const inventory = {
+    targetDefinitions: [],
+    hosts: [{ target: 'codex', installed: [{ id: 'demo@market', version: '0.4.1' }] }],
+  } as unknown as Parameters<typeof bindingVersion>[0];
+
+  it('reads an imported plugin from the Agent, which updates it on its own', () => {
+    expect(
+      bindingVersion(inventory, 'codex', { id: 'demo@market', version: '0.3.0', imported: true }),
+    ).toBe('0.4.1');
+  });
+
+  it('keeps the version reviewed from a source', () => {
+    expect(
+      bindingVersion(inventory, 'codex', {
+        id: 'demo@market',
+        version: '0.3.0',
+        source: 'acme/demo',
+      }),
+    ).toBe('0.3.0');
+  });
+});
+
+describe('manageableTargets', () => {
+  const inventory = (source: string, sync?: boolean) => ({
+    packages: {
+      demo: {
+        source,
+        bindings: {
+          claude: { id: 'demo@skillshare-demo-1', source },
+          codex: { id: 'demo@team', imported: true, sync },
+        },
+      },
+    },
+    hosts: [],
+  });
+
+  it('offers an import of a plugin that has a source', () => {
+    expect(manageableTargets(inventory('https://github.com/acme/demo'), 'demo')).toEqual(['codex']);
+  });
+
+  it('leaves an npm package to npm', () => {
+    expect(manageableTargets(inventory('npm:demo'), 'demo')).toEqual([]);
+  });
+
+  it('leaves out an import that sync skips, which the next sync would remove', () => {
+    expect(manageableTargets(inventory('https://github.com/acme/demo', false), 'demo')).toEqual([]);
+  });
 });

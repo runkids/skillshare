@@ -104,6 +104,18 @@ const renderPage = () =>
     </MemoryRouter>,
   );
 
+// Ticking stays in Targets; the target's own section is opened from the list.
+const tickTarget = async (
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  label: string,
+) => {
+  const nav = within(dialog).getByRole('navigation', { name: 'Hook sections' });
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
+  await user.click(within(dialog).getByRole('checkbox', { name: label }));
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+};
+
 describe('Hooks page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -143,7 +155,7 @@ describe('Hooks page', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
     await user.type(within(dialog).getByLabelText('Name'), 'audit');
-    await user.click(within(dialog).getByRole('checkbox', { name: /OpenCode/ }));
+    await tickTarget(user, dialog, 'OpenCode');
     // An untouched target is not filled yet, so the hook cannot be saved.
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Start from scratch' }));
@@ -163,7 +175,7 @@ describe('Hooks page', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
     await user.type(within(dialog).getByLabelText('Name'), 'lint');
-    await user.click(within(dialog).getByRole('checkbox', { name: /Claude/ }));
+    await tickTarget(user, dialog, 'Claude');
     await user.click(within(dialog).getByRole('combobox', { name: 'Event 1' }));
     await user.click(await screen.findByRole('option', { name: /^PostToolUse/ }));
     await user.type(within(dialog).getByLabelText('Tool filter 1'), 'Edit');
@@ -367,6 +379,22 @@ describe('Hooks page', () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Trust these hooks' })).toBeEnabled();
+  });
+
+  it('names recorded and skipped project accounts after confirmation', async () => {
+    vi.mocked(hooksApi.trustCodex).mockResolvedValue({
+      hooks: [{ ...codexHook, action: 'trusted' }],
+      revision: 'rev-trust',
+      project: '/repo',
+      failed: [{ target: 'codex-2', error: 'account unavailable' }],
+    });
+    const { user, dialog } = await openCodexTrust([codexHook]);
+    expect(hooksApi.trustCodex).not.toHaveBeenCalled();
+    await user.click(await within(dialog).findByRole('button', { name: 'Trust these hooks' }));
+    expect(hooksApi.trustCodex).toHaveBeenCalledWith('rev-trust');
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(
+      'Partially completed. Trust recorded: codex. Skipped: codex-2.',
+    );
   });
 
   it('holds Codex trust back until pending changes are synced', async () => {

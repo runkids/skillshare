@@ -11,13 +11,22 @@ export interface PluginTargetDefinition {
   reason?: string;
   reasonKey?: string;
   npm?: boolean;
+  /** The Agent an account is another config directory of; a built-in target is its own. */
+  agent?: string;
 }
+/** Whether a target is Oh My Pi or one of its accounts, which installs Skillshare's npm copy. */
+export const ompTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
+  (definitions.find((d) => d.target === target)?.agent ?? target) === 'omp';
+/** The Agent a Pi package is shared to: Oh My Pi when only Oh My Pi targets have it, else Pi. */
+export const shareAgent = (definitions: PluginTargetDefinition[] = [], targets: string[]) =>
+  targets.length > 0 && targets.every((t) => ompTarget(definitions, t)) ? 'omp' : 'pi';
 export const targetMap = (definitions: PluginTargetDefinition[] = []) =>
   Object.fromEntries(definitions.map((d) => [d.target, d]));
 export type PluginAction =
   | 'add'
   | 'import'
   | 'unimport'
+  | 'manage'
   | 'sync'
   | 'check'
   | 'update'
@@ -26,11 +35,16 @@ export type PluginAction =
   | 'disable';
 export interface PluginRequest {
   action: PluginAction;
+  /** Add the mod's panel to Herdr's layout when Herdr is open; otherwise install the files only. */
+  herdrAuto?: boolean;
   name?: string;
   source?: string;
   sourceRef?: string;
   entry?: string;
   plugin?: string;
+  plugins?: string[];
+  /** Several packages at once, for remove, enable or disable. */
+  names?: string[];
   targets?: PluginTarget[];
   from?: PluginTarget;
 }
@@ -40,6 +54,7 @@ export interface PluginBinding {
   importRetained?: boolean;
   cleanup?: boolean;
   contextChanged?: boolean;
+  herdrPanelMissing?: boolean;
   piRegistration?: string;
   id: string;
   source?: string;
@@ -71,6 +86,8 @@ export interface PluginPackage {
   bindings: Partial<Record<PluginTarget, PluginBinding>>;
 }
 export interface PluginInventory {
+  /** The config file that holds `plugins:`, for the page's link to it. */
+  configPath?: string;
   targetDefinitions?: PluginTargetDefinition[];
   /** `source` and the rest are set when the plugin was added, so it stays managed with no Agent bound. */
   packages: Record<string, PluginPackage>;
@@ -85,6 +102,7 @@ export interface PluginInventory {
     errorArgs?: Record<string, string>;
     note?: string;
     noteKey?: string;
+    noteArgs?: Record<string, string>;
     installed: NativePlugin[];
     managedMarketplaces?: string[];
   }[];
@@ -127,8 +145,9 @@ export const bindingStatus = (b: PluginBinding, host?: PluginInventory['hosts'][
 };
 /**
  * A binding's version: what config recorded, else what the Agent reports installed. On a Pi
- * target Pi's answer comes first: it reads each installed package's package.json, npm, git or
- * local, and a version recorded at import goes stale with the next pi update.
+ * target, and for any import, the Agent's answer comes first: Pi reads each installed package's
+ * package.json, npm, git or local, and an Agent updates an import from its own marketplace, so a
+ * version recorded at import goes stale.
  */
 export const bindingVersion = (
   inventory: Pick<PluginInventory, 'hosts' | 'targetDefinitions'>,
@@ -138,8 +157,22 @@ export const bindingVersion = (
   const installed = inventory.hosts
     .find((h) => h.target === target)
     ?.installed.find((i) => i.id === b.id)?.version;
-  const pi = inventory.targetDefinitions?.some((d) => d.target === target && d.npm);
-  return pi ? (installed ?? b.version) : (b.version ?? installed);
+  const pi =
+    !ompTarget(inventory.targetDefinitions, target) &&
+    inventory.targetDefinitions?.some((d) => d.target === target && d.npm);
+  return pi || !b.source ? (installed ?? b.version) : (b.version ?? installed);
+};
+/**
+ * The Agents where a plugin is an import that Skillshare could install from the plugin's source
+ * instead. An npm package already updates through npm, and a target sync skips would be removed
+ * again by the next sync.
+ */
+export const manageableTargets = (inventory: Pick<PluginInventory, 'packages'>, name: string) => {
+  const pkg = inventory.packages[name];
+  if (!pkg?.source || pkg.source.startsWith('npm:')) return [];
+  return Object.entries(pkg.bindings)
+    .filter(([, b]) => b?.imported && b.id && b.sync !== false)
+    .map(([target]) => target);
 };
 /**
  * The command that adds this plugin from its source on another machine, '' when the source is a
@@ -173,18 +206,32 @@ export function npmDefaultName(source: string) {
   return name.slice(name.lastIndexOf('/') + 1);
 }
 /**
- * The command that has Pi install an npm package on another machine, '' for a package Pi has from
- * Git or a local path. Pi downloads the package, so an add needs a Pi target: `ask` leaves it to the
- * prompt, otherwise the built-in one is named, since the sharer's own may be an account of theirs.
+ * Whether Oh My Pi can install an npm source, as the server decides (ompNpmSource): a bare name,
+ * for npm's latest, or an exact version. A range or tag could change after the review.
  */
-export const piShareCommand = (name: string, id: string, ask: boolean) => {
+export function ompNpmSource(source: string) {
+  const spec = source.slice('npm:'.length).trim();
+  const at = spec.indexOf('@', 1);
+  return at < 0 || /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(spec.slice(at + 1));
+}
+/**
+ * The command that installs an npm package on another machine, '' for a package Pi has from Git or
+ * a local path. An npm add needs a Pi or Oh My Pi target: `ask` leaves it to the prompt, otherwise
+ * `target` is named, the built-in one, since the sharer's own may be an account of theirs.
+ */
+export const piShareCommand = (name: string, id: string, ask: boolean, target = 'pi') => {
   if (!/^npm:\S+$/.test(id)) return '';
   const named = npmDefaultName(id) === name ? [] : [`--name ${quote(name)}`];
-  return ['skillshare plugin add', quote(id), ...named, ...(ask ? [] : ['--target pi']), '-g'].join(
-    ' ',
-  );
+  return [
+    'skillshare plugin add',
+    quote(id),
+    ...named,
+    ...(ask ? [] : [`--target ${target}`]),
+    '-g',
+  ].join(' ');
 };
 export interface PluginCandidate {
+  herdrPanel?: boolean;
   name: string;
   description: string;
   version: string;
@@ -201,6 +248,7 @@ export interface PluginCandidate {
       version?: string;
       logo?: string;
       entry?: string;
+      herdrDock?: { place: string; size?: number };
       components: string[];
       problem?: string;
       problemKey?: string;
@@ -218,6 +266,11 @@ export interface PluginDiscovery {
   candidates: PluginCandidate[];
 }
 export interface PluginPlan {
+  herdrPanel?: { from: string; name: string; clone?: boolean; switch?: boolean; mod?: string };
+  /** Why the layout is left alone, when Herdr was asked to show the panel and could not. */
+  herdrNote?: string;
+  herdrNoteKey?: string;
+  herdrNoteArgs?: Record<string, string>;
   revision: string;
   blocked: boolean;
   changes: {
@@ -336,17 +389,41 @@ async function updateStream(items: PluginUpdateItem[], on: (e: PluginUpdateEvent
   }
 }
 
+type PluginHost = PluginInventory['hosts'][number];
+// A failed inventory could arrive as null; one Agent must not break the whole page.
+const hostOf = (h: PluginHost): PluginHost => ({
+  ...h,
+  installed: (h.installed as NativePlugin[] | null) ?? [],
+});
+const inventoryOf = (inv: PluginInventory) => ({ ...inv, hosts: inv.hosts.map(hostOf) });
+
 export const pluginsApi = {
   /** `hosts: false` answers from config alone, without waiting on any Agent's CLI; `hosts` comes back empty. */
   list: (hosts = true) =>
-    http.get<PluginInventory>(hosts ? '/plugins' : '/plugins?hosts=false').then((inv) => ({
-      ...inv,
-      // A failed inventory could arrive as null; one Agent must not break the whole page.
-      hosts: inv.hosts.map((h) => ({
-        ...h,
-        installed: (h.installed as NativePlugin[] | null) ?? [],
-      })),
-    })),
+    http.get<PluginInventory>(hosts ? '/plugins' : '/plugins?hosts=false').then(inventoryOf),
+  /** The full inventory, with each Agent passed to `on` as soon as it answers. */
+  hosts: (on: (h: PluginHost) => void, signal?: AbortSignal) =>
+    new Promise<PluginInventory>((resolve, reject) => {
+      signal?.throwIfAborted();
+      const stream = createSSEStream(
+        BASE + '/plugins/hosts/stream',
+        {
+          host: (h: PluginHost) => on(hostOf(h)),
+          done: (d: { inventory?: PluginInventory; failure?: string }) =>
+            d.inventory ? resolve(inventoryOf(d.inventory)) : reject(new Error(d.failure)),
+        },
+        reject,
+        'The Agents stopped answering before they all had.',
+      );
+      signal?.addEventListener(
+        'abort',
+        () => {
+          stream.close();
+          reject(signal.reason);
+        },
+        { once: true },
+      );
+    }),
   /** `name` is a plugin already managed here: its reviewed copy answers instead of downloading the source again. */
   discover: (source: string, sourceRef?: string, entry?: string, name?: string) =>
     http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name }),
@@ -358,17 +435,34 @@ export const pluginsApi = {
       `/plugins/${encodeURIComponent(name)}/files/${path.split('/').map(encodeURIComponent).join('/')}`,
     ),
   preview: (request: PluginRequest) => http.post<PluginPlan>('/plugins/preview', { request }),
-  /** Checks every plugin at once on the server; each plugin's answer arrives through `on` as soon as it is ready. */
-  check: (on: (e: PluginCheckEvent) => void) =>
+  /**
+   * Checks every plugin at once on the server; each plugin's answer arrives through `on` as soon as it is ready.
+   * `agent` hears each Agent the check asks (done false) before any is asked, then each again once it answers.
+   */
+  check: (
+    on: (e: PluginCheckEvent) => void,
+    signal?: AbortSignal,
+    agent?: (e: { target: string; done: boolean }) => void,
+  ) =>
     new Promise<void>((resolve, reject) => {
-      createSSEStream(
+      signal?.throwIfAborted();
+      const stream = createSSEStream(
         BASE + '/plugins/check/stream',
         {
           plan: on,
+          agent: (e: { target: string; done: boolean }) => agent?.(e),
           done: (d: { failure: string }) => (d.failure ? reject(new Error(d.failure)) : resolve()),
         },
         reject,
         'The update check stopped before it finished.',
+      );
+      signal?.addEventListener(
+        'abort',
+        () => {
+          stream.close();
+          reject(signal.reason);
+        },
+        { once: true },
       );
     }),
   apply: (request: PluginRequest, revision: string) =>

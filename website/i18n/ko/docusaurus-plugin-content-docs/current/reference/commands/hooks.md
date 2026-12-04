@@ -6,6 +6,8 @@ sidebar_position: 4
 
 이름이 있는 hooks를 관리하고 각 Agent의 네이티브 설정에 동기화합니다. Dashboard의 **Hooks**에서 추가, 편집, 가져오기, 활성화／비활성화, 미리보기와 동기화를 할 수 있습니다. **Targets**, **Projects**, **Sync**, **Settings → Backups**에도 표시됩니다. **Hooks** 페이지는 브라우저가 `localhost`, IP 주소 또는 trusted origin으로 대시보드를 열 때만 동작합니다. [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
 
+hook 대화상자는 왼쪽에 섹션 목록을 보여 주며, 각 섹션에는 현재 담긴 내용이 표시됩니다. **이름과 설명**, **대상**, 그리고 선택한 대상마다 그 대상이 실행할 내용을 위한 섹션이 하나씩 있습니다. 명령형 대상이 비어 있고 선택한 다른 대상에 명령이 있으면 그 명령을 복사할 수 있습니다.
+
 hook 행의 메뉴에서 각 대상의 네이티브 설정이나 코드, 스크립트 파일과 출력 경로를 확인할 수 있습니다. 이 읽기 전용 미리보기는 해당 hook의 내용만 표시하며 공유 파일의 다른 설정은 유지합니다. 비활성화된 hook도 확인할 수 있지만 게시하지 않습니다.
 
 ## 명령
@@ -22,6 +24,7 @@ skillshare hooks enable check --sync
 skillshare hooks sync --dry-run --json
 skillshare hooks sync
 skillshare hooks sync check --replace --dry-run
+skillshare hooks sync check lint --replace --dry-run
 skillshare hooks sync --trust -g
 skillshare hooks sync --trust --yes -g
 skillshare hooks sync --trust --yes --json -g
@@ -33,7 +36,7 @@ skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
 ```
 
-하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 설정과 코드만 읽고 실행하지 않습니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
+하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
 
 | Option | Meaning |
 |---|---|
@@ -41,8 +44,8 @@ skillshare hooks restore BACKUP_ID
 | `--from AGENT` | `codex-2` 계정 target도 지원.   가져올 Agent 또는 네이티브 형식 |
 | `--sync` | 저장 후 동기화 |
 | `--keep-files` | `remove`와 함께 사용: hook 관리를 멈추고 네이티브 항목은 그대로 둡니다. `--sync`와 함께 쓸 수 없습니다. [아래](#stop-managing-a-hook) 참고 |
-| `--replace` | 기존 소스 entry 또는 해당 entry의 충돌 출력을 명시적으로 교체 |
-| `--trust` | 전역 모드의 `hooks sync`에서만: Skillshare가 관리하는 hooks의 Codex 신뢰도 기록. [Codex 신뢰](#codex-trust) 참고 |
+| `--replace` | 기존 소스 entry 또는 해당 entry의 충돌 출력을 명시적으로 교체. `hooks sync`는 여러 이름을 받아 한 번에 인계합니다 |
+| `--trust` | `hooks sync`에서만: Skillshare가 관리하는 hooks의 Codex 신뢰도 기록. [Codex 신뢰](#codex-trust) 참고 |
 | `--yes`, `-y` | `--trust`와 함께: 질문을 건너뛰고 나열된 hooks를 신뢰. [Codex 신뢰](#codex-trust) 참고 |
 | `--dry-run, -n` | 저장하거나 쓰지 않고 미리보기 |
 | `--json` | 구조화된 출력 |
@@ -50,7 +53,7 @@ skillshare hooks restore BACKUP_ID
 | `--global, -g` | global 설정 |
 | `--project, -p` | project 설정 |
 
-`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요.
+`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
 
 ## hook 관리 중단 {#stop-managing-a-hook}
 
@@ -98,7 +101,7 @@ Skillshare는 `hooks` 섹션을 들여쓴 block 형식으로 쓰며, 저장할 �
 
 Agent ID는 `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`, `antigravity`, `pi`, `omp`, `amp`, `opencode`, `git`입니다. `factory`는 `droid`, `antigravity-cli`와 `agy`는 `antigravity`의 별칭입니다. event, matcher, handler type, command, timeout 단위와 payload는 원래 형식을 유지하고 자동 변환하지 않습니다. event 이름은 각 command Agent 문서의 event와 대조합니다. 알 수 없는 이름(예: 철자가 틀린 `Stopp`)은 미리보기와 plan의 `warnings`에 경고로 표시되지만, Agent가 event를 계속 추가하므로 동기화를 막지 않습니다. Pi, OMP, Amp, OpenCode 코드는 확인하지 않습니다. Pi, OMP, Amp, OpenCode의 코드와 imports는 설치된 버전에 맞춰 제공하며 전용 `skillshare-NAME.ts` 파일(OpenCode v1) 또는 OpenCode v2 디렉터리 패키지에 기록됩니다. 공통 실행 엔진을 생성하지 않습니다. command binding 스크립트는 Agent 설정 디렉터리의 `hooks/skillshare/NAME/`에 저장하며 command의 macro／명시 경로를 변경하지 않습니다. 미리보기에서 전체 경로를 확인하세요. global binding에는 `targets` 아래 선언한 계정 target 이름도 사용할 수 있습니다.
 
-긴 코드나 스크립트는 `codeFile` 또는 `files`의 `{from: path}`로 별도 파일에서 읽을 수 있습니다. 경로는 entry를 가진 config 폴더 기준입니다(project에서는 `.skillshare/`, global의 `hooks.projects`에서는 global config 폴더). `hooks add|edit --file`도 entry 파일 위치가 아닌 선택한 config가 기준입니다. 경로는 그 폴더 안에 있어야 하며 symlink를 거칠 수 없습니다. 파일이 없으면 config를 읽지 못합니다. config를 읽을 때마다 다시 읽으며 미리보기 후 바뀌면 적용을 거부합니다.
+긴 코드나 스크립트는 `codeFile` 또는 `files`의 `{from: path}`로 별도 파일에서 읽을 수 있습니다. 경로는 entry를 가진 config 폴더 기준입니다(project에서는 `.skillshare/`, global의 `hooks.projects`에서는 global config 폴더). `hooks add|edit --file`도 entry 파일 위치가 아닌 선택한 config가 기준입니다. 경로는 그 폴더 안에 있어야 하며 symlink를 거칠 수 없습니다. 파일이 없으면 그 entry는 무효가 됩니다. `hooks list`와 dashboard에는 그대로 나오지만, 고치거나 지울 때까지 hooks 쓰기와 `sync --all`이 멈춥니다(다른 무효 entry와 같습니다). config를 읽을 때마다 다시 읽으며 미리보기 후 바뀌면 적용을 거부합니다.
 
 저장할 때 참조를 유지하지만 dashboard에서 코드나 스크립트를 편집하면 inline으로 저장합니다. JSON(`hooks list --json`, Web API)은 `code`／`files` 내용과 `codeFile`／`filesFrom` 참조를 담습니다. 둘 다 보내면 내용이 현재 파일과 일치해야 합니다. Entry JSON의 `files` 값에도 `{"from": path}`를 쓸 수 있습니다.
 
@@ -121,7 +124,7 @@ hooks:
 
 설치된 OMP 버전의 extension API에 맞춰 `bindings.omp.code`를 사용하세요. Skillshare는 소스를 그대로 복사하며, shell event를 변환하거나 검증을 위해 extension을 실행하지 않습니다. OMP에는 project trust 확인이 없으므로, 동기화된 project extension은 다음 OMP 시작 시 실행될 수 있습니다.
 
-OMP의 `hooks/pre`와 `hooks/post` factory는 관리되지 않는 추가 소스로 남습니다. 목록에는 표시되지만 `extensions`로 import되지 않습니다. import하면 같은 factory가 두 번 로드될 수 있기 때문입니다. 기존의 독립 extension을 import해도 원래 파일은 그대로 남으므로, 다른 사본을 동기화하기 전에 import 경고를 확인하세요.
+OMP의 `hooks/pre`와 `hooks/post` factory는 관리되지 않는 추가 소스로 남습니다. 목록에는 표시되지만 `extensions`로 import되지 않습니다. import하면 같은 factory가 두 번 로드될 수 있기 때문입니다. 대상 디렉터리에서 직접(`--file` 없이) 기존의 독립 extension을 import하면 해당 파일을 인수하며, 다음 동기화 때 `skillshare-NAME.ts`를 쓰고 백업 후 원래 파일을 삭제합니다(같은 이름의 기존 `skillshare-NAME.ts`는 그 자리에서 인수). 원래 파일은 `hooks restore`로 복원할 수 있으며, `--file`로 import할 때는 원본 파일을 삭제하지 않습니다.
 
 Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출력 파일로 해석되면 Skillshare는 쓰기 전에 계획을 차단합니다. 둘 다 관리할 때는 서로 다른 명시적 계정 디렉터리를 사용하세요.
 
@@ -143,7 +146,7 @@ Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. project scope는 프로젝트에만 쓰며 global 경로로 대체하지 않습니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
+계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. 프로젝트의 네이티브 hook 파일은 프로젝트 안에 기록됩니다. `--trust`를 확인하면 검증된 각 Codex 홈에 신뢰가 별도로 기록됩니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. matcher group(`matcher`와 `hooks` 목록)은 `PreToolUse`와 `PostToolUse`만 사용하며, 다른 이벤트는 handler를 바로 나열합니다. 다른 이벤트 아래에 `hooks` group이 있으면 Antigravity가 파일 전체를 무시하므로 그런 entry는 오류가 됩니다. `hooks list`와 dashboard에는 수정이 필요하다는 표시와 함께 그대로 나오며, handler를 바로 나열한 형태도 함께 보여 줍니다. dashboard에서는 확인 후 그 수정을 적용할 수 있습니다. entry를 고치거나 지울 때까지 모든 hooks 쓰기와 `sync --all`이 멈추며 대상 파일은 바뀌지 않습니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
 
 
 Droid inline hooks가 활성화된 경우 독립 파일 생성을 거부합니다. 가져와서 검토하고 원래 inline hooks를 제거한 뒤 동기화하세요.
@@ -214,11 +217,11 @@ Codex trust
 ✓ stop  trusted  codex  /home/me/.codex/hooks.json:stop:1:0
 ```
 
-`--yes`(`-y`)는 질문을 건너뜁니다. Codex의 검토는 사람이 실행 전에 command를 확인하도록 존재합니다. 터미널이 없고 `--yes`도 없으면 아무것도 신뢰하지 않고, hooks를 나열한 뒤 `--yes`를 알려 주는 오류로 종료합니다. `--json`도 질문하지 않습니다. `--yes`가 없으면 hooks를 `needed`로 출력하고, 오류 문구 없이 0이 아닌 코드로 종료합니다. `--yes`는 `--trust`와 함께일 때만 유효합니다. `--json` 출력에는 `codexTrust` 목록이 있습니다. 각 항목에는 `target`, `entry`, `key`, `command`, `action`(`needed`, `trusted`, `unchanged`)이 있고, 비활성이면 `disabled`도 있습니다.
+`--yes`(`-y`)는 질문을 건너뜁니다. Codex의 검토는 사람이 실행 전에 command를 확인하도록 존재합니다. 터미널이 없고 `--yes`도 없으면 아무것도 신뢰하지 않고, hooks를 나열한 뒤 `--yes`를 알려 주는 오류로 종료합니다. `--json`도 질문하지 않습니다. `--yes`가 없으면 hooks를 `needed`로 출력하고, 0이 아닌 코드로 종료합니다. 프로젝트 JSON에는 이유를 담은 `codexTrustError`와 각 hook의 대상 `home`이 포함됩니다. `--yes`는 `--trust`와 함께일 때만 유효합니다. `--json` 출력에는 `codexTrust` 목록이 있습니다. 각 항목에는 `target`, `entry`, `key`, `command`, `action`(`needed`, `trusted`, `unchanged`)이 있고, 비활성이면 `disabled`도 있습니다.
 
 `trusted_hash`만 기록하며 추가만 합니다. Codex에서 비활성화한 hook은 비활성 상태로 남고 보고됩니다. `enabled`, `config.toml`의 나머지 부분, Skillshare가 소유하지 않은 hooks는 건드리지 않습니다. hook이 옮겨지거나 제거되면 이전 항목은 `config.toml`에 남습니다. 이 항목은 그 위치에서 event, matcher, handler가 같은 hook에만 일치하므로 다른 hook을 신뢰하게 만들 수 없습니다.
 
-`codex`가 `PATH`에 없거나 Codex가 실패해도 hook 파일은 그대로 기록되고, 명령은 "hook files were written, but Codex trust was not recorded"라는 메시지로 실패합니다. Codex home이 여러 개일 때 Codex가 나열하지 못하거나 기록에 실패한 home이 있어도 나머지는 계속 기록되며, 오류에는 기록된 home과 기록되지 않은 home이 표시됩니다. `--trust` 없는 `hooks sync`는 Codex를 시작하지 않고 신뢰도 바꾸지 않습니다. `--trust`는 전역 모드에서만 동작하며, `sync hooks`, `hooks list`, 프로젝트 모드는 이를 거부합니다. 대시보드의 Hooks 페이지(global scope)에도 같은 동작이 있습니다. 신뢰가 필요한 hooks를 command와 함께 나열하고, 대화상자에서 확인한 뒤에만 신뢰를 기록합니다.
+`codex`가 `PATH`에 없거나 Codex가 실패해도 hook 파일은 그대로 기록되고, 명령은 "hook files were written, but Codex trust was not recorded"라는 메시지로 실패합니다. Codex home이 여러 개일 때 Codex가 나열하지 못하거나 기록에 실패한 home이 있어도 나머지는 계속 기록되며, 오류에는 기록된 home과 기록되지 않은 home이 표시됩니다. `--trust` 없는 `hooks sync`는 Codex를 시작하지 않고 신뢰도 바꾸지 않습니다. `hooks sync -p --trust`는 현재 프로젝트의 명령을 검토하고 각 사용자의 Codex 홈에 신뢰를 기록합니다. 폴더 신뢰는 변경하지 않습니다. 검증할 수 없는 계정은 건너뛰며 일부만 완료되면 오류를 반환합니다. `sync hooks`와 `hooks list`는 `--trust`를 지원하지 않습니다. `hooks.projects`가 프로젝트에 기록한 hook은 포함되지 않으므로 Codex의 `/hooks`에서 신뢰하세요. 대시보드의 Hooks 페이지(전역 및 프로젝트 모드)에도 같은 동작이 있습니다. 신뢰가 필요한 hooks를 command와 함께 나열하고, 대화상자에서 확인한 뒤에만 신뢰를 기록합니다.
 
 ## Git hooks {#git-hooks}
 
@@ -266,9 +269,9 @@ plan은 실제 `add`, `update`, `remove`, `unchanged` 동작을 유지하고 실
 
 ## 프로젝트, 충돌과 복원
 
-global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 형식의 `entries`에 연결합니다. **Projects → Hooks**에서 관리합니다. 자체 `.skillshare/config.yaml`이 있는 프로젝트는 project scope로 관리하고, 프로젝트 동기화는 해당 루트만 적용합니다.
+global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 형식의 `entries`에 연결합니다. **Projects → Hooks**에서 관리합니다. 거기서 **여기서 hook 관리 중지**를 누르면 루트가 `hooks.projects`에서 빠지고, 다음 동기화 때 Skillshare가 그 아래에 쓴 hook이 지워집니다. 자체 `.skillshare/config.yaml`이 있는 프로젝트는 project scope로 관리하고, 프로젝트 동기화는 해당 루트만 적용합니다.
 
-관련 없는 설정과 소유하지 않은 hooks는 유지합니다. 내용이 같다고 소유권을 부여하지 않습니다. 소유 출력이 외부에서 편집되면 비활성화, 제거, 복원도 충돌로 보고합니다. 명시적 교체는 선택한 entry에만 적용됩니다. 공유 파일의 plan 각 행에는 entry가 추가(`+`), 업데이트(`~`), 제거(`−`)하는 event가 표시되며 JSON plan의 `events`에도 포함됩니다. `update`는 entry가 그 파일에 등록을 남긴다는 뜻이고, `remove`는 파일에서 완전히 빠진다는 뜻입니다. 편집은 파일의 형식(압축 또는 들여쓰기)을 유지하며, Skillshare가 추가한 `hooks` 키는 마지막 hook이 빠질 때 함께 제거합니다. Skillshare가 만든 파일은 다른 내용이 남지 않으면 삭제하며, 만들었다가 비게 된 폴더도 함께 삭제합니다. 미리보기에는 파일 삭제로 표시됩니다. 원래 있던 파일과 폴더, 그리고 사용자가 추가한 내용은 유지됩니다.
+관련 없는 설정과 소유하지 않은 hooks는 유지합니다. 내용이 같다고 소유권을 부여하지 않습니다. 소유 출력이 외부에서 편집되면 비활성화, 제거, 복원도 충돌로 보고합니다. 명시적 교체는 지정한 entry에만 적용되며, 다른 entry에 충돌이 남아 있으면 동기화가 차단됩니다. 여러 hook이 충돌하면 모든 이름을 지정하세요: `skillshare hooks sync NAME1 NAME2 --replace`. dashboard의 동기화 미리보기에서는 충돌한 행의 **Take over native hooks**로 그 hook을, **Take over the conflicting native hooks**로 인수할 수 있는 충돌 전체를 추가할 수 있으며, 한 번의 동기화로 함께 인수합니다. 공유 파일의 plan 각 행에는 entry가 추가(`+`), 업데이트(`~`), 제거(`−`)하는 event가 표시되며 JSON plan의 `events`에도 포함됩니다. `update`는 entry가 그 파일에 등록을 남긴다는 뜻이고, `remove`는 파일에서 완전히 빠진다는 뜻입니다. 편집은 파일의 형식(압축 또는 들여쓰기)을 유지하며, Skillshare가 추가한 `hooks` 키는 마지막 hook이 빠질 때 함께 제거합니다. Skillshare가 만든 파일은 다른 내용이 남지 않으면 삭제하며, 만들었다가 비게 된 폴더도 함께 삭제합니다. 미리보기에는 파일 삭제로 표시됩니다. 원래 있던 파일과 폴더, 그리고 사용자가 추가한 내용은 유지됩니다.
 
 백업은 이후의 관련 없는 변경을 유지하며 네이티브 출력을 복원하고 소스 정의는 바꾸지 않습니다. **Settings → Backups → Hooks** 또는 `hooks restore`로 미리 보고 복원하세요.
 
@@ -283,6 +286,6 @@ Skillshare는 `opencode --version`(또는 계정의 `cli`)만 실행합니다. �
 
 완전한 v2 패키지에는 `code`/`codeFile` 대신 `bindings.opencode.package`를 사용합니다. `package.json`을 포함해 상대 파일명을 UTF-8 내용에 대응시킨 맵입니다. manifest와 의존성 요구 사항은 그대로 보존됩니다. 중첩된 파일은 허용되지만 경로 이탈, 심볼릭 링크, 파일/디렉터리 충돌, `.git`, `node_modules`는 패키지 내용이 될 수 없습니다. 네이티브 편집기는 이 파일 맵을 JSON으로 표시합니다. server entry는 패키지 이름이 있는 문자열 root 또는 `./server` export이거나, 관례적인 루트 `server`/`index` 파일(`.ts`, `.tsx`, `.js`)이어야 합니다. 조건부 및 폴백 server export는 추측하지 않고 거부합니다. `package` binding에는 OpenCode v2가 필요하며, v1에서는 경고와 함께 건너뜁니다.
 
-`hooks import --from opencode`는 네이티브 `plugins` 폴더 바로 아래의 패키지 디렉터리도 읽습니다. 단일 파일 코드 import와 마찬가지로 Skillshare의 이름이 지정된 출력으로 복사하고, 동기화 후 중복 로드를 피하려면 원본 파일과 등록을 제거하라고 경고합니다. 설치된 `node_modules`와 `.git`은 가져오지 않습니다. 읽을 수 없는 파일(예: 심볼릭 링크)이 있는 패키지는 해당 문제와 함께 표시되며, 다른 패키지와 단일 파일은 계속 가져올 수 있습니다. OpenCode v1에서는 `plugins` 아래의 디렉터리가 hook으로 나열되지 않습니다. 동기화, 편집, 제거는 다른 hook과 같은 소유권 검사와 백업을 사용하며, 외부에서 편집된 패키지 파일은 덮어쓰지 않고 충돌로 처리됩니다.
+`hooks import --from opencode`는 네이티브 `plugins` 폴더 바로 아래의 패키지 디렉터리도 읽습니다. 대상 폴더의 단일 파일 코드 import(백업 후 원본 파일을 자동 제거)와 달리, 패키지 디렉터리 import는 소스 파일을 Skillshare의 이름이 지정된 출력으로 복사하고, 동기화 후 중복 로드를 피하려면 원본 디렉터리와 등록을 직접 제거하라고 경고합니다. 설치된 `node_modules`와 `.git`은 가져오지 않습니다. 읽을 수 없는 파일(예: 심볼릭 링크)이 있는 패키지는 해당 문제와 함께 표시되며, 다른 패키지와 단일 파일은 계속 가져올 수 있습니다. OpenCode v1에서는 `plugins` 아래의 디렉터리가 hook으로 나열되지 않습니다. 동기화, 편집, 제거는 다른 hook과 같은 소유권 검사와 백업을 사용하며, 외부에서 편집된 패키지 파일은 덮어쓰지 않고 충돌로 처리됩니다.
 
 선언된 의존성은 로드하기 전에 직접 준비하세요. 패키지 파일을 쓸 때마다 미리보기에 이 안내가 표시됩니다. Skillshare는 플러그인 코드를 실행하지 않고, 의존성을 설치하지 않으며, v1 코드를 v2로 변환하지 않습니다. 등록되었다고 해서 플러그인이 로드되었다는 증거는 아닙니다. 두 API가 다르기 때문에 대시보드는 OpenCode 시작 코드를 의도적으로 제공하지 않습니다.

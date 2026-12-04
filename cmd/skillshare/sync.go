@@ -218,6 +218,9 @@ func cmdSync(args []string) error {
 				ui.Note(fmt.Sprintf("MCP backup: %s", id))
 			}
 			printMCPMigrated(mcpResult)
+			if applyErr == nil {
+				printServiceMCPToolCosts(mcpService)
+			}
 		}
 		return applyErr
 	}
@@ -382,11 +385,14 @@ func cmdSync(args []string) error {
 	}
 	if spinner != nil {
 		spinner.Stop()
-		reportCollisions(discoveredSkills, cfg.Targets)
+		reportCollisions(discoveredSkills, sync.PerSkillTargets(syncCfg.Targets, cfg.Mode))
 	}
 	sourceIncomplete := walk.Follow.Incomplete()
 	linkWarnings := append(metaWarnings, sync.SourceLinkWarnings(walk, sourceIncomplete)...)
-	if !jsonOutput {
+	if jsonOutput {
+		// Text output reports shared names above, with how to fix them.
+		linkWarnings = append(linkWarnings, sync.SharedNameWarnings(discoveredSkills, syncCfg.Targets, cfg.Mode)...)
+	} else {
 		for _, w := range linkWarnings {
 			ui.Warning("%s", w)
 		}
@@ -451,6 +457,10 @@ func cmdSync(args []string) error {
 
 	// Compute token cost once — used by both text summary and JSON output
 	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+
+	if analyzeErr == nil {
+		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")
+	}
 
 	if !jsonOutput && !quiet && analyzeErr == nil && len(analyzeEntries) > 0 {
 		printTokenSummary(analyzeEntries)
@@ -593,10 +603,7 @@ func printIgnoredSkills(stats *skillignore.IgnoreStats) {
 		return
 	}
 	fmt.Println()
-	fmt.Printf(ui.Dim+"%d skill(s) ignored by .skillignore:"+ui.Reset+"\n", stats.IgnoredCount())
-	for _, name := range stats.IgnoredSkills {
-		fmt.Printf(ui.Dim+"  • %s"+ui.Reset+"\n", name)
-	}
+	fmt.Printf(ui.Dim+"%d skill(s) ignored by .skillignore: %s"+ui.Reset+"\n", stats.IgnoredCount(), ignoredSkillGroups(stats.IgnoredSkills))
 	// Show source hint
 	hasRoot := stats.RootFile != ""
 	hasRootLocal := stats.RootLocalFile != ""
@@ -627,9 +634,34 @@ func printIgnoredSkills(stats *skillignore.IgnoreStats) {
 	} else if hasRepoLocal {
 		parts = append(parts, fmt.Sprintf("%d repo-level .skillignore.local", len(stats.RepoLocalFiles)))
 	}
+	from := ""
 	if len(parts) > 0 {
-		fmt.Printf(ui.Dim+"  (from %s)"+ui.Reset+"\n", strings.Join(parts, " + "))
+		from = "from " + strings.Join(parts, " + ") + " · "
 	}
+	fmt.Printf(ui.Dim+"  (%slist them: skillshare list --status disabled)"+ui.Reset+"\n", from)
+}
+
+// ignoredSkillGroups names ignored skills compactly: a folder holding several is
+// named once with its count, so a whole ignored pack takes one entry.
+func ignoredSkillGroups(names []string) string {
+	var order []string
+	members := map[string][]string{}
+	for _, name := range names {
+		group, _, _ := strings.Cut(name, "/")
+		if len(members[group]) == 0 {
+			order = append(order, group)
+		}
+		members[group] = append(members[group], name)
+	}
+	parts := make([]string, 0, len(order))
+	for _, group := range order {
+		if m := members[group]; len(m) > 1 {
+			parts = append(parts, fmt.Sprintf("%s (%d)", group, len(m)))
+		} else {
+			parts = append(parts, m[0])
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // syncOutputJSON converts sync results to JSON and writes to stdout.
@@ -724,7 +756,7 @@ func backupTargetsBeforeSync(cfg *config.Config) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(name, target.SkillsConfig().Path)
+		backupPath, err := backup.Create(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
 		} else if backupPath != "" {
@@ -804,10 +836,10 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 
 	// Summary line
 	if len(targetNames) == len(seenTargets) && len(seenTargets) > 1 {
-		ui.Warning("%d duplicate skill names affect %d targets (%s)",
+		ui.Warning("%d duplicate skill names affect %d targets (%s); those skills sync under their full path name",
 			len(deduped), len(targetNames), strings.Join(targetNames, ", "))
 	} else {
-		ui.Warning("%d duplicate skill names detected", len(deduped))
+		ui.Warning("%d duplicate skill names detected; those skills sync under their full path name", len(deduped))
 	}
 
 	// One entry per collision name
@@ -829,7 +861,7 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 		ui.Note("A tracked skill cannot be renamed in SKILL.md: rename the other skill, re-track the repo with --name (prefixed naming puts the repo name in front), or adjust include/exclude filters")
 	}
 	if anyOther {
-		ui.Note("Rename one in SKILL.md or adjust include/exclude filters")
+		ui.Note("Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters")
 	}
 	fmt.Println()
 }

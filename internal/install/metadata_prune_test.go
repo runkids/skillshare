@@ -136,3 +136,19 @@ func TestRemoveByNames(t *testing.T) {
 		})
 	}
 }
+
+// A skill that stays installed loses only its entry and keeps its accepted
+// audit findings and target overrides.
+func TestForgetEntry_KeepsWhatStillApplies(t *testing.T) {
+	s := NewMetadataStore()
+	s.Set("skillshare", &MetadataEntry{})
+	s.Set("pdf", &MetadataEntry{})
+	s.AuditAccepted = map[string][]string{"skillshare": {"finding"}}
+	s.TargetOverrides = map[string][]string{"skillshare": {"claude"}}
+
+	s.ForgetEntry("skillshare")
+
+	if got := s.List(); len(got) != 1 || got[0] != "pdf" || len(s.AuditAccepted) != 1 || len(s.TargetOverrides) != 1 {
+		t.Errorf("entries %v, accepted %v, overrides %v", got, s.AuditAccepted, s.TargetOverrides)
+	}
+}

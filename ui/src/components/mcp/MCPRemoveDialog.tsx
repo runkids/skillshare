@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Info, X } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { mcpApi } from '../../api/mcp';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import { useI18n, plural } from '../../i18n';
@@ -19,6 +20,8 @@ interface Props {
   project?: string;
   /** Changes of this scope. One name can be in the global source and in projects, and only one of them goes. */
   inScope?: (change: MCPChange) => boolean;
+  /** The projects that use it, when it loads only in those; they stop loading it. */
+  users?: string[];
   onClose: () => void;
   /** `unmanaged` when the entries were kept and only forgotten. */
   onSaved: (unmanaged: boolean) => void;
@@ -28,6 +31,7 @@ export default function MCPRemoveDialog({
   name,
   project,
   inScope = () => true,
+  users = [],
   onClose,
   onSaved,
 }: Props) {
@@ -78,29 +82,24 @@ export default function MCPRemoveDialog({
       ariaLabel={title}
       className="!max-w-[600px]"
     >
-      <div className="dh">
-        <h2 className="ss-h2">{title}</h2>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
       <div className="db">
         <p className="text-[13px]">{t('mcp.removeDesc')}</p>
+        {users.length > 0 && (
+          <p className="text-[13px] text-ink-2">
+            {t(plural('mcp.shared.removeNote', users.length), {
+              count: users.length,
+              projects: users.map(shortenHome).join(', '),
+            })}
+          </p>
+        )}
         {isPending ? (
           <Spinner size="sm" />
         ) : changes.length > 0 ? (
           <div className="ss-list !shadow-none">
             {changes.map((c) => (
               <div key={c.path} className="ss-r !min-h-10">
-                <span className="ss-at">
-                  <AgentIcon target={c.target} size={17} />
-                </span>
+                <AgentTile target={c.target} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-mono text-[13px]" title={c.path}>
                     {shortenHome(c.path)}

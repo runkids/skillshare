@@ -1,4 +1,5 @@
 import { optimisticTargets } from '../lib/optimisticTargets';
+import { TARGET_FRONTMATTER, isTargetRefusal, targetFailureText } from '../lib/targetFailures';
 import { useResourceToggle } from '../hooks/useResourceToggle';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -40,6 +41,7 @@ import { api } from '../api/client';
 import type { Skill, SourceLink } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { globToRegex } from '../lib/glob';
+import { formatVersion } from '../lib/format';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName, resourceHref } from '../lib/resourceNames';
 import {
@@ -72,11 +74,10 @@ import { useSyncMatrix } from '../hooks/useSyncMatrix';
 import { useRepoUpdate } from '../hooks/useRepoUpdate';
 import { useT, plural } from '../i18n';
 import Reveal from '../components/Reveal';
-import AgentIcon from '../components/AgentIcon';
+import AgentStack from '../components/AgentStack';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
-import AnalyzePanel from '../components/analyze/AnalyzePanel';
 import EmptyState from '../components/EmptyState';
 import InstallDialog from '../components/InstallDialog';
 import SyncPreviewModal from '../components/SyncPreviewModal';
@@ -118,6 +119,8 @@ import { useDiffQuery, useSkillsQuery, useSyncedTargetsQuery } from '../hooks/us
 import { invalidate } from '../lib/queryEvents';
 import { bulkGhost } from '../lib/exitGhost';
 import { useHeldWhileClosing } from '../hooks/usePresence';
+import { useStuck } from '../hooks/useStuck';
+import Tabs, { TabLink } from '../components/Tabs';
 
 type Kind = Skill['kind'];
 type StatusFilter = 'all' | 'enabled' | 'disabled';
@@ -185,6 +188,8 @@ interface Filters {
   status: StatusFilter;
   target: string;
   folder: string | null;
+  /** Unset until chosen: Skills group by source and Agents not at all. */
+  group?: GroupBy;
 }
 const FILTER_DEFAULTS: Filters = { source: 'all', status: 'all', target: 'all', folder: null };
 /** One JSON entry holds every page's filters: { skill: Filters, agent: Filters }. */
@@ -238,13 +243,7 @@ function TargetStack({
   const { global, projects } = splitTargets(names);
   const icons = global.length > 0 && (
     <>
-      <span className="ss-stack">
-        {global.slice(0, max).map((n) => (
-          <span key={n} className="ss-at">
-            <AgentIcon target={n} size={14} />
-          </span>
-        ))}
-      </span>
+      <AgentStack targets={global} max={max} iconSize={14} />
       {global.length > max && (
         <span className="ml-1.5 text-xs text-ink-3">+{global.length - max}</span>
       )}
@@ -338,15 +337,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [checks] = useCheckStatuses();
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get('tab');
-  // Analyze only measures skills, so the tab is hidden on the agents page.
   const tab =
-    requestedTab === 'updates'
-      ? 'updates'
-      : requestedTab === 'trash'
-        ? 'trash'
-        : requestedTab === 'analyze' && !isAgent
-          ? 'analyze'
-          : 'installed';
+    requestedTab === 'updates' ? 'updates' : requestedTab === 'trash' ? 'trash' : 'installed';
   // The dialog lives in the URL so the old /install and /search routes can open it.
   const installTab = params.get('install');
   const setInstall = (value: string | null) =>
@@ -369,12 +361,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [target, setTarget] = useState(saved.target);
   // null = all folders; '' is the source root.
   const [folder, setFolder] = useState<string | null>(saved.folder);
-  useEffect(
-    () => saveFilters(kind, { source, status, target, folder }),
-    [kind, source, status, target, folder],
-  );
   const [sort, setSort] = useState<SortType>('name-asc');
-  const [group, setGroup] = useState<GroupBy>(isAgent ? 'none' : 'source');
+  const [group, setGroup] = useState<GroupBy>(saved.group ?? (isAgent ? 'none' : 'source'));
+  useEffect(
+    () => saveFilters(kind, { source, status, target, folder, group }),
+    [kind, source, status, target, folder, group],
+  );
   const [view, setView] = useState<ViewType>(loadView);
   const [limit, setLimit] = useState(STEP);
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
@@ -385,28 +377,15 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     names: new Set(),
   });
   // The toolbar sticks to the top; its height places the list header and group heads under it.
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
+  const [sentinel, stuck] = useStuck();
   const bar = useRef<HTMLDivElement>(null);
   const [barHeight, setBarHeight] = useState(0);
   useEffect(() => {
-    const el = sentinel.current,
-      box = bar.current;
-    if (
-      !el ||
-      !box ||
-      typeof IntersectionObserver === 'undefined' ||
-      typeof ResizeObserver === 'undefined'
-    )
-      return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
+    const box = bar.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setBarHeight(box.offsetHeight));
-    io.observe(el);
     ro.observe(box);
-    return () => {
-      io.disconnect();
-      ro.disconnect();
-    };
+    return () => ro.disconnect();
   }, [tab, isPending]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // The tree view selects folders and skills by row id, apart from the list's checkboxes.
@@ -675,7 +654,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       ),
     onError: (err, _, restoreTargets) => {
       restoreTargets?.();
-      toast(err.message, 'error');
+      toast(
+        isTargetRefusal(err) ? t('resources.targets.error.target_frontmatter') : err.message,
+        'error',
+      );
     },
     onSettled: refreshAfterTargets,
   });
@@ -685,7 +667,24 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       api.batchSetTargets(folder, target),
     onSuccess: (res, { folder: path, target }) => {
       const folder = formatTrackedRepoName(path);
-      if (res.updated === 0 && res.skipped > 0)
+      if (res.errors.length > 0)
+        toast(
+          targetFailureText(
+            t,
+            res.updated,
+            // The server lists a failure's name and code at the same index as its message.
+            res.errors.map((message, i) => {
+              const failure = res.error_details?.[i];
+              return failure?.error_code === TARGET_FRONTMATTER
+                ? { detail: failure.name, refused: true }
+                : { detail: message, refused: false };
+            }),
+          ),
+          'warning',
+        );
+      else if (res.updated === 0 && res.unchanged)
+        toast(t('resources.batchToggle.toast.noChange'), 'info');
+      else if (res.updated === 0 && res.skipped > 0)
         toast(t('resources.folder.noEditableSkills', { folder }), 'error');
       else
         toast(
@@ -701,8 +700,13 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const setManyTargets = async (names: string[], target: string | null) => {
     const results = await Promise.allSettled(names.map((n) => api.setSkillTargets(n, target)));
-    const failed = results.filter((r) => r.status === 'rejected').length;
-    if (failed === 0)
+    const failures = results.flatMap((r, i) => {
+      if (r.status !== 'rejected') return [];
+      const refused = isTargetRefusal(r.reason);
+      const reason = r.reason instanceof Error ? r.reason.message : r.reason;
+      return [{ detail: refused ? names[i] : `${names[i]}: ${reason}`, refused }];
+    });
+    if (failures.length === 0)
       toast(
         target
           ? t(plural('resources.bulk.targetsSet', names.length), { count: names.length, target })
@@ -711,8 +715,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       );
     else
       toast(
-        t('resources.batchToggle.toast.partial', { updated: names.length - failed, failed }),
-        failed === names.length ? 'error' : 'warning',
+        targetFailureText(t, names.length - failures.length, failures),
+        failures.length === names.length ? 'error' : 'warning',
       );
     refreshAfterTargets();
   };
@@ -727,6 +731,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     });
   const selectAll = (on: boolean) =>
     setSelected(on ? new Set(filtered.map((s) => s.flatName)) : new Set());
+  /** Ticks or unticks one group's skills and keeps the rest of the selection. */
+  const selectGroup = (list: Skill[], on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const s of list) {
+        if (on) next.add(s.flatName);
+        else next.delete(s.flatName);
+      }
+      return next;
+    });
   const selectNode = (id: string, mode: SelectMode) => {
     if (mode === 'range') {
       setTreeSel(new Set(rangeIds(shownTreeRows, anchor, id)));
@@ -824,11 +838,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   if (isPending) return <PageSkeleton />;
   if (error) {
     return (
-      <div className="ss-empty">
-        <TriangleAlert size={24} className="text-bad" />
-        <h3 className="font-semibold text-ink">{t('resources.error.failedToLoad')}</h3>
-        <p className="text-[13px]">{error.message}</p>
-      </div>
+      <EmptyState
+        tone="bad"
+        icon={TriangleAlert}
+        title={t('resources.error.failedToLoad')}
+        description={error.message}
+      />
     );
   }
 
@@ -853,6 +868,20 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       onChange={() => toggle(s.flatName)}
     />
   );
+  // A group head's box selects the skills the group shows; a linked folder with none has no box.
+  const groupBox = (list: Skill[], name: string) => {
+    if (list.length === 0) return null;
+    const n = list.filter((s) => selected.has(s.flatName)).length;
+    return (
+      <Checkbox
+        hideLabel
+        label={t('resources.select.group', { name })}
+        checked={n === list.length}
+        indeterminate={n > 0 && n < list.length}
+        onChange={(on) => selectGroup(list, on)}
+      />
+    );
+  };
 
   const repoActions = (repo: string) => (
     <button
@@ -892,7 +921,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     ) : null;
   };
 
-  const groupToggle = (key: string, label: string) => {
+  const groupToggle = (key: string, label: string, list: Skill[]) => {
+    // A group with nothing to show, such as an unfollowed link, has nothing to open; the slot
+    // stays so its icon lines up with the others.
+    if (list.length === 0) return <span className="w-6 h-6 -ml-1 shrink-0" aria-hidden />;
     const open = !collapsed.has(groupKey(key));
     return (
       <button
@@ -909,6 +941,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const groupHead = (g: Group, asLabel: boolean) => {
     const Icon = g.link ? Link2 : SOURCE_ICON[g.source];
+    const name = g.link?.name ?? formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]);
     const meta = [
       g.link?.warning ?? groupCount(`g:${g.key}`, g.items.length),
       g.repo && !g.link ? g.items[0].branch : '',
@@ -919,11 +952,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         className={asLabel ? 'ss-gl' : 'ss-gh'}
         onContextMenu={g.link ? undefined : (e) => openGroupMenu(e, g.repo)}
       >
-        {!asLabel &&
-          groupToggle(
-            g.key,
-            g.link?.name ?? formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]),
-          )}
+        {groupBox(g.items, name)}
+        {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
         {g.link ? (
           <b className="font-mono">{g.link.name}</b>
@@ -949,6 +979,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const folderName = (key: string) =>
     key === '' ? t('resources.folder.root') : formatTrackedRepoName(key);
 
+  const folderLabel = (g: FolderGroup) => (g.link ? g.link.name : folderName(g.key));
+
   // A plain folder: not the source root, a tracked repo or a followed link.
   const movable = (g: FolderGroup) => !isAgent && canMoveFolder(g.key, g, linkNames);
 
@@ -958,13 +990,14 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       className={asLabel ? 'ss-gl' : 'ss-gh'}
       onContextMenu={movable(g) ? (e) => openFolderMenu(e, g.key) : undefined}
     >
-      {!asLabel && groupToggle(folderKey(g.key), g.link ? g.link.name : folderName(g.key))}
+      {groupBox(g.items, folderLabel(g))}
+      {!asLabel && groupToggle(folderKey(g.key), folderLabel(g), g.items)}
       {g.link ? (
         <Link2 size={15} className="shrink-0 text-ink-2" />
       ) : (
         <Folder size={15} className="shrink-0 text-ink-2" />
       )}
-      <b className={g.key ? 'font-mono' : ''}>{g.link ? g.link.name : folderName(g.key)}</b>
+      <b className={g.key ? 'font-mono' : ''}>{folderLabel(g)}</b>
       {g.repo && !g.link && <span className="ss-tag">tracked</span>}
       {g.repo && !g.link && repoOrigin(g.key, g.items)}
       {g.link && (
@@ -1013,6 +1046,13 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       <span className="ss-tag max-w-[40%]" title={s.branch}>
         <GitBranch size={11} className="shrink-0" />
         <span className="truncate">{s.branch}</span>
+      </span>
+    ) : null;
+  /** The skill's own `metadata.version`, when its frontmatter has one. */
+  const versionTag = (s: Skill) =>
+    s.metadataVersion ? (
+      <span className="ss-tag shrink-0 max-w-[10rem] font-mono" title={s.metadataVersion}>
+        <span className="truncate">{formatVersion(s.metadataVersion)}</span>
       </span>
     ) : null;
   /** Marks the typed text inside a name; glob patterns match whole names, so they mark nothing. */
@@ -1088,6 +1128,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {versionTag(s)}
             {branchTag(s)}
             {pkg && pill(s, pkg)}
           </span>
@@ -1143,6 +1184,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             manual only
           </span>
         )}
+        {versionTag(s)}
         {branchTag(s)}
         {pkg && pill(s, pkg)}
         {tone !== 'ok' && <span className="ss-tag shrink-0">{label}</span>}
@@ -1252,6 +1294,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {versionTag(s)}
             {branchTag(s)}
           </span>
           {status$(tone, label)}
@@ -1309,25 +1352,28 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         />
       );
   } else if (view === 'cards') {
+    // Pages the tiles; each head still selects and counts its whole group, as in the list.
+    const tiles = <G extends { key: string; items: Skill[] }>(
+      list: G[],
+      head: (g: G) => React.ReactNode,
+    ) => {
+      const byKey = new Map(list.map((g) => [g.key, g]));
+      return (
+        <div className="flex flex-col gap-6">
+          {limitGroups(list, limit).map((p) => (
+            <div key={p.key}>
+              {head(byKey.get(p.key)!)}
+              <div className="ss-tiles mt-3">{p.items.map(card)}</div>
+            </div>
+          ))}
+        </div>
+      );
+    };
     content =
       group === 'source' ? (
-        <div className="flex flex-col gap-6">
-          {limitGroups(groups, limit).map((g) => (
-            <div key={g.key}>
-              {groupHead(g, true)}
-              <div className="ss-tiles mt-3">{g.items.map(card)}</div>
-            </div>
-          ))}
-        </div>
+        tiles(groups, (g) => groupHead(g, true))
       ) : group === 'folder' ? (
-        <div className="flex flex-col gap-6">
-          {limitGroups(folderGroups, limit).map((g) => (
-            <div key={g.key}>
-              {folderHead(g, true)}
-              <div className="ss-tiles mt-3">{g.items.map(card)}</div>
-            </div>
-          ))}
-        </div>
+        tiles(folderGroups, (g) => folderHead(g, true))
       ) : (
         <>
           {groups.filter((g) => g.link && g.items.length === 0).map((g) => groupHead(g, true))}
@@ -1489,7 +1535,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         groupHidden,
       ).map((p) => [
         head(byKey.get(p.key)!),
-        ...(groupHidden(p) ? [] : nestRows(p.items, nests.get(p.key))),
+        <Reveal key={`rows:${p.key}`} open={!groupHidden(p)} className="ss-rv">
+          {groupHidden(p) ? null : nestRows(p.items, nests.get(p.key))}
+        </Reveal>,
       ]);
     };
     if (group === 'source') {
@@ -1570,8 +1618,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         }
       />
 
-      <nav
-        className="ss-tabs overflow-x-auto overflow-y-hidden"
+      <Tabs
+        className="overflow-x-auto overflow-y-hidden"
         aria-label={t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}
         data-tour="skills-view"
       >
@@ -1580,26 +1628,20 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             ['installed', '', t('resources.tab.installed'), items.length],
             ['updates', '?tab=updates', t('resources.tab.updates'), updateCount],
             ['trash', '?tab=trash', t('trash.title'), trashCount],
-            ...(isAgent
-              ? []
-              : [['analyze', '?tab=analyze', t('resources.tab.analyze'), 0] as const]),
           ] as const
         ).map(([key, query, label, n]) => (
-          <Link
+          <TabLink
             key={key}
             to={`${isAgent ? '/agents' : '/skills'}${query}`}
-            className={tab === key ? 'on' : ''}
-            aria-current={tab === key ? 'page' : undefined}
+            on={tab === key}
+            count={key === 'installed' || n > 0 ? n : undefined}
           >
             {label}
-            {(key === 'installed' || n > 0) && <span className="ss-cnt">{n}</span>}
-          </Link>
+          </TabLink>
         ))}
-      </nav>
+      </Tabs>
 
-      {tab === 'analyze' ? (
-        <AnalyzePanel />
-      ) : tab === 'installed' ? (
+      {tab === 'installed' ? (
         <>
           {agentSupport &&
             items.length > 0 &&

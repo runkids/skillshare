@@ -130,6 +130,9 @@ type Source struct {
 	// install; a clone fills it with the full SHA it ended up on. Unlike
 	// Branch it is never written back to the config as the skill's ref.
 	Commit string
+	// Locked is set when Commit came from a lockfile, so the install records
+	// that commit even when the files match what is installed.
+	Locked bool
 	// CNBHosts contains configured CNB hostnames for platform-specific auth/API behavior.
 	CNBHosts []string
 	// GiteaHosts contains configured Gitea hostnames for platform-specific auth/API behavior.
@@ -137,6 +140,10 @@ type Source struct {
 	// ExplicitSkill is true when the user pointed directly at a SKILL.md file.
 	// That intent should resolve to exactly one skill, not a pack/discovery view.
 	ExplicitSkill bool
+	// AgentFile is the agent file the source's path ended in (demo.md for
+	// repo/agents/demo.md). Discovery reads Subdir, the file's directory,
+	// and returns only that agent.
+	AgentFile string
 	// webRef is the {ref}/{path} tail of a tree/, blob/ or src/ web URL,
 	// kept so a ref containing "/" can be resolved at install time.
 	webRef webRef
@@ -222,6 +229,14 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	input = strings.TrimSpace(input)
 	if input == "" {
 		return nil, fmt.Errorf("source cannot be empty")
+	}
+	// git reads a leading dash as an option, and control characters have no
+	// place in a URL or path.
+	if strings.HasPrefix(input, "-") {
+		return nil, fmt.Errorf("source cannot start with '-': %q", input)
+	}
+	if strings.IndexFunc(input, unicode.IsControl) >= 0 {
+		return nil, fmt.Errorf("source contains a control character: %q", input)
 	}
 
 	// Expand GitHub shorthand: owner/repo -> github.com/owner/repo
@@ -506,6 +521,9 @@ func parseSSHURL(matches []string, source *Source) (*Source, error) {
 	user := matches[1]
 	host := matches[2]
 	port := matches[3]
+	if strings.HasPrefix(user, "-") || strings.HasPrefix(host, "-") {
+		return nil, fmt.Errorf("SSH user or host cannot start with '-': %q", source.Raw)
+	}
 	repoPath := strings.TrimSuffix(matches[4], ".git")
 	subdir := ""
 	if len(matches) > 5 {

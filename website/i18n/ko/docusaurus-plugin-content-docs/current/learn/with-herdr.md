@@ -15,41 +15,54 @@ sidebar_position: 8
 
 ## 설정
 
-### Mod: 현재 레이아웃 유지 (권장)
+아래 어느 방법이든 지금 사용 중인 레이아웃에 패널을 추가하며, 레이아웃의 나머지는 바꾸지 않습니다. Herdr는 자체 레이아웃(Herdr, Terminals, Herdr 98)을 시작할 때마다 교체하므로, 이 레이아웃에서는 한 번만 만드는 복사본에 패널을 넣고 Herdr가 그 복사본으로 전환합니다.
 
-독립 [Mod 패키지](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)를 사용하면 전체 창을 교체하지 않고 패널을 추가할 수 있습니다. Herdr 안의 에이전트에 다음 프롬프트를 붙여 넣습니다.
+### skillshare의 플러그인 관리자 사용 (권장)
 
-```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod from https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. Follow its RECIPE.md: add only the skillshare toggle and panel to my current layout, preserving my status bar, usage meters and all other customizations. Reuse existing skillshare nodes instead of duplicating them.
+같은 컴퓨터에서 Herdr를 연 상태로 대시보드의 **플러그인 → 플러그인 추가**를 열고 [Mod 패키지](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod) 링크를 붙여 넣은 다음, **Herdr에 Skillshare 패널 표시**를 선택한 채 미리보기를 확인하고 적용합니다. 터미널에서 미리보고 적용할 수도 있습니다. Herdr가 열려 있으면 `add`는 플래그 없이 패널을 배치합니다.
+
+```bash
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g --dry-run
+skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app -g
 ```
 
-이 패키지에는 `layouts/` 폴더가 없습니다. 레시피는 skillshare 버튼과 패널만 추가하거나 재사용하며, 상태 표시줄, CLI 사용량 표시, 테마와 다른 사용자 설정을 보존합니다. Herdr 기본 레이아웃은 복제한 뒤 수정합니다.
+이후 skillshare가 패널을 업데이트하고 제거합니다. [다른 Herdr mod와 launcher](#other-herdr-mods-and-launchers)를 참고하세요.
+
+### Herdr 안의 에이전트 사용
+
+Herdr 안의 에이전트에 다음 프롬프트를 붙여 넣습니다. 사용 중인 skillshare에 플러그인 관리자가 있으면 그것을 쓰고, 없으면 Mod 패키지의 레시피를 따릅니다.
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and the recipe at https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod. If `skillshare plugin --help` lists --place, install it with Skillshare: run `skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`, show me the preview, and run it again without --dry-run once I agree. Otherwise follow the manual recipe and add the panel to my current layout.
+```
+
+레시피는 skillshare 버튼과 패널만 추가하거나 재사용하며, 상태 표시줄, CLI 사용량 표시, 테마와 다른 사용자 설정을 보존합니다.
 
 ### Herdr layouts에서
 
-이 레이아웃은 [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/)에 등록되어 있습니다. Herdr 안의 에이전트에 다음 프롬프트를 붙여 넣습니다.
+이 패널은 [Herdr layouts](https://herdr.dev/layouts/runkids/skillshare--herdr--skillshare/)에도 등록되어 있습니다. Herdr 안의 에이전트에 다음 프롬프트를 붙여 넣습니다.
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runkids/skillshare--herdr--skillshare. Follow its RECIPE.md: put the panel in my current window and do not switch layouts.
 ```
 
-에이전트는 모든 파일을 읽은 뒤 레이아웃을 추가하며, 기존 레이아웃은 그대로 유지됩니다. 레이아웃은 `ctrl-shift-l`로 전환합니다.
+에이전트는 먼저 모든 파일을 읽습니다. 이 레이아웃의 레시피에 따라 위와 같이 현재 창에 패널을 추가합니다. 별도 창으로 전체 레이아웃을 원하면 에이전트에게 그렇게 요청하세요.
 
 ### 직접 설치
 
 패널은 skillshare 저장소의 [`herdr/skillshare`](https://github.com/runkids/skillshare/tree/main/herdr/skillshare)에 있습니다.
 
 1. `mods/skillshare/`를 `~/.config/herdr-app/mods/skillshare/`에 복사합니다.
-2. `layouts/herdr-skillshare.json`과 `layouts/herdr-skillshare.png`를 `~/.config/herdr-app/layouts/`에 복사한 뒤, Herdr 설정에서 `herdr-skillshare` 레이아웃으로 전환합니다. 기존 레이아웃을 유지하려면 폴더의 `README.md`에 나온 두 블록을 추가합니다.
+2. 폴더의 `README.md`에 나온 두 블록을 사용 중인 레이아웃에 추가합니다. Herdr 기본 레이아웃은 먼저 복제하세요. 전체 레이아웃을 별도 창으로 쓰려면 `layouts/herdr-skillshare.json`과 `layouts/herdr-skillshare.png`를 `~/.config/herdr-app/layouts/`에 복사한 뒤 Herdr 설정에서 `herdr-skillshare`로 전환합니다.
 3. `herdr-app check ~/.config/herdr-app/mods/skillshare`를 실행합니다.
 
 탭 바에 **skillshare** 버튼이 나타나 패널을 표시하거나 숨깁니다. space를 전환해도 패널의 열림 상태는 그대로 유지됩니다.
 
 ## 패널 업데이트
 
-어느 방법으로 설치했든 에이전트로 업데이트할 때는 설치된 skillshare mod만 백업하고 교체합니다. 현재 선택된 레이아웃, 모든 레이아웃, 사용자 상태 표시줄, 사용량 표시, 설정, 키 바인딩과 다른 mod를 보존하세요. 레이아웃 조정이 필요해도 전체 레이아웃을 다시 적용하지 말고 skillshare 자체 노드만 병합합니다.
+skillshare의 플러그인 관리자로 설치한 패널은 `skillshare plugin update skillshare -g`로 업데이트합니다. 그렇지 않으면 에이전트로 업데이트할 때 설치된 skillshare mod만 백업하고 교체합니다. 현재 선택된 레이아웃, 모든 레이아웃, 사용자 상태 표시줄, 사용량 표시, 설정, 키 바인딩과 다른 mod를 보존하세요. 레이아웃 조정이 필요해도 전체 레이아웃을 다시 적용하지 말고 skillshare 자체 노드만 병합합니다.
 
-패널은 표시되는 동안 한 시간에 한 번 GitHub에 최신 skillshare 릴리스를 확인합니다. 새 릴리스가 게시되면 패널 헤더에 **Update panel**이 나타납니다. 먼저 확인을 받은 뒤 `~/.config/herdr-app/mods/skillshare/`의 파일을 해당 릴리스에 포함된 파일로 교체하고, Herdr가 패널을 다시 불러옵니다. 교체된 파일은 그 폴더의 `.bak-update-<version>`에 보관됩니다. 그 파일에 직접 한 변경은 유지되지 않습니다. 레이아웃은 바뀌지 않습니다.
+패널은 표시되는 동안 한 시간에 한 번 GitHub에 최신 skillshare 릴리스를 확인합니다. 새 릴리스가 게시되면 패널 헤더에 **Update panel**이 나타납니다. 먼저 확인을 받습니다. skillshare의 플러그인 관리자로 설치한 패널은 이어서 `skillshare plugin update skillshare -g --source-ref <tag>`로 업데이트되고, 그렇지 않으면 `~/.config/herdr-app/mods/skillshare/`의 파일을 해당 릴리스에 포함된 파일로 교체하며 교체된 파일은 그 폴더의 `.bak-update-<version>`에 보관됩니다. 그 파일에 직접 한 변경은 유지되지 않습니다. 어느 쪽이든 Herdr가 패널을 다시 불러오며 레이아웃은 바뀌지 않습니다.
 
 이 버튼이 생기기 전에 설치한 패널은 업데이트를 확인하지 않습니다. 최신 릴리스의 `mods/skillshare/`를 `~/.config/herdr-app/mods/skillshare/`에 한 번 직접 덮어써 주세요. 이후 업데이트는 버튼으로 할 수 있습니다.
 
@@ -66,6 +79,16 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/runk
 - **Machines**는 Herdr 각 머신의 skillshare 버전, remote, source, 타깃 상태와 doctor 경고를 보여 주고, Pull and sync와 새 릴리스가 있을 때 Update를 제공합니다. 커밋하지 않았거나 push하지 않은 변경이 있는 머신에는 일반 pull이 거부되므로 대신 Sync both ways를 제공합니다.
 
 패널은 표시되는 동안 20초마다 새로 고치고 10분마다 `skillshare check`를 실행하며, 숨겨져 있을 때는 아무것도 하지 않습니다.
+
+## 다른 Herdr mod와 launcher {#other-herdr-mods-and-launchers}
+
+[`skillshare plugin`](/docs/reference/commands/plugin#herdr-app)의 `herdr-app` target으로 다른 Herdr mod와 Lantern 같은 launcher 앱을 설치할 수 있습니다. 다른 plugin처럼 `check`와 `update`로 최신 상태를 유지합니다.
+
+```bash
+skillshare plugin add owner/herdr-mods --target herdr-app -g
+```
+
+큰 저장소 안의 모드는 패키지 폴더나 `mods/<id>/main.js`의 GitHub 링크를 대시보드의 플러그인 추가 창에 붙여넣어 설치할 수 있습니다. [이 패널의 Mod 패키지](https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod)와 같은 패널을 설치하는 [Layout 패키지](https://github.com/runkids/skillshare/tree/main/herdr/skillshare)도 사용할 수 있습니다. 같은 컴퓨터에서 Herdr를 연 상태로 **Herdr에 Skillshare 패널 표시**를 선택하세요(CLI는 기본으로 배치하며, 건너뛰려면 `--no-place`). 미리보기에는 버튼과 패널을 추가할 레이아웃이 표시됩니다. 지금 사용 중인 레이아웃이거나 Herdr 기본 레이아웃으로 만든 복사본입니다. 자체 dock이 있는 모드도 같은 방식으로 배치되며 각각 고유한 노드를 사용하므로 여러 모드가 하나의 레이아웃을 공유합니다. 모드를 일시 중지하거나 제거하면 그 모드의 노드만 빠집니다.
 
 ## 관련 문서
 

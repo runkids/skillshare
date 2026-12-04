@@ -50,8 +50,11 @@ export interface HookMutation {
   /** With remove: stop managing the hook and leave its target entries as they are. */
   unmanage?: boolean;
   replace?: boolean;
+  replaceNames?: string[];
   /** Save an imported entry as the owner of the native registrations it was read from, so sync adopts them instead of reporting a conflict. */
   adopt?: boolean;
+  /** Unmanaged filename being adopted so sync writes Skillshare's file and deletes the original after taking a backup. */
+  adoptSource?: string;
 }
 /** `root`: the hooks.projects root a native file belongs to; left out for the global files. */
 /** Events a change adds to, updates in, or removes from a shared hooks file. */
@@ -117,6 +120,8 @@ export interface HookUnmanaged {
   path: string;
   names: string[];
   project?: string;
+  /** False for sources Skillshare only lists, such as Codex inline TOML or Git config: import cannot take them over. */
+  importable: boolean;
 }
 export interface HookBackup {
   id: string;
@@ -125,7 +130,7 @@ export interface HookBackup {
   root?: string;
   time?: string;
 }
-/** `editable`: the hook can be changed or removed in its target file without importing it. `source`: the Antigravity block or Copilot file it was read from. */
+/** `editable`: the hook can be changed or removed in its target file without importing it. `source`: the Antigravity block or native hook file (Copilot, Pi, Oh My Pi, OpenCode, Amp) it was read from. */
 export interface HookCandidate {
   name: string;
   entry: HookEntry;
@@ -158,6 +163,18 @@ export interface HookRendered {
   content?: string;
   error?: string;
 }
+/** One binding's events rewritten into the form its Agent reads. */
+export interface HookFix {
+  binding: string;
+  events: Record<string, unknown[]>;
+}
+/** A hook the config holds but sync refuses; every write waits until it is fixed or removed. `project`: its hooks.projects root. */
+export interface HookProblem {
+  name: string;
+  project?: string;
+  message: string;
+  fix?: HookFix;
+}
 export interface HookInventory {
   git?: HookGitInfo;
   projectGit?: Record<string, HookGitInfo>;
@@ -166,6 +183,7 @@ export interface HookInventory {
     configPath: string;
     entries: Record<string, HookEntry>;
     projects?: Record<string, HookProject>;
+    problems?: HookProblem[];
   };
   /** Project roots that also have their own .skillshare/config.yaml. */
   projectConfigs?: string[];
@@ -200,6 +218,7 @@ export interface HookGitInfo {
 
 /** One Codex hook Skillshare owns. `needed`: not trusted yet or its command changed; `unchanged`: already trusted; `trusted`: recorded by this call. */
 export interface CodexTrustHook {
+  home?: string;
   target: string;
   entry: string;
   key: string;
@@ -208,6 +227,7 @@ export interface CodexTrustHook {
   disabled?: boolean;
 }
 export interface CodexTrustPlan {
+  project?: string;
   hooks: CodexTrustHook[];
   revision: string;
   /** Homes Codex could not list; their hooks are left out. */ failed?: {

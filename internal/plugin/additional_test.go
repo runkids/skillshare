@@ -175,6 +175,20 @@ func TestOpenCodeConfigPreservesOtherEntries(t *testing.T) {
 	}
 }
 
+// Comments in front of top-level keys are valid JSONC and must not hide key names (#1098).
+func TestPackageConfigCommentsBeforeKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "opencode.jsonc")
+	writePluginFile(t, dir, "opencode.jsonc", "{\n  // a\n  \"update\": \"notify\",\n  /* b */\n  \"plugins\": [\"demo\"]\n}")
+	if _, _, entries, err := readPackageConfig(dir, path, "plugins"); err != nil || len(entries) != 1 {
+		t.Fatalf("commented config rejected: %v", err)
+	}
+	writePluginFile(t, dir, "opencode.jsonc", "{\n  // a\n  \"x\": 1,\n  // b\n  \"x\": 2\n}")
+	if _, _, _, err := readPackageConfig(dir, path, "plugins"); err == nil || !strings.Contains(err.Error(), "duplicate native config key x") {
+		t.Fatalf("duplicate key not named: %v", err)
+	}
+}
+
 func TestPiFilteredImportRejected(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

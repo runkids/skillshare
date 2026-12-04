@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Info, X } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { api } from '../../api/client';
 import type { FileBackupVersion, FileBackupVersions } from '../../api/client';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import { formatDateTime, useI18n } from '../../i18n';
@@ -11,6 +12,7 @@ import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import { lineDiff } from '../instructions/instructionsView';
 import { fileBackupErrorMessage, reasonKey } from './backupView';
+import Tabs, { TabButton } from '../Tabs';
 
 /** Shows what a file goes back to, then restores that version. */
 export default function FileRestoreDialog({
@@ -67,28 +69,17 @@ export default function FileRestoreDialog({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">
-            {t('backup.files.restore.subtitle', {
-              time: formatDateTime(version.time, locale, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }),
-            })}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={run.isPending}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={t('backup.files.restore.subtitle', {
+          time: formatDateTime(version.time, locale, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          }),
+        })}
+        onClose={onClose}
+        closeDisabled={run.isPending}
+      />
       <div className="db flex flex-col gap-3">
         {!hasText ? (
           <p className="text-[13px]">
@@ -102,20 +93,13 @@ export default function FileRestoreDialog({
           <Spinner className="self-center" />
         ) : (
           <>
-            <div className="ss-tabs" role="tablist">
+            <Tabs role="tablist">
               {(['diff', 'full'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === k}
-                  className={tab === k ? 'on' : ''}
-                  onClick={() => setTab(k)}
-                >
+                <TabButton key={k} on={tab === k} onClick={() => setTab(k)}>
                   {t(`backup.files.restore.tab.${k}`)}
-                </button>
+                </TabButton>
               ))}
-            </div>
+            </Tabs>
             <div className="ss-list !shadow-none" role="tabpanel">
               <pre
                 className="ss-code !max-h-[320px] !overflow-auto !rounded-none !border-0 !whitespace-pre-wrap"

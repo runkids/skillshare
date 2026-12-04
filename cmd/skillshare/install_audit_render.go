@@ -67,6 +67,7 @@ type auditBlockedFailureDigest struct {
 	threshold    string
 	findingCount int
 	firstFinding string
+	findings     []string // every finding line, in order
 }
 
 // normalizeInstallAuditThreshold normalizes install threshold values and
@@ -602,7 +603,7 @@ func renderBatchInstallWarningsCompact(results []skillInstallResult, totalWarnin
 		ui.Warning("%s had findings below the active block threshold", plural(summary.belowThresholdSkillCount, "skill"))
 	}
 	if summary.aboveThresholdSkillCount > 0 {
-		ui.Warning("%s had findings at/above threshold and continued due to --force", plural(summary.aboveThresholdSkillCount, "skill"))
+		ui.Warning("%s had findings at/above threshold and continued (--force or confirmed)", plural(summary.aboveThresholdSkillCount, "skill"))
 	}
 	if summary.skippedAuditSkillCount > 0 {
 		ui.Warning("%s skipped audit (--skip-audit)", plural(summary.skippedAuditSkillCount, "skill"))
@@ -653,7 +654,7 @@ func renderUltraCompactAuditSummary(results []skillInstallResult, _ int) {
 		statusParts = append(statusParts, fmt.Sprintf("%d below threshold", summary.belowThresholdSkillCount))
 	}
 	if summary.aboveThresholdSkillCount > 0 {
-		statusParts = append(statusParts, fmt.Sprintf("%d above threshold (--force)", summary.aboveThresholdSkillCount))
+		statusParts = append(statusParts, fmt.Sprintf("%d above threshold (accepted)", summary.aboveThresholdSkillCount))
 	}
 	if len(statusParts) > 0 {
 		ui.Warning("%s", strings.Join(statusParts, ", "))
@@ -696,6 +697,7 @@ func parseAuditBlockedFailure(message string) auditBlockedFailureDigest {
 			continue
 		}
 		digest.findingCount++
+		digest.findings = append(digest.findings, line)
 		if digest.firstFinding == "" {
 			digest.firstFinding = line
 		}

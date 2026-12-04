@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Check, CircleAlert, CircleArrowUp, Package, X } from 'lucide-react';
-import { targetMap } from '../../api/plugins';
+import { useState, type CSSProperties } from 'react';
+import { ArrowRightLeft, Check, CircleAlert, CircleArrowUp, Package, X } from 'lucide-react';
+import { manageableTargets, targetMap } from '../../api/plugins';
 import type { PluginInventory, PluginPlan, PluginTarget } from '../../api/plugins';
-import AgentIcon from '../AgentIcon';
+import AgentTile from '../AgentTile';
+import BusyStatus from '../BusyStatus';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import DialogShell from '../DialogShell';
@@ -10,10 +11,13 @@ import DrawnCheck from '../DrawnCheck';
 import IconButton from '../IconButton';
 import ProgressBar from '../ProgressBar';
 import { plural, useT } from '../../i18n';
+import { shortenPath } from '../../lib/paths';
 import { keyedMessage } from './outcomeText';
-import { Toggle, VersionChange } from './PluginList';
+import { PluginTile, Toggle, VersionChange } from './PluginList';
 import {
+  herdrPackageTest,
   installedVersion,
+  unverified as isUnverified,
   updatedTargets,
   versionMoves,
   type BatchItem,
@@ -33,6 +37,8 @@ interface Props {
   busy: boolean;
   isPi: (name: string) => boolean;
   onUpdate: (picks: UpdatePick[]) => void;
+  /** Switch an import to the plugin's source, which its Agent's marketplace left unchecked. */
+  onManage: (name: string, target: PluginTarget) => void;
   onStop: () => void;
   onClose: () => void;
 }
@@ -47,6 +53,7 @@ export default function PluginUpdateDialog({
   busy,
   isPi,
   onUpdate,
+  onManage,
   onStop,
   onClose,
 }: Props) {
@@ -61,9 +68,7 @@ export default function PluginUpdateDialog({
       pending.some((p) => p.name === c.name && p.targets.includes(c.target)),
   );
   const names = pending.map((p) => p.name);
-  const unverified = changes.filter(
-    (c) => c.action === 'native-check' || (c.action === 'noop' && c.guidance),
-  );
+  const unverified = changes.filter(isUnverified);
   // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there until that changes.
   const blocked = changes.filter((c) => c.action === 'blocked');
   const others = [
@@ -83,7 +88,7 @@ export default function PluginUpdateDialog({
     .map((c) => ({
       name: c.name,
       target: c.target,
-      version: c.binding?.version ?? installedVersion(inventory, c.name, c.target),
+      version: installedVersion(inventory, c.name, c.target) ?? c.binding?.version,
     }));
   return (
     <DialogShell
@@ -99,6 +104,7 @@ export default function PluginUpdateDialog({
           batch={batch}
           busy={busy}
           inventory={inventory}
+          isPi={isPi}
           label={label}
           onRetry={(item) => onUpdate([{ name: item.name, targets: item.failed ?? item.targets }])}
           onStop={onStop}
@@ -129,24 +135,52 @@ export default function PluginUpdateDialog({
                 {g.title} · {g.rows.length}
               </span>
               <div className="ss-list">
-                {g.rows.map((c) => (
-                  <div key={`${c.name}:${c.target}`} className="ss-r">
-                    <span className="ss-at">
-                      <AgentIcon target={c.target} size={17} />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-center gap-2">
-                        <span className="font-mono font-semibold">{c.name}</span>
-                        <span className="text-[13px] text-ink-2">{label(c.target)}</span>
-                        <VersionChange from={installedVersion(inventory, c.name, c.target)} />
+                {g.rows.map((c) => {
+                  // An import its Agent's marketplace keeps can come from the plugin's source instead.
+                  const source =
+                    c.messageKey === 'plugins.note.nativeCheck' &&
+                    manageableTargets(inventory, c.name).includes(c.target)
+                      ? inventory.packages[c.name]?.source
+                      : undefined;
+                  return (
+                    <div key={`${c.name}:${c.target}`} className="ss-r">
+                      <AgentTile target={c.target} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex items-center gap-2">
+                          <span className="font-mono font-semibold">{c.name}</span>
+                          <span className="text-[13px] text-ink-2">{label(c.target)}</span>
+                          <VersionChange from={installedVersion(inventory, c.name, c.target)} />
+                        </span>
+                        {source ? (
+                          <span className="text-xs text-ink-3">
+                            {t('plugins.manageHint', {
+                              agent: label(c.target),
+                              source: shortenPath(source),
+                            })}
+                          </span>
+                        ) : (
+                          (c.action !== 'noop' || c.guidance) && (
+                            <span className="text-xs text-ink-3">{keyedMessage(t, c)}</span>
+                          )
+                        )}
                       </span>
-                      {(c.action !== 'noop' || c.guidance) && (
-                        <span className="text-xs text-ink-3">{keyedMessage(t, c)}</span>
+                      {source ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="shrink-0"
+                          disabled={busy}
+                          onClick={() => onManage(c.name, c.target)}
+                        >
+                          <ArrowRightLeft size={14} />
+                          {t('plugins.manage')}
+                        </Button>
+                      ) : (
+                        g.tag
                       )}
-                    </span>
-                    {g.tag}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -315,13 +349,11 @@ function Picking({
                     }
                     className="mt-2"
                   />
-                  <span className="ss-at mt-0.5">
-                    {rows.length === 1 ? (
-                      <AgentIcon target={rows[0].target} size={17} />
-                    ) : (
-                      <Package size={15} />
-                    )}
-                  </span>
+                  <AgentTile
+                    target={rows.length === 1 ? rows[0].target : undefined}
+                    fallback={<Package size={15} />}
+                    className="mt-0.5"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     {/* As tall as the icon with its margin, so the first line centers on it. */}
                     <span className="flex min-h-[34px] items-center gap-2">
@@ -391,10 +423,35 @@ function Picking({
   );
 }
 
+/**
+ * The Agents a plugin updates on, as the check progress shows them: grey while waiting, turning
+ * under an arc while being updated, in colour once updated, one after another.
+ */
+function AgentProgress({ item, label }: { item: BatchItem; label: (target: string) => string }) {
+  const updated = updatedTargets(item);
+  return (
+    <span className="ss-ask">
+      {item.targets.map((target, i) => (
+        <span
+          key={target}
+          title={label(target)}
+          data-asking={item.status === 'running' ? '' : undefined}
+          data-idle={item.status !== 'running' && !updated.includes(target) ? '' : undefined}
+          style={{ '--d': `${i * 60}ms` } as CSSProperties}
+        >
+          <AgentTile target={target} size="sm" />
+        </span>
+      ))}
+      <span className="sr-only">{item.targets.map(label).join(', ')}</span>
+    </span>
+  );
+}
+
 function Running({
   batch,
   busy,
   inventory,
+  isPi,
   label,
   onRetry,
   onStop,
@@ -403,12 +460,14 @@ function Running({
   batch: BatchItem[];
   busy: boolean;
   inventory: PluginInventory;
+  isPi: (name: string) => boolean;
   label: (target: string) => string;
   onRetry: (item: BatchItem) => void;
   onStop: () => void;
   onClose: () => void;
 }) {
   const t = useT();
+  const isHerdr = herdrPackageTest(inventory);
   // A plugin counts as updated when any of its Agents was; one where another Agent was skipped says so on its row.
   const done = batch.filter((i) => i.status !== 'failed' && updatedTargets(i).length > 0).length;
   const failed = batch.filter((i) => i.status === 'failed').length;
@@ -416,7 +475,7 @@ function Running({
   const current = batch.find((i) => i.status === 'running');
   const status = (item: BatchItem) => {
     if (item.status === 'running')
-      return <span className="ss-st on ss-shimmer">{t('plugins.updateDialog.updating')}</span>;
+      return <BusyStatus>{t('plugins.updateDialog.updating')}</BusyStatus>;
     if (item.status === 'waiting')
       return <span className="text-[13px] text-ink-3">{t('plugins.updateDialog.waiting')}</span>;
     if (item.status === 'done')
@@ -464,7 +523,7 @@ function Running({
       ) : (
         <Hero
           icon={<DrawnCheck />}
-          tone="ok"
+          tone="ok after"
           busy={busy}
           onClose={onClose}
           title={t(plural('plugins.updateDialog.updated', done), { count: done })}
@@ -477,7 +536,7 @@ function Running({
           value={settled}
           max={batch.length}
           label={t('plugins.updateDialog.title')}
-          className="lead [--bar-gap:16px]"
+          className={`lead keep [--bar-gap:16px] ${!busy && done === batch.length ? 'ok' : ''}`}
         />
         <div className="ss-list">
           {batch.map((item) => {
@@ -496,21 +555,19 @@ function Running({
                 key={item.name}
                 className={`ss-r items-start ${{ failed: 'bg-bad-bg', running: 'updating', waiting: 'dim', done: 'flash', skipped: '' }[item.status]}`}
               >
-                <span className="ss-at mt-0.5">
-                  {item.targets.length === 1 ? (
-                    <AgentIcon target={item.targets[0]} size={17} />
-                  ) : (
-                    <Package size={15} />
-                  )}
+                <span className="mt-0.5 inline-flex">
+                  <PluginTile
+                    inventory={inventory}
+                    name={item.name}
+                    kind={isPi(item.name) ? 'pi' : isHerdr(item.name) ? 'herdr' : undefined}
+                  />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="nm truncate font-mono" title={item.name}>
                     {item.name}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-[13px] text-ink-2">
-                      {item.targets.map(label).join(' · ')}
-                    </span>
+                    <AgentProgress item={item} label={label} />
                     {shared && <VersionChange {...moves[0]} />}
                   </span>
                   {!shared &&

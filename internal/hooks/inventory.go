@@ -12,23 +12,26 @@ import (
 )
 
 // List reads the source, ownership and native files without writing. A plan that
-// cannot be computed is reported in PreviewError so the rest stays visible.
+// cannot be computed, or an entry sync refuses, is reported in PreviewError so the
+// rest stays visible.
 func (s *Service) List() (*Inventory, error) {
 	s = s.memoProbe()
-	source, err := s.loadSource()
+	source, err := s.readSource()
 	if err != nil {
 		return nil, err
 	}
 	inv := &Inventory{
 		ProjectGit:     map[string]*GitInfo{},
-		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects},
+		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems},
 		Targets:        s.targetDefs(),
 		Paths:          s.Paths(),
 		Unmanaged:      []Unmanaged{},
 		ProjectConfigs: []string{},
 		ProjectPaths:   map[string]map[string]string{},
 	}
-	if inv.Plan, err = s.previewSource(source, nil, nil); err != nil {
+	if err := source.problem(); err != nil {
+		inv.PreviewError = err.Error()
+	} else if inv.Plan, err = s.previewSource(source, nil, nil); err != nil {
 		inv.Plan, inv.PreviewError = nil, err.Error()
 	}
 	if inv.Backups, err = s.Backups(); err != nil {
@@ -61,9 +64,9 @@ func (s *Service) List() (*Inventory, error) {
 // additional sources Skillshare reads but never edits.
 func (s *Service) unmanaged(state ledger) []Unmanaged {
 	var out []Unmanaged
-	add := func(target, path string, names []string) {
+	add := func(target, path string, names []string, importable bool) {
 		if len(names) > 0 {
-			out = append(out, Unmanaged{Target: target, Path: path, Names: names})
+			out = append(out, Unmanaged{Target: target, Path: path, Names: names, Importable: importable})
 		}
 	}
 	for _, t := range s.targetDefs() {
@@ -79,25 +82,25 @@ func (s *Service) unmanaged(state ledger) []Unmanaged {
 		if agent == "codex" {
 			dir, _ := sc.configDir(agent)
 			inline := filepath.Join(dir, "config.toml")
-			add(t.Name, inline, codexInlineEvents(inline))
+			add(t.Name, inline, codexInlineEvents(inline), false)
 		}
 		if agent == "omp" {
 			// OMP also loads hook factories from hooks/pre and hooks/post; Skillshare never writes there.
 			dir, _ := sc.configDir(agent)
 			for _, sub := range []string{"pre", "post"} {
 				factories := filepath.Join(dir, "hooks", sub)
-				add(t.Name, factories, sc.unownedFiles(agent, factories, state))
+				add(t.Name, factories, sc.unownedFiles(agent, factories, state), false)
 			}
 		}
 		switch {
 		case t.Kind == KindCode || agent == "copilot":
-			add(t.Name, path, sc.unownedFiles(agent, path, state))
+			add(t.Name, path, sc.unownedFiles(agent, path, state), true)
 		default:
 			doc, _, err := sc.readDoc(agent, path)
 			if err != nil || doc == nil {
 				continue
 			}
-			add(t.Name, path, unownedEvents(doc, path, state))
+			add(t.Name, path, unownedEvents(doc, path, state), true)
 		}
 	}
 	dir := func(target string) string { d, _ := s.configDir(target); return d }
@@ -105,17 +108,17 @@ func (s *Service) unmanaged(state ledger) []Unmanaged {
 	// hooks/hooks.json always loads.
 	if !exists(filepath.Join(dir("droid"), "hooks.json")) {
 		if inline, _ := droidInlineHooks(filepath.Join(dir("droid"), "settings.json")); len(inline) > 0 {
-			add("droid", filepath.Join(dir("droid"), "settings.json"), sortedKeys(inline))
+			add("droid", filepath.Join(dir("droid"), "settings.json"), sortedKeys(inline), true)
 		}
 	}
 	legacy := filepath.Join(dir("droid"), "hooks", "hooks.json")
 	if doc, _, err := s.readDoc("droid", legacy); err == nil && doc != nil {
-		add("droid", legacy, sortedKeys(doc.events))
+		add("droid", legacy, sortedKeys(doc.events), false)
 	}
 	if s.ProjectRoot != "" {
 		local := filepath.Join(dir("claude"), "settings.local.json")
 		if doc, _, err := s.readDoc("claude", local); err == nil && doc != nil {
-			add("claude", local, sortedKeys(doc.events))
+			add("claude", local, sortedKeys(doc.events), false)
 		}
 	}
 	return out
@@ -188,14 +191,25 @@ func (s *Service) unownedFiles(target, dir string, state ledger) []string {
 		if e.IsDir() || !(target == "copilot" && ext == ".json" || target != "copilot" && (ext == ".ts" || ext == ".js")) {
 			continue
 		}
-		if _, owned := state.Records[fileKey(filepath.Join(dir, name))]; !owned {
+		candPath := filepath.Join(dir, name)
+		_, owned := state.Records[fileKey(candPath)]
+		if !owned {
+			for _, r := range state.Records {
+				if r.Event == "" && sameExistingFile(r.Path, candPath) {
+					owned = true
+					break
+				}
+			}
+		}
+		if !owned {
 			names = append(names, name)
 		}
 	}
 	return names
 }
 
-// codexInlineEvents names the [hooks] events inline in Codex's config.toml.
+// codexInlineEvents names the [hooks] events inline in Codex's config.toml,
+// ignoring Codex's own [hooks.state] trust ledger.
 func codexInlineEvents(path string) []string {
 	data, exists, _, err := safeRead(path)
 	if err != nil || !exists {
@@ -207,6 +221,7 @@ func codexInlineEvents(path string) []string {
 	if toml.Unmarshal(data, &doc) != nil {
 		return nil
 	}
+	delete(doc.Hooks, "state")
 	return sortedKeys(doc.Hooks)
 }
 
@@ -333,7 +348,34 @@ func dedupe(items []string) []string {
 	return out
 }
 
-const adoptWarning = "saving the import takes over the existing registrations in place; sync leaves them as they are instead of adding duplicates"
+const (
+	adoptWarning     = "saving the import takes over the existing registrations in place; sync leaves them as they are instead of adding duplicates"
+	adoptFileWarning = "saving the import adopts %s; the next sync writes Skillshare's file and deletes the original after taking a backup"
+)
+
+func sameExistingFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ia, err := os.Lstat(a)
+	if err != nil {
+		return false
+	}
+	ib, err := os.Lstat(b)
+	return err == nil && os.SameFile(ia, ib)
+}
+
+func (s *Service) fileAdoptWarning(agent, name, path string) string {
+	if out, err := s.codePath(agent, name); err == nil && sameExistingFile(out, path) {
+		if agent == "opencode" {
+			if v2, err := s.openCode2(); err == nil && v2 {
+				return fmt.Sprintf(adoptFileWarning, path)
+			}
+		}
+		return adoptWarning
+	}
+	return fmt.Sprintf(adoptFileWarning, path)
+}
 
 func (s *Service) importShared(target string, req ImportRequest, state ledger) ([]Candidate, error) {
 	path, err := s.nativePath(target)
@@ -495,7 +537,7 @@ func (s *Service) importCopilot(req ImportRequest, state ledger) ([]Candidate, e
 			out = append(out, Candidate{Name: candidateName(strings.TrimSuffix(file, ".json")), Entry: Entry{Bindings: map[string]Binding{}}, Problems: []string{err.Error()}})
 			continue
 		}
-		c.Warnings = []string{fmt.Sprintf("%s keeps loading; remove it after syncing so Copilot does not run these hooks twice", path)}
+		c.Warnings = []string{s.fileAdoptWarning("copilot", c.Name, path)}
 		// A file without hooks has nothing NativeEdit could name.
 		c.Editable, c.Source = len(c.Entry.Bindings["copilot"].Events) > 0, file
 		out = append(out, c)
@@ -529,8 +571,8 @@ func (s *Service) importCode(target string, req ImportRequest, state ledger) ([]
 			return nil, err
 		}
 		name := candidateName(strings.TrimSuffix(strings.TrimPrefix(file, "skillshare-"), filepath.Ext(file)))
-		c := Candidate{Name: name, Entry: Entry{Bindings: map[string]Binding{s.targetKey(target): {Code: string(data)}}}}
-		c.Warnings = []string{fmt.Sprintf("%s keeps loading; remove it after syncing so the plugin does not run twice", path)}
+		c := Candidate{Name: name, Source: file, Entry: Entry{Bindings: map[string]Binding{s.targetKey(target): {Code: string(data)}}}}
+		c.Warnings = []string{s.fileAdoptWarning(target, name, path)}
 		if filepath.Ext(file) == ".js" {
 			c.Warnings = append(c.Warnings, "Skillshare writes code as a .ts file; plain JavaScript is valid TypeScript for the loader, but check any CommonJS syntax")
 		}

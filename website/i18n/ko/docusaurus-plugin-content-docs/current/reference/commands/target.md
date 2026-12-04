@@ -91,6 +91,8 @@ skillshare target remove cursor --dry-run # Preview
 
 같은 skills 폴더에 쓰는 다른 target이 있으면(예: `codex`와 `universal`은 둘 다 `~/.agents/skills`를 사용) 2단계를 건너뜁니다. skills는 그 target을 위해 링크된 채 남고, 제거한 target만 config에서 빠집니다.
 
+skills 폴더가 다른 도구의 링크(dotfiles manager)인 경우 링크는 그대로 남고, 2단계는 그 링크가 가리키는 디렉터리에서 실행됩니다. 폴더가 가리키는 디렉터리가 다른 target과 같으면 그 target과 공유하는 것으로 봅니다.
+
 [skills를 끈](#skills-off) target은 동기화된 것이 없으므로 이 경우에도 2단계를 건너뛰고 폴더를 그대로 둡니다.
 
 ### target list
@@ -196,7 +198,7 @@ skillshare sync  # Apply changes
 | `standard` | SKILL.md의 `name` 필드를 그대로 사용합니다(예: `dev`). [Agent Skills spec](https://agentskills.io/specification)을 따릅니다. |
 | `prefixed` | Copy mode 전용. `standard`와 같지만(`name:`이 폴더 이름과 같을 필요는 없음) tracked repo 안의 skill은 폴더 이름과 복사본의 `name:` 모두 `<repo>-<name>`으로 이름이 지정됩니다(예: `mattpocock-skills-prototype`). |
 
-`target --target-naming`은 target에서 skill 디렉터리의 이름 지정 방식을 제어합니다. `standard` 및 `prefixed` mode에서는 이름이 유효하지 않거나 충돌하는 skill에 대해 경고가 표시되고 건너뜁니다. `flat`과 `standard`는 symlink mode에서 무시됩니다. target이 copy mode로 skills를 sync하지 않으면 `--target-naming prefixed`는 거부되며, target이 `prefixed`를 사용하는 동안 `--mode`로 copy mode를 벗어나는 것도 거부됩니다. 둘을 한 번에 바꾸려면 함께 지정하세요: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode`, `--target-naming`은 이렇게 함께 쓸 수 있으며, 함께 검사되어 한 번에 저장됩니다. target이 이미 가진 값은 변경되지 않음으로 표시됩니다. `--skills`나 include/exclude 플래그와는 함께 쓸 수 없으니 별도 명령으로 실행하세요. [Target Naming](/docs/understand/sync-modes#target-naming) 참고.
+`target --target-naming`은 target에서 skill 디렉터리의 이름 지정 방식을 제어합니다. `standard` 및 `prefixed` mode에서는 이름이 유효하지 않은 skill에 대해 경고가 표시되고 건너뛰며, 이름이 같은 skill은 전체 경로 이름으로 sync됩니다. `flat`과 `standard`는 symlink mode에서 무시됩니다. target이 copy mode로 skills를 sync하지 않으면 `--target-naming prefixed`는 거부되며, target이 `prefixed`를 사용하는 동안 `--mode`로 copy mode를 벗어나는 것도 거부됩니다. 둘을 한 번에 바꾸려면 함께 지정하세요: `skillshare target cursor --mode copy --target-naming prefixed`. `--mode`, `--agent-mode`, `--target-naming`은 이렇게 함께 쓸 수 있으며, 함께 검사되어 한 번에 저장됩니다. target이 이미 가진 값은 변경되지 않음으로 표시됩니다. `--skills`나 include/exclude 플래그와는 함께 쓸 수 없으니 별도 명령으로 실행하세요. [Target Naming](/docs/understand/sync-modes#target-naming) 참고.
 
 ```bash
 # Set target to copy mode (for Cursor, Copilot CLI, etc.)
@@ -286,7 +288,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 
 `--skills`는 한 명령에서 include/exclude 플래그와 함께 사용할 수 없으므로 따로 실행하세요. project mode(`-p`)에서도 동일하게 동작합니다.
 
-웹 대시보드에서는 target의 Skills 탭에서 **Skills 동기화 중지**를 사용하세요. 제거하기 전에 무엇이 제거되고 무엇이 남는지 보여 주며, 다른 도구가 같은 폴더를 읽고 있으면 경고합니다.
+웹 대시보드에서는 target의 Skills 탭 상단에 있는 **Skills 동기화** 스위치를 끄세요. 제거하기 전에 무엇이 제거되고 무엇이 남는지 보여 주며, 다른 도구가 같은 폴더를 읽고 있으면 경고합니다.
 
 ## 옵션
 

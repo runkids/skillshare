@@ -134,11 +134,13 @@ func TestCompletion_MCPCheck_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, "no-dns")
 		result.AssertOutputContains(t, "live")
 		result.AssertOutputContains(t, "accept-tools")
-		// Match the MCP client list, rather than Hermes's independent skill/plugin target lists.
+		// Match the MCP client list, rather than Hermes's and OpenClaw's independent skill/plugin target lists.
 		if shell == "powershell" {
 			result.AssertOutputContains(t, "'goose', 'hermes', 'junie'")
+			result.AssertOutputContains(t, "'lmstudio', 'openclaw', 'warp'")
 		} else {
 			result.AssertOutputContains(t, "goose hermes junie")
+			result.AssertOutputContains(t, "lmstudio openclaw warp")
 		}
 		result.AssertOutputContains(t, "timeout")
 		for _, flag := range []string{"tools-allow", "tools-deny", "http-allow-insecure"} {
@@ -176,6 +178,23 @@ func TestCompletion_CheckExitCode_AllShells(t *testing.T) {
 		"fish":       "check' -l exit-code",
 		"powershell": "'--diff', '--exit-code'",
 		"nushell":    "--exit-code              # Exit 1 when anything is not up to date",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
+func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--yes -y --frozen --json",
+		"zsh":        "'--frozen[Fail unless skills match the lockfile]'",
+		"fish":       "install' -l frozen",
+		"powershell": "'-y', '--frozen'",
+		"nushell":    "--frozen                 # Fail unless skills match the lockfile",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -668,5 +687,39 @@ func TestCompletion_AuditDisplayFloor_AllShells(t *testing.T) {
 			got.AssertOutputContains(t, `def "nu-complete skillshare audit-min-severity"`)
 			got.AssertOutputContains(t, `["critical" "high" "medium" "low" "info"]`)
 		}
+	}
+}
+
+func TestCompletion_UpdateMerge_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       "--force -f --merge --skip-audit",
+		"zsh":        "'--merge[Merge upstream changes into local edits]'",
+		"fish":       "using_command update' -l merge",
+		"powershell": "'--force', '-f', '--merge'",
+		"nushell":    "--merge                  # Merge upstream changes into local edits",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
+func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       "--prune --discover --json",
+		"zsh":        "'--discover[Also install skills added upstream]'",
+		"fish":       "using_command update' -l discover",
+		"powershell": "'--prune', '--discover', '--json'",
+		"nushell":    "--discover               # Also install skills added upstream",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
 	}
 }

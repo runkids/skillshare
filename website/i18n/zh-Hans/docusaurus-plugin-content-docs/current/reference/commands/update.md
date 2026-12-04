@@ -12,6 +12,7 @@ skillshare update a b c              # Update multiple at once
 skillshare update --group frontend   # Update all skills in a group
 skillshare update team-skills        # Update tracked repo
 skillshare update --all              # Update everything
+skillshare update my-skill --merge   # Keep your edits and merge upstream changes into them
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
 
@@ -37,7 +38,7 @@ Next
 ```mermaid
 flowchart TD
     TITLE["skillshare update _team-skills"]
-    S1["1. Check for uncommitted changes"]
+    S1["1. Check the branch and uncommitted changes"]
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
@@ -67,19 +68,21 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit |
+| `--force, -f` | Discard local changes, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
+| `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip the security audit gate |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | Override update audit block threshold (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--diff` | Show file-level change summary after skill/repo update |
 | `--audit-verbose` | Show detailed per-skill audit findings in batch mode |
 | `--prune` | Remove stale skills (deleted upstream) instead of warning |
+| `--discover` | 同时安装自你上次安装或更新后才加入来源仓库的 skills；参见[安装新增的 Skills](#discover)。不能与 `--dry-run` 同时使用 |
 | `--project, -p` | Use project-level config in current directory |
 | `--global, -g` | Use global config (`~/.config/skillshare`) |
 | `--json` | Output as JSON |
 | `--help, -h` | Show help |
 
-`update agents` 支持：`--all`、`--group`、`--force`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`，以及 `--project` / `--global`。它**不**支持 `--diff`、`--audit-verbose` 或 `--prune`。
+`update agents` 支持：`--all`、`--group`、`--force`、`--merge`、`--dry-run`、`--skip-audit`、`--audit-threshold` / `--threshold` / `-T`、`--json`，以及 `--project` / `--global`。它**不**支持 `--diff`、`--audit-verbose` 、`--prune` 或 `--discover`。
 
 ## JSON 输出
 
@@ -100,13 +103,18 @@ skillshare update --all --json
     {"name": "my-skill", "type": "skill", "status": "updated"},
     {"name": "another-skill", "type": "skill", "status": "updated"},
     {"name": "local-only", "type": "skill", "status": "skipped"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
 
-可能的 `status` 值：`updated`、`skipped`、`failed`、`security_blocked`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。
+可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安装的新 skill 会是 `installed`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。使用 `--merge` 时，upstream 更改已合并进其编辑内容的 skill 是一个 `merged` 项，并计入已更新；无法合并的是一个 `conflict` 项，其 `error` 会列出冲突的文件，并计入已跳过。
 
 批量更新时，如果远程 skill 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
+
+`new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
 
 当元数据中声明了 tracked repos 但在磁盘上缺失时，每个都会被报告为 `skipped` 的 `repo` 项，并附带简短的 `error`（`clone directory absent`），同时一个聚合的 `missing_tracked_repos` 摘要会列出名称和一次性的恢复提示：
 
@@ -143,7 +151,7 @@ skillshare update agents --all --json
 }
 ```
 
-可能的 agent `status` 值包括 `updated`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local` 和 `error`。`error` 表示该 agent 无法检查，例如 remote 无法访问或 metadata 无法读取。此时命令不会把 agents 报告为最新，而是以非零退出码结束。
+可能的 agent `status` 值包括 `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local` 和 `error`。`error` 表示该 agent 无法检查，例如 remote 无法访问或 metadata 无法读取。此时命令不会把 agents 报告为最新，而是以非零退出码结束。
 
 ## 更新 Agents
 
@@ -224,7 +232,7 @@ skillshare update --all
 1. 所有 tracked repositories（git pull）
 2. 所有带来源 metadata 的 skills（upstream 有变化时重新安装）
 
-`update --all` 和 `update --group` 会按仓库对远程 skill 分组，每个仓库只 clone 一次。文件夹在 upstream 中没有变化的 skill 保持不变，并计为 up to date。文件夹中含有 symlink 的 skill 例外：文件夹不变时文件也可能变化，因此只要 upstream commit 有变动就会重新安装。在项目模式（`-p`）下按名称指定多个 skill 时也一样。使用 `--force` 可重新安装所有 skill。只更新一个 skill，或在全局模式下按名称指定时，总是重新安装。安装后你修改过文件的 skill，在任何情况下都会被跳过，直到你加上 `--force`（参见[处理冲突](#处理冲突)）。无法获取某个仓库时，其 skill 计为 skipped，`update` 会显示一条警告，写明该仓库和错误，并移除 URL 中的凭据。
+`update --all` 和 `update --group` 会按仓库对远程 skill 分组，每个仓库只 clone 一次。文件夹在 upstream 中没有变化的 skill 保持不变，并计为 up to date。文件夹中含有 symlink 的 skill 例外：文件夹不变时文件也可能变化，因此只要 upstream commit 有变动就会重新安装。通过指向文件夹的 link 安装的 skill（例如 `.agents/skills/<name>`）按 link 指向的文件夹比较。在项目模式（`-p`）下按名称指定多个 skill 时也一样。使用 `--force` 可重新安装所有 skill。只更新一个 skill，或在全局模式下按名称指定时，总是重新安装。从仓库子文件夹重新安装的文件没有变化时，`.metadata.json` 保持不变，因此用 Git 管理的 skills source 不会出现改动。安装后你修改过文件的 skill，在任何情况下都会被跳过，直到你加上 `--merge` 或 `--force`（参见[处理冲突](#处理冲突)）。无法获取某个仓库时，其 skill 计为 skipped，`update` 会显示一条警告，写明该仓库和错误，并移除 URL 中的凭据。
 
 同一个 git checkout 一次只由一个 skillshare 进程更新。若另一个 `update` 或 dashboard 正在更新同一个 tracked repo 或通过 git 安装的 skill，本次更新会等它完成。等待一分钟后仍未完成，就以 `another skillshare process is still updating <path>` 放弃。
 
@@ -241,6 +249,19 @@ Next
   skillshare sync  link the changes into your targets
 ```
 
+更新时若发现来源仓库有新增、但尚未安装的 skills，会在摘要上方告知，并且不去动它们。更新会把它们记为已看过，所以 `check` 和之后的 `update --discover` 不会再列出；Next 会给出安装它们的 `install` 命令：
+
+```
+  2 new skills upstream were not installed
+
+✓ Updated 4, 12 up to date · 6.2s
+
+Next
+  skillshare sync                                          link the changes into your targets
+  skillshare install github.com/acme/skills/skills/review  install review
+  skillshare install github.com/acme/skills/skills/deploy  install deploy
+```
+
 ### 缺失的 Tracked Repositories
 
 如果 `.metadata.json` 声明了某个 tracked repo（`tracked: true`），但其克隆目录在磁盘上不存在——这在全新机器上很常见，因为克隆目录位于受管理的 `.gitignore` 区块内——`update --all` 不再对此静默跳过。它会报告每个缺失的 repo，并提示你恢复它：
@@ -254,6 +275,34 @@ Next
 这适用于全局模式和项目（`-p`）模式。要从 metadata 重新创建克隆，运行不带参数的 [install](/docs/reference/commands/install)（参见 [全新克隆后的恢复](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
 在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。项目模式仅提示 `skillshare install -p`，不支持只移除声明。
+
+## 安装新增的 Skills（`--discover`） {#discover}
+
+`update` 只会更新你已有的 skills。加上 `--discover` 后，它也会安装自你上次安装或更新后才加入来源仓库的 skills：
+
+```bash
+skillshare check                      # See what is new upstream
+skillshare update --all --discover    # Update everything and install the new skills
+skillshare update my-skill --discover # Scan only the source of my-skill
+```
+
+```text
+$ skillshare update --all --discover
+...
+
+New upstream
+✓ pptx  anthropics/skills · skills/pptx
+✓ xlsx  anthropics/skills · skills/xlsx
+! docx  anthropics/skills · skills/docx · name already in use
+```
+
+- **哪些 skills。** 与 [`check`](/docs/reference/commands/check#new-skills-upstream) 列出的相同。使用 `--all` 或 `--group` 时，会扫描所有被更新 skills 的来源；指定名称时，只扫描这些 skills 的来源。
+- **安装到哪里。** 每个 skill 会装在同一来源已有 skills 旁边：它们共用一个文件夹时就放在那里，否则放在 skills source 的最上层。
+- **安全性。** 每个 skill 都走和 `skillshare install` 相同的安装与 audit。在终端中，达到或超过阈值的发现会询问是否仍要安装；没有终端或使用 `--json` 时则会拦下该 skill，列为 `✗` 并附上第一条发现（加上 `--audit-verbose` 则列出全部发现），并让命令以非零退出码结束。低于阈值的发现会以 skill 名称列在各行下方。`--skip-audit` 与 `-T` 的用法和更新相同。 `--force` 不会让这些 skills 跳过 audit；Next 会为每个被拦下的 skill 给出一条 `skillshare install`，它会显示发现，并在终端中再次询问，或在你读完发现后用 `--force` 安装。
+- **名称已被占用。** 名称与你现有 skill 相同的 skill 会被跳过并列出，不会覆盖任何东西。
+- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下或安装失败的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
+
+`--discover` 不能与 `--dry-run` 同时使用。它只适用于 skills；agents 与 tracked 仓库不会被扫描。
 
 ## 陈旧 Skill 清理（`--prune`）
 
@@ -294,23 +343,24 @@ Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked rep
 → risk: LOW (12/100)
 ```
 
-### 交互模式（TTY，tracked repos）
+### 交互模式（TTY） {#interactive-mode}
 
-当检测到达到或超过生效阈值的 findings 时，会提示你做出决定：
+当检测到达到或超过生效阈值的 findings 时，会提示你做出决定。这适用于 tracked repos、普通 skills 和 agents，包括 `update --all` 与 `update --group` 中的每个 skill：
 
 ```
+! my-skill: 1 finding at HIGH or above
   [HIGH] Source repository link detected — may be used for supply-chain redirects (SKILL.md:5)
-
-  Security findings at or above active threshold detected.
 ? Apply anyway?   Yes   No
 ```
 
-- **Yes** — 接受更新，忽略 findings
-- **No**（默认）— 丢弃候选，正式 checkout 保持不变
+- **Yes** — 接受更新，忽略 findings。这些 findings 会被记录为已接受（见 [Accepted Findings](#accepted-findings)），因此该 skill 的下次更新不会再就它们询问
+- **No**（默认）— 丢弃候选并输出 `Cancelled. Nothing was applied.`。已安装的 skill 或 checkout 保持不变。命令仍以非零代码退出。`update --all` 和 `update --group` 的结尾摘要会将该 skill 计为 declined，不会再列入被阻断的 skill
+
+`--force` 仍会不经询问直接覆盖，`--skip-audit` 仍会跳过扫描。
 
 ### 非交互模式（CI/CD）
 
-在非交互环境中，阻断级别的发现会拒绝候选，命令以非零代码退出。扫描错误也会保留正式 checkout 和 metadata，即使使用 `--force`。发布并非多文件原子切换。
+没有终端时，以及使用 `--json` 时，不会询问任何内容：阻断级别的发现会拒绝候选，命令以非零代码退出。扫描错误也会保留正式 checkout 和 metadata，即使使用 `--force`。发布并非多文件原子切换。
 
 ```bash
 # Bypass the audit gate when you trust the source
@@ -318,7 +368,7 @@ skillshare update --all --skip-audit
 ```
 
 :::caution
-`--skip-audit` 会完全禁用安全扫描。仅在你信任来源或已有外部审计流程时使用它。
+`--skip-audit` 会完全禁用安全扫描。仅在你信任来源或已有外部审计流程时使用它。但它不会让 tracked repository 或整个仓库作为 skill 的安装，接收含有指向仓库之外或其 `.git` 文件夹的 symlink 的新 commit：这样的 update 会报错停止，`--force` 也无法覆盖。
 :::
 
 ### Accepted Findings {#accepted-findings}
@@ -383,15 +433,45 @@ skillshare update _team-skills --force
 
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
 
+tracked repo 会记录它克隆时所在的分支：用 `--branch` 指定的分支，未指定时则是远程的默认分支。当它的检出处于其他分支或 detached HEAD 时，`update` 不会 pull，因为 pull 会把 upstream 合并进你当前检出的分支。它会跳过该仓库并给出原因，例如 `checked out feature, tracking main`，然后以错误退出。使用 `--all` 或 `--force` 时同样如此，`--dry-run` 也会以同样方式报告该仓库。切换回原分支后再更新：
+
+```bash
+cd ~/.config/skillshare/skills/_team-skills
+git switch main
+skillshare update _team-skills
+```
+
+`install --track --update` 会以同样方式拒绝该仓库，dashboard 的 **Updates** 标签页会以相同原因跳过它，[`check`](./check.md) 则将其报告为错误。dashboard 的追踪仓库列表会显示每个 repo 记录的分支，并把这类 repo 标为 **在其他分支**。metadata 中没有记录分支的 repo 会继续跟随它当前检出的分支。
+
 从仓库安装的 skill 同样受到保护。当它的文件与安装时记录的文件不再一致时，`update` 会跳过它并报告 `local changes since install`；`skillshare check` 会将其列为 modified，`skillshare check <name> --diff` 会显示你改了什么。如果想保留你的修改，请先复制到别处，然后再丢弃它们：
 
 ```bash
 skillshare update my-skill --force
 ```
 
-在 dashboard 的 **Updates** 标签页中，该 skill 显示为 **Modified locally**，并有 **View changes** 按钮，可在该 skill 的页面查看更改；更新前请勾选 **Force overwrite local edits**，或对被跳过的行使用 **Force Retry**。从该 skill 自己的页面更新时，会显示这些更改，并在丢弃前询问。`update <name> --dry-run` 会将该 skill 报告为将被跳过。若一个 modified 的 skill 同时已在 upstream 被删除，即使使用 `--prune`，在你加上 `--force` 之前也会保留它。
+若想保留你的编辑并同时采用 upstream 的更改，请改用 `--merge`；见[合并 upstream 更改](#merging-upstream-changes)。
 
-安装后编辑过的 agent 在 dashboard 上也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过；请对被跳过的行使用 **Force Retry**，或从该 agent 自己的页面更新，它会在丢弃前询问。
+在 dashboard 的 **Updates** 标签页中，该 skill 显示为 **Modified locally**，并有 **View changes** 按钮，可查看这些更改，并可选择 **Merge** 或 **Force overwrite local edits**；也可在更新前勾选 **Force overwrite local edits**，或对被跳过的行使用 **Merge** 或 **Force Retry**。从该 skill 自己的页面更新时，会显示这些更改，并在丢弃选项旁提供 **Merge**。`update <name> --dry-run` 会将该 skill 报告为将被跳过。若一个 modified 的 skill 同时已在 upstream 被删除，即使使用 `--prune`，在你加上 `--force` 之前也会保留它。
+
+安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。
+
+### 合并 upstream 更改 {#merging-upstream-changes}
+
+`--merge` 会把你的编辑与 upstream 的更改合并，而不是二选一。它会获取该 skill 或 agent 安装时所在的 commit，将其作为 3-way merge 的 base，并像 `git merge` 一样逐个文件合并：
+
+```text
+$ skillshare update my-skill --merge
+✓ Update    my-skill · merged local changes · from github.com/team/skills/my-skill
+```
+
+- 只有你修改过的文件保留你的版本，只有 upstream 修改过的文件采用 upstream 的版本，双方都修改过的文件则逐行合并。
+- 当双方修改了相同的行、删除了对方修改过的文件，或修改了同一个二进制文件时，不会写入任何内容。skill 保持原样，`update` 会列出冲突的文件并以错误退出，你可以手动解决，或用 `--force` 丢弃你的编辑。
+- 干净合并之后，该 skill 仍与 upstream 发布的内容不同，因此仍为 **modified**：普通的 `update` 会继续跳过它，下一次 `update --merge` 会基于新版本进行合并。
+- 当 upstream 没有修改该 skill 的任何内容时，文件保持不变，该 skill 会被报告为已是最新。
+- 只有文件会参与合并。你加入 skill 的目录 symlink 或空目录不会被保留，与普通更新相同。
+- 没有本地更改的 skill 会正常更新。`--merge` 不适用于 tracked 仓库（`_repo`）：请在其中 commit 你的更改，让 `git pull` 去合并。
+
+`update --all --merge` 和 `update --group <name> --merge` 会合并每个 modified 的 skill 并更新其余的；发生冲突的会列在 **Not merged** 下。`--merge` 需要安装时的 commit 来重建 base：记录的文件无法由它重现的 skill 会以 `cannot rebuild the installed version to merge against` 失败。位于[已跟随的 source 链接](../targets/configuration.md#follow_source_links)之后的 skill 是你自己的 checkout，请在那里用 git 合并。
 
 ## 更新之后
 
@@ -447,6 +527,8 @@ skillshare update team-skills -p --force
 ```
 
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
+
+检出的分支与所记录分支不同的 tracked repo 会被跳过，与[全局模式](#处理冲突)相同。
 
 ### 典型工作流
 

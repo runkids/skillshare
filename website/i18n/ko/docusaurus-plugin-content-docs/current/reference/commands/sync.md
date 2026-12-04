@@ -179,7 +179,7 @@ skillshare sync --json
 
 `ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 어떤 target에도 도달하지 않습니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
-`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우에만 나타납니다([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고). 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다.
+`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다.
 
 ### 동작 방식
 
@@ -308,7 +308,8 @@ source나 target 디렉터리를 symlink로 연결하는 dotfiles manager(GNU St
 
 - **Symlink된 source** — 모든 command(`sync`, `update`, `uninstall`, `list`, `diff`, `install`)는 순회하기 전에 symlink를 resolve하므로 skill이 올바르게 발견됩니다. 연쇄된 symlink(link → link → real dir)도 작동합니다.
 - **Symlink된 target** — `sync`는 target symlink가 skillshare에 의해 생성되지 **않았음**을 감지하고 이를 보존합니다. skill은 resolve된 디렉터리로 sync됩니다.
-- **Status/collect** — `status`와 `collect`는 conflict를 보고하는 대신 외부 target symlink를 따라갑니다.
+- **Status/diff/collect** — `status`, `diff`, `collect`는 conflict를 보고하는 대신 외부 target symlink를 따라갑니다.
+- **Backup/restore** — `backup`와 `restore`는 외부 target symlink가 가리키는 디렉터리를 사용하고 링크는 그대로 유지합니다. `target remove`는 링크를 유지하고 그 링크가 가리키는 디렉터리를 정리합니다.
 
 :::info sync의 판단 방식
 target 디렉터리가 symlink인 경우, sync는 그것이 skillshare source 디렉터리를 가리키는지 확인합니다. skillshare 자체의 symlink mode로 생성된 symlink만 mode 변환 중에 제거됩니다 — dotfiles manager로부터의 외부 symlink는 항상 보존됩니다.
@@ -700,17 +701,30 @@ config에서 경고 임계값을 설정할 수 있습니다.
 context_budget:
   warn_always_loaded_tokens: 10000   # 기본값; 0 = 비활성화
   warn_on_demand_tokens: 100000      # 기본값; 0 = 비활성화
+  warn_mcp_tool_tokens: 30000        # 기본값; 0 = 비활성화
 ```
 
-임계값이 초과되면 상위 3개 원인과 함께 경고가 표시됩니다.
+임계값이 초과되면 예산마다 경고가 하나 표시됩니다. 초과한 target을 나열하되 토큰 수가 같은 target은 한 줄로 묶고, 그 target들에서 가장 큰 skill 3개를 보여 줍니다.
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
+```
+
+`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
+
+### MCP Tool Definitions
+
+`skillshare sync mcp`와 `skillshare sync --all`은 MCP 단계가 끝난 뒤(바뀐 파일이 없어도) 각 MCP target의 도구 정의 비용도 출력하고, target(또는 `mcp.projects` 루트)이 `warn_mcp_tool_tokens`를 넘으면 경고합니다. 집계 값은 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)에서 가져오므로, live 검사로 서버를 집계하기 전에는 아무것도 출력되지 않습니다. 아직 집계되지 않은 서버는 0으로 세지 않고 이름으로 표시합니다:
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
 ```
 
 ### Quiet 모드
@@ -721,7 +735,7 @@ token summary와 budget warning을 표시하지 않으려면 `--quiet` 또는 `-
 skillshare sync --quiet
 ```
 
-JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다.
+JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다.
 
 ---
 

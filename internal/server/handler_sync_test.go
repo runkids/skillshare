@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -162,6 +163,32 @@ func TestHandleSync_NoTargets(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if len(resp.Results) != 0 {
 		t.Errorf("expected 0 results for no targets, got %d", len(resp.Results))
+	}
+}
+
+// A sync that outlasts the server's WriteTimeout must still return its result,
+// or the dashboard reports a lost server after a sync that succeeded (#1109).
+func TestHandleSync_AnswersAfterWriteTimeout(t *testing.T) {
+	s, _ := newTestServer(t)
+	srv := httptest.NewUnstartedServer(s.handler)
+	srv.Config.WriteTimeout = 50 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+
+	// Holding the config lock keeps the sync waiting past the write deadline.
+	s.mu.Lock()
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		s.mu.Unlock()
+	}()
+
+	res, err := http.Post(srv.URL+"/api/sync", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("sync past WriteTimeout got no reply: %v", err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
 }
 
@@ -981,5 +1008,44 @@ func TestHandleSync_MalformedMetadataIsWarnedNotOverwritten(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(metaPath); string(data) != "{not json" {
 		t.Errorf("metadata file = %q, want it left untouched", data)
+	}
+}
+
+// The dashboard translates shared-name notices, so they come as data, not as
+// English warning lines.
+func TestHandleSync_ReportsSharedNamesAsData(t *testing.T) {
+	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
+	tc := s.cfg.Targets["claude"]
+	tc.Skills.TargetNaming = "standard"
+	s.cfg.Targets["claude"] = tc
+	if err := s.saveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	addSkillNested(t, src, "frontend/dev")
+	addSkillNested(t, src, "backend/dev")
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var res struct {
+		Warnings    []string `json:"warnings"`
+		SharedNames []struct {
+			Target, Name string
+			Paths        []string
+			SameName     bool `json:"same_name"`
+		} `json:"shared_names"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SharedNames) != 1 || res.SharedNames[0].Target != "claude" || res.SharedNames[0].Name != "dev" ||
+		!res.SharedNames[0].SameName || strings.Join(res.SharedNames[0].Paths, ",") != "backend/dev,frontend/dev" {
+		t.Fatalf("shared_names = %+v", res.SharedNames)
+	}
+	if strings.Contains(strings.Join(res.Warnings, "\n"), "share the name") {
+		t.Fatalf("shared names also sent as English warnings: %v", res.Warnings)
 	}
 }

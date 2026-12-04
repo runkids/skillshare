@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Button from './Button';
+import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
 import { useT } from '../i18n';
 
@@ -14,6 +15,8 @@ interface ConfirmDialogProps {
   variant?: 'default' | 'danger';
   loading?: boolean;
   wide?: boolean;
+  /** A second choice shown before the confirm button. */
+  extraAction?: { label: string; onClick: () => void };
 }
 
 export default function ConfirmDialog({
@@ -27,6 +30,7 @@ export default function ConfirmDialog({
   variant = 'default',
   loading = false,
   wide = false,
+  extraAction,
 }: ConfirmDialogProps) {
   const t = useT();
   const resolvedCancelText = cancelText ?? t('common.cancel');
@@ -40,14 +44,17 @@ export default function ConfirmDialog({
       preventClose={loading}
       ariaLabel={title}
     >
-      <div className="dh">
-        <h2 className="ss-h2">{title}</h2>
-      </div>
+      <DialogHeader title={title} />
       <div className="db text-ink-2 overflow-y-auto">{message}</div>
       <div className="df">
         {resolvedCancelText && (
           <Button variant="ghost" onClick={onCancel} disabled={loading}>
             {resolvedCancelText}
+          </Button>
+        )}
+        {extraAction && (
+          <Button variant="secondary" onClick={extraAction.onClick} disabled={loading}>
+            {extraAction.label}
           </Button>
         )}
         <Button

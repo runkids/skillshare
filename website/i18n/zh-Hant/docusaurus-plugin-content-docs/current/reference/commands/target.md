@@ -91,6 +91,8 @@ skillshare target remove cursor --dry-run # 預覽
 
 如果還有其他 target 寫入同一個 skills 資料夾（例如 `codex` 和 `universal` 都用 `~/.agents/skills`），會略過第 2 步：skills 仍為那個 target 保持連結，只有被移除的 target 從設定中拿掉。
 
+如果 skills 資料夾是另一個工具的連結（dotfiles manager），該連結會保留，第 2 步會在它指向的目錄中執行。資料夾指向的目錄與另一個 target 相同時，視為與該 target 共用。
+
 [關閉 skills](#skills-off) 的 target 沒有任何同步內容，因此同樣會略過第 2 步，其資料夾維持原樣。
 
 ### target list
@@ -196,7 +198,7 @@ skillshare sync  # 套用變更
 | `standard` | 直接使用 SKILL.md 的 `name` 欄位（例如 `dev`）。遵循 [Agent Skills spec](https://agentskills.io/specification)。 |
 | `prefixed` | 僅限 copy mode。與 `standard` 類似，但 `name:` 不必與資料夾名稱相同，且 tracked repo 內的 skill 會命名為 `<repo>-<name>`，資料夾名稱與複本的 `name:` 都是如此（例如 `mattpocock-skills-prototype`）。 |
 
-`target --target-naming` 控制 target 中 skill 目錄的命名方式。在 `standard` 和 `prefixed` 模式下，名稱無效或衝突的 skills 會被警告並跳過。`flat` 和 `standard` 在 symlink 模式下會被忽略。除非 target 以 copy mode 同步 skills，否則 `--target-naming prefixed` 會被拒絕；當 target 使用 `prefixed` 時，`--mode` 也會拒絕離開 copy mode。要同時切換兩者，可在同一行指令一起指定：`skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode` 和 `--target-naming` 可以這樣組合：它們會一起檢查並只儲存一次，target 已有的值會顯示為未變更。它們不能與 `--skills` 或 include/exclude 旗標組合，請分開執行。見 [Target Naming](/docs/understand/sync-modes#target-naming)。
+`target --target-naming` 控制 target 中 skill 目錄的命名方式。在 `standard` 和 `prefixed` 模式下，名稱無效的 skills 會被警告並跳過，同名的 skills 則改用完整路徑名稱同步。`flat` 和 `standard` 在 symlink 模式下會被忽略。除非 target 以 copy mode 同步 skills，否則 `--target-naming prefixed` 會被拒絕；當 target 使用 `prefixed` 時，`--mode` 也會拒絕離開 copy mode。要同時切換兩者，可在同一行指令一起指定：`skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode` 和 `--target-naming` 可以這樣組合：它們會一起檢查並只儲存一次，target 已有的值會顯示為未變更。它們不能與 `--skills` 或 include/exclude 旗標組合，請分開執行。見 [Target Naming](/docs/understand/sync-modes#target-naming)。
 
 ```bash
 # 將 target 設為 copy 模式（適合 Cursor、Copilot CLI 等）
@@ -286,7 +288,7 @@ skillshare target pi --skills=false
 
 `--skills` 不能與 include/exclude flags 在同一個指令中一起使用，請分開執行。在 project 模式（`-p`）下的運作方式相同。
 
-在 web dashboard 中，請在該 target 的 Skills 分頁使用 **停止同步 Skills**。移除任何東西之前，它會列出哪些會被移除、哪些會保留，並在其他工具也讀取同一個資料夾時提出警告。
+在 web dashboard 中，請關閉該 target 的 Skills 分頁頂端的 **同步 Skills 到** 開關。移除任何東西之前，它會列出哪些會被移除、哪些會保留，並在其他工具也讀取同一個資料夾時提出警告。
 
 ## 選項
 

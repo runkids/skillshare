@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -157,6 +158,48 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 	}
 }
 
+// A link to another tool's skill is listed with the target's local skills,
+// marked so the dashboard does not offer to collect it; a folder that holds
+// no skill is not listed.
+func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext")} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: x\n---\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.MkdirAll(filepath.Join(target, "notes"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(other, "ext"), filepath.Join(target, "ext")); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			discovered, err := sync.DiscoverSourceSkills(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}, discovered, "merge", source, nil)
+
+			var local []diffItem
+			for _, item := range dt.Items {
+				if item.Action == "local" {
+					local = append(local, item)
+				}
+			}
+			want := []diffItem{{Skill: "ext", Action: "local", Reason: sync.ForeignSkillReason, Kind: kindSkill, Foreign: true}}
+			if !slices.Equal(local, want) {
+				t.Fatalf("local items = %+v, want %+v", local, want)
+			}
+		})
+	}
+}
+
 // Sync keeps a same-name link from another tool, broken or not, and a folder
 // that is only named like skillshare's, so the diff must not predict an update,
 // a new copy or a prune.
@@ -189,10 +232,7 @@ func TestComputeTargetDiff_KeepsEntriesSkillshareDidNotCreate(t *testing.T) {
 			for _, item := range dt.Items {
 				got[item.Skill] = item.Action + ": " + item.Reason
 			}
-			want := map[string]string{"alpha": "skip: " + sync.ForeignLinkReason, "beta": "skip: " + sync.ForeignLinkReason}
-			if mode == "merge" { // the copy-mode diff lists only what sync changes or keeps
-				want["team__shared"] = "local: local only"
-			}
+			want := map[string]string{"alpha": "skip: " + sync.ForeignLinkReason, "beta": "skip: " + sync.ForeignLinkReason, "team__shared": "local: local only"}
 			if !maps.Equal(got, want) {
 				t.Fatalf("items = %v, want %v", got, want)
 			}
@@ -244,5 +284,77 @@ func TestComputeTargetDiff_ListsRecordedLinkThatCannotBeFollowed(t *testing.T) {
 
 	if len(dt.Items) != 1 || dt.Items[0].Skill != "loop" || dt.Items[0].Action != "prune" {
 		t.Fatalf("items = %+v, want the looping link pruned", dt.Items)
+	}
+}
+
+// A target folder left as a link to the source is symlink mode, as sync
+// sees it, so the merge diff must not list every skill as a local copy.
+func TestComputeTargetDiff_LinkToSourceIsSymlinkMode(t *testing.T) {
+	source := t.TempDir()
+	addSkill(t, source, "alpha")
+	target := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(source, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	discovered, err := sync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target}}, discovered, "merge", source, nil)
+
+	if len(dt.Items) != 0 {
+		t.Errorf("items = %+v, want none", dt.Items)
+	}
+}
+
+// A link that leads nowhere is reported once, as the CLI diff does, instead
+// of every skill showing as missing.
+func TestComputeTargetDiff_BrokenTargetLinkReportedOnce(t *testing.T) {
+	source := t.TempDir()
+	addSkill(t, source, "alpha")
+	addSkill(t, source, "beta")
+	target := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	discovered, err := sync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target}}, discovered, "merge", source, nil)
+
+	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" {
+		t.Errorf("items = %+v, want one skip for the whole folder", dt.Items)
+	}
+}
+
+// Sync prunes nothing while a followed source link is unavailable, so the
+// dashboard diff must not offer to prune that link's entries.
+func TestHandleDiff_UnavailableSourceLinkListsNoPrunes(t *testing.T) {
+	target := t.TempDir()
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": target})
+	s.cfg.FollowSourceLinks = true
+	if err := s.saveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), filepath.Join(src, "_dev")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(src, "_dev", "foo"), filepath.Join(target, "_dev__foo")); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/diff", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "_dev__foo") {
+		t.Fatalf("diff offers to prune the unavailable link's entry: %s", rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), `"unavailable_source_links":["_dev"]`) {
+		t.Fatalf("diff does not name the unavailable link: %s", rr.Body.String())
 	}
 }

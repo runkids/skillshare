@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { MCPPlan } from '../../api/mcp';
 import {
   buildMatrix,
+  canFollowDefaults,
+  followsDefaults,
+  keepsFollowing,
+  sameTargets,
   denyRemovesAll,
   describeError,
   describeMessage,
@@ -10,6 +14,7 @@ import {
   isResolvable,
   joinCommand,
   projectFileTargets,
+  usingChanges,
   mcpClient,
   mcpNotice,
   otherConflicts,
@@ -17,7 +22,11 @@ import {
   parseToolChange,
   parseToolNotice,
   pinFindingKey,
+  overrideParts,
   serverCount,
+  sharedInRoot,
+  sharedTargets,
+  groupByServer,
   setToolChecked,
   splitCommand,
   switchTargets,
@@ -83,6 +92,10 @@ describe('MCP view helpers', () => {
 
   it('offers Hermes as a receiving and import target for its native YAML file', () => {
     expect(mcpTargets).toContain('hermes');
+  });
+
+  it('offers OpenClaw as a receiving and import target', () => {
+    expect(mcpTargets).toContain('openclaw');
   });
   it('keeps source servers and adds rows for entries only the plan removes', () => {
     const plan: MCPPlan = {
@@ -182,6 +195,24 @@ describe('MCP view helpers', () => {
       '[mcp.importError.yamlAliases]',
     );
     expect(describeError(t, 'HERMES_HOME must be absolute')).toBe('[mcp.hermesHomeAbsolute]');
+    expect(describeError(t, 'OPENCLAW_STATE_DIR must be absolute')).toBe(
+      '[mcp.openclawPathAbsolute]',
+    );
+    expect(
+      describeError(
+        t,
+        'OpenClaw connects to a url without transport with SSE; only Streamable HTTP can be imported',
+      ),
+    ).toBe('[mcp.openclawSSEDefault]');
+    expect(
+      describeError(
+        t,
+        'OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it',
+      ),
+    ).toBe('[mcp.openclawInclude]');
+    expect(
+      describeError(t, 'OpenClaw toolFilter.include must be a non-empty list of tool names'),
+    ).toBe('[mcp.openclawToolFilter]');
     expect(
       describeError(
         t,
@@ -192,6 +223,19 @@ describe('MCP view helpers', () => {
       '[mcp.importError.noEntries]',
     );
     expect(describeError(t, 'something else')).toBe('something else');
+  });
+
+  it('names the variable or field in an OpenClaw error', () => {
+    const t = (key: string, params?: Record<string, string>) => `[${key}:${params?.name}]`;
+    expect(
+      describeError(t, 'OpenClaw reads only upper-case environment variables; rename docs_key'),
+    ).toBe('[mcp.openclawEnvUpper:docs_key]');
+    expect(
+      describeError(
+        t,
+        'options.openclaw cannot set timeout; OpenClaw refuses that name and would not start',
+      ),
+    ).toBe('[mcp.openclawOptionRefused:timeout]');
   });
 
   // The owner messages end in a path, so matching them needs the same prefix search
@@ -512,6 +556,29 @@ describe('parsePiOptions', () => {
       ),
     ).toBe(2);
   });
+
+  it('leaves out a shared server, which reaches only the projects that use it', () => {
+    const servers = { docs: { url: 'https://d.example', global: false } };
+    expect(
+      serverCount(
+        { source: { servers, targets: ['claude'] }, paths: { claude: '/c.json' } },
+        'claude',
+      ),
+    ).toBe(0);
+  });
+
+  it('groups a server by what changes, naming each Agent once', () => {
+    expect(
+      groupByServer([
+        change('docs', 'claude', 'add'),
+        change('docs', 'cursor', 'add'),
+        change('docs', 'codex', 'update'),
+      ]),
+    ).toEqual([
+      { name: 'docs', action: 'add', targets: ['claude', 'cursor'] },
+      { name: 'docs', action: 'update', targets: ['codex'] },
+    ]);
+  });
 });
 
 describe('mcpNotice', () => {
@@ -567,5 +634,166 @@ describe('mcpNotice', () => {
         paths,
       ),
     ).toEqual(['claude', 'cursor', 'gemini']);
+  });
+});
+
+describe('sharedTargets', () => {
+  const source = {
+    targets: ['claude'],
+    servers: { docs: { url: 'https://docs.example/mcp', global: false } },
+    projects: {
+      '~/work/web': { use: ['docs'] },
+      '~/work/api': { targets: ['cursor', 'claude'], use: ['docs'] },
+      '~/work/cli': { targets: ['codex'] },
+    },
+  };
+
+  it('goes to the targets of each project that uses it, or the default where a project names none', () => {
+    expect(sharedTargets(source, 'docs')).toEqual(['cursor', 'claude']);
+  });
+
+  it('goes nowhere while no project uses it', () => {
+    expect(sharedTargets({ ...source, projects: {} }, 'docs')).toEqual([]);
+  });
+
+  it('shows the targets it names while no project uses it', () => {
+    const servers = { docs: { ...source.servers.docs, targets: ['cursor'] } };
+    expect(sharedTargets({ ...source, servers, projects: {} }, 'docs')).toEqual(['cursor']);
+  });
+
+  it("follows a project's override of its targets, as sync does", () => {
+    const projects = {
+      ...source.projects,
+      '~/work/web': { use: ['docs'], overrides: { docs: { targets: ['pi'] } } },
+    };
+    expect(sharedTargets({ ...source, projects }, 'docs')).toEqual(['cursor', 'claude', 'pi']);
+  });
+});
+
+describe('usingChanges', () => {
+  it('turns the server off where a tick was cleared and on where one was added', () => {
+    expect(usingChanges('docs', ['/a', '/b'], ['/b', '/c'])).toEqual([
+      { project: '/a', name: 'docs', using: false },
+      { project: '/c', name: 'docs', using: true },
+    ]);
+  });
+});
+
+describe('project overrides', () => {
+  const source = {
+    path: '',
+    targets: ['claude'],
+    servers: {
+      docs: {
+        url: 'https://docs.example/mcp',
+        global: false,
+        piOptions: { exposure: 'codemode', timeout: 30 },
+      },
+    },
+    projects: {
+      '/work/api': { use: ['docs'], targets: ['claude', 'pi'] },
+      '/work/billing': {
+        use: ['docs'],
+        overrides: { docs: { targets: ['pi'], piOptions: { exposure: 'direct' } } },
+      },
+    },
+  } as Parameters<typeof sharedInRoot>[0];
+
+  it("loads a shared server with the root's override merged over it", () => {
+    const loaded = sharedInRoot(source, 'docs', '/work/billing');
+    expect([loaded.targets, loaded.piOptions]).toEqual([
+      ['pi'],
+      { exposure: 'direct', timeout: 30 },
+    ]);
+  });
+
+  it("sends a shared server without targets to the project's Agents where nothing overrides it", () => {
+    expect(sharedInRoot(source, 'docs', '/work/api').targets).toEqual(['claude', 'pi']);
+  });
+
+  it('names what an override changes, and settings only config.yaml holds as other settings', () => {
+    const t = (key: string, params?: Record<string, string | number>) =>
+      `${key}${params ? JSON.stringify(params) : ''}`;
+    expect(
+      overrideParts(t, { targets: [], piOptions: { exposure: 'direct', timeout: 5 } }),
+    ).toEqual([
+      'mcp.override.partTargets{"targets":"mcp.override.noAgents"}',
+      'mcp.override.partExposure{"value":"mcp.piExposureShort.direct"}',
+      'mcp.override.partOther',
+    ]);
+  });
+
+  it("names the MCP page's exposure next to the one a project chose", () => {
+    const t = (key: string, params?: Record<string, string | number>) =>
+      `${key}${params ? JSON.stringify(params) : ''}`;
+    expect(overrideParts(t, { piOptions: { exposure: 'direct' } }, source.servers.docs)).toEqual([
+      'mcp.override.partExposureFrom{"value":"mcp.piExposureShort.direct","shared":"mcp.piExposureShort.codemode"}',
+    ]);
+  });
+});
+
+describe('following the defaults', () => {
+  const url = 'https://docs.example/mcp';
+
+  it('says a server without targets follows the defaults', () => {
+    expect(followsDefaults({ url })).toBe(true);
+  });
+
+  it('says a server with every Agent cleared does not', () => {
+    expect(followsDefaults({ url, targets: [] })).toBe(false);
+  });
+
+  it("leaves a shared server to each project's defaults", () => {
+    expect(followsDefaults({ url, global: false })).toBe(false);
+  });
+
+  it('offers to drop an empty list for the defaults', () => {
+    expect(canFollowDefaults({ url, targets: [] }, ['claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('offers nothing to a server already following them', () => {
+    expect(canFollowDefaults({ url }, ['claude'], ['claude'])).toBe(false);
+  });
+
+  it('offers nothing to a shared server', () => {
+    expect(
+      canFollowDefaults({ url, targets: ['claude'], global: false }, ['claude'], ['claude']),
+    ).toBe(false);
+  });
+
+  it('offers nothing to a switch, which keeps its list', () => {
+    expect(canFollowDefaults({ disabled: true, targets: ['claude'] }, ['claude'], ['claude'])).toBe(
+      false,
+    );
+  });
+
+  it('offers nothing to a URL server when the defaults include Claude Desktop', () => {
+    expect(
+      canFollowDefaults({ url, targets: ['claude'] }, ['claude', 'claude-desktop'], ['claude']),
+    ).toBe(false);
+  });
+});
+
+describe('keepsFollowing', () => {
+  it('follows the defaults again when ticks match them', () => {
+    expect(keepsFollowing(true, ['codex', 'claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('keeps an own list that was not following them', () => {
+    expect(keepsFollowing(false, ['claude'], ['claude'])).toBe(false);
+  });
+
+  it('keeps a switch on its list', () => {
+    expect(keepsFollowing(true, ['claude'], ['claude'], true)).toBe(false);
+  });
+});
+
+describe('sameTargets', () => {
+  it('matches the same Agents in another order', () => {
+    expect(sameTargets(['codex', 'claude'], ['claude', 'codex'])).toBe(true);
+  });
+
+  it('tells a missing Agent apart', () => {
+    expect(sameTargets(['claude'], ['claude', 'codex'])).toBe(false);
   });
 });

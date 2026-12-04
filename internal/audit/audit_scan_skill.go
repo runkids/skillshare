@@ -385,7 +385,7 @@ func scanFileUnifiedMarkdown(
 	activeRules []rule, profile *TierProfile,
 	hasStatic, hasDataflow bool,
 ) (staticFindings, dfFindings []Finding) {
-	activeRules = rulesForFile(activeRules, relPath)
+	activeRules = rulesForFile(activeRules, relPath, text)
 	blocks := markdownCodeBlocks([]byte(text))
 	if hasStatic {
 		staticFindings = scanWhitespacePadding([]byte(text), relPath, activeRules, blocks)
@@ -454,7 +454,7 @@ func scanFileUnifiedPlain(
 	activeRules []rule, profile *TierProfile,
 	hasStatic, hasDataflow, isShell bool,
 ) (staticFindings, dfFindings []Finding) {
-	activeRules = rulesForFile(activeRules, relPath)
+	activeRules = rulesForFile(activeRules, relPath, text)
 	// For shell dataflow, collect all lines to pass to analyzeShellBlock.
 	var allLines []string
 	collectLines := hasDataflow && isShell
@@ -660,9 +660,10 @@ func isScannable(name string) bool {
 
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
-	case ".md", ".txt", ".yaml", ".yml", ".json", ".toml",
-		".sh", ".bash", ".zsh", ".fish",
-		".py", ".js", ".ts", ".rb", ".php", ".php3", ".php4", ".php5", ".phtml", ".go", ".rs", ".swift":
+	case ".md", ".txt", ".yaml", ".yml", ".json", ".toml":
+		return true
+	}
+	if metadataCodeFile(name) {
 		return true
 	}
 	// Also scan files without extension (e.g. Makefile, Dockerfile)

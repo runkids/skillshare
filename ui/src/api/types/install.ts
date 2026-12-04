@@ -90,6 +90,8 @@ export interface SkillCheckResult {
   status: string;
   installed_at?: string;
   message?: string;
+  /** The branch the remote HEAD points at, for a source that recorded no branch. */
+  default_branch?: string;
 }
 
 export interface ConfigEntry {
@@ -107,10 +109,25 @@ export interface InstallFromConfigResult {
   failed: string[];
 }
 
+/** A skill added to its source repo after the last install or update from it, and not installed. */
+export interface NewUpstreamSkill {
+  name: string;
+  /** The repo's clone URL: what install takes. */
+  source: string;
+  /** Set when the source is not on its default branch. */
+  branch?: string;
+  /** The skill's folder in the repo. */
+  path: string;
+  /** The folder the skills already installed from this source share. */
+  into?: string;
+}
+
 export interface CheckResult {
   linked_repos?: LinkedRepo[];
   tracked_repos: RepoCheckResult[];
   skills: SkillCheckResult[];
+  /** Only a full check reports it: skills added upstream since the last install or update. */
+  new_skills?: NewUpstreamSkill[];
   /** Only a full stream check reports agents, each by its path without `.md`. */
   agents?: SkillCheckResult[];
 }

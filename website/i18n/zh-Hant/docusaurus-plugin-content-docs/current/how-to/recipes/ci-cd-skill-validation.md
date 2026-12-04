@@ -208,6 +208,7 @@ skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | ma
 ## 變化
 
 - **在 HIGH 嚴重程度時封鎖**：在 `audit` 加上 `--threshold HIGH`（或 `-T HIGH`）— 任何 HIGH 以上的發現都會以非 0 結束
+- **驗證專案鎖定檔**：執行 `skillshare install -p --frozen`，當專案的 skills 與 `.skillshare/skills.lock.json` 不一致時讓 job 失敗；見 [CI 中的 frozen 安裝](/docs/reference/commands/install#frozen-install)
 - **用於 Code Scanning 的 SARIF**：搭配 `github/codeql-action/upload-sarif@v3` 使用 `--format sarif`，取得內嵌 PR 註解
 - **平行驗證**：在不同的 CI job 中分別執行 audit 與 sync，取得更快的回饋
 - **排程 audit**：每晚執行，以捕捉既有 skills 中新偵測到的模式

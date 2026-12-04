@@ -251,11 +251,15 @@ func (m *promptModel) View() string {
 	if m.cancelled || m.form.State != huh.StateNormal {
 		return ""
 	}
+	if m.hint == "" {
+		return m.form.View()
+	}
 	return m.form.View() + "\n\n" + m.hint
 }
 
 // promptHint is the key line under a question, in the same words the
-// full-screen TUIs use.
+// full-screen TUIs use. A yes/no question has none: its Yes and No buttons
+// already say what to press.
 func promptHint(field huh.Field, filterable bool) string {
 	var pairs [][2]string
 	switch field.(type) {
@@ -264,7 +268,7 @@ func promptHint(field huh.Field, filterable bool) string {
 	case *huh.MultiSelect[string]:
 		pairs = [][2]string{{"↑↓", "move"}, {"space", "toggle"}, {"ctrl+a", "all"}, {"enter", "confirm"}}
 	case *huh.Confirm:
-		pairs = [][2]string{{"y", "yes"}, {"n", "no"}}
+		return ""
 	case *huh.Text:
 		pairs = [][2]string{{"enter", "confirm"}, {"alt+enter", "new line"}}
 	default:

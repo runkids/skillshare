@@ -409,6 +409,20 @@ test("metadata keeps skills installed on both machines, the later install winnin
   assert.deepEqual([Object.keys(e).sort(), e.x.source], [["a", "b", "x"], "mine"]);
 });
 
+test("metadata keeps every skill either side absorbed in a source's upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","b"]},{"repo_url":"v","skills":["x"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "u", skills: ["a", "b", "d"] }, { repo_url: "v", skills: ["x"] }]);
+});
+
+test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {
+  const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"git@github.com:Org/Repo.git","skills":["a","b"]}]}';
+  const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"https://github.com/org/repo","skills":["a","d"]}]}';
+  const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
+  assert.deepEqual(got, [{ repo_url: "https://github.com/org/repo", skills: ["a", "b", "d"] }]);
+});
+
 test("MCP and plugin rows name no targets", () => {
   const items = buildItems("global", {
     mcp: { changes: [{ name: "github", target: "claude", action: "add" }, { name: "github", target: "codex", action: "update" }] },
@@ -806,6 +820,17 @@ test("PANEL_UPDATE preserves custom layouts and unrelated mods for either instal
 test("PANEL_UPDATE keeps the copy an earlier attempt made", (t) => {
   const { r, read } = panelUpdate999(t, SHIPPED, { ...INSTALLED, "main.js": "half", ".bak-update-0.0.1/main.js": "old" });
   assert.deepEqual([r.status, read(".bak-update-0.0.1/main.js")], [0, "old"]);
+});
+
+test("PANEL_UPDATE hands a panel the plugin manager installed to that manager", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ss-panel-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "bin")); mkdirSync(join(root, "home/mods/skillshare"), { recursive: true });
+  writeFileSync(join(root, "bin/skillshare"), '#!/bin/sh\necho "$@" >"$HERDR_APP_HOME/called"\n', { mode: 0o755 });
+  writeFileSync(join(root, "home/.skillshare-skillshare.json"), "{}");
+  writeFileSync(join(root, "home/mods/skillshare/version.js"), 'VERSION = "0.0.1"');
+  const r = spawnSync("sh", ["-c", PANEL_UPDATE, "test", "", "v9.9.9", "0.0.1", join(root, "missing")], { env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}`, HERDR_APP_HOME: join(root, "home"), TMPDIR: root }, encoding: "utf8" });
+  assert.deepEqual([r.status, readFileSync(join(root, "home/called"), "utf8").trim(), readdirSync(join(root, "home/mods/skillshare"))], [0, "plugin update skillshare -g --no-tui --source-ref v9.9.9", ["version.js"]]);
 });
 
 test("PANEL_UPDATE leaves the panel alone when the release has none", (t) => {

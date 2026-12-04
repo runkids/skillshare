@@ -8,7 +8,13 @@ export interface VersionCheck {
   cliDevMode?: boolean;
   /** Set for a Nix install: the command that updates the CLI, or "" when a Nix configuration provides it. */
   nixUpgradeCommand?: string | null;
+  /** Set for a PyPI install: the pip, uv, pipx or pixi command that updates the CLI. */
+  pypiUpgradeCommand?: string | null;
+  /** Set for a conda package pixi installed: the pixi command that updates the CLI. */
+  pixiUpgradeCommand?: string | null;
   skillVersion: string;
+  /** .skillignore disables the built-in skill, so sync leaves it out of every target. */
+  skillDisabled?: boolean;
   skillLatest?: string;
   skillUpdateAvailable: boolean;
 }
@@ -55,6 +61,8 @@ export interface AnalyzeLintIssue {
 
 export interface AnalyzeSkill {
   name: string;
+  /** Set when the name to show differs from `name`, e.g. "skill-creator (claude.ai)". */
+  display_name?: string;
   description_chars: number;
   description_tokens: number;
   body_chars: number;
@@ -68,6 +76,26 @@ export interface AnalyzeSkill {
   is_tracked: boolean;
   targets?: string[];
   description?: string;
+  /** Set when the target's tool has usage data; a count of 0 then means "not used". */
+  usage?: AnalyzeSkillUsage;
+}
+
+/** How often a skill was loaded, read from the tool's session logs on this computer. */
+export interface AnalyzeSkillUsage {
+  count: number;
+  /** Only when the target's `usage.who` is true. */
+  by_user?: number;
+  by_agent?: number;
+  last_used?: string;
+}
+
+export interface AnalyzeTargetUsage {
+  /** The window the counts cover. */
+  days: number;
+  /** True when the counts tell loads the user typed from loads the tool started. */
+  who: boolean;
+  unused_skills: number;
+  unused_tokens: number;
 }
 
 export interface AnalyzeTarget {
@@ -76,6 +104,8 @@ export interface AnalyzeTarget {
   always_loaded: { chars: number; estimated_tokens: number };
   on_demand_max: { chars: number; estimated_tokens: number };
   skills: AnalyzeSkill[];
+  /** Absent when the tool keeps no usage data, or has no session in the window. */
+  usage?: AnalyzeTargetUsage;
 }
 
 export interface AnalyzeResponse {

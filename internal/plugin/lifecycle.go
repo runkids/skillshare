@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -26,9 +27,49 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return nil, err
 	}
 	if p.Revision != revision {
+		// A source that answered the preview but not this second look is a likely
+		// change: name it, so a flaky network does not read as an edit (#1167).
+		var unread []string
+		for _, c := range p.Changes {
+			if c.Failed {
+				unread = append(unread, c.Name+" ("+c.Target+"): "+c.Message)
+			}
+		}
+		if len(unread) != 0 {
+			return nil, fmt.Errorf("plugin state changed since preview; preview again. Could not read: %s", strings.Join(unread, "; "))
+		}
 		return nil, fmt.Errorf("plugin state changed since preview; preview again")
 	}
+	if len(r.Plugins) > 1 {
+		batch := *s
+		batch.batchSources = make(map[[2]string]pluginCheckout)
+		defer func() {
+			for _, checkout := range batch.batchSources {
+				checkout.cleanup()
+			}
+		}()
+		return batch.applyPlan(ctx, r, p)
+	}
 	return s.applyPlan(ctx, r, p)
+}
+
+// ompReplacementInstall is the install from a source that follows c when c removes an OMP
+// registration to replace it: an update's refresh, or a changed source. It is nil when
+// that install would use the snapshot of the installation c removes.
+func (s *Service) ompReplacementInstall(changes []Change, c Change) *Change {
+	if c.ompRemoval == nil {
+		return nil
+	}
+	for i := range changes {
+		next := &changes[i]
+		if next.Action == "install" && next.Binding.Source != "" && next.Name == c.Name && next.Target == c.Target {
+			if s.snapshotPath(next.Binding, c.Target) == s.snapshotPath(c.Binding, c.Target) {
+				return nil
+			}
+			return next
+		}
+	}
+	return nil
 }
 
 // Lock serializes CLI and UI mutations across processes, not just HTTP requests.
@@ -49,7 +90,7 @@ func (s *Service) Lock() (unlock func(), err error) {
 }
 
 // applyPlan persists declarations once, then records all native work privately.
-func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, error) {
+func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result, resultErr error) {
 	if p.Blocked {
 		return nil, fmt.Errorf("resolve blocked plugin targets before applying")
 	}
@@ -89,6 +130,14 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 				pack.Bindings[c.Target] = decl
 			}
 			d.intent[c.Name] = pack
+		case "manage":
+			// Only the install carries the recipe; the removal before it leaves intent alone.
+			if c.recipe != nil {
+				decl := *c.recipe
+				decl.Sync = pack.Bindings[c.Target].Sync
+				pack.Bindings[c.Target] = decl
+				d.intent[c.Name] = pack
+			}
 		case "import":
 			// Importing an existing declaration records only local evidence.
 			if old, exists := pack.Bindings[c.Target]; !exists {
@@ -136,6 +185,23 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 	s.applyConfig = &d.raw
 	defer func() { s.applyConfig = nil }()
 	result := &Result{Results: []Outcome{}}
+	var layout herdrLayoutReceipt
+	if p.HerdrPanel != nil && p.HerdrPanel.Mod != "" {
+		// On first install Herdr can dock into the active layout as soon as
+		// the folder appears. Place the reviewed dock first.
+		defer func() {
+			if layout.placedValid() {
+				resultErr = errors.Join(resultErr, s.takeHerdrPlacement(ctx, d, p.Changes[0].Name, layout, true))
+			}
+		}()
+		if err := s.checkApplyIntent(); err != nil {
+			return nil, err
+		}
+		layout, err = s.applyHerdrPanel(ctx, d, p.HerdrPanel)
+		if err != nil {
+			return nil, err
+		}
+	}
 	failures := []error{}
 	failed := map[string]bool{}
 	// OMP targets an earlier change in this apply already wrote natively.
@@ -175,6 +241,37 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 		}
 		local := d.state.Bindings[c.Name][c.Target]
 		decl, declared := d.intent[c.Name].Bindings[c.Target]
+		view := c.herdrLayoutView
+		herdrEnabledSync := r.Action == "sync" && c.Target == "herdr-app" && c.Binding.Selected()
+		if view != nil && (!view.Resume || c.Action == "noop") {
+			if err := d.checkIntent(s.ConfigPath); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+			if err := s.applyHerdrLayoutView(ctx, d, view, &local); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+			d.putLocal(c.Name, c.Target, local)
+			if err := s.saveState(d); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+		}
+		var stuck []string
+		if place := c.herdrPlacement; place != nil && (place.Off || c.Action == "noop") {
+			if err := d.checkIntent(s.ConfigPath); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+			if place.Off {
+				if err := s.herdrPlacementOff(ctx, d, &c, &local); err != nil {
+					return result, errors.Join(append(failures, err)...)
+				}
+			} else {
+				stuck = herdrPlacementOn(&local)
+			}
+			d.putLocal(c.Name, c.Target, local)
+			if err := s.saveState(d); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+		}
 
 		if c.Action == "noop" {
 			if r.Action == "add" && !c.Binding.Imported && local.Applied != nil && c.Binding.ID == local.Applied.Binding.ID {
@@ -196,8 +293,39 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 			}
 			outcome.Status = "unchanged"
 			outcome.Message, outcome.MessageKey, outcome.MessageArgs = c.Message, c.MessageKey, c.MessageArgs
+			if len(stuck) != 0 {
+				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
+				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
+			}
+			if c.ompDependencies != "" {
+				outcome.Guidance = false
+				outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Installed the plugin's npm dependencies with bun in OMP's cache. OMP loads its extensions at its next startup.", "plugins.outcome.ompDependenciesInstalled", nil
+				if err := s.repairOMPDependencies(ctx, c.ompDependencies); err != nil {
+					outcome.Status, outcome.Message = "failed", err.Error()
+					outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+					failures = append(failures, err)
+				}
+			}
 			result.Results = append(result.Results, outcome)
 			continue
+		}
+		// Replacing an OMP plugin removes this scope's registration before it installs
+		// the new source, so download and check that source first: one that can't be
+		// read must leave the old install as it is (#1167).
+		if replacement := s.ompReplacementInstall(p.Changes, c); replacement != nil {
+			if _, err := s.materialize(ctx, replacement.Binding, c.Target); err != nil {
+				outcome.Status, outcome.Message = "failed", err.Error()
+				outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+				failures = append(failures, err)
+				failed[key] = true
+				result.Results = append(result.Results, outcome)
+				continue
+			}
+			// The replacement's identity is not the installation this removes, and nothing
+			// installed in this scope comes from it, so a snapshot this replaced backs up no
+			// installation; keeping it would stop the install. materialize already refused a
+			// backup left by an unfinished replacement.
+			_ = os.RemoveAll(s.snapshotPath(replacement.Binding, c.Target) + ".previous")
 		}
 		if err := d.checkIntent(s.ConfigPath); err != nil {
 			return result, errors.Join(append(failures, err)...)
@@ -234,6 +362,33 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 			c.ompRemoval = &removal
 		}
 		applyErr := s.applyChange(ctx, c, &b)
+		if applyErr == nil && view != nil && view.Resume {
+			applyErr = s.applyHerdrLayoutView(ctx, d, view, &local)
+		}
+		if applyErr == nil && len(c.herdrLayoutCleanup) != 0 {
+			for _, layout := range c.herdrLayoutCleanup {
+				if !layout.Keep {
+					applyErr = s.removeHerdrLayout(ctx, layout.herdrLayoutReceipt)
+				} else if home, err := filepath.EvalSymlinks(herdrHome()); err == nil && layout.Home == home {
+					// A copy kept because it changed loses only this mod's nodes. One
+					// that can't be read or rewritten is kept as it is, as before.
+					_, _ = stripHerdrLayout(home, layout.herdrLayoutReceipt)
+				}
+				if applyErr != nil {
+					break
+				}
+			}
+			if applyErr == nil {
+				local.HerdrLayouts = nil
+			}
+		}
+		if place := c.herdrPlacement; applyErr == nil && place != nil {
+			if place.Remove {
+				local.HerdrLayouts = slices.DeleteFunc(local.HerdrLayouts, func(r herdrLayoutReceipt) bool { return r.Placed })
+			} else if place.On {
+				stuck = herdrPlacementOn(&local)
+			}
+		}
 		if s.agentOf(c.Target) == "omp" {
 			ompWritten[c.Target] = true
 		}
@@ -243,6 +398,9 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 			failures = append(failures, applyErr)
 			failed[key] = true
 		} else {
+			if herdrEnabledSync {
+				clearHerdrLayoutSuspension(&local, view)
+			}
 			local.Pending = nil
 			local.Legacy = nil
 			b.Pending = ""
@@ -267,6 +425,31 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 					outcome.Message = "Existing installation adopted without changing its enabled state."
 				}
 			}
+			if s.agentOf(c.Target) == "herdr-app" {
+				mod, launcher := s.herdrLayouts()
+				switch {
+				case c.Action == "remove" || c.Action == "uninstall" || c.Action == "forget":
+					outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Removed.", "plugins.outcome.herdrRemoved", nil
+					if kept := c.MessageArgs["keep"]; kept != "" && len(c.herdrLayoutCleanup) != 0 {
+						outcome.Message = "Kept edited or unverified Herdr layouts: " + kept + ". This mod's panel was taken out of the edited ones."
+						outcome.MessageKey, outcome.MessageArgs = "plugins.note.herdrLayoutKeep", map[string]string{"keep": kept}
+					}
+				case b.Entry != "" && c.Action == "update":
+					outcome.Message = "Updated " + b.ID + "; close and reopen it to use the updated version."
+					outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrLauncherUpdated", map[string]string{"id": b.ID}
+				case b.Entry != "":
+					path := filepath.Join(launcher.root, b.ID, filepath.FromSlash(b.Entry))
+					outcome.Message, outcome.MessageKey, outcome.MessageArgs = "Installed at "+path+".", "plugins.outcome.herdrLauncherInstalled", map[string]string{"path": path}
+				default:
+					path := filepath.Join(mod.root, b.ID)
+					outcome.Message = "Installed in " + path + "; Herdr reloads the mod when files change. A mod with `place: none` needs a layout entry."
+					outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.herdrModInstalled", map[string]string{"path": path}
+				}
+			}
+			if len(stuck) != 0 {
+				outcome.Message, outcome.MessageKey = "Its panel could not be put back in the Herdr layout "+strings.Join(stuck, ", ")+" because the layout changed.", "plugins.note.herdrPlacementStuck"
+				outcome.MessageArgs = map[string]string{"layout": strings.Join(stuck, ", ")}
+			}
 			if s.agentOf(c.Target) == "omp" && (c.Action == "remove" || c.Action == "forget" || c.Action == "uninstall") {
 				outcome.Message, outcome.MessageKey = "Removed from this scope; shared cache, marketplaces and plugin settings were retained.", "plugins.outcome.ompRemoved"
 			}
@@ -274,6 +457,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 			if err := s.saveState(d); err != nil {
 				outcome.Status = "failed"
 				outcome.Message = "Native operation completed, but recording its result failed; inspect status before retrying."
+				outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.recordFailedHelp", nil
 				result.Results = append(result.Results, outcome)
 				return result, errors.Join(append(failures, err)...)
 			}
@@ -285,6 +469,50 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (*Result, e
 		if err := s.saveState(d); err != nil {
 			return result, errors.Join(append(failures, err)...)
 		}
+	}
+	if p.HerdrNote != "" && len(failures) == 0 {
+		// Herdr was asked to show the panel and could not: the files went in without it.
+		result.Results = append(result.Results, Outcome{Name: p.Changes[0].Name, Target: "herdr-app", Status: "skipped", Message: p.HerdrNote, MessageKey: p.HerdrNoteKey, MessageArgs: p.HerdrNoteArgs})
+	}
+	if p.HerdrPanel != nil && len(failures) == 0 {
+		outcome := Outcome{Name: p.HerdrPanel.Name, Target: "herdr-app", Status: "installed", MessageArgs: map[string]string{"layout": p.HerdrPanel.Name}}
+		outcome.Message, outcome.MessageKey = "Added the Skillshare panel to the Herdr layout "+p.HerdrPanel.Name+".", "plugins.outcome.herdrPanelShown"
+		var err error
+		if p.HerdrPanel.Mod == "" {
+			layout, err = s.applyHerdrPanel(ctx, d, p.HerdrPanel)
+			if err != nil && layout.placedValid() {
+				err = errors.Join(err, s.takeHerdrPlacement(ctx, d, p.Changes[0].Name, layout, true))
+			}
+		} else {
+			outcome.Message, outcome.MessageKey = "Added the mod panel to the Herdr layout "+p.HerdrPanel.Name+".", "plugins.outcome.herdrDockShown"
+		}
+		if err == nil {
+			name := p.Changes[0].Name // Placement previews select exactly one mod and one target.
+			local := d.state.Bindings[name]["herdr-app"]
+			// Placing a paused mod again replaces its paused placement there,
+			// keeping the clone it owns.
+			local.HerdrLayouts = slices.DeleteFunc(local.HerdrLayouts, func(old herdrLayoutReceipt) bool {
+				if !old.Placed || !old.Suspended || old.Home != layout.Home || old.Name != layout.Name || old.DockMod != layout.DockMod {
+					return false
+				}
+				if layout.From == "" {
+					layout.From, layout.Base, layout.Clicks = old.From, old.Base, old.Clicks
+				}
+				return true
+			})
+			local.HerdrLayouts = append(local.HerdrLayouts, layout)
+			d.putLocal(name, "herdr-app", local)
+			err = s.saveState(d)
+			if err == nil {
+				layout = herdrLayoutReceipt{} // The recorded copy now belongs to the installation.
+			}
+		}
+		if err != nil {
+			outcome.Status, outcome.Message = "failed", err.Error()
+			outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+			failures = append(failures, err)
+		}
+		result.Results = append(result.Results, outcome)
 	}
 	return result, errors.Join(failures...)
 }

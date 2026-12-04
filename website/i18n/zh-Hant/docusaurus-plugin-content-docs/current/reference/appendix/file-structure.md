@@ -65,11 +65,13 @@ skillshare 的目錄配置與檔案位置。
 ├── mcp/                     # MCP sync 狀態（自動管理）
 │   ├── state.json           # Skillshare 擁有哪些原生項目
 │   ├── tool-pins.json       # mcp check --live 記錄的工具定義雜湊
+│   ├── tool-costs.json      # mcp check --live 記錄的工具 token 數（快取）
 │   └── backups/             # 每次寫入前的 agent 檔案（每個檔案保留最新 20 份）
 └── plugins/                 # Plugin 來源經審查後的本機副本
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 版本檢查快取（24 小時 TTL）
+├── usage/                   # analyze 統計的 skill 使用次數（快取）
 └── ui/                      # Web UI dist 快取
     └── 0.13.0/              # 每個版本各自快取的資源
         ├── index.html
@@ -153,7 +155,10 @@ ignore:
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -168,6 +173,7 @@ ignore:
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
 | `target_overrides` | 在 dashboard 為 tracked repo 內的 skill 設定的 targets，讓該 repo 的 `SKILL.md` 保持不變 |
+| `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
 
@@ -311,7 +317,7 @@ Agent 檔名只能使用 `a-z`、`0-9`、`_`、`-`、`.`。與 skills 不同，a
 draft-*
 
 # 停用特定 agent
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 採用 [gitignore 語法](https://git-scm.com/docs/gitignore)。與 `.skillignore` 相同的規則語法皆適用（`*`、`**`、`!negation`、`#` 註解等）。被停用的 agents 仍會留在 source 目錄中，但不會出現在 sync 結果裡。

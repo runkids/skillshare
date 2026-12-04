@@ -1,10 +1,11 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import { Check, KeyRound, Link2, Plus, SquareTerminal, X } from 'lucide-react';
 import { mcpApi, mcpOffTargets, mcpTargets, type MCPMutation, type MCPServer } from '../../api/mcp';
 import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
 import { shortenHome } from '../../lib/paths';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import { Select } from '../Input';
@@ -13,8 +14,19 @@ import { useAppContext } from '../../context/AppContext';
 import AgentOptionsFields from './AgentOptionsFields';
 import PiSettingsFields from './PiSettingsFields';
 import ToolPolicyFields from './ToolPolicyFields';
-import MCPConfigView from './MCPConfigView';
-import { cleanToolPolicy, describeError, hasToolPolicy, targetLabel } from './mcpView';
+import MCPConfigView, { MCPConfigHint } from './MCPConfigView';
+import MCPProjectPicker from './MCPProjectPicker';
+import SectionNav from '../SectionNav';
+import { agentSection, serverSections } from './serverSections';
+import {
+  cleanToolPolicy,
+  describeError,
+  hasToolPolicy,
+  targetLabel,
+  usingChanges,
+  keepsFollowing,
+  defaultsTakeServer,
+} from './mcpView';
 import { MCPAccountAgents, MCPTargetOrder } from './targetOrder';
 import {
   initialServerDraft,
@@ -49,6 +61,11 @@ function useSkillTargets(enabled: boolean, project?: string) {
   ]);
   return { names: on.map((x) => x.name), synced };
 }
+
+// Pi has its own section; every other Agent can take native per-server fields.
+const optionAgents = mcpTargets.filter((x) => x !== 'pi');
+
+const isURL = (text: string) => /^https?:\/\//i.test(text.trim());
 
 const valueMap = (rows: EnvRow[]) =>
   Object.fromEntries(
@@ -164,10 +181,22 @@ interface Props {
   serve?: boolean;
   /** Other projects' servers; when any, a tab offers to start from a copy of one. */
   copyFrom?: CopyableServer[];
+  /** The projects that use this server, when it loads only in those (`global: false`). */
+  users?: string[];
+  /** The mcp.projects roots; given, a server that loads only in chosen projects has them ticked here. */
+  roots?: string[];
+  /** What a listed project does with the saved server, such as its override. */
+  projectStatus?: (root: string, using: boolean) => ReactNode;
+  /** Opens a listed project's MCP tab. */
+  onOpenProject?: (root: string) => void;
+  /** The page behind has unsaved project ticks, so opening a project waits for them too. */
+  othersUnsaved?: boolean;
   /** The copy tab is open: pick a server to fill the fields with. */
   copy?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  /** Gets the server as saved. */
+  /** `users`: the projects that use the server after the save. */
+  onSaved: (server: MCPServer, users: string[]) => void;
 }
 
 interface ServerFormProps {
@@ -181,6 +210,11 @@ interface ServerFormProps {
   visibleTargets: Set<string>;
   isProject: boolean;
   project?: string;
+  users: string[];
+  /** Saved as loading only in the projects that use it. */
+  wasShared: boolean;
+  /** The projects to tick, when the dialog offers them. */
+  pick?: ProjectPick;
   serve: boolean;
   copyFrom: CopyableServer[];
   copy: boolean;
@@ -194,6 +228,112 @@ interface ServerFormProps {
   probe?: MCPMutation;
   /** The server as the fields describe it, once complete; the Tools section previews it. */
   mutation?: MCPMutation;
+  /** Whether the ticks follow the default targets; absent when the dialog does not say. */
+  follows?: boolean;
+  /** The default targets, for the line that names them. */
+  defaultTargets: string[];
+  /** Ticks the default targets and saves the server without targets of its own; absent when it cannot follow them. */
+  onFollow?: () => void;
+  /** The open section; kept by the dialog so it survives viewing the config. */
+  section: string;
+  onSection: (id: string) => void;
+  /** Agents edited or added here keep their section even when their fields are cleared. */
+  keptAgents: string[];
+  onKeepAgent: (agent: string) => void;
+}
+
+interface ProjectPick {
+  roots: string[];
+  picked: string[];
+  onChange: (picked: string[]) => void;
+  detail?: (root: string, using: boolean) => ReactNode;
+  onOpen?: (root: string) => void;
+  /** Other fields have changes not saved yet. */
+  locked: boolean;
+}
+
+/** Every folder through the Agents' global files, or only the projects that turn it on. */
+function LoadsIn({
+  shared,
+  wasShared,
+  users,
+  pick,
+  disabled,
+  onChange,
+}: {
+  shared: boolean;
+  wasShared: boolean;
+  pick?: ProjectPick;
+  users: string[];
+  disabled: boolean;
+  onChange: (shared: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="ss-fld">
+      <span id="mcp-loads-in" className="text-[13px] font-semibold">
+        {t('mcp.shared.loadsIn')}
+      </span>
+      {/* Two described choices, so what each one writes is read before picking. */}
+      <div role="radiogroup" aria-labelledby="mcp-loads-in" className="flex flex-col gap-0.5">
+        {[false, true].map((chosen) => {
+          const on = shared === chosen;
+          return (
+            <button
+              key={String(chosen)}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`flex gap-2.5 rounded-[var(--r-inner)] px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60 ${on ? 'bg-sunken' : ''}`}
+              onClick={() => onChange(chosen)}
+              disabled={disabled}
+            >
+              <span className={`ss-chk rad mt-0.5 shrink-0 ${on ? 'on' : ''}`} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[13px] font-semibold">
+                  {t(chosen ? 'mcp.shared.chosenShort' : 'mcp.shared.everywhere')}
+                </span>
+                <span className="text-[13px] text-ink-2">
+                  {chosen
+                    ? t(pick ? 'mcp.shared.chosenPickHint' : 'mcp.shared.chosenHint')
+                    : t('mcp.shared.everywhereHint')}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {shared && pick && (
+        <MCPProjectPicker
+          roots={pick.roots}
+          saved={users}
+          picked={pick.picked}
+          onChange={pick.onChange}
+          disabled={disabled}
+          detail={pick.detail}
+          onOpen={pick.onOpen}
+          locked={pick.locked}
+        />
+      )}
+      {!pick && wasShared && users.length > 0 && (
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
+          {t('mcp.shared.usedBy')}
+          {users.map((root) => (
+            <span key={root} className="ss-tag font-mono" title={root}>
+              {shortenHome(root)}
+            </span>
+          ))}
+        </span>
+      )}
+      {wasShared && !shared && users.length > 0 && (
+        <div className="ss-note warn">
+          <span className="flex-1">
+            {t(plural('mcp.shared.backToGlobal', users.length), { count: users.length })}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ServerForm({
@@ -207,6 +347,9 @@ function ServerForm({
   visibleTargets,
   isProject,
   project,
+  users,
+  wasShared,
+  pick,
   serve,
   copyFrom,
   copy,
@@ -217,6 +360,13 @@ function ServerForm({
   error,
   probe,
   mutation,
+  follows,
+  defaultTargets,
+  onFollow,
+  section,
+  onSection,
+  keptAgents,
+  onKeepAgent,
 }: ServerFormProps) {
   const t = useT();
   const { isProjectMode } = useAppContext();
@@ -228,15 +378,49 @@ function ServerForm({
   const twice = serve
     ? order.filter((x) => selectedTargets.has(x) && skillTargets.synced.has(x))
     : [];
-  // Options are keyed by Agent, not account, so every Agent is offered: ticked ones first, then those with settings.
+  // Options are keyed by Agent, not account: ticked Agents get a section, and any other Agent can be added.
   const accountAgents = useContext(MCPAccountAgents);
-  const tickedAgents = new Set(targets.map((x) => accountAgents[x] ?? x));
-  const rank = (x: string) => (tickedAgents.has(x) ? 0 : draft.agentOptions[x]?.trim() ? 1 : 2);
-  const agents = mcpTargets.filter((x) => x !== 'pi').sort((a, b) => rank(a) - rank(b));
+  const groups = serverSections({
+    t,
+    draft,
+    validation,
+    off,
+    serve,
+    isProject,
+    follows,
+    picked: pick && draft.shared ? pick.picked.length : undefined,
+    order,
+    accountAgents,
+    optionAgents,
+    extraAgents: keptAgents,
+  });
+  const items = groups.flatMap((g) => g.items);
+  const ids = items.map((item) => item.id);
+  const listedAgents = groups[1].items.flatMap((item) => (item.agent ? [item.agent] : []));
+  // A switch-only entry has a name and targets only, so it stays one short form.
+  const nav = ids.length > 2;
+  const pane = useRef<HTMLDivElement>(null);
+  // A section can go while open, such as Pi when it is unticked; the connection is always there.
+  const shown = ids.includes(section) ? section : 'connection';
+  const part = (id: string, children: ReactNode) => {
+    const item = items.find((x) => x.id === id);
+    if (!item) return null;
+    const hidden = nav && id !== shown;
+    return (
+      <section
+        key={id}
+        aria-label={item.label}
+        hidden={hidden}
+        className={hidden ? undefined : 'flex flex-col gap-4'}
+      >
+        {children}
+      </section>
+    );
+  };
   return (
     <form
       id="mcp-server"
-      className="db"
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         void onSave();
@@ -244,195 +428,287 @@ function ServerForm({
     >
       {/* Pasting a snippet only makes sense for a server, not for an off switch. */}
       {onMode && !off && (
-        <SegmentedControl<AddMode>
-          className="self-start"
-          value={serve ? 'serve' : copy ? 'copy' : 'form'}
-          onChange={onMode}
-          options={[
-            { value: 'form', label: t('mcp.manualTab') },
-            { value: 'paste', label: t('mcp.pasteTab') },
-            { value: 'serve', label: 'Skillshare' },
-            ...(copyFrom.length > 0 ? [{ value: 'copy' as const, label: t('mcp.copyTab') }] : []),
-          ]}
-        />
-      )}
-      {copy && (
-        <Select
-          label={t('mcp.copy.which')}
-          value={copied}
-          onChange={onCopy}
-          options={[
-            { value: '', label: t('mcp.copy.pick') },
-            ...copyFrom.map((c) => ({
-              value: copyKey(c),
-              label: `${c.name} · ${shortenHome(c.root)}`,
-            })),
-          ]}
-          disabled={saving}
-        />
-      )}
-      {off && (
-        <div className="ss-note inf">
-          <span className="flex-1">{t('mcp.offHint')}</span>
-        </div>
-      )}
-      {serve && <p className="m-0 text-[13px] text-ink-2">{t('mcp.serve.intro')}</p>}
-      <div className="grid grid-cols-2 gap-3.5">
-        <div className="ss-fld">
-          <label htmlFor="mcp-name">{off ? t('mcp.offName') : t('mcp.name')}</label>
-          <span className={`ss-inp ${nameError ? 'err' : ''}`}>
-            <input
-              id="mcp-name"
-              autoFocus={!editing}
-              value={name}
-              onChange={(e) => patch({ name: e.target.value })}
-              placeholder="github"
-              disabled={editing || saving}
-            />
-          </span>
-          {nameError && <span className="hp !text-bad">{nameError}</span>}
-        </div>
-        {serve && (
-          <Select
-            label={t('mcp.serve.which')}
-            value={served}
-            // An edited command keeps its own -p; the dashboard scope only decides for a new one.
-            onChange={(v) =>
-              patch({
-                command: serveSkillsCommand(
-                  v,
-                  isProjectMode || validation.words.some((w) => w === '-p' || w === '--project'),
-                ),
-              })
-            }
+        <div className="shrink-0 border-b border-line px-[22px] pt-1 pb-3.5">
+          <SegmentedControl<AddMode>
+            value={serve ? 'serve' : copy ? 'copy' : 'form'}
+            onChange={onMode}
             options={[
-              { value: '', label: t('mcp.serve.all') },
-              ...[...new Set([...skillTargets.names, ...(served ? [served] : [])])].map((x) => ({
-                value: x,
-                label: t('mcp.serve.like', { name: x }),
-              })),
+              { value: 'form', label: t('mcp.manualTab') },
+              { value: 'paste', label: t('mcp.pasteTab') },
+              { value: 'serve', label: 'Skillshare' },
+              ...(copyFrom.length > 0 ? [{ value: 'copy' as const, label: t('mcp.copyTab') }] : []),
             ]}
-            disabled={saving}
+          />
+        </div>
+      )}
+      {/* With no tab strip above, a line marks where the section list starts, as the footer's does. */}
+      <div
+        className={`flex min-h-0 flex-col md:flex-row ${nav ? 'md:h-[600px]' : 'flex-1'} ${nav && !(onMode && !off) ? 'ruled' : ''}`}
+      >
+        {nav && (
+          <SectionNav
+            label={t('mcp.nav.label')}
+            groups={groups}
+            active={shown}
+            onPick={(id) => {
+              // The sections share one scrolling pane, so each opens at its top.
+              if (pane.current) pane.current.scrollTop = 0;
+              onSection(id);
+            }}
           />
         )}
-        {!off && !serve && (
-          <div className="ss-fld">
-            <span className="text-[13px] font-semibold">{t('mcp.transport')}</span>
-            <SegmentedControl
-              className="self-start"
-              value={http ? 'streamable-http' : 'stdio'}
-              onChange={(v) => patch({ http: v === 'streamable-http' })}
-              options={[
-                { value: 'stdio', label: 'stdio' },
-                { value: 'streamable-http', label: 'streamable-http' },
-              ]}
-            />
-          </div>
-        )}
-      </div>
-
-      {!off && !serve && <ConnectionFields draft={draft} patch={patch} saving={saving} />}
-      {serve && (
-        <div className="ss-fld">
-          <span className="text-[13px] font-semibold">{t('mcp.serve.runs')}</span>
-          <span className="ss-inp font-mono !bg-sunken">
-            <SquareTerminal size={15} className="shrink-0 text-ink-3" />
-            <code>{draft.command}</code>
-          </span>
-          <span className="hp">{t('mcp.serve.runsHint')}</span>
-        </div>
-      )}
-
-      <div className="ss-fld">
-        <span className="text-[13px] font-semibold">
-          {off ? t('mcp.offTargets') : t('mcp.targets')}
-        </span>
-        <div className="flex flex-wrap gap-x-5 gap-y-3">
-          {order
-            .filter((target) => visibleTargets.has(target))
-            .map((target) => {
-              const on = selectedTargets.has(target);
-              return (
-                <button
-                  key={target}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  className={`ss-tgl ${on ? 'on' : ''}`}
-                  onClick={() =>
-                    patch({
-                      targets: selectedTargets.has(target)
-                        ? targets.filter((x) => x !== target)
-                        : [...targets, target],
-                    })
-                  }
-                  disabled={saving || (target === 'claude-desktop' && http && !on)}
-                >
-                  <span className="ic">
-                    <AgentIcon target={target} size={20} />
-                    <i>
-                      <Check size={9} strokeWidth={3.5} />
-                    </i>
+        <div ref={pane} className="db min-w-0 flex-1">
+          {/* Saving can fail on any section, so the reason shows whichever one is open. */}
+          {error && (
+            <div className="ss-note bad">
+              <span className="flex-1">{error}</span>
+            </div>
+          )}
+          {part(
+            'connection',
+            <>
+              {nav && (
+                <div className="ss-fld">
+                  <span className="text-[13px] font-semibold">{t('mcp.nav.connection')}</span>
+                  <span className="hp">{t('mcp.nav.connectionHint')}</span>
+                </div>
+              )}
+              {copy && (
+                <Select
+                  label={t('mcp.copy.which')}
+                  value={copied}
+                  onChange={onCopy}
+                  search={{
+                    placeholder: t('mcp.copy.search'),
+                    empty: t('mcp.copy.noMatch'),
+                    clear: t('resources.search.clear'),
+                  }}
+                  options={[
+                    { value: '', label: t('mcp.copy.pick') },
+                    // Every folder is in the label, so search finds a shared server by any of them; the count stays visible when it is cut off.
+                    ...copyFrom.map((c) => ({
+                      value: copyKey(c),
+                      label: `${c.name} · ${c.roots.map(shortenHome).join(', ')}`,
+                      trailing:
+                        c.roots.length > 1
+                          ? t(plural('mcp.copy.projects', c.roots.length), {
+                              count: c.roots.length,
+                            })
+                          : undefined,
+                    })),
+                  ]}
+                  disabled={saving}
+                />
+              )}
+              {off && (
+                <div className="ss-note inf">
+                  <span className="flex-1">{t('mcp.offHint')}</span>
+                </div>
+              )}
+              {serve && <p className="m-0 text-[13px] text-ink-2">{t('mcp.serve.intro')}</p>}
+              <div className={serve ? 'grid grid-cols-2 gap-3.5' : 'contents'}>
+                <div className="ss-fld">
+                  <label htmlFor="mcp-name">{off ? t('mcp.offName') : t('mcp.name')}</label>
+                  <span className={`ss-inp ${nameError ? 'err' : ''}`}>
+                    <input
+                      id="mcp-name"
+                      autoFocus={!editing}
+                      value={name}
+                      onChange={(e) => patch({ name: e.target.value })}
+                      placeholder="github"
+                      disabled={editing || saving}
+                    />
                   </span>
-                  {targetLabel(target)}
-                  {target === 'claude-desktop' && <span className="ss-tag">stdio</span>}
-                  {serve && skillTargets.synced.has(target) && (
-                    <span className="ss-tag">{t('mcp.serve.synced')}</span>
+                  {nameError && <span className="hp !text-bad">{nameError}</span>}
+                </div>
+                {serve && (
+                  <Select
+                    label={t('mcp.serve.which')}
+                    value={served}
+                    // An edited command keeps its own -p; the dashboard scope only decides for a new one.
+                    onChange={(v) =>
+                      patch({
+                        command: serveSkillsCommand(
+                          v,
+                          isProjectMode ||
+                            validation.words.some((w) => w === '-p' || w === '--project'),
+                        ),
+                      })
+                    }
+                    options={[
+                      { value: '', label: t('mcp.serve.all') },
+                      ...[...new Set([...skillTargets.names, ...(served ? [served] : [])])].map(
+                        (x) => ({
+                          value: x,
+                          label: t('mcp.serve.like', { name: x }),
+                        }),
+                      ),
+                    ]}
+                    disabled={saving}
+                  />
+                )}
+              </div>
+              {!off && !serve && <ConnectionFields draft={draft} patch={patch} saving={saving} />}
+              {serve && (
+                <div className="ss-fld">
+                  <span className="text-[13px] font-semibold">{t('mcp.serve.runs')}</span>
+                  <span className="ss-inp font-mono !bg-sunken">
+                    <SquareTerminal size={15} className="shrink-0 text-ink-3" />
+                    <code>{draft.command}</code>
+                  </span>
+                  <span className="hp">{t('mcp.serve.runsHint')}</span>
+                </div>
+              )}
+            </>,
+          )}
+          {part(
+            'scope',
+            <LoadsIn
+              shared={draft.shared}
+              wasShared={wasShared}
+              users={users}
+              pick={pick}
+              disabled={saving}
+              onChange={(shared) => patch({ shared })}
+            />,
+          )}
+          {/* A switch-only entry only turns a server off, so it has no tools to choose; skillshare mcp serve offers none. */}
+          {part(
+            'tools',
+            <ToolPolicyFields
+              tools={draft.tools}
+              onChange={(tools) => patch({ tools })}
+              error={validation.toolsError}
+              disabled={saving}
+              probe={probe}
+              mutation={mutation}
+            />,
+          )}
+          {part(
+            'targets',
+            <>
+              <div className="ss-fld">
+                <div className="flex min-h-6 items-center gap-2">
+                  <span className="text-[13px] font-semibold">
+                    {off ? t('mcp.offTargets') : t('mcp.targets')}
+                  </span>
+                  {follows === true && <span className="ss-tag">{t('mcp.usesDefaults')}</span>}
+                  {follows === false && (
+                    <>
+                      <span className="ss-tag">{t('mcp.custom')}</span>
+                      {onFollow && (
+                        <Button
+                          variant="link"
+                          className="min-h-6 !text-xs"
+                          onClick={onFollow}
+                          disabled={saving}
+                        >
+                          {t('mcp.inherit.action')}
+                        </Button>
+                      )}
+                    </>
                   )}
-                </button>
-              );
-            })}
+                </div>
+                {follows !== undefined && targets.length > 0 && (
+                  <span className="hp">
+                    {follows
+                      ? t('mcp.usesDefaultsHint', {
+                          targets: defaultTargets.map(targetLabel).join(', '),
+                        })
+                      : t('mcp.customHint')}
+                  </span>
+                )}
+                {draft.shared && !off && !isProject && (
+                  <span className="hp">{t('mcp.shared.targetsHint')}</span>
+                )}
+                {/* Columns, so a long list of Agents reads down as well as across. */}
+                <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+                  {order
+                    .filter((target) => visibleTargets.has(target))
+                    .map((target) => {
+                      const on = selectedTargets.has(target);
+                      return (
+                        <button
+                          key={target}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          className={`ss-tgl ${on ? 'on' : ''}`}
+                          onClick={() =>
+                            patch({
+                              targets: selectedTargets.has(target)
+                                ? targets.filter((x) => x !== target)
+                                : [...targets, target],
+                            })
+                          }
+                          disabled={saving || (target === 'claude-desktop' && http && !on)}
+                        >
+                          <span className="ic">
+                            <AgentIcon target={target} size={20} />
+                            <i>
+                              <Check size={9} strokeWidth={3.5} />
+                            </i>
+                          </span>
+                          {targetLabel(target)}
+                          {target === 'claude-desktop' && <span className="ss-tag">stdio</span>}
+                          {serve && skillTargets.synced.has(target) && (
+                            <span className="ss-tag">{t('mcp.serve.synced')}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+              {twice.length > 0 && (
+                <div className="ss-note warn">
+                  <span className="flex-1">
+                    {t('mcp.serve.twice', { names: twice.map(targetLabel).join(', ') })}
+                  </span>
+                </div>
+              )}
+            </>,
+          )}
+          {part(
+            'pi',
+            <PiSettingsFields
+              optionsText={draft.piOptions}
+              options={validation.options}
+              optionsError={validation.optionsError}
+              onOptions={(piOptions) => {
+                // Clearing the settings of an unticked Pi to retype them must not close its section.
+                onKeepAgent('pi');
+                patch({ piOptions });
+              }}
+              disabled={saving}
+              project={isProject}
+              toolsSet={hasToolPolicy(draft.tools)}
+            />,
+          )}
+          {listedAgents
+            .filter((agent) => agent !== 'pi')
+            .map((agent) =>
+              part(
+                agentSection(agent),
+                <AgentOptionsFields
+                  agent={agent}
+                  text={draft.agentOptions[agent] ?? ''}
+                  ticked={draft.targets.some((x) => (accountAgents[x] ?? x) === agent)}
+                  onChange={(text) => {
+                    // Clearing the fields to retype them must not close the section.
+                    onKeepAgent(agent);
+                    patch({ agentOptions: { ...draft.agentOptions, [agent]: text } });
+                  }}
+                  disabled={saving}
+                />,
+              ),
+            )}
         </div>
       </div>
-      {twice.length > 0 && (
-        <div className="ss-note warn">
-          <span className="flex-1">
-            {t('mcp.serve.twice', { names: twice.map(targetLabel).join(', ') })}
-          </span>
-        </div>
-      )}
-      {/* A switch-only entry only turns a server off, so it has no tools to choose; skillshare mcp serve offers none. */}
-      {!off && !serve && (
-        <ToolPolicyFields
-          tools={draft.tools}
-          onChange={(tools) => patch({ tools })}
-          error={validation.toolsError}
-          disabled={saving}
-          probe={probe}
-          mutation={mutation}
-        />
-      )}
-      {targets.includes('pi') && !off && !serve && (
-        <PiSettingsFields
-          optionsText={draft.piOptions}
-          options={validation.options}
-          optionsError={validation.optionsError}
-          onOptions={(piOptions) => patch({ piOptions })}
-          disabled={saving}
-          project={isProject}
-          toolsSet={hasToolPolicy(draft.tools)}
-        />
-      )}
-      {!off && (
-        <AgentOptionsFields
-          agents={agents}
-          texts={draft.agentOptions}
-          error={validation.agentOptionsError}
-          onChange={(agent, text) =>
-            patch({ agentOptions: { ...draft.agentOptions, [agent]: text } })
-          }
-          disabled={saving}
-        />
-      )}
-      {error && (
-        <div className="ss-note bad">
-          <span className="flex-1">{error}</span>
-        </div>
-      )}
     </form>
   );
 }
 
+/** How the server starts: one field for a command or a URL, which decides the transport. */
 function ConnectionFields({
   draft,
   patch,
@@ -440,23 +716,35 @@ function ConnectionFields({
 }: Pick<ServerFormProps, 'draft' | 'patch' | 'saving'>) {
   const t = useT();
   const { http, url, tokenEnv, command, headers, env } = draft;
+  const reach = http ? url : command;
   return (
     <>
+      <div className="ss-fld">
+        <label htmlFor="mcp-reach">{t('mcp.reach')}</label>
+        <span className="ss-inp font-mono">
+          {http ? (
+            <Link2 size={15} className="shrink-0 text-ink-3" />
+          ) : (
+            <SquareTerminal size={15} className="shrink-0 text-ink-3" />
+          )}
+          <input
+            id="mcp-reach"
+            value={reach}
+            onChange={(e) => {
+              const value = e.target.value;
+              patch(isURL(value) ? { http: true, url: value } : { http: false, command: value });
+            }}
+            placeholder="npx -y @modelcontextprotocol/server-github"
+            disabled={saving}
+          />
+          {reach.trim() && (
+            <span className="ss-tag shrink-0 font-sans">{http ? 'streamable-http' : 'stdio'}</span>
+          )}
+        </span>
+        <span className="hp">{t('mcp.reachHint')}</span>
+      </div>
       {http ? (
         <>
-          <div className="ss-fld">
-            <label htmlFor="mcp-url">URL</label>
-            <span className="ss-inp font-mono">
-              <Link2 size={15} className="shrink-0 text-ink-3" />
-              <input
-                id="mcp-url"
-                value={url}
-                onChange={(e) => patch({ url: e.target.value })}
-                placeholder="https://example.com/mcp"
-                disabled={saving}
-              />
-            </span>
-          </div>
           <div className="ss-fld">
             <label htmlFor="mcp-token">{t('mcp.tokenEnv')}</label>
             <span className="ss-inp font-mono">
@@ -484,33 +772,17 @@ function ConnectionFields({
           />
         </>
       ) : (
-        <>
-          <div className="ss-fld">
-            <label htmlFor="mcp-command">{t('mcp.command')}</label>
-            <span className="ss-inp font-mono">
-              <SquareTerminal size={15} className="shrink-0 text-ink-3" />
-              <input
-                id="mcp-command"
-                value={command}
-                onChange={(e) => patch({ command: e.target.value })}
-                placeholder="npx -y @modelcontextprotocol/server-github"
-                disabled={saving}
-              />
-            </span>
-            <span className="hp">{t('mcp.commandHint')}</span>
-          </div>
-          <ValueRows
-            label={t('mcp.environment')}
-            hint={t('mcp.environmentHint')}
-            keyLabel={t('mcp.envName')}
-            keyPlaceholder="API_KEY"
-            addLabel={t('mcp.addVariable')}
-            removeLabel={t('mcp.removeVariable')}
-            rows={env}
-            onChange={(env) => patch({ env })}
-            disabled={saving}
-          />
-        </>
+        <ValueRows
+          label={t('mcp.environment')}
+          hint={t('mcp.environmentHint')}
+          keyLabel={t('mcp.envName')}
+          keyPlaceholder="API_KEY"
+          addLabel={t('mcp.addVariable')}
+          removeLabel={t('mcp.removeVariable')}
+          rows={env}
+          onChange={(env) => patch({ env })}
+          disabled={saving}
+        />
       )}
     </>
   );
@@ -582,6 +854,11 @@ export default function MCPServerDialog({
   serve = false,
   copyFrom = [],
   copy = false,
+  users = [],
+  roots,
+  projectStatus,
+  onOpenProject,
+  othersUnsaved = false,
   onClose,
   onSaved,
 }: Props) {
@@ -601,17 +878,35 @@ export default function MCPServerDialog({
       ? { ...start, name: 'skillshare', command: serveSkillsCommand('', isProjectMode) }
       : start;
   });
+  // The fields as the dialog opened, so leaving for a project's page can wait for a save.
+  const [pristine] = useState(draft);
+  const edited = JSON.stringify(draft) !== JSON.stringify(pristine);
   const patch: DraftPatch = (change) => setDraft((prev) => ({ ...prev, ...change }));
   const { http, url, tokenEnv, headers, env, targets } = draft;
   const [viewing, setViewing] = useState(false);
+  // The view keeps the form's height, so the dialog does not jump between the two.
+  const [viewHeight, setViewHeight] = useState<number>();
+  // Saved without targets of its own: it keeps following the defaults while its ticks match them.
+  const [follow, setFollow] = useState(!server?.targets);
+  const follows = keepsFollowing(follow, targets, defaultTargets, off);
+  // Not said for a switch-only entry, which keeps its list, or a server shared by projects.
+  const saysMode =
+    !off &&
+    !(draft.shared && !isProject) &&
+    defaultTargets.some((x) => availableTargets.includes(x));
+  const [section, setSection] = useState('connection');
+  const [keptAgents, setKeptAgents] = useState<string[]>([]);
   const [copied, setCopied] = useState('');
   const copyServer = (key: string) => {
     setCopied(key);
     const from = copyFrom.find((c) => copyKey(c) === key);
     if (from) setDraft(initialServerDraft(from.server, from.name, defaultTargets, false));
+    // A copy leaves the other project's targets behind, so it follows this one's.
+    setFollow(true);
   };
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState(users);
   const validation = validateServerDraft(draft, off, Boolean(initial), existingNames, t);
   const { trimmed, words, options, agentOptions, title } = validation;
   const canSave = validation.canSave && !saving;
@@ -645,6 +940,9 @@ export default function MCPServerDialog({
     if (Object.keys(agentOptions).length > 0) next.options = agentOptions;
     const tools = cleanToolPolicy(draft.tools);
     if (tools) next.tools = tools;
+    // Only the global list can choose. An edit that leaves it out keeps what was saved,
+    // so switching back to every project says so.
+    if (!isProject && (draft.shared || server?.global === false)) next.global = !draft.shared;
     return next;
   };
   const ordered = order.filter((x) => targets.includes(x));
@@ -656,18 +954,15 @@ export default function MCPServerDialog({
   const save = async () => {
     if (!canSave) return;
     const next = build();
-    // A server without its own targets keeps inheriting while the selection matches
-    const inherited =
-      !server?.targets &&
-      targets.length > 0 &&
-      targets.length === defaultTargets.length &&
-      targets.every((x) => defaultTargets.includes(x));
-    if (!inherited || off) next.targets = ordered;
+    if (!follows) next.targets = ordered;
     setSaving(true);
     setError('');
     try {
-      await mcpApi.save({ project, name: trimmed, server: next, replace: Boolean(initial) });
-      onSaved();
+      const saved = { project, name: trimmed, server: next, replace: Boolean(initial) };
+      // The server comes first, so a new one exists for the projects that turn it on.
+      const using = roots && !isProject && draft.shared ? usingChanges(trimmed, users, picked) : [];
+      await (using.length > 0 ? mcpApi.saveBatch([saved, ...using]) : mcpApi.save(saved));
+      onSaved(next, picked);
     } catch (e) {
       setError(describeError(t, (e as Error).message));
       setSaving(false);
@@ -681,24 +976,17 @@ export default function MCPServerDialog({
       padding="none"
       preventClose={saving}
       ariaLabel={title}
-      className="!max-w-[880px]"
+      maxWidth="6xl"
     >
-      <div className="dh">
-        <h2 className="ss-h2">{viewing ? t('mcp.viewConfig') : title}</h2>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={saving}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={viewing ? t('mcp.viewConfig') : title}
+        onClose={onClose}
+        closeDisabled={saving}
+      />
       {/* The view takes the whole body, so a long file has room; the fields live in state and come back as they were. */}
       {viewing ? (
-        <div className="db">
-          <MCPConfigView mutation={mutation} />
+        <div className="db" style={viewHeight ? { height: viewHeight } : undefined}>
+          <MCPConfigView mutation={mutation} fill={Boolean(viewHeight)} />
         </div>
       ) : (
         <ServerForm
@@ -712,6 +1000,18 @@ export default function MCPServerDialog({
           visibleTargets={visibleTargets}
           isProject={isProject}
           project={project}
+          users={users}
+          wasShared={server?.global === false}
+          pick={
+            roots && {
+              roots,
+              picked,
+              onChange: setPicked,
+              detail: projectStatus,
+              onOpen: onOpenProject,
+              locked: edited || othersUnsaved,
+            }
+          }
           serve={serve}
           copyFrom={copyFrom}
           copy={copy}
@@ -722,10 +1022,27 @@ export default function MCPServerDialog({
           error={error}
           probe={probe}
           mutation={complete ? mutation : undefined}
+          follows={saysMode ? follows : undefined}
+          defaultTargets={defaultTargets}
+          onFollow={
+            defaultsTakeServer(defaultTargets, http)
+              ? () => {
+                  patch({ targets: defaultTargets });
+                  setFollow(true);
+                }
+              : undefined
+          }
+          section={section}
+          onSection={setSection}
+          keptAgents={keptAgents}
+          onKeepAgent={(agent) =>
+            setKeptAgents((prev) => (prev.includes(agent) ? prev : [...prev, agent]))
+          }
         />
       )}
       {viewing ? (
         <div className="df">
+          {viewHeight ? <MCPConfigHint /> : null}
           <Button variant="secondary" onClick={() => setViewing(false)}>
             {t('common.back')}
           </Button>
@@ -737,7 +1054,15 @@ export default function MCPServerDialog({
           complete={complete}
           canSave={canSave}
           saving={saving}
-          onView={() => setViewing(true)}
+          onView={() => {
+            // Only the section layout's set height, from md up, is kept; a short form's or a phone's view keeps its own.
+            const form = document.getElementById('mcp-server');
+            const set =
+              form?.querySelector('.ss-secnav') &&
+              window.matchMedia?.('(min-width: 768px)').matches;
+            setViewHeight(set && form ? form.offsetHeight : undefined);
+            setViewing(true);
+          }}
           onClose={onClose}
         />
       )}

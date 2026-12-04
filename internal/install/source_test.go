@@ -666,6 +666,23 @@ func TestParseSource_Errors(t *testing.T) {
 			name:  "whitespace only",
 			input: "   ",
 		},
+		// git would read these as options or pass control characters on.
+		{
+			name:  "SSH user starting with a dash",
+			input: "-oSetting=x@host.com:owner/repo",
+		},
+		{
+			name:  "shorthand starting with a dash",
+			input: "--template=x/repo",
+		},
+		{
+			name:  "SSH URL host starting with a dash",
+			input: "ssh://-host.com/owner/repo",
+		},
+		{
+			name:  "control character",
+			input: "https://host.com/owner/re\x1bpo",
+		},
 	}
 
 	for _, tt := range tests {

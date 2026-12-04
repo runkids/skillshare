@@ -30,10 +30,11 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
+			attachUsage(entries, runtime.targets, root, false)
 			return analyzeLoadResult{targets: entries}
 		}
 		return runAnalyzeTUI(loadFn, "project", opts.filter)
 	}
 
-	return runAnalyzeCore(runtime.sourcePath, runtime.skillsWalk(), runtime.targets, "", runtime.config.ContextBudget, opts)
+	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
 }

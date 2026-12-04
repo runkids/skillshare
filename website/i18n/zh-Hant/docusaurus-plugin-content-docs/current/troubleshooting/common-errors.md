@@ -427,6 +427,21 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 
 請參閱[環境變數 — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls)。
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**原因：** 這個 repository 用 [Git LFS](https://git-lfs.com) 存放影片等大型檔案。你的 Git 設定要求由 Git LFS 下載這些檔案，但電腦上沒有安裝 `git-lfs`，所以下載中斷。
+
+**解決方法：** 安裝 Git LFS 後再安裝一次：
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows 已內含 Git LFS。
+
+如果訊息說的是檔案 *could not be downloaded*，代表 Git LFS 已經安裝，但 repository 的儲存空間拒絕下載，例如擁有者的 Git LFS 額度已用完。請稍後再試，或聯絡 repository 擁有者。
+
 ### `invalid skill: SKILL.md not found`
 
 **原因：** Source 沒有有效的 SKILL.md 檔案。
@@ -451,6 +466,17 @@ cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 編輯衝突的檔案，然後
 git add . && git commit --no-edit
+```
+
+### `checked out <branch>, tracking <branch>`（Tracked repository）
+
+**原因：** Tracked repository 的檢出處於所記錄分支以外的其他分支，或處於 detached HEAD。pull 會把 upstream 合併進目前檢出的分支，因此 `update` 會略過該 repository 並以錯誤結束，加上 `--force` 也一樣。`check` 會回報同樣的原因。
+
+**解決方法：**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 後面的分支
+skillshare update _repo-name
 ```
 
 :::tip
@@ -557,9 +583,9 @@ skillshare sync --force
 
 **原因：** 多個 Skill 有相同的 `name` 欄位，且會落在同一個 Target 上。
 
-**解決方法：** 在 SKILL.md 中重新命名其中一個，或使用 `include`/`exclude` 篩選條件，將它們導向不同的 Target：
+**解決方法：** 重新命名其中一個（資料夾和 SKILL.md 中的名稱），或使用 `include`/`exclude` 篩選條件，將它們導向不同的 Target：
 ```yaml
-# 選項 1：在 SKILL.md 中命名空間化
+# 選項 1：資料夾和 SKILL.md 中的名稱一起改
 name: team-a-skill-name
 
 # 選項 2：透過篩選條件路由（Global 設定）
@@ -644,7 +670,7 @@ skillshare install <repo> --kind agent --all --force
 1. 檔案位置錯誤。它必須放在 Agent Source 根目錄下：`~/.config/skillshare/agents/.agentignore`（Global）或 `.skillshare/agents/.agentignore`（Project）。
 2. 你的樣式比對到了非預期的部分 — 此檔案使用 [gitignore 語法](https://git-scm.com/docs/gitignore)。
 
-**解決方法：** 用 `skillshare doctor` 確認檔案路徑，並重新檢查樣式。Agent 是以基本檔名（不含 `.md`）進行比對的，所以 `draft-*` 會比對到 `draft-experiment.md`。使用 `skillshare disable <agent> --kind agent` 讓 CLI 幫你寫入該項目。
+**解決方法：** 用 `skillshare doctor` 確認檔案路徑，並重新檢查樣式。樣式比對的是 agent 的檔案路徑（包含 `.md`）：`draft-*` 會比對到 `draft-experiment.md`，但手寫的 `draft-experiment` 這一行什麼都比對不到。使用 `skillshare disable <agent> --kind agent` 讓 CLI 幫你寫入該項目，它會補上 `.md`。
 
 ---
 

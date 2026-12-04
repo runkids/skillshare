@@ -198,12 +198,26 @@ func (r rule) usesMetadataContext() bool {
 }
 
 func metadataCodeFile(filename string) bool {
-	switch strings.ToLower(filepath.Ext(filename)) {
-	case ".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".ts", ".rb", ".php", ".php3", ".php4", ".php5", ".phtml", ".go", ".rs", ".swift":
+	ext := strings.ToLower(filepath.Ext(filename))
+	switch ext {
+	// Source files only: metadataCodeFence leaves these labels out, so a
+	// ```tsx fence keeps the prose severity it had before they were scanned.
+	case ".mjs", ".cjs", ".jsx", ".mts", ".cts", ".tsx":
+		return true
+	}
+	if metadataCodeExt(ext) {
 		return true
 	}
 	switch strings.ToLower(filepath.Base(filename)) {
 	case "makefile", "dockerfile":
+		return true
+	}
+	return false
+}
+
+func metadataCodeExt(ext string) bool {
+	switch ext {
+	case ".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".ts", ".rb", ".php", ".php3", ".php4", ".php5", ".phtml", ".go", ".rs", ".swift":
 		return true
 	}
 	return false
@@ -214,7 +228,7 @@ func metadataCodeFence(language string) bool {
 	case "", "python", "javascript", "typescript", "ruby", "shell", "console", "golang", "rust", "makefile", "dockerfile":
 		return true
 	}
-	return metadataCodeFile("code." + language)
+	return metadataCodeExt(strings.ToLower(filepath.Ext("code." + language)))
 }
 
 func internalRequestURL(raw string) bool {

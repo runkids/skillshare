@@ -132,19 +132,20 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
 
 每个 target 都会显示 **skills** 和 **agents** 的子项（当配置了 agents 时）：
 - Skills：路径、同步模式、同步状态、共享/本地计数
-  - “N skills not synced” 只统计 `sync` 会放置的 skill；`sync` 有意跳过的（`standard` 或 `prefixed` 命名下名称无效，或名称冲突）不计入
+  - “N skills not synced” 只统计 `sync` 会放置的 skill；`sync` 有意跳过的（`standard` 或 `prefixed` 命名下名称无效）不计入
 - Agents：同步模式、已链接数量、drift 检测。在未开启 Developer Mode 的 Windows 上，`merge` 会显示为 `copy`；最新的受管理副本会计为 linked。skillshare 不拥有、但内容相同的本地文件会被保留。在 copy fallback 中，agent 计数会以 `local preserved` 单独显示，例如 `0/1 linked, 1 local preserved`。
 - 没有损坏的 symlinks
 - 针对意外本地冲突的重复 skill 检查：
   - `merge` 模式：跳过（本地 skills 是预期存在的）
   - `copy` 模式：忽略由 manifest 管理的副本；只警告本地冲突的副本
+- 重名 skill：在 `standard` 或 `prefixed` 命名下，target 同步的两个 skill 有相同的 `name:`。sync 会让它们改用完整路径名称，但按名称加载 skill 的工具可能只加载其中一个，所以 doctor 会警告并列出它们
 - 有效的 include/exclude glob 模式
 - Naming 与 mode：在 copy 以外的模式下解析为 `prefixed` 的 target 会被标为错误，因为 sync 会跳过它
 - 适用时给出的 info 级别的每个 target 兼容性提示（示例 target 优先级：`cursor` → `antigravity` → `copilot` → `opencode`；这些 targets 都不存在时不给提示）
 
 ### Path Overlap
 
-Doctor 会在两类重复 skill 风险到达运行时选择器之前将其标记出来：
+Doctor 会在三类重复 skill 风险到达运行时选择器之前将其标记出来：
 
 **`shared_target_paths`** —— 当两个或更多已启用的 targets 解析到同一个主路径时触发。常见原因：
 同时启用了 `universal` 和写入 `~/.agents/skills` 的工具（如 `warp`、`witsy`）。
@@ -197,10 +198,18 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 `shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode` 还会看每个 target 拿到哪些 skill。
 
+**`cross_scope_skill_names`** —— 当某个项目文件夹为某个工具提供的 skill，与该工具同样会读取的全局文件夹中另一个 skill 同名（文件夹名或 `name:`）时触发，例如 `~/.claude/skills` 与项目的 `.claude/skills`。skillshare 会同时写入两者。工具加载哪一个由工具自己的规则决定，所以编辑其中一份，实际运行的未必是它。在全局模式下，该检查会将[已注册的项目](./project.md)与全局 targets 比较；`doctor -p` 则将项目与全局配置比较，没有全局配置时跳过此检查。同步到两个范围的同一 skill、或内容相同的副本不会被报告。symlink 模式的 targets 会被跳过。
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+解决方法：为每一对中的一个重命名（其文件夹名以及 SKILL.md 中的 `name:`），或用 include/exclude 过滤器让其中一个不进入该文件夹。
+
 ### Version
 
 - CLI 版本
-- skillshare skill 版本；有较新的 skill 发布时会给出警告（`skillshare upgrade --skill`）
+- skillshare skill 版本；有较新的 skill 发布时会给出警告（`skillshare upgrade --skill`），被 `.skillignore` 禁用时也会给出警告（`skillshare enable skillshare`）
 - 检查是否有可用更新
 
 ### Skill Integrity
@@ -308,6 +317,8 @@ skillshare sync  # Will prune orphaned symlinks
 
 如果该行显示的是 `behind an unavailable source link, kept until it is back`，说明这个 skill 位于某个[被跟随的 source link](../targets/configuration.md#follow_source_links) 背后，而该链接的目标暂时不可用。无需清理：挂载硬盘或恢复 checkout 后运行 `skillshare sync` 即可。
 
+被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
+
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 
 ### "Skills without SKILL.md"
@@ -367,6 +378,8 @@ Next
 
 通过 `nix profile` 安装时，Next 行显示 `nix profile upgrade skillshare`。由 NixOS 或 Home Manager 提供 skillshare 时，Update 行会提示更新 Nix 配置并重新构建，不显示对应的 Next 行。
 
+通过 uv、pipx 或 pip 安装时，Next 行显示对应安装工具的命令，例如 `uv tool upgrade skillshare-cli`。
+
 ## JSON 输出
 
 在 CI 流水线和自动化中使用 `--json` 获取机器可读的输出：
@@ -413,7 +426,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-Web dashboard（`skillshare ui`）中的 **Health Check** 页面提供了 `doctor --json` 的可视化版本，带有过滤开关和可展开的详情。
+Web dashboard（`skillshare ui`）中 **Settings** 下的 **Health** 标签页显示与 `doctor --json` 相同的检查，按类别列出并带有过滤开关。被报告多次的检查（例如每个断开的链接各报告一次 bundled reference）只显示为一项；选中后可查看按文件分组的所有结果。该页面按检查而非结果计数，因此合计可能少于 `doctor` 的摘要。
 :::
 
 ## 另请参阅

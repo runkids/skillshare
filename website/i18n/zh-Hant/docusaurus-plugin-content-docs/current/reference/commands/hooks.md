@@ -6,6 +6,8 @@ sidebar_position: 4
 
 管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步；「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
+hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以直接複製過來。
+
 從 hook 每列的選單可檢視各目標的原生設定或程式碼，包括腳本檔案與目的地路徑。這個唯讀預覽只顯示該 hook 的內容，共用檔案會保留其他設定。停用的 hook 仍可檢視，但不會發布。
 
 ## 指令
@@ -22,6 +24,7 @@ skillshare hooks enable check --sync
 skillshare hooks sync --dry-run --json
 skillshare hooks sync
 skillshare hooks sync check --replace --dry-run
+skillshare hooks sync check lint --replace --dry-run
 skillshare hooks sync --trust -g
 skillshare hooks sync --trust --yes -g
 skillshare hooks sync --trust --yes --json -g
@@ -33,7 +36,7 @@ skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
 ```
 
-沒有子指令時列出 entries。`add`／`edit` 從 `--file` 讀取 Entry JSON 或 YAML；匯入不指定名稱時列出候選項目（每個 Agent event 或檔案各一項），指定名稱才儲存。儲存匯入即原地接管讀到的註冊：下次同步直接 adopt，不需 `--replace`；沒匯入的 event 維持不受管理。匯入只讀取設定或程式碼，不會執行。新增、編輯、匯入、啟用、停用與移除預設只儲存來源，加入 `--sync` 才同步。同步與還原會重新預覽。Dashboard 的「目標裡的 hook」對話框打開時不會預先勾選任何 hook，要匯入的自己勾選；它也能直接修改或移除 Agent 設定檔裡還沒匯入的 hook（hook 是設定的 Agent 都可以：存在同一個設定檔的 event（Claude、Codex、Gemini、Cursor、Qwen，以及 Droid 的 `hooks.json`）、Antigravity 的具名區塊，或 Copilot 的 hook 檔，移除時會刪掉那個檔案；程式碼形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先匯入）。寫入前會顯示檔案差異並備份，該 hook 維持不受管理。
+沒有子指令時列出 entries。`add`／`edit` 從 `--file` 讀取 Entry JSON 或 YAML；匯入不指定名稱時列出候選項目（每個 Agent event 或檔案各一項），指定名稱才儲存。儲存匯入即原地接管讀到的註冊：下次同步直接 adopt，不需 `--replace`；沒匯入的 event 維持不受管理。直接從目標的原生目錄匯入（不帶 `--file`）時，單一檔案程式碼（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 檔會在同步時寫入 `skillshare-NAME`，並在備份後移除匯入的原始檔案（同名的既有 `skillshare-NAME` 則原地接管，但輸出為目錄套件的 OpenCode v2 除外）；可透過 `hooks restore` 還原被移除的原始檔案，`--file` 匯入則只讀取指定檔案，不會移除。匯入只讀取設定或程式碼，不會執行。`hooks list` 也會列出 Agent 會載入、但匯入不會讀取的來源：Codex `config.toml` 裡的 inline `[hooks]`、OMP 的 `hooks/pre` 與 `hooks/post`、Droid 舊版的 `hooks/hooks.json`、project 裡 Claude 的 `settings.local.json`，以及 Git config 的 hook。這些來源顯示為 `left as is` 而不是 `not managed`，在 `--json` 中帶有 `"importable": false`，Dashboard 也只列出、不提供「檢視」按鈕。新增、編輯、匯入、啟用、停用與移除預設只儲存來源，加入 `--sync` 才同步。同步與還原會重新預覽。Dashboard 的「目標裡的 hook」對話框打開時不會預先勾選任何 hook，要匯入的自己勾選；它也能直接修改或移除 Agent 設定檔裡還沒匯入的 hook（hook 是設定的 Agent 都可以：存在同一個設定檔的 event（Claude、Codex、Gemini、Cursor、Qwen，以及 Droid 的 `hooks.json`）、Antigravity 的具名區塊，或 Copilot 的 hook 檔，移除時會刪掉那個檔案；程式碼形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先匯入）。寫入前會顯示檔案差異並備份，該 hook 維持不受管理。
 
 | Option | Meaning |
 |---|---|
@@ -41,8 +44,8 @@ skillshare hooks restore BACKUP_ID
 | `--from AGENT` | `codex-2` 等帳號 target 也可使用。  原生 Agent 格式或要讀取的 Agent |
 | `--sync` | 儲存並同步 |
 | `--keep-files` | 搭配 `remove`：停止管理該 hook，並讓它的原生項目維持原樣。不可與 `--sync` 併用。參見[下方說明](#stop-managing-a-hook) |
-| `--replace` | 明確取代既有來源 entry 或該 entry 衝突的原生輸出 |
-| `--trust` | 僅用於全域模式的 `hooks sync`：同時為 Skillshare 管理的 hooks 記錄 Codex 信任。見 [Codex 信任](#codex-trust) |
+| `--replace` | 明確取代既有來源 entry 或該 entry 衝突的原生輸出。`hooks sync` 可同時指定多個名稱一併接管 |
+| `--trust` | 僅用於 `hooks sync`：同時為 Skillshare 管理的 hooks 記錄 Codex 信任。見 [Codex 信任](#codex-trust) |
 | `--yes`, `-y` | 與 `--trust` 一起使用：略過詢問並信任列出的 hooks。見 [Codex 信任](#codex-trust) |
 | `--dry-run, -n` | 只預覽，不儲存或寫入 |
 | `--json` | 結構化輸出 |
@@ -50,7 +53,7 @@ skillshare hooks restore BACKUP_ID
 | `--global, -g` | 使用 global 設定 |
 | `--project, -p` | 使用 project 設定 |
 
-`hooks list --json` 顯示備份 ID 與完整目的地路徑。設定變動後，舊預覽失效；儲存或同步前須重新預覽。
+`hooks list --json` 顯示備份 ID 與完整目的地路徑。設定變動後，舊預覽失效；儲存或同步前須重新預覽。無效的 entry 不會讓列表失敗：`source.problems` 會列出它與錯誤訊息（Antigravity 的 hooks group 還會附上含改寫後事件的 `fix`），在所有問題修正或移除之前不會提供 `plan`。
 
 ## 停止管理某個 hook {#stop-managing-a-hook}
 
@@ -98,7 +101,7 @@ Skillshare 以縮排的 block 格式寫入 `hooks` 區段；每次儲存也會�
 
 Agent ID 為 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`pi`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的別名，`antigravity-cli` 與 `agy` 是 `antigravity` 的別名。event、matcher、handler type、command、timeout 單位與 payload 均保留原生格式，不自動跨 Agent 轉換。event 名稱會對照各 command Agent 文件列出的事件檢查：未知名稱（例如拼錯的 `Stopp`）在預覽與 plan 的 `warnings` 中顯示警告，但不阻擋同步，因為 Agent 會陸續新增事件。Pi、OMP、Amp、OpenCode 的程式碼不檢查。Pi、OMP、Amp、OpenCode 的程式碼與 imports 須符合已安裝版本；發布至獨立的 `skillshare-NAME.ts` 檔案（OpenCode v1）或 OpenCode v2 目錄套件，不產生共用執行引擎。
 
-較長的程式碼與腳本可以用 `codeFile` 或 `files` 的 `{from: path}` 從獨立檔案讀取。路徑以持有該 entry 的 config 所在資料夾為準（專案是 `.skillshare/`，global 的 `hooks.projects` 則是 global config 資料夾）；`hooks add|edit --file` 也以選定的 config 為準，而非 entry 檔案所在位置。路徑必須位於該資料夾內，不能經過 symlink；檔案不存在會讓 config 讀取失敗。每次讀取 config 都會重新讀取檔案，預覽後內容有變更就會拒絕套用。
+較長的程式碼與腳本可以用 `codeFile` 或 `files` 的 `{from: path}` 從獨立檔案讀取。路徑以持有該 entry 的 config 所在資料夾為準（專案是 `.skillshare/`，global 的 `hooks.projects` 則是 global config 資料夾）；`hooks add|edit --file` 也以選定的 config 為準，而非 entry 檔案所在位置。路徑必須位於該資料夾內，不能經過 symlink；檔案不存在會讓該 entry 無效：`hooks list` 與 dashboard 仍會列出它，但在修正或移除之前，hooks 寫入與 `sync --all` 都會停止，與其他無效 entry 相同。每次讀取 config 都會重新讀取檔案，預覽後內容有變更就會拒絕套用。
 
 儲存 entry 會保留參照；在 dashboard 編輯程式碼或腳本則改為 inline 儲存。JSON（`hooks list --json`、Web API）同時包含 `code`／`files` 的內容及 `codeFile`／`filesFrom` 參照；一起傳回時，內容必須與檔案目前內容一致。Entry JSON 的 `files` 值也接受 `{"from": path}`。
 
@@ -121,7 +124,7 @@ hooks:
 
 `bindings.omp.code` 請使用已安裝 OMP 版本的 extension API。Skillshare 會原封不動複製原始碼；不會轉換 shell 事件，也不會執行 extension 來驗證。OMP 沒有 project 信任提示，因此同步後的 project extension 可能在下次 OMP 啟動時執行。
 
-OMP 的 `hooks/pre` 與 `hooks/post` factory 仍是額外的未管理來源。它們會被列出，但不會匯入 `extensions`，以免同一個 factory 被載入兩次。匯入既有的獨立 extension 時，原始檔案也會保留；同步另一份副本前，請先檢視匯入警告。
+OMP 的 `hooks/pre` 與 `hooks/post` factory 仍是額外的未管理來源。它們會被列出，但不會匯入 `extensions`，以免同一個 factory 被載入兩次。直接從目標目錄（不帶 `--file`）匯入既有的獨立 extension 會接管該檔案：下次同步寫入 `skillshare-NAME.ts` 並在備份後刪除原始檔案（同名的 `skillshare-NAME.ts` 則原地接管），可透過 `hooks restore` 還原原始檔案；使用 `--file` 匯入則不會刪除原檔案。
 
 Pi 與 OMP 都遵循 `PI_CODING_AGENT_DIR`。如果 binding 解析到同一個輸出檔案，Skillshare 會在寫入前擋下 plan。同時管理兩者時，請使用各自明確的帳號目錄。
 
@@ -145,7 +148,7 @@ command binding 的腳本位於 Agent 設定目錄的 `hooks/skillshare/NAME/`�
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-global scope 使用原生設定目錄的環境變數 override，但指向帳號 `config_dir` 時除外；project scope 只寫入專案，不退回 global 路徑。Codex inline TOML 等其他來源仍獨立存在。Antigravity 與其 CLI（`agy`）讀取同一份 `hooks.json`；每個 hook 是一個以其名稱命名的 block，匯入時保留原名。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持獨立。Droid 發布獨立 hooks 檔會影響原生載入來源，請先檢查既有 inline hooks。Copilot 只在受信任的資料夾中載入 `.github/hooks` 的專案 hooks。
+global scope 使用原生設定目錄的環境變數 override，但指向帳號 `config_dir` 時除外；專案同步會將原生 hook 檔案寫入專案目錄。確認 `--trust` 後，信任會另外寫入各個已驗證的 Codex 帳號目錄。Codex inline TOML 等其他來源仍獨立存在。Antigravity 與其 CLI（`agy`）讀取同一份 `hooks.json`；每個 hook 是一個以其名稱命名的 block，匯入時保留原名。只有 `PreToolUse` 與 `PostToolUse` 使用 matcher group（`matcher` 加上 `hooks` 清單），其他事件直接列出 handler。其他事件底下若有 `hooks` group，Antigravity 會忽略整份檔案，因此這樣的 entry 會被視為錯誤。`hooks list` 與 dashboard 仍會列出它並標示需要修正，附上改成直接列出 handler 的寫法；dashboard 會在你確認後套用這個修正。在修正或移除這個 entry 之前，所有 hooks 寫入與 `sync --all` 都會停止，目標檔維持不變。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持獨立。Droid 發布獨立 hooks 檔會影響原生載入來源，請先檢查既有 inline hooks。Copilot 只在受信任的資料夾中載入 `.github/hooks` 的專案 hooks。
 
 
 Droid 有有效 inline hooks 時，同步會拒絕建立獨立檔案。先匯入並檢查，移除原 inline hooks 後再同步。
@@ -216,11 +219,11 @@ Codex trust
 ✓ stop  trusted  codex  /home/me/.codex/hooks.json:stop:1:0
 ```
 
-`--yes`（`-y`）會略過詢問。Codex 的審核存在的原因，是讓人在 command 執行之前看到它。沒有終端機且沒有 `--yes` 時，不會信任任何 hook：指令會列出這些 hooks，並以提到 `--yes` 的錯誤結束。`--json` 同樣不會詢問：沒有 `--yes` 時，它把這些 hooks 輸出為 `needed`，並以非零狀態結束，不輸出錯誤文字。`--yes` 只能與 `--trust` 一起使用。`--json` 輸出包含 `codexTrust` 清單。每一項有 `target`、`entry`、`key`、`command`、`action`（`needed`、`trusted` 或 `unchanged`），為 true 時還有 `disabled`。
+`--yes`（`-y`）會略過詢問。Codex 的審核存在的原因，是讓人在 command 執行之前看到它。沒有終端機且沒有 `--yes` 時，不會信任任何 hook：指令會列出這些 hooks，並以提到 `--yes` 的錯誤結束。`--json` 同樣不會詢問：沒有 `--yes` 時，它把這些 hooks 輸出為 `needed`，並以非零狀態結束。專案 JSON 的 `codexTrustError` 會說明原因，每個 hook 的 `home` 是寫入目錄。`--yes` 只能與 `--trust` 一起使用。`--json` 輸出包含 `codexTrust` 清單。每一項有 `target`、`entry`、`key`、`command`、`action`（`needed`、`trusted` 或 `unchanged`），為 true 時還有 `disabled`。
 
 只寫入 `trusted_hash`，而且只會新增。你在 Codex 中停用的 hook 維持停用並會被回報。`enabled`、`config.toml` 的其餘部分，以及不屬於 Skillshare 的 hooks 都不會更動。hook 移動或刪除後，舊項目仍留在 `config.toml` 中。它只會對應到該位置上 event、matcher 與 handler 都相同的 hook，因此不會讓另一個 hook 變成已信任。
 
-`codex` 不在 `PATH` 上或 Codex 失敗時，hook 檔案仍會寫入，指令以 "hook files were written, but Codex trust was not recorded" 失敗。有多個 Codex home 時，Codex 無法列出或寫入失敗的 home 不會中止其他 home：錯誤會列出已記錄與未記錄的 home。不帶 `--trust` 的 `hooks sync` 不會啟動 Codex，也不會改變信任。`--trust` 只能用於全域模式；`sync hooks`、`hooks list` 與專案模式會拒絕它。Dashboard 的 Hooks 頁面（global scope）有相同的操作：它列出需要信任的 hooks 及其 command，只有在你於對話框中確認後才記錄信任。
+`codex` 不在 `PATH` 上或 Codex 失敗時，hook 檔案仍會寫入，指令以 "hook files were written, but Codex trust was not recorded" 失敗。有多個 Codex home 時，Codex 無法列出或寫入失敗的 home 不會中止其他 home：錯誤會列出已記錄與未記錄的 home。不帶 `--trust` 的 `hooks sync` 不會啟動 Codex，也不會改變信任。`hooks sync -p --trust` 核對目前專案的命令，將信任寫入各使用者的 Codex home，不變更資料夾信任。無法驗證的帳號會跳過；若部分完成則以非零狀態結束。`sync hooks` 和 `hooks list` 不支援 `--trust`。`hooks.projects` 寫入專案的 hook 不在其列，請在 Codex 的 `/hooks` 中信任。Dashboard 的 Hooks 頁面（全域及專案模式）有相同的操作：它列出需要信任的 hooks 及其 command，只有在你於對話框中確認後才記錄信任。
 
 ## Git hooks {#git-hooks}
 
@@ -262,9 +265,9 @@ plan 保留實際的 `add`、`update`、`remove` 或 `unchanged` 動作，並透
 
 ## 專案、衝突與復原
 
-global 設定的 `hooks.projects` 將絕對專案路徑對應到相同 Entry 格式的 `entries`，可在「專案 → Hooks」管理。已有 `.skillshare/config.yaml` 的專案須使用 project scope；單一專案同步只處理該專案。
+global 設定的 `hooks.projects` 將絕對專案路徑對應到相同 Entry 格式的 `entries`，可在「專案 → Hooks」管理；在那裡按 **停止管理這裡的 hook** 會把該路徑從 `hooks.projects` 移除，下次同步時會刪掉 Skillshare 寫在其下的 hook。已有 `.skillshare/config.yaml` 的專案須使用 project scope；單一專案同步只處理該專案。
 
-同步保留無關設定與非 Skillshare 管理的 hooks。內容相同不代表擁有權。自有輸出若被外部修改，停用、移除與還原也會回報衝突。明確取代僅作用於選定 entry；預覽會列出完整動作與路徑。共用檔案的每一列 plan 會列出該 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也有相同資訊。`update` 表示該 entry 在檔案中仍有註冊，`remove` 表示完全離開該檔案。編輯會保留檔案原本的格式（精簡或縮排）；Skillshare 新增的 `hooks` key 在最後一個 hook 移除時一併移除。Skillshare 建立的檔案若已沒有其他內容就會刪除，連同它建立且已清空的資料夾；預覽會把這顯示為刪除檔案。原本就存在的檔案與資料夾，以及你加入的任何內容都會保留。
+同步保留無關設定與非 Skillshare 管理的 hooks。內容相同不代表擁有權。自有輸出若被外部修改，停用、移除與還原也會回報衝突。明確取代僅作用於指定的 entry，只要還有其他 entry 衝突，同步就會被擋下。多個 hook 衝突時請一次列出全部名稱：`skillshare hooks sync NAME1 NAME2 --replace`。在 dashboard 的同步預覽中，衝突列的 **Take over native hooks** 會加入該 hook，**Take over the conflicting native hooks** 會加入所有可接管的衝突，一次同步就一併接管。預覽會列出完整動作與路徑。共用檔案的每一列 plan 會列出該 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也有相同資訊。`update` 表示該 entry 在檔案中仍有註冊，`remove` 表示完全離開該檔案。編輯會保留檔案原本的格式（精簡或縮排）；Skillshare 新增的 `hooks` key 在最後一個 hook 移除時一併移除。Skillshare 建立的檔案若已沒有其他內容就會刪除，連同它建立且已清空的資料夾；預覽會把這顯示為刪除檔案。原本就存在的檔案與資料夾，以及你加入的任何內容都會保留。
 
 備份還原原生輸出並保留之後新增的無關內容，不改寫來源定義。使用「設定 → 備份 → Hooks」或 `hooks restore` 先預覽再還原。
 
@@ -279,6 +282,6 @@ Skillshare 只探測 `opencode --version`（或帳戶的 `cli`）。當無法偵
 
 完整的 v2 套件請使用 `bindings.opencode.package` 取代 `code`/`codeFile`：這是一個從相對檔名到 UTF-8 內容的對應，其中包含 `package.json`。manifest 及其相依需求會原樣保留。允許巢狀檔案；路徑越界、符號連結、檔案與目錄衝突、`.git` 和 `node_modules` 都不屬於套件的內容。原生編輯器會將此檔案對應顯示為 JSON。server 進入點必須是帶有套件名稱的字串形式根匯出或 `./server` 匯出，或是慣例的根目錄 `server`/`index` 檔案（`.ts`、`.tsx`、`.js`）。條件式和後備式 server 匯出會被拒絕，而不是猜測。`package` binding 需要 OpenCode v2；在 v1 上會被略過並給出警告。
 
-`hooks import --from opencode` 還會讀取原生 `plugins` 資料夾下的直接子套件目錄。與單一檔案程式碼匯入一樣，它會將其複製到 Skillshare 的命名輸出，並警告你在同步後移除原始檔案和註冊，以避免重複載入。已安裝的 `node_modules` 和 `.git` 不會匯入。包含無法讀取的檔案（例如符號連結）的套件會連同該問題一起列出；其他套件和單一檔案仍可匯入。在 OpenCode v1 上，`plugins` 下的目錄不會列為 hook。同步、編輯和移除使用與其他 hook 相同的擁有權檢查和備份；被外部編輯的套件檔案會產生衝突，而不是被覆蓋。
+`hooks import --from opencode` 還會讀取原生 `plugins` 資料夾下的直接子套件目錄。不同於從目標目錄匯入單一檔案程式碼（會在備份後自動移除原始檔案），匯入套件目錄會將其原始碼檔案複製到 Skillshare 的命名輸出，並警告你在同步後手動移除原始目錄和註冊，以避免重複載入。已安裝的 `node_modules` 和 `.git` 不會匯入。包含無法讀取的檔案（例如符號連結）的套件會連同該問題一起列出；其他套件和單一檔案仍可匯入。在 OpenCode v1 上，`plugins` 下的目錄不會列為 hook。同步、編輯和移除使用與其他 hook 相同的擁有權檢查和備份；被外部編輯的套件檔案會產生衝突，而不是被覆蓋。
 
 請在載入前自行準備宣告的相依套件；只要預覽會寫入套件檔案，就會提示這一點。Skillshare 從不執行外掛程式碼、安裝相依套件或將 v1 程式碼轉換為 v2。註冊並不能證明外掛已載入。由於兩種 API 不同，儀表板刻意不提供 OpenCode 入門程式碼。

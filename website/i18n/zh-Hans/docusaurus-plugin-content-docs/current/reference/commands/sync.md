@@ -190,7 +190,7 @@ skillshare sync --json
 永远不会到达任何 Target。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 仅在某个第一层 Source 链接未被跟随时才会出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)）。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。
+`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。
 
 ### 执行流程
 
@@ -324,8 +324,10 @@ git add → commit → push`"]
   （link → link → 真实目录）同样可行。
 - **Symlinked target** —— `sync` 会检测到该 target symlink **并非**由 skillshare 创建，
   并保留它。skills 会被同步到解析后的目录中。
-- **Status/collect** —— `status` 和 `collect` 会跟随外部的 target symlink，
+- **Status/diff/collect** —— `status`、`diff` 和 `collect` 会跟随外部的 target symlink，
   而不是报告冲突。
+- **Backup/restore** —— `backup` 和 `restore` 会使用外部 target symlink 指向的目录，并保留该链接。
+  `target remove` 会保留该链接，并清理其指向的目录。
 
 :::info sync 如何判断
 当一个 target 目录是 symlink 时，sync 会检查它是否指向 skillshare 的 source 目录。
@@ -736,17 +738,30 @@ token 数相同的 Target 会被合并显示在同一行。
 context_budget:
   warn_always_loaded_tokens: 10000   # 默认值；0 = 停用
   warn_on_demand_tokens: 100000      # 默认值；0 = 停用
+  warn_mcp_tool_tokens: 30000        # 默认值；0 = 停用
 ```
 
-当超过阈值时，会显示一条警告并列出前 3 名消耗者：
+当超过阈值时，每种预算只显示一条警告：列出超出的 target，数字相同的 target 合并为一行，最后列出这些 target 中最大的 3 个 skill：
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
+```
+
+一旦 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 统计过每个 skill 被加载的次数，Claude Code、Codex 和 Pi target 就会出现 `Not used in 30 days` 这一行。`sync` 直接沿用该统计结果，自己不读取任何会话日志，因此这一行的新旧程度取决于上次运行 `analyze` 或打开 Context 页面的时间；超过 7 天就不显示。
+
+### MCP 工具定义
+
+`skillshare sync mcp` 和 `skillshare sync --all` 在 MCP 步骤之后（即使没有文件改变），还会打印每个 MCP target 的工具定义成本，并在某个 target（或某个 `mcp.projects` 根目录）超过 `warn_mcp_tool_tokens` 时警告。数值来自 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)，因此在 live 检查统计过某个 server 之前不会打印任何内容；尚未统计的 server 会被点名，绝不会算作 0：
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
 ```
 
 ### Quiet Mode
@@ -757,7 +772,7 @@ context_budget:
 skillshare sync --quiet
 ```
 
-JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。
+JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。
 
 ---
 

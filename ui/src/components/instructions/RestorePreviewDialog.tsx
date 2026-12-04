@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import { instructionsErrorMessage, formatSize, lineCount, lineDiff } from './instructionsView';
+import Tabs, { TabButton } from '../Tabs';
 
 /** Restore one target, or remove one other location: shows what its file goes back to before taking the shared file off it. */
 export default function RestorePreviewDialog({
@@ -64,30 +65,21 @@ export default function RestorePreviewDialog({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          {data && (
-            <p className="text-[13px] text-ink-2">
-              {t(
+      <DialogHeader
+        title={title}
+        subtitle={
+          data
+            ? t(
                 imported
                   ? 'instructions.restorePreview.import'
                   : 'instructions.restorePreview.whenUnknown',
                 { path: shortenHome(data.path), name },
-              )}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={busy}
-        >
-          <X size={16} />
-        </button>
-      </div>
+              )
+            : null
+        }
+        onClose={onClose}
+        closeDisabled={busy}
+      />
       <div className="db flex flex-col gap-3">
         {error ? (
           <div className="ss-note bad">
@@ -104,20 +96,13 @@ export default function RestorePreviewDialog({
           </p>
         ) : (
           <>
-            <div className="ss-tabs" role="tablist">
+            <Tabs role="tablist">
               {(['content', 'diff'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === k}
-                  className={tab === k ? 'on' : ''}
-                  onClick={() => setTab(k)}
-                >
+                <TabButton key={k} on={tab === k} onClick={() => setTab(k)}>
                   {t(`instructions.restorePreview.tab.${k}`)}
-                </button>
+                </TabButton>
               ))}
-            </div>
+            </Tabs>
             <div className="ss-list !shadow-none" role="tabpanel">
               <div className="ss-lh !normal-case">
                 <span className="flex-1 text-[12.5px]">

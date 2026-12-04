@@ -7,11 +7,11 @@ import {
   RefreshCw,
   FileCog,
   FolderOpen,
+  Eye,
   Download,
   WandSparkles,
   Maximize2,
   Minimize2,
-  X,
 } from 'lucide-react';
 import { useT } from '../i18n';
 import CodeMirror from '@uiw/react-codemirror';
@@ -31,8 +31,10 @@ import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AssistantPanel from '../components/config/AssistantPanel';
 import ConfirmDialog from '../components/ConfirmDialog';
+import FilesDialog from '../components/FilesDialog';
+import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
-import { api } from '../api/client';
+import { api, isConnectionLost } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import { handTheme } from '../lib/codemirror-theme';
@@ -43,6 +45,7 @@ import { yamlKeyOffset } from '../lib/yamlSection';
 import { shortenHome } from '../lib/paths';
 import { useOverviewQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
+import EmptyState from '../components/EmptyState';
 
 type ConfigTab = 'config' | 'skillignore' | 'agentignore' | 'extensions';
 
@@ -578,17 +581,11 @@ export default function ConfigPage() {
         preventClose
         ariaLabel={t('config.expand')}
       >
-        <div className="dh">
-          <h2 className="ss-h2 font-mono">{FILES.find((f) => f.value === tab)?.label}</h2>
-          <button
-            type="button"
-            className="ss-ib"
-            onClick={() => setExpanded(false)}
-            aria-label={t('common.close')}
-          >
-            <X size={16} />
-          </button>
-        </div>
+        <DialogHeader
+          title={FILES.find((f) => f.value === tab)?.label}
+          titleClassName="font-mono"
+          onClose={() => setExpanded(false)}
+        />
         <div className="db">
           <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5">
             {expanded && editorBlock}
@@ -634,6 +631,7 @@ function ExtensionsSection({ isProjectMode }: { isProjectMode: boolean }) {
   // earlier one's loading state).
   const [installing, setInstalling] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   // The extension pending removal confirmation, with the extras referencing it.
   const [removeTarget, setRemoveTarget] = useState<{ name: string; usedBy: string[] } | null>(null);
@@ -655,7 +653,12 @@ function ExtensionsSection({ isProjectMode }: { isProjectMode: boolean }) {
       toast(t('config.extensions.toast.installed', { name }, `Installed ${name}`), 'success');
       void invalidate(queryClient, 'extensionsChanged');
     } catch (err: any) {
-      toast(err.message, 'error');
+      if (isConnectionLost(err)) {
+        toast(t('common.connectionLost'), 'error');
+        void invalidate(queryClient, 'extensionsChanged');
+      } else {
+        toast(err.message, 'error');
+      }
     } finally {
       setInstalling((prev) => {
         const next = new Set(prev);
@@ -711,16 +714,39 @@ function ExtensionsSection({ isProjectMode }: { isProjectMode: boolean }) {
             'Extensions pass each file through a script during sync, so it arrives in the format a tool expects. Install one here, then select it on a target in Extras.',
           )}
         </p>
-        <Button variant="secondary" onClick={handleOpenDir} loading={opening}>
-          <FolderOpen size={15} />
-          {t('config.extensions.openDir', {}, 'Open directory')}
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" onClick={() => setViewing(true)}>
+            <Eye size={15} />
+            {t('config.extensions.viewFiles')}
+          </Button>
+          <Button variant="secondary" onClick={handleOpenDir} loading={opening}>
+            <FolderOpen size={15} />
+            {t('config.extensions.openDir', {}, 'Open directory')}
+          </Button>
+        </div>
       </div>
+      {viewing && (
+        <FilesDialog
+          title={dirLabel}
+          ariaLabel={t('config.extensions.viewFiles')}
+          emptyText={t('config.extensions.emptyFolder')}
+          files={{
+            key: queryKeys.extensionFiles,
+            list: () => api.extensionFiles().then((r) => r.files),
+          }}
+          file={(path) => ({
+            key: queryKeys.extensionFile(path),
+            read: () => api.extensionFile(path).then((r) => r.content),
+          })}
+          fresh
+          onClose={() => setViewing(false)}
+        />
+      )}
 
       {isPending ? (
         <PageSkeleton />
       ) : (
-        <div className="flex max-w-[860px] flex-col gap-8">
+        <div className="flex flex-col gap-8">
           <section>
             <div className="ss-sec">
               <h2>{t('config.extensions.installedHeading', {}, 'Installed')}</h2>
@@ -739,9 +765,9 @@ function ExtensionsSection({ isProjectMode }: { isProjectMode: boolean }) {
                 ))}
               </div>
             ) : (
-              <p className="ss-empty">
-                {t('config.extensions.none', {}, 'No extensions installed yet.')}
-              </p>
+              <EmptyState
+                description={t('config.extensions.none', {}, 'No extensions installed yet.')}
+              />
             )}
           </section>
 

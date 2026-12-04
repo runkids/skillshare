@@ -127,9 +127,9 @@ $ skillshare install anthropics/skills
   ↑↓ move · space toggle · ctrl+a all · enter confirm · / filter · esc cancel
 ```
 
-Discovery 会扫描所有目录以查找 `SKILL.md` 文件，但会跳过 `.git` 以及 `.claude/`、`.agents/` 等目标目录，这些目录通常存放仓库中 Skill 的副本。其他隐藏目录（如 `.curated/` 或 `.system/`）会被扫描，其中的 Skill 也会被自动发现。如果仓库没有其他 Skill，则改为扫描根目录的 `.agents/skills/`。当发现多个 Skill 时，选择提示会把同一文件夹中的 Skill 排在一起，并显示每个 Skill 的描述和所在文件夹；列表较长时按 `/` 筛选。
+Discovery 会扫描所有目录以查找 `SKILL.md` 文件，但会跳过 `.git` 以及 `.claude/`、`.agents/` 等目标目录，这些目录通常存放仓库中 Skill 的副本。其他隐藏目录（如 `.curated/` 或 `.system/`）会被扫描，其中的 Skill 也会被自动发现。如果仓库没有其他 Skill，则改为扫描根目录的 `.agents/skills/`。Discovery 还会跟随指向仓库内文件夹的 link，但不会进入 `.git`，也不会跟随 Skill 文件夹内的 link（那是该 Skill 的一部分）。同一个 Skill 既能直接到达、又能经由 link 到达时，只会以直接路径列出一次。`--track` 安装不跟随这些 link，与 `sync` 看到的一致。当发现多个 Skill 时，选择提示会把同一文件夹中的 Skill 排在一起，并显示每个 Skill 的描述和所在文件夹；列表较长时按 `/` 筛选。
 
-`.agents/skills/` 回退要求 `.agents` 和 `skills` 均为真实目录，即使启用 `follow_source_links: true` 也不接受符号链接或 junction。仍支持有意跟随的仓库根目录。发现的 agent 在安装和更新时会拒绝目标路径中间或末尾的链接，并在发布前审核；审核阻止操作时，现有 agent 内容保持不变。
+`.agents/skills/` 回退要求 `.agents` 和 `skills` 均为真实目录，即使启用 `follow_source_links: true` 也不接受符号链接或 junction。仍支持有意跟随的仓库根目录。发现的 agent 在安装和更新时会拒绝目标路径中间或末尾的链接，并在发布前审核；审核阻止操作时，现有 agent 内容保持不变。从 Git 来源安装的 skill、agent 或跟踪仓库中，符号链接指向仓库之外或其 `.git` 文件夹时，安装和更新会报错停止，不会装入该仓库或该 commit 的任何内容，因此仓库无法把你机器上其他位置的文件复制进 skill 或 copy 模式的 Target。指向同一仓库内其他文件或文件夹的链接，会以该文件或文件夹的形式复制；只安装仓库中的单个文件夹时也一样。若同一个文件夹经由第二个链接再次到达，或有链接指回正在复制的文件夹，安装会报错停止。
 
 如果仓库根目录下存在 `.skillignore` 文件，匹配的 Skill 会被自动从 discovery 中排除。参见下方的 [.skillignore](#skillignore)。
 
@@ -235,6 +235,26 @@ skillshare sync
 
 使用不带参数的 install 时，`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 和 `--update` 不受支持（它们需要 source 参数）。`--dry-run`、`--force`、`--skip-audit` 以及阈值覆盖项（`--audit-threshold` / `--threshold` / `-T`）可以正常使用。
 
+### CI 中的 frozen 安装 {#frozen-install}
+
+与 `-p` 一起使用时，`--frozen` 会把不带参数的 install 变成对 `.skillshare/skills.lock.json` 的校验，并且不会写入锁定文件或 `config.yaml`。当 `config.yaml` 中的远程 Skill 出现以下任一情况时，命令以退出码 1 失败：
+
+- 没有锁定条目，或条目是针对其他 source 创建的；
+- 条目没有完整的 commit SHA，因此无法校验；
+- 安装在其他 commit 上。`--frozen` 不会移动已安装的副本，请运行 `skillshare install -p` 使其回到锁定的 commit；
+- 有本地改动：文件与锁定的 `tree_hash` 或安装时的内容不同，或 tracked 仓库的 checkout 中有未提交的改动。
+
+不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明。
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+第一条命令在锁定文件与 config 不一致时让任务失败；第二条命令在 upstream 已有锁定文件中尚未包含的 commit 时让任务失败。`--frozen` 不能与 source 参数、`--dry-run` 或 `--force` 同时使用；项目没有 `.skillshare/config.yaml` 时它会失败，而不会创建。它仅适用于 project 模式（使用 `-p`，或在项目内运行；global 模式没有锁定文件）。它不会自动开启。
+
+使用 `--json` 时，不一致的 Skill 也会列在 `failed` 中，且 `frozen` 数组会为每个 Skill 列出 `{name, status, commit}`。`status` 取值为 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+
 ## Project Mode
 
 将 Skill 安装到 project 的 `.skillshare/skills/` 目录中：
@@ -287,7 +307,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 当只安装了恰好一个 Skill 时，覆盖安装后的名称 |
 | `--into <dir>` | | 安装到子目录中（例如 `--into frontend` 或 `--into frontend/react`） |
-| `--force` | `-f` | 覆盖已存在的 Skill；跳过 audit 发现项拦截（扫描失败除外）和跨路径重复检测 |
+| `--force` | `-f` | 覆盖已存在的 Skill；跳过 audit 发现项拦截（扫描失败除外）和跨路径重复检测。新版本安装失败或被拦截时，已安装的 Skill 保持不变 |
 | `--update` | `-u` | 如果已存在则更新（git pull 或重新安装） |
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
@@ -295,14 +315,15 @@ skillshare sync
 | `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
 | `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
-| `--all` | | 不经提示安装所有发现的 Skill |
-| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好） |
+| `--all` | | 不经选择提示安装所有发现的 Skill |
+| `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
 | `--skip-audit` | | 为本次安装跳过安全扫描 |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | 覆盖本次命令的 audit 拦截阈值（`critical\|high\|medium\|low\|info`；简写：`c\|h\|m\|l\|i`，另有 `crit`、`med`） |
 | `--audit-verbose` | | 显示每个 Skill 的完整 audit 发现（默认：精简摘要） |
 | `--project` | `-p` | 安装到 project 的 `.skillshare/skills/` |
 | `--global` | `-g` | 安装到 global 的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 仅预览 |
+| `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致时失败，且不会写入锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
 
 ## JSON 输出
@@ -364,7 +385,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。要在有审计发现的情况下仍然安装，请加上 `--force`。
+整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。只要有任何所选 agent 安装失败，命令就以非零状态退出，`error` 字段列出每个失败的 agent，即使 skill 已安装成功。要在有审计发现的情况下仍然安装，请加上 `--force`。 使用 `--frozen` 时，只要有一个不一致就以退出码 1 结束，且即使其他 Skill 一致，该 Skill 也会列在 `failed` 中。
 
 ```json
 {
@@ -398,6 +419,8 @@ skillshare install anthropics/skills/skills/pdf
 使用 `--update` 刷新，或使用 `--force` 覆盖。
 
 只有同一个仓库中的同一个 Skill 会被跳过。如果同一个仓库的另一个 Skill（例如通过 `--name`）要使用同一个文件夹，安装会像[下文](#conflict-with-different-repo)所述那样以冲突失败。
+
+对检出分支与所记录分支不同的 tracked repo 使用 `--update` 时，会像 [`update`](./update.md#处理冲突) 一样拒绝拉取。
 
 对位于[被跟随的 source link](../targets/configuration.md#follow_source_links)背后的 tracked repo 使用 `--update` 时，如果该 checkout 存在未提交的修改，会拒绝拉取。请先 commit 或 stash。
 
@@ -624,7 +647,7 @@ install-skills:
 
 每个 Skill 在安装期间都会自动扫描安全威胁：
 
-- 达到或超过 `audit.block_threshold` 的发现项会**阻止安装**（默认：`CRITICAL`）
+- 达到或超过 `audit.block_threshold` 的发现项会**阻止安装**（默认：`CRITICAL`）。在终端中会先询问你：参见 [交互式确认](#interactive-confirmation)
 - 如果扫描无法运行（例如 `audit-rules.yaml` 含有无效的正则表达式），安装会被拦截并移除。`--force` 无法覆盖；请修正原因或使用 `--skip-audit`
 - 较低级别的发现项会以警告形式显示，并附带风险评分上下文
 - `audit.block_threshold` 只控制拦截级别；它**不会**禁用扫描本身
@@ -656,6 +679,21 @@ skillshare install suspicious-skill -T h
 ```
 
 使用 `--force` 覆盖由发现项造成的拦截判定，或使用 `--skip-audit` 完全绕过扫描。扫描细节参见 [audit](/docs/reference/commands/audit)。
+
+### 交互式确认 {#interactive-confirmation}
+
+在终端中，发现项达到阈值的 skill 或 agent 不会被直接拦截。`install` 会列出发现项并询问，默认是 **No**。这适用于 `--all` 或多 skill 安装中的每个 skill，也适用于根据配置进行的安装：
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes** 会安装该 skill，并像 `--force` 一样把已接受的发现项记录在 `.metadata.json` 中，因此之后的 `skillshare update` 不会再因这些发现项而拦截
+- **No** 会输出 `Cancelled. Nothing was installed.`，且不写入任何内容。已安装的 skill 保持不变。命令会将其报告为被安全 audit 拦截，并以非零代码退出
+
+没有终端时，以及使用 `--json` 时，不会询问任何内容：安装会被拦截，命令像以前一样以非零代码退出。`--force` 和 `--skip-audit` 的含义不变。无法运行的扫描不会提供确认选项。`--yes` 只会选中所有 skill，不会回答这个询问。使用 `--track` 安装的 tracked repository 不会询问；除非使用 `--force`，否则仍会被拦截。移到锁定文件所固定提交的 checkout 也会以同样方式询问，但使用 `--frozen` 时永远不会询问。
 
 安装判定使用的是**发现项严重级别 vs 阈值**。风险评分/标签仅作为上下文提供参考，本身并不会阻止安装。默认情况下，audit 发现项会以精简摘要形式显示（按严重级别和消息分组）。使用 `--audit-verbose` 可查看完整列表。
 
@@ -808,11 +846,16 @@ skillshare install github.com/user/repo --kind agent
 # 按名称安装特定 agent（-a 简写）
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 通过文件路径安装单个 agent
+skillshare install github.com/user/repo/agents/tutor.md
+
 # 与 project mode 结合使用
 skillshare install github.com/user/repo --kind agent -p
 ```
 
 `-a <name>` flag 是 agent 版本的 `-s <name>`（用于 Skill）。Agent 会被安装到 `~/.config/skillshare/agents/`（global）或 `.skillshare/agents/`（project）。完整概念参见 [Agents](/docs/understand/agents)。
+
+指向单个 agent 文件的路径只会安装该 agent，记录的 source 与 `-a` 相同，之后的更新会读取文件所在的目录。这种写法不能与 `--track` 一起使用。
 
 ### 在混合仓库中区分 Skill 与 Agent 的范围
 

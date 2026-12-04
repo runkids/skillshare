@@ -14,7 +14,8 @@ import (
 // folder with .omp-plugin/marketplace.json or .claude-plugin/marketplace.json, a plugin is
 // name@marketplace, and `omp plugin install` copies the plugin into OMP's cache and links it
 // into the scope's node_modules without running it. Skillshare therefore registers a snapshot
-// as a marketplace and drives fresh-cache installs through the omp CLI. Scoped removal
+// as a marketplace and drives fresh-cache installs through the omp CLI, then installs the
+// plugin's npm dependencies in its cache with bun, install scripts off. Scoped removal
 // uses a non-destructive adapter that retains cache; native upgrade stays blocked. Its npm, Git
 // and linked plugins are installed by bun, which runs install scripts, so they are listed but
 // never managed. OMP accounts are not plugin targets: another config directory does not move

@@ -117,7 +117,7 @@ func namedTools(t ToolPolicy, denyList bool) (allow, deny, gaps []string) {
 // Code filter tools only in a permission section outside the server's entry.
 func toolPolicyGaps(agent string, t ToolPolicy) []string {
 	switch {
-	case t.IsZero() || agent == "pi":
+	case t.IsZero() || agent == "pi" || agent == "openclaw":
 		return nil
 	case agent == "codex" || agent == "copilot":
 		_, _, gaps := namedTools(t, agent == "codex")
@@ -158,9 +158,9 @@ func (s *Source) toolPolicyNotices() []string {
 			}
 		}
 	}
-	add(s.Servers, s.Targets, "")
-	for root, project := range s.Projects {
-		add(project.Servers, project.defaults(s), root)
+	add(s.globalServers(), s.Targets, "")
+	for _, project := range s.projectScopes() {
+		add(project.servers, project.defaults, project.root)
 	}
 	var notices []string
 	for _, message := range sortedKeys(found) {

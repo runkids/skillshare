@@ -79,7 +79,7 @@ Targets                     skills                agents
 |------|------|
 | `✓ 8 linked` / `✓ 8 copied` | 예상되는 skill이 모두 있습니다. merge와 copy는 `include`/`exclude`로 거른 뒤의 skill을 셉니다 |
 | `· 2 local` | 그 폴더에 있는 직접 만든 skill로, sync가 건드리지 않습니다 |
-| `! 6/8 linked` | 일부 skill이 아직 sync되지 않았습니다. status 마지막에 개수와 `sync` 명령이 표시됩니다. `sync`가 의도적으로 건너뛰는 skill(`standard`/`prefixed` naming에서 잘못된 이름이거나 이름 충돌)은 세지 않습니다. `sync`를 다시 실행해도 추가할 수 없기 때문이며, `sync`가 해당 skill을 알려 줍니다 |
+| `! 6/8 linked` | 일부 skill이 아직 sync되지 않았습니다. status 마지막에 개수와 `sync` 명령이 표시됩니다. `sync`가 의도적으로 건너뛰는 skill(`standard`/`prefixed` naming에서 잘못된 이름)은 세지 않습니다. `sync`를 다시 실행해도 추가할 수 없기 때문이며, `sync`가 해당 skill을 알려 줍니다 |
 | `✓ symlinked` | symlink mode: 폴더 전체가 source에 연결되어 있습니다 |
 | `! needs sync` | mode가 바뀌었습니다. `sync`를 실행해 적용하세요 |
 | `! has files` / `! not synced yet` | 이 target은 아직 한 번도 sync되지 않았습니다 |
@@ -108,7 +108,7 @@ Extras
 
 ### Version
 
-CLI와 skill 버전을 표시합니다. 새 skill이 출시되면 업데이트 방법을 알려 주는 줄이 추가됩니다. (global mode 전용)
+CLI와 skill 버전을 표시합니다. 새 skill이 출시되면 업데이트 방법을 알려 주는 줄이 추가됩니다. `.skillignore`가 skill을 비활성화해 sync가 어떤 target에도 배포하지 않으면 활성화 방법을 알려 주는 줄이 추가됩니다. (global mode 전용)
 
 ## 옵션
 

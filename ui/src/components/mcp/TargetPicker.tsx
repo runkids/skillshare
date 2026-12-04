@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from 'lucide-react';
 import AgentIcon from '../AgentIcon';
+import AgentStack from '../AgentStack';
 import { targetLabel } from './mcpView';
 
 const STACK = 6;
@@ -27,13 +28,7 @@ export function TargetPill({
       onClick={onClick}
     >
       {selected.length > 0 && (
-        <span className="ss-stack" aria-hidden="true">
-          {selected.slice(0, STACK).map((target) => (
-            <span key={target} className="ss-at">
-              <AgentIcon target={target} size={13} />
-            </span>
-          ))}
-        </span>
+        <AgentStack targets={selected} max={STACK} showRest aria-hidden="true" />
       )}
       {text}
       <ChevronDown

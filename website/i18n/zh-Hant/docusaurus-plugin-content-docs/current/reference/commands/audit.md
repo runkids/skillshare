@@ -72,7 +72,7 @@ tracked repo 中的 skill 也會比對為整個 repo 記錄的接受紀錄。例
 
 audit 引擎會依據 100 多條內建規則（regex 模式、表格驅動的憑證偵測、結構檢查、內容完整性驗證，以及供應鏈信任分析），掃描 skill 目錄中每一個文字型檔案，並分成 5 個嚴重程度等級：**CRITICAL**、**HIGH**、**MEDIUM**、**LOW**、**INFO**。
 
-Markdown 範例仍會接受掃描。解析出的 fenced code block 內，具有參數形式的 SDK `system:` / `System:` 值（`prompt-injection-1`）會回報為 HIGH。在非 Markdown 原始碼檔案中，`prompt-injection-1` 只比對 `ROOT:` 這類大寫標籤。「Do not tell the user they need to adopt an eval framework」這類一般揭露限制，在所有檔案類型中都使用 HIGH 規則 `prompt-injection-5`。明確隱瞞指令仍由 `prompt-injection-4` 列為 CRITICAL。在 `.py` 檔案中，只有註解的行與 docstring 中的內建 CRITICAL credential-access 匹配會回報為 HIGH（見[憑證存取](../../understand/audit-engine.md#credential-access)）。HIGH 在預設 CRITICAL 門檻下警告，在 `strict` 下封鎖；限制與規則覆寫相容性請見 [Prompt Injection](../../understand/audit-engine.md#prompt-injection)。
+Markdown 範例仍會接受掃描。解析出的 fenced code block 內，具有參數形式的 SDK `system:` / `System:` 值以及物件屬性形式的小寫 `root:` 值（`prompt-injection-1`）會回報為 HIGH。在非 Markdown 原始碼檔案中，`prompt-injection-1` 只比對 `ROOT:` 這類大寫標籤。「Do not tell the user they need to adopt an eval framework」這類一般揭露限制，在所有檔案類型中都使用 HIGH 規則 `prompt-injection-5`。明確隱瞞指令仍由 `prompt-injection-4` 列為 CRITICAL。在 `.py` 檔案中，只有註解的行與 docstring 中的內建 CRITICAL credential-access 匹配會回報為 HIGH（見[憑證存取](../../understand/audit-engine.md#credential-access)）。HIGH 在預設 CRITICAL 門檻下警告，在 `strict` 下封鎖；限制與規則覆寫相容性請見 [Prompt Injection](../../understand/audit-engine.md#prompt-injection)。
 
 完整的偵測目錄、威脅類別深度解析、風險評分演算法、命令安全分級，以及跨 skill 互動分析，參見 [Audit Engine](/docs/understand/audit-engine)。
 
@@ -351,7 +351,7 @@ audit 會掃描 skill 目錄中的文字型檔案：
 
 - `.md`、`.txt`、`.yaml`、`.yml`、`.json`、`.toml`
 - `.sh`、`.bash`、`.zsh`、`.fish`
-- `.py`、`.js`、`.ts`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
+- `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
 - 沒有副檔名的檔案（例如 `Makefile`、`Dockerfile`）
 
 文字掃描略過隱藏目錄，在其餘 skill 目錄內遞迴進行，因此 `SKILL.md`、巢狀的 `references/*.md` 與 `scripts/*.sh` 只要符合支援的文字檔類型，都會被檢查。掃描整個 repo 時（`install --track` 與 tracked repo 更新時的稽核），隱藏目錄以 repo 中的各個 skill 為基準判斷，因此 `.agents/skills/` 或 `.curated/` 中的 skill 也會進行完整文字掃描，而 `.claude/skills/` 等 target 副本仍只檢查標頭。

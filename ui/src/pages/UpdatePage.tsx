@@ -8,37 +8,76 @@ import {
   CircleArrowUp,
   CircleCheck,
   Download,
+  Ellipsis,
+  ExternalLink,
   FolderX,
   GitBranch,
   Link,
+  Loader2,
   Puzzle,
   RefreshCw,
+  Search,
+  SearchX,
   ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
-import { Link as RouterLink } from 'react-router-dom';
-import { resourceHref } from '../lib/resourceNames';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { formatVersion } from '../lib/format';
 import { api } from '../api/client';
-import type { CheckResult, LinkedRepo, Skill, UpdateResultItem } from '../api/client';
+import type {
+  CheckResult,
+  LinkedRepo,
+  NewUpstreamSkill,
+  Skill,
+  UpdateResultItem,
+} from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
+import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
+import { describeOffBranch, offBranch } from '../lib/offBranch';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
-import { repoOf } from '../lib/resourceGrouping';
-import { formatRelativeTime, plural, useI18n, useT } from '../i18n';
+import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
+import {
+  failedRowShows,
+  foldsAway,
+  hasUpstreamPreview,
+  matchesFilters,
+  NO_FILTERS,
+  recordDefaultBranches,
+  repeatedLabels,
+  sourcePage,
+  unitFolder,
+  unitSource,
+  statusGroup,
+  UPDATE_SOURCES,
+  UPDATE_STATUSES,
+  type DefaultBranches,
+  type UpdateFilters,
+  type UpdateStatus,
+} from '../lib/updateFilters';
+import { formatNumber, formatRelativeTime, plural, useI18n, useT } from '../i18n';
 import Button from '../components/Button';
 import DrawnCheck from '../components/DrawnCheck';
+import BusyStatus from '../components/BusyStatus';
 import ProgressBar from '../components/ProgressBar';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
+import InstallAuditDialog from '../components/InstallAuditDialog';
+import { useInstallAuditViews, type BlockedInstall } from '../components/useInstallAuditViews';
+import { Select } from '../components/Select';
 import SyncPreviewModal from '../components/SyncPreviewModal';
+import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
+import UpdatePreviewDialog from '../components/UpdatePreviewDialog';
 import { useToast } from '../components/Toast';
 import { useDiffQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
 import { invalidate } from '../lib/queryEvents';
 import { updateCheckTitle } from '../lib/updateCheckSummary';
+import { groupBySharedFetch, sharedFetchKey, sharesOneFetch } from '../lib/sharedFetch';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
+import { useStuck } from '../hooks/useStuck';
 
 /* -- Types ---------------------------------------- */
 
@@ -52,6 +91,8 @@ type CheckStatus =
   | 'up-to-date'
   | 'update-available'
   | 'stale'
+  // A tracked repo checked out off its recorded branch: update skips it (#1172).
+  | 'off-branch'
   | 'error';
 
 interface CheckItemStatus {
@@ -71,6 +112,7 @@ const CHECK_STATUS_VALUES: CheckStatus[] = [
   'up-to-date',
   'update-available',
   'stale',
+  'off-branch',
   'error',
 ];
 const UPDATE_CHECK_CACHE_KEY = 'skillshare.updateCheckCache.global';
@@ -129,6 +171,78 @@ export function useCheckStatuses() {
     [queryClient],
   );
   return [data ?? NO_STATUSES, setStatuses] as const;
+}
+
+const NO_NEW_SKILLS: NewUpstreamSkill[] = [];
+
+/** Skills the last full check found added upstream; they survive navigation but not a reload. */
+function useNewSkills() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: queryKeys.updateNewSkills,
+    queryFn: () => NO_NEW_SKILLS,
+    initialData: NO_NEW_SKILLS,
+    staleTime: Infinity,
+  });
+  const set = useCallback(
+    (skills: NewUpstreamSkill[]) => queryClient.setQueryData(queryKeys.updateNewSkills, skills),
+    [queryClient],
+  );
+  return [data ?? NO_NEW_SKILLS, set] as const;
+}
+
+/** One new skill's identity: its source, branch and folder. */
+const newKey = (s: NewUpstreamSkill) => `${s.source}\0${s.branch ?? ''}\0${s.path}`;
+
+type NewState = { status: 'installing' | 'installed' | 'blocked' | 'failed'; message?: string };
+
+/** New skills of one source, branch and folder: one batch install. */
+type NewGroup = Pick<NewUpstreamSkill, 'source' | 'branch' | 'into'> & {
+  skills: NewUpstreamSkill[];
+};
+
+/** The audit step a New upstream install opened: what it blocked, and the warnings of what it installed. */
+type NewAudit = { warnings: string[]; blocked?: BlockedInstall & { retry: NewGroup[] } };
+
+const DEFAULT_BRANCHES_KEY = 'skillshare.defaultBranches';
+const NO_BRANCHES: DefaultBranches = {};
+
+/** The default branches checks found, kept like check results: query cache and localStorage. */
+function useDefaultBranches() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: queryKeys.defaultBranches,
+    queryFn: readDefaultBranches,
+    initialData: readDefaultBranches,
+    staleTime: Infinity,
+  });
+  const record = useCallback(
+    (reports: Parameters<typeof recordDefaultBranches>[1]) => {
+      const prev = queryClient.getQueryData<DefaultBranches>(queryKeys.defaultBranches) ?? {};
+      const next = recordDefaultBranches(prev, reports);
+      queryClient.setQueryData(queryKeys.defaultBranches, next);
+      try {
+        window.localStorage.setItem(DEFAULT_BRANCHES_KEY, JSON.stringify(next));
+      } catch {
+        // Best-effort UI cache only.
+      }
+    },
+    [queryClient],
+  );
+  return [data ?? NO_BRANCHES, record] as const;
+}
+
+function readDefaultBranches(): DefaultBranches {
+  if (typeof window === 'undefined') return {};
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(DEFAULT_BRANCHES_KEY) ?? '{}');
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, branch]) => typeof branch === 'string'),
+    );
+  } catch {
+    return {};
+  }
 }
 
 export function updateUnits(
@@ -207,8 +321,20 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     () => updateUnits(resources, kind, linkedRepos),
     [resources, kind, linkedRepos],
   );
+  const fetchKeys = useMemo(() => new Map(units.map((u) => [u.name, sharedFetchKey(u)])), [units]);
 
   const [statuses, setStatuses] = useCheckStatuses();
+  const [branches, recordBranches] = useDefaultBranches();
+  const [newSkills, setNewSkills] = useNewSkills();
+  const [newRun, setNewRun] = useState<Map<string, NewState>>(new Map());
+  const [newAudit, setNewAudit] = useState<NewAudit | null>(null);
+  const [forcingNew, setForcingNew] = useState(false);
+  const auditViews = useInstallAuditViews();
+  // Not installing, installed or blocked yet: what Install all would send.
+  const pendingNew = newSkills.filter((s) => {
+    const st = newRun.get(newKey(s))?.status;
+    return !st || st === 'failed';
+  });
   const [checking, setChecking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [force, setForce] = useState(false);
@@ -220,7 +346,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const [syncOpen, setSyncOpen] = useState(false);
   const [retried, setRetried] = useState<Set<string>>(new Set());
   const [openDetails, setOpenDetails] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<UpdateFilters>(NO_FILTERS);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [menu, setMenu] = useState<{ unit: UpdateUnit; point: { x: number; y: number } } | null>(
+    null,
+  );
+  const [preview, setPreview] = useState<{
+    unit: UpdateUnit;
+    mode: 'upstream' | 'local';
+  } | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  // The toolbar is marked stuck once it pins to the top. A callback ref, because the list (and the
+  // sentinel above it) mounts only after the resources load.
+  const [sentinel, stuck] = useStuck();
 
   useEffect(() => () => esRef.current?.close(), []);
 
@@ -234,12 +372,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   /* -- Check -- */
 
   const applyCheckResult = useCallback(
-    (result: CheckResult) => {
+    (result: CheckResult, full: boolean) => {
+      // A check of some units says nothing of the other sources.
+      if (full) {
+        setNewSkills(result.new_skills ?? []);
+        setNewRun(new Map());
+      }
       queryClient.setQueryData<Awaited<ReturnType<typeof api.listSkills>>>(
         queryKeys.skills.all,
         (prev) =>
           prev ? { ...prev, linked_repos: result.linked_repos ?? prev.linked_repos } : prev,
       );
+      // Filled while matching results to items below; setStatuses runs its update right away.
+      const reports: Parameters<typeof recordDefaultBranches>[1] = [];
       setStatuses((prev) => {
         const next = new Map(prev);
         const pending = new Set(updatable.map(checkKey));
@@ -266,7 +411,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               : repo.status === 'dirty'
                 ? { status: 'dirty', message: repo.message, checkedAt }
                 : repo.status === 'error'
-                  ? { status: 'error', message: repo.message, checkedAt }
+                  ? {
+                      status: offBranch(repo.message) ? 'off-branch' : 'error',
+                      message: repo.message,
+                      checkedAt,
+                    }
                   : { status: 'up-to-date', message: repo.message, checkedAt };
           for (const item of updatable) {
             if (item.kind !== 'skill' || repoOf(item) !== repo.name) continue;
@@ -282,6 +431,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             (i) => i.kind === 'skill' && !i.isInRepo && matchesCheckSkill(i, skill.name),
           );
           if (!item) continue;
+          reports.push({ repoUrl: item.repoUrl, defaultBranch: skill.default_branch });
           next.set(checkKey(item), {
             status:
               skill.status === 'update_available'
@@ -303,6 +453,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         for (const agent of result.agents ?? []) {
           const item = updatable.find((i) => agentKey(i) === agent.name);
           if (!item) continue;
+          reports.push({ repoUrl: item.repoUrl, defaultBranch: agent.default_branch });
           const edited = agent.status === 'drifted' || agent.status === 'dirty';
           next.set(checkKey(item), {
             status:
@@ -311,7 +462,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                 : edited
                   ? 'dirty'
                   : agent.status === 'error'
-                    ? 'error'
+                    ? offBranch(agent.message)
+                      ? 'off-branch'
+                      : 'error'
                     : 'up-to-date',
             // As for a modified skill, the translated label says it.
             message: edited ? undefined : agent.message,
@@ -325,8 +478,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         }
         return next;
       });
+      recordBranches(reports);
     },
-    [updatable, setStatuses, queryClient],
+    [updatable, setStatuses, recordBranches, queryClient, setNewSkills],
   );
 
   // Checks the given units, leaving every other result as it is; all of them when omitted.
@@ -348,7 +502,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         () => {},
         () => {},
         (result) => {
-          applyCheckResult(result);
+          applyCheckResult(result, !only);
           setChecking(false);
         },
         (err) => {
@@ -405,8 +559,18 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   }, []);
 
   const startUpdate = useCallback(
-    (names: string[], forceUpdate: boolean) => {
-      if (names.length === 0) return;
+    (requested: string[], forceUpdate: boolean, merge = false) => {
+      if (requested.length === 0) return;
+      // Skills sharing a download finish together, so they are sent side by side and shown under way
+      // together; results still arrive one per name, in the order sent.
+      const runs = groupBySharedFetch(requested, (name) => fetchKeys.get(name));
+      const names = runs.flat();
+      const runFrom = new Map(runs.map((r) => [r[0], r]));
+      // Only the first name of a run starts it; the others are already under way by then.
+      const begin = (index: number) => {
+        for (const name of runFrom.get(names[index]) ?? [])
+          patchRun(name, { status: 'in-progress' });
+      };
       esRef.current?.close();
       setRun(new Map(names.map((n) => [n, { status: 'pending' }])));
       setRetried(new Set());
@@ -416,7 +580,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
       let index = 0;
       esRef.current = api.updateAllStream(
-        () => patchRun(names[0], { status: 'in-progress' }),
+        () => begin(0),
         (item) => {
           const name = names[index++];
           if (name)
@@ -425,10 +589,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               message: item.message,
               auditRiskLabel: item.auditRiskLabel,
             });
-          if (names[index]) patchRun(names[index], { status: 'in-progress' });
+          if (names[index]) begin(index);
         },
         (data) => {
-          applyUpdateResults(data.results);
+          // A merged item still differs from its install, so its check result stands.
+          if (!merge) applyUpdateResults(data.results);
           invalidateSkillData();
           setSelected(new Set());
           setRunning(false);
@@ -450,14 +615,15 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setRunning(false);
           setFinished(true);
         },
-        { names, kind, force: forceUpdate },
+        merge ? { names, kind, merge } : { names, kind, force: forceUpdate },
       );
     },
-    [kind, patchRun, applyUpdateResults, invalidateSkillData, toast],
+    [kind, fetchKeys, patchRun, applyUpdateResults, invalidateSkillData, toast],
   );
 
-  const retryForce = useCallback(
-    (name: string) => {
+  // Force overwrites local edits; merge keeps them and applies the upstream changes.
+  const retryUpdate = useCallback(
+    (name: string, mode: 'force' | 'merge') => {
       setRetried((prev) => new Set(prev).add(name));
       patchRun(name, { status: 'in-progress' });
       esRef.current = api.updateAllStream(
@@ -469,11 +635,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             auditRiskLabel: item.auditRiskLabel,
           }),
         (data) => {
-          applyUpdateResults(data.results);
+          // A merged item still differs from its install, so its check result stands.
+          if (mode === 'force') applyUpdateResults(data.results);
           invalidateSkillData();
         },
         (err) => patchRun(name, { status: 'error', message: err.message }),
-        { names: [name], kind, force: true },
+        { names: [name], kind, [mode]: true },
       );
     },
     [kind, patchRun, applyUpdateResults, invalidateSkillData],
@@ -500,6 +667,101 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const id = setTimeout(missing.dismiss, 3000);
     return () => clearTimeout(id);
   }, [missing.phase, missing.failed.size, missing.dismiss]);
+
+  /* -- Install (added upstream) -- */
+
+  // Like `update --discover`: each source's new skills install in one request, through the same audit as install.
+  // What the audit blocked or let through opens the install dialog's own steps.
+  const installNewGroups = useCallback(
+    async (groups: NewGroup[], force: boolean, carried: string[]) => {
+      const patch = (skills: NewUpstreamSkill[], state: NewState) =>
+        setNewRun((prev) => {
+          const next = new Map(prev);
+          for (const s of skills) next.set(newKey(s), state);
+          return next;
+        });
+      for (const g of groups) patch(g.skills, { status: 'installing' });
+      const held: NewGroup[] = [];
+      const findings: Finding[] = [];
+      const warnings = [...carried];
+      let threshold = '';
+      for (const g of groups) {
+        try {
+          const res = await api.installBatch({
+            source: g.source,
+            branch: g.branch,
+            into: g.into,
+            skills: g.skills.map((s) => ({ name: s.name, path: s.path })),
+            ...(force && { force: true }),
+          });
+          const blocked: NewUpstreamSkill[] = [];
+          // The batch install answers in request order; names can repeat across folders.
+          for (const [i, s] of g.skills.entries()) {
+            const item = res.results[i];
+            if (item?.error && isAuditBlock(item.error)) {
+              blocked.push(s);
+              threshold = threshold || thresholdOf(item.error);
+              findings.push(
+                ...parseFindings(item.error.split('\n'), false).map((f) => ({
+                  ...f,
+                  name: s.name,
+                })),
+              );
+              patch([s], { status: 'blocked', message: item.error });
+            } else if (!item || item.error) {
+              patch([s], { status: 'failed', message: item?.error });
+            } else {
+              patch([s], { status: 'installed' });
+            }
+            for (const w of item?.warnings ?? []) warnings.push(`${s.name}: ${w}`);
+          }
+          if (blocked.length > 0) held.push({ ...g, skills: blocked });
+        } catch (err) {
+          patch(g.skills, { status: 'failed', message: (err as Error).message });
+        }
+      }
+      invalidateSkillData();
+      if (held.length > 0) {
+        const blocked: BlockedInstall = {
+          source: [...new Set(held.map((g) => sourceLabel(g.source)))].join(', '),
+          names: held.flatMap((g) => g.skills.map((s) => s.name)),
+          threshold,
+          findings,
+        };
+        setNewAudit({ blocked: { ...blocked, retry: held }, warnings });
+      } else if (warnings.length > 0) {
+        setNewAudit({ warnings });
+      } else {
+        setNewAudit(null);
+      }
+    },
+    [invalidateSkillData],
+  );
+
+  const installNew = (list: NewUpstreamSkill[]) => {
+    const bySource = new Map<string, NewGroup>();
+    for (const s of list) {
+      const key = `${s.source}\0${s.branch ?? ''}\0${s.into ?? ''}`;
+      const g = bySource.get(key);
+      if (g) g.skills.push(s);
+      else bySource.set(key, { source: s.source, branch: s.branch, into: s.into, skills: [s] });
+    }
+    return installNewGroups([...bySource.values()], false, []);
+  };
+
+  const forceNew = async (audit: NewAudit) => {
+    if (!audit.blocked) return;
+    setForcingNew(true);
+    try {
+      await installNewGroups(audit.blocked.retry, true, audit.warnings);
+    } finally {
+      setForcingNew(false);
+    }
+  };
+
+  // Cancelling a block still shows what the audit let through.
+  const cancelNew = (audit: NewAudit) =>
+    setNewAudit(audit.blocked && audit.warnings.length > 0 ? { warnings: audit.warnings } : null);
 
   /* -- Prune (deleted upstream) -- */
 
@@ -534,7 +796,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         return;
       }
       for (const u of gone) setPrune(u.name, 'out');
-      // ponytail: matches the .ss-collapse.out transition in components.css (each row 60ms after the
+      // ponytail: matches the .ss-collapse.out transition in styles/progress.css (each row 60ms after the
       // last, gap closing from 180ms over 300ms); change both together.
       setTimeout(
         () => {
@@ -556,8 +818,6 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   /* -- Render -- */
 
   const busy = running || checking;
-  const shown = units.filter((u) => selected.has(u.name));
-  const allSelected = units.length > 0 && shown.length === units.length;
   const toggle = (name: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -602,24 +862,90 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   );
   const listUnits = units.filter((u) => !failedUnits.includes(u) && !staleUnits.includes(u));
 
+  // Search and filters narrow the failed rows and the main list; the stale section reports every
+  // unit, since Prune all acts on all of them.
+  const statusOf = (u: UpdateUnit) => unitCheck(statuses, u).status;
+  // Update all skips what the last check found current or deleted upstream (Prune handles those);
+  // unchecked, failed and locally edited units still go.
+  const needsUpdate = units.filter((u) => statusOf(u) !== 'up-to-date' && statusOf(u) !== 'stale');
+  const query = filters.query.trim();
+  const filtering =
+    query !== '' || filters.source !== 'all' || filters.status !== 'all' || filters.folder !== null;
+  const matched = listUnits.filter((u) => matchesFilters(u, filters, statusOf(u)));
+  const failedShown = failedUnits.filter((u) =>
+    failedRowShows(u, filters, statusOf(u), retried.has(u.name)),
+  );
+  const filterable = [...failedUnits, ...listUnits];
+  const shownCount = matched.length + failedShown.length;
+  const foldable = matched
+    .filter((u) => foldsAway(filters, statusOf(u), run.has(u.name)))
+    .map((u) => u.name);
+  const folded = new Set(showCurrent ? [] : foldable);
+  const visible = matched.filter((u) => !folded.has(u.name));
+  const repeated = repeatedLabels(units);
+  // Selection acts on rows in view: a selected row hidden by a filter is left out.
+  const shown = visible.filter((u) => selected.has(u.name));
+  const allSelected = visible.length > 0 && shown.length === visible.length;
+  const setFilter = (patch: Partial<UpdateFilters>) =>
+    setFilters((prev) => ({ ...prev, ...patch }));
+
+  const chipCounts = (skip: 'source' | 'status' | 'folder') =>
+    filterable.filter((u) => matchesFilters(u, filters, statusOf(u), skip));
+  const chipOf = (key: string) => ({
+    clearValue: 'all',
+    clearLabel: t('resources.toolbar.clearFilter', { name: t(key) }),
+  });
+  const countOption = (value: string, label: string, count: number, current: string) => ({
+    value,
+    label,
+    trailing: String(count),
+    disabled: count === 0 && value !== current && value !== 'all',
+  });
+  const folders = new Map<string, number>();
+  for (const u of filterable) folders.set(unitFolder(u), (folders.get(unitFolder(u)) ?? 0) + 1);
+  const statusLabel: Record<UpdateStatus, string> = {
+    updates: t('update.check.updateAvailable'),
+    modified: t('update.check.dirty'),
+    failed: t('update.check.error'),
+    current: t('update.check.upToDate'),
+  };
+
   const runDone = [...run.values()].filter(
     (s) => s.status !== 'pending' && s.status !== 'in-progress',
   ).length;
-  const current = running
-    ? units.find((u) => run.get(u.name)?.status === 'in-progress')
-    : undefined;
+  // The rows under way: one, or every skill of a download they share.
+  const underWay = running ? units.filter((u) => run.get(u.name)?.status === 'in-progress') : [];
+  const current = underWay[0];
+  const shared = sharesOneFetch(underWay.map((u) => fetchKeys.get(u.name)));
   const available = countUpdates(statuses, units);
+
+  // A tracked repo off its recorded branch is skipped, not failed: say so, with both branches on hover.
+  const offBranchStatus = (message?: string) => {
+    const reason = offBranchReason(message, t);
+    return reason ? (
+      <span className="ss-st warn" title={reason}>
+        {t('update.check.offBranch')}
+      </span>
+    ) : undefined;
+  };
 
   const checkCell = (unit: UpdateUnit) => {
     const c = unitCheck(statuses, unit);
     switch (c.status) {
       case 'checking':
-        return <span className="ss-st off">{t('update.check.checking')}</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-3">
+            <Loader2 size={13} className="animate-spin" />
+            {t('update.check.checking')}
+          </span>
+        );
       case 'behind':
         return (
           <span className="ss-st warn">
             {c.behind
-              ? t('update.check.behind', { count: c.behind })
+              ? t(plural('update.check.behind', c.behind), {
+                  count: formatNumber(c.behind, locale),
+                })
               : t('update.check.behindFallback')}
           </span>
         );
@@ -629,20 +955,14 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         return <span className="ss-st warn">{t('update.check.stale')}</span>;
       case 'dirty':
         return (
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="ss-st warn" title={c.message}>
-              {t('update.check.dirty')}
-            </span>
-            {/* Local changes can be listed for skills only. */}
-            {kind === 'skill' && !unit.isRepo && unit.items[0] && (
-              <RouterLink className="ss-btn sm" to={`${resourceHref(unit.items[0])}?changes=1`}>
-                {t('update.check.viewChanges')}
-              </RouterLink>
-            )}
+          <span className="ss-st warn" title={c.message}>
+            {t('update.check.dirty')}
           </span>
         );
       case 'up-to-date':
         return <span className="ss-st ok">{t('update.check.upToDate')}</span>;
+      case 'off-branch':
+        return offBranchStatus(c.message);
       case 'error':
         return (
           <span className="ss-st bad" title={c.message}>
@@ -660,11 +980,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     if (!r) return checkCell(unit);
     switch (r.status) {
       case 'pending':
-        return <span className="ss-st off">{t('update.status.pending')}</span>;
+        return <span className="ss-st wait">{t('update.status.pending')}</span>;
       case 'in-progress':
-        return (
-          <span className="ss-st on ss-shimmer">{r.message ?? t('update.status.updating')}</span>
-        );
+        return <BusyStatus>{r.message ?? t('update.status.updating')}</BusyStatus>;
       case 'success':
         return (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
@@ -678,12 +996,27 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         // A skill skipped for its local changes can be overwritten from its row.
         if (isForceRetryable(r.message)) {
           return (
-            <Button variant="secondary" size="sm" onClick={() => retryForce(unit.name)}>
-              {t('update.updating.forceRetry')}
-            </Button>
+            <span className="inline-flex flex-wrap justify-end gap-2">
+              {isMergeable(r.message) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => retryUpdate(unit.name, 'merge')}
+                >
+                  {t('update.updating.merge')}
+                </Button>
+              )}
+              <Button variant="secondary" size="sm" onClick={() => retryUpdate(unit.name, 'force')}>
+                {t('update.updating.forceRetry')}
+              </Button>
+            </span>
           );
         }
-        return <span className="ss-st off">{t('update.status.skipped')}</span>;
+        return (
+          offBranchStatus(r.message) ?? (
+            <span className="ss-st off">{t('update.status.skipped')}</span>
+          )
+        );
       case 'blocked':
         return (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-bad">
@@ -724,8 +1057,25 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const unitName = (unit: UpdateUnit) => (
     <span className="flex flex-wrap md:flex-nowrap items-baseline gap-x-3 gap-y-1 min-w-0 flex-1">
-      <span className="nm m truncate max-w-full md:shrink-0 md:max-w-[60%]">{unit.label}</span>
+      <span
+        className="nm m truncate max-w-full md:shrink-0 md:max-w-[60%]"
+        title={unit.isRepo ? unit.label : unit.name}
+      >
+        {/* Names repeated across folders read the same, so those rows lead with their folder. */}
+        {!unit.isRepo && repeated.has(unit.label) && unitFolder(unit) !== '' && (
+          <span className="font-normal text-ink-3">{unitFolder(unit)}/</span>
+        )}
+        {unit.label}
+      </span>
       {unit.isRepo && <span className="ss-tag self-center">tracked</span>}
+      {!unit.isRepo && unit.items[0]?.metadataVersion && (
+        <span
+          className="ss-tag self-center max-w-[30%] font-mono"
+          title={unit.items[0].metadataVersion}
+        >
+          <span className="truncate">{formatVersion(unit.items[0].metadataVersion)}</span>
+        </span>
+      )}
       {unit.items[0]?.branch && (
         <span className="ss-tag self-center max-w-[40%]" title={unit.items[0].branch}>
           <GitBranch size={11} className="shrink-0" />
@@ -738,16 +1088,105 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     </span>
   );
 
-  const failureActions = (unit: UpdateUnit) => {
-    const r = run.get(unit.name);
-    if (r?.status === 'blocked' || (r?.status === 'error' && isForceRetryable(r.message))) {
+  // A failed check says why under the name, where it can be read without hovering.
+  const listName = (unit: UpdateUnit) => {
+    const c = unitCheck(statuses, unit);
+    const offReason = c.status === 'off-branch' ? offBranchReason(c.message, t) : undefined;
+    if (offReason && !run.has(unit.name)) {
       return (
-        <Button variant="secondary" size="sm" onClick={() => retryForce(unit.name)}>
+        <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+          {unitName(unit)}
+          <span className="text-[12.5px] text-warn truncate" title={offReason}>
+            {offReason}
+          </span>
+        </span>
+      );
+    }
+    if (c.status !== 'error' || !c.message || run.has(unit.name)) return unitName(unit);
+    return (
+      <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+        {unitName(unit)}
+        <span className="text-[12.5px] text-bad truncate" title={c.message}>
+          {failureSummary(c.message)}
+        </span>
+      </span>
+    );
+  };
+
+  const openMenu = (e: ReactMouseEvent, unit: UpdateUnit) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({ unit, point: { x: r.right, y: r.bottom + 4 } });
+  };
+  // Which row actions apply. A check limited by names leaves agents out, so only skills can be
+  // checked one by one.
+  const rowActions = (unit: UpdateUnit) => {
+    const c = unitCheck(statuses, unit).status;
+    return {
+      check: kind === 'skill' && !busy,
+      update: !busy && !run.has(unit.name) && c !== 'up-to-date' && c !== 'checking',
+      page: sourcePage(unit, 'tree', branches),
+    };
+  };
+  const menuItems = (unit: UpdateUnit): ContextMenuItem[] => {
+    const { check, update, page } = rowActions(unit);
+    return [
+      ...(check
+        ? [
+            {
+              key: 'check',
+              label: t('update.tab.checkNow'),
+              icon: <RefreshCw size={14} />,
+              onSelect: () => runCheck([unit]),
+            },
+          ]
+        : []),
+      ...(update
+        ? [
+            {
+              key: 'update',
+              label: t('update.row.update'),
+              icon: <CircleArrowUp size={14} />,
+              onSelect: () => startUpdate([unit.name], force),
+            },
+          ]
+        : []),
+      ...(page
+        ? [
+            {
+              key: 'source',
+              label: t('update.row.openOn', { host: page.host }),
+              icon: <ExternalLink size={14} />,
+              onSelect: () => window.open(page.url, '_blank', 'noopener,noreferrer'),
+            },
+          ]
+        : []),
+    ];
+  };
+
+  const canForceRetry = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    return r?.status === 'blocked' || (r?.status === 'error' && isForceRetryable(r.message));
+  };
+  const canPurge = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    return r?.status === 'error' && isStaleError(r.message);
+  };
+
+  // The failed section explains only the buttons its rows show.
+  const failedNotes = [
+    failedShown.some(canForceRetry) && t('update.failed.forceRetryNote'),
+    failedShown.some(canPurge) && t('update.failed.pruneNote'),
+  ].filter(Boolean);
+
+  const failureActions = (unit: UpdateUnit) => {
+    if (canForceRetry(unit)) {
+      return (
+        <Button variant="secondary" size="sm" onClick={() => retryUpdate(unit.name, 'force')}>
           {t('update.updating.forceRetry')}
         </Button>
       );
     }
-    if (r?.status === 'error' && isStaleError(r.message)) {
+    if (canPurge(unit)) {
       return (
         <Button variant="secondary" size="sm" onClick={() => purge(unit.name)}>
           <Trash2 size={14} />
@@ -767,20 +1206,39 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       sub: t('update.tab.audited'),
     };
   } else if (running) {
+    const note = [
+      shared &&
+        t(plural('update.hero.sharedFetch', underWay.length), {
+          count: formatNumber(underWay.length, locale),
+        }),
+      !tallyText && t('update.tab.audited'),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const sub = [
+      t('update.hero.done', {
+        done: formatNumber(runDone, locale),
+        total: formatNumber(run.size, locale),
+      }),
+      tallyText,
+      note,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     hero = {
       icon: <CircleArrowUp size={20} />,
       tone: '',
       title: (
         <>
-          {t('update.hero.running', { current: Math.min(runDone + 1, run.size), total: run.size })}
+          {t('update.hero.updating')}
           {current && (
             <span className="ml-3 font-mono text-[14px] font-medium text-ink-2">
-              {current.label}
+              {shared ? sourceLabel(current.items[0]?.repoUrl) : current.label}
             </span>
           )}
         </>
       ),
-      sub: tallyText || t('update.tab.audited'),
+      sub,
     };
   } else if (showDone) {
     const troubled = tally.blocked + tally.error > 0;
@@ -807,12 +1265,45 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const summary = lastChecked
       ? t('update.check.checkedAt', { time: formatRelativeTime(lastChecked, locale) })
       : '';
-    const checkFailed = units.some((u) => unitCheck(statuses, u).status === 'error');
+    // An off-branch repo counts as failed, as in the CLI, so the hero never says all is current.
+    const failedChecks = units.filter((u) =>
+      ['error', 'off-branch'].includes(unitCheck(statuses, u).status),
+    ).length;
+    // Failures headline only when nothing can be updated; otherwise the updates lead.
+    const failedLead = failedChecks > 0 && available === 0;
     hero = {
-      icon: checkFailed ? <CircleAlert size={20} /> : <CircleArrowUp size={20} />,
-      tone: checkFailed ? 'warn' : '',
-      title: t(updateCheckTitle(checkFailed, !!lastChecked, available), { count: available }),
-      sub: `${checkFailed && available > 0 ? t('update.hero.available', { count: available }) + '. ' : ''}${summary} ${t('update.tab.audited')}`.trim(),
+      icon: failedLead ? <CircleAlert size={20} /> : <CircleArrowUp size={20} />,
+      tone: failedLead ? 'warn' : '',
+      title: t(updateCheckTitle(failedChecks > 0, !!lastChecked, available), {
+        count: available,
+      }),
+      sub: (
+        <>
+          {failedChecks > 0 && !failedLead && (
+            <>
+              <button
+                type="button"
+                className="inline-flex min-h-6 items-center font-medium text-bad hover:underline"
+                onClick={() => setFilters({ ...NO_FILTERS, status: 'failed' })}
+              >
+                {t(plural('update.hero.failedChecks', failedChecks), {
+                  count: formatNumber(failedChecks, locale),
+                })}
+              </button>
+              {' · '}
+            </>
+          )}
+          {kind === 'skill' && newSkills.length > 0 && (
+            <>
+              {t(plural('update.hero.newUpstream', newSkills.length), {
+                count: formatNumber(newSkills.length, locale),
+              })}
+              {' · '}
+            </>
+          )}
+          {`${summary} ${t('update.tab.audited')}`.trim()}
+        </>
+      ),
     };
   }
 
@@ -877,10 +1368,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               ) : (
                 <Button
                   variant="primary"
-                  disabled={busy || syncChecking}
+                  disabled={busy || syncChecking || needsUpdate.length === 0}
                   onClick={() =>
                     startUpdate(
-                      units.map((u) => u.name),
+                      needsUpdate.map((u) => u.name),
                       force,
                     )
                   }
@@ -904,6 +1395,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             active={busy}
             value={checking ? undefined : runDone}
             max={run.size}
+            waiting={shared}
             label={checking ? t('update.tab.checking') : t('update.status.updating')}
             className="[--bar-gap:16px]"
           />
@@ -1014,9 +1506,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                       {unitName(unit)}
                       <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
                         {p ? (
-                          <span className="ss-st on ss-shimmer">
-                            {t('update.updating.purging')}
-                          </span>
+                          <BusyStatus>{t('update.updating.purging')}</BusyStatus>
                         ) : (
                           <>
                             <span className="ss-st warn">{t('update.check.stale')}</span>
@@ -1040,79 +1530,111 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           </section>
         </div>
       )}
+      {kind === 'skill' && newSkills.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="update-new-title">
+          <div className="flex items-center gap-3">
+            <h2 id="update-new-title" className="m-0 flex-1 text-[13px] font-semibold text-link">
+              {t('update.newUpstream.title', { count: newSkills.length })}
+            </h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy || pendingNew.length === 0}
+              onClick={() => void installNew(pendingNew)}
+            >
+              <Download size={14} />
+              {t('update.newUpstream.installAll')}
+            </Button>
+          </div>
+          <div className="ss-list">
+            {newSkills.map((skill) => {
+              const state = newRun.get(newKey(skill));
+              const message = state?.message
+                ? failureSummary(stripCliHint(state.message) ?? '')
+                : '';
+              return (
+                <div key={newKey(skill)} className="ss-r flex-wrap md:flex-nowrap">
+                  <span className="ss-cat sm skill">
+                    <Puzzle size={14} />
+                  </span>
+                  <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                    <span className="flex flex-wrap md:flex-nowrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                      <span
+                        className="nm m truncate max-w-full md:shrink-0 md:max-w-[60%]"
+                        title={skill.path}
+                      >
+                        {skill.name}
+                      </span>
+                      <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
+                        {sourceLabel(skill.source)} · {skill.path}
+                      </span>
+                    </span>
+                    {(state?.status === 'blocked' || state?.status === 'failed') && message && (
+                      <span className="text-[13px] text-bad truncate" title={state.message}>
+                        {message}
+                      </span>
+                    )}
+                  </span>
+                  <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
+                    <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
+                      {state?.status === 'installing' ? (
+                        <BusyStatus>{t('update.newUpstream.installing')}</BusyStatus>
+                      ) : state?.status === 'installed' ? (
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok">
+                          <Check size={15} strokeWidth={2.6} className="ss-pop" />
+                          {t('update.newUpstream.installed')}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void installNew([skill])}
+                        >
+                          {t(
+                            // A blocked skill asks again, with Force install.
+                            state?.status === 'failed' || state?.status === 'blocked'
+                              ? 'install.preview.retry'
+                              : 'update.newUpstream.install',
+                          )}
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="m-0 text-[13px] text-ink-3">{t('update.newUpstream.note')}</p>
+        </section>
+      )}
+      {newAudit && (
+        <InstallAuditDialog
+          locked={forcingNew}
+          onClose={() => cancelNew(newAudit)}
+          view={
+            newAudit.blocked
+              ? auditViews.blocked(newAudit.blocked, {
+                  forcing: forcingNew,
+                  locked: forcingNew,
+                  onForce: () => void forceNew(newAudit),
+                  onCancel: () => cancelNew(newAudit),
+                })
+              : auditViews.warnings(
+                  parseFindings(
+                    newAudit.warnings.flatMap((w) => w.split('\n')),
+                    true,
+                  ),
+                  () => setNewAudit(null),
+                )
+          }
+        />
+      )}
       {pruned > 0 && staleUnits.length === 0 && (
         <p className="m-0 -mt-3 flex items-center gap-2 text-[13px] text-ink-2 animate-fade-in">
           <Check size={15} strokeWidth={2.6} className="ss-pop text-ok" />
           {t(plural('update.stale.pruned', pruned), { count: pruned })}
         </p>
-      )}
-
-      {failedUnits.length > 0 && (
-        <section
-          className="flex flex-col gap-2 animate-fade-in"
-          aria-labelledby="update-failed-title"
-        >
-          <h2 id="update-failed-title" className="m-0 text-[13px] font-semibold text-bad">
-            {t('update.failed.title', { count: failedUnits.length })}
-          </h2>
-          <div className="ss-list">
-            {failedUnits.map((unit) => {
-              const r = run.get(unit.name);
-              const message = stripCliHint(r?.message);
-              const open = openDetails.has(unit.name);
-              const trouble = r?.status === 'blocked' || r?.status === 'error';
-              return (
-                <div key={unit.name} className="ss-r flex-col !items-stretch gap-2 py-3">
-                  <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
-                    {r?.status === 'blocked' ? (
-                      <span className="w-[26px] grid place-items-center text-bad">
-                        <ShieldAlert size={16} />
-                      </span>
-                    ) : (
-                      unitIcon(unit)
-                    )}
-                    <span className="flex flex-col min-w-0 flex-1 gap-0.5">
-                      {unitName(unit)}
-                      {trouble && message && (
-                        <span className="text-[13px] text-bad truncate">
-                          {failureSummary(message)}
-                        </span>
-                      )}
-                    </span>
-                    <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
-                      {riskTag(unit)}
-                      {trouble && message && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-expanded={open}
-                          onClick={() =>
-                            setOpenDetails((prev) => {
-                              const next = new Set(prev);
-                              if (!next.delete(unit.name)) next.add(unit.name);
-                              return next;
-                            })
-                          }
-                        >
-                          {t(open ? 'update.failed.hideDetails' : 'update.failed.showDetails')}
-                        </Button>
-                      )}
-                      <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
-                        {trouble ? failureActions(unit) : statusCell(unit)}
-                      </span>
-                    </div>
-                  </div>
-                  {trouble && open && message && (
-                    <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
-                      {message}
-                    </pre>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <p className="m-0 text-[13px] text-ink-3">{t('update.tab.footer')}</p>
-        </section>
       )}
 
       {linkedRepos.length > 0 && (
@@ -1143,70 +1665,355 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               )}
             />
           )
-        : listUnits.length > 0 && (
-            <div className="ss-list">
-              <div className="ss-lh">
-                <Checkbox
-                  hideLabel
-                  label={t('resources.select.selectAll')}
-                  checked={allSelected}
-                  indeterminate={shown.length > 0 && !allSelected}
-                  disabled={busy}
-                  onChange={() =>
-                    setSelected(allSelected ? new Set() : new Set(units.map((u) => u.name)))
+        : filterable.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <div ref={sentinel} className="-mb-[13px] h-px" />
+              <div
+                className={`ss-stickbar flex flex-wrap items-center gap-2 ${stuck ? 'stuck' : ''}`}
+              >
+                <label className="ss-inp w-[200px] shrink-0">
+                  <Search size={15} className="shrink-0 text-ink-3" />
+                  <input
+                    type="text"
+                    value={filters.query}
+                    onChange={(e) => setFilter({ query: e.target.value })}
+                    placeholder={t(
+                      kind === 'agent' ? 'resources.search.agents' : 'resources.search.skills',
+                    )}
+                    aria-label={t(
+                      kind === 'agent' ? 'resources.search.agents' : 'resources.search.skills',
+                    )}
+                  />
+                  {filters.query ? (
+                    <button
+                      type="button"
+                      className="ss-ib !w-6 !h-6 -mr-1.5 shrink-0"
+                      aria-label={t('resources.search.clear')}
+                      onClick={(e) => {
+                        setFilter({ query: '' });
+                        e.currentTarget.closest('label')?.querySelector('input')?.focus();
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  ) : (
+                    <span className="k">/</span>
+                  )}
+                </label>
+                {filtering && (
+                  <span className="shrink-0 text-[13px] text-ink-3">
+                    {shownCount} / {countLabel(t, kind, filterable.length)}
+                  </span>
+                )}
+                <Select
+                  className="shrink-0 ml-2"
+                  prefix={t('resources.toolbar.source')}
+                  chip={chipOf('resources.toolbar.source')}
+                  value={filters.source}
+                  onChange={(v) => setFilter({ source: v as UpdateFilters['source'] })}
+                  options={(() => {
+                    const base = chipCounts('source');
+                    return (['all', ...UPDATE_SOURCES] as const).map((v) =>
+                      countOption(
+                        v,
+                        SOURCE_LABEL[v],
+                        v === 'all' ? base.length : base.filter((u) => unitSource(u) === v).length,
+                        filters.source,
+                      ),
+                    );
+                  })()}
+                />
+                <Select
+                  className="shrink-0"
+                  prefix={t('resources.toolbar.status')}
+                  chip={chipOf('resources.toolbar.status')}
+                  value={filters.status}
+                  onChange={(v) => setFilter({ status: v as UpdateFilters['status'] })}
+                  options={(() => {
+                    const base = chipCounts('status');
+                    return [
+                      countOption('all', t('resources.status.all'), base.length, filters.status),
+                      ...UPDATE_STATUSES.map((v) =>
+                        countOption(
+                          v,
+                          statusLabel[v],
+                          base.filter((u) => statusGroup(statusOf(u)) === v).length,
+                          filters.status,
+                        ),
+                      ),
+                    ];
+                  })()}
+                />
+                {folders.size > 1 && (
+                  <Select
+                    className="shrink-0"
+                    prefix={t('resources.toolbar.folder')}
+                    chip={chipOf('resources.toolbar.folder')}
+                    // Folder values carry a '/' prefix: '' (the root) and a folder named "all" stay distinct from All.
+                    value={filters.folder === null ? 'all' : `/${filters.folder}`}
+                    onChange={(v) => setFilter({ folder: v === 'all' ? null : v.slice(1) })}
+                    options={(() => {
+                      const base = chipCounts('folder');
+                      const current = filters.folder === null ? 'all' : `/${filters.folder}`;
+                      return [
+                        countOption('all', t('resources.status.all'), base.length, current),
+                        ...[...folders.keys()]
+                          .sort((a, b) =>
+                            formatTrackedRepoName(a).localeCompare(formatTrackedRepoName(b)),
+                          )
+                          .map((key) =>
+                            countOption(
+                              `/${key}`,
+                              key === '' ? t('resources.folder.root') : formatTrackedRepoName(key),
+                              base.filter((u) => unitFolder(u) === key).length,
+                              current,
+                            ),
+                          ),
+                      ];
+                    })()}
+                  />
+                )}
+              </div>
+              {failedShown.length > 0 && (
+                <section
+                  className="flex flex-col gap-2 mb-3 animate-fade-in"
+                  aria-labelledby="update-failed-title"
+                >
+                  <h2 id="update-failed-title" className="m-0 text-[13px] font-semibold text-bad">
+                    {t('update.failed.title', { count: failedShown.length })}
+                  </h2>
+                  <div className="ss-list">
+                    {failedShown.map((unit) => {
+                      const r = run.get(unit.name);
+                      const message = stripCliHint(r?.message);
+                      const open = openDetails.has(unit.name);
+                      const trouble = r?.status === 'blocked' || r?.status === 'error';
+                      return (
+                        <div key={unit.name} className="ss-r flex-col !items-stretch gap-2 py-3">
+                          <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
+                            {r?.status === 'blocked' ? (
+                              <span className="w-[26px] grid place-items-center text-bad">
+                                <ShieldAlert size={16} />
+                              </span>
+                            ) : (
+                              unitIcon(unit)
+                            )}
+                            <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                              {unitName(unit)}
+                              {trouble && message && (
+                                <span className="text-[13px] text-bad truncate">
+                                  {failureSummary(message)}
+                                </span>
+                              )}
+                            </span>
+                            <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
+                              {riskTag(unit)}
+                              {trouble && message && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-expanded={open}
+                                  onClick={() =>
+                                    setOpenDetails((prev) => {
+                                      const next = new Set(prev);
+                                      if (!next.delete(unit.name)) next.add(unit.name);
+                                      return next;
+                                    })
+                                  }
+                                >
+                                  {t(
+                                    open
+                                      ? 'update.failed.hideDetails'
+                                      : 'update.failed.showDetails',
+                                  )}
+                                </Button>
+                              )}
+                              <span className="flex flex-wrap items-center justify-end gap-2 md:min-w-[96px]">
+                                {trouble ? failureActions(unit) : statusCell(unit)}
+                              </span>
+                            </div>
+                          </div>
+                          {trouble && open && message && (
+                            <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
+                              {message}
+                            </pre>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {failedNotes.length > 0 && (
+                    <div className="flex flex-col gap-0.5 text-[13px] text-ink-3">
+                      {failedNotes.map((note) => (
+                        <p key={String(note)} className="m-0">
+                          {note}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+              {failedShown.length < failedUnits.length && (
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-bad">
+                  {t(plural('update.failed.hidden', failedUnits.length - failedShown.length), {
+                    count: failedUnits.length - failedShown.length,
+                  })}
+                  <Button variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                    {t('resources.clearFilters')}
+                  </Button>
+                </p>
+              )}
+              {shownCount === 0 && (
+                <EmptyState
+                  icon={SearchX}
+                  title={t('resources.noMatches.title')}
+                  description={t('resources.noMatches.description')}
+                  action={
+                    <Button variant="secondary" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                      {t('resources.clearFilters')}
+                    </Button>
                   }
                 />
-                <span className="w-[26px]" />
-                <span className="flex-1">{t('resources.col.name')}</span>
-              </div>
-              {listUnits.map((unit) => {
-                const r = run.get(unit.name);
-                const c = unitCheck(statuses, unit).status;
-                const canUpdate = !r && c !== 'up-to-date' && c !== 'checking';
-                const rowState =
-                  r?.status === 'in-progress'
-                    ? 'updating'
-                    : r?.status === 'pending' || (running && !r)
-                      ? 'dim'
-                      : r?.status === 'success'
-                        ? 'flash'
-                        : '';
-                return (
-                  <div
-                    key={unit.name}
-                    className={`ss-r group flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
-                  >
-                    <Checkbox
-                      hideLabel
-                      label={unit.label}
-                      checked={selected.has(unit.name)}
-                      disabled={busy}
-                      onChange={() => toggle(unit.name)}
-                    />
-                    {unitIcon(unit)}
-                    {unitName(unit)}
-                    <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
-                      {riskTag(unit)}
-                      {canUpdate && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="md:pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                          disabled={busy}
-                          onClick={() => startUpdate([unit.name], force)}
-                        >
-                          {t('update.row.update')}
-                        </Button>
-                      )}
-                      <span className="max-w-full md:max-w-none md:min-w-[140px] md:shrink-0 flex justify-end ml-auto md:ml-0">
-                        {statusCell(unit)}
-                      </span>
+              )}
+              {matched.length > 0 && (
+                <div className="ss-list">
+                  {visible.length > 0 && (
+                    <div className="ss-lh">
+                      <Checkbox
+                        hideLabel
+                        label={t('resources.select.selectAll')}
+                        checked={allSelected}
+                        indeterminate={shown.length > 0 && !allSelected}
+                        disabled={busy}
+                        onChange={() =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            for (const u of visible) {
+                              if (allSelected) next.delete(u.name);
+                              else next.add(u.name);
+                            }
+                            return next;
+                          })
+                        }
+                      />
+                      <span className="w-[26px]" />
+                      <span className="flex-1">{t('resources.col.name')}</span>
                     </div>
-                  </div>
-                );
-              })}
+                  )}
+                  {visible.map((unit) => {
+                    const r = run.get(unit.name);
+                    const c = unitCheck(statuses, unit).status;
+                    const hasPreview =
+                      !r &&
+                      kind === 'skill' &&
+                      hasUpstreamPreview(unit) &&
+                      hasUpdate(unitCheck(statuses, unit));
+                    const hasChanges = !r && kind === 'skill' && !unit.isRepo && c === 'dirty';
+                    const rowState =
+                      r?.status === 'in-progress'
+                        ? 'updating'
+                        : r?.status === 'pending' || (running && !r)
+                          ? 'dim'
+                          : r?.status === 'success'
+                            ? 'flash'
+                            : '';
+                    return (
+                      <div
+                        key={unit.name}
+                        className={`ss-r flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
+                      >
+                        <Checkbox
+                          hideLabel
+                          label={unit.label}
+                          checked={selected.has(unit.name)}
+                          disabled={busy}
+                          onChange={() => toggle(unit.name)}
+                        />
+                        {unitIcon(unit)}
+                        {listName(unit)}
+                        <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
+                          {riskTag(unit)}
+                          {hasPreview && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setPreview({ unit, mode: 'upstream' })}
+                            >
+                              {t('update.row.preview')}
+                            </Button>
+                          )}
+                          {hasChanges && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setPreview({ unit, mode: 'local' })}
+                            >
+                              {t('update.check.viewChanges')}
+                            </Button>
+                          )}
+                          {/* With nothing to offer (an agent mid-run, say) the button would open nothing. */}
+                          {Object.values(rowActions(unit)).some(Boolean) ? (
+                            <button
+                              type="button"
+                              className="ss-ib shrink-0"
+                              aria-label={t('update.row.more', { name: unit.label })}
+                              aria-haspopup="menu"
+                              onClick={(e) => openMenu(e, unit)}
+                            >
+                              <Ellipsis size={16} />
+                            </button>
+                          ) : (
+                            <span className="ss-ib invisible shrink-0" aria-hidden="true" />
+                          )}
+                          {/* Keyed by status, so a result that arrives fades in instead of swapping in place. */}
+                          <span
+                            key={`${run.get(unit.name)?.status ?? ''}:${statusOf(unit)}`}
+                            className="animate-fade-in max-w-full md:max-w-none md:min-w-[140px] md:shrink-0 flex justify-end ml-auto md:ml-0"
+                          >
+                            {statusCell(unit)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {foldable.length > 0 ? (
+                    <button
+                      type="button"
+                      className="ss-r w-full !min-h-[44px] justify-center text-[13px] font-medium text-ink-2 hover:text-ink"
+                      aria-expanded={showCurrent}
+                      onClick={() => setShowCurrent((v) => !v)}
+                    >
+                      {showCurrent
+                        ? t('update.list.hideCurrent')
+                        : t(plural('update.list.showCurrent', foldable.length), {
+                            count: formatNumber(foldable.length, locale),
+                          })}
+                    </button>
+                  ) : null}
+                </div>
+              )}
             </div>
           )}
+      <SkillContextMenu
+        open={!!menu}
+        anchorPoint={menu?.point}
+        align="end"
+        items={menu ? menuItems(menu.unit) : []}
+        onClose={() => setMenu(null)}
+      />
+      <UpdatePreviewDialog
+        unit={preview?.unit ?? null}
+        branches={branches}
+        mode={preview?.mode ?? 'upstream'}
+        onClose={() => setPreview(null)}
+        onUpdate={({ force: forced, merge }) => {
+          const unit = preview!.unit;
+          setPreview(null);
+          startUpdate([unit.name], forced ?? force, merge);
+        }}
+      />
       <SyncPreviewModal open={syncOpen} onClose={() => setSyncOpen(false)} kind={kind} />
     </>
   );
@@ -1275,6 +2082,12 @@ function isStaleError(message?: string): boolean {
   );
 }
 
+// Why update and check skip a tracked repo off its recorded branch, in the dashboard's language.
+export function offBranchReason(message: string | undefined, t: ReturnType<typeof useT>) {
+  const off = offBranch(message);
+  return off && describeOffBranch(off, t);
+}
+
 // Force Retry only helps for failures force actually changes: an audit block,
 // a pull the backend rejected but would retry with --force, or a skill skipped
 // for its local changes. Everything else
@@ -1284,6 +2097,12 @@ export function isForceRetryable(message?: string): boolean {
   if (!message) return false;
   if (message.includes('post-update audit failed')) return false;
   return message.includes('blocked by security audit') || message.includes('(try force update)');
+}
+
+// Merge is offered only for the local-changes skip. A merge that conflicted or an
+// audit block ends in a different message, where merging again would not help.
+export function isMergeable(message?: string): boolean {
+  return !!message?.includes('has local changes since install');
 }
 
 // Backend errors carry CLI-only hints that are meaningless in the web UI, where

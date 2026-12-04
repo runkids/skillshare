@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
-import UpdatePage, { countUpdates, isForceRetryable, updateUnits } from './UpdatePage';
+import UpdatePage, { countUpdates, isForceRetryable, isMergeable, updateUnits } from './UpdatePage';
 import { api } from '../api/client';
 import type { UpdateResultItem } from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
@@ -22,9 +22,11 @@ vi.mock('../api/client', async (importOriginal) => {
       missingConfigEntries: vi.fn(),
       installFromConfig: vi.fn(),
       batchUninstall: vi.fn(),
+      installBatch: vi.fn(),
       sync: vi.fn().mockResolvedValue({ results: [] }),
       diff: vi.fn(),
       listTargets: vi.fn(),
+      getLocalChanges: vi.fn(),
     },
   };
 });
@@ -164,6 +166,61 @@ describe('UpdatePage', () => {
     });
   });
 
+  it('leaves skills found up to date or deleted upstream out of Update all', async () => {
+    const current = {
+      ...nestedSkill,
+      name: 'review',
+      flatName: 'tools__review',
+      relPath: 'tools/review',
+      sourcePath: '/skills/tools/review',
+      source: 'https://github.com/example/review',
+    };
+    const gone = {
+      ...current,
+      name: 'gone',
+      flatName: 'tools__gone',
+      relPath: 'tools/gone',
+      sourcePath: '/skills/tools/gone',
+    };
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill, current, gone] });
+    // A check reports each status; a cached stale status is not trusted, so this one is live.
+    const reported = (name: string, status: string) => ({
+      name,
+      source: current.source,
+      version: '1',
+      status,
+    });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, onDone) => {
+      queueMicrotask(() =>
+        onDone({
+          tracked_repos: [],
+          skills: [
+            reported('tools/agent-browser', 'update_available'),
+            reported('tools/review', 'up_to_date'),
+            reported('tools/gone', 'stale'),
+          ],
+        }),
+      );
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+    vi.mocked(api.updateAllStream).mockImplementation((_onStart, _onResult, onDone) => {
+      queueMicrotask(() => onDone(noResults));
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+    await findRow('gone');
+    await user.click(await screen.findByRole('button', { name: /update all/i }));
+
+    expect(vi.mocked(api.updateAllStream).mock.calls[0][4]).toEqual({
+      names: ['tools/agent-browser'],
+      kind: 'skill',
+      force: false,
+    });
+  });
+
   it('updates an agent repo as an agent, by its folder', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({
       resources: [
@@ -238,6 +295,81 @@ describe('UpdatePage', () => {
     await user.click(await screen.findByRole('button', { name: /update all/i }));
 
     expect(await screen.findByText(/1 up to date/)).toBeInTheDocument();
+  });
+
+  it('retries a skill skipped for local edits with merge, not force', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    streamResult({
+      name: nestedSkill.relPath,
+      action: 'skipped',
+      message: 'has local changes since install (try force update)',
+      isRepo: false,
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: /update all/i }));
+    await user.click(await screen.findByRole('button', { name: 'Merge' }));
+
+    expect(vi.mocked(api.updateAllStream).mock.calls[1][4]).toEqual({
+      names: ['tools/agent-browser'],
+      kind: 'skill',
+      merge: true,
+    });
+  });
+
+  it('keeps a merged skill marked as modified', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    cacheStatus('tools/agent-browser', 'dirty');
+    streamResult({
+      name: nestedSkill.relPath,
+      action: 'skipped',
+      message: 'has local changes since install (try force update)',
+      isRepo: false,
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: /update all/i }));
+    const merge = await screen.findByRole('button', { name: 'Merge' });
+    streamResult({
+      name: nestedSkill.relPath,
+      action: 'updated',
+      message: 'merged local changes',
+      isRepo: false,
+    });
+    await user.click(merge);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument(),
+    );
+    expect(localStorage.getItem('skillshare.updateCheckCache.global')).not.toContain(
+      '"tools/agent-browser":{"status":"up-to-date"',
+    );
+  });
+
+  it('merges from View changes without marking the skill up to date', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.getLocalChanges).mockResolvedValue({ files: [] });
+    cacheStatus('tools/agent-browser', 'dirty');
+    streamResult({
+      name: nestedSkill.relPath,
+      action: 'updated',
+      message: 'merged local changes',
+      isRepo: false,
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: 'View changes' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Merge' }),
+    );
+
+    await screen.findByText(/1 updated/);
+    expect(localStorage.getItem('skillshare.updateCheckCache.global')).not.toContain(
+      '"tools/agent-browser":{"status":"up-to-date"',
+    );
   });
 
   it('purges an agent deleted upstream as an agent', async () => {
@@ -416,6 +548,126 @@ describe('UpdatePage', () => {
     );
   });
 
+  describe('skills added upstream', () => {
+    const fresh = {
+      name: 'fresh',
+      source: 'https://github.com/acme/tools.git',
+      path: 'skills/fresh',
+      into: 'tools',
+    };
+
+    async function checkWith(newSkills: (typeof fresh)[]) {
+      vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+      vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, onDone) => {
+        queueMicrotask(() => onDone({ tracked_repos: [], skills: [], new_skills: newSkills }));
+        return { close: vi.fn() } as unknown as EventSource;
+      });
+      const user = userEvent.setup();
+      renderUpdatePage();
+      await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+      return user;
+    }
+
+    it('installs one from its row into the folder its siblings share', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({
+        results: [{ name: 'fresh', action: 'installed' }],
+        summary: '1 installed',
+      });
+      const user = await checkWith([fresh]);
+
+      expect(await screen.findByRole('heading', { name: 'New upstream · 1' })).toBeInTheDocument();
+      const row = await findRow('fresh');
+      await user.click(row.getByRole('button', { name: 'Install' }));
+
+      // The install goes through the batch install: the audit runs there.
+      await waitFor(() =>
+        expect(api.installBatch).toHaveBeenCalledWith({
+          source: fresh.source,
+          branch: undefined,
+          into: 'tools',
+          skills: [{ name: 'fresh', path: 'skills/fresh' }],
+        }),
+      );
+      expect(await row.findByText('Installed')).toBeInTheDocument();
+    });
+
+    it('installs every listed skill of one source in a single request', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({ results: [], summary: '' });
+      const user = await checkWith([fresh, { ...fresh, name: 'other', path: 'skills/other' }]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+
+      await waitFor(() => expect(api.installBatch).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(api.installBatch).mock.calls[0][0].skills).toEqual([
+        { name: 'fresh', path: 'skills/fresh' },
+        { name: 'other', path: 'skills/other' },
+      ]);
+    });
+
+    it('marks each of two same-named skills by its own result', async () => {
+      // The batch install answers in request order, and both skills are named foo.
+      vi.mocked(api.installBatch).mockResolvedValue({
+        results: [
+          { name: 'foo', action: 'installed' },
+          { name: 'foo', error: 'name already in use' },
+        ],
+        summary: '',
+      });
+      const user = await checkWith([
+        { ...fresh, name: 'foo', path: 'tools/foo' },
+        { ...fresh, name: 'foo', path: 'other/foo' },
+      ]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+
+      const rowOf = (path: string) =>
+        within(screen.getByText(new RegExp(`· ${path}$`)).closest('.ss-r') as HTMLElement);
+      expect(await rowOf('tools/foo').findByText('Installed')).toBeInTheDocument();
+      expect(await rowOf('other/foo').findByText('name already in use')).toBeInTheDocument();
+      expect(rowOf('other/foo').queryByText('Installed')).not.toBeInTheDocument();
+    });
+
+    const blockedResult = {
+      name: 'fresh',
+      error: 'security audit failed — findings at/above HIGH detected:\nHIGH: curl pipe to shell',
+    };
+
+    it('force installs only the skill the audit blocked', async () => {
+      vi.mocked(api.installBatch)
+        .mockResolvedValueOnce({
+          results: [blockedResult, { name: 'other', action: 'installed' }],
+          summary: '',
+        })
+        .mockResolvedValueOnce({ results: [{ name: 'fresh', action: 'installed' }], summary: '' });
+      const user = await checkWith([fresh, { ...fresh, name: 'other', path: 'skills/other' }]);
+
+      await user.click(await screen.findByRole('button', { name: 'Install all' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Force install' }));
+
+      await waitFor(() => expect(api.installBatch).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.installBatch).mock.calls[1][0]).toEqual({
+        source: fresh.source,
+        branch: undefined,
+        into: 'tools',
+        skills: [{ name: 'fresh', path: 'skills/fresh' }],
+        force: true,
+      });
+    });
+
+    it('installs nothing more when the block is cancelled', async () => {
+      vi.mocked(api.installBatch).mockResolvedValue({ results: [blockedResult], summary: '' });
+      const user = await checkWith([fresh]);
+
+      await user.click((await findRow('fresh')).getByRole('button', { name: 'Install' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(api.installBatch).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not offer prune from a stale status saved by an earlier session', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     cacheStatus('tools/agent-browser', 'stale');
@@ -512,5 +764,13 @@ describe('update failure message helpers', () => {
       ),
     ).toBe(false);
     expect(isForceRetryable(undefined)).toBe(false);
+  });
+
+  it('offers merge only for the skip caused by local changes', () => {
+    expect(isMergeable('has local changes since install (try force update)')).toBe(true);
+    expect(isMergeable(auditBlocked)).toBe(false);
+    expect(
+      isMergeable('conflicting changes in SKILL.md; kept the local version (try force update)'),
+    ).toBe(false);
   });
 });

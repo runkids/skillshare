@@ -47,13 +47,14 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 
 `check` inspects your source directory and reports update status for:
 
-1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind
-2. **Installed skills (with metadata)** — Compares installed version against the remote HEAD
+1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it
+2. **Installed skills (with metadata)** — Compares installed version against the remote HEAD. When they differ, a skill installed from a repository subfolder is still up to date if that subfolder did not change
 3. **Stale skills** — Detects skills whose subdirectory was deleted from the upstream repository
 4. **Locally modified skills** — Compares the files of a skill installed from a repository with the files recorded at install time, and reports `"status": "modified"` when you edited, added, or deleted any of them
 5. **Local-path installs** — Compares the files at the path you installed from with the files recorded at install time (see [Local-Path Installs](#local-path-installs))
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
 7. **Skill-level `targets` validation** — Warns about unknown target names in SKILL.md `targets` frontmatter fields
+8. **New skills upstream** — Lists skills added to a source repository since you last installed or updated from it (see [New Skills Upstream](#new-skills-upstream))
 
 Unlike `update`, `check` never modifies any files.
 
@@ -80,6 +81,20 @@ Skills installed before file hashes were recorded keep the "local source" status
 
 When the dashboard installs the root of a directory that also contains child skills, it copies only that root's `SKILL.md`. `check` then compares only `SKILL.md`, and `update` re-copies only `SKILL.md`.
 
+## New Skills Upstream {#new-skills-upstream}
+
+A skill counts as new when it is in the source repository now, is not installed, and was not in that repository the last time you installed or updated from it. `check` lists these skills in a **New upstream** section and counts them in its last line; `skillshare update --all --discover` installs them (see [Install New Skills](/docs/reference/commands/update#discover)).
+
+Every install and update of a skill records the skills its repository held at that moment. `check` compares the repository's current list with that record, so:
+
+- A skill you left out when you installed from a repository with several is not new: the repository already had it.
+- A source installed before this record existed reports nothing until you next install or update from it.
+- Updating without `--discover` moves the record, so those skills are not listed again.
+- Tracked repositories (`_repo`) and agents are not part of it: a tracked repository checks out every skill in it.
+- A skill that is reachable only through a symlink is reported by neither `check` nor `--discover`.
+
+`check` finds them from the repository listing it already fetches for the update check, so it makes no extra request, and it never installs anything. New skills do not count for `--exit-code`.
+
 ## Example Output
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## Check Specific Skills
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` lists the [skills added upstream](#new-skills-upstream) and is `[]` when there are none. Each item has the skill's `name`, the repository's clone URL as `source`, and its folder in the repository as `path` (`.` for a skill at the repository root); `branch` is added when the source is not on its default branch.
 
 Skills with `"status": "error"` include a `message` field when the reason is known, for example `"message": "local source not found: /path/to/skill"`.
 
@@ -185,7 +210,7 @@ When a skill's subdirectory was renamed or deleted upstream, `check` reports it 
 :::
 
 :::info Locally modified skills
-A skill you edited after installing it is reported as **modified**, even when upstream has a newer version; its `message` then ends with `update available upstream`. `update` leaves it alone until you run `skillshare update <name> --force`, which discards your changes and reinstalls it. OS metadata files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) do not count as local changes.
+A skill you edited after installing it is reported as **modified**, even when upstream has a newer version; its `message` then ends with `update available upstream` and `--json` sets `"upstream_changed": true`. `update` leaves it alone until you run `skillshare update <name> --merge`, which keeps your changes and merges upstream's into them, or `skillshare update <name> --force`, which discards your changes and reinstalls it. OS metadata files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) do not count as local changes.
 
 To see the changes first, run `skillshare check <name> --diff`. It fetches the commit the skill was installed at, so the diff shows only your edits even when upstream has moved on:
 
@@ -201,7 +226,7 @@ To see the changes first, run `skillshare check <name> --diff`. It fetches the c
 :::
 
 :::tip Monorepo awareness
-For skills installed from a subdirectory, `check` only reports "update available" when that specific directory changed — not when unrelated parts of the repo have new commits.
+For skills installed from a subdirectory, `check` only reports "update available" when that specific directory changed — not when unrelated parts of the repo have new commits. For a skill installed through a link to a folder, such as `.agents/skills/<name>`, that is the folder the link leads to.
 :::
 
 ## Project Mode
@@ -224,7 +249,7 @@ skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
 
-Each agent is compared with the branch it was installed from. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
+Each agent is compared with the branch it was installed from. When that branch has moved on but the agent's file did not change, the agent is still up to date. An agent you edited since install is reported as drifted; when upstream also has a newer version, its `message` ends with `update available upstream`, `--json` sets `"upstreamChanged": true`, and `skillshare update agents <name> --merge` merges it. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
 
 Without the `agents` argument or `--all`, `check` operates on skills only (default behavior). See [Agents](/docs/understand/agents) for background.
 

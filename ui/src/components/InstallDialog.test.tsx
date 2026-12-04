@@ -300,7 +300,6 @@ describe('InstallDialog', () => {
 
     await user.type(screen.getByLabelText(/git url/i), 'acme/team-skills');
     await user.click(screen.getByRole('switch', { name: /track this repo/i }));
-    await user.click(screen.getByRole('button', { name: /advanced/i }));
     await user.click(await screen.findByRole('combobox', { name: /into folder/i }));
     await user.click(await screen.findByRole('option', { name: /^frontend/ }));
     await user.click(screen.getByRole('button', { name: /install repo/i }));
@@ -334,7 +333,6 @@ describe('InstallDialog', () => {
 
     await user.type(screen.getByLabelText(/git url/i), 'acme/team-skills');
     await user.click(screen.getByRole('switch', { name: /track this repo/i }));
-    await user.click(screen.getByRole('button', { name: /advanced/i }));
     await user.click(await screen.findByRole('combobox', { name: /into folder/i }));
     await user.click(await screen.findByRole('option', { name: /^frontend/ }));
     await user.click(screen.getByRole('combobox', { name: /into folder/i }));
@@ -358,7 +356,6 @@ describe('InstallDialog', () => {
     const user = userEvent.setup();
     renderDialog('url');
 
-    await user.click(screen.getByRole('button', { name: /advanced/i }));
     await user.click(await screen.findByRole('combobox', { name: /into folder/i }));
     await user.click(await screen.findByRole('option', { name: /new folder/i }));
     const use = screen.getByRole('button', { name: /use this folder/i });
@@ -378,12 +375,66 @@ describe('InstallDialog', () => {
     const user = userEvent.setup();
     renderDialog('url', onClose);
 
-    await user.click(screen.getByRole('button', { name: /advanced/i }));
     await user.click(await screen.findByRole('combobox', { name: /into folder/i }));
     await user.click(await screen.findByRole('option', { name: /new folder/i }));
     await user.keyboard('{Escape}');
 
     expect(await screen.findByRole('combobox', { name: /into folder/i })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe('sources installed before', () => {
+    beforeEach(() => {
+      // jsdom has no scrollIntoView, which the list calls on its highlighted row.
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+      vi.mocked(api.listSkills).mockResolvedValue({
+        resources: [
+          {
+            name: 'deploy',
+            kind: 'skill',
+            flatName: 'deploy',
+            relPath: 'deploy',
+            sourcePath: '/s/deploy',
+            isInRepo: false,
+            source: 'acme/team/skills/deploy',
+            repoUrl: 'https://github.com/acme/team.git',
+            branch: 'dev',
+          },
+        ],
+      });
+      vi.mocked(api.install).mockResolvedValue({ skillName: 'team' } as Awaited<
+        ReturnType<typeof api.install>
+      >);
+    });
+
+    it('installs a picked source at the branch it was installed from', async () => {
+      const user = userEvent.setup();
+      renderDialog('url');
+
+      await user.click(screen.getByLabelText(/git url/i));
+      await user.click(await screen.findByRole('option', { name: /github\.com\/acme\/team/ }));
+      await user.click(screen.getByRole('switch', { name: /track this repo/i }));
+      await user.click(screen.getByRole('button', { name: /install repo/i }));
+
+      await waitFor(() =>
+        expect(api.install).toHaveBeenCalledWith(
+          expect.objectContaining({ source: 'github.com/acme/team', branch: 'dev', track: true }),
+        ),
+      );
+    });
+
+    it('keeps the default branch for a pasted source that was installed before', async () => {
+      const user = userEvent.setup();
+      renderDialog('url');
+
+      await user.click(screen.getByLabelText(/git url/i));
+      await user.paste('github.com/acme/team');
+      expect(screen.queryByRole('listbox')).toBeNull();
+      await user.click(screen.getByRole('switch', { name: /track this repo/i }));
+      await user.click(screen.getByRole('button', { name: /install repo/i }));
+
+      await waitFor(() => expect(api.install).toHaveBeenCalled());
+      expect(vi.mocked(api.install).mock.calls[0][0]).not.toHaveProperty('branch', 'dev');
+    });
   });
 });

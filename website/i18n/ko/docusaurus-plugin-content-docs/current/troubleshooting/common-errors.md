@@ -427,6 +427,21 @@ SSL 검증 비활성화는 보안 위험입니다. Option 1 또는 2를 사용�
 
 [Environment Variables — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls)를 참고하세요.
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**Cause:** 이 저장소는 동영상 같은 큰 파일을 [Git LFS](https://git-lfs.com)로 저장합니다. Git 설정이 이 파일들을 Git LFS로 내려받도록 요구하지만 `git-lfs`가 설치되어 있지 않아 다운로드가 멈춥니다.
+
+**Solution:** Git LFS를 설치한 뒤 다시 설치하세요.
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows에는 Git LFS가 포함되어 있습니다.
+
+메시지가 *could not be downloaded*라면 Git LFS는 설치되어 있지만 저장소의 스토리지가 다운로드를 거부한 것입니다. 예를 들어 소유자의 Git LFS 용량이 소진된 경우입니다. 나중에 다시 시도하거나 저장소 소유자에게 문의하세요.
+
 ### `invalid skill: SKILL.md not found`
 
 **Cause:** Source에 유효한 SKILL.md 파일이 없습니다.
@@ -451,6 +466,17 @@ cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 충돌한 파일을 수정한 뒤
 git add . && git commit --no-edit
+```
+
+### `checked out <branch>, tracking <branch>` (tracked 저장소)
+
+**Cause:** tracked 저장소의 체크아웃이 기록된 브랜치가 아닌 다른 브랜치이거나 detached HEAD 상태입니다. pull하면 upstream이 현재 체크아웃한 브랜치에 병합되므로, `update`는 해당 저장소를 건너뛰고 `--force`를 써도 오류로 종료합니다. `check`도 같은 이유를 보고합니다.
+
+**Solution:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" 뒤에 나온 브랜치
+skillshare update _repo-name
 ```
 
 :::tip
@@ -557,9 +583,9 @@ Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ A
 
 **Cause:** 여러 skill이 동일한 `name` 필드를 가지고 있으며 같은 Target에 도달합니다.
 
-**Solution:** SKILL.md에서 하나의 이름을 바꾸거나, `include`/`exclude` 필터로 서로 다른 Target으로 라우팅하세요.
+**Solution:** 하나의 이름(폴더와 SKILL.md의 이름)을 바꾸거나, `include`/`exclude` 필터로 서로 다른 Target으로 라우팅하세요.
 ```yaml
-# 옵션 1: SKILL.md에서 네임스페이스 지정
+# 옵션 1: 폴더와 SKILL.md의 이름을 함께 변경
 name: team-a-skill-name
 
 # 옵션 2: 필터로 라우팅 (global config)
@@ -644,7 +670,7 @@ skillshare install <repo> --kind agent --all --force
 1. 파일이 잘못된 위치에 있습니다. agents source root에 있어야 합니다: `~/.config/skillshare/agents/.agentignore` (global) 또는 `.skillshare/agents/.agentignore` (project).
 2. 패턴이 예상과 다른 세그먼트와 일치합니다 — 이 파일은 [gitignore 문법](https://git-scm.com/docs/gitignore)을 사용합니다.
 
-**Solution:** `skillshare doctor`로 파일 경로를 확인하고 패턴을 다시 점검하세요. Agent는 (`.md`를 뺀) basename으로 매칭되므로, `draft-*`는 `draft-experiment.md`와 일치합니다. CLI가 항목을 대신 작성하게 하려면 `skillshare disable <agent> --kind agent`를 사용하세요.
+**Solution:** `skillshare doctor`로 파일 경로를 확인하고 패턴을 다시 점검하세요. 패턴은 `.md`를 포함한 agent 파일 경로와 매칭됩니다. `draft-*`는 `draft-experiment.md`와 일치하지만, 직접 쓴 `draft-experiment` 줄은 아무것과도 일치하지 않습니다. CLI가 항목을 대신 작성하게 하려면 `skillshare disable <agent> --kind agent`를 사용하세요. `.md`는 CLI가 붙여 줍니다.
 
 ---
 

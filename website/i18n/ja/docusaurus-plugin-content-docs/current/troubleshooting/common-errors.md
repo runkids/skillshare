@@ -463,6 +463,21 @@ SSL 検証を無効化するのはセキュリティリスクです。オプシ�
 [環境変数 — Git SSL / TLS](/docs/reference/appendix/environment-variables#git-ssl--tls) を
 参照してください。
 
+### `this repository keeps large files in Git LFS, which is not installed on this computer`
+
+**原因:** このリポジトリは動画などの大きなファイルを [Git LFS](https://git-lfs.com) で保存しています。Git の設定がそれらを Git LFS でダウンロードするよう求めていますが、`git-lfs` がインストールされていないため、ダウンロードが止まります。
+
+**解決策:** Git LFS をインストールしてから、もう一度インストールしてください。
+
+```bash
+brew install git-lfs        # macOS
+sudo apt install git-lfs    # Debian / Ubuntu
+```
+
+Git for Windows には Git LFS が含まれています。
+
+メッセージが *could not be downloaded* の場合は、Git LFS はインストール済みですが、リポジトリのストレージがダウンロードを拒否しています。たとえば所有者の Git LFS 容量が上限に達している場合です。時間をおいて再試行するか、リポジトリの所有者に連絡してください。
+
 ### `invalid skill: SKILL.md not found`
 
 **原因:** Source に有効な SKILL.md ファイルがない。
@@ -487,6 +502,17 @@ cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
+
+**原因:** Tracked リポジトリのチェックアウトが、記録されているブランチとは別のブランチ、または detached HEAD になっている。pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` はそのリポジトリをスキップし、`--force` を付けてもエラーで終了する。`check` も同じ理由を報告する。
+
+**解決策:**
+```bash
+cd ~/.config/skillshare/skills/_repo-name
+git switch main   # "tracking" の後ろのブランチ
+skillshare update _repo-name
 ```
 
 :::tip
@@ -604,10 +630,10 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 
 **原因:** 複数の Skill が同じ `name` フィールドを持ち、同じ Target に配置されている。
 
-**解決策:** SKILL.md で一方の名前を変更するか、`include`/`exclude` フィルターを使って異なる
+**解決策:** 一方の名前（フォルダ名と SKILL.md の名前）を変更するか、`include`/`exclude` フィルターを使って異なる
 Target にルーティングしてください。
 ```yaml
-# オプション1: SKILL.md で名前空間を分ける
+# オプション1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-skill-name
 
 # オプション2: フィルターでルーティングする（グローバル Config）
@@ -706,9 +732,9 @@ skillshare install <repo> --kind agent --all --force
    [gitignore 構文](https://git-scm.com/docs/gitignore) を使用します。
 
 **解決策:** `skillshare doctor` でファイルパスを確認し、パターンを再チェックしてください。
-Agent はベース名（`.md` を除く）でマッチするため、`draft-*` は `draft-experiment.md` に
-マッチします。CLI にエントリを書き込ませるには `skillshare disable <agent> --kind agent` を
-使用してください。
+パターンは `.md` を含む Agent のファイルパスにマッチします。`draft-*` は `draft-experiment.md` に
+マッチしますが、手書きの `draft-experiment` 行は何にもマッチしません。CLI にエントリを書き込ませるには
+`skillshare disable <agent> --kind agent` を使用してください。`.md` は CLI が付けます。
 
 ---
 

@@ -11,6 +11,11 @@ then preview before syncing. Hooks also appear in destination **Targets** and
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 
+The hook dialog lists its sections on the left, each with what it holds now:
+**Name and description**, **Targets**, then one per ticked target for what it
+runs. While a command target is empty and another ticked target has commands,
+it offers to copy them.
+
 Use a hook row's menu to view the native configuration or code for each target,
 including script files and destination paths. This read-only preview shows that
 hook's contribution; shared files keep their other settings. Disabled hooks can
@@ -30,6 +35,7 @@ skillshare hooks enable check --sync
 skillshare hooks sync --dry-run --json
 skillshare hooks sync
 skillshare hooks sync check --replace --dry-run
+skillshare hooks sync check lint --replace --dry-run
 skillshare hooks sync --trust -g
 skillshare hooks sync --trust --yes -g
 skillshare hooks sync --trust --yes --json -g
@@ -45,8 +51,21 @@ Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
 or YAML document from `--file`. Import without a name lists candidates, one per
 Agent event or file; choose one name to save. Saving an import takes over the
 registrations it read in place: the next sync adopts them without `--replace`,
-and events you did not import stay unmanaged. Import only reads configuration or
-code and never runs it.
+and events you did not import stay unmanaged. When importing directly from a
+target's native folder (without `--file`), flat code files (Pi, Oh My Pi, Amp,
+OpenCode) and Copilot hook files write `skillshare-NAME` on sync and retire the
+imported original file after taking a backup (an existing `skillshare-NAME`
+file under the same name is adopted in place, except on OpenCode v2, whose
+output is a package directory); `hooks restore` can bring a
+retired original back, whereas `--file` imports read the supplied file without
+retiring it. Import only reads configuration or code and never runs it.
+
+`hooks list` also shows sources an Agent loads that import never reads: Codex
+inline `[hooks]` tables in `config.toml`, OMP's `hooks/pre` and `hooks/post`,
+Droid's legacy `hooks/hooks.json`, Claude's `settings.local.json` in a project,
+and Git config hooks. They show as `left as is` instead of `not managed`, carry
+`"importable": false` in `--json`, and appear in the dashboard without a Review
+button.
 
 The dashboard's **Hooks in targets** dialog opens with no hook selected; tick the ones to
 import. It can also edit or remove a hook in its Agent's
@@ -70,8 +89,8 @@ not one transaction.
 | `--from AGENT` | Native Agent format or existing Agent/account configuration to import |
 | `--sync` | Save and synchronize the mutation |
 | `--keep-files` | With `remove`: stop managing the hook and leave its native entries as they are. Not with `--sync`. See [below](#stop-managing-a-hook) |
-| `--replace` | Explicitly replace an existing source entry or conflicting native output for that entry |
-| `--trust` | With `hooks sync` in global mode: also record Codex trust for the hooks Skillshare owns. See [Codex trust](#codex-trust) |
+| `--replace` | Explicitly replace an existing source entry or conflicting native output for that entry. `hooks sync` accepts several names to take them over together |
+| `--trust` | With `hooks sync`: also record Codex trust for the hooks Skillshare owns. See [Codex trust](#codex-trust) |
 | `--yes`, `-y` | With `--trust`: skip the question and trust the listed hooks. See [Codex trust](#codex-trust) |
 | `--dry-run`, `-n` | Preview without saving or writing native configuration |
 | `--json` | Structured output |
@@ -80,7 +99,10 @@ not one transaction.
 | `--project`, `-p` | Project-local Skillshare configuration |
 
 Use `hooks list --json` to see backup IDs and exact destination paths. A changed
-configuration invalidates the preview; refresh it before saving or syncing.
+configuration invalidates the preview; refresh it before saving or syncing. An
+invalid entry does not fail the list: `source.problems` names it with its error
+(and, for an Antigravity hooks group, a `fix` with the rewritten events), and
+`plan` is left out until every problem is fixed or removed.
 
 ## Stop managing a hook {#stop-managing-a-hook}
 
@@ -167,8 +189,9 @@ read, so edit the file and run `hooks sync`; a change made after a preview fails
 apply as stale. A path resolves against the folder of the config that holds the
 entry (`.skillshare/` in a project, the global config's folder for `hooks.projects`;
 with `hooks add|edit --file`, the selected config's folder, not the entry file's),
-must stay inside it, and must not pass through a symlink. A missing file stops the
-config from loading, like any other invalid entry. Saving an entry keeps the
+must stay inside it, and must not pass through a symlink. A missing file makes the
+entry invalid: `hooks list` and the dashboard still show it, and hooks writes and
+`sync --all` stop until it is fixed or removed, as for any other invalid entry. Saving an entry keeps the
 references. Editing the code or a script in the dashboard saves it inline. JSON
 (`hooks list --json`, the Web API) carries the contents in `code` and `files`, with
 the references in `codeFile` and `filesFrom`; an entry sent back with both must send
@@ -199,8 +222,11 @@ synced project extension can execute at the next OMP startup.
 
 OMP's `hooks/pre` and `hooks/post` factories remain additional unmanaged sources.
 They are listed but not imported into `extensions`, which would risk loading the
-same factory twice. Importing an existing standalone extension also leaves its
-original file in place; review the import warning before syncing another copy.
+same factory twice. Importing an existing standalone extension from the target
+(without `--file`) adopts it: the next sync writes `skillshare-NAME.ts` and
+deletes the original file after taking a backup (an existing `skillshare-NAME.ts`
+under the same name is adopted in place), and `hooks restore` can bring the
+original file back.
 
 Pi and OMP both honor `PI_CODING_AGENT_DIR`. If bindings resolve to the same
 output file, Skillshare blocks the plan before writing. Use separate explicit
@@ -228,11 +254,17 @@ you provide. Inspect the exact paths in the preview.
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
 Native config-directory environment overrides apply in global scope, unless
-they point at an account's `config_dir`. Project
-operations write inside that project and never fall back to a global path.
+they point at an account's `config_dir`. Project sync writes native hook files inside the checkout. Confirming `--trust` separately records trust in each verified user’s Codex home.
 Other native sources, such as Codex inline TOML declarations, remain separate.
 Antigravity and its CLI (`agy`) read the same `hooks.json`; each hook is one
-block named after it, so importing a block keeps its name. Hooks in the CLI's
+block named after it, so importing a block keeps its name. Only `PreToolUse`
+and `PostToolUse` take matcher groups (`matcher` with a `hooks` list); the other
+events list handlers directly. Antigravity ignores the whole file when another
+event holds a `hooks` group, so such an entry is an error. `hooks list` and the
+dashboard still show it, marked as needing a fix, with the event rewritten with
+its handlers listed directly; the dashboard applies that fix after you confirm.
+Until the entry is fixed or removed, every hooks write and `sync --all` stop,
+leaving target files unchanged. Hooks in the CLI's
 `~/.gemini/antigravity-cli/settings.json` stay separate.
 Copilot loads project hooks from `.github/hooks` only in a trusted folder.
 Sync refuses to create a Droid standalone file while active inline hooks exist.
@@ -327,11 +359,11 @@ Codex trust
 ✓ stop  trusted  codex  /home/me/.codex/hooks.json:stop:1:0
 ```
 
-`--yes` (`-y`) skips the question. Codex's review exists so that a person sees the command before it runs. Without a terminal and without `--yes`, nothing is trusted: the command lists the hooks and exits with an error that names `--yes`. `--json` never asks either: without `--yes` it reports the hooks as `needed` and exits non-zero, with no error text. `--yes` is only valid with `--trust`. The `--json` output has a `codexTrust` list. Each item has `target`, `entry`, `key`, `command`, `action` (`needed`, `trusted` or `unchanged`), and `disabled` when true.
+`--yes` (`-y`) skips the question. Codex's review exists so that a person sees the command before it runs. Without a terminal and without `--yes`, nothing is trusted: the command lists the hooks and exits with an error that names `--yes`. `--json` never asks either: without `--yes` it reports the hooks as `needed` and exits non-zero. Project JSON includes the reason in `codexTrustError` and the destination `home` on each verified hook. `--yes` is only valid with `--trust`. The `--json` output has a `codexTrust` list. Each item has `target`, `entry`, `key`, `command`, `action` (`needed`, `trusted` or `unchanged`), and `disabled` when true.
 
 Only `trusted_hash` is written, and only ever added. A hook you disabled in Codex stays disabled and is reported. `enabled`, the rest of `config.toml` and hooks Skillshare does not own are left alone. When a hook moves or is removed, its old entry stays in `config.toml`. It matches only a hook with the same event, matcher and handler at that position, so it cannot trust a different hook.
 
-If `codex` is not on `PATH` or Codex fails, the hook files are still written and the command fails with "hook files were written, but Codex trust was not recorded". With several Codex homes, a home that Codex cannot list, or whose write fails, does not stop the others: the error names the homes that were recorded and the ones that were not. Plain `hooks sync` never starts Codex and never changes trust. `--trust` works in global mode only; `sync hooks`, `hooks list` and project mode reject it. The dashboard's Hooks page (global scope) has the same action: it lists the hooks that need trust with their commands and records trust only after you confirm in the dialog.
+If `codex` is not on `PATH` or Codex fails, the hook files are still written and the command fails with "hook files were written, but Codex trust was not recorded". With several Codex homes, a home that Codex cannot list, or whose write fails, does not stop the others: the error names the homes that were recorded and the ones that were not. Plain `hooks sync` never starts Codex and never changes trust. Use `skillshare hooks sync -p --trust` to review this checkout’s owned hooks. Trust is recorded in the listed user homes, not in the checkout. Each home must already trust the folder in Codex. A home that cannot verify every owned command is skipped; use its native `/hooks` to review. If other homes were updated, the result reports partial completion (non-zero exit; `codexTrustError` in project JSON output). `sync hooks` and `hooks list` reject `--trust`. Hooks that `hooks.projects` writes into a project are not included; trust them in Codex's `/hooks`. The dashboard's Hooks page (global or project mode) has the same action: it lists the hooks that need trust with their commands and records trust only after you confirm in the dialog.
 
 ## Git hooks
 
@@ -439,14 +471,23 @@ See the [Roborev recipe](../../how-to/recipes/git-hooks.md) for portable wrapper
 ## Projects, conflicts and recovery
 
 In a global config, `hooks.projects` maps absolute project roots to an `entries`
-mapping using the same Entry format. Manage these in **Projects → Hooks**.
+mapping using the same Entry format. Manage these in **Projects → Hooks**; **Stop managing hooks here**
+there takes the root out of `hooks.projects`, and the next sync removes the hooks
+Skillshare wrote under it.
 A project with its own `.skillshare/config.yaml` must be managed in project
-scope. Project-only sync applies that project's hook changes.
+scope. Project-only sync applies that project's hook changes. See the
+[session start recipe](../../how-to/recipes/session-start-command.md) for one
+project Entry with a binding for each Agent.
 
 Sync preserves unrelated settings and unowned hooks. Matching content alone
 does not establish ownership. Modified owned outputs are conflicts, including
 on disable, remove and restore. Use the preview to inspect exact actions; an
-explicit replacement applies only to the selected entry. For a shared file, each
+explicit replacement applies only to the named entries, and the sync stays
+blocked while any other entry conflicts. When several hooks conflict, name them
+all: `skillshare hooks sync NAME1 NAME2 --replace`. In the dashboard's sync
+preview, **Take over native hooks** on a conflicting row adds that hook and
+**Take over the conflicting native hooks** adds every conflict that can be taken
+over, so one sync takes them over together. For a shared file, each
 plan line lists the events the entry adds (`+`), updates (`~`) and removes (`−`),
 also available as `events` in JSON plans. `update` means the entry keeps
 registrations in that file; `remove` means it leaves the file entirely. Edits keep
@@ -476,6 +517,6 @@ Skillshare probes only `opencode --version` (or the account's `cli`). When the v
 
 For a complete v2 package, use `bindings.opencode.package` instead of `code`/`codeFile`: a map of relative filenames to UTF-8 contents, including `package.json`. The manifest and its dependency requirements are preserved verbatim. Nested files are allowed; traversal, symlinks, file/directory collisions, `.git`, and `node_modules` are not package payloads. The native editor displays this file map as JSON. The server entry must be a string root or `./server` export with a package name, or a conventional root `server`/`index` file (`.ts`, `.tsx`, `.js`). Conditional and fallback server exports are refused rather than guessed. A `package` binding needs OpenCode v2; on v1 it is skipped with a warning.
 
-`hooks import --from opencode` also reads immediate package directories under the native `plugins` folder. Like flat code imports, it copies them to Skillshare's named output and warns you to remove the original files and registration after syncing to avoid duplicate loading. Installed `node_modules` and `.git` are not imported. A package holding a file that cannot be read, such as a symlink, is listed with that problem; the other packages and flat files stay importable. On OpenCode v1, directories under `plugins` are not listed as hooks. Sync, edits and removal use the same ownership checks and backups as other hooks; an externally edited package file conflicts rather than being overwritten.
+`hooks import --from opencode` also reads immediate package directories under the native `plugins` folder. Unlike flat code imports from the target folder (which automatically retire the imported file after taking a backup), importing a package directory copies its source files to Skillshare's named output and warns you to remove the original directory and registration after syncing to avoid duplicate loading. Installed `node_modules` and `.git` are not imported. A package holding a file that cannot be read, such as a symlink, is listed with that problem; the other packages and flat files stay importable. On OpenCode v1, directories under `plugins` are not listed as hooks. Sync, edits and removal use the same ownership checks and backups as other hooks; an externally edited package file conflicts rather than being overwritten.
 
 Provision declared dependencies yourself before loading; the preview says so whenever it writes package files. Skillshare never runs plugin code, installs dependencies, or converts v1 code to v2. Registration is not proof the plugin loaded. The dashboard intentionally supplies no OpenCode starter code because the two APIs differ.

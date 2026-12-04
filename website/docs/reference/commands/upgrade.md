@@ -72,6 +72,36 @@ When a NixOS, Home Manager or overlay configuration provides skillshare, update 
 
 `skillshare upgrade --skill` still updates the built-in skill.
 
+## PyPI Users {#pypi-users}
+
+If you installed the `skillshare-cli` package with uv, pipx, pip or pixi, `skillshare upgrade` leaves the CLI alone, because the installer keeps a record of the installed version and replacing the binary would make that record wrong. When PyPI has a newer version, it shows the command for your installer instead:
+
+```bash
+uv tool upgrade skillshare-cli                # uv tool install
+pipx upgrade skillshare-cli                   # pipx
+pip install --upgrade skillshare-cli          # pip
+uv pip install --upgrade skillshare-cli       # uv pip, in a uv venv without pip
+uvx --from skillshare-cli@latest skillshare   # uvx
+pixi upgrade skillshare-cli                   # pixi add --pypi, in a pixi project
+```
+
+It compares against PyPI rather than GitHub, so it never suggests a release your installer cannot fetch yet.
+
+The dashboard's upgrade button shows the same advice, and `skillshare upgrade --skill` still updates the built-in skill.
+
+On Windows, uv and pipx put a copy of `skillshare.exe` on your PATH, which skillshare cannot tell apart from a manual install, so `skillshare upgrade` updates that copy directly. Run your installer's upgrade command instead to keep its record current.
+
+## pixi Users {#pixi-users}
+
+The `skillshare` conda package comes from prefix.dev's experimental [`github-releases`](https://prefix.dev/channels/github-releases/packages/skillshare) channel, which repackages GitHub release binaries and may not carry every release. If pixi installed it, `skillshare upgrade` leaves the CLI alone, because pixi keeps a record of the installed version, and shows pixi's command instead:
+
+```bash
+pixi global update skillshare   # pixi global install; use your environment's name if you chose one
+pixi upgrade skillshare         # pixi add, in a pixi project
+```
+
+It compares against GitHub releases, which the channel picks up some time after they are published, so pixi may not see the newest version straight away. The dashboard's upgrade button shows the same advice, and `skillshare upgrade --skill` still updates the built-in skill.
+
 ## Examples
 
 ```bash
@@ -143,6 +173,20 @@ The built-in `skillshare` skill that adds the `/skillshare` command to AI CLIs. 
 ```
 ~/.config/skillshare/skills/skillshare/SKILL.md
 ```
+
+If you move it into a folder, for example from the dashboard, `upgrade --skill`, `status`, `doctor` and the dashboard find it there, and `upgrade --skill` updates it in place.
+
+#### Keep it local to each machine {#local-only}
+
+When several machines share your skills source through Git, updating the built-in skill changes tracked files: the skill folder and its entry in `.metadata.json`. A machine that only pulls, or a branch that only accepts pull requests, then has local changes to deal with. To give each machine its own copy instead, take the skill out of the repository once, on one machine:
+
+1. Add the skill folder to `.gitignore`: `skills/skillshare/` when the repository is the whole config folder (`git_root: root`), or `skillshare/` when it is the skills folder.
+2. Stop tracking it, for example `git rm -r --cached skills/skillshare`. The files stay on disk.
+3. Run `skillshare upgrade --skill --force`. Because Git now ignores the skill, this removes its entry from `.metadata.json`.
+
+Commit these changes and get them onto the shared branch. After pulling them, run `skillshare upgrade --skill` once on each other machine and confirm the install; a script needs `--force`, because without a terminal the answer is no. From then on, `skillshare upgrade` and the update button in the dashboard or the app install new versions there without touching `.metadata.json`, so the checkout stays clean, and the result says `local to this machine`. `skillshare update` does not update it, and `skillshare init` installs it the same way on a new machine.
+
+While Git still tracks the skill, updates write it and its entry as before.
 
 ## See Also
 

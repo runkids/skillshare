@@ -18,8 +18,8 @@ Skillshare는 그 패키지를 온전히 유지하면서 어떤 도구가 그것
 
 ![Add plugin 대화 상자: 발견된 plugin과 호환·미지원 target](/img/plugins-add-dialog.png)
 
-대부분의 사용자는 저장소와 Target 체크박스만 있으면 됩니다. **Advanced options**에서는
-릴리스를 선택할 수 있는 Git ref를 추가합니다. Discovery는 각 Target의 구성 요소와
+대부분의 사용자는 저장소와 Target 체크박스만 있으면 됩니다. 선택 항목인 **Git 브랜치, 태그 또는 커밋**
+필드로 릴리스를 고를 수 있습니다. Discovery는 각 Target의 구성 요소와
 호환성을 개별적으로 보여줍니다. OpenCode의 항목을 감지하지 못해 지원되지 않는다고
 표시된 경우, 해당 행의 **Set entry path**를 사용하면 빌드된 파일을 가져와 이미 선택한
 내용을 유지한 채 Source를 다시 검색합니다. 안전한 상대 저장소 심볼릭 링크는
@@ -33,6 +33,7 @@ skillshare plugin add
 
 Claude Code, Codex, Copilot, Antigravity CLI, Grok, Pi, 또는 OpenCode CLI는
 **Skillshare 백엔드가 실행되는 곳**에 설치되어 있어야 합니다.
+`package.json`에 의존성이 있는 Oh My Pi plugin은 그곳에 bun도 있어야 합니다.
 Codex는 Codex 데스크톱 app에 포함된 CLI도 인정됩니다. Codex가 다른 위치에 있는 머신에서는 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)를 설정하세요.
 Cursor와 Antigravity 데스크톱은 대신 로컬 플러그인 디렉터리에 완전한 파일을 받습니다.
 컨테이너 안에서 실행되는 대시보드는 호스트 머신에만 설치된 플러그인을 관리할 수
@@ -68,6 +69,8 @@ skillshare plugin import review@team --from claude --no-tui
 
 [Plugins](/docs/reference/commands/plugin#host-state)
 
+어떤 Agent의 plugin이 가져온(import) 항목이고 그 plugin에 Git 또는 로컬 소스가 있다면, 행 메뉴나 업데이트 대화상자의 해당 행에서 **Let Skillshare manage**를 선택하세요. 미리보기에서 그 Agent가 직접 설치한 사본을 제거하고 소스에서 설치하는 작업을 한 번에 진행합니다. 설치가 차단되면 아무것도 바뀌지 않습니다. 이후에는 Skillshare가 다른 Agent와 함께 확인하고 업데이트합니다. npm 패키지와 동기화를 끈 Agent에는 이 옵션이 나타나지 않습니다.
+
 ## 동기화 대상 선택하기
 
 관리되는 각 바인딩에는 체크박스가 있습니다. 체크박스는 **이 Target을 sync에 포함**
@@ -82,6 +85,8 @@ skillshare plugin import review@team --from claude --no-tui
 - 패키지 정의는 그대로 남아있으므로 나중에 다시 해당 Target을 선택할 수 있습니다.
 - Claude나 Codex 안에서 비활성화된 플러그인은 비활성화 상태를 유지합니다. 해당
   도구의 네이티브 설정에서 관리하세요.
+- 같은 Source에서 추가한 플러그인은 한 행으로 묶이고, 그중 몇 개가 동기화 대상인지 표시됩니다. 열면 각 플러그인의 행이 나타납니다. 묶인 행의 메뉴로 모두를 한 번에 업데이트하거나, 동기화를 일시 중지·재개하거나, 제거할 수 있습니다.
+- 행 앞의 체크박스를 선택하면(섹션을 넘나들어도 됨) 한꺼번에 작업할 수 있습니다. 아래쪽 바에서 동기화를 시작하거나 일시 중지하고, 지난 확인에서 찾은 새 버전으로 업데이트하거나, 제거할 수 있습니다. 해당하지 않는 플러그인은 건너뜁니다.
 
 대시보드에서, Plugins 페이지 오른쪽 상단의 **Sync** 박스는 다음 sync에서 각
 Agent에 대해 무엇이 설치되거나 제거될지 나열합니다. 버튼을 누르면 미리보기가
@@ -106,9 +111,9 @@ skillshare sync plugins --no-tui
 선택해 설치합니다. 「항목마다 설치할 위치 묻기」를 선택하면 `--no-tui`가 빠지고 추가할 때마다 Agent 선택 화면이 열립니다.
 로컬 디렉터리에서 추가한 플러그인은 그 경로가 내 기기에만 있으므로 나열되지 않습니다.
 
-같은 대화상자는 플러그인 다음에 Pi가 npm에서 설치한 Pi 패키지도 나열합니다. npm 패키지는 Pi가 직접 내려받으므로
-명령이 target을 지정합니다. `skillshare plugin add npm:<package> --target pi -g --no-tui`는 바로 Pi에 설치합니다.
-「항목마다 설치할 위치 묻기」를 선택하면 `--target pi`가 빠지고 어떤 Pi target을 쓸지 묻습니다. Git이나 로컬 경로에서
+같은 대화상자는 플러그인 다음에 npm 패키지도 나열합니다. npm 패키지는 추가할 때 내려받으므로
+명령이 target을 지정합니다. `skillshare plugin add npm:<package> --target pi -g --no-tui`는 바로 Pi에 설치하고, Oh My Pi에만 있는 패키지는
+`--target omp`를 지정합니다. 「항목마다 설치할 위치 묻기」를 선택하면 target 지정이 빠지고 어떤 target을 쓸지 묻습니다. Git이나 로컬 경로에서
 설치한 Pi 패키지는 나열되지 않습니다.
 
 플러그인은 일반 Skill 및 MCP 동기화와는 별개입니다. 이들의 번들 구성 요소는
@@ -116,11 +121,11 @@ skillshare sync plugins --no-tui
 
 ## 업데이트와 복구 {#updates-and-recovery}
 
-Plugins 페이지는 열릴 때 업데이트를 확인하며, **Check updates**로 언제든 다시 확인할 수 있습니다. 모든 plugin은 동시에 확인되며, 각 행은 자신의 확인이 끝나는 즉시 결과를 표시하고 헤더에는 지금까지 확인한 개수가 표시됩니다. 확인하지 못한 plugin(Agent의 CLI가 60초 안에 응답하지 않는 경우 포함)에는 **Check failed**가 표시되며, 마우스를 올리면 이유를 볼 수 있습니다. source에 더 새로운 버전이 있는 행에는 `old → new`가 표시되고 헤더 버튼은 **Update N**이 됩니다. 이 버튼은 업데이트가 있는 모든 plugin을 나열한 하나의 대화상자를 엽니다. 기본적으로 모두 선택되어 있고 각 plugin이 설치된 Agent도 함께 표시됩니다. plugin이나 Agent의 선택을 해제하면 그 항목은 제외됩니다. **Update N plugins**는 선택한 항목을 하나씩 실행하며 각 행을 대기 중, 업데이트 중, 업데이트됨, 실패, 건너뜀 중 하나로 표시합니다. **Stop after this one**은 실행 중인 plugin까지만 마치고 나머지는 그대로 둡니다. 실패한 행에는 업데이트된 Agent와 실패한 Agent가 오류와 함께 표시되며, **Retry**는 실패한 Agent에만 다시 보냅니다. 결과가 페이지에 반영되므로 다시 확인할 필요가 없습니다. 확인 이후 source가 바뀌었다면 아무것도 설치되지 않으니 다시 확인하여 새 버전을 검토하세요. 단, Pi의 npm 패키지는 예외로, Pi는 npm이 latest로 지정한 버전을 설치합니다. 모두 최신이면 대화상자에 각 plugin이 Agent와 버전과 함께 나열됩니다.
+대시보드를 연 채로 하루 안에 Plugins로 돌아오면 다시 묻지 않고 마지막 확인 결과를 보여 줍니다. 페이지를 새로고침하거나, 확인하지 못한 plugin이 있거나, 여기서 plugin을 추가, 동기화, 업데이트, 제거하거나, **Check updates**를 누르면 다시 확인합니다. 오래된 결과는 다시 확인하는 동안에도 표시됩니다. 도구 목록의 새로고침 버튼은 Agent에 다시 묻고, 헤더의 **Check updates**는 업데이트를 즉시 확인합니다. 모든 plugin은 동시에 확인되며, 각 행은 자신의 확인이 끝나는 즉시 결과를 표시하고 헤더에는 확인 대상 Agent(응답할 때까지 회색)와 지금까지 확인한 개수가 표시됩니다. 페이지를 열 때처럼 확인과 도구 목록이 함께 실행되면 각 Agent의 CLI에 한 번만 묻고 결과를 함께 씁니다. 확인하지 못한 plugin(Agent의 CLI가 3분 안에 응답하지 않는 경우 포함)에는 **Check failed**가 표시되며, 마우스를 올리면 이유를 볼 수 있습니다. source에 더 새로운 버전이 있는 행에는 `old → new`가 표시되고 헤더 버튼은 **Update N**이 됩니다. 이 버튼은 업데이트가 있는 모든 plugin을 나열한 하나의 대화상자를 엽니다. 기본적으로 모두 선택되어 있고 각 plugin이 설치된 Agent도 함께 표시됩니다. plugin이나 Agent의 선택을 해제하면 그 항목은 제외됩니다. **Update N plugins**는 선택한 항목을 하나씩 실행하며 각 행을 대기 중, 업데이트 중, 업데이트됨, 실패, 건너뜀 중 하나로 표시합니다. **Stop after this one**은 실행 중인 plugin까지만 마치고 나머지는 그대로 둡니다. 실패한 행에는 업데이트된 Agent와 실패한 Agent가 오류와 함께 표시되며, **Retry**는 실패한 Agent에만 다시 보냅니다. 결과가 페이지에 반영되므로 다시 확인할 필요가 없습니다. 확인 이후 source가 바뀌었다면 아무것도 설치되지 않으니 다시 확인하여 새 버전을 검토하세요. 단, Pi의 npm 패키지는 예외로, Pi는 npm이 latest로 지정한 버전을 설치합니다. 직접 시작한 확인에서 모두 최신이면 대화상자를 열지 않고 헤더 버튼에 잠시 **All up to date**가 표시됩니다. 남은 것이 가져온 plugin(각 Agent가 직접 확인하는 항목)뿐이면 대신 **No updates; imports not checked**가 표시되며, 마우스를 올리면 이유를 볼 수 있습니다.
 
 Claude는 네이티브 CLI를 통해 업데이트할 수 있습니다. Codex는 검토된 스냅샷에서 플러그인을 다시 add합니다. 단, Codex에서 비활성화된 플러그인은 add하면 다시 활성화되므로 업데이트하지 않습니다. Import한 Codex 플러그인은 마켓플레이스를 업그레이드하여 업데이트합니다. Cursor와 Antigravity는 로컬 편집을 확인한 후 관리되는 로컬 복사본을 교체합니다. Pi와 OpenCode는 검토된 스냅샷을 업데이트합니다. Oh My Pi는 자신의 설치를 제거한 뒤 검토된 commit을 다시 설치하며, OMP의 네이티브 upgrade는 실행하지 않습니다. Copilot과 Antigravity CLI는 알려진 활성화 상태를 보존하면서 검토된 Source를 새로고침할 수 있습니다. Grok의 업데이트는 네이티브 도구 안에 머무르며, 대화상자는 이런 설치를 **Update inside the Agent** 아래에 따로 나열합니다. Import된 패키지의 제한 사항은 명령어 레퍼런스를 참고하세요. 호환되는 plugin을 더 이상 제공하지 않는 source는 **Cannot update** 아래에 표시됩니다. 연결할 수 없는 Target은 이유와 함께 실패로 보고되며, 해당 플러그인의 다른 Agent는 그대로 업데이트됩니다.
 
-Pi의 npm 패키지에는 비교할 source가 없으므로 확인 시 설치된 버전을 npm의 최신 버전과 비교합니다.
+Pi의 npm 패키지에는 비교할 source가 없으므로 확인 시 설치된 버전을 npm의 최신 버전과 비교합니다. Oh My Pi의 npm 패키지도 Skillshare가 설치한 버전을 기준으로 같은 방식으로 확인하며, 업데이트는 다른 source와 마찬가지로 새 버전을 설치합니다.
 
 한 Target이 실패하면 결과는 성공한 부분을 그대로 유지합니다. 네이티브 클라이언트의
 인증이나 설정 문제를 해결한 다음 해당 Target을 다시 동기화하세요:
@@ -130,7 +135,8 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 스냅샷은 Skillshare가 소유합니다. 외부에서 그 내용이 편집되었다면 Skillshare는
-그 편집 내용을 먼저 보존할 수 있도록 교체를 차단합니다. Source 다이제스트가 변경을
+그 편집 내용을 먼저 보존할 수 있도록 교체를 차단합니다. plugin의 스크립트가 실행되며 스냅샷이나 Cursor·Antigravity의 로컬 복사본에 남기는 Python
+`__pycache__` 폴더는 (스냅샷에서는 plugin source 자체에 `__pycache__`가 포함된 경우를 제외하고) 편집으로 보지 않으며, 업데이트 시 유지되지도 않습니다. Source 다이제스트가 변경을
 감지하지만, 모든 네이티브 설치나 import된 마켓플레이스가 여러 머신에서 재현 가능함을
 보장하지는 않습니다.
 

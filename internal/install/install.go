@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path"
+	"path/filepath"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -41,11 +43,21 @@ type InstallOptions struct {
 	// "overwrite what is already there" and is set unconditionally by updates
 	// — routing the audit gate through Force would disable it there.
 	AuditOverride bool
+	// AuditConfirm is asked once per resource when its findings reach the
+	// block threshold and AuditOverride is unset. Yes lets the install through
+	// and records the accepted findings, as --force does; nil, no or an error
+	// blocks. Only the CLI sets it, and only on a terminal.
+	AuditConfirm func(*AuditGateResult) (bool, error)
 	// Reinstall makes a batch update copy every skill again even when its
 	// recorded commit or tree hash already matches upstream (update --force).
 	// A git-installed skill is reset to upstream instead of pulled, discarding
 	// local edits.
 	Reinstall bool
+	// MergeBase makes an update 3-way merge the local edits onto the new
+	// version instead of replacing them (update --merge). It is the record
+	// of the installed version, which the merge uses as its base. The record
+	// written afterwards is the upstream one, so the skill stays modified.
+	MergeBase *MetadataEntry
 	// AuditAcceptRoot/AuditAcceptPath override where accepted audit findings
 	// are looked up and recorded. Staged installs audit a temp directory, so
 	// they point these at the final destination to keep metadata keys stable.
@@ -54,10 +66,26 @@ type InstallOptions struct {
 	// skillFileOnly makes a local install copy only SKILL.md. Updates set it
 	// to keep the shape of a collection root installed that way.
 	skillFileOnly bool
+	// noBaseline leaves the source's upstream baseline alone: the install is a
+	// step of a larger one, or of an update that records it once itself.
+	noBaseline bool
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
 	// pass through followed first-level links; nil follows none.
 	SourceFollow *sourcewalk.Follow
+
+	// NoMetadata leaves .metadata.json alone: the skill stays local to this
+	// machine, outside the record a Git-shared source publishes (#1041).
+	NoMetadata bool
+}
+
+// recordMeta writes meta for the skill at destPath to the metadata store,
+// unless the install keeps the skill out of it.
+func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
+	if o.NoMetadata {
+		return nil
+	}
+	return WriteMetaToStore(o.SourceDir, destPath, meta)
 }
 
 // auditAcceptTarget returns the (sourceDir, path) pair used to key accepted
@@ -67,6 +95,23 @@ func (o InstallOptions) auditAcceptTarget(path string) (string, string) {
 		return o.AuditAcceptRoot, o.AuditAcceptPath
 	}
 	return o.SourceDir, path
+}
+
+// auditConfirmFor returns AuditConfirm for the resource that lands at path,
+// naming it in the result it passes on; nil when no confirmation is set.
+func (o InstallOptions) auditConfirmFor(path string) func(*AuditGateResult) (bool, error) {
+	if o.AuditConfirm == nil {
+		return nil
+	}
+	root, accept := o.auditAcceptTarget(path)
+	name := filepath.Base(accept)
+	if _, rel, ok := acceptedKeyPath(root, accept); ok {
+		name = rel
+	}
+	return func(g *AuditGateResult) (bool, error) {
+		g.Name = name
+		return o.AuditConfirm(g)
+	}
 }
 
 // IsAgentMode returns true if explicitly installing agents.
@@ -92,6 +137,20 @@ type InstallResult struct {
 	AuditRiskScore int
 	AuditRiskLabel string
 	AuditSkipped   bool
+	// NewUpstream lists the skills added to the source repository since the
+	// last install or update from it, which this update did not install. It
+	// is set by an update of a git skill whose repository was listed.
+	NewUpstream []NewUpstreamSkill
+
+	// upstream is what the clone behind this install said the repository
+	// holds; Install records it once the install is done.
+	upstream *upstreamListing
+}
+
+// upstreamListing is the skill list of a source repository at one moment.
+type upstreamListing struct {
+	source *Source
+	paths  []string
 }
 
 // SkillInfo represents a discovered skill in a repository
@@ -117,6 +176,11 @@ type DiscoveryResult struct {
 	Source     *Source     // Original source
 	CommitHash string      // Source commit hash when available
 	Warnings   []string    // Non-fatal warnings during discovery
+
+	// upstream caches the repository's skill list for the baseline, which a
+	// batch of installs from one discovery would otherwise list again for each.
+	upstream     []string
+	upstreamDone bool
 }
 
 // HasAgents reports whether the discovery found any agents.
@@ -255,7 +319,11 @@ func cleanupTempRepo(path string) {
 // Install executes the installation from source to destination.
 // This file is intentionally a thin facade; implementation lives in split files.
 func Install(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
-	return installImpl(source, destPath, opts)
+	result, err := installImpl(source, destPath, opts)
+	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
+		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
+	}
+	return result, err
 }
 
 // DiscoverFromGit clones a repository and discovers skills inside it.
@@ -300,6 +368,9 @@ func (e *TrackKindAmbiguousError) Error() string {
 func InferTrackedKind(source *Source, explicitKind string) (string, error) {
 	if err := normalizeTrackSource(source); err != nil {
 		return "", err
+	}
+	if scopeToAgentFile(source); source.AgentFile != "" {
+		return "", fmt.Errorf("--track needs a repository or directory, not the agent file '%s'", path.Join(source.Subdir, source.AgentFile))
 	}
 
 	if explicitKind == "skill" || explicitKind == "agent" {

@@ -34,6 +34,22 @@ func TestPluginAPIRequiresPreviewAndLocalOrigin(t *testing.T) {
 	}
 }
 
+// The Plugins page links to the config file that holds plugins:, as MCP and Hooks do.
+func TestPluginListNamesItsConfigFile(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginList(w, httptest.NewRequest(http.MethodGet, "/api/plugins?hosts=false", nil))
+	var inventory struct {
+		ConfigPath string `json:"configPath"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &inventory) != nil {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	if inventory.ConfigPath != s.configPath() {
+		t.Fatalf("configPath = %q, want %q", inventory.ConfigPath, s.configPath())
+	}
+}
+
 // The Plugins page draws its Agents from targetDefinitions, so a target that is another
 // config directory of an Agent has to be one of them.
 func TestPluginListIncludesAnAccountOfAnAgent(t *testing.T) {
@@ -180,6 +196,37 @@ func TestPluginCheckStreamSendsEachPlugin(t *testing.T) {
 	}
 	if slices.Sort(names); !slices.Equal(names, []string{"one", "two"}) || !strings.HasSuffix(w.Body.String(), "event: done\ndata: {\"failure\":\"\"}\n\n") {
 		t.Fatalf("stream %v: %s", names, w.Body.String())
+	}
+}
+
+// The hosts stream sends each Agent on its own, then the whole inventory.
+// The streamed inventory replaces the listed one on the page, so it links the same config file.
+func TestPluginHostsStreamInventoryNamesTheConfigFile(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginHostsStream(w, httptest.NewRequest(http.MethodGet, "/api/plugins/hosts/stream", nil))
+	_, last, _ := strings.Cut(w.Body.String(), "event: done\ndata: ")
+	var done struct {
+		Inventory struct {
+			ConfigPath string `json:"configPath"`
+		} `json:"inventory"`
+	}
+	if err := json.Unmarshal([]byte(last), &done); err != nil || done.Inventory.ConfigPath != s.configPath() {
+		t.Fatalf("configPath = %q, want %q (%v)", done.Inventory.ConfigPath, s.configPath(), err)
+	}
+}
+
+func TestPluginHostsStreamSendsEachAgentThenTheInventory(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	w := httptest.NewRecorder()
+	s.handlePluginHostsStream(w, httptest.NewRequest(http.MethodGet, "/api/plugins/hosts/stream", nil))
+	hosts := strings.Count(w.Body.String(), "event: host\n")
+	_, last, _ := strings.Cut(w.Body.String(), "event: done\ndata: ")
+	var done struct {
+		Inventory plugin.Inventory `json:"inventory"`
+	}
+	if err := json.Unmarshal([]byte(last), &done); err != nil || hosts == 0 || hosts != len(done.Inventory.Hosts) {
+		t.Fatalf("%d host events, done %q: %v", hosts, last, err)
 	}
 }
 

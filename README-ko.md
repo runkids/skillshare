@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.30.11 — 대시보드에서 Pi 패키지를 공유하세요. Plugins 페이지의 「공유」는 이제 플러그인 다음에 Pi가 npm에서 설치한 패키지도 나열하고, `skillshare plugin add npm:<package> --target pi -g --no-tui`처럼 모두 추가하는 명령 하나를 복사합니다. 「대상에 있는 hook」 대화상자는 Antigravity와 Copilot hook도 가져오지 않고 편집하거나 제거할 수 있습니다. [플러그인 가이드 →](https://skillshare.runkids.cc/ko/docs/how-to/daily-tasks/sharing-plugins) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.37.1 — `skillshare plugin prune --target omp`는 이전 업데이트가 남기고 더 이상 아무것도 쓰지 않는 Oh My Pi marketplace와 캐시를 지웁니다. OMP 업데이트는 이제 이전 버전을 제거하기 전에 새 버전을 내려받으므로, 다운로드가 실패해도 plugin은 설치된 채로 남습니다. `update`는 기록된 브랜치가 아닌 다른 브랜치가 체크아웃된 추적 저장소를 병합하지 않고 건너뛰며, `plugin enable`과 `disable`은 plugin에 바인딩이 없는 대상에서 실패하고, plugin 스크립트가 남기는 Python `__pycache__` 폴더는 더 이상 sync를 막지 않습니다. [plugin 레퍼런스 →](https://skillshare.runkids.cc/ko/docs/reference/commands/plugin) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 업데이트는 `nix profile upgrade skillshare`로 합니다. flakes가 활성화된 Nix 2.30 이상이 필요하며, 이전 Nix나 Lix에서는 `nix profile install`을 사용하세요. NixOS와 Home Manager 설정에서는 flake의 `overlays.default`를 사용할 수 있습니다.
+
+### CLI: PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+`pipx install skillshare-cli` 또는 `pip install skillshare-cli`로도 설치할 수 있습니다. 설치하지 않고 써 보려면 `uvx --from skillshare-cli skillshare`를 실행하세요. 업데이트는 `uv tool upgrade skillshare-cli`나 `pipx upgrade skillshare-cli`처럼 사용한 설치 도구로 합니다.
 
 ### GitHub Actions
 

@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CircleCheck, TriangleAlert } from 'lucide-react';
 import { type SyncResponse, type Target } from '../../api/client';
 import { hookLabel } from '../hooks/hooksView';
+import { HooksPausedNote } from '../hooks/HookFixDialog';
 import { describeMessage, targetLabel } from '../mcp/mcpView';
 import Button from '../Button';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import SyncResultList, { SyncUpToDate } from '../SyncResultList';
@@ -20,6 +22,7 @@ import {
   type SyncFailure,
 } from '../sync/syncView';
 import SyncResult from '../sync/SyncResult';
+import SharedNameNotices from '../sync/SharedNameNotices';
 import UnmatchedNotices from '../sync/UnmatchedNotices';
 import { useT } from '../../i18n';
 import type { ProjectRow } from './projectView';
@@ -121,12 +124,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       preventClose={running}
       ariaLabel={title}
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="text-[13px] text-ink-2">{t('projects.sync.subtitle')}</p>
-        </div>
-      </div>
+      <DialogHeader title={title} subtitle={t('projects.sync.subtitle')} />
       <div className="db">
         {done !== undefined ? (
           <>
@@ -139,6 +137,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
             {/* No Force switch here, so a symlink conflict offers Open target only. */}
             <SyncResult failures={failures} warnings={otherWarnings(done)} synced={synced} />
             <UnmatchedNotices items={done?.unmatched} />
+            <SharedNameNotices items={done?.shared_names} />
           </>
         ) : (
           <>
@@ -171,6 +170,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
                 <span className="flex-1">{hooks.error.message}</span>
               </div>
             )}
+            <HooksPausedNote problems={hooks.data?.source.problems ?? []} />
             {hooksBlocked && (
               <div className="ss-note warn">
                 <TriangleAlert size={16} />

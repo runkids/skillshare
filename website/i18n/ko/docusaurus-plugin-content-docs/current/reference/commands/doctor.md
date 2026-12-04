@@ -132,19 +132,20 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
 
 각 target은 **skills**와 **agents**(agent가 구성된 경우)에 대한 하위 항목을 보여줍니다:
 - Skills: 경로, sync 모드, sync 상태, shared/local 개수
-  - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름이거나 이름 충돌)은 제외한다
+  - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름)은 제외한다
 - Agents: sync mode, linked 개수, drift 탐지. Developer Mode가 없는 Windows에서는 `merge`가 `copy`로 표시되며, 최신 상태의 관리되는 복사본은 linked로 집계됩니다. skillshare가 소유하지 않는 내용이 같은 로컬 파일은 유지됩니다. copy fallback에서 agent 개수는 이를 `local preserved`로 따로 표시합니다(예: `0/1 linked, 1 local preserved`).
 - 깨진 symlink 없음
 - 의도치 않은 local 충돌에 대한 중복 skill 검사:
   - `merge` 모드: 건너뜀 (local skill은 예상된 것)
   - `copy` 모드: manifest로 관리되는 복사본은 무시하며, local 충돌 복사본만 경고
+- 공유된 skill 이름: `standard` 또는 `prefixed` 명명에서 target이 sync하는 두 skill의 `name:`이 같은 경우. sync는 각각 전체 경로 이름을 쓰지만, 이름으로 skill을 읽는 도구는 하나만 읽을 수 있으므로 doctor가 경고하고 목록을 보여 줍니다
 - 유효한 include/exclude glob 패턴
 - Naming과 mode: copy 이외의 mode에서 `prefixed`로 결정되는 target은 sync가 건너뛰므로 오류로 표시됩니다
 - 해당하는 경우 target별 호환성 힌트 (info 수준) (예시 target 우선순위: `cursor` → `antigravity` → `copilot` → `opencode`; 이 target들이 없으면 힌트 없음)
 
 ### Path Overlap
 
-Doctor는 런타임 피커에 도달하기 전에 두 가지 종류의 중복 skill 위험을 표시합니다:
+Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 skill 위험을 표시합니다:
 
 **`shared_target_paths`** — 두 개 이상의 활성화된 target이 동일한 기본 경로로 귀결될 때 발생합니다. 흔한 원인: `universal`과 `~/.agents/skills`에 쓰는 도구(예: `warp`, `witsy`)를 동시에 활성화한 경우.
 
@@ -193,10 +194,18 @@ OpenCode를 다른 환경(예: 데스크톱 런처)에서 실행한다면 그쪽
 
 `shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`의 경우 각 target이 받는 skill도 확인합니다.
 
+**`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다.
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+해결 방법: 각 쌍 중 하나의 이름(폴더 이름과 SKILL.md의 `name:`)을 바꾸거나, include/exclude 필터로 하나를 해당 폴더에서 제외하세요.
+
 ### Version
 
 - CLI 버전
-- skillshare skill 버전 (더 새로운 skill이 공개되면 경고, `skillshare upgrade --skill`)
+- skillshare skill 버전 (더 새로운 skill이 공개되면 경고, `skillshare upgrade --skill`; `.skillignore`가 비활성화한 경우에도 경고, `skillshare enable skillshare`)
 - 사용 가능한 업데이트 확인
 
 ### Skill Integrity
@@ -304,6 +313,8 @@ skillshare sync  # 고아 symlink를 정리함
 
 해당 줄이 대신 `behind an unavailable source link, kept until it is back`이라고 표시되면, 그 skill은 대상이 사라진 [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤에 있는 것입니다. prune할 것은 없습니다. 드라이브를 마운트하거나 checkout을 복구한 뒤 `skillshare sync`를 실행하세요.
 
+따라가는 source 링크를 사용할 수 없는 동안 `sync`는 아무것도 prune하지 않습니다. 그래서 원래 prune될 깨진 링크는 `broken symlink kept while a source link is unavailable`로 error 대신 warning으로 보고됩니다. 링크가 돌아오면 `sync`가 제거합니다.
+
 해당 줄이 `broken link skillshare did not create, kept`라고 표시되면, 그 링크는 source 밖을 가리키고 manifest에 기록되어 있지 않으므로 다른 도구나 사용자가 만든 것입니다. `sync`는 이 링크를 그대로 두며, `doctor --json`의 `broken_symlinks` 검사는 `error`가 아니라 `warning`이 됩니다. 필요 없는 링크라면 직접 삭제하세요. manifest에 기록된 이름의 깨진 링크는 source의 어떤 skill도 그 이름을 쓰지 않게 되면 `sync`가 제거하므로 broken symlink로 보고됩니다.
 
 ### "Skills without SKILL.md"
@@ -363,6 +374,8 @@ Next
 
 `nix profile`로 설치했다면 Next 줄에 `nix profile upgrade skillshare`가 표시됩니다. NixOS나 Home Manager가 skillshare를 제공하는 경우에는 Update 줄에 Nix 설정을 업데이트하고 다시 빌드하라는 안내가 붙고, Next 줄은 표시되지 않습니다.
 
+uv, pipx 또는 pip으로 설치했다면 Next 줄에 `uv tool upgrade skillshare-cli`처럼 해당 설치 도구의 명령이 표시됩니다.
+
 ## JSON 출력
 
 CI 파이프라인과 자동화를 위한 기계 판독 가능한 출력에는 `--json`을 사용하십시오:
@@ -407,7 +420,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-web dashboard(`skillshare ui`)의 **Health Check** 페이지는 필터 토글과 펼칠 수 있는 상세 정보가 포함된 `doctor --json`의 시각화 버전을 제공합니다.
+web dashboard(`skillshare ui`)의 **Settings** 아래 **Health** 탭은 `doctor --json`과 같은 검사를 영역별로 나열하고 필터 토글을 제공합니다. 끊어진 링크마다 bundled reference가 하나씩 보고되는 것처럼 여러 번 보고된 검사는 한 항목으로 표시되며, 선택하면 모든 결과를 파일별로 묶어 보여 줍니다. 페이지는 결과가 아니라 검사를 세므로 합계가 `doctor` 요약보다 적을 수 있습니다.
 :::
 
 ## 참고

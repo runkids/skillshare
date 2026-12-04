@@ -438,7 +438,7 @@ See [audit command](/docs/reference/commands/audit) for the full list of detecti
 
 ### What if audit blocks my install?
 
-If a skill triggers a CRITICAL finding, installation is blocked. You have two options:
+If a skill has findings at or above the audit threshold, installation is blocked. On a terminal, `skillshare install` first lists the findings and asks **Install anyway?** (default No); answering yes installs the skill and records the findings as accepted. Without a terminal, or with `--json`, you have two options:
 
 1. **Review the finding** — Check if it's a false positive (e.g., a documentation example)
 2. **Force install** — Use `--force` to bypass the check if you trust the source

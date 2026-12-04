@@ -72,6 +72,36 @@ nix profile upgrade skillshare
 
 内置 skill 仍可通过 `skillshare upgrade --skill` 更新。
 
+## PyPI 用户 {#pypi-users}
+
+如果通过 uv、pipx、pip 或 pixi 安装 `skillshare-cli` 包，`skillshare upgrade` 不会改动 CLI，因为安装工具记录了已安装的版本，替换二进制文件会让该记录失真。PyPI 上有新版本时，它会改为提示对应安装工具的更新命令：
+
+```bash
+uv tool upgrade skillshare-cli                # uv tool install
+pipx upgrade skillshare-cli                   # pipx
+pip install --upgrade skillshare-cli          # pip
+uv pip install --upgrade skillshare-cli       # uv pip, in a uv venv without pip
+uvx --from skillshare-cli@latest skillshare   # uvx
+pixi upgrade skillshare-cli                   # pixi add --pypi, in a pixi project
+```
+
+它与 PyPI 而非 GitHub 比较，因此不会提示安装工具尚无法获取的版本。
+
+仪表板的更新按钮也会显示同样的提示，`skillshare upgrade --skill` 仍会更新内置 skill。
+
+在 Windows 上，uv 和 pipx 会把 `skillshare.exe` 的副本放到 PATH 中，skillshare 无法将其与手动安装区分，因此 `skillshare upgrade` 会直接更新该副本。请改为运行安装工具的更新命令，以保持其记录准确。
+
+## pixi 用户 {#pixi-users}
+
+`skillshare` conda 包来自 prefix.dev 实验性的 [`github-releases`](https://prefix.dev/channels/github-releases/packages/skillshare) 渠道，该渠道会重新打包 GitHub release 的可执行文件，但不一定收录每个版本。如果由 pixi 安装，`skillshare upgrade` 不会改动 CLI，因为 pixi 记录了已安装的版本，它会改为提示 pixi 的命令：
+
+```bash
+pixi global update skillshare   # pixi global install; use your environment's name if you chose one
+pixi upgrade skillshare         # pixi add, in a pixi project
+```
+
+它与 GitHub releases 比较，而渠道会在发布一段时间后才收录，因此 pixi 可能不会立刻看到最新版本。仪表板的更新按钮也会显示同样的提示，`skillshare upgrade --skill` 仍会更新内置 skill。
+
 ## 示例
 
 ```bash
@@ -143,6 +173,20 @@ sudo chown -R "$(id -un)" ~/.config/skillshare/skills
 ```
 ~/.config/skillshare/skills/skillshare/SKILL.md
 ```
+
+如果把它移到文件夹中（例如在 dashboard 中移动），`upgrade --skill`、`status`、`doctor` 和 dashboard 仍会在那里找到它，`upgrade --skill` 也会就地更新。
+
+#### 只保留在每台机器本地 {#local-only}
+
+多台机器通过 Git 共享 skills 源时，更新内置 skill 会改动已被跟踪的文件：skill 文件夹，以及 `.metadata.json` 中它的条目。这样一来，只执行 pull 的机器，或只接受 pull request 的分支，就会多出本地改动。如果想让每台机器各用自己的副本，只需在其中一台机器上把这个 skill 从仓库中移出一次：
+
+1. 把 skill 文件夹加入 `.gitignore`：仓库是整个配置文件夹时（`git_root: root`）写 `skills/skillshare/`，仓库是 skills 文件夹时写 `skillshare/`。
+2. 停止跟踪它，例如 `git rm -r --cached skills/skillshare`。文件会保留在磁盘上。
+3. 运行 `skillshare upgrade --skill --force`。由于 Git 现在会忽略这个 skill，此命令会从 `.metadata.json` 中删除它的条目。
+
+提交这些改动，并合入共享分支。拉取这些改动后，在其他每台机器上运行一次 `skillshare upgrade --skill` 并确认安装；没有终端时默认回答为否，所以脚本中需要加上 `--force`。此后，`skillshare upgrade` 以及 dashboard 或 app 里的更新按钮，会把新版本安装在本机，并且不会改动 `.metadata.json`，所以检出的目录保持干净，结果中会显示 `local to this machine`。`skillshare update` 不会更新这个 skill，`skillshare init` 在新机器上也以同样方式安装它。
+
+只要 Git 仍在跟踪这个 skill，更新时就会像以前一样写入它及其条目。
 
 ## 另请参阅
 

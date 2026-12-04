@@ -438,7 +438,7 @@ Skill 是給你的 AI Agent 的指令 — 惡意的 Skill 可能會指示 AI 外
 
 ### 如果 audit 阻擋了我的安裝怎麼辦？
 
-如果某個 Skill 觸發了 CRITICAL 等級的發現，安裝就會被阻擋。你有兩個選項：
+如果某個 Skill 的發現達到或超過 audit 門檻，安裝就會被阻擋。在終端機中，`skillshare install` 會先列出這些發現並詢問 **Install anyway?**（預設 No）；回答 yes 會安裝該 Skill，並把這些發現記錄為已接受。沒有終端機時，或使用 `--json` 時，你有兩個選項：
 
 1. **檢視發現的問題** — 確認是否為誤判（例如文件範例）
 2. **強制安裝** — 如果你信任此 Source，使用 `--force` 略過檢查

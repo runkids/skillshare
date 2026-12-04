@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDiscoverSkills_RepoAgentsSkills(t *testing.T) {
@@ -572,16 +574,34 @@ func TestWrapGitError(t *testing.T) {
 			wantSubstr: "GIT_SSL_NO_VERIFY",
 		},
 		{
-			name:       "other stderr",
+			name:       "other stderr — quotes git",
 			stderr:     "fatal: repository not found",
 			err:        errors.New("exit status 128"),
-			wantSubstr: "repository not found",
+			wantSubstr: "git said: repository not found",
 		},
 		{
 			name:       "ssh publickey denied — suggests ssh -T",
 			stderr:     "git@git.company.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
 			err:        errors.New("exit status 128"),
 			wantSubstr: "Permission denied (publickey).\n       check your SSH key: ssh -T git@git.company.com",
+		},
+		{
+			name:       "git-lfs missing (filter-process) — asks to install Git LFS",
+			stderr:     "git-lfs filter-process: 1: git-lfs: not found\nfatal: the remote end hung up unexpectedly\nwarning: Clone succeeded, but checkout failed.\nYou can inspect what was checked out with 'git status'\nand retry with 'git restore --source=HEAD :/'\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "Git LFS, which is not installed",
+		},
+		{
+			name:       "git-lfs missing (smudge, macOS shell) — asks to install Git LFS",
+			stderr:     "git-lfs smudge -- 'skills/demo/assets/a.mp4': git-lfs: command not found\nerror: external filter 'git-lfs smudge -- %f' failed 127\nerror: external filter 'git-lfs smudge -- %f' failed\nfatal: skills/demo/assets/a.mp4: smudge filter lfs failed\nwarning: Clone succeeded, but checkout failed.\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "https://git-lfs.com",
+		},
+		{
+			name:       "git-lfs download fails — says LFS files could not be downloaded",
+			stderr:     "Error downloading object: assets/a.mp4 (1a2b3c4): Smudge error: Error downloading assets/a.mp4 (1a2b3c4d): batch response: This repository is over its data quota.\n\nErrors logged to '/tmp/repo/.git/lfs/logs/20261128T141500.log'.\nUse `git lfs logs last` to view the log.\nerror: external filter 'git-lfs filter-process' failed\nfatal: assets/a.mp4: smudge filter lfs failed\nwarning: Clone succeeded, but checkout failed.\n",
+			err:        errors.New("exit status 128"),
+			wantSubstr: "could not be downloaded",
 		},
 		{
 			name:       "empty stderr falls back to err",
@@ -725,7 +745,7 @@ func TestUpdateTrackedRepo_BeforeHashFailure_FailsClosed(t *testing.T) {
 		RepoPath: repoPath,
 	}
 
-	_, err := updateTrackedRepo(repoPath, result, InstallOptions{})
+	_, err := updateTrackedRepo("", repoPath, result, InstallOptions{})
 	if err == nil {
 		t.Fatal("expected error when rollback commit cannot be determined")
 	}
@@ -761,4 +781,165 @@ func runCmd(args ...string) (string, error) {
 	cmd := exec.Command(args[0], args[1:]...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// linkedSkillsRepo lays out a repository like one that publishes skills kept
+// elsewhere in it: pack/<name> links to store/<name>, and pack/d to a skill
+// kept in a target dot dir, which discovery otherwise skips.
+func linkedSkillsRepo(t *testing.T) string {
+	t.Helper()
+	orig := TargetDotDirs
+	TargetDotDirs = map[string]bool{".claude": true}
+	t.Cleanup(func() { TargetDotDirs = orig })
+
+	repo := t.TempDir()
+	outside := t.TempDir()
+	skills := []string{"store/a", "store/b", ".claude/skills/d", ".claude/skills/helper", ".git/hooks", "skills/c", "skills/x"}
+	for _, dir := range append(skills, "pack") {
+		if err := os.MkdirAll(filepath.Join(repo, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range skills {
+		if err := os.WriteFile(filepath.Join(repo, dir, "SKILL.md"), []byte("# skill"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(outside, "SKILL.md"), []byte("# outside"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{
+		"pack/a":          filepath.Join("..", "store", "a"),
+		"pack/a2":         filepath.Join("..", "store", "a"),
+		"pack/b":          filepath.Join("..", "store", "b"),
+		"pack/d":          filepath.Join("..", ".claude", "skills", "d"),
+		"pack/outside":    outside,
+		"pack/hooks":      filepath.Join("..", ".git", "hooks"),
+		"pack/loop":       ".",
+		"aliases-c-link":  filepath.Join("skills", "c"),
+		"skills/x/helper": filepath.Join("..", "..", ".claude", "skills", "helper"),
+	}
+	for name, target := range links {
+		if err := os.Symlink(target, filepath.Join(repo, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	return repo
+}
+
+func skillPaths(skills []SkillInfo) []string {
+	var paths []string
+	for _, skill := range skills {
+		paths = append(paths, skill.Path)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func TestDiscoverSkillsWithin_FollowsLinksInsideRepository(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+
+	got := skillPaths(discoverSkillsWithin(repo, filepath.Join(repo, "pack"), true))
+	// outside leaves the repository, hooks is in .git, and loop points back
+	// at pack: none of them is followed.
+	if want := []string{"a", "b", "d"}; !slices.Equal(got, want) {
+		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDiscoverSkillsWithin_IgnoredLinkKeepsOtherLinkToSameFolder(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, "pack", ".skillignore"), []byte("a/\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := skillPaths(discoverSkillsWithin(repo, filepath.Join(repo, "pack"), true))
+	if want := []string{"a2", "b", "d"}; !slices.Equal(got, want) {
+		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDiscoverSkillsWithin_LinkFanOutStaysLinear(t *testing.T) {
+	repo := t.TempDir()
+	// Each level links twice to the next: following every path would walk
+	// 2^depth folders.
+	const depth = 40
+	for i := 0; i <= depth; i++ {
+		if err := os.MkdirAll(filepath.Join(repo, fmt.Sprintf("l%d", i)), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, fmt.Sprintf("l%d", depth), "SKILL.md"), []byte("# leaf"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < depth; i++ {
+		for _, name := range []string{"x", "y"} {
+			if err := os.Symlink(filepath.Join("..", fmt.Sprintf("l%d", i+1)), filepath.Join(repo, fmt.Sprintf("l%d", i), name)); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+		}
+	}
+
+	done := make(chan []SkillInfo, 1)
+	go func() { done <- discoverSkills(repo, true) }()
+	select {
+	case skills := <-done:
+		if len(skills) != 1 {
+			t.Fatalf("skills = %+v, want the leaf once", skills)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("discovery did not finish: links were followed once per path")
+	}
+}
+
+func TestDiscoverSkillsWithin_LinkedWalkRoot(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+
+	skills := discoverSkillsWithin(repo, filepath.Join(repo, "pack", "a"), true)
+	if len(skills) != 1 || skills[0].Path != "." {
+		t.Fatalf("skills = %+v, want the root skill", skills)
+	}
+}
+
+func TestDiscoverSkills_LinkedSkillListedOnceUnderDirectPath(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+
+	got := skillPaths(discoverSkills(repo, true))
+	// pack/a, pack/a2, pack/b and aliases-c-link repeat skills listed directly, and
+	// skills/x/helper is part of skill x.
+	if want := []string{"pack/d", "skills/c", "skills/x", "store/a", "store/b"}; !slices.Equal(got, want) {
+		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDiscoverSkills_IgnoredDirectPathKeepsLinkedPath(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".skillignore"), []byte("store/\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := skillPaths(discoverSkills(repo, true))
+	if want := []string{"pack/a", "pack/b", "pack/d", "skills/c", "skills/x"}; !slices.Equal(got, want) {
+		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDiscoverSkillsByDirectory_DoesNotFollowLinks(t *testing.T) {
+	repo := linkedSkillsRepo(t)
+
+	// Tracked installs list what sync sees, and sync does not follow links
+	// inside a tracked repository.
+	got := skillPaths(discoverSkillsByDirectory(repo, true))
+	if want := []string{"skills/c", "skills/x", "store/a", "store/b"}; !slices.Equal(got, want) {
+		t.Fatalf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDownloadErrorNamesSourceWithoutCredentials(t *testing.T) {
+	for _, raw := range []string{"heygen-com/hyperframes", "https://user:s3cret@github.com/heygen-com/hyperframes"} {
+		got := downloadError(&Source{Raw: raw}, errors.New("git said: x")).Error()
+		if !strings.HasPrefix(got, "could not download ") || !strings.Contains(got, "heygen-com/hyperframes") || strings.Contains(got, "s3cret") {
+			t.Errorf("downloadError(%q) = %q", raw, got)
+		}
+	}
 }

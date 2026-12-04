@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import Switch from '../components/Switch';
 import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
 import UpdateDialog from '../components/UpdateDialog';
@@ -10,14 +11,14 @@ import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
-import { useTheme, type ModePreference, type Style } from '../context/ThemeContext';
 import { Download, RotateCw } from 'lucide-react';
-import { formatDateTime, supportedLocales, useI18n, useT, type Locale } from '../i18n';
+import { formatDateTime, useI18n, useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useOverviewQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 import { segSlide } from '../lib/segSlide';
+import Tabs, { TabLink } from '../components/Tabs';
 
 const MODES = ['merge', 'copy', 'symlink'];
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
@@ -32,6 +33,7 @@ interface ConfigShape {
 
 export const SETTINGS_TABS = [
   { key: 'general', to: '/settings', labelKey: 'settings.tab.general' },
+  { key: 'appearance', to: '/appearance', labelKey: 'settings.appearance.title' },
   { key: 'backup', to: '/backup', labelKey: 'settings.tab.backup' },
   { key: 'log', to: '/log', labelKey: 'settings.tab.log' },
   { key: 'doctor', to: '/doctor', labelKey: 'settings.tab.doctor' },
@@ -42,26 +44,25 @@ export const SETTINGS_TABS = [
 export function SettingsTabs({ current }: { current: string }) {
   const t = useT();
   return (
-    <nav className="ss-tabs" aria-label={t('layout.nav.settings')}>
+    // Seven tabs are wider than a phone, so the row scrolls there instead of widening the page.
+    <Tabs
+      slideKey="settings"
+      className="max-sm:overflow-x-auto max-sm:pb-px max-sm:whitespace-nowrap"
+      aria-label={t('layout.nav.settings')}
+    >
       {SETTINGS_TABS.map((tab) => (
-        <Link
-          key={tab.key}
-          to={tab.to}
-          className={current === tab.key ? 'on' : ''}
-          aria-current={current === tab.key ? 'page' : undefined}
-        >
+        <TabLink key={tab.key} to={tab.to} on={current === tab.key}>
           {t(tab.labelKey)}
-        </Link>
+        </TabLink>
       ))}
-    </nav>
+    </Tabs>
   );
 }
 
 export default function SettingsPage() {
   const t = useT();
-  const { locale, setLocale } = useI18n();
+  const { locale } = useI18n();
   const { toast } = useToast();
-  const { style, setStyle, modePreference, setModePreference } = useTheme();
   const { isProjectMode, projectRoot } = useAppContext();
   const queryClient = useQueryClient();
 
@@ -125,7 +126,7 @@ export default function SettingsPage() {
       />
       <SettingsTabs current="general" />
 
-      <div className="flex max-w-[860px] flex-col gap-8">
+      <div className="flex flex-col gap-8">
         <section>
           <div className="ss-sec">
             <h2 className="ss-h2">{t('settings.source.title')}</h2>
@@ -198,17 +199,12 @@ export default function SettingsPage() {
                   )}
                 </span>
               </div>
-              <button
-                type="button"
-                role="switch"
+              <Switch
                 aria-labelledby="auto-update-label"
-                aria-checked={policy?.enabled ?? true}
-                className={`ss-sw ${policy?.enabled !== false ? 'on' : ''}`}
+                checked={policy?.enabled ?? true}
                 disabled={!policy || isProjectMode || policy.envOverride || patch.isPending}
-                onClick={() => patch.mutate({ autoUpdateCheck: !policy?.enabled })}
-              >
-                <i />
-              </button>
+                onChange={() => patch.mutate({ autoUpdateCheck: !policy?.enabled })}
+              />
             </div>
             <div className="ss-setrow flex-wrap gap-y-3">
               <div className="l basis-64 gap-1.5">
@@ -289,74 +285,6 @@ export default function SettingsPage() {
           {manualUpgrade && (
             <UpdateDialog manualData={manualUpgrade} onDismiss={() => setManualUpgrade(null)} />
           )}
-        </section>
-
-        <section>
-          <div className="ss-sec">
-            <h2 className="ss-h2">{t('settings.appearance.title')}</h2>
-          </div>
-          <div className="ss-list">
-            <div className="ss-setrow">
-              <div className="l">
-                <b>{t('settings.appearance.style')}</b>
-                <span>{t('settings.appearance.styleHint')}</span>
-              </div>
-              <div
-                ref={segSlide}
-                className="ss-seg shrink-0"
-                role="radiogroup"
-                aria-label={t('settings.appearance.style')}
-              >
-                {(['clean', 'playful'] as Style[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    role="radio"
-                    aria-checked={style === s}
-                    className={style === s ? 'on' : ''}
-                    onClick={() => setStyle(s)}
-                  >
-                    {t(`settings.appearance.style.${s}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="ss-setrow">
-              <div className="l">
-                <b>{t('settings.appearance.theme')}</b>
-              </div>
-              <div
-                ref={segSlide}
-                className="ss-seg shrink-0"
-                role="radiogroup"
-                aria-label={t('settings.appearance.theme')}
-              >
-                {(['light', 'dark', 'system'] as ModePreference[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={modePreference === m}
-                    className={modePreference === m ? 'on' : ''}
-                    onClick={() => setModePreference(m)}
-                  >
-                    {t(`settings.appearance.theme.${m}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="ss-setrow">
-              <div className="l">
-                <b>{t('settings.appearance.language')}</b>
-              </div>
-              <Select
-                value={locale}
-                onChange={(v) => setLocale(v as Locale)}
-                className="w-[190px] shrink-0"
-                options={supportedLocales.map((l) => ({ value: l.code, label: l.nativeName }))}
-              />
-            </div>
-          </div>
         </section>
 
         <section>

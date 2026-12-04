@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -272,4 +273,98 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 
 	msg := fmt.Sprintf("%d target(s) overlap with other targets' content via cross-runtime discovery", len(scannerNames))
 	result.addCheckWithSuggestions("cross_target_discovery", checkWarning, msg, details, suggestions)
+}
+
+// checkSharedSkillNames warns when two skills a target syncs share a name.
+// Sync gives them their full path names, but their name: stays the same, so a
+// runtime that loads skills by name may load only one of them.
+func checkSharedSkillNames(cfg *config.Config, result *doctorResult, discovered []sync.DiscoveredSkill, discoveryOK bool) {
+	if !discoveryOK {
+		result.addCheck("shared_skill_names", checkInfo, "Shared skill name check skipped (source discovery unavailable)", nil)
+		return
+	}
+	details := sync.SharedNameWarnings(discovered, cfg.Targets, cfg.Mode)
+	if len(details) == 0 {
+		result.addCheck("shared_skill_names", checkPass, "No skill names shared within a target", nil)
+		return
+	}
+	suggestion := "Rename one of each pair (its folder and the name in its SKILL.md), or keep one out of the target with include/exclude filters."
+	for _, d := range details {
+		ui.Warning("%s", d)
+	}
+	ui.Note("suggestion: " + suggestion)
+	result.addWarning()
+	result.addCheckWithSuggestions("shared_skill_names", checkWarning,
+		fmt.Sprintf("%d skill name(s) shared within a target", len(details)), details, []string{suggestion})
+}
+
+// checkCrossScopeSkillNames warns when a project folder gives a tool a skill
+// under the same name as a different global skill in a global folder that tool
+// also reads. The tool then has two skills by one name and may load either.
+// Global mode compares registered projects; project mode loads the global
+// config and skips the check when there is none.
+func checkCrossScopeSkillNames(cfg *config.Config, result *doctorResult, isProject bool, projectRoot string, discovered []sync.DiscoveredSkill, discoveryOK bool) {
+	const name = "cross_scope_skill_names"
+	if !discoveryOK {
+		result.addCheck(name, checkInfo, "Cross-scope skill name check skipped (source discovery unavailable)", nil)
+		return
+	}
+	var shared []sync.CrossScopeName
+	if isProject {
+		gcfg, skip := loadGlobalForCrossScope()
+		if skip != "" {
+			result.addCheck(name, checkInfo, "Cross-scope skill name check skipped ("+skip+")", nil)
+			return
+		}
+		gskills, err := sync.DiscoverSourceSkills(gcfg.EffectiveSkillsSource(), gcfg.SkillsWalk())
+		if err != nil {
+			result.addCheck(name, checkInfo, "Cross-scope skill name check skipped (global source discovery unavailable)", nil)
+			return
+		}
+		global := sync.ScopedTargets{Skills: gskills, Targets: gcfg.OwnTargets(), DefaultMode: gcfg.Mode}
+		shared = sync.CrossScopeNames(global, sync.ScopedTargets{Skills: discovered, Targets: cfg.Targets, DefaultMode: cfg.Mode, Root: projectRoot})
+	} else {
+		// Each registered project is a folder of its own.
+		byRoot := map[string]map[string]config.TargetConfig{}
+		for n, t := range cfg.Targets {
+			if root := t.ProjectRoot(); root != "" {
+				if byRoot[root] == nil {
+					byRoot[root] = map[string]config.TargetConfig{}
+				}
+				byRoot[root][n] = t
+			}
+		}
+		global := sync.ScopedTargets{Skills: discovered, Targets: cfg.OwnTargets(), DefaultMode: cfg.Mode}
+		for _, root := range slices.Sorted(maps.Keys(byRoot)) {
+			shared = append(shared, sync.CrossScopeNames(global, sync.ScopedTargets{Skills: discovered, Targets: byRoot[root], DefaultMode: cfg.Mode, Root: root})...)
+		}
+	}
+
+	if len(shared) == 0 {
+		result.addCheck(name, checkPass, "No skill names shared between global and project folders", nil)
+		return
+	}
+	details := make([]string, 0, len(shared))
+	for _, s := range shared {
+		details = append(details, s.Warning())
+		ui.Warning("%s", s.Warning())
+	}
+	suggestion := "Rename one of each pair (its folder and the name in its SKILL.md), or keep one of them out with include/exclude filters, so each tool has one skill by that name."
+	ui.Note("suggestion: " + suggestion)
+	result.addWarning()
+	result.addCheckWithSuggestions(name, checkWarning,
+		fmt.Sprintf("%d skill name(s) shared between global and project folders", len(details)), details, []string{suggestion})
+}
+
+// loadGlobalForCrossScope loads the global config for a project-mode check,
+// or returns why the check is skipped.
+func loadGlobalForCrossScope() (*config.Config, string) {
+	if _, err := os.Stat(config.ReadOnlyConfigPath()); err != nil {
+		return nil, "no global config"
+	}
+	gcfg, err := config.LoadReadOnly()
+	if err != nil {
+		return nil, "global config unreadable"
+	}
+	return gcfg, ""
 }

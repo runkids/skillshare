@@ -11,7 +11,7 @@ configuration. It does not run a gateway or keep a background server alive.
 Supported MCP clients include Claude Code, Codex (the CLI, the IDE extension and the
 ChatGPT desktop app share one config), Cursor, VS Code, OpenCode,
 Kilo Code, Grok CLI, Antigravity (AGY), Amp, Claude Desktop, Cline, Copilot CLI, Factory,
-Gemini CLI, Goose, Junie, Kiro, LM Studio, Warp and Windsurf, plus Pi ≥ 0.99.0 through
+Gemini CLI, Goose, Hermes Agent, Junie, Kiro, LM Studio, OpenClaw, Warp and Windsurf, plus Pi ≥ 0.99.0 through
 its [built-in MCP](/docs/reference/commands/mcp#pi). See the
 [destination and authentication limits](/docs/reference/commands/mcp#native-destinations)
 for each client. The dashboard shows the clients available in your current scope.
@@ -52,18 +52,23 @@ Paste the URL or JSON supplied by your MCP provider, give it a name, select your
 Agents, and review the changes. **Save and sync** applies the settings immediately;
 **Save only** keeps the definition for a later `skillshare sync mcp`.
 
-In the dashboard, **Add server** takes either shape: fill in the fields, or paste
-a configuration. The paste side also loads a file, which is the browser's
-equivalent of `mcp import --file`. Pasted JSON is recognized automatically; for
-TOML, choose whether it came from Codex or Grok. When the paste holds one server
-and Pi is ticked, the dialog also shows the Pi settings of the form: tool exposure and
-other Pi settings. The form's **Other Agent settings** takes any other Agent's native fields as
+In the dashboard, **Add MCP** takes either shape: fill in the fields, or paste
+a configuration. The form lists its sections on the left, each with what it holds now;
+only **Connection** is required. Its **Command or URL** field takes a command or an
+`https://` URL and picks the transport from what you enter. The paste side also loads a file, which is the browser's
+equivalent of `mcp import --file`. Pasted JSON is recognized automatically; to keep
+fields only its Agent reads, such as Claude Code's `alwaysLoad`, pick that Agent under
+**From**. For TOML, choose whether it came from Codex or Grok. When the paste holds one server
+and Pi is ticked, the dialog also shows the Pi settings of the form: description, tool
+exposure and other Pi settings. Each ticked Agent, and each unticked one that still has fields set, has its own section in the form for its native fields as
 JSON, such as a Codex approval mode; see [`options`](../../reference/commands/mcp.md#agent-options). The **Skillshare** tab adds `skillshare mcp serve`, which
 [serves your skills over MCP](/docs/reference/commands/mcp#serve-skills-over-mcp) to an
 Agent that does not get them by sync: choose which skills, tick the Agents, and it marks
 the Agents that already sync skills and would see them twice. In a project's **MCP** tab,
 **From another project** fills the form with a server another project already has; the copy
-uses this project's Agents, not the other project's. **Import from a target** is
+uses this project's Agents, not the other project's. Its list can be searched by server
+name or project folder, and a server that several projects have under the same name with
+the same settings is listed once, with the folders that have it. **Import from a target** is
 separate and reads the servers an installed Agent already has. Either way the
 dashboard uses the same source, validation, preview and conflict rules as the
 CLI. **Sync MCP**, in the MCP page's Sync box, writes the MCP config files only. The
@@ -228,9 +233,10 @@ Codex forwards local variables by name, so `env.KEY.fromEnv` must also be `KEY`
 when Codex is selected. A target that cannot represent a setting blocks the
 preview instead of dropping it. Client-specific placeholders and input prompts must
 be resolved explicitly before import. Agent-specific fields such as Codex
-`startup_timeout_sec` or `cwd` are not imported; import lists them as warnings, and
-sync keeps them in that Agent's existing entry. To manage them from the source, set them
-under the server's [`options`](../../reference/commands/mcp.md#agent-options).
+`startup_timeout_sec` or `cwd` are imported under the server's
+[`options`](../../reference/commands/mcp.md#agent-options) for that Agent, so sync writes
+them back to it and to no other Agent. A field `options` cannot hold, such as a plain-text
+credential, is listed as a warning and left out.
 
 ## Import existing connections
 
@@ -285,7 +291,7 @@ skillshare sync mcp
 ```
 
 In the dashboard, open it from the project folder with `skillshare ui` and choose
-**Turn off a global server**, the button beside **Add server**.
+**Turn off by name**, the button beside **Add MCP**.
 
 This works with Claude Code, OpenCode, Kilo Code and Pi 1.0.1 or later. Other Agents
 are refused. The

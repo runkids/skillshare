@@ -178,7 +178,7 @@ skillshare sync --json
 
 `ignored_count` と `ignored_skills` フィールドは、`.skillignore`（および存在する場合は `.skillignore.local`）によって除外された skill を示します。これらは discovery 時にフィルタリングされ、どの target にも到達しません。`.skillignore.local` が有効な場合、テキスト出力には `.local` の source ヒントが含まれます。パターンの構文については [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) を参照してください。
 
-`warnings` は、第1階層の source リンクがたどられなかった場合にのみ表示されます（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
+`warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
 
 ### 実行内容
 
@@ -307,7 +307,8 @@ source または target ディレクトリをシンボリックリンクする d
 
 - **シンボリックリンクされた source** — すべてのコマンド（`sync`、`update`、`uninstall`、`list`、`diff`、`install`）は walk する前にシンボリックリンクを解決するため、skill は正しく検出されます。連鎖したシンボリックリンク（リンク → リンク → 実ディレクトリ）も動作します。
 - **シンボリックリンクされた target** — `sync` は target のシンボリックリンクが skillshare によって作成された**ものではない**ことを検知し、それを保持します。Skill は解決されたディレクトリに sync されます。
-- **Status/collect** — `status` と `collect` は、コンフリクトを報告する代わりに外部の target シンボリックリンクをたどります。
+- **Status/diff/collect** — `status`、`diff`、`collect` は、コンフリクトを報告する代わりに外部の target シンボリックリンクをたどります。
+- **Backup/restore** — `backup` と `restore` は、外部 target シンボリックリンクのリンク先ディレクトリを使い、リンクはそのまま残します。`target remove` はリンクを残し、リンク先のディレクトリを整理します。
 
 :::info sync の判定方法
 target ディレクトリがシンボリックリンクである場合、sync はそれが skillshare の source ディレクトリを指しているかどうかを確認します。mode 変換時に削除されるのは skillshare 自身の symlink mode によって作成されたシンボリックリンクのみです — 外部のシンボリックリンク（dotfiles manager によるもの）は常に保持されます。
@@ -697,17 +698,30 @@ config で警告のしきい値を設定します。
 context_budget:
   warn_always_loaded_tokens: 10000   # デフォルト; 0 = 無効
   warn_on_demand_tokens: 100000      # デフォルト; 0 = 無効
+  warn_mcp_tool_tokens: 30000        # デフォルト; 0 = 無効
 ```
 
-しきい値を超えると、上位 3 件の要因とともに警告が表示されます。
+しきい値を超えると、予算ごとに警告が 1 件表示されます。超えた target を一覧にし、同じトークン数の target は 1 行にまとめ、それらの中で最も大きい skill を 3 件挙げます。
 
 ```
-! Always-loaded context is ~50,123 tokens (budget: 10,000)
-   Top 3:
-     • my-big-skill                    ~8,200 tokens
-     • another-verbose-skill           ~6,400 tokens
-     • chatgpt-system-prompt           ~5,100 tokens
+! Always-loaded context is over budget (10,000 tokens) on 3 targets
+   claude                              ~50,123 tokens
+   cursor, windsurf                    ~12,400 tokens
+   Largest: my-big-skill ~8,200, another-verbose-skill ~6,400, chatgpt-system-prompt ~5,100
+   Not used in 30 days: 96 skills, ~6,104 tokens
    Run `skillshare analyze` for details.
+```
+
+`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi の target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
+
+### MCP ツール定義
+
+`skillshare sync mcp` と `skillshare sync --all` は、MCP のステップの後に（ファイルが変わらなかった場合も）、各 MCP Target のツール定義のコストも表示し、Target（または `mcp.projects` ルート）が `warn_mcp_tool_tokens` を超えると警告します。数は [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) から取得するため、ライブチェックがサーバーを一度も数えていない間は何も表示されません。まだ数えていないサーバーは名前が表示され、0 として数えられることはありません:
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
 ```
 
 ### Quiet モード
@@ -718,7 +732,7 @@ context_budget:
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。
 
 ---
 

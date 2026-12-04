@@ -27,6 +27,10 @@ import {
   isCodeAgent,
   hookLabel,
   hookNote,
+  groupChanges,
+  scopeProblems,
+  applyFix,
+  fixText,
 } from './hooksView';
 
 const claudeEvents = {
@@ -493,6 +497,22 @@ describe('account target keys', () => {
   });
 });
 
+describe('groupChanges', () => {
+  it('puts one hook with one action together, whatever target it goes to', () => {
+    const c = (name: string, target: string, action: string) => ({ name, target, action });
+    expect(
+      groupChanges([
+        c('lint', 'claude', 'add'),
+        c('lint', 'cursor', 'add'),
+        c('lint', 'codex', 'remove'),
+      ]).map((g) => [g.name, g.action, g.changes.map((x) => x.target)]),
+    ).toEqual([
+      ['lint', 'add', ['claude', 'cursor']],
+      ['lint', 'remove', ['codex']],
+    ]);
+  });
+});
+
 describe('inactive Git sync decisions', () => {
   it('never counts a skipped inactive output as a pending write', () => {
     expect(writes({ action: 'inactive' })).toBe(false);
@@ -535,5 +555,60 @@ describe('OpenCode directory package editor', () => {
     expect(checkBinding('opencode', { ...draft, code: '{"index.js":false}' }).nativeError).toBe(
       true,
     );
+  });
+});
+
+describe('hook problems', () => {
+  const memory = {
+    name: 'shared-memory',
+    message: 'hook shared-memory: antigravity: event SessionStart takes handlers directly',
+    fix: { binding: 'antigravity', events: { SessionStart: [{ command: 'echo memory' }] } },
+  };
+  const data = {
+    source: {
+      entries: {},
+      problems: [memory, { name: 'bye', project: '/p', message: 'x' }],
+    },
+    plan: null,
+  };
+
+  it('keeps each scope to its own problems', () => {
+    expect(Object.keys(scopeProblems(data))).toEqual(['shared-memory']);
+    expect(Object.keys(scopeProblems(data, '/p'))).toEqual(['bye']);
+  });
+
+  it('puts the fixed event in place and keeps the rest of the hook', () => {
+    const entry = {
+      description: 'memory',
+      bindings: {
+        antigravity: {
+          events: {
+            SessionStart: [{ hooks: [{ command: 'echo memory' }] }],
+            Stop: [{ command: 'x' }],
+          },
+        },
+        claude: { events: { Stop: [] } },
+      },
+    };
+    expect(applyFix(entry, memory.fix)).toEqual({
+      description: 'memory',
+      bindings: {
+        antigravity: {
+          events: { SessionStart: [{ command: 'echo memory' }], Stop: [{ command: 'x' }] },
+        },
+        claude: { events: { Stop: [] } },
+      },
+    });
+  });
+
+  it('shows the fix the way the Agent file spells it', () => {
+    expect(fixText(memory.fix)).toBe(
+      '"SessionStart": [\n  {\n    "command": "echo memory"\n  }\n]',
+    );
+  });
+
+  it('lists every fixed event of the binding', () => {
+    const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
+    expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
   });
 });

@@ -22,6 +22,11 @@ import (
 // same sentence is not repeated once per Agent.
 var ErrCLIMissing = errors.New("native CLI not on PATH")
 
+// errOpenCodeNotLoaded marks an OpenCode plugin command answered before OpenCode loaded the
+// folder's plugins: it then reports a configured plugin as not configured
+// (anomalyco/opencode#54654). The command changed nothing, so it can run again.
+var errOpenCodeNotLoaded = errors.New("OpenCode plugins not loaded yet")
+
 // agentError names a fixed failure template so the dashboard can show it in the reader's
 // language. message stays the English the CLI prints and is the fallback; cause is
 // ErrCLIMissing when installing something, not opening the Agent, is the remedy. args fill
@@ -80,8 +85,13 @@ func missingPath(bin string, err error) bool {
 	return errors.Is(statErr, os.ErrNotExist)
 }
 
+// CommandTimeout bounds one Agent CLI call. Codex's plugin list refreshes its remote
+// plugin catalog (over 100 MB) when the cached copy is stale, which took 90 seconds, so the
+// limit leaves room for that while staying well inside the dashboard's 10-minute reply limit.
+const CommandTimeout = 3 * time.Minute
+
 func runCommand(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, CommandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	// A CLI that is a shim leaves the real client holding its output after it is killed; stop
@@ -114,6 +124,10 @@ func runCommand(ctx context.Context, dir string, env []string, bin string, args 
 				return nil, failure
 			}
 		}
+		// An account's OpenCode CLI can have any name, so match the command and words, not bin.
+		if len(args) > 2 && args[0] == "plugin" && args[1] == "update" && strings.Contains(stderr.String()+stdout.String(), "Plugin is not configured: ") {
+			return nil, agentError{cause: errOpenCodeNotLoaded, key: "plugins.error.opencodeNotLoaded", message: "OpenCode had not loaded its plugins yet and reported this one as not configured (anomalyco/opencode#54654); run the update again"}
+		}
 		// Native output can contain credentials or command-source scripts.
 		return nil, agentError{key: "plugins.error.commandFailed", message: fmt.Sprintf("%s command failed; open the native client to resolve authentication, trust, or configuration", bin)}
 	}
@@ -142,6 +156,9 @@ func (s *Service) run(ctx context.Context, target string, args ...string) ([]byt
 	bin := s.agentOf(target)
 	if bin == "antigravity-cli" {
 		bin = "agy"
+	}
+	if bin == "herdr-app" {
+		env = []string{"HERDR_APP_HOME=" + herdrHome()}
 	}
 	explicit := false
 	if account, ok := s.account(target); ok {
@@ -287,10 +304,17 @@ func (s *Service) Packages() (*Inventory, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.markMissingHerdrPanels(cfg)
 	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.packages, Hosts: []Host{}}, nil
 }
 
 func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
+	return s.InventoryEach(ctx, nil)
+}
+
+// InventoryEach is Inventory that also passes each Agent to answered as soon as it answers, one
+// call at a time, so a page can show the Agents that answered while it waits on the others.
+func (s *Service) InventoryEach(ctx context.Context, answered func(Host)) (*Inventory, error) {
 	result, err := s.Packages()
 	if err != nil {
 		return nil, err
@@ -299,9 +323,18 @@ func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
 	// one sets the wait instead of the sum of all of them.
 	targets := s.targets()
 	result.Hosts = make([]Host, len(targets))
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, target := range targets {
-		wg.Go(func() { result.Hosts[i] = s.host(ctx, target) })
+		wg.Go(func() {
+			h := s.readHost(ctx, target)
+			result.Hosts[i] = h
+			if answered != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				answered(h)
+			}
+		})
 	}
 	wg.Wait()
 	d, err := s.load()
@@ -316,6 +349,7 @@ func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {
 		}
 		return Host{Error: "inventory unavailable"}
 	})
+	s.markMissingHerdrPanels(d)
 	result.Packages = d.packages
 	return result, nil
 }

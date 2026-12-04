@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import AgentIcon from './AgentIcon';
+import AgentTile from './AgentTile';
 import Spinner from './Spinner';
+import Reveal from './Reveal';
 import { useT } from '../i18n';
 
 /**
@@ -10,45 +11,44 @@ import { useT } from '../i18n';
  * Pages label the two separately when their inventory counts can differ.
  */
 
-// Below the page header, above the page's bottom padding: what is left of the viewport.
-const PANE = 'sticky top-6 max-h-[calc(100vh-11rem)]';
-
 /**
- * List on the left, state on the right. Each side keeps to the viewport and scrolls on its
- * own, so a long Agents column never drags the list, or the Sync box, out of view.
- * The list side is padded by what it is pulled out by, so the scroll box does not clip shadows.
- * Its children must not shrink: `.ss-list` clips its corners with overflow:hidden, which lets a
- * flex item go below its content height, and it would be squashed instead of scrolled.
- * `pageScroll` keeps the list in the page's own scroll, for a page that has more above it.
+ * List on the left, state on the right, both in the page's own scroll. The rail sticks at the
+ * top while it fits the window; a taller rail scrolls with the page until its bottom shows, then
+ * stays, so its last section is never out of reach and the page keeps one scrollbar. A rail held
+ * to the window's height instead squeezed its Agents list to a few rows on a short window (#1053).
  */
 export function RailLayout({
   rail,
   children,
-  pageScroll,
   className = '',
 }: {
   rail: ReactNode;
   children: ReactNode;
-  pageScroll?: boolean;
   /** Extra classes on the grid, for a page that needs its own narrow-width layout. */ className?: string;
 }) {
+  const railRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = railRef.current;
+    if (!el || typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => el.style.setProperty('--rail-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)_320px] items-start gap-8 ${className}`}>
-      <div
-        className={
-          pageScroll
-            ? 'flex min-w-0 flex-col gap-3'
-            : `${PANE} -m-2 flex min-w-0 flex-col gap-3 overflow-y-auto p-2 [&>*]:shrink-0`
-        }
+      <div className="flex min-w-0 flex-col gap-3">{children}</div>
+      <aside
+        ref={railRef}
+        className="sticky flex flex-col gap-7"
+        style={{ top: 'min(1.5rem, calc(100vh - var(--rail-h, 0px) - 1.5rem))' }}
       >
-        {children}
-      </div>
-      <aside className={`${PANE} flex flex-col gap-7`}>{rail}</aside>
+        {rail}
+      </aside>
     </div>
   );
 }
 
-/** A titled part of the rail. The title stays; the groups under it take the height that is left and scroll. */
+/** A titled part of the rail: a heading with a count, then its groups. */
 export function RailSection({
   title,
   count,
@@ -61,13 +61,13 @@ export function RailSection({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-col gap-3.5">
+    <div className="flex flex-col gap-3.5">
       <div className="flex min-h-6 items-center gap-2">
         <h3 className="text-[15px] font-semibold">{title}</h3>
         <span className="ss-cnt">{count}</span>
         {action && <span className="ml-auto flex">{action}</span>}
       </div>
-      <div className="-mx-1 flex min-h-0 flex-col gap-3.5 overflow-y-auto px-1">{children}</div>
+      <div className="flex flex-col gap-3.5">{children}</div>
     </div>
   );
 }
@@ -83,8 +83,39 @@ export function SyncBox({
   children: ReactNode;
 }) {
   const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  const grow = useRef<Animation | null>(null);
+  const shown = useRef(`${tone}:${state}`);
+  // A new state swaps the box's contents at once; grow or shrink it from the old height instead of jumping.
+  // Other renders only note the height. Only this animation counts: the tint's transition runs on the box too.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof el.animate !== 'function') return;
+    const key = `${tone}:${state}`;
+    const running = grow.current?.playState === 'running' ? grow.current : null;
+    if (key === shown.current) {
+      if (!running) height.current = el.offsetHeight;
+      return;
+    }
+    shown.current = key;
+    // Caught midway, it starts again from where it is.
+    const from = running ? el.offsetHeight : height.current;
+    running?.cancel();
+    const to = (height.current = el.offsetHeight);
+    if (!from || from === to || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      return;
+    grow.current = el.animate(
+      { height: [`${from}px`, `${to}px`], overflow: ['hidden', 'hidden'] },
+      // The curve and length of a Reveal growing open.
+      { duration: 250, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' },
+    );
+  });
   return (
-    <div className={`ss-box flex shrink-0 flex-col gap-3 ${tone === 'warn' ? 'bg-warn-bg' : ''}`}>
+    <div
+      ref={box}
+      className={`ss-box ss-syncbox flex shrink-0 flex-col gap-3 ${tone === 'warn' ? 'bg-warn-bg' : ''}`}
+    >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[15px] font-semibold">{t('sync.title')}</h3>
         {tone === 'busy' ? (
@@ -133,23 +164,59 @@ export function RailGroup({
   count,
   right,
   foot,
+  fold,
   children,
 }: {
   label: string;
   count?: number;
   right?: ReactNode;
   foot?: string;
+  /** Starts as just its heading, opened from it: for a group nobody needs while working, so the rail fits the window and stays in view. */
+  fold?: boolean;
   children?: ReactNode;
 }) {
-  return (
-    <div className="flex flex-col gap-1.5 pt-3.5 [border-top:var(--sep)] first:pt-0 first:[border-top:0]">
-      <div className="flex min-h-5 items-center gap-1.5 text-xs font-semibold text-ink-3">
-        <span>{label}</span>
-        {count !== undefined && <span>· {count}</span>}
-        {right && <span className="ml-auto flex">{right}</span>}
-      </div>
+  const [open, setOpen] = useState(!fold);
+  const heading = (
+    <>
+      <span>{label}</span>
+      {count !== undefined && <span>· {count}</span>}
+    </>
+  );
+  const body = (
+    <>
       {children && <div className="flex flex-col">{children}</div>}
       {foot && <p className="text-xs leading-normal text-ink-3">{foot}</p>}
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-1.5 pt-3.5 [border-top:var(--sep)] first:pt-0 first:[border-top:0]">
+      {fold ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-5 items-center gap-1.5 text-left text-xs font-semibold text-ink-3 hover:text-ink-2"
+        >
+          {heading}
+          <ChevronDown
+            size={14}
+            className={`ml-auto transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+      ) : (
+        <div className="flex min-h-5 items-center gap-1.5 text-xs font-semibold text-ink-3">
+          {heading}
+          {right && <span className="ml-auto flex">{right}</span>}
+        </div>
+      )}
+      {fold ? (
+        <Reveal open={open}>
+          <div className="flex flex-col gap-1.5">{body}</div>
+        </Reveal>
+      ) : (
+        body
+      )}
     </div>
   );
 }
@@ -179,9 +246,11 @@ export function RailRow({
   const [open, setOpen] = useState(false);
   const head = (
     <>
-      <span className={`ss-at !h-[22px] !w-[22px] !rounded-md ${dim ? 'opacity-55' : ''}`}>
-        <AgentIcon target={target} size={13} />
-      </span>
+      <AgentTile
+        target={target}
+        iconSize={13}
+        className={`!h-[22px] !w-[22px] !rounded-md ${dim ? 'opacity-55' : ''}`}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className={`truncate text-[13.5px] font-medium ${dim ? 'text-ink-2' : ''}`}>
           {label}

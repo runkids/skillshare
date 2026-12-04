@@ -132,19 +132,20 @@ Source link の確認はグローバルモードとプロジェクトモード�
 
 各 Target には **skills** と **agents**（Agent が設定されている場合）のサブ項目が表示されます。
 - Skills: パス、sync モード、sync 状態、共有/ローカルの件数
-  - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前、または名前の衝突）は含みません
+  - 「N skills not synced」には `sync` が配置する skill だけを数えます。`sync` が意図的にスキップするもの（`standard` / `prefixed` naming での無効な名前）は含みません
 - Agents: sync モード、リンク済み件数、drift の検出。Developer Mode がオフの Windows では `merge` が `copy` と表示され、最新の管理対象コピーはリンク済みとして数えられます。skillshare が所有していない、内容が同じローカルファイルは保持されます。copy fallback では agent の件数に `local preserved` として別に表示されます（例：`0/1 linked, 1 local preserved`）。
 - 壊れたシンボリックリンクがないこと
 - 意図しないローカルの衝突を検出する Skill 重複チェック:
   - `merge` モード: スキップ（ローカルの Skill は想定内のため）
   - `copy` モード: マニフェストで管理されているコピーは無視され、ローカルで衝突しているコピーのみ警告
+- 共有されたスキル名：`standard` または `prefixed` の命名で、Target が sync する 2 つの Skill が同じ `name:` を持つ場合。sync はそれぞれをフルパス名にしますが、名前で Skill を読み込むツールは片方しか読み込まないことがあるため、doctor は警告して一覧を表示します
 - 有効な include/exclude glob パターン
 - Naming と mode：copy 以外の mode で `prefixed` に解決される Target はエラーになります。sync がスキップするためです
 - 該当する場合、Target ごとの情報レベルの互換性ヒント（Target の優先順位の例: `cursor` → `antigravity` → `copilot` → `opencode`。これらの Target が存在しない場合はヒントなし）
 
 ### パスの重複
 
-Doctor は、ランタイムのピッカーに到達する前に、Skill 重複のリスクを 2 種類のクラスとしてフラグ付けします。
+Doctor は、ランタイムのピッカーに到達する前に、Skill 重複のリスクを 3 種類のクラスとしてフラグ付けします。
 
 **`shared_target_paths`** — 2 つ以上の有効な Target が同じプライマリパスに解決される場合に発生します。よくある原因: `universal` と、`~/.agents/skills` に書き込むツール（例: `warp`、`witsy`）の両方を有効にしている場合。
 
@@ -193,10 +194,18 @@ OpenCode を別の環境（デスクトップのランチャーなど）から�
 
 `shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode` については各 target が受け取る skill も確認します。
 
+**`cross_scope_skill_names`** — プロジェクトのフォルダが、あるツールに対して、そのツールが読むグローバルフォルダ内の別の Skill と同じ名前（フォルダ名または `name:`）の Skill を提供している場合に発生します。例: `~/.claude/skills` とプロジェクトの `.claude/skills`。skillshare は両方に書き込みます。どちらを読み込むかはツール自身のルールで決まるため、片方のコピーを編集しても、実行されるのはそのコピーとは限りません。グローバルモードでは、[登録済みプロジェクト](./project.md)とグローバル target を比較します。`doctor -p` はプロジェクトをグローバル config と比較し、グローバル config がない場合はこのチェックをスキップします。両方のスコープに同期された Skill や、同一内容のコピーは報告されません。symlink モードの target はスキップされます。
+
+```text
+! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
+```
+
+解決方法: 各ペアの片方の名前（フォルダ名と SKILL.md の `name:`）を変更するか、include/exclude フィルターで片方をそのフォルダから外してください。
+
 ### バージョン
 
 - CLI のバージョン
-- skillshare skill のバージョン（新しい skill が公開されていれば警告。`skillshare upgrade --skill`）
+- skillshare skill のバージョン（新しい skill が公開されていれば警告。`skillshare upgrade --skill`。`.skillignore` で無効になっている場合も警告。`skillshare enable skillshare`）
 - 利用可能な更新のチェック
 
 ### Skill の整合性
@@ -304,6 +313,8 @@ skillshare sync  # 孤立したシンボリックリンクを削除します
 
 代わりに行に `behind an unavailable source link, kept until it is back` と表示される場合、その Skill はリンク先が利用できない[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にあります。prune するものはありません。ドライブをマウントするかチェックアウトを復元して、`skillshare sync` を実行してください。
 
+たどる source リンクが利用できない間、`sync` は何も prune しません。そのため、本来 prune される壊れたリンクは `broken symlink kept while a source link is unavailable` としてエラーではなく警告で報告されます。リンクが戻ると `sync` が削除します。
+
 行に `broken link skillshare did not create, kept` と表示される場合、そのリンクは source の外を指していてマニフェストに記録がないため、他のツールかユーザー自身が作ったものです。`sync` はこれを残し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。不要なリンクであれば自分で削除してください。マニフェストに記録がある名前の壊れたリンクは、source のどの Skill もその名前を使わなくなると、`sync` が刈り取るため broken symlink として報告されます。
 
 ### "Skills without SKILL.md"
@@ -363,6 +374,8 @@ Next
 
 `nix profile` でインストールした場合、Next 行は `nix profile upgrade skillshare` になります。NixOS や Home Manager が skillshare を提供している場合は、Update 行に Nix の設定を更新してリビルドするよう表示され、Next 行は出ません。
 
+uv、pipx、pip でインストールした場合、Next 行は `uv tool upgrade skillshare-cli` のようなインストーラーのコマンドになります。
+
 ## JSON 出力
 
 CI パイプラインや自動化のために、機械可読な出力には `--json` を使用します。
@@ -407,7 +420,7 @@ skillshare doctor --json | jq '[.checks[] | select(.status == "warning")]'
 ```
 
 :::tip Web Dashboard
-Web ダッシュボードの **Health Check** ページ（`skillshare ui`）は、`doctor --json` のビジュアル版で、フィルタの切り替えと展開可能な詳細を提供します。
+Web ダッシュボード（`skillshare ui`）の **Settings** にある **Health** タブは、`doctor --json` と同じチェックを分野ごとに並べ、フィルタの切り替えを提供します。リンク切れごとに bundled reference が報告されるなど、何度も報告されるチェックは 1 項目にまとめて表示され、選択するとすべての結果をファイルごとに確認できます。このページは結果ではなくチェックの数を数えるため、合計が `doctor` の集計より少なくなることがあります。
 :::
 
 ## 関連項目

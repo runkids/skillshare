@@ -154,9 +154,10 @@ function find(node, id) {
 
 // ---- The tab-bar button ----
 
-function toggle() {
+// side "left": the block sits before the tabs, which draw the window controls on Linux and Windows.
+function toggle(side) {
   const t = theme(), node = find(layout(), PANEL), on = node && !node.hidden;
-  return h_flex().size_full().pr(10).items_center().bg(t.chrome).border_b(1).border_color(t.border)
+  return h_flex().size_full().when(side === "left", (el) => el.pl(10)).when(side !== "left", (el) => el.pr(10)).items_center().bg(t.chrome).border_b(1).border_color(t.border)
     .child(h_flex().id("toggle-skillshare").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
       .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
       .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
@@ -432,7 +433,7 @@ export default class Skillshare extends View {
   }
 
   render(cx) {
-    if (this.role === "toggle") return toggle();
+    if (this.role === "toggle") return toggle(blockProps()?.side);
     if (this.role !== "panel") return this.renderDialog(cx);
     const t = theme();
 
@@ -1105,7 +1106,7 @@ export default class Skillshare extends View {
       const go = () => { request({ op: "panel", on: EVERY, from: p.from, to: p.to }); close(); };
       return dialogFrame(t, "panelupdate", this.handle, `Update the panel to ${p.to}?`,
         [note(t, `Replaces the skillshare panel v${p.from} in Herdr's mods folder on this computer with the one skillshare ${p.to} ships. The panel reloads when it is done.`, t.foreground),
-          note(t, `The files it replaces are kept in the panel's .bak-update-${p.from} folder. Changes you made to them are not carried over.`)],
+          note(t, `The files it replaces are kept in the panel's .bak-update-${p.from} folder. Changes you made to them are not carried over. A panel installed from Skillshare's Plugins page is updated there instead (skillshare plugin update skillshare).`)],
         [dialogButton("cancel", "Cancel", t, close), dialogButton("go", "Update", t, go, "primary")], close, go);
     }
     if (p.role === "text") {

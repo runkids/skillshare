@@ -153,12 +153,14 @@ skillshare sync
 
 **发生了什么：**
 ```text
-隔离候选 → git pull → 审计 → 发布获批 commit
+检查分支 → 隔离候选 → git pull → 审计 → 发布获批 commit
 ```
+
+检出分支与所记录分支不同、或处于 detached HEAD 的仓库会被跳过：pull 会把 upstream 合并进该分支。参见 [update — 处理冲突](/docs/reference/commands/update#处理冲突)。
 
 **更新过程中的安全行为：**
 - 在隔离候选中拉取并审计；已有 target 链接继续读取正式 checkout。
-- 保留 sparse-checkout 的选择范围和现有 integrity hashes。无法解析或指向候选之外的 symlink 会作为扫描错误拒绝更新。
+- 保留 sparse-checkout 的选择范围和现有 integrity hashes。目标在候选内但不存在的 symlink 会被接受，例如根目录文件指向被 sparse checkout 排除的目录。指向候选之外，或因其他原因（例如循环）无法解析的 symlink 会作为扫描错误拒绝更新。指向候选之外或其 `.git` 文件夹的链接，即使指定 `--skip-audit` 也会拒绝更新，与首次安装相同。
 - 阻止行为使用当前阈值（默认为 `audit.block_threshold`，或按命令覆盖的 `--threshold`/`-T`）。
 - 在 TTY 模式下，`skillshare update` 会在发现达到阈值时提示确认；非 TTY 模式下默认拒绝候选。
 - 拒绝候选或扫描出错时，正式 checkout 和 metadata 保持不变。`--force` 不能覆盖扫描错误；`--skip-audit` 禁用扫描。
@@ -221,7 +223,7 @@ skillshare uninstall team-skills -p
 ```
 <project-root>/
 └── .skillshare/
-    ├── .gitignore           # Contains: logs/, trash/, skills/.metadata.json, and skills/_team-skills
+    ├── .gitignore           # Contains: /logs/, /trash/, skills/.metadata.json, and skills/_team-skills
     └── skills/
         └── _team-skills/    # Tracked repo with .git/ preserved
             ├── .git/
@@ -257,7 +259,7 @@ skillshare install github.com/team/skills --track --name acme-skills
 skillshare install github.com/team/skills --track --branch frontend
 ```
 
-Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时会自动从该分支拉取。
+Tracked Repo 会克隆并跟随指定的分支。通过 `skillshare update` 更新时，只要该分支处于检出状态，就会从该分支拉取；如果你把检出切换到其他分支，`update` 会跳过该仓库，直到你切换回来。不带 `--branch` 时，仓库会记录远程的默认分支。
 
 如果要在多个分支上安装同一个仓库，请使用 `--name` 避免名称冲突：
 
@@ -294,18 +296,19 @@ Tag 和 commit SHA 不能与 `--track` 组合使用：tracked 仓库从分支 pu
 **冲突落到了同一个 Target** —— 需要处理的警告：
 
 ```
-! 1 duplicate skill names detected
+! 1 duplicate skill names detected; those skills sync under their full path name
   ui                              _team-a/ vs _team-b/
-  Rename one in SKILL.md or adjust include/exclude filters
-  1 name collision(s) excluded
+  Rename one of them (its folder and the name in its SKILL.md) or adjust include/exclude filters
 ```
+
+两个 skill 仍会到达 target，分别是 `_team-a__ui` 和 `_team-b__ui`。
 
 使用 `target_naming: prefixed` 时，tracked skill 也可能与已使用该前缀名称的 skill 冲突（`_alpha/prototype` 会变成 `alpha-prototype`）。tracked skill 不能在 `SKILL.md` 中改名，因此 Sync 会建议重命名另一个 skill，或用 `--name` 重新 track 该 repo。
 
 **最佳实践** —— 为 Skill 命名空间化，或使用过滤器：
 
 ```yaml
-# Option 1: Namespace in SKILL.md
+# 选项 1：文件夹和 SKILL.md 中的名称一起改
 name: team-a-ui
 
 # Option 2: Route with filters (global config)

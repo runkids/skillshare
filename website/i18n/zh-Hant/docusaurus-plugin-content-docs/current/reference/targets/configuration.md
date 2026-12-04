@@ -196,7 +196,7 @@ skillshare sync
 
 - 指向 source 根目錄或其任一上層目錄的連結會被略過。
 - 與 sync target 重疊的連結會被略過。這是依連結文字判斷的，所以即使 target 目錄尚不存在也適用。
-- 連結目標不存在或無法讀取時，會略過並顯示警告。走訪目標或其子目錄時讀取失敗，也會將該連結標記為 unavailable，即使已經找到部分 Skill。該次執行**不會進行 prune、不會刪除孤立複本，也不會刪除中繼資料**。未掛載的外接硬碟是安全的：重新掛載後再執行一次 sync 即可。`skillshare doctor` 會把該 source 連結背後的懸空 target 連結列為「等待它」，而非列為需要 prune 的壞連結。 這個分類依據連結儲存的目標路徑，因此也適用於 `target_naming: standard`。
+- 連結目標不存在或無法讀取時，會略過並顯示警告。走訪目標或其子目錄時讀取失敗，也會將該連結標記為 unavailable，即使已經找到部分 Skill。該次執行**不會進行 prune、不會刪除孤立複本，也不會刪除中繼資料**。與連結裡的 skill 同名的 skill 在這次執行中看起來沒有撞名，所以會改用自己的名稱，等連結恢復後再改回完整路徑名稱；copy 模式下每次都會重新複製。未掛載的外接硬碟是安全的：重新掛載後再執行一次 sync 即可。`skillshare doctor` 會把該 source 連結背後的懸空 target 連結列為「等待它」，而非列為需要 prune 的壞連結。 這個分類依據連結儲存的目標路徑，因此也適用於 `target_naming: standard`。
 - 指向檔案的連結（例如共用的 `.skillignore`）不是目錄連結。它仍是一般項目，絕不影響 prune。
 
 #### Discovery 如何判斷 {#how-discovery-decides}
@@ -674,7 +674,7 @@ projects:
 - **`target` 與 `collect` 不會動到 projects。** `skillshare target` 只會列出並編輯 `targets` 區塊，`collect` 也不會把 project 自己的 skills 拉回 source。使用 [`skillshare project`](/docs/reference/commands/project) 新增、編輯、同步或移除專案，也可以使用 dashboard 的 **Projects** 頁面。
 - 帶有 `targets` frontmatter 欄位的 skill 會依工具比對，因此 `targets: [claude]` 會涵蓋 `shop-web@claude`。
 
-同樣這些資料夾的 MCP servers 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 底下，以相同的資料夾為 key。逐步設定教學請參見[多個 Projects，一份 Config](/docs/how-to/recipes/many-projects-one-config)。
+同樣這些資料夾的 MCP servers 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 底下，以相同的資料夾為 key。設為 `global: false` 的 server 只會在以 `use` 列出它的資料夾中載入；請參閱[與指定的 projects 共用 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。逐步設定教學請參見[多個 Projects，一份 Config](/docs/how-to/recipes/many-projects-one-config)。
 
 ### `projects_storage` {#projects-storage}
 
@@ -748,7 +748,7 @@ Extras 在 Global 與 Project mode 下都能運作。在 Project mode 下，Sour
 
 ### `ignore`
 
-同步期間要跳過的檔案 glob 樣式。
+同步期間要跳過的檔案 glob 樣式。`diff` 比對 copy 模式的 target 時，也會排除相同的檔案。
 
 ```yaml
 ignore:
@@ -758,8 +758,11 @@ ignore:
 ```
 
 **預設樣式：**
-- `**/.DS_Store`
-- `**/.git/**`
+- `.DS_Store`
+- `.git/`
+- `__pycache__/`
+
+後面的 `!` 樣式會重新納入路徑，即使是被忽略資料夾中的檔案：設定 `docs/` 與 `!docs/keep.md` 時，`docs/` 中只會複製 `docs/keep.md`。像 `!*.md` 這樣未錨定的否定樣式會重新納入每個被忽略資料夾中符合的檔案，因此 sync 也會走訪這些資料夾。
 
 ### `gitlab_hosts`
 
@@ -928,14 +931,16 @@ Token 預算警告門檻。當 Token 數超過預算時，`sync` 與 `analyze` �
 context_budget:
   warn_always_loaded_tokens: 10000
   warn_on_demand_tokens: 100000
+  warn_mcp_tool_tokens: 30000
 ```
 
 | 欄位 | 型別 | 預設值 | 說明 |
 |-------|------|---------|--------------|
 | `warn_always_loaded_tokens` | 整數 | `10000` | 當一律載入的 Token 數超過此值時發出警告。`0` 代表停用 |
 | `warn_on_demand_tokens` | 整數 | `100000` | 當按需載入的 Token 數超過此值時發出警告。`0` 代表停用 |
+| `warn_mcp_tool_tokens` | 整數 | `30000` | 當單一 MCP target（`mcp.targets` 中的 Agent，例如 `claude`，不是 skill target）的 MCP 工具定義在同一處超過此值時發出警告：全域清單，或每個 `mcp.projects` 根目錄。數字來自 `mcp check --live`；尚未計算的 server 不納入。`0` 代表停用 |
 
-省略時套用預設值（10K / 100K）。使用 `skillshare sync --quiet` 可抑制警告。輸出格式請參閱 [sync — Context 成本](/docs/reference/commands/sync#context-cost)。
+省略時套用預設值（10K / 100K / 30K）。使用 `skillshare sync --quiet` 可抑制警告。輸出格式請參閱 [sync — Context 成本](/docs/reference/commands/sync#context-cost)。
 
 ### `preserve_tilde_on_save`
 

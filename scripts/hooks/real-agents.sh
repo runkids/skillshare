@@ -43,7 +43,7 @@ entry() {
         '{bindings:{cursor:{events:{sessionStart:[{command:$a}],beforeSubmitPrompt:[{command:$b}]}}}}' ;;
     antigravity)
       jq -n --arg a "$(mark PreInvocation)" --arg b "$(mark Stop)" \
-        '{bindings:{antigravity:{events:{PreInvocation:[{hooks:[{type:"command",command:$a,timeout:10}]}],Stop:[{hooks:[{type:"command",command:$b,timeout:10}]}]}}}}' ;;
+        '{bindings:{antigravity:{events:{PreInvocation:[{type:"command",command:$a,timeout:10}],Stop:[{type:"command",command:$b,timeout:10}]}}}}' ;;
     pi)
       jq -n --arg c "$(code 'export default function (pi) {
   mark("load");

@@ -13,14 +13,24 @@ import (
 )
 
 func TestPluginOptions(t *testing.T) {
-	o, err := parsePluginOptions([]string{"add", "owner/repo", "--plugin", "demo", "--target", "claude", "--target", "codex", "--json"})
-	if err != nil || o.request.Source != "owner/repo" || len(o.request.Targets) != 2 || !o.json {
+	o, err := parsePluginOptions([]string{"add", "owner/repo", "--plugin", "demo", "--target", "claude", "--target", "codex", "--json", "--place"})
+	if err != nil || o.request.Source != "owner/repo" || len(o.request.Targets) != 2 || !o.json || !o.request.HerdrPanel {
 		t.Fatalf("%+v %v", o, err)
 	}
-	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}} {
+	// add places a Herdr mod's panel when it can, unless told not to.
+	if o, err := parsePluginOptions([]string{"add", "owner/repo"}); err != nil || !o.request.HerdrAuto || o.request.HerdrPanel {
+		t.Fatalf("add: %+v %v", o.request, err)
+	}
+	if o, err := parsePluginOptions([]string{"add", "owner/repo", "--no-place"}); err != nil || o.request.HerdrAuto || o.request.HerdrPanel {
+		t.Fatalf("add --no-place: %+v %v", o.request, err)
+	}
+	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}, {"prune"}, {"prune", "--target", "claude"}, {"prune", "demo", "--target", "omp"}, {"prune", "--target", "omp", "--all"}} {
 		if _, err := parsePluginOptions(args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}
+	}
+	if p, err := parsePluginOptions([]string{"prune", "--target", "omp", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
+		t.Fatalf("prune: %+v %v", p, err)
 	}
 	for _, flag := range []string{"--all", "-a"} {
 		u, err := parsePluginOptions([]string{"update", flag, "--target", "claude"})
@@ -32,15 +42,27 @@ func TestPluginOptions(t *testing.T) {
 
 func TestPluginCompletionsIncludeAllFlag(t *testing.T) {
 	want := map[string]string{
-		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove --target --from --plugin --name --source-ref --entry --revision --all -a",
-		"zsh":        "'--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
-		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all -s a",
-		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--revision', '--all', '-a'",
-		"nushell":    "--revision: string\n    --all(-a)",
+		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove prune --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a",
+		"zsh":        "'--place[Require adding the Herdr mod panel to the current layout]' \\\n                        '--no-place[Install a Herdr mod without changing the layout]' \\\n                        '--revision[Preview revision]:revision:' \\\n                        '--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
+		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d 'Require adding the Herdr mod panel to the current layout'\ncomplete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place",
+		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a'",
+		"nushell":    "--place\n    --no-place\n    --revision: string\n    --all(-a)",
 	}
 	for shell, snippet := range want {
 		if !strings.Contains(shells[shell].script, snippet) {
 			t.Fatalf("%s completion does not advertise plugin --all/-a", shell)
+		}
+	}
+	prune := map[string]string{
+		"bash":       "enable disable remove prune --target",
+		"zsh":        "(add discover import unimport list inspect sync check update enable disable remove prune)",
+		"fish":       "-a 'add discover import unimport list inspect sync check update enable disable remove prune'",
+		"powershell": "@{ Name = 'prune'; Desc = 'Plugin prune' }",
+		"nushell":    "[add discover import unimport list inspect sync check update enable disable remove prune]",
+	}
+	for shell, snippet := range prune {
+		if !strings.Contains(shells[shell].script, snippet) {
+			t.Fatalf("%s completion does not list plugin prune", shell)
 		}
 	}
 }
@@ -226,5 +248,22 @@ func TestPluginUpdateAllDryRunReportsOMPFailure(t *testing.T) {
 	var plan plugin.Plan
 	if err := json.Unmarshal([]byte(output), &plan); runErr == nil || err != nil || len(plan.Changes) != 1 || plan.Changes[0].Target != "omp" || !plan.Changes[0].Failed || !strings.Contains(plan.Changes[0].Message, "OMP") {
 		t.Fatalf("OMP dry-run failure missing: %s error=%v json=%v", output, runErr, err)
+	}
+}
+
+func TestPluginTargetCompletionsIncludeHerdr(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		if !strings.Contains(shells[shell].script, "herdr-app") {
+			t.Errorf("%s omits Herdr app", shell)
+		}
+	}
+	script := shells["powershell"].script
+	condition := "if ($cmd -eq 'plugin' -and $previousIndex -ge 0 -and $elements[$previousIndex] -eq '--target')"
+	if strings.Count(script, condition) != 1 {
+		t.Fatal("PowerShell plugin target completion branch missing or duplicated")
+	}
+	shadow := "if ($cmd -eq 'plugin' -and $previousIndex -ge 0 -and $elements[$previousIndex] -in @('--target', '--from'))"
+	if strings.Contains(script, shadow) {
+		t.Fatal("PowerShell plugin target completion is shadowed by the combined branch")
 	}
 }

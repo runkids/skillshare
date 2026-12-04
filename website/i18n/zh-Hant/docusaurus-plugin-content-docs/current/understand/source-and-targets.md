@@ -215,7 +215,7 @@ Targets 是 skillshare 會同步過去的 AI CLI skill 目錄。
 - `~/.gemini/config/skills/` — Antigravity（app）
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- 以及[共 79 個 targets](/docs/reference/targets/supported-targets)
+- 以及[共 80 個 targets](/docs/reference/targets/supported-targets)
 
 **自動偵測：** 執行 `skillshare init` 時，會自動偵測已安裝的 AI CLI 並將它們加入 targets。
 
@@ -238,6 +238,8 @@ skillshare sync
 ```
 ~/.claude/skills/my-skill → ~/.config/skillshare/skills/my-skill
 ```
+
+sync 決定哪些 skill 放進哪個資料夾。當工具讀取的兩個資料夾裡有同名 skill 時（例如 `~/.claude/skills` 與專案的 `.claude/skills`），sync 不決定載入哪一份：每個工具有自己的規則。[`skillshare doctor`](../reference/commands/doctor.md#path-overlap) 會回報 skillshare 能看到的情況，包括兩個 targets 寫入同一個資料夾、某個工具讀取另一個 target 的資料夾、同一個資料夾裡兩個 skill 同名，以及專案 skill 與不同的 global skill 同名。
 
 ### Target → Source（`collect`）
 

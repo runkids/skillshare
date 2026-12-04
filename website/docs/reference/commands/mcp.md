@@ -67,7 +67,8 @@ With no subcommand, `mcp` opens the searchable manager in an interactive termina
 or prints status in noninteractive mode. Noninteractive import without a name lists
 parsed candidates for selection and does not save. Candidates contain portable
 definitions, with recognizable secrets converted to references. Agent-specific
-fields are listed as warnings and left out; disabled servers and unsupported
+fields go under that Agent's [`options`](#agent-options); a field `options` cannot
+hold is listed as a warning and left out. Disabled servers and unsupported
 transports block the candidate. `restore` always previews again before applying;
 use `--dry-run` to inspect it without applying.
 
@@ -131,10 +132,11 @@ Skillshare config. The schema is `schemas/mcp.schema.json` in the repository.
 | `options` | Other Agents' native per-server fields, keyed by client ID, such as a Codex approval mode or a Claude Code timeout. See [below](#agent-options) |
 | `piOptions` | Other per-server fields of Pi's built-in MCP. See [Pi](#pi-options) |
 | `disabled` | `true` only, no other connection fields, and a project must be in scope: project mode, or a root under `mcp.projects`. See [below](#turn-off-a-global-server-in-one-project) |
+| `global` | Global config's `mcp.servers` only. `false` loads the server in no project by default; only roots that list it under `use` get it. Default `true`. See [Share a server with chosen projects](#share-a-server-with-chosen-projects) |
 
 Client IDs are `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `warp`, `windsurf`, `pi`, and `omp`.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, and `omp`.
 `--target` and `--from` also take `agy` and `antigravity-cli`, the names other
 commands use for the Antigravity CLI, as `antigravity`; the source stores `antigravity`.
 `grok` means the official xAI Grok CLI. Server names use letters,
@@ -154,10 +156,15 @@ servers:
     targets: [codex, claude]
     options:
       codex:
-        default_tools_approval_mode: approve
+        default_tools_approval_mode: prompt
       claude:
         timeout: 600000
 ```
+
+`prompt` makes Codex ask before it runs one of this server's tools. Earlier versions of
+this page used `approve`, which runs them without asking. Skillshare writes the value you
+saved as given and does not change it, so if you copied that example and want Codex to ask,
+change it to `prompt` and run `skillshare sync mcp`.
 
 - Values are strings, numbers, booleans, lists of those, or mappings of them. `null` and
   lists of mappings are refused, because not every native format writes them back.
@@ -171,11 +178,19 @@ servers:
   file may be committed. Codex, Antigravity, Claude Desktop, Goose, Junie, LM Studio and Warp
   read no references there, so their options cannot hold a credential.
 - Options for a client the server does not reach are kept and not written.
+- Import puts an Agent's native fields that have no portable form here, under that
+  Agent's ID, such as `alwaysLoad` from Claude Code under `options.claude`. A field whose
+  name, or a name inside it, suggests a credential (`auth`, `key`, `token`, `secret`,
+  `bearer`, `cookie`…) is left out with a warning, as is any field these rules refuse. A file or
+  pasted text imported without `--from`, or JSON pasted in the dashboard with **From** left at
+  **Any Agent**, has a guessed format, so its native fields are listed as warnings and left
+  out instead.
 - Sync writes the fields again when it recreates an entry, for example after a rename.
   When the source drops an option, the next sync removes the field it wrote, unless
   the Agent changed it since; that is a conflict to import or replace.
-- In the dashboard, **Other Agent settings** in the server dialog edits them: pick an Agent, then
-  type its fields as a JSON object. Clearing the text removes that Agent's options.
+- In the dashboard, the server dialog lists each ticked Agent as its own section: pick one, then
+  type its fields as a JSON object. For Codex and Claude Code, **Insert example** fills an empty box with an example
+  field to edit. Clearing the text removes that Agent's options.
 
 ### Keep a server without syncing it
 
@@ -199,10 +214,15 @@ skillshare mcp edit docs --target claude   # bring it back
 ```
 
 - **Leaving `targets` out is different.** The server then inherits `mcp.targets`, and
-  it is refused when that list is empty too.
+  it is refused when that list is empty too. In the dashboard,
+  **Use default targets** in a server's expanded row removes its own list, empty or not. It is
+  offered when there are defaults to follow, and not on a server shared with chosen projects,
+  which follows each project's targets. The edit dialog shows **Uses defaults** or **Custom** next to
+  **Targets**, with the same link. While the row, the dialog, or an Agent's **MCP** tab stays open, a server
+  that follows the defaults keeps following them when an Agent is unticked and ticked again.
 - `none` cannot be combined with a client.
 - In the terminal picker, confirm with no client selected. In the dashboard, untick
-  every client; the server is tagged **No Agents yet**.
+  every client; the server is tagged **Not synced to Agents**.
 - It works the same for a project's servers and for servers under `mcp.projects`.
 - A `disabled` entry still needs at least one client, since it has to turn the server
   off somewhere.
@@ -235,6 +255,7 @@ Names such as `company-docs` work across all supported clients.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
 | [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/mcp-config.md) | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | `mcpServers` |
@@ -251,7 +272,7 @@ laid out. Entries it does not own, and entries someone formatted by hand, keep t
 
 The dashboard only offers destinations available in the current scope and host
 platform. Each server is one row; the count button on the right shows the logos of the clients it
-goes to and opens the full client list for that server. Global-only clients cannot be selected in project mode.
+goes to and opens the full client list for that server. A server that follows **Defaults** shows **Uses defaults** in place of the count. Global-only clients cannot be selected in project mode.
 The **Sync** box on the right lists the changes not yet written: ticking a client
 only edits the source. **Sync MCP** lists those changes and, after you confirm, writes
 only the MCP config files, keeping a backup of each. Under a line in the same box,
@@ -262,13 +283,19 @@ detected when its MCP file exists, or when the folder that client keeps its sett
 exists, so a fresh install with no MCP file yet still appears. In project mode a client
 is listed when the project has its MCP file or the client is detected globally.
 Each detected client shows the name of its MCP file, and **Copy path** copies its full
-path. Once the file exists, **Open in editor** opens it in the same editor a skill's
-**Open in editor** uses. **Open folder** opens the folder that holds the file in the file
-manager (Finder, File Explorer, or the default handler on Linux), or the closest folder
-that exists before the client has written it, so you can open the file in any program
-without setting `$EDITOR`. Both start on the machine running the dashboard, so these
-buttons appear only when the browser runs there too, at `localhost` or through SSH port
-forwarding, not through a LAN address or a reverse proxy.
+path. Once the file exists, **View file** shows it in the page, read only. It works even
+when nothing can open on the dashboard's machine, such as WSL cut off from Windows; a file
+over 1 MB is not shown. **Open in editor** opens it in the same editor a skill's
+**Open in editor** uses. It skips a common terminal editor such as nano or vim in
+`$VISUAL` or `$EDITOR`, since the dashboard has no terminal to show it in; under WSL,
+when no GUI editor is found, Windows opens the file with the program associated with it.
+**Open folder** opens the folder that holds the file in the file manager (Finder, File
+Explorer on Windows and under WSL, or the default handler on Linux), or the closest
+folder that exists before the client has written it, so you can open the file in any
+program without setting `$EDITOR`. Both start on the machine running the dashboard, and
+the file can hold tokens, so these buttons and **View file** appear only when the browser
+runs there too, at `localhost` or through SSH port forwarding, not through a LAN address
+or a reverse proxy.
 
 Additional client details:
 
@@ -278,8 +305,8 @@ Additional client details:
   Codex reads `.codex/config.toml` only in a project it trusts; in an untrusted
   project the synced servers do not load, without an error. `cwd`,
   `http_headers_helper`, approval modes, timeouts and the `oauth` table
-  have no portable form: import leaves them out with a warning and sync keeps them in
-  the existing entry. To set them from the source, use [`options.codex`](#agent-options). `enabled_tools` and `disabled_tools` come from the
+  have no portable form: import puts them under [`options.codex`](#agent-options), which
+  sync writes back, except a field that may hold a credential, such as the `oauth` table, which is left out with a warning. `enabled_tools` and `disabled_tools` come from the
   [tool policy](#tool-policy) and are imported into it. MCP servers that a Codex plugin bundles are configured under
   `plugins.<plugin>.mcp_servers` and are not managed here.
 - Claude Desktop file sync supports **stdio only**, on macOS and Windows.
@@ -311,7 +338,7 @@ Additional client details:
   Set `options.hermes.auth: oauth` for native OAuth. Import keeps `auth` and
   `oauth` under `options.hermes`; literal credentials there block import, so
   replace them with whole-value `${VAR}` references first. Other native fields
-  are reported as not imported. Login, tokens, `.env` and refresh state stay
+  go under `options.hermes`, like any Agent's. Login, tokens, `.env` and refresh state stay
   managed by Hermes; complete `hermes mcp login NAME` in the same Hermes profile.
 
   ```yaml
@@ -324,6 +351,24 @@ Additional client details:
           hermes:
             auth: oauth
   ```
+
+- OpenClaw keeps servers under `mcp.servers` in `openclaw.json`. Sync follows the
+  same variables OpenClaw does, in its order: `OPENCLAW_CONFIG_PATH` (the file),
+  `OPENCLAW_STATE_DIR` (its folder), `OPENCLAW_PROFILE` (`~/.openclaw-<profile>`)
+  and `OPENCLAW_HOME` (the home folder); each path must be absolute. OpenClaw has no
+  project MCP destination in Skillshare. Edits keep comments, other settings and
+  unmanaged servers. OpenClaw's own writes turn the file into plain JSON; a file
+  hand-written with JSON5 syntax such as unquoted keys or single quotes cannot be
+  edited, and neither can one that uses `$include` for its settings, `mcp` or
+  `mcp.servers`.
+  Remote servers get `transport: streamable-http`, since OpenClaw otherwise connects
+  with SSE; importing an SSE server, or a `url` without `transport`, is blocked.
+  `fromEnv` writes `${VAR}`, and OpenClaw reads only upper-case names, so a
+  lower-case `fromEnv` is refused. The tool policy becomes `toolFilter`: `allow`
+  is `include`, `deny` is `exclude`, with the same `*` patterns. Other fields, such
+  as `requestTimeoutMs`, go under `options.openclaw`; names OpenClaw refuses, such
+  as `timeout` or `workingDirectory`, are refused there too. Import keeps `auth`
+  and `oauth` under `options.openclaw`; OpenClaw keeps the sign-in itself.
 
 - Claude Code skips a server named `workspace`, `claude-in-chrome` or `computer-use`,
   which it reserves for built-in servers. It also never sends its own credentials to a
@@ -352,7 +397,8 @@ Additional client details:
   `User/profiles/`. Skillshare manages the default profile's file.
 
 Environment references are exported as `${VARIABLE}` for Amp, Copilot CLI,
-Factory, Gemini CLI and Kiro, and `${env:VARIABLE}` for Cline and Windsurf.
+Factory, Gemini CLI, Hermes Agent, Kiro and OpenClaw (upper-case names only), and
+`${env:VARIABLE}` for Cline and Windsurf.
 Claude Desktop, Goose, Junie, LM Studio and Warp currently reject `fromEnv` and
 `bearerToken` exports because their native interpolation has not been verified.
 Use connections without custom credentials or authenticate in the receiving
@@ -391,8 +437,10 @@ OpenCode and Kilo Code use `local`/`remote` types and `{env:VARIABLE}` reference
 `${VARIABLE}` references. Skillshare converts these automatically. Claude's
 `"type": "streamable-http"` imports as HTTP. Disabled connections block import.
 Other native options without a portable equivalent, such as Codex
-`startup_timeout_sec` or `envFile`, are left out of the import with a warning;
-sync keeps them in the Agent's existing entry. Pi uses its built-in MCP; see
+`startup_timeout_sec` or Claude Code `alwaysLoad`, are imported under that Agent's
+[`options`](#agent-options), so sync writes them back to it and to nothing else. A field
+`options` cannot hold, such as a plain-text credential or a `null`, is left out with a
+warning, and sync keeps it in the Agent's existing entry. Pi uses its built-in MCP; see
 [below](#pi).
 
 VS Code Stable's default user file is:
@@ -555,8 +603,8 @@ skillshare sync mcp
 - **A server Skillshare itself defines does not need this.** Unselect the Agent on
   that server instead, and the next sync removes its entry.
 
-In the dashboard, this is the **Turn off a global server** button. In project mode it
-sits beside the **Servers** heading; on a project's MCP tab, beside **Add server**.
+In the dashboard, this is the **Turn off by name** button. In project mode it
+sits beside the **MCPs** heading; on a project's MCP tab, beside **Add MCP**.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
@@ -608,26 +656,107 @@ context7     add          opencode (~/work/project01/opencode.json)
 Removing a project from the list removes the entries Skillshare wrote there on the
 next sync, the same as removing a server.
 
-To give several projects the same server, define it once with a YAML anchor and
-reuse it:
+### Share a server with chosen projects {#share-a-server-with-chosen-projects}
+
+To give several projects the same server without a copy in each, define it once in
+`mcp.servers` with `global: false` and list it under `use` in each project that
+should load it:
+
+```yaml
+# ~/.config/skillshare/config.yaml
+mcp:
+  targets: [claude]
+  servers:
+    context7:                    # global: loads in every folder
+      command: npx
+      args: ["-y", "@upstash/context7-mcp@4.4.1"]
+    internal-docs:
+      global: false              # loads in no project unless a root uses it
+      url: https://docs.example.com/mcp
+  projects:
+    ~/work/project01:
+      use: [internal-docs]
+      servers:
+        local-db:                # this project only
+          command: ./scripts/db-mcp
+    ~/work/project02:
+      use: [internal-docs]
+```
+
+A `global: false` server is never written to an Agent's global file. Sync writes it into
+each root that uses it, to that root's `targets` unless the server names its own
+`targets`. Editing it once updates every root that uses it on the next sync. A shared
+server that no root uses is written nowhere. Turning `global` off on a server that was
+global removes Skillshare's entries from the global files on the next sync.
+
+Rules:
+
+- Each `use` name must be a `global: false` server in `mcp.servers`, and may appear once.
+- A name cannot be both in a root's `use` and in that root's own `servers`, as a server or
+  as a `disabled` entry.
+- `global` is refused under `mcp.projects.<root>.servers`, in a project's own config
+  (`-p`), and together with `disabled`. Omitting it, or `global: true`, is the default and
+  is dropped when the config is saved.
+- A shared server's `targets` cannot name an
+  [account](#accounts) such as `claude-work`, since every account reads the same project
+  files. Name the Agent, such as `claude`.
+- Removing a shared server, or setting it back to global, removes its name from every
+  `use` list in the same save.
+- Editing a shared server keeps its `global: false` unless the edit sets `global`.
+
+#### Change a shared server in one project {#override-a-shared-server}
+
+A root can change some settings of a shared server it uses, under `overrides` keyed by
+the server's name. The connection (`command`, `args`, `url`, `headers`, `env`) stays the
+shared server's, so it is defined once:
 
 ```yaml
 mcp:
+  targets: [pi]
+  servers:
+    internal-docs:
+      global: false
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode
   projects:
     ~/work/project01:
-      servers:
-        internal-docs: &internal-docs
-          url: https://example.com/mcp
-          targets: [opencode]
+      use: [internal-docs]
     ~/work/project02:
-      servers:
-        internal-docs: *internal-docs
+      use: [internal-docs]
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # project02 only; project01 keeps codemode
 ```
 
-Keep the anchor inside `mcp.projects`. An alias to an anchor on `mcp.servers` also
-works, but `skillshare mcp add` and the dashboard rewrite `mcp.servers`; when they
-save, they write such an alias out in full so the file stays valid, and it no longer
-follows later edits to the global server.
+| Field | In that root |
+|---|---|
+| `targets` | Replaces the server's targets; an empty list keeps the server out of that root |
+| `tools` | Replaces the server's tool policy |
+| `piOptions` | Merged into the server's, key by key |
+| `options` | Merged into the server's, per Agent and key |
+
+The server as the root loads it must meet every rule above, so an override cannot name an
+account in `targets` or set an exposure Pi does not have. An override names a server the
+root lists under `use`. Turning the server off for that root, removing it, or setting it
+back to global removes the override in the same save.
+
+`skillshare mcp list` adds a `shared` row per shared server, with the projects that use
+it or `not used by any project`. `mcp list --json` has a top-level `shared` array:
+
+```json
+{"shared": [{"name": "internal-docs", "projects": ["~/work/project01", "~/work/project02"]}]}
+```
+
+The interactive list shows the targets of the projects that use a shared server, and its
+details name those projects. `mcp check` says when no project uses a shared server.
+
+This version does not convert existing per-project copies into a shared server, and no
+command edits `use` or `overrides`. Edit `config.yaml`, or use the switches and the
+**Override** dialog in the [dashboard](#projects-in-the-dashboard). A server shared through a YAML anchor kept
+inside `mcp.projects` still works, but the dashboard and `skillshare mcp add` do not
+treat the copies as linked.
 
 ### Projects in the dashboard {#projects-in-the-dashboard}
 
@@ -639,10 +768,36 @@ project has an **MCP** tab.
 
 - **Add project** takes the folder and its targets. Tick **MCP** to list the folder under
   `mcp.projects` as well.
-- The **MCP** tab lists every global server with a switch. Turning one off saves a
-  `disabled` entry without `targets`, so it follows the project's targets as described
+- The **MCP** tab has three sections. **On in every project** lists the global servers
+  with a switch: turning one off saves a `disabled` entry without `targets`, so it
+  follows the project's targets as described
   [above](#turn-off-a-global-server-in-one-project); turning it back on removes the
-  entry. Below it are the servers that exist in that project only.
+  entry. **Opt-in MCPs** lists the [shared servers](#share-a-server-with-chosen-projects),
+  off by default; its switch adds or removes the name in the project's `use`.
+  **Only in this project** lists the servers that exist in that project only.
+- On the MCP page, a server's dialog has **Loads in**: **Every project** or **Chosen
+  projects**. Once a shared server exists, the list splits into **Global** and **Only in
+  chosen projects**, and a shared server's row shows **N projects**. Expanding that row,
+  or choosing **Chosen projects** in the dialog, lists the `mcp.projects` roots with a tick
+  each. **Save** adds or removes the name in the `use` of every root ticked or cleared, in
+  one save. **Add folder…** adds a root that is not listed yet; it has no `targets` of its
+  own, so it uses `mcp.targets`. A root that defines its own server of the same name is
+  marked **Has its own** and the name. An arrow on each listed root opens that project's
+  **MCP** tab; it waits until the ticks, and in the dialog the other fields, are saved or
+  discarded.
+- A project that uses a shared server can [override](#override-a-shared-server) some of its
+  settings. In the expanded row on the MCP page, each project that uses the server shows
+  its override, or Pi's tool exposure when it inherits one, with **Override** or **Edit
+  override**; the row header counts the overrides. The project list in the server's dialog
+  shows the same, without the buttons. On a project's **MCP** tab, an
+  overridden server is tagged **Overridden**, a line under it names what the project
+  changes, and a pencil button opens the same dialog. The dialog shows the connection as
+  read-only and offers the Agents, **Pi tool exposure** (only Pi reads it; its info icon says
+  so) and the tool policy, each of which
+  follows the MCP page until you choose a value; **Reset to default** clears one. Saving
+  replaces the root's override and keeps the settings the dialog does not show, such as
+  other `piOptions` or `options`. Tools are locked when the shared server sets Pi's
+  `toolExposure`, because Pi refuses a tool policy next to it.
 - A server that is off shows the logos of the Agents it is off in. A server that is on shows
   the Agents it loads in, and none when a project server of the same name replaces it. When one of the
   project's Agents has no per-project switch, the row says that the server still loads
@@ -651,7 +806,7 @@ project has an **MCP** tab.
 - The tab's **Agents** list, on the right, shows the project's Agents, those its own
   servers go to, and any other Agent whose file is already in the project, with the file
   name and **Copy path**.
-  **Open folder** and **Open in editor** work as on the MCP page.
+  **View file**, **Open folder** and **Open in editor** work as on the MCP page.
 - **Sync MCP** in the tab's Sync box writes the whole MCP plan, and says how many of
   its changes are outside this project. **Sync project**, at the top of the project
   page, writes only this project's skills, agents and MCP.
@@ -668,7 +823,7 @@ Limits:
 - `mcp.projects` is read from the global config only. A project config that contains
   it is refused.
 - No command edits it: `skillshare mcp add` manages `mcp.servers` and leaves
-  `mcp.projects` as written. Edit it in `config.yaml`, or in the
+  `mcp.projects`, including `use`, as written. Edit it in `config.yaml`, or in the
   [dashboard](#projects-in-the-dashboard).
 - A `disabled` entry for Claude Code is written to `~/.claude.json`, the same file the
   global servers go to, because that is where Claude Code keeps its per-project off
@@ -701,6 +856,7 @@ HTTP request, runs a command or writes a file, unless you add [`--live`](#probe-
 | An Agent's entry conflicts with the source, as in `sync mcp --dry-run` | error |
 | An Agent's entry is not written or not updated yet | warning |
 | The server has `targets: []` and is kept in Skillshare only | info |
+| The server is shared (`global: false`) and no project lists it under `use` | info |
 | A selected Agent cannot hold part of the server's [tool policy](#tool-policy) | warning |
 
 Variable values are never printed. The command exits with 1 when any error is found
@@ -758,8 +914,8 @@ report, project servers included.
 In the dashboard, the **Check** button in the MCP page's Sync box runs the same check.
 It appears once there are servers to check, runs only when clicked, shows a summary
 above the server list and each error or warning under its server, and keeps nothing
-after the page reloads. The MCP page lists global servers only, so its summary and rows
-leave project servers out, even one that shares a global server's name. A project's
+after the page reloads. The MCP page lists global and shared servers, so its summary and rows
+leave project-only servers out, even one that shares a global server's name. A project's
 MCP tab has its own **Check** in its Sync box, which reports that project's own servers. Variables are read from
 the terminal that started `skillshare ui`.
 
@@ -796,7 +952,7 @@ an error.
 
 | Result | Level |
 |---|---|
-| The server answered: its name and version, protocol version and number of tools | info |
+| The server answered: its name and version, protocol version, number of tools and their estimated tokens | info |
 | A remote server needs sign-in (HTTP 401) | warning |
 | The command could not start, exited early, or did not answer in time | error |
 | A protocol error, an unsupported protocol version, or any other HTTP status | error |
@@ -809,8 +965,8 @@ values of `env`, `headers` and `bearerToken` are removed from every message; val
 shorter than four characters are left as they are. Values are passed as written:
 Skillshare never runs a Pi `!command` value and does not read `piOptions`. The exit
 code follows the same rule, 1 when any error is found. `--live` writes no config file
-and no operation log entry; it keeps only the [tool pins](#pin-tool-definitions) in the
-state directory.
+and no operation log entry; it keeps only the [tool pins](#pin-tool-definitions) and the
+[tool token counts](#count-tool-tokens) in the state directory.
 
 With `--json`, a server that answered also gets a `live` object:
 
@@ -819,9 +975,9 @@ With `--json`, a server that answered also gets a `live` object:
   "name": "docs",
   "ok": true,
   "findings": [
-    { "level": "info", "check": "live", "target": "", "message": "responds: docs-server 1.4.0, protocol 2026-07-28, 12 tool(s)", "subject": "docs-server" }
+    { "level": "info", "check": "live", "target": "", "message": "responds: docs-server 1.4.0, protocol 2026-07-28, 12 tool(s), ~4810 tokens", "subject": "docs-server" }
   ],
-  "live": { "protocolVersion": "2026-07-28", "serverInfo": { "name": "docs-server", "version": "1.4.0" }, "tools": 12 }
+  "live": { "protocolVersion": "2026-07-28", "serverInfo": { "name": "docs-server", "version": "1.4.0" }, "tools": 12, "toolTokens": 4810 }
 }
 ```
 
@@ -831,7 +987,13 @@ omitted when the server was not probed or the probe failed.
 The dashboard's **Check** button runs the static check only. The dashboard probes a
 server in one place: **Load tools** in the server dialog's
 [Tools section](#tool-policy-dashboard), which starts the server once, as the dialog's
-fields describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned.
+fields describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned, and `toolTokens`, the estimated tokens of every tool's name, description and input schema (see [Count tool tokens](#count-tool-tokens)).
+
+### Count tool tokens {#count-tool-tokens}
+
+An Agent loads every tool's name, description and input schema into the model's context before it calls any tool. `--live` estimates that cost per server with the same estimator as [`analyze`](/docs/reference/commands/analyze): about 4 ASCII characters, or one wide character, per token. The info line shows it (`~4810 tokens`), and `--json` has it as `live.toolTokens`. After the report, the text output also adds up what each MCP target loads, with the same summary and budget warnings as [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions).
+
+Each successful probe saves its tool count, tokens and check time by scope and server name in `mcp/tool-costs.json` in the state directory, beside `tool-pins.json`. It is a cache that the next live check rewrites, and an unreadable file is treated as empty. [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions), `sync` and the dashboard's **Context** page add these counts up per MCP target and warn above [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget); they start no server. A server no live check has counted is shown as not counted. Without `--live` the counts are neither read nor written by `mcp check`. A server you edit keeps its count under the same name until the next live check.
 
 ### Pin tool definitions {#pin-tool-definitions}
 
@@ -864,7 +1026,8 @@ Without `--live` the pins are neither read nor written. A server you edit (anoth
 command, another URL), or remove and add again, keeps its pins under the same name:
 accept the new definitions once if its tools legitimately differ.
 `GET /api/mcp/check?live=1` (the endpoint behind the dashboard's **Check** button, which
-does not send `live`) also pins and compares, but cannot accept.
+does not send `live`) also pins, compares and saves the tool token counts, but cannot accept. The
+**Check live** button on the dashboard's **Context** page calls it.
 
 ## Stop managing a server {#stop-managing-a-server}
 
@@ -942,7 +1105,8 @@ answer lists at most 200), and `read_skill` reads a `SKILL.md` or another file o
 and for a `SKILL.md` lists the skill's other files. Any Agent that uses MCP tools can read
 skills this way, including through a gateway that passes tools on. A client that declares
 the Skills extension loads skills natively and is not offered these two tools, so it does not
-see each skill twice. Both tools are marked `readOnlyHint`, so a client or gateway that
+see each skill twice. Claude Code (v2.1.332) declares the extension only when it asks for the
+skill list, so it loads skills natively but is still offered both tools. Both tools are marked `readOnlyHint`, so a client or gateway that
 asks before tools that change data calls them without asking. Content read through a tool
 is ordinary text to the Agent: its own skill approval does not apply.
 
@@ -996,7 +1160,7 @@ runs the Agent:
 skillshare mcp add skillshare --target codex --sync -- skillshare mcp serve --target codex
 ```
 
-In the dashboard, **Add server** → **Skillshare** builds the same command (with `-p` in
+In the dashboard, **Add MCP** → **Skillshare** builds the same command (with `-p` in
 project mode) from a choice of skills; tick the Agent, save and sync. Editing that server
 opens the same tab.
 
@@ -1012,9 +1176,17 @@ mcp:
       targets: [codex]
 ```
 
-Loading skills natively needs the Skills extension. As of October 2026 the common coding
-Agents do not have it yet, so they use the tools: Codex, Cursor, VS Code, Goose and Pi have no support, and Claude Code includes
-support that is not switched on by default. Only a few clients such as mcpc, fast-agent and
+Loading skills natively needs the Skills extension. Claude Code supports it in public beta
+from v2.1.331, in interactive sessions but not `claude -p`. It is on for Pro, Max and Ultra
+plans signed in with `/login`, off for Team and Enterprise until the organization turns it
+on, and still rolling out for API keys and Console logins; see Claude Code's
+[requirements](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers). Tested
+with Claude Code v2.1.332 in November 2026: skills from a stdio `mcp serve` appear in `/skills` as
+`<server>:<skill>`, such as `skillshare:pdf`, run from that command, and their other files
+are read through `resources/read`.
+
+As of October 2026 the other common coding Agents do not have it yet, so they use the tools:
+Codex, Cursor, VS Code, Goose and Pi have no support. Besides Claude Code, only a few clients such as mcpc, fast-agent and
 MCP Inspector do, some in part. The SEP's list of prototype hosts, such as a Codex fork,
 does not mean the released Agents support it. The
 [extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix) lists
@@ -1183,7 +1355,8 @@ stderr when it starts.
   unresolved until that is fixed.
 - Local operation records live under the Skillshare state directory's `mcp/`:
   `state.json`, `pending.json` during a write, `tool-pins.json` (the
-  [tool pins](#pin-tool-definitions) of `mcp check --live`), and `backups/` (the newest 20
+  [tool pins](#pin-tool-definitions) of `mcp check --live`), `tool-costs.json` (its
+  [tool token counts](#count-tool-tokens)), and `backups/` (the newest 20
   per Agent file). Do not share this
   directory as a portable manifest.
 
@@ -1234,6 +1407,7 @@ documented format supports and names the rest; it never drops a part silently.
 | [Codex](https://developers.openai.com/codex/config-reference) | `enabled_tools` and `disabled_tools`, exact names only. Codex applies `disabled_tools` after `enabled_tools` | `*` patterns in `allow`; `*` patterns in `deny` that cannot be folded into an exact `allow` list |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `tools`: the exact allowed names minus the denied ones, otherwise `["*"]` | `*` patterns in `allow`; `deny` when `allow` does not list exact names, since Copilot has no deny list |
 | [OpenCode](https://opencode.ai/docs/permissions/), [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli#permissions) | Nothing | All of it. Both filter tools only in a top-level `permission` map keyed by `<server>_<tool>`, outside the server's entry |
+| [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `toolFilter`: `include` from `allow` unless it is `*`, `exclude` from `deny`, with the same `*` patterns | Nothing |
 | Every other Agent | Nothing | All of it |
 
 In Pi an exact tool name beats any pattern, so an allowed exact name that a denied
@@ -1265,7 +1439,7 @@ in `piOptions`, with a warning. `exposure` always stays in `piOptions`.
 
 ### Tools in the dashboard {#tool-policy-dashboard}
 
-The server dialog has a **Tools** section after the targets, for every server except a
+The server dialog has a **Tools** section for every server except a
 `disabled` entry, and is always shown. Beside the title, an info
 icon explains the section and a summary shows `All tools`, the policy (such as
 `Only 1 allowed, 2 excluded`), or `9 of 14 selected` once the tools are loaded.
@@ -1310,8 +1484,8 @@ Sync preserves `$schema`, `disabledServers`, `enabledServers` and unrelated serv
 It also keeps native per-server fields such as `enabled`, `timeout`, `instructions`,
 `requestIdFormat`, `cwd`, `auth` and `oauth` when updating an existing connection.
 These fields are not `piOptions`: Pi-only settings are never sent to OMP. Import
-warns about native fields that cannot be represented by the portable model; keep
-them in OMP's file. The portable model supports stdio and Streamable HTTP, not
+puts native fields the portable model cannot represent under `options.omp`, and warns
+about one `options` cannot hold. The portable model supports stdio and Streamable HTTP, not
 OMP's legacy SSE transport; unsupported imports are refused rather than converted.
 
 `disabledServers` wins over `enabledServers` and an entry's `enabled` value.
@@ -1413,8 +1587,10 @@ them.
   the tools a [`tools`](#tool-policy) allow list keeps are offered. Prefer `tools` over
   `toolExposure`, since it also reaches other Agents; a server cannot set both `tools`
   and `toolExposure`.
-- `timeout` (positive seconds), `cwd`, `enabled`, `oauth` and `auth` are validated. Unknown
-  fields, such as `description`, are passed through.
+- `description` (Pi 0.99.2+) says in one sentence what the server offers. Pi lists the
+  server with it in the system prompt and ranks the server's tools by it in tool search.
+- `timeout` (positive seconds), `cwd`, `description`, `enabled`, `oauth` and `auth` are
+  validated. Unknown fields are passed through.
 - `auth: {provider: NAME}` sends that provider's `/login` token as the bearer token. It
   needs an https `url`, or http on localhost, and only works in global mode, because Pi
   reads it only from its global file.
@@ -1428,7 +1604,8 @@ them.
   directly in Pi; sync preserves them.
 - Keep credentials in environment references. Literal `!command` values in portable
   env/headers are refused, and so are command values anywhere in `piOptions`,
-  including non-secret fields such as `oauth.clientId`.
+  including non-secret fields such as `oauth.clientId`. `description` is the exception:
+  Pi reads it as plain text, so it may start with `!`.
 
 Clearing the JSON, or removing a field from it, removes the field from Pi's file on the
 next sync when Skillshare wrote it and it is unchanged. A field you added in Pi yourself
@@ -1440,8 +1617,9 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-In the dashboard, the Pi block of the server dialog has **Tool exposure** and **Other Pi
-settings**. The info icons beside **Pi settings** and **Tool exposure** explain them, and
+In the dashboard, the Pi section of the server dialog has **Description**, **Tool exposure**
+and **Other Pi settings**. While **Other Pi settings** holds only what the fields above set,
+**Insert example** adds example fields to it to edit. The info icons beside **Pi settings** and **Tool exposure** explain them, and
 a link beside **Pi settings** opens Pi's MCP documentation. The dialog flags
 `pi-mcp-adapter` fields in **Other Pi settings** before you save. **Tool exposure** stays
 editable while the Tools section has a setting; only `toolExposure` in **Other Pi

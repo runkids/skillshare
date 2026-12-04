@@ -81,7 +81,7 @@ flowchart TD
 
 ```bash
 cat .skillshare/.gitignore
-# 次を含むはず: config.yaml
+# 次を含むはず: /config.yaml
 ```
 
 チームメンバーが clone して `init -p` を実行した後:

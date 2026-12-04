@@ -129,9 +129,9 @@ $ skillshare install anthropics/skills
   ↑↓ move · space toggle · ctrl+a all · enter confirm · / filter · esc cancel
 ```
 
-Discovery scans all directories for `SKILL.md` files except `.git` and target directories such as `.claude/` and `.agents/`, which usually hold copies of the repository's skills. Other hidden directories like `.curated/` or `.system/` are scanned, so their skills are discovered automatically. A repository with no other skills has its root `.agents/skills/` scanned instead. When multiple skills are found, the prompt lists skills from the same folder together and shows each one's description and folder; press `/` to narrow a long list.
+Discovery scans all directories for `SKILL.md` files except `.git` and target directories such as `.claude/` and `.agents/`, which usually hold copies of the repository's skills. Other hidden directories like `.curated/` or `.system/` are scanned, so their skills are discovered automatically. A repository with no other skills has its root `.agents/skills/` scanned instead. Discovery also follows links to folders inside the repository, except into `.git` or from inside a skill folder, where a link is part of that skill. A skill reachable both directly and through a link is listed once, under its direct path. `--track` installs do not follow these links, matching what `sync` sees. When multiple skills are found, the prompt lists skills from the same folder together and shows each one's description and folder; press `/` to narrow a long list.
 
-The `.agents/skills/` fallback requires both `.agents` and `skills` to be real directories, not symlinks or junctions, even with `follow_source_links: true`. An intentionally followed repository root remains supported. Discovered agent installs and updates reject intermediate or final destination links; audits run before publication, and a blocked audit leaves existing agent contents unchanged.
+The `.agents/skills/` fallback requires both `.agents` and `skills` to be real directories, not symlinks or junctions, even with `follow_source_links: true`. An intentionally followed repository root remains supported. Discovered agent installs and updates reject intermediate or final destination links; audits run before publication, and a blocked audit leaves existing agent contents unchanged. When a symlink in a skill, agent or tracked repository from a Git source leads outside the repository or into its `.git` folder, install and update stop with an error and leave nothing from that repository or commit installed, so a repository cannot copy a file from elsewhere on your machine into a skill or a copy-mode target. A link to another file or folder in the same repository is copied as that file or folder, also when you install a single folder of the repository. A folder reached through a second link, or a link back into a folder being copied, stops the install with an error.
 
 If the repository contains a `.skillignore` file at its root, matching skills are automatically excluded from discovery. See [.skillignore](#skillignore) below.
 
@@ -241,6 +241,26 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 
 When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
+### Frozen install for CI {#frozen-install}
+
+With `-p`, `--frozen` turns the no-argument install into a check against `.skillshare/skills.lock.json`. It never writes the lockfile or `config.yaml`. The install fails with exit code 1 when a remote skill in `config.yaml`:
+
+- has no lock entry, or its entry was made for another source;
+- has an entry without a full commit SHA, so it cannot be verified;
+- is installed at another commit. `--frozen` never moves an installed copy, so run `skillshare install -p` to bring it to the locked commit;
+- has local changes: files that differ from the locked `tree_hash` or from what was installed, or uncommitted changes in a tracked repository checkout.
+
+A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such.
+
+```bash
+skillshare install -p --frozen
+skillshare check -p --exit-code
+```
+
+The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
+
+With `--json`, `failed` also lists the mismatched skills, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+
 ## Project Mode
 
 Install skills into a project's `.skillshare/skills/` directory:
@@ -293,7 +313,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 |------|-------|-------------|
 | `--name <name>` | | Override installed name when exactly one skill is installed |
 | `--into <dir>` | | Install into subdirectory (e.g. `--into frontend` or `--into frontend/react`) |
-| `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check |
+| `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check. If the new version fails to install or is blocked, the installed skill is kept |
 | `--update` | `-u` | Update if exists (git pull or reinstall) |
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
@@ -301,14 +321,15 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
 | `--skill` | `-s` | Select specific skills from multi-skill repo (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
-| `--all` | | Install all discovered skills without prompting |
-| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly) |
+| `--all` | | Install all discovered skills without the selection prompt |
+| `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
 | `--skip-audit` | | Skip security audit for this install |
 | `--audit-threshold <t>`, `--threshold <t>` | `-T` | Override audit block threshold for this command (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--audit-verbose` | | Show full audit findings per skill (default: compact summary) |
 | `--project` | `-p` | Install into project `.skillshare/skills/` |
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
+| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output
@@ -370,7 +391,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. Add `--force` to install despite audit findings.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -404,6 +425,8 @@ skillshare install anthropics/skills/skills/pdf
 Use `--update` to refresh, or `--force` to overwrite.
 
 Only the same skill of that repo is skipped. If another skill of the same repo would take the folder, for example through `--name`, the install fails as a conflict, as described [below](#conflict-with-different-repo).
+
+`--update` on a tracked repo checked out off its recorded branch refuses to pull, as [`update`](./update.md#handling-conflicts) does.
 
 `--update` on a tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) refuses to pull while that checkout has uncommitted changes. Commit or stash first.
 
@@ -632,7 +655,7 @@ install-skills:
 
 Every skill is automatically scanned for security threats during installation:
 
-- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`)
+- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`). On a terminal you are asked first: see [Interactive confirmation](#interactive-confirmation)
 - If the scan cannot run (for example, `audit-rules.yaml` has an invalid regex), the install is blocked and removed. `--force` does not override this; fix the cause or use `--skip-audit`
 - Lower findings are shown as warnings and include risk score context
 - `audit.block_threshold` only controls block level; it does **not** disable scanning
@@ -664,6 +687,21 @@ skillshare install suspicious-skill -T h
 ```
 
 Use `--force` to override block decisions from findings, or `--skip-audit` to bypass scanning entirely. See [audit](/docs/reference/commands/audit) for scanning details.
+
+### Interactive confirmation {#interactive-confirmation}
+
+On a terminal, a skill or agent whose findings reach the threshold is not blocked outright. `install` lists the findings and asks, with **No** as the default. This covers every skill of an `--all` or multi-skill install and an install from config:
+
+```
+! my-skill: 1 finding at HIGH or above
+  [HIGH] Destructive command in a shell snippet (SKILL.md:12)
+? Install anyway?   Yes   No
+```
+
+- **Yes** installs the skill and records the accepted findings in `.metadata.json`, as `--force` does, so a later `skillshare update` does not block on those findings again
+- **No** prints `Cancelled. Nothing was installed.` and writes nothing. A skill that was already installed stays as it was. The command reports it as blocked by the security audit and exits with a non-zero code
+
+Without a terminal, and with `--json`, nothing is asked: the install is blocked and the command exits with a non-zero code, as before. `--force` and `--skip-audit` keep their meaning. A scan that cannot run is never offered for confirmation. `--yes` only selects every skill; it does not answer this question. Tracked repositories installed with `--track` are not asked; they stay blocked unless you use `--force`. A checkout moved to the commit pinned in the lock file is asked the same way, except with `--frozen`, which never asks.
 
 The install decision uses **finding severity vs threshold**. Risk score/label is reported for context and does not by itself block installs. By default, audit findings are shown as a compact summary (grouped by severity and message). Use `--audit-verbose` to see the full list.
 
@@ -816,11 +854,16 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# Install one agent by its file path
+skillshare install github.com/user/repo/agents/tutor.md
+
 # Combine with project mode
 skillshare install github.com/user/repo --kind agent -p
 ```
 
 The `-a <name>` flag is the agent equivalent of `-s <name>` for skills. Agents are installed into `~/.config/skillshare/agents/` (global) or `.skillshare/agents/` (project). See [Agents](/docs/understand/agents) for the full concepts.
+
+A path to one agent file installs only that agent and records the same source as `-a`, so later updates read the file's directory. It cannot be combined with `--track`.
 
 ### Scoping skills vs agents in a mixed repo
 

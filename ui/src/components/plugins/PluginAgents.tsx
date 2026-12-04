@@ -13,6 +13,8 @@ import { useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
 
 interface Props {
   inventory: PluginInventory;
+  /** The Agents that answered so far, by target, shown while the others are still being asked. */
+  answered: Record<string, PluginInventory['hosts'][number]>;
   /** False while the Agents' CLIs are still being asked: their names are known, their state is not. */
   ready: boolean;
   refreshing: boolean;
@@ -21,7 +23,14 @@ interface Props {
 }
 
 /** Agents grouped by what you would do about them: use it, open it, leave it, or install its CLI. */
-export default function PluginAgents({ inventory, ready, refreshing, disabled, onRefresh }: Props) {
+export default function PluginAgents({
+  inventory,
+  answered,
+  ready,
+  refreshing,
+  disabled,
+  onRefresh,
+}: Props) {
   const t = useT();
   // One Agent's CLI can hang on its own network call; say so instead of spinning in silence.
   const slow = useSlow(!ready, 10000);
@@ -37,6 +46,14 @@ export default function PluginAgents({ inventory, ready, refreshing, disabled, o
   const manual = inventory.hosts.filter((h) => labels[h.target]?.operations.length === 0);
   const byStatus = (status: string) =>
     inventory.hosts.filter((h) => h.status === status && !manual.includes(h));
+  const registered = (h: PluginInventory['hosts'][number]) =>
+    h.installed.length > 0 && (
+      <span className="shrink-0 text-xs text-ink-3">
+        {t(plural('plugins.hostRegistered', h.installed.length), {
+          count: h.installed.length,
+        })}
+      </span>
+    );
   const reasoned = (hosts: PluginInventory['hosts']) =>
     hosts.map((h) => (
       <RailRow
@@ -73,15 +90,18 @@ export default function PluginAgents({ inventory, ready, refreshing, disabled, o
           label={t('plugins.hostsAsking')}
           foot={slow ? t('plugins.hostsSlow') : undefined}
         >
-          {definitions.map((d) => (
-            <RailRow
-              key={d.target}
-              target={d.target}
-              label={d.label}
-              dim
-              right={<span className="ss-skel w-11 shrink-0" />}
-            />
-          ))}
+          {definitions.map((d) => {
+            const h = answered[d.target];
+            return (
+              <RailRow
+                key={d.target}
+                target={d.target}
+                label={d.label}
+                dim={h?.status !== 'ready'}
+                right={h ? registered(h) : <span className="ss-skel w-11 shrink-0" />}
+              />
+            );
+          })}
         </RailGroup>
       ) : (
         <>
@@ -92,21 +112,13 @@ export default function PluginAgents({ inventory, ready, refreshing, disabled, o
                   key={h.target}
                   target={h.target}
                   label={label(h.target)}
-                  right={
-                    h.installed.length > 0 && (
-                      <span className="shrink-0 text-xs text-ink-3">
-                        {t(plural('plugins.hostRegistered', h.installed.length), {
-                          count: h.installed.length,
-                        })}
-                      </span>
-                    )
-                  }
+                  right={registered(h)}
                   detail={
                     <>
                       <span>
                         {h.target === 'grok'
                           ? t('plugins.reason.grok')
-                          : keyedText(t, h.noteKey || 'plugins.note.native', h.note)}
+                          : keyedText(t, h.noteKey || 'plugins.note.native', h.note, h.noteArgs)}
                       </span>
                       {h.version && (
                         <span className="break-all font-mono text-xs text-ink-3">{h.version}</span>
@@ -146,6 +158,7 @@ export default function PluginAgents({ inventory, ready, refreshing, disabled, o
               label={t('plugins.hostMissing')}
               count={byStatus('missing').length}
               foot={t('plugins.hostMissingHelp')}
+              fold
             >
               {byStatus('missing').map((h) =>
                 h.errorArgs ? (

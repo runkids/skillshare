@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Dernière version** : v0.30.11 — Partagez vos paquets Pi depuis le tableau de bord : **Partager** sur la page Plugins liste désormais, après vos plugins, les paquets npm installés par Pi et copie une commande qui les ajoute tous, par exemple `skillshare plugin add npm:<package> --target pi -g --no-tui`. La boîte de dialogue **Hooks dans les cibles** peut aussi modifier ou supprimer les hooks Antigravity et Copilot sans les importer. [Guide des plugins →](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-plugins) · [Toutes les versions →](https://github.com/runkids/skillshare/releases)
+> **Dernière version** : v0.37.1 — `skillshare plugin prune --target omp` supprime les marketplaces et le cache Oh My Pi laissés par les mises à jour précédentes et que plus rien n'utilise, et une mise à jour OMP télécharge désormais la nouvelle version avant de retirer l'ancienne, si bien qu'un téléchargement échoué laisse le plugin installé. `update` ignore un dépôt suivi extrait sur une autre branche que celle qu'il enregistre au lieu d'y fusionner, `plugin enable` et `disable` échouent pour une cible où le plugin n'a pas de liaison, et les dossiers Python `__pycache__` que laissent les scripts d'un plugin ne bloquent plus le sync. [Référence de plugin →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Toutes les versions →](https://github.com/runkids/skillshare/releases)
 
 ## Pourquoi skillshare
 
@@ -123,6 +123,14 @@ nix profile add github:runkids/skillshare
 ```
 
 Mettez à jour avec `nix profile upgrade skillshare`. Nécessite Nix 2.30+ avec les flakes activés ; avec un Nix plus ancien ou Lix, utilisez `nix profile install`. Les configurations NixOS et Home Manager peuvent utiliser l'`overlays.default` du flake.
+
+### CLI : PyPI
+
+```bash
+uv tool install skillshare-cli
+```
+
+Ou `pipx install skillshare-cli`, ou `pip install skillshare-cli`. Pour essayer skillshare sans l'installer, lancez `uvx --from skillshare-cli skillshare`. Mettez à jour avec votre installeur, par exemple `uv tool upgrade skillshare-cli` ou `pipx upgrade skillshare-cli`.
 
 ### GitHub Actions
 

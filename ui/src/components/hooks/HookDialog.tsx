@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, Plus, RefreshCw, X } from 'lucide-react';
+import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
 import { hookAgents, hooksApi } from '../../api/hooks';
 import type { HookEntry, HookMutation, HookPreview, HookUnmanaged } from '../../api/hooks';
 import { useT } from '../../i18n';
@@ -8,11 +8,13 @@ import { queryKeys } from '../../lib/queryKeys';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import { Checkbox } from '../Input';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import SegmentedControl from '../SegmentedControl';
+import SectionNav from '../SectionNav';
 import { useSaveShortcut } from '../instructions/useSaveShortcut';
 import HookBindingEditor from './HookBindingEditor';
 import HooksPreview from './HooksPreview';
+import { hookSections, targetSection } from './hookSections';
 import {
   HOOK_NAME,
   bindingInvalid,
@@ -116,7 +118,11 @@ export default function HookDialog({
   );
   // Targets whose empty tab was opened with "start from scratch", so the form shows instead of the offer.
   const [started, setStarted] = useState<string[]>([]);
-  const [active, setActive] = useState(selected[0] ?? '');
+  // A new hook opens on its name; an existing one on its first target, where its commands are.
+  const [section, setSection] = useState(() => {
+    const first = picker.find((a) => selected.includes(a));
+    return editing && first ? targetSection(first) : 'basics';
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<{ key: string; plan: HookPreview } | null>(null);
@@ -171,15 +177,11 @@ export default function HookDialog({
     else onClose();
   };
 
-  const toggle = (agent: string) => {
-    if (selected.includes(agent)) {
-      setSelected(selected.filter((x) => x !== agent));
-      if (active === agent) setActive(order.find((x) => x !== agent) ?? '');
-    } else {
-      setSelected([...selected, agent]);
-      setActive(agent);
-    }
-  };
+  // Ticking stays in Targets, so several can be ticked in a row; each gets its own section.
+  const toggle = (agent: string) =>
+    setSelected(
+      selected.includes(agent) ? selected.filter((x) => x !== agent) : [...selected, agent],
+    );
   const setDraft = (agent: string, d: BindingDraft) =>
     setDrafts((prev) => ({ ...prev, [agent]: d }));
   const copyFrom = (from: string, to: string) => {
@@ -192,8 +194,13 @@ export default function HookDialog({
     setStarted((prev) => [...prev, agent]);
   };
 
+  // The dialog's height on the form, for the preview to keep; only the md-up layout has a set height.
+  const formHeight = useRef<number | undefined>(undefined);
   const openPreview = async () => {
     if (!canSave) return;
+    formHeight.current = window.matchMedia?.('(min-width: 768px)').matches
+      ? scope.current?.closest('.ss-dlg')?.getBoundingClientRect().height
+      : undefined;
     setSaving(true);
     setError('');
     const at = key;
@@ -228,7 +235,36 @@ export default function HookDialog({
   const scope = useRef<HTMLDivElement>(null);
   useSaveShortcut(() => void save(false), true, scope);
 
-  const current = order.includes(active) ? active : order[0];
+  const groups = hookSections({
+    t,
+    name: trimmed,
+    nameError,
+    order,
+    agentOf,
+    labelOf,
+    draftOf,
+    checks,
+  });
+  const ids = groups.flatMap((g) => g.items.map((item) => item.id));
+  // A target unticked while its section was open leaves for the name.
+  const openId = ids.includes(section) ? section : 'basics';
+  const current = order.find((a) => targetSection(a) === openId);
+  const pane = useRef<HTMLDivElement>(null);
+  const pick = (id: string) => {
+    // The sections share one scrolling pane, so each opens at its top.
+    if (pane.current) pane.current.scrollTop = 0;
+    setSection(id);
+  };
+
+  // The preview keeps the dialog's height on the form; its list scrolls inside.
+  const previewBody = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const body = previewBody.current;
+    const dialog = body?.closest('.ss-dlg');
+    if (!body || !dialog || !formHeight.current) return;
+    const height = (el: Element) => el.getBoundingClientRect().height;
+    body.style.height = `${height(body) + formHeight.current - height(dialog)}px`;
+  }, [showPreview]);
   const title = t(editing ? 'hooks.editTitle' : 'hooks.addTitle');
   const writing = shown ? new Set(shown.changes.filter(writes).map((c) => c.path)).size : 0;
 
@@ -264,7 +300,7 @@ export default function HookDialog({
           ? 'hooks.emptyTarget.none'
           : 'hooks.emptyTarget.partial';
     return (
-      <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-line-2 px-6 py-8 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-2 px-6 py-8 text-center">
         <h3 className="text-[15px] font-semibold">
           {t('hooks.emptyTarget.title', { agent: labelOf(agent) })}
         </h3>
@@ -306,29 +342,22 @@ export default function HookDialog({
       padding="none"
       preventClose={saving}
       ariaLabel={title}
-      className="min-w-0 !max-w-[min(880px,calc(100vw-2rem))]"
+      maxWidth="6xl"
+      className="min-w-0"
     >
-      <div className="dh" ref={scope}>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{showPreview ? t('hooks.previewTitle') : title}</h2>
-          {showPreview && shown && (
-            <p className="text-[13px] text-ink-2">
-              {t('hooks.previewSummary', { name: trimmed, count: String(writing) })}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={requestClose}
-          disabled={saving}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        ref={scope}
+        title={showPreview ? t('hooks.previewTitle') : title}
+        subtitle={
+          showPreview && shown
+            ? t('hooks.previewSummary', { name: trimmed, count: String(writing) })
+            : null
+        }
+        onClose={requestClose}
+        closeDisabled={saving}
+      />
       {showPreview && preview ? (
-        <div className="db">
+        <div ref={previewBody} className="db">
           {!fresh && (
             <div className="ss-note warn" role="alert">
               <span className="flex-1">{t('hooks.previewStale')}</span>
@@ -349,154 +378,145 @@ export default function HookDialog({
           )}
           {error && (
             <div className="ss-note bad" role="alert">
-              <span className="flex-1">{error}</span>
+              <span className="flex-1 whitespace-pre-wrap">{error}</span>
             </div>
           )}
         </div>
       ) : (
         <form
           id="hook-form"
-          className="db"
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             void save(false);
           }}
         >
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div className="ss-fld">
-              <label htmlFor="hook-name">{t('hooks.name')}</label>
-              <span className={`ss-inp font-mono ${nameError ? 'err' : ''}`}>
-                <input
-                  id="hook-name"
-                  autoFocus={!editing}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="block-force-push"
-                  disabled={editing || saving}
-                />
-              </span>
-              {nameError && <span className="hp !text-bad">{nameError}</span>}
-            </div>
-            <div className="ss-fld">
-              <label htmlFor="hook-description">{t('hooks.description')}</label>
-              <span className="ss-inp">
-                <input
-                  id="hook-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={saving}
-                />
-              </span>
-            </div>
-          </div>
-
-          <div className="ss-fld">
-            <span className="text-[13px] font-semibold">{t('hooks.agents')}</span>
-            <div className="flex flex-wrap gap-x-5 gap-y-3">
-              {picker.map((agent) => {
-                const on = selected.includes(agent);
-                return (
-                  <button
-                    key={agent}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    className={`ss-tgl ${on ? 'on' : ''}`}
-                    onClick={() => toggle(agent)}
-                    disabled={saving}
-                  >
-                    <span className="ic">
-                      <AgentIcon target={agentOf(agent)} size={20} />
-                      <i>
-                        <Check size={9} strokeWidth={3.5} />
-                      </i>
-                    </span>
-                    {labelOf(agent)}
-                  </button>
-                );
-              })}
-            </div>
-            {order.length === 0 && <span className="hp">{t('hooks.noAgentsNote')}</span>}
-          </div>
-
-          {current && (
-            <div className="flex flex-col gap-3.5">
-              <SegmentedControl
-                className="self-start"
-                value={current}
-                onChange={setActive}
-                options={order.map((a) => ({
-                  value: a,
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <AgentIcon target={agentOf(a)} size={14} />
-                      {labelOf(a)}
-                      {unfilled.includes(a) ? (
-                        <span
-                          className="h-[5px] w-[5px] rounded-full bg-ink-2"
-                          aria-label={t('hooks.tabUnfilled')}
-                        />
-                      ) : (
-                        bindingInvalid(checks[a]) && (
-                          <span className="ss-tag bad" aria-label={t('hooks.tabInvalid')}>
-                            !
-                          </span>
-                        )
-                      )}
-                    </span>
-                  ),
-                }))}
-              />
-              {unfilled.includes(current) &&
-              !started.includes(current) &&
-              (isCodeAgent(agentOf(current)) || copySource(order, current, draftOf, agentOf)) ? (
-                emptyTab(current)
-              ) : (
-                <HookBindingEditor
-                  key={current}
-                  agent={agentOf(current)}
-                  name={trimmed}
-                  draft={draftOf(current)}
-                  check={checks[current]}
-                  catalog={catalog}
-                  onChange={(d) => setDraft(current, d)}
-                  disabled={saving}
-                />
-              )}
-              {copyNotes.map((n) => (
-                <div
-                  key={`${n.agent}:${n.event}`}
-                  className="flex items-center gap-2.5 rounded-[10px] bg-sunken px-3.5 py-3 text-[13px] text-ink-2"
-                >
-                  <AgentIcon target={agentOf(n.agent)} size={16} />
-                  <span className="flex-1">
-                    {n.kind === 'closest'
-                      ? t('hooks.copyNote.closest', {
-                          agent: labelOf(n.agent),
-                          event: n.event,
-                          closest: n.closest,
-                          description: eventDescription(
-                            t,
-                            n.closest,
-                            catalogEvent(catalog, agentOf(n.agent), n.closest)?.description ?? '',
-                          ),
-                          from: labelOf(n.source),
-                        })
-                      : t('hooks.copyNote.none', {
-                          agent: labelOf(n.agent),
-                          event: n.event,
-                          from: labelOf(n.source),
-                        })}
-                  </span>
+          <div className="ruled flex min-h-0 flex-col md:h-[600px] md:flex-row">
+            <SectionNav
+              label={t('hooks.nav.label')}
+              groups={groups}
+              active={openId}
+              onPick={pick}
+            />
+            <div ref={pane} className="db min-w-0 flex-1">
+              {/* Saving can fail on any section, so the reason shows whichever one is open. */}
+              {error && (
+                <div className="ss-note bad" role="alert">
+                  <span className="flex-1 whitespace-pre-wrap">{error}</span>
                 </div>
-              ))}
+              )}
+              {openId === 'basics' && (
+                <div className="flex flex-col gap-4">
+                  <div className="ss-fld">
+                    <label htmlFor="hook-name">{t('hooks.name')}</label>
+                    <span className={`ss-inp font-mono ${nameError ? 'err' : ''}`}>
+                      <input
+                        id="hook-name"
+                        autoFocus={!editing}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="block-force-push"
+                        disabled={editing || saving}
+                      />
+                    </span>
+                    {nameError && <span className="hp !text-bad">{nameError}</span>}
+                  </div>
+                  <div className="ss-fld">
+                    <label htmlFor="hook-description">{t('hooks.description')}</label>
+                    <span className="ss-inp">
+                      <input
+                        id="hook-description"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        disabled={saving}
+                      />
+                    </span>
+                  </div>
+                </div>
+              )}
+              {openId === 'targets' && (
+                <div className="ss-fld">
+                  <span className="text-[13px] font-semibold">{t('hooks.agents')}</span>
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+                    {picker.map((agent) => {
+                      const on = selected.includes(agent);
+                      return (
+                        <button
+                          key={agent}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          className={`ss-tgl ${on ? 'on' : ''}`}
+                          onClick={() => toggle(agent)}
+                          disabled={saving}
+                        >
+                          <span className="ic">
+                            <AgentIcon target={agentOf(agent)} size={20} />
+                            <i>
+                              <Check size={9} strokeWidth={3.5} />
+                            </i>
+                          </span>
+                          {labelOf(agent)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {order.length === 0 && <span className="hp">{t('hooks.noAgentsNote')}</span>}
+                </div>
+              )}
+              {current && (
+                <div className="flex flex-col gap-3.5">
+                  {unfilled.includes(current) &&
+                  !started.includes(current) &&
+                  (isCodeAgent(agentOf(current)) ||
+                    copySource(order, current, draftOf, agentOf)) ? (
+                    emptyTab(current)
+                  ) : (
+                    <HookBindingEditor
+                      key={current}
+                      agent={agentOf(current)}
+                      name={trimmed}
+                      draft={draftOf(current)}
+                      check={checks[current]}
+                      catalog={catalog}
+                      onChange={(d) => setDraft(current, d)}
+                      disabled={saving}
+                    />
+                  )}
+                  {copyNotes
+                    .filter((n) => n.agent === current)
+                    .map((n) => (
+                      <div
+                        key={`${n.agent}:${n.event}`}
+                        className="flex items-center gap-2.5 rounded-[var(--r-inner)] bg-sunken px-3.5 py-3 text-[13px] text-ink-2"
+                      >
+                        <AgentIcon target={agentOf(n.agent)} size={16} />
+                        <span className="flex-1">
+                          {n.kind === 'closest'
+                            ? t('hooks.copyNote.closest', {
+                                agent: labelOf(n.agent),
+                                event: n.event,
+                                closest: n.closest,
+                                description: eventDescription(
+                                  t,
+                                  n.closest,
+                                  catalogEvent(catalog, agentOf(n.agent), n.closest)?.description ??
+                                    '',
+                                ),
+                                from: labelOf(n.source),
+                              })
+                            : t('hooks.copyNote.none', {
+                                agent: labelOf(n.agent),
+                                event: n.event,
+                                from: labelOf(n.source),
+                              })}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
-          )}
-          {error && (
-            <div className="ss-note bad" role="alert">
-              <span className="flex-1">{error}</span>
-            </div>
-          )}
+          </div>
         </form>
       )}
       <div className="df flex-wrap [&>span]:basis-full sm:[&>span]:basis-auto">

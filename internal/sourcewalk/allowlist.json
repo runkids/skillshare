@@ -40,7 +40,7 @@
     "note": "Compare agent target contents"
   },
   {
-    "file": "cmd/skillshare/diff_file.go",
+    "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",
     "root": "root",
@@ -497,9 +497,9 @@
   },
   {
     "file": "internal/install/copy.go",
-    "function": "copyDirExcluding",
+    "function": "copyDirWithState",
     "callee": "filepath.Walk",
-    "root": "src",
+    "root": "resolvedSrc",
     "reason": "skill-dir",
     "note": "Copy individual skill or install staging tree"
   },
@@ -521,19 +521,19 @@
   },
   {
     "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsByDirectory",
-    "callee": "filepath.Walk",
-    "root": "repoPath",
-    "reason": "clone",
-    "note": "Discover skills in downloaded repository; followed repo-root consumer deferred to step 3"
-  },
-  {
-    "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsByDirectory",
+    "function": "discoverSkillsIn",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "clone",
-    "note": "Repository-root .agents/skills when the repository has no other skills"
+    "note": "Discover skills in a downloaded repository or its repository-root .agents/skills; followed repo-root consumer deferred to step 3"
+  },
+  {
+    "file": "internal/install/install_discovery.go",
+    "function": "walkFollowingLinksWithin",
+    "callee": "filepath.Walk",
+    "root": "real",
+    "reason": "clone",
+    "note": "Discover skills behind links to folders inside a downloaded repository"
   },
   {
     "file": "internal/install/install_discovery.go",
@@ -584,6 +584,14 @@
     "note": "Read nested legacy skill sidecars without following source entries"
   },
   {
+    "file": "internal/install/installed_shape.go",
+    "function": "keepOnlySkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Trim a fresh clone of a repository-root skill to its SKILL.md"
+  },
+  {
     "file": "internal/instructions/instructions.go",
     "function": "countMarkdown",
     "callee": "filepath.WalkDir",
@@ -616,12 +624,28 @@
     "note": "Discover shared memory notes for full listing and the bounded recent overview"
   },
   {
-    "file": "internal/plugin/files.go",
-    "function": "(*Service).Files",
+    "file": "internal/filepreview/filepreview.go",
+    "function": "List",
     "callee": "filepath.WalkDir",
     "root": "dir",
+    "reason": "preview",
+    "note": "List a plugin package or the extensions folder for the dashboard's read-only viewer"
+  },
+  {
+    "file": "internal/plugin/herdr_app.go",
+    "function": "herdrCandidates",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"mods\")",
     "reason": "plugin",
-    "note": "List plugin package files"
+    "note": "Discover root-level Herdr mods"
+  },
+  {
+    "file": "internal/plugin/herdr_app.go",
+    "function": "(*Service).herdrHost",
+    "callee": "os.ReadDir",
+    "root": "layout.root",
+    "reason": "plugin",
+    "note": "List Herdr installation folders"
   },
   {
     "file": "internal/plugin/local_bundle.go",
@@ -638,6 +662,30 @@
     "root": "dir",
     "reason": "plugin",
     "note": "Inspect native OMP extension and plugin directories, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "(*Service).ompPruneCandidates",
+    "callee": "os.ReadDir",
+    "root": "cacheRoot",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find this configuration's identities, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "ompRootReferences",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Read an OMP scope's node_modules links into the plugin cache, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "treeBytes",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
   },
   {
     "file": "internal/plugin/pi_extensions_discover.go",
@@ -665,6 +713,14 @@
   },
   {
     "file": "internal/plugin/source.go",
+    "function": "editedDetail",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Name the files changed in a managed plugin folder that Skillshare refused to replace or remove"
+  },
+  {
+    "file": "internal/plugin/source.go",
     "function": "hashTree",
     "callee": "filepath.WalkDir",
     "root": "root",
@@ -689,7 +745,7 @@
   },
   {
     "file": "internal/resource/agent.go",
-    "function": "(AgentKind).Discover",
+    "function": "discoverAgents",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "agents",
@@ -697,7 +753,7 @@
   },
   {
     "file": "internal/resource/agent.go",
-    "function": "(AgentKind).Discover",
+    "function": "discoverAgents",
     "callee": "os.ReadDir",
     "root": "walkRoot",
     "reason": "agents",
@@ -873,11 +929,11 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "collectChecksumEntries",
+    "function": "walkCopiedFiles",
     "callee": "filepath.Walk",
     "root": "root",
     "reason": "skill-dir",
-    "note": "Compute checksums for one skill directory"
+    "note": "List the files copy mode copies from one skill directory, for checksums and file diffs"
   },
   {
     "file": "internal/sync/extension.go",

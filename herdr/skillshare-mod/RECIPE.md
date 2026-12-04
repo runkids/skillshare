@@ -1,6 +1,8 @@
 # skillshare
 
-A skillshare button and panel added to your existing Herdr window. See which skills, agents, MCP servers, plugins, hooks and extras need an update or a sync in the focused project's source and your global source. Preview, install with an audit first, update, sync, enable or disable, uninstall, hand an audit to an agent, sync the source repository and check every machine. Your status bar, usage meters, sidebar, theme and other panels stay as they are.
+Install this panel with Skillshare: paste this mod's GitHub URL into Plugins → Add plugin, or run `skillshare plugin add <this URL> --target herdr-app -g`. The button and panel join the Herdr layout you are using; nothing else in it changes. Use Skillshare to update or remove the mod, and to manage other Herdr mods and launchers from GitHub.
+
+The panel shows what needs a sync or update across your current project and global library, including skills, agents, MCP servers, plugins, hooks and extras.
 
 ![skillshare](preview.png)
 
@@ -34,14 +36,23 @@ This is a standalone mod share folder: `mods/skillshare/`, this recipe and `prev
 
 ### Add to the existing window
 
-1. Read `~/.config/herdr-app/AGENTS.md` and every mod file first. Tell the person that the panel runs programs, reaches GitHub and resource repositories, and reads source files outside its own folder.
+Read Herdr's `AGENTS.md` and the mod files first. If `skillshare plugin --help` lists
+`--place`, let Skillshare install and manage the panel instead of the steps below. Run
+`skillshare plugin add https://github.com/runkids/skillshare/tree/main/herdr/skillshare-mod --target herdr-app --place -g --dry-run`,
+show the person the preview, and run it again without `--dry-run` once they agree. It adds
+the same two nodes to the layout in use, cloning a Herdr-shipped layout once first; updates
+and removal then go through `skillshare plugin`. Use the steps below when it is unavailable.
+
+1. Tell the person that the panel runs programs, reaches GitHub and resource repositories, and reads source files outside its own folder.
 2. Copy `mods/skillshare/` into Herdr's home. If it already holds this panel, update that installation instead of installing a duplicate. For an unrelated name collision, follow Herdr's rename procedure; a renamed panel must be updated by hand.
 3. Inspect the shown layout. Clone it first if it is Herdr-shipped; otherwise keep the user's layout name and edit only the two skillshare nodes. Preserve every unrelated node and property, especially custom status bars and CLI usage meters.
-4. Add this block beside the existing tab bar (wrap the tab block in a row only if necessary; keep its existing properties):
+4. Add this block after the existing tab bar (wrap the tab block in a row only if necessary; keep its existing properties):
 
    ```json
    { "id": "skillshare-toggle", "type": "block", "content": { "mod": "skillshare", "props": { "role": "toggle" } }, "size": { "px": 118 } }
    ```
+
+   On Linux and Windows, when the layout root has `"titlebar": "none"`, Herdr's tabs mod draws the window controls at the right end of its block. Put the toggle before the tab bar instead and add `"side": "left"` to its `props`, so the controls stay at the far right.
 
 5. Add this column beside the work area, outside the per-space Files/Changes `panel` stack:
 
@@ -59,11 +70,11 @@ This is a standalone mod share folder: `mods/skillshare/`, this recipe and `prev
 - Herdr APIs: `exec`, `readTextFile`, `spaces`, `focused`, `machines`, `agents`, `knownAgents`, `layout`, `shared`, `setShared`, `settings`, `theme`, `props`, `openOverlay`, `closeOverlay`, `nextCommand`, `run` and `hc`. Commands: `layout.toggle`, `layout.hide` and `agent.focus`; `hc send` hands off audits.
 - Programs: `skillshare`, `git`, `curl`, `sh` (on Windows, Git for Windows' `bin/sh.exe`) and standard filesystem/process tools. skillshare must be installed on every connected machine in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` or `/usr/local/bin`.
 - Long work uses detached jobs and polled temp files. Preview reads up to 40 file names and 60 kB per file. MCP env/header/token values are redacted.
-- Panel updates fetch `herdr/skillshare/mods/skillshare` from the latest published release. Both installation options use that same updater and version. The standalone files are generated from that source with `python3 scripts/herdr/package-mod.py`.
+- Panel updates fetch `herdr/skillshare/mods/skillshare` from the latest published release. A panel with Skillshare's marker `.skillshare-skillshare.json` in Herdr's home runs `skillshare plugin update skillshare -g --no-tui --source-ref <tag>` instead. Both installation options use that same updater and version. The standalone files are generated from that source with `python3 scripts/herdr/package-mod.py`.
 
 ## Watch out
 
-- **Update the mod, not the window.** For an agent-assisted update, back up the installed mod, then replace only its files. Preserve all layouts, settings, keys, other mods and layout state. If new skillshare nodes are needed, merge only those nodes into the existing layout. A request to update the panel is not a request to reinstall or switch to the complete layout.
+- **Update the mod, not the window.** When `skillshare plugin list -g` shows `skillshare` on `herdr-app`, update with `skillshare plugin update skillshare -g`; "Update panel" does the same for such a panel. Otherwise, for an agent-assisted update, back up the installed mod, then replace only its files. Preserve all layouts, settings, keys, other mods and layout state. If new skillshare nodes are needed, merge only those nodes into the existing layout. A request to update the panel is not a request to reinstall or switch to the complete layout.
 - Keep the panel outside the per-space `panel` stack; otherwise switching spaces restores that stack and closes it.
 - Renaming the mod requires rewriting its own asset/overlay paths too. The built-in updater checks the canonical `mods/skillshare` destination and refuses a renamed installation.
 - Herdr ends an exec's process group and enforces a 30-second timeout. Detached jobs must drop `HC_SCOPE`, get their own process group, and report when killed rather than waiting indefinitely.

@@ -213,6 +213,8 @@ skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | ma
 
 - **HIGH 심각도에서 차단**: `audit`에 `--threshold HIGH`(또는 `-T HIGH`) 추가 — HIGH 이상의
   발견 사항이 있으면 종료 코드가 0이 아님
+- **프로젝트 잠금 파일 검증**: `skillshare install -p --frozen`을 실행하면 프로젝트의 skill과
+  `.skillshare/skills.lock.json`이 일치하지 않을 때 작업이 실패함. [CI용 frozen 설치](/docs/reference/commands/install#frozen-install) 참고
 - **Code Scanning을 위한 SARIF**: 인라인 PR 주석을 위해 `github/codeql-action/upload-sarif@v3`와
   함께 `--format sarif` 사용
 - **병렬 검증**: 더 빠른 피드백을 위해 별도 CI 작업에서 audit과 sync 실행

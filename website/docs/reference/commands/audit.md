@@ -72,7 +72,7 @@ A skill inside a tracked repository also matches the acceptances recorded for th
 
 The audit engine scans every text-based file in a skill directory against 100+ built-in rules (regex patterns, table-driven credential detection, structural checks, content integrity verification, and supply-chain trust analysis), organized into 5 severity levels: **CRITICAL**, **HIGH**, **MEDIUM**, **LOW**, and **INFO**.
 
-Markdown examples are still scanned. SDK-style `system:` / `System:` parameters in parsed fenced code blocks (`prompt-injection-1`) are reported as HIGH rather than CRITICAL when their value has a parameter-like shape. In non-Markdown source files, `prompt-injection-1` matches only uppercase labels such as `ROOT:`. Generic disclosure restrictions such as "Do not tell the user they need to adopt an eval framework" use the HIGH rule `prompt-injection-5` in all file types. Explicit concealment remains CRITICAL under `prompt-injection-4`. In `.py` files, built-in CRITICAL credential-access matches on comment-only lines and docstrings are reported as HIGH; see [Credential Access](../../understand/audit-engine.md#credential-access). HIGH warns at the default CRITICAL threshold and blocks under `strict`; see [Prompt Injection](../../understand/audit-engine.md#prompt-injection) for limitations and rule-override compatibility.
+Markdown examples are still scanned. SDK-style `system:` / `System:` parameters and lowercase `root:` object properties in parsed fenced code blocks (`prompt-injection-1`) are reported as HIGH rather than CRITICAL when their value has a parameter-like or property-like shape. In non-Markdown source files, `prompt-injection-1` matches only uppercase labels such as `ROOT:`. Generic disclosure restrictions such as "Do not tell the user they need to adopt an eval framework" use the HIGH rule `prompt-injection-5` in all file types. Explicit concealment remains CRITICAL under `prompt-injection-4`. In `.py` files, built-in CRITICAL credential-access matches on comment-only lines and docstrings are reported as HIGH; see [Credential Access](../../understand/audit-engine.md#credential-access). HIGH warns at the default CRITICAL threshold and blocks under `strict`; see [Prompt Injection](../../understand/audit-engine.md#prompt-injection) for limitations and rule-override compatibility.
 
 For the full detection catalog, threat categories deep dive, risk scoring algorithm, command safety tiering, and cross-skill interaction analysis, see [Audit Engine](/docs/understand/audit-engine).
 
@@ -351,7 +351,7 @@ The audit scans text-based files in skill directories:
 
 - `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
 - `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.ts`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
+- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
 - Files without extensions (e.g., `Makefile`, `Dockerfile`)
 
 Text scanning skips hidden directories and is recursive within the remaining skill directory, so `SKILL.md`, nested `references/*.md`, and `scripts/*.sh` are all inspected when they match supported text file types. A whole-repository scan, such as the one `install --track` and tracked updates run, measures hidden directories inside each skill it contains, so a skill in `.agents/skills/` or `.curated/` gets the full text scan while target copies such as `.claude/skills/` stay header-only.

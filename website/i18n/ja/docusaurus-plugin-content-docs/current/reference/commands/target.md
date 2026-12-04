@@ -91,6 +91,8 @@ skillshare target remove cursor --dry-run # プレビュー
 
 同じ skills フォルダーに書き込む別の Target がある場合（たとえば `codex` と `universal` はどちらも `~/.agents/skills` を使う）、手順 2 はスキップされます。skills はその Target 用にリンクされたまま残り、削除した Target だけが config から外れます。
 
+skills フォルダーが別のツールのリンク（dotfiles manager）である場合、リンクはそのまま残り、手順 2 はリンク先のディレクトリで実行されます。フォルダーのリンク先が別の Target と同じディレクトリである場合は、その Target と共有しているものとして扱われます。
+
 [Skill がオフ](#skills-off) の Target には何も同期されていないため、手順 2 は同様にスキップされ、そのフォルダーはそのまま残ります。
 
 ### target list
@@ -196,7 +198,7 @@ skillshare sync  # 変更を適用
 | `standard` | SKILL.md の `name` フィールドをそのまま使用する（例: `dev`）。[Agent Skills spec](https://agentskills.io/specification) に準拠する。 |
 | `prefixed` | copy mode 専用。`standard` と同じだが（`name:` はフォルダー名と一致しなくてよい）、tracked repo 内の Skill はフォルダー名とコピー先の `name:` の両方が `<repo>-<name>` になる（例: `mattpocock-skills-prototype`）。 |
 
-`target --target-naming` は Target 内で Skill ディレクトリがどのように命名されるかを制御します。`standard` および `prefixed` モードでは、無効または衝突する名前を持つ Skill は警告付きでスキップされます。`flat` と `standard` は symlink モードでは無視されます。`--target-naming prefixed` は、Target が copy mode で Skill を sync していない限り拒否され、Target が `prefixed` を使っている間は `--mode` で copy mode から外れることも拒否されます。両方を一度に切り替えるには、まとめて指定します: `skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode`、`--target-naming` はこのように組み合わせられ、まとめて検証して一度だけ保存します。Target がすでに持つ値は「変更なし」と表示されます。`--skills` や include/exclude フラグとは組み合わせられないため、別のコマンドで実行してください。[Target の命名規則](/docs/understand/sync-modes#target-naming) を参照してください。
+`target --target-naming` は Target 内で Skill ディレクトリがどのように命名されるかを制御します。`standard` および `prefixed` モードでは、無効な名前を持つ Skill は警告付きでスキップされ、同じ名前の Skill はフルパス名で sync されます。`flat` と `standard` は symlink モードでは無視されます。`--target-naming prefixed` は、Target が copy mode で Skill を sync していない限り拒否され、Target が `prefixed` を使っている間は `--mode` で copy mode から外れることも拒否されます。両方を一度に切り替えるには、まとめて指定します: `skillshare target cursor --mode copy --target-naming prefixed`。`--mode`、`--agent-mode`、`--target-naming` はこのように組み合わせられ、まとめて検証して一度だけ保存します。Target がすでに持つ値は「変更なし」と表示されます。`--skills` や include/exclude フラグとは組み合わせられないため、別のコマンドで実行してください。[Target の命名規則](/docs/understand/sync-modes#target-naming) を参照してください。
 
 ```bash
 # Target を copy モードに設定する（Cursor、Copilot CLI などに向けて）
@@ -286,7 +288,7 @@ Skill をオフにすると、config に `skills.enabled: false` が保存され
 
 `--skills` は 1 つのコマンド内で include/exclude フラグと組み合わせられません。別々に実行してください。project モード（`-p`）でも同じように動作します。
 
-Web ダッシュボードでは、Target の Skills タブにある **Skills の同期を停止** を使います。何かを削除する前に、削除されるものと残るものを一覧表示し、他のツールが同じフォルダーを読んでいる場合は警告します。
+Web ダッシュボードでは、Target の Skills タブ上部にある **Skills を同期** のスイッチをオフにします。何かを削除する前に、削除されるものと残るものを一覧表示し、他のツールが同じフォルダーを読んでいる場合は警告します。
 
 ## オプション
 

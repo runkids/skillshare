@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -965,6 +966,47 @@ func TestHandleExtrasDiff_TransformOutputExt(t *testing.T) {
 	}
 	if !resp.Extras[0].Synced {
 		t.Errorf("expected synced=true after .md→.toml sync, got drift: %+v", resp.Extras[0].Items)
+	}
+}
+
+func TestHandleExtrasDiff_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
+	targetDir := filepath.Join(t.TempDir(), "rules")
+	extras := []config.ExtraConfig{{
+		Name:    "rules",
+		Targets: []config.ExtraTargetConfig{{Path: targetDir, Mode: "symlink"}},
+	}}
+	s, sourceDir := newTestServerWithExtras(t, extras, "")
+	srcDir := config.ResolveExtrasSourceDir(extras[0], "", sourceDir)
+	if err := os.WriteFile(filepath.Join(srcDir, "a.md"), []byte("# Rule\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/extras/sync",
+		strings.NewReader(`{"name":"rules"}`)))
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff?name=rules", nil))
+	var resp struct {
+		Extras []extrasDiffEntry `json:"extras"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 1 {
+		t.Fatalf("decode %d: %v %s", rr.Code, err, rr.Body.String())
+	}
+	if !resp.Extras[0].Synced || len(resp.Extras[0].Items) != 0 {
+		t.Errorf("expected synced with no items, got %+v", resp.Extras[0])
+	}
+}
+
+func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
+	sourceDir := t.TempDir()
+	targetDir := filepath.Join(t.TempDir(), "rules")
+	if err := os.Symlink(t.TempDir(), targetDir); err != nil {
+		t.Fatal(err)
+	}
+
+	items := buildExtrasDiffItems([]string{"a.md", "b.md"}, sourceDir, targetDir, "symlink", false, "")
+	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked elsewhere"}}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("got %+v, want %+v", items, want)
 	}
 }
 

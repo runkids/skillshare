@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mcpApi, type MCPMutation } from '../../api/mcp';
-import { Folder, Lock, TriangleAlert, X } from 'lucide-react';
+import { Folder, Lock, TriangleAlert } from 'lucide-react';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import CodeView from '../CodeView';
 import CopyButton from '../CopyButton';
+import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import IconButton from '../IconButton';
 import Spinner from '../Spinner';
 import { useT, plural } from '../../i18n';
 import { inside, targetLabel, toolGapKey } from './mcpView';
@@ -25,28 +25,60 @@ const formatOf = (path: string) =>
     path.split('.').pop()?.toLowerCase() ?? ''
   ];
 
+/** Says the view is read-only; a dialog puts it in its footer, beside its buttons. */
+export function MCPConfigHint() {
+  const t = useT();
+  return (
+    <span className="flex flex-1 items-center gap-1.5 text-xs text-ink-3">
+      <Lock size={13} aria-hidden="true" className="shrink-0" />
+      {t('mcp.viewConfigHint')}
+    </span>
+  );
+}
+
 /**
  * What Sync would write for one server, per Agent. Read only on purpose: the source keeps
  * secrets as references, and an editable native view would invite pasting them back in as plain text.
  */
-export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
+export default function MCPConfigView({
+  mutation,
+  fill = false,
+}: {
+  mutation: MCPMutation;
+  /**
+   * Takes the height of its sized dialog body: the list and the file stretch to it and scroll
+   * inside, and the dialog's footer carries MCPConfigHint.
+   */
+  fill?: boolean;
+}) {
   const t = useT();
   const { isProjectMode, projectRoot } = useAppContext();
   const sourcePath = useMcpQuery().data?.source.path;
   const targets = mutation.server?.targets ?? [];
   const [picked, setPicked] = useState<string>();
-  const items = [SOURCE, ...targets];
-  const shown = picked !== undefined && items.includes(picked) ? picked : (targets[0] ?? SOURCE);
   // Pi previews read native settings and ownership; keep the previous view while refreshing.
   const view = useQuery({
     queryKey: queryKeys.mcpRender(JSON.stringify(mutation)),
     queryFn: () => mcpApi.render(mutation),
     placeholderData: keepPreviousData,
   });
-  const renderedFor = (target: string) => view.data?.rendered.find((r) => r.target === target);
   const files = view.data?.rendered.filter((r) => r.content !== undefined && !r.error).length ?? 0;
 
   const root = mutation.project ?? (isProjectMode ? projectRoot : undefined);
+  // A shared server has a file in each project that uses it, each with that project's targets
+  // and overrides, so its list is every file rendered rather than one per target.
+  const shared = mutation.server?.global === false && !root;
+  const entries = shared
+    ? (view.data?.rendered ?? []).map((r) => ({ key: r.path || r.target, target: r.target, r }))
+    : targets.map((target) => ({
+        key: target,
+        target,
+        r: view.data?.rendered.find((r) => r.target === target),
+      }));
+  const items = [SOURCE, ...entries.map((e) => e.key)];
+  const shown =
+    picked !== undefined && items.includes(picked) ? picked : (entries[0]?.key ?? SOURCE);
+  const current = entries.find((e) => e.key === shown);
   // Paths in the list are relative to the scope: the project root, or home for the global config.
   // Claude Code's off list sits in ~/.claude.json even for a project, so it keeps its ~.
   const relative = (path: string) =>
@@ -115,7 +147,7 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
     </button>
   );
 
-  const rendered = shown === SOURCE ? undefined : renderedFor(shown);
+  const rendered = current?.r;
   const path = shown === SOURCE ? sourcePath : rendered?.path;
   const content = shown === SOURCE ? sourceJSON : rendered?.content;
   const format = shown !== SOURCE && path ? formatOf(path) : undefined;
@@ -144,9 +176,9 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
           <span className="flex-1">{(view.error as Error).message}</span>
         </div>
       )}
-      <div className="flex items-start gap-4">
+      <div className={`flex gap-4 ${fill ? 'min-h-0 flex-1 !shrink' : 'items-start'}`}>
         <div
-          className="mt-2 flex max-h-[420px] w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto"
+          className={`mt-2 flex w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto ${fill ? '' : 'max-h-[420px]'}`}
           onKeyDown={move}
         >
           {item(
@@ -157,31 +189,30 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
             sourcePath,
           )}
           <div className="mx-2.5 my-1 border-t border-line-soft" role="separator" />
-          {targets.map((target) => {
-            const r = renderedFor(target);
-            return item(
-              target,
+          {entries.map(({ key, target, r }) =>
+            item(
+              key,
               <AgentIcon target={target} size={18} />,
               targetLabel(target),
               r ? relative(r.path) : '',
               r?.path,
               r?.error,
-            );
-          })}
+            ),
+          )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <div className="flex min-h-8 items-center gap-2.5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex min-h-8 shrink-0 items-center gap-2.5">
             {shown === SOURCE ? (
               <Folder size={16} className="shrink-0 text-ink-2" aria-hidden="true" />
             ) : (
-              <AgentIcon target={shown} size={18} />
+              <AgentIcon target={current?.target ?? shown} size={18} />
             )}
             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
               {path
                 ? shortenHome(path)
                 : shown === SOURCE
                   ? t('mcp.sourceConfig')
-                  : targetLabel(shown)}
+                  : targetLabel(current?.target ?? shown)}
             </span>
             {format && <span className="ss-tag">{format}</span>}
             {content !== undefined && <CopyButton value={content} />}
@@ -207,15 +238,12 @@ export default function MCPConfigView({ mutation }: { mutation: MCPMutation }) {
             <CodeView
               content={content}
               lang={shown === SOURCE ? 'json' : (path ?? '')}
-              className="max-h-[420px]"
+              className={fill ? 'min-h-0 flex-1' : 'max-h-[420px]'}
             />
           )}
         </div>
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-ink-3">
-        <Lock size={13} aria-hidden="true" className="shrink-0" />
-        {t('mcp.viewConfigHint')}
-      </p>
+      {!fill && <MCPConfigHint />}
     </>
   );
 }
@@ -237,17 +265,18 @@ export function MCPConfigDialog({
       ariaLabel={t('mcp.viewConfig')}
       className="!max-w-[880px]"
     >
-      <div className="dh">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="ss-h2">{t('mcp.viewConfig')}</h2>
-          <p className="truncate font-mono text-xs text-ink-3">{mutation.name}</p>
-        </div>
-        <IconButton icon={<X size={16} />} label={t('common.close')} onClick={onClose} />
-      </div>
-      <div className="db">
-        <MCPConfigView mutation={mutation} />
+      <DialogHeader
+        title={t('mcp.viewConfig')}
+        subtitle={mutation.name}
+        subtitleProps={{ className: 'truncate font-mono text-xs text-ink-3' }}
+        onClose={onClose}
+      />
+      {/* The server dialog's height, so the file has the same room wherever the view opens. */}
+      <div className="db h-[600px]">
+        <MCPConfigView mutation={mutation} fill />
       </div>
       <div className="df">
+        <MCPConfigHint />
         <Button variant="ghost" onClick={onClose}>
           {t('common.close')}
         </Button>

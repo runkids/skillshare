@@ -358,3 +358,98 @@ func TestUpdate_CandidateWithoutSkillFileKeepsTheInstall(t *testing.T) {
 		t.Fatalf("SKILL.md = %q, want the installed version kept", got)
 	}
 }
+
+func TestUpdate_SkillDiscoveredThroughLinkUpdates(t *testing.T) {
+	orig := TargetDotDirs
+	TargetDotDirs = map[string]bool{".agents": true, ".skillshare": true}
+	t.Cleanup(func() { TargetDotDirs = orig })
+	repo := initTestRepo(t)
+	writeCommit(t, repo, ".skillshare/skills/foo", "---\nname: foo\n---\n# v1\n")
+	if err := os.MkdirAll(filepath.Join(repo, ".agents", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "..", ".skillshare", "skills", "foo"), filepath.Join(repo, ".agents", "skills", "foo")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "publish foo")
+	discovery, err := DiscoverFromGitSubdir(&Source{
+		Type: SourceTypeGitHTTPS, CloneURL: localFileURL(repo),
+		Raw: localFileURL(repo) + "/.agents/skills", Subdir: ".agents/skills", Name: "skills",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer CleanupDiscovery(discovery)
+	if len(discovery.Skills) != 1 {
+		t.Fatalf("skills = %+v, want foo", discovery.Skills)
+	}
+	sourceDir := t.TempDir()
+	dest := filepath.Join(sourceDir, "foo")
+	if _, err := InstallFromDiscovery(discovery, discovery.Skills[0], dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
+	if store, err := LoadMetadata(sourceDir); err != nil || store.Get("foo") == nil || store.Get("foo").Subdir != ".agents/skills/foo" {
+		t.Fatalf("metadata for foo = %+v, %v; want subdir .agents/skills/foo", store, err)
+	}
+
+	writeCommit(t, repo, ".skillshare/skills/foo", "---\nname: foo\n---\n# v2\n")
+	update := &Source{
+		Type: SourceTypeGitHTTPS, CloneURL: localFileURL(repo),
+		Raw: localFileURL(repo) + "/.agents/skills/foo", Subdir: ".agents/skills/foo", Name: "foo",
+	}
+	if _, err := Install(update, dest, InstallOptions{Update: true, Force: true, SourceDir: sourceDir, SkipAudit: true}); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "SKILL.md")); !strings.Contains(string(got), "# v2") {
+		t.Fatalf("SKILL.md = %q, want upstream v2", got)
+	}
+}
+
+// NoMetadata keeps a skill local to the machine: neither its first install nor
+// an update rewrites .metadata.json, which a Git-shared source commits (#1041).
+func TestInstall_NoMetadataLeavesTheStoreAlone(t *testing.T) {
+	repo := initTestRepo(t)
+	writeRepoFile(t, repo, "skills/alpha/SKILL.md", "---\nname: alpha\n---\n# v1\n")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v1")
+
+	sourceDir := t.TempDir()
+	store := NewMetadataStore()
+	store.Set("other", &MetadataEntry{Source: "github.com/acme/other"})
+	if err := store.Save(sourceDir); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(sourceDir, MetadataFileName)
+	before, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := ParseSource("file://" + repo + "//skills/alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(sourceDir, "alpha")
+	opts := InstallOptions{SourceDir: sourceDir, SkipAudit: true, NoMetadata: true}
+	if _, err := Install(source, dest, opts); err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
+
+	writeRepoFile(t, repo, "skills/alpha/SKILL.md", "---\nname: alpha\n---\n# v2\n")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "v2")
+	opts.Update, opts.Force = true, true
+	if source, err = ParseSource("file://" + repo + "//skills/alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(source, dest, opts); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+
+	if got := readSkillFile(t, dest, "SKILL.md"); !strings.Contains(got, "# v2") {
+		t.Fatalf("SKILL.md = %q, want upstream v2", got)
+	}
+	if after, _ := os.ReadFile(metaPath); string(after) != string(before) {
+		t.Errorf(".metadata.json changed:\n%s\nwant:\n%s", after, before)
+	}
+}

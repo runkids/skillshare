@@ -48,6 +48,7 @@ import {
 import type { HookCatalog, HookDiagnostic } from './hookCatalog';
 import { dialogGhost } from '../../lib/exitGhost';
 import { commandSummary, formatCommand } from './hooksImport';
+import Tabs, { TabButton } from '../Tabs';
 
 interface Props {
   agent: string;
@@ -222,7 +223,7 @@ function CommandCards({
               />
             </div>
             <Reveal open={on}>
-              <div className="flex flex-col gap-4 pb-[18px] pl-[41px] pr-4">
+              <div className="flex flex-col gap-4 px-4 pb-[18px]">
                 <div className="flex items-end gap-2.5">
                   <div className="ss-fld min-w-0 flex-1">
                     <span className="text-xs font-semibold text-ink-2">{t('hooks.event')}</span>
@@ -434,7 +435,7 @@ function Expandable({
         aria-label={expanded ? title : undefined}
         className={
           expanded
-            ? 'fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[14px] border border-line bg-surface p-4 shadow-[var(--sh-dialog)]'
+            ? 'fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 shadow-[var(--sh-dialog)]'
             : 'ss-fld'
         }
         onKeyDown={(e) => {
@@ -607,23 +608,11 @@ export default function HookBindingEditor({
           tabsHost,
         )
       ) : (
-        <div className="ss-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!native}
-            className={native ? '' : 'on'}
-            onClick={() => pick('simple')}
-          >
+        <Tabs role="tablist">
+          <TabButton on={!native} onClick={() => pick('simple')}>
             {t('hooks.mode.simple')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={native}
-            className={native ? 'on' : ''}
-            onClick={() => pick('native')}
-          >
+          </TabButton>
+          <TabButton on={native} onClick={() => pick('native')}>
             {t('hooks.mode.native')}
             {errors.length > 0 && (
               <span
@@ -633,8 +622,8 @@ export default function HookBindingEditor({
                 {errors.length}
               </span>
             )}
-          </button>
-        </div>
+          </TabButton>
+        </Tabs>
       )}
       {native && stuck && (
         <div className="ss-note bad" role="alert">
@@ -713,7 +702,7 @@ export default function HookBindingEditor({
         />
       ) : (
         // The frame's own border stands in for the first card's separator.
-        <div className="overflow-hidden rounded-[10px] border border-line">
+        <div className="overflow-hidden rounded-[var(--r-inner)] border border-line">
           <div className="-mt-px">
             <CommandCards
               agent={agent}

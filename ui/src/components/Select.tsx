@@ -41,6 +41,8 @@ interface SelectProps {
   onChangeValues?: (values: string[]) => void;
   /** Multi-select: shown in the trigger while nothing is chosen. */
   placeholder?: string;
+  /** Multi-select: shown in the trigger in place of the chosen labels, such as a count. */
+  summary?: string;
   options: SelectOption[];
   className?: string;
   size?: 'sm' | 'md';
@@ -101,6 +103,7 @@ export function Select({
   quiet = false,
   up = false,
   search,
+  summary,
 }: SelectProps) {
   const labelId = useId();
   const listId = useId();
@@ -122,7 +125,7 @@ export function Select({
   const isOn = (v: string) => (values ? values.includes(v) : v === value);
   const chosen = options.filter((o) => isOn(o.value));
   const selectedLabel = values
-    ? chosen.map((o) => o.label).join(', ')
+    ? (summary ?? chosen.map((o) => o.label).join(', '))
     : (chosen[0]?.label ?? value);
   // Options with descriptions need room to read; widen the popup to ~15rem
   // (matching the dropdownWidth estimate below) so descriptions wrap nicely.
@@ -352,7 +355,7 @@ export function Select({
               role="option"
               aria-selected={isSelected}
               aria-disabled={opt.disabled || undefined}
-              className={`min-h-8 shrink-0 rounded-[7px] flex ${quiet ? 'items-start gap-2.5 p-2.5' : 'items-center gap-2 px-2 py-1.5'} ${opt.disabled ? 'cursor-not-allowed text-ink-3' : isFocused ? 'cursor-pointer bg-sel text-sel-ink' : isSelected || quiet ? 'cursor-pointer text-ink' : 'cursor-pointer text-ink-2'}`}
+              className={`min-h-8 shrink-0 rounded-[var(--r-in)] flex ${quiet ? 'items-start gap-2.5 p-2.5' : 'items-center gap-2 px-2 py-1.5'} ${opt.disabled ? 'cursor-not-allowed text-ink-3' : isFocused ? 'cursor-pointer bg-sel text-sel-ink' : isSelected || quiet ? 'cursor-pointer text-ink' : 'cursor-pointer text-ink-2'}`}
               onMouseEnter={() => setFocusIdx(i)}
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -463,7 +466,7 @@ export function Select({
           disabled={disabled}
           onClick={toggle}
           onKeyDown={handleKeyDown}
-          className={`inline-flex h-[30px] cursor-pointer items-center gap-1 rounded-[8px] px-2 text-[13px] font-semibold text-ink outline-none hover:bg-sel disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-sel' : 'bg-transparent'} ${chosen[0]?.mono ? 'font-mono' : ''}`}
+          className={`inline-flex h-[30px] cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 text-[13px] font-semibold text-ink outline-none hover:bg-sel disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-sel' : 'bg-transparent'} ${chosen[0]?.mono ? 'font-mono' : ''}`}
           role="combobox"
           aria-label={ariaLabel}
           aria-expanded={open}
@@ -524,7 +527,7 @@ export function Select({
               className={menuClass}
               style={menuStyle}
             >
-              <label className="mb-1 flex h-8 shrink-0 items-center gap-2 rounded-[7px] bg-sunken px-2 text-ink-3">
+              <label className="mb-1 flex h-8 shrink-0 items-center gap-2 rounded-[var(--r-in)] bg-sunken px-2 text-ink-3">
                 <Search size={14} aria-hidden className="shrink-0" />
                 <input
                   autoFocus

@@ -1,0 +1,134 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	ssync "skillshare/internal/sync"
+)
+
+// The dashboard shows display_name when set: a claude.ai skill in a Claude target
+// reads "skill-creator (claude.ai)", while name keeps the full identity.
+func TestHandleAnalyze_LabelsClaudeAISkills(t *testing.T) {
+	claudeDir := filepath.Join(t.TempDir(), "claude")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir})
+	addSkill(t, src, "skill-creator")
+	synced := filepath.Join(claudeDir, "synced", "org_user", "skill-creator")
+	os.MkdirAll(synced, 0755)
+	os.WriteFile(filepath.Join(synced, "SKILL.md"), []byte("---\nname: skill-creator\ndescription: d\n---\nbody"), 0644)
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, tgt := range resp.Targets {
+		for _, sk := range tgt.Skills {
+			got[sk.Name] = sk.DisplayName
+		}
+	}
+	want := map[string]string{"synced__org_user__skill-creator": "skill-creator (claude.ai)", "skill-creator": ""}
+	for name, label := range want {
+		if l, ok := got[name]; !ok || l != label {
+			t.Errorf("skill %q: display_name = %q (present %v), want %q; all: %v", name, l, ok, label, got)
+		}
+	}
+}
+
+// Usage is read from the agent's own session logs: a Claude target reports how often
+// each skill was loaded, and a target whose tool keeps no such log reports nothing.
+func TestHandleAnalyze_ReportsSkillUsage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	claudeDir := filepath.Join(home, ".claude", "skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir, "cursor": filepath.Join(home, ".cursor", "skills")})
+	addSkill(t, src, "used")
+	addSkill(t, src, "idle")
+	log := filepath.Join(home, ".claude", "projects", "p", "session.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0755)
+	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","sourceToolUseID":"toolu_1","timestamp":"`+
+		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
+		filepath.Join(claudeDir, "used")+`\n\nSteps."}]}}`+"\n"), 0644)
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, tgt := range resp.Targets {
+		if tgt.Name == "cursor" {
+			if tgt.Usage != nil || tgt.Skills[0].Usage != nil {
+				t.Errorf("cursor carries usage: %+v", tgt.Usage)
+			}
+			continue
+		}
+		if tgt.Usage == nil || tgt.Usage.UnusedSkills != 1 || !tgt.Usage.Who {
+			t.Fatalf("claude usage = %+v", tgt.Usage)
+		}
+		for _, sk := range tgt.Skills {
+			want := map[string]int{"used": 1, "idle": 0}[sk.Name]
+			if sk.Usage == nil || sk.Usage.Count != want || sk.Usage.ByAgent != want {
+				t.Errorf("%s usage = %+v, want count %d", sk.Name, sk.Usage, want)
+			}
+		}
+	}
+	if len(resp.Targets) != 2 {
+		t.Fatalf("targets = %d, want 2", len(resp.Targets))
+	}
+}
+
+// The Sync page's budget warning names the unused skills the last analyze counted,
+// and reads no session log itself.
+func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	claudeDir := filepath.Join(home, ".claude", "skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": claudeDir})
+	addSkill(t, src, "used")
+	addSkill(t, src, "idle")
+	log := filepath.Join(home, ".claude", "projects", "p", "session.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0755)
+	os.WriteFile(log, []byte(`{"type":"user","isMeta":true,"uuid":"a","timestamp":"`+
+		time.Now().UTC().Format(time.RFC3339)+`","message":{"content":[{"type":"text","text":"Base directory for this skill: `+
+		filepath.Join(claudeDir, "used")+`"}]}}`+"\n"), 0644)
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
+	if err != nil {
+		t.Fatal(err)
+	}
+	unused := func() string {
+		// Set each time: a request reloads the config from disk.
+		budget := 1
+		s.cfg.ContextBudget.WarnAlwaysLoadedTokens = &budget
+		data, _ := json.Marshal(s.computeContextCost(discovered))
+		return string(data)
+	}
+
+	if before := unused(); !strings.Contains(before, "always_loaded") || strings.Contains(before, "unused") {
+		t.Fatalf("read the session logs before analyze did: %s", before)
+	}
+	s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if after := unused(); !strings.Contains(after, `"unused_skills":1`) {
+		t.Fatalf("no unused summary after analyze: %s", after)
+	}
+}

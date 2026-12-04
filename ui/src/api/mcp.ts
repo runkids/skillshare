@@ -20,6 +20,7 @@ export const mcpTargets = [
   'junie',
   'kiro',
   'lmstudio',
+  'openclaw',
   'warp',
   'windsurf',
   'pi',
@@ -32,7 +33,18 @@ export interface MCPSettings {
 }
 /** One root under the global config's mcp.projects. */
 export interface MCPProject extends MCPSettings {
+  /** Shared servers (`global: false` in mcp.servers) this root loads. */
+  use?: string[];
+  /** What this root changes in a shared server it uses, keyed by the server's name. */
+  overrides?: Record<string, MCPOverride>;
   servers?: Record<string, MCPServer>;
+}
+/** A root's change to a shared server. targets and tools replace the server's; piOptions and options are merged into it key by key. */
+export interface MCPOverride {
+  targets?: string[];
+  tools?: MCPToolPolicy;
+  piOptions?: Record<string, unknown>;
+  options?: Record<string, Record<string, unknown>>;
 }
 /** Which of a server's tools reach the model, written once and translated per Agent. Names may use `*`. */
 export interface MCPToolPolicy {
@@ -55,13 +67,21 @@ export interface MCPServer {
   tools?: MCPToolPolicy;
   /** Project mode: the whole entry, turning off a server the Agent's global config defines. */
   disabled?: boolean;
+  /** `false`: written to no global file, only to the mcp.projects roots that list it under `use`. */
+  global?: boolean;
 }
+/** A server of the global config that loads only in the projects that use it. */
+export const isShared = (server?: MCPServer) => server?.global === false;
 /** Agents with a per-project switch: a field merged over the global entry, or Claude Code's own off list. */
 export const mcpOffTargets: readonly string[] = ['claude', 'opencode', 'kilocode', 'pi', 'omp'];
 export interface MCPMutation {
   /** A root under mcp.projects; with `remove` and no `name`, the project itself. */
   project?: string;
   settings?: MCPSettings;
+  /** With `project` and `name`: turns that shared server on or off for the root. */
+  using?: boolean;
+  /** With `project` and `name`: what the root changes in that shared server, replacing what it had; `{}` clears it. */
+  override?: MCPOverride;
   name?: string;
   server?: MCPServer;
   remove?: boolean;
@@ -173,6 +193,13 @@ export const mcpApi = {
       revision: (await http.post<MCPPlan>('/mcp/preview', { mutation })).revision,
       sync: false,
     }),
+  /** Save several changes to the source together, under one preview's revision; none is saved if one is refused. */
+  saveBatch: async (mutations: MCPMutation[]) =>
+    http.post<MCPResult>('/mcp', {
+      mutations,
+      revision: (await http.post<MCPPlan>('/mcp/preview', { mutations })).revision,
+      sync: false,
+    }),
   /** One server as each of its targets' config files would hold it. Reads configuration only; no server is executed and no file is written. */
   /** `toolGaps`: the parts of the server's tool policy that Agent does not apply. */
   render: (mutation: MCPMutation) =>
@@ -200,4 +227,9 @@ export const mcpApi = {
   /** Open one Agent's config file, as listed in `paths` or `projectPaths`, the way the skill page opens a skill; `folder` opens its directory instead. */
   open: (target: string, opts: { project?: string; folder?: boolean } = {}) =>
     http.post<{ editor: string; path: string; pid: number }>('/mcp/open', { target, ...opts }),
+  /** One Agent's config file, shown in the page; like `open`, only for a browser on the dashboard's machine. */
+  file: (target: string, project?: string) =>
+    http.get<{ path: string; content: string }>(
+      `/mcp/file?${new URLSearchParams({ target, ...(project ? { project } : {}) })}`,
+    ),
 };

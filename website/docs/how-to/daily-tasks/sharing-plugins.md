@@ -18,8 +18,8 @@ In the dashboard, open **Plugins → Add plugin**:
 
 ![Add plugin dialog: discovered plugin with compatible and unsupported targets](/img/plugins-add-dialog.png)
 
-Most users only need a repository and target checkboxes. **Advanced options** adds
-a Git ref, to choose a release. Discovery shows each target's components and
+Most users only need a repository and target checkboxes. The optional **Git branch,
+tag, or commit** field chooses a release. Discovery shows each target's components and
 compatibility separately. When OpenCode is listed as unsupported because its entry
 could not be detected, **Set entry path** on that row takes the built file and
 searches the source again, keeping what you already chose. Safe relative repository
@@ -32,6 +32,7 @@ skillshare plugin add
 ```
 
 Claude Code, Codex, Copilot, Antigravity CLI, Grok, Pi, or OpenCode CLI must be installed **where the Skillshare backend runs**.
+An Oh My Pi plugin whose `package.json` lists dependencies also needs bun there.
 For Codex, the CLI inside the Codex desktop app counts; on a machine where Codex is elsewhere, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli).
 Cursor and Antigravity desktop instead receive complete files in their local plugin directories.
 A dashboard running inside a container cannot manage plugins installed only on
@@ -72,6 +73,13 @@ leaves its shared recipe and other machines' installations unchanged. For source
 review and migration requirements, see
 [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
+When an Agent's copy of a plugin is an import but the plugin has a Git or local
+source, choose **Let Skillshare manage** in its row menu, or on its row in the
+update dialog. The review removes the Agent's own copy and installs the source in
+one step; if the install would be blocked, nothing changes. Skillshare then checks
+and updates it with the other Agents. npm packages and Agents with sync turned off
+do not offer this.
+
 ## Choose where to sync
 
 Each managed binding has a checkbox. The checkbox means **include this target in
@@ -87,6 +95,12 @@ sync**, not “enable inside the Agent.”
 - The package definition remains, so you can select the target again later.
 - A plugin disabled inside Claude or Codex stays disabled; manage native settings
   in that tool.
+- Plugins added from the same source share one row, which counts how many of them
+  sync. Open it for each plugin's own row. Its menu updates, pauses or resumes sync
+  for, or removes all of them at once.
+- Tick the box at the start of rows, in any section, to act on them together. The bar
+  at the bottom turns sync on or pauses it, updates what the last check found, or
+  removes them. Each action skips the plugins it does not apply to.
 
 In the dashboard, the **Sync** box at the top right of the Plugins page lists what
 the next sync would install or remove for each Agent. Its button opens a preview;
@@ -116,22 +130,29 @@ without prompting; whoever runs it then ticks Agents on the Plugins page to inst
 one** to leave out `--no-tui`, so each add opens its Agent picker instead. Plugins from a local directory are not listed, because the path
 only exists on your machine.
 
-The same dialog lists the Pi packages that Pi installed from npm, after the plugins. Pi
-downloads an npm package itself, so its add names a target: `skillshare plugin add
-npm:<package> --target pi -g --no-tui` installs it into Pi right away. With **Ask where
-to install each one** ticked, the command leaves out `--target pi` and asks which Pi
-targets to use. Pi packages from Git or a local path are not listed.
+The same dialog lists the npm packages, after the plugins. An npm package is downloaded
+when it is added, so its add names a target: `skillshare plugin add npm:<package>
+--target pi -g --no-tui` installs it into Pi right away, and a package only Oh My Pi has
+names `--target omp`. With **Ask where to install each one** ticked, the command leaves
+out the target and asks which targets to use. Pi packages from Git or a local path are
+not listed.
 
 Plugins are separate from ordinary skills and MCP synchronization. Their bundled
 components are not also copied into standalone Skillshare sources.
 
 ## Updates and recovery {#updates-and-recovery}
 
-The Plugins page checks for updates when it opens, and **Check updates** checks
-again on demand. Plugins are checked at the same time: each row shows its result
-as soon as its own check finishes, and the header counts the plugins checked so
-far. A plugin that cannot be checked shows **Check failed**, including one whose
-Agent's CLI does not answer within 60 seconds; hover it for the reason. A row whose source has a newer version shows `old → new`, and
+While the dashboard stays open, a return visit to Plugins within a day shows the
+last check without asking again. Reloading the page, a plugin that could not be
+checked, adding, syncing, updating or removing plugins here, or **Check updates**
+checks again sooner. Older results stay visible during the new check.
+Use the refresh button in **Tools** to ask the Agents again, and **Check updates**
+in the header to check for updates immediately.
+Plugins are checked at the same time: each row shows its result as soon as its own
+check finishes, and the header shows the Agents the check asks, grey until each
+answers, and counts the plugins checked so far. When the check and the **Tools** column
+run together, as they do when the page opens, they share each Agent's CLI ask. A plugin that cannot be checked shows **Check failed**, including
+one whose Agent's CLI does not answer within 3 minutes; hover it for the reason. A row whose source has a newer version shows `old → new`, and
 the header button reads **Update N**. It opens one dialog that lists every plugin
 with an update, ticked by default, with the Agents it is installed on; untick a
 plugin or an Agent to leave it out. **Update N plugins** runs the picks one at a
@@ -141,8 +162,10 @@ row names the Agents that updated and the ones that failed, with the error, and
 **Retry** sends only the failed Agents. The results update the page, so there is
 no need to check again. A source that changed since the check installs nothing;
 check again to review the new version. An npm package in Pi is the exception: Pi
-installs the version npm names latest. When everything is up to date, the
-dialog lists each plugin with its Agent and version.
+installs the version npm names latest. When a check you start finds
+everything up to date, the header button reads **All up to date** for a moment
+instead of opening the dialog. When the only plugins left are imports, which their own
+Agent checks, it reads **No updates; imports not checked** instead; hover it for why.
 
 Claude can update through its native CLI. Codex adds the plugin again from the
 reviewed snapshot, unless it is disabled in Codex, which adding would turn back
@@ -156,7 +179,9 @@ the Agent**; see the command reference for imported-package limits. A source tha
 no longer provides a compatible plugin is listed under **Cannot update**. An unreachable target is reported as failed with the reason, and the plugin's other Agents still update.
 
 An npm package in Pi has no source to compare, so the check compares its
-installed version with the latest version on npm.
+installed version with the latest version on npm. An npm package in Oh My Pi is
+checked the same way, against the version Skillshare installed; its update installs
+the new version like any other source.
 
 If one target fails, the result keeps the successful outcomes. Resolve the native
 client's authentication or configuration issue, then sync that target again:
@@ -166,7 +191,9 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 Snapshots are owned by Skillshare. If their content has been edited externally,
-Skillshare blocks replacement so you can preserve those edits first. Source
+Skillshare blocks replacement so you can preserve those edits first. Python
+`__pycache__` folders that a plugin's scripts leave behind when they run, in a
+snapshot or in the local copy Cursor and Antigravity use, are not counted as edits (in a snapshot, unless the plugin's source includes `__pycache__` itself), and an update does not keep them. Source
 digests detect changes; they are not a guarantee that every native installation
 or imported marketplace is reproducible across machines.
 

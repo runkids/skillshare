@@ -40,6 +40,14 @@ Find skills with missing fields, short descriptions, or no trigger phrases:
 skillshare analyze           # Lint icons (✗/⚠) appear in TUI
 ```
 
+### Find Skills You Never Use
+
+See which skills were loaded in the last 30 days, and which only take up context:
+
+```bash
+skillshare analyze claude --no-tui    # how many skills nobody loaded
+```
+
 ### CI/Scripting
 
 Get machine-readable context metrics and lint results:
@@ -60,7 +68,7 @@ Token estimates count about 4 characters per token for ASCII text and 1 token pe
 
 Each target is measured as the tool sees it:
 
-- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters, minus anything disabled in `.skillignore`, plus skills that already live in the target folder without coming from the source (flagged `local` in JSON).
+- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters, minus anything disabled in `.skillignore`, plus skills that already live in the target folder without coming from the source (flagged `local` in JSON). On a Claude target, a skill Claude Code syncs from claude.ai into `synced/<id>/skill-creator` reads `skill-creator (claude.ai)` in text output and the dashboard. JSON keeps the full `name`.
 - **symlink mode** — the whole source folder, including `.skillignore`'d skills (flagged `disabled` in JSON), because the symlink exposes them anyway.
 
 ### Skill Quality Lint
@@ -75,13 +83,50 @@ In addition to token analysis, `analyze` runs a built-in lint engine against eve
 | `description-too-short` | warning | Description under 50 characters |
 | `description-too-long` | warning | Description exceeds 1024-character target limit |
 | `description-near-limit` | warning | Description between 900–1024 characters |
+| `body-too-long` | warning | Skill body (after frontmatter) is more than 500 lines; move detail into reference files |
 | `no-trigger-phrase` | warning | Description lacks trigger phrases (e.g. "Use when…") |
 
 In the TUI, skills with lint issues show ✗ (error) or ⚠ (warning) icons next to their name. The detail panel includes a **Quality** section listing all findings.
 
+### Skill Usage {#skill-usage}
+
+For Claude Code, Codex and Pi targets, `analyze` also shows how often each skill was loaded in the last 30 days. A skill whose description is loaded into every conversation but is never used is the first candidate to disable when a target is over its context budget.
+
+The counts come from the session logs these tools already keep on this computer:
+
+| Tool | Logs read | What counts as a use |
+|------|-----------|----------------------|
+| Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
+| Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/` | Pi reads the skill's `SKILL.md` |
+
+`analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
+
+Things to know when reading the numbers:
+
+- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. Codex names the skill's real folder instead of the target's, so when two Codex targets link to the same source a load counts for both.
+- The logs go back only as far as the tool keeps them. Claude Code deletes transcripts after 30 days by default.
+- A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". Other tools, such as Cursor, keep no log `analyze` can read, and look as before.
+- A log `analyze` cannot read counts as no data. It never makes the command fail.
+
+In text output a target with unused skills gets one more line, and `--verbose` adds the count to each skill it lists:
+
+```
+claude · 16 skills
+  Always loaded        ~1,132 tokens
+  On-demand max        ~163,826 tokens
+  Not used in 30 days  9 skills, ~669 tokens
+
+  Largest descriptions
+    browser-agent  ~243 tokens · not used
+    code-review    ~37 tokens · 14 uses
+```
+
+In the TUI, the selected skill's details gain a **Used** line. In the dashboard, the Context page gains a "Last 30 days" column, a count of unused skills and a "Not used" filter. Select **Last 30 days** to sort by usage count, or **On demand** to sort by body tokens. Select the same header again to switch the sort direction. Skills with no usage data stay last when sorting by usage count.
+
 ## Interactive TUI
 
-On a TTY, `analyze` opens an interactive view of one target at a time: skills sorted by token cost on the left, and the token breakdown, lint issues and description of the selected skill on the right. Opening a skill shows its files as written, front matter included, so a lint issue can be checked against the text. The keys are listed at the bottom of the screen. Use `--no-tui` for plain text.
+On a TTY, `analyze` opens an interactive view of one target at a time: skills sorted by token cost on the left, and the token breakdown, lint issues and description of the selected skill on the right. Opening a skill shows its files as written, front matter included, so a lint issue can be checked against the text. The keys are listed at the bottom of the screen. Use `--no-tui` for plain text. The TUI does not show MCP tool definitions; use `--no-tui` or `--json` for those.
 
 ### Color Coding
 
@@ -104,6 +149,20 @@ claude · 7 skills
 
   Add -v for the 10 largest descriptions
 ```
+
+### MCP tool definitions {#mcp-tool-definitions}
+
+A run over the whole source (no target argument and no `--filter`) also adds the MCP servers' tool definitions, counted per MCP target (the `mcp.targets` Agents such as `claude`, `codex` or `cursor`, which are a separate list from the skill targets):
+
+```
+MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
+
+! claude: MCP tool definitions are ~6,750 tokens (budget: 5,000)
+   Largest: github ~3,276, playwright ~1,932, sentry ~1,092
+  1 MCP server not counted yet; run skillshare mcp check --live
+```
+
+The counts come from [`mcp check --live`](/docs/reference/commands/mcp#probe-servers-live), which estimates each server's tool names, descriptions and input schemas; `analyze` starts no server. A server no live check has counted is listed as not counted, never as 0. When none has been counted, `analyze` prints `MCP tool definitions have not been counted yet; run skillshare mcp check --live`. Each place is its own group: the global list, and each `mcp.projects` root, whose group also holds the global servers that project does not turn off, since the Agent loads them there too. Tool policies are not applied, so a total is an upper bound. The warning uses [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget).
 
 ### Verbose
 
@@ -182,6 +241,12 @@ skillshare analyze --json
           "description_tokens": 45,
           "body_chars": 400,
           "body_tokens": 100,
+          "usage": {
+            "count": 14,
+            "by_user": 2,
+            "by_agent": 12,
+            "last_used": "2026-11-27T08:13:20Z"
+          },
           "lint_issues": [
             {
               "rule": "no-trigger-phrase",
@@ -191,13 +256,39 @@ skillshare analyze --json
             }
           ]
         }
-      ]
+      ],
+      "usage": {
+        "days": 30,
+        "who": true,
+        "unused_skills": 3,
+        "unused_tokens": 410
+      }
     }
   ]
 }
 ```
 
 Skills with no lint issues omit the `lint_issues` field.
+
+`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. A target or skill without `usage` has no data, which is not the same as unused.
+
+A whole-source run also adds an `mcp` object, omitted when no MCP target receives a server:
+
+```json
+"mcp": {
+  "budget": 30000,
+  "groups": [
+    {
+      "target": "claude", "agent": "claude", "tokens": 6750, "measured": 4,
+      "servers": [
+        { "name": "github", "tools": 26, "tokens": 3276, "checked": "2026-11-25T08:30:00Z" }
+      ]
+    }
+  ]
+}
+```
+
+`root` (the `mcp.projects` folder) is set on a project group. A server has `project` when it comes from a project, and `checked` only when a live check counted it; without it, `tokens` is not a count. `tokens` of a group adds up the counted servers, and `measured` is how many that is.
 
 ## Project Mode
 
@@ -235,11 +326,13 @@ In JSON mode, the output includes a `filtered_summary` with aggregated token cou
 }
 ```
 
+For a target with [usage data](#skill-usage), the output also has `usage`, counted over the matched skills only.
+
 The Web UI also shows a dynamic token summary bar when search or filter is active.
 
 ## Budget Warnings
 
-When `context_budget` thresholds are configured, `analyze` shows a warning if any target exceeds the budget. See [sync — Context Cost](/docs/reference/commands/sync#context-cost) for configuration details.
+When `context_budget` thresholds are configured, `analyze` shows a warning if any target exceeds the budget (`warn_mcp_tool_tokens` for MCP tool definitions). See [sync — Context Cost](/docs/reference/commands/sync#context-cost) for configuration details.
 
 ## See Also
 

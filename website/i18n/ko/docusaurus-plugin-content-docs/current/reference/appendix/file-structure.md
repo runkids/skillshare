@@ -65,11 +65,13 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ├── mcp/                     # MCP Sync 상태 (자동 관리)
 │   ├── state.json           # Skillshare가 소유한 네이티브 항목
 │   ├── tool-pins.json       # mcp check --live가 기록한 도구 정의 해시
+│   ├── tool-costs.json      # mcp check --live의 도구 토큰 수 (캐시)
 │   └── backups/             # 매 작성 전 Agent 파일 백업 (파일당 최신 20개)
 └── plugins/                 # 검토된 플러그인 Source 로컬 사본
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 버전 확인 캐시 (TTL 24시간)
+├── usage/                   # analyze의 skill 사용 횟수 (캐시)
 └── ui/                      # 웹 UI dist 캐시
     └── 0.13.0/              # 버전별 캐시된 에셋
         ├── index.html
@@ -153,7 +155,10 @@ ignore:
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -168,6 +173,7 @@ ignore:
 | `installed_at`, `layout` | 설치 시각과 로컬 설치가 단일 파일인지 디렉터리인지 여부 |
 | `audit_accepted` | `--force`로 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
 | `target_overrides` | Tracked 저장소 안의 Skill에 Dashboard에서 지정한 Targets. 저장소의 `SKILL.md`는 변경되지 않습니다 |
+| `source_baselines` | 각 소스 저장소가 마지막 설치 또는 업데이트 시점에 가지고 있던 skill. `check`가 그 이후 추가된 skill을 판단하는 데 씁니다([upstream에 새로 추가된 Skill](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---
 
@@ -311,7 +317,7 @@ Sync에서 Agent를 제외합니다. Agent Source 루트에 위치합니다:
 draft-*
 
 # 특정 Agent 비활성화
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 [gitignore 문법](https://git-scm.com/docs/gitignore)을 사용합니다. `.skillignore`와 동일한 패턴 규칙(`*`, `**`, `!negation`, `#` 주석 등)이 적용됩니다. 비활성화된 Agent는 Source 디렉터리에 남아 있지만 Sync에서 제외됩니다.

@@ -3,7 +3,6 @@ import { api, type DiffTarget, type Target } from '../../api/client';
 import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import {
-  changeSets,
   countChanges,
   countEdited,
   discardable,
@@ -21,7 +20,9 @@ import {
   receivesSkill,
   resourceGroups,
   runSync,
+  shortSkillName,
   skippedHintKeys,
+  syncItems,
   type SyncFailure,
 } from './syncView';
 
@@ -54,6 +55,24 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it('offers the changes for each skill or agent copy whose content changed', () => {
+    const groups = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            { skill: 'pdf', action: 'update', reason: 'content changed' },
+            { skill: 'docx', action: 'update', reason: 'renamed from doc (target naming changed)' },
+            { skill: 'reviewer.md', action: 'update', reason: 'content changed', kind: 'agent' },
+          ],
+        },
+      ],
+      [{ ...target('codex', 'copy'), agentMode: 'copy' }],
+      new Set(['skill', 'agent']),
+      false,
+    ).groups;
+    expect(groups[0].rows.filter((r) => r.diff).map((r) => r.diff)).toEqual(['pdf', 'reviewer.md']);
+  });
   it('shows selection warnings as read-only rows even with force', () => {
     const diffs: DiffTarget[] = [
       {
@@ -135,7 +154,7 @@ describe('resourceGroups', () => {
       new Set(['skill'] as const),
       false,
     ).groups;
-    expect(changeSets(groups)).toHaveLength(2);
+    expect(syncItems(groups)).toHaveLength(2);
   });
 
   it('says a copy-mode copy in a merge target is replaced by a link', () => {
@@ -179,8 +198,8 @@ describe('resourceGroups', () => {
   });
 });
 
-describe('changeSets', () => {
-  it('puts targets with the same changes in one set', () => {
+describe('syncItems', () => {
+  it('lists a change shared by several targets once, naming each target', () => {
     const same: DiffTarget[] = ['claude', 'codex', 'cursor'].map((name) => ({
       target: name,
       items: [{ skill: name === 'cursor' ? 'other' : 'pdf', action: 'link', reason: 'new' }],
@@ -191,10 +210,57 @@ describe('changeSets', () => {
       new Set(['skill']),
       false,
     );
-    expect(changeSets(groups).map((set) => set.targets.map((g) => g.name))).toEqual([
-      ['claude', 'codex'],
-      ['cursor'],
+    expect(syncItems(groups).map((i) => [i.row.name, i.targets])).toEqual([
+      ['pdf', ['claude', 'codex']],
+      ['other', ['cursor']],
     ]);
+  });
+  it('keeps a copy whose changes can be shown apart from one re-copied for another reason', () => {
+    const { groups } = resourceGroups(
+      [
+        { target: 'codex', items: [{ skill: 'pdf', action: 'update', reason: 'content changed' }] },
+        {
+          target: 'cursor',
+          items: [{ skill: 'pdf', action: 'update', reason: 'cannot compute checksum' }],
+        },
+      ],
+      [target('codex', 'copy'), target('cursor', 'copy')],
+      new Set(['skill']),
+      false,
+    );
+    expect(syncItems(groups).map((i) => i.targets)).toEqual([['codex'], ['cursor']]);
+  });
+  it('lists a new skill once whether a target links or copies it', () => {
+    const fresh: DiffTarget[] = ['claude', 'cursor'].map((name) => ({
+      target: name,
+      items: [{ skill: 'pdf', action: 'link', reason: 'new' }],
+    }));
+    const { groups } = resourceGroups(
+      fresh,
+      [target('claude'), target('cursor', 'copy')],
+      new Set(['skill']),
+      false,
+    );
+    expect(syncItems(groups).map((i) => i.targets)).toEqual([['claude', 'cursor']]);
+  });
+  it('keeps the same file name in two extras apart', () => {
+    const groups = extraGroups(
+      ['rules', 'team'].map((name) => ({
+        name,
+        target: `/home/me/${name}`,
+        mode: 'copy',
+        synced: false,
+        items: [{ file: 'a.md', action: 'create', reason: 'new' }],
+      })),
+      false,
+    );
+    expect(syncItems(groups)).toHaveLength(2);
+  });
+});
+
+describe('shortSkillName', () => {
+  it('drops the ids of a synced plugin skill', () => {
+    expect(shortSkillName('synced__0a1b2c__pdf')).toBe('synced__…__pdf');
   });
 });
 
@@ -280,6 +346,78 @@ describe('extraGroups', () => {
       countEdited(extraGroups(extras, false)),
     ]).toEqual([1, 2, 1]);
   });
+
+  it('offers the changes for each file that differs from the source', () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'copy',
+        items: [
+          { action: 'create', file: 'a.md', reason: 'missing in target' },
+          { action: 'update', file: 'b.md', reason: 'content differs' },
+          { action: 'update', file: 'CLAUDE.md', reason: 'drift' },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(extraGroups(extras, false)[0].rows.map((r) => r.diff)).toEqual([
+      undefined,
+      'b.md',
+      'CLAUDE.md',
+    ]);
+  });
+
+  it('keeps a symlink-mode folder linked elsewhere or replaced by a real one, with no file to compare', () => {
+    const extras = ['linked elsewhere', 'not a symlink'].map((reason, n) => ({
+      name: `e${n}`,
+      target: `/home/e${n}`,
+      mode: 'symlink',
+      items: [{ action: 'update', file: `e${n}`, reason }],
+    })) as Parameters<typeof extraGroups>[0];
+    const rows = extraGroups(extras, false).map((g) => g.rows[0]);
+    expect(rows.map((r) => [r.text, r.edited, r.diff])).toEqual([
+      ['sync.row.linkedElsewhere', true, undefined],
+      ['sync.row.kept', true, undefined],
+    ]);
+  });
+
+  it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
+    const extras = [
+      { mode: 'symlink', reason: 'drift' },
+      { mode: 'append', reason: 'modified' },
+    ].map((e, n) => ({
+      name: `e${n}`,
+      target: `/home/e${n}`,
+      mode: e.mode,
+      items: [{ action: 'update', file: 'CLAUDE.md', reason: e.reason }],
+    })) as Parameters<typeof extraGroups>[0];
+    expect(extraGroups(extras, false).map((g) => g.rows[0].diff)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('config file changes', () => {
+  it('offers them for a file sync writes, not for conflicts or Git hooks', () => {
+    const change = (target: string, action: string) => ({
+      target,
+      path: `/home/u/${target}.json`,
+      name: 'x',
+      action,
+    });
+    const mcp = mcpGroups({
+      revision: 'r',
+      sourcePath: '',
+      blocked: true,
+      changes: [change('claude', 'add'), change('cursor', 'conflict')],
+    } as MCPPlan);
+    const hooks = hooksGroups({
+      revision: 'r',
+      fingerprint: 'fp',
+      sourcePath: '',
+      blocked: false,
+      changes: [change('codex', 'update'), change('git', 'add')],
+    } as HookPlan);
+    expect([...mcp, ...hooks].map((g) => g.diffs)).toEqual([true, false, true, false]);
+  });
 });
 
 describe('hooksGroups', () => {
@@ -332,6 +470,14 @@ describe('pendingCount', () => {
         changes,
       }),
     ).toBe(2);
+  });
+
+  it('counts a skill synced to several targets once', () => {
+    const both: DiffTarget[] = ['claude', 'codex'].map((name) => ({
+      target: name,
+      items: [{ skill: 'pdf', action: 'link', reason: 'new' }],
+    }));
+    expect(pendingCount(both, [target('claude'), target('codex')], [], null)).toBe(1);
   });
 
   it('leaves out kept copies and a blocked MCP plan', () => {
@@ -739,17 +885,15 @@ describe('failureExplanation', () => {
 describe('skippedHintKeys', () => {
   it.each([
     [{ skippedCount: 2 }, ['sync.skipped.hintSelection']],
-    [{ collisionCount: 1 }, ['sync.skipped.hint']],
     [{ namingSkippedCount: 1 }, ['sync.skipped.hintNaming']],
-    [{ collisionCount: 1, namingSkippedCount: 1 }, ['sync.skipped.hintMixed']],
+    [{ skippedCount: 1, sharedNameSkippedCount: 1 }, ['sync.skipped.hintSharedName']],
     [
       {
-        skippedCount: 5,
-        collisionCount: 1,
+        skippedCount: 3,
         namingSkippedCount: 1,
         items: [{ skill: '(skill selection)', action: 'skip' }],
       },
-      ['sync.skipped.hintMixed', 'sync.skipped.hintSelection'],
+      ['sync.skipped.hintNaming', 'sync.skipped.hintSelection'],
     ],
   ])('explains %o with %s', (counts, key) => {
     expect(skippedHintKeys({ target: 'codex', items: [], ...counts })).toEqual(key);

@@ -47,13 +47,14 @@ result=$(skillshare check --json)
 
 `check` は Source ディレクトリを調べ、以下について更新状況を報告します。
 
-1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示
-2. **メタデータ付きのインストール済み Skill** — インストール済みのバージョンをリモートの HEAD と比較
+1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます
+2. **メタデータ付きのインストール済み Skill** — インストール済みのバージョンをリモートの HEAD と比較。異なる場合でも、リポジトリのサブフォルダからインストールした Skill は、そのサブフォルダが変わっていなければ up to date です
 3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリが削除された Skill を検出
 4. **ローカルで変更された Skill** — リポジトリからインストールした Skill のファイルを、インストール時に記録したファイルと比較し、ファイルを編集・追加・削除していた場合は `"status": "modified"` を報告
 5. **ローカルパスからのインストール** — インストール元のパスにあるファイルを、インストール時に記録したファイルと比較（[ローカルパスからのインストール](#local-path-installs)を参照）
 6. **ローカルの Skill** — インストールメタデータのない Skill を「local source」としてマーク（比較対象がない）
 7. **Skill レベルの `targets` 検証** — SKILL.md の `targets` フロントマターフィールドにある未知の Target 名について警告
+8. **upstream で追加された skill** — 前回インストールまたは更新した後にソースリポジトリへ追加された skill を一覧表示します（[upstream で追加された Skill](#new-skills-upstream) を参照）
 
 `update` とは異なり、`check` はファイルを一切変更しません。
 
@@ -80,6 +81,20 @@ skillshare sync
 
 ダッシュボードで、子 Skill を含むディレクトリのルートをインストールすると、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
 
+## upstream で追加された Skill {#new-skills-upstream}
+
+skill は、今ソースリポジトリにあり、インストールされておらず、前回そのソースからインストールまたは更新した時点ではリポジトリになかった場合に「新規」と数えられます。`check` はこれらを **New upstream** セクションに一覧表示し、最後の行にも数えます。`skillshare update --all --discover` がそれらをインストールします（[新しい Skill のインストール](/docs/reference/commands/update#discover)を参照）。
+
+skill をインストールまたは更新するたびに、その時点でリポジトリが持っていた skill が記録されます。`check` はリポジトリの現在の一覧をこの記録と比べるため、次のようになります。
+
+- 複数の skill があるリポジトリからインストールしたとき選ばなかった skill は新規ではありません。リポジトリには最初からあったものです。
+- この記録ができる前にインストールしたソースは、次にインストールまたは更新するまで何も報告しません。
+- `--discover` なしの更新は記録を進めるため、それらの skill は二度と一覧に出ません。
+- トラック対象リポジトリ（`_repo`）と agent は対象外です。トラック対象リポジトリは中の skill をすべてチェックアウトします。
+- シンボリックリンク経由でしか到達できない skill は、`check` も `--discover` も報告しません。
+
+`check` は更新確認のために取得済みのリポジトリ一覧から見つけるので、追加のリクエストは発生せず、何もインストールしません。新しい skill は `--exit-code` の対象になりません。
+
 ## 出力例
 
 ```
@@ -89,11 +104,16 @@ $ skillshare check
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale · 3.4s
+New upstream
+  pptx  anthropics/skills · skills/pptx
+  xlsx  anthropics/skills · skills/xlsx
+
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
 
 Next
-  skillshare update --all          pull the updates
-  skillshare update --all --prune  remove stale skills
+  skillshare update --all            pull the updates
+  skillshare update --all --prune    remove stale skills
+  skillshare update --all --discover also install the 2 new skills
 ```
 
 ## 特定の Skill を確認する
@@ -164,9 +184,14 @@ skillshare check --json
      "message": "local changes since install"},
     {"name": "local-skill", "source": "", "version": "",
      "status": "local", "installed_at": "2024-04-20T12:00:00Z"}
+  ],
+  "new_skills": [
+    {"name": "pptx", "source": "https://github.com/anthropics/skills.git", "path": "skills/pptx"}
   ]
 }
 ```
+
+`new_skills` は[upstream で追加された skill](#new-skills-upstream)の一覧で、ない場合は `[]` です。各項目は skill の `name`、リポジトリの clone URL（`source`）、リポジトリ内のフォルダ（`path`。リポジトリのルートでは `.`）を持ち、ソースがデフォルトブランチでない場合は `branch` が加わります。
 
 `"status": "error"` の Skill には、原因がわかる場合に `message` フィールドが含まれます（例: `"message": "local source not found: /path/to/skill"`）。
 
@@ -185,7 +210,7 @@ Skill のサブディレクトリがアップストリームでリネームま�
 :::
 
 :::info ローカルで変更された Skill
-インストール後に編集した Skill は、upstream に新しいバージョンがあっても **modified** と報告され、その `message` は `update available upstream` で終わります。`update` は `skillshare update <name> --force` を実行するまで手を付けません。このコマンドは変更を破棄して再インストールします。OS のメタデータファイル（`.DS_Store`、`Thumbs.db`、`desktop.ini`）はローカルの変更として数えません。
+インストール後に編集した Skill は、upstream に新しいバージョンがあっても **modified** と報告され、その `message` は `update available upstream` で終わり、`--json` では `"upstream_changed": true` になります。`update` は `skillshare update <name> --merge`（変更を残したまま upstream の変更をマージします）または `skillshare update <name> --force`（変更を破棄して再インストールします）を実行するまで手を付けません。OS のメタデータファイル（`.DS_Store`、`Thumbs.db`、`desktop.ini`）はローカルの変更として数えません。
 
 先に変更内容を確認するには、`skillshare check <name> --diff` を実行します。Skill がインストールされた commit を取得するため、upstream が先に進んでいても diff にはあなたの編集だけが表示されます:
 
@@ -201,7 +226,7 @@ Skill のサブディレクトリがアップストリームでリネームま�
 :::
 
 :::tip モノレポでの挙動
-サブディレクトリからインストールされた Skill については、`check` はそのディレクトリ自体が変更された場合にのみ「update available」を報告します。リポジトリの無関係な部分に新しいコミットがあっても報告されません。
+サブディレクトリからインストールされた Skill については、`check` はそのディレクトリ自体が変更された場合にのみ「update available」を報告します。リポジトリの無関係な部分に新しいコミットがあっても報告されません。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした Skill では、リンク先のフォルダが対象です。
 :::
 
 ## Project mode
@@ -224,7 +249,7 @@ skillshare check agents -p           # Project の Agent を確認
 skillshare check --all               # Skill と Agent をまとめて確認
 ```
 
-各 Agent はインストール元のブランチと比較されます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
+各 Agent はインストール元のブランチと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
 
 `agents` 引数も `--all` も指定しない場合、`check` は Skill のみを対象にします（デフォルトの挙動）。背景については [Agents](/docs/understand/agents) を参照してください。
 

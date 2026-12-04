@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -36,6 +38,7 @@ var clientFormats = map[string]clientFormat{
 	"junie":          {key: "mcpServers", urlKey: "url", globalPath: ".junie/mcp/mcp.json", projectPath: ".junie/mcp/mcp.json"},
 	"kiro":           {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".kiro/settings/mcp.json", projectPath: ".kiro/settings/mcp.json"},
 	"lmstudio":       {key: "mcpServers", urlKey: "url", globalPath: ".lmstudio/mcp.json"},
+	"openclaw":       {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
 	"warp":           {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
 	"windsurf":       {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
 }
@@ -77,6 +80,8 @@ func (s *Service) additionalClientPath(target string, format clientFormat) (stri
 		appdata = filepath.Join(home, "AppData", "Roaming")
 	}
 	switch target {
+	case "openclaw":
+		return openClawPath(home, s.ConfigDirs)
 	case "hermes":
 		if dir := s.ConfigDirs["hermes"]; dir != "" {
 			if !filepath.IsAbs(dir) {
@@ -170,6 +175,19 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 			}
 		}
 	}
+	if target == "openclaw" {
+		// OpenClaw substitutes only upper-case names; it would pass ${docs_key} on as text.
+		for _, values := range []map[string]Value{s.Env, s.Headers} {
+			for _, v := range values {
+				if v.FromEnv != "" && !openClawEnvName.MatchString(v.FromEnv) {
+					return nil, fmt.Errorf("OpenClaw reads only upper-case environment variables; rename %s", v.FromEnv)
+				}
+			}
+		}
+		if s.BearerToken != nil && s.BearerToken.FromEnv != "" && !openClawEnvName.MatchString(s.BearerToken.FromEnv) {
+			return nil, fmt.Errorf("OpenClaw reads only upper-case environment variables; rename %s", s.BearerToken.FromEnv)
+		}
+	}
 	resolve := func(v Value) string {
 		if v.FromEnv != "" {
 			return format.refPrefix + v.FromEnv + "}"
@@ -227,6 +245,23 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 			out["tools"] = allow
 		}
 	}
+	if target == "openclaw" {
+		if s.URL != "" {
+			out["transport"] = "streamable-http" // without it, OpenClaw connects to a url with SSE
+		}
+		// OpenClaw drops a tool unless include matches it, and always when exclude does, with * as
+		// the only wildcard, as Skillshare's policy reads.
+		filter := map[string]any{}
+		if len(s.Tools.Allow) > 0 && !slices.Contains(s.Tools.Allow, "*") {
+			filter["include"] = s.Tools.Allow
+		}
+		if len(s.Tools.Deny) > 0 {
+			filter["exclude"] = s.Tools.Deny
+		}
+		if len(filter) > 0 {
+			out["toolFilter"] = filter
+		}
+	}
 	if target == "goose" {
 		out["enabled"] = true
 		out["name"] = "server" // The plan supplies the actual portable server name.
@@ -246,6 +281,9 @@ func additionalManagedFields(target string) []string {
 	if target == "hermes" {
 		return []string{"type", "transport", "command", "args", "env", "url", "headers", "enabled", "disabled"}
 	}
+	if target == "openclaw" {
+		return []string{"type", "transport", "command", "args", "env", "url", "headers", "toolFilter", "enabled", "disabled"}
+	}
 	if target == "pi" {
 		return []string{"type", "command", "args", "env", "url", "headers", "transport", "disabled", "enabled"}
 	}
@@ -257,4 +295,38 @@ func additionalManagedFields(target string) []string {
 		return []string{"type", "name", "cmd", "args", "envs", "env_keys", "uri", "headers", "enabled", "disabled"}
 	}
 	return []string{"type", "command", "args", "env", "url", format.urlKey, "headers", "enabled", "disabled"}
+}
+
+var openClawEnvName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+
+// openClawRejected are names OpenClaw refuses in a server entry, so its Gateway would not start.
+var openClawRejected = []string{"timeout", "connectTimeout", "connect_timeout", "workingDirectory", "supports_parallel_tool_calls", "ssl_verify", "client_cert", "client_key"}
+
+// openClawPath resolves openclaw.json as OpenClaw does: OPENCLAW_CONFIG_PATH names the file,
+// OPENCLAW_STATE_DIR its folder, OPENCLAW_PROFILE a ~/.openclaw-<profile> folder, and
+// OPENCLAW_HOME the home they sit in.
+func openClawPath(home string, dirs map[string]string) (string, error) {
+	if file := dirs["openclaw-config"]; file != "" {
+		if !filepath.IsAbs(file) {
+			return "", fmt.Errorf("OPENCLAW_CONFIG_PATH must be absolute")
+		}
+		return file, nil
+	}
+	if state := dirs["openclaw-state"]; state != "" {
+		if !filepath.IsAbs(state) {
+			return "", fmt.Errorf("OPENCLAW_STATE_DIR must be absolute")
+		}
+		return filepath.Join(state, "openclaw.json"), nil
+	}
+	if dir := dirs["openclaw-home"]; dir != "" {
+		if !filepath.IsAbs(dir) {
+			return "", fmt.Errorf("OPENCLAW_HOME must be absolute")
+		}
+		home = dir
+	}
+	folder := ".openclaw"
+	if profile := dirs["openclaw-profile"]; profile != "" && profile != "default" {
+		folder += "-" + profile
+	}
+	return filepath.Join(home, folder, "openclaw.json"), nil
 }

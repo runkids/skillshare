@@ -34,12 +34,9 @@ func runHooks(service *hooks.Service, sub string, o hooksOptions) error {
 		}
 		return finishHooksMutation(service, "hooks remove", hooks.Mutation{Name: o.name, Remove: true, Replace: o.replace, Unmanage: o.keepFiles}, o)
 	case "sync":
-		if o.trust && service.ProjectRoot != "" {
-			return fmt.Errorf("--trust records trust in global Codex homes only; run it with -g")
-		}
 		o.sync = true
-		// A name only scopes --replace; the sync itself covers every entry.
-		return finishHooksMutation(service, "hooks sync", hooks.Mutation{Name: o.name, Replace: o.replace}, o)
+		// Names only scope --replace; the sync itself covers every entry.
+		return finishHooksMutation(service, "hooks sync", hooks.Mutation{ReplaceNames: o.names}, o)
 	case "restore":
 		return runHooksRestore(service, o)
 	}
@@ -61,27 +58,53 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 		labels = append(labels, u.Target)
 	}
 	width := ui.RowWidth(labels...)
+	// Rows are this scope's entries; hooks.projects problems appear only under Needs a fix.
+	broken := map[string]bool{}
+	for _, p := range inv.Source.Problems {
+		if p.Project == "" {
+			broken[p.Name] = true
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(inv.Source.Entries)) {
 		entry := inv.Source.Entries[name]
 		agents := strings.Join(slices.Sorted(maps.Keys(entry.Bindings)), ", ")
 		if agents == "" {
 			agents = "no Agents"
 		}
-		if entry.Enabled != nil && !*entry.Enabled {
+		if broken[name] {
+			ui.Row(ui.MarkFail, name, "needs a fix · "+agents, width)
+		} else if entry.Enabled != nil && !*entry.Enabled {
 			ui.Row(ui.MarkNone, name, ui.DimText("disabled · "+agents), width)
 		} else {
 			ui.Row(ui.MarkOK, name, agents, width)
 		}
 	}
 	for _, u := range inv.Unmanaged {
-		ui.Row(ui.MarkWarn, u.Target, "not managed "+ui.DimText("· "+utils.FoldHomePath(u.Path)+": "+strings.Join(u.Names, ", ")), width)
+		mark, status := ui.MarkWarn, "not managed "
+		if !u.Importable {
+			mark, status = ui.MarkNone, "left as is "
+		}
+		ui.Row(mark, u.Target, status+ui.DimText("· "+utils.FoldHomePath(u.Path)+": "+strings.Join(u.Names, ", ")), width)
 	}
 	if len(inv.Source.Entries) == 0 {
 		fmt.Println()
 		ui.Done(ui.MarkNone, "No hooks configured", 0)
 		ui.Next("skillshare hooks add <name> --file <entry.yaml>", "add one")
 	}
-	if inv.PreviewError != "" {
+	if len(inv.Source.Problems) > 0 {
+		// Every write waits for these, so the pending plan is not shown.
+		ui.Section("Needs a fix")
+		for _, p := range inv.Source.Problems {
+			if p.Project != "" {
+				fmt.Println(ui.DimText(utils.FoldHomePath(p.Project)))
+			}
+			ui.Error("%s", p.Message)
+		}
+		fmt.Println(ui.DimText("Sync writes nothing until these hooks are fixed or removed."))
+		if len(broken) > 0 {
+			ui.Next("skillshare hooks edit <name> --file <entry.yaml>", "save the fixed hook")
+		}
+	} else if inv.PreviewError != "" {
 		fmt.Println()
 		ui.Warning("Sync preview failed: %s", inv.PreviewError)
 	} else if inv.Plan != nil {
@@ -91,7 +114,7 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 		})
 		if len(pending.Changes) > 0 {
 			ui.Section("Pending sync")
-			printHooksChanges(&pending)
+			printHooksChanges(&pending, nil)
 			ui.Next("skillshare hooks sync", "write them into Agent files")
 		}
 	}
@@ -177,7 +200,11 @@ func runHooksImport(service *hooks.Service, o hooksOptions) error {
 		}
 		// Importing takes over the registrations it read, so they are not reported as
 		// unmanaged duplicates on the next sync.
-		return finishHooksMutation(service, "hooks import", hooks.Mutation{Name: c.Name, Entry: &c.Entry, Replace: o.replace, Adopt: true}, o)
+		adoptSource := ""
+		if o.file == "" {
+			adoptSource = c.Source
+		}
+		return finishHooksMutation(service, "hooks import", hooks.Mutation{Name: c.Name, Entry: &c.Entry, Replace: o.replace, Adopt: true, AdoptSource: adoptSource}, o)
 	}
 	return fmt.Errorf("hook %q not found in %s", o.name, o.from)
 }
@@ -207,7 +234,7 @@ func finishHooksMutation(service *hooks.Service, command string, mutation hooks.
 	if err != nil {
 		return err
 	}
-	if err := checkHooksPreview(p, o); err != nil || o.dryRun {
+	if err := checkHooksPreview(p, o, mutation.ReplaceNames...); err != nil || o.dryRun {
 		return err
 	}
 	start := time.Now()
@@ -233,6 +260,9 @@ func finishHooksMutation(service *hooks.Service, command string, mutation hooks.
 		}
 	}
 	if o.json {
+		if service.ProjectRoot != "" && err != nil {
+			result.CodexTrustError = err.Error()
+		}
 		return writeJSONResult(result, err)
 	}
 	if !declined {
@@ -260,7 +290,7 @@ func applyHooksSync(service *hooks.Service, start time.Time) (*hooks.Result, err
 
 // checkHooksPreview prints a dry-run or blocked plan and enforces --revision. Conflicts
 // block only writes to Agent files; saving the source alone always proceeds.
-func checkHooksPreview(p *hooks.Plan, o hooksOptions) error {
+func checkHooksPreview(p *hooks.Plan, o hooksOptions, replacing ...string) error {
 	if o.revision != "" && o.revision != p.Revision {
 		return hooks.ErrStaleRevision
 	}
@@ -274,7 +304,7 @@ func checkHooksPreview(p *hooks.Plan, o hooksOptions) error {
 	if o.json {
 		return writeJSONResult(p, blocked)
 	}
-	printHooksPlan(p)
+	printHooksPlan(p, replacing...)
 	if o.dryRun {
 		fmt.Println()
 		ui.DryRun()

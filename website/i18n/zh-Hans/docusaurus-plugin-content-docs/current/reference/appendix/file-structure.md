@@ -65,11 +65,13 @@ skillshare 的目录布局与文件位置。
 ├── mcp/                     # MCP 同步状态（自动管理）
 │   ├── state.json           # 记录 Skillshare 拥有哪些原生条目
 │   ├── tool-pins.json       # mcp check --live 记录的工具定义哈希
+│   ├── tool-costs.json      # mcp check --live 得到的工具 token 数（缓存）
 │   └── backups/             # 每次写入前的 agent 文件备份（每个文件保留最新 20 份）
 └── plugins/                 # 已审阅的插件来源本地副本
 
 ~/.cache/skillshare/         # XDG_CACHE_HOME      
 ├── version-check.json       # 版本检查缓存（24 小时 TTL）
+├── usage/                   # analyze 统计的 skill 使用次数（缓存）
 └── ui/                      # Web UI dist 缓存
     └── 0.13.0/              # 按版本缓存的资源
         ├── index.html
@@ -153,7 +155,10 @@ ignore:
     }
   },
   "audit_accepted": { "pdf": ["…"] },
-  "target_overrides": { "_team-skills/frontend/ui": ["claude"] }
+  "target_overrides": { "_team-skills/frontend/ui": ["claude"] },
+  "source_baselines": [
+    { "repo_url": "https://github.com/team/skills.git", "skills": ["skills/pdf", "skills/pptx"] }
+  ]
 }
 ```
 
@@ -168,6 +173,7 @@ ignore:
 | `installed_at`、`layout` | 安装时间，以及本地安装是单个文件还是目录 |
 | `audit_accepted` | 通过 `--force` 接受的 audit findings，条目被改写时仍会保留 |
 | `target_overrides` | 在 dashboard 为被追踪仓库内的 skill 设置的 targets，让该仓库的 `SKILL.md` 保持不变 |
+| `source_baselines` | 每个来源仓库在你上次安装或更新时有哪些 skills，让 `check` 判断之后新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
 
@@ -311,7 +317,7 @@ Agent 文件名只能使用 `a-z`、`0-9`、`_`、`-`、`.`。与 skill 不同�
 draft-*
 
 # 禁用特定 agent
-experimental-reviewer
+experimental-reviewer.md
 ```
 
 使用 [gitignore 语法](https://git-scm.com/docs/gitignore)。与 `.skillignore` 相同的模式规则适用（`*`、`**`、`!negation`、`#` 注释等）。被禁用的 agent 仍保留在来源目录中，但会从同步中排除。

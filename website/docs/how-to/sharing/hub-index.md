@@ -143,7 +143,7 @@ When a GitHub/GHE hub is loaded over SSH, same-host domain-prefixed skill source
 Open **Skills → Hubs** in the dashboard (`skillshare ui`), then choose **Add or create a Hub → Create a new Hub**. The new Hub opens for editing.
 
 1. Give the Hub a **Name** and optional **Description**. The name becomes the `--label` of the `skillshare hub add` command you share; neither is included in the exported index.
-2. Choose **Add skill**. On **Paste URL**, enter a **Git URL**, choose **Find**, pick a **Version**, and select the skills to add. On **Installed**, select skills installed on this machine. Or choose **Can’t find it? Enter the source yourself** to add an empty row.
+2. Choose **Add skill**. On **Paste URL**, enter a **Git URL**, choose **Find**, pick a **Version**, and select the skills to add. The **Git URL** field also lists the git sources your installed skills came from; picking one finds its skills at the branch they were installed from. On **Installed**, select skills installed on this machine. Or choose **Can’t find it? Enter the source yourself** to add an empty row.
 3. Edit each skill's **Name**, **Source**, and **Version**. For example, `runkids/demo-skills/skills/pdf` identifies a skill inside a remote repository. Expand a row for **Skill description**, **Tags (comma-separated)**, and **Skill selector (optional)**, which selects a skill in a repository containing multiple skills.
 4. Choose **Save**. The page checks every entry. If a skill cannot be installed by others, the editor stays open and marks that row.
 5. Choose **Share → Download skillshare-hub.json**. The download is disabled until the marked skills are fixed with **Edit**.

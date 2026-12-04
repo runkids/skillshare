@@ -3,8 +3,10 @@ package hooks
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +32,10 @@ type Source struct {
 	projectKeys     map[string]string
 	// unmanaged are the hooks a draft stops managing, keyed by project root and name.
 	unmanaged map[string]bool
+	// adoptSources maps root+"\x00"+entry to an unmanaged filename being adopted.
+	adoptSources map[string]string
+	// Problems are entries kept as written although sync refuses them.
+	Problems []Problem
 }
 
 func mapping(node *yaml.Node) *yaml.Node {
@@ -100,8 +106,22 @@ func LoadSource(configPath string) (*Source, error) { return loadSource(configPa
 // Source reads this service's hooks section without scanning native files or Git.
 func (s *Service) Source() (*Source, error) { return s.loadSource() }
 
+// loadSource is the source for a write: it fails on the first entry sync refuses.
 func (s *Service) loadSource() (*Source, error) {
-	source, err := loadSource(s.ConfigPath, s.accountAgents())
+	source, err := s.readSource()
+	if err != nil {
+		return nil, err
+	}
+	if err := source.problem(); err != nil {
+		return nil, err
+	}
+	return source, nil
+}
+
+// readSource keeps entries that fail their checks, listed in Problems, so List
+// shows them and a draft can replace them.
+func (s *Service) readSource() (*Source, error) {
+	source, err := readSource(s.ConfigPath, s.accountAgents())
 	if err == nil && s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
@@ -109,6 +129,17 @@ func (s *Service) loadSource() (*Source, error) {
 }
 
 func loadSource(configPath string, accounts map[string]string) (*Source, error) {
+	source, err := readSource(configPath, accounts)
+	if err != nil {
+		return nil, err
+	}
+	if err := source.problem(); err != nil {
+		return nil, err
+	}
+	return source, nil
+}
+
+func readSource(configPath string, accounts map[string]string) (*Source, error) {
 	path, err := filepath.Abs(configPath)
 	if err != nil {
 		return nil, err
@@ -121,7 +152,7 @@ func loadSource(configPath string, accounts map[string]string) (*Source, error) 
 }
 
 func parseSource(path string, data []byte, accounts map[string]string, project bool) (*Source, error) {
-	s := &Source{ConfigPath: path, Entries: map[string]Entry{}, Projects: map[string]Project{}, touched: map[string]bool{}, touchedProjects: map[string]bool{}, projectKeys: map[string]string{}, unmanaged: map[string]bool{}, bytes: data}
+	s := &Source{ConfigPath: path, Entries: map[string]Entry{}, Projects: map[string]Project{}, touched: map[string]bool{}, touchedProjects: map[string]bool{}, projectKeys: map[string]string{}, unmanaged: map[string]bool{}, adoptSources: map[string]string{}, bytes: data}
 	d := yaml.NewDecoder(bytes.NewReader(s.bytes))
 	if err := d.Decode(&s.doc); err != nil {
 		if err == io.EOF {
@@ -152,10 +183,12 @@ func parseSource(path string, data []byte, accounts map[string]string, project b
 			return nil, fmt.Errorf("unknown hooks field %q", k)
 		}
 	}
-	var err error
-	if s.Entries, err = decodeEntries(field(section, "entries"), "hooks.entries", filepath.Dir(path), accounts, project); err != nil {
+	entries, problems, err := decodeEntries(field(section, "entries"), "hooks.entries", filepath.Dir(path), accounts, project)
+	if err != nil {
 		return nil, err
 	}
+	s.Entries = entries
+	s.addProblems("", problems)
 	projects := field(section, "projects")
 	if projects == nil {
 		return s, nil
@@ -180,66 +213,144 @@ func parseSource(path string, data []byte, accounts map[string]string, project b
 				return nil, fmt.Errorf("hooks.projects: %s takes only entries", key)
 			}
 		}
-		entries, err := decodeEntries(field(block, "entries"), "hooks.projects."+key, filepath.Dir(path), accounts, true)
+		entries, problems, err := decodeEntries(field(block, "entries"), "hooks.projects."+key, filepath.Dir(path), accounts, true)
 		if err != nil {
 			return nil, err
 		}
+		s.addProblems(root, problems)
 		s.Projects[root] = Project{Entries: entries}
 		s.projectKeys[root] = key
 	}
 	return s, nil
 }
 
-// decodeEntries reads codeFile paths relative to dir, the config's folder.
-func decodeEntries(node *yaml.Node, where, dir string, accounts map[string]string, project bool) (map[string]Entry, error) {
+// decodeEntries reads codeFile paths relative to dir, the config's folder. An entry
+// that decodes but fails its checks is kept, with its error under its name.
+func decodeEntries(node *yaml.Node, where, dir string, accounts map[string]string, project bool) (map[string]Entry, map[string]error, error) {
 	entries := map[string]Entry{}
 	if node == nil || node.Kind == yaml.ScalarNode && node.Tag == "!!null" {
-		return entries, nil
+		return entries, nil, nil
 	}
 	if node.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("%s must be a mapping", where)
+		return nil, nil, fmt.Errorf("%s must be a mapping", where)
 	}
 	// Work on a copy: the config's own node is saved back as written.
 	encoded, err := yaml.Marshal(node)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var tree yaml.Node
 	if err := yaml.Unmarshal(encoded, &tree); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i := 0; i+1 < len(mapping(&tree).Content); i += 2 {
 		if err := markFileRefs(mapping(&tree).Content[i+1]); err != nil {
-			return nil, fmt.Errorf("hook %s: %w", mapping(&tree).Content[i].Value, err)
+			return nil, nil, fmt.Errorf("hook %s: %w", mapping(&tree).Content[i].Value, err)
 		}
 	}
 	if err := strictDecode(&tree, &entries); err != nil {
-		return nil, fmt.Errorf("invalid %s: each entry takes description, enabled and bindings (events, code, codeFile, files): %v", where, err)
+		return nil, nil, fmt.Errorf("invalid %s: each entry takes description, enabled and bindings (events, code, codeFile, files): %v", where, err)
 	}
 	if entries == nil {
 		entries = map[string]Entry{}
 	}
+	scope := validateGlobal
+	if project {
+		scope = validateProject
+	}
+	problems := map[string]error{}
 	for name, entry := range entries {
 		entry.takeFileRefs()
-		if err := entry.normalize(); err != nil {
-			return nil, fmt.Errorf("hook %s: %w", name, err)
-		}
-		if err := entry.checkCodeFile(); err != nil {
-			return nil, fmt.Errorf("hook %s: %w", name, err)
-		}
-		if err := entry.resolveRefs(dir); err != nil {
-			return nil, fmt.Errorf("hook %s: %w", name, err)
-		}
-		scope := validateGlobal
-		if project {
-			scope = validateProject
-		}
-		if err := entry.validate(name, accounts, scope); err != nil {
-			return nil, err
+		if err := entry.check(name, dir, accounts, scope); err != nil {
+			problems[name] = err
 		}
 		entries[name] = entry
 	}
-	return entries, nil
+	return entries, problems, nil
+}
+
+// check runs what loading asks of one decoded entry, in order.
+func (e *Entry) check(name, dir string, accounts map[string]string, scope validationScope) error {
+	if err := e.normalize(); err != nil {
+		return fmt.Errorf("hook %s: %w", name, err)
+	}
+	if err := e.checkCodeFile(); err != nil {
+		return fmt.Errorf("hook %s: %w", name, err)
+	}
+	if err := e.resolveRefs(dir); err != nil {
+		return fmt.Errorf("hook %s: %w", name, err)
+	}
+	return e.validate(name, accounts, scope)
+}
+
+// addProblems records failed entries in name order, so the first refusal is stable.
+func (s *Source) addProblems(root string, errs map[string]error) {
+	for _, name := range sortedKeys(errs) {
+		p := Problem{Name: name, Project: root, Message: errs[name].Error()}
+		var fe *fixError
+		if errors.As(errs[name], &fe) {
+			p.Fix = fe.fix
+		}
+		s.Problems = append(s.Problems, p)
+	}
+}
+
+// problem is the first entry sync refuses, or nil.
+func (s *Source) problem() error {
+	if len(s.Problems) == 0 {
+		return nil
+	}
+	return errors.New(s.Problems[0].Message)
+}
+
+// blocking refuses a mutation while any entry is broken, unless it rewrites or
+// removes one of them: broken entries are fixed one at a time.
+func (s *Source) blocking(m Mutation) error {
+	left := s.remaining(m)
+	if len(left) == 0 || len(left) < len(s.Problems) {
+		return nil
+	}
+	if m.Name == "" {
+		// A sync gets the full message, which carries the fix.
+		return errors.New(left[0].Message)
+	}
+	// An edit of another hook stays short; the list shows the fix.
+	return fmt.Errorf("hook %s needs a fix first; hooks writes wait until it is fixed or removed", left[0].Name)
+}
+
+// renderable leaves out a scope's broken entries. Only a source-only save renders
+// with problems left (sync refuses first), so its plan is never applied.
+func (s *Source) renderable(root string, entries map[string]Entry) map[string]Entry {
+	var out map[string]Entry
+	for _, p := range s.Problems {
+		if _, ok := entries[p.Name]; ok && p.Project == root {
+			if out == nil {
+				out = maps.Clone(entries)
+			}
+			delete(out, p.Name)
+		}
+	}
+	if out == nil {
+		return entries
+	}
+	return out
+}
+
+// remaining is the problems a mutation leaves in the saved config.
+func (s *Source) remaining(m Mutation) []Problem {
+	root := ""
+	if m.Project != "" {
+		root, _ = projectRoot(m.Project)
+	}
+	dropsProject := root != "" && m.Remove && m.Name == ""
+	var left []Problem
+	for _, p := range s.Problems {
+		rewrites := m.Name == p.Name && (m.Remove || m.Entry != nil)
+		if p.Project != root || !dropsProject && !rewrites {
+			left = append(left, p)
+		}
+	}
+	return left
 }
 
 // projectRoot resolves a hooks.projects key to an absolute clean path.
@@ -272,6 +383,9 @@ func ValidateSection(node *yaml.Node, configPath string, project bool, accounts 
 	}
 	source, err := parseSource(configPath, data, accounts, project)
 	if err != nil {
+		return err
+	}
+	if err := source.problem(); err != nil {
 		return err
 	}
 	if project && len(source.Projects) > 0 {

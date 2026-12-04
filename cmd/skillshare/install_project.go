@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,7 +32,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	summary.Source = parsed.sourceArg
 	summary.Into = parsed.opts.Into
 	summary.SkipAudit = parsed.opts.SkipAudit
+	summary.FrozenMode = parsed.frozen
 
+	// A check never creates the project it checks.
+	if parsed.frozen && !projectConfigExists(root) {
+		return summary, fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")
+	}
 	if err := ensureProjectConfig(root); err != nil {
 		return summary, err
 	}
@@ -58,6 +64,10 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		summary.Source = "project-config"
 		// Ordinary config installs follow lock advances; JSON alone preserves
 		// installed copies until the caller explicitly requests --force.
+		if parsed.frozen {
+			// Existing copies are verified, never moved.
+			return installFromProjectConfigFrozen(runtime, parsed.opts)
+		}
 		if !parsed.jsonOutput {
 			parsed.opts.Update = true
 		}
@@ -83,27 +93,16 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 
 	if resolvedFromMeta {
 		summary, err = handleDirectInstall(source, cfg, parsed.opts)
-		summary.Mode = "project"
-		if err != nil {
-			return summary, err
-		}
-		if !parsed.opts.DryRun {
-			return summary, reconcileProjectInstalledSkills(runtime)
-		}
-		return summary, nil
+	} else {
+		summary, err = dispatchInstall(source, cfg, parsed.opts)
 	}
-
-	summary, err = dispatchInstall(source, cfg, parsed.opts)
 	summary.Mode = "project"
-	if err != nil {
+	if parsed.opts.DryRun || (err != nil && len(summary.InstalledSkills) == 0) {
 		return summary, err
 	}
-
-	if parsed.opts.DryRun {
-		return summary, nil
-	}
-
-	return summary, reconcileProjectInstalledSkills(runtime)
+	// Record what installed even when part of the install failed, such as an
+	// agent, so another checkout can reproduce it.
+	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime))
 }
 
 func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {

@@ -27,10 +27,10 @@ import {
   ShieldCheck,
   Trash2,
   TriangleAlert,
-  X,
 } from 'lucide-react';
 import {
   api,
+  isConnectionLost,
   type AuditResult,
   type DiffTarget,
   type Skill,
@@ -41,18 +41,21 @@ import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { SEV, parseFindings, thresholdOf } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
+import { formatVersion } from '../lib/format';
 import { isMarkdown } from '../lib/highlight';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { resourceHref } from '../lib/resourceNames';
 import { repoOf, sourceLinkOf } from '../lib/resourceGrouping';
 import { targetFilterPatch } from '../lib/targetFilter';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
+import Switch from '../components/Switch';
 import { projectUrl } from '../components/projects/projectView';
 import { receivesSkill } from '../components/sync/syncView';
-import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
-import AgentIcon from '../components/AgentIcon';
+import { formatDateTime, formatNumber, formatRelativeTime, useI18n, useT, plural } from '../i18n';
+import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import FindingList from '../components/FindingList';
@@ -62,6 +65,7 @@ import { CODE_EXT, fileTree } from '../lib/fileTree';
 import MarkdownView, { ViewToggle } from '../components/MarkdownView';
 import { SkillDetailSkeleton } from '../components/Skeleton';
 import Spinner from '../components/Spinner';
+import { LocalChanges } from '../components/FileDiffList';
 import { Select } from '../components/Select';
 import { refOptions } from '../components/hub/hubShared';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
@@ -70,9 +74,18 @@ import { SkillEditor } from '../components/skill-editor';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { MoveDialog } from '../components/resources/MoveDialog';
 import { canMove } from '../lib/moveFolders';
-import { checkKey, hasUpdate, isForceRetryable, updateUnits, useCheckStatuses } from './UpdatePage';
+import {
+  checkKey,
+  hasUpdate,
+  isForceRetryable,
+  isMergeable,
+  offBranchReason,
+  updateUnits,
+  useCheckStatuses,
+} from './UpdatePage';
 import { useDiffQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
+import Tabs, { TabLink } from '../components/Tabs';
 
 type Tab = 'doc' | 'files' | 'audit';
 
@@ -129,8 +142,10 @@ export default function ResourceDetailPage() {
   const [branchTo, setBranchTo] = useState<string | null>(null);
   // The branch being switched to, kept while a force or skip-audit retry may follow.
   const [switchTo, setSwitchTo] = useState<string | null>(null);
-  // The Updates tab links a modified skill here with ?changes=1 to show its edits.
+  // ?changes=1 opens a modified skill with its edits shown.
   const [modified, setModified] = useState(() => searchParams.get('changes') === '1');
+  // Merge only helps for local edits, not for the other skips force can resolve.
+  const [canMerge, setCanMerge] = useState(true);
   const [raw, setRaw] = useState(false);
 
   const skillMaps = useMemo(() => {
@@ -223,11 +238,23 @@ export default function ResourceDetailPage() {
     });
   };
 
-  const runUpdate = async (skipAudit: boolean, force = false, branch = switchTo ?? undefined) => {
+  const runUpdate = async (
+    skipAudit: boolean,
+    force = false,
+    branch = switchTo ?? undefined,
+    merge = false,
+  ) => {
     setUpdating(true);
     try {
       const target = repoOf(resource) ?? (isAgent ? resource.flatName : resource.relPath);
-      const res = await api.update({ name: target, kind: resource.kind, skipAudit, force, branch });
+      const res = await api.update({
+        name: target,
+        kind: resource.kind,
+        skipAudit,
+        force,
+        branch,
+        merge: merge || undefined,
+      });
       const item = res.results[0];
       const retryable =
         item?.action === 'blocked' ||
@@ -248,24 +275,34 @@ export default function ResourceDetailPage() {
               }),
           'success',
         );
-        markUpToDate();
+        // A merged item still differs from its install, so its check result stands.
+        if (!merge) markUpToDate();
         clearAuditCache(queryClient);
         await (branch ? invalidate(queryClient, 'skillBranchSwitched') : refreshResource());
       } else if (item?.action === 'up-to-date') {
         toast(t('resourceDetail.toast.upToDate', { name: resource.name }), 'info');
-        markUpToDate();
+        if (!merge) markUpToDate();
       } else if (item?.action === 'blocked') {
         setBlocked(item.message ?? '');
       } else if (item?.action === 'error') {
         toast(item.message ?? t('resourceDetail.toast.updateFailed'), 'error');
       } else if (item?.action === 'skipped' && isForceRetryable(item.message)) {
+        setCanMerge(isMergeable(item.message));
         setModified(true);
       } else {
-        toast(item?.message ?? t('resourceDetail.toast.skipped'), 'warning');
+        toast(
+          offBranchReason(item?.message, t) ?? item?.message ?? t('resourceDetail.toast.skipped'),
+          'warning',
+        );
       }
     } catch (e) {
       setSwitchTo(null);
-      toast((e as Error).message, 'error');
+      if (isConnectionLost(e)) {
+        toast(t('common.connectionLost'), 'error');
+        void refreshResource();
+      } else {
+        toast((e as Error).message, 'error');
+      }
     } finally {
       setUpdating(false);
     }
@@ -395,20 +432,23 @@ export default function ResourceDetailPage() {
 
   const findingCount = audit?.findings.filter((f) => !f.acknowledged).length ?? 0;
   const tabs = (
-    <nav className="ss-tabs" aria-label={t('resourceDetail.tabs.label')}>
-      <Link to={tabSearch('doc')} className={tab === 'doc' ? 'on' : ''}>
+    <Tabs aria-label={t('resourceDetail.tabs.label')} className="!border-b-0">
+      <TabLink to={tabSearch('doc')} on={tab === 'doc'}>
         {docName}
-      </Link>
+      </TabLink>
       {!isAgent && (
-        <Link to={tabSearch('files')} className={tab === 'files' ? 'on' : ''}>
-          {t('resourceDetail.tabs.files')} <span className="ss-cnt">{files.length}</span>
-        </Link>
+        <TabLink to={tabSearch('files')} on={tab === 'files'} count={files.length}>
+          {t('resourceDetail.tabs.files')}
+        </TabLink>
       )}
-      <Link to={tabSearch('audit')} className={tab === 'audit' ? 'on' : ''}>
-        {t('resourceDetail.tabs.audit')}{' '}
-        {findingCount > 0 && <span className="ss-cnt">{findingCount}</span>}
-      </Link>
-    </nav>
+      <TabLink
+        to={tabSearch('audit')}
+        on={tab === 'audit'}
+        count={findingCount > 0 ? findingCount : undefined}
+      >
+        {t('resourceDetail.tabs.audit')}
+      </TabLink>
+    </Tabs>
   );
 
   const description = str(frontmatter.description);
@@ -469,7 +509,7 @@ export default function ResourceDetailPage() {
         {tab === 'doc' ? (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_330px]">
             <div className="flex min-w-0 flex-col gap-[18px]">
-              <div className="ss-tabbar">
+              <div className="ss-tabbar !border-b-0">
                 {tabs}
                 {skillMdContent.trim() && <ViewToggle raw={raw} onChange={setRaw} />}
               </div>
@@ -548,6 +588,7 @@ export default function ResourceDetailPage() {
           message={
             <>
               {t('resourceDetail.modified.message', { name: resource.name })}
+              {canMerge && !switchTo && ` ${t('resourceDetail.modified.mergeHint')}`}
               {/* Local changes can be listed for skills only. */}
               {modified && resource.kind === 'skill' && <LocalChanges relPath={resource.relPath} />}
             </>
@@ -556,6 +597,16 @@ export default function ResourceDetailPage() {
           variant="danger"
           wide
           loading={updating}
+          extraAction={
+            // A branch switch replaces the skill with another branch: nothing to merge into.
+            canMerge && !switchTo
+              ? {
+                  label: t('update.updating.merge'),
+                  onClick: () =>
+                    void runUpdate(false, false, undefined, true).then(() => setModified(false)),
+                }
+              : undefined
+          }
           onConfirm={() => runUpdate(false, true).then(() => setModified(false))}
           onCancel={() => {
             setModified(false);
@@ -677,7 +728,9 @@ function MetaBox({
   const updateNote =
     behind || check.status === 'update-available'
       ? behind && check.behind
-        ? t('update.check.behind', { count: check.behind })
+        ? t(plural('update.check.behind', check.behind), {
+            count: formatNumber(check.behind, locale),
+          })
         : t('update.check.updateAvailable')
       : '';
   const findings = audit?.findings.filter((f) => !f.acknowledged).length ?? 0;
@@ -685,6 +738,13 @@ function MetaBox({
 
   const rows: [string, React.ReactNode][] = [];
   const addRow = (label: string, value: React.ReactNode) => rows.push([label, value]);
+  if (resource.metadataVersion)
+    addRow(
+      t('resourceDetail.metadata.version'),
+      <span className="font-mono" title={resource.metadataVersion}>
+        {formatVersion(resource.metadataVersion)}
+      </span>,
+    );
   if (isAgent && str(frontmatter.model))
     addRow(
       t('resourceDetail.meta.model'),
@@ -745,7 +805,7 @@ function MetaBox({
   }
   if (resource.version || updateNote) {
     addRow(
-      t('resourceDetail.metadata.version'),
+      t('resourceDetail.meta.commit'),
       <>
         {resource.version && <span className="font-mono">{resource.version}</span>}
         {updateNote && (
@@ -913,9 +973,7 @@ function TargetsSection({ resource }: { resource: Skill }) {
           if (!row.entry) {
             return (
               <div key={row.target.name} className="ss-r !min-h-11 opacity-55">
-                <span className="ss-at">
-                  <AgentIcon target={row.target.name} />
-                </span>
+                <AgentTile target={row.target.name} iconSize={16} />
                 <span className="min-w-0 flex-1 truncate">{row.target.name}</span>
                 <span className="text-xs text-ink-3">
                   {t('resourceDetail.targets.noAgentSupport')}
@@ -927,24 +985,18 @@ function TargetsSection({ resource }: { resource: Skill }) {
           const text = label(row);
           return (
             <div key={row.target.name} className="ss-r !min-h-[50px]">
-              <span className="ss-at">
-                <AgentIcon target={row.target.name} />
-              </span>
+              <AgentTile target={row.target.name} iconSize={16} />
               <div className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="truncate font-semibold">{row.target.name}</span>
                 {text && <span className="text-xs text-ink-3">{text}</span>}
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={row.on}
+              <Switch
+                checked={row.on}
                 aria-label={row.target.name}
                 disabled={!patch || pending !== null}
-                className={`ss-sw ${row.on ? 'on' : ''} disabled:cursor-not-allowed disabled:opacity-50`}
-                onClick={() => toggle(row)}
-              >
-                <i />
-              </button>
+                className="disabled:cursor-not-allowed"
+                onChange={() => toggle(row)}
+              />
             </div>
           );
         })}
@@ -1034,9 +1086,7 @@ export function ProjectsList({
             >
               <span className="ss-stack shrink-0">
                 {p.rows.map((r) => (
-                  <span key={r.target} className="ss-at" title={r.target}>
-                    <AgentIcon target={r.target} size={14} />
-                  </span>
+                  <AgentTile key={r.target} target={r.target} iconSize={14} title={r.target} />
                 ))}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-px">
@@ -1421,21 +1471,13 @@ function BlockedDialog({
       ariaLabel={title}
       preventClose={loading}
     >
-      <div className="dh">
-        <div className="flex flex-col gap-1">
-          <h2 className="ss-h2">{title}</h2>
-          <p className="font-mono text-[13px] text-ink-2">{name}</p>
-        </div>
-        <button
-          type="button"
-          className="ss-ib"
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={loading}
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <DialogHeader
+        title={title}
+        subtitle={name}
+        subtitleProps={{ className: 'font-mono text-[13px] text-ink-2' }}
+        onClose={onClose}
+        closeDisabled={loading}
+      />
       <div className="db">
         <div className="ss-note bad">
           <TriangleAlert size={16} />
@@ -1465,59 +1507,5 @@ function BlockedDialog({
         </Button>
       </div>
     </DialogShell>
-  );
-}
-
-/** What a remote skill changed since install, each file diffed against the installed version. */
-function LocalChanges({ relPath }: { relPath: string }) {
-  const t = useT();
-  const { data, error, isPending } = useQuery({
-    queryKey: queryKeys.skills.localChanges(relPath),
-    queryFn: () => api.getLocalChanges(relPath),
-    staleTime: 0,
-  });
-  if (isPending)
-    return (
-      <div className="flex justify-center py-6">
-        <Spinner />
-      </div>
-    );
-  if (error)
-    return (
-      <div className="ss-note bad mt-3">
-        {t('resourceDetail.modified.loadFailed', { message: (error as Error).message })}
-      </div>
-    );
-  const status = {
-    modified: t('resourceDetail.modified.status.modified'),
-    added: t('resourceDetail.modified.status.added'),
-    deleted: t('resourceDetail.modified.status.deleted'),
-  };
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {data.files.map((f) => (
-        <div key={f.path}>
-          <p className="mb-1 font-mono text-[12.5px]">
-            {f.path} <span className="text-ink-2">· {status[f.status]}</span>
-          </p>
-          <pre
-            className="ss-code !max-h-[40vh] !overflow-auto !whitespace-pre-wrap"
-            style={{ overflowWrap: 'anywhere' }}
-          >
-            {f.diff
-              .replace(/\n$/, '')
-              .split('\n')
-              .map((l, i) => (
-                <span
-                  key={i}
-                  className={l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : 'block'}
-                >
-                  {l || ' '}
-                </span>
-              ))}
-          </pre>
-        </div>
-      ))}
-    </div>
   );
 }

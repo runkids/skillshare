@@ -125,6 +125,7 @@ flowchart TD
 - **Tracked repo install 게이트** — 새로 `--track`으로 install하면 수락 전에 clone된 전체 repo가 audit됨
 - **Tracked repo update 게이트** — `skillshare update`는 격리된 후보를 pull하고 audit함. 거부하면 실제 checkout은 바뀌지 않으며, 승인하면 audit한 revision 그대로 게시함
 - **Integrity 검증 범위** — `content-*` 해시 검사는 `file_hashes` 메타데이터가 존재할 때만 실행됨
+- **대화형 확인** — 터미널에서는 install과 update가 threshold 이상의 findings를 나열하고 계속할지 물음(기본값 No). yes로 답하면 `--force`처럼 해당 findings를 수락한 것으로 기록함. 터미널이 없거나 `--json`을 사용하면 차단됨. [대화형 확인](/docs/reference/commands/install#interactive-confirmation) 참고
 
 ## 보안 체크리스트
 

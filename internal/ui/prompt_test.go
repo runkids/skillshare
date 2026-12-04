@@ -58,6 +58,26 @@ func TestRunForm_EscClearsThePrompt(t *testing.T) {
 	}
 }
 
+func TestRunForm_ConfirmShowsNoKeyLine(t *testing.T) {
+	const title = "Apply anyway?"
+	in, keys := io.Pipe()
+	out := &syncBuffer{}
+	go func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(out.String(), title) && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		keys.Write([]byte("y"))
+	}()
+
+	if err := runForm(huh.NewConfirm().Title(title), false, in, out); err != nil {
+		t.Fatal(err)
+	}
+	if got := ansi.Strip(out.String()); strings.Contains(got, "esc") {
+		t.Errorf("yes/no question drew a key line: %q", got)
+	}
+}
+
 func TestRunForm_EscLeavesTheFilterFirst(t *testing.T) {
 	const title = "Pick some"
 	in, keys := io.Pipe()

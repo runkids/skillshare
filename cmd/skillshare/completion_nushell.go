@@ -59,7 +59,7 @@ export extern "skillshare updates" [
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -90,7 +90,7 @@ export extern "skillshare project" [
 # End project command
 
 def "nu-complete skillshare plugin" [] {
-    [add discover import unimport list inspect sync check update enable disable remove]
+    [add discover import unimport list inspect sync check update enable disable remove prune]
 }
 
 def "nu-complete skillshare mcp" [] {
@@ -98,7 +98,7 @@ def "nu-complete skillshare mcp" [] {
 }
 
 def "nu-complete skillshare mcp-target" [] {
-    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio warp windsurf pi omp]
+    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp]
 }
 
 def "nu-complete skillshare account-agent" [] {
@@ -110,6 +110,10 @@ def "nu-complete skillshare hooks" [] {
 }
 
 def "nu-complete skillshare plugin-target" [] {
+    [claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app]
+}
+
+def "nu-complete skillshare plugin-from" [] {
     [claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp]
 }
 
@@ -167,11 +171,13 @@ export extern "skillshare plugin" [
     command?: string@"nu-complete skillshare plugin"
     value?: string
     --target: string@"nu-complete skillshare plugin-target"
-    --from: string@"nu-complete skillshare plugin-target"
+    --from: string@"nu-complete skillshare plugin-from"
     --plugin: string
     --name: string
     --source-ref: string
     --entry: string
+    --place
+    --no-place
     --revision: string
     --all(-a)
     --dry-run(-n)
@@ -366,6 +372,7 @@ export extern "skillshare install" [
     --force(-f)              # Overwrite existing
     --update(-u)             # Update if exists
     --dry-run(-n)            # Preview changes
+    --frozen                 # Fail unless skills match the lockfile
     --skip-audit             # Skip security audit
     --audit-verbose          # Verbose audit output
     --audit-threshold: string@"nu-complete skillshare audit-threshold"
@@ -600,12 +607,14 @@ export extern "skillshare update" [
     --all(-a)                # Update all
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force update
+    --merge                  # Merge upstream changes into local edits
     --skip-audit             # Skip security audit
     --audit-threshold: string@"nu-complete skillshare audit-threshold"
     --threshold(-T): string@"nu-complete skillshare audit-threshold"
     --diff                   # Show changes
     --audit-verbose          # Verbose audit output
     --prune                  # Prune items
+    --discover               # Also install skills added upstream
     --json                   # JSON output
     --group(-G): string      # Update by group
     --project(-p)            # Use project-level config

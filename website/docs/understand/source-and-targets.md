@@ -215,7 +215,7 @@ Targets are AI CLI skill directories that skillshare syncs to.
 - `~/.gemini/config/skills/` — Antigravity (app)
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- And [79 targets in all](/docs/reference/targets/supported-targets)
+- And [80 targets in all](/docs/reference/targets/supported-targets)
 
 **Auto-detection:** When you run `skillshare init`, it automatically detects installed AI CLIs and adds them as targets.
 
@@ -238,6 +238,8 @@ Creates symlinks from each target to the source:
 ```
 ~/.claude/skills/my-skill → ~/.config/skillshare/skills/my-skill
 ```
+
+Sync decides which skills land in which folder. It does not decide which copy a tool loads when two folders it reads hold skills with the same name, for example `~/.claude/skills` and a project's `.claude/skills`: each tool applies its own rule. [`skillshare doctor`](/docs/reference/commands/doctor#path-overlap) reports the cases skillshare can see, including two targets writing one folder, a tool reading another target's folder, two skills sharing a name in one folder, and a project skill sharing a name with a different global skill.
 
 ### Target → Source (`collect`)
 

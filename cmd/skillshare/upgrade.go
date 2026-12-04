@@ -18,8 +18,10 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
 	"skillshare/internal/uidist"
 	"skillshare/internal/utils"
@@ -118,7 +120,7 @@ func cmdUpgrade(args []string) error {
 // Swapped in tests to fake the install location and the latest release.
 var (
 	upgradeExecPath    = resolveExecPath
-	fetchLatestRelease = versionpkg.FetchLatestRelease
+	fetchLatestVersion = versionpkg.FetchLatestVersionFor
 )
 
 // upgradeRowWidth lines up the CLI and Skill rows.
@@ -173,12 +175,12 @@ func upgradeCLIBinary(dryRun, force bool) (string, error) {
 		return runBrewUpgrade(start)
 	}
 
-	// Get latest version from GitHub
+	// Get the latest version from where the install updates: PyPI for a
+	// wheel, whose upload follows the GitHub release, and GitHub otherwise.
 	spinner := ui.StartSpinner("Checking latest version...")
-	release, err := fetchLatestRelease()
+	latestVersion, err := fetchLatestVersion(method)
 	spinner.Stop()
 
-	var latestVersion string
 	if err != nil {
 		// API failed - try to use cached version
 		cachedVersion := versionpkg.GetCachedVersion()
@@ -187,19 +189,25 @@ func upgradeCLIBinary(dryRun, force bool) (string, error) {
 			return "", nil
 		}
 		latestVersion = cachedVersion
-	} else {
-		latestVersion = release.Version
 	}
 
 	// --force reinstalls the same version, which only skillshare's own installs can do.
-	if version == latestVersion && (!force || method.IsNix()) {
+	if version == latestVersion && (!force || method.IsPackageManaged()) {
 		printUpgradeRow(ui.MarkOK, "CLI", current+", already up to date", time.Time{})
 		return "", nil
 	}
 
-	// Replacing a file in the Nix store would corrupt it, so Nix updates it instead.
-	if method.IsNix() {
-		printUpgradeRow(ui.MarkWarn, "CLI", fmt.Sprintf("%s → v%s available · installed with Nix, %s", current, latestVersion, method.UpgradeInstruction()), time.Time{})
+	// Replacing a file in the Nix store would corrupt it, and replacing a
+	// wheel's or conda package's binary would leave pip, uv, pipx or pixi
+	// recording the old version, so the package manager updates it instead.
+	if method.IsPackageManaged() {
+		source := "with Nix"
+		if method.IsPyPI() {
+			source = "from PyPI"
+		} else if method.IsPixi() {
+			source = "with pixi"
+		}
+		printUpgradeRow(ui.MarkWarn, "CLI", fmt.Sprintf("%s → v%s available · installed %s, %s", current, latestVersion, source, method.UpgradeInstruction()), time.Time{})
 		return "", nil
 	}
 
@@ -288,8 +296,14 @@ func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 	}
 
 	sourceDir := cfg.EffectiveSkillsSource()
+	// Update the skill where it is, so one moved into a folder is not installed twice.
 	skillshareSkillDir := filepath.Join(sourceDir, "skillshare")
-	localVersion := versionpkg.ReadLocalSkillVersion(sourceDir)
+	walk := cfg.SkillsWalk()
+	skill, found := versionpkg.FindLocalSkill(sourceDir, walk)
+	if found {
+		skillshareSkillDir = skill.Dir
+	}
+	localVersion := skill.Version
 
 	// Skill not installed
 	if localVersion == "" {
@@ -298,7 +312,7 @@ func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 				printUpgradeRow(ui.MarkNone, "Skill", "not installed · would download", time.Time{})
 				return false, nil
 			}
-			return true, doSkillDownload(skillshareSkillDir, sourceDir, "")
+			return true, doSkillDownload(skillshareSkillDir, sourceDir, walk.Follow, "")
 		}
 
 		if dryRun {
@@ -315,7 +329,7 @@ func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 			return false, nil
 		}
 
-		return true, doSkillDownload(skillshareSkillDir, sourceDir, "")
+		return true, doSkillDownload(skillshareSkillDir, sourceDir, walk.Follow, "")
 	}
 
 	// Skill installed — compare versions
@@ -325,7 +339,7 @@ func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 			printUpgradeRow(ui.MarkNone, "Skill", current+" · would download again", time.Time{})
 			return false, nil
 		}
-		return true, doSkillDownload(skillshareSkillDir, sourceDir, localVersion)
+		return true, doSkillDownload(skillshareSkillDir, sourceDir, walk.Follow, localVersion)
 	}
 
 	spinner := ui.StartSpinner("Checking latest skill version...")
@@ -349,10 +363,11 @@ func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 		return false, nil
 	}
 
-	return true, doSkillDownload(skillshareSkillDir, sourceDir, localVersion)
+	return true, doSkillDownload(skillshareSkillDir, sourceDir, walk.Follow, localVersion)
 }
 
-func doSkillDownload(skillshareSkillDir, sourceDir, fromVersion string) error {
+// follow is the source link policy, so a skill in a followed linked folder can be replaced.
+func doSkillDownload(skillshareSkillDir, sourceDir string, follow *sourcewalk.Follow, fromVersion string) error {
 	start := time.Now()
 	spinner := ui.StartSpinner("Downloading the skillshare skill...")
 
@@ -364,11 +379,15 @@ func doSkillDownload(skillshareSkillDir, sourceDir, fromVersion string) error {
 	}
 	source.Name = "skillshare"
 
+	localOnly, dropRecord := builtinSkillLocalOnly(sourceDir, skillshareSkillDir)
 	// Update stages the download, so a failed audit keeps the installed skill.
 	_, err = install.Install(source, skillshareSkillDir, install.InstallOptions{
-		Force:  true,
-		Update: true,
-		DryRun: false,
+		Force:        true,
+		Update:       true,
+		DryRun:       false,
+		SourceDir:    sourceDir, // records a skill in a folder under its full path
+		SourceFollow: follow,
+		NoMetadata:   localOnly && !dropRecord,
 	})
 	spinner.Stop()
 	if err != nil {
@@ -376,18 +395,69 @@ func doSkillDownload(skillshareSkillDir, sourceDir, fromVersion string) error {
 		return skillPermissionHint(err, sourceDir)
 	}
 
-	newVersion := versionpkg.ReadLocalSkillVersion(sourceDir)
+	newVersion := strings.TrimPrefix(versionpkg.ParseMetadataVersion(filepath.Join(skillshareSkillDir, "SKILL.md")), "v")
+	var status string
 	switch {
 	case newVersion != "" && fromVersion != "" && fromVersion != newVersion:
-		printUpgradeRow(ui.MarkOK, "Skill", fmt.Sprintf("v%s → v%s", fromVersion, newVersion), start)
+		status = fmt.Sprintf("v%s → v%s", fromVersion, newVersion)
 	case newVersion != "" && fromVersion == "":
-		printUpgradeRow(ui.MarkOK, "Skill", "installed v"+newVersion, start)
+		status = "installed v" + newVersion
 	case newVersion != "":
-		printUpgradeRow(ui.MarkOK, "Skill", "v"+newVersion+", downloaded again", start)
+		status = "v" + newVersion + ", downloaded again"
 	default:
-		printUpgradeRow(ui.MarkOK, "Skill", "upgraded", start)
+		status = "upgraded"
+	}
+	if localOnly {
+		status += ui.DimText(" · local to this machine")
+	}
+	printUpgradeRow(ui.MarkOK, "Skill", status, start)
+	if dropRecord {
+		if err := dropBuiltinSkillRecord(sourceDir, skillshareSkillDir); err != nil {
+			ui.Note("Couldn't remove its entry from .metadata.json: " + err.Error())
+		} else {
+			ui.Note("Removed its entry from .metadata.json. Commit that change once; later updates leave the repository alone.")
+		}
 	}
 	return nil
+}
+
+// builtinSkillLocalOnly reports whether the built-in skill at skillDir is local
+// to this machine: Git ignores it without tracking it, while .metadata.json is
+// shared. Installing it then leaves .metadata.json alone, so a Git-shared
+// source stays clean (#1041). dropRecord reports that the tracked
+// .metadata.json still records the skill: upgrade installs as before, which
+// keeps that entry current, then removes it once; init leaves it as it is. A record outside
+// Git, as in a dotfiles repo that ignores the whole source, is kept current as
+// before. The checks run in sourceDir, so they work whether the repo is the
+// source or a folder above it.
+func builtinSkillLocalOnly(sourceDir, skillDir string) (localOnly, dropRecord bool) {
+	rel, err := filepath.Rel(sourceDir, skillDir)
+	// SKILL.md, not the folder: a folder that does not exist yet never matches
+	// a "skillshare/" rule.
+	if err != nil || !gitops.IsIgnoredUntracked(sourceDir, filepath.Join(rel, "SKILL.md")) {
+		return false, false
+	}
+	if install.LoadMetadataOrNew(sourceDir).GetExact(rel) == nil {
+		return !gitops.IsIgnoredUntracked(sourceDir, install.MetadataFileName), false
+	}
+	if gitops.IsTracked(sourceDir, install.MetadataFileName) {
+		return true, true
+	}
+	return false, false
+}
+
+// dropBuiltinSkillRecord removes the built-in skill's entry from .metadata.json.
+func dropBuiltinSkillRecord(sourceDir, skillDir string) error {
+	rel, err := filepath.Rel(sourceDir, skillDir)
+	if err != nil {
+		return err
+	}
+	store, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	store.ForgetEntry(rel)
+	return store.Save(sourceDir)
 }
 
 // skillPermissionHint adds the command that gives the skills source back to the user when

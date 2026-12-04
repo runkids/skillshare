@@ -1,0 +1,217 @@
+package usage
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+)
+
+// cacheVersion changes whenever a parser reads logs differently.
+const cacheVersion = 3
+
+// parser reads one agent's session logs.
+type parser struct {
+	// globs are the session logs, relative to the config directory.
+	globs []string
+	// parse returns the skill loads in one log. home expands "~".
+	parse func(lines *lineReader, home string) []Event
+}
+
+var parsers = map[string]parser{
+	"claude": {
+		globs: []string{"projects/*/*.jsonl", "projects/*/*/subagents/*.jsonl"},
+		parse: parseClaude,
+	},
+	"codex": {
+		globs: []string{"sessions/*/*/*/rollout-*.jsonl", "sessions/*/*/*/rollout-*.jsonl.zst"},
+		parse: parseCodex,
+	},
+	"pi": {
+		globs: []string{"sessions/*/*.jsonl"},
+		parse: parsePi,
+	},
+}
+
+// maxCacheAge is how old a scan may be and still answer for a command that reads
+// only the cache: an older one would call skills used since then "not used".
+const maxCacheAge = 7 * 24 * time.Hour
+
+type cacheFile struct {
+	Version int                  `json:"version"`
+	Scanned time.Time            `json:"scanned"`
+	Logs    map[string]cachedLog `json:"logs"`
+}
+
+type cachedLog struct {
+	Size int64 `json:"size"`
+	Mod  int64 `json:"mod"`
+	// Read is false for a file that is not a session log as this package knows
+	// them; it then says nothing about whether the agent was used.
+	Read   bool    `json:"read"`
+	Events []Event `json:"events,omitempty"`
+}
+
+// Scan reads the source's session logs changed since the given time and returns
+// the skill loads inside that window. Logs unchanged since the last scan come from
+// the cache in cacheDir. With cacheOnly no log is read at all, and a scan older than
+// maxCacheAge is no data.
+func Scan(src Source, since time.Time, cacheDir string, cacheOnly bool) Report {
+	return scanAt(src, since, cacheDir, cacheOnly, time.Now())
+}
+
+func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now time.Time) Report {
+	p, ok := parsers[src.Agent]
+	if !ok {
+		return Report{}
+	}
+	sum := sha256.Sum256([]byte(src.ConfigDir))
+	cachePath := filepath.Join(cacheDir, src.Agent+"-"+hex.EncodeToString(sum[:6])+".json")
+	old, scanned := readCache(cachePath)
+
+	fresh := map[string]cachedLog{}
+	if cacheOnly {
+		if now.Sub(scanned) > maxCacheAge {
+			return Report{}
+		}
+		for path, log := range old {
+			if !time.Unix(0, log.Mod).Before(since) {
+				fresh[path] = log
+			}
+		}
+	} else {
+		home, _ := os.UserHomeDir()
+		changed := false
+		for _, pattern := range p.globs {
+			paths, _ := filepath.Glob(filepath.Join(src.ConfigDir, filepath.FromSlash(pattern)))
+			for _, path := range paths {
+				info, err := os.Stat(path)
+				// A log's entries are never newer than the log, so one last changed
+				// before the window holds nothing inside it.
+				if err != nil || info.IsDir() || info.ModTime().Before(since) {
+					continue
+				}
+				mod := info.ModTime().UnixNano()
+				if log, hit := old[path]; hit && log.Size == info.Size() && log.Mod == mod {
+					fresh[path] = log
+					continue
+				}
+				events, read := parseLog(path, p, home)
+				fresh[path] = cachedLog{Size: info.Size(), Mod: mod, Read: read, Events: events}
+				changed = true
+			}
+		}
+		// Written even when nothing changed, to record that the logs were read now.
+		if changed || len(fresh) != len(old) || now.Sub(scanned) > time.Hour {
+			writeCache(cachePath, cacheFile{Version: cacheVersion, Scanned: now, Logs: fresh})
+		}
+	}
+
+	var report Report
+	seen := map[string]bool{}
+	for _, log := range fresh {
+		if log.Read {
+			report.Sessions++
+		}
+		for _, e := range log.Events {
+			if e.At.Before(since) {
+				continue
+			}
+			if e.ID != "" {
+				if seen[e.ID] {
+					continue
+				}
+				seen[e.ID] = true
+			}
+			report.Events = append(report.Events, e)
+		}
+	}
+	return report
+}
+
+// parseLog returns the loads in one log, and whether the file is a session log at
+// all: every agent writes one JSON object per line.
+func parseLog(path string, p parser, home string) ([]Event, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	var r io.Reader = f
+	if strings.HasSuffix(path, ".zst") {
+		dec, err := zstd.NewReader(f)
+		if err != nil {
+			return nil, false
+		}
+		defer dec.Close()
+		r = dec
+	}
+	lines := bufio.NewReaderSize(r, 256<<10)
+	if first, err := lines.Peek(1); err != nil || first[0] != '{' {
+		return nil, false
+	}
+	return p.parse(&lineReader{r: lines}, home), true
+}
+
+func readCache(path string) (map[string]cachedLog, time.Time) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, time.Time{}
+	}
+	var c cacheFile
+	if json.Unmarshal(data, &c) != nil || c.Version != cacheVersion {
+		return nil, time.Time{}
+	}
+	return c.Logs, c.Scanned
+}
+
+// writeCache is best effort: a cache that cannot be written only costs the next scan time.
+func writeCache(path string, c cacheFile) {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(filepath.Dir(path), 0o755) != nil {
+		return
+	}
+	// Named per process: the dashboard and a CLI run may scan at the same time.
+	tmp := path + "." + strconv.Itoa(os.Getpid()) + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) != nil {
+		return
+	}
+	if os.Rename(tmp, path) != nil {
+		os.Remove(tmp)
+	}
+}
+
+// lineReader yields whole lines however long they are; session logs hold lines of
+// several megabytes.
+type lineReader struct {
+	r   *bufio.Reader
+	buf []byte
+}
+
+// next returns the next line without its newline, valid until the following call.
+func (l *lineReader) next() ([]byte, bool) {
+	l.buf = l.buf[:0]
+	for {
+		chunk, err := l.r.ReadSlice('\n')
+		l.buf = append(l.buf, chunk...)
+		if err == nil {
+			return l.buf[:len(l.buf)-1], true
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			// End of input, or a truncated or corrupt log: keep what was read.
+			return l.buf, len(l.buf) > 0
+		}
+	}
+}

@@ -97,8 +97,9 @@ cursor
 | Renamed | 受管理的項目仍使用先前 `target_naming` 給的名稱 | `sync` 會重新命名它 |
 | Local only, skill kept under old name | 本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊的受管理項目，顯示為 `name (stays at old-name)` | 重新命名或刪除該資料夾後 `sync` |
 | Local override | 本機複本而非 symlink（包含被編輯過的 copy mode 副本） | `sync --force` 以取代 |
-| Orphan | 存在於 manifest 但不在 source 中 | `sync` 會清除它 |
-| Local only | 只存在於 target，不在 source 中 | 用 `collect` 匯入 |
+| Orphan | 存在於 manifest 但不在 source 中。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它 |
+| Local only | 只存在於 target、不在 source 中的技能資料夾（含 `SKILL.md`） | 用 `collect` 匯入 |
+| From another tool | 指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的） | 無：sync 與 `collect` 不會處理它 |
 
 ## 檔案層級細節
 
@@ -137,6 +138,8 @@ claude
 
 `--stat` 與 `--patch` 兩者皆隱含 `--no-tui`（純文字輸出）。
 
+對於 copy 模式的 target，檔案層級的細節不包含 sync 不會複製的檔案，也就是符合 [`ignore`](/docs/reference/targets/configuration#ignore) 或其預設模式的檔案。
+
 ## Diff 顯示的內容
 
 ### Merge 模式的 Targets
@@ -145,6 +148,7 @@ claude
 - 列出 source 中尚未 symlink 到 target 的 skills
 - 顯示以本機複本存在（而非 symlink）的 skills
 - 找出 target 中僅存在的本機 skills（不在 source 中 — 會被 sync 保留）
+- 列出指向其他工具的 skills 的連結（sync 與 `collect` 不會處理）
 - 顯示指向 source 中已不存在的 skills 的連結（sync 時會被清除）
 
 ### Copy 模式的 Targets
@@ -154,12 +158,15 @@ claude
 - 透過檢查碼比對顯示內容變更
 - 顯示不再存在於 source 中的孤立受管理複本（sync 時會被清除）
 - 找出本機獨有的 skills（不在 source 中且未受管理）
+- 列出指向其他工具的 skills 的連結（sync 與 `collect` 不會處理）
 
 ### Symlink 模式的 Targets
 
 對於使用 symlink 模式的 targets：
 - 只是檢查 symlink 是否指向正確的 source
 - 顯示「in sync」或警告 symlink 錯誤
+
+如果 merge 或 copy 模式 target 的資料夾仍是指向 source 的連結，會用同樣的方式檢查。如果資料夾是另一個工具的連結（dotfiles manager），則會以它指向的目錄來比較；如果該連結指向不存在的位置，`diff` 會回報這個狀況，而不是列出每個 skill。
 
 ## 使用情境
 
@@ -213,7 +220,7 @@ skillshare diff agents claude      # 特定 target
 skillshare diff agents --json      # JSON 輸出
 ```
 
-Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立 symlinks，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
+Agent diff 會顯示缺失的 agents（需要 sync）、sync 會清除的孤立連結與 agent 複本，以及本機獨有的 agent 檔案。只有設有 `agents` 路徑的 targets 會被納入。詳見 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 了解完整清單。
 
 ---
 

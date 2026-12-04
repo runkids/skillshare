@@ -47,6 +47,14 @@ const catalog = {
   },
 };
 
+// Ticking stays in Targets; the target's own section is opened from the list.
+const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
+  await user.click(screen.getByRole('checkbox', { name: label }));
+  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+};
+
 const wrap = (ui: React.ReactNode) =>
   render(
     <MemoryRouter>
@@ -61,7 +69,7 @@ const wrap = (ui: React.ReactNode) =>
 const openClaude = async (user: ReturnType<typeof userEvent.setup>) => {
   wrap(<HookDialog existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
   await user.type(screen.getByLabelText('Name'), 'lint');
-  await user.click(screen.getByRole('checkbox', { name: /Claude/ }));
+  await tickTarget(user, 'Claude');
 };
 
 describe('Git raw YAML dialog', () => {
@@ -147,7 +155,12 @@ describe('hooks import', () => {
     previewError: '',
     paths: { claude: '/home/u/.claude/settings.json' },
     unmanaged: [
-      { target: 'claude', path: '/home/u/.claude/settings.json', names: ['notify', 'format'] },
+      {
+        target: 'claude',
+        path: '/home/u/.claude/settings.json',
+        names: ['notify', 'format'],
+        importable: true,
+      },
     ],
   } as unknown as HookInventory;
 
@@ -197,7 +210,12 @@ describe('hooks import', () => {
       ...data,
       paths: { antigravity: '/home/u/.gemini/config/hooks.json' },
       unmanaged: [
-        { target: 'antigravity', path: '/home/u/.gemini/config/hooks.json', names: ['lint'] },
+        {
+          target: 'antigravity',
+          path: '/home/u/.gemini/config/hooks.json',
+          names: ['lint'],
+          importable: true,
+        },
       ],
     } as unknown as HookInventory;
     wrap(
@@ -214,6 +232,137 @@ describe('hooks import', () => {
         expect.objectContaining({ name: 'lint', adopt: true }),
       ),
     );
+  });
+
+  it('keeps <target>-<event> names when multiple candidates share a dispatcher binary', async () => {
+    const user = userEvent.setup();
+    vi.mocked(hooksApi.import).mockResolvedValue([
+      candidate('claude-pretooluse', '~/.local/bin/hyp hook claude pre-tool-use'),
+      candidate('claude-stop', '~/.local/bin/hyp hook claude stop'),
+    ]);
+    vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
+    wrap(
+      <HooksImportDialog
+        data={{
+          ...data,
+          unmanaged: [
+            {
+              target: 'claude',
+              path: '/home/u/.claude/settings.json',
+              names: ['claude-pretooluse', 'claude-stop'],
+              importable: true,
+            },
+          ],
+        }}
+        onClose={vi.fn()}
+        onChanged={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+    const group = await screen.findByRole('region', { name: 'Claude' });
+    await user.click(
+      await within(group).findByRole('checkbox', { name: 'Import claude-pretooluse' }),
+    );
+    await user.click(within(group).getByRole('checkbox', { name: 'Import claude-stop' }));
+    await user.click(screen.getByRole('button', { name: 'Import 2' }));
+    await waitFor(() => expect(hooksApi.save).toHaveBeenCalledTimes(2));
+    expect(hooksApi.save).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ name: 'claude-pretooluse', adopt: true }),
+    );
+    expect(hooksApi.save).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ name: 'claude-stop', adopt: true }),
+    );
+  });
+
+  it('passes adoptSource when importing a code-agent extension file', async () => {
+    const user = userEvent.setup();
+    const ext: HookCandidate = {
+      name: 'activity',
+      source: 'activity.ts',
+      problems: [],
+      warnings: [],
+      entry: { bindings: { pi: { code: 'export default function () {}\n' } } },
+    };
+    vi.mocked(hooksApi.import).mockResolvedValue([ext]);
+    vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
+    wrap(
+      <HooksImportDialog
+        data={
+          {
+            ...data,
+            paths: { pi: '/home/u/.pi/agent/extensions' },
+            unmanaged: [
+              {
+                target: 'pi',
+                path: '/home/u/.pi/agent/extensions',
+                names: ['activity.ts'],
+                importable: true,
+              },
+            ],
+          } as unknown as HookInventory
+        }
+        onClose={vi.fn()}
+        onChanged={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('checkbox', { name: 'Import activity' }));
+    await user.click(screen.getByRole('button', { name: 'Import 1' }));
+    await waitFor(() =>
+      expect(hooksApi.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'activity',
+          adopt: true,
+          adoptSource: 'activity.ts',
+        }),
+      ),
+    );
+  });
+
+  it('shows the retirement warning when an in-place skillshare-* file is renamed in the dialog', async () => {
+    const user = userEvent.setup();
+    const ext: HookCandidate = {
+      name: 'foo',
+      source: 'skillshare-foo.ts',
+      problems: [],
+      warnings: [
+        'saving the import takes over the existing registrations in place; sync leaves them as they are instead of adding duplicates',
+      ],
+      entry: { bindings: { pi: { code: 'export default function () {}\n' } } },
+    };
+    vi.mocked(hooksApi.import).mockResolvedValue([ext]);
+    wrap(
+      <HooksImportDialog
+        data={
+          {
+            ...data,
+            paths: { pi: '/home/u/.pi/agent/extensions' },
+            unmanaged: [
+              {
+                target: 'pi',
+                path: '/home/u/.pi/agent/extensions',
+                names: ['skillshare-foo.ts'],
+                importable: true,
+              },
+            ],
+          } as unknown as HookInventory
+        }
+        onClose={vi.fn()}
+        onChanged={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { expanded: false }));
+    await user.click(screen.getByRole('checkbox', { name: 'Import foo' }));
+    expect(screen.queryByText(/deletes the original/)).not.toBeInTheDocument();
+    const nameInput = screen.getByRole('textbox', { name: 'Name for foo' });
+    await user.clear(nameInput);
+    await user.type(nameInput, 'bar');
+    expect(
+      await screen.findByText(/adopts skillshare-foo\.ts.*deletes the original/),
+    ).toBeInTheDocument();
   });
 
   const editable = (name: string, command: string): HookCandidate => ({
@@ -254,6 +403,7 @@ describe('hooks import', () => {
           target: 'copilot',
           path: '/home/u/.copilot/hooks',
           names: ['lint.json', 'skillshare-lint.json'],
+          importable: true,
         },
       ],
     } as unknown as HookInventory;
@@ -395,13 +545,35 @@ describe('hooks import', () => {
     );
   });
 
+  it('reads no Agent whose unmanaged hooks can only be listed', async () => {
+    vi.mocked(hooksApi.import).mockResolvedValue([]);
+    const inline = { target: 'codex', path: '/home/u/.codex/config.toml', names: ['Stop'] };
+    const listed = {
+      ...data,
+      unmanaged: [...data.unmanaged, { ...inline, importable: false }],
+    } as unknown as HookInventory;
+    wrap(
+      <HooksImportDialog
+        data={listed}
+        onClose={vi.fn()}
+        onChanged={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(hooksApi.import).toHaveBeenCalledWith({ from: 'claude' }));
+    expect(hooksApi.import).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the changes of a file a failed write did not reach', async () => {
     const user = userEvent.setup();
     const geminiPath = '/home/u/.gemini/settings.json';
     const both = {
       ...data,
       paths: { ...data.paths, gemini: geminiPath },
-      unmanaged: [...data.unmanaged, { target: 'gemini', path: geminiPath, names: ['cleanup'] }],
+      unmanaged: [
+        ...data.unmanaged,
+        { target: 'gemini', path: geminiPath, names: ['cleanup'], importable: true },
+      ],
     } as unknown as HookInventory;
     const cleanup: HookCandidate = {
       name: 'cleanup',
@@ -508,7 +680,7 @@ describe('account hook bindings', () => {
       />,
     );
     await user.type(screen.getByLabelText('Name'), 'account');
-    await user.click(screen.getByRole('checkbox', { name: 'codex-2 (Codex)' }));
+    await tickTarget(user, 'codex-2 (Codex)');
     await user.click(screen.getByRole('combobox', { name: 'Event 1' }));
     await user.click(await screen.findByRole('option', { name: /^SessionStart/ }));
     await user.type(screen.getByLabelText('Command 1'), 'echo account');

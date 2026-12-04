@@ -1,5 +1,5 @@
-import { mcpOffTargets, mcpTargets } from '../../api/mcp';
-import type { MCPPlan, MCPServer, MCPToolPolicy } from '../../api/mcp';
+import { isShared, mcpOffTargets, mcpTargets } from '../../api/mcp';
+import type { MCPOverride, MCPPlan, MCPProject, MCPServer, MCPToolPolicy } from '../../api/mcp';
 import { plural } from '../../i18n';
 
 export type MCPChange = MCPPlan['changes'][number];
@@ -56,6 +56,18 @@ const MCP_CLIENTS: Record<string, string> = { droid: 'factory', 'antigravity-cli
 export const mcpClient = (target: string) => MCP_CLIENTS[target] ?? target;
 
 /** How many servers a scope writes to one Agent, none when it has no MCP file there. A switch-only entry turns a server off, so it does not count. */
+/** One server's changes of one kind, with the Agents they reach, in plan order. */
+export function groupByServer(changes: readonly MCPChange[]) {
+  const groups = new Map<string, { name: string; action: string; targets: string[] }>();
+  for (const c of changes) {
+    const key = `${c.name}:${c.action}`;
+    const group = groups.get(key) ?? { name: c.name, action: c.action, targets: [] };
+    if (!group.targets.includes(c.target)) group.targets.push(c.target);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 export const serverCount = (
   data: {
     source: { servers?: Record<string, MCPServer>; targets: string[] | null };
@@ -65,12 +77,126 @@ export const serverCount = (
 ) =>
   data.paths[target]
     ? Object.values(data.source.servers ?? {}).filter(
-        (s) => !s.disabled && (s.targets ?? data.source.targets ?? []).includes(target),
+        // A shared server is written only to the projects that use it.
+        (s) =>
+          !s.disabled && !isShared(s) && (s.targets ?? data.source.targets ?? []).includes(target),
       ).length
     : 0;
 
 export const inside = (root: string, path: string) =>
   path.startsWith(root + '/') || path.startsWith(root + '\\');
+
+/** For each shared server (`global: false`), the projects that use it, sorted. */
+export function sharedUsers(source?: {
+  servers: Record<string, MCPServer>;
+  projects?: Record<string, MCPProject>;
+}): Record<string, string[]> {
+  const users: Record<string, string[]> = {};
+  for (const [name, server] of Object.entries(source?.servers ?? {})) {
+    if (isShared(server)) users[name] = [];
+  }
+  for (const root of Object.keys(source?.projects ?? {}).sort()) {
+    for (const name of source?.projects?.[root].use ?? []) users[name]?.push(root);
+  }
+  return users;
+}
+
+/**
+ * Where a shared server goes: in each project that uses it, the targets that project's
+ * override names, else the server's own, else the project's, else the default. Used by no
+ * project, it goes nowhere yet and shows the targets it names.
+ */
+export function sharedTargets(
+  source: {
+    targets?: string[] | null;
+    servers: Record<string, MCPServer>;
+    projects?: Record<string, MCPProject>;
+  },
+  name: string,
+): string[] {
+  const users = sharedUsers(source)[name] ?? [];
+  // Used by no project yet, it shows the targets it names, if any.
+  if (users.length === 0) return [...(source.servers[name]?.targets ?? [])];
+  const out: string[] = [];
+  for (const root of users) {
+    for (const target of sharedInRoot(source, name, root).targets) {
+      if (!out.includes(target)) out.push(target);
+    }
+  }
+  return out;
+}
+
+/**
+ * A shared server as one project that uses it loads it, as sync writes it there: the project's
+ * override applied, and the targets it goes to in that project. Targets and tools replace the
+ * server's; piOptions and options are merged into it key by key.
+ */
+export function sharedInRoot(
+  source: {
+    targets?: string[] | null;
+    servers: Record<string, MCPServer>;
+    projects?: Record<string, MCPProject>;
+  },
+  name: string,
+  root: string,
+): MCPServer & { targets: string[] } {
+  const server = source.servers[name] ?? {};
+  const project = source.projects?.[root];
+  const override = project?.overrides?.[name] ?? {};
+  const options = { ...server.options };
+  for (const [agent, fields] of Object.entries(override.options ?? {})) {
+    options[agent] = { ...options[agent], ...fields };
+  }
+  return {
+    ...server,
+    ...(hasToolPolicy(override.tools) && { tools: override.tools }),
+    ...(Object.keys(override.piOptions ?? {}).length > 0 && {
+      piOptions: { ...server.piOptions, ...override.piOptions },
+    }),
+    ...(Object.keys(override.options ?? {}).length > 0 && { options }),
+    targets: [...(override.targets ?? server.targets ?? project?.targets ?? source.targets ?? [])],
+  };
+}
+
+/** What a project's override changes, a few words each; empty when it changes nothing. */
+export function overrideParts(
+  t: (key: string, params?: Record<string, string | number>, fallback?: string) => string,
+  override?: MCPOverride,
+  /** The shared server, to name the exposure the MCP page gives the other projects. */
+  shared?: MCPServer,
+): string[] {
+  if (!override) return [];
+  const parts: string[] = [];
+  if (override.targets) {
+    parts.push(
+      t('mcp.override.partTargets', {
+        targets: override.targets.length
+          ? override.targets.map(targetLabel).join(', ')
+          : t('mcp.override.noAgents'),
+      }),
+    );
+  }
+  const { exposure, ...otherPi } = override.piOptions ?? {};
+  if (exposure !== undefined) {
+    const short = (x: unknown) => t(`mcp.piExposureShort.${String(x)}`, undefined, String(x));
+    parts.push(
+      shared
+        ? t('mcp.override.partExposureFrom', {
+            value: short(exposure),
+            shared: short(shared.piOptions?.exposure ?? 'codemode'),
+          })
+        : t('mcp.override.partExposure', { value: short(exposure) }),
+    );
+  }
+  if (hasToolPolicy(override.tools)) {
+    parts.push(t('mcp.tools.chip', { summary: toolSummary(t, override.tools) }));
+  }
+  // Settings only config.yaml holds still make the project differ, so they are named too.
+  if (Object.keys(otherPi).length > 0 || Object.keys(override.options ?? {}).length > 0) {
+    parts.push(t('mcp.override.partOther'));
+  }
+  return parts;
+}
 
 /** The mcp.projects root a change belongs to, if any. */
 // The plan says so outright, because Claude Code's off list is written to the global file
@@ -168,12 +294,38 @@ const importErrorKeys: Record<string, string> = {
   'HERMES_HOME must be absolute': 'mcp.hermesHomeAbsolute',
   'Hermes transport is not supported; only stdio and Streamable HTTP can be imported':
     'mcp.hermesTransportUnsupported',
+  'OPENCLAW_CONFIG_PATH must be absolute': 'mcp.openclawPathAbsolute',
+  'OPENCLAW_STATE_DIR must be absolute': 'mcp.openclawPathAbsolute',
+  'OPENCLAW_HOME must be absolute': 'mcp.openclawPathAbsolute',
+  'OpenClaw transport is not supported; only stdio and Streamable HTTP can be imported':
+    'mcp.openclawTransportUnsupported',
+  'OpenClaw connects to a url without transport with SSE; only Streamable HTTP can be imported':
+    'mcp.openclawSSEDefault',
+  'OpenClaw config uses $include; move mcp.servers into openclaw.json to sync it':
+    'mcp.openclawInclude',
   'invalid JSON/JSONC; target was not changed': 'mcp.importError.json',
   'invalid server JSON': 'mcp.importError.json',
   'invalid TOML; target was not changed': 'mcp.importError.toml',
   'no MCP entries found': 'mcp.importError.noEntries',
   'source saved; unresolved conflicts prevented adoption': 'mcp.importError.notAdopted',
   'no MCP entries found; select the matching client format': 'mcp.importError.noEntries',
+};
+
+// import.go's warning for an Agent's field left out; the suffix marks a guessed format.
+const agentFieldWarning =
+  /^Agent-specific field not imported: (\S+)(; import the config with --from <agent> to keep it)?$/;
+
+/** An import warning in the UI's words. pickable: the dialog offers the source Agent, so a guessed format's field can be kept there. */
+export const describeImportWarning = (
+  t: (key: string, params?: Record<string, string>) => string,
+  message: string,
+  pickable: boolean,
+) => {
+  const m = agentFieldWarning.exec(message);
+  if (!m) return message;
+  return t(m[2] && pickable ? 'mcp.importWarn.agentFieldPick' : 'mcp.importWarn.agentField', {
+    field: m[1],
+  });
 };
 
 const kiloProjectEnvPrefix = 'Kilo Code MCP ';
@@ -198,6 +350,13 @@ const agentOptionErrors: [RegExp, string][] = [
   ],
 ];
 
+// OpenClaw errors that name a field or variable, passed to the sentence as name.
+const openClawErrors: [RegExp, string][] = [
+  [/OpenClaw toolFilter/, 'mcp.openclawToolFilter'],
+  [/OpenClaw reads only upper-case environment variables; rename (\S+)/, 'mcp.openclawEnvUpper'],
+  [/options\.openclaw cannot set (\S+); OpenClaw refuses that name/, 'mcp.openclawOptionRefused'],
+];
+
 export const describeError = (
   t: (key: string, params?: Record<string, string>) => string,
   message = '',
@@ -206,6 +365,10 @@ export const describeError = (
   for (const [pattern, key] of agentOptionErrors) {
     const m = pattern.exec(message);
     if (m) return t(key, { agent: targetLabel(m[1]), field: m[2], ...(m[3] && { example: m[3] }) });
+  }
+  for (const [pattern, key] of openClawErrors) {
+    const m = pattern.exec(message);
+    if (m) return t(key, { name: m[1] ?? '' });
   }
   const start = message.indexOf(kiloProjectEnvPrefix);
   if (start < 0) return message;
@@ -319,6 +482,8 @@ export const parsePiOptions = (
     if ('timeout' in options && (typeof options.timeout !== 'number' || options.timeout <= 0))
       return { bad: 'timeout' };
     if ('cwd' in options && typeof options.cwd !== 'string') return { bad: 'cwd' };
+    if ('description' in options && typeof options.description !== 'string')
+      return { bad: 'description' };
     if ('enabled' in options && typeof options.enabled !== 'boolean') return { bad: 'enabled' };
     if ('oauth' in options) {
       if (!object(options.oauth)) return { bad: 'oauth' };
@@ -564,6 +729,43 @@ export const reachOf = (server: MCPServer, defaults: string[]) =>
     ? switchTargets(server, defaults, server.targets ?? defaults)
     : (server.targets ?? defaults);
 
+/** Whether a server follows the defaults. A shared server follows each project's instead. */
+export const followsDefaults = (server: MCPServer) => !isShared(server) && !server.targets;
+
+/** Whether two target lists name the same Agents, in any order. A list never repeats one. */
+export const sameTargets = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/** Whether a server reached by URL can go to these defaults: Claude Desktop's file takes stdio only. */
+export const defaultsTakeServer = (defaults: readonly string[], http: boolean) =>
+  !(http && defaults.includes('claude-desktop'));
+
+/**
+ * Whether a server's own list can be dropped to follow the defaults. A switch-only entry keeps
+ * its list, as it can turn off only some Agents.
+ */
+export const canFollowDefaults = (
+  server: MCPServer,
+  defaults: readonly string[],
+  offered: readonly string[],
+) =>
+  !isShared(server) &&
+  !server.disabled &&
+  Boolean(server.targets) &&
+  defaults.some((x) => offered.includes(x)) &&
+  defaultsTakeServer(defaults, Boolean(server.url));
+
+/**
+ * Whether ticks are saved as following the defaults: they match them, and the server followed
+ * them before the ticks changed. A switch-only entry keeps its list.
+ */
+export const keepsFollowing = (
+  follow: boolean,
+  ticks: readonly string[],
+  defaults: readonly string[],
+  disabled = false,
+) => follow && !disabled && ticks.length > 0 && sameTargets(ticks, defaults);
+
 /** Display names for the MCP clients, as in their own docs. */
 export const targetLabel = (target: string) =>
   ({
@@ -590,6 +792,7 @@ export const targetLabel = (target: string) =>
     junie: 'Junie',
     kiro: 'Kiro',
     lmstudio: 'LM Studio',
+    openclaw: 'OpenClaw',
     warp: 'Warp',
     windsurf: 'Windsurf',
     zed: 'Zed',
@@ -686,3 +889,11 @@ export const projectFileTargets = (
   ]
     .filter((x) => paths[x])
     .sort();
+
+/** What saving `picked` changes: one `using` per project that turns the server on or off. */
+export function usingChanges(name: string, saved: string[], picked: string[]) {
+  return [
+    ...saved.filter((x) => !picked.includes(x)).map((project) => ({ project, name, using: false })),
+    ...picked.filter((x) => !saved.includes(x)).map((project) => ({ project, name, using: true })),
+  ];
+}

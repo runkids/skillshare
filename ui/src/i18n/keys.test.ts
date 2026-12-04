@@ -62,7 +62,7 @@ describe('translation keys the dashboard refers to', () => {
     ).toEqual([]);
   });
 
-  // A key built at run time (`sync.edited.${mode}`) cannot be checked whole. Its fixed head is:
+  // A key built at run time (`sync.sum.${icon}`) cannot be checked whole. Its fixed head is:
   // some key has to start with it, so a typo in the head, or a removed group, still fails here.
   it('has keys under the fixed head of every key built at run time', () => {
     const keys = Object.keys(en);

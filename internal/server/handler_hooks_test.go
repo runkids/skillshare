@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -155,17 +156,17 @@ func TestHooksAPIImportListsCandidatesWithoutExecuting(t *testing.T) {
 }
 
 // Trust is recorded only for a reviewed list, and only in global Codex homes.
-func TestHooksCodexTrustNeedsARevisionAndGlobalScope(t *testing.T) {
+func TestHooksCodexTrustNeedsARevisionInBothScopes(t *testing.T) {
 	s, _ := newTestServerWithExtras(t, nil, "")
 	hooksTestHome(t)
 	if w := hooksPost(s, s.handleHooksCodexTrust, "/api/hooks/codex-trust", `{}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("trust without revision: %d %s", w.Code, w.Body)
 	}
 	s.projectRoot = t.TempDir()
-	if w := hooksPost(s, s.handleHooksCodexTrustPreview, "/api/hooks/codex-trust/preview", `{}`); w.Code != http.StatusBadRequest {
+	if w := hooksPost(s, s.handleHooksCodexTrustPreview, "/api/hooks/codex-trust/preview", `{}`); w.Code != http.StatusOK {
 		t.Fatalf("project preview: %d %s", w.Code, w.Body)
 	}
-	if w := hooksPost(s, s.handleHooksCodexTrust, "/api/hooks/codex-trust", `{"revision":"x"}`); w.Code != http.StatusBadRequest {
+	if w := hooksPost(s, s.handleHooksCodexTrust, "/api/hooks/codex-trust", `{}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("project trust: %d %s", w.Code, w.Body)
 	}
 }
@@ -173,7 +174,7 @@ func TestHooksCodexTrustNeedsARevisionAndGlobalScope(t *testing.T) {
 func TestHooksRoutesRejectRebindingHost(t *testing.T) {
 	s, _ := newTestServerWithExtras(t, nil, "")
 	s.addr = "127.0.0.1:19420"
-	for _, route := range []string{"GET /api/hooks", "POST /api/hooks", "POST /api/hooks/preview", "POST /api/hooks/render", "POST /api/hooks/import", "POST /api/hooks/native", "POST /api/hooks/native/preview", "POST /api/hooks/restore", "POST /api/hooks/codex-trust/preview", "POST /api/hooks/codex-trust", "GET /api/hooks/catalog"} {
+	for _, route := range []string{"GET /api/hooks", "POST /api/hooks", "POST /api/hooks/preview", "GET /api/hooks/changes", "POST /api/hooks/render", "POST /api/hooks/import", "POST /api/hooks/native", "POST /api/hooks/native/preview", "POST /api/hooks/restore", "POST /api/hooks/codex-trust/preview", "POST /api/hooks/codex-trust", "GET /api/hooks/catalog"} {
 		method, path, _ := strings.Cut(route, " ")
 		req := httptest.NewRequest(method, path, strings.NewReader(`{}`))
 		req.RemoteAddr = "127.0.0.1:5555"
@@ -448,5 +449,30 @@ func TestWriteHooksFailure_ListsAppliedFiles(t *testing.T) {
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusConflict || len(body.Params.Applied) != 1 || body.Params.Applied[0] != "/a/settings.json" {
 		t.Fatalf("want the applied file in error_params: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestHooksChanges_ShowsTheEventWithoutTheFilesSecrets(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	home := hooksTestHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	os.MkdirAll(filepath.Dir(settings), 0755)
+	os.WriteFile(settings, []byte(`{"env":{"API_TOKEN":"settingsecret"}}`), 0644)
+	preview := hooksPost(s, s.handleHooksPreview, "/api/hooks/preview", `{"mutation":`+hooksTestMutation+`}`)
+	var p struct {
+		Revision string `json:"revision"`
+	}
+	json.Unmarshal(preview.Body.Bytes(), &p)
+	if w := hooksPost(s, s.handleHooksConfigure, "/api/hooks", `{"mutation":`+hooksTestMutation+`,"revision":"`+p.Revision+`"}`); w.Code != 200 {
+		t.Fatalf("save: %s", w.Body.String())
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleHooksChanges(rr, httptest.NewRequest(http.MethodGet, "/api/hooks/changes?path="+url.QueryEscape(settings), nil))
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "skillshare-hooks-test") {
+		t.Fatalf("want the hook's event, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "settingsecret") {
+		t.Errorf("response shows the settings secret: %s", rr.Body.String())
 	}
 }

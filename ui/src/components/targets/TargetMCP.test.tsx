@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -52,7 +52,59 @@ const view = (
   );
 };
 
+// The tab reads the shared MCP query, so each switch shows the save before it.
+const liveView = (name: string, servers: Data['source']['servers'], targets: string[]) => {
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.mcp, {
+    source: { path: '', configPath: '', targets, servers },
+    projectConfigs: [],
+    paths: {},
+    detected: [],
+    openable: [],
+    local: false,
+    projectPaths: {},
+    projectExisting: {},
+    plan: null,
+    previewError: '',
+    backups: [],
+    unmanaged: [],
+  } as Data);
+  const Live = () => {
+    const { data } = useQuery({
+      queryKey: queryKeys.mcp,
+      queryFn: () => client.getQueryData<Data>(queryKeys.mcp)!,
+      staleTime: Infinity,
+    });
+    return data ? <TargetMCP name={name} data={data} /> : null;
+  };
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <I18nProvider>
+          <ToastProvider>
+            <Live />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+};
+
 describe('Target MCP tab', () => {
+  it('leaves out a shared server, so its switch cannot change the projects that use it', () => {
+    view(
+      'claude',
+      {
+        context7: { command: 'npx' },
+        docs: { url: 'https://docs.example/mcp', global: false },
+      },
+      null,
+      ['claude'],
+    );
+    expect(screen.getByRole('switch', { name: 'context7' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'docs' })).not.toBeInTheDocument();
+  });
+
   it('takes this Agent out of a server and keeps the others', async () => {
     const user = userEvent.setup();
     view('claude', { context7: { command: 'npx', targets: ['claude', 'cursor'] } });
@@ -91,5 +143,19 @@ describe('Target MCP tab', () => {
     });
     await user.click(screen.getByRole('switch', { name: 'a' }));
     expect(screen.getByRole('switch', { name: 'b' })).toBeDisabled();
+  });
+
+  it('keeps a server on the defaults when this Agent is switched off and on again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(mcpApi.save).mockClear();
+    liveView('claude', { docs: { url: 'https://docs.example/mcp' } }, ['claude', 'cursor']);
+    await user.click(screen.getByRole('switch', { name: 'docs' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'docs' })).toBeEnabled());
+    await user.click(screen.getByRole('switch', { name: 'docs' }));
+    await waitFor(() => expect(mcpApi.save).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(mcpApi.save).mock.calls.map(([m]) => m.server?.targets)).toEqual([
+      ['cursor'],
+      undefined,
+    ]);
   });
 });
