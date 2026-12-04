@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "این دستور نصب راه دور، شناسهٔ افزونه ندارد. پیش از واردکردن، مقدار plugin: را در تعریف مشترک روی نام بستهٔ بومی تنظیم کنید؛ واردکردن، کد منبع را دانلود نمی‌کند.",
   "plugins.error.unimportTargetRequired": "unimport برای انتخاب سابقهٔ واردکردن محلی به --target نیاز دارد",
   "plugins.error.unimportTargetMissing": "{name} هیچ اتصالی برای مقصد {target} ندارد",
+  "plugins.error.enableTargetMissing": "{name} هیچ اتصالی برای {target} ندارد؛ آن را با {command} اضافه کنید",
+  "plugins.error.disableTargetMissing": "{name} هیچ اتصالی برای {target} ندارد؛ چیزی برای غیرفعال کردن نیست",
   "plugins.error.unimportReceiptRequired": "{name}/{target} هیچ واردکردن محلی با دستور نصب منبع مشترک ندارد",
   "plugins.error.manageTargetRequired": "manage برای انتخاب یک واردکردن محلی به یک مقصد نیاز دارد",
   "plugins.error.manageSourceRequired": "{name}/{target} هیچ واردکردن محلی برای مدیریت ندارد، یا دستور نصب منبع Git یا محلی مشترکی برای نصب ندارد",

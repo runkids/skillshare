@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "Resep jarak jauh ini tidak memiliki identitas plugin. Sebelum mengimpor, isi plugin: dengan nama paket native dalam deklarasi bersama; impor tidak mengunduh kode sumber.",
   "plugins.error.unimportTargetRequired": "unimport memerlukan --target untuk memilih catatan impor lokal",
   "plugins.error.unimportTargetMissing": "{name} tidak memiliki ikatan untuk target {target}",
+  "plugins.error.enableTargetMissing": "{name} tidak memiliki ikatan untuk {target}; tambahkan dengan {command}",
+  "plugins.error.disableTargetMissing": "{name} tidak memiliki ikatan untuk {target}; tidak ada yang perlu dinonaktifkan",
   "plugins.error.unimportReceiptRequired": "{name}/{target} tidak memiliki impor lokal yang didukung resep sumber bersama",
   "plugins.error.manageTargetRequired": "manage memerlukan target untuk memilih impor lokal",
   "plugins.error.manageSourceRequired": "{name}/{target} tidak memiliki impor lokal untuk dikelola, atau resep sumber Git atau lokal bersama untuk dipasang",

@@ -4202,6 +4202,8 @@
   "plugins.error.importRecipeIdentityRequired": "此遠端安裝配方沒有外掛識別資訊。匯入前，請將共用宣告中的 plugin: 設為原生套件名稱；匯入不會下載原始碼。",
   "plugins.error.unimportTargetRequired": "unimport 需要 --target 來選取本機匯入紀錄",
   "plugins.error.unimportTargetMissing": "{name} 沒有目標 {target} 的綁定",
+  "plugins.error.enableTargetMissing": "{name} 沒有 {target} 的綁定；請用 {command} 新增",
+  "plugins.error.disableTargetMissing": "{name} 沒有 {target} 的綁定，沒有可停用的項目",
   "plugins.error.unimportReceiptRequired": "{name}/{target} 沒有共用來源設定支持的本機匯入",
   "plugins.error.manageTargetRequired": "manage 需要指定目標來選取本機匯入",
   "plugins.error.manageSourceRequired": "{name}/{target} 沒有可管理的本機匯入，或沒有可安裝的共用 Git 或本機來源設定",

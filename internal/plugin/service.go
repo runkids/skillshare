@@ -572,6 +572,19 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 				}
 			}
+			// enable and disable toggle a binding the package has; they never add one (#1170).
+			if r.Action == "enable" || r.Action == "disable" {
+				for _, target := range r.Targets {
+					if _, ok := d.packages[name].Bindings[target]; ok {
+						continue
+					}
+					if r.Action == "disable" {
+						return nil, agentError{key: "plugins.error.disableTargetMissing", message: fmt.Sprintf("%s has no %s binding; there is nothing to disable", name, target), args: map[string]string{"name": name, "target": target}}
+					}
+					command := s.addBindingCommand(d.intent[name], name, target)
+					return nil, agentError{key: "plugins.error.enableTargetMissing", message: fmt.Sprintf("%s has no %s binding; add it with %s", name, target, command), args: map[string]string{"name": name, "target": target, "command": command}}
+				}
+			}
 			for _, target := range slices.Sorted(maps.Keys(d.packages[name].Bindings)) {
 				b, ok := d.packages[name].Bindings[target]
 				if !ok || (len(r.Targets) > 0 && !slices.Contains(r.Targets, target)) {
@@ -1181,4 +1194,42 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	return c, nil
+}
+
+// addBindingCommand is the plugin add command that gives name a binding for target, from the
+// source the package records, or one of its bindings records, in the scope s serves.
+func (s *Service) addBindingCommand(pack packageDeclaration, name, target string) string {
+	from := declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
+	if from.Source == "" {
+		for _, t := range slices.Sorted(maps.Keys(pack.Bindings)) {
+			if b := pack.Bindings[t]; b.Source != "" {
+				from = b
+				break
+			}
+		}
+	}
+	quote := func(v string) string {
+		if strings.ContainsAny(v, " \t'\"$`") {
+			return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
+		}
+		return v
+	}
+	// A source with a credential or query in it is not repeated in an error.
+	source := "<source>"
+	if from.Source != "" && redactSource(from.Source) == from.Source {
+		source = quote(from.Source)
+	}
+	args := []string{"skillshare plugin add", source, "--name", name, "--target", target}
+	if isNpmSource(from.Source) { // add takes none of these with an npm source
+		from = declaration{}
+	}
+	for _, f := range [][2]string{{"--plugin", from.Plugin}, {"--source-ref", from.SourceRef}, {"--entry", from.Entry}} {
+		if f[1] != "" {
+			args = append(args, f[0], quote(f[1]))
+		}
+	}
+	if s.ProjectRoot != "" {
+		return strings.Join(append(args, "-p"), " ")
+	}
+	return strings.Join(append(args, "-g"), " ")
 }
