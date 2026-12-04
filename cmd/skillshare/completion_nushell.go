@@ -90,7 +90,7 @@ export extern "skillshare project" [
 # End project command
 
 def "nu-complete skillshare plugin" [] {
-    [add discover import unimport list inspect sync check update enable disable remove prune]
+    [add discover import unimport list inspect sync check update enable disable remove prune unpack]
 }
 
 def "nu-complete skillshare mcp" [] {
@@ -180,6 +180,18 @@ export extern "skillshare plugin" [
     --no-place
     --revision: string
     --all(-a)
+    --into: string
+    --skills: string
+    --exclude-skills: string
+    --all-skills
+    --no-skills
+    --mcp: string
+    --exclude-mcp: string
+    --all-mcp
+    --no-mcp
+    --force(-f)
+    --skip-audit
+    --audit-threshold: string
     --dry-run(-n)
     --json
     --no-tui
