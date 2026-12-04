@@ -375,10 +375,13 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		}
 		return nil
 	}
-	if len(discovered) == 0 {
-		if sp != nil {
-			sp.Stop()
-		}
+	// A target folder can hold skills of its own, so an empty source does not
+	// mean there is nothing to report or lint.
+	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
+	if sp != nil {
+		sp.Stop()
+	}
+	if len(discovered) == 0 && len(entries) == 0 {
 		if opts.json {
 			out := &analyzeOutput{}
 			if wantMCP {
@@ -392,12 +395,6 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, tar
 		}
 		return nil
 	}
-
-	if sp != nil {
-		sp.Stop()
-	}
-
-	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
 	if err != nil {
 		if opts.json {
 			return writeJSONError(err)

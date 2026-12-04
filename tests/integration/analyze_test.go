@@ -496,6 +496,28 @@ func TestAnalyze_FailOn_ChecksSkillsThatReachNoTarget(t *testing.T) {
 	result.AssertOutputContains(t, "Missing required 'description' field")
 }
 
+func TestAnalyze_FailOn_ChecksTargetLocalSkillsWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	local := filepath.Join(target, "local-bad")
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("---\nname: local-bad\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n")
+
+	result := sb.RunCLI("analyze", "claude", "--fail-on", "error")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+
+	jsonRun := sb.RunCLI("analyze", "claude", "--json", "--fail-on", "error")
+	jsonRun.AssertFailure(t)
+	jsonRun.AssertOutputContains(t, "local-bad")
+}
+
 func TestAnalyze_FailOn_RejectsUnknownSeverity(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
