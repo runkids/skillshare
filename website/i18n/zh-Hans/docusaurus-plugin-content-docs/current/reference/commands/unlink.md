@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: unlink
+description: skillshare unlink 的参考文档，该命令将第一层 source 链接移到 trash，同时不改动其指向的文件夹。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # unlink

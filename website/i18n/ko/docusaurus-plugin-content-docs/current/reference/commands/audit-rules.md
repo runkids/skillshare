@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: audit rules
+description: audit 규칙을 탐색, 활성화, 비활성화, 사용자 지정하는 skillshare audit rules의 레퍼런스로, 사용자 정의 규칙, 내장 규칙 ID, 오탐 수정 방법을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # audit rules

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Tutorial
+title: 在 Claude Code 中使用 skillshare
+description: 為 Claude Code 使用者準備的逐步教學，帶你安裝 skillshare、執行 init、安裝第一個 skill、將它 sync 到 Claude Code 並驗證結果。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 在 Claude Code 中使用 skillshare

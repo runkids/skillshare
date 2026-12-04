@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Recipes
+description: CI 검증, 비공개 엔터프라이즈 저장소, 프로젝트 모드, 머신 간 sync, 팀 온보딩을 위한 복사해서 바로 쓰는 skillshare 레시피 목록입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipes

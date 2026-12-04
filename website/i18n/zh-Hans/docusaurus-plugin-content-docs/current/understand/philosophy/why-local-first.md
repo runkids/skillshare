@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: 为什么选择本地优先
+description: skillshare 为何以无运行时依赖的单个 Go 二进制文件发布，涵盖零依赖链、跨平台行为一致、默认离线以及这一选择的取舍。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # 为什么选择本地优先

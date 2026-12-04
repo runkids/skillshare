@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: uninstall
+description: skillshare uninstall 레퍼런스로, skill, 그룹 또는 tracked repository를 source에서 휴지통으로 옮겨 7일간 보관합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # uninstall

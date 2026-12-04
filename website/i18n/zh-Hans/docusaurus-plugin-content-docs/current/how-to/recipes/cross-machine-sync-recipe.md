@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Cross-Machine Sync Recipe
+description: 通过 skillshare push 将 skillshare source 推送到 Git 远程仓库并在其他机器上拉取，从而在多台机器上保持同一套 Skill 库。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: Cross-Machine Sync

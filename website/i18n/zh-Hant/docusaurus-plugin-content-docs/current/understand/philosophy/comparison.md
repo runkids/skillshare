@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: 比較 Skill 管理方式
+description: Vercel 的 npx skills v1.10.0 與 skillshare 的功能比較，並提供如何在兩者間選擇及遷移到 skillshare 的指引。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 比較 Skill 管理方式

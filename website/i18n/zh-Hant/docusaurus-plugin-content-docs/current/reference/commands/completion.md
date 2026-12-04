@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: completion
+description: skillshare completion 的參考文件，此指令為支援的 shell 產生並安裝 tab 自動補全腳本，包括 alias 支援與安裝後步驟。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # completion

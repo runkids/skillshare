@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Project Workflow
+description: .skillshare/skills/에 있는 프로젝트 수준 Skill의 수정, sync, commit 주기를 팀 협업, 프로젝트 Target 관리, 상태 확인, 웹 대시보드와 함께 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Project Workflow

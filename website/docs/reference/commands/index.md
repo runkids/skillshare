@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Commands
+description: Maps common goals to the skillshare command that does them and groups every CLI command by category, from init and sync to mcp, hooks, plugin, and extras.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Commands

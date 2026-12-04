@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: backup
+description: skill과 agent target 디렉터리의 백업을 생성, 조회, 정리, 삭제하는 skillshare backup의 레퍼런스로, 백업 대상과 디스크 사용량도 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # backup

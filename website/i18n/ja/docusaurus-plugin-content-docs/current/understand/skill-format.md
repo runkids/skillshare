@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Skill フォーマット
+description: SKILL.md ファイルの構造を、必須およびオプションの frontmatter フィールド、metadata ブロック、カスタムフィールド、Markdown 本文、一元化されたメタデータとあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Skill フォーマット

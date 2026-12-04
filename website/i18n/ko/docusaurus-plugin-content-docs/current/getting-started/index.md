@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 시작하기
+description: skillshare가 Git으로 관리되는 하나의 Source 디렉터리를 모든 AI CLI에 동기화하는 방식, Source에 담기는 세 가지 Skill(직접 작성한 Skill, Vendored, Tracked), 그리고 어떤 설정 페이지에서 시작할지 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 시작하기

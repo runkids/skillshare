@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: log
+description: Reference for skillshare log, which browses and filters the operations and audit logs in a TUI or as plain text or JSONL, by command, status, or time range.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # log

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: mcp
+description: skillshare mcp 的参考文档，该命令管理可移植的 MCP server 定义并将其同步到 Agent 原生设置中，涵盖按项目覆盖、server 检查、工具策略以及通过 MCP 提供 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # mcp

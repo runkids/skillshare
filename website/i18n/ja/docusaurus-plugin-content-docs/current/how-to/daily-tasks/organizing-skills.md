@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5.5
+type: Guide
+title: フォルダで Skill を整理する
+description: skillshare の Source で Skill をネストしたフォルダにまとめる方法、自動フラット化による Target への対応付け、フォルダへのインストール、フラットな構成からの移行について説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # フォルダで Skill を整理する

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: FAQ
+description: skillshare 常見問題的解答，涵蓋它與單純 symlinks 的差異、安裝、sync、targets、tracked repos、效能、備份、agents 與安全性。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # FAQ

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Project Mode 工作流程
+description: 使用 skillshare init -p 與 install -p 將專案範圍的 skills commit 到 repo，讓每位貢獻者 clone 後都能取得相同版本的 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：Project Mode 工作流程

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: プライベートネットワーク上のマシン
+description: 1 台のマシン上の bare リポジトリを介して Sync し、リモートのダッシュボードを開き、MCP で Skill を提供することで、SSH で到達できるマシン間で skillshare を使います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # プライベートネットワーク上のマシン

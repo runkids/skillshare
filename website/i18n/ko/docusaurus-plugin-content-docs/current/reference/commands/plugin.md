@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: plugin
+description: skillshare plugin과 그 하위 명령어 레퍼런스로, 지원되는 AI 도구 전반에서 네이티브 plugin을 추가, 가져오기, 활성화, 비활성화, 업데이트, 제거합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # plugin

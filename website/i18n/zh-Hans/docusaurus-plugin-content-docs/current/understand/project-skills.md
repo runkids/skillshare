@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Explanation
+title: Project Skills
+description: 项目模式如何通过提交到仓库的 .skillshare/ 目录将 skills 限定于单个仓库，涵盖自动检测、配置格式、自定义 source 目录以及何时选择项目模式而非全局模式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Project Skills

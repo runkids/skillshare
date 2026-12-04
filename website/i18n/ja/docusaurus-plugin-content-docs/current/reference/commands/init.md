@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: init
+description: インストール済みの AI CLI を検出し、既存の Skill を取り込んで sync する初回セットアップ skillshare init のリファレンスで、プロジェクトモード、discover モード、source サブディレクトリのオプションを扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # init

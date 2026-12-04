@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Sync Modes
+description: merge, copy, symlink sync 모드가 source를 target에 연결하는 방식과 결정 매트릭스, target 모드 변경 방법, orphan 정리, extras sync 모드를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Sync Modes

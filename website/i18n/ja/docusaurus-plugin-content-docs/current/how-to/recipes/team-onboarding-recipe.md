@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: チームオンボーディング
+description: オンボーディングスクリプトと、コミット済みのプロジェクト config およびロックファイルを使い、新しいチームメンバーに Claude Code、Codex、Pi 全体で組織とプロジェクトの Skill を提供します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: チームオンボーディング

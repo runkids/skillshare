@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 保护你的 Skill
+description: 介绍如何借助 skillshare audit、分层防御、安全检查清单、组织策略和 CI/CD 集成来防范 AI Skill 供应链风险。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 保护你的 Skill

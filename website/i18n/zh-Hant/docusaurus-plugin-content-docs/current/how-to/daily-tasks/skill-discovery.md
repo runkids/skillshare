@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill 探索
+description: 如何使用 skillshare search 尋找社群 skills、瀏覽並評估 repo，再進行安裝與 sync，並介紹熱門 skill 來源與安裝選項。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Skill 探索

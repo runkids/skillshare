@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: デスクトップアプリ
+description: Skillshare App を macOS、Windows、Linux にインストールし、初回起動時の設定を使ってデスクトップのウィンドウからスキル、エージェント、MCP、hooks を管理する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # デスクトップアプリ

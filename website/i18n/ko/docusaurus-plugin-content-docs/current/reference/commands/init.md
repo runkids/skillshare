@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: init
+description: skillshare init 레퍼런스로, 설치된 AI CLI를 감지하고 기존 skill을 가져와 sync하는 최초 설정을 다루며 project 모드, discover 모드, source 하위 디렉터리 옵션을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # init

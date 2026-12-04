@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 添加自定义 Target
+description: 使用 skillshare target add 添加非内置的 AI 工具，并说明路径要求、验证、sync 模式更改、移除和故障排除。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # 添加自定义 Target

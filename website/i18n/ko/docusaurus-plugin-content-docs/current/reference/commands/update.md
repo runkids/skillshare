@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: update
+description: skillshare update 레퍼런스로, 설치된 skill, 그룹, agent 또는 tracked repository를 최신 버전으로 업데이트하며 선택적으로 로컬 수정 사항을 merge합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # update

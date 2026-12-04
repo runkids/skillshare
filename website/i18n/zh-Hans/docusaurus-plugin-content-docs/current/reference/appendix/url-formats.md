@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: URL Formats
+description: skillshare install 接受的来源 URL 格式，包括 GitHub 简写、带子目录的 HTTPS 和 SSH、GitHub Enterprise、Azure DevOps、GitLab、Gitea 以及本地路径。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # URL Formats

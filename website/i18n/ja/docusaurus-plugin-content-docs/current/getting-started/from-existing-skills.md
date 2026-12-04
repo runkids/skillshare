@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 既存の Skills から移行する
+description: Claude、Cursor などの AI CLI ディレクトリに散らばった Skill を 1 つの skillshare Source に統合し、元のディレクトリを symlink に置き換え、確認し、ロールバックする方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 既存の Skills から移行する

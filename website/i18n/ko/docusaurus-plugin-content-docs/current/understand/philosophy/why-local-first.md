@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: 왜 Local-First인가
+description: skillshare가 런타임 의존성 없는 단일 Go 바이너리로 배포되는 이유를 의존성 체인 제로, 동일한 크로스 플랫폼 동작, 기본 오프라인, 그 선택의 장단점과 함께 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # 왜 Local-First인가

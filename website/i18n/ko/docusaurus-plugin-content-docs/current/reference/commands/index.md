@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Commands
+description: 자주 하는 작업을 해당 skillshare 명령어와 연결하고, init과 sync부터 mcp, hooks, plugin, extras까지 모든 CLI 명령어를 카테고리별로 묶어 정리합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Commands

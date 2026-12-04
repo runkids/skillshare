@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: 부록
+description: 환경 변수, 파일 구조, URL 형식에 관한 skillshare 참조 페이지로 안내하고, 설정, 백업, 휴지통, 로그, 캐시의 주요 Unix 경로를 간단한 표로 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 부록

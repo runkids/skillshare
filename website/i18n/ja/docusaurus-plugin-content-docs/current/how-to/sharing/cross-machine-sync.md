@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: クロスマシン Sync
+description: Git リモートを通じて Skill、plugin、MCP サーバー、hooks をコンピューター間で Sync する方法を、1 台目と 2 台目のマシンのセットアップ、日々の push と pull、コンフリクトの対処を含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # クロスマシン Sync

@@ -1,6 +1,10 @@
 ---
 sidebar_position: 1
 slug: /
+type: Guide
+title: はじめに
+description: skillshare の概要として、Skill、Agent、ルール、MCP 接続、hooks を 1 つの Source から AI ツール、マシン、プロジェクトをまたいで管理する仕組みと、クイックスタート、対応プラットフォームを紹介します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # はじめに

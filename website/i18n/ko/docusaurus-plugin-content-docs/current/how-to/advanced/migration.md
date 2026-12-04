@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: 마이그레이션
+description: 수동 복사, 다른 설치 도구, npx skills, Git submodule, 커밋된 프로젝트 Skill, 팀 구성에서 skillshare로 옮기는 방법을 히스토리 보존과 롤백까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 마이그레이션

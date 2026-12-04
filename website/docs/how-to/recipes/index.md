@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Recipes
+description: Lists copy-paste skillshare recipes for CI validation, Git hooks, private enterprise repos, project mode, cross-machine sync, team onboarding, and session start commands.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Recipes

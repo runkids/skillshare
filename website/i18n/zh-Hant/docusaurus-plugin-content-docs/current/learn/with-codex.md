@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Tutorial
+title: 在 Codex 中使用 skillshare
+description: 為 OpenAI Codex CLI 使用者準備的逐步教學，帶你安裝 skillshare、安裝第一個 skill 並 sync 到 Codex、驗證結果，並說明 Codex 專屬的注意事項。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 在 Codex 中使用 skillshare

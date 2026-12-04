@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: 백업 및 복원
+description: skillshare의 자동 백업이 동작하는 방식과 skillshare backup 및 restore로 Target 백업을 조회, 복원, 정리하고 흔한 실수에서 복구하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 백업 및 복원

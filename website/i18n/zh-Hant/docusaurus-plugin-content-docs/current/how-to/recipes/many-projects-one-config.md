@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: 多個 Projects，一份 Config
+description: 在全域 config 的 projects 底下註冊多個專案資料夾，讓一次 sync 就能把各專案專屬的 skills 與 MCP server 送到對應專案。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：多個 Projects，一份 Config

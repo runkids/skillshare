@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: unlink
+description: skillshare unlink 레퍼런스로, 첫 번째 수준의 source 링크를 휴지통으로 옮기되 링크가 가리키는 폴더는 그대로 둡니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # unlink

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 21
+type: Reference
+title: project
+description: project フォルダーをグローバル config に登録し、リポジトリごとに .skillshare/ をセットアップせずに Skill と Agent をそこへ sync できるようにする skillshare project のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # project

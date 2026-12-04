@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Project 設定
+description: 設定僅限單一 repo 並透過 Git 共享的 project mode skills，包括使用時機、導入、自訂 target 路徑，以及與 global mode 並存。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Project 設定

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: ui
+description: skillshare ui 的参考文档，该命令在前台或作为后台服务器运行 Web 仪表板，并说明其 flag 和请求安全检查。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # ui

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: backup
+description: skillshare backup 参考，该命令用于创建、列出、清理和删除 Skill 与 agent target 目录的备份，并说明备份哪些内容以及磁盘占用。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # backup

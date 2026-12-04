@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Centralized Skills Repo
+description: skillshare init -p --config local로 하나의 프로젝트를 공유 Skill 저장소로 설정해, 각 개발자가 이를 clone하고 Target을 자신의 프로젝트로 지정하게 합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Centralized Skills Repo

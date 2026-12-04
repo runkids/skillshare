@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Pre-commit フック
+description: pre-commit フレームワークを通じてコミットごとに skillshare audit を実行する方法を、セットアップ、設定、フックのスキップ、CI との併用を含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: Pre-commit フック

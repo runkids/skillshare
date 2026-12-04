@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Skill Format
+description: SKILL.md 檔案的結構，包括必要與選用的 frontmatter 欄位、metadata 區塊、自訂欄位、Markdown 本文與集中式 metadata。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Skill Format

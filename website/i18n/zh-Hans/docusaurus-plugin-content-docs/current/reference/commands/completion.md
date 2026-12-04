@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: completion
+description: skillshare completion 参考，该命令为受支持的 shell 生成并安装 Tab 补全脚本，包括别名支持和安装后的步骤。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # completion

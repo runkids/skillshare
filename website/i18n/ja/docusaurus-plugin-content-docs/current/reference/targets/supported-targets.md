@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: 対応する Target
+description: skillshare が init 時に検出する 80 の組み込み AI CLI Target と、その Skill パス、エイリアス、Target パスの確認方法です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # 対応する Target

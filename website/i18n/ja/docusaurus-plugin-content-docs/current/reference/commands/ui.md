@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: ui
+description: Web ダッシュボードをフォアグラウンドまたはバックグラウンドサーバーとして起動する skillshare ui のリファレンスで、フラグとリクエストのセキュリティチェックを扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # ui

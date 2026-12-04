@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: 核心概念
+description: skillshare 核心概念總覽，包括 source 與 targets、merge、copy 與 symlink sync 模式、tracked repositories、SKILL.md 格式，以及 project 與組織 skills 的比較。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 核心概念

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill Discovery
+description: 介绍如何使用 skillshare search 查找社区 Skill、浏览和评估仓库，然后安装并 sync，同时列出热门 Skill 来源和安装选项。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Skill Discovery

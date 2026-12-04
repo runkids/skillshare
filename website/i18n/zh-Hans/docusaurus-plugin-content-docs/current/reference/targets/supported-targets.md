@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: Supported Targets
+description: skillshare 在 init 时检测的 80 个内置 AI CLI target，包括它们的 skill 路径、别名以及如何检查 target 路径。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Supported Targets

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5.5
+type: Guide
+title: 使用文件夹组织 Skill
+description: 介绍如何在 skillshare source 中把 Skill 分组到嵌套文件夹、自动扁平化如何将它们映射到 target、如何安装到文件夹，以及如何从扁平布局迁移。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 使用文件夹组织 Skill

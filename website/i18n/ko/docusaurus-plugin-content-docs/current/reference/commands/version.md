@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Reference
+title: version
+description: skillshare version 레퍼런스로, 설치된 버전을 출력하고 업데이트 알림이 Homebrew, Nix, PyPI 설치를 감지하는 방식을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # version

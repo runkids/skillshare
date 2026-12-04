@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: update
+description: skillshare update 的参考文档，该命令将已安装的 skills、分组、agents 或 tracked 仓库更新到最新版本，可选择合并本地修改。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # update

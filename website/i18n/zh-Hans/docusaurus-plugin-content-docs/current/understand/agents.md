@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Explanation
+title: Agents
+description: skillshare 如何管理 agents（与 skill 目录分开存放的单文件 .md 资源），涵盖其 source 目录、文件格式、受支持的 targets、sync 和 collect 行为以及 .agentignore。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Agents

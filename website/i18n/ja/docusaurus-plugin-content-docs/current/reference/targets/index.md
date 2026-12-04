@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Targets
+description: skillshare が Sync する AI CLI の Skill ディレクトリである Target について、一覧表示、確認、追加、削除、Sync モード変更のコマンドと、init による自動検出の仕組みを説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Targets

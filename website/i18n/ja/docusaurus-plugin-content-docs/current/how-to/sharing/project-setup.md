@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: プロジェクトセットアップ
+description: 1 つのリポジトリにスコープされ Git で共有される Project Mode の Skill をセットアップする方法を、使うべき場面、オンボーディング、カスタム Target パス、グローバルモードとの共存を含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # プロジェクトセットアップ

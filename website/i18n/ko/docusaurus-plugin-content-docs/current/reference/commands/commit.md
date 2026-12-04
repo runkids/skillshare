@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: commit
+description: push 없이 source skill의 로컬 git commit을 만드는 skillshare commit의 레퍼런스로, 메시지와 dry-run 옵션, git 루트 범위를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # commit

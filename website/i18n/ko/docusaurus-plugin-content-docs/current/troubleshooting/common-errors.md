@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Common Errors
+description: skillshare 오류 메시지와 그 원인 및 해결 방법을 config, target, sync, extras, Git, install, update, audit, upgrade, skill, agent, plugin 오류별로 정리합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Common Errors

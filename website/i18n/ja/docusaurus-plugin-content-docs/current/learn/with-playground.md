@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Tutorial
+title: Playground で skillshare を試す
+description: make playground で Docker サンドボックスを起動し、デモ Skill、監査ルール、サンプルプロジェクトを試し、bare モードを使い、再び停止する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Playground で skillshare を試す

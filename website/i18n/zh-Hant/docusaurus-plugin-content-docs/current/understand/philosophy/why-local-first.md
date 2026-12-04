@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: Why Local-First
+description: 為什麼 skillshare 以沒有執行期相依性的單一 Go binary 發布，涵蓋零相依鏈、一致的跨平台行為、預設離線，以及這個選擇的取捨。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Why Local-First

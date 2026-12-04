@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: カスタム Target の追加
+description: 組み込みにない AI ツールを skillshare target add で追加する方法と、パスの要件、確認、sync モードの変更、削除、トラブルシューティングを説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # カスタム Target の追加

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 初回の Sync
+description: CLI のインストールから AI ツール間で動作する Sync まで、skillshare の初回セットアップを一通り行う手順。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 初回の Sync

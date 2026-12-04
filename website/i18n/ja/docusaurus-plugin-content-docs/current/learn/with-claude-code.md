@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Tutorial
+title: Claude Code で skillshare を使う
+description: Claude Code ユーザー向けに、skillshare のインストール、init の実行、最初の Skill のインストール、Claude Code への Sync、結果の確認を順に行うウォークスルー。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Claude Code で skillshare を使う

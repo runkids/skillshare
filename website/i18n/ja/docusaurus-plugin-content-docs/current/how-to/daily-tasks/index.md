@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: ワークフロー
+description: 日常利用、メモリ共有、発見、バックアップ、プロジェクト Skill のそれぞれに合った skillshare ワークフローガイドを選べるようにし、日常、発見、安全のサイクル向けの簡単なコマンド手順を示します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # ワークフロー

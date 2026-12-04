@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: Skill 보안 강화하기
+description: skillshare audit, 계층형 방어, 보안 체크리스트, 조직 정책, CI/CD 통합으로 AI Skill 공급망 위험을 막는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Skill 보안 강화하기

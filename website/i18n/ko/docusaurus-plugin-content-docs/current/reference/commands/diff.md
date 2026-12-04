@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: diff
+description: skillshare diff 레퍼런스로, source와 skill 또는 agent target 간의 차이를 TUI로 보여 주며 파일 단위 stat 및 patch 보기와 JSON 출력을 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # diff

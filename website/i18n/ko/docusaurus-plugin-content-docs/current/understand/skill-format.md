@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Skill Format
+description: SKILL.md 파일의 구조로, 필수 및 선택 frontmatter 필드, metadata 블록, 사용자 정의 필드, Markdown 본문, 중앙 집중식 메타데이터를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Skill Format

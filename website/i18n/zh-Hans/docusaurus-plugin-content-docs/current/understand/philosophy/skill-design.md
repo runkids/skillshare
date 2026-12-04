@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Skill Design
+description: 编写可靠 skills 的原则，从将 skill 定位在 passive 到 generative 的光谱上，到确定性优先、CLI wrapper 模式、渐进式披露以及让复杂度与风险相匹配。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Skill Design

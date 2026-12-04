@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: CI/CD Skill 驗證
+description: 透過 setup-skillshare GitHub Action 與其他 CI pipeline，在每個 pull request 上執行 skillshare 安全稽核、SKILL.md 驗證與 sync 檢查。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：CI/CD Skill 驗證

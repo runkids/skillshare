@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: plugin
+description: 対応する AI ツール全体でネイティブ plugin の追加、インポート、有効化、無効化、更新、削除を行う skillshare plugin とそのサブコマンドのリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # plugin

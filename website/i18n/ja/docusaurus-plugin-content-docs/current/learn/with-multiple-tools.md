@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Tutorial
+title: 複数の AI ツールで skillshare を使う
+description: Target の確認、1 つのコマンドでの一括 Sync、Target ごとの Sync モード設定によって、Claude Code、Cursor、Codex などの AI CLI 間で 1 つの Skill Source を Sync し続ける方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 複数の AI ツールで skillshare を使う

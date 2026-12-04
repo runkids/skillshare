@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Reference
+title: hub
+description: skillshare hub 레퍼런스로, search가 조회하는 저장된 hub source를 추가, 나열, 제거하고 기본값으로 설정하며 hub 인덱스를 빌드합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # hub

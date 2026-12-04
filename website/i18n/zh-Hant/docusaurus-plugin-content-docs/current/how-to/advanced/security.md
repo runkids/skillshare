@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 保護你的 Skills
+description: 如何透過 skillshare audit、多層防禦、安全檢查清單、組織政策與 CI/CD 整合來防範 AI skill 的供應鏈風險。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 保護你的 Skills

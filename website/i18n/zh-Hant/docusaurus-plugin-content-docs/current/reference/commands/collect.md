@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: collect
+description: skillshare collect 的參考文件，此指令將本機 skills 或 agents 從單一或所有 target 複製回 source，涵蓋 dry-run、JSON 輸出與衝突處理。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # collect

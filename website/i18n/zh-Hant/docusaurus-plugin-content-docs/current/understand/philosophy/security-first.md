@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: 安全優先的設計
+description: 為什麼 skillshare 將已安裝的 skills 視為不受信任的輸入，涵蓋威脅模型、內建的 audit 掃描器、縱深防禦、供應鏈風險與 audit 設定。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 安全優先的設計

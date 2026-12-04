@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: URL フォーマット
+description: GitHub の短縮形、サブディレクトリ付きの HTTPS と SSH、GitHub Enterprise、Azure DevOps、GitLab、Gitea、ローカルパスなど、skillshare install が受け付ける Source URL のパターン。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # URL フォーマット

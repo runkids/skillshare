@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: sync
+description: skillshare sync 레퍼런스로, Source에서 모든 Target으로 skill을 push합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # sync

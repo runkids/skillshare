@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Team Onboarding
+description: 온보딩 스크립트와 커밋된 프로젝트 설정 및 lockfile로 새 팀원에게 Claude Code, Codex, Pi 전반의 조직 및 프로젝트 Skill을 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Team Onboarding

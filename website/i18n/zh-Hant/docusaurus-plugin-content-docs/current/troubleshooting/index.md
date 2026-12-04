@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 疑難排解
+description: 修復 skillshare 問題的起點，涵蓋 skillshare doctor、遺失 skills、損壞的 symlinks 與設定問題的快速修復，以及 GitHub issue 中應附上的內容。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 疑難排解

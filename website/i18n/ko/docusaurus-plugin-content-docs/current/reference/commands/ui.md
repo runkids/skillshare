@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: ui
+description: skillshare ui 레퍼런스로, 웹 대시보드를 포그라운드 또는 백그라운드 서버로 실행하며 플래그와 요청 보안 검사를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # ui

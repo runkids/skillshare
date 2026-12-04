@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: completion
+description: 対応シェル向けのタブ補完スクリプトを生成・インストールする skillshare completion のリファレンスで、エイリアス対応とインストール後の手順も扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # completion

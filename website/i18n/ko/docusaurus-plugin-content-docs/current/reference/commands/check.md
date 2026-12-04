@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: check
+description: 추적 중인 저장소와 설치된 skill의 사용 가능한 업데이트를 적용하지 않고 보고하는 skillshare check의 레퍼런스로, 종료 상태, JSON 출력, 로컬 수정 diff를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # check

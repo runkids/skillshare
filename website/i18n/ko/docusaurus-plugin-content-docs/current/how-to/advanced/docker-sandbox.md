@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Docker로 테스트, 개발, 배포하기
+description: 회귀 테스트, dev 프로필, devcontainer, 프로덕션 배포, CI Skill 검증에 skillshare의 Docker 구성을 사용하는 방법과 각 목표에 맞는 모드를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Docker: 테스트, 개발, 배포

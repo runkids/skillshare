@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Reference
+description: Entry point to skillshare technical reference, linking the commands, targets, and appendix sections plus configuration, environment variables, file structure, and URL formats.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Reference

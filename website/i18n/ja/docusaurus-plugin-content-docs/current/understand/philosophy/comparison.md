@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: Skill 管理方法の比較
+description: Vercel の npx skills v1.10.0 と skillshare の機能比較と、両者の選び方および skillshare への移行方法のガイドです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Skill 管理方法の比較

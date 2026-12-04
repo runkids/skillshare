@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: 命令
+description: 将常见目标映射到实现它们的 skillshare 命令，并按类别对所有 CLI 命令分组，从 init 和 sync 到 mcp、hooks、plugin 和 extras。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # 命令

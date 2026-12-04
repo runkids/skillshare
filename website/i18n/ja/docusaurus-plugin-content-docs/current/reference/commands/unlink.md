@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: unlink
+description: source の第1階層のリンクを trash に移動し、リンク先のフォルダはそのまま残す skillshare unlink のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # unlink

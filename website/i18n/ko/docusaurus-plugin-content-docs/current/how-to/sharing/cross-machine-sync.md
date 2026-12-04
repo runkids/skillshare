@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Cross-Machine Sync
+description: Git 원격 저장소를 통해 여러 컴퓨터 간에 Skill, Plugin, MCP 서버, Hook을 동기화하며, 첫 번째와 두 번째 머신 설정, 일상적인 push와 pull, 충돌 처리를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Cross-Machine Sync

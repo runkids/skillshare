@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: Audit Engine
+description: skillshare audit이 skill 파일의 위협을 감지하는 방식으로, 위협 모델, 감지 규칙, 위험 점수, 명령어 안전 등급, 분석 가능성 점수, finding 스키마를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Audit Engine

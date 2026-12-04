@@ -1,5 +1,9 @@
 ---
 sidebar_position: 21
+type: Reference
+title: project
+description: skillshare project 的参考文档，该命令在全局配置中注册项目文件夹，使 skills 和 agents 无需在每个仓库中设置 .skillshare/ 即可同步到其中。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # project

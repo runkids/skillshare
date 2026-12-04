@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Tutorial
+title: Claude Code와 skillshare 사용하기
+description: Claude Code 사용자를 위해 skillshare 설치, init 실행, 첫 Skill 설치, Claude Code로 sync, 결과 확인까지 단계별로 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Claude Code와 skillshare 사용하기

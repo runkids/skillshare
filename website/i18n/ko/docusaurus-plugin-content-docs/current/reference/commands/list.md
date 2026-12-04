@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: list
+description: skillshare list 레퍼런스로, source에 설치된 skill을 TUI, 상세 텍스트 또는 JSON으로 나열하며 검색, 필터링, 디렉터리 그룹화, global과 project 보기를 지원합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # list

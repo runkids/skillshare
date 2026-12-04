@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Tutorial
+title: 在 Playground 中试用 skillshare
+description: 介绍如何用 make playground 启动 Docker 沙盒、探索其中的演示 Skill、audit 规则和示例项目、使用 bare 模式，以及再次将其停止。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 在 Playground 中试用 skillshare

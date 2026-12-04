@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: 設定
+description: skillshare config.yaml 設定檔及其欄位的參考文件，涵蓋專案設定、JSON Schema IDE 支援、自訂稽核規則、skill metadata 與各平台路徑。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 設定

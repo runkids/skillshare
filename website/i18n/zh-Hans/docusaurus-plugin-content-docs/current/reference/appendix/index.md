@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Appendix
+description: 指向 skillshare 关于环境变量、文件结构和 URL 格式的参考页面，并附有配置、备份、回收站、日志和缓存等关键 Unix 路径的速查表。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Appendix

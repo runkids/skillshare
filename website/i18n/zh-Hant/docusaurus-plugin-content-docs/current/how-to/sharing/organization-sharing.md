@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 全組織 Skills
+description: 使用 install --track 與 update 共享組織的 skills repo，包括巢狀 skill 扁平化、衝突偵測、多個組織 repo 以及私有 repo。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 全組織 Skills

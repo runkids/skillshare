@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Skill Format
+description: SKILL.md 文件的结构，包括必需和可选的 frontmatter 字段、metadata 块、自定义字段、Markdown 正文和集中式元数据。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Skill Format

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Windows
+description: Windows 特有的 skillshare 問題與解決方法，包括 PowerShell 安裝、NTFS junctions、檔案 symlinks 所需的開發人員模式、檔案位置、環境變數與 WSL。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Windows

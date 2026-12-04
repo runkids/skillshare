@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: 追跡リポジトリ
+description: チーム共有のために .git ディレクトリを保持する、--track でインストールされた git リポジトリの仕組みを、アンダースコアの接頭辞、ネストされた Skill のフラット化、再ハイドレーション、更新、ブランチ追跡、衝突検出とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # 追跡リポジトリ

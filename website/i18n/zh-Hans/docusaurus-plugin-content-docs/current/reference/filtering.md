@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 过滤参考
+description: .skillignore、SKILL.md 和 agent 的 targets 字段以及按 target 的 include/exclude 过滤器的规范，这些规则决定哪些 skills 到达哪些 target，并说明其求值顺序。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # 过滤参考

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill のフィルタリング
+description: SKILL.md の metadata.targets や Target ごとの include・exclude ルールなど、skillshare の 3 つのフィルタリング層を使ってどの Skill をどの Target に届けるかを制御し、結果を確認する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Skill のフィルタリング

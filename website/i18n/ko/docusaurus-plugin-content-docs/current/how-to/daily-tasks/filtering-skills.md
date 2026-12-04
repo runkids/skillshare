@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill 필터링
+description: SKILL.md의 metadata.targets와 Target별 include 및 exclude 규칙 등 skillshare의 세 가지 필터링 계층으로 어떤 Skill이 어떤 Target에 전달될지 제어하고 결과를 확인하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Skill 필터링

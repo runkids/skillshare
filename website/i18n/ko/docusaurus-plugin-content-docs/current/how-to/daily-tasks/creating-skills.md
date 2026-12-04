@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Skill 만들기
+description: Skill을 처음부터 만들고 SKILL.md를 작성한 뒤 여러 Target에 배포해 테스트하고, 선택적으로 게시하며, 제공되는 Skill 템플릿에서 시작하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Skill 만들기

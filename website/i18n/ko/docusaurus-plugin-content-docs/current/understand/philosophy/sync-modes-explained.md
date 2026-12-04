@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Sync Modes 상세 설명
+description: merge, copy, symlink sync 모드 간의 장단점과 각각의 사용 시점, 중첩 경로, orphan 정리, target별 모드 override의 동작 방식을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Sync Modes 상세 설명

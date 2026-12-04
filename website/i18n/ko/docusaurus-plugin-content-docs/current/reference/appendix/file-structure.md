@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 파일 구조
+description: config.yaml, Skill Source, 메타데이터, 백업, 휴지통, 로그, Target, 플랫폼별 경로 등 skillshare가 사용하는 디렉터리 구조와 파일 위치를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 파일 구조

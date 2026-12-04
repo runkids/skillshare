@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5.5
+type: Guide
+title: 用資料夾組織 Skills
+description: 如何在 skillshare source 中將 skills 分組到巢狀資料夾、自動扁平化如何將它們對應到 target、如何安裝到資料夾，以及如何從扁平結構遷移。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 用資料夾組織 Skills

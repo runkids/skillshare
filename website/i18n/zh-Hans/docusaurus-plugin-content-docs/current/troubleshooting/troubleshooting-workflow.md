@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Troubleshooting Workflow
+description: 使用 doctor 和 status 诊断 skillshare 问题的分步流程，包括确定原因、应用修复、验证结果以及从备份恢复。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Troubleshooting Workflow

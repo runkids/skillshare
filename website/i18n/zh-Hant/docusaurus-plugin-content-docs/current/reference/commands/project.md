@@ -1,5 +1,9 @@
 ---
 sidebar_position: 21
+type: Reference
+title: project
+description: skillshare project 的參考文件，此指令將專案資料夾註冊到 global config，讓 skills 與 agents 同步到這些資料夾，而不需在每個 repo 設定 .skillshare/。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # project

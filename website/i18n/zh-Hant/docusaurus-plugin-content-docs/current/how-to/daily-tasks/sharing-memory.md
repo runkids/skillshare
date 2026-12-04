@@ -1,5 +1,9 @@
 ---
 sidebar_position: 12
+type: Guide
+title: 跨 AI 工具共用記憶
+description: 如何將決策與專案脈絡保存在同一個資料夾的 Markdown 記憶筆記中、讓 Claude、Codex 與其他工具連接這些筆記，以及建立索引、編輯、移動或刪除筆記。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 跨 AI 工具共用記憶

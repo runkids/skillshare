@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: restore
+description: skillshare restore 的参考文档，该命令从最新或指定的备份恢复 target，并提供用于浏览备份和 trash 的交互式 TUI。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # restore

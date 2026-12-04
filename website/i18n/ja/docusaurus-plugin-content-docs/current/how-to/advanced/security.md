@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: Skill をセキュアに保つ
+description: skillshare audit、多層防御、セキュリティチェックリスト、組織のポリシー、CI/CD 連携によって、AI Skill のサプライチェーンリスクから身を守る方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Skill をセキュアに保つ

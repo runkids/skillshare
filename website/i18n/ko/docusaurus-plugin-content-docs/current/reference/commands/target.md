@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: target
+description: skillshare target 레퍼런스로, sync target을 추가, 제거, 나열, 설정하며 sync 모드, 이름 지정, include 또는 exclude 필터를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # target

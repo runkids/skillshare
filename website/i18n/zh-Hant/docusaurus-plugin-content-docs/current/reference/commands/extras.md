@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: extras
+description: skillshare extras 的參考文件，此指令管理與 skills 一起同步的非 skill 資源（例如 rules、commands 與 prompts），涵蓋 sync 模式、flatten、副檔名轉換與單一檔案 extras。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # extras

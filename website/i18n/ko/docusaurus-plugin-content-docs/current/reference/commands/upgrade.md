@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: upgrade
+description: skillshare upgrade 레퍼런스로, skillshare CLI 바이너리, 내장 skillshare skill 또는 둘 다를 업그레이드합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # upgrade

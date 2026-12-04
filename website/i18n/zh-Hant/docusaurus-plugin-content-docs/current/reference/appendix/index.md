@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: 附錄
+description: 指向 skillshare 關於環境變數、檔案結構與 URL 格式的參考頁面，並附上 config、備份、垃圾桶、日誌與快取等重要 Unix 路徑的速查表。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 附錄

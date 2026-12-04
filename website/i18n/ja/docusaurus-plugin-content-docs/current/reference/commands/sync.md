@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: sync
+description: Skill を source からすべての targets にプッシュする skillshare sync のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # sync

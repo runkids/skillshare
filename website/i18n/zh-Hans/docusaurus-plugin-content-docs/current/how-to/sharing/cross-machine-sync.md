@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Cross-Machine Sync
+description: 通过 Git 远程仓库在多台电脑之间同步 Skill、plugin、MCP 服务器和 hook，涵盖第一台和第二台机器的设置、日常 push 和 pull 以及冲突处理。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Cross-Machine Sync

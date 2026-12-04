@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Hub Index 가이드
+description: skillshare-hub.json 인덱스를 만들고 호스팅해, 팀원이 GitHub API나 토큰 없이 검색하고 설치할 수 있는 조직 Skill 카탈로그로 사용합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Hub Index 가이드

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: はじめかた
+description: skillshare が Git 管理の 1 つの Source ディレクトリをすべての AI CLI に Sync する仕組み、そこに置かれる 3 種類の Skill（自分で書いた Skill、Vendored な Skill、Tracked な Skill）、どのセットアップページから始めるかを説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # はじめかた

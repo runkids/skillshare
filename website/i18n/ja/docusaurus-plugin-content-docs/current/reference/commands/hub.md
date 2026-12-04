@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Reference
+title: hub
+description: search が検索対象とする保存済み hub source の追加、一覧表示、削除、デフォルト設定を行い、hub インデックスを構築する skillshare hub のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # hub

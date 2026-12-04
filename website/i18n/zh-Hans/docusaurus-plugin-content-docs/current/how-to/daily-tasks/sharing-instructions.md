@@ -1,5 +1,9 @@
 ---
 sidebar_position: 11
+type: Guide
+title: 让多个工具共用一份 AGENTS.md
+description: 介绍如何使用 skillshare ui 控制台查看和编辑每个工具的指令文件、将 CLAUDE.md 转换为 AGENTS.md，并把多个工具链接到同一份共享的 AGENTS.md。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 让多个工具共用一份 AGENTS.md

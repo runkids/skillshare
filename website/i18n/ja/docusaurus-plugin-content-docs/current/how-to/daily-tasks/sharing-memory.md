@@ -1,5 +1,9 @@
 ---
 sidebar_position: 12
+type: Guide
+title: AI ツール間でメモリを共有する
+description: 決定事項やプロジェクトの文脈を 1 つのフォルダの Markdown メモリノートにまとめ、Claude、Codex などのツールをそれに接続し、ノートをインデックス化、編集、移動、削除する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # AI ツール間でメモリを共有する

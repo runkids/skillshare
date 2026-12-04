@@ -1,5 +1,9 @@
 ---
 sidebar_position: 21
+type: Reference
+title: project
+description: skillshare project 레퍼런스로, 프로젝트 폴더를 global config에 등록하여 저장소별 .skillshare/ 설정 없이도 skill과 agent가 해당 폴더로 sync되게 합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # project

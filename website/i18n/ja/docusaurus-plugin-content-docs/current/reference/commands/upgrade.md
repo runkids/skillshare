@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: upgrade
+description: skillshare CLI バイナリ、組み込みの skillshare Skill、またはその両方をアップグレードする skillshare upgrade のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # upgrade

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: Audit Engine
+description: skillshare audit 如何偵測 skill 檔案中的威脅，包括威脅模型、偵測規則、風險評分、命令安全分級、可分析性分數與 finding schema。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Audit Engine

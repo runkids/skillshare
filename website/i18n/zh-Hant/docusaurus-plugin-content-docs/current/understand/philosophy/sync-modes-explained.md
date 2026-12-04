@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Sync Modes Explained
+description: merge、copy 與 symlink 三種 sync 模式之間的取捨、各自的適用時機，以及巢狀路徑、orphan 清理與各 target 模式覆寫如何運作。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Sync Modes Explained

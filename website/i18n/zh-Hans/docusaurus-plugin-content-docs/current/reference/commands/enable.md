@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: enable / disable
+description: skillshare enable 和 disable 的参考文档，这两个命令通过 .skillignore 按名称或模式停用和启用 skills 或 agents 而不删除它们，也支持整个文件夹。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # enable / disable

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 建立 Skills
+description: 如何從零開始建立 skill、撰寫其 SKILL.md、部署到各個 target 並測試、選擇性地發佈，以及從提供的 skill 範本開始。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 建立 Skills

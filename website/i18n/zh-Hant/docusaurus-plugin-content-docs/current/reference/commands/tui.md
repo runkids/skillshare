@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: tui
+description: skillshare tui 的參考文件，此指令透過 config.yaml 中的 tui 鍵為所有指令開啟或關閉互動式 TUI 模式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # tui

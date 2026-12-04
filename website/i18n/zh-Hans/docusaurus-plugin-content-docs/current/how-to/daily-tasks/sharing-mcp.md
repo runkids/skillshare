@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 为你的 Agent 一次性设置 MCP
+description: 介绍如何在 skillshare 中一次性保存 MCP 服务器连接并写入每个 Agent 的原生配置，涵盖引导式设置、工具数量限制、凭据、导入、按项目覆盖和移除。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 为你的 Agent 一次性设置 MCP

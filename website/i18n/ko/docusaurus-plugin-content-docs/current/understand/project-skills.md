@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Explanation
+title: Project Skills
+description: project 모드가 커밋된 .skillshare/ 디렉터리를 통해 skill을 하나의 저장소로 한정하는 방식으로, 자동 감지, config 형식, 사용자 정의 source 디렉터리, global 대신 project를 선택할 시점을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Project Skills

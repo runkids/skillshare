@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: restore
+description: skillshare restore 的參考文件，此指令從最新或指定的備份還原 target，並提供可瀏覽備份與 trash 的互動式 TUI。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # restore

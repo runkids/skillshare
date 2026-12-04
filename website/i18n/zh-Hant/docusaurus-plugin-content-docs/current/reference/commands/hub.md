@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Reference
+title: hub
+description: skillshare hub 的參考文件，此指令新增、列出與移除供 search 查詢的已儲存 hub 來源並設定預設來源，也能建立 hub 索引。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # hub

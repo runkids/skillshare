@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 桌面 App
+description: 如何在 macOS、Windows 或 Linux 上安裝 Skillshare App，並透過首次啟動設定在桌面視窗中管理 skills、agents、MCP 與 hooks。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 桌面 App

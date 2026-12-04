@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Tracked Repositories
+description: 以 --track 安裝的 git repos 如何保留 .git 目錄以供團隊共享，涵蓋底線前綴、巢狀 skill 扁平化、全新 clone 之後的復原、更新、branch 追蹤與名稱衝突偵測。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Tracked Repositories

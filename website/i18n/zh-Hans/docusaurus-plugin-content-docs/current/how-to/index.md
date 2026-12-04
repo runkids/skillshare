@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: How-To 指南
+description: skillshare 任务指南索引，涵盖创建和组织 Skill、团队与跨机器共享、项目设置、安全、迁移以及 Docker 沙盒测试。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # How-To 指南

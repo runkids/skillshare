@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: extras
+description: skillshare extras 레퍼런스로, skill과 함께 sync되는 rules, commands, prompts 같은 skill 외 리소스를 관리하며 sync 모드, flatten, 확장자 변환, 단일 파일 extras를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # extras

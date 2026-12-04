@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 篩選機制參考
+description: .skillignore、SKILL.md 與 agent 的 targets 欄位，以及各 target 的 include/exclude 篩選的規格說明，這些機制決定哪些 skills 到達哪些 targets，並說明其評估順序。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 篩選機制參考

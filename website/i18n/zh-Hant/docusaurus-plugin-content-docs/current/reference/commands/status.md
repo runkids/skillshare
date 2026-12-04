@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Reference
+title: status
+description: skillshare status 的參考文件，此指令顯示 source、tracked 儲存庫、targets、稽核政策與版本狀態。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # status

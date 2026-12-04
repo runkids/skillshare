@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: 環境変数
+description: 設定、Web UI、GitHub API トークン、Git 認証、plugin、Git SSL/TLS、テストにわたる、skillshare が読み取るすべての環境変数。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 環境変数

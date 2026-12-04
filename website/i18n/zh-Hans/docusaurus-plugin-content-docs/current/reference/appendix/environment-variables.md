@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: Environment Variables
+description: skillshare 读取的所有环境变量，涵盖配置、Web UI、GitHub API token、Git 认证、plugin、Git SSL/TLS 以及测试。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Environment Variables

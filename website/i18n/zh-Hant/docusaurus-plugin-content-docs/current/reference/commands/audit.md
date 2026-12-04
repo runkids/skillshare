@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: audit
+description: skillshare audit 的參考文件，此指令掃描已安裝的 skills 或指定路徑中的安全威脅，涵蓋嚴重性門檻、policy profile、已接受的發現、CI 使用方式與結束代碼。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # audit

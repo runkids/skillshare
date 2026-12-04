@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Docker でテスト、開発、デプロイ
+description: skillshare の Docker セットアップを回帰テスト、dev プロファイル、devcontainer、本番デプロイ、CI での Skill 検証に使う方法と、目的ごとに適したモードの選び方。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Docker: テスト、開発、デプロイ

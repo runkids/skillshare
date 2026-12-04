@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Tutorial
+title: 在 Herdr 中使用 skillshare
+description: 介绍如何通过 skillshare plugin add 或 Herdr Dashboard 将 skillshare 面板添加到 Herdr 布局、保持其更新，并用它查看和处理需要更新或 sync 的 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 在 Herdr 中使用 skillshare

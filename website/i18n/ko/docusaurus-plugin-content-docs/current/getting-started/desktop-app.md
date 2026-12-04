@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 데스크톱 앱
+description: macOS, Windows, Linux에 Skillshare App을 설치하고 첫 실행 설정을 통해 데스크톱 창에서 Skill, Agent, MCP, Hook을 관리하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 데스크톱 앱

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: analyze
+description: Target ごとのコンテキストウィンドウ使用量、Skill の lint 問題、未使用の Skill を TUI または JSON 出力で報告する skillshare analyze のリファレンス。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # analyze

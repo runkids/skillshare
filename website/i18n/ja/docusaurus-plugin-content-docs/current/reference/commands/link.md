@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: link
+description: Skill のチェックアウトなどの外部フォルダを Skill の source の下にリンクし、follow_source_links で一覧表示と sync をできるようにする skillshare link のリファレンスで、拒否されるリンクと手動リンクも扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # link

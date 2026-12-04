@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 集中管理型 vs ローカルファースト
+description: 集中管理型の Skill プラットフォームと skillshare のようなローカルファーストのツールとのアーキテクチャ上のトレードオフを、データの保存場所、発見、アプローチの選び方の観点から解説します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 集中管理型 vs ローカルファースト

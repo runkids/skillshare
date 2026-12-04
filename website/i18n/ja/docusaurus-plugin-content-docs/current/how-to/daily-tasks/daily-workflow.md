@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 日々のワークフロー
+description: グローバル Skill の編集、Sync、コミット、push、pull という日々のサイクルを、Git のチェックポイントやマシン間で Skill を揃える方法を含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 日々のワークフロー

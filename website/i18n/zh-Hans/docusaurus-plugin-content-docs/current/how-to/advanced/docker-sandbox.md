@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Docker：测试、开发与部署
+description: 介绍如何使用 skillshare 的 Docker 环境进行回归测试、使用 dev profile、devcontainer、生产部署和 CI Skill 校验，以及每种模式分别适合什么目标。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Docker：测试、开发与部署

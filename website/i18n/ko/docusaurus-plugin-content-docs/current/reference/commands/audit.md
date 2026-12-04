@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: audit
+description: 설치된 skill이나 경로에서 보안 위협을 검사하는 skillshare audit의 레퍼런스로, 심각도 임계값, 정책 프로필, 수락된 발견 사항, CI 사용, 종료 코드를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # audit

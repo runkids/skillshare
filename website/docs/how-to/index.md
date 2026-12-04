@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: How-To Guides
+description: Index of skillshare task guides for creating and organizing skills, team and cross-machine sharing, project setup, security, migration, and Docker sandbox testing.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # How-To Guides

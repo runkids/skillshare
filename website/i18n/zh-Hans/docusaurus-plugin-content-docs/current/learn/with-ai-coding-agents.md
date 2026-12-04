@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Tutorial
+title: AI 辅助开发
+description: 介绍如何使用 skillshare sync -p 同步 skillshare 仓库自身的项目 Skill，让 Claude Code 或 Codex 等 AI 编码 agent 能够为代码库做贡献。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # AI 辅助开发

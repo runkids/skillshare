@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Tutorial
+title: 在 GitHub Copilot 中使用 skillshare
+description: 面向 GitHub Copilot 用户的分步教程，安装 skillshare，将 Copilot target 切换为 copy 模式，然后安装、sync 并验证第一个 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 在 GitHub Copilot 中使用 skillshare

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: search
+description: skillshare search 的參考文件，此指令依關鍵字在 GitHub repositories 與 hub 索引中尋找 skills，或在安裝前瀏覽熱門 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # search

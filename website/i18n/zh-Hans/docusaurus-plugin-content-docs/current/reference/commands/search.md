@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: search
+description: skillshare search 的参考文档，该命令按关键词在 GitHub 仓库和 hub 索引中查找 skills，或在安装前浏览热门 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # search

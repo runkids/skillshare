@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Reference
+title: version
+description: インストール済みのバージョンを表示し、更新通知が Homebrew、Nix、PyPI でのインストールをどのように検出するかを説明する skillshare version のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # version

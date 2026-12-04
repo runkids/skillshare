@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Project Mode Workflow
+description: skillshare init -p와 install -p로 프로젝트 범위 Skill을 저장소에 커밋해, 모든 기여자가 clone 후 같은 버전의 Skill을 받도록 합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Project Mode Workflow

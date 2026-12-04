@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: doctor
+description: グローバルモードまたはプロジェクトモードで環境をチェックしてセットアップの問題を診断する skillshare doctor のリファレンスで、実行される各チェック、よくある問題、JSON 出力を説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # doctor

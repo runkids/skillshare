@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: init
+description: skillshare init 的參考文件，這是第一次設定的指令，會偵測已安裝的 AI CLI、匯入它們已有的 skills 並完成同步，並提供 project 模式、discover 模式與 source 子目錄選項。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # init

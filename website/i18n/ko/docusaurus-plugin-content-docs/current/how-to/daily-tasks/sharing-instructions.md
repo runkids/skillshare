@@ -1,5 +1,9 @@
 ---
 sidebar_position: 11
+type: Guide
+title: 여러 도구에서 하나의 AGENTS.md 공유하기
+description: skillshare ui 대시보드로 각 도구의 지침 파일을 보고 편집하며, CLAUDE.md를 AGENTS.md로 변환하고, 여러 도구를 하나의 공유 AGENTS.md에 연결하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 여러 도구에서 하나의 AGENTS.md 공유하기

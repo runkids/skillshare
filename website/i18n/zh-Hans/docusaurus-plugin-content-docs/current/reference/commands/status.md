@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Reference
+title: status
+description: skillshare status 的参考文档，该命令显示 source、tracked 仓库、targets、audit 策略和版本状态。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # status

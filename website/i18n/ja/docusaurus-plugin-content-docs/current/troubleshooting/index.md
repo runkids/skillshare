@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: トラブルシューティング
+description: skillshare doctor、表示されない Skill や壊れたシンボリックリンク、config の問題へのクイックフィックス、GitHub issue に含めるべき内容を扱う、skillshare の問題解決の出発点です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # トラブルシューティング

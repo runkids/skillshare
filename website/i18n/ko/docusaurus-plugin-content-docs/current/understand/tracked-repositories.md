@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Tracked Repositories
+description: git 저장소를 --track으로 설치했을 때 팀 공유를 위해 .git 디렉터리를 유지하는 방식으로, 밑줄 접두사, 중첩 skill 평탄화, rehydration, 업데이트, 브랜치 추적, 충돌 감지를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Tracked Repositories

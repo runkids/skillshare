@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: Configuration
+description: skillshare config.yaml 파일과 그 필드, project config, JSON Schema IDE 지원, 사용자 정의 audit 규칙, skill 메타데이터, 플랫폼별 경로에 대한 레퍼런스입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Configuration

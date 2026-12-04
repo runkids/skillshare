@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: 理解する
+description: source と targets、merge・copy・symlink の Sync モード、tracked repositories、SKILL.md のフォーマット、プロジェクトと組織の Skill など、skillshare の主要な概念の概要です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # 理解する

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Machines on a Private Network
+description: 한 머신의 bare 저장소를 통해 동기화하고, 원격 대시보드를 열고, MCP로 Skill을 제공해 SSH로 접근 가능한 여러 머신에서 skillshare를 사용합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Machines on a Private Network

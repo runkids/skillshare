@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 篩選 Skills
+description: 如何使用 skillshare 的三層篩選機制（例如 SKILL.md 中的 metadata.targets，以及各 target 的 include 與 exclude 規則）控制哪些 skills 進入哪些 target，並驗證結果。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 篩選 Skills

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 開始使用
+description: 說明 skillshare 如何將一個以 Git 管理的 source 目錄 sync 到每個 AI CLI、其中存放的三種 skills（自行撰寫、vendored、tracked），以及該從哪個設定頁面開始。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 開始使用

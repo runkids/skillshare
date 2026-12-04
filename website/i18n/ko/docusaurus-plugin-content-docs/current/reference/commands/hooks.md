@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: hooks
+description: skillshare hooks 레퍼런스로, 이름 있는 hook을 관리하고 각 Agent 또는 Git의 네이티브 hook 설정에 sync하며 source 필드, 계정, Git hooks, 복구를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # hooks

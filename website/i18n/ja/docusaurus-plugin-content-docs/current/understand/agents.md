@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Explanation
+title: Agents
+description: skillshare が Skill ディレクトリとは別に管理する単一ファイルの .md リソースである agent の扱いを、source ディレクトリ、ファイル形式、対応 Target、sync と collect の動作、.agentignore とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Agents

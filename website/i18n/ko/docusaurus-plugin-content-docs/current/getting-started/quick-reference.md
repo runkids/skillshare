@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: 빠른 참조
+description: Skill, Target, extras, Agent, 플러그인 관리와 sync 작업, 자주 쓰는 워크플로, 주요 경로, 공통 플래그를 다루는 skillshare 명령어 치트 시트입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 빠른 참조

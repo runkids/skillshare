@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Many Projects, One Config
+description: 在全局配置的 projects 下注册多个项目文件夹，让一次 sync 就把各自的一套 Skill 和 MCP 服务器发送到每个项目。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: Many Projects, One Config

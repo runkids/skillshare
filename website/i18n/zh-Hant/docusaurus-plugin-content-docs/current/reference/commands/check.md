@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: check
+description: skillshare check 的參考文件，此指令回報 tracked repo 與已安裝 skills 的可用更新但不套用，涵蓋結束狀態、JSON 輸出與本機修改的 diff。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # check

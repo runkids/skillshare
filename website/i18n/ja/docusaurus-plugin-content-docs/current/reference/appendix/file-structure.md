@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: ファイル構造
+description: config.yaml、Skill の Source、メタデータ、バックアップ、ゴミ箱、ログ、Target、プラットフォームごとのパスなど、skillshare が使うディレクトリ構成とファイルの場所。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # ファイル構造

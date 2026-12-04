@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Explanation
+title: Declarative Skill Manifest
+description: .skillshare/config.yaml 或全局 .metadata.json 中的 skills manifest 如何让 skillshare install 复现一组 skill，包括其条目字段、使用场景和 extras 配置。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Declarative Skill Manifest

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Team Onboarding
+description: 借助入职脚本以及已提交的项目配置和 lockfile，为新队友在 Claude Code、Codex 和 Pi 中提供组织和项目 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: Team Onboarding

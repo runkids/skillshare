@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Source & Targets
+description: skillshare의 단일 source, 다수 target 모델로, skills 및 agents source 디렉터리, target, sync 동작 방식, sync가 별도 단계인 이유, skill을 편집할 위치를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Source & Targets

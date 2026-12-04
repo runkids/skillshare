@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Explanation
+title: Project Skills
+description: project 模式如何透過已 commit 的 .skillshare/ 目錄讓 skills 侷限於單一 repository，涵蓋自動偵測、設定格式、自訂 source 目錄，以及何時選擇 project 而非 global。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Project Skills

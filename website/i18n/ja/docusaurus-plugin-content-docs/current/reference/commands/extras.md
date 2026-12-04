@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: extras
+description: Skill と一緒に sync される rules、commands、prompts などの Skill 以外のリソースを管理する skillshare extras のリファレンスで、sync モード、flatten、拡張子の変換、単一ファイルの extras を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # extras

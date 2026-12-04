@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: list
+description: skillshare list 的参考文档，该命令通过 TUI、详细文本或 JSON 列出 source 中已安装的 skills，支持搜索、过滤、按目录分组以及全局与项目视图。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # list

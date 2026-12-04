@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: update
+description: インストール済みの Skill、グループ、agent、tracked repositories を最新バージョンに更新し、必要に応じてローカルの編集をマージする skillshare update のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # update

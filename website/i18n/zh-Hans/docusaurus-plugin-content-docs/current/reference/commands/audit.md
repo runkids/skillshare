@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: audit
+description: skillshare audit 参考，该命令扫描已安装的 Skill 或指定路径中的安全威胁，涵盖严重级别阈值、策略配置档、已接受的发现、CI 用法和退出码。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # audit

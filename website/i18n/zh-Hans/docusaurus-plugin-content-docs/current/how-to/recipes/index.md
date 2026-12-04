@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Recipes
+description: 列出可直接复制粘贴的 skillshare recipe，涵盖 CI 校验、私有企业仓库、项目模式、跨机器同步和团队入职。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipes

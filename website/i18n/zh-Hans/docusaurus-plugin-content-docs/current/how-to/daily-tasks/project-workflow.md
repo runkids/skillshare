@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: Project Workflow
+description: 项目级 Skill 在 .skillshare/skills/ 中的编辑、sync 和 commit 循环，包括团队协作、管理项目 target、状态检查以及 Web 控制台。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Project Workflow

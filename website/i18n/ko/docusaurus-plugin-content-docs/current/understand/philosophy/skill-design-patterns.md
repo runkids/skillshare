@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Skill Design Patterns
+description: Tool Wrapper, Generator, Reviewer, Inversion 등 다섯 가지 구조적 skill 템플릿과 각각의 사용 시점, skillshare new -P로 생성하는 방법, 실제 예시를 소개합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Skill Design Patterns

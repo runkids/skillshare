@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: pull
+description: Skill の source を git remote から pull してからすべての Target に sync する skillshare pull のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # pull

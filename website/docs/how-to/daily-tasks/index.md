@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Workflows
+description: Picks the right skillshare workflow guide for daily use, memory sharing, discovery, backup, or project skills, with quick command sequences for the daily, discovery, and safety cycles.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Workflows

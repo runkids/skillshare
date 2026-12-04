@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 私有企業 Skills
+description: 使用 token 環境變數而非在 config 中存放憑證，從私有的 GitHub、GitLab、Bitbucket、Azure DevOps 或 Gitea repo 安裝與更新 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：私有企業 Skills

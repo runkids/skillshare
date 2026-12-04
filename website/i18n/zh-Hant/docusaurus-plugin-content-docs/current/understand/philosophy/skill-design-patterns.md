@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Skill Design Patterns
+description: 五種結構化 skill 範本，包括 Tool Wrapper、Generator、Reviewer 與 Inversion，說明各自的適用時機、如何用 skillshare new -P 產生，以及實作範例。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Skill Design Patterns

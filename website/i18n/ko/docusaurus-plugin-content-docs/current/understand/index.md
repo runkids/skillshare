@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: 이해하기
+description: source와 target, merge, copy, symlink sync 모드, tracked repository, SKILL.md 형식, 프로젝트 대 조직 skill 등 skillshare 핵심 개념의 개요입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # 이해하기

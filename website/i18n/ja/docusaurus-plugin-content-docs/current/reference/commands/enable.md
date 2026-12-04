@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: enable / disable
+description: Skill や agent を削除せずに、名前やパターンを指定して .skillignore 経由で無効化・有効化する skillshare enable と disable のリファレンスで、フォルダ全体の扱いも含みます。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # enable / disable

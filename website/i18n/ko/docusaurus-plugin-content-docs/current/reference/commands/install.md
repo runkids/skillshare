@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: install
+description: skillshare install 레퍼런스로, GitHub 저장소, git URL, 로컬 경로에서 skill을 추가하는 방법과 source 형식, discovery 모드, 선택 설치, config 기반 설치, 중복 감지를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # install

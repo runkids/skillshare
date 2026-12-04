@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: 備份與還原
+description: skillshare 自動備份的運作方式，以及如何使用 skillshare backup 與 restore 列出、還原及清理 target 備份，並從常見錯誤中復原。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 備份與還原

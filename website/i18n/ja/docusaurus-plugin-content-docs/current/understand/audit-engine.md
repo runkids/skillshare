@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: Audit エンジン
+description: skillshare audit が Skill ファイル内の脅威をどのように検出するかを、脅威モデル、検出ルール、リスクスコアリング、コマンドの安全性の階層分類、analyzability スコア、finding スキーマとあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Audit エンジン

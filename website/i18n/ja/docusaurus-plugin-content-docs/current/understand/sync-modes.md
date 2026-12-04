@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Sync Modes
+description: merge、copy、symlink の各 Sync モードが source と target をどのようにリンクするかを、判断マトリクス、target のモード変更方法、孤立ファイルのクリーンアップ、extras の Sync モードとあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Sync Modes

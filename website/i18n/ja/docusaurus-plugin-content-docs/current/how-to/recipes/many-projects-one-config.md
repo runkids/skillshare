@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: 多数の Project を 1 つの Config で
+description: global config の projects に複数の project フォルダーを登録し、1 回の sync で各 project にそれぞれの Skill と MCP サーバーを送ります。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: 多数の Project を 1 つの Config で

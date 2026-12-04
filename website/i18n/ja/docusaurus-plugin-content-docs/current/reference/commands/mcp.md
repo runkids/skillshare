@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: mcp
+description: ポータブルな MCP サーバー定義を管理してネイティブな Agent 設定に sync する skillshare mcp のリファレンスで、プロジェクトごとのオーバーライド、サーバーチェック、ツールポリシー、MCP 経由での Skill の提供を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # mcp

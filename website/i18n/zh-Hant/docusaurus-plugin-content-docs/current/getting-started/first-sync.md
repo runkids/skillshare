@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 第一次 Sync
+description: 完整的 skillshare 首次設定流程，從安裝 CLI 到讓 sync 在你的各個 AI 工具間正常運作。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 第一次 Sync

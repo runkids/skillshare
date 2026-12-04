@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 檔案結構
+description: skillshare 使用的目錄結構與檔案位置，包括 config.yaml、skills source、metadata、備份、垃圾桶、日誌、target 以及各平台的路徑。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 檔案結構

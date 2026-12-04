@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: ベストプラクティス
+description: Skill の命名、整理、バージョン管理、作成、メンテナンスの規約と、チームでの協業やセキュリティの習慣を、最後のチェックリストとともにまとめます。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # ベストプラクティス

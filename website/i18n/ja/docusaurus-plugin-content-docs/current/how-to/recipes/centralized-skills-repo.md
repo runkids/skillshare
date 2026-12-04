@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: 集中管理された Skill リポジトリ
+description: skillshare init -p --config local で 1 つのプロジェクトを共有 Skill リポジトリとしてセットアップし、各開発者がそれをクローンして自分のプロジェクトに Target を向けられるようにします。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 集中管理された Skill リポジトリ

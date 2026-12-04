@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Pre-commit Hook
+description: pre-commit 프레임워크로 모든 commit마다 skillshare audit을 실행하는 방법을 설정, 구성, Hook 건너뛰기, CI와의 연동까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Pre-commit Hook

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Skill 设计模式
+description: 五种结构化 skill 模板（包括 Tool Wrapper、Generator、Reviewer 和 Inversion），说明各自的适用场景、如何用 skillshare new -P 生成，以及完整示例。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Skill 设计模式

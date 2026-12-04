@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill Discovery
+description: skillshare search로 커뮤니티 Skill을 찾고 저장소를 둘러보며 평가한 뒤 설치하고 sync하는 방법을 인기 있는 Skill 출처와 설치 옵션과 함께 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Skill Discovery

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: analyze
+description: skillshare analyze 参考，该命令通过 TUI 或 JSON 输出报告每个 target 的上下文窗口用量、Skill lint 问题以及未使用的 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # analyze

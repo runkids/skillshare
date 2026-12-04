@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: new
+description: skillshare new 的參考文件，此指令建立帶有 SKILL.md 範本的 skill 目錄，可選擇以設計 pattern 為基礎或在 project 模式下建立。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # new

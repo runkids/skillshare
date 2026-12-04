@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Project Mode Workflow
+description: 使用 skillshare init -p 和 install -p 将项目范围的 Skill 提交到仓库，让每位贡献者在克隆后都获得相同版本的 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: Project Mode Workflow

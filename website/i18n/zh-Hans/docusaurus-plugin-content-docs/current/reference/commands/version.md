@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Reference
+title: version
+description: skillshare version 的参考文档，该命令打印已安装的版本，并说明更新通知如何识别 Homebrew、Nix 和 PyPI 安装。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # version

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: 跨工具管理 plugin
+description: 介绍如何在控制台中添加一个打包了 Skill、MCP 连接和 hook 的 plugin、接管已安装的 plugin、选择由哪些工具接收它，以及处理更新和恢复。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 跨工具管理 plugin

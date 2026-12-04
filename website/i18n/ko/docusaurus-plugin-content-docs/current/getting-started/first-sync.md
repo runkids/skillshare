@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 첫 Sync
+description: CLI 설치부터 여러 AI 도구에 걸친 sync가 동작하기까지, skillshare를 처음 설정하는 전체 과정을 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 첫 Sync

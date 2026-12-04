@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: collect
+description: skillshare collect 参考，该命令把一个或所有 target 中的本地 Skill 或 agent 复制回 source，支持 dry-run、JSON 输出和冲突处理。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # collect

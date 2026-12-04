@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Explanation
+title: Declarative Skill Manifest
+description: .skillshare/config.yaml 或 global .metadata.json 中的 skills manifest 如何讓 skillshare install 重現 skill 收藏，並說明其條目欄位、使用情境與 extras 設定。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Declarative Skill Manifest

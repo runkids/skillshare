@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: レシピ
+description: CI 検証、プライベートエンタープライズリポジトリ、Project Mode、クロスマシン Sync、チームオンボーディング向けの、コピー&ペースト可能な skillshare レシピの一覧。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ

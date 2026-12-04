@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: completion
+description: 지원되는 셸용 탭 자동 완성 스크립트를 생성하고 설치하는 skillshare completion의 레퍼런스로, alias 지원과 설치 후 단계를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # completion

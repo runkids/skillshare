@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 중앙집중형 vs 로컬 우선
+description: 중앙집중형 Skill 플랫폼과 skillshare 같은 로컬 우선 도구 사이의 아키텍처 트레이드오프를 데이터 위치, 탐색, 접근 방식 선택 기준과 함께 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 중앙집중형 vs 로컬 우선

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: link
+description: skillshare link 的参考文档，该命令将外部文件夹（例如某个 skills checkout）链接到 skills source 下，使 follow_source_links 可以列出并同步它，包括被拒绝的链接和手动链接。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # link

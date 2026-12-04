@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: audit rules
+description: 監査ルールの閲覧、有効化、無効化、カスタマイズを行う skillshare audit rules のリファレンスで、カスタムルール、組み込みルール ID、誤検知の修正も扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # audit rules

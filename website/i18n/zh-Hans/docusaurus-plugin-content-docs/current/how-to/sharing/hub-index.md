@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Hub Index Guide
+description: 构建并托管 skillshare-hub.json 索引作为组织的 Skill 目录，让队友无需 GitHub API 或 token 即可从中搜索和安装。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Hub Index Guide

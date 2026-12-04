@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Targets
+description: Explains skillshare targets, the AI CLI skill directories it syncs to, with commands to list, inspect, add, remove, and change the sync mode of a target, and how init auto-detects them.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Targets

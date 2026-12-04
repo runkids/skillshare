@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: commit
+description: skillshare commit 的參考文件，此指令為 source skills 建立本機 git commit 而不 push，涵蓋 message 與 dry-run 選項以及 git root 範圍。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # commit

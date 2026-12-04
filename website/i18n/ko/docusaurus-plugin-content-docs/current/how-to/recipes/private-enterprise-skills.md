@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Private Enterprise Skills
+description: 설정 파일에 자격 증명을 넣는 대신 토큰 환경 변수를 사용해 비공개 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea 저장소에서 Skill을 설치하고 업데이트합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Private Enterprise Skills

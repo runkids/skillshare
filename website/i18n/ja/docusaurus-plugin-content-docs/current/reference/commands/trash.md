@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: trash
+description: trash に 7 日間保持されるアンインストール済みの Skill と agent の一覧表示、復元、削除、空にする操作を行う skillshare trash のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # trash

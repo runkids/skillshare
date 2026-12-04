@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Troubleshooting
+description: 解决 skillshare 问题的起点，涵盖 skillshare doctor、针对 skills 缺失、symlink 损坏和配置问题的快速修复，以及提交 GitHub issue 时应包含的内容。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Troubleshooting

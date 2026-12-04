@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Project Setup
+description: 设置限定于单个仓库并通过 Git 共享的项目模式 Skill，包括适用场景、新成员上手、自定义 target 路径以及与全局模式共存。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Project Setup

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: trash
+description: skillshare trash 的參考文件，此指令列出、還原、刪除並清空在 trash 中保留 7 天的已解除安裝 skills 與 agents。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # trash

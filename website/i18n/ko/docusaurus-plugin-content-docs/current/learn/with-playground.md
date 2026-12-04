@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Tutorial
+title: Playground에서 skillshare 체험하기
+description: make playground로 Docker 샌드박스를 시작하고, 데모 Skill, audit 규칙, 샘플 프로젝트를 둘러보며, bare 모드를 사용하고 다시 중지하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Playground에서 skillshare 체험하기

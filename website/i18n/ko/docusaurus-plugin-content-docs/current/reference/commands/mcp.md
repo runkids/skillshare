@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: mcp
+description: skillshare mcp 레퍼런스로, 이식 가능한 MCP 서버 정의를 관리하고 네이티브 Agent 설정에 sync하며 프로젝트별 override, 서버 검사, tool 정책, MCP를 통한 skill 제공을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # mcp

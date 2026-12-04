@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: クイックリファレンス
+description: Skill、Target、Extras、Agent、plugin の管理、Sync 操作、よくあるワークフロー、主要なパス、共通フラグをまとめた skillshare のコマンド早見表。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # クイックリファレンス

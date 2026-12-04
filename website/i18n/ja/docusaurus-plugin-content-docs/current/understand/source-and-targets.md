@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Source & Targets
+description: skillshare の根幹にある 1 つの source から多数の target へというモデルを、Skill と agent の source ディレクトリ、target、sync の仕組み、sync が独立したステップである理由、Skill を編集する場所とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Source & Targets

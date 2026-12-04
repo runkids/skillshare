@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: doctor
+description: skillshare doctor 레퍼런스로, global 또는 project 모드에서 환경을 점검하고 설정 문제를 진단하며 수행되는 각 검사, 흔한 문제, JSON 출력을 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # doctor

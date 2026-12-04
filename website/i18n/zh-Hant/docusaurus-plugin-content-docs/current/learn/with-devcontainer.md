@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Tutorial
+title: 在 Dev Containers 中使用 skillshare
+description: 如何在 VS Code devcontainer.json 的 postCreateCommand 中安裝並 sync skillshare、加入專案 skills、在 GitHub Codespaces 中執行，以及用 ssenv 進行隔離測試。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 在 Dev Containers 中使用 skillshare

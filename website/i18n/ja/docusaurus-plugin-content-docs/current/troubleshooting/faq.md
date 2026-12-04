@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: FAQ
+description: 単なるシンボリックリンクとの違い、インストール、sync、Target、tracked repos、パフォーマンス、バックアップ、agent、セキュリティについて、skillshare のよくある質問に答えます。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # FAQ

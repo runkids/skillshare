@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Security-First 설계
+description: skillshare가 설치된 skill을 신뢰할 수 없는 입력으로 취급하는 이유를 위협 모델, 내장 audit 스캐너, 심층 방어, 공급망 위험, audit 설정과 함께 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Security-First 설계

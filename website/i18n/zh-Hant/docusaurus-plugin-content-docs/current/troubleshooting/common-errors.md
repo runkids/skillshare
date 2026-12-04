@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 常見錯誤
+description: skillshare 的錯誤訊息及其原因與解決方法，依設定、target、sync、extras、Git、安裝、更新、稽核、升級、skill、agent 與 plugin 錯誤分組。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 常見錯誤

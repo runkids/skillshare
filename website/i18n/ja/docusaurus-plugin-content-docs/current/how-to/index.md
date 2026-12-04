@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: How-To ガイド
+description: Skill の作成と整理、チームやマシン間での共有、プロジェクトセットアップ、セキュリティ、移行、Docker サンドボックスでのテストに関する skillshare のタスクガイドの索引。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # How-To ガイド

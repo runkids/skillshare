@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 日常工作流程
+description: 全域 skills 日常的編輯、sync、commit、push 與 pull 循環，包括 Git 檢查點以及讓多台機器上的 skills 保持一致。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 日常工作流程

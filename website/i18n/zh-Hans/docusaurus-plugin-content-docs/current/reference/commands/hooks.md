@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: hooks
+description: skillshare hooks 的参考文档，该命令管理命名 hooks 并将其同步到各个 Agent 或 Git 的原生 hook 配置中，涵盖 source 字段、账户、Git hooks 和恢复。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # hooks

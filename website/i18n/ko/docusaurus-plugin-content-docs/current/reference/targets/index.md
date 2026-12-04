@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Targets
+description: skillshare가 sync하는 AI CLI skill 디렉터리인 target을 설명하고, target을 나열, 확인, 추가, 제거하고 sync 모드를 변경하는 명령어와 init이 이를 자동 감지하는 방식을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Targets

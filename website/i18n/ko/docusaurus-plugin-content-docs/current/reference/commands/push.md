@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: push
+description: skillshare push 레퍼런스로, skills source를 commit하고 git remote에 push하며 선택적으로 원격 변경 사항을 먼저 merge합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # push

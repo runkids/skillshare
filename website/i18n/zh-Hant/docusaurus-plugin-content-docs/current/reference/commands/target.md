@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: target
+description: skillshare target 的參考文件，此指令新增、移除、列出並設定 sync targets，包括 sync 模式、命名，以及 include 或 exclude 篩選。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # target

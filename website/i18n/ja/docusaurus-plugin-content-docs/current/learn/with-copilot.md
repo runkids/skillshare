@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Tutorial
+title: GitHub Copilot で skillshare を使う
+description: GitHub Copilot ユーザー向けに、skillshare をインストールし、Copilot の Target を copy モードに切り替えてから、最初の Skill をインストール、Sync、確認するウォークスルー。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # GitHub Copilot で skillshare を使う

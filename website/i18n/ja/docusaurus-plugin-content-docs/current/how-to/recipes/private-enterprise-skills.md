@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: プライベートエンタープライズ Skill
+description: config に認証情報を書く代わりにトークンの環境変数を使い、プライベートな GitHub、GitLab、Bitbucket、Azure DevOps、Gitea リポジトリから Skill をインストール・更新します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: プライベートエンタープライズ Skill

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: How-To Guides
+description: Skill 생성과 정리, 팀 및 머신 간 공유, 프로젝트 설정, 보안, 마이그레이션, Docker 샌드박스 테스트를 다루는 skillshare 작업 가이드 목록입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # How-To Guides

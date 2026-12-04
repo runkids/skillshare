@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: log
+description: skillshare log 的参考文档，该命令在 TUI 中或以纯文本、JSONL 形式浏览操作日志和审计日志，并按命令、状态或时间范围过滤。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # log

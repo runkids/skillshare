@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: enable / disable
+description: skillshare enable 與 disable 的參考文件，這兩個指令透過 .skillignore 依名稱或 pattern 停用或啟用 skills 或 agents 而不需移除它們，也可作用於整個資料夾。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # enable / disable

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Troubleshooting
+description: skillshare 문제 해결의 시작점으로, skillshare doctor, skill 누락과 깨진 symlink 및 config 문제에 대한 빠른 해결 방법, GitHub issue에 포함할 내용을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Troubleshooting

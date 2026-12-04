@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: 速查表
+description: skillshare 命令速查表，涵盖 Skill、target、extras、agent 和 plugin 管理、sync 操作、常用工作流程、关键路径以及通用 flag。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 速查表

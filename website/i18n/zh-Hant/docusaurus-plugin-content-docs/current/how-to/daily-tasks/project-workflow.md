@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: 專案工作流程
+description: .skillshare/skills/ 中專案層級 skills 的編輯、sync 與 commit 循環，包括團隊協作、管理專案 target、狀態檢查與 web dashboard。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 專案工作流程

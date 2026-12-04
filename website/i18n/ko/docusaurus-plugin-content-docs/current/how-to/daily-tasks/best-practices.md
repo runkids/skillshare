@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: 모범 사례
+description: Skill의 이름 짓기, 정리, 버전 관리, 작성, 유지 관리에 관한 규칙과 팀 협업 및 보안 습관을 다루며, 마지막에 체크리스트를 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 모범 사례

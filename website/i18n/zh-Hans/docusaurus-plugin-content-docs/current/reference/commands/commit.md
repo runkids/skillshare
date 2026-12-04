@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: commit
+description: skillshare commit 参考，该命令为 source 中的 Skill 创建本地 git commit 而不推送，涵盖提交信息和 dry-run 选项以及 git 根目录范围。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # commit

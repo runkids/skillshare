@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: trash
+description: skillshare trash 的参考文档，该命令列出、恢复、删除和清空在 trash 中保留 7 天的已卸载 skills 和 agents。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # trash

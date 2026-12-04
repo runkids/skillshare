@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: 遷移
+description: 如何從手動複製、其他安裝工具、npx skills、Git submodule、已提交的專案 skills 或團隊設定遷移到 skillshare，包括保留歷史紀錄與回復。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 遷移

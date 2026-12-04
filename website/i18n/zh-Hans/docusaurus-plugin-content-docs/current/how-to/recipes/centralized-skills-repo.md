@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Centralized Skills Repo
+description: 使用 skillshare init -p --config local 将一个项目设置为共享的 Skill 仓库，让每位开发者克隆它并把 target 指向自己的项目。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Centralized Skills Repo

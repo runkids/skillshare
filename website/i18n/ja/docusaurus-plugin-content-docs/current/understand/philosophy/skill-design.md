@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Skill 設計
+description: Skill を受動的から生成的までのスペクトラム上に位置づけることから、決定性優先、CLI ラッパーパターン、progressive disclosure、リスクに見合った複雑さまで、信頼性の高い Skill を書くための原則です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Skill 設計

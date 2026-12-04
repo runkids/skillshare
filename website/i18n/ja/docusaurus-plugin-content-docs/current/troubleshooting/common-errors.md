@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: よくあるエラー
+description: skillshare のエラーメッセージとその原因と解決方法を、config、target、sync、extras、Git、install、update、audit、upgrade、Skill、agent、plugin のエラーごとにまとめたものです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # よくあるエラー

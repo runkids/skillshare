@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: diff
+description: skillshare diff 的參考文件，此指令在 TUI 中顯示 source 與 skill 或 agent targets 之間的差異，提供檔案層級的 stat 與 patch 檢視，以及 JSON 輸出。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # diff

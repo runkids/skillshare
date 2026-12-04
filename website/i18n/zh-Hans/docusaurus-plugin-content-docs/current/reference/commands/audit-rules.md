@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: audit rules
+description: skillshare audit rules 参考，该命令用于浏览、启用、禁用和自定义审计规则，包括自定义规则、内置规则 ID 以及修复误报。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # audit rules

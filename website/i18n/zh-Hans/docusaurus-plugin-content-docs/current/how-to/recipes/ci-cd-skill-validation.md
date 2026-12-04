@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: CI/CD Skill Validation
+description: 借助 setup-skillshare GitHub Action 和其他 CI 流水线，在每个 pull request 上运行 skillshare 安全审计、SKILL.md 校验和 sync 检查。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: CI/CD Skill Validation

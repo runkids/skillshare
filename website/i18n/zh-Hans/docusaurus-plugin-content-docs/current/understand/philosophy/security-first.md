@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: 安全优先的设计
+description: skillshare 为何将已安装的 skills 视为不可信输入，涵盖威胁模型、内置 audit 扫描器、纵深防御、供应链风险和 audit 配置。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # 安全优先的设计

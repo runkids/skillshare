@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: 여러 도구에서 플러그인 관리하기
+description: Skill, MCP 연결, 훅을 묶은 플러그인을 대시보드에서 추가하고, 이미 설치된 플러그인을 가져오며, 받을 도구를 선택하고, 업데이트와 복구를 처리하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 여러 도구에서 플러그인 관리하기

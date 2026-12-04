@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: Adding Custom Targets
+description: 내장되지 않은 AI 도구를 skillshare target add로 추가하는 방법과 경로 요구 사항, 검증, sync 모드 변경, 제거, 문제 해결을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Adding Custom Targets

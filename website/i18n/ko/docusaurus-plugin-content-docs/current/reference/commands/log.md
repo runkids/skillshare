@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: log
+description: skillshare log 레퍼런스로, operations 및 audit 로그를 TUI나 일반 텍스트 또는 JSONL로 탐색하고 명령어, 상태, 시간 범위로 필터링합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # log

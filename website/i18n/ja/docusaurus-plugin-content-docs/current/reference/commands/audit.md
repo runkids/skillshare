@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: audit
+description: インストール済みの Skill やパスのセキュリティ脅威をスキャンする skillshare audit のリファレンスで、重大度のしきい値、ポリシープロファイル、承認済みの検出結果、CI での利用、終了コードを扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # audit

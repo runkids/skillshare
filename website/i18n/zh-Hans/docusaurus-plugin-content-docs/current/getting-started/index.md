@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 快速上手
+description: 介绍 skillshare 如何把一个由 Git 管理的 Source 目录同步到每个 AI CLI、其中共存的三类 skills（自己编写的、Vendored、Tracked），以及应从哪个设置页面开始。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 快速上手

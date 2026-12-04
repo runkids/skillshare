@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: sync
+description: skillshare sync 的参考文档，该命令把 skills 从 Source 推送到所有 Target。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # sync

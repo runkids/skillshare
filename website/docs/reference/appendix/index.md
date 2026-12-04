@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Appendix
+description: Points to skillshare reference pages for environment variables, file structure, and URL formats, with a quick table of key Unix paths for config, backups, trash, logs, and cache.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Appendix

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Organization-Wide Skills
+description: install --track과 update로 조직 Skill 저장소를 공유하는 방법을 중첩 Skill 평탄화, 충돌 감지, 여러 조직 저장소, 비공개 저장소까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Organization-Wide Skills

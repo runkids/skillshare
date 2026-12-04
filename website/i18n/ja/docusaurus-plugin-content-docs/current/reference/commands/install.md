@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: install
+description: GitHub リポジトリ、git URL、ローカルパスから Skill を追加する skillshare install のリファレンスで、source の形式、discovery モード、選択的インストール、config からのインストール、重複検出を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # install

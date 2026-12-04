@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Tutorial
+title: Codex で skillshare を使う
+description: OpenAI Codex CLI ユーザー向けに、skillshare をインストールし、最初の Skill をインストールして Codex に Sync し、確認する手順と、Codex 固有の注意点を扱うウォークスルー。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Codex で skillshare を使う

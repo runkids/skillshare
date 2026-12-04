@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: 移行
+description: 手動コピー、他のインストールツール、npx skills、Git サブモジュール、コミット済みのプロジェクト Skill、チーム構成から skillshare へ移行する方法を、履歴の保持やロールバックを含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 移行

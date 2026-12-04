@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: new
+description: skillshare new 的参考文档，该命令创建带有 SKILL.md 模板的 skill 目录，可选择基于设计模式或在项目模式下创建。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # new

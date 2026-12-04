@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: enable / disable
+description: skillshare enable 및 disable 레퍼런스로, skill이나 agent를 삭제하지 않고 이름 또는 패턴으로 .skillignore를 통해 끄고 켜는 방법과 폴더 전체를 다루는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # enable / disable

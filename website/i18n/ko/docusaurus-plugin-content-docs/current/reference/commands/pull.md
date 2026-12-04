@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: pull
+description: skillshare pull 레퍼런스로, skills source를 git remote에서 pull한 뒤 모든 target에 sync합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # pull

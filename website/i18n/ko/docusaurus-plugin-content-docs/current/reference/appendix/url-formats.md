@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: URL 형식
+description: GitHub 축약형, 하위 디렉터리를 포함한 HTTPS 및 SSH, GitHub Enterprise, Azure DevOps, GitLab, Gitea, 로컬 경로 등 skillshare install이 받는 source URL 패턴을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # URL 형식

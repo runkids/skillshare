@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: Understand
+description: skillshare 核心概念概述，包括 source 和 targets、merge、copy 和 symlink sync 模式、tracked 仓库、SKILL.md 格式以及项目与组织 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Understand

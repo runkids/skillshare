@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: upgrade
+description: skillshare upgrade 的参考文档，该命令升级 skillshare CLI 二进制文件、内置的 skillshare skill，或两者同时升级。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # upgrade

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Targets
+description: 說明 skillshare 的 targets，也就是它同步的 AI CLI Skill 目錄，並提供列出、檢視、新增、移除 target 與變更其 sync 模式的指令，以及 init 如何自動偵測它們。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Targets

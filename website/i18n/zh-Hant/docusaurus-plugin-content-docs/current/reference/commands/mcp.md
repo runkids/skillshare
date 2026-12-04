@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: mcp
+description: skillshare mcp 的參考文件，此指令管理可攜式 MCP 連線定義並將其同步至原生 Agent 設定，涵蓋各專案覆寫、伺服器檢查、工具政策，以及透過 MCP 提供 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # mcp

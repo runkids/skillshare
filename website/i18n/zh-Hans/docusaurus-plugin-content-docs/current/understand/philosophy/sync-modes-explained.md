@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Sync 模式详解
+description: merge、copy 和 symlink 三种 sync 模式之间的权衡、各自的适用场景，以及嵌套路径、孤儿清理和按 target 覆盖模式的工作方式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Sync 模式详解

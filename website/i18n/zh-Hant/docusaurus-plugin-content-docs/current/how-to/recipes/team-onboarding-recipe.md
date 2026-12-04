@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: 團隊導入
+description: 透過導入腳本以及已 commit 的專案 config 與 lockfile，讓新成員在 Claude Code、Codex 與 Pi 中取得組織與專案的 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：團隊導入

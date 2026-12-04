@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Tracked Repositories
+description: 使用 --track 安装的 git 仓库如何保留其 .git 目录以便团队共享，涵盖下划线前缀、嵌套 skill 扁平化、重新水合、更新、分支追踪和冲突检测。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Tracked Repositories

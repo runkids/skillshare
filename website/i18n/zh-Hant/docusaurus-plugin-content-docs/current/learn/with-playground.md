@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Tutorial
+title: 在 Playground 中試用 skillshare
+description: 如何用 make playground 啟動 Docker sandbox、探索其中的示範 skills、audit 規則與範例專案、使用 bare 模式，以及再將它停止。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 在 Playground 中試用 skillshare

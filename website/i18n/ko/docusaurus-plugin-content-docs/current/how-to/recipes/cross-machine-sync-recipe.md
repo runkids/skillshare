@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Cross-Machine Sync Recipe
+description: skillshare push로 skillshare Source를 Git 원격 저장소에 올리고 다른 곳에서 pull해 여러 머신에서 같은 Skill 라이브러리를 유지합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Cross-Machine Sync

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 过滤 Skill
+description: 介绍如何使用 skillshare 的三层过滤（例如 SKILL.md 中的 metadata.targets 以及每个 target 的 include 和 exclude 规则）控制哪些 Skill 进入哪些 target，并验证结果。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 过滤 Skill

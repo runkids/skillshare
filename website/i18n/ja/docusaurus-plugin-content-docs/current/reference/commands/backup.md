@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: backup
+description: Skill と agent のターゲットディレクトリのバックアップを作成、一覧、整理、削除する skillshare backup のリファレンスで、バックアップ対象とディスク使用量も説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # backup

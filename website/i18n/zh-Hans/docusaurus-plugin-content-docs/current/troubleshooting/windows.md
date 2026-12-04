@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Windows
+description: skillshare 在 Windows 上特有的问题和修复方法，包括 PowerShell 安装、NTFS junction、用于文件 symlink 的开发者模式、文件位置、环境变量和 WSL。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Windows

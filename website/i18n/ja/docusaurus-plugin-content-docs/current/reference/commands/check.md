@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: check
+description: 追跡中のリポジトリとインストール済み Skill の利用可能な更新を適用せずに報告する skillshare check のリファレンスで、終了ステータス、JSON 出力、ローカル編集の差分を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # check

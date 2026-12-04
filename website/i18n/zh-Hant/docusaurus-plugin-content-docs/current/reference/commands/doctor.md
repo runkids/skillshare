@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: doctor
+description: skillshare doctor 的參考文件，此指令在 global 或 project 模式下檢查環境並診斷設定問題，列出執行的每項檢查、常見問題與 JSON 輸出。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # doctor

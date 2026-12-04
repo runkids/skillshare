@@ -1,6 +1,10 @@
 ---
 sidebar_position: 1
 slug: /
+type: Guide
+title: 介紹
+description: skillshare 概覽，它從單一 source 跨 AI 工具、機器與專案管理 skills、agents、rules、MCP 連線與 hooks，並附上快速開始與支援平台。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 介紹

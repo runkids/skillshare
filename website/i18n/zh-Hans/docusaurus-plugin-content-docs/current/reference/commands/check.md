@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: check
+description: skillshare check 参考，该命令报告已追踪仓库和已安装 Skill 的可用更新但不应用它们，涵盖退出状态、JSON 输出和本地修改的 diff。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # check

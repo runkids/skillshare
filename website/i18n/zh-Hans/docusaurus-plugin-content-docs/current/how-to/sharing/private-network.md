@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Machines on a Private Network
+description: 在可通过 SSH 访问的多台机器之间使用 skillshare，方法是通过其中一台机器上的 bare 仓库同步、打开远程 dashboard，以及通过 MCP 提供 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Machines on a Private Network

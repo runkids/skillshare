@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: link
+description: skillshare link 레퍼런스로, skills checkout 같은 외부 폴더를 skills source 아래에 링크하여 follow_source_links가 이를 나열하고 sync할 수 있게 하며, 거부된 링크와 수동 링크도 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # link

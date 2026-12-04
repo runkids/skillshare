@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: uninstall
+description: skillshare uninstall 的参考文档，该命令将 skills、分组或 tracked 仓库从 source 移到 trash 并保留 7 天。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # uninstall

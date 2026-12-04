@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: install
+description: skillshare install 的参考文档，该命令从 GitHub 仓库、git URL 或本地路径添加 skills，涵盖 source 格式、发现模式、选择性安装、从配置安装和重复检测。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # install

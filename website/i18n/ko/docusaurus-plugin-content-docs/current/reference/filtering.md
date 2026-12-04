@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: 필터링 레퍼런스
+description: .skillignore, SKILL.md 및 agent의 targets 필드, target별 include/exclude 필터의 명세로, 어떤 skill이 어떤 target에 도달할지 결정하는 규칙과 평가 순서를 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # 필터링 레퍼런스

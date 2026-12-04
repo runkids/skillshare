@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 기존 Skill에서 시작하기
+description: Claude, Cursor 등 여러 AI CLI 디렉터리에 흩어진 Skill을 하나의 skillshare Source로 모으고, 원본을 symlink로 교체한 뒤 검증하고 롤백하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 기존 Skill에서 시작하기

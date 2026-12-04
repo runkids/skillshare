@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: commit
+description: push せずに Source の Skill のローカル git コミットを作成する skillshare commit のリファレンスで、メッセージと dry-run のオプション、git ルートのスコープを扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # commit

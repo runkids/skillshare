@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: new
+description: skillshare new 레퍼런스로, SKILL.md 템플릿이 포함된 skill 디렉터리를 생성하며 선택적으로 design pattern을 사용하거나 project 모드로 만들 수 있습니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # new

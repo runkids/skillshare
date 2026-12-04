@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: 跨機器同步 Recipe
+description: 使用 skillshare push 將 skillshare source 推送到 Git remote，再於其他機器 pull，讓多台機器保有相同的 skill 庫。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：跨機器同步

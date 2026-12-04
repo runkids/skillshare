@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: クロスマシン Sync レシピ
+description: skillshare push で skillshare の Source を Git リモートに push し、別のマシンで pull することで、複数のマシンで同じ Skill ライブラリを維持します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: クロスマシン Sync

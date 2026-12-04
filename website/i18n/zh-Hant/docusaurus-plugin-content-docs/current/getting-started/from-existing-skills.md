@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 從既有 Skills 遷移
+description: 如何將散落在 Claude、Cursor 與其他 AI CLI 目錄中的 skills 整合到單一 skillshare source，以 symlink 取代原始檔案，並進行驗證與回復。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 從既有 Skills 遷移

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Reference
+title: status
+description: skillshare status 레퍼런스로, source, tracked repository, target, audit 정책, 버전 상태를 보여 줍니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # status

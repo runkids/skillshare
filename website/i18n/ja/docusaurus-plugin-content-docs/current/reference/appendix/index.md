@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Appendix
+description: 環境変数、ファイル構造、URL フォーマットに関する skillshare のリファレンスページへの案内と、config、バックアップ、ゴミ箱、ログ、キャッシュの主要な Unix パスの早見表。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Appendix

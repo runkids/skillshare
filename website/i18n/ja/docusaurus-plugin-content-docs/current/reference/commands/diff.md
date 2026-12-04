@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: diff
+description: Source と Skill または agent の Target の差分を TUI で表示し、ファイル単位の stat 表示と patch 表示、JSON 出力にも対応する skillshare diff のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # diff

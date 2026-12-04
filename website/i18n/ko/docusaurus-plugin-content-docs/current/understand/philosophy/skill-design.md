@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Skill Design
+description: passive에서 generative까지의 스펙트럼에 skill을 배치하는 것부터 결정론 우선, CLI wrapper 패턴, 점진적 공개, 위험에 맞춘 복잡도 조절까지 신뢰할 수 있는 skill 작성 원칙을 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Skill Design

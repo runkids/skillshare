@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: push
+description: skillshare push 的參考文件，此指令 commit skills source 並推送到 git remote，可選擇先合併遠端變更。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # push

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: Project Setup
+description: 하나의 저장소로 범위가 한정되고 Git으로 공유되는 프로젝트 모드 Skill을 설정하는 방법을 사용 시점, 온보딩, 사용자 지정 Target 경로, 전역 모드와의 공존까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Project Setup

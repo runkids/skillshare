@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: 組織全体の Skill
+description: install --track と update で組織の Skill リポジトリを共有する方法を、ネストした Skill のフラット化、衝突検出、複数の組織リポジトリ、プライベートリポジトリを含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 組織全体の Skill

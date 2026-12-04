@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Explanation
+title: Skill デザインパターン
+description: Tool Wrapper、Generator、Reviewer、Inversion などを含む5つの構造的な Skill テンプレートについて、それぞれの使いどころ、skillshare new -P での生成方法、具体例を紹介します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Skill デザインパターン

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Explanation
+title: 宣言的な Skill マニフェスト
+description: skillshare install が .skillshare/config.yaml またはグローバルの .metadata.json にある skills マニフェストを使って Skill コレクションを再現する仕組みを、エントリのフィールド、ユースケース、extras の設定とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # 宣言的な Skill マニフェスト

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Tutorial
+title: 在多個 AI 工具中使用 skillshare
+description: 如何透過檢查 target、以一個指令 sync 所有 target 並為各 target 設定 sync 模式，讓同一個 skill source 在 Claude Code、Cursor、Codex 與其他 AI CLI 間保持同步。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 在多個 AI 工具中使用 skillshare

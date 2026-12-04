@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: Migration
+description: 介绍如何从手动复制、其他安装工具、npx skills、Git submodule、已提交的项目 Skill 或团队配置迁移到 skillshare，包括保留历史记录和回滚。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Migration

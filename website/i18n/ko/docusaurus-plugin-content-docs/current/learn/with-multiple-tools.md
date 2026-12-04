@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Tutorial
+title: 여러 AI 도구와 함께 skillshare 사용하기
+description: Target을 확인하고 한 번의 명령으로 모두 sync하며 Target별 sync 모드를 설정해, Claude Code, Cursor, Codex 등 여러 AI CLI에서 하나의 Skill Source를 동기화된 상태로 유지하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 여러 AI 도구와 함께 skillshare 사용하기

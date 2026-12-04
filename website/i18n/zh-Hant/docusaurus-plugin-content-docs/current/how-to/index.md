@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 操作指南
+description: skillshare 任務指南的索引，涵蓋建立與組織 skills、團隊與跨機器共享、專案設定、安全性、遷移，以及 Docker sandbox 測試。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 操作指南

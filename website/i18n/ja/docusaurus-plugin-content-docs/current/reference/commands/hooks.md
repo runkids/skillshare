@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: hooks
+description: 名前付き hooks を管理し、各 Agent や Git のネイティブな hook 設定に sync する skillshare hooks のリファレンスで、source のフィールド、アカウント、Git hooks、復旧を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # hooks

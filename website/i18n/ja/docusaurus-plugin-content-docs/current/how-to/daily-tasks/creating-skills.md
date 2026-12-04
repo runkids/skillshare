@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Skill の作成
+description: Skill をゼロから作成し、SKILL.md を書き、Target 全体にデプロイしてテストし、必要に応じて公開する方法と、用意された Skill テンプレートから始める方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Skill の作成

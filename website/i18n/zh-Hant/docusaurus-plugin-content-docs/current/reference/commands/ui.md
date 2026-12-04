@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: ui
+description: skillshare ui 的參考文件，此指令在前景或以背景伺服器執行 Web dashboard，並說明其 flags 與請求安全檢查。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # ui

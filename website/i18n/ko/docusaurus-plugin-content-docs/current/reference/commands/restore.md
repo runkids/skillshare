@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: restore
+description: skillshare restore 레퍼런스로, target을 최신 또는 특정 백업에서 복원하며 백업과 휴지통을 탐색하는 대화형 TUI를 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # restore

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: 支援的 Targets
+description: skillshare 在 init 時偵測的 80 個內建 AI CLI targets，以及它們的 skill 路徑、別名與檢查 target 路徑的方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 支援的 Targets

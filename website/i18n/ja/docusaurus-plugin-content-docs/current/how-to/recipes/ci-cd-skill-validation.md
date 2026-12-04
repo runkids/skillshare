@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: CI/CD Skill 検証
+description: setup-skillshare GitHub Action やその他の CI パイプラインを使い、すべてのプルリクエストで skillshare のセキュリティ監査、SKILL.md の検証、Sync チェックを実行します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: CI/CD Skill 検証

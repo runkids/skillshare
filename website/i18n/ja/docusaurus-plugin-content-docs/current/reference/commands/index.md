@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: コマンド
+description: よくある目的とそれを実現する skillshare コマンドを対応づけ、init や sync から mcp、hooks、plugin、extras まで、すべての CLI コマンドをカテゴリ別にまとめたページです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # コマンド

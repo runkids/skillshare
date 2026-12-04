@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Reference
+title: status
+description: source、tracked repositories、targets、audit ポリシー、バージョンの状態を表示する skillshare status のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # status

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: analyze
+description: target별 컨텍스트 윈도우 사용량, skill lint 문제, 사용하지 않는 skill을 TUI 또는 JSON 출력으로 보고하는 skillshare analyze의 레퍼런스입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # analyze

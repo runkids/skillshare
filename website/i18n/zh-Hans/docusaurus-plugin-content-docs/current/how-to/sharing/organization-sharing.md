@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Organization-Wide Skills
+description: 使用 install --track 和 update 共享组织 Skill 仓库，包括嵌套 Skill 扁平化、冲突检测、多个组织仓库以及私有仓库。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Organization-Wide Skills

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Reference
+description: skillshare 技术参考的入口，链接到命令、targets 和附录部分，以及配置、环境变量、文件结构和 URL 格式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Reference

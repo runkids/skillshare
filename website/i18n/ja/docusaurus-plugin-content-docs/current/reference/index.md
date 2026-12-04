@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: リファレンス
+description: Commands、Targets、Appendix の各セクションと、Configuration、環境変数、ファイル構造、URL フォーマットへのリンクをまとめた skillshare 技術リファレンスの入口です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # リファレンス

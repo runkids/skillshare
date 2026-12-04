@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Troubleshooting Workflow
+description: doctor와 status로 skillshare 문제를 진단하고 원인을 파악해 해결책을 적용하고 검증하며 백업에서 복구하는 단계별 과정입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Troubleshooting Workflow

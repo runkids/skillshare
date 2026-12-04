@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: プロジェクトワークフロー
+description: .skillshare/skills/ にあるプロジェクトレベルの Skill の編集、Sync、コミットのサイクルを、チームでの協業、プロジェクト Target の管理、ステータス確認、Web ダッシュボードを含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # プロジェクトワークフロー

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: analyze
+description: skillshare analyze 的參考文件，此指令透過 TUI 或 JSON 輸出回報各 target 的 context window 用量、skill lint 問題與未使用的 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # analyze

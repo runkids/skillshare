@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: audit rules
+description: skillshare audit rules 的參考文件，此指令可瀏覽、啟用、停用與自訂 audit 規則，包括自訂規則、內建規則 ID 以及修正誤判。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # audit rules

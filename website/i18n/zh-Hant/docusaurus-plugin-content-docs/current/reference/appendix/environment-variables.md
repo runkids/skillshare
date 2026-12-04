@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: 環境變數
+description: skillshare 讀取的所有環境變數，涵蓋設定、web UI、GitHub API token、Git 驗證、plugins、Git SSL/TLS 與測試。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 環境變數

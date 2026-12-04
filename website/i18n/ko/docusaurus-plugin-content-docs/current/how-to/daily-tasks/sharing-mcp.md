@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: Agent를 위해 MCP를 한 번에 설정하기
+description: MCP 서버 연결을 skillshare에 한 번 저장하고 각 Agent의 기본 설정 파일을 작성하는 방법을 안내형 설정, 도구 제한, 자격 증명, 가져오기, 프로젝트별 재정의, 제거까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Agent를 위해 MCP를 한 번에 설정하기

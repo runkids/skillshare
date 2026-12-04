@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: collect
+description: 하나 또는 모든 target에서 로컬 skill이나 agent를 source로 다시 복사하는 skillshare collect의 레퍼런스로, dry-run, JSON 출력, 충돌 처리를 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # collect

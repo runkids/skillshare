@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: FAQ
+description: 일반 symlink와의 차이, 설치, sync, target, tracked repo, 성능, 백업, agent, 보안에 관한 skillshare 자주 묻는 질문과 답변입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # FAQ

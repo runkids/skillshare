@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: push
+description: Skill の source をコミットして git remote にプッシュし、必要に応じて先にリモートの変更をマージする skillshare push のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # push

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: 參考文件
+description: skillshare 技術參考文件的入口，連結到 commands、targets 與附錄章節，以及設定、環境變數、檔案結構與 URL 格式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 參考文件

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Explanation
+title: Project Skills
+description: プロジェクトモードがコミットされた .skillshare/ ディレクトリを通じて Skill を単一リポジトリにスコープする仕組みを、自動検出、config 形式、カスタム source ディレクトリ、グローバルではなくプロジェクトを選ぶべき場面とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Project Skills

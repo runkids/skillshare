@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Tutorial
+title: AI-Assisted Development
+description: skillshare sync -p로 skillshare 저장소 자체의 프로젝트 Skill을 동기화해 Claude Code나 Codex 같은 AI 코딩 Agent가 코드베이스에 기여할 수 있게 하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # AI-Assisted Development

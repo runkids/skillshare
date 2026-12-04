@@ -1,5 +1,9 @@
 ---
 sidebar_position: 11
+type: Guide
+title: 1 つの AGENTS.md をツール間で共有する
+description: skillshare ui ダッシュボードを使って各ツールの指示ファイルを表示・編集し、CLAUDE.md を AGENTS.md に変換し、複数のツールを 1 つの共有 AGENTS.md にリンクする方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # 1 つの AGENTS.md をツール間で共有する

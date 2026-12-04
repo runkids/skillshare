@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Tutorial
+title: Herdr で skillshare を使う
+description: skillshare plugin add または Herdr ダッシュボードで skillshare パネルを Herdr レイアウトに追加し、最新の状態に保ち、更新や同期が必要な Skill を確認して対処する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Herdr で skillshare を使う

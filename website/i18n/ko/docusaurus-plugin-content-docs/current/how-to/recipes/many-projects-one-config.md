@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Many Projects, One Config
+description: 전역 설정의 projects 아래에 여러 프로젝트 폴더를 등록해, 한 번의 sync로 각 프로젝트에 고유한 Skill과 MCP 서버를 전달합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: Many Projects, One Config

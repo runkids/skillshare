@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 일상 워크플로
+description: 전역 Skill을 수정, sync, commit, push, pull하는 일상 주기를 Git 체크포인트와 여러 머신 간 Skill 동기화까지 포함해 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 일상 워크플로

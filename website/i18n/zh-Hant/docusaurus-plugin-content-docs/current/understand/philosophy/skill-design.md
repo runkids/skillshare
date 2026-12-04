@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Skill Design
+description: 撰寫可靠 skills 的原則，從將 skill 定位在被動到生成的光譜上，到決定性優先、CLI wrapper pattern、漸進式揭露，以及讓複雜度與風險相稱。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Skill Design

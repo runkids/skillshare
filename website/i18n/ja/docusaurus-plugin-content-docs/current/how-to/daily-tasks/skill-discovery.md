@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Skill の発見
+description: skillshare search でコミュニティの Skill を探し、リポジトリを閲覧・評価してからインストールして Sync する方法を、人気の Skill ソースやインストールオプションとともに紹介します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Skill の発見

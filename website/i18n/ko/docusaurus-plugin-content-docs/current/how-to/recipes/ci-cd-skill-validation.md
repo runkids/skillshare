@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: CI/CD Skill Validation
+description: setup-skillshare GitHub Action과 기타 CI 파이프라인으로 모든 pull request에서 skillshare 보안 감사, SKILL.md 검증, sync 확인을 실행합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Recipe: CI/CD Skill Validation

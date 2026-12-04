@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: target
+description: sync Target の追加、削除、一覧表示、設定を行う skillshare target のリファレンスで、sync モード、命名、include/exclude フィルターを扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # target

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: 最佳實務
+description: 命名、組織、版本控制、撰寫與維護 skills 的慣例，以及團隊協作與安全習慣，最後附上檢查清單。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 最佳實務

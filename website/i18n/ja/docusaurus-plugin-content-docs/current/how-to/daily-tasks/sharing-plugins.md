@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: ツール間でプラグインを管理する
+description: Skill、MCP 接続、hooks をまとめたプラグインをダッシュボードで追加し、インストール済みのものを取り込み、受け取るツールを選び、更新と復旧に対処する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # ツール間でプラグインを管理する

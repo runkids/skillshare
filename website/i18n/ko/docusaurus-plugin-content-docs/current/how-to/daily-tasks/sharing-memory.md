@@ -1,5 +1,9 @@
 ---
 sidebar_position: 12
+type: Guide
+title: AI 도구 간 메모리 공유
+description: 결정 사항과 프로젝트 맥락을 하나의 폴더에 Markdown 메모리 노트로 보관하고, Claude, Codex 등 여러 도구를 연결하며, 노트를 인덱싱, 편집, 이동, 삭제하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # AI 도구 간 메모리 공유

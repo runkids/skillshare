@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: 환경 변수
+description: skillshare가 읽는 모든 환경 변수를 설정, 웹 UI, GitHub API 토큰, Git 인증, plugin, Git SSL/TLS, 테스트 항목별로 정리합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 환경 변수

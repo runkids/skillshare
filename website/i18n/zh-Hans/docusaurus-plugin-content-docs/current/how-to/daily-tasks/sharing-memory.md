@@ -1,5 +1,9 @@
 ---
 sidebar_position: 12
+type: Guide
+title: 跨 AI 工具共享记忆
+description: 介绍如何把决策和项目上下文保存在一个由 Markdown 记忆笔记组成的文件夹中，将 Claude、Codex 等工具连接到这些笔记，并对笔记进行索引、编辑、移动或删除。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 跨 AI 工具共享记忆

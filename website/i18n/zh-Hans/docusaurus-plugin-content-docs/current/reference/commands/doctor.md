@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: doctor
+description: skillshare doctor 的参考文档，该命令在全局或项目模式下检查环境并诊断配置问题，列出执行的每项检查、常见问题和 JSON 输出。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # doctor

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: Configuration
+description: skillshare の config.yaml ファイルとそのフィールド、プロジェクト config、IDE 向けの JSON Schema サポート、カスタム audit ルール、Skill メタデータ、プラットフォームごとのパスのリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Configuration

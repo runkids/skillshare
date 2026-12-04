@@ -1,6 +1,10 @@
 ---
 sidebar_position: 1
 slug: /
+type: Guide
+title: 소개
+description: Skill, Agent, Rule, MCP 연결, Hook을 하나의 Source에서 AI 도구, 머신, 프로젝트 전반에 걸쳐 관리하는 skillshare를 소개하고, 빠른 시작과 지원 플랫폼을 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 소개

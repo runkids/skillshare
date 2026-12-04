@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: list
+description: source にインストールされた Skill を TUI、詳細テキスト、JSON で一覧表示する skillshare list のリファレンスで、検索、フィルタリング、ディレクトリごとのグループ化、グローバルとプロジェクトの表示を扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # list

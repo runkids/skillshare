@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: restore
+description: 最新または指定したバックアップから target を復元する skillshare restore のリファレンスで、バックアップと trash を閲覧するインタラクティブな TUI も扱います。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # restore

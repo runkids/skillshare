@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Reference
+description: skillshare 기술 레퍼런스의 시작점으로, commands, targets, appendix 섹션과 configuration, 환경 변수, 파일 구조, URL 형식 문서로 연결합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Reference

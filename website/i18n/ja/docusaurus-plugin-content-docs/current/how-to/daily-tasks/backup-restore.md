@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: バックアップと復元
+description: skillshare の自動バックアップの仕組みと、skillshare backup と restore を使って Target のバックアップを一覧、復元、整理し、よくあるミスから回復する方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # バックアップと復元

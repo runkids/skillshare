@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Project Mode ワークフロー
+description: skillshare init -p と install -p でプロジェクトスコープの Skill をリポジトリにコミットし、すべてのコントリビューターがクローン後に同じバージョンの Skill を使えるようにします。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # レシピ: Project Mode ワークフロー

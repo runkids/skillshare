@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: ローカルファーストである理由
+description: skillshare がランタイム依存のない単一の Go バイナリとして提供される理由を、依存チェーンゼロ、プラットフォーム間で同一の動作、デフォルトでオフライン、その選択のトレードオフとあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # ローカルファーストである理由

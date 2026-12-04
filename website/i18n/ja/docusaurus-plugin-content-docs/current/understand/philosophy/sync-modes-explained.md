@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Explanation
+title: Sync モード詳解
+description: merge、copy、symlink の各 Sync モードのトレードオフとそれぞれの使いどころ、さらにネストされたパス、孤立したファイルのクリーンアップ、Target ごとのモードオーバーライドの仕組みを解説します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Sync モード詳解

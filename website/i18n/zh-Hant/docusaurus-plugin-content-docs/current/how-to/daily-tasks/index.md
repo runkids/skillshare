@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 工作流程
+description: 協助你為日常使用、記憶共用、探索、備份或專案 skills 挑選合適的 skillshare 工作流程指南，並提供日常、探索與安全循環的快速指令序列。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 工作流程

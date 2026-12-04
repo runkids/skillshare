@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Explanation
+title: Sync Modes
+description: merge、copy 和 symlink sync 模式如何将 source 链接到 targets，包括决策矩阵、如何更改 target 的模式、孤儿清理和 extras 的 sync 模式。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Sync Modes

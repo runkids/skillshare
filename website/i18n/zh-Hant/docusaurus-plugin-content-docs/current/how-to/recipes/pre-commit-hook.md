@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Pre-commit Hook
+description: 透過 pre-commit 框架在每次 commit 時執行 skillshare audit，包括安裝、設定、略過 hook，以及搭配 CI 使用。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipe：Pre-commit Hook

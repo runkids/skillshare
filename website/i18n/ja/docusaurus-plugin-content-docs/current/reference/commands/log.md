@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: log
+description: operations ログと audit ログを TUI またはプレーンテキストや JSONL で閲覧し、コマンド、ステータス、時間範囲でフィルタする skillshare log のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # log

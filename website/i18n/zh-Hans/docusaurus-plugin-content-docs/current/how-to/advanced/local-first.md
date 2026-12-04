@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 中心化 vs Local-First
+description: 中心化 Skill 平台与 skillshare 这类 local-first 工具之间的架构取舍，涵盖数据存放位置、发现机制以及如何选择方案。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 中心化 vs Local-First

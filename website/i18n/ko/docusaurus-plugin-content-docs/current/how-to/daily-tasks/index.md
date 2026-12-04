@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: 워크플로
+description: 일상 사용, 메모리 공유, 탐색, 백업, 프로젝트 Skill에 맞는 skillshare 워크플로 가이드를 고르도록 안내하고, 일상, 탐색, 안전 주기를 위한 간단한 명령어 순서를 제공합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 워크플로

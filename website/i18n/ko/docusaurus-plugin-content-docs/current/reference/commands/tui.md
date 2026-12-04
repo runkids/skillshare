@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: tui
+description: skillshare tui 레퍼런스로, config.yaml의 tui 키를 통해 모든 명령어의 대화형 TUI 모드를 켜거나 끕니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # tui

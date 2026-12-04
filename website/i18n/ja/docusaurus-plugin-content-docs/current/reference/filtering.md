@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: フィルタリングリファレンス
+description: どの Skill がどの Target に届くかを決める .skillignore、SKILL.md と agent の targets フィールド、Target ごとの include/exclude フィルターの仕様と、その評価順序です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # フィルタリングリファレンス

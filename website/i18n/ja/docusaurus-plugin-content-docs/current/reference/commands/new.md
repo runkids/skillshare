@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: new
+description: SKILL.md テンプレート付きの Skill ディレクトリを、必要に応じてデザインパターンから、またはプロジェクトモードで作成する skillshare new のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # new

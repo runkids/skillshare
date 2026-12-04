@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Windows
+description: PowerShell 설치, NTFS junction, 파일 symlink를 위한 Developer Mode, 파일 위치, 환경 변수, WSL을 포함한 Windows 전용 skillshare 문제와 해결 방법입니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Windows

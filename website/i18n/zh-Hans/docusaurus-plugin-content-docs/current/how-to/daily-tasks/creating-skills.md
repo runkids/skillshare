@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 创建 Skill
+description: 介绍如何从零创建 Skill、编写 SKILL.md、在各个 target 上部署和测试、按需发布，以及从提供的 Skill 模板开始。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 创建 Skill

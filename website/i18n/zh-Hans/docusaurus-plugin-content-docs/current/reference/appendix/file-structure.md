@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: File Structure
+description: skillshare 使用的目录布局和文件位置，包括 config.yaml、Skill source、元数据、备份、回收站、日志、target 以及各平台路径。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # File Structure

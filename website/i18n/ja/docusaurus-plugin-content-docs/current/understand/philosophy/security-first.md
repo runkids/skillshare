@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: セキュリティファーストの設計
+description: skillshare がインストールされた Skill を信頼できない入力として扱う理由を、脅威モデル、組み込みの audit スキャナー、多層防御、サプライチェーンのリスク、audit の設定とあわせて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # セキュリティファーストの設計

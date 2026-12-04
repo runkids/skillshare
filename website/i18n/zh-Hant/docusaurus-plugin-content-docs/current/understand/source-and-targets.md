@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Explanation
+title: Source & Targets
+description: skillshare 背後一個 source、多個 targets 的模型，涵蓋 skills 與 agents 的 source 目錄、targets、sync 的運作方式、為什麼 sync 是獨立步驟，以及該在哪裡編輯 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Source & Targets

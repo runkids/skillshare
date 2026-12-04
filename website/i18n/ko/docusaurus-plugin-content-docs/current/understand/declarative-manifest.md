@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Explanation
+title: Declarative Skill Manifest
+description: .skillshare/config.yaml 또는 global .metadata.json의 skills manifest로 skillshare install이 skill 모음을 재현하는 방식과 항목 필드, 사용 사례, extras 설정을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Declarative Skill Manifest

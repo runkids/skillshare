@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: FAQ
+description: 关于 skillshare 的常见问题解答，涉及它与普通 symlink 的区别、安装、sync、targets、tracked 仓库、性能、备份、agents 和安全。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # FAQ

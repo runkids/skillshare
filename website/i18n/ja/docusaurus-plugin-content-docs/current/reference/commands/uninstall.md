@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: uninstall
+description: Skill、グループ、tracked repository を source から trash に移動して 7 日間保持する skillshare uninstall のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # uninstall

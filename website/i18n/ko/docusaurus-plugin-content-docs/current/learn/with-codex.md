@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Tutorial
+title: Codex와 함께 skillshare 사용하기
+description: OpenAI Codex CLI 사용자를 위해 skillshare를 설치하고 첫 Skill을 설치해 Codex로 sync한 뒤 확인하는 과정을 단계별로 안내하며, Codex 관련 참고 사항도 다룹니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # Codex와 함께 skillshare 사용하기

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: Backup 与 Restore
+description: 介绍 skillshare 自动备份的工作方式，以及如何使用 skillshare backup 和 restore 列出、恢复和清理 target 备份，并从常见失误中恢复。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Backup 与 Restore

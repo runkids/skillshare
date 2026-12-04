@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Guide
+title: 跨機器 Sync
+description: 透過 Git remote 在多台電腦間 sync skills、plugins、MCP server 與 hooks，涵蓋第一台與第二台機器的設定、日常 push 與 pull，以及衝突處理。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 跨機器 Sync

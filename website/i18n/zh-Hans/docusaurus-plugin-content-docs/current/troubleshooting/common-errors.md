@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: Common Errors
+description: skillshare 的错误信息及其原因和修复方法，按配置、target、sync、extras、Git、安装、更新、audit、升级、skill、agent 和 plugin 错误分组。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Common Errors

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 6
+type: Guide
+title: 最佳实践
+description: Skill 命名、组织、版本控制、编写和维护的约定，以及团队协作和安全习惯，并附有最后的检查清单。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # 最佳实践

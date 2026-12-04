@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Explanation
+title: Skill 관리 방식 비교
+description: Vercel의 npx skills v1.10.0과 skillshare의 기능 비교로, 둘 중 선택하는 방법과 skillshare로 마이그레이션하는 방법을 안내합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Skill 관리 방식 비교

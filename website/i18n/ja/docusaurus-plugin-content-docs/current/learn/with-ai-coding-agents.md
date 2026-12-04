@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Tutorial
+title: AI 支援開発
+description: skillshare sync -p で skillshare リポジトリ自身のプロジェクト Skill を Sync し、Claude Code や Codex などの AI コーディング Agent がコードベースに貢献できるようにする方法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # AI 支援開発

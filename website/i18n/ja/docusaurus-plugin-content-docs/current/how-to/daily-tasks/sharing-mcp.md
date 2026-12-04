@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: Agent 向けに MCP を一度だけセットアップする
+description: MCP サーバーの接続を skillshare に一度だけ保存して各 Agent のネイティブ設定を書き出す方法を、ガイド付きセットアップ、ツール制限、認証情報、インポート、プロジェクトごとの上書き、削除まで含めて説明します。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:31Z" }
 ---
 
 # Agent 向けに MCP を一度だけセットアップする

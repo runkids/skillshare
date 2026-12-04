@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Reference
+title: upgrade
+description: skillshare upgrade 的參考文件，此指令升級 skillshare CLI 執行檔、內建的 skillshare skill，或兩者。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # upgrade

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: Supported Targets
+description: skillshare가 init 중에 감지하는 80개의 내장 AI CLI target과 각 skill 경로, 별칭, target 경로를 확인하는 방법을 정리합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # Supported Targets

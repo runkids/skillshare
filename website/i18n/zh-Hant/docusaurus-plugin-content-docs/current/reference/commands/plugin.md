@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: plugin
+description: skillshare plugin 及其子指令的參考文件，用於在支援的 AI 工具間新增、匯入、啟用、停用、更新與移除原生 plugin。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # plugin

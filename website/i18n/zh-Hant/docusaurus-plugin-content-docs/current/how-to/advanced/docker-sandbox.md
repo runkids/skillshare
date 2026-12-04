@@ -1,5 +1,9 @@
 ---
 sidebar_position: 8
+type: Guide
+title: Docker：測試、開發與部署
+description: 如何使用 skillshare 的 Docker 設定進行回歸測試、dev profile、devcontainer、正式環境部署與 CI skill 驗證，以及各種模式分別適合哪種目標。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Docker：測試、開發與部署

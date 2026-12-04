@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: トラブルシューティングワークフロー
+description: doctor と status で skillshare の問題を診断し、原因を特定して修正を適用し、それを検証し、バックアップから復旧するまでの段階的な手順です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # トラブルシューティングワークフロー

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 10
+type: Guide
+title: 集中式平台 vs Local-First
+description: 集中式 skill 平台與 skillshare 這類 local-first 工具之間的架構取捨，涵蓋資料存放位置、探索方式，以及如何選擇適合的做法。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 集中式平台 vs Local-First

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Private Enterprise Skills
+description: 使用 token 环境变量而不是在配置中存放凭据，从私有 GitHub、GitLab、Bitbucket、Azure DevOps 或 Gitea 仓库安装和更新 Skill。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:48Z" }
 ---
 
 # Recipe: Private Enterprise Skills

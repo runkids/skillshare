@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Guide
+title: 疑難排解流程
+description: 診斷 skillshare 問題的逐步流程，使用 doctor 與 status 找出原因、套用修復、驗證結果，並從備份復原。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # 疑難排解流程

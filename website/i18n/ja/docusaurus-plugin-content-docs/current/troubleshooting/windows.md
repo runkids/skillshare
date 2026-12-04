@@ -1,5 +1,9 @@
 ---
 sidebar_position: 3
+type: Guide
+title: Windows
+description: PowerShell でのインストール、NTFS ジャンクション、ファイルのシンボリックリンクに必要な開発者モード、ファイルの場所、環境変数、WSL など、Windows 固有の skillshare の問題と解決方法です。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # Windows

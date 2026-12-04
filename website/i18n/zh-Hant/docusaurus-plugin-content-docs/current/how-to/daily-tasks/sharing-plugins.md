@@ -1,5 +1,9 @@
 ---
 sidebar_position: 9
+type: Guide
+title: 跨工具管理 plugin
+description: 如何在 dashboard 中新增一個打包了 skills、MCP 連線與 hooks 的 plugin、接管已安裝的 plugin、選擇哪些工具接收它，以及處理更新與復原。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 跨工具管理 plugin

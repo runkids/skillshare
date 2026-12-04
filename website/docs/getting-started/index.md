@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Getting Started
+description: How skillshare syncs one Git-backed source directory to every AI CLI, the three kinds of skills it holds (authored, vendored, tracked), and which setup page to start from.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Getting Started

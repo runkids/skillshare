@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Recipes
+description: 列出可直接複製貼上的 skillshare recipes，涵蓋 CI 驗證、私有企業 repo、project mode、跨機器同步與團隊導入。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # Recipes

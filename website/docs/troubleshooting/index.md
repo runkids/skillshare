@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Guide
+title: Troubleshooting
+description: Starting point for fixing skillshare problems, covering skillshare doctor, quick fixes for missing skills, broken symlinks, and config issues, and what to include in a GitHub issue.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Troubleshooting

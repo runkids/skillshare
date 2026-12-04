@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Reference
+title: Commands
+description: 將常見任務對應到能完成它的 skillshare 指令，並依類別整理每個 CLI 指令，從 init、sync 到 mcp、hooks、plugin 與 extras。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:04Z" }
 ---
 
 # Commands

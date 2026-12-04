@@ -1,5 +1,9 @@
 ---
 sidebar_position: 1
+type: Explanation
+title: Understand
+description: Overview of skillshare core concepts, including source and targets, merge, copy, and symlink sync modes, tracked repositories, SKILL.md format, and project versus organization skills.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:24Z" }
 ---
 
 # Understand

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: tui
+description: config.yaml の tui キーを通じて、すべてのコマンドのインタラクティブ TUI モードをオン・オフする skillshare tui のリファレンスです。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:36Z" }
 ---
 
 # tui

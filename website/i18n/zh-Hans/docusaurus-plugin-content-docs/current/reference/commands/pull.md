@@ -1,5 +1,9 @@
 ---
 sidebar_position: 2
+type: Reference
+title: pull
+description: skillshare pull 的参考文档，该命令从 git remote 拉取 skills source，然后同步到所有 target。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # pull

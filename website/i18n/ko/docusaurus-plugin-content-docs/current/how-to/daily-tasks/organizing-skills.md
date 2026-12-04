@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5.5
+type: Guide
+title: 폴더로 Skill 정리하기
+description: skillshare Source에서 Skill을 중첩 폴더로 묶는 방법, 자동 평탄화가 이를 Target에 매핑하는 방식, 폴더에 설치하는 방법, 평면 구조에서 마이그레이션하는 방법을 설명합니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:40Z" }
 ---
 
 # 폴더로 Skill 정리하기

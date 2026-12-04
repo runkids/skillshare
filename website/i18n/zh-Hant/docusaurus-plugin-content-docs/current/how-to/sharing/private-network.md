@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Guide
+title: 私有網路上的機器
+description: 在可透過 SSH 連線的多台機器間使用 skillshare，方法是經由其中一台機器上的 bare repository 進行 sync、開啟遠端 dashboard，並透過 MCP 提供 skills。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 私有網路上的機器

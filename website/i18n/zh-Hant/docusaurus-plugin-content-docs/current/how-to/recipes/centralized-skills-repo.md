@@ -1,5 +1,9 @@
 ---
 sidebar_position: 7
+type: Guide
+title: 集中式 Skills Repo
+description: 使用 skillshare init -p --config local 將一個專案設為共用的 skills repo，讓每位開發者 clone 後將 target 指向自己的專案。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:49:00Z" }
 ---
 
 # 集中式 Skills Repo

@@ -1,5 +1,9 @@
 ---
 sidebar_position: 5
+type: Reference
+title: search
+description: skillshare search 레퍼런스로, 설치 전에 GitHub 저장소와 hub 인덱스에서 키워드로 skill을 찾거나 인기 skill을 둘러봅니다.
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:44Z" }
 ---
 
 # search

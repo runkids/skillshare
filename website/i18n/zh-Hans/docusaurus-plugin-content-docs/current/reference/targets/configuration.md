@@ -1,5 +1,9 @@
 ---
 sidebar_position: 4
+type: Reference
+title: Configuration
+description: skillshare config.yaml 文件及其字段的参考文档，涵盖项目配置、JSON Schema IDE 支持、自定义 audit 规则、skill 元数据和平台路径。
+generated: { by: claude-code/claude-opus-5-5, at: "2026-12-04T07:48:53Z" }
 ---
 
 # Configuration
