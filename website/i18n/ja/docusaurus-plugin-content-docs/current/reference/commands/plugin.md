@@ -123,7 +123,7 @@ skillshare plugin import demo@market --from claude-work
   ネイティブマニフェストは `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、ルートの `plugin.json` の順に検索します。複数のプラグインを含むリポジトリに `.antigravity-plugin/marketplace.json` がある場合、`antigravity` と `antigravity-cli` はこのカタログだけを使用し、`.claude-plugin/marketplace.json` にはフォールバックしません。
 - スタンドアロンの **agy CLI** は独自の plugin ストアを持ちます。`antigravity` target はデスクトップ/workspace の discovery パスを管理するものであり、その CLI ストアではありません。`agy` は単なる Skillshare target のエイリアスです。スタンドアロン CLI には `--target antigravity-cli` を使ってください。`--target agy` は既存のデスクトップの意味のままです。
 
-これらのローカル package には `plugin add` を使ってください。既存のローカルフォルダやマーケットプレイスインストールのインポートには対応していません。Skillshare は、所有していないフォルダ、symlink、またはローカルで編集された管理下コンテンツを上書きすることを拒否します。明示的な Antigravity マニフェスト名を指定すると、Git のチェックアウトやスナップショットをまたいで identity を安定させられます。
+これらのローカル package には `plugin add` を使ってください。既存のローカルフォルダやマーケットプレイスインストールのインポートには対応していません。Skillshare は、所有していないフォルダ、symlink、またはローカルで編集された管理下コンテンツを上書きすることを拒否します。plugin の hook の実行時に残る Python の `__pycache__` フォルダーは編集として扱われません。明示的な Antigravity マニフェスト名を指定すると、Git のチェックアウトやスナップショットをまたいで identity を安定させられます。
 
 ### Herdr app {#herdr-app}
 

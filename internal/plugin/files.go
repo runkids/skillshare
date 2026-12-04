@@ -78,7 +78,7 @@ func (s *Service) snapshotDir(name string) (string, error) {
 }
 
 // discoverSnapshot reads a remote source from the snapshot of a binding made from it, nil
-// when there is none. A snapshot whose digest no longer matches was edited, so it does not answer.
+// when there is none. An edited snapshot is not owned, so it does not answer.
 func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry string) *Discovery {
 	if name == "" || !strings.HasPrefix(source, "https://") {
 		return nil
@@ -93,10 +93,12 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 			continue
 		}
 		found, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, entry)
-		if err != nil || found.Digest != b.Digest {
+		if err != nil {
 			continue
 		}
-		found.SourceRef, found.Commit = b.SourceRef, b.Commit
+		// ownedSnapshot matched the content to b.Digest; the walk's own digest also counts any
+		// bytecode the plugin's scripts left there.
+		found.Digest, found.SourceRef, found.Commit = b.Digest, b.SourceRef, b.Commit
 		return found
 	}
 	return nil

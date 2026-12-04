@@ -689,6 +689,14 @@
   },
   {
     "file": "internal/plugin/source.go",
+    "function": "editedDetail",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Name the files changed in a managed plugin folder that Skillshare refused to replace or remove"
+  },
+  {
+    "file": "internal/plugin/source.go",
     "function": "hashTree",
     "callee": "filepath.WalkDir",
     "root": "root",

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
-  ChevronRight,
+  CircleArrowUp,
   Download,
   FolderOpen,
   Package,
@@ -271,7 +271,7 @@ export default function PluginsPage() {
         {
           key: 'sync',
           label: t('plugins.syncOne'),
-          icon: <ChevronRight size={14} />,
+          icon: <RefreshCw size={14} />,
           onSelect: () => begin({ action: 'sync', name }, name),
         },
         ...(updatable.length > 0
@@ -279,7 +279,7 @@ export default function PluginsPage() {
               {
                 key: 'update',
                 label: t('plugins.updateLatest'),
-                icon: <RefreshCw size={14} />,
+                icon: <CircleArrowUp size={14} />,
                 onSelect: () => begin({ action: 'update', name, targets: updatable }, name),
               },
             ]
@@ -364,7 +364,7 @@ export default function PluginsPage() {
               {
                 key: 'update',
                 label: t('plugins.groupUpdate'),
-                icon: <RefreshCw size={14} />,
+                icon: <CircleArrowUp size={14} />,
                 // The batch shows its progress and failures in the update dialog.
                 onSelect: () => {
                   setUpdating(true);
@@ -521,16 +521,15 @@ export default function PluginsPage() {
                 disabled={busy}
                 onClick={() => begin({ action: 'sync' }, 'sync')}
               >
-                {t('plugins.sync')}
-                {/* The spinner takes the arrow's place. Button's loading puts one before the label, which
-                    pushes the centred label aside for as long as the preview takes. */}
+                {/* The spinner takes the icon's place, so the label does not shift while the preview loads. */}
                 {working === 'sync' ? (
                   <span className="grid size-[15px] place-items-center" aria-hidden="true">
                     <span className="spin animate-spin" />
                   </span>
                 ) : (
-                  <ChevronRight size={15} />
+                  <RefreshCw size={15} />
                 )}
+                {t('plugins.sync')}
               </Button>
               <p className="text-xs leading-normal text-ink-2">{t('plugins.syncHint')}</p>
             </>
@@ -660,7 +659,7 @@ export default function PluginsPage() {
                     </>
                   ) : (
                     <>
-                      <RefreshCw size={15} />
+                      {updatable > 0 ? <CircleArrowUp size={15} /> : <RefreshCw size={15} />}
                       {updatable > 0
                         ? t(plural('plugins.updateCount', updatable), { count: updatable })
                         : t('plugins.check')}
@@ -803,7 +802,7 @@ export default function PluginsPage() {
               setSelected(new Set());
             }}
           >
-            <RefreshCw size={15} />
+            <CircleArrowUp size={15} />
             {t('plugins.updateLatest')}
           </Button>
           <Button

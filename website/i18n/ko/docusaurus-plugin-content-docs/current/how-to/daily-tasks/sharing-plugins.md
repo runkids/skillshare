@@ -135,7 +135,8 @@ skillshare sync plugins review --target claude --no-tui
 ```
 
 스냅샷은 Skillshare가 소유합니다. 외부에서 그 내용이 편집되었다면 Skillshare는
-그 편집 내용을 먼저 보존할 수 있도록 교체를 차단합니다. Source 다이제스트가 변경을
+그 편집 내용을 먼저 보존할 수 있도록 교체를 차단합니다. plugin의 스크립트가 실행되며 스냅샷이나 Cursor·Antigravity의 로컬 복사본에 남기는 Python
+`__pycache__` 폴더는 (스냅샷에서는 plugin source 자체에 `__pycache__`가 포함된 경우를 제외하고) 편집으로 보지 않으며, 업데이트 시 유지되지도 않습니다. Source 다이제스트가 변경을
 감지하지만, 모든 네이티브 설치나 import된 마켓플레이스가 여러 머신에서 재현 가능함을
 보장하지는 않습니다.
 

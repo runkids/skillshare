@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -144,6 +145,84 @@ func acquireRef(ctx context.Context, source, ref string) (string, string, func()
 func treeDigest(root string) (string, error) {
 	digest, _, err := hashTree(root, nil)
 	return digest, err
+}
+
+// isPycache names the bytecode folders Python writes beside the scripts an Agent runs from a
+// plugin's folder. They are not an edit.
+func isPycache(rel string) bool {
+	return path.Base(rel) == "__pycache__"
+}
+
+// folderUnchanged reports whether dir still has the digest it was written with, leaving out what
+// ignore names. Snapshots, and local copies written before isPycache applied, recorded the whole
+// folder, so that digest still matches. A source that ships its own __pycache__ is compared
+// whole, and bytecode Python rewrites there still reads as an edit. The error is one the folder
+// could not be hashed with, such as a special file, so it is reported as itself, not as an edit.
+func folderUnchanged(dir, want string, ignore func(string) bool) (bool, error) {
+	actual, _, err := hashTree(dir, ignore)
+	if err != nil || actual == want {
+		return err == nil, err
+	}
+	if ignore == nil {
+		return false, nil
+	}
+	actual, err = treeDigest(dir)
+	return err == nil && actual == want, nil
+}
+
+// editedDetail says where a refused folder is and which of its files changed after marker was
+// written, so the person who hits it, or reads their report, knows what to look at. A removed
+// file, one put back with its old time, or a permission change has nothing newer to name; then
+// files ignore names are listed beside that hint, since a source's own __pycache__ rewritten
+// there may be the reason.
+func editedDetail(dir, marker string, ignore func(string) bool) string {
+	info, err := os.Stat(marker)
+	if err != nil {
+		return dir
+	}
+	newer := func(ignore func(string) bool) []string {
+		var changed []string
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			rel, _ := filepath.Rel(dir, p)
+			rel = filepath.ToSlash(rel)
+			if rel != "." && ignore != nil && ignore(rel) {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.IsDir() {
+				if d.Name() == ".git" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if fi, err := d.Info(); err == nil && fi.ModTime().After(info.ModTime()) {
+				changed = append(changed, rel)
+			}
+			return nil
+		})
+		return changed
+	}
+	list := func(files []string) string {
+		if len(files) > 3 {
+			return fmt.Sprintf("%s and %d more", strings.Join(files[:3], ", "), len(files)-3)
+		}
+		return strings.Join(files, ", ")
+	}
+	if changed := newer(ignore); len(changed) > 0 {
+		return dir + ", changed: " + list(changed)
+	}
+	detail := dir + ", no edited file is newer than the copy: one may have been removed, added with an old time, or had its permissions changed"
+	if ignore != nil {
+		if runtime := newer(nil); len(runtime) > 0 {
+			detail += "; newer files written at run time: " + list(runtime)
+		}
+	}
+	return detail
 }
 
 // hashTree is treeDigest plus the links it left out, relative to root. ignore, when set, names

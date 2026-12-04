@@ -117,7 +117,7 @@ Pi 的 npm 套件沒有可比對的 source，所以檢查時會拿已安裝版�
 skillshare sync plugins review --target claude --no-tui
 ```
 
-快照由 Skillshare 擁有。若其內容已被外部編輯，Skillshare 會阻擋覆寫，讓你能先保留那些編輯。
+快照由 Skillshare 擁有。若其內容已被外部編輯，Skillshare 會阻擋覆寫，讓你能先保留那些編輯。plugin 的腳本執行時在快照或 Cursor、Antigravity 的本機副本中留下的 Python `__pycache__` 資料夾不算編輯（快照的例外是 plugin 的來源本身就附有 `__pycache__`），更新時也不會保留。
 來源摘要（digest）用於偵測變更；它並不保證每個原生安裝或匯入的 marketplace 在不同機器間都能重現。
 
 如需自動化、範圍細節與所有旗標，請參閱 [plugin](/docs/reference/commands/plugin)。
