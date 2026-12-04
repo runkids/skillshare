@@ -460,7 +460,8 @@
   :root[data-glass='surfaces']:not([data-theme='playful'])
     :is(.ss-box, .ss-list, .ss-menu):is(.overflow-auto, .overflow-y-auto)::after,
   :root[data-glass='surfaces']:not([data-theme='playful'])
-    :is(.ss-box, .ss-list):is(.overflow-auto, .overflow-y-auto, .bg-warn-bg)::before {
+    :is(.ss-box, .ss-list):is(.overflow-auto, .overflow-y-auto)::before,
+  :root[data-glass='surfaces']:not([data-theme='playful']):not(.dark) .ss-box.bg-warn-bg::before {
     content: none;
   }
 }

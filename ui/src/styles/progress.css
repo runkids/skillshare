@@ -452,7 +452,9 @@
   /* Sync's tint fades in when work is pending and out once it is done. A tint this large needs the
      time to read as a change of colour; at the height animation's 0.25s it reads as a blink. */
   .ss-syncbox {
-    transition: background-color 0.4s ease;
+    transition:
+      background-color 0.4s ease,
+      border-color 0.4s ease;
   }
   /* An Agent ticked in an open fold joins the pill's stack with .ss-one's small pop. Rows load
      folded, so the page's first paint stays still. */
@@ -473,5 +475,17 @@
         transform: scale(0.85);
       }
     }
+  }
+}
+
+/* On a dark page a tint the size of the box turns brown. There the box keeps its own surface, glass
+   included, and only its edge takes the warning colour. A utility otherwise wins over the component layer. */
+@layer utilities {
+  :root.dark .ss-syncbox.bg-warn-bg {
+    background: var(--surface);
+    border-color: color-mix(in oklab, var(--warn) 45%, transparent);
+  }
+  :root[data-glass='surfaces']:not([data-theme='playful']).dark .ss-syncbox.bg-warn-bg {
+    background: none;
   }
 }
