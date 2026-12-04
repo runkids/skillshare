@@ -244,7 +244,7 @@ extension は次回の OMP 起動時に実行される可能性があります�
 
 上記のパスはデフォルトです。組み込みの global パスについて、skillshare は次の設定にも従います。
 
-- **Claw Code:** `CLAW_CONFIG_HOME` で `<CLAW_CONFIG_HOME>/skills` を選択します。空または空白だけの値の場合はデフォルトの `~/.claw/skills` を使います。project target は `.claw/skills` です。Claw Code は共有の `.agents/skills`、`.codex/skills`、`.claude/skills` It also scans `~/.claw/skills` when overridden, `$CODEX_HOME/skills`, `$CLAUDE_CONFIG_DIR/skills`, `$CLAUDE_CONFIG_DIR/skills/omc-learned`, and the shared `.omc/skills` root when configured.
+- **Claw Code:** `CLAW_CONFIG_HOME` で `<CLAW_CONFIG_HOME>/skills` を選択します。空または空白だけの値の場合はデフォルトの `~/.claw/skills` を使います。project target は `.claw/skills` です。Claw Code はプロジェクトの `.agents/skills` と共有の `.codex/skills`、`.claude/skills` を読み込みます。上書き時には `~/.claw/skills`、`$CODEX_HOME/skills`、`$CLAUDE_CONFIG_DIR/skills`、`$CLAUDE_CONFIG_DIR/skills/omc-learned`、設定時の共有 `.omc/skills` ルートもスキャンします。
 - **DeepSeek Harness:** `DSH_HOME` で `<DSH_HOME>/skills` を選択します。空または空白だけの値の場合はデフォルトを使います。このツールは `~/.agents/skills` と project の `.agents/skills` も読み込みますが、project の target は `.dsh/skills` のままです。[ネイティブの Skill 検出のドキュメント](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)を参照してください。
 - **GitLab Duo:** `GLAB_CONFIG_DIR` で `<GLAB_CONFIG_DIR>/skills` を選択します。それ以外の場合、`XDG_CONFIG_HOME` で `<XDG_CONFIG_HOME>/gitlab/duo/skills` を選択します。どちらの上書きもない場合、Windows は `%APPDATA%\GitLab\duo\skills`、macOS/Linux は `~/.gitlab/duo/skills` を使います。project の target は `.gitlab/duo/skills` ではなく `skills` です。
 
