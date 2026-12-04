@@ -85,6 +85,7 @@ skillshare のコマンド早見表です。
 | `plugin enable [name] --target codex` | 次回の Sync 対象として Target を選択 |
 | `plugin disable [name] --target codex` | 次回の Sync 対象から Target を除外 |
 | `plugin remove [name]` | 管理下のバインディングをアンインストールし、定義を削除 |
+| `plugin prune --target omp` | 以前の更新で残り、どこからも使われていない OMP のマーケットプレイスとキャッシュを削除 |
 | `sync plugins [name]` | plugin の Sync 選択を適用。`plugin sync` のエイリアス |
 
 対応 Target: Claude Code、Codex、Cursor、Antigravity（`agy`）、Pi、OpenCode。

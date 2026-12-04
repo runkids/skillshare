@@ -85,6 +85,7 @@ skillshare 命令速查。
 | `plugin enable [name] --target codex` | 为下一次 Sync 选中一个 Target |
 | `plugin disable [name] --target codex` | 为下一次 Sync 取消选中一个 Target |
 | `plugin remove [name]` | 卸载受管绑定并移除定义 |
+| `plugin prune --target omp` | 移除之前更新留下、且没有任何地方使用的 OMP marketplace 与 cache |
 | `sync plugins [name]` | 应用 plugin 的 Sync 选择；等同于 `plugin sync` |
 
 Targets：Claude Code、Codex、Cursor、Antigravity（`agy`）、Pi 和 OpenCode。

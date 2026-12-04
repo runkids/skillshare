@@ -664,6 +664,30 @@
     "note": "Inspect native OMP extension and plugin directories, not the skills source"
   },
   {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "(*Service).ompPruneCandidates",
+    "callee": "os.ReadDir",
+    "root": "cacheRoot",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find this configuration's identities, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "ompRootReferences",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Read an OMP scope's node_modules links into the plugin cache, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_prune.go",
+    "function": "treeBytes",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
+  },
+  {
     "file": "internal/plugin/pi_extensions_discover.go",
     "function": "(*piLayout).autoEntries",
     "callee": "(*os.File).ReadDir",

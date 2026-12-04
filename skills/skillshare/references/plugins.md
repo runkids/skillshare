@@ -203,7 +203,11 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   same adapter and install the reviewed commit under a fresh cache identity. The commit is
   downloaded and checked before the removal, so an unreadable source leaves the old install
   and fails the update; an install that fails after the removal stays `pending: install` until
-  the next `update` finishes it. An update whose
+  the next `update` finishes it. Old identities pile up until `skillshare plugin prune
+  --target omp [--dry-run] [--json]` removes the marketplaces, cache folders and snapshots
+  this config created that nothing uses: not named by its plugin state, not installed, and
+  not registered or linked by the user registry, OMP's `project_registries.json` index or a
+  project any Skillshare config installed into. An unreadable registry removes nothing. An update whose
   removal cannot be verified is blocked (`update --all` reports a failed outcome and continues other targets); imported code is not
   upgraded without a reviewed source. Native `.omp-plugin/marketplace.json` catalogs take precedence; Claude catalogs
   are a fallback only when no OMP catalog exists, not when an entry is missing or invalid.
