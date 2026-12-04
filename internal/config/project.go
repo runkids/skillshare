@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/profile"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
@@ -291,23 +292,26 @@ func ProjectDir(projectRoot string) string {
 
 // ProjectConfig holds project-level config (<project-dir>/config.yaml).
 type ProjectConfig struct {
-	Plugins       yaml.Node            `yaml:"plugins,omitempty"`
-	Hooks         yaml.Node            `yaml:"hooks,omitempty"`
-	Profiles      yaml.Node            `yaml:"profiles,omitempty"`
-	MCP           *MCPConfig           `yaml:"mcp,omitempty"`
-	Sources       ProjectSources       `yaml:"sources,omitempty"`
-	Targets       []ProjectTargetEntry `yaml:"targets"`
-	Skills        []SkillEntry         `yaml:"skills,omitempty"`
-	TargetNaming  string               `yaml:"target_naming,omitempty"`
-	Extras        []ExtraConfig        `yaml:"extras,omitempty"`
-	Ignore        []string             `yaml:"ignore,omitempty"`
-	Audit         AuditConfig          `yaml:"audit,omitempty"`
-	ContextBudget ContextBudgetConfig  `yaml:"context_budget,omitempty"`
-	Hub           HubConfig            `yaml:"hub,omitempty"`
-	GitLabHosts   []string             `yaml:"gitlab_hosts,omitempty"`
-	AzureHosts    []string             `yaml:"azure_hosts,omitempty"`
-	CNBHosts      []string             `yaml:"cnb_hosts,omitempty"`
-	GiteaHosts    []string             `yaml:"gitea_hosts,omitempty"`
+	profileSelector profile.Selector
+	profileState    profile.State
+	profilePath     string
+	Plugins         yaml.Node            `yaml:"plugins,omitempty"`
+	Hooks           yaml.Node            `yaml:"hooks,omitempty"`
+	Profiles        yaml.Node            `yaml:"profiles,omitempty"`
+	MCP             *MCPConfig           `yaml:"mcp,omitempty"`
+	Sources         ProjectSources       `yaml:"sources,omitempty"`
+	Targets         []ProjectTargetEntry `yaml:"targets"`
+	Skills          []SkillEntry         `yaml:"skills,omitempty"`
+	TargetNaming    string               `yaml:"target_naming,omitempty"`
+	Extras          []ExtraConfig        `yaml:"extras,omitempty"`
+	Ignore          []string             `yaml:"ignore,omitempty"`
+	Audit           AuditConfig          `yaml:"audit,omitempty"`
+	ContextBudget   ContextBudgetConfig  `yaml:"context_budget,omitempty"`
+	Hub             HubConfig            `yaml:"hub,omitempty"`
+	GitLabHosts     []string             `yaml:"gitlab_hosts,omitempty"`
+	AzureHosts      []string             `yaml:"azure_hosts,omitempty"`
+	CNBHosts        []string             `yaml:"cnb_hosts,omitempty"`
+	GiteaHosts      []string             `yaml:"gitea_hosts,omitempty"`
 
 	// FollowSourceLinks is Config.FollowSourceLinks for the project's skills source.
 	FollowSourceLinks bool `yaml:"follow_source_links,omitempty"`
@@ -495,6 +499,7 @@ func loadProject(projectRoot string, persistMigration bool) (*ProjectConfig, err
 			}
 		}
 	}
+	cfg.loadProfile(path)
 
 	return &cfg, nil
 }
