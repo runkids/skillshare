@@ -126,6 +126,7 @@ for native client requirements and supported targets.
 | `analyze` | Analyze context window usage (interactive TUI) |
 | `analyze --filter <text>` | Filter skills by name/path substring |
 | `analyze --json` | Context usage as JSON |
+| `analyze --fail-on <severity>` | Exit 1 on lint issues at that severity (`error` or `warning`) or worse |
 | `doctor` | Diagnose issues |
 | `doctor --json` | Diagnose issues (JSON output for CI) |
 | `log` | View operations and audit logs |

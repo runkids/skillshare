@@ -825,6 +825,7 @@ _skillshare() {
                         '--verbose[Show detailed information]' \
                         '-v[Show detailed information]' \
                         '--filter[Filter skills by name or path]:text:' \
+                        '--fail-on[Exit 1 on lint issues at or above a severity]:severity:(error warning)' \
                         '--no-tui[Skip interactive TUI]' \
                         '--json[JSON output]' \
                         $global_flags \

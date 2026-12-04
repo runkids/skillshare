@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 아무도 로드하지 않은 skill의 �
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 동작 방식
@@ -85,6 +86,11 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `description-near-limit` | warning | description이 900–1024자 사이 |
 | `body-too-long` | warning | skill 본문(front matter 이후)이 500줄을 초과함; 세부 내용은 reference 파일로 옮기세요 |
 | `no-trigger-phrase` | warning | description에 trigger phrase가 없음 (예: "Use when…") |
+| `unreadable-skill-file` | error | SKILL.md를 읽을 수 없음 (예: 끊어진 링크) |
+| `description-over-token-budget` | warning | name과 description이 추정 약 300 토큰을 초과함 |
+| `body-over-token-budget` | warning | skill 본문이 추정 약 5000 토큰을 초과함 (Agent Skills 사양의 권장 한도) |
+| `hidden-files` | warning | skill 폴더 바로 아래에 점으로 시작하는 파일이나 폴더가 있음 (git 파일, `.skillignore`, `.DS_Store` 같은 OS 메타데이터, 설정의 `ignore:` 패턴으로 동기화에서 빠진 파일 제외) |
+| `symlinks` | warning | skill 폴더 바로 아래에 링크가 있음; 복사되거나 설치된 위치에서 해석되지 않을 수 있음 |
 
 TUI에서는 lint 문제가 있는 skill의 이름 옆에 ✗ (error) 또는 ⚠ (warning) 아이콘이 표시됩니다. detail 패널에는 모든 결과를 나열하는 **Quality** 섹션이 있습니다.
 
@@ -207,8 +213,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 프로젝트 레벨 skill 분석 (`.skillshare/`) |
 | `--global`, `-g` | 전역 skill 분석 (`~/.config/skillshare`) |
 | `--filter <text>` | 이름/경로 부분 문자열로 skill 필터링 |
+| `--fail-on <severity>` | `error` 또는 `warning` 이상의 lint 문제가 있는 skill이 있으면 종료 코드 1로 종료; TUI를 열지 않음 |
 | `--json` | JSON으로 출력 (스크립팅/CI용) |
 | `--help`, `-h` | 도움말 표시 |
+
+`--fail-on`은 `.skillignore`로 비활성화되지 않은 소스의 모든 skill을 검사하며, 어떤 target에도 도달하지 않는 skill도 포함합니다. target 인수를 주면 해당 target의 skill을 검사하고, `--filter`는 두 경우 모두 대상을 좁힙니다. 일반 텍스트 출력에는 실패 원인이 된 문제가 나열됩니다. `--json`에서는 출력이 그대로이고 종료 코드만 달라집니다.
 
 :::tip Auto-detection
 `--project`와 `--global` 모두 지정하지 않으면, skillshare는 자동으로 감지합니다: 현재 디렉터리에 `.skillshare/config.yaml`이 존재하면 프로젝트 모드가 기본값이 되고, 그렇지 않으면 전역 모드가 기본값이 됩니다.

@@ -244,7 +244,7 @@ func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("**/hidden\n_repo/skills/claude/fix\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	skills, err := DiscoverSourceSkillsForAnalyze(src)
+	skills, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

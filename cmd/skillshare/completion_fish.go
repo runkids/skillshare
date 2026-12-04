@@ -514,6 +514,7 @@ complete -c skillshare -n '__fish_skillshare_using_command disable' -l help -s h
 # analyze
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l verbose -s v -d 'Show detailed information'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l filter -r -d 'Filter skills by name or path'
+complete -c skillshare -n '__fish_skillshare_using_command analyze' -l fail-on -r -a 'error warning' -d 'Exit 1 on lint issues at or above a severity'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command analyze' -l help -s h -d 'Show help'

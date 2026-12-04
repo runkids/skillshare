@@ -98,13 +98,16 @@ func DiscoverSourceSkills(sourcePath string, walk ...sourcewalk.Options) ([]Disc
 // (name+description chars, body chars) in a single pass. Avoids re-reading
 // SKILL.md files in a separate analysis phase. Skills disabled by .skillignore
 // are kept with Disabled=true, since a symlink-mode target still loads them;
-// TargetSkills drops them for every other mode.
-func DiscoverSourceSkillsForAnalyze(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
+// TargetSkills drops them for every other mode. ignorePatterns are the
+// copy-sync file ignores (EffectiveFileIgnorePatterns); the hidden-files rule
+// skips what they match, since sync never copies it.
+func DiscoverSourceSkillsForAnalyze(sourcePath string, ignorePatterns []string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
 	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
 		walk:             walkOptions(walk),
 		parseFrontmatter: true,
 		collectContext:   true,
 		includeIgnored:   true,
+		fileIgnore:       compileFileIgnore(ignorePatterns),
 	})
 	return skills, err
 }

@@ -437,6 +437,121 @@ targets:
 	}
 }
 
+const analyzeCleanSkill = "---\nname: good-skill\ndescription: Use this skill when you need to do good things and help users accomplish tasks efficiently\n---\n# Good Skill\nThis is the body content."
+
+func TestAnalyze_FailOn(t *testing.T) {
+	// warn-skill has one warning (no trigger phrase); bad-skill has errors.
+	warnSkill := "---\nname: warn-skill\ndescription: This analyzes CSV data and generates reports for the user every single day\n---\n# Warn\nBody."
+	badSkill := "---\nname: bad-skill\n---\n"
+
+	cases := []struct {
+		name     string
+		skills   map[string]string
+		args     []string
+		wantFail string // error text; empty means the gate passes
+	}{
+		{"clean source passes", map[string]string{"good-skill": analyzeCleanSkill}, []string{"--fail-on", "warning"}, ""},
+		{"warning passes an error gate", map[string]string{"warn-skill": warnSkill}, []string{"--fail-on", "error"}, ""},
+		{"warning fails a warning gate", map[string]string{"warn-skill": warnSkill}, []string{"--fail-on=warning"}, "1 skill has lint warnings or errors (--fail-on warning)"},
+		{"error fails an error gate", map[string]string{"bad-skill": badSkill, "warn-skill": warnSkill}, []string{"--fail-on", "error"}, "1 skill has lint errors (--fail-on error)"},
+		{"filter narrows the gate", map[string]string{"bad-skill": badSkill, "good-skill": analyzeCleanSkill}, []string{"--fail-on", "error", "--filter", "good"}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			for name, content := range tc.skills {
+				sb.CreateSkill(name, map[string]string{"SKILL.md": content})
+			}
+			target := sb.CreateTarget("claude")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+
+			text := sb.RunCLI(append([]string{"analyze"}, tc.args...)...)
+			jsonRun := sb.RunCLI(append([]string{"analyze", "--json"}, tc.args...)...)
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(jsonRun.Stdout), &parsed); err != nil {
+				t.Fatalf("--json output must stay valid JSON: %v\n%s", err, jsonRun.Stdout)
+			}
+			if tc.wantFail == "" {
+				text.AssertSuccess(t)
+				jsonRun.AssertSuccess(t)
+				return
+			}
+			text.AssertFailure(t)
+			text.AssertAnyOutputContains(t, tc.wantFail)
+			text.AssertOutputContains(t, "Lint issues")
+			jsonRun.AssertFailure(t)
+		})
+	}
+}
+
+func TestAnalyze_FailOn_ChecksSkillsThatReachNoTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("bad-skill", map[string]string{"SKILL.md": "---\nname: bad-skill\n---\n"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	result := sb.RunCLI("analyze", "--fail-on", "error")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+}
+
+func TestAnalyze_FailOn_ChecksTargetLocalSkillsWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	local := filepath.Join(target, "local-bad")
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte("---\nname: local-bad\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n")
+
+	result := sb.RunCLI("analyze", "claude", "--fail-on", "error")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "Missing required 'description' field")
+
+	jsonRun := sb.RunCLI("analyze", "claude", "--json", "--fail-on", "error")
+	jsonRun.AssertFailure(t)
+	jsonRun.AssertOutputContains(t, "local-bad")
+}
+
+func TestAnalyze_ReportsTargetErrorWhenTheSourceIsEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n    include: [\"[\"]\n")
+
+	result := sb.RunCLI("analyze", "claude", "--no-tui")
+	result.AssertFailure(t)
+	result.AssertOutputContains(t, "target claude")
+	result.AssertOutputNotContains(t, "No skills to analyze")
+}
+
+func TestAnalyze_FailOn_RejectsUnknownSeverity(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	result := sb.RunCLI("analyze", "--fail-on", "info")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "--fail-on must be error or warning")
+}
+
+func TestAnalyze_JSON_ReportsHiddenFilesInASkillFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("good-skill", map[string]string{"SKILL.md": analyzeCleanSkill, ".env": "TOKEN=x\n"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"rule": "hidden-files"`)
+	result.AssertOutputContains(t, "(.env)")
+}
+
 // claudeSkillLoad is the note Claude Code logs each time a skill loads; a tool-use
 // id marks a load Claude started, and none marks one the user typed.
 func claudeSkillLoad(id, dir, toolUse string) string {
