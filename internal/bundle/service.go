@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
+	"skillshare/internal/sourcefs"
 )
 
 func (s *Service) mcpService() *mcp.Service {
@@ -686,9 +688,11 @@ func (s *Service) publishBundleSkills(
 	priorItems []ItemAction,
 	opts applyBundleOptions,
 ) (map[string]bool, []ItemAction, []string, error) {
-	if err := os.MkdirAll(s.SkillsSource, 0755); err != nil {
+	root, err := sourcefs.Create(s.SkillsSource)
+	if err != nil {
 		return nil, nil, nil, err
 	}
+	defer root.Close()
 	owned := map[string]bool{}
 	for _, ps := range plannedSkills {
 		if ps.action == "up_to_date" {
@@ -706,13 +710,14 @@ func (s *Service) publishBundleSkills(
 
 	for _, stg := range staged {
 		ps := stg.plan
-		if err := os.RemoveAll(ps.destDir); err != nil {
+		name := filepath.FromSlash(ps.relPath)
+		if err := root.RemoveAll(name); err != nil {
 			return nil, items, warnings, fmt.Errorf("replace skill %q: %w", ps.relPath, err)
 		}
-		if err := os.MkdirAll(filepath.Dir(ps.destDir), 0755); err != nil {
+		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
 			return nil, items, warnings, err
 		}
-		if err := copySkillDir(stg.stageDir, ps.destDir); err != nil {
+		if err := root.CopyIn(stg.stageDir, name); err != nil {
 			return nil, items, warnings, fmt.Errorf("install skill %q: %w", ps.relPath, err)
 		}
 		hashes, err := install.ComputeFileHashes(ps.destDir)
@@ -740,10 +745,9 @@ func (s *Service) publishBundleSkills(
 				continue
 			}
 		}
-		if err := os.RemoveAll(destDir); err != nil {
+		if err := removeSourceSkill(root, rel); err != nil {
 			return nil, items, warnings, fmt.Errorf("remove skill %q: %w", rel, err)
 		}
-		removeEmptyParents(filepath.Dir(destDir), s.SkillsSource)
 		store.Remove(rel)
 		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
 	}
@@ -1230,10 +1234,9 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		}
 		res.Items = append(res.Items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
 		if !dryRun {
-			if err := os.RemoveAll(destDir); err != nil {
+			if err := s.removeSkillFromSource(rel); err != nil {
 				return res, fmt.Errorf("remove skill %q: %w", rel, err)
 			}
-			removeEmptyParents(filepath.Dir(destDir), s.SkillsSource)
 			store.Remove(rel)
 		}
 	}
@@ -1366,22 +1369,34 @@ func isLocalDir(source string) bool {
 	return err == nil && info.IsDir()
 }
 
-func removeEmptyParents(dir, stopAt string) {
-	stopClean := filepath.Clean(stopAt)
-	for {
-		cur := filepath.Clean(dir)
-		if cur == stopClean || !strings.HasPrefix(cur, stopClean+string(filepath.Separator)) {
-			return
-		}
-		entries, err := os.ReadDir(cur)
-		if err != nil || len(entries) > 0 {
-			return
-		}
-		if err := os.Remove(cur); err != nil {
-			return
-		}
-		dir = filepath.Dir(cur)
+// removeSourceSkill removes a bundle skill through the source handle, then each folder
+// above it that the removal left empty. Remove refuses a folder that still has entries,
+// which ends the climb.
+func removeSourceSkill(root *sourcefs.Root, rel string) error {
+	name := filepath.FromSlash(rel)
+	if err := root.RemoveAll(name); err != nil {
+		return err
 	}
+	for dir := filepath.Dir(name); dir != "."; dir = filepath.Dir(dir) {
+		if root.Remove(dir) != nil {
+			break
+		}
+	}
+	return nil
+}
+
+// removeSkillFromSource is removeSourceSkill for a caller without an open handle. A
+// source that does not exist has nothing to remove.
+func (s *Service) removeSkillFromSource(rel string) error {
+	root, err := sourcefs.Open(s.SkillsSource)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return removeSourceSkill(root, rel)
 }
 
 func describeMCPServer(s mcp.Server) string {
