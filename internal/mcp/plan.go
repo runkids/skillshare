@@ -121,6 +121,16 @@ func piExtensionEntry(target, path string, entry map[string]any) bool {
 
 // orphanedMessage leads a conflict whose owning config is gone. The dashboard matches
 // conflicts on how the message starts, so the path stays last and nothing else may.
+// managedElsewhereMessage starts the conflict for an entry another config still owns.
+// Only that config can release it, so no resolution applies; see ReplaceableConflict.
+const managedElsewhereMessage = "managed by another Skillshare config: "
+
+// ReplaceableConflict reports a conflict that a replace resolution for this target and
+// name can settle: any conflict except an entry another config still owns.
+func (c Change) ReplaceableConflict() bool {
+	return c.Action == "conflict" && !strings.HasPrefix(c.Message, managedElsewhereMessage)
+}
+
 const orphanedMessage = "left over from a Skillshare config that was removed; import it or explicitly replace this entry"
 
 // ownerGone reports whether an owning config is missing, the one case where it can never
@@ -725,7 +735,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			case len(changed) > 0:
 				change.Action, change.Message = "conflict", "Agent setting changed since sync; import it before removing the cleared setting"
 			case managed && owned.Owner != source.ConfigPath:
-				change.Action, change.Message = "conflict", "managed by another Skillshare config: "+owned.Owner
+				change.Action, change.Message = "conflict", managedElsewhereMessage+owned.Owner
 				// A config that is gone can never release the entry, so an explicit resolution
 				// is the only way out and the message has to offer it. Saying it is managed
 				// sends the user looking for a file that is not there. Refs: #288.

@@ -258,7 +258,7 @@ func cmdSyncMCP(args []string) error {
 		}
 		if p.Blocked {
 			if !o.json {
-				printMCPConflictReplaceHint(p)
+				printMCPConflictReplaceHint(p, o.replaceEntries)
 			}
 			return fmt.Errorf("MCP conflicts found; no files changed")
 		}
@@ -272,7 +272,7 @@ func cmdSyncMCP(args []string) error {
 			return outputErr
 		}
 		if result.Plan != nil && result.Plan.Blocked && !o.json {
-			printMCPConflictReplaceHint(result.Plan)
+			printMCPConflictReplaceHint(result.Plan, o.replaceEntries)
 		}
 	}
 	if err == nil && !o.json {
@@ -281,16 +281,32 @@ func cmdSyncMCP(args []string) error {
 	return err
 }
 
-func printMCPConflictReplaceHint(p *mcp.Plan) {
-	var flags []string
-	for _, c := range p.Changes {
-		if c.Action == "conflict" {
-			flags = append(flags, fmt.Sprintf("--replace-entry %s:%s", c.Target, c.Name))
-		}
-	}
-	if len(flags) > 0 {
+// printMCPConflictReplaceHint offers --replace-entry for each conflict it can settle,
+// keeping the entries this run already named so the suggested command settles them all.
+func printMCPConflictReplaceHint(p *mcp.Plan, named []mcp.Resolution) {
+	if flags := replaceEntryFlags(p, named); len(flags) > 0 {
 		ui.Next("skillshare sync mcp "+strings.Join(flags, " "), "back up and overwrite the listed unmanaged entries")
 	}
+}
+
+// replaceEntryFlags lists each flag once per target and name: one resolution covers that
+// name in every project root.
+func replaceEntryFlags(p *mcp.Plan, named []mcp.Resolution) []string {
+	var flags []string
+	for _, r := range named {
+		flags = append(flags, fmt.Sprintf("--replace-entry %s:%s", r.Target, r.Name))
+	}
+	found := len(flags)
+	for _, c := range p.Changes {
+		flag := fmt.Sprintf("--replace-entry %s:%s", c.Target, c.Name)
+		if c.ReplaceableConflict() && !slices.Contains(flags, flag) {
+			flags = append(flags, flag)
+		}
+	}
+	if len(flags) == found {
+		return nil
+	}
+	return flags
 }
 
 // mcpServersWithoutTargets lists the servers kept in Skillshare only, as a name and a note
