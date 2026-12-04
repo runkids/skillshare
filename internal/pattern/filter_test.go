@@ -8,11 +8,11 @@ import (
 )
 
 func TestNormalize(t *testing.T) {
-	include, exclude, err := Normalize([]string{" team__* ", "", " "}, []string{" *-old "})
+	include, exclude, err := Normalize([]string{" team__* ", "", " "}, []string{" *__old "})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(include, []string{"team__*"}) || !reflect.DeepEqual(exclude, []string{"*-old"}) {
+	if !reflect.DeepEqual(include, []string{"team__*"}) || !reflect.DeepEqual(exclude, []string{"*__old"}) {
 		t.Fatalf("normalized patterns = %v, %v", include, exclude)
 	}
 	for _, tc := range []struct {
@@ -36,8 +36,8 @@ func TestMatch(t *testing.T) {
 		want             bool
 	}{
 		{"team__one", nil, nil, true},
-		{"team__one", []string{"team__*"}, []string{"*-old"}, true},
-		{"team__old", []string{"team__*"}, []string{"*-old"}, false},
+		{"team__one", []string{"team__*"}, []string{"*__old"}, true},
+		{"team__old", []string{"team__*"}, []string{"*__old"}, false},
 		{"other", []string{"team__*"}, nil, false},
 		{"team" + string(os.PathSeparator) + "one", []string{"team*"}, nil, false},
 	} {
