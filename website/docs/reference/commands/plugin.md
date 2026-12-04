@@ -344,7 +344,10 @@ OMP's plugin commands do not participate in its lock; do not run native plugin
 mutations concurrently. This is not an atomic multi-file native transaction.
 An update never runs OMP's native upgrade. It removes this scope's registration with
 the same adapter, then installs the reviewed commit under a fresh cache identity, so
-the retained cache stays for other projects. When the removal cannot be verified,
+the retained cache stays for other projects. It downloads and checks that commit
+before the removal: when the source can't be read, the old install stays as it was
+and the update is reported as failed. If the install fails after the removal, the
+binding is left `pending: install` and the next `update` finishes it. When the removal cannot be verified,
 the update is blocked; `update --all` reports it as failed with the reason and
 continues other targets. Imported code is
 never upgraded without a reviewed source.

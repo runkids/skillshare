@@ -199,7 +199,10 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   native ACLs, and interrupted removal can be retried. Do not run native plugin
   mutations concurrently; their writer does not share the adapter lock.
   Updates never run OMP's native upgrade: they remove the scope's registration with the
-  same adapter and install the reviewed commit under a fresh cache identity. An update whose
+  same adapter and install the reviewed commit under a fresh cache identity. The commit is
+  downloaded and checked before the removal, so an unreadable source leaves the old install
+  and fails the update; an install that fails after the removal stays `pending: install` until
+  the next `update` finishes it. An update whose
   removal cannot be verified is blocked (`update --all` reports a failed outcome and continues other targets); imported code is not
   upgraded without a reviewed source. Native `.omp-plugin/marketplace.json` catalogs take precedence; Claude catalogs
   are a fallback only when no OMP catalog exists, not when an entry is missing or invalid.

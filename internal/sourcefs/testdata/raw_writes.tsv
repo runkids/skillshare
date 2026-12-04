@@ -268,6 +268,7 @@ internal/plugin/config.go	(*Service).save	os.Rename	f.Name(), path	plugin
 internal/plugin/lifecycle.go	(*Service).Lock	os.MkdirAll	filepath.Dir(path)	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.OpenFile	path	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.Remove	path	config
+internal/plugin/lifecycle.go	(*Service).applyPlan	os.RemoveAll	s.snapshotPath(replacement.Binding, c.Target) + ".previous"	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.MkdirAll	root	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.MkdirTemp	layout.scratch	plugin
 internal/plugin/local_bundle.go	(*Service).applyLocalIn	os.Remove	marker	plugin
