@@ -243,6 +243,16 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							oldExpected := oldChecksum
 							if output := manifest.OutputChecksums[activeName]; output != "" {
 								oldExpected = output
+							} else if manifest.Naming[activeName] == "prefixed" {
+								for _, oldSkill := range allSkills {
+									if oldSkill.RelPath != manifest.Origins[activeName] {
+										continue
+									}
+									if replay, replayErr := DirChecksumWithRewrittenName(oldSkill.SourcePath, activeName, ignorePatterns); replayErr == nil {
+										oldExpected = replay
+									}
+									break
+								}
 							}
 							ownershipChangeClean = current == oldExpected
 						}
