@@ -15,12 +15,14 @@ import (
 
 // TargetResult records completed skill and agent operations for a target.
 type TargetResult struct {
-	Target     string   `json:"target"`
-	Linked     []string `json:"linked"`
-	Updated    []string `json:"updated"`
-	Skipped    []string `json:"skipped"`
-	Pruned     []string `json:"pruned"`
-	DirCreated string   `json:"dir_created,omitempty"`
+	KeptModified []EntryChange `json:"kept_modified,omitempty"`
+	Blocked      []EntryChange `json:"blocked,omitempty"`
+	Target       string        `json:"target"`
+	Linked       []string      `json:"linked"`
+	Updated      []string      `json:"updated"`
+	Skipped      []string      `json:"skipped"`
+	Pruned       []string      `json:"pruned"`
+	DirCreated   string        `json:"dir_created,omitempty"`
 }
 
 // TargetFailure reports one failed resource without discarding completed work.
@@ -56,6 +58,8 @@ type TargetDiscovery struct {
 // Kinds accepts "skill" and "agent"; empty syncs both. Preparation, backups and logging are
 // owned by adapters; Discovery must describe the resources selected by Kinds.
 type ExecuteOptions struct {
+	ProfileAware               bool
+	Discard                    []DiscardEntry
 	Kinds                      []string
 	Force, DryRun, ProjectMode bool
 	ProjectRoot                string
