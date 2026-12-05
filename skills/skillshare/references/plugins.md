@@ -256,7 +256,7 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI never falls back to the default one; `plugin sync` skips that account like any Agent whose CLI is missing here.
 - `plugin sync` skips an Agent whose CLI is not installed on this machine (one `skipped: omp (not installed here)`
   line per Agent, exit 0, `skippedTargets` in `--json`) and applies the rest; the skipped binding keeps its receipt and
-  pending removal for a later sync. Naming that Agent with `--target`, a failing CLI, and other actions still block.
+  pending removal for a later sync, and its source is not fetched. Naming that Agent with `--target`, a failing CLI, and other actions still block.
 - Codex without `cli:`: `codex` on PATH, then Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`) or the
   Windows installer (`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`)
   and the CLI shipped in the Codex desktop app (macOS `ChatGPT.app`, or `Codex.app` from an older install, Windows

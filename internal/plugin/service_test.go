@@ -1269,6 +1269,67 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 
 // Issue #1189: a shared config binds packages to Agents whose CLI is not installed on
 // every machine; sync applies the rest and names what it left for that machine.
+// A second machine has no receipt yet, and may lack the source of a package bound only
+// to an Agent it does not have: sync skips that package without resolving its source.
+func TestSyncSkipsAMissingAgentWithoutResolvingItsSource(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	kept, gone := fixture(t), fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: kept, Plugin: "demo", Targets: []string{"claude"}})
+	applyPluginRequest(t, s, Request{Action: "add", Name: "elsewhere", Source: gone, Plugin: "demo", Targets: []string{"omp"}})
+	if err := os.Remove(s.statePath()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "omp CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("blocked = %v, skipped = %v, changes = %+v", p.Blocked, p.SkippedTargets, p.Changes)
+	}
+}
+
+// The shared config moved a package to a source this machine lacks, and the Agent with
+// the old installation is gone: sync skips it, not resolving the new source.
+func TestSyncSkipsAMissingAgentsReplacementWithoutResolvingItsSource(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	old, gone := fixture(t), filepath.Join(t.TempDir(), "moved")
+	applyPluginRequest(t, s, Request{Action: "add", Source: old, Plugin: "demo", Targets: []string{"omp"}})
+	config, err := os.ReadFile(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ConfigPath, []byte(strings.ReplaceAll(string(config), old, gone)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: bin + " CLI is not installed or not on PATH"}
+	}
+
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("blocked = %v, skipped = %v, changes = %+v", p.Blocked, p.SkippedTargets, p.Changes)
+	}
+}
+
 func TestSyncSkipsTargetsWhoseCLIIsNotInstalledHere(t *testing.T) {
 	agents := &fakeAgents{}
 	s := agents.service(t)
