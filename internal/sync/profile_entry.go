@@ -1,8 +1,32 @@
 package sync
 
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"skillshare/internal/utils"
+)
+
 type EntryClass string
 
-const EntryModifiedCopy EntryClass = "modified_copy"
+const (
+	EntryAbsent       EntryClass = "absent"
+	EntryManagedLink  EntryClass = "managed_link"
+	EntryCleanCopy    EntryClass = "clean_copy"
+	EntryModifiedCopy EntryClass = "modified_copy"
+	EntryUnmanaged    EntryClass = "unmanaged"
+)
+
+type EntryInput struct {
+	Name, Path, SourceRoot string
+	Manifest               *Manifest
+}
+
+type EntryClassification struct {
+	Class               EntryClass
+	Fingerprint, Reason string
+}
 
 type EntryChange struct {
 	Target      string     `json:"target"`
@@ -13,3 +37,58 @@ type EntryChange struct {
 	Fingerprint string     `json:"-"`
 }
 type DiscardEntry struct{ Target, Entry, Fingerprint string }
+
+func CopyOutputFingerprint(dir string) (string, error) {
+	return DirChecksumWithIgnore(dir, DefaultFileIgnorePatterns())
+}
+
+func discardAllowed(target, name string, entry EntryClassification, discard []DiscardEntry) bool {
+	if entry.Class != EntryModifiedCopy || entry.Fingerprint == "" {
+		return false
+	}
+	for _, d := range discard {
+		if d.Target == target && d.Entry == name && d.Fingerprint == entry.Fingerprint {
+			return true
+		}
+	}
+	return false
+}
+
+func ClassifyEntry(in EntryInput) EntryClassification {
+	info, err := os.Lstat(in.Path)
+	if os.IsNotExist(err) {
+		return EntryClassification{Class: EntryAbsent}
+	}
+	managed := ""
+	if in.Manifest != nil {
+		managed = in.Manifest.Managed[in.Name]
+	}
+	if err != nil {
+		if managed != "" && managed != manifestSymlink {
+			return EntryClassification{Class: EntryModifiedCopy, Reason: err.Error()}
+		}
+		return EntryClassification{Class: EntryUnmanaged, Reason: err.Error()}
+	}
+	if utils.IsLinkMode(in.Path, info.Mode()) {
+		if managed == manifestSymlink && in.SourceRoot != "" {
+			link, linkErr := utils.ResolveLinkTarget(in.Path)
+			root, rootErr := filepath.Abs(in.SourceRoot)
+			if linkErr == nil && rootErr == nil {
+				root = utils.ResolveSymlink(root)
+				link = utils.ResolveSymlink(link)
+				if utils.PathHasPrefix(link, strings.TrimSuffix(root, string(filepath.Separator))+string(filepath.Separator)) {
+					return EntryClassification{Class: EntryManagedLink}
+				}
+			}
+		}
+		return EntryClassification{Class: EntryUnmanaged, Reason: "link is not a recorded link into the skills source"}
+	}
+	if !info.IsDir() || managed == "" || managed == manifestSymlink {
+		return EntryClassification{Class: EntryUnmanaged, Reason: "entry is not a recorded copy"}
+	}
+	sum, _ := CopyOutputFingerprint(in.Path)
+	if recorded := in.Manifest.Managed[in.Name]; recorded != "" && recorded == sum {
+		return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
+	}
+	return EntryClassification{Class: EntryModifiedCopy, Fingerprint: sum, Reason: "copy was edited or could not be verified"}
+}

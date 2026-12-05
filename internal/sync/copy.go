@@ -394,36 +394,48 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 }
 
 func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConfig, skills []DiscoveredSkill, dryRun bool, sourceRoot string, profileAware bool, discard []DiscardEntry) (*PruneResult, error) {
-	result, err := pruneOrphanCopiesWithConfig(targetName, sc, skills, dryRun)
-	if err != nil || !profileAware || result == nil {
-		return result, err
+	if !profileAware {
+		return pruneOrphanCopiesWithConfig(targetName, sc, skills, dryRun)
 	}
-	manifest, readErr := ReadManifest(sc.Path)
-	if readErr != nil {
-		return result, readErr
+	result := &PruneResult{}
+	manifest, err := ReadManifest(sc.Path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
-	kept := result.Removed[:0]
-	for _, name := range result.Removed {
+	resolution, err := ResolveTargetSkillsForTarget(targetName, sc, skills)
+	if err != nil {
+		return nil, err
+	}
+	valid := resolution.ValidTargetNames()
+	for name := range manifest.Managed {
+		if valid[name] {
+			continue
+		}
 		path := filepath.Join(sc.Path, name)
-		current, hashErr := DirChecksumWithIgnore(path, DefaultFileIgnorePatterns())
-		if hashErr == nil && manifest.Managed[name] != "" && current != manifest.Managed[name] {
-			allowed := false
-			for _, d := range discard {
-				if d.Target == targetName && d.Entry == name && d.Fingerprint == current {
-					allowed = true
-				}
-			}
-			if !allowed {
-				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current})
-				if !dryRun {
-					os.MkdirAll(path, 0o755)
-				}
+		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest})
+		if entry.Class == EntryModifiedCopy && !discardAllowed(targetName, name, entry, discard) {
+			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint})
+			continue
+		}
+		if entry.Class == EntryUnmanaged {
+			continue
+		}
+		if dryRun {
+			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", path)
+		} else {
+			if err := os.RemoveAll(path); err != nil {
+				result.Warnings = append(result.Warnings, fmt.Sprintf("%s: failed to remove: %v", name, err))
 				continue
 			}
+			manifest.Remove(name)
 		}
-		kept = append(kept, name)
+		result.Removed = append(result.Removed, name)
 	}
-	result.Removed = kept
+	if !dryRun && len(result.Removed) > 0 {
+		if err := WriteManifest(sc.Path, manifest); err != nil {
+			return result, fmt.Errorf("failed to write manifest: %w", err)
+		}
+	}
 	return result, nil
 }
 
