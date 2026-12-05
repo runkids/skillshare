@@ -79,3 +79,21 @@ func TestPrintListingWarningNamesTheGlobalTargetsToRaise(t *testing.T) {
 		t.Fatalf("output = %q", out)
 	}
 }
+
+func TestPrintListingWarningNamesWhatElseFillsTheLimit(t *testing.T) {
+	out := captureStdout(t, func() {
+		printListingWarning([]listing.Warning{
+			{Target: "antigravity", Unit: "tokens", Listing: 21000, Limit: 20000, Shared: true, PoolTokens: 18000, PoolUncounted: 2, Overflow: "drops the largest entries and keeps their names"},
+			{Target: "copilot", Unit: "chars", Listing: 16000, Limit: 15000, Reader: "VS Code", Others: "Copilot CLI picks skills per turn and documents no listing limit", Overflow: "VS Code lists the remaining skills by name only"},
+		})
+	})
+	for _, want := range []string{
+		"~21,000 tokens (~18,000 tokens of it MCP tools), 2 MCP servers not counted yet, limit ~20,000 tokens, shared with MCP tools, subagents and workflows",
+		"16,000 characters, limit 15,000 characters in VS Code",
+		"Copilot CLI picks skills per turn and documents no listing limit",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in %q", want, out)
+		}
+	}
+}

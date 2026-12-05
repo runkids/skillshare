@@ -448,9 +448,9 @@ targets:
 |-------|---------------|--------------------------|------------|
 | `claude` | 1% of the context window, each description cut at 1,536 characters | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
 | `codex` | 2% of the context window (4,000 tokens at 200K) | Tokens, a whole number up to `10000` | `skills.max_context_tokens` in `config.toml` |
-| `copilot` | 15,000 characters | Characters, compared only | Nothing |
+| `copilot` | 15,000 characters in VS Code, which reads the same folder (Copilot CLI documents no limit) | Characters, compared only | Nothing |
 | `qwen` | 8,000 characters | Characters, compared only | Nothing |
-| `antigravity` | 20,000 tokens, shared with other entries | Tokens, compared only | Nothing |
+| `antigravity` | 20,000 tokens, shared with MCP tools, subagents and workflows (counted MCP tools are added) | Tokens, compared only | Nothing |
 
 - The file is in the Agent's config directory: `~/.claude` and `~/.codex`, or the directory `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points at. A target of [another account](#agent-config-dir) writes into its own `config_dir`, and when the variable points at an account's directory, the plain target keeps the default one.
 - The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default.

@@ -438,9 +438,9 @@ targets:
 |-------|---------------|--------------------------|------------|
 | `claude` | 上下文窗口的 1%，每条描述在 1,536 个字符处截断 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
 | `codex` | 上下文窗口的 2%（200K 时为 4,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
-| `copilot` | 15,000 个字符 | 字符数，仅比较 | 不写入 |
+| `copilot` | 读取同一文件夹的 VS Code 中为 15,000 个字符（Copilot CLI 没有文档化的上限） | 字符数，仅比较 | 不写入 |
 | `qwen` | 8,000 个字符 | 字符数，仅比较 | 不写入 |
-| `antigravity` | 20,000 token，与其他条目共享 | token 数，仅比较 | 不写入 |
+| `antigravity` | 20,000 token，与 MCP 工具、子代理和工作流共享（加上已统计的 MCP 工具） | token 数，仅比较 | 不写入 |
 
 - 该文件位于 Agent 的配置目录中：`~/.claude` 和 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目录。[另一个账号](#agent-config-dir)的 target 会写入它自己的 `config_dir`；当环境变量指向某个账号的目录时，普通 target 仍使用默认目录。
 - 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。

@@ -720,7 +720,7 @@ context_budget:
 
 ### Skill 一覧の上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較され、警告にもそのことが示されます。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
+Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較され、警告にもそのことが示されます。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
@@ -756,7 +756,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared`、`overflow`、`setting`、フォルダーを複数の Agent が共有するときに `target` が属する解析対象を示す `group`、上限を決める `skills.listing_budget` を持つグローバルターゲットを示す `budget_target`。`budget_target` は通常そのターゲット自身（独自の `config_dir` を持つアカウントターゲットを含む）で、プロジェクトのターゲットでは Agent のグローバルターゲットです。比較だけを変えるプロジェクトのターゲット自身の `skills.listing_budget` が上限を決めるときは含まれません）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared` と `pool_tokens`（`listing` に含まれる MCP ツール定義）と `pool_uncounted`（まだ数えられていない MCP サーバー）、`reader` と `others`（その上限を適用するプログラムと、同じフォルダーを読む他のプログラムでの一覧の扱い）、`overflow`、`setting`、フォルダーを複数の Agent が共有するときに `target` が属する解析対象を示す `group`、上限を決める `skills.listing_budget` を持つグローバルターゲットを示す `budget_target`。`budget_target` は通常そのターゲット自身（独自の `config_dir` を持つアカウントターゲットを含む）で、プロジェクトのターゲットでは Agent のグローバルターゲットです。比較だけを変えるプロジェクトのターゲット自身の `skills.listing_budget` が上限を決めるときは含まれません）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
 
 ---
 

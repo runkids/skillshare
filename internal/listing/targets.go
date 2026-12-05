@@ -39,11 +39,21 @@ type Warning struct {
 	Limit   int    `json:"limit"`
 	// Fraction and Window are set when the limit is a share of the context
 	// window, compared at Window tokens.
-	Fraction    float64 `json:"fraction,omitempty"`
-	Window      int     `json:"window,omitempty"`
-	Shared      bool    `json:"shared,omitempty"`
-	LimitSource string  `json:"limit_source"`
-	Overflow    string  `json:"overflow"`
+	Fraction float64 `json:"fraction,omitempty"`
+	Window   int     `json:"window,omitempty"`
+	// Shared marks a limit the skills share with other entries. Listing then
+	// includes PoolTokens, the MCP tool definitions the last live check
+	// counted for the target, and PoolUncounted names how many of its MCP
+	// servers no live check has counted yet.
+	Shared        bool `json:"shared,omitempty"`
+	PoolTokens    int  `json:"pool_tokens,omitempty"`
+	PoolUncounted int  `json:"pool_uncounted,omitempty"`
+	// Reader is the program whose limit this is when several read the
+	// target's folder, and Others how the rest list skills.
+	Reader      string `json:"reader,omitempty"`
+	Others      string `json:"others,omitempty"`
+	LimitSource string `json:"limit_source"`
+	Overflow    string `json:"overflow"`
 	// Setting is the Agent's own key for the limit, which skills.listing_budget writes.
 	Setting string `json:"setting,omitempty"`
 	// Group is the target whose folder Target shares with other Agents, set
@@ -61,8 +71,9 @@ type Warning struct {
 // target's skills.listing_budget, else the value in the Agent's own setting,
 // else the documented default. Agents without a documented limit are left to
 // the generic context_budget threshold. project reports that targets are a
-// project's, whose budgets only change the comparison.
-func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool) []Warning {
+// project's, whose budgets only change the comparison. pools holds, by
+// target, what else fills a shared limit (see Pool).
+func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[string]Pool) []Warning {
 	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
@@ -74,7 +85,7 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if !ok {
 				continue
 			}
-			if w, over := compare(l, list); over {
+			if w, over := compare(l, list, pools[m.name]); over {
 				w.Target = m.name
 				if m.name != name {
 					w.Group = name
@@ -146,8 +157,9 @@ func members(name string, tc config.TargetConfig) []member {
 	return out
 }
 
-// compare reports whether a listing is over the limit the Agent applies.
-func compare(l config.SkillListing, list []Skill) (Warning, bool) {
+// compare reports whether a listing is over the limit the Agent applies. A
+// shared limit also counts the pool's MCP tool definitions.
+func compare(l config.SkillListing, list []Skill, pool Pool) (Warning, bool) {
 	value, source := l.Limit, LimitDefault
 	switch {
 	case l.Custom:
@@ -159,6 +171,10 @@ func compare(l config.SkillListing, list []Skill) (Warning, bool) {
 	}
 	limit, unit := l.LimitIn(value)
 	used := Measure(list, unit, l.DescriptionCapChars)
+	shared := l.Shared && unit == config.ListingUnitTokens
+	if shared {
+		used += pool.Tokens
+	}
 	if limit <= 0 || float64(used) <= limit {
 		return Warning{}, false
 	}
@@ -168,8 +184,13 @@ func compare(l config.SkillListing, list []Skill) (Warning, bool) {
 		Listing:     used,
 		Limit:       int(limit),
 		Shared:      l.Shared,
+		Reader:      l.Reader,
+		Others:      l.Others,
 		LimitSource: source,
 		Overflow:    l.Overflow,
+	}
+	if shared {
+		w.PoolTokens, w.PoolUncounted = pool.Tokens, pool.Uncounted
 	}
 	if l.Unit == config.ListingUnitFraction {
 		w.Fraction, w.Window = value, config.ListingReferenceWindow

@@ -51,6 +51,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	targets := s.cfg.Targets
 	defaultMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
+	mcpService := s.mcpService()
 	s.mu.RUnlock()
 
 	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, ignorePatterns, s.skillsWalk())
@@ -129,7 +130,13 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	for i, t := range used {
 		entries[i].Usage = targetUsage(t)
 	}
-	attachListing(entries, targets, s.IsProjectMode())
+	var pools map[string]listing.Pool
+	if listing.NeedsPools(targets) {
+		if costs, err := mcpService.ToolCosts(); err == nil {
+			pools = listing.MCPPools(costs, s.IsProjectMode())
+		}
+	}
+	attachListing(entries, targets, s.IsProjectMode(), pools)
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {
 		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
@@ -140,7 +147,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 
 // attachListing marks each entry whose skill listing is over its Agent's own
 // limit. The Agent lists every skill it finds, so local skills count too.
-func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool) {
+func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool, pools map[string]listing.Pool) {
 	skills := make(map[string][]listing.Skill, len(entries))
 	index := make(map[string]int, len(entries))
 	for i, e := range entries {
@@ -151,7 +158,7 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 		skills[e.Name] = list
 		index[e.Name] = i
 	}
-	for _, w := range listing.Check(skills, targets, project) {
+	for _, w := range listing.Check(skills, targets, project, pools) {
 		group := w.Target
 		if w.Group != "" {
 			group = w.Group

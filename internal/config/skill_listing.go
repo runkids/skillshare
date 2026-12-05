@@ -34,6 +34,11 @@ type skillListingSpec struct {
 	DescriptionCap int `yaml:"description_cap,omitempty"`
 	// Shared marks a limit the skills share with other entries (MCP tools, subagents).
 	Shared bool `yaml:"shared,omitempty"`
+	// Reader names the program whose limit this is, when several programs
+	// read the target's folder, such as VS Code for the copilot target.
+	Reader string `yaml:"reader,omitempty"`
+	// Others says how the other programs reading the folder list skills.
+	Others string `yaml:"others,omitempty"`
 	// Overflow says what the runtime does when the listing is over the limit.
 	Overflow string `yaml:"overflow"`
 	// Setting is the runtime's own key for the limit, when it documents one.
@@ -70,6 +75,10 @@ type SkillListing struct {
 	DescriptionCapChars int
 	Shared              bool
 	Overflow            string
+	// Reader is the program whose limit this is when several read the
+	// folder, and Others how the rest list skills; both empty otherwise.
+	Reader string
+	Others string
 	// Custom reports a limit set by the target's skills.listing_budget.
 	Custom bool
 	// Budget is the target's skills.listing_budget, nil when it is not set.
@@ -115,6 +124,8 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 		DescriptionCapChars: l.DescriptionCap,
 		Shared:              l.Shared,
 		Overflow:            l.Overflow,
+		Reader:              l.Reader,
+		Others:              l.Others,
 	}
 	switch {
 	case l.Fraction > 0:

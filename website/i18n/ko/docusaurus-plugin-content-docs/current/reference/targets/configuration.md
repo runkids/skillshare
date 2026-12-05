@@ -443,9 +443,9 @@ targets:
 |-------|---------------|--------------------------|------------|
 | `claude` | 컨텍스트 윈도우의 1%, 각 설명은 1,536자에서 잘림 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
 | `codex` | 컨텍스트 윈도우의 2%(200K에서 4,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
-| `copilot` | 15,000자 | 문자 수, 비교만 함 | 없음 |
+| `copilot` | 같은 폴더를 읽는 VS Code에서 15,000자 (Copilot CLI는 문서화된 한도 없음) | 문자 수, 비교만 함 | 없음 |
 | `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
-| `antigravity` | 20,000 token, 다른 항목과 공유 | token 수, 비교만 함 | 없음 |
+| `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
 
 - 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다.
 - 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다.

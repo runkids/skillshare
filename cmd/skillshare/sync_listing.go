@@ -25,7 +25,25 @@ func checkListing(entries []analyzeTargetEntry, targets map[string]config.Target
 		}
 		skills[e.Name] = list
 	}
-	return listing.Check(skills, targets, project)
+	return listing.Check(skills, targets, project, listingPools(targets, project))
+}
+
+// listingPools reads, for the Agents whose listing limit is shared, the MCP
+// tool definitions the last live check counted. It plans nothing when no
+// target's limit is shared, and an MCP config it cannot read counts nothing.
+func listingPools(targets map[string]config.TargetConfig, project bool) map[string]listing.Pool {
+	if !listing.NeedsPools(targets) {
+		return nil
+	}
+	scope := "-g"
+	if project {
+		scope = "-p"
+	}
+	costs, err := loadMCPToolCosts(scope)
+	if err != nil {
+		return nil
+	}
+	return listing.MCPPools(costs, project)
 }
 
 func listingAmount(n int, unit string) string {
@@ -37,6 +55,9 @@ func listingAmount(n int, unit string) string {
 
 func listingLimitText(w listing.Warning) string {
 	limit := listingAmount(w.Limit, w.Unit)
+	if w.Reader != "" {
+		limit += " in " + w.Reader
+	}
 	if w.Fraction > 0 {
 		limit += fmt.Sprintf(" (%g%% of a %dK window)", w.Fraction*100, w.Window/1000)
 	}
@@ -47,9 +68,22 @@ func listingLimitText(w listing.Warning) string {
 		limit += ", set in the Agent's " + w.Setting
 	}
 	if w.Shared {
-		limit += ", shared with other entries"
+		limit += ", shared with MCP tools, subagents and workflows"
 	}
 	return limit
+}
+
+// listingUsedText is a listing's size, with the MCP tool definitions a shared
+// limit counts and the servers no live check has counted yet.
+func listingUsedText(w listing.Warning) string {
+	used := listingAmount(w.Listing, w.Unit)
+	if w.PoolTokens > 0 {
+		used += " (" + listingAmount(w.PoolTokens, w.Unit) + " of it MCP tools)"
+	}
+	if w.PoolUncounted > 0 {
+		used += fmt.Sprintf(", %d MCP server%s not counted yet", w.PoolUncounted, pluralS(w.PoolUncounted))
+	}
+	return used
 }
 
 func printListingWarning(warnings []listing.Warning) {
@@ -59,8 +93,11 @@ func printListingWarning(warnings []listing.Warning) {
 	ui.Warning("Skill listing is over the Agent's limit on %s", plural(len(warnings), "target"))
 	var budget, project []string
 	for _, w := range warnings {
-		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingAmount(w.Listing, w.Unit), listingLimitText(w))
+		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingUsedText(w), listingLimitText(w))
 		fmt.Printf("   %-12s %s\n", "", w.Overflow)
+		if w.Others != "" {
+			fmt.Printf("   %-12s %s\n", "", w.Others)
+		}
 		switch {
 		case w.BudgetTarget != "":
 			if !slices.Contains(budget, w.BudgetTarget) {

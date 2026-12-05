@@ -210,6 +210,9 @@ targets:
     # tool is on. Source: computeAutomaticInstructions.ts in microsoft/vscode (checked 2026-12-05)
     skill_listing:
       chars: 15000
+      reader: "VS Code"
+      # Source: Copilot CLI changelog, dynamicRetrieval.skills (checked 2026-12-05)
+      others: "Copilot CLI picks skills per turn and documents no listing limit"
       overflow: "VS Code lists the remaining skills by name only"
     aliases: [github-copilot]
   - name: crush

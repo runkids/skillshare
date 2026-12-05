@@ -56,7 +56,7 @@ func TestCheckReadsThePlainTargetsOwnSettingWhenTheEnvironmentPointsAtAnAccount(
 		"claude":      {},
 		"claude-work": {Agent: "claude", ConfigDir: work},
 	}
-	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets, false)
+	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets, false, nil)
 	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != LimitDefault {
 		t.Fatalf("got %+v", got)
 	}
@@ -72,7 +72,7 @@ func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
 	skills := map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400), "qwen": listOf(40, 400)}
 	budgets := func(project bool) map[string]string {
 		out := map[string]string{}
-		for _, w := range Check(skills, targets, project) {
+		for _, w := range Check(skills, targets, project, nil) {
 			out[w.Target] = w.BudgetTarget
 		}
 		return out
@@ -90,7 +90,7 @@ func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
 	// target can clear the warning.
 	low := 0.005
 	targets["claude"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{ListingBudget: &low}}
-	for _, w := range Check(skills, targets, true) {
+	for _, w := range Check(skills, targets, true, nil) {
 		if w.Target == "claude" && (w.LimitSource != LimitBudget || w.BudgetTarget != "") {
 			t.Fatalf("project budget = %+v", w)
 		}
@@ -107,7 +107,7 @@ func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {
 	// One analyzed target stands for the folder, as a managed project's does:
 	// 50 entries of 400 characters are over Codex's ~4,000 tokens and over
 	// Qwen Code's 8,000 characters.
-	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets, false)
+	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets, false, nil)
 	if len(got) != 2 || got[0].Target != "codex" || got[1].Target != "qwen" || got[1].Group != "codex" || got[1].Unit != config.ListingUnitChars {
 		t.Fatalf("got %+v", got)
 	}
