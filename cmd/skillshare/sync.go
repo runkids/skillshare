@@ -83,7 +83,7 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 	if slices.Contains(args, "--plugins") && !slices.Contains(args, "--all") {
 		return fmt.Errorf("--plugins only works with --all; to sync plugins alone, run: skillshare sync plugins")
 	}
-	if i := slices.Index(args, "plugins"); i >= 0 {
+	if i := slices.Index(args, "plugins"); i >= 0 && !slices.Contains(args, "--all") {
 		return cmdPlugin(append([]string{"sync"}, slices.Delete(slices.Clone(args), i, i+1)...))
 	}
 	// "mcp" is a subcommand in any position, e.g. "sync -g --dry-run mcp".

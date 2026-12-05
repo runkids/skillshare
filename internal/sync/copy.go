@@ -202,7 +202,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
 							}
 							manifest.Managed[activeName] = srcChecksum
-							if rewriteName != "" {
+							if naming == "prefixed" {
 								if rewriteName != "" {
 									if rewriteName != "" {
 										manifest.OutputChecksums[activeName] = outputChecksum
@@ -320,7 +320,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
 						}
 						manifest.Managed[activeName] = srcChecksum
-						if rewriteName != "" {
+						if naming == "prefixed" {
 							manifest.OutputChecksums[activeName] = outputChecksum
 						}
 						recordNaming()
@@ -367,7 +367,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
 			}
 			manifest.Managed[activeName] = srcChecksum
-			if rewriteName != "" {
+			if naming == "prefixed" {
 				manifest.OutputChecksums[activeName] = outputChecksum
 			}
 			recordNaming()
