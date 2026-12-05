@@ -115,6 +115,8 @@ type SkillUsage struct {
 	ByUser   int        `json:"by_user,omitempty"`
 	ByAgent  int        `json:"by_agent,omitempty"`
 	LastUsed *time.Time `json:"last_used,omitempty"`
+	// Shared names the other targets that counted some of these loads too.
+	Shared []string `json:"shared,omitempty"`
 }
 
 // TargetUsage sums up a target whose agent has usage data.
@@ -129,18 +131,23 @@ type TargetUsage struct {
 	// From names the agents whose logs were read for a target whose own agent keeps
 	// none, such as universal. A skill only another agent loads reads as not used.
 	From []string `json:"from,omitempty"`
+	// Shared names the other targets that counted some of the same loads, such as
+	// codex and universal, which both sync to ~/.agents/skills. Adding their counts
+	// counts those loads twice.
+	Shared []string `json:"shared,omitempty"`
 }
 
 // index answers how often the skill in a folder was loaded.
 type index struct {
-	who    bool
-	events []Event
-	byDir  map[string][]int
-	real   map[string]string // a folder's parent to its real path, "" when it has none
+	who     bool
+	events  []Event
+	byDir   map[string][]int
+	real    map[string]string // a folder's parent to its real path, "" when it has none
+	counted map[int][]string  // an event to the targets that counted it
 }
 
 func newIndex(agent string, events []Event) *index {
-	ix := &index{who: agent == "claude", events: events, byDir: map[string][]int{}, real: map[string]string{}}
+	ix := &index{who: agent == "claude", events: events, byDir: map[string][]int{}, real: map[string]string{}, counted: map[int][]string{}}
 	for i, e := range events {
 		for _, key := range ix.dirKeys(e.Dir) {
 			ix.byDir[key] = append(ix.byDir[key], i)
@@ -170,10 +177,12 @@ func (ix *index) dirKeys(dir string) []string {
 	return keys
 }
 
-// lookup counts the loads of a skill that can be reached through any of dirs. A
-// load is counted once however many of dirs it matches.
-func (ix *index) lookup(dirs []string) *SkillUsage {
+// lookup counts the loads of a skill that can be reached through any of dirs, for
+// the target named by, and returns which loads they were. A load is counted once
+// however many of dirs it matches.
+func (ix *index) lookup(dirs []string, by string) (*SkillUsage, []int) {
 	seen := map[int]bool{}
+	var loads []int
 	u := &SkillUsage{}
 	var last time.Time
 	for _, dir := range dirs {
@@ -183,6 +192,8 @@ func (ix *index) lookup(dirs []string) *SkillUsage {
 					continue
 				}
 				seen[i] = true
+				loads = append(loads, i)
+				ix.counted[i] = append(ix.counted[i], by)
 				e := ix.events[i]
 				u.Count++
 				switch e.Who {
@@ -201,7 +212,7 @@ func (ix *index) lookup(dirs []string) *SkillUsage {
 		last = last.UTC()
 		u.LastUsed = &last
 	}
-	return u
+	return u, loads
 }
 
 // scanMu keeps two scans in one process from working on one cache file at once.
@@ -232,9 +243,23 @@ func NewReader(cacheOnly bool, targets map[string]config.TargetConfig) *Reader {
 
 // Target is the usage of one target's skills.
 type Target struct {
+	name    string
 	ixs     []*index
 	roots   []string
 	summary TargetUsage
+	skills  []skillLoads
+}
+
+// skillLoads is a reported skill and the loads counted for it.
+type skillLoads struct {
+	usage *SkillUsage
+	loads []load
+}
+
+// load is one event of an index.
+type load struct {
+	ix *index
+	i  int
 }
 
 // Target returns the usage of a target, or nil when its agent keeps no readable
@@ -268,7 +293,7 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	if len(ixs) == 0 {
 		return nil
 	}
-	return &Target{ixs: ixs, roots: skillRoots(agent, target, projectRoot), summary: TargetUsage{Days: Days, Who: who, From: from}}
+	return &Target{name: name, ixs: ixs, roots: skillRoots(agent, target, projectRoot), summary: TargetUsage{Days: Days, Who: who, From: from}}
 }
 
 // skillRoots lists the folders a target's agent loads skills from: the target's
@@ -319,8 +344,12 @@ func (t *Target) dirs(skillPath, folder string) []string {
 func (t *Target) Skill(skillPath, folder string, alwaysLoadedTokens int) *SkillUsage {
 	dirs := t.dirs(skillPath, folder)
 	u := &SkillUsage{}
+	counted := skillLoads{usage: u}
 	for _, ix := range t.ixs {
-		found := ix.lookup(dirs)
+		found, loads := ix.lookup(dirs, t.name)
+		for _, i := range loads {
+			counted.loads = append(counted.loads, load{ix, i})
+		}
 		u.Count += found.Count
 		u.ByUser += found.ByUser
 		u.ByAgent += found.ByAgent
@@ -337,18 +366,31 @@ func (t *Target) Skill(skillPath, folder string, alwaysLoadedTokens int) *SkillU
 		t.summary.UnusedSkills++
 		t.summary.UnusedTokens += alwaysLoadedTokens
 	}
+	t.skills = append(t.skills, counted)
 	return u
 }
 
-// Summary sums up the skills reported so far.
+// Summary sums up the skills reported so far. Call it after the reader's other
+// targets reported theirs: it names those that counted the same loads, on the
+// summary and on each skill.
 func (t *Target) Summary() *TargetUsage {
 	s := t.summary
+	usages := make([]*SkillUsage, len(t.skills))
+	for j, sk := range t.skills {
+		var by []string
+		for _, l := range sk.loads {
+			by = append(by, l.ix.counted[l.i]...)
+		}
+		sk.usage.Shared = slices.DeleteFunc(names(by), func(name string) bool { return name == t.name })
+		usages[j] = sk.usage
+	}
+	s.Shared = sharedBy(usages)
 	return &s
 }
 
 // Summarize sums up a set of a target's skills that already carry their usage.
 func Summarize(like *TargetUsage, skills []*SkillUsage, alwaysLoadedTokens []int) *TargetUsage {
-	s := &TargetUsage{Days: like.Days, Who: like.Who, From: like.From}
+	s := &TargetUsage{Days: like.Days, Who: like.Who, From: like.From, Shared: sharedBy(skills)}
 	for i, u := range skills {
 		if u != nil && u.Count == 0 {
 			s.UnusedSkills++
@@ -356,4 +398,39 @@ func Summarize(like *TargetUsage, skills []*SkillUsage, alwaysLoadedTokens []int
 		}
 	}
 	return s
+}
+
+// sharedBy is every target that counted a load of one of skills too, sorted.
+func sharedBy(skills []*SkillUsage) []string {
+	var shared []string
+	for _, u := range skills {
+		if u != nil {
+			shared = append(shared, u.Shared...)
+		}
+	}
+	return names(shared)
+}
+
+// names sorts a list of target names and drops repeats; nil when it is empty.
+func names(list []string) []string {
+	slices.Sort(list)
+	if list = slices.Compact(list); len(list) == 0 {
+		return nil
+	}
+	return list
+}
+
+// SharingLogs names the targets that read a log the named target's loads come
+// from, the named one among them: only they can count one of its loads too.
+func SharingLogs(name string, targets map[string]config.TargetConfig, projectRoot string) []string {
+	accounts := NewReader(true, targets).accounts
+	mine, _ := sourcesFor(name, targets[name], projectRoot, accounts)
+	var sharing []string
+	for _, other := range slices.Sorted(maps.Keys(targets)) {
+		srcs, _ := sourcesFor(other, targets[other], projectRoot, accounts)
+		if slices.ContainsFunc(srcs, func(src Source) bool { return slices.Contains(mine, src) }) {
+			sharing = append(sharing, other)
+		}
+	}
+	return sharing
 }

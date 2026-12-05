@@ -289,13 +289,13 @@ func TestIndexLookup_KeepsTargetsSharingOneSourceApart(t *testing.T) {
 		{Dir: project, At: now},
 	})
 
-	st := ix.lookup([]string{global, global})
+	st, _ := ix.lookup([]string{global, global}, "global")
 
 	if st.Count != 2 || st.ByAgent != 1 || st.ByUser != 1 || !st.LastUsed.Equal(now.Add(time.Hour)) {
 		t.Fatalf("global = %+v", st)
 	}
-	if got := ix.lookup([]string{project}).Count; got != 1 {
-		t.Fatalf("project count = %d, want 1", got)
+	if got, _ := ix.lookup([]string{project}, "project"); got.Count != 1 {
+		t.Fatalf("project count = %d, want 1", got.Count)
 	}
 }
 
@@ -307,8 +307,8 @@ func TestIndexLookup_MatchesAFolderReachedThroughALinkedParent(t *testing.T) {
 	}
 	ix := newIndex("pi", []Event{{Dir: filepath.Join(root, "alias", "skills", "review"), At: now}})
 
-	if got := ix.lookup([]string{filepath.Join(root, "real", "skills", "review")}).Count; got != 1 {
-		t.Fatalf("count = %d, want 1", got)
+	if got, _ := ix.lookup([]string{filepath.Join(root, "real", "skills", "review")}, "t"); got.Count != 1 {
+		t.Fatalf("count = %d, want 1", got.Count)
 	}
 }
 
@@ -550,5 +550,56 @@ func TestSummarize_KeepsTheLogsItCameFrom(t *testing.T) {
 
 	if strings.Join(got.From, " ") != "codex pi" {
 		t.Fatalf("from = %v", got.From)
+	}
+}
+
+// codex and universal both sync to ~/.agents/skills, so a Codex load from there
+// counts for each. Each names the other; a load only one counted names nobody.
+func TestReaderTarget_NamesTheTargetsThatCountedTheSameLoads(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	shared := filepath.Join(home, ".agents", "skills")
+	codexRead := func(path string) string {
+		return `{"timestamp":"` + time.Now().Add(-time.Hour).Format(time.RFC3339) + `","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"` + path + `/SKILL.md\"]}"}}` + "\n"
+	}
+	logAt(t, filepath.Join(home, ".codex", "sessions", "2026", "11", "20", "rollout-c.jsonl"),
+		codexRead(shared+"/review")+codexRead(filepath.Join(home, ".codex", "skills", "lint")))
+	reader := NewReader(false, nil)
+	codex := reader.Target("codex", config.TargetConfig{Path: shared}, "")
+	universal := reader.Target("universal", config.TargetConfig{Path: shared}, "")
+	review := codex.Skill("/src/review", "review", 10)
+	lint := codex.Skill("/src/lint", "lint", 10)
+	universal.Skill("/src/review", "review", 10)
+
+	if got := strings.Join(codex.Summary().Shared, " "); got != "universal" {
+		t.Errorf("codex shared = %q, want universal", got)
+	}
+	if got := strings.Join(universal.Summary().Shared, " "); got != "codex" {
+		t.Errorf("universal shared = %q, want codex", got)
+	}
+	if strings.Join(review.Shared, " ") != "universal" || len(lint.Shared) != 0 {
+		t.Errorf("review shared = %v, lint shared = %v; want universal and none", review.Shared, lint.Shared)
+	}
+	// Filtering down to lint leaves no load another target counted.
+	if got := Summarize(codex.Summary(), []*SkillUsage{lint}, []int{10}).Shared; len(got) != 0 {
+		t.Errorf("filtered to lint, shared = %v, want none", got)
+	}
+}
+
+// Only targets reading one of universal's logs can count its loads too.
+func TestSharingLogs_NamesTheTargetsReadingTheSameLogs(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	targets := map[string]config.TargetConfig{
+		"universal": {Path: filepath.Join(home, ".agents", "skills")},
+		"codex":     {Path: filepath.Join(home, ".agents", "skills")},
+		"claude":    {Path: filepath.Join(home, ".claude", "skills")},
+		"cursor":    {Path: filepath.Join(home, ".cursor", "skills")},
+	}
+
+	if got := strings.Join(SharingLogs("universal", targets, ""), " "); got != "codex universal" {
+		t.Errorf("sharing = %q, want codex universal", got)
 	}
 }

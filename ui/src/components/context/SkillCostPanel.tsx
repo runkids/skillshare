@@ -419,6 +419,9 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
             ) : (
               t('analyze.footnoteUsage', { days: usage.days })
             )}
+            {usage.shared?.length
+              ? ' ' + t('analyze.footnoteUsageShared', { targets: usage.shared.join(', ') })
+              : null}
           </>
         )}
       </p>

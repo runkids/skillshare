@@ -17,17 +17,23 @@ import (
 // for commands that must stay fast.
 func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, cacheOnly bool) {
 	reader := usage.NewReader(cacheOnly, targets)
+	used := make([]*usage.Target, len(entries))
 	for i := range entries {
 		e := &entries[i]
-		t := reader.Target(e.Name, targets[e.Name], projectRoot)
-		if t == nil {
+		if used[i] = reader.Target(e.Name, targets[e.Name], projectRoot); used[i] == nil {
 			continue
 		}
 		for j := range e.Skills {
 			s := &e.Skills[j]
-			s.Usage = t.Skill(s.path, s.folder, s.DescriptionTokens)
+			s.Usage = used[i].Skill(s.path, s.folder, s.DescriptionTokens)
 		}
-		e.Usage = t.Summary()
+	}
+	// A summary names the other targets that counted the same loads, so it waits
+	// for all of them.
+	for i, t := range used {
+		if t != nil {
+			entries[i].Usage = t.Summary()
+		}
 	}
 }
 
@@ -112,6 +118,9 @@ func usageFact(u *usage.SkillUsage, t *usage.TargetUsage, now time.Time) string 
 		default:
 			fact += " · last " + plural(days, "day") + " ago"
 		}
+	}
+	if len(u.Shared) > 0 {
+		fact += " · also counted for " + strings.Join(u.Shared, ", ")
 	}
 	return fact
 }

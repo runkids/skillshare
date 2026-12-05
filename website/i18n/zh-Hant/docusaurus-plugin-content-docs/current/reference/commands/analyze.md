@@ -111,7 +111,7 @@ token 估算採用 `chars / 4` 作為近似值。
 
 解讀數字時要知道的事：
 
-- 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以兩個 Codex target 連到同一個 source 時，一次載入會同時算在兩者上。
+- 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。一次載入可能同時算在不只一個 target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以連到同一個 source 的兩個 Codex target 都會計入它；共用同一個資料夾的 target，例如 `codex` 與 `universal`（兩者都是 `~/.agents/skills`），也都會計入從該資料夾載入的次數。每個這樣的 target 會在 **Also counted for** 下列出其他的 target，終端機 UI 中該 skill 的詳細資訊與儀表板表格下方的說明也一樣；把它們的次數相加，這些載入就會被重複計算。
 - 工具本身沒有可讀記錄的 target，例如 `universal`（`~/.agents/skills`），會顯示上述工具中讀取其資料夾的那些載入：Codex、Pi 與 OMP 會讀取 `~/.agents/skills`，Claude Code 不會。這些工具的第二個帳號若設定成自己的 target，它的記錄也會計入。同樣讀取該資料夾的其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，所以它們的載入不會被計入，只有它們在用的 skill 會顯示為未使用。這類 target 不區分 `by_user` 與 `by_agent`，它的未使用那一行會列出讀了哪些工具的記錄（`from omp, pi logs`）。在儀表板的 **Context** 頁面，表格下方的說明會顯示這些工具的圖示。
 - 記錄只能回溯到工具保留的範圍。Claude Code 預設會在 30 天後刪除對話記錄。
 - 過去 30 天內沒有任何 session 的 target 完全不會顯示用量，因為「沒有資料」不等於「沒有使用」。上述工具都不讀取的 target（例如 Cursor 的 `~/.cursor/skills`），顯示方式與以前相同。
@@ -281,7 +281,7 @@ skillshare analyze --json
 
 沒有 lint 問題的 skill 會省略 `lint_issues` 欄位。
 
-只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。對於工具本身不保留記錄的 target（例如 `universal`），`from` 會列出讀了哪些工具的記錄。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
+只有在 target 有[用量資料](#skill-usage)時才會出現 `usage`：在 target 上，它加總過去 `days` 天內沒有使用的 skill，以及這些 skill 一律載入的 token；在每個 skill 上，它提供載入次數，未使用的 skill 為 `count: 0`。`who` 表示這些次數是否區分 `by_user`（你輸入了 skill 的名稱）與 `by_agent`（工具載入了它）；只有 Claude Code 的記錄能區分。對於工具本身不保留記錄的 target（例如 `universal`），`from` 會列出讀了哪些工具的記錄。target 與每個 skill 上的 `shared` 會列出也計入了其中部分相同載入的其他 target。沒有 `usage` 的 target 或 skill 代表沒有資料，這和未使用不同。
 
 整個 source 的執行還會加入一個 `mcp` 物件；沒有任何 MCP target 收到 server 時會省略：
 

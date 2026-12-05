@@ -2346,6 +2346,7 @@
   "analyze.filter.unused": "Not used",
   "analyze.footnoteUsage": "Use counts are read from the last {days} days of Claude Code, Codex, Pi and Oh My Pi session logs on this computer. Only skill names are read; nothing is uploaded.",
   "analyze.footnoteUsageFrom": "Use counts for {target} come from the last {days} days of {agents} logs on this computer. Tools that keep no log are not counted. Only skill names are read; nothing is uploaded.",
+  "analyze.footnoteUsageShared": "Some of these loads also count for {targets}, so adding the counts would count them twice.",
   "analyze.detail.lastUsed": "last used {when}",
   "analyze.detail.usedBy": "{agent} by Claude, {user} typed as /{name}",
   "analyze.detail.unusedNote": "This skill takes {tokens} tokens in every conversation and was not used in the last {days} days. If you don't need it, you can disable it on the skill page.",

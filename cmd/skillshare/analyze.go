@@ -401,7 +401,22 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		}
 		return nil
 	}
-	attachUsage(entries, targets, projectRoot, false)
+	// A named target is counted with the targets that read the same logs, so it can
+	// name those that counted the same loads. One whose skills cannot be listed, or
+	// that has none, counts nothing.
+	counted := entries
+	if opts.targetName != "" {
+		for _, other := range usage.SharingLogs(opts.targetName, targets, projectRoot) {
+			if other == opts.targetName {
+				continue
+			}
+			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil {
+				counted = append(counted, more...)
+			}
+		}
+	}
+	attachUsage(counted, targets, projectRoot, false)
+	entries = counted[:len(entries)]
 	failures := lintFailures(discovered, entries, opts)
 
 	if opts.json {
@@ -608,11 +623,18 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 	if unused != "" {
 		unusedLabel = fmt.Sprintf("Not used in %d days", e.Usage.Days)
 	}
-	width := ui.RowWidth("Always loaded", "On-demand max", unusedLabel)
+	sharedLabel := ""
+	if e.Usage != nil && len(e.Usage.Shared) > 0 {
+		sharedLabel = "Also counted for"
+	}
+	width := ui.RowWidth("Always loaded", "On-demand max", unusedLabel, sharedLabel)
 	ui.Row(ui.MarkNone, "Always loaded", formatTokensStr(e.AlwaysLoaded.EstimatedTokens)+" tokens", width)
 	ui.Row(ui.MarkNone, "On-demand max", formatTokensStr(e.OnDemandMax.EstimatedTokens)+" tokens", width)
 	if unused != "" {
 		ui.Row(ui.MarkNone, unusedLabel, unused, width)
+	}
+	if sharedLabel != "" {
+		ui.Row(ui.MarkNone, sharedLabel, strings.Join(e.Usage.Shared, ", "), width)
 	}
 	if !showTopN || len(e.Skills) == 0 {
 		return

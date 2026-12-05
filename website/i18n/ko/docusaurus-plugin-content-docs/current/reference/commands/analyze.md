@@ -111,7 +111,7 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 
 수치를 읽을 때 알아 둘 점:
 
-- 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 두 Codex target이 같은 source에 연결되어 있으면 한 번의 로드가 양쪽 모두에 집계됩니다.
+- 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. 한 번의 로드가 둘 이상의 target에 집계될 수 있습니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 같은 source에 연결된 두 Codex target은 모두 그 로드를 집계하고, `codex`와 `universal`(둘 다 `~/.agents/skills`)처럼 폴더를 공유하는 target도 그 폴더에서의 로드를 모두 집계합니다. 이런 target은 각각 다른 target을 **Also counted for** 아래에 표시하며, 터미널 UI의 skill 상세 정보와 대시보드 표 아래의 안내도 마찬가지입니다. 이들의 횟수를 더하면 해당 로드를 두 번 세게 됩니다.
 - `universal`(`~/.agents/skills`)처럼 도구 자체가 읽을 수 있는 로그를 보관하지 않는 target에는 그 폴더를 읽는 위 도구들의 로드가 표시됩니다. `~/.agents/skills`를 읽는 도구는 Codex, Pi, OMP이며 Claude Code는 읽지 않습니다. 이 도구들의 두 번째 계정을 별도의 target으로 설정했다면 그 로그도 집계됩니다. 같은 폴더를 읽는 Cursor 같은 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 그 로드는 집계되지 않고, 그 도구만 쓰는 skill은 사용하지 않은 것으로 표시됩니다. 이런 target은 `by_user`와 `by_agent`를 구분하지 않으며, 미사용 줄에는 로그를 읽은 도구가 표시됩니다(`from omp, pi logs`). 대시보드의 **Context** 페이지에서는 표 아래 안내에 그 도구들의 로고가 표시됩니다.
 - 로그는 도구가 보관하는 기간까지만 거슬러 올라갑니다. Claude Code는 기본적으로 30일이 지난 transcript를 삭제합니다.
 - 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. 이 도구들 중 어느 것도 읽지 않는 target(예: Cursor의 `~/.cursor/skills`)은 이전과 동일하게 표시됩니다.
@@ -281,7 +281,7 @@ skillshare analyze --json
 
 lint 문제가 없는 skill은 `lint_issues` 필드를 생략합니다.
 
-`usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `from`은 `universal`처럼 도구 자체가 로그를 보관하지 않는 target에 대해 로그를 읽은 도구를 나열합니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
+`usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `from`은 `universal`처럼 도구 자체가 로그를 보관하지 않는 target에 대해 로그를 읽은 도구를 나열합니다. target과 각 skill의 `shared`는 같은 로드 중 일부를 집계한 다른 target을 나타냅니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
 
 전체 source 실행은 `mcp` 객체도 추가하며, MCP target이 서버를 받지 않으면 생략됩니다:
 
