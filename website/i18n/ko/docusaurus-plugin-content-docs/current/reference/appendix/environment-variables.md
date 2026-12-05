@@ -588,6 +588,7 @@ skillshare가 동기화하는 대상 도구에 속한 변수입니다. 각 도�
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR`과 마찬가지로 OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다 |
 | `PI_CONFIG_FILES` | Oh My Pi | 설정 오버레이가 바꿀 수 있으므로 활성화된 OMP 확장을 알 수 없음으로 보고합니다 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target의 홈으로, `~/.config/herdr-app` 대신 사용됩니다 |
+| `CLAW_CONFIG_HOME` | Claw Code | 전역 skills는 `<CLAW_CONFIG_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
 | `DSH_HOME` | DeepSeek Harness | 전역 skills는 `<DSH_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
 | `GLAB_CONFIG_DIR` | GitLab Duo | 전역 skills는 `<GLAB_CONFIG_DIR>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks)는 일반적인 전역 Git 설정 대신 이 파일에 include를 추가합니다 |

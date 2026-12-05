@@ -588,6 +588,7 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 与 `PI_CODING_AGENT_DIR` 一样，会阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
 | `PI_CONFIG_FILES` | Oh My Pi | 由于配置叠加层可能改变它，会把已启用的 OMP 扩展报告为未知 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，代替 `~/.config/herdr-app` |
+| `CLAW_CONFIG_HOME` | Claw Code | 全局 skills 放入 `<CLAW_CONFIG_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
 | `DSH_HOME` | DeepSeek Harness | 全局 skills 放入 `<DSH_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | 全局 skills 放入 `<GLAB_CONFIG_DIR>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) 把 include 添加到该文件，而不是通常的全局 Git 配置 |

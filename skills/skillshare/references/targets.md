@@ -56,12 +56,12 @@ targets:
 
 ## Claw Code, DeepSeek Harness and GitLab Duo
 
-Built-in skills targets: `claw` uses `~/.claw/skills` globally and `.claw/skills` in projects. `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Claw Code also scans the project `.agents/skills` root, the shared `.codex/skills` and `.claude/skills` roots, and the configured `.omc/skills` root. The `claw-code` alias selects this target.
+Built-in skills targets: `claw` uses `~/.claw/skills` globally and `.claw/skills` in projects. `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Claw Code also scans the project `.agents/skills` root and the shared `.omc/skills`, `.codex/skills` and `.claude/skills` roots, and `~/.claude/skills/omc-learned`. The `claw-code` alias selects this target.
 
 `deepseek-harness` uses `~/.dsh/skills` globally and
 `.dsh/skills` in projects; `gitlab-duo` uses `~/.gitlab/duo/skills` globally and
 `skills` in projects. Windows Duo defaults to `%APPDATA%\GitLab\duo\skills`.
-Run skillshare with the same `DSH_HOME`, `GLAB_CONFIG_DIR`, or `XDG_CONFIG_HOME`
+Run skillshare with the same `CLAW_CONFIG_HOME`, `DSH_HOME`, `GLAB_CONFIG_DIR`, or `XDG_CONFIG_HOME`
 overrides as the tool; an explicit skills path stays pinned. Other native overrides,
 including `DSH_AGENTS_HOME`, require an explicit target path.
 Duo must enable experimental global discovery with

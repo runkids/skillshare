@@ -236,7 +236,7 @@ OMP 啟動時執行。
 
 上方列出的是預設路徑。對於內建的全域路徑，skillshare 也會遵循：
 
-- **Claw Code：** `CLAW_CONFIG_HOME` 選擇 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值會使用預設的 `~/.claw/skills`。其 project target 為 `.claw/skills`。Claw Code 也會讀取專案的 `.agents/skills`、共用的 `.codex/skills` 與 `.claude/skills` 路徑。覆寫時也會掃描 `~/.claw/skills`、`$CODEX_HOME/skills`、`$CLAUDE_CONFIG_DIR/skills`、`$CLAUDE_CONFIG_DIR/skills/omc-learned`，以及設定後的共用 `.omc/skills` 根目錄。
+- **Claw Code：** `CLAW_CONFIG_HOME` 選擇 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值會使用預設的 `~/.claw/skills`。其 project target 為 `.claw/skills`。Claw Code 也會讀取專案的 `.agents/skills`，以及共用的 `.omc/skills`、`.codex/skills`、`.claude/skills` 路徑與 `~/.claude/skills/omc-learned`。設定 `CLAW_CONFIG_HOME` 時，仍會掃描預設的 `~/.claw/skills`；`CODEX_HOME` 會加上 `$CODEX_HOME/skills`，`CLAUDE_CONFIG_DIR` 會加上 `$CLAUDE_CONFIG_DIR/skills` 與 `$CLAUDE_CONFIG_DIR/skills/omc-learned`。
 - **DeepSeek Harness：** `DSH_HOME` 會選擇 `<DSH_HOME>/skills`。空值或只有空白的值會使用預設路徑。該工具也會讀取 `~/.agents/skills` 與 project 的 `.agents/skills`；它的 project target 仍為 `.dsh/skills`。參見[原生 skill 探索文件](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)。
 - **GitLab Duo：** `GLAB_CONFIG_DIR` 會選擇 `<GLAB_CONFIG_DIR>/skills`；否則由 `XDG_CONFIG_HOME` 選擇 `<XDG_CONFIG_HOME>/gitlab/duo/skills`。兩者都未設定時，Windows 使用 `%APPDATA%\GitLab\duo\skills`，macOS/Linux 則使用 `~/.gitlab/duo/skills`。它的 project target 是 `skills`，不是 `.gitlab/duo/skills`。
 
