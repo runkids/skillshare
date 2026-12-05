@@ -21,6 +21,7 @@ const (
 type EntryInput struct {
 	Name, Path, SourceRoot string
 	Manifest               *Manifest
+	Skills                 []DiscoveredSkill
 }
 
 type EntryClassification struct {
@@ -87,8 +88,38 @@ func ClassifyEntry(in EntryInput) EntryClassification {
 		return EntryClassification{Class: EntryUnmanaged, Reason: "entry is not a recorded copy"}
 	}
 	sum, _ := CopyOutputFingerprint(in.Path)
+	if in.Manifest.Naming[in.Name] == "prefixed" {
+		for _, skill := range in.Skills {
+			for _, candidate := range targetNameCandidates(skill) {
+				if candidate.name != in.Name || candidate.naming != "prefixed" {
+					continue
+				}
+				if matchesPrefixedCopy(skill.SourcePath, in.Path, in.Name) {
+					return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
+				}
+			}
+		}
+	}
 	if recorded := in.Manifest.Managed[in.Name]; recorded != "" && recorded == sum {
 		return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
 	}
 	return EntryClassification{Class: EntryModifiedCopy, Fingerprint: sum, Reason: "copy was edited or could not be verified"}
+}
+
+func matchesPrefixedCopy(source, target, name string) bool {
+	tmp, err := os.MkdirTemp("", "skillshare-profile-copy-")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(tmp)
+	dst := filepath.Join(tmp, "copy")
+	if err := copySkillToTarget(source, dst, name, DefaultFileIgnorePatterns()); err != nil {
+		return false
+	}
+	want, err := CopyOutputFingerprint(dst)
+	if err != nil {
+		return false
+	}
+	got, err := CopyOutputFingerprint(target)
+	return err == nil && got == want
 }
