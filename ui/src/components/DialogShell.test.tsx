@@ -1,4 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { expect, it, vi } from 'vitest';
 import DialogShell from './DialogShell';
 
@@ -19,4 +21,26 @@ it('keeps the dialog below open when Escape closes the one on top', () => {
   rerender(shells(true));
   fireEvent.keyDown(document, { key: 'Escape' });
   expect([outer.mock.calls.length, inner.mock.calls.length]).toEqual([0, 1]);
+});
+
+// The page holding the dialog below re-renders while the one on top is open (a refetch) and gives it
+// a new onClose, so its listener now runs after the top one's, once the top dialog is gone.
+it('keeps the dialog below open when its listener runs after the one on top closed', () => {
+  const outer = vi.fn();
+  function Stack({ onOuter }: { onOuter: () => void }) {
+    const [open, setOpen] = useState(false);
+    useEffect(() => setOpen(true), []);
+    return (
+      <DialogShell open onClose={onOuter}>
+        <DialogShell open={open} onClose={() => flushSync(() => setOpen(false))}>
+          inner
+        </DialogShell>
+      </DialogShell>
+    );
+  }
+  const { rerender } = render(<Stack onOuter={() => outer()} />);
+  rerender(<Stack onOuter={() => outer()} />);
+  // Dispatched outside act, as a key press is, so the dialog on top unmounts before the next listener.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  expect(outer).not.toHaveBeenCalled();
 });

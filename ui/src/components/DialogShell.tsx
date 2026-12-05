@@ -59,6 +59,8 @@ export default function DialogShell({
       // another does not take the one below with it.
       const top = topDialog();
       if (top && !top.contains(trapRef.current)) return;
+      // The key is used: a dialog below whose listener runs later, once this one is gone, stays.
+      e.preventDefault();
       onClose();
     };
     document.addEventListener('keydown', handleKey);
