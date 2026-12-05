@@ -1,0 +1,190 @@
+package hooks
+
+import (
+	"fmt"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// External names native hooks another tool owns, such as an installer that
+// rewrites its own entries on every upgrade. Skillshare lists them apart from the
+// unmanaged hooks and never offers to import them. Command matches the command of a
+// hook in an Agent's settings file; File matches the name of a hook file or folder.
+// In both, * matches any run of characters.
+type External struct {
+	Command string `yaml:"command,omitempty" json:"command,omitempty"`
+	File    string `yaml:"file,omitempty" json:"file,omitempty"`
+}
+
+type externalRules []External
+
+func decodeExternal(node *yaml.Node, where string) ([]External, error) {
+	if node == nil || node.Kind == yaml.ScalarNode && node.Tag == "!!null" {
+		return nil, nil
+	}
+	if node.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("%s must be a list", where)
+	}
+	var rules []External
+	for i, item := range node.Content {
+		at := fmt.Sprintf("%s[%d]", where, i)
+		if item.Kind != yaml.MappingNode {
+			return nil, fmt.Errorf("%s must be a mapping with command or file", at)
+		}
+		for j := 0; j < len(item.Content); j += 2 {
+			if k := item.Content[j].Value; k != "command" && k != "file" {
+				return nil, fmt.Errorf("%s: unknown field %q; use command or file", at, k)
+			}
+		}
+		var rule External
+		if err := item.Decode(&rule); err != nil {
+			return nil, fmt.Errorf("%s: command and file must be strings", at)
+		}
+		switch {
+		case (rule.Command == "") == (rule.File == ""):
+			return nil, fmt.Errorf("%s needs exactly one of command or file", at)
+		case strings.Trim(rule.Command+rule.File, "*") == "":
+			return nil, fmt.Errorf("%s matches every hook; name the other tool's command or file", at)
+		case rule.File != "" && strings.ContainsAny(rule.File, `/\`):
+			return nil, fmt.Errorf("%s: file matches a file or folder name, not a path", at)
+		}
+		rules = append(rules, rule)
+	}
+	return rules, nil
+}
+
+// wildcard reports whether s matches pattern as a whole, where * stands for any run
+// of characters, path separators and spaces included.
+func wildcard(pattern, s string) bool {
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return s == pattern
+	}
+	first, last := parts[0], parts[len(parts)-1]
+	if !strings.HasPrefix(s, first) || !strings.HasSuffix(s[len(first):], last) {
+		return false
+	}
+	s = s[len(first) : len(s)-len(last)]
+	for _, part := range parts[1 : len(parts)-1] {
+		i := strings.Index(s, part)
+		if i < 0 {
+			return false
+		}
+		s = s[i+len(part):]
+	}
+	return true
+}
+
+// file reports whether a hook file or folder name belongs to another tool.
+func (r externalRules) file(name string) bool {
+	for _, rule := range r {
+		if rule.File != "" && wildcard(rule.File, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// files splits names into the ones Skillshare reports and the ones another tool owns.
+func (r externalRules) files(names []string) (plain, external []string) {
+	for _, name := range names {
+		if r.file(name) {
+			external = append(external, name)
+		} else {
+			plain = append(plain, name)
+		}
+	}
+	return plain, external
+}
+
+// element reports whether an event's element belongs to another tool: every handler
+// in it runs a command, and every command matches a rule. A matcher group or an
+// Antigravity block counts as one element.
+func (r externalRules) element(item any) bool {
+	handlers := hookHandlers(item)
+	if len(handlers) == 0 {
+		return false
+	}
+	for _, h := range handlers {
+		commands := handlerCommands(h)
+		if len(commands) == 0 {
+			return false
+		}
+		for _, command := range commands {
+			if !r.command(command) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// handlerCommands lists what a command handler runs: its command, a Copilot
+// handler's bash and powershell, or exec followed by its args. Other handler types
+// run none.
+func handlerCommands(h map[string]any) []string {
+	if kind, set := h["type"]; set && kind != "command" {
+		return nil
+	}
+	var commands []string
+	for _, key := range []string{"command", "bash", "powershell"} {
+		if command, ok := h[key].(string); ok {
+			commands = append(commands, command)
+		}
+	}
+	if exec, ok := h["exec"].(string); ok {
+		words := []string{exec}
+		args, _ := h["args"].([]any)
+		for _, arg := range args {
+			if word, ok := arg.(string); ok {
+				words = append(words, word)
+			}
+		}
+		commands = append(commands, strings.Join(words, " "))
+	}
+	return commands
+}
+
+func (r externalRules) command(command string) bool {
+	for _, rule := range r {
+		if rule.Command != "" && wildcard(rule.Command, command) {
+			return true
+		}
+	}
+	return false
+}
+
+// hookHandlers lists the handlers in an element: the element itself, the hooks of a
+// matcher group, or those under each event of an Antigravity block.
+func hookHandlers(item any) []map[string]any {
+	obj, ok := item.(map[string]any)
+	if !ok {
+		return nil
+	}
+	if group, ok := obj["hooks"].([]any); ok {
+		var out []map[string]any
+		for _, h := range group {
+			if handler, ok := h.(map[string]any); ok {
+				out = append(out, handler)
+			}
+		}
+		return out
+	}
+	for _, key := range []string{"type", "command", "bash", "powershell", "exec", "prompt", "url"} {
+		if _, set := obj[key]; set {
+			return []map[string]any{obj}
+		}
+	}
+	var out []map[string]any
+	for _, value := range obj {
+		list, ok := value.([]any)
+		if !ok {
+			continue
+		}
+		for _, element := range list {
+			out = append(out, hookHandlers(element)...)
+		}
+	}
+	return out
+}

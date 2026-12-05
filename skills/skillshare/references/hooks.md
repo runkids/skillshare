@@ -18,6 +18,12 @@ extension API; Pi compatibility is not guaranteed. Native `hooks/pre` and
 `hooks list --json` marks such list-only sources (also Codex inline TOML,
 Droid's legacy `hooks/hooks.json`, Claude's project `settings.local.json` and
 Git config) with `"importable": false`.
+Hooks another tool installs and rewrites go in `hooks.external` as
+`- command: '*/tool-hook *'` (settings-file hooks; every handler must match) or
+`- file: tool-hooks*` (code file or folder name); `*` matches anything. They list
+as `external` (JSON `external`, not `unmanaged`), and import skips them unless
+the import name is the file's, or an event's (such as `claude-stop`) whose
+unmanaged hooks all match a rule.
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
 An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
 each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync
