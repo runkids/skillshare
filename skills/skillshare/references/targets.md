@@ -70,7 +70,7 @@ Both tools also read the default shared `~/.agents/skills` directory.
 
 ## Skills Off
 
-For a tool that already reads another target's folder (Pi also reads `~/.agents/skills`
+For a tool that already reads another target's folder (Pi and OMP also read `~/.agents/skills`
 of `universal`), stop syncing skills to it so it does not find each skill twice. Agents, MCP
 servers and instructions stay managed.
 

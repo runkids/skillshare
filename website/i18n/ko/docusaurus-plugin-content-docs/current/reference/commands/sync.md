@@ -715,7 +715,7 @@ context_budget:
    Run `skillshare analyze` for details.
 ```
 
-`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
+`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi, OMP target과 이들이 읽는 `universal` 같은 target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
 
 ### MCP Tool Definitions
 

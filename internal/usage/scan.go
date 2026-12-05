@@ -40,6 +40,11 @@ var parsers = map[string]parser{
 		globs: []string{"sessions/*/*.jsonl"},
 		parse: parsePi,
 	},
+	// Subagents keep their own logs in a folder named after the session's.
+	"omp": {
+		globs: []string{"sessions/*/*.jsonl", "sessions/*/*/*.jsonl"},
+		parse: parseOmp,
+	},
 }
 
 // maxCacheAge is how old a scan may be and still answer for a command that reads

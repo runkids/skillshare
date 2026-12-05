@@ -2344,7 +2344,7 @@
   "analyze.used.none": "Tidak dipakai",
   "analyze.stat.unused": "tidak dipakai dalam {days} hari, {tokens} dari yang selalu dimuat",
   "analyze.filter.unused": "Tidak dipakai",
-  "analyze.footnoteUsage": "Jumlah pemakaian dibaca dari log sesi Claude Code, Codex, dan Pi selama {days} hari terakhir di komputer ini. Hanya nama skill yang dibaca; tidak ada yang diunggah.",
+  "analyze.footnoteUsage": "Jumlah pemakaian dibaca dari log sesi Claude Code, Codex, Pi, dan Oh My Pi selama {days} hari terakhir di komputer ini. Hanya nama skill yang dibaca; tidak ada yang diunggah.",
   "analyze.detail.lastUsed": "terakhir dipakai {when}",
   "analyze.detail.usedBy": "{agent} oleh Claude, {user} diketik sebagai /{name}",
   "analyze.detail.unusedNote": "Skill ini memakai {tokens} token di setiap percakapan dan tidak dipakai dalam {days} hari terakhir. Jika tidak diperlukan, Anda dapat menonaktifkannya di halaman skill.",

@@ -96,7 +96,7 @@ token 估算使用 `chars / 4` 作为近似值。
 
 ### Skill 使用情况 {#skill-usage}
 
-对于 Claude Code、Codex 和 Pi target，`analyze` 还会显示每个 skill 在最近 30 天内被加载的次数。如果某个 skill 的描述每次对话都会加载、却从未被使用，那么当 target 超出上下文预算时，它就是最先该停用的候选。
+对于 Claude Code、Codex、Pi 和 Oh My Pi（OMP）target，`analyze` 还会显示每个 skill 在最近 30 天内被加载的次数。如果某个 skill 的描述每次对话都会加载、却从未被使用，那么当 target 超出上下文预算时，它就是最先该停用的候选。
 
 这些次数来自这些工具本来就保存在这台电脑上的会话日志：
 
@@ -105,14 +105,16 @@ token 估算使用 `chars / 4` 作为近似值。
 | Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
 | Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
 | Pi | `~/.pi/agent/sessions/` | Pi 读取该 skill 的 `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的文件夹 | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
 
 `analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
 
 阅读这些数字时需要了解：
 
 - 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此两个 Codex target 链接到同一个 source 时，一次加载会同时算在两者上。
+- 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。
 - 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
-- 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。其他工具（例如 Cursor）不保留 `analyze` 能读取的日志，显示与以前相同。
+- 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。上述工具都不读取的 target（例如 Cursor 的 `~/.cursor/skills`）显示与以前相同。
 - `analyze` 无法读取的日志会被视为没有数据，绝不会让命令失败。
 
 在文本输出中，有未使用 skills 的 target 会多出一行，`--verbose` 还会在列出的每个 skill 后加上次数：
@@ -279,7 +281,7 @@ skillshare analyze --json
 
 没有 lint 问题的 skills 会省略 `lint_issues` 字段。
 
-只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
+只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
 
 对整个 source 运行时还会加上一个 `mcp` 对象；没有任何 MCP target 接收 server 时省略：
 

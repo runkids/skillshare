@@ -4,11 +4,15 @@
 package usage
 
 import (
+	"cmp"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/utils"
 )
 
 // Days is the window the counts cover.
@@ -16,7 +20,7 @@ const Days = 30
 
 // Source is one agent's config directory, where its session logs live.
 type Source struct {
-	Agent     string // claude, codex or pi
+	Agent     string // claude, codex, pi or omp
 	ConfigDir string
 }
 
@@ -43,15 +47,58 @@ type Report struct {
 // SourceFor names the logs that record a target's skill loads. ok is false for a
 // target whose agent keeps no log this package can read.
 func SourceFor(name string, target config.TargetConfig) (Source, bool) {
-	agent, dir := target.Agent, target.ConfigDir
+	agent, dir := cmp.Or(config.CanonicalTargetName(target.Agent), target.Agent), target.ConfigDir
 	if agent == "" {
 		agent = config.CanonicalTargetName(name)
-		dir = config.AgentConfigDir(agent)
+		dir = configDir(agent, target.SkillsConfig().Path)
 	}
 	if _, known := parsers[agent]; !known || dir == "" {
 		return Source{}, false
 	}
 	return Source{Agent: agent, ConfigDir: dir}, true
+}
+
+// configDir is where an agent keeps its session logs. Oh My Pi follows
+// PI_CODING_AGENT_DIR, as its skills target does, unless the target keeps the
+// default folder: an account may own the directory the variable names, and the plain
+// target then stays on the default one. skills is the target's own skills folder, "" when
+// the logs are read for a folder that another target syncs to.
+func configDir(agent, skills string) string {
+	dir := config.AgentConfigDir(agent)
+	if agent == "omp" && (skills == "" || !utils.PathsEqual(filepath.Clean(skills), filepath.Join(dir, "skills"))) {
+		if home := config.AgentHomeOverride(agent); home != "" {
+			return home
+		}
+	}
+	return dir
+}
+
+// sourcesFor names the logs that record a target's skill loads. A target whose agent
+// keeps none, such as universal, is read through the agents that scan its folder and
+// do keep one (Codex, Pi and Oh My Pi read ~/.agents/skills). agent is the target's own,
+// and "" for such a borrowed folder.
+func sourcesFor(name string, target config.TargetConfig, projectRoot string) (srcs []Source, agent string) {
+	if src, ok := SourceFor(name, target); ok {
+		return []Source{src}, src.Agent
+	}
+	if projectRoot == "" {
+		projectRoot = target.ProjectRoot()
+	}
+	folder := target.SkillsConfig().Path
+	if folder == "" {
+		return nil, ""
+	}
+	if projectRoot != "" && !filepath.IsAbs(folder) {
+		folder = filepath.Join(projectRoot, folder)
+	}
+	folder = filepath.Clean(folder)
+	for _, agent := range slices.Sorted(maps.Keys(parsers)) {
+		dir := configDir(agent, "")
+		if dir != "" && config.ToolReadsSkills(agent, folder, projectRoot) {
+			srcs = append(srcs, Source{Agent: agent, ConfigDir: dir})
+		}
+	}
+	return srcs, ""
 }
 
 // SkillUsage is one skill's use inside the window, as analyze reports it.
@@ -71,6 +118,9 @@ type TargetUsage struct {
 	// UnusedTokens is what the unused skills' names and descriptions cost in
 	// every conversation.
 	UnusedTokens int `json:"unused_tokens"`
+	// From names the agents whose logs were read for a target whose own agent keeps
+	// none, such as universal. A skill only another agent loads reads as not used.
+	From []string `json:"from,omitempty"`
 }
 
 // index answers how often the skill in a folder was loaded.
@@ -164,38 +214,48 @@ func NewReader(cacheOnly bool) *Reader {
 
 // Target is the usage of one target's skills.
 type Target struct {
-	ix      *index
+	ixs     []*index
 	roots   []string
 	summary TargetUsage
 }
 
 // Target returns the usage of a target, or nil when its agent keeps no readable
-// log or has no session inside the window: no data must not read as "not used".
-// projectRoot is the project in project mode; a managed project's target knows
-// its own.
+// log (and no agent that has one scans its folder) or has no session inside the
+// window: no data must not read as "not used". projectRoot is the project in project
+// mode; a managed project's target knows its own.
 func (r *Reader) Target(name string, target config.TargetConfig, projectRoot string) *Target {
-	src, ok := SourceFor(name, target)
-	if !ok {
-		return nil
-	}
-	ix, done := r.indexes[src]
-	if !done {
-		scanMu.Lock()
-		report := Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
-		scanMu.Unlock()
-		if report.Sessions > 0 {
-			ix = newIndex(src.Agent, report.Events)
+	srcs, agent := sourcesFor(name, target, projectRoot)
+	var ixs []*index
+	var from []string
+	who := true
+	for _, src := range srcs {
+		ix, done := r.indexes[src]
+		if !done {
+			scanMu.Lock()
+			report := Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
+			scanMu.Unlock()
+			if report.Sessions > 0 {
+				ix = newIndex(src.Agent, report.Events)
+			}
+			r.indexes[src] = ix
 		}
-		r.indexes[src] = ix
+		if ix != nil {
+			ixs = append(ixs, ix)
+			who = who && ix.who
+			if agent == "" {
+				from = append(from, src.Agent)
+			}
+		}
 	}
-	if ix == nil {
+	if len(ixs) == 0 {
 		return nil
 	}
-	return &Target{ix: ix, roots: skillRoots(src.Agent, target, projectRoot), summary: TargetUsage{Days: Days, Who: ix.who}}
+	return &Target{ixs: ixs, roots: skillRoots(agent, target, projectRoot), summary: TargetUsage{Days: Days, Who: who, From: from}}
 }
 
 // skillRoots lists the folders a target's agent loads skills from: the target's
-// own and the others the agent scans.
+// own and the others the agent scans. A target whose agent keeps no log has only its
+// own: the logs it is read through are of agents that scan it, not its folders.
 func skillRoots(agent string, target config.TargetConfig, projectRoot string) []string {
 	var roots []string
 	if path := target.SkillsConfig().Path; path != "" {
@@ -239,7 +299,22 @@ func (t *Target) dirs(skillPath, folder string) []string {
 // of its folder in the target; alwaysLoadedTokens is what its name and description
 // cost in every conversation.
 func (t *Target) Skill(skillPath, folder string, alwaysLoadedTokens int) *SkillUsage {
-	u := t.ix.lookup(t.dirs(skillPath, folder))
+	dirs := t.dirs(skillPath, folder)
+	u := &SkillUsage{}
+	for _, ix := range t.ixs {
+		found := ix.lookup(dirs)
+		u.Count += found.Count
+		u.ByUser += found.ByUser
+		u.ByAgent += found.ByAgent
+		if found.LastUsed != nil && (u.LastUsed == nil || found.LastUsed.After(*u.LastUsed)) {
+			u.LastUsed = found.LastUsed
+		}
+	}
+	// Only Claude Code's logs tell who loaded a skill, and the counts of the others
+	// would not add up to the total.
+	if !t.summary.Who {
+		u.ByUser, u.ByAgent = 0, 0
+	}
 	if u.Count == 0 {
 		t.summary.UnusedSkills++
 		t.summary.UnusedTokens += alwaysLoadedTokens
@@ -255,7 +330,7 @@ func (t *Target) Summary() *TargetUsage {
 
 // Summarize sums up a set of a target's skills that already carry their usage.
 func Summarize(like *TargetUsage, skills []*SkillUsage, alwaysLoadedTokens []int) *TargetUsage {
-	s := &TargetUsage{Days: like.Days, Who: like.Who}
+	s := &TargetUsage{Days: like.Days, Who: like.Who, From: like.From}
 	for i, u := range skills {
 		if u != nil && u.Count == 0 {
 			s.UnusedSkills++

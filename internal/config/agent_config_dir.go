@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -38,6 +39,13 @@ func AgentConfigDir(agent string) string {
 		return ""
 	}
 	return normalizeTargetPath(spec.ConfigDir)
+}
+
+// AgentHomeOverride is the directory an environment variable moves an Agent's files to
+// (PI_CODING_AGENT_DIR for OMP), or "" when none applies. AgentConfigDir stays the default
+// one, which account targets are measured against.
+func AgentHomeOverride(agent string) string {
+	return targetConfigHome(agent, runtime.GOOS)
 }
 
 // AgentConfigDirTargets names the targets that are another config directory of an Agent.

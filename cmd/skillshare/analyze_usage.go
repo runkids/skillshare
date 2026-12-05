@@ -10,8 +10,9 @@ import (
 )
 
 // attachUsage adds how often each skill was loaded in the last usage.Days days to
-// the targets whose agent keeps session logs. Other targets, and targets with no
-// session in that time, stay without usage: no data must not read as "not used".
+// the targets whose agent keeps session logs, or whose folder such an agent reads.
+// Other targets, and targets with no session in that time, stay without usage: no
+// data must not read as "not used".
 // projectRoot is the project in project mode. cacheOnly answers from the last scan,
 // for commands that must stay fast.
 func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, cacheOnly bool) {
@@ -71,12 +72,16 @@ func usageKey(e analyzeTargetEntry) string {
 }
 
 // unusedLine sums up a target's unused skills and what they always load, or is empty
-// when there is nothing to say.
+// when there is nothing to say. A target counted from other agents' logs names them.
 func unusedLine(u *usage.TargetUsage) string {
 	if u == nil || u.UnusedSkills == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s, %s tokens", plural(u.UnusedSkills, "skill"), formatTokensStr(u.UnusedTokens))
+	line := fmt.Sprintf("%s, %s tokens", plural(u.UnusedSkills, "skill"), formatTokensStr(u.UnusedTokens))
+	if len(u.From) > 0 {
+		line += " · from " + strings.Join(u.From, ", ") + " logs"
+	}
+	return line
 }
 
 // usageSuffix follows a skill's token count in a list.

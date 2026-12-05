@@ -7,7 +7,7 @@ import (
 
 // SkillsAlsoReadBy names the configured targets with skills switched off whose
 // tool still reads the skills folder of target name, as its own default folder
-// or one it also scans (universal's ~/.agents/skills is read by gemini and pi).
+// or one it also scans (universal's ~/.agents/skills is read by gemini, pi and omp).
 // Only built-in tools are known readers; custom targets never appear. It
 // returns nil when name has skills off itself. projectRoot is "" in global
 // mode; in project mode, target paths are absolute (ResolveProjectTargets).
@@ -25,7 +25,7 @@ func SkillsAlsoReadBy(targets map[string]TargetConfig, name, projectRoot string)
 		if other == name || otc.SkillsConfig().IsEnabled() {
 			continue
 		}
-		if toolReadsSkills(other, folder, projectRoot) {
+		if ToolReadsSkills(other, folder, projectRoot) {
 			names = append(names, other)
 		}
 	}
@@ -68,7 +68,7 @@ func SkillsReadFrom(targets map[string]TargetConfig, name, projectRoot string) [
 		if other == name || !otc.SkillsConfig().IsEnabled() {
 			continue
 		}
-		if folder := skillsFolder(otc); folder != "" && folder != own && toolReadsSkills(name, folder, projectRoot) {
+		if folder := skillsFolder(otc); folder != "" && folder != own && ToolReadsSkills(name, folder, projectRoot) {
 			names = append(names, other)
 		}
 	}
@@ -84,8 +84,9 @@ func skillsFolder(tc TargetConfig) string {
 	return filepath.Clean(ExpandPath(raw))
 }
 
-// toolReadsSkills reports whether the built-in tool name reads folder.
-func toolReadsSkills(name, folder, projectRoot string) bool {
+// ToolReadsSkills reports whether the built-in tool name reads folder, a cleaned
+// absolute path. projectRoot is "" in global mode.
+func ToolReadsSkills(name, folder, projectRoot string) bool {
 	for _, p := range RuntimeScanPaths(name, projectRoot != "") {
 		if projectRoot != "" && !filepath.IsAbs(p) {
 			p = filepath.Join(projectRoot, p)

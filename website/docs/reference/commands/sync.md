@@ -729,7 +729,7 @@ When a threshold is exceeded, one warning per budget lists the targets over it, 
    Run `skillshare analyze` for details.
 ```
 
-The `Not used in 30 days` line appears for Claude Code, Codex and Pi targets once [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) has counted how often each skill was loaded. `sync` reuses that count and reads no session log itself, so the line is as fresh as the last `analyze` run or Context page visit, and is left out when that was more than 7 days ago.
+The `Not used in 30 days` line appears for Claude Code, Codex, Pi and OMP targets, and for a target they read such as `universal`, once [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) has counted how often each skill was loaded. `sync` reuses that count and reads no session log itself, so the line is as fresh as the last `analyze` run or Context page visit, and is left out when that was more than 7 days ago.
 
 ### MCP Tool Definitions
 

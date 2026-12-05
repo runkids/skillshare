@@ -211,6 +211,7 @@ skillshare は、共有の Universal target を含む **81 の組み込み targe
 ネイティブの Skill、[MCP 設定](../commands/mcp.md#omp)、
 [コード hooks](../commands/hooks.md#omp) には `omp` を使います。
 Skill の既定の保存先は global では `~/.omp/agent/skills`、project では `.omp/skills` です。
+OMP は global の `~/.agents/skills` と project の `.agents/skills`（`universal` が同期するフォルダ）も読むため、重複チェックと `analyze` の使用回数はそれを前提に扱います。
 Skill パスを省略した global OMP 設定だけが `PI_CODING_AGENT_DIR` に従います。
 前後の空白を除去し、空の値や相対パスでは標準の既定パスを使います。宣言済みの OMP アカウントの
 `config_dir` と一致する場合（シンボリックリンクを含む）、通常の `omp` は `~/.omp/agent/skills` を使い、
