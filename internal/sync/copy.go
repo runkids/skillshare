@@ -16,11 +16,13 @@ import (
 
 // CopyResult holds the result of a copy sync operation.
 type CopyResult struct {
-	Copied     []string // newly copied skills
-	Skipped    []string // checksum unchanged, or a user's folder kept
-	KeptLocal  []string // the Skipped that are a user's folder, or a link skillshare did not create, on a skill's name; --force replaces them
-	Updated    []string // checksum changed, overwritten
-	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
+	KeptModified []EntryChange
+	Blocked      []EntryChange
+	Copied       []string // newly copied skills
+	Skipped      []string // checksum unchanged, or a user's folder kept
+	KeptLocal    []string // the Skipped that are a user's folder, or a link skillshare did not create, on a skill's name; --force replaces them
+	Updated      []string // checksum changed, overwritten
+	DirCreated   string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
 }
