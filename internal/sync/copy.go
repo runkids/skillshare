@@ -240,7 +240,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
 						expectedChecksum := oldChecksum
-						if output := manifest.OutputChecksums[activeName]; output != "" {
+						if rewriteName == "" {
+							// A prefixed copy may have just been migrated to a standard name.
+							// Its rewritten checksum is stale and must not protect the old bytes.
+							delete(manifest.OutputChecksums, activeName)
+						} else if output := manifest.OutputChecksums[activeName]; output != "" {
 							expectedChecksum = output
 						} else if manifest.Naming[activeName] == "prefixed" && oldChecksum == srcChecksum && checksumErr == nil {
 							if generated, replayErr := DirChecksumWithRewrittenName(skill.SourcePath, activeName, ignorePatterns); replayErr == nil && generated == current {
