@@ -727,7 +727,7 @@ Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限�
    claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
                 lists every skill by name and drops the descriptions of the least-used skills
    Skills from other sources, such as plugins, count toward the same limit.
-   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```
 
 這則警告是在 `warn_always_loaded_tokens` 之外額外顯示的，`warn_always_loaded_tokens` 對所有 Agent 維持不變。上限在設定了 target 的 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) 時取該值，否則取 Agent 自己設定中已有的值，再否則取文件記載的預設值；警告會點名前兩種來源。全域 `sync` 會在 Agent 有自己的設定時，把 `listing_budget` 寫入該設定：
@@ -756,7 +756,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超過其 Agent 清單上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限為視窗比例時的 `fraction` 與 `window`、`shared`、`overflow` 與 `setting`），`context_cost.listing_settings` 列出 `sync` 對各 Agent 原生鍵做了什麼（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 與 `message`），`context_cost.listing_settings_error` 則說明某個鍵為何無法讀取或寫入。
+JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超過其 Agent 清單上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限為視窗比例時的 `fraction` 與 `window`、`shared`、`overflow`、`setting`、`group`（多個 Agent 共用資料夾時，`target` 所屬的被分析 target）與 `budget_target`（其 `skills.listing_budget` 決定上限的全域 target：通常是該 target 本身，包括有自己 `config_dir` 的帳號 target；專案 target 則是該 Agent 的全域 target）），`context_cost.listing_settings` 列出 `sync` 對各 Agent 原生鍵做了什麼（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 與 `message`），`context_cost.listing_settings_error` 則說明某個鍵為何無法讀取或寫入。
 
 ---
 

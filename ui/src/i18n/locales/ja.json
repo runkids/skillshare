@@ -2377,7 +2377,7 @@
   "context.listing.over": "スキル一覧が Agent の上限を超えています:",
   "context.listing.tokens": "{target} で {actual} / {limit} tokens。",
   "context.listing.chars": "{target} で {actual} / {limit} 文字。",
-  "context.listing.raise": "Agent は残りの説明を表示しません。グローバルの {agent} ターゲットの skills.listing_budget で上限を上げると、グローバルの sync が {setting} に書き込みます。",
+  "context.listing.raise": "Agent は残りの説明を表示しません。グローバルの {target} ターゲットの skills.listing_budget で上限を上げると、グローバルの sync が {setting} に書き込みます。",
   "context.listing.shorten": "Agent は残りの説明を表示しません。説明を短くするか、このターゲットに同期するスキルを減らしてください。",
   "context.mcp.uncounted.one": "{count} 個の MCP がまだ計測されていません。ライブチェックでツールを数えます。",
   "context.mcp.uncounted.other": "{count} 個の MCP がまだ計測されていません。ライブチェックでツールを数えます。",

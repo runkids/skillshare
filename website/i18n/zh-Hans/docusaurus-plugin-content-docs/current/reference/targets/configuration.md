@@ -447,7 +447,7 @@ targets:
 - 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
 - `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
 - 移除 `listing_budget` 后，下一次 `sync` 会再次移除该键，除非该键在此期间被修改过。`sync` 添加到 `config.toml` 的 `[skills]` 表在变空后会随之移除。
-- `sync --dry-run` 会显示变更但不写入。无法写入的键会导致 sync 失败。
+- `sync --dry-run` 会显示变更但不写入。无法读取或写入的键会导致 sync 失败。
 - 对于 Agent 没有已知上限的 target，`listing_budget` 会被忽略并给出警告，该 target 照常同步。
 
 ### `include` / `exclude`（Target 过滤器） {#include--exclude-target-filters}

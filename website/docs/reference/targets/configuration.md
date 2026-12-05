@@ -457,7 +457,7 @@ targets:
 - A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
 - `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
 - When you remove `listing_budget`, the next `sync` removes the key again, unless it was changed since. A `[skills]` table that `sync` added to `config.toml` goes with it once it is empty.
-- `sync --dry-run` shows the change without writing it. A key that cannot be written fails the sync.
+- `sync --dry-run` shows the change without writing it. A key that cannot be read or written fails the sync.
 - On a target whose Agent has no known limit, `listing_budget` is ignored with a warning, and the target syncs as usual.
 
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}

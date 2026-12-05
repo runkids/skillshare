@@ -152,7 +152,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
 		// Project targets compare with the Agent's limit but never write the
 		// Agent's user-wide setting.
-		listingWarnings := checkListing(analyzeEntries, runtime.targets)
+		listingWarnings := checkListing(analyzeEntries, runtime.targets, true)
 		ctxCost = withListing(ctxCost, listingWarnings, nil, nil)
 
 		if !jsonOutput && !quiet {

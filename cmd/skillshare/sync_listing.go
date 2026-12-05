@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -13,8 +15,8 @@ import (
 )
 
 // checkListing compares each analyzed target's skill listing with its Agent's
-// own limit (see listing.Check).
-func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig) []listing.Warning {
+// own limit (see listing.Check); project marks a project's targets.
+func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, project bool) []listing.Warning {
 	skills := make(map[string][]listing.Skill, len(entries))
 	for _, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
@@ -23,7 +25,7 @@ func checkListing(entries []analyzeTargetEntry, targets map[string]config.Target
 		}
 		skills[e.Name] = list
 	}
-	return listing.Check(skills, targets)
+	return listing.Check(skills, targets, project)
 }
 
 func listingAmount(n int, unit string) string {
@@ -55,15 +57,19 @@ func printListingWarning(warnings []listing.Warning) {
 		return
 	}
 	ui.Warning("Skill listing is over the Agent's limit on %s", plural(len(warnings), "target"))
-	settable := false
+	var budget []string
 	for _, w := range warnings {
 		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingAmount(w.Listing, w.Unit), listingLimitText(w))
 		fmt.Printf("   %-12s %s\n", "", w.Overflow)
-		settable = settable || w.Setting != ""
+		if w.BudgetTarget != "" && !slices.Contains(budget, w.BudgetTarget) {
+			budget = append(budget, w.BudgetTarget)
+		}
 	}
 	fmt.Println("   Skills from other sources, such as plugins, count toward the same limit.")
-	if settable {
-		fmt.Println("   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.")
+	if len(budget) > 0 {
+		sort.Strings(budget)
+		fmt.Printf("   Raise it with skills.listing_budget on the global target%s %s; a global sync writes it to the Agent.\n",
+			pluralS(len(budget)), strings.Join(budget, ", "))
 	}
 }
 

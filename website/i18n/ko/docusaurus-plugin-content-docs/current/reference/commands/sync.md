@@ -730,7 +730,7 @@ Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명
    claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
                 lists every skill by name and drops the descriptions of the least-used skills
    Skills from other sources, such as plugins, count toward the same limit.
-   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```
 
 이 경고는 `warn_always_loaded_tokens` 경고에 더해 표시되며, `warn_always_loaded_tokens`는 모든 Agent에서 동일하게 유지됩니다. 한도는 target의 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget)이 설정되어 있으면 그 값, 아니면 Agent 자체 설정에 이미 있는 값, 그것도 없으면 문서화된 기본값입니다. 경고는 이 중 앞의 두 가지를 이름으로 표시합니다. 전역 `sync`는 Agent 자체 설정이 있는 경우 그곳에 `listing_budget`을 씁니다:
@@ -759,7 +759,7 @@ token summary와 budget warning을 표시하지 않으려면 `--quiet` 또는 `-
 skillshare sync --quiet
 ```
 
-JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다. `context_cost.skill_listing`은 Agent의 목록 한도를 넘은 target을 나열하고(`target`, `agent`, `unit`, `listing`, `limit`, `limit_source`(`default`, `listing_budget` 또는 `agent setting`), 윈도우 비율인 경우 `fraction`과 `window`, `shared`, `overflow`, `setting`), `context_cost.listing_settings`는 `sync`가 Agent의 native 키에 한 작업을(`changes`와 그 안의 `targets`, `file`, `key`, `action`(`add`, `update`, `remove`, `unchanged` 또는 `conflict`), `value`, `current`, `message`), `context_cost.listing_settings_error`는 키를 읽거나 쓸 수 없었던 이유를 담습니다.
+JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다. `context_cost.skill_listing`은 Agent의 목록 한도를 넘은 target을 나열하고(`target`, `agent`, `unit`, `listing`, `limit`, `limit_source`(`default`, `listing_budget` 또는 `agent setting`), 윈도우 비율인 경우 `fraction`과 `window`, `shared`, `overflow`, `setting`, 여러 Agent가 폴더를 공유할 때 `target`이 속한 분석 대상인 `group`, 한도를 정하는 `skills.listing_budget`이 있는 전역 대상인 `budget_target`. `budget_target`은 대상 자신(자체 `config_dir`이 있는 계정 대상 포함)이고, 프로젝트 대상이면 Agent의 전역 대상입니다), `context_cost.listing_settings`는 `sync`가 Agent의 native 키에 한 작업을(`changes`와 그 안의 `targets`, `file`, `key`, `action`(`add`, `update`, `remove`, `unchanged` 또는 `conflict`), `value`, `current`, `message`), `context_cost.listing_settings_error`는 키를 읽거나 쓸 수 없었던 이유를 담습니다.
 
 ---
 

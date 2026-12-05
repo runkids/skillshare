@@ -49,13 +49,19 @@ type Warning struct {
 	// Group is the target whose folder Target shares with other Agents, set
 	// when Target is one of several writers to that folder.
 	Group string `json:"group,omitempty"`
+	// BudgetTarget is the global target whose skills.listing_budget a global
+	// sync writes to Setting: Target itself, such as an account target with
+	// its own config_dir, or for a project target the Agent's global target.
+	// Empty when the Agent has no setting.
+	BudgetTarget string `json:"budget_target,omitempty"`
 }
 
 // Check compares each target's listing with the limit its Agent applies: the
 // target's skills.listing_budget, else the value in the Agent's own setting,
 // else the documented default. Agents without a documented limit are left to
-// the generic context_budget threshold.
-func Check(skills map[string][]Skill, targets map[string]config.TargetConfig) []Warning {
+// the generic context_budget threshold. project reports that targets are a
+// project's, whose budgets only change the comparison.
+func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool) []Warning {
 	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
@@ -72,6 +78,9 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig) []
 				if m.name != name {
 					w.Group = name
 				}
+				if w.Setting != "" {
+					w.BudgetTarget = budgetTarget(m.name, l.Agent, project || targets[name].ProjectRoot() != "")
+				}
 				warnings = append(warnings, w)
 			}
 		}
@@ -84,6 +93,16 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig) []
 		return warnings[i].Target < warnings[j].Target
 	})
 	return warnings
+}
+
+// budgetTarget is the global target whose skills.listing_budget sets an
+// Agent's limit for a target: the target itself when it is global, else the
+// Agent's own global target, since a project sync never writes the setting.
+func budgetTarget(target, agent string, project bool) string {
+	if project {
+		return agent
+	}
+	return target
 }
 
 // group is the analyzed target a warning belongs to.

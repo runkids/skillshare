@@ -2377,7 +2377,7 @@
   "context.listing.over": "Skill listing over the Agent's limit:",
   "context.listing.tokens": "{actual} / {limit} tokens in {target}.",
   "context.listing.chars": "{actual} / {limit} characters in {target}.",
-  "context.listing.raise": "The Agent hides the rest of the descriptions. Raise its limit with skills.listing_budget on the global {agent} target, and a global sync writes it to {setting}.",
+  "context.listing.raise": "The Agent hides the rest of the descriptions. Raise its limit with skills.listing_budget on the global {target} target, and a global sync writes it to {setting}.",
   "context.listing.shorten": "The Agent hides the rest of the descriptions. Shorten them or sync fewer skills to this target.",
   "context.mcp.uncounted.one": "{count} MCP has not been counted yet. Check live to count its tools.",
   "context.mcp.uncounted.other": "{count} MCPs have not been counted yet. Check live to count their tools.",

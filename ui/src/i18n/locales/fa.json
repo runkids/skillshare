@@ -2377,7 +2377,7 @@
   "context.listing.over": "فهرست اسکیل‌ها از سقف Agent بیشتر است:",
   "context.listing.tokens": "{actual} / {limit} توکن در {target}.",
   "context.listing.chars": "{actual} / {limit} نویسه در {target}.",
-  "context.listing.raise": "Agent بقیهٔ توضیح‌ها را پنهان می‌کند. سقف آن را با skills.listing_budget روی هدف سراسری {agent} بالا ببرید تا یک sync سراسری آن را در {setting} بنویسد.",
+  "context.listing.raise": "Agent بقیهٔ توضیح‌ها را پنهان می‌کند. سقف آن را با skills.listing_budget روی هدف سراسری {target} بالا ببرید تا یک sync سراسری آن را در {setting} بنویسد.",
   "context.listing.shorten": "Agent بقیهٔ توضیح‌ها را پنهان می‌کند. توضیح‌ها را کوتاه‌تر کنید یا اسکیل‌های کمتری با این هدف همگام کنید.",
   "context.mcp.uncounted.one": "{count} MCP هنوز شمرده نشده است. برای شمردن ابزارهایش بررسی زنده را اجرا کنید.",
   "context.mcp.uncounted.other": "{count} MCP هنوز شمرده نشده‌اند. برای شمردن ابزارهایشان بررسی زنده را اجرا کنید.",

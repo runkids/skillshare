@@ -345,7 +345,7 @@ func runAnalyze(opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, cfg.Targets, "", false)
-			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets)}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false)}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
@@ -442,7 +442,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		} else if opts.filter != "" {
 			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets)}
+		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "")}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
@@ -478,7 +478,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		fmt.Println()
 		printBudgetWarning(violations, false)
 	}
-	if listingWarnings := checkListing(entries, targets); opts.filter == "" && len(listingWarnings) > 0 {
+	if listingWarnings := checkListing(entries, targets, projectRoot != ""); opts.filter == "" && len(listingWarnings) > 0 {
 		fmt.Println()
 		printListingWarning(listingWarnings)
 	}

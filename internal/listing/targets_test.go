@@ -56,9 +56,35 @@ func TestCheckReadsThePlainTargetsOwnSettingWhenTheEnvironmentPointsAtAnAccount(
 		"claude":      {},
 		"claude-work": {Agent: "claude", ConfigDir: work},
 	}
-	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets)
+	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets, false)
 	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != LimitDefault {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	targets := map[string]config.TargetConfig{
+		"claude":      {},
+		"claude-work": {Agent: "claude", ConfigDir: t.TempDir()},
+		"qwen":        {},
+	}
+	skills := map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400), "qwen": listOf(40, 400)}
+	budgets := func(project bool) map[string]string {
+		out := map[string]string{}
+		for _, w := range Check(skills, targets, project) {
+			out[w.Target] = w.BudgetTarget
+		}
+		return out
+	}
+	// An account's limit lives in its own config_dir, so its own budget sets
+	// it; Qwen Code has no setting to write.
+	if got := budgets(false); got["claude"] != "claude" || got["claude-work"] != "claude-work" || got["qwen"] != "" || len(got) != 3 {
+		t.Fatalf("global = %v", got)
+	}
+	// A project sync never writes the setting: the Agent's global target does.
+	if got := budgets(true); got["claude-work"] != "claude" || got["claude"] != "claude" {
+		t.Fatalf("project = %v", got)
 	}
 }
 
@@ -72,7 +98,7 @@ func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {
 	// One analyzed target stands for the folder, as a managed project's does:
 	// 50 entries of 400 characters are over Codex's ~4,000 tokens and over
 	// Qwen Code's 8,000 characters.
-	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets)
+	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets, false)
 	if len(got) != 2 || got[0].Target != "codex" || got[1].Target != "qwen" || got[1].Group != "codex" || got[1].Unit != config.ListingUnitChars {
 		t.Fatalf("got %+v", got)
 	}

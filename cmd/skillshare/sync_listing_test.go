@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 )
 
 func listingEntry(name string, skills, descChars int) analyzeTargetEntry {
@@ -28,13 +30,13 @@ func TestCheckListing(t *testing.T) {
 	entries := []analyzeTargetEntry{listingEntry("claude", 30, 400), listingEntry("cursor", 30, 400)}
 	budget := 0.02
 
-	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}})
+	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}}, false)
 	if len(got) != 1 || got[0].Target != "claude" || got[0].Listing != 3000 || got[0].Limit != 2000 || got[0].Unit != "tokens" ||
 		got[0].Window != config.ListingReferenceWindow || got[0].LimitSource != "default" || got[0].Setting != "skillListingBudgetFraction" {
 		t.Fatalf("got %+v", got)
 	}
 
-	got = checkListing(entries, map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}})
+	got = checkListing(entries, map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}, false)
 	if len(got) != 0 {
 		t.Fatalf("a raised budget covers the listing, got %+v", got)
 	}
@@ -43,7 +45,7 @@ func TestCheckListing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), []byte(`{"skillListingBudgetFraction": 0.02}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}); len(got) != 0 {
+	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false); len(got) != 0 {
 		t.Fatalf("the Agent's own value covers the listing, got %+v", got)
 	}
 }
@@ -55,8 +57,20 @@ func TestCheckListingCountsCharactersWhereTheAgentDoes(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		e.Skills = append(e.Skills, analyzeSkillEntry{Name: fmt.Sprintf("s%d", i), DescriptionChars: 400, DescriptionTokens: 400})
 	}
-	got := checkListing([]analyzeTargetEntry{e}, map[string]config.TargetConfig{"qwen": {}})
+	got := checkListing([]analyzeTargetEntry{e}, map[string]config.TargetConfig{"qwen": {}}, false)
 	if len(got) != 1 || got[0].Unit != "chars" || got[0].Listing != 16000 || got[0].Limit != 8000 {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestPrintListingWarningNamesTheGlobalTargetsToRaise(t *testing.T) {
+	out := captureStdout(t, func() {
+		printListingWarning([]listing.Warning{
+			{Target: "claude-work", Unit: "tokens", Listing: 3000, Limit: 2000, Setting: "skillListingBudgetFraction", BudgetTarget: "claude-work"},
+			{Target: "qwen", Unit: "chars", Listing: 9000, Limit: 8000},
+		})
+	})
+	if !strings.Contains(out, "Raise it with skills.listing_budget on the global target claude-work; a global sync writes it to the Agent.") {
+		t.Fatalf("output = %q", out)
 	}
 }

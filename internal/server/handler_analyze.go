@@ -129,7 +129,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	for i, t := range used {
 		entries[i].Usage = targetUsage(t)
 	}
-	attachListing(entries, targets)
+	attachListing(entries, targets, s.IsProjectMode())
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {
 		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
@@ -140,7 +140,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 
 // attachListing marks each entry whose skill listing is over its Agent's own
 // limit. The Agent lists every skill it finds, so local skills count too.
-func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig) {
+func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool) {
 	skills := make(map[string][]listing.Skill, len(entries))
 	index := make(map[string]int, len(entries))
 	for i, e := range entries {
@@ -151,7 +151,7 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 		skills[e.Name] = list
 		index[e.Name] = i
 	}
-	for _, w := range listing.Check(skills, targets) {
+	for _, w := range listing.Check(skills, targets, project) {
 		group := w.Target
 		if w.Group != "" {
 			group = w.Group

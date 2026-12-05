@@ -96,7 +96,8 @@ which drops only that tool, or `--no-skills` when it is the project's only targe
 
 Claude Code, Codex, Copilot, Qwen Code and Antigravity show only part of a long skill listing.
 `sync` and `analyze` warn `Skill listing is over the Agent's limit` with the estimate and what the
-Agent then hides. Raise the limit on the global target, and `sync` writes it to the Agent:
+Agent then hides. Raise the limit on the global target the warning names (an account target with
+its own `config_dir` has its own limit), and a global `sync` writes it to the Agent:
 
 ```yaml
 targets:

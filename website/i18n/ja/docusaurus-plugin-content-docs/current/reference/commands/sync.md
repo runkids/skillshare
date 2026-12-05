@@ -727,7 +727,7 @@ Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と
    claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
                 lists every skill by name and drops the descriptions of the least-used skills
    Skills from other sources, such as plugins, count toward the same limit.
-   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```
 
 この警告は `warn_always_loaded_tokens` の警告に加えて表示され、`warn_always_loaded_tokens` はどの Agent でも同じままです。上限は、target の [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) が設定されていればその値、なければ Agent 自身の設定にすでにある値、それもなければドキュメントに記載されたデフォルトです。このうち警告に名前が示されるのは前の 2 つです。グローバルな `sync` は、Agent 自身の設定がある場合、そこに `listing_budget` を書き込みます:
@@ -756,7 +756,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared`、`overflow`、`setting`）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared`、`overflow`、`setting`、フォルダーを複数の Agent が共有するときに `target` が属する解析対象を示す `group`、上限を決める `skills.listing_budget` を持つグローバルターゲットを示す `budget_target`。`budget_target` は通常そのターゲット自身（独自の `config_dir` を持つアカウントターゲットを含む）で、プロジェクトのターゲットでは Agent のグローバルターゲットです）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
 
 ---
 

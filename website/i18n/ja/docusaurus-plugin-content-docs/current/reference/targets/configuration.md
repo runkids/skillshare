@@ -454,7 +454,7 @@ targets:
 - グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
 - `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
 - `listing_budget` を削除すると、次の `sync` でキーも再び削除されます。ただし、その後にキーが変更されていた場合は削除されません。`sync` が `config.toml` に追加した `[skills]` テーブルは、空になるとキーと一緒に削除されます。
-- `sync --dry-run` は変更を書き込まずに表示します。書き込めないキーがあると sync は失敗します。
+- `sync --dry-run` は変更を書き込まずに表示します。読み取れない、または書き込めないキーがあると sync は失敗します。
 - 上限が知られていない Agent の Target では、`listing_budget` は警告付きで無視され、Target は通常どおり Sync されます。
 
 ### `include` / `exclude`（Target フィルター） {#include--exclude-target-filters}

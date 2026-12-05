@@ -501,7 +501,7 @@ func cmdSync(args []string) error {
 	// that a target's skills.listing_budget asks for.
 	var listingWarnings []listing.Warning
 	if analyzeErr == nil {
-		listingWarnings = checkListing(analyzeEntries, syncCfg.Targets)
+		listingWarnings = checkListing(analyzeEntries, syncCfg.Targets, false)
 	}
 	listingResult, listingErr := syncListingSettings(cfg, invalid, dryRun)
 	if !jsonOutput {

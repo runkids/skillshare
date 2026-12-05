@@ -452,7 +452,7 @@ targets:
 - CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
 - `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
 - `listing_budget`을 제거하면 다음 `sync`가 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
-- `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 쓸 수 없는 키가 있으면 sync가 실패합니다.
+- `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 읽거나 쓸 수 없는 키가 있으면 sync가 실패합니다.
 - 알려진 한도가 없는 Agent의 target에서는 `listing_budget`이 경고와 함께 무시되고, target은 평소처럼 sync됩니다.
 
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}

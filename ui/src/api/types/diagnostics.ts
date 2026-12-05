@@ -134,6 +134,8 @@ export interface AnalyzeSkillListing {
   setting?: string;
   /** The target whose folder `target` shares with other Agents. */
   group?: string;
+  /** The global target whose skills.listing_budget a global sync writes to `setting`. */
+  budget_target?: string;
 }
 
 export interface AnalyzeResponse {

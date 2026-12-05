@@ -761,7 +761,7 @@ Claude Code, Codex, Copilot, Qwen Code and Antigravity show the model the names 
    claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
                 lists every skill by name and drops the descriptions of the least-used skills
    Skills from other sources, such as plugins, count toward the same limit.
-   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```
 
 This warning comes in addition to `warn_always_loaded_tokens`, which stays the same for every Agent. The limit is the target's [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) when it is set, else the value already in the Agent's own setting, else the documented default; the warning names the first two. A global `sync` writes `listing_budget` to the Agent's own setting where there is one:
@@ -790,7 +790,7 @@ Use `--quiet` or `-q` to suppress token summary and budget warnings:
 skillshare sync --quiet
 ```
 
-JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage. `context_cost.skill_listing` lists the targets over their Agent's listing limit (`target`, `agent`, `unit`, `listing`, `limit`, `limit_source` (`default`, `listing_budget` or `agent setting`), `fraction` and `window` for a share of the window, `shared`, `overflow` and `setting`), `context_cost.listing_settings` what `sync` did to the Agents' native keys (`changes` with `targets`, `file`, `key`, `action` (`add`, `update`, `remove`, `unchanged` or `conflict`), `value`, `current` and `message`), and `context_cost.listing_settings_error` why a key could not be read or written.
+JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage. `context_cost.skill_listing` lists the targets over their Agent's listing limit (`target`, `agent`, `unit`, `listing`, `limit`, `limit_source` (`default`, `listing_budget` or `agent setting`), `fraction` and `window` for a share of the window, `shared`, `overflow`, `setting`, `group`, the analyzed target, when `target` is one of several Agents sharing its folder, and `budget_target`, the global target whose `skills.listing_budget` sets the limit: the target itself, such as an account target with its own `config_dir`, or the Agent's global target for a project target), `context_cost.listing_settings` what `sync` did to the Agents' native keys (`changes` with `targets`, `file`, `key`, `action` (`add`, `update`, `remove`, `unchanged` or `conflict`), `value`, `current` and `message`), and `context_cost.listing_settings_error` why a key could not be read or written.
 
 ---
 
