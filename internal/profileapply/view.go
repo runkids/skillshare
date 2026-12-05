@@ -3,6 +3,7 @@ package profileapply
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 
 	"gopkg.in/yaml.v3"
@@ -57,7 +58,9 @@ func Load(scope Scope) (*View, error) {
 		}
 		if v.Config.Source == "" && v.Config.Sources.Skills == "" {
 			dir := filepath.Dir(scope.Path())
-			if filepath.Base(dir) == "skillshare" {
+			if os.Getenv("SKILLSHARE_CONFIG") != "" {
+				v.Config.Source = config.BaseDir() + "/skills"
+			} else if filepath.Base(dir) == "skillshare" {
 				v.Config.Source = filepath.Join(dir, "skills")
 			} else {
 				v.Config.Source = filepath.Join(dir, ".config", "skillshare", "skills")
