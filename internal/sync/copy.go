@@ -132,12 +132,10 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			if dryRun {
 				return
 			}
-			if opts.ProfileAware {
-				if manifest.Origins == nil {
-					manifest.Origins = make(map[string]string)
-				}
-				manifest.Origins[activeName] = skill.RelPath
+			if manifest.Origins == nil {
+				manifest.Origins = make(map[string]string)
 			}
+			manifest.Origins[activeName] = skill.RelPath
 			if onDesiredName {
 				manifest.Naming[activeName] = naming
 			}
