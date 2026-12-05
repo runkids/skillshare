@@ -441,7 +441,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	return result, nil
 }
 
-func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConfig, skills []DiscoveredSkill, dryRun bool, sourceRoot string, profileAware bool, discard []DiscardEntry) (*PruneResult, error) {
+func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConfig, skills []DiscoveredSkill, dryRun bool, sourceRoot string, profileAware bool, discard []DiscardEntry, ignorePatterns []string) (*PruneResult, error) {
 	if !profileAware {
 		return pruneOrphanCopiesWithConfig(targetName, sc, skills, dryRun)
 	}
@@ -460,7 +460,7 @@ func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConf
 			continue
 		}
 		path := filepath.Join(sc.Path, name)
-		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest, Skills: skills})
+		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest, Skills: skills, IgnorePatterns: ignorePatterns})
 		if entry.Class == EntryModifiedCopy && !discardAllowed(targetName, name, entry, discard) {
 			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint})
 			continue
@@ -620,37 +620,21 @@ func DirChecksumWithRewrittenName(dir, name string, ignorePatterns []string) (st
 		if err != nil {
 			return "", err
 		}
-		entries[i].data = rewriteSkillName(data, name)
+		entries[i].data, err = rewriteSkillName(data, name)
+		if err != nil {
+			return "", err
+		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].relPath < entries[j].relPath })
 	return hashSortedChecksumEntries(entries)
 }
 
-func rewriteSkillName(data []byte, name string) []byte {
-	lines := strings.SplitAfter(string(data), "\n")
-	inFrontmatter := false
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"))
-		if i == 0 && trimmed == "---" {
-			inFrontmatter = true
-			continue
-		}
-		if inFrontmatter && trimmed == "---" {
-			break
-		}
-		if inFrontmatter && strings.HasPrefix(trimmed, "name:") {
-			ending := ""
-			if strings.HasSuffix(line, "\r\n") {
-				ending = "\r\n"
-			} else if strings.HasSuffix(line, "\n") {
-				ending = "\n"
-			}
-			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-			lines[i] = indent + "name: " + name + ending
-			break
-		}
+func rewriteSkillName(data []byte, name string) ([]byte, error) {
+	rewritten, err := utils.WithFrontmatterValue(string(data), "name", name)
+	if err != nil {
+		return nil, err
 	}
-	return []byte(strings.Join(lines, ""))
+	return []byte(rewritten), nil
 }
 
 func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {

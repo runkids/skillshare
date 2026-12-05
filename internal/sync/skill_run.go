@@ -85,7 +85,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
-			ProfileAware: opts.ProfileAware, Discard: opts.Discard, Profile: sc.Profile,
+			ProfileAware: opts.ProfileAware, IgnorePatterns: opts.IgnorePatterns, Discard: opts.Discard, Profile: sc.Profile,
 			SharedTargets: sc.SharedTargets,
 			Agent:         sc.Agent,
 			TargetPath:    sc.Path, SourcePath: opts.Source, Skills: skills,
@@ -111,7 +111,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
-		prune, err := pruneOrphanCopiesWithPolicy(t.Name, sc, skills, opts.DryRun, opts.Source, opts.ProfileAware, opts.Discard)
+		prune, err := pruneOrphanCopiesWithPolicy(t.Name, sc, skills, opts.DryRun, opts.Source, opts.ProfileAware, opts.Discard, opts.IgnorePatterns)
 		res.addPrune(prune, err)
 
 	default:

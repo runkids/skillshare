@@ -848,20 +848,21 @@ type PruneResult struct {
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
 type PruneOptions struct {
-	ProfileAware  bool
-	Discard       []DiscardEntry
-	Profile       profile.Selector
-	SharedTargets []config.SkillTargetIdentity
-	Agent         string
-	TargetPath    string
-	SourcePath    string
-	Skills        []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
-	Include       []string
-	Exclude       []string
-	TargetNaming  string
-	TargetName    string
-	DryRun        bool
-	Force         bool
+	ProfileAware   bool
+	IgnorePatterns []string
+	Discard        []DiscardEntry
+	Profile        profile.Selector
+	SharedTargets  []config.SkillTargetIdentity
+	Agent          string
+	TargetPath     string
+	SourcePath     string
+	Skills         []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
+	Include        []string
+	Exclude        []string
+	TargetNaming   string
+	TargetName     string
+	DryRun         bool
+	Force          bool
 	// ManagedOnly removes only entries that are provably skillshare's: broken
 	// links into the source and manifest-tracked links and directories. The name
 	// heuristic is skipped. For directories that are not a configured target's
@@ -959,7 +960,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			continue // Still exists in source, keep it
 		}
 		if opts.ProfileAware {
-			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest, Skills: allSourceSkills})
+			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest, Skills: allSourceSkills, IgnorePatterns: opts.IgnorePatterns})
 			if classified.Class == EntryModifiedCopy && !discardAllowed(targetName, name, classified, opts.Discard) {
 				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: classified.Class, Reason: classified.Reason, Fingerprint: classified.Fingerprint})
 				continue
