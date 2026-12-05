@@ -2,22 +2,79 @@ package listing
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/tokens"
 )
 
-func TestMeasureAppliesTheDescriptionCap(t *testing.T) {
-	list := []Skill{{Chars: 6144, Tokens: 1536}, {Chars: 100, Tokens: 25}}
-	if got := Measure(list, config.ListingUnitTokens, 1536); got != 384+25 {
-		t.Fatalf("tokens = %d", got)
+// listOf is n skills whose name and description take descChars characters.
+func listOf(n, descChars int) []Skill {
+	desc := strings.Repeat("a", descChars-6)
+	list := make([]Skill, n)
+	for i := range list {
+		text := "skill " + desc
+		list[i] = Skill{Chars: len(text), Tokens: tokens.Estimate(text), Description: desc}
 	}
-	if got := Measure(list, config.ListingUnitChars, 1536); got != 1536+100 {
+	return list
+}
+
+func TestMeasureCapsOnlyTheDescription(t *testing.T) {
+	long := strings.Repeat("a", 6144)
+	text := "a-long-skill " + long
+	list := []Skill{{Chars: len(text), Tokens: tokens.Estimate(text), Description: long}, {Chars: 100, Tokens: 25, Description: "short"}}
+	// The name and its separator count whole; the description up to the cap.
+	if got := Measure(list, config.ListingUnitChars, 1536); got != len("a-long-skill ")+1536+100 {
 		t.Fatalf("chars = %d", got)
 	}
-	if got := Measure(list, config.ListingUnitTokens, 0); got != 1536+25 {
+	capped := tokens.Estimate("a-long-skill " + long[:1536])
+	if got := Measure(list, config.ListingUnitTokens, 1536); got < capped+25-1 || got > capped+25+1 {
+		t.Fatalf("tokens = %d, want about %d", got, capped+25)
+	}
+	if got := Measure(list, config.ListingUnitTokens, 0); got != list[0].Tokens+25 {
 		t.Fatalf("without a cap = %d", got)
+	}
+}
+
+func TestCheckReadsThePlainTargetsOwnSettingWhenTheEnvironmentPointsAtAnAccount(t *testing.T) {
+	work := t.TempDir()
+	// The account raised its own limit; the plain target must not read it.
+	if err := os.WriteFile(filepath.Join(work, "settings.json"), []byte(`{"skillListingBudgetFraction": 0.05}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The variable names the account directory by another path: a symlink, or
+	// a case variant where links need a privilege (Windows).
+	alias := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(work, alias); err != nil {
+		alias = strings.ToUpper(work)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", alias)
+	targets := map[string]config.TargetConfig{
+		"claude":      {},
+		"claude-work": {Agent: "claude", ConfigDir: work},
+	}
+	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets)
+	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != LimitDefault {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	dir := t.TempDir()
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{
+		"codex": {Skills: &config.ResourceTargetConfig{Path: dir}},
+		"qwen":  {Skills: &config.ResourceTargetConfig{Path: dir}},
+	}, "merge")
+	// One analyzed target stands for the folder, as a managed project's does:
+	// 50 entries of 400 characters are over Codex's ~4,000 tokens and over
+	// Qwen Code's 8,000 characters.
+	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets)
+	if len(got) != 2 || got[0].Target != "codex" || got[1].Target != "qwen" || got[1].Group != "codex" || got[1].Unit != config.ListingUnitChars {
+		t.Fatalf("got %+v", got)
 	}
 }
 

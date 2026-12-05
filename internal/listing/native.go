@@ -34,7 +34,9 @@ func isTOML(path string) bool {
 func readFile(path string) ([]byte, os.FileMode, error) {
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return nil, 0o644, nil
+		// A new file is private, like the MCP writer's: the Agent may later
+		// keep tokens or credentials in it.
+		return nil, 0o600, nil
 	}
 	if err != nil {
 		return nil, 0, err

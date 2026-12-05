@@ -112,8 +112,8 @@ export interface AnalyzeTarget {
   skills: AnalyzeSkill[];
   /** Absent when the tool keeps no usage data, or has no session in the window. */
   usage?: AnalyzeTargetUsage;
-  /** Set when the listing is over the Agent's own limit, so the Agent hides some descriptions. */
-  skill_listing?: AnalyzeSkillListing;
+  /** Each Agent reading this target's folder whose listing is over its own limit, so it hides some descriptions. */
+  skill_listing?: AnalyzeSkillListing[];
 }
 
 /** A target whose skill listing (names and descriptions) is over its Agent's limit. */
@@ -132,6 +132,8 @@ export interface AnalyzeSkillListing {
   overflow: string;
   /** The Agent's own key for the limit, which skills.listing_budget writes. */
   setting?: string;
+  /** The target whose folder `target` shares with other Agents. */
+  group?: string;
 }
 
 export interface AnalyzeResponse {

@@ -2377,7 +2377,7 @@
   "context.listing.over": "Daftar skill melebihi batas Agent:",
   "context.listing.tokens": "{actual} / {limit} token di {target}.",
   "context.listing.chars": "{actual} / {limit} karakter di {target}.",
-  "context.listing.raise": "Agent menyembunyikan sisa deskripsi. Naikkan batasnya dengan skills.listing_budget di target ini, lalu sync menulisnya ke {setting}.",
+  "context.listing.raise": "Agent menyembunyikan sisa deskripsi. Naikkan batasnya dengan skills.listing_budget di target global {agent}, lalu sync global menulisnya ke {setting}.",
   "context.listing.shorten": "Agent menyembunyikan sisa deskripsi. Persingkat deskripsi atau sinkronkan lebih sedikit skill ke target ini.",
   "context.mcp.uncounted.one": "{count} MCP belum dihitung. Periksa langsung untuk menghitung tool-nya.",
   "context.mcp.uncounted.other": "{count} MCP belum dihitung. Periksa langsung untuk menghitung tool-nya.",

@@ -20,7 +20,7 @@ export default function SkillListingWarning({ warning }: { warning: AnalyzeSkill
           target: warning.target,
         })}{' '}
         {warning.setting
-          ? t('context.listing.raise', { setting: warning.setting })
+          ? t('context.listing.raise', { agent: warning.agent, setting: warning.setting })
           : t('context.listing.shorten')}
       </span>
     </div>

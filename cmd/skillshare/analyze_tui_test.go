@@ -190,10 +190,10 @@ func TestAnalyzeNoteLine_NamesAListingOverTheAgentsLimit(t *testing.T) {
 			{entry: analyzeTargetEntry{Skills: []analyzeSkillEntry{{Name: "a", DescriptionTokens: 100}}}, names: []string{"cursor", "claude"}},
 			{entry: analyzeTargetEntry{Skills: nil}, names: []string{"opencode"}},
 		},
-		listing: map[string]listing.Warning{"claude": {
+		listing: map[string][]listing.Warning{"claude": {{
 			Target: "claude", Unit: "tokens", Listing: 3000, Limit: 2000,
 			Overflow: "lists every skill by name and drops the descriptions of the least-used skills",
-		}},
+		}}},
 	}
 	m.switchTarget()
 

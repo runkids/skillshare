@@ -36,7 +36,7 @@ type analyzeTUIModel struct {
 
 	groups   []analyzeTargetGroup
 	groupIdx int
-	listing  map[string]listing.Warning // by target, when over its Agent's limit
+	listing  map[string][]listing.Warning // by analyzed target, the Agents over their limit
 
 	sortBy  string // "tokens" | "name"
 	sortAsc bool
@@ -277,9 +277,13 @@ func (m analyzeTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.groups = groupAnalyzeTargets(msg.result.targets)
 		m.groupIdx = 0
-		m.listing = make(map[string]listing.Warning, len(msg.result.listing))
+		m.listing = make(map[string][]listing.Warning, len(msg.result.listing))
 		for _, w := range msg.result.listing {
-			m.listing[w.Target] = w
+			group := w.Target
+			if w.Group != "" {
+				group = w.Group
+			}
+			m.listing[group] = append(m.listing[group], w)
 		}
 		delegate := analyzeSkillDelegate{}
 		l := list.New(nil, delegate, 0, 0)
@@ -532,9 +536,7 @@ func (m analyzeTUIModel) listingNote() string {
 	}
 	var over []listing.Warning
 	for _, name := range m.groups[m.groupIdx].names {
-		if w, ok := m.listing[name]; ok {
-			over = append(over, w)
-		}
+		over = append(over, m.listing[name]...)
 	}
 	if len(over) == 0 {
 		return ""

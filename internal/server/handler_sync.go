@@ -256,9 +256,6 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		listingStart := time.Now()
 		var listingErr error
 		listingResult, listingErr = listing.SyncTargets(s.cfg.Targets, invalid, dryRun)
-		if listingErr != nil {
-			warnings = append(warnings, "skill listing limit: "+listingErr.Error())
-		}
 		if listingResult != nil {
 			for _, c := range listingResult.Changes {
 				if c.Action == listing.ActionConflict {
@@ -272,6 +269,10 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 				msg = listingErr.Error()
 			}
 			s.writeOpsLog("sync listing", statusFromError(listingErr), listingStart, map[string]any{"scope": "ui"}, msg)
+		}
+		// A key that cannot be read or written fails the run, as in the CLI.
+		if listingErr != nil {
+			return nil, http.StatusInternalServerError, fmt.Errorf("skill listing limit: %w", listingErr)
 		}
 	}
 

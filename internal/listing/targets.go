@@ -1,18 +1,24 @@
 package listing
 
 import (
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
+	"unicode/utf8"
 
 	"skillshare/internal/config"
+	"skillshare/internal/tokens"
+	"skillshare/internal/utils"
 )
 
 // Skill is what one skill adds to an Agent's listing: its name and
-// description, in characters (runes) and estimated tokens.
+// description, in characters (runes) and estimated tokens. Description is the
+// description alone, so an Agent's per-description cap leaves the name whole.
 type Skill struct {
-	Chars  int
-	Tokens int
+	Chars       int
+	Tokens      int
+	Description string
 }
 
 // Where the limit a Warning compares with comes from.
@@ -40,6 +46,9 @@ type Warning struct {
 	Overflow    string  `json:"overflow"`
 	// Setting is the Agent's own key for the limit, which skills.listing_budget writes.
 	Setting string `json:"setting,omitempty"`
+	// Group is the target whose folder Target shares with other Agents, set
+	// when Target is one of several writers to that folder.
+	Group string `json:"group,omitempty"`
 }
 
 // Check compares each target's listing with the limit its Agent applies: the
@@ -47,62 +56,181 @@ type Warning struct {
 // else the documented default. Agents without a documented limit are left to
 // the generic context_budget threshold.
 func Check(skills map[string][]Skill, targets map[string]config.TargetConfig) []Warning {
+	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
-		l, ok := config.TargetSkillListing(name, targets[name])
-		if !ok {
-			continue
-		}
-		value, source := l.Limit, LimitDefault
-		switch {
-		case l.Custom:
-			source = LimitBudget
-		case l.Setting != nil:
-			if v, ok := Current(l.Setting.File, l.Setting.Key); ok {
-				value, source = v, LimitAgent
+		for _, m := range members(name, targets[name]) {
+			if _, own := skills[m.name]; own && m.name != name {
+				continue // analyzed as a target of its own
+			}
+			l, ok := r.listing(m.name, m.tc)
+			if !ok {
+				continue
+			}
+			if w, over := compare(l, list); over {
+				w.Target = m.name
+				if m.name != name {
+					w.Group = name
+				}
+				warnings = append(warnings, w)
 			}
 		}
-		limit, unit := l.LimitIn(value)
-		used := Measure(list, unit, l.DescriptionCapChars)
-		if limit <= 0 || float64(used) <= limit {
-			continue
-		}
-		w := Warning{
-			Target:      name,
-			Agent:       l.Agent,
-			Unit:        unit,
-			Listing:     used,
-			Limit:       int(limit),
-			Shared:      l.Shared,
-			LimitSource: source,
-			Overflow:    l.Overflow,
-		}
-		if l.Unit == config.ListingUnitFraction {
-			w.Fraction, w.Window = value, config.ListingReferenceWindow
-		}
-		if l.Setting != nil {
-			w.Setting = l.Setting.Key
-		}
-		warnings = append(warnings, w)
 	}
-	sort.Slice(warnings, func(i, j int) bool { return warnings[i].Target < warnings[j].Target })
+	sort.Slice(warnings, func(i, j int) bool {
+		gi, gj := warnings[i].group(), warnings[j].group()
+		if gi != gj {
+			return gi < gj
+		}
+		return warnings[i].Target < warnings[j].Target
+	})
 	return warnings
 }
 
-// Measure sums a listing in unit ("chars" or "tokens"), counting each entry
-// only up to the Agent's per-description cap in characters.
+// group is the analyzed target a warning belongs to.
+func (w Warning) group() string {
+	if w.Group != "" {
+		return w.Group
+	}
+	return w.Target
+}
+
+// member is one Agent that reads a target's skills folder.
+type member struct {
+	name string
+	tc   config.TargetConfig
+}
+
+// members lists the Agents that read a target's folder: the target itself,
+// or each compatible writer when several share it, such as the tools of a
+// managed project under .agents/skills. Only the target's own entry carries
+// its skills.listing_budget.
+func members(name string, tc config.TargetConfig) []member {
+	shared := tc.SkillsConfig().SharedTargets
+	if len(shared) == 0 {
+		return []member{{name, tc}}
+	}
+	out := make([]member, 0, len(shared))
+	for _, id := range shared {
+		if id.Name == name {
+			out = append(out, member{name, tc})
+			continue
+		}
+		out = append(out, member{id.Name, config.TargetConfig{Agent: id.Agent}})
+	}
+	return out
+}
+
+// compare reports whether a listing is over the limit the Agent applies.
+func compare(l config.SkillListing, list []Skill) (Warning, bool) {
+	value, source := l.Limit, LimitDefault
+	switch {
+	case l.Custom:
+		source = LimitBudget
+	case l.Setting != nil:
+		if v, ok := Current(l.Setting.File, l.Setting.Key); ok {
+			value, source = v, LimitAgent
+		}
+	}
+	limit, unit := l.LimitIn(value)
+	used := Measure(list, unit, l.DescriptionCapChars)
+	if limit <= 0 || float64(used) <= limit {
+		return Warning{}, false
+	}
+	w := Warning{
+		Agent:       l.Agent,
+		Unit:        unit,
+		Listing:     used,
+		Limit:       int(limit),
+		Shared:      l.Shared,
+		LimitSource: source,
+		Overflow:    l.Overflow,
+	}
+	if l.Unit == config.ListingUnitFraction {
+		w.Fraction, w.Window = value, config.ListingReferenceWindow
+	}
+	if l.Setting != nil {
+		w.Setting = l.Setting.Key
+	}
+	return w, true
+}
+
+// resolver resolves targets' listing limits against the whole configuration.
+type resolver struct {
+	accountDirs map[string][]string // by Agent: the directories of its account targets' settings
+}
+
+func newResolver(targets map[string]config.TargetConfig) resolver {
+	r := resolver{accountDirs: map[string][]string{}}
+	for name, tc := range targets {
+		if tc.Agent == "" || tc.ConfigDir == "" || tc.ProjectRoot() != "" {
+			continue
+		}
+		if l, ok := config.TargetSkillListing(name, tc); ok && l.Setting != nil {
+			r.accountDirs[l.Agent] = append(r.accountDirs[l.Agent], filepath.Dir(l.Setting.File))
+		}
+	}
+	return r
+}
+
+// listing is a target's listing limit. When the Agent's environment variable
+// points a plain target at an account target's directory, the plain target
+// uses the Agent's default directory, so it neither reads nor writes the
+// account's value. Directories are compared by filesystem identity, so a
+// symlink or a case alias counts as the account's directory too.
+func (r resolver) listing(name string, tc config.TargetConfig) (config.SkillListing, bool) {
+	l, ok := config.TargetSkillListing(name, tc)
+	if !ok || l.Setting == nil || tc.Agent != "" {
+		return l, ok
+	}
+	dir := filepath.Dir(l.Setting.File)
+	for _, account := range r.accountDirs[l.Agent] {
+		if !sameDir(dir, account) {
+			continue
+		}
+		setting := *l.Setting
+		if setting.File = config.DefaultListingSettingFile(l.Agent); setting.File == "" {
+			l.Setting = nil
+		} else {
+			l.Setting = &setting
+		}
+		break
+	}
+	return l, ok
+}
+
+// sameDir reports whether two paths name one directory, like the MCP writer's
+// account check.
+func sameDir(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
+		return true
+	}
+	resolve := func(path string) string {
+		if real, err := filepath.EvalSymlinks(path); err == nil {
+			return real
+		}
+		return filepath.Clean(path)
+	}
+	return utils.PathsEqual(resolve(a), resolve(b))
+}
+
+// Measure sums a listing in unit ("chars" or "tokens"), counting each
+// description only up to the Agent's per-description cap in characters. The
+// name before it always counts whole.
 func Measure(list []Skill, unit string, capChars int) int {
 	total := 0
 	for _, s := range list {
-		chars, tokens := s.Chars, s.Tokens
-		if capChars > 0 && chars > capChars {
-			tokens = tokens * capChars / chars
-			chars = capChars
+		chars, toks := s.Chars, s.Tokens
+		if n := utf8.RuneCountInString(s.Description); capChars > 0 && n > capChars {
+			capped := string([]rune(s.Description)[:capChars])
+			chars -= n - capChars
+			toks = max(toks-tokens.Estimate(s.Description)+tokens.Estimate(capped), 0)
 		}
 		if unit == config.ListingUnitChars {
 			total += chars
 		} else {
-			total += tokens
+			total += toks
 		}
 	}
 	return total
@@ -135,34 +263,19 @@ func Wants(targets map[string]config.TargetConfig, invalid map[string]error) []W
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	accountFiles := map[string]bool{}
-	for _, name := range names {
-		tc := targets[name]
-		if tc.Agent == "" || tc.ProjectRoot() != "" {
-			continue
-		}
-		if l, ok := config.TargetSkillListing(name, tc); ok && l.Setting != nil {
-			accountFiles[filepath.Clean(l.Setting.File)] = true
-		}
-	}
+	r := newResolver(targets)
 	var wants []Want
 	for _, name := range names {
 		tc := targets[name]
 		if tc.ProjectRoot() != "" {
 			continue
 		}
-		l, ok := config.TargetSkillListing(name, tc)
+		l, ok := r.listing(name, tc)
 		if !ok || l.Setting == nil {
 			continue
 		}
-		file := l.Setting.File
-		if tc.Agent == "" && accountFiles[filepath.Clean(file)] {
-			if file = config.DefaultListingSettingFile(l.Agent); file == "" {
-				continue
-			}
-		}
 		_, skip := invalid[name]
-		wants = append(wants, Want{Target: name, File: file, Key: l.Setting.Key, Unit: l.Setting.Unit, Value: l.Budget, Keep: skip})
+		wants = append(wants, Want{Target: name, File: l.Setting.File, Key: l.Setting.Key, Unit: l.Setting.Unit, Value: l.Budget, Keep: skip})
 	}
 	return wants
 }

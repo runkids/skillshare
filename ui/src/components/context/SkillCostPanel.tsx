@@ -173,7 +173,9 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           actions,
         )}
 
-      {current.skill_listing && <SkillListingWarning warning={current.skill_listing} />}
+      {current.skill_listing?.map((w) => (
+        <SkillListingWarning key={w.target} warning={w} />
+      ))}
 
       <div className={`ss-counts ${usage ? '!grid-cols-4' : '!grid-cols-3'}`}>
         <div>

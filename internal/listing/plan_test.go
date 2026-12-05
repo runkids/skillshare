@@ -3,6 +3,7 @@ package listing
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -145,5 +146,43 @@ func TestSyncKeepsTheKeyOfASkippedTarget(t *testing.T) {
 	w.Value = nil
 	if r, err := Sync([]Want{w}, state, false); err != nil || r.Changes[0].Action != ActionRemove {
 		t.Fatalf("the key must still be owned after a conflict: %+v, %v", r, err)
+	}
+}
+
+func TestSyncFailsOnAFileItCannotRead(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	// A directory in place of the settings file cannot be read as one.
+	if err := os.Mkdir(settings, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := []Want{{Target: "claude", File: settings, Key: "skillListingBudgetFraction", Unit: "fraction", Value: value(0.02)}}
+	if r, err := Sync(want, filepath.Join(dir, "state.json"), false); err == nil {
+		t.Fatalf("expected an error, got %+v", r)
+	}
+	// A value that does not parse fails as well.
+	broken := filepath.Join(dir, "broken.json")
+	if err := os.WriteFile(broken, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want[0].File = broken
+	if r, err := Sync(want, filepath.Join(dir, "state.json"), false); err == nil {
+		t.Fatalf("expected a parse error, got %+v", r)
+	}
+}
+
+func TestSyncCreatesAPrivateSettingsFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX permissions")
+	}
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	want := []Want{{Target: "claude", File: settings, Key: "skillListingBudgetFraction", Unit: "fraction", Value: value(0.02)}}
+	if _, err := Sync(want, filepath.Join(dir, "state.json"), false); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(settings)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v, %v", info.Mode().Perm(), err)
 	}
 }

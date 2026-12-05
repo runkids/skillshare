@@ -13,10 +13,13 @@ import (
 	"skillshare/internal/config"
 )
 
-func TestHandleSync_WritesTheSkillListingSetting(t *testing.T) {
+// newListingSyncServer is a server whose claude target sets
+// skills.listing_budget, with Claude Code's settings in claudeDir.
+func newListingSyncServer(t *testing.T) (s *Server, claudeDir string) {
+	t.Helper()
 	tmp := t.TempDir()
 	sourceDir := filepath.Join(tmp, "skills")
-	claudeDir := filepath.Join(tmp, "claude")
+	claudeDir = filepath.Join(tmp, "claude")
 	os.MkdirAll(sourceDir, 0755)
 	os.MkdirAll(claudeDir, 0755)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "data"))
@@ -34,9 +37,13 @@ func TestHandleSync_WritesTheSkillListingSetting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(cfg, "127.0.0.1:0", "", "")
+	s = New(cfg, "127.0.0.1:0", "", "")
 	addSkill(t, sourceDir, "alpha")
+	return s, claudeDir
+}
 
+func TestHandleSync_WritesTheSkillListingSetting(t *testing.T) {
+	s, claudeDir := newListingSyncServer(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":false}`))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
@@ -60,6 +67,20 @@ func TestHandleSync_WritesTheSkillListingSetting(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(claudeDir, "settings.json"))
 	if err != nil || !strings.Contains(string(data), `"skillListingBudgetFraction": 0.02`) {
 		t.Fatalf("settings.json = %s, %v", data, err)
+	}
+}
+
+// A settings file that cannot be read fails the dashboard's sync, as it fails
+// the CLI's.
+func TestHandleSync_FailsWhenTheListingSettingCannotBeRead(t *testing.T) {
+	s, claudeDir := newListingSyncServer(t)
+	if err := os.Mkdir(filepath.Join(claudeDir, "settings.json"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":false}`)))
+	if rr.Code != http.StatusInternalServerError || !strings.Contains(rr.Body.String(), "skill listing limit") {
+		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -95,8 +116,11 @@ func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
 	for i := range resp.Targets {
 		got[resp.Targets[i].Name] = &resp.Targets[i]
 	}
-	w := got["claude"].SkillListing
-	if w == nil || w.Unit != "tokens" || w.Limit != 2000 || w.Listing <= w.Limit || w.Setting != "skillListingBudgetFraction" {
+	list := got["claude"].SkillListing
+	if len(list) != 1 {
+		t.Fatalf("claude skill_listing = %+v", list)
+	}
+	if w := list[0]; w.Unit != "tokens" || w.Limit != 2000 || w.Listing <= w.Limit || w.Setting != "skillListingBudgetFraction" {
 		t.Fatalf("claude skill_listing = %+v", w)
 	}
 	if got["cursor"].SkillListing != nil {

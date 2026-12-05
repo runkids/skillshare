@@ -104,8 +104,10 @@ type group struct {
 	keep            bool
 }
 
-// plan works out the changes for the wants without writing anything.
-func plan(wants []Want, l ledger) []Change {
+// plan works out the changes for the wants without writing anything. A
+// value set outside skillshare is a conflict to report; a file that cannot be
+// read or parsed is an error, so the sync fails instead of passing over it.
+func plan(wants []Want, l ledger) ([]Change, error) {
 	groups := map[string]*group{}
 	for _, w := range wants {
 		k := ledgerKey(w.File, w.Key)
@@ -141,13 +143,11 @@ func plan(wants []Want, l ledger) []Change {
 		}
 		data, _, err := readFile(g.file)
 		if err != nil {
-			changes = append(changes, Change{Targets: g.targets, File: g.file, Key: g.key, Action: ActionConflict, Message: err.Error()})
-			continue
+			return nil, err
 		}
 		current, present, err := currentValue(g.file, data, g.key)
 		if err != nil {
-			changes = append(changes, Change{Targets: g.targets, File: g.file, Key: g.key, Action: ActionConflict, Message: err.Error()})
-			continue
+			return nil, err
 		}
 		c := Change{Targets: g.targets, File: g.file, Key: g.key, Current: current, unit: g.unit}
 		if !present {
@@ -198,7 +198,7 @@ func plan(wants []Want, l ledger) []Change {
 		}
 		changes = append(changes, c)
 	}
-	return changes
+	return changes, nil
 }
 
 // Sync plans the changes and, unless dryRun, writes them and updates the
@@ -208,7 +208,11 @@ func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	result := &Result{Changes: plan(wants, l)}
+	changes, err := plan(wants, l)
+	if err != nil {
+		return nil, err
+	}
+	result := &Result{Changes: changes}
 	if dryRun {
 		return result, nil
 	}

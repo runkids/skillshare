@@ -19,7 +19,7 @@ func checkListing(entries []analyzeTargetEntry, targets map[string]config.Target
 	for _, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
 		for _, s := range e.Skills {
-			list = append(list, listing.Skill{Chars: s.DescriptionChars, Tokens: s.DescriptionTokens})
+			list = append(list, listing.Skill{Chars: s.DescriptionChars, Tokens: s.DescriptionTokens, Description: s.description})
 		}
 		skills[e.Name] = list
 	}

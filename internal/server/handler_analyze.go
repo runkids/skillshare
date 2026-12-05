@@ -40,9 +40,9 @@ type analyzeTargetResponse struct {
 	OnDemandMax  analyzeCharTokensResponse `json:"on_demand_max"`
 	Skills       []analyzeSkillResponse    `json:"skills"`
 	Usage        *usage.TargetUsage        `json:"usage,omitempty"` // nil when the agent keeps no usage data
-	// SkillListing is set when the listing is over the Agent's own limit, so
-	// the Agent hides some descriptions.
-	SkillListing *listing.Warning `json:"skill_listing,omitempty"`
+	// SkillListing names each Agent reading this target's folder whose listing
+	// is over its own limit, so it hides some descriptions.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -146,13 +146,19 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 	for i, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
 		for _, sk := range e.Skills {
-			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens})
+			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens, Description: sk.Description})
 		}
 		skills[e.Name] = list
 		index[e.Name] = i
 	}
 	for _, w := range listing.Check(skills, targets) {
-		entries[index[w.Target]].SkillListing = &w
+		group := w.Target
+		if w.Group != "" {
+			group = w.Group
+		}
+		if i, ok := index[group]; ok {
+			entries[i].SkillListing = append(entries[i].SkillListing, w)
+		}
 	}
 }
 
