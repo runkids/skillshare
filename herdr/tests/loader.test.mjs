@@ -164,6 +164,11 @@ test("a machine card says why Herdr did not read it, and only the shell's 127 me
   assert.equal((await loadMachine(io, "spark")).missing, true);
 });
 
+test("a machine card shows why its status failed, rather than that skillshare is missing", async () => {
+  const { io } = machine({ runs: { "status --json -g": { code: 1, stdout: "", stderr: "✗ config not found: run 'skillshare init' first" } } });
+  await assert.rejects(loadMachine(io, "spark"), /config not found: run 'skillshare init' first/);
+});
+
 test("each scope's target names and folders come from its own status", async () => {
   const names = (...n) => ({ stdout: JSON.stringify({ targets: [...n.map((name) => ({ name, path: `/${name}/skills` })), { name: "off", skills_enabled: false }], agents: { targets: [{ name: n[0] }] } }) });
   const { io } = machine({ jobs: { ...resources("-p"), ...resources("-g") }, runs: { "status --json -g": names("claude", "codex"), "status --json -p": names("cursor") } });
