@@ -193,7 +193,9 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 If OpenCode starts with a different environment, for example from a desktop launcher, set the variable there as well.
 
-`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` the skills each target receives.
+OMP (`omp`) also keeps one skill per name, across `~/.agents/skills` and its own folder, so the same check applies to it: it warns only about skills it loads from `universal`'s folder that are missing from its own.
+
+`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` and `omp` the skills each target receives.
 
 **`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped.
 

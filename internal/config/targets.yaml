@@ -460,6 +460,10 @@ targets:
     skills:
       global: "~/.omp/agent/skills"
       project: ".omp/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+    # OMP keys skills by name; a later same-named skill is shadowed.
+    one_skill_per_name: true
     instructions:
       global: "~/.omp/agent/AGENTS.md"
       project: "AGENTS.md"

@@ -55,7 +55,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	}
 
 	entries := make([]analyzeTargetResponse, 0)
-	reader := usage.NewReader(false)
+	reader := usage.NewReader(false, targets)
 	for name, target := range targets {
 		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
 		if ferr != nil || len(filtered) == 0 {

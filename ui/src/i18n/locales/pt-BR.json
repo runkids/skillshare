@@ -2344,7 +2344,7 @@
   "analyze.used.none": "Não usada",
   "analyze.stat.unused": "não usadas em {days} dias, {tokens} do sempre carregado",
   "analyze.filter.unused": "Não usadas",
-  "analyze.footnoteUsage": "Os usos são lidos dos registros de sessão do Claude Code, Codex e Pi dos últimos {days} dias neste computador. Apenas os nomes das skills são lidos; nada é enviado.",
+  "analyze.footnoteUsage": "Os usos são lidos dos registros de sessão do Claude Code, Codex, Pi e Oh My Pi dos últimos {days} dias neste computador. Apenas os nomes das skills são lidos; nada é enviado.",
   "analyze.detail.lastUsed": "último uso {when}",
   "analyze.detail.usedBy": "{agent} pelo Claude, {user} digitadas como /{name}",
   "analyze.detail.unusedNote": "Esta skill ocupa {tokens} tokens em toda conversa e não foi usada nos últimos {days} dias. Se não precisar dela, você pode desativá-la na página da skill.",

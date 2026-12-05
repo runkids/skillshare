@@ -204,6 +204,7 @@ skillshare는 공유 Universal target을 포함해 **81개의 내장 target**을
 
 네이티브 skills, [MCP 구성](../commands/mcp.md#omp), [code hooks](../commands/hooks.md#omp)에는 `omp`를 사용하세요.
 Skill의 기본 경로는 global에서는 `~/.omp/agent/skills`, project에서는 `.omp/skills`입니다.
+OMP는 global의 `~/.agents/skills`와 project의 `.agents/skills`(`universal`이 동기화하는 폴더)도 읽으므로, 중복 검사와 `analyze`의 사용 횟수는 이를 전제로 처리합니다.
 Skill 경로를 생략한 global OMP 설정만 `PI_CODING_AGENT_DIR`을 따릅니다.
 앞뒤 공백을 제거하며, 빈 값이나 상대 경로는 표준 기본 경로를 사용합니다. 선언된 OMP 계정의
 `config_dir`과 일치하면(심볼릭 링크 포함) 일반 `omp`는 `~/.omp/agent/skills`를 유지하여

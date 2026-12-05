@@ -96,7 +96,7 @@ TUI では、Lint 上の問題がある Skill は名前の横に ✗（error）�
 
 ### Skill の使用状況 {#skill-usage}
 
-Claude Code、Codex、Pi の Target では、`analyze` は各 Skill が直近 30 日間に何回ロードされたかも表示します。説明文がすべての会話にロードされるのに一度も使われていない Skill は、Target がコンテキスト予算を超えているときに最初に無効化を検討する候補です。
+Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各 Skill が直近 30 日間に何回ロードされたかも表示します。説明文がすべての会話にロードされるのに一度も使われていない Skill は、Target がコンテキスト予算を超えているときに最初に無効化を検討する候補です。
 
 回数は、これらのツールがこのコンピューター上にすでに保存しているセッションログから取得します。
 
@@ -105,14 +105,16 @@ Claude Code、Codex、Pi の Target では、`analyze` は各 Skill が直近 30
 | Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
 | Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
 | Pi | `~/.pi/agent/sessions/` | Pi が Skill の `SKILL.md` を読んだとき |
+| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
 
 `analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
 
 数値を読むときに知っておくべきこと:
 
 - 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、2 つの Codex Target が同じ source にリンクしている場合、1 回のロードは両方に数えられます。
+- `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。それらのツールの 2 つ目のアカウントを独自の Target として設定している場合、そのログも数えられます。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。
 - ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
-- 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。Cursor など他のツールは `analyze` が読み取れるログを保持しないため、表示はこれまでと変わりません。
+- 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。これらのツールのどれも読まない Target（Cursor の `~/.cursor/skills` など）は、表示がこれまでと変わりません。
 - `analyze` が読み取れないログは、データなしとして扱われます。そのためにコマンドが失敗することはありません。
 
 テキスト出力では、未使用の Skill がある Target に 1 行追加され、`--verbose` では一覧に出る各 Skill に回数が付きます。
@@ -279,7 +281,7 @@ skillshare analyze --json
 
 Lint の問題がない Skill では `lint_issues` フィールドは省略されます。
 
-`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
+`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
 
 source 全体を対象にした実行では `mcp` オブジェクトも追加されます。どの MCP Target にもサーバーが渡されない場合は省略されます:
 

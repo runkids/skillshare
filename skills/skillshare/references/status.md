@@ -93,7 +93,7 @@ tokens, when name and description pass about 300 tokens, and on hidden files or 
 the skill folder. `skillshare analyze --fail-on error` (or `warning`) exits 1 when any source
 skill has lint issues at that severity or worse, for CI.
 
-For Claude Code, Codex and Pi targets, `analyze` also reads the tool's own session logs
+For Claude Code, Codex, Pi and OMP targets (and targets they read, such as `universal`), `analyze` also reads the tool's own session logs
 (read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
 Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
 `usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,

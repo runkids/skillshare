@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -334,6 +335,11 @@ func TestSourceFor(t *testing.T) {
 		{"claude", config.TargetConfig{}, "claude"},
 		{"app@codex", config.TargetConfig{}, "codex"},
 		{"work", config.TargetConfig{Agent: "pi", ConfigDir: "/alt/pi"}, "pi"},
+		{"omp-work", config.TargetConfig{Agent: "oh-my-pi", ConfigDir: "/alt/omp"}, "omp"},
+		{"omp", config.TargetConfig{}, "omp"},
+		{"oh-my-pi", config.TargetConfig{}, "omp"},
+		// universal keeps no log of its own: Codex, Pi and OMP read its folder.
+		{"universal", config.TargetConfig{}, ""},
 		{"cursor", config.TargetConfig{}, ""},
 		{"my-folder", config.TargetConfig{Path: "/x"}, ""},
 	}
@@ -382,9 +388,167 @@ func TestTargetSkill_CountsALoadFromTheLinkedSkillsRealFolder(t *testing.T) {
 	if err := os.Symlink(external, source); err != nil {
 		t.Skip("symlinks unavailable:", err)
 	}
-	target := &Target{ix: newIndex("codex", []Event{{Dir: external, At: now}}), roots: []string{filepath.Join(root, "target")}}
+	target := &Target{ixs: []*index{newIndex("codex", []Event{{Dir: external, At: now}})}, roots: []string{filepath.Join(root, "target")}}
 
 	if got := target.Skill(source, "review", 10).Count; got != 1 {
 		t.Fatalf("count = %d, want 1", got)
+	}
+}
+
+// ompCall is an assistant message with one tool call, in the shape Oh My Pi logs.
+func ompCall(at, tool, path string) string {
+	return `{"type":"message","id":"m","timestamp":"` + at + `","message":{"role":"assistant","content":[{"type":"text","text":"Reading skill://prose-only"},{"type":"toolCall","id":"call_x","name":"` + tool + `","arguments":{"i":"Reading skill","path":"` + path + `"},"intent":"x"}]}}` + "\n"
+}
+
+// ompRead is a read as Oh My Pi logs it: the assistant's call, then the tool's
+// result, which records the file the path resolved to.
+func ompRead(at, path, resolved string) string {
+	return ompCall(at, "read", path) + ompResult(at, "read", resolved, false)
+}
+
+func ompResult(at, tool, resolved string, failed bool) string {
+	return `{"type":"message","id":"r","timestamp":"` + at + `","message":{"role":"toolResult","toolCallId":"call_x","toolName":"` + tool + `","isError":` + strconv.FormatBool(failed) + `,"details":{"resolvedPath":"` + resolved + `"},"content":[{"type":"text","text":"x"}]}}` + "\n"
+}
+
+func TestParseOmp_CountsTheFolderASkillURLResolvedTo(t *testing.T) {
+	log := `{"type":"session","version":3,"id":"s","timestamp":"` + stamp(9) + `","cwd":"/work/app"}` + "\n" +
+		ompRead(stamp(9), "skill://review", "/home/u/.agents/skills/review/SKILL.md") +
+		ompRead(stamp(8), "skill://review", "/home/u/.agents/skills/review/SKILL.md") +
+		// A file the skill keeps beside SKILL.md is not a load, as with a path.
+		ompRead(stamp(7), "skill://deploy/references/steps.md", "/home/u/.agents/skills/deploy/references/steps.md") +
+		// A read by path is one load, though both the call and its result name it.
+		ompRead(stamp(6), ".agents/skills/lint/SKILL.md", "/work/app/.agents/skills/lint/SKILL.md") +
+		ompCall(stamp(5), "read", "skill://missing") + ompResult(stamp(5), "read", "/home/u/.agents/skills/missing/SKILL.md", true) +
+		ompResult(stamp(5), "write", "/home/u/.agents/skills/written/SKILL.md", false)
+
+	events := parseText(t, parseOmp, log)
+
+	var got []string
+	for _, e := range events {
+		got = append(got, e.Dir+"|"+e.At.Format("01-02"))
+	}
+	want := "/home/u/.agents/skills/review|" + now.AddDate(0, 0, -8).Format("01-02") +
+		" /work/app/.agents/skills/lint|" + now.AddDate(0, 0, -6).Format("01-02")
+	if strings.Join(got, " ") != want {
+		t.Fatalf("events = %q\nwant     %q", strings.Join(got, " "), want)
+	}
+}
+
+func TestScan_ReadsOmpSessionsAndTheirSubagents(t *testing.T) {
+	root := t.TempDir()
+	session := filepath.Join(root, "sessions", "--work-app--", "2026-11-20T10-00-00_abc")
+	write(t, session+".jsonl", ompRead(stamp(3), "skill://review", "/s/review/SKILL.md"))
+	write(t, filepath.Join(session, "Explore.jsonl"), ompRead(stamp(2), "skill://deploy", "/s/deploy/SKILL.md"))
+	write(t, session+".log", "not a session\n")
+
+	report := Scan(Source{"omp", root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
+
+	var dirs []string
+	for _, e := range report.Events {
+		dirs = append(dirs, e.Dir)
+	}
+	slices.Sort(dirs)
+	if report.Sessions != 2 || strings.Join(dirs, " ") != "/s/deploy /s/review" {
+		t.Fatalf("sessions = %d, events = %+v", report.Sessions, report.Events)
+	}
+}
+
+// logAt writes a log as old as the machine's clock, which Reader reads against.
+func logAt(t *testing.T, path, text string) {
+	t.Helper()
+	write(t, path, text)
+	if err := os.Chtimes(path, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// recent dates a log line written with stamp(1) an hour ago by the machine's clock.
+func recent(line string) string {
+	return strings.NewReplacer(stamp(1), time.Now().Add(-time.Hour).Format(time.RFC3339)).Replace(line)
+}
+
+func TestReaderTarget_ReadsTheAgentsThatScanATargetsFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	shared := filepath.Join(home, ".agents", "skills")
+	logAt(t, filepath.Join(home, ".omp", "agent", "sessions", "p", "a.jsonl"), recent(ompRead(stamp(1), "skill://deploy", shared+"/deploy/SKILL.md")))
+	logAt(t, filepath.Join(home, ".pi", "agent", "sessions", "p", "b.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
+	logAt(t, filepath.Join(home, ".codex", "sessions", "2026", "11", "20", "rollout-c.jsonl"),
+		`{"timestamp":"`+time.Now().Add(-time.Hour).Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
+	// A second Codex account keeps its own logs, and reads the shared folder too.
+	work := filepath.Join(home, ".codex-work")
+	logAt(t, filepath.Join(work, "sessions", "2026", "11", "20", "rollout-w.jsonl"),
+		`{"timestamp":"`+time.Now().Add(-time.Hour).Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/audit/SKILL.md\"]}"}}`+"\n")
+	reader := NewReader(false, map[string]config.TargetConfig{"codex-work": {Agent: "codex", ConfigDir: work}})
+
+	used := reader.Target("universal", config.TargetConfig{Path: shared}, "")
+
+	if used == nil {
+		t.Fatal("universal has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 2 {
+		t.Errorf("review (read by Pi and Codex) = %d, want 2", got)
+	}
+	if got := used.Skill(filepath.Join("/src", "deploy"), "deploy", 10).Count; got != 1 {
+		t.Errorf("deploy (read by OMP) = %d, want 1", got)
+	}
+	if got := used.Skill(filepath.Join("/src", "audit"), "audit", 10).Count; got != 1 {
+		t.Errorf("audit (read by the second Codex account) = %d, want 1", got)
+	}
+	if got := used.Skill(filepath.Join("/src", "lint"), "lint", 10).Count; got != 0 {
+		t.Errorf("lint (never read) = %d, want 0", got)
+	}
+	if used.Summary().Who {
+		t.Error("universal tells who loaded a skill, but none of the logs it comes from does")
+	}
+	if got := strings.Join(used.Summary().From, " "); got != "codex omp pi" {
+		t.Errorf("from = %q, want the agents whose logs were read", got)
+	}
+	// Cursor's folder is read by none of them, and its own agent keeps no log.
+	if got := reader.Target("cursor", config.TargetConfig{Path: filepath.Join(home, ".cursor", "skills")}, ""); got != nil {
+		t.Errorf("cursor = %+v, want no usage", got)
+	}
+}
+
+func TestSourcesFor_FollowsOmpsAgentDirOverride(t *testing.T) {
+	home, alt := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PI_CODING_AGENT_DIR", alt)
+	dir := func(srcs []Source, agent string) string {
+		for _, src := range srcs {
+			if src.Agent == agent {
+				return src.ConfigDir
+			}
+		}
+		return ""
+	}
+	shared := config.TargetConfig{Path: filepath.Join(home, ".agents", "skills")}
+
+	following, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(alt, "skills")}, "", nil)
+	// An account owns the variable's directory, so the plain target keeps the default.
+	kept, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(home, ".omp", "agent", "skills")}, "", nil)
+	account, _ := sourcesFor("work", config.TargetConfig{Agent: "omp", ConfigDir: "/alt/omp"}, "", nil)
+	borrowed, _ := sourcesFor("universal", shared, "", nil)
+
+	for name, c := range map[string]struct{ got, want string }{
+		"following": {dir(following, "omp"), alt},
+		"kept":      {dir(kept, "omp"), filepath.Join(home, ".omp", "agent")},
+		"account":   {dir(account, "omp"), "/alt/omp"},
+		"borrowed":  {dir(borrowed, "omp"), alt},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: omp logs in %q, want %q", name, c.got, c.want)
+		}
+	}
+}
+
+// A filtered list keeps saying whose logs a borrowed target was counted from.
+func TestSummarize_KeepsTheLogsItCameFrom(t *testing.T) {
+	got := Summarize(&TargetUsage{Days: Days, From: []string{"codex", "pi"}}, []*SkillUsage{{Count: 0}}, []int{10})
+
+	if strings.Join(got.From, " ") != "codex pi" {
+		t.Fatalf("from = %v", got.From)
 	}
 }

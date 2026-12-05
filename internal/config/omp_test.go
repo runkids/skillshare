@@ -30,8 +30,9 @@ func TestOMPGlobalSkillsPaths(t *testing.T) {
 		if !ok || target.Path != want {
 			t.Fatalf("env %q: global = %+v, %t; want %s", dir, target, ok, want)
 		}
-		if got := RuntimeScanPaths("omp", false); !reflect.DeepEqual(got, []string{want}) {
-			t.Fatalf("env %q: runtime scans = %v; want [%s]", dir, got, want)
+		// OMP also reads the shared folder, which is not what the override moves.
+		if got, shared := RuntimeScanPaths("omp", false), normalizeTargetPath("~/.agents/skills"); !reflect.DeepEqual(got, []string{shared, want}) {
+			t.Fatalf("env %q: runtime scans = %v; want [%s %s]", dir, got, shared, want)
 		}
 	}
 }
@@ -124,8 +125,14 @@ func TestOMPAccountSkillsPathsWithOverride(t *testing.T) {
 						t.Fatalf("account skills = %q; want %q", got, want)
 					}
 					if !explicit {
-						if got := TargetScanPaths("omp-work", target, false); !reflect.DeepEqual(got, []string{want}) {
-							t.Fatalf("account scans = %v; want [%s]", got, want)
+						// The shared folder is the user's, not the account's. An alias loses
+						// it: scan paths are looked up by the Agent's name as written.
+						wantScans := []string{normalizeTargetPath("~/.agents/skills"), want}
+						if agent != "omp" {
+							wantScans = []string{want}
+						}
+						if got := TargetScanPaths("omp-work", target, false); !reflect.DeepEqual(got, wantScans) {
+							t.Fatalf("account scans = %v; want %v", got, wantScans)
 						}
 					}
 					instructions, ok := TargetInstructions("omp-work", target, false)
