@@ -104,6 +104,33 @@ describe('ruleMatchesRow', () => {
     };
     expect(ruleMatchesRow(suggestRule(row, 'opencode'), row)).toBe(true);
   });
+  it('takes an Antigravity block whole, as the server does', () => {
+    const row: ImportRow = {
+      id: 'antigravity:lint',
+      target: 'antigravity',
+      adopt: true,
+      candidate: {
+        name: 'lint',
+        problems: [],
+        warnings: [],
+        source: 'lint',
+        entry: {
+          bindings: {
+            antigravity: {
+              events: {
+                Stop: [{ command: 'tool stop' }],
+                SessionStart: [{ command: 'echo mine' }],
+              },
+            },
+          },
+        },
+      },
+    };
+    expect([ruleMatchesRow({ command: 'tool *' }, row), commandRules(row).length]).toEqual([
+      false,
+      0,
+    ]);
+  });
   it('matches a file rule against the file name', () => {
     expect(ruleMatchesRow({ file: 'moshi-hooks*' }, fileRow('moshi-hooks-tui'))).toBe(true);
   });

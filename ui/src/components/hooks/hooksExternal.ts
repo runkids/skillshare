@@ -65,16 +65,22 @@ function handlerCommands(h: Obj): string[] {
   return out;
 }
 
-/** The commands of each element of the hook: an event holds one element per matcher group. */
-const elementsOf = (row: ImportRow): string[][] =>
-  Object.values(rowEvents(row)).flatMap((list) =>
-    (Array.isArray(list) ? list : []).map((item) => {
-      const hs = handlers(item);
-      const commands = hs.map(handlerCommands);
-      // An element with a handler that runs no command is never another tool's.
-      return hs.length > 0 && commands.every((c) => c.length > 0) ? commands.flat() : [];
-    }),
-  );
+/** An element's commands, or none when a handler of it runs no command: such an element is never ignored. */
+const elementCommands = (items: unknown[]): string[] => {
+  const hs = items.flatMap(handlers);
+  const commands = hs.map(handlerCommands);
+  return hs.length > 0 && commands.every((c) => c.length > 0) ? commands.flat() : [];
+};
+
+/**
+ * The commands of each element of the hook: an event holds one element per matcher group, while
+ * an Antigravity hook is one named block, matched whole across its events.
+ */
+const elementsOf = (row: ImportRow): string[][] => {
+  const lists = Object.values(rowEvents(row)).map((list) => (Array.isArray(list) ? list : []));
+  if (row.target === 'antigravity') return [elementCommands(lists.flat())];
+  return lists.flatMap((list) => list.map((item) => elementCommands([item])));
+};
 
 /**
  * Whether the rule names some of this hook as another tool's: its file, or an element whose every
