@@ -377,11 +377,6 @@ func cmdRestore(args []string) error {
 	// Extract kind filter (e.g. "skillshare restore agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
 
-	// Project mode is only supported for agents.
-	if mode == modeProject && kind != kindAgents && kind != kindAll {
-		return fmt.Errorf("restore is not supported in project mode (except for agents)")
-	}
-
 	cwd, _ := os.Getwd()
 	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {
 		mode = modeProject
@@ -435,7 +430,19 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
-	cfg, err := config.Load()
+	var cfg *config.Config
+	if mode == modeProject {
+		project, loadErr := config.LoadProject(cwd)
+		if loadErr != nil {
+			return loadErr
+		}
+		project = project.WithActiveProfile(project.ProfileState().Active)
+		cfg = &config.Config{Targets: map[string]config.TargetConfig{}}
+		cfg.Targets, err = config.ResolveProjectTargets(cwd, project)
+		cfg.Source = project.EffectiveSkillsSource(cwd)
+	} else {
+		cfg, err = config.Load()
+	}
 	if err != nil {
 		return err
 	}
@@ -451,16 +458,34 @@ func cmdRestore(args []string) error {
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
 	if dryRun {
 		if fromTimestamp != "" {
+			if mode == modeProject {
+				return previewRestoreFromTimestampInDir(backup.ProjectBackupDir(cwd), targetName, dest, fromTimestamp, opts)
+			}
 			return previewRestoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+		}
+		if mode == modeProject {
+			return previewRestoreFromLatestInDir(backup.ProjectBackupDir(cwd), targetName, dest, opts)
 		}
 		return previewRestoreFromLatest(targetName, dest, opts)
 	}
 
 	var restoreErr error
+	backupDir := ""
+	if mode == modeProject {
+		backupDir = backup.ProjectBackupDir(cwd)
+	}
 	if fromTimestamp != "" {
-		restoreErr = restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+		if backupDir != "" {
+			restoreErr = restoreFromTimestampInDir(backupDir, targetName, dest, fromTimestamp, opts)
+		} else {
+			restoreErr = restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+		}
 	} else {
-		restoreErr = restoreFromLatest(targetName, dest, opts)
+		if backupDir != "" {
+			restoreErr = restoreFromLatestInDir(backupDir, targetName, dest, opts)
+		} else {
+			restoreErr = restoreFromLatest(targetName, dest, opts)
+		}
 	}
 
 	e := oplog.NewEntry("restore", statusFromErr(restoreErr), time.Since(start))
@@ -645,6 +670,35 @@ func previewRestoreFromLatest(targetName, targetPath string, opts backup.Restore
 
 	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", targetName, latest.Timestamp), 0)
 	fmt.Println()
+	ui.DryRun()
+	return nil
+}
+
+func previewRestoreFromTimestampInDir(dir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+	info, err := backup.GetBackupByTimestampInDir(dir, timestamp)
+	if err != nil {
+		return err
+	}
+	if err := backup.ValidateRestore(info.Path, targetName, targetPath, opts); err != nil {
+		return err
+	}
+	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from backup %s", targetName, timestamp), 0)
+	ui.DryRun()
+	return nil
+}
+
+func previewRestoreFromLatestInDir(dir, targetName, targetPath string, opts backup.RestoreOptions) error {
+	backups, err := backup.FindBackupsForTargetInDir(dir, targetName)
+	if err != nil {
+		return err
+	}
+	if len(backups) == 0 {
+		return fmt.Errorf("no backup found for target '%s'", targetName)
+	}
+	if err := backup.ValidateRestore(backups[0].Path, targetName, targetPath, opts); err != nil {
+		return err
+	}
+	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", targetName, backups[0].Timestamp), 0)
 	ui.DryRun()
 	return nil
 }
