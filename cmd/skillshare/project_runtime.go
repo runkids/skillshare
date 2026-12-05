@@ -23,7 +23,6 @@ func loadProjectRuntime(root string) (*projectRuntime, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg = cfg.WithActiveProfile(cfg.ProfileState().Active)
 	return newProjectRuntime(root, cfg, nil)
 }
 
