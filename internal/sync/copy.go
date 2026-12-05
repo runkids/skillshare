@@ -393,6 +393,40 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	return result, nil
 }
 
+func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConfig, skills []DiscoveredSkill, dryRun bool, sourceRoot string, profileAware bool, discard []DiscardEntry) (*PruneResult, error) {
+	result, err := pruneOrphanCopiesWithConfig(targetName, sc, skills, dryRun)
+	if err != nil || !profileAware || result == nil {
+		return result, err
+	}
+	manifest, readErr := ReadManifest(sc.Path)
+	if readErr != nil {
+		return result, readErr
+	}
+	kept := result.Removed[:0]
+	for _, name := range result.Removed {
+		path := filepath.Join(sc.Path, name)
+		current, hashErr := DirChecksumWithIgnore(path, DefaultFileIgnorePatterns())
+		if hashErr == nil && manifest.Managed[name] != "" && current != manifest.Managed[name] {
+			allowed := false
+			for _, d := range discard {
+				if d.Target == targetName && d.Entry == name && d.Fingerprint == current {
+					allowed = true
+				}
+			}
+			if !allowed {
+				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current})
+				if !dryRun {
+					os.MkdirAll(path, 0o755)
+				}
+				continue
+			}
+		}
+		kept = append(kept, name)
+	}
+	result.Removed = kept
+	return result, nil
+}
+
 // CheckStatusCopy checks the status of a target in copy mode.
 // Returns: status, managed count, local count.
 func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {

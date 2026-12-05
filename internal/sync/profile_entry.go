@@ -2,13 +2,7 @@ package sync
 
 type EntryClass string
 
-const (
-	EntryAbsent       EntryClass = "absent"
-	EntryManagedLink  EntryClass = "managed_link"
-	EntryCleanCopy    EntryClass = "clean_copy"
-	EntryModifiedCopy EntryClass = "modified_copy"
-	EntryUnmanaged    EntryClass = "unmanaged"
-)
+const EntryModifiedCopy EntryClass = "modified_copy"
 
 type EntryChange struct {
 	Target      string     `json:"target"`
@@ -19,7 +13,3 @@ type EntryChange struct {
 	Fingerprint string     `json:"-"`
 }
 type DiscardEntry struct{ Target, Entry, Fingerprint string }
-
-func CopyOutputFingerprint(dir string) (string, error) {
-	return DirChecksumWithIgnore(dir, DefaultFileIgnorePatterns())
-}
