@@ -165,7 +165,7 @@ After pulling on another machine, apply the rest yourself:
 ```bash
 skillshare pull
 skillshare sync --all              # adds agents, extras, MCP and hooks
-skillshare sync plugins --no-tui   # plugins are never part of --all
+skillshare sync plugins --no-tui   # plugins join --all only with --plugins
 ```
 
 ### MCP servers {#mcp-servers}

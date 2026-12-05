@@ -66,7 +66,16 @@ Updating one package for several Agents (no `--target`, or more than one) works 
 same way per Agent: a failed Agent is reported with its reason,
 the others still update, and the command exits non-zero. When no other Agent has
 anything to update, or the update names a single `--target`, it is blocked instead.
-`sync --all` does **not** include plugins; use `sync plugins` explicitly.
+`sync` skips an Agent whose CLI is not installed on this machine, so a shared
+config can bind packages to Agents that only some machines have. It prints one
+line per skipped Agent, such as `skipped: omp (not installed here)`, applies the
+rest, and still exits 0; `--json` lists them in `skippedTargets`. A skipped
+binding keeps its declaration, receipt and any pending removal, so the next sync
+with the CLI installed finishes them. Its source is not fetched, so it need not
+exist on this machine. `sync --target omp` on such a machine, a
+CLI that is installed but failing, and every other action still block.
+`sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
+`--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
 ## Options
 

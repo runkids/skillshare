@@ -93,7 +93,7 @@ Project mode が対応するのは Claude、Antigravity、Pi、OpenCode です�
 
 enable / disable は選択を保存するだけです。次回の plugin sync で、選択されたバインディングが
 インストールされ、選択を外されたバインディングは定義を残したままアンインストールされます。
-plugin は `sync --all` の対象外です。変更内容を事前確認するには `--dry-run --json` を、
+plugin は `--plugins` を付けない限り `sync --all` の対象外です。変更内容を事前確認するには `--dry-run --json` を、
 自動化には明示的な入力とあわせて `--no-tui` を使ってください。ネイティブクライアントの要件と
 対応 Target については [plugin](/docs/reference/commands/plugin) を参照してください。
 
@@ -103,7 +103,7 @@ plugin は `sync --all` の対象外です。変更内容を事前確認する�
 |---------|-------------|
 | `sync extras` | Skill 以外のリソース（rules、commands など）を同期 |
 | `sync mcp` | MCP の接続設定を同期 |
-| `sync --all` | Skill + Agent + extras + MCP + hooks を同期（plugin は除く） |
+| `sync --all` | Skill + Agent + extras + MCP + hooks を同期（plugin は `--plugins` を付けたときのみ） |
 | `collect <target>` | Target から Source へ Skill を collect |
 | `collect --all` | すべての Target から collect |
 | `backup [target]` | バックアップを作成 |

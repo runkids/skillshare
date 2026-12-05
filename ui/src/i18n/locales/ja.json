@@ -2810,6 +2810,7 @@
   "plugins.skip.codexDisabled": "Codex で無効になっており、更新すると再び有効になります。更新するには先に Codex で有効にしてください。",
   "plugins.skip.codexNoUpgrade": "この Codex は marketplace をアップグレードできません。Codex でプラグインを更新してください。",
   "plugins.skip.npmPinned": "{version} に固定されています。別のバージョンを使うには、そのバージョンでパッケージを追加し直してください。",
+  "plugins.skip.cliMissing": "{target} の CLI がこのマシンにインストールされていないため、スキップしました。",
   "plugins.note.codexUpgrade": "Codex の marketplace {market} をアップグレードし、そこからインストールされたすべてのプラグインを再インストールします。",
   "plugins.note.marketplaceCleanup": "plugin はすでにありません。同期すると、Skillshare が登録した marketplace を削除します。",
   "plugins.note.sourceChanged": "ソースの内容が変わりました。適用する前に更新内容を確認してください。",

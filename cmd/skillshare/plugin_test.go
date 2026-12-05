@@ -267,3 +267,54 @@ func TestPluginTargetCompletionsIncludeHerdr(t *testing.T) {
 		t.Fatal("PowerShell plugin target completion is shadowed by the combined branch")
 	}
 }
+
+// Issue #1189: a shared config binds packages to Agents whose CLI is not installed on
+// every machine; sync previews the rest and names each skipped Agent once.
+func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	source := filepath.Join(home, "source")
+	for name, content := range map[string]string{".claude-plugin/plugin.json": `{"name":"demo","version":"1.0.0"}`, "skills/demo/SKILL.md": "---\nname: demo\ndescription: fixture\n---\nFixture"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(source, name)), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(source, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &plugin.Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	raw := "plugins:\n  version: 2\n  packages:\n    demo:\n      source: " + source + "\n      plugin: demo\n      bindings:\n        claude: {}\n    other:\n      source: " + source + "\n      plugin: demo\n      bindings:\n        omp: {}\n"
+	if err := os.WriteFile(s.ConfigPath, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.Run = func(_ context.Context, _ string, _ []string, bin string, args ...string) ([]byte, error) {
+		switch command := strings.Join(args, " "); {
+		case bin == "omp":
+			return nil, plugin.ErrCLIMissing
+		case command == "--version":
+			return []byte("test"), nil
+		case strings.Contains(command, "--help"):
+			return []byte("install add remove uninstall update enable disable --json --scope"), nil
+		case command == "plugin list --json", command == "plugin marketplace list --json":
+			return []byte(`[]`), nil
+		}
+		return []byte(`{}`), nil
+	}
+	for _, jsonOutput := range []bool{false, true} {
+		var runErr error
+		output := captureStdout(t, func() {
+			runErr = executePlugin(s, pluginOptions{request: plugin.Request{Action: "sync"}, dryRun: true, json: jsonOutput, noTUI: true})
+		})
+		if runErr != nil {
+			t.Fatalf("json=%t: %v\n%s", jsonOutput, runErr, output)
+		}
+		if jsonOutput {
+			var plan plugin.Plan
+			if err := json.Unmarshal([]byte(output), &plan); err != nil || plan.Blocked || len(plan.SkippedTargets) != 1 || plan.SkippedTargets[0] != "omp" {
+				t.Fatalf("bad JSON preview: %s %v", output, err)
+			}
+		} else if strings.Count(output, "skipped: omp (not installed here)") != 1 || !strings.Contains(output, "claude · install") || strings.Contains(output, "blocked") {
+			t.Fatalf("bad preview: %s", output)
+		}
+	}
+}

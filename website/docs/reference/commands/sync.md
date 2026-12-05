@@ -134,7 +134,8 @@ skillshare sync -f           # Short form
 
 | Flag | Short | Description |
 |------|-------|-------------|
-| `--all` | | Also sync agents, extras, MCP and hooks after skills (excludes plugins) |
+| `--all` | | Also sync agents, extras, MCP and hooks after skills (plugins only with `--plugins`) |
+| `--plugins` | | With `--all`, also sync plugins as the last step; an error without `--all` |
 | `--dry-run` | `-n` | Preview changes without writing |
 | `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode) |
 | `--json` | | Output as JSON |
@@ -574,8 +575,20 @@ Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters
 ## Sync Plugins
 
 `sync plugins [name]` is an alias for [`plugin sync`](./plugin.md). Plugins are
-**excluded from `sync --all`** and use native installation operations instead of
-skill sync modes.
+**excluded from `sync --all`** unless you add `--plugins`, and use native
+installation operations instead of skill sync modes.
+
+Plugins are opt-in because plugin sync is a different kind of work. Skills, agents,
+extras, MCP and hooks only write files; plugin sync runs each Agent's native
+installer, which can use the network, prepare source snapshots, take longer and fail
+in more ways. `skillshare sync --all --plugins` runs plugin sync last, after every
+other kind, exactly as `sync plugins` with no `--target` does, in global or project
+mode and with `--dry-run` and `--json`. It never opens the plugin TUI. `--force` and
+`--quiet` do not apply to the plugin step. A plugin failure makes the command exit
+non-zero, like a failure in any other kind. The plugin step does not run when any
+earlier step failed, extras included. With `--json` the result is added as
+`plugins` (`plan`, plus `result` unless `--dry-run`, and `error` on failure). `--plugins`
+without `--all` is an error; use `skillshare sync plugins`.
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -585,9 +598,14 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` and `plugin disable` save target selection only. The next plugin
 sync installs selected bindings and uninstalls deselected ones while keeping their
 definitions. Unmanaged plugins are unaffected. Plugin sync accepts `--target`,
-`--dry-run`, `--json`, `--no-tui`, `--revision`, and mode flags; ordinary sync options
-such as `--force`, `--quiet`, and `--all` do not apply. See [plugin](./plugin.md) for
+`--dry-run`, `--json`, `--no-tui`, `--revision`, and mode flags; `--force` and `--quiet`
+do not apply, and `sync plugins` itself takes no `--all` (use `sync --all --plugins`). See [plugin](./plugin.md) for
 native client requirements, project scope, and partial-failure recovery.
+
+A plugin sync skips an Agent whose CLI is not installed on this machine, printing
+`skipped: <agent> (not installed here)` once per Agent and listing it in
+`skippedTargets` with `--json`; naming it with `--target` still fails. A CLI that is
+installed but fails still blocks the sync.
 
 ## Sync Extras {#sync-extras}
 

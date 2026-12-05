@@ -233,6 +233,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		if c.Action == "blocked" {
 			p.Blocked = true
 		}
+		if c.MessageKey == SkipCLIMissingKey && !slices.Contains(p.SkippedTargets, c.Target) {
+			p.SkippedTargets = append(p.SkippedTargets, c.Target)
+		}
 		p.Changes = append(p.Changes, c)
 	}
 	appendChange := func(c Change) {
@@ -646,6 +649,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					old := b
 					old.Cleanup = false
 					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: old.ID, Binding: old, Action: action, Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
+					if removal.MessageKey == SkipCLIMissingKey {
+						appendPrepared(removal)
+						continue
+					}
 					changes, err := s.sourceReplacementChanges(ctx, r, name, target, decl, declared, removal)
 					if err != nil {
 						return nil, err
@@ -664,6 +671,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if b.ID == "" && !decl.Imported {
 					if r.Action == "check" {
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
+						continue
+					}
+					if skipped, ok := skipsMissingCLI(r, host(target), Change{Name: name, Target: target, Binding: b}); ok {
+						appendPrepared(skipped)
 						continue
 					}
 					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
@@ -907,6 +918,25 @@ func existingNativeSourceChange(c Change, installed []Installed, agent, market, 
 	return c
 }
 
+// SkipCLIMissingKey marks a sync change left for a machine that has the Agent's CLI.
+const SkipCLIMissingKey = "plugins.skip.cliMissing"
+
+// skipsMissingCLI returns the change sync leaves for a target whose CLI is not installed
+// here. A shared config names Agents this machine may not have (#1189): sync leaves such a
+// target, whatever else would block it, and applies the rest. Nothing runs for it, so its
+// receipts and pending removals wait for the CLI, and its source is not resolved: this
+// machine may not have it. A target named with --target still fails; a change that
+// touches no Agent keeps its own action.
+func skipsMissingCLI(r Request, h Host, c Change) (Change, bool) {
+	if r.Action != "sync" || h.Status != HostMissing || h.Error == "" || slices.Contains(r.Targets, c.Target) ||
+		c.Action == "skip" || c.Action == "forget" || c.Action == "selection" {
+		return c, false
+	}
+	c.Action, c.Failed, c.Message = "skip", false, c.Target+" CLI is not installed here; skipped."
+	c.MessageKey, c.MessageArgs = SkipCLIMissingKey, map[string]string{"target": c.Target}
+	return c, true
+}
+
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
 		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
@@ -914,6 +944,9 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		return c
 	}
 	h := host(c.Target)
+	if skipped, ok := skipsMissingCLI(r, h, c); ok {
+		return skipped
+	}
 	agent := s.agentOf(c.Target)
 	failChange := func(message, key string, args map[string]string) {
 		if r.isolatesTargets() {

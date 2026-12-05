@@ -231,6 +231,7 @@ complete -c skillshare -n '__fish_skillshare_using_command list' -l help -s h -d
 # sync
 complete -c skillshare -n '__fish_skillshare_using_command sync' -a 'agents extras mcp hooks plugins' -d 'Sync scope'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l all -d 'Sync skills + agents + extras'
+complete -c skillshare -n '__fish_skillshare_using_command sync' -l plugins -d 'With --all, also sync plugins'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l force -s f -d 'Force sync'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l json -d 'JSON output'

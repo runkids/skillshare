@@ -271,6 +271,7 @@ _skillshare() {
                     _arguments \
                         '1:scope:(agents extras mcp hooks plugins)' \
                         '--all[Sync skills + agents + extras]' \
+                        '--plugins[With --all, also sync plugins]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--force[Force sync]' \

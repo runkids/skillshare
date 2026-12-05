@@ -264,7 +264,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # rehberli: kaynak, eklenti, hedefler, inceleme
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # eklentiler sync --all komutundan ayrı eşitlenir
+skillshare sync plugins --dry-run     # sync --all eklentileri yalnızca --plugins ile içerir
 ```
 
 Mevcut yerel kurulumlar `plugin import` ile devralınabilir.

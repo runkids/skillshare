@@ -2810,6 +2810,7 @@
   "plugins.skip.codexDisabled": "它在 Codex 中处于停用状态，更新会把它重新打开。要更新请先在 Codex 中启用。",
   "plugins.skip.codexNoUpgrade": "这个版本的 Codex 无法升级 marketplace，请在 Codex 中更新这个 plugin。",
   "plugins.skip.npmPinned": "已固定在 {version}；要改用其他版本，请用该版本重新添加包。",
+  "plugins.skip.cliMissing": "这台机器没有安装 {target} 的 CLI；已跳过。",
   "plugins.note.codexUpgrade": "会升级 Codex 的 marketplace {market}，并重新安装从它安装的所有 plugin。",
   "plugins.note.marketplaceCleanup": "plugin 已经不在了；同步时会移除 Skillshare 为它注册的 marketplace。",
   "plugins.note.sourceChanged": "来源内容有变更；请先查看更新内容再应用。",
