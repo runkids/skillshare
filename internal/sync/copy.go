@@ -237,6 +237,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				if isManaged || force {
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+						ownedByOther := manifest.Origins[activeName] != "" && manifest.Origins[activeName] != skill.RelPath
 						expectedChecksum := oldChecksum
 						namingMigrationClean := false
 						if namingChanged && checksumErr == nil {
@@ -260,7 +261,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								expectedChecksum = generated
 							}
 						}
-						if checksumErr == nil && current != expectedChecksum && !namingMigrationClean {
+						if checksumErr == nil && current != expectedChecksum && !namingMigrationClean && !ownedByOther {
 							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
 							discard := false
 							for _, d := range opts.Discard {
