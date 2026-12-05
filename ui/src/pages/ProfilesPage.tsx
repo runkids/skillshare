@@ -43,7 +43,7 @@ export default function ProfilesPage() {
       </div>)}
     </div>}
     <DialogShell open={creating} preventClose={creatingBusy} onClose={() => setCreating(false)} ariaLabel={t('profileEdit.create')} maxWidth="2xl">
-      <div className="flex flex-col gap-5"><h2 className="ss-h2">{t('profileEdit.create')}</h2><ProfileEditor onBusyChange={setCreatingBusy} onCreated={(created) => { setCreating(false); navigate(`/profiles/${encodeURIComponent(created)}`); }} /></div>
+      <div className="flex flex-col gap-5"><h2 className="ss-h2">{t('profileEdit.create')}</h2><ProfileEditor onBusyChange={setCreatingBusy} onCreated={(created) => { setCreating(false); void navigate(`/profiles/${encodeURIComponent(created)}`); }} /></div>
     </DialogShell>
   </div>;
 }

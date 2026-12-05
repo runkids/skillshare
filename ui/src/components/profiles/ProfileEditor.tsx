@@ -112,7 +112,7 @@ export default function ProfileEditor({ profile, active = false, onCreated, onBu
       await api.profiles.replace(name, { name: newName.trim() });
       await invalidate(client, 'profilesChanged');
       setRenaming(false);
-      navigate(`/profiles/${encodeURIComponent(newName.trim())}`);
+      void navigate(`/profiles/${encodeURIComponent(newName.trim())}`);
     } catch (cause: unknown) { fail(cause, newName.trim()); }
     finally { setBusy(false); }
   };
@@ -122,7 +122,7 @@ export default function ProfileEditor({ profile, active = false, onCreated, onBu
     try {
       await api.profiles.delete(name);
       await invalidate(client, 'profilesChanged');
-      navigate('/profiles');
+      void navigate('/profiles');
     } catch (cause: unknown) { fail(cause); }
     finally { setBusy(false); setDeleting(false); }
   };
