@@ -147,8 +147,9 @@ or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
 `moshi-hooks*` also matches a folder such as `moshi-hooks-tui`.
 
 Matching hooks show as `external` in `hooks list`, without `!`. `--json` lists
-them under `external` instead of `unmanaged`, and the dashboard leaves them out
-of its notice. `hooks import` does not offer them. To import such a file anyway,
+them under `external` instead of `unmanaged`; a settings-file entry there also
+lists, under `commands`, the commands a rule matched in each event. The dashboard
+leaves them out of its notice. `hooks import` does not offer them. To import such a file anyway,
 name it: `hooks import moshi-hooks --from omp`. For a settings file, name
 the event's candidate, such as `claude-stop`. This works only when every
 unmanaged hook of that event matches a rule; otherwise that name is the candidate

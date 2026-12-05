@@ -33,10 +33,8 @@ interface Props {
   onEdit?: () => void;
   onRemove?: () => void;
   onUndo: () => void;
-  /** Opens a rule naming this hook another tool's; left out where no rule can reach it. */
+  /** Opens the dialog that ignores this hook; left out where no rule can reach it. */
   onExternal?: () => void;
-  externalOpen?: boolean;
-  /** Shown under the row, such as that rule's form. */
 }
 
 /**
@@ -61,7 +59,6 @@ export default function HooksImportRow({
   onRemove,
   onUndo,
   onExternal,
-  externalOpen,
 }: Props) {
   const t = useT();
   const removed = Boolean(change && 'remove' in change);
@@ -178,8 +175,6 @@ export default function HooksImportRow({
               <Tooltip content={t('hooks.external.mark')}>
                 <IconButton
                   title={undefined}
-                  aria-pressed={externalOpen}
-                  className={externalOpen ? '!bg-[var(--sel)] !text-ink' : ''}
                   icon={<EyeOff size={15} />}
                   label={t('hooks.external.markFor', { name: row.candidate.name })}
                   onClick={onExternal}

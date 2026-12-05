@@ -296,7 +296,6 @@ func TestExternal_AddAndRemoveKeepTheRest(t *testing.T) {
 	}
 }
 
-// A rule the config could not load is refused before anything is written.
 // Each ignored event names the commands a rule matched, so the dashboard can show
 // what is ignored; the user's own hook in the same event stays out of it.
 func TestExternal_MatchNamesTheCommands(t *testing.T) {
@@ -323,6 +322,7 @@ func TestExternal_AddAfterEmptyHooksWritesBlock(t *testing.T) {
 	}
 }
 
+// A rule the config could not load is refused before anything is written.
 func TestExternal_AddRefusesBadRule(t *testing.T) {
 	e := newEnv(t)
 	before := read(t, e.config)

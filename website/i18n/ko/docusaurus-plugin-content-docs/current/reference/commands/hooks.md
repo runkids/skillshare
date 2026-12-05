@@ -78,7 +78,7 @@ hooks:
 
 `*`는 `/`와 공백을 포함한 모든 문자열에 일치합니다. `command` 규칙은 설정 파일 안 hook의 모든 핸들러가 규칙에 일치하는 command를 실행할 때 그 hook에 일치합니다. prompt나 HTTP 핸들러도 가진 hook은 관리되지 않은 채 남습니다. Copilot에서는 `bash`와 `powershell`이 모두 일치해야 하며, hook 파일은 통째로 가져오므로 그 안의 모든 hook이 일치할 때만 해당됩니다. `file` 규칙은 경로가 아니라 코드 파일(Pi, Oh My Pi, Amp, OpenCode), OpenCode v2 패키지 폴더, Copilot hook 파일의 이름에 일치합니다. `moshi-hooks*.ts`는 `.ts` 파일에만 일치하지만, `moshi-hooks*`는 `moshi-hooks-tui` 같은 폴더에도 일치합니다.
 
-일치한 hook은 `hooks list`에서 `!` 없이 `external`로 표시됩니다. `--json`은 이들을 `unmanaged` 대신 `external` 아래에 나열하며, Dashboard는 알림에서 제외합니다. `hooks import`도 이들을 후보로 보여 주지 않습니다. 그래도 그런 파일을 가져오려면 이름을 지정하세요: `hooks import moshi-hooks --from omp`. 설정 파일의 경우 `claude-stop`처럼 event의 후보를 지정하세요. 그 event의 관리되지 않은 hook이 모두 규칙에 일치할 때만 가능합니다. 그렇지 않으면 그 이름은 자신의 hook 후보를 가리키며 도구의 hook은 포함되지 않습니다. 규칙은 Skillshare가 관리하지 않는 hook만 분류하며, 관리 중인 hook은 계속 관리됩니다.
+일치한 hook은 `hooks list`에서 `!` 없이 `external`로 표시됩니다. `--json`은 이들을 `unmanaged` 대신 `external` 아래에 나열하며, 설정 파일 항목에는 event마다 규칙이 일치한 명령이 `commands`로 함께 나옵니다. Dashboard는 알림에서 제외합니다. `hooks import`도 이들을 후보로 보여 주지 않습니다. 그래도 그런 파일을 가져오려면 이름을 지정하세요: `hooks import moshi-hooks --from omp`. 설정 파일의 경우 `claude-stop`처럼 event의 후보를 지정하세요. 그 event의 관리되지 않은 hook이 모두 규칙에 일치할 때만 가능합니다. 그렇지 않으면 그 이름은 자신의 hook 후보를 가리키며 도구의 hook은 포함되지 않습니다. 규칙은 Skillshare가 관리하지 않는 hook만 분류하며, 관리 중인 hook은 계속 관리됩니다.
 
 목록은 설정에 저장되므로 그 설정을 쓰는 모든 머신에 적용됩니다. project 설정은 자체 목록을 가질 수 있습니다. global 목록은 `hooks.projects` 루트에도 적용됩니다.
 

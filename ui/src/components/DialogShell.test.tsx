@@ -2,7 +2,9 @@ import { fireEvent, render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import DialogShell from './DialogShell';
 
-it('closes only the dialog opened last on Escape', () => {
+// Escape in a dialog opened over another must not close the one below, and lose what the user
+// chose or typed there.
+it('keeps the dialog below open when Escape closes the one on top', () => {
   const outer = vi.fn();
   const inner = vi.fn();
   const shells = (open: boolean) => (

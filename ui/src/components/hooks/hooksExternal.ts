@@ -82,16 +82,16 @@ const elementsOf = (row: ImportRow): string[][] => {
   return lists.flatMap((list) => list.map((item) => elementCommands([item])));
 };
 
-/**
- * Whether the rule names some of this hook as another tool's: its file, or an element whose every
- * command it matches. The rest of an event stays listed, as the server sorts element by element.
- */
 /** The file or package folder a file rule names this hook by, or '' when it has none. */
 export const ruleFile = (row: ImportRow) => row.candidate.source ?? row.candidate.package ?? '';
 
 /** Every command the hook runs, in order. */
 export const rowCommands = (row: ImportRow) => elementsOf(row).flat();
 
+/**
+ * Whether the rule names some of this hook to ignore: its file, or an element whose every
+ * command it matches. The rest of an event stays listed, as the server sorts element by element.
+ */
 export function ruleMatchesRow(rule: HookExternalRule, row: ImportRow) {
   if (rule.file !== undefined) return ruleFile(row) !== '' && wildcard(rule.file, ruleFile(row));
   return elementsOf(row).some(

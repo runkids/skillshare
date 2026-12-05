@@ -2,6 +2,7 @@ import { useEffect, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { dialogGhost } from '../lib/exitGhost';
+import { topDialog } from '../lib/topDialog';
 
 const maxWidthClass = {
   sm: 'max-w-sm',
@@ -54,10 +55,9 @@ export default function DialogShell({
     const handleKey = (e: KeyboardEvent) => {
       // An inner control that used the key (an editor's completion list) keeps the dialog open.
       if (e.key !== 'Escape' || preventClose || e.defaultPrevented) return;
-      // Every open dialog hears the key: only the topmost, the last modal in <body>, closes, so a
-      // dialog opened over another does not take the one below with it.
-      const modals = document.querySelectorAll('[aria-modal="true"]');
-      const top = modals[modals.length - 1];
+      // Every open dialog hears the key: only the one in front closes, so a dialog opened over
+      // another does not take the one below with it.
+      const top = topDialog();
       if (top && !top.contains(trapRef.current)) return;
       onClose();
     };

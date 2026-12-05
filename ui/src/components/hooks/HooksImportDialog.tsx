@@ -438,7 +438,6 @@ export default function HooksImportDialog({
               ? () => setMarking(row.id)
               : undefined
           }
-          externalOpen={marking === row.id}
         />
       );
     });
