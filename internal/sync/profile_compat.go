@@ -190,3 +190,39 @@ func SharedNameWarnings(skills []DiscoveredSkill, targets map[string]config.Targ
 	return out
 }
 func DirMaxMtime(dir string) (int64, error) { return DirMaxMtimeWithIgnore(dir, nil) }
+
+const ForeignLinkReason = "link from another tool (sync --force to replace)"
+
+type OrphanLinkVerdict struct {
+	RemoveReason string
+	KeptWarning  string
+}
+
+func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdict {
+	dest, err := utils.ResolveLinkTarget(path)
+	if err != nil {
+		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
+	}
+	_, se := os.Stat(dest)
+	broken := se != nil
+	abs, ae := filepath.Abs(sourcePath)
+	if ae == nil && linksIntoSource(path, abs) {
+		if broken {
+			return OrphanLinkVerdict{RemoveReason: "broken symlink to source"}
+		}
+		if inManifest || force {
+			return OrphanLinkVerdict{RemoveReason: "orphan symlink to source"}
+		}
+		return OrphanLinkVerdict{}
+	}
+	if broken {
+		if inManifest || force {
+			return OrphanLinkVerdict{RemoveReason: "broken external symlink"}
+		}
+		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("broken link to %s that skillshare did not create, kept (delete it yourself, or sync with --force)", dest)}
+	}
+	if force {
+		return OrphanLinkVerdict{RemoveReason: "external symlink (force)"}
+	}
+	return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("symlink to external location (%s), kept", dest)}
+}
