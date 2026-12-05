@@ -16,7 +16,7 @@ import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Spinner from '../Spinner';
 import { bindingLines, defaultImportNames } from './hookCatalog';
-import { ruleFile, ruleKind, scopeCounts } from './hooksExternal';
+import { ruleFile, ruleKind, scopeHooks } from './hooksExternal';
 import HooksExternalForm from './HooksExternalForm';
 import HooksExternalRules from './HooksExternalRules';
 import HooksImportEditor from './HooksImportEditor';
@@ -467,7 +467,7 @@ export default function HooksImportDialog({
     picked === PASTE || picked === EXTERNAL || targets.includes(picked)
       ? picked
       : (targets[0] ?? PASTE);
-  const externalCount = scopeCounts(data, data.external ?? [], project).count;
+  const externalCount = scopeHooks(data, data.external ?? [], project).length;
   const at = targets.indexOf(active);
   const found = rows.filter((r) => r.adopt && r.target === active);
   const ready = found.filter((r) => importable(r) && !changeOf(r));

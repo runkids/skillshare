@@ -87,7 +87,9 @@ func (s *Service) AddExternal(rule External) error {
 			return false, err
 		}
 		list.Content = append(list.Content, &item)
-		// A hand-written `external: []` is a flow list; written out, it reads as a block.
+		// A hand-written `external: []` is a flow list, and removing the last rule leaves
+		// `hooks: {}`; written out, the rules read as a block.
+		section.Style &^= yaml.FlowStyle
 		blockStyle(list)
 		return true, nil
 	})

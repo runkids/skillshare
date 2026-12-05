@@ -126,11 +126,9 @@ export function commandRules(row: ImportRow) {
     });
 }
 
-/** How many of the listed hooks are in this scope, in all and per target in first-seen order. */
-export function scopeCounts(data: HookInventory, list: HookUnmanaged[], project?: string) {
-  const scoped = scopeUnmanaged({ ...data, unmanaged: list }, project);
-  const byTarget = new Map<string, number>();
-  for (const u of scoped) byTarget.set(u.target, (byTarget.get(u.target) ?? 0) + u.names.length);
-  const names = scoped.flatMap((u) => u.names);
-  return { count: names.length, names, byTarget: [...byTarget] };
+/** The listed hooks in this scope, each with its target, in the order the server lists them. */
+export function scopeHooks(data: HookInventory, list: HookUnmanaged[], project?: string) {
+  return scopeUnmanaged({ ...data, unmanaged: list }, project).flatMap((u) =>
+    u.names.map((name) => ({ target: u.target, name })),
+  );
 }

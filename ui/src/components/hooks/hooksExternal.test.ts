@@ -4,7 +4,7 @@ import {
   commandRules,
   ruleMatchesRow,
   ruleProblem,
-  scopeCounts,
+  scopeHooks,
   suggestRule,
   wildcard,
 } from './hooksExternal';
@@ -118,8 +118,8 @@ describe('ruleProblem', () => {
   });
 });
 
-describe('scopeCounts', () => {
-  it('counts only the hooks of the scope the dialog shows, per target', () => {
+describe('scopeHooks', () => {
+  it('lists only the hooks of the scope the dialog shows, each with its target', () => {
     const data = { source: { projects: { '/work/app': {} } } } as unknown as HookInventory;
     const list = [
       {
@@ -142,13 +142,10 @@ describe('scopeCounts', () => {
         project: '/work/app',
       },
     ];
-    expect(scopeCounts(data, list)).toEqual({
-      count: 3,
-      names: ['Stop', 'Notification', 'AfterAgent'],
-      byTarget: [
-        ['claude', 2],
-        ['gemini', 1],
-      ],
-    });
+    expect(scopeHooks(data, list)).toEqual([
+      { target: 'claude', name: 'Stop' },
+      { target: 'claude', name: 'Notification' },
+      { target: 'gemini', name: 'AfterAgent' },
+    ]);
   });
 });

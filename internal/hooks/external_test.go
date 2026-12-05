@@ -297,6 +297,17 @@ func TestExternal_AddAndRemoveKeepTheRest(t *testing.T) {
 }
 
 // A rule the config could not load is refused before anything is written.
+// Removing the last rule leaves `hooks: {}`; the next rule is written as a block
+// all the same.
+func TestExternal_AddAfterEmptyHooksWritesBlock(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "targets: {}\nhooks: {}\n")
+	must(t, e.service.AddExternal(External{Command: "*/moshi-hook *"}))
+	if got := read(t, e.config); !strings.Contains(got, "hooks:\n  external:\n") {
+		t.Fatalf("config =\n%s", got)
+	}
+}
+
 func TestExternal_AddRefusesBadRule(t *testing.T) {
 	e := newEnv(t)
 	before := read(t, e.config)

@@ -12,7 +12,7 @@ import Spinner from '../Spinner';
 import {
   commandRules,
   makeRule,
-  scopeCounts,
+  scopeHooks,
   ruleMatchesRow,
   rulePattern,
   ruleProblem,
@@ -73,7 +73,8 @@ export default function HooksExternalForm({
     enabled: asked !== '',
     retry: false,
   });
-  const { count, byTarget } = scopeCounts(data, asked && match.data ? match.data[0] : [], project);
+  const hooks = scopeHooks(data, asked && match.data ? match.data[0] : [], project);
+  const count = hooks.length;
 
   const add = async () => {
     setSaving(true);
@@ -161,12 +162,7 @@ export default function HooksExternalForm({
               <span className="mr-1">
                 {t(plural('hooks.external.matchCount', count), { count: String(count) })}
               </span>
-              {byTarget.map(([target, n]) => (
-                <span key={target} className="ss-tag !text-ink">
-                  <AgentIcon target={agentOf(target)} size={11} />
-                  {labelOf(target)} {n}
-                </span>
-              ))}
+              <HookChips hooks={hooks} labelOf={labelOf} agentOf={agentOf} />
             </>
           )}
         </div>
@@ -193,5 +189,42 @@ export default function HooksExternalForm({
         </Button>
       </div>
     </div>
+  );
+}
+
+const SHOWN = 6;
+
+/**
+ * The matched hooks, each with its Agent's icon, so which target holds one reads without a count
+ * beside a name. Past a few, the rest is a number.
+ */
+export function HookChips({
+  hooks,
+  labelOf,
+  agentOf,
+}: {
+  hooks: { target: string; name: string }[];
+  labelOf: (target: string) => string;
+  agentOf: (target: string) => string;
+}) {
+  const t = useT();
+  return (
+    <>
+      {hooks.slice(0, SHOWN).map((hook, i) => (
+        <span
+          key={`${hook.target}:${hook.name}:${i}`}
+          className="ss-tag font-mono !text-ink"
+          title={labelOf(hook.target)}
+        >
+          <AgentIcon target={agentOf(hook.target)} size={11} />
+          {hook.name}
+        </span>
+      ))}
+      {hooks.length > SHOWN && (
+        <span className="px-1 text-ink-3">
+          {t('hooks.external.more', { count: String(hooks.length - SHOWN) })}
+        </span>
+      )}
+    </>
   );
 }

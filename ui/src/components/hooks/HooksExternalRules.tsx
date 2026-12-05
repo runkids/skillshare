@@ -6,11 +6,12 @@ import type { HookExternalRule, HookInventory } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
+import ConfirmDialog from '../ConfirmDialog';
 import IconButton from '../IconButton';
 import Spinner from '../Spinner';
 import Tooltip from '../Tooltip';
-import { rulePattern, scopeCounts } from './hooksExternal';
-import HooksExternalForm from './HooksExternalForm';
+import { rulePattern, scopeHooks } from './hooksExternal';
+import HooksExternalForm, { HookChips } from './HooksExternalForm';
 
 interface Props {
   data: HookInventory;
@@ -21,14 +22,14 @@ interface Props {
   onChanged: () => void;
 }
 
-const SHOWN = 3;
-
 /** The hooks.external rules, each with the hooks of this scope it names, and a form for a new one. */
 export default function HooksExternalRules({ data, project, labelOf, agentOf, onChanged }: Props) {
   const t = useT();
   const rules = data.source.external ?? [];
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState('');
+  // Removing a rule puts its hooks back in each target's list, so it is asked first.
+  const [confirming, setConfirming] = useState<HookExternalRule | null>(null);
   const [error, setError] = useState('');
   const key = JSON.stringify(rules);
   const match = useQuery({
@@ -49,6 +50,7 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
       setError((e as Error).message);
     } finally {
       setRemoving('');
+      setConfirming(null);
     }
   };
 
@@ -71,8 +73,7 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
           </p>
         )}
         {rules.map((rule, i) => {
-          const { names, byTarget } = scopeCounts(data, match.data?.[i] ?? [], project);
-          const targets = byTarget.map(([target, n]) => `${labelOf(target)} ${n}`);
+          const hooks = scopeHooks(data, match.data?.[i] ?? [], project);
           const pattern = rulePattern(rule);
           const id = JSON.stringify(rule);
           return (
@@ -87,27 +88,15 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
                 {match.isPending ? (
                   <Spinner size="sm" />
                 ) : (
-                  <span className="text-xs text-ink-2">
-                    {names.length === 0
-                      ? t('hooks.external.ruleMatchesNone')
-                      : t(plural('hooks.external.ruleMatches', names.length), {
-                          count: String(names.length),
-                          targets: targets.join(t('hooks.importSum.listSep')),
-                        })}
-                  </span>
-                )}
-                {names.length > 0 && (
-                  <span className="flex flex-wrap gap-1.5">
-                    {names.slice(0, SHOWN).map((name, j) => (
-                      <span key={`${name}:${j}`} className="ss-tag font-mono">
-                        {name}
-                      </span>
-                    ))}
-                    {names.length > SHOWN && (
-                      <span className="px-1 text-xs text-ink-3">
-                        {t('hooks.external.more', { count: String(names.length - SHOWN) })}
-                      </span>
-                    )}
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
+                    <span className="mr-1">
+                      {hooks.length === 0
+                        ? t('hooks.external.ruleMatchesNone')
+                        : t(plural('hooks.external.ruleMatches', hooks.length), {
+                            count: String(hooks.length),
+                          })}
+                    </span>
+                    <HookChips hooks={hooks} labelOf={labelOf} agentOf={agentOf} />
                   </span>
                 )}
               </span>
@@ -117,7 +106,7 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
                   variant="danger-outline"
                   icon={removing === id ? <Spinner size="sm" /> : <Trash2 size={15} />}
                   label={t('hooks.external.removeRule', { rule: pattern })}
-                  onClick={() => void remove(rule)}
+                  onClick={() => setConfirming(rule)}
                   disabled={removing !== ''}
                 />
               </Tooltip>
@@ -148,11 +137,18 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
             <Plus size={14} />
             {t('hooks.external.newRule')}
           </Button>
-          {rules.length > 0 && (
-            <span className="text-xs text-ink-3">{t('hooks.external.removeHint')}</span>
-          )}
         </span>
       )}
+      <ConfirmDialog
+        open={confirming !== null}
+        variant="danger"
+        loading={removing !== ''}
+        title={t('hooks.external.removeTitle', { rule: confirming ? rulePattern(confirming) : '' })}
+        message={t('hooks.external.removeHint')}
+        confirmText={t('hooks.external.remove')}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => confirming && void remove(confirming)}
+      />
     </section>
   );
 }
