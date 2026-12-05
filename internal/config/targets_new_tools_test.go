@@ -7,13 +7,14 @@ import (
 )
 
 func TestTargets_DeepSeekHarnessAndGitLabDuo(t *testing.T) {
-	for _, key := range []string{"DSH_HOME", "GLAB_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA"} {
+	for _, key := range []string{"CLAW_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "DSH_HOME", "GLAB_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA"} {
 		t.Setenv(key, "")
 	}
 	for _, tt := range []struct {
 		name, global, project     string
 		globalScans, projectScans []string
 	}{
+		{"claw", "~/.claw/skills", ".claw/skills", []string{"~/.omc/skills", "~/.codex/skills", "~/.claude/skills", "~/.claude/skills/omc-learned"}, []string{".omc/skills", ".agents/skills", ".codex/skills", ".claude/skills"}},
 		{"deepseek-harness", "~/.dsh/skills", ".dsh/skills", []string{"~/.agents/skills"}, []string{".agents/skills"}},
 		{"gitlab-duo", "~/.gitlab/duo/skills", "skills", []string{"~/.agents/skills"}, nil},
 	} {
@@ -37,6 +38,51 @@ func TestTargets_DeepSeekHarnessAndGitLabDuo(t *testing.T) {
 	}
 	if !ProjectTargetDotDirs()[".dsh"] {
 		t.Error("missing .dsh discovery exclusion")
+	}
+}
+
+func TestTargets_ClawConfigHomeOverride(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("CLAW_CONFIG_HOME", filepath.Join(base, "claw"))
+
+	global, ok := LookupGlobalTarget("claw")
+	if !ok || global.Path != filepath.Join(base, "claw", "skills") {
+		t.Fatalf("global target = %+v, %v; want %s", global, ok, filepath.Join(base, "claw", "skills"))
+	}
+	if got := DefaultTargets()["claw"].Path; got != filepath.Join(base, "claw", "skills") {
+		t.Errorf("default global target = %q, want %s", got, filepath.Join(base, "claw", "skills"))
+	}
+	project, ok := LookupProjectTarget("claw")
+	if !ok || filepath.ToSlash(project.Path) != ".claw/skills" {
+		t.Errorf("project target = %+v, %v; want .claw/skills", project, ok)
+	}
+}
+
+func TestTargets_ClawRuntimeFallbacks(t *testing.T) {
+	base := t.TempDir()
+	clawHome := filepath.Join(base, "claw")
+	codexHome := filepath.Join(base, "codex")
+	claudeHome := filepath.Join(base, "claude")
+	t.Setenv("CLAW_CONFIG_HOME", clawHome)
+	t.Setenv("CODEX_HOME", codexHome)
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+
+	spec := alsoScansSpec(t, "claw")
+	for _, want := range []string{
+		"~/.claw/skills",
+		filepath.Join(codexHome, "skills"),
+		filepath.Join(claudeHome, "skills"),
+		filepath.Join(claudeHome, "skills", "omc-learned"),
+	} {
+		if !slices.Contains(spec.Global, want) {
+			t.Errorf("claw runtime scans = %v, missing %q", spec.Global, want)
+		}
+	}
+
+	// Repeated loads must not accumulate environment-dependent paths.
+	specAgain := alsoScansSpec(t, "claw")
+	if len(specAgain.Global) != len(spec.Global) {
+		t.Fatalf("repeated claw load changed scan count from %d to %d", len(spec.Global), len(specAgain.Global))
 	}
 }
 

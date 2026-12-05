@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **80개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **81개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -28,6 +28,7 @@ skillshare는 공유 Universal target을 포함해 **80개의 내장 target**을
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -119,6 +120,7 @@ skillshare는 공유 Universal target을 포함해 **80개의 내장 target**을
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -231,10 +233,11 @@ Hooks 소유 파일은 Skillshare의 소유권 기록과 파일 해시가 일치
 OMP에는 project trust 확인이 없습니다. hooks를 sync하기 전에 코드를 검토하세요. 작성된
 extension은 다음 OMP 시작 시 실행될 수 있습니다.
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness 및 GitLab Duo
 
 위 경로는 기본값입니다. 내장 global 경로에 대해 skillshare는 다음도 따릅니다:
 
+- **Claw Code:** `CLAW_CONFIG_HOME`은 `<CLAW_CONFIG_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값인 `~/.claw/skills`를 사용합니다. project target은 `.claw/skills`입니다. Claw Code는 프로젝트의 `.agents/skills`와 공유 `.codex/skills`, `.claude/skills` 경로도 읽습니다. 재정의된 경우 `~/.claw/skills`, `$CODEX_HOME/skills`, `$CLAUDE_CONFIG_DIR/skills`, `$CLAUDE_CONFIG_DIR/skills/omc-learned`, 그리고 설정된 공유 `.omc/skills` 루트도 검색합니다.
 - **DeepSeek Harness:** `DSH_HOME`은 `<DSH_HOME>/skills`를 선택합니다. 비어 있거나 공백만 있는 값은 기본값을 사용합니다. 이 도구는 `~/.agents/skills`와 project의 `.agents/skills`도 읽으며, project target은 `.dsh/skills`로 유지됩니다. [네이티브 skill discovery 문서](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)를 참고하세요.
 - **GitLab Duo:** `GLAB_CONFIG_DIR`은 `<GLAB_CONFIG_DIR>/skills`를 선택하고, 없으면 `XDG_CONFIG_HOME`이 `<XDG_CONFIG_HOME>/gitlab/duo/skills`를 선택합니다. 둘 다 없으면 Windows는 `%APPDATA%\GitLab\duo\skills`, macOS/Linux는 `~/.gitlab/duo/skills`를 사용합니다. project target은 `.gitlab/duo/skills`가 아니라 `skills`입니다.
 
@@ -250,6 +253,7 @@ GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --e
 |-------|-------------|-------|
 | `agents` | `universal` | 레거시 이름 |
 | `claude-code` | `claude` | 레거시 이름 |
+| `claw-code` | `claw` | 전체 제품명 |
 | `aider-desk` | `aiderdesk` | 하이픈 변형 |
 | `codearts-agent` | `codearts` | agent 접미사가 붙은 형태 |
 | `code-studio` | `codestudio` | 하이픈 변형 |
