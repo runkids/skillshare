@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 81 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 82 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **81 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **82 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -57,6 +57,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-hermes">Hermes</a>
   <a className="target-badge" href="#target-iflow">iFlow</a>
   <a className="target-badge" href="#target-jazz">Jazz</a>
+  <a className="target-badge" href="#target-jcode">JCode</a>
   <a className="target-badge" href="#target-junie">Junie</a>
   <a className="target-badge" href="#target-kilocode">Kilocode</a>
   <a className="target-badge" href="#target-kimchi">Kimchi</a>
@@ -150,6 +151,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-hermes"><td>hermes</td><td><code>&#126;/.hermes/skills</code></td><td><code>.hermes/skills</code></td></tr>
 <tr id="target-iflow"><td>iflow</td><td><code>&#126;/.iflow/skills</code></td><td><code>.iflow/skills</code></td></tr>
 <tr id="target-jazz"><td>jazz</td><td><code>&#126;/.jazz/skills</code></td><td><code>skills</code></td></tr>
+<tr id="target-jcode"><td>jcode</td><td><code>&#126;/.jcode/skills</code></td><td><code>.jcode/skills</code></td></tr>
 <tr id="target-junie"><td>junie</td><td><code>&#126;/.junie/skills</code></td><td><code>.junie/skills</code></td></tr>
 <tr id="target-kilocode"><td>kilocode</td><td><code>&#126;/.kilo/skills</code></td><td><code>.kilo/skills</code></td></tr>
 <tr id="target-kimchi"><td>kimchi</td><td><code>&#126;/.config/kimchi/harness/skills</code></td><td><code>.kimchi/skills</code></td></tr>
