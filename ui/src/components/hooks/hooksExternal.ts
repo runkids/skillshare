@@ -1,5 +1,5 @@
 import type { HookExternalRule, HookInventory, HookUnmanaged } from '../../api/hooks';
-import { bindingLines } from './hookCatalog';
+import { rowEvents } from './hooksImport';
 import type { ImportRow } from './hooksImport';
 import { isCodeAgent, scopeUnmanaged } from './hooksView';
 
@@ -40,29 +40,90 @@ export function ruleProblem(rule: HookExternalRule) {
   return '';
 }
 
-const commandsOf = (row: ImportRow) =>
-  bindingLines(row.candidate.entry.bindings[row.target]).map((l) => l.command);
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
-/** Whether the rule names this hook as another tool's: its file, or every command it runs. */
-export function ruleMatchesRow(rule: HookExternalRule, row: ImportRow) {
-  if (rule.file !== undefined)
-    return Boolean(row.candidate.source) && wildcard(rule.file, row.candidate.source!);
-  const commands = commandsOf(row);
-  return commands.length > 0 && commands.every((c) => c !== '' && wildcard(rule.command ?? '', c));
+/** Mirrors the server: the handlers of an element, a matcher group's hooks or a named block's. */
+function handlers(item: unknown): Obj[] {
+  if (!isObj(item)) return [];
+  if (Array.isArray(item.hooks)) return item.hooks.filter(isObj);
+  if (['type', 'command', 'bash', 'powershell', 'exec', 'prompt', 'url'].some((k) => k in item))
+    return [item];
+  return Object.values(item).flatMap((v) => (Array.isArray(v) ? v.flatMap(handlers) : []));
 }
 
+/** Mirrors the server: what a command handler runs; other handler types run none. */
+function handlerCommands(h: Obj): string[] {
+  if ('type' in h && h.type !== 'command') return [];
+  const out = ['command', 'bash', 'powershell'].flatMap((k) =>
+    typeof h[k] === 'string' ? [h[k] as string] : [],
+  );
+  if (typeof h.exec === 'string') {
+    const args = Array.isArray(h.args) ? h.args.filter((a) => typeof a === 'string') : [];
+    out.push([h.exec, ...args].join(' '));
+  }
+  return out;
+}
+
+/** The commands of each element of the hook: an event holds one element per matcher group. */
+const elementsOf = (row: ImportRow): string[][] =>
+  Object.values(rowEvents(row)).flatMap((list) =>
+    (Array.isArray(list) ? list : []).map((item) => {
+      const hs = handlers(item);
+      const commands = hs.map(handlerCommands);
+      // An element with a handler that runs no command is never another tool's.
+      return hs.length > 0 && commands.every((c) => c.length > 0) ? commands.flat() : [];
+    }),
+  );
+
 /**
- * A rule for the tool that installed this hook: its file name, or its program in any folder with
- * any arguments, so the rule still holds after the tool moves or changes its arguments.
+ * Whether the rule names some of this hook as another tool's: its file, or an element whose every
+ * command it matches. The rest of an event stays listed, as the server sorts element by element.
  */
-export function suggestRule(row: ImportRow, agent: string): HookExternalRule {
-  if (ruleKind(agent) === 'file') return { file: row.candidate.source ?? '' };
-  const command = commandsOf(row)[0]?.trim() ?? '';
+/** The file or package folder a file rule names this hook by, or '' when it has none. */
+export const ruleFile = (row: ImportRow) => row.candidate.source ?? row.candidate.package ?? '';
+
+export function ruleMatchesRow(rule: HookExternalRule, row: ImportRow) {
+  if (rule.file !== undefined) return ruleFile(row) !== '' && wildcard(rule.file, ruleFile(row));
+  return elementsOf(row).some(
+    (commands) => commands.length > 0 && commands.every((c) => wildcard(rule.command ?? '', c)),
+  );
+}
+
+const programRule = (command: string): HookExternalRule => {
   // A quoted program can hold spaces; its closing quote stays in the rule, as in the command.
-  const [, program = '', args = ''] = /^("[^"]*"|'[^']*'|\S+)(\s[\s\S]*)?$/.exec(command) ?? [];
+  const [, program = '', args = ''] =
+    /^("[^"]*"|'[^']*'|\S+)(\s[\s\S]*)?$/.exec(command.trim()) ?? [];
   const cut = Math.max(program.lastIndexOf('/'), program.lastIndexOf('\\'));
   const base = cut >= 0 ? `*${program.slice(cut)}` : program;
   return { command: args ? `${base} *` : base };
+};
+
+/**
+ * A rule for the tool that installed this hook: its file name, or its program in any folder with
+ * any arguments, so the rule still holds after the tool moves or changes its arguments. Of an
+ * event's commands, the first whose rule names a whole element.
+ */
+export function suggestRule(row: ImportRow, agent: string): HookExternalRule {
+  if (ruleKind(agent) === 'file') return { file: ruleFile(row) };
+  return commandRules(row)[0]?.rule ?? programRule(elementsOf(row).flat()[0] ?? '');
+}
+
+/**
+ * The rules a settings-file hook offers, one per distinct rule its commands give that names a whole
+ * element. An event can hold the user's own hooks next to the tool's, so the user picks the command.
+ */
+export function commandRules(row: ImportRow) {
+  const seen = new Set<string>();
+  return elementsOf(row)
+    .flat()
+    .map((command) => ({ command, rule: programRule(command) }))
+    .filter(({ rule }) => {
+      const key = rulePattern(rule);
+      if (seen.has(key) || !ruleMatchesRow(rule, row)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 /** How many of the listed hooks are in this scope, in all and per target in first-seen order. */

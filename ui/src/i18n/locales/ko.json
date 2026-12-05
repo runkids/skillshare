@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "이 hook을 다른 도구가 설치했나요?",
   "hooks.external.formHint": "규칙에 일치하는 hook은 따로 표시되며, 관리되지 않은 수에 포함되지 않고 가져오기에서도 제외됩니다.",
   "hooks.external.newRule": "새 규칙",
+  "hooks.external.pickCommand": "어느 명령이 그 도구의 것인가요?",
   "hooks.external.patternLabel": "규칙",
   "hooks.external.commandHint": "hook이 실행하는 명령에 일치합니다. *는 임의의 문자열에 일치합니다.",
   "hooks.external.fileHint": "hook 파일 또는 폴더 이름(경로 아님)에 일치합니다. *는 임의의 문자열에 일치합니다.",

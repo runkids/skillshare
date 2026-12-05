@@ -129,6 +129,19 @@ func TestExternal_ProjectsRootsAndPackageFolders(t *testing.T) {
 	}
 }
 
+// An OpenCode v2 package names its folder, so the dashboard can make a file rule
+// from it without the import adopting the folder.
+func TestExternal_OpenCodePackageNamesItsFolder(t *testing.T) {
+	e := newEnv(t)
+	e.service.OpenCodeVersion = func(string) (string, error) { return "2.3.0", nil }
+	write(t, filepath.Join(e.home, ".config", "opencode", "plugins", "moshi-hooks-tui", "index.js"), "export default {}\n")
+	c, err := e.service.Import(ImportRequest{From: "opencode"})
+	must(t, err)
+	if len(c) != 1 || c[0].Package != "moshi-hooks-tui" || c[0].Source != "" {
+		t.Fatalf("candidates = %+v", c)
+	}
+}
+
 func commands(items []any) []string {
 	var out []string
 	for _, item := range items {

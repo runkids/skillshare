@@ -348,13 +348,20 @@ func (s *Server) handleHooksExternal(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	start := time.Now()
 	var err error
-	args := map[string]any{"scope": "ui"}
-	if body.Add != nil {
-		args["add"] = *body.Add
-		err = s.hooksService().AddExternal(*body.Add)
+	rule, action := body.Add, "add"
+	if rule == nil {
+		rule, action = body.Remove, "remove"
+	}
+	args := map[string]any{"scope": "ui", "action": action}
+	if rule.File != "" {
+		args["file"] = rule.File
 	} else {
-		args["remove"] = *body.Remove
-		err = s.hooksService().RemoveExternal(*body.Remove)
+		args["command"] = rule.Command
+	}
+	if action == "add" {
+		err = s.hooksService().AddExternal(*rule)
+	} else {
+		err = s.hooksService().RemoveExternal(*rule)
 	}
 	s.writeOpsLog("hooks external", opStatus(err), start, args, "")
 	if err != nil {

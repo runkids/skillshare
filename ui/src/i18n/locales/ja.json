@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "この hook は他のツールが入れたものですか？",
   "hooks.external.formHint": "ルールに一致する hook は別に一覧表示され、未管理の数に含まれず、取り込みでも除外されます。",
   "hooks.external.newRule": "新しいルール",
+  "hooks.external.pickCommand": "どのコマンドがそのツールのものですか？",
   "hooks.external.patternLabel": "ルール",
   "hooks.external.commandHint": "hook が実行するコマンドに一致します。* は任意の文字列に一致します。",
   "hooks.external.fileHint": "hook のファイル名またはフォルダ名（パスではありません）に一致します。* は任意の文字列に一致します。",

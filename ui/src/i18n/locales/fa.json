@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "آیا ابزار دیگری این hook را نصب کرده است؟",
   "hooks.external.formHint": "hookهایی که با یک قاعده جور درمی‌آیند جدا فهرست می‌شوند: جزو مدیریت‌نشده‌ها شمرده نمی‌شوند و درون‌ریزی آن‌ها را کنار می‌گذارد.",
   "hooks.external.newRule": "قاعدهٔ جدید",
+  "hooks.external.pickCommand": "کدام فرمان مال آن ابزار است؟",
   "hooks.external.patternLabel": "قاعده",
   "hooks.external.commandHint": "با فرمانی که hook اجرا می‌کند جور درمی‌آید. * با هر رشته‌ای از نویسه‌ها جور است.",
   "hooks.external.fileHint": "با نام فایل یا پوشهٔ hook جور درمی‌آید، نه مسیر. * با هر رشته‌ای از نویسه‌ها جور است.",

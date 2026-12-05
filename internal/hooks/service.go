@@ -234,6 +234,9 @@ type Candidate struct {
 	Editable bool `json:"editable,omitempty"`
 	// Source is the Antigravity block, Copilot file, or code-agent file an imported hook was read from.
 	Source string `json:"source,omitempty"`
+	// Package is the folder an OpenCode v2 package hook was read from. Unlike Source
+	// it is never adopted: a hooks.external file rule can name it.
+	Package string `json:"package,omitempty"`
 }
 
 // ConfigDirsFromEnv reads the Agent directory overrides Agents themselves honor.

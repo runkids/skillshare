@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "Hat ein anderes Tool diesen Hook installiert?",
   "hooks.external.formHint": "Hooks, die eine Regel trifft, werden getrennt aufgeführt: Sie zählen nicht als nicht verwaltet, und der Import lässt sie aus.",
   "hooks.external.newRule": "Neue Regel",
+  "hooks.external.pickCommand": "Welcher Befehl gehört zum Tool?",
   "hooks.external.patternLabel": "Regel",
   "hooks.external.commandHint": "Trifft den Befehl, den ein Hook ausführt. * steht für beliebige Zeichen.",
   "hooks.external.fileHint": "Trifft den Namen einer Hook-Datei oder eines Ordners, keinen Pfad. * steht für beliebige Zeichen.",

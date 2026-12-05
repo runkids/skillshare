@@ -143,6 +143,8 @@ export interface HookCandidate {
   warnings: string[];
   editable?: boolean;
   source?: string;
+  /** The folder an OpenCode v2 package was read from; a file rule can name it. */
+  package?: string;
 }
 /** A change to hooks Skillshare does not manage: `before` as the import listed them, `after` their replacement (left out removes them). `source` is the candidate's. */
 export interface HookNativeEdit {

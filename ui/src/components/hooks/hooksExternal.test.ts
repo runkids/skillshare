@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HookInventory } from '../../api/hooks';
-import { ruleMatchesRow, ruleProblem, scopeCounts, suggestRule, wildcard } from './hooksExternal';
+import {
+  commandRules,
+  ruleMatchesRow,
+  ruleProblem,
+  scopeCounts,
+  suggestRule,
+  wildcard,
+} from './hooksExternal';
 import type { ImportRow } from './hooksImport';
 
 const settingsRow = (...commands: string[]): ImportRow => ({
@@ -56,10 +63,46 @@ describe('suggestRule', () => {
   });
 });
 
+const groupsRow = (...groups: string[][]): ImportRow => ({
+  ...settingsRow(),
+  candidate: {
+    ...settingsRow().candidate,
+    entry: {
+      bindings: {
+        claude: {
+          events: {
+            Stop: groups.map((commands) => ({
+              hooks: commands.map((command) => ({ type: 'command', command })),
+            })),
+          },
+        },
+      },
+    },
+  },
+});
+
 describe('ruleMatchesRow', () => {
-  it('needs every command of the hook to match', () => {
+  it('needs every command of a group to match', () => {
     const row = settingsRow('/opt/moshi/bin/moshi-hook stop', 'echo mine');
-    expect(ruleMatchesRow(suggestRule(row, 'claude'), row)).toBe(false);
+    expect(ruleMatchesRow({ command: '*/moshi-hook *' }, row)).toBe(false);
+  });
+  it('offers each group’s program when an event mixes the user’s hooks with a tool’s', () => {
+    const row = groupsRow(['~/bin/guard.sh'], ['/opt/moshi/bin/moshi-hook pre']);
+    expect(commandRules(row).map((r) => r.rule)).toEqual([
+      { command: '*/guard.sh' },
+      { command: '*/moshi-hook *' },
+    ]);
+  });
+  it('takes one group of an event, leaving the user’s own', () => {
+    const row = groupsRow(['echo mine'], ['/opt/moshi/bin/moshi-hook stop']);
+    expect(ruleMatchesRow(suggestRule(row, 'claude'), row)).toBe(true);
+  });
+  it('names an OpenCode package by its folder', () => {
+    const row = {
+      ...fileRow(''),
+      candidate: { ...fileRow('').candidate, source: undefined, package: 'moshi-hooks-tui' },
+    };
+    expect(ruleMatchesRow(suggestRule(row, 'opencode'), row)).toBe(true);
   });
   it('matches a file rule against the file name', () => {
     expect(ruleMatchesRow({ file: 'moshi-hooks*' }, fileRow('moshi-hooks-tui'))).toBe(true);

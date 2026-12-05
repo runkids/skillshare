@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "Ce hook a-t-il été installé par un autre outil ?",
   "hooks.external.formHint": "Les hooks qu’une règle reconnaît sont listés à part : ils ne comptent pas comme non gérés et l’import les ignore.",
   "hooks.external.newRule": "Nouvelle règle",
+  "hooks.external.pickCommand": "Quelle commande appartient à l’outil ?",
   "hooks.external.patternLabel": "Règle",
   "hooks.external.commandHint": "Reconnaît la commande exécutée par un hook. * correspond à n’importe quelle suite de caractères.",
   "hooks.external.fileHint": "Reconnaît le nom d’un fichier ou dossier de hook, pas un chemin. * correspond à n’importe quelle suite de caractères.",

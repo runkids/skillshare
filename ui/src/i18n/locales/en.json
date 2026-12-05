@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "Did another tool install this hook?",
   "hooks.external.formHint": "Hooks a rule matches are listed apart: they are not counted as not managed, and import leaves them out.",
   "hooks.external.newRule": "New rule",
+  "hooks.external.pickCommand": "Which command is the tool’s?",
   "hooks.external.patternLabel": "Rule",
   "hooks.external.commandHint": "Matches the command a hook runs. * matches any run of characters.",
   "hooks.external.fileHint": "Matches a hook file or folder name, not a path. * matches any run of characters.",

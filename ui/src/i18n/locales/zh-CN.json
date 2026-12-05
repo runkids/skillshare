@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "这个 hook 是其他工具安装的？",
   "hooks.external.formHint": "符合规则的 hook 会单独列出，不计入未管理的数量，导入时也会跳过。",
   "hooks.external.newRule": "新建规则",
+  "hooks.external.pickCommand": "哪条命令是那个工具的？",
   "hooks.external.patternLabel": "规则",
   "hooks.external.commandHint": "匹配 hook 运行的命令，* 代表任意字符。",
   "hooks.external.fileHint": "匹配 hook 文件或文件夹的名称（不是路径），* 代表任意字符。",

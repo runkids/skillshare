@@ -16,7 +16,7 @@ import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Spinner from '../Spinner';
 import { bindingLines, defaultImportNames } from './hookCatalog';
-import { ruleKind, scopeCounts } from './hooksExternal';
+import { ruleFile, ruleKind, scopeCounts } from './hooksExternal';
 import HooksExternalForm from './HooksExternalForm';
 import HooksExternalRules from './HooksExternalRules';
 import HooksImportEditor from './HooksImportEditor';
@@ -430,7 +430,7 @@ export default function HooksImportDialog({
             // A file-based hook without a file name (a file that did not parse) gives a rule nothing.
             row.adopt &&
             !changeOf(row) &&
-            (ruleKind(agentOf(row.target)) === 'command' || Boolean(row.candidate.source))
+            (ruleKind(agentOf(row.target)) === 'command' || ruleFile(row) !== '')
               ? () => setMarking((prev) => (prev === row.id ? '' : row.id))
               : undefined
           }

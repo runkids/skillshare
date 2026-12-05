@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "Apakah hook ini dipasang oleh alat lain?",
   "hooks.external.formHint": "Hook yang cocok dengan aturan ditampilkan terpisah: tidak dihitung sebagai belum dikelola, dan impor melewatinya.",
   "hooks.external.newRule": "Aturan baru",
+  "hooks.external.pickCommand": "Perintah mana yang milik alat itu?",
   "hooks.external.patternLabel": "Aturan",
   "hooks.external.commandHint": "Mencocokkan perintah yang dijalankan hook. * cocok dengan rangkaian karakter apa pun.",
   "hooks.external.fileHint": "Mencocokkan nama file atau folder hook, bukan path. * cocok dengan rangkaian karakter apa pun.",

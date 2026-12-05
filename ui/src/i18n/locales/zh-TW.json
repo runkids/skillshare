@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "這個 hook 是別的工具裝的？",
   "hooks.external.formHint": "符合規則的 hook 會分開列出，不算在還沒管理的數量裡，匯入時也會略過。",
   "hooks.external.newRule": "新增規則",
+  "hooks.external.pickCommand": "哪個指令是那個工具的？",
   "hooks.external.patternLabel": "規則",
   "hooks.external.commandHint": "比對 hook 執行的指令，* 代表任意字元。",
   "hooks.external.fileHint": "比對 hook 檔案或資料夾的名稱（不是路徑），* 代表任意字元。",

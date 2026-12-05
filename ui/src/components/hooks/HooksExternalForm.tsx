@@ -10,6 +10,7 @@ import Button from '../Button';
 import SegmentedControl from '../SegmentedControl';
 import Spinner from '../Spinner';
 import {
+  commandRules,
   makeRule,
   scopeCounts,
   ruleMatchesRow,
@@ -18,6 +19,7 @@ import {
   suggestRule,
   type RuleKind,
 } from './hooksExternal';
+import { commandSummary } from './hooksImport';
 import type { ImportRow } from './hooksImport';
 
 interface Props {
@@ -54,6 +56,8 @@ export default function HooksExternalForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const rule = makeRule(kind, pattern);
+  // An event can hold the user's own hooks next to the tool's: the user says which command is the tool's.
+  const choices = row && kind === 'command' ? commandRules(row) : [];
   const problem = ruleProblem(rule);
   const ownRow = !row || ruleMatchesRow(rule, row);
   // Asked once typing pauses, so each key does not read every target's files.
@@ -89,6 +93,27 @@ export default function HooksExternalForm({
         {t(row ? 'hooks.external.formTitle' : 'hooks.external.newRule')}
       </span>
       <span className="text-xs leading-normal text-ink-2">{t('hooks.external.formHint')}</span>
+      {choices.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
+          <span className="mr-1">{t('hooks.external.pickCommand')}</span>
+          {choices.map((choice) => {
+            const on = rulePattern(choice.rule) === pattern.trim();
+            return (
+              <button
+                key={choice.command}
+                type="button"
+                className={`ss-tag max-w-[320px] cursor-pointer truncate font-mono ${on ? '!bg-[var(--sel)] !text-ink' : ''}`}
+                aria-pressed={on}
+                title={choice.command}
+                onClick={() => setPattern(rulePattern(choice.rule))}
+                disabled={saving}
+              >
+                {commandSummary(choice.command)}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2.5">
         {row ? (
           <span className="ss-tag shrink-0 font-mono">{kind}</span>

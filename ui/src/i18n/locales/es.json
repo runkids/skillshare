@@ -3988,6 +3988,7 @@
   "hooks.external.formTitle": "¿Instaló este hook otra herramienta?",
   "hooks.external.formHint": "Los hooks que coinciden con una regla se muestran aparte: no cuentan como no gestionados y la importación los omite.",
   "hooks.external.newRule": "Nueva regla",
+  "hooks.external.pickCommand": "¿Qué comando es de la herramienta?",
   "hooks.external.patternLabel": "Regla",
   "hooks.external.commandHint": "Coincide con el comando que ejecuta un hook. * coincide con cualquier secuencia de caracteres.",
   "hooks.external.fileHint": "Coincide con el nombre de un archivo o carpeta de hook, no con una ruta. * coincide con cualquier secuencia de caracteres.",

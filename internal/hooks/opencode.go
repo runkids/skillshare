@@ -213,7 +213,7 @@ func (s *Service) importOpenCodePackages(state ledger, ext externalRules) ([]Can
 			return nil
 		})
 		// Import reports the package's own validation problems once, for every candidate.
-		c := Candidate{Name: candidateName(strings.TrimPrefix(name, "skillshare-")), Problems: problems, Entry: Entry{Bindings: map[string]Binding{s.targetKey("opencode"): {Package: files}}}}
+		c := Candidate{Name: candidateName(strings.TrimPrefix(name, "skillshare-")), Package: name, Problems: problems, Entry: Entry{Bindings: map[string]Binding{s.targetKey("opencode"): {Package: files}}}}
 		c.Warnings = []string{fmt.Sprintf("%s keeps loading; remove its original files and directory registration after syncing so the plugin does not run twice", root)}
 		out = append(out, c)
 	}
