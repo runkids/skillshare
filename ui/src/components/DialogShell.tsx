@@ -53,11 +53,17 @@ export default function DialogShell({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       // An inner control that used the key (an editor's completion list) keeps the dialog open.
-      if (e.key === 'Escape' && !preventClose && !e.defaultPrevented) onClose();
+      if (e.key !== 'Escape' || preventClose || e.defaultPrevented) return;
+      // Every open dialog hears the key: only the topmost, the last modal in <body>, closes, so a
+      // dialog opened over another does not take the one below with it.
+      const modals = document.querySelectorAll('[aria-modal="true"]');
+      const top = modals[modals.length - 1];
+      if (top && !top.contains(trapRef.current)) return;
+      onClose();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [open, preventClose, onClose]);
+  }, [open, preventClose, onClose, trapRef]);
 
   // Prevent background scroll while modal is open
   useEffect(() => {
