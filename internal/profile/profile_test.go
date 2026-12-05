@@ -106,3 +106,16 @@ func TestPreview(t *testing.T) {
 		t.Fatalf("inert excludes = %+v, %v", p, err)
 	}
 }
+
+func TestMutateDeletesUnusableProfile(t *testing.T) {
+	var original yaml.Node
+	if err := yaml.Unmarshal([]byte(`broken:
+  skills:
+    include: ["["]
+`), &original); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Mutate(original.Content[0], "", Mutation{Op: "delete", Name: "broken"}); err != nil {
+		t.Fatalf("delete unusable profile: %v", err)
+	}
+}
