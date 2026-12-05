@@ -136,7 +136,7 @@ function remoteMachine() {
   return { state, io: { sh: io.sh, run: io.run, job: (args, opt) => io.job(args, { ...opt, sleep }) } };
 }
 
-test("a load on another machine never meets Herdr's limit of 16 running execs", async () => {
+test("one view's load on another machine keeps at most AT_ONCE calls in flight there", async () => {
   const { io, state } = remoteMachine();
   const res = await loadResources(io, "spark", "/work/app", false);
   assert.equal(res.error, null);
