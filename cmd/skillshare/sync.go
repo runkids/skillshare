@@ -375,10 +375,26 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 					if err == nil {
 						err = extrasErr
 					}
-					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
+					var plugins *syncPluginsJSON
+					if hasAll && withPlugins && err == nil {
+						var pluginErr error
+						plugins, pluginErr = runSyncPlugins(mode, dryRun, true)
+						if err == nil {
+							err = pluginErr
+						}
+					}
+					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, plugins, extrasEntries)
 				}
 			}
-			return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
+			var plugins *syncPluginsJSON
+			if hasAll && withPlugins && err == nil {
+				var pluginErr error
+				plugins, pluginErr = runSyncPlugins(mode, dryRun, true)
+				if err == nil {
+					err = pluginErr
+				}
+			}
+			return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, plugins)
 		}
 		err = finishNative(err)
 		if hasAll {
@@ -596,16 +612,25 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 			if syncErr == nil {
 				syncErr = extrasErr
 			}
-			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
+			var plugins *syncPluginsJSON
+			if hasAll && withPlugins && syncErr == nil {
+				var pluginErr error
+				plugins, pluginErr = runSyncPlugins(mode, dryRun, true)
+				if syncErr == nil {
+					syncErr = pluginErr
+				}
+			}
+			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, plugins, extrasEntries)
 		}
-<<<<<<< HEAD
-		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
-		out := syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
-		out.Plugins = pluginsResult
-		return out
-=======
-		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
->>>>>>> cbbb253 (fix(sync): keep JSON sync buildable)
+		var plugins *syncPluginsJSON
+		if hasAll && withPlugins && syncErr == nil {
+			var pluginErr error
+			plugins, pluginErr = runSyncPlugins(mode, dryRun, true)
+			if syncErr == nil {
+				syncErr = pluginErr
+			}
+		}
+		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, plugins)
 	}
 
 	var extrasErr error
@@ -782,7 +807,7 @@ func ignoredSkillGroups(names []string) string {
 
 // syncOutputJSON converts sync results to JSON and writes to stdout.
 // extras is optional and included when --all is used.
-func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, warnings []string, profileInfo *profileapply.Info, snapshots []profileapply.Snapshot, extras ...[]syncExtrasJSONEntry) error {
+func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, warnings []string, profileInfo *profileapply.Info, snapshots []profileapply.Snapshot, plugins *syncPluginsJSON, extras ...[]syncExtrasJSONEntry) error {
 	var totals syncModeStats
 	var details []syncJSONTargetDetail
 	for _, r := range results {
@@ -814,6 +839,7 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 		Details:  details,
 		Warnings: warnings,
 		Profile:  profileInfo, Snapshot: snapshots,
+		Plugins: plugins,
 	}
 	ignoredSkills := []string{}
 	if iStats != nil && len(iStats.IgnoredSkills) > 0 {
