@@ -62,6 +62,11 @@ func parseHooksExternalOptions(args []string) (hooksExternalOptions, error) {
 }
 
 func cmdHooksExternal(args []string) error {
+	// An error is JSON wherever --json stands, also after the argument it is about.
+	return hooksJSONError(runHooksExternalArgs(args), hooksOptions{json: slices.Contains(args, "--json")})
+}
+
+func runHooksExternalArgs(args []string) error {
 	// Scope flags can come before the subcommand: hooks external -g add ...
 	service, rest, err := hooksContext(args)
 	if err != nil {
@@ -72,10 +77,10 @@ func cmdHooksExternal(args []string) error {
 		sub, rest = rest[0], rest[1:]
 	}
 	o, err := parseHooksExternalOptions(rest)
-	if err == nil {
-		err = runHooksExternal(service, sub, o)
+	if err != nil {
+		return err
 	}
-	return hooksJSONError(err, hooksOptions{json: o.json})
+	return runHooksExternal(service, sub, o)
 }
 
 func runHooksExternal(service *hooks.Service, sub string, o hooksExternalOptions) error {
@@ -146,6 +151,23 @@ func runHooksExternalEdit(service *hooks.Service, add bool, o hooksExternalOptio
 	if !add && !listed {
 		return fmt.Errorf("%s is not in hooks.external; run 'skillshare hooks external list'", hooksExternalLabel(o.rule))
 	}
+	shown, kept := matches[0], false
+	if !add {
+		// What another rule still ignores stays ignored after this one goes.
+		var others []hooks.External
+		for _, r := range inv.Source.External {
+			if r != o.rule {
+				others = append(others, r)
+			}
+		}
+		if len(others) > 0 {
+			om, err := service.MatchExternal(others)
+			if err != nil {
+				return err
+			}
+			shown, kept = withoutIgnored(shown, om)
+		}
+	}
 	write := !o.dryRun && add != listed
 	if write {
 		if add {
@@ -164,7 +186,7 @@ func runHooksExternalEdit(service *hooks.Service, add bool, o hooksExternalOptio
 			"action":  hooksExternalAction(add),
 			"changed": write,
 			"dryRun":  o.dryRun,
-			"hooks":   append([]hooks.Unmanaged{}, matches[0]...),
+			"hooks":   append([]hooks.Unmanaged{}, shown...),
 		})
 	}
 	printHooksSource(service.ConfigPath)
@@ -173,8 +195,16 @@ func runHooksExternalEdit(service *hooks.Service, add bool, o hooksExternalOptio
 	} else {
 		ui.Section("Listed again as not managed")
 	}
-	printHooksExternalHooks(matches[0])
-	if add && len(matches[0]) == 0 {
+	switch {
+	case kept && len(shown) == 0:
+		ui.Note("Another rule still ignores the hooks it matches.")
+	case kept:
+		printHooksExternalHooks(shown)
+		ui.Note("Another rule still ignores the rest.")
+	default:
+		printHooksExternalHooks(shown)
+	}
+	if add && len(shown) == 0 {
 		// The config can be shared with machines where the tool is installed.
 		ui.Note("The rule still applies where the tool is installed.")
 	}
@@ -189,11 +219,60 @@ func runHooksExternalEdit(service *hooks.Service, add bool, o hooksExternalOptio
 		ui.Done(ui.MarkOK, "Added "+label+" to hooks.external", time.Since(start))
 	default:
 		ui.Done(ui.MarkOK, "Removed "+label+" from hooks.external", time.Since(start))
-		if len(matches[0]) > 0 {
+		if len(shown) > 0 {
 			ui.Next("skillshare hooks import --from <agent>", "import them, or add the rule again")
 		}
 	}
 	return nil
+}
+
+// withoutIgnored drops from list the events and files another rule ignores too: a file
+// another rule names, or an event whose every matched command another rule matches.
+// kept reports whether it dropped any.
+func withoutIgnored(list []hooks.Unmanaged, others [][]hooks.Unmanaged) (out []hooks.Unmanaged, kept bool) {
+	for _, u := range list {
+		v := u
+		v.Names, v.Commands = nil, nil
+		for _, name := range u.Names {
+			if ignoredElsewhere(u, name, others) {
+				kept = true
+				continue
+			}
+			v.Names = append(v.Names, name)
+			if commands, ok := u.Commands[name]; ok {
+				if v.Commands == nil {
+					v.Commands = map[string][]string{}
+				}
+				v.Commands[name] = commands
+			}
+		}
+		if len(v.Names) > 0 {
+			out = append(out, v)
+		}
+	}
+	return out, kept
+}
+
+func ignoredElsewhere(u hooks.Unmanaged, name string, others [][]hooks.Unmanaged) bool {
+	found := false
+	var commands []string
+	for _, list := range others {
+		for _, o := range list {
+			if o.Project == u.Project && o.Target == u.Target && o.Path == u.Path && slices.Contains(o.Names, name) {
+				found = true
+				commands = append(commands, o.Commands[name]...)
+			}
+		}
+	}
+	if !found {
+		return false
+	}
+	for _, c := range u.Commands[name] {
+		if !slices.Contains(commands, c) {
+			return false
+		}
+	}
+	return true
 }
 
 func hooksExternalAction(add bool) string {

@@ -143,12 +143,44 @@ func TestHooksExternal_RefusesBadInput(t *testing.T) {
 		t.Fatalf("a refused command wrote the config:\n%s", got)
 	}
 
-	r := sb.RunCLI("hooks", "external", "remove", "--command", "*/other *", "--json", "-g")
-	r.AssertFailure(t)
-	var body struct{ Error string }
-	if err := json.Unmarshal([]byte(r.Stdout), &body); err != nil || !strings.Contains(body.Error, "not in hooks.external") {
-		t.Fatalf("--json error %q: %v", r.Stdout, err)
+	// --json gives a JSON error wherever it stands, also after the bad argument.
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"remove", "--command", "*/other *", "--json"}, "not in hooks.external"},
+		{[]string{"add", "--command", "--json"}, "--command requires a value"},
+	} {
+		r := sb.RunCLI(append(append([]string{"hooks", "external"}, c.args...), "-g")...)
+		r.AssertFailure(t)
+		var body struct{ Error string }
+		if err := json.Unmarshal([]byte(r.Stdout), &body); err != nil || !strings.Contains(body.Error, c.want) {
+			t.Fatalf("%v: --json error %q: %v", c.args, r.Stdout, err)
+		}
 	}
+}
+
+// Removing one of two rules that ignore the same hook lists it as still ignored, not
+// as not managed again.
+func TestHooksExternal_RemoveKeepsWhatAnotherRuleIgnores(t *testing.T) {
+	sb := newExternalSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nhooks:\n  external:\n    - command: '*/moshi-hook *'\n    - command: '*/moshi-hook stop'\n")
+
+	r := sb.RunCLI("hooks", "external", "remove", "--command", "*/moshi-hook stop", "--json", "-g")
+	r.AssertSuccess(t)
+	var got struct {
+		Hooks []json.RawMessage `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil || len(got.Hooks) != 0 {
+		t.Fatalf("remove --json listed hooks another rule still ignores: %s (%v)", r.Stdout, err)
+	}
+
+	sb.WriteConfig("targets: {}\nhooks:\n  external:\n    - command: '*/moshi-hook *'\n    - command: '*/moshi-hook stop'\n")
+	text := sb.RunCLI("hooks", "external", "remove", "--command", "*/moshi-hook stop", "-g")
+	text.AssertSuccess(t)
+	text.AssertOutputContains(t, "Another rule still ignores")
+	text.AssertOutputNotContains(t, "settings.json: Stop")
 }
 
 // A scope flag may come before the subcommand. --json reports whether the config
