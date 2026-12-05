@@ -2,6 +2,7 @@ package sync
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,31 +20,15 @@ const manifestSymlink = "symlink"
 // Manifest tracks which skills are managed by skillshare in a target directory.
 // Used by both merge mode (values: "symlink") and copy mode (values: SHA-256 checksum).
 type Manifest struct {
-	Managed   map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
-	Mtimes    map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
-	Sources   map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
-	Naming    map[string]string `json:"naming,omitempty"`  // entry name → target_naming that produced it, copy mode only
-	Outputs   map[string]string `json:"outputs,omitempty"` // entry name → checksum of the written copy
-	Origins   map[string]string `json:"origins,omitempty"` // entry name → source RelPath
+	Managed map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
+	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
+	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
+	Naming  map[string]string `json:"naming,omitempty"`  // entry name → target_naming that produced it, copy mode only
+	// Origins maps an entry name to the source path (RelPath) of the skill it
+	// was copied from, copy mode only. A name passes between skills when a
+	// shared name appears or goes, so an unchanged mtime alone is not enough.
+	Origins   map[string]string `json:"origins,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
-}
-
-// Records reports whether the manifest owns an entry.
-func (m *Manifest) Records(name string) bool {
-	if m == nil {
-		return false
-	}
-	_, ok := m.Managed[name]
-	return ok
-}
-
-// OwnsLink reports whether a link is managed or points into the source.
-func (m *Manifest) OwnsLink(name, path, sourcePath string) bool {
-	if m != nil && m.Managed[name] == manifestSymlink {
-		return true
-	}
-	abs, err := filepath.Abs(sourcePath)
-	return err == nil && linksIntoSource(path, abs)
 }
 
 // ReadManifest reads the manifest from a target directory.
@@ -53,7 +38,7 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	data, err := os.ReadFile(p)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Outputs: make(map[string]string), Origins: make(map[string]string)}, nil
+			return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string)}, nil
 		}
 		return nil, err
 	}
@@ -61,7 +46,7 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		// Corrupt manifest — treat as empty so next sync rebuilds it.
-		return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Outputs: make(map[string]string), Origins: make(map[string]string)}, nil
+		return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string)}, nil
 	}
 	if m.Managed == nil {
 		m.Managed = make(map[string]string)
@@ -71,9 +56,6 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	}
 	if m.Naming == nil {
 		m.Naming = make(map[string]string)
-	}
-	if m.Outputs == nil {
-		m.Outputs = make(map[string]string)
 	}
 	if m.Origins == nil {
 		m.Origins = make(map[string]string)
@@ -86,11 +68,12 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Managed, name)
 	delete(m.Mtimes, name)
 	delete(m.Naming, name)
-	delete(m.Outputs, name)
 	delete(m.Origins, name)
 }
 
-// CopyUnchanged reports whether a copy's source and mtime remain unchanged.
+// CopyUnchanged reports whether the copy at name was made from the skill at
+// origin when its newest file had modified time mtime, so it needs no checksum.
+// A copy recorded before origins were kept counts as the skill's own.
 func (m *Manifest) CopyUnchanged(name, origin string, mtime int64) bool {
 	if m == nil {
 		return false
@@ -102,84 +85,25 @@ func (m *Manifest) CopyUnchanged(name, origin string, mtime int64) bool {
 // CopyToLinkReason is the diff reason for a copy-mode copy that merge sync replaces with a link.
 const CopyToLinkReason = "copy mode copy (sync replaces with link)"
 
-// CopySource supplies the original inputs needed to verify a legacy rewrite.
-type CopySource struct {
-	Path, OutputName string
-	IgnorePatterns   []string
-}
-
-// CopyOutputFingerprint hashes the output using the standard ignored files.
-func CopyOutputFingerprint(dir string) (string, error) {
-	return DirChecksumWithIgnore(dir, DefaultFileIgnorePatterns())
-}
-
-// OwnsCopy reports whether dir still matches the recorded copy, failing closed
-// when an older rewritten copy cannot be verified from its original source.
-func (m *Manifest) OwnsCopy(name, dir string, args ...any) bool {
-	var source []CopySource
-	var patterns []string
-	for _, arg := range args {
-		switch v := arg.(type) {
-		case CopySource:
-			source = append(source, v)
-		case []string:
-			patterns = v
-		}
-	}
-	if len(source) == 0 && patterns != nil {
-		if m == nil || m.Managed[name] == manifestSymlink {
-			return false
-		}
-		sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(patterns))
-		return err == nil && sum == m.Managed[name]
-	}
-	_, ok := m.verifiedCopyFingerprint(name, dir, source...)
-	return ok
-}
-
-func (m *Manifest) verifiedCopyFingerprint(name, dir string, source ...CopySource) (string, bool) {
+// OwnsCopy reports whether dir is still the copy that copy mode made for name:
+// the manifest records a checksum (not a merge-mode link) and the folder still
+// hashes to it, so nothing the user edited is lost when it is replaced.
+// ignorePatterns are the effective patterns the copy was made under.
+func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 	if m == nil {
-		return "", false
+		return false
 	}
 	recorded, ok := m.Managed[name]
 	if !ok || recorded == manifestSymlink {
-		return "", false
+		return false
 	}
-	sum, err := CopyOutputFingerprint(dir)
-	if err != nil {
-		return "", false
-	}
-	if output, ok := m.Outputs[name]; ok {
-		return sum, sum == output
-	}
-	if (len(source) == 0 || source[0].OutputName == "") && sum == recorded {
-		return sum, true
-	}
-	if len(source) == 0 || source[0].Path == "" || source[0].OutputName == "" {
-		return "", false
-	}
-	input := source[0]
-	ignore := input.IgnorePatterns
-	if ignore == nil {
-		ignore = DefaultFileIgnorePatterns()
-	}
-	sourceSum, err := DirChecksumWithIgnore(input.Path, ignore)
-	if err != nil || sourceSum != recorded {
-		return "", false
-	}
-	scratch, err := os.MkdirTemp("", "skillshare-copy-replay-*")
-	if err != nil {
-		return "", false
-	}
-	defer os.RemoveAll(scratch)
-	replay := filepath.Join(scratch, "copy")
-	if err := copySkillToTarget(input.Path, replay, input.OutputName, ignore); err != nil {
-		return "", false
-	}
-	expected, err := CopyOutputFingerprint(replay)
-	return sum, err == nil && sum == expected
+	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
+	return err == nil && sum == recorded
 }
 
+// copyHashPatterns keeps the default patterns and the rules that re-include
+// files. Hashing a copy under them counts every file sync copied, and still
+// counts a file the user added to the copy that ignore: names.
 func copyHashPatterns(ignorePatterns []string) []string {
 	out := DefaultFileIgnorePatterns()
 	for _, p := range ignorePatterns {
@@ -188,6 +112,81 @@ func copyHashPatterns(ignorePatterns []string) []string {
 		}
 	}
 	return out
+}
+
+// ForeignLinkReason is the diff reason for a same-name link that sync keeps
+// because skillshare did not create it.
+const ForeignLinkReason = "link from another tool (sync --force to replace)"
+
+// Records reports whether the manifest has an entry for name, as a link or as
+// a copy. A manifest that could not be read records nothing.
+func (m *Manifest) Records(name string) bool {
+	if m == nil {
+		return false
+	}
+	_, ok := m.Managed[name]
+	return ok
+}
+
+// OwnsLink reports whether the link at path under name is skillshare's to
+// re-point or remove: the manifest records a link there, or it points into the
+// source. A link that another tool or the user made under the same name is
+// neither, also where the manifest records a copy the link has since replaced.
+func (m *Manifest) OwnsLink(name, path, sourcePath string) bool {
+	if m != nil && m.Managed[name] == manifestSymlink {
+		return true
+	}
+	absSource, err := filepath.Abs(sourcePath)
+	return err == nil && linksIntoSource(path, absSource)
+}
+
+// OrphanLinkVerdict is what prune does with a link in a target that no skill
+// in the source maps to. At most one field is set; none means the link is kept
+// without comment, as the user's own.
+type OrphanLinkVerdict struct {
+	// RemoveReason says why prune removes the link.
+	RemoveReason string
+	// KeptWarning is what sync prints after the entry name when it keeps the
+	// link and says so.
+	KeptWarning string
+}
+
+// OrphanLink decides what prune does with the orphan link at path. inManifest
+// says whether the manifest records the entry. Prune and the dashboard diff
+// both call this, so they cannot disagree.
+func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdict {
+	dest, err := utils.ResolveLinkTarget(path)
+	if err != nil {
+		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
+	}
+	_, statErr := os.Stat(dest)
+	broken := statErr != nil
+	absSource, absErr := filepath.Abs(sourcePath)
+
+	switch {
+	case absErr == nil && linksIntoSource(path, absSource):
+		if broken {
+			return OrphanLinkVerdict{RemoveReason: "broken symlink to source"}
+		}
+		if inManifest || force {
+			return OrphanLinkVerdict{RemoveReason: "orphan symlink to source"}
+		}
+		// A live link into the source that skillshare never created is the
+		// user's own wiring.
+		return OrphanLinkVerdict{}
+	case broken:
+		// The destination is gone, for example after the source moved. Remove
+		// the link only if skillshare made it: a broken link another tool or the
+		// user made is theirs to clean up.
+		if inManifest || force {
+			return OrphanLinkVerdict{RemoveReason: "broken external symlink"}
+		}
+		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("broken link to %s that skillshare did not create, kept (delete it yourself, or sync with --force)", dest)}
+	case force:
+		return OrphanLinkVerdict{RemoveReason: "external symlink (force)"}
+	default:
+		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("symlink to external location (%s), kept", dest)}
+	}
 }
 
 // SkipsHidden reports whether a target scan should skip name. Hidden entries
