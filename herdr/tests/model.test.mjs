@@ -673,12 +673,16 @@ test("a machine with work of its own syncs both ways only when it has an upstrea
   assert.equal(needsBothWays({ files: [], ahead: 0, behind: 3, upstream: "origin/main" }), false);
 });
 
+// Herdr runs a script with the person's own locale; a file list must not depend on it, or the 40
+// names a preview shows would differ between machines.
+const inLocale = { ...process.env, LC_ALL: "en_US.UTF-8" };
+
 test("reading a skill lists its files, then SKILL.md, and fails on a missing folder", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "ss-skill-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "refs")); mkdirSync(join(dir, ".git"));
   writeFileSync(join(dir, "SKILL.md"), "---\nname: x\n---\nBody\n"); writeFileSync(join(dir, "refs", "a.md"), "a"); writeFileSync(join(dir, ".git", "HEAD"), "x");
-  const read = (d) => spawnSync("sh", ["-c", READ_SKILL, "test", d], { encoding: "utf8" });
+  const read = (d) => spawnSync("sh", ["-c", READ_SKILL, "test", d], { encoding: "utf8", env: inLocale });
   assert.equal(read(dir).stdout, "SKILL.md\nrefs/a.md\n@@\n---\nname: x\n---\nBody\n");
   assert.equal(read(join(dir, "none")).status, 3);
 });
@@ -687,9 +691,9 @@ test("reading a folder extra leaves out what extras sync skips: every .git folde
   const dir = mkdtempSync(join(tmpdir(), "ss-extra-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const d of [".git", "sub", join("sub", ".git")]) mkdirSync(join(dir, d));
-  for (const f of ["a.md", ".metadata.json", join(".git", "HEAD"), join("sub", "b.md"), join("sub", ".metadata.json"), join("sub", ".git", "config")]) writeFileSync(join(dir, f), "x");
-  const read = (d) => spawnSync("sh", ["-c", READ_EXTRA, "test", d], { encoding: "utf8" });
-  assert.equal(read(dir).stdout, "a.md\nsub/b.md\n@@\n");
+  for (const f of ["a.md", "Z.md", ".metadata.json", join(".git", "HEAD"), join("sub", "b.md"), join("sub", ".metadata.json"), join("sub", ".git", "config")]) writeFileSync(join(dir, f), "x");
+  const read = (d) => spawnSync("sh", ["-c", READ_EXTRA, "test", d], { encoding: "utf8", env: inLocale });
+  assert.equal(read(dir).stdout, "Z.md\na.md\nsub/b.md\n@@\n");
   assert.equal(read(join(dir, "none")).status, 3);
 });
 
