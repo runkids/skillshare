@@ -59,7 +59,8 @@ describe('formatYaml', () => {
     expect(formatYaml(formatted, { organizeConfig: true })).toBe(formatted);
   });
   it('orders profiles after targets without dropping future fields or comments', () => {
-    const source = '# named selections\nprofiles:\n  work:\n    skills: {include: [web*]}\n    future: {enabled: true}\nextras: []\ntargets: [claude]\n';
+    const source =
+      '# named selections\nprofiles:\n  work:\n    skills: {include: [web*]}\n    future: {enabled: true}\nextras: []\ntargets: [claude]\n';
     const formatted = formatYaml(source, { organizeConfig: true });
     expect(Object.keys(parse(formatted))).toEqual(['targets', 'profiles', 'extras']);
     expect(parse(formatted)).toEqual(parse(source));
