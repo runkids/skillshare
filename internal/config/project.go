@@ -590,6 +590,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 				Include:      append([]string(nil), sc.Include...),
 				Exclude:      append([]string(nil), sc.Exclude...),
 				Enabled:      sc.Enabled,
+				Profile:      cfg.profileSelector,
 			},
 		}
 		if entry.Instructions != nil {
