@@ -750,7 +750,7 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 						if checksumErr == nil && fingerprint != recorded {
 							discardedModified = discardAllowed(name, activeName, EntryClassification{Class: EntryModifiedCopy, Fingerprint: fingerprint}, opts.Discard)
 							if !discardedModified {
-								result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: fingerprint})
+								result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: fingerprint, IgnorePatterns: opts.IgnorePatterns})
 								result.Skipped = append(result.Skipped, activeName)
 								continue
 							}
