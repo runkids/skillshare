@@ -170,13 +170,14 @@ func (s *Service) renderOpenCode(d *desired, root, target, name string, b Bindin
 
 // importOpenCodePackages copies source files only. Installed dependencies and Git
 // metadata are not portable hook declarations, and symlinks are never followed.
-func (s *Service) importOpenCodePackages(state ledger) ([]Candidate, error) {
+func (s *Service) importOpenCodePackages(state ledger, ext externalRules) ([]Candidate, error) {
 	dir, err := s.nativePath("opencode")
 	if err != nil {
 		return nil, err
 	}
 	var out []Candidate
-	for _, name := range s.unownedFiles("opencode", dir, state) {
+	names, _ := ext.files(s.unownedFiles("opencode", dir, state))
+	for _, name := range names {
 		root := filepath.Join(dir, name)
 		info, err := os.Lstat(root)
 		if err != nil {

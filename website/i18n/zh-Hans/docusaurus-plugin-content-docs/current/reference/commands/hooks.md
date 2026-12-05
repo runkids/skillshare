@@ -65,6 +65,23 @@ skillshare hooks remove check --keep-files
 
 只会影响你移除它的那个范围。停止管理 global hook 时，项目中同名的 hook 仍受管理，反之亦然。若要重新管理这些条目，请导入它们。
 
+## 其他工具安装的 hook {#external}
+
+有些工具会把自己的 hook 写入 Agent 的文件，并在每次升级时重写。把它们列在 `hooks.external` 中，Skillshare 就不再提议管理它们：
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+`*` 匹配任意一段字符，包括 `/` 和空格。`command` 规则匹配设置文件里的 hook，条件是该 hook 的每个 handler 运行的命令都与规则匹配；同时带有 prompt 或 HTTP handler 的 hook 仍不受管理。对 Copilot，`bash` 和 `powershell` 必须都匹配；hook 文件是整份导入的，所以只有文件里每个 hook 都匹配时才算。`file` 规则匹配的是代码文件（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 软件包文件夹或 Copilot hook 文件的名称，而不是路径。`moshi-hooks*.ts` 只匹配 `.ts` 文件；`moshi-hooks*` 还会匹配 `moshi-hooks-tui` 这样的文件夹。
+
+匹配的 hook 在 `hooks list` 中显示为 `external`，不带 `!`。`--json` 把它们列在 `external` 而不是 `unmanaged` 下，Dashboard 也不会把它们放进提示。`hooks import` 不会提供它们。若仍要导入这样的文件，请指定名称：`hooks import moshi-hooks --from omp`。对于设置文件，请指定该 event 的候选项，例如 `claude-stop`。仅当该 event 中不受管理的 hook 全都符合规则时才有效；否则该名称指的是你自己的 hook 的候选项，不包含该工具的 hook。规则只分类 Skillshare 没有管理的 hook；已受管理的 hook 仍受管理。
+
+该列表存放在配置中，因此对使用该配置的每台机器都生效。project 配置可以有自己的列表。global 列表也适用于 `hooks.projects` 的根目录。
+
 ## 来源字段
 
 声明放在当前 Skillshare 配置的 `hooks.entries`。名称标识一个 entry；`bindings` 指定接收 Agent 和原生定义。空 bindings 保留来源但不发布。

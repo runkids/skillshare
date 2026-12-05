@@ -202,6 +202,9 @@ type Inventory struct {
 	PreviewError string              `json:"previewError,omitempty"`
 	Backups      []Backup            `json:"backups"`
 	Unmanaged    []Unmanaged         `json:"unmanaged"`
+	// External are native hooks another tool owns, by hooks.external: listed, never
+	// counted as unmanaged or offered for import.
+	External []Unmanaged `json:"external"`
 	// ProjectConfigs are hooks.projects roots that have their own Skillshare config;
 	// the global config cannot manage them.
 	ProjectConfigs []string `json:"projectConfigs"`

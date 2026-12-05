@@ -195,6 +195,8 @@ export interface HookInventory {
   previewError: string;
   backups: HookBackup[];
   unmanaged: HookUnmanaged[];
+  /** Native hooks another tool owns, by hooks.external: never counted or offered for import. */
+  external?: HookUnmanaged[];
 }
 
 export interface HookGitInfo {

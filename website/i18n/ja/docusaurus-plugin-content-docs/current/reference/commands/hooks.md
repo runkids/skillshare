@@ -65,6 +65,23 @@ skillshare hooks remove check --keep-files
 
 変わるのは削除したスコープだけです。global の hook の管理をやめても、同じ名前のプロジェクトの hook は管理されたままで、その逆も同様です。再び管理するには、インポートしてください。
 
+## 他のツールがインストールする hook {#external}
+
+一部のツールは、独自の hook を Agent のファイルに書き込み、アップグレードのたびに書き換えます。それらを `hooks.external` に指定すると、Skillshare は管理を提案しなくなります。
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+`*` は `/` や空白を含む任意の文字列に一致します。`command` ルールは、設定ファイル内の hook のすべてのハンドラーが、ルールに一致する command を実行するときに、その hook に一致します。prompt や HTTP のハンドラーも持つ hook は管理外のままです。Copilot では `bash` と `powershell` の両方が一致する必要があり、hook ファイルはまとめて取り込まれるため、その中のすべての hook が一致したときだけ対象になります。`file` ルールは、パスではなく、コードファイル（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 のパッケージフォルダ、または Copilot の hook ファイルの名前に一致します。`moshi-hooks*.ts` は `.ts` ファイルにのみ一致しますが、`moshi-hooks*` は `moshi-hooks-tui` のようなフォルダにも一致します。
+
+一致した hook は `hooks list` で `!` なしの `external` と表示されます。`--json` では `unmanaged` ではなく `external` に入り、Dashboard は通知に含めません。`hooks import` も候補に出しません。そのようなファイルをそれでもインポートするには、名前を指定します：`hooks import moshi-hooks --from omp`。設定ファイルの場合は、`claude-stop` のように event の候補を指定します。その event の管理外 hook がすべてルールに一致する場合に限ります。そうでなければ、その名前は自分の hook の候補を指し、ツールの hook は含まれません。ルールが分類するのは Skillshare が管理していない hook だけで、管理中の hook は管理されたままです。
+
+リストは設定に保存されるため、その設定を使うすべてのマシンに適用されます。project 設定には独自のリストを持てます。global のリストは `hooks.projects` のルートにも適用されます。
+
 ## ソースのフィールド
 
 選択した Skillshare 設定の `hooks.entries` に宣言します。名前で entry を識別し、`bindings` で受信 Agent とネイティブ定義を選びます。空の bindings はソースを保持し、公開しません。

@@ -125,6 +125,40 @@ Only the scope you remove it from changes. Stopping a global hook leaves a
 project's hook of the same name managed, and the other way round. To manage the
 entries again, import them.
 
+## Hooks another tool installs {#external}
+
+Some tools write their own hooks into an Agent's files and rewrite them on every
+upgrade. Name them in `hooks.external` so Skillshare stops offering to manage them:
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+`*` matches any run of characters, including `/` and spaces. A `command` rule
+matches a hook in a settings file when every handler of that hook runs a command
+the rule matches; a hook that also has a prompt or HTTP handler stays unmanaged.
+For Copilot, both `bash` and `powershell` must match, and a hooks file counts only
+when every hook in it matches, since it is imported whole. A `file` rule matches the
+name of a code file (Pi, Oh My Pi, Amp, OpenCode), an OpenCode v2 package folder,
+or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
+`moshi-hooks*` also matches a folder such as `moshi-hooks-tui`.
+
+Matching hooks show as `external` in `hooks list`, without `!`. `--json` lists
+them under `external` instead of `unmanaged`, and the dashboard leaves them out
+of its notice. `hooks import` does not offer them. To import such a file anyway,
+name it: `hooks import moshi-hooks --from omp`. For a settings file, name
+the event's candidate, such as `claude-stop`. This works only when every
+unmanaged hook of that event matches a rule; otherwise that name is the candidate
+of your own hooks and leaves the tool's out. Rules only sort hooks Skillshare does not manage; a managed
+hook stays managed.
+
+The list lives in the config, so it applies on every machine that uses it. A
+project config can have its own list. The global list also applies to the
+`hooks.projects` roots.
+
 ## Source fields
 
 Declarations live in `hooks.entries` in the selected Skillshare config. A name
