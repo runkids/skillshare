@@ -613,7 +613,7 @@ func DirChecksumWithRewrittenName(dir, name string, ignorePatterns []string) (st
 		return "", err
 	}
 	for i := range entries {
-		if filepath.Base(entries[i].relPath) != "SKILL.md" {
+		if entries[i].relPath != "SKILL.md" {
 			continue
 		}
 		data, err := os.ReadFile(entries[i].path)
@@ -630,7 +630,7 @@ func rewriteSkillName(data []byte, name string) []byte {
 	lines := strings.SplitAfter(string(data), "\n")
 	inFrontmatter := false
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(strings.TrimSuffix(line, "\n"))
+		trimmed := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"))
 		if i == 0 && trimmed == "---" {
 			inFrontmatter = true
 			continue
@@ -640,10 +640,13 @@ func rewriteSkillName(data []byte, name string) []byte {
 		}
 		if inFrontmatter && strings.HasPrefix(trimmed, "name:") {
 			ending := ""
-			if strings.HasSuffix(line, "\n") {
+			if strings.HasSuffix(line, "\r\n") {
+				ending = "\r\n"
+			} else if strings.HasSuffix(line, "\n") {
 				ending = "\n"
 			}
-			lines[i] = "name: " + name + ending
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			lines[i] = indent + "name: " + name + ending
 			break
 		}
 	}
