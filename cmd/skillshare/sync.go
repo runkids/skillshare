@@ -51,6 +51,7 @@ type syncJSONOutput struct {
 	ContextCost   *contextCostJSON        `json:"context_cost,omitempty"`
 	MCP           *mcp.Result             `json:"mcp,omitempty"`
 	Hooks         *hooks.Result           `json:"hooks,omitempty"`
+	Plugins       *syncPluginsJSON        `json:"plugins,omitempty"`
 	// Warnings lists source links the run did not follow; a run that kept
 	// target entries because a link was unavailable says so here. A project
 	// whose Git info/exclude could not be updated is listed too.
@@ -279,6 +280,10 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 
 	prevDiagOutput := sync.DiagOutput
 	if jsonOutput {
+		var pluginsResult *syncPluginsJSON
+		if withPlugins && hasAll {
+			pluginsResult, _ = runSyncPlugins(mode, dryRun, true)
+		}
 		sync.DiagOutput = io.Discard
 		defer func() {
 			sync.DiagOutput = prevDiagOutput
@@ -595,16 +600,14 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 			if syncErr == nil {
 				syncErr = extrasErr
 			}
-<<<<<<< HEAD
-			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
-			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
+			out := syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
+			out.Plugins = pluginsResult
+			return out
 		}
 		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
-=======
-			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
-		}
->>>>>>> ea43ae0 (fix: retain profile sync command changes)
-		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
+		out := syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
+		out.Plugins = pluginsResult
+		return out
 	}
 
 	var extrasErr error
