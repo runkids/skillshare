@@ -704,7 +704,6 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
-						result.Linked = append(result.Linked, activeName)
 						continue
 					}
 					// Correct target but wrong format (abs↔rel) — recreate
