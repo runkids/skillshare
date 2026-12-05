@@ -1,4 +1,5 @@
-import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ChevronDown, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { plural, useT } from '../../i18n';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
@@ -33,6 +34,11 @@ interface Props {
   onEdit?: () => void;
   onRemove?: () => void;
   onUndo: () => void;
+  /** Opens a rule naming this hook another tool's; left out where no rule can reach it. */
+  onExternal?: () => void;
+  externalOpen?: boolean;
+  /** Shown under the row, such as that rule's form. */
+  below?: ReactNode;
 }
 
 /**
@@ -56,6 +62,9 @@ export default function HooksImportRow({
   onEdit,
   onRemove,
   onUndo,
+  onExternal,
+  externalOpen,
+  below,
 }: Props) {
   const t = useT();
   const removed = Boolean(change && 'remove' in change);
@@ -167,6 +176,19 @@ export default function HooksImportRow({
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-0.5">
+            {onExternal && (
+              <Tooltip content={t('hooks.external.mark')}>
+                <IconButton
+                  title={undefined}
+                  aria-pressed={externalOpen}
+                  className={externalOpen ? '!bg-[var(--sel)] !text-ink' : ''}
+                  icon={<EyeOff size={15} />}
+                  label={t('hooks.external.markFor', { name: row.candidate.name })}
+                  onClick={onExternal}
+                  disabled={busy}
+                />
+              </Tooltip>
+            )}
             {onEdit && onRemove && (
               <>
                 <Tooltip content={t('hooks.importEditAction')}>
@@ -266,6 +288,7 @@ export default function HooksImportRow({
           )}
         </div>
       </Reveal>
+      {below}
     </div>
   );
 }

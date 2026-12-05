@@ -23,7 +23,8 @@ Hooks another tool installs and rewrites go in `hooks.external` as
 `- file: tool-hooks*` (code file or folder name); `*` matches anything. They list
 as `external` (JSON `external`, not `unmanaged`), and import skips them unless
 the import name is the file's, or an event's (such as `claude-stop`) whose
-unmanaged hooks all match a rule.
+unmanaged hooks all match a rule. The dashboard's Hooks in targets dialog adds
+and removes these rules (row eye-off button, External tools).
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
 An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
 each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync

@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import type { HookInventory } from '../../api/hooks';
+import { ruleMatchesRow, ruleProblem, scopeCounts, suggestRule, wildcard } from './hooksExternal';
+import type { ImportRow } from './hooksImport';
+
+const settingsRow = (...commands: string[]): ImportRow => ({
+  id: 'claude:Stop',
+  target: 'claude',
+  adopt: true,
+  candidate: {
+    name: 'claude-stop',
+    problems: [],
+    warnings: [],
+    entry: {
+      bindings: {
+        claude: {
+          events: { Stop: [{ hooks: commands.map((command) => ({ type: 'command', command })) }] },
+        },
+      },
+    },
+  },
+});
+
+const fileRow = (source: string): ImportRow => ({
+  id: `omp:${source}`,
+  target: 'omp',
+  adopt: true,
+  candidate: { name: 'moshi', problems: [], warnings: [], source, entry: { bindings: {} } },
+});
+
+describe('wildcard', () => {
+  it('matches the whole string, * spanning folders and spaces', () => {
+    expect(wildcard('*/moshi-hook *', '/opt/moshi/bin/moshi-hook stop now')).toBe(true);
+  });
+  it('does not match a part of the string', () => {
+    expect(wildcard('moshi-hook', '/opt/moshi-hook')).toBe(false);
+  });
+});
+
+describe('suggestRule', () => {
+  it('names the program in any folder, with any arguments', () => {
+    expect(suggestRule(settingsRow('/opt/moshi/bin/moshi-hook stop'), 'claude')).toEqual({
+      command: '*/moshi-hook *',
+    });
+  });
+  it('keeps a bare program without arguments as it is', () => {
+    expect(suggestRule(settingsRow('afplay'), 'claude')).toEqual({ command: 'afplay' });
+  });
+  it('keeps a quoted program with spaces whole', () => {
+    const row = settingsRow('"/Users/me/My Tools/hook" stop');
+    expect(suggestRule(row, 'claude')).toEqual({ command: '*/hook" *' });
+    expect(ruleMatchesRow(suggestRule(row, 'claude'), row)).toBe(true);
+  });
+  it('names the file for a file-based Agent', () => {
+    expect(suggestRule(fileRow('moshi-hooks.ts'), 'omp')).toEqual({ file: 'moshi-hooks.ts' });
+  });
+});
+
+describe('ruleMatchesRow', () => {
+  it('needs every command of the hook to match', () => {
+    const row = settingsRow('/opt/moshi/bin/moshi-hook stop', 'echo mine');
+    expect(ruleMatchesRow(suggestRule(row, 'claude'), row)).toBe(false);
+  });
+  it('matches a file rule against the file name', () => {
+    expect(ruleMatchesRow({ file: 'moshi-hooks*' }, fileRow('moshi-hooks-tui'))).toBe(true);
+  });
+});
+
+describe('ruleProblem', () => {
+  it('refuses a rule that matches every hook', () => {
+    expect(ruleProblem({ command: '**' })).toBe('hooks.external.matchesAll');
+  });
+  it('refuses a path in a file rule', () => {
+    expect(ruleProblem({ file: 'a/b.ts' })).toBe('hooks.external.notAPath');
+  });
+});
+
+describe('scopeCounts', () => {
+  it('counts only the hooks of the scope the dialog shows, per target', () => {
+    const data = { source: { projects: { '/work/app': {} } } } as unknown as HookInventory;
+    const list = [
+      {
+        target: 'claude',
+        path: '/home/.claude/settings.json',
+        names: ['Stop', 'Notification'],
+        importable: false,
+      },
+      {
+        target: 'gemini',
+        path: '/home/.gemini/settings.json',
+        names: ['AfterAgent'],
+        importable: false,
+      },
+      {
+        target: 'claude',
+        path: '/work/app/.claude/settings.json',
+        names: ['Stop'],
+        importable: false,
+        project: '/work/app',
+      },
+    ];
+    expect(scopeCounts(data, list)).toEqual({
+      count: 3,
+      names: ['Stop', 'Notification', 'AfterAgent'],
+      byTarget: [
+        ['claude', 2],
+        ['gemini', 1],
+      ],
+    });
+  });
+});

@@ -152,6 +152,8 @@ type SourceInfo struct {
 	Projects map[string]Project `json:"projects,omitempty"`
 	// Problems are entries listed above that sync refuses; every write waits for them.
 	Problems []Problem `json:"problems,omitempty"`
+	// External are the hooks.external rules, in config order.
+	External []External `json:"external,omitempty"`
 }
 
 // Problem is a hook the config holds but sync refuses. It stays listed so the rest

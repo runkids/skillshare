@@ -82,6 +82,8 @@ hooks:
 
 該清單存放在設定中，因此對使用該設定的每台機器都生效。project 設定可以有自己的清單。global 清單也適用於 `hooks.projects` 的根目錄。
 
+在 Dashboard 的 **目標裡的 hook** 對話框中，hook 列上的隱藏圖示按鈕會為它產生一條規則：工具的檔名，或不限資料夾、不限參數的程式名稱。加入前會先列出規則符合的 hook，加入後立即存進設定。**外部工具** 列出每條規則和它符合的 hook，可以刪除規則或新增規則。
+
 ## 來源欄位
 
 宣告放在目前 Skillshare 設定的 `hooks.entries`。名稱識別一個 entry；`bindings` 指定接收的 Agent 及其原生定義。空的 bindings 保留來源，但不發布。

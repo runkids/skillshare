@@ -22,7 +22,7 @@ func (s *Service) List() (*Inventory, error) {
 	}
 	inv := &Inventory{
 		ProjectGit:     map[string]*GitInfo{},
-		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems},
+		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems, External: source.External},
 		Targets:        s.targetDefs(),
 		Paths:          s.Paths(),
 		Unmanaged:      []Unmanaged{},
@@ -42,8 +42,7 @@ func (s *Service) List() (*Inventory, error) {
 	if err != nil {
 		return nil, err
 	}
-	ext := externalRules(source.External)
-	unmanaged, external := s.unmanaged(state, ext)
+	unmanaged, external := s.sortNative(source, state, externalRules(source.External))
 	inv.Unmanaged, inv.External = append(inv.Unmanaged, unmanaged...), append(inv.External, external...)
 	inv.Git = s.gitInventory("", state)
 	for _, root := range sortedKeys(source.Projects) {
@@ -54,16 +53,28 @@ func (s *Service) List() (*Inventory, error) {
 		scoped := s.scoped(root)
 		inv.ProjectGit[root] = scoped.gitInventory(root, state)
 		inv.ProjectPaths[root] = scoped.Paths()
-		unmanaged, external := scoped.unmanaged(state, ext)
-		for i := range unmanaged {
-			unmanaged[i].Project = root
-		}
-		for i := range external {
-			external[i].Project = root
-		}
-		inv.Unmanaged, inv.External = append(inv.Unmanaged, unmanaged...), append(inv.External, external...)
 	}
 	return inv, nil
+}
+
+// sortNative lists the native hooks no Skillshare config owns in this scope and in
+// each hooks.projects root, those ext names apart in external.
+func (s *Service) sortNative(source *Source, state ledger, ext externalRules) (unmanaged, external []Unmanaged) {
+	unmanaged, external = s.unmanaged(state, ext)
+	for _, root := range sortedKeys(source.Projects) {
+		if ownConfig(root) {
+			continue
+		}
+		plain, theirs := s.scoped(root).unmanaged(state, ext)
+		for i := range plain {
+			plain[i].Project = root
+		}
+		for i := range theirs {
+			theirs[i].Project = root
+		}
+		unmanaged, external = append(unmanaged, plain...), append(external, theirs...)
+	}
+	return unmanaged, external
 }
 
 // unmanaged lists native hooks in this scope that no Skillshare config owns, plus

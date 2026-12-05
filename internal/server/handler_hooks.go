@@ -329,6 +329,60 @@ func (s *Server) handleHooksRestore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, result)
 }
 
+type hooksExternalRequest struct {
+	Add    *hooks.External `json:"add,omitempty"`
+	Remove *hooks.External `json:"remove,omitempty"`
+}
+
+// handleHooksExternal adds or removes one hooks.external rule in the config as it is now.
+func (s *Server) handleHooksExternal(w http.ResponseWriter, r *http.Request) {
+	var body hooksExternalRequest
+	if !decodeHooksRequest(w, r, &body) {
+		return
+	}
+	if (body.Add == nil) == (body.Remove == nil) {
+		writeError(w, http.StatusBadRequest, "give one of add or remove")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	start := time.Now()
+	var err error
+	args := map[string]any{"scope": "ui"}
+	if body.Add != nil {
+		args["add"] = *body.Add
+		err = s.hooksService().AddExternal(*body.Add)
+	} else {
+		args["remove"] = *body.Remove
+		err = s.hooksService().RemoveExternal(*body.Remove)
+	}
+	s.writeOpsLog("hooks external", opStatus(err), start, args, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleHooksExternalMatch lists, per rule, the unmanaged hooks it would name as
+// another tool's. It writes nothing.
+func (s *Server) handleHooksExternalMatch(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Rules []hooks.External `json:"rules"`
+	}
+	if !decodeHooksRequest(w, r, &body) {
+		return
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	matches, err := s.hooksService().MatchExternal(body.Rules)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"matches": matches})
+}
+
 func opStatus(err error) string {
 	if err != nil {
 		return "error"

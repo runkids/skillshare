@@ -159,6 +159,12 @@ The list lives in the config, so it applies on every machine that uses it. A
 project config can have its own list. The global list also applies to the
 `hooks.projects` roots.
 
+In the dashboard's **Hooks in targets** dialog, the eye-off button on a hook
+opens a rule for it: the tool's file name, or its program in any folder with any
+arguments. The dialog shows which hooks the rule matches before you add it, and
+adding saves it to the config at once. **External tools** lists the rules with
+the hooks each one matches, and removes a rule or adds a new one.
+
 ## Source fields
 
 Declarations live in `hooks.entries` in the selected Skillshare config. A name

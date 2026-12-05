@@ -258,3 +258,80 @@ func TestExternal_CopilotFilesByCommand(t *testing.T) {
 		t.Fatalf("named import = %+v", named)
 	}
 }
+
+// Adding a rule keeps the rest of the config, hand-written rules and comments included,
+// and adds a rule already there only once; removing the last rule drops the key.
+func TestExternal_AddAndRemoveKeepTheRest(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "targets: {}\nhooks:\n  external:\n    # mine\n    - file: mine.ts\n")
+	write(t, filepath.Join(e.home, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}]}}`)
+	rule := External{Command: "*/moshi-hook *"}
+	must(t, e.service.AddExternal(rule))
+	must(t, e.service.AddExternal(rule))
+	inv, err := e.service.List()
+	must(t, err)
+	if len(inv.Unmanaged) != 0 || len(listed(inv.External, "claude")["settings.json"]) != 1 {
+		t.Fatalf("unmanaged %+v, external %+v", inv.Unmanaged, inv.External)
+	}
+	if got := read(t, e.config); !strings.Contains(got, "# mine") || strings.Count(got, "moshi-hook") != 1 {
+		t.Fatalf("config after adding:\n%s", got)
+	}
+	must(t, e.service.RemoveExternal(External{File: "mine.ts"}))
+	must(t, e.service.RemoveExternal(rule))
+	if got := read(t, e.config); strings.Contains(got, "external") {
+		t.Fatalf("no rules left, key kept:\n%s", got)
+	}
+}
+
+// A rule the config could not load is refused before anything is written.
+func TestExternal_AddRefusesBadRule(t *testing.T) {
+	e := newEnv(t)
+	before := read(t, e.config)
+	if err := e.service.AddExternal(External{File: "a/b.ts"}); err == nil || !strings.Contains(err.Error(), "not a path") {
+		t.Fatalf("err = %v", err)
+	}
+	if read(t, e.config) != before {
+		t.Fatal("a refused rule was written")
+	}
+}
+
+// Each rule is matched on its own, against the hooks no config owns.
+func TestExternal_MatchListsEachRulesHooks(t *testing.T) {
+	e := newEnv(t)
+	write(t, filepath.Join(e.home, ".claude", "settings.json"), `{"hooks":{
+		"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}],
+		"PreToolUse":[{"hooks":[{"type":"command","command":"echo mine"}]}]
+	}}`)
+	write(t, filepath.Join(e.home, ".omp", "agent", "extensions", "moshi-hooks.ts"), ompCode)
+	got, err := e.service.MatchExternal([]External{{Command: "*/moshi-hook *"}, {File: "moshi-hooks*"}, {Command: "nothing *"}})
+	must(t, err)
+	if len(got) != 3 || strings.Join(listed(got[0], "claude")["settings.json"], ",") != "Stop" ||
+		strings.Join(listed(got[1], "omp")["extensions"], ",") != "moshi-hooks.ts" || len(got[2]) != 0 {
+		t.Fatalf("matches = %+v", got)
+	}
+}
+
+// In a project config without a hooks section, adding a rule creates hooks.external in
+// that config, and matching reads the project's own files.
+func TestExternal_ProjectAddAndMatch(t *testing.T) {
+	e := newEnv(t)
+	root := filepath.Join(t.TempDir(), "app")
+	s := e.project(root)
+	write(t, s.ConfigPath, "targets: []\n")
+	write(t, filepath.Join(root, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}]}}`)
+	rule := External{Command: "*/moshi-hook *"}
+	got, err := s.MatchExternal([]External{rule})
+	must(t, err)
+	if strings.Join(listed(got[0], "claude")["settings.json"], ",") != "Stop" {
+		t.Fatalf("matches = %+v", got)
+	}
+	must(t, s.AddExternal(rule))
+	if !strings.Contains(read(t, s.ConfigPath), "moshi-hook") || strings.Contains(read(t, e.config), "moshi-hook") {
+		t.Fatalf("project config:\n%s\nglobal config:\n%s", read(t, s.ConfigPath), read(t, e.config))
+	}
+	inv, err := s.List()
+	must(t, err)
+	if len(inv.Unmanaged) != 0 || len(inv.Source.External) != 1 {
+		t.Fatalf("unmanaged %+v, rules %+v", inv.Unmanaged, inv.Source.External)
+	}
+}

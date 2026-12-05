@@ -82,6 +82,8 @@ hooks:
 
 该列表存放在配置中，因此对使用该配置的每台机器都生效。project 配置可以有自己的列表。global 列表也适用于 `hooks.projects` 的根目录。
 
+在 Dashboard 的 **目标里的 hook** 对话框里，hook 行上的隐藏图标按钮会为它生成一条规则：工具的文件名，或不限文件夹、不限参数的程序名。添加前会先列出规则匹配的 hook，添加后立即保存到配置。**外部工具** 列出每条规则及其匹配的 hook，可以删除规则或新建规则。
+
 ## 来源字段
 
 声明放在当前 Skillshare 配置的 `hooks.entries`。名称标识一个 entry；`bindings` 指定接收 Agent 和原生定义。空 bindings 保留来源但不发布。
