@@ -651,14 +651,11 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 	if err := finishNative(syncErr); err != nil {
 		return err
 	}
+	if extrasErr != nil {
+		return extrasErr
+	}
 	if withPlugins {
-		pluginArgs := []string{"sync"}
-		for _, arg := range originalArgs {
-			if arg != "--all" && arg != "--plugins" {
-				pluginArgs = append(pluginArgs, arg)
-			}
-		}
-		if err := cmdPlugin(pluginArgs); err != nil {
+		if _, err := runSyncPlugins(mode, dryRun, false); err != nil {
 			return err
 		}
 	}

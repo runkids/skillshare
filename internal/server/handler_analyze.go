@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 
+	"skillshare/internal/profileapply"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
 )
@@ -41,6 +42,19 @@ type analyzeTargetResponse struct {
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, err := profileapply.Load(profileScope)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := profileView.ActiveProfileError(); err != nil {
+		writeProfileError(w, err, nil)
+		return
+	}
 	s.mu.RLock()
 	source := s.cfg.EffectiveSkillsSource()
 	targets := s.cfg.Targets
