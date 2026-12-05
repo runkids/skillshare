@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CompletionSource } from '@codemirror/autocomplete';
@@ -404,6 +404,10 @@ function ScriptFiles({
   );
 }
 
+// The top layer is drawn over the whole page, free of the dialog's clip, transform and stacking:
+// in WebKit the dialog's rounded clip cut the expanded editor, and a glass pane's edge lit over it.
+const hasTopLayer = () => 'showPopover' in HTMLElement.prototype;
+
 /**
  * An editor that grows to nearly the whole window, over the dialog, and back. It stays the same element, so the
  * editor keeps its text, cursor, lint and completion, and ⌘S still saves the dialog. Esc collapses it once the
@@ -420,22 +424,42 @@ function Expandable({
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
+  const topLayer = hasTopLayer();
+  const backdrop = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const backdropRef = useCallback((node: HTMLDivElement | null) => {
+    backdrop.current = node;
+    return dialogGhost(node);
+  }, []);
+  // The backdrop first, so the editor is above it. Collapsing drops the popover attribute, which
+  // takes the editor out of the top layer.
+  useLayoutEffect(() => {
+    if (!expanded || !topLayer) return;
+    backdrop.current?.showPopover();
+    panel.current?.showPopover();
+  }, [expanded, topLayer]);
+  // Popovers carry the browser's popover box (centred, fit-content, padded, bordered, scrolling,
+  // Canvas colours); these classes put back the layer's own.
+  const popover = topLayer ? 'm-0 h-auto w-auto max-h-none max-w-none overflow-visible' : '';
   return (
     <>
       {expanded && (
         <div
-          ref={dialogGhost}
-          className="animate-[ss-fade-in_.2s_ease-out] fixed inset-0 z-[70] bg-[rgba(20,19,18,.36)]"
+          ref={backdropRef}
+          popover={topLayer ? 'manual' : undefined}
+          className={`animate-[ss-fade-in_.2s_ease-out] fixed inset-0 z-[70] border-0 bg-[rgba(20,19,18,.36)] p-0 ${popover}`}
           aria-hidden="true"
           onClick={() => setExpanded(false)}
         />
       )}
       <div
+        ref={panel}
+        popover={expanded && topLayer ? 'manual' : undefined}
         role={expanded ? 'group' : undefined}
         aria-label={expanded ? title : undefined}
         className={
           expanded
-            ? 'fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 shadow-[var(--sh-dialog)]'
+            ? `fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 text-ink shadow-[var(--sh-dialog)] ${popover}`
             : 'ss-fld'
         }
         onKeyDown={(e) => {
