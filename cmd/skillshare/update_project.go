@@ -74,8 +74,17 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	var resolveWarnings []string
 
 	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
+	configuredBundles := map[string]bool{}
+	for _, item := range listBundlesForScope(projectRoot) {
+		configuredBundles[item.Bundle.EffectiveName()] = true
+	}
+	var bundleNames []string
 
 	for _, name := range opts.names {
+		if configuredBundles[name] {
+			bundleNames = append(bundleNames, name)
+			continue
+		}
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
@@ -147,11 +156,16 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		ui.Warning("%s", w)
 	}
 
-	if len(targets) == 0 {
+	if len(targets) == 0 && len(bundleNames) == 0 {
 		if len(resolveWarnings) > 0 {
 			return nil, fmt.Errorf("no valid skills to update")
 		}
 		return nil, fmt.Errorf("no skills found")
+	}
+	if len(targets) == 0 {
+		var r updateResult
+		bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &r)
+		return &r, bErr
 	}
 
 	// --- Execute ---
@@ -166,11 +180,21 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		if len(bundleNames) > 0 {
+			if bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &r); bErr != nil && updateErr == nil {
+				updateErr = bErr
+			}
+		}
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	if len(bundleNames) > 0 {
+		if bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &batchResult); bErr != nil && batchErr == nil {
+			batchErr = bErr
+		}
+	}
 	return &batchResult, batchErr
 }
 
@@ -217,7 +241,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			skillDir := filepath.Dir(path)
 			rel, _ := filepath.Rel(walkRoot, skillDir)
 			if rel != "." {
-				if entry := metaStore.Get(rel); entry != nil && entry.Source != "" {
+				if entry := metaStore.Get(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 					targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
 				}
 			}
@@ -246,8 +270,14 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		}
 	}
 
+	hasBundles := len(listBundlesForScope(uc.projectRoot)) > 0
 	total := len(targets)
 	if total == 0 {
+		if hasBundles {
+			var r updateResult
+			bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &r)
+			return &r, bErr
+		}
 		ui.UpdateSummary(ui.UpdateStats{})
 		return &updateResult{}, nil
 	}
@@ -267,9 +297,19 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		if hasBundles {
+			if bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &r); bErr != nil && updateErr == nil {
+				updateErr = bErr
+			}
+		}
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	if hasBundles {
+		if bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &batchResult); bErr != nil && batchErr == nil {
+			batchErr = bErr
+		}
+	}
 	return &batchResult, batchErr
 }

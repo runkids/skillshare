@@ -81,6 +81,23 @@ internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
 internal/backup/restore.go	RestoreToPath	os.Remove	destPath	target
 internal/backup/restore.go	RestoreToPath	os.RemoveAll	destPath	target
+internal/bundle/config.go	(*Service).lock	os.MkdirAll	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveBundles	os.MkdirAll	filepath.Dir(writePath)	config
+internal/bundle/config.go	(*Service).saveBundles	os.CreateTemp	filepath.Dir(writePath)	config
+internal/bundle/config.go	(*Service).saveBundles	os.Remove	f.Name()	config
+internal/bundle/config.go	(*Service).saveBundles	os.Rename	f.Name(), writePath	config
+internal/bundle/config.go	(*Service).saveState	os.MkdirAll	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveState	os.CreateTemp	filepath.Dir(p)	config
+internal/bundle/config.go	(*Service).saveState	os.Remove	f.Name()	config
+internal/bundle/config.go	(*Service).saveState	os.Rename	f.Name(), p	config
+internal/bundle/service.go	(*Service).stageAndAuditSkills	os.MkdirTemp	""	tmp
+internal/bundle/service.go	(*Service).stageAndAuditSkills	os.RemoveAll	tmpParent	tmp
+internal/bundle/spec.go	acquireSource	os.MkdirTemp	""	clone
+internal/bundle/spec.go	acquireSource	os.RemoveAll	tmpDir	clone
+internal/bundle/spec.go	copySkillDir	os.MkdirAll	dest	tmp
+internal/bundle/spec.go	copySkillDir	os.MkdirAll	to	tmp
+internal/bundle/spec.go	copySkillDir	os.Symlink	link, to	tmp
+internal/bundle/spec.go	copySkillDir	os.WriteFile	to	tmp
 internal/check/checktest/fixture.go	Seed	os.WriteFile	filepath.Join(seed, "skills", "changed", "SKILL.md")	test-helper
 internal/check/checktest/fixture.go	Seed	os.RemoveAll	filepath.Join(seed, "skills", "doomed")	test-helper
 internal/check/checktest/fixture.go	Seed	os.MkdirAll	dir	test-helper

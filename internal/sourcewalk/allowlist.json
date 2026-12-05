@@ -1142,5 +1142,45 @@
     "root": "\".\"",
     "reason": "hooks",
     "note": "Read native package files without following symlinks; dependencies excluded"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "copySkillDir",
+    "callee": "filepath.WalkDir",
+    "root": "src",
+    "reason": "clone",
+    "note": "Copy one plugin skill from the checkout into a temporary staging folder"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "discoverPlugins",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"plugins\")",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "hashDir",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "clone",
+    "note": "Digest of the plugin checkout for update detection"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "skillsDir",
+    "reason": "clone",
+    "note": "The skills/ folder of a plugin in the checkout"
   }
 ]

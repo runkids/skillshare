@@ -1,0 +1,1422 @@
+package bundle
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"skillshare/internal/audit"
+	"skillshare/internal/install"
+	"skillshare/internal/mcp"
+	"skillshare/internal/sourcefs"
+)
+
+func (s *Service) mcpService() *mcp.Service {
+	if s.MCPService != nil {
+		return s.MCPService
+	}
+	return &mcp.Service{
+		ConfigPath:  s.ConfigPath,
+		StateDir:    s.StateDir,
+		ProjectRoot: s.ProjectRoot,
+	}
+}
+
+func (s *Service) effectiveThreshold(override string) string {
+	if override != "" {
+		if t, err := audit.NormalizeThreshold(override); err == nil {
+			return t
+		}
+	}
+	if s.AuditThreshold != "" {
+		if t, err := audit.NormalizeThreshold(s.AuditThreshold); err == nil {
+			return t
+		}
+	}
+	return audit.DefaultThreshold()
+}
+
+// Discover acquires source and returns all Agent Plugins found in it.
+func (s *Service) Discover(ctx context.Context, source, ref string) (*Discovery, error) {
+	acq, err := acquireSource(ctx, source, ref)
+	if err != nil {
+		return nil, err
+	}
+	defer acq.Cleanup()
+
+	plugins, warnings, err := discoverPlugins(acq.Root)
+	if err != nil {
+		return nil, err
+	}
+	digest, err := hashDir(acq.Root)
+	if err != nil {
+		return nil, err
+	}
+	return &Discovery{
+		Source:    acq.Normalized,
+		SourceRef: ref,
+		Commit:    acq.Commit,
+		Digest:    digest,
+		Plugins:   plugins,
+		Warnings:  warnings,
+	}, nil
+}
+
+// List returns all configured bundles with their local state and overlap info.
+func (s *Service) List() ([]ListItem, error) {
+	doc, err := s.loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ListItem, 0, len(doc.bundles))
+	for _, b := range doc.bundles {
+		name := b.EffectiveName()
+		bs := st.Bundles[name]
+		_, overlap := doc.hasNativeOverlap(b, b.Plugin)
+		skills := slices.Clone(bs.Skills)
+		if skills == nil {
+			skills = []string{}
+		}
+		mcps := sortedMapKeys(bs.MCPs)
+		items = append(items, ListItem{
+			Bundle:          b,
+			State:           bs,
+			NativeCoexists:  overlap,
+			InstalledSkills: skills,
+			InstalledMCPs:   mcps,
+		})
+	}
+	return items, nil
+}
+
+// HasBundle reports whether a bundle with the given name is configured.
+func (s *Service) HasBundle(name string) (bool, error) {
+	doc, err := s.loadConfig()
+	if err != nil {
+		return false, err
+	}
+	idx, _ := FindBundle(doc.bundles, name)
+	return idx >= 0, nil
+}
+
+// Inspect returns one configured bundle by name.
+func (s *Service) Inspect(name string) (*ListItem, error) {
+	items, err := s.List()
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		if item.Bundle.EffectiveName() == name {
+			cp := item
+			return &cp, nil
+		}
+	}
+	return nil, fmt.Errorf("unpacked plugin bundle %q not found", name)
+}
+
+func selectPlugin(plugins []PluginInfo, requested string) (*PluginInfo, error) {
+	if requested != "" {
+		for i := range plugins {
+			if plugins[i].Name == requested {
+				if plugins[i].Problem != "" {
+					return nil, fmt.Errorf("plugin %q cannot be unpacked: %s", requested, plugins[i].Problem)
+				}
+				return &plugins[i], nil
+			}
+		}
+		var names []string
+		for _, p := range plugins {
+			if p.Problem == "" {
+				names = append(names, p.Name)
+			}
+		}
+		if len(names) > 0 {
+			return nil, fmt.Errorf("plugin %q not found in source (available: %s)", requested, strings.Join(names, ", "))
+		}
+		return nil, fmt.Errorf("plugin %q not found in source", requested)
+	}
+	var unpackable []*PluginInfo
+	for i := range plugins {
+		if plugins[i].Problem == "" {
+			unpackable = append(unpackable, &plugins[i])
+		}
+	}
+	if len(unpackable) == 1 {
+		return unpackable[0], nil
+	}
+	if len(unpackable) == 0 {
+		if len(plugins) == 1 && plugins[0].Problem != "" {
+			return nil, fmt.Errorf("plugin %q cannot be unpacked: %s", plugins[0].Name, plugins[0].Problem)
+		}
+		return nil, fmt.Errorf("no unpackable Agent Plugins found in source")
+	}
+	names := make([]string, len(unpackable))
+	for i, p := range unpackable {
+		names[i] = p.Name
+	}
+	return nil, fmt.Errorf("source contains multiple plugins (%s); select one with --plugin <name>", strings.Join(names, ", "))
+}
+
+func skillDestRelPath(into, skillName string) string {
+	if into == "" {
+		return skillName
+	}
+	return path.Join(filepath.ToSlash(into), skillName)
+}
+
+// Unpack installs or updates an unpacked plugin bundle according to req.
+func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult, error) {
+	if strings.TrimSpace(req.Source) == "" {
+		return nil, fmt.Errorf("source is required")
+	}
+	if req.Skills == nil && req.MCP == nil {
+		return nil, fmt.Errorf("select skills and/or MCP servers to unpack (use --skills, --exclude-skills, --all-skills, --mcp, --exclude-mcp, or --all-mcp)")
+	}
+	if !req.DryRun {
+		unlock, err := s.lock()
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
+
+	doc, err := s.loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return nil, err
+	}
+
+	acq, err := acquireSource(ctx, req.Source, req.SourceRef)
+	if err != nil {
+		return nil, err
+	}
+	defer acq.Cleanup()
+
+	plugins, discWarnings, err := discoverPlugins(acq.Root)
+	if err != nil {
+		return nil, err
+	}
+	pi, err := selectPlugin(plugins, req.Plugin)
+	if err != nil {
+		return nil, err
+	}
+
+	b := Bundle{
+		Name:      req.Name,
+		Source:    acq.Normalized,
+		SourceRef: req.SourceRef,
+		Plugin:    pi.Name,
+		Into:      strings.Trim(filepath.ToSlash(strings.TrimSpace(req.Into)), "/"),
+		Skills:    req.Skills,
+		MCP:       req.MCP,
+	}
+	if b.Name == "" {
+		b.Name = pi.Name
+	}
+	if b.MCP != nil && b.MCP.Targets != nil {
+		canonical := make(mcp.TargetList, len(b.MCP.Targets))
+		for i, t := range b.MCP.Targets {
+			canonical[i] = mcp.CanonicalTarget(t)
+		}
+		b.MCP.Targets = canonical
+	}
+	if err := validateBundle(b); err != nil {
+		return nil, err
+	}
+
+	// Validate explicit include lists name real items in this plugin.
+	if err := validateSelectionAgainstPlugin(b, *pi); err != nil {
+		return nil, err
+	}
+
+	bundleName := b.EffectiveName()
+	existingIdx, _ := FindBundle(doc.bundles, bundleName)
+	prevState := st.Bundles[bundleName]
+
+	result := &UnpackResult{
+		Bundle:   b,
+		Version:  pi.Version,
+		Commit:   acq.Commit,
+		DryRun:   req.DryRun,
+		Items:    []ItemAction{},
+		Skipped:  slices.Clone(pi.Skipped),
+		Warnings: append([]string{}, discWarnings...),
+	}
+
+	if nativeName, overlap := doc.hasNativeOverlap(b, pi.Name); overlap {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("plugin %q is also installed natively under plugins.%s; agents with the native plugin may load duplicate skills or MCP servers", pi.Name, nativeName))
+	}
+
+	// Reconcile skills & MCPs (validating collisions, running audit gate, persisting).
+	applyOpts := applyBundleOptions{
+		dryRun:         req.DryRun,
+		force:          req.Force,
+		skipAudit:      req.SkipAudit,
+		auditThreshold: req.AuditThreshold,
+		checkCollision: true,
+	}
+	newState, items, warnings, err := s.applyPluginToWorkspace(b, *pi, acq, prevState, applyOpts)
+	result.Items = items
+	result.Warnings = append(result.Warnings, warnings...)
+	if err != nil {
+		return result, err
+	}
+	if req.DryRun {
+		return result, nil
+	}
+
+	// Persist bundle declaration in config.yaml and local state.
+	updatedBundles := slices.Clone(doc.bundles)
+	if existingIdx >= 0 {
+		updatedBundles[existingIdx] = b
+	} else {
+		updatedBundles = append(updatedBundles, b)
+	}
+	if err := s.saveBundles(updatedBundles); err != nil {
+		return result, err
+	}
+	st.Bundles[bundleName] = newState
+	if err := s.saveState(st); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+func validateSelectionAgainstPlugin(b Bundle, pi PluginInfo) error {
+	skillSet := make(map[string]bool, len(pi.Skills))
+	skillNames := make([]string, 0, len(pi.Skills))
+	for _, sk := range pi.Skills {
+		skillSet[sk.Name] = true
+		skillNames = append(skillNames, sk.Name)
+	}
+	if b.Skills != nil && b.Skills.Include != nil {
+		for _, want := range b.Skills.Include {
+			if !skillSet[want] {
+				return fmt.Errorf("skill %q not found in plugin %q (available: %s)", want, pi.Name, strings.Join(skillNames, ", "))
+			}
+		}
+	}
+
+	mcpSet := make(map[string]bool, len(pi.MCPServers))
+	mcpNames := make([]string, 0, len(pi.MCPServers))
+	for _, m := range pi.MCPServers {
+		mcpSet[m.Name] = true
+		mcpNames = append(mcpNames, m.Name)
+	}
+	skippedMCP := map[string]string{}
+	for _, sk := range pi.Skipped {
+		if sk.Kind == "mcp" {
+			skippedMCP[sk.Name] = sk.Reason
+		}
+	}
+	if b.MCP != nil && b.MCP.Include != nil {
+		for _, want := range b.MCP.Include {
+			if reason, isSkipped := skippedMCP[want]; isSkipped {
+				return fmt.Errorf("MCP server %q in plugin %q cannot be unpacked: %s", want, pi.Name, reason)
+			}
+			if !mcpSet[want] {
+				if len(mcpNames) == 0 {
+					return fmt.Errorf("MCP server %q not found in plugin %q (plugin defines no portable MCP servers)", want, pi.Name)
+				}
+				return fmt.Errorf("MCP server %q not found in plugin %q (available: %s)", want, pi.Name, strings.Join(mcpNames, ", "))
+			}
+		}
+	}
+	return nil
+}
+
+type applyBundleOptions struct {
+	dryRun         bool
+	force          bool
+	skipAudit      bool
+	auditThreshold string
+	checkCollision bool
+}
+
+type plannedSkill struct {
+	item    SkillItem
+	relPath string
+	destDir string
+	action  string // "install", "update", "up_to_date"
+}
+
+type plannedMCP struct {
+	name   string
+	server mcp.Server
+	action string // "install", "update", "up_to_date"
+	detail string
+}
+
+type stagedSkill struct {
+	plan     plannedSkill
+	stageDir string
+	cleanup  func()
+}
+
+func (s *Service) applyPluginToWorkspace(
+	b Bundle,
+	pi PluginInfo,
+	acq *acquiredSource,
+	prev BundleState,
+	opts applyBundleOptions,
+) (BundleState, []ItemAction, []string, error) {
+	store, err := install.LoadMetadataWithMigration(s.SkillsSource, "")
+	if err != nil {
+		store = install.NewMetadataStore()
+	}
+	mcpSrc, mcpLoadErr := mcp.LoadSource(s.ConfigPath)
+	if mcpLoadErr != nil {
+		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
+	}
+
+	plannedSkills, skillsToRemove, skillModItems, skillWarnings, err := s.planBundleSkills(b, pi, prev, store, opts)
+	if err != nil {
+		return prev, skillModItems, skillWarnings, err
+	}
+	plannedMCPs, mcpsToRemove, mcpModItems, mcpWarnings, err := s.planBundleMCPs(b, pi, prev, mcpSrc, opts)
+	if err != nil {
+		return prev, append(skillModItems, mcpModItems...), append(skillWarnings, mcpWarnings...), err
+	}
+
+	items := append(skillModItems, mcpModItems...)
+	warnings := append(skillWarnings, mcpWarnings...)
+
+	if opts.dryRun {
+		items = appendDryRunItems(items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
+		return prev, items, warnings, nil
+	}
+
+	staged, auditItems, auditWarnings, auditErr := s.stageAndAuditSkills(plannedSkills, opts)
+	defer func() {
+		for _, stg := range staged {
+			stg.cleanup()
+		}
+	}()
+	items = append(items, auditItems...)
+	warnings = append(warnings, auditWarnings...)
+	if auditErr != nil {
+		return prev, items, warnings, auditErr
+	}
+
+	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
+	items = append(items, pubItems...)
+	warnings = append(warnings, pubWarnings...)
+	if err != nil {
+		return prev, items, warnings, err
+	}
+
+	newOwnedMCPs, mcpItems, mcpApplyWarnings, err := s.applyBundleMCPMutations(prev, mcpSrc, plannedMCPs, mcpsToRemove, items, opts)
+	items = append(items, mcpItems...)
+	warnings = append(warnings, mcpApplyWarnings...)
+	if err != nil {
+		return prev, items, warnings, err
+	}
+
+	knownSkills := make([]string, len(pi.Skills))
+	for i, sk := range pi.Skills {
+		knownSkills[i] = sk.Name
+	}
+	knownMCPs := make([]string, len(pi.MCPServers))
+	for i, m := range pi.MCPServers {
+		knownMCPs[i] = m.Name
+	}
+	digest, _ := hashDir(acq.Root)
+	nextState := BundleState{
+		Commit:      acq.Commit,
+		Digest:      digest,
+		Version:     pi.Version,
+		PluginPath:  pi.Path,
+		KnownSkills: knownSkills,
+		KnownMCPs:   knownMCPs,
+		Skills:      slices.Sorted(maps.Keys(newOwnedSkills)),
+		MCPs:        newOwnedMCPs,
+	}
+	return nextState, items, warnings, nil
+}
+
+func (s *Service) planBundleSkills(
+	b Bundle,
+	pi PluginInfo,
+	prev BundleState,
+	store *install.MetadataStore,
+	opts applyBundleOptions,
+) ([]plannedSkill, []string, []ItemAction, []string, error) {
+	bundleName := b.EffectiveName()
+	prevOwned := map[string]bool{}
+	for _, rel := range prev.Skills {
+		prevOwned[rel] = true
+	}
+	for _, key := range store.List() {
+		if e := store.Get(key); e != nil && e.Bundle == bundleName {
+			prevOwned[filepath.ToSlash(install.KeyToRelPath(key, e))] = true
+		}
+	}
+
+	var planned []plannedSkill
+	var modifiedItems []ItemAction
+	var warnings []string
+	selectedPaths := map[string]bool{}
+
+	for _, sk := range pi.Skills {
+		if !b.Skills.Selects(sk.Name) {
+			continue
+		}
+		rel := skillDestRelPath(b.Into, sk.Name)
+		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		selectedPaths[rel] = true
+
+		owned := prevOwned[rel]
+		entry := store.GetByPath(rel)
+		if entry != nil && entry.Bundle == bundleName {
+			owned = true
+		}
+
+		if _, statErr := os.Lstat(destDir); statErr == nil {
+			if !owned {
+				if opts.checkCollision && !opts.force {
+					return nil, nil, modifiedItems, warnings, fmt.Errorf("skill %q already exists in %s and is not owned by bundle %q; use --into %s to namespace it or --force to overwrite", rel, s.SkillsSource, bundleName, pi.Name)
+				}
+				planned = append(planned, plannedSkill{item: sk, relPath: rel, destDir: destDir, action: "update"})
+				continue
+			}
+			srcHashes, hashErr := install.ComputeFileHashes(sk.Dir)
+			curHashes, curErr := install.ComputeFileHashes(destDir)
+			locallyEdited := entry != nil && len(entry.FileHashes) > 0 && curErr == nil && !maps.Equal(curHashes, entry.FileHashes)
+			if locallyEdited && !opts.force {
+				modifiedItems = append(modifiedItems, ItemAction{
+					Kind:   "skill",
+					Name:   rel,
+					Action: "modified",
+					Reason: "edited locally; skipped (use --force to overwrite)",
+				})
+				warnings = append(warnings, fmt.Sprintf("skill %q has local edits and was skipped (use --force to overwrite)", rel))
+				continue
+			}
+			if hashErr == nil && curErr == nil && maps.Equal(srcHashes, curHashes) && !locallyEdited {
+				planned = append(planned, plannedSkill{item: sk, relPath: rel, destDir: destDir, action: "up_to_date"})
+			} else {
+				planned = append(planned, plannedSkill{item: sk, relPath: rel, destDir: destDir, action: "update"})
+			}
+		} else {
+			planned = append(planned, plannedSkill{item: sk, relPath: rel, destDir: destDir, action: "install"})
+		}
+	}
+
+	var toRemove []string
+	for _, rel := range slices.Sorted(maps.Keys(prevOwned)) {
+		if !selectedPaths[rel] {
+			toRemove = append(toRemove, rel)
+		}
+	}
+	return planned, toRemove, modifiedItems, warnings, nil
+}
+
+func (s *Service) planBundleMCPs(
+	b Bundle,
+	pi PluginInfo,
+	prev BundleState,
+	mcpSrc *mcp.Source,
+	opts applyBundleOptions,
+) ([]plannedMCP, []string, []ItemAction, []string, error) {
+	bundleName := b.EffectiveName()
+	var planned []plannedMCP
+	var modifiedItems []ItemAction
+	var warnings []string
+	selected := map[string]bool{}
+
+	for _, mi := range pi.MCPServers {
+		if !b.MCP.Selects(mi.Name) {
+			continue
+		}
+		warnings = append(warnings, mi.Warnings...)
+		srv := mi.Server
+		if b.MCP != nil && b.MCP.Targets != nil {
+			srv.Targets = slices.Clone(b.MCP.Targets)
+		}
+		selected[mi.Name] = true
+
+		prevHash, owned := prev.MCPs[mi.Name]
+		existing, exists := mcpSrc.Servers[mi.Name]
+		if exists {
+			if !owned {
+				if opts.checkCollision && !opts.force {
+					return nil, nil, modifiedItems, warnings, fmt.Errorf("MCP server %q already exists in mcp.servers and is not owned by bundle %q; use --force to replace it", mi.Name, bundleName)
+				}
+				planned = append(planned, plannedMCP{
+					name:   mi.Name,
+					server: srv,
+					action: "update",
+					detail: describeMCPDiff(existing, srv),
+				})
+				continue
+			}
+			curHash := hashMCPServer(existing)
+			wantHash := hashMCPServer(srv)
+			if prevHash != "" && curHash != prevHash && !opts.force {
+				modifiedItems = append(modifiedItems, ItemAction{
+					Kind:   "mcp",
+					Name:   mi.Name,
+					Action: "modified",
+					Reason: "edited locally in mcp.servers; skipped (use --force to overwrite)",
+				})
+				warnings = append(warnings, fmt.Sprintf("MCP server %q was edited locally and skipped (use --force to overwrite)", mi.Name))
+				continue
+			}
+			if curHash == wantHash {
+				planned = append(planned, plannedMCP{name: mi.Name, server: srv, action: "up_to_date"})
+			} else {
+				planned = append(planned, plannedMCP{
+					name:   mi.Name,
+					server: srv,
+					action: "update",
+					detail: describeMCPDiff(existing, srv),
+				})
+			}
+		} else {
+			planned = append(planned, plannedMCP{
+				name:   mi.Name,
+				server: srv,
+				action: "install",
+				detail: describeMCPServer(srv),
+			})
+		}
+	}
+
+	var toRemove []string
+	for _, name := range sortedMapKeys(prev.MCPs) {
+		if !selected[name] {
+			toRemove = append(toRemove, name)
+		}
+	}
+	return planned, toRemove, modifiedItems, warnings, nil
+}
+
+func appendDryRunItems(items []ItemAction, plannedSkills []plannedSkill, skillsToRemove []string, plannedMCPs []plannedMCP, mcpsToRemove []string) []ItemAction {
+	for _, ps := range plannedSkills {
+		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
+	}
+	for _, rel := range skillsToRemove {
+		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
+	}
+	for _, pm := range plannedMCPs {
+		act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action}
+		if pm.detail != "" {
+			act.Details = []string{pm.detail}
+		}
+		items = append(items, act)
+	}
+	for _, name := range mcpsToRemove {
+		items = append(items, ItemAction{Kind: "mcp", Name: name, Action: "remove"})
+	}
+	return items
+}
+
+func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBundleOptions) ([]stagedSkill, []ItemAction, []string, error) {
+	threshold := s.effectiveThreshold(opts.auditThreshold)
+	var staged []stagedSkill
+	var items []ItemAction
+	var warnings []string
+	var blockedErrs []string
+
+	for _, ps := range plannedSkills {
+		if ps.action == "up_to_date" {
+			items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: "up_to_date"})
+			continue
+		}
+		tmpParent, err := os.MkdirTemp("", "skillshare-bundle-stage-")
+		if err != nil {
+			return staged, items, warnings, err
+		}
+		stageDir := filepath.Join(tmpParent, ps.item.Name)
+		cleanup := func() { _ = os.RemoveAll(tmpParent) }
+		if err := copySkillDir(ps.item.Dir, stageDir); err != nil {
+			cleanup()
+			return staged, items, warnings, fmt.Errorf("stage skill %q: %w", ps.relPath, err)
+		}
+		if !opts.skipAudit {
+			scanRes, scanErr := s.scanSkill(stageDir)
+			if scanErr != nil {
+				cleanup()
+				return staged, items, warnings, fmt.Errorf("audit skill %q: %w", ps.relPath, scanErr)
+			}
+			scanRes.Threshold = threshold
+			install.ApplyAcceptedFindings(s.SkillsSource, ps.relPath, scanRes)
+			scanRes.IsBlocked = scanRes.HasSeverityAtOrAbove(threshold)
+			if scanRes.IsBlocked && !opts.force {
+				cleanup()
+				msg := formatBlockedAudit(ps.relPath, scanRes, threshold)
+				items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: "blocked", Reason: msg})
+				blockedErrs = append(blockedErrs, msg)
+				continue
+			}
+			if scanRes.IsBlocked && opts.force {
+				warnings = append(warnings, fmt.Sprintf("skill %q had audit findings at/above %s; proceeding due to --force", ps.relPath, threshold))
+				_, _ = install.RecordAcceptedFindings(s.SkillsSource, ps.relPath, scanRes, threshold)
+			}
+		}
+		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup})
+	}
+	if len(blockedErrs) > 0 {
+		return staged, items, warnings, fmt.Errorf("security audit blocked %d skill(s):\n%s\n%w", len(blockedErrs), strings.Join(blockedErrs, "\n"), audit.ErrBlocked)
+	}
+	return staged, items, warnings, nil
+}
+
+func (s *Service) publishBundleSkills(
+	b Bundle,
+	pi PluginInfo,
+	acq *acquiredSource,
+	store *install.MetadataStore,
+	plannedSkills []plannedSkill,
+	staged []stagedSkill,
+	skillsToRemove []string,
+	priorItems []ItemAction,
+	opts applyBundleOptions,
+) (map[string]bool, []ItemAction, []string, error) {
+	root, err := sourcefs.Create(s.SkillsSource)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	defer root.Close()
+	owned := map[string]bool{}
+	for _, ps := range plannedSkills {
+		if ps.action == "up_to_date" {
+			owned[ps.relPath] = true
+		}
+	}
+	for _, it := range priorItems {
+		if it.Kind == "skill" && it.Action == "modified" {
+			owned[it.Name] = true
+		}
+	}
+
+	var items []ItemAction
+	var warnings []string
+
+	for _, stg := range staged {
+		ps := stg.plan
+		name := filepath.FromSlash(ps.relPath)
+		if err := root.RemoveAll(name); err != nil {
+			return nil, items, warnings, fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+		}
+		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			return nil, items, warnings, err
+		}
+		if err := root.CopyIn(stg.stageDir, name); err != nil {
+			return nil, items, warnings, fmt.Errorf("install skill %q: %w", ps.relPath, err)
+		}
+		hashes, err := install.ComputeFileHashes(ps.destDir)
+		if err != nil {
+			return nil, items, warnings, fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+		}
+		store.Set(ps.relPath, buildSkillMetadataEntry(b, pi, ps.item, acq, hashes))
+		owned[ps.relPath] = true
+		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
+	}
+
+	for _, rel := range skillsToRemove {
+		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		entry := store.GetByPath(rel)
+		if entry != nil && len(entry.FileHashes) > 0 && !opts.force {
+			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
+				items = append(items, ItemAction{
+					Kind:   "skill",
+					Name:   rel,
+					Action: "modified",
+					Reason: "edited locally; left on disk (use --force to remove)",
+				})
+				warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept (use --force to remove)", rel))
+				owned[rel] = true
+				continue
+			}
+		}
+		if err := removeSourceSkill(root, rel); err != nil {
+			return nil, items, warnings, fmt.Errorf("remove skill %q: %w", rel, err)
+		}
+		store.Remove(rel)
+		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
+	}
+
+	if err := store.Save(s.SkillsSource); err != nil {
+		return nil, items, warnings, fmt.Errorf("save skill metadata: %w", err)
+	}
+	return owned, items, warnings, nil
+}
+
+func (s *Service) applyBundleMCPMutations(
+	prev BundleState,
+	mcpSrc *mcp.Source,
+	plannedMCPs []plannedMCP,
+	mcpsToRemove []string,
+	priorItems []ItemAction,
+	opts applyBundleOptions,
+) (map[string]string, []ItemAction, []string, error) {
+	var mutations []mcp.Mutation
+	var items []ItemAction
+	var warnings []string
+
+	owned := map[string]string{}
+	for _, it := range priorItems {
+		if it.Kind == "mcp" && it.Action == "modified" {
+			if h, ok := prev.MCPs[it.Name]; ok {
+				owned[it.Name] = h
+			}
+		}
+	}
+	for _, pm := range plannedMCPs {
+		if pm.action == "up_to_date" {
+			owned[pm.name] = hashMCPServer(pm.server)
+			items = append(items, ItemAction{Kind: "mcp", Name: pm.name, Action: "up_to_date"})
+			continue
+		}
+		srvCopy := pm.server
+		mutations = append(mutations, mcp.Mutation{Name: pm.name, Server: &srvCopy, Replace: true})
+		owned[pm.name] = hashMCPServer(pm.server)
+		act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action}
+		if pm.detail != "" {
+			act.Details = []string{pm.detail}
+		}
+		items = append(items, act)
+	}
+	for _, name := range mcpsToRemove {
+		existing, exists := mcpSrc.Servers[name]
+		if !exists {
+			continue
+		}
+		prevHash := prev.MCPs[name]
+		if prevHash != "" && hashMCPServer(existing) != prevHash && !opts.force {
+			items = append(items, ItemAction{
+				Kind:   "mcp",
+				Name:   name,
+				Action: "modified",
+				Reason: "edited locally; left in mcp.servers (use --force to remove)",
+			})
+			warnings = append(warnings, fmt.Sprintf("deselected MCP server %q has local edits and was kept (use --force to remove)", name))
+			owned[name] = prevHash
+			continue
+		}
+		mutations = append(mutations, mcp.Mutation{Name: name, Remove: true})
+		items = append(items, ItemAction{Kind: "mcp", Name: name, Action: "remove"})
+	}
+	if len(mutations) > 0 {
+		if _, err := s.mcpService().MutateBatch(mutations, "", false); err != nil {
+			return nil, items, warnings, fmt.Errorf("update mcp.servers: %w", err)
+		}
+	}
+	return owned, items, warnings, nil
+}
+
+func (s *Service) scanSkill(skillDir string) (*audit.Result, error) {
+	if s.ProjectRoot != "" {
+		return audit.ScanSkillForProject(skillDir, s.ProjectRoot)
+	}
+	return audit.ScanSkill(skillDir)
+}
+
+func formatBlockedAudit(skillName string, res *audit.Result, threshold string) string {
+	var lines []string
+	for _, f := range res.Findings {
+		if audit.SeverityRank(f.Severity) <= audit.SeverityRank(threshold) {
+			lines = append(lines, fmt.Sprintf("  %s [%s]: %s (%s:%d)", skillName, f.Severity, f.Message, f.File, f.Line))
+		}
+	}
+	if len(lines) == 0 {
+		return fmt.Sprintf("%s: audit findings at/above %s", skillName, threshold)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func buildSkillMetadataEntry(b Bundle, pi PluginInfo, sk SkillItem, acq *acquiredSource, hashes map[string]string) *install.MetadataEntry {
+	subdir := sk.RelPath
+	if pi.Path != "" && pi.Path != "." {
+		subdir = path.Join(pi.Path, sk.RelPath)
+	}
+	if acq.Subdir != "" {
+		subdir = path.Join(acq.Subdir, subdir)
+	}
+	sourceStr := acq.Normalized
+	if acq.IsLocal {
+		sourceStr = sk.Dir
+	} else {
+		sourceStr = strings.TrimRight(acq.CloneURL, "/") + "/" + subdir
+	}
+	entryType := "git"
+	if acq.IsLocal {
+		entryType = "local"
+	} else if strings.Contains(acq.CloneURL, "github.com") {
+		entryType = "github"
+	}
+	ver := pi.Version
+	if ver == "" && len(acq.Commit) >= 7 {
+		ver = acq.Commit[:7]
+	}
+	return &install.MetadataEntry{
+		Source:      sourceStr,
+		Type:        entryType,
+		Group:       b.Into,
+		Branch:      b.SourceRef,
+		Into:        b.Into,
+		InstalledAt: time.Now().UTC(),
+		RepoURL:     acq.CloneURL,
+		Subdir:      subdir,
+		Version:     ver,
+		Commit:      acq.Commit,
+		FileHashes:  hashes,
+		Bundle:      b.EffectiveName(),
+	}
+}
+
+// Check inspects configured bundles (or specific named bundles) for upstream or local changes.
+func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, error) {
+	doc, err := s.loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return nil, err
+	}
+	selected, err := filterBundles(doc.bundles, names)
+	if err != nil {
+		return nil, err
+	}
+	if len(selected) == 0 {
+		return []CheckResult{}, nil
+	}
+
+	store := install.LoadMetadataOrNew(s.SkillsSource)
+	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
+	if mcpSrc == nil {
+		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
+	}
+
+	cache := map[string]*acquiredSource{}
+	defer func() {
+		for _, acq := range cache {
+			acq.Cleanup()
+		}
+	}()
+
+	results := make([]CheckResult, 0, len(selected))
+	for _, b := range selected {
+		name := b.EffectiveName()
+		prev := st.Bundles[name]
+		res := CheckResult{
+			Name:          name,
+			Source:        b.Source,
+			Plugin:        b.Plugin,
+			CurrentCommit: prev.Commit,
+			CurrentVer:    prev.Version,
+		}
+
+		// Detect local drift first.
+		localModItems, missingLocal := s.detectLocalDrift(b, prev, store, mcpSrc)
+
+		// Fast path: remote Git source with no pinned ref, no local drift, and matching HEAD.
+		if !missingLocal && len(localModItems) == 0 && b.SourceRef == "" && prev.Commit != "" && !isLocalDir(b.Source) {
+			if _, _, _, isTree := parseGitHubTreeURL(b.Source); !isTree {
+				if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
+					res.Status = "up_to_date"
+					res.LatestCommit = head
+					res.LatestVer = prev.Version
+					results = append(results, res)
+					continue
+				}
+			}
+		}
+
+		acq, err := acquireCached(ctx, cache, b.Source, b.SourceRef)
+		if err != nil {
+			res.Status = "error"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		plugins, discWarnings, err := discoverPlugins(acq.Root)
+		if err != nil {
+			res.Status = "error"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		pi, err := selectPlugin(plugins, b.Plugin)
+		if err != nil {
+			res.Status = "error"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+
+		res.LatestCommit = acq.Commit
+		res.LatestVer = pi.Version
+		res.Skipped = slices.Clone(pi.Skipped)
+		res.Warnings = append(res.Warnings, discWarnings...)
+
+		_, items, warnings, applyErr := s.applyPluginToWorkspace(b, *pi, acq, prev, applyBundleOptions{dryRun: true})
+		res.Warnings = append(res.Warnings, warnings...)
+		if applyErr != nil {
+			res.Status = "error"
+			res.Error = applyErr.Error()
+			results = append(results, res)
+			continue
+		}
+		res.Items = items
+		res.NewSkills, res.NewMCPs = findNewUpstreamItems(b, *pi, prev)
+
+		hasUpdate := false
+		hasModified := false
+		for _, it := range items {
+			switch it.Action {
+			case "install", "update", "remove":
+				hasUpdate = true
+			case "modified":
+				hasModified = true
+			}
+		}
+		switch {
+		case hasUpdate:
+			res.Status = "update_available"
+		case hasModified:
+			res.Status = "modified"
+		default:
+			res.Status = "up_to_date"
+		}
+		results = append(results, res)
+	}
+	return results, nil
+}
+
+// Update refreshes one or more configured bundles (or all when opts.All is true).
+func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResult, error) {
+	if !opts.DryRun {
+		unlock, err := s.lock()
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
+	doc, err := s.loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+	if !opts.All {
+		names = opts.Names
+	}
+	selected, err := filterBundles(doc.bundles, names)
+	if err != nil {
+		return nil, err
+	}
+	if len(selected) == 0 {
+		return []UpdateResult{}, nil
+	}
+
+	store := install.LoadMetadataOrNew(s.SkillsSource)
+	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
+	if mcpSrc == nil {
+		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
+	}
+
+	cache := map[string]*acquiredSource{}
+	defer func() {
+		for _, acq := range cache {
+			acq.Cleanup()
+		}
+	}()
+
+	results := make([]UpdateResult, 0, len(selected))
+	bundlesChanged := false
+	updatedBundles := slices.Clone(doc.bundles)
+
+	for _, b := range selected {
+		name := b.EffectiveName()
+		prev := st.Bundles[name]
+		ref := b.SourceRef
+		if opts.SourceRef != "" {
+			ref = opts.SourceRef
+		}
+
+		res := UpdateResult{
+			Name:          name,
+			CurrentCommit: prev.Commit,
+			Version:       prev.Version,
+		}
+
+		localModItems, missingLocal := s.detectLocalDrift(b, prev, store, mcpSrc)
+		if !opts.Force && !missingLocal && len(localModItems) == 0 && ref == "" && prev.Commit != "" && !isLocalDir(b.Source) {
+			if _, _, _, isTree := parseGitHubTreeURL(b.Source); !isTree {
+				if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
+					res.Status = "up_to_date"
+					res.LatestCommit = head
+					results = append(results, res)
+					continue
+				}
+			}
+		}
+
+		acq, err := acquireCached(ctx, cache, b.Source, ref)
+		if err != nil {
+			res.Status = "failed"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		plugins, discWarnings, err := discoverPlugins(acq.Root)
+		if err != nil {
+			res.Status = "failed"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		pi, err := selectPlugin(plugins, b.Plugin)
+		if err != nil {
+			res.Status = "failed"
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+
+		bRun := b
+		bRun.SourceRef = ref
+		res.LatestCommit = acq.Commit
+		res.Version = pi.Version
+		res.Skipped = slices.Clone(pi.Skipped)
+		res.Warnings = append(res.Warnings, discWarnings...)
+		res.NewSkills, res.NewMCPs = findNewUpstreamItems(bRun, *pi, prev)
+
+		nextState, items, warnings, applyErr := s.applyPluginToWorkspace(bRun, *pi, acq, prev, applyBundleOptions{
+			dryRun:         opts.DryRun,
+			force:          opts.Force,
+			skipAudit:      opts.SkipAudit,
+			auditThreshold: opts.AuditThreshold,
+		})
+		res.Items = items
+		res.Warnings = append(res.Warnings, warnings...)
+		if applyErr != nil {
+			if errors.Is(applyErr, audit.ErrBlocked) {
+				res.Status = "security_blocked"
+			} else {
+				res.Status = "failed"
+			}
+			res.Error = applyErr.Error()
+			results = append(results, res)
+			continue
+		}
+
+		changed := false
+		skippedMod := false
+		for _, it := range items {
+			switch it.Action {
+			case "install", "update", "remove":
+				changed = true
+			case "modified":
+				skippedMod = true
+			}
+		}
+
+		if !opts.DryRun {
+			st.Bundles[name] = nextState
+			if opts.SourceRef != "" && opts.SourceRef != b.SourceRef {
+				if idx, _ := FindBundle(updatedBundles, name); idx >= 0 {
+					updatedBundles[idx].SourceRef = opts.SourceRef
+					bundlesChanged = true
+				}
+			}
+		}
+
+		switch {
+		case changed:
+			res.Status = "updated"
+		case skippedMod:
+			res.Status = "skipped"
+		default:
+			res.Status = "up_to_date"
+		}
+		results = append(results, res)
+	}
+
+	if !opts.DryRun {
+		if bundlesChanged {
+			if err := s.saveBundles(updatedBundles); err != nil {
+				return results, err
+			}
+		}
+		if err := s.saveState(st); err != nil {
+			return results, err
+		}
+	}
+	return results, nil
+}
+
+// Remove deletes an unpacked bundle's owned skills, owned MCP servers, config entry, and state.
+func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error) {
+	if !dryRun {
+		unlock, err := s.lock()
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
+	doc, err := s.loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	idx, _ := FindBundle(doc.bundles, name)
+	if idx < 0 {
+		return nil, fmt.Errorf("unpacked plugin bundle %q not found", name)
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return nil, err
+	}
+	bs := st.Bundles[name]
+
+	store, err := install.LoadMetadataWithMigration(s.SkillsSource, "")
+	if err != nil {
+		store = install.NewMetadataStore()
+	}
+	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
+	if mcpSrc == nil {
+		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
+	}
+
+	ownedSkills := map[string]bool{}
+	for _, rel := range bs.Skills {
+		ownedSkills[rel] = true
+	}
+	for _, key := range store.List() {
+		if e := store.Get(key); e != nil && e.Bundle == name {
+			ownedSkills[filepath.ToSlash(install.KeyToRelPath(key, e))] = true
+		}
+	}
+
+	res := &RemoveResult{Name: name, DryRun: dryRun, Items: []ItemAction{}}
+	var mutations []mcp.Mutation
+
+	for _, rel := range slices.Sorted(maps.Keys(ownedSkills)) {
+		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		entry := store.GetByPath(rel)
+		if entry != nil && len(entry.FileHashes) > 0 && !force {
+			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
+				res.Items = append(res.Items, ItemAction{
+					Kind:   "skill",
+					Name:   rel,
+					Action: "modified",
+					Reason: "edited locally; kept on disk (use --force to remove)",
+				})
+				res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept (use --force to remove)", rel))
+				if !dryRun && entry != nil {
+					entry.Bundle = ""
+					store.Set(rel, entry)
+				}
+				continue
+			}
+		}
+		res.Items = append(res.Items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
+		if !dryRun {
+			if err := s.removeSkillFromSource(rel); err != nil {
+				return res, fmt.Errorf("remove skill %q: %w", rel, err)
+			}
+			store.Remove(rel)
+		}
+	}
+
+	for _, srvName := range sortedMapKeys(bs.MCPs) {
+		existing, exists := mcpSrc.Servers[srvName]
+		if !exists {
+			continue
+		}
+		if prevHash := bs.MCPs[srvName]; prevHash != "" && hashMCPServer(existing) != prevHash && !force {
+			res.Items = append(res.Items, ItemAction{
+				Kind:   "mcp",
+				Name:   srvName,
+				Action: "modified",
+				Reason: "edited locally; kept in mcp.servers (use --force to remove)",
+			})
+			res.Warnings = append(res.Warnings, fmt.Sprintf("MCP server %q has local edits and was kept (use --force to remove)", srvName))
+			continue
+		}
+		res.Items = append(res.Items, ItemAction{Kind: "mcp", Name: srvName, Action: "remove"})
+		mutations = append(mutations, mcp.Mutation{Name: srvName, Remove: true})
+	}
+
+	if dryRun {
+		return res, nil
+	}
+
+	if err := store.Save(s.SkillsSource); err != nil {
+		return res, fmt.Errorf("save skill metadata: %w", err)
+	}
+	if len(mutations) > 0 {
+		if _, err := s.mcpService().MutateBatch(mutations, "", false); err != nil {
+			return res, fmt.Errorf("remove MCP servers: %w", err)
+		}
+	}
+	updatedBundles := slices.Delete(slices.Clone(doc.bundles), idx, idx+1)
+	if err := s.saveBundles(updatedBundles); err != nil {
+		return res, err
+	}
+	delete(st.Bundles, name)
+	if err := s.saveState(st); err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
+func (s *Service) detectLocalDrift(b Bundle, prev BundleState, store *install.MetadataStore, mcpSrc *mcp.Source) (modified []ItemAction, missing bool) {
+	for _, rel := range prev.Skills {
+		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		if _, err := os.Stat(destDir); err != nil {
+			missing = true
+			continue
+		}
+		entry := store.GetByPath(rel)
+		if entry != nil && len(entry.FileHashes) > 0 {
+			if cur, err := install.ComputeFileHashes(destDir); err != nil || !maps.Equal(cur, entry.FileHashes) {
+				modified = append(modified, ItemAction{Kind: "skill", Name: rel, Action: "modified"})
+			}
+		}
+	}
+	for srvName, prevHash := range prev.MCPs {
+		existing, exists := mcpSrc.Servers[srvName]
+		if !exists {
+			missing = true
+			continue
+		}
+		if prevHash != "" && hashMCPServer(existing) != prevHash {
+			modified = append(modified, ItemAction{Kind: "mcp", Name: srvName, Action: "modified"})
+		}
+	}
+	return modified, missing
+}
+
+func findNewUpstreamItems(b Bundle, pi PluginInfo, prev BundleState) (newSkills []string, newMCPs []string) {
+	if len(prev.KnownSkills) > 0 {
+		known := make(map[string]bool, len(prev.KnownSkills))
+		for _, k := range prev.KnownSkills {
+			known[k] = true
+		}
+		for _, sk := range pi.Skills {
+			if !known[sk.Name] && !b.Skills.Selects(sk.Name) {
+				newSkills = append(newSkills, sk.Name)
+			}
+		}
+	}
+	if len(prev.KnownMCPs) > 0 {
+		known := make(map[string]bool, len(prev.KnownMCPs))
+		for _, k := range prev.KnownMCPs {
+			known[k] = true
+		}
+		for _, m := range pi.MCPServers {
+			if !known[m.Name] && !b.MCP.Selects(m.Name) {
+				newMCPs = append(newMCPs, m.Name)
+			}
+		}
+	}
+	return newSkills, newMCPs
+}
+
+func filterBundles(bundles []Bundle, names []string) ([]Bundle, error) {
+	if len(names) == 0 {
+		return bundles, nil
+	}
+	out := make([]Bundle, 0, len(names))
+	for _, n := range names {
+		idx, b := FindBundle(bundles, n)
+		if idx < 0 {
+			return nil, fmt.Errorf("unpacked plugin bundle %q not found", n)
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+func acquireCached(ctx context.Context, cache map[string]*acquiredSource, source, ref string) (*acquiredSource, error) {
+	key := source + "\x00" + ref
+	if acq, ok := cache[key]; ok {
+		return acq, nil
+	}
+	acq, err := acquireSource(ctx, source, ref)
+	if err != nil {
+		return nil, err
+	}
+	cache[key] = acq
+	return acq, nil
+}
+
+func isLocalDir(source string) bool {
+	info, err := os.Stat(canonicalSource(source))
+	return err == nil && info.IsDir()
+}
+
+// removeSourceSkill removes a bundle skill through the source handle, then each folder
+// above it that the removal left empty. Remove refuses a folder that still has entries,
+// which ends the climb.
+func removeSourceSkill(root *sourcefs.Root, rel string) error {
+	name := filepath.FromSlash(rel)
+	if err := root.RemoveAll(name); err != nil {
+		return err
+	}
+	for dir := filepath.Dir(name); dir != "."; dir = filepath.Dir(dir) {
+		if root.Remove(dir) != nil {
+			break
+		}
+	}
+	return nil
+}
+
+// removeSkillFromSource is removeSourceSkill for a caller without an open handle. A
+// source that does not exist has nothing to remove.
+func (s *Service) removeSkillFromSource(rel string) error {
+	root, err := sourcefs.Open(s.SkillsSource)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return removeSourceSkill(root, rel)
+}
+
+func describeMCPServer(s mcp.Server) string {
+	if s.Command != "" {
+		if len(s.Args) > 0 {
+			return s.Command + " " + strings.Join(s.Args, " ")
+		}
+		return s.Command
+	}
+	return s.URL
+}
+
+func describeMCPDiff(old, cur mcp.Server) string {
+	oldDesc := describeMCPServer(old)
+	newDesc := describeMCPServer(cur)
+	if oldDesc != newDesc {
+		return fmt.Sprintf("%s -> %s", oldDesc, newDesc)
+	}
+	if !slices.Equal([]string(old.Targets), []string(cur.Targets)) {
+		return fmt.Sprintf("targets: [%s] -> [%s]", strings.Join(old.Targets, ", "), strings.Join(cur.Targets, ", "))
+	}
+	return "configuration updated"
+}

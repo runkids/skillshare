@@ -65,7 +65,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a list -d 'List insta
 complete -c skillshare -n __fish_skillshare_no_subcommand -a search -d 'Search or browse GitHub for skills'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a sync -d 'Sync skills/agents/extras/MCP to targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a plugin -d 'Manage complete native plugins'
-complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune unpack'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l from -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l plugin -r
@@ -76,6 +76,18 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d '
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place -d 'Install a Herdr mod without changing the layout'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l revision -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all -s a -d 'Update all managed plugins (update only)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l into -r -d 'Subdirectory under skills source (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skills -r -d 'Skills include list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l exclude-skills -r -d 'Skills exclude list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-skills -d 'Keep all skills (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-skills -d 'Keep no skills (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l mcp -r -d 'MCP servers include list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l exclude-mcp -r -d 'MCP servers exclude list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-mcp -d 'Keep all portable MCP servers (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-mcp -d 'Keep no MCP servers (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l force -s f -d 'Overwrite collisions or local edits'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skip-audit -d 'Skip security audit'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l audit-threshold -r -d 'Override audit block threshold'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l json
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-tui

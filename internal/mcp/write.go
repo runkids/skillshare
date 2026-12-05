@@ -133,6 +133,13 @@ func (s *Service) recoverPending() error {
 // Apply requires the revision shown in a preview. An empty revision is reserved
 // for direct CLI sync, which computes a fresh plan while holding the lock.
 func (s *Service) Apply(revision string) (*Result, error) {
+	return s.ApplyResolved(revision, nil)
+}
+
+// ApplyResolved is Apply with explicit per-entry conflict resolutions.
+// Only the named (target, name) entries are adopted or replaced; any other
+// conflict still blocks the sync.
+func (s *Service) ApplyResolved(revision string, resolutions []Resolution) (*Result, error) {
 	lock, err := s.lock()
 	if err != nil {
 		return nil, err
@@ -141,7 +148,7 @@ func (s *Service) Apply(revision string) (*Result, error) {
 	if err := s.recoverPending(); err != nil {
 		return nil, err
 	}
-	p, err := s.Preview()
+	p, err := s.PreviewResolved(resolutions)
 	if err != nil {
 		return nil, err
 	}
