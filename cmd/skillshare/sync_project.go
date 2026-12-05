@@ -150,12 +150,17 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 	if analyzeErr == nil && len(analyzeEntries) > 0 {
 		attachCachedUsage(analyzeEntries, runtime.config.ContextBudget, runtime.targets, runtime.root)
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
+		// Project targets compare with the Agent's limit but never write the
+		// Agent's user-wide setting.
+		listingWarnings := checkListing(analyzeEntries, runtime.targets)
+		ctxCost = withListing(ctxCost, listingWarnings, nil, nil)
 
 		if !jsonOutput && !quiet {
 			printTokenSummary(analyzeEntries)
 			if violations := checkBudget(analyzeEntries, runtime.config.ContextBudget); len(violations) > 0 {
 				printBudgetWarning(violations, true)
 			}
+			printListingWarning(listingWarnings)
 		}
 	}
 

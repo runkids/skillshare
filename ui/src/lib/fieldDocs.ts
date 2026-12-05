@@ -391,6 +391,12 @@ export const fieldDocs: Record<string, FieldDoc> = {
     type: 'string[]',
     example: 'exclude: ["draft-*", "wip-*"]',
   },
+  'targets.skills.listing_budget': {
+    description:
+      "Raises the Agent's own limit for the list of skill names and descriptions it shows the model. Claude Code: a share of the context window, at most 1 (default 0.01). Codex: tokens, up to 10000. A global sync writes the value to the Agent's settings and never overwrites a value set outside skillshare. Copilot and Qwen Code (characters) and Antigravity (tokens) compare only.",
+    type: 'number',
+    example: 'listing_budget: 0.02',
+  },
   'targets.agents': {
     description:
       'Agents-specific target configuration. Controls path, sync mode, and include/exclude filters for agents.',

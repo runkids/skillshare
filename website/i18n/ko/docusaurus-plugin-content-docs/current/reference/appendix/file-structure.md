@@ -62,6 +62,8 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ├── logs/                    # 작업 로그 (JSONL)
 │   ├── operations.log       # install, sync, update 등
 │   └── audit.log            # 보안 Audit 스캔
+├── listing/
+│   └── state.json           # sync가 기록한 Agent skill 목록 키 (skills.listing_budget)
 ├── mcp/                     # MCP Sync 상태 (자동 관리)
 │   ├── state.json           # Skillshare가 소유한 네이티브 항목
 │   ├── tool-pins.json       # mcp check --live가 기록한 도구 정의 해시

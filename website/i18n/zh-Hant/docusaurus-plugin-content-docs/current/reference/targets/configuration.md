@@ -420,6 +420,36 @@ targets:
 
 路徑、模式與篩選條件都會保留在設定中，供你之後重新開啟 Skills 時使用。可以用 `skillshare target <name> --skills=false` 設定（同時會移除資料夾中指向 source 的連結），或以 `--no-skills` 新增 Target。詳見 [Skills 開啟或關閉](/docs/reference/commands/target#skills-off)。
 
+#### Skill 清單上限 {#skills-listing-budget}
+
+有些 Agent 只會把自身上限以內的 Skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 與 `analyze` 會把每個 Target 的清單與該上限比較（參見 [sync — Skill 清單上限](/docs/reference/commands/sync#skill-listing-limits)）。在 Agent 有對應設定時，`skills.listing_budget` 可以提高這個上限，`sync` 會把該值寫入 Agent 自己的設定：
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 預設上限 | `listing_budget` 的單位 | 寫入位置 |
+|-------|---------------|--------------------------|------------|
+| `claude` | context 視窗的 1%，每則描述在 1,536 個字元處截斷 | 視窗比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | context 視窗的 2%（200K 時為 4,000 token） | token 數，不超過 `10000` 的整數 | `config.toml` 中的 `skills.max_context_tokens` |
+| `copilot` | 15,000 個字元 | 字元數，僅比較 | 不寫入 |
+| `qwen` | 8,000 個字元 | 字元數，僅比較 | 不寫入 |
+| `antigravity` | 20,000 token，與其他項目共用 | token 數，僅比較 | 不寫入 |
+
+- 該檔案位於 Agent 的 config 目錄中：`~/.claude` 與 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目錄。[另一個帳號](#agent-config-dir)的 Target 會寫入它自己的 `config_dir`；當環境變數指向某個帳號的目錄時，一般 Target 仍使用預設目錄。
+- 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。
+- 全域 `sync`（無論來自 CLI 或 dashboard）會寫入該鍵。專案 Target 只做比較，絕不變更 Agent 的使用者層級設定。
+- `sync` 只寫入它自己設定的鍵。它會保留檔案的其餘部分（包括註解），並把寫入的內容記錄在 state 目錄下的 `listing/state.json`。別人設定或變更過的值會被回報並維持原樣。
+- 移除 `listing_budget` 後，下一次 `sync` 會再次移除該鍵，除非該鍵在這段期間被變更過。`sync` 加到 `config.toml` 的 `[skills]` 表格在變空後會一併移除。
+- `sync --dry-run` 會顯示變更但不寫入。無法寫入的鍵會讓 sync 失敗。
+- 對於 Agent 沒有已知上限的 Target，`listing_budget` 會被忽略並發出警告，該 Target 照常同步。
+
 ### `include` / `exclude`（Target 篩選條件） {#include--exclude-target-filters}
 
 使用每個 Target 各自的篩選條件，控制在 **merge 與 copy 模式**下要同步哪些 Skill。

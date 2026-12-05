@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
@@ -91,6 +92,9 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 			resp["context_cost"] = contextCost
 		}
 	}
+	if out.listing != nil && len(out.listing.Changes) > 0 {
+		resp["listing_settings"] = out.listing
+	}
 	maps.Copy(resp, ignorePayload(out.ignoreStats))
 	maps.Copy(resp, agentIgnorePayload(s.agentsSource(), out.allAgents))
 	writeJSON(w, resp)
@@ -107,6 +111,7 @@ type syncOutcome struct {
 	skills          []ssync.DiscoveredSkill
 	ignoreStats     *skillignore.IgnoreStats
 	allAgents       []resource.DiscoveredResource // nil when agents were not synced
+	listing         *listing.Result               // nil when the sync wrote no native listing key
 }
 
 // folderConflicts returns the skills folders whose targets undo each other's
@@ -244,7 +249,40 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	}
 	s.writeOpsLog("sync", status, start, logArgs, "")
 
-	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents}, 0, nil
+	// A global skills sync also writes each Agent's native skill listing key,
+	// as the CLI's sync does. Project syncs never change user-wide settings.
+	var listingResult *listing.Result
+	if kind != kindAgent && project == "" && !s.IsProjectMode() {
+		listingStart := time.Now()
+		var listingErr error
+		listingResult, listingErr = listing.SyncTargets(s.cfg.Targets, invalid, dryRun)
+		if listingErr != nil {
+			warnings = append(warnings, "skill listing limit: "+listingErr.Error())
+		}
+		if listingResult != nil {
+			for _, c := range listingResult.Changes {
+				if c.Action == listing.ActionConflict {
+					warnings = append(warnings, "skill listing limit not written: "+c.Key+" in "+c.File+": "+c.Message)
+				}
+			}
+		}
+		if !dryRun && (listingErr != nil || (listingResult != nil && listingResult.Applied)) {
+			msg := ""
+			if listingErr != nil {
+				msg = listingErr.Error()
+			}
+			s.writeOpsLog("sync listing", statusFromError(listingErr), listingStart, map[string]any{"scope": "ui"}, msg)
+		}
+	}
+
+	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult}, 0, nil
+}
+
+func statusFromError(err error) string {
+	if err != nil {
+		return "error"
+	}
+	return "ok"
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.

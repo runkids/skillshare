@@ -430,6 +430,36 @@ targets:
 
 The path, mode and filters stay in the config for when you turn skills back on. Set it with `skillshare target <name> --skills=false`, which also removes the folder's links into the source, or add the target with `--no-skills`. See [Skills on or off](/docs/reference/commands/target#skills-off).
 
+#### Skill listing limit {#skills-listing-budget}
+
+Some Agents show the model the names and descriptions of their skills only up to a limit of their own, and hide the rest without telling you. `sync` and `analyze` compare each target's listing with that limit (see [sync — Skill Listing Limits](/docs/reference/commands/sync#skill-listing-limits)). `skills.listing_budget` raises the limit where the Agent has a setting for it, and `sync` writes the value into the Agent's own configuration:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | Default limit | Unit of `listing_budget` | Written to |
+|-------|---------------|--------------------------|------------|
+| `claude` | 1% of the context window, each description cut at 1,536 characters | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
+| `codex` | 2% of the context window (4,000 tokens at 200K) | Tokens, a whole number up to `10000` | `skills.max_context_tokens` in `config.toml` |
+| `copilot` | 15,000 characters | Characters, compared only | Nothing |
+| `qwen` | 8,000 characters | Characters, compared only | Nothing |
+| `antigravity` | 20,000 tokens, shared with other entries | Tokens, compared only | Nothing |
+
+- The file is in the Agent's config directory: `~/.claude` and `~/.codex`, or the directory `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points at. A target of [another account](#agent-config-dir) writes into its own `config_dir`, and when the variable points at an account's directory, the plain target keeps the default one.
+- The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default.
+- A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
+- `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
+- When you remove `listing_budget`, the next `sync` removes the key again, unless it was changed since. A `[skills]` table that `sync` added to `config.toml` goes with it once it is empty.
+- `sync --dry-run` shows the change without writing it. A key that cannot be written fails the sync.
+- On a target whose Agent has no known limit, `listing_budget` is ignored with a warning, and the target syncs as usual.
+
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}
 
 Use per-target filters to control which skills are synced in **merge and copy modes**.

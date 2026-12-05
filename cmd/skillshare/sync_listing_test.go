@@ -1,0 +1,62 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"skillshare/internal/config"
+)
+
+func listingEntry(name string, skills, descChars int) analyzeTargetEntry {
+	e := analyzeTargetEntry{Name: name}
+	for i := 0; i < skills; i++ {
+		e.Skills = append(e.Skills, analyzeSkillEntry{
+			Name:              fmt.Sprintf("skill-%02d", i),
+			DescriptionChars:  descChars,
+			DescriptionTokens: descChars / 4,
+		})
+	}
+	return e
+}
+
+func TestCheckListing(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	// 30 skills of 400 characters: ~3,000 tokens, over Claude Code's 1% of a
+	// 200K window (2,000 tokens).
+	entries := []analyzeTargetEntry{listingEntry("claude", 30, 400), listingEntry("cursor", 30, 400)}
+	budget := 0.02
+
+	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}})
+	if len(got) != 1 || got[0].Target != "claude" || got[0].Listing != 3000 || got[0].Limit != 2000 || got[0].Unit != "tokens" ||
+		got[0].Window != config.ListingReferenceWindow || got[0].LimitSource != "default" || got[0].Setting != "skillListingBudgetFraction" {
+		t.Fatalf("got %+v", got)
+	}
+
+	got = checkListing(entries, map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}})
+	if len(got) != 0 {
+		t.Fatalf("a raised budget covers the listing, got %+v", got)
+	}
+
+	// A value set in the Agent's own settings is the limit the Agent applies.
+	if err := os.WriteFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), []byte(`{"skillListingBudgetFraction": 0.02}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}); len(got) != 0 {
+		t.Fatalf("the Agent's own value covers the listing, got %+v", got)
+	}
+}
+
+func TestCheckListingCountsCharactersWhereTheAgentDoes(t *testing.T) {
+	// 40 descriptions of 400 characters, in a script where each character is
+	// one estimated token: 16,000 characters is over Qwen Code's 8,000.
+	e := analyzeTargetEntry{Name: "qwen"}
+	for i := 0; i < 40; i++ {
+		e.Skills = append(e.Skills, analyzeSkillEntry{Name: fmt.Sprintf("s%d", i), DescriptionChars: 400, DescriptionTokens: 400})
+	}
+	got := checkListing([]analyzeTargetEntry{e}, map[string]config.TargetConfig{"qwen": {}})
+	if len(got) != 1 || got[0].Unit != "chars" || got[0].Listing != 16000 || got[0].Limit != 8000 {
+		t.Fatalf("got %+v", got)
+	}
+}

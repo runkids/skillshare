@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -68,6 +69,8 @@ type analyzeTargetEntry struct {
 
 type analyzeOutput struct {
 	Targets []analyzeTargetEntry `json:"targets"`
+	// SkillListing names the targets whose listing is over their Agent's own limit.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
 	// MCP is per MCP target, a list separate from the skill targets above.
 	MCP *mcpToolCostsJSON `json:"mcp,omitempty"`
 }
@@ -438,7 +441,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		} else if opts.filter != "" {
 			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Targets: entries}
+		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets)}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
@@ -473,6 +476,10 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	if violations := checkBudget(entries, budget); len(violations) > 0 {
 		fmt.Println()
 		printBudgetWarning(violations, false)
+	}
+	if listingWarnings := checkListing(entries, targets); opts.filter == "" && len(listingWarnings) > 0 {
+		fmt.Println()
+		printListingWarning(listingWarnings)
 	}
 
 	if wantMCP {

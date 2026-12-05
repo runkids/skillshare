@@ -427,6 +427,36 @@ targets:
 
 パス、モード、フィルターは、Skill を再びオンにするときのために Config に残ります。設定するには `skillshare target <name> --skills=false` を使います（フォルダー内の source を指すリンクも削除されます）。または `--no-skills` を付けて Target を追加します。[Skill のオン／オフ](/docs/reference/commands/target#skills-off) を参照してください。
 
+#### Skill 一覧の上限 {#skills-listing-budget}
+
+一部の Agent は、Skill の名前と説明を独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` と `analyze` は、各 Target の一覧をその上限と比較します（[sync — Skill 一覧の上限](/docs/reference/commands/sync#skill-listing-limits) を参照）。Agent にそのための設定がある場合、`skills.listing_budget` で上限を引き上げられ、`sync` がその値を Agent 自身の設定に書き込みます。
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
+|-------|---------------|--------------------------|------------|
+| `claude` | コンテキストウィンドウの 1%、各説明は 1,536 文字で切り詰め | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `codex` | コンテキストウィンドウの 2%（200K で 4,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
+| `copilot` | 15,000 文字 | 文字数、比較のみ | なし |
+| `qwen` | 8,000 文字 | 文字数、比較のみ | なし |
+| `antigravity` | 20,000 トークン、他のエントリと共有 | トークン数、比較のみ | なし |
+
+- ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。
+- グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
+- `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
+- `listing_budget` を削除すると、次の `sync` でキーも再び削除されます。ただし、その後にキーが変更されていた場合は削除されません。`sync` が `config.toml` に追加した `[skills]` テーブルは、空になるとキーと一緒に削除されます。
+- `sync --dry-run` は変更を書き込まずに表示します。書き込めないキーがあると sync は失敗します。
+- 上限が知られていない Agent の Target では、`listing_budget` は警告付きで無視され、Target は通常どおり Sync されます。
+
 ### `include` / `exclude`（Target フィルター） {#include--exclude-target-filters}
 
 **merge および copy モード** でどの Skill を Sync するかを制御するには、Target 単位のフィルターを

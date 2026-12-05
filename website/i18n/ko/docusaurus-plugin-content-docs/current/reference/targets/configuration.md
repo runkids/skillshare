@@ -425,6 +425,36 @@ targets:
 
 경로, 모드, 필터는 나중에 skills를 다시 켤 때를 위해 config에 남아 있습니다. `skillshare target <name> --skills=false`로 설정하면 폴더에서 source로 향하는 링크도 함께 제거되며, `--no-skills`로 target을 추가할 수도 있습니다. [Skills 켜기/끄기](/docs/reference/commands/target#skills-off)를 참조하세요.
 
+#### Skill 목록 한도 {#skills-listing-budget}
+
+일부 Agent는 skill의 이름과 설명을 자체 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`와 `analyze`는 각 target의 목록을 그 한도와 비교합니다([sync — Skill 목록 한도](/docs/reference/commands/sync#skill-listing-limits) 참조). Agent에 이를 위한 설정이 있으면 `skills.listing_budget`으로 한도를 높일 수 있으며, `sync`가 그 값을 Agent 자체 설정에 씁니다:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 기본 한도 | `listing_budget` 단위 | 기록 위치 |
+|-------|---------------|--------------------------|------------|
+| `claude` | 컨텍스트 윈도우의 1%, 각 설명은 1,536자에서 잘림 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
+| `codex` | 컨텍스트 윈도우의 2%(200K에서 4,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
+| `copilot` | 15,000자 | 문자 수, 비교만 함 | 없음 |
+| `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
+| `antigravity` | 20,000 token, 다른 항목과 공유 | token 수, 비교만 함 | 없음 |
+
+- 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다.
+- 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다.
+- CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
+- `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
+- `listing_budget`을 제거하면 다음 `sync`가 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
+- `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 쓸 수 없는 키가 있으면 sync가 실패합니다.
+- 알려진 한도가 없는 Agent의 target에서는 `listing_budget`이 경고와 함께 무시되고, target은 평소처럼 sync됩니다.
+
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}
 
 **merge 및 copy 모드**에서 어떤 skill이 동기화될지 제어하려면 Target별 필터를 사용하세요.

@@ -569,12 +569,13 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
 			Skills: &ResourceTargetConfig{
-				Path:         absPath,
-				Mode:         sc.Mode,
-				TargetNaming: sc.TargetNaming,
-				Include:      append([]string(nil), sc.Include...),
-				Exclude:      append([]string(nil), sc.Exclude...),
-				Enabled:      sc.Enabled,
+				Path:          absPath,
+				Mode:          sc.Mode,
+				TargetNaming:  sc.TargetNaming,
+				Include:       append([]string(nil), sc.Include...),
+				Exclude:       append([]string(nil), sc.Exclude...),
+				Enabled:       sc.Enabled,
+				ListingBudget: sc.ListingBudget,
 			},
 		}
 		if entry.Instructions != nil {

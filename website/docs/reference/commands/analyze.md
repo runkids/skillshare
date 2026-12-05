@@ -346,6 +346,8 @@ The Web UI also shows a dynamic token summary bar when search or filter is activ
 
 When `context_budget` thresholds are configured, `analyze` shows a warning if any target exceeds the budget (`warn_mcp_tool_tokens` for MCP tool definitions). See [sync — Context Cost](/docs/reference/commands/sync#context-cost) for configuration details.
 
+Without `--filter`, the text output (`--no-tui`, or no terminal) also warns when a target's skill listing is over its Agent's own limit, as [`sync` does](/docs/reference/commands/sync#skill-listing-limits), and `--json` lists those targets in `skill_listing`. `analyze` only compares and never writes the Agent's setting. The TUI does not show this warning yet.
+
 ## See Also
 
 - [list](/docs/reference/commands/list) — View installed skills

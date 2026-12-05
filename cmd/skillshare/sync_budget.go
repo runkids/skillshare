@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
 )
@@ -257,6 +258,12 @@ func largestSkills(tokens map[string]int, n int) string {
 type contextCostJSON struct {
 	Groups   []contextCostGroup   `json:"groups"`
 	Warnings []contextCostWarning `json:"warnings,omitempty"`
+	// SkillListing names the targets whose listing is over their Agent's own limit.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
+	// ListingSettings is what sync wrote to the Agents' native listing keys.
+	ListingSettings *listing.Result `json:"listing_settings,omitempty"`
+	// ListingSettingsError is why a native listing key could not be read or written.
+	ListingSettingsError string `json:"listing_settings_error,omitempty"`
 }
 
 type contextCostGroup struct {

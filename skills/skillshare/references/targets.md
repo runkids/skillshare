@@ -92,6 +92,28 @@ sync undoes the other", run the `skillshare target <name> --skills=false` it pri
 project target (`<project>@<tool>`) it prints `skillshare project edit <root> --target <other tools>`,
 which drops only that tool, or `--no-skills` when it is the project's only target.
 
+## Skill Listing Limit
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show only part of a long skill listing.
+`sync` and `analyze` warn `Skill listing is over the Agent's limit` with the estimate and what the
+Agent then hides. Raise the limit on the global target, and `sync` writes it to the Agent:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # Claude Code: share of the context window (skillListingBudgetFraction)
+  codex:
+    skills:
+      listing_budget: 8000   # Codex: tokens, up to 10000 (skills.max_context_tokens)
+```
+
+Copilot and Qwen Code count characters and Antigravity tokens; for them `listing_budget` only changes
+the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
+reported, never overwritten. Removing `listing_budget` removes the key on the next `sync`. Project
+targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed.
+Disabling unused skills is the other fix.
+
 ## Project Targets (`-p`)
 
 ```bash

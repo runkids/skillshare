@@ -1,0 +1,134 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"skillshare/internal/config"
+	"skillshare/internal/listing"
+	"skillshare/internal/oplog"
+	"skillshare/internal/ui"
+)
+
+// checkListing compares each analyzed target's skill listing with its Agent's
+// own limit (see listing.Check).
+func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig) []listing.Warning {
+	skills := make(map[string][]listing.Skill, len(entries))
+	for _, e := range entries {
+		list := make([]listing.Skill, 0, len(e.Skills))
+		for _, s := range e.Skills {
+			list = append(list, listing.Skill{Chars: s.DescriptionChars, Tokens: s.DescriptionTokens})
+		}
+		skills[e.Name] = list
+	}
+	return listing.Check(skills, targets)
+}
+
+func listingAmount(n int, unit string) string {
+	if unit == config.ListingUnitChars {
+		return formatTokenComma(n) + " characters"
+	}
+	return "~" + formatTokenComma(n) + " tokens"
+}
+
+func listingLimitText(w listing.Warning) string {
+	limit := listingAmount(w.Limit, w.Unit)
+	if w.Fraction > 0 {
+		limit += fmt.Sprintf(" (%g%% of a %dK window)", w.Fraction*100, w.Window/1000)
+	}
+	switch w.LimitSource {
+	case listing.LimitBudget:
+		limit += ", from skills.listing_budget"
+	case listing.LimitAgent:
+		limit += ", set in the Agent's " + w.Setting
+	}
+	if w.Shared {
+		limit += ", shared with other entries"
+	}
+	return limit
+}
+
+func printListingWarning(warnings []listing.Warning) {
+	if len(warnings) == 0 {
+		return
+	}
+	ui.Warning("Skill listing is over the Agent's limit on %s", plural(len(warnings), "target"))
+	settable := false
+	for _, w := range warnings {
+		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingAmount(w.Listing, w.Unit), listingLimitText(w))
+		fmt.Printf("   %-12s %s\n", "", w.Overflow)
+		settable = settable || w.Setting != ""
+	}
+	fmt.Println("   Skills from other sources, such as plugins, count toward the same limit.")
+	if settable {
+		fmt.Println("   Raise it with skills.listing_budget on the global target; sync writes it to the Agent.")
+	}
+}
+
+// syncListingSettings writes the Agents' native listing keys for a global
+// sync and logs the step when it changed or failed to change a file.
+func syncListingSettings(cfg *config.Config, invalid map[string]error, dryRun bool) (*listing.Result, error) {
+	start := time.Now()
+	r, err := listing.SyncTargets(cfg.Targets, invalid, dryRun)
+	if !dryRun && (err != nil || (r != nil && r.Applied)) {
+		e := oplog.NewEntry("sync listing", statusFromErr(err), time.Since(start))
+		if r != nil {
+			e.Args = map[string]any{"changes": len(r.Changes)}
+		}
+		if err != nil {
+			e.Message = err.Error()
+		}
+		if logErr := oplog.Write(config.ConfigPath(), oplog.OpsFile, e); logErr != nil {
+			fmt.Fprintln(os.Stderr, "Warning: could not write the skill listing operation log")
+		}
+	}
+	return r, err
+}
+
+// withListing adds the listing warnings and native writes to sync --json's
+// context_cost, creating it when there is no cost data.
+func withListing(ctxCost *contextCostJSON, warnings []listing.Warning, r *listing.Result, err error) *contextCostJSON {
+	hasChanges := r != nil && len(r.Changes) > 0
+	if len(warnings) == 0 && !hasChanges && err == nil {
+		return ctxCost
+	}
+	if ctxCost == nil {
+		ctxCost = &contextCostJSON{Groups: []contextCostGroup{}}
+	}
+	ctxCost.SkillListing = warnings
+	if hasChanges {
+		ctxCost.ListingSettings = r
+	}
+	if err != nil {
+		ctxCost.ListingSettingsError = err.Error()
+	}
+	return ctxCost
+}
+
+func printListingResult(r *listing.Result, dryRun bool) {
+	if r == nil {
+		return
+	}
+	for _, c := range r.Changes {
+		where := fmt.Sprintf("%s in %s", c.Key, c.File)
+		who := strings.Join(c.Targets, ", ")
+		switch c.Action {
+		case listing.ActionAdd, listing.ActionUpdate:
+			verb := "Set"
+			if dryRun {
+				verb = "Would set"
+			}
+			ui.Success("%s %s = %s (%s)", verb, where, c.Value, who)
+		case listing.ActionRemove:
+			verb := "Removed"
+			if dryRun {
+				verb = "Would remove"
+			}
+			ui.Success("%s %s", verb, where)
+		case listing.ActionConflict:
+			ui.Warning("Skill listing limit not written: %s: %s", where, c.Message)
+		}
+	}
+}
