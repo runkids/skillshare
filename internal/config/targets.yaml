@@ -171,6 +171,11 @@ targets:
     skills:
       global: "~/.continue/skills"
       project: ".continue/skills"
+  - name: cuga
+    skills:
+      global: "~/.config/cuga/skills"
+      project: ".cuga/skills"
+
   - name: cortex
     skills:
       global: "~/.snowflake/cortex/skills"
