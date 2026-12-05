@@ -27,8 +27,9 @@ type Manifest struct {
 	// Origins maps an entry name to the source path (RelPath) of the skill it
 	// was copied from, copy mode only. A name passes between skills when a
 	// shared name appears or goes, so an unchanged mtime alone is not enough.
-	Origins   map[string]string `json:"origins,omitempty"`
-	UpdatedAt time.Time         `json:"updated_at"`
+	Origins         map[string]string `json:"origins,omitempty"`
+	OutputChecksums map[string]string `json:"output_checksums,omitempty"`
+	UpdatedAt       time.Time         `json:"updated_at"`
 }
 
 // ReadManifest reads the manifest from a target directory.
@@ -38,7 +39,7 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	data, err := os.ReadFile(p)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string)}, nil
+			return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string), OutputChecksums: make(map[string]string)}, nil
 		}
 		return nil, err
 	}
@@ -46,7 +47,7 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		// Corrupt manifest — treat as empty so next sync rebuilds it.
-		return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string)}, nil
+		return &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64), Naming: make(map[string]string), Origins: make(map[string]string), OutputChecksums: make(map[string]string)}, nil
 	}
 	if m.Managed == nil {
 		m.Managed = make(map[string]string)
@@ -60,6 +61,9 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	if m.Origins == nil {
 		m.Origins = make(map[string]string)
 	}
+	if m.OutputChecksums == nil {
+		m.OutputChecksums = make(map[string]string)
+	}
 	return &m, nil
 }
 
@@ -69,6 +73,7 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Mtimes, name)
 	delete(m.Naming, name)
 	delete(m.Origins, name)
+	delete(m.OutputChecksums, name)
 }
 
 // CopyUnchanged reports whether the copy at name was made from the skill at
@@ -98,6 +103,9 @@ func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 		return false
 	}
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
+	if output := m.OutputChecksums[name]; output != "" {
+		recorded = output
+	}
 	return err == nil && sum == recorded
 }
 

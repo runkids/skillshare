@@ -71,13 +71,14 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 
 	switch t.Mode {
 	case "merge":
-		result, err := SyncTargetMergeWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.ProjectRoot, MergeOptions{IgnorePatterns: opts.IgnorePatterns})
+		result, err := SyncTargetMergeWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.ProjectRoot, MergeOptions{IgnorePatterns: opts.IgnorePatterns, ProfileAware: opts.ProfileAware, Discard: opts.Discard})
 		if err != nil {
 			res.Err = err
 			return res
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Linked, result.Updated, result.Skipped, result.DirCreated
 		res.KeptLocal = result.Skipped // merge skips only entries skillshare did not create
+		res.KeptModified, res.Blocked = result.KeptModified, result.Blocked
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break
