@@ -108,9 +108,12 @@ Project sync removes them. For each target without an explicit `path:`, it looks
 at the directories that target's runtime also scans, and in any of them that no
 configured target writes to, it removes the entries skillshare created. Folders
 you made yourself and symlinks pointing outside the project are never touched.
+The same cleanup runs when you remove a target whose folder another target
+reads: drop `claude` and keep `goose`, and goose's sync removes the links
+skillshare left in `.claude/skills`.
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 Setting an explicit `path:` for a target opts it out of the cleanup, and

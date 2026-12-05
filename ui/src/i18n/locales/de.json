@@ -2345,6 +2345,7 @@
   "analyze.stat.unused": "in {days} Tagen nicht genutzt, {tokens} der immer geladenen",
   "analyze.filter.unused": "Nicht genutzt",
   "analyze.footnoteUsage": "Die Nutzung wird aus den Sitzungsprotokollen von Claude Code, Codex, Pi und Oh My Pi der letzten {days} Tage auf diesem Computer gelesen. Gelesen werden nur Skill-Namen; nichts wird hochgeladen.",
+  "analyze.footnoteUsageFrom": "Die Nutzung von {target} wird aus den Sitzungsprotokollen von {agents} der letzten {days} Tage auf diesem Computer gelesen. Tools ohne Protokoll werden nicht gezählt. Gelesen werden nur Skill-Namen; nichts wird hochgeladen.",
   "analyze.detail.lastUsed": "zuletzt {when}",
   "analyze.detail.usedBy": "{agent} durch Claude, {user} als /{name} eingegeben",
   "analyze.detail.unusedNote": "Dieser Skill belegt in jeder Unterhaltung {tokens} Tokens und wurde in den letzten {days} Tagen nicht genutzt. Wenn du ihn nicht brauchst, kannst du ihn auf der Skill-Seite deaktivieren.",

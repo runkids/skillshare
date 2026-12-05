@@ -2345,6 +2345,7 @@
   "analyze.stat.unused": "最近 {days} 天沒用到，佔一律載入 {tokens}",
   "analyze.filter.unused": "沒用到",
   "analyze.footnoteUsage": "使用次數讀自這台電腦上 Claude Code、Codex、Pi、Oh My Pi 最近 {days} 天的對話紀錄，只取技能名稱，不會上傳。",
+  "analyze.footnoteUsageFrom": "{target} 的使用次數讀自這台電腦上 {agents} 最近 {days} 天的對話紀錄；沒有紀錄的工具不列入計算。只取技能名稱，不會上傳。",
   "analyze.detail.lastUsed": "{when}用過",
   "analyze.detail.usedBy": "Claude 自己用 {agent} 次，你輸入 /{name} {user} 次",
   "analyze.detail.unusedNote": "這個技能每次對話都佔 {tokens} token，最近 {days} 天沒被用到。用不到的話，可以在技能頁停用它。",

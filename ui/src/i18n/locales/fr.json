@@ -2345,6 +2345,7 @@
   "analyze.stat.unused": "non utilisées en {days} jours, {tokens} du toujours chargé",
   "analyze.filter.unused": "Non utilisées",
   "analyze.footnoteUsage": "Les utilisations sont lues dans les journaux de session de Claude Code, Codex, Pi et Oh My Pi des {days} derniers jours sur cet ordinateur. Seuls les noms des skills sont lus ; rien n'est envoyé.",
+  "analyze.footnoteUsageFrom": "Les utilisations de {target} sont lues dans les journaux de session de {agents} des {days} derniers jours sur cet ordinateur. Les outils sans journal ne sont pas comptés. Seuls les noms des skills sont lus ; rien n'est envoyé.",
   "analyze.detail.lastUsed": "dernière utilisation {when}",
   "analyze.detail.usedBy": "{agent} par Claude, {user} saisies avec /{name}",
   "analyze.detail.unusedNote": "Cette skill occupe {tokens} tokens dans chaque conversation et n'a pas été utilisée au cours des {days} derniers jours. Si vous n'en avez pas besoin, vous pouvez la désactiver sur la page de la skill.",

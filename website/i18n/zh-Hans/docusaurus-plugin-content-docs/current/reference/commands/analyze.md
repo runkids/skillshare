@@ -112,7 +112,7 @@ token 估算使用 `chars / 4` 作为近似值。
 阅读这些数字时需要了解：
 
 - 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此两个 Codex target 链接到同一个 source 时，一次加载会同时算在两者上。
-- 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。这些工具的第二个账号若配置成自己的 target，其日志也会计入。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。
+- 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。这些工具的第二个账号若配置成自己的 target，其日志也会计入。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。在仪表板的 **Context** 页面，表格下方的说明会显示这些工具的图标。
 - 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
 - 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。上述工具都不读取的 target（例如 Cursor 的 `~/.cursor/skills`）显示与以前相同。
 - `analyze` 无法读取的日志会被视为没有数据，绝不会让命令失败。

@@ -664,3 +664,16 @@ func TestTargetScanPaths_CodexAccount(t *testing.T) {
 		t.Errorf("TargetScanPaths(codex-work) = %v, unexpectedly contains default account %q", paths, dontWantDefault)
 	}
 }
+
+// OMP's Claude Code provider reads a project's .claude/skills by default
+// (skills.enableClaudeProject), but ~/.claude/skills only when
+// skills.enableClaudeUser is on, which it is not by default.
+func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
+	root := t.TempDir()
+	if !ToolReadsSkills("omp", filepath.Join(root, ".claude", "skills"), root) {
+		t.Error("omp should read a project's .claude/skills")
+	}
+	if ToolReadsSkills("omp", normalizeTargetPath("~/.claude/skills"), "") {
+		t.Error("omp should not read ~/.claude/skills by default")
+	}
+}

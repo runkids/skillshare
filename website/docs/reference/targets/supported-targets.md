@@ -206,7 +206,7 @@ This is the same path used by the [npx skills CLI](https://github.com/vercel-lab
 Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 [code hooks](../commands/hooks.md#omp).
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
-OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, so overlap checks and the usage counts in `analyze` treat it that way.
+OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
 Only a global OMP config entry with its skills path omitted follows
 `PI_CODING_AGENT_DIR`. Surrounding whitespace is trimmed; empty or relative values
 use the canonical default. If the override matches a declared OMP account's

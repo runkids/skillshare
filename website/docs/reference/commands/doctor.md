@@ -193,7 +193,7 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 If OpenCode starts with a different environment, for example from a desktop launcher, set the variable there as well.
 
-OMP (`omp`) also keeps one skill per name, across `~/.agents/skills` and its own folder, so the same check applies to it: it warns only about skills it loads from `universal`'s folder that are missing from its own.
+OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project's `.claude/skills` and its own folder, so the same check applies to it: it warns only about skills it loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own. OMP reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default, so skillshare does not count that folder.
 
 `shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` and `omp` the skills each target receives.
 
