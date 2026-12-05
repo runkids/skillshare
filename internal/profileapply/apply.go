@@ -316,6 +316,9 @@ type SyncRequest struct {
 	// After runs the caller's remaining ordinary-sync resources while the
 	// same lock remains held. It never runs from a profile switch.
 	After func(*View, *Result) error
+	// Run lets callers execute their complete target pipeline while the
+	// profile lock is held. Its result is used for pending-state settlement.
+	Run func(context.Context, *View) (ssync.ExecuteResult, error)
 }
 
 // WithSkillSync reloads under the same lock as Apply, executes skills through
@@ -341,6 +344,29 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 		if err := req.Before(v); err != nil {
 			return out, err
 		}
+	}
+	out.Selection = Selection{Previous: v.State.Active, Active: v.State.Active, Pending: v.State.Pending}
+	if req.Run != nil {
+		executed, err := req.Run(ctx, v)
+		out.outcome(executed, false)
+		if err != nil {
+			out.Complete = false
+			return out, err
+		}
+		if !req.DryRun && req.Targets == nil && out.Complete && v.State.Pending {
+			state := v.State
+			state.Pending = false
+			if err := profile.WriteState(v.StatePath, state); err != nil {
+				return out, err
+			}
+			out.Selection.Pending = false
+		}
+		if req.After != nil {
+			if err := req.After(v, &out); err != nil {
+				return out, err
+			}
+		}
+		return out, nil
 	}
 	targets, symlinks := v.Eligible()
 	out.SymlinkTargets = symlinks
