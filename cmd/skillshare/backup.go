@@ -425,6 +425,9 @@ func cmdRestore(args []string) error {
 	if kind == kindAgents {
 		return restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
 	}
+	if mode == modeProject {
+		return fmt.Errorf("restore is not supported in project mode (except for agents)")
+	}
 
 	// No target specified → TUI dispatch (or plain text fallback)
 	if targetName == "" && fromTimestamp == "" && !dryRun {
