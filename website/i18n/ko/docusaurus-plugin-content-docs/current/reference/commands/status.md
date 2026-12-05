@@ -57,6 +57,8 @@ skills 폴더와 그 안의 skill 수를 표시합니다. agents 폴더가 있�
 
 Source와 tracked repository는 논리 스킬 수를 표시합니다. 서로 대응하는 에이전트별 복사본은 하나의 스킬로 셉니다. 물리적 수가 다르면 `2 skills, 4 variants`처럼 둘 다 표시합니다. Target의 linked/copied 수는 해당 target에 선택된 물리 항목 수를 유지합니다.
 
+같은 repository와 경로에서 skill이 두 번 이상 설치되어 있으면 Source 줄에 개수가 추가됩니다(예: `9 skills · 3 installed twice`). JSON 출력에서는 `duplicate_count`가 이 값입니다. 복사본을 확인하려면 [`doctor`](./doctor.md#duplicate-installs)를 실행하세요.
+
 ### Tracked Repositories
 
 `--track`으로 설치한 git 저장소와 각 저장소의 skill 수를 나열합니다. `✓`는 커밋되지 않은 변경이 없다는 뜻입니다. `!`에는 `uncommitted changes`가 붙거나, git status를 읽을 수 없으면 그 오류가 붙습니다.
@@ -140,6 +142,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}

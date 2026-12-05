@@ -174,6 +174,14 @@ func (s *Server) skillEntry(relPath string) *install.MetadataEntry {
 	return copyMetadataEntry(s.skillsStore.GetByPath(relPath))
 }
 
+// skillEntryExact is skillEntry without the basename fallback, which would give
+// a nested skill the entry of a top-level skill of the same name.
+func (s *Server) skillEntryExact(relPath string) *install.MetadataEntry {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return copyMetadataEntry(s.skillsStore.GetExact(relPath))
+}
+
 // discoveredSkillEntry returns a copy of the metadata entry for a discovered
 // skill. A skill nested inside a tracked repo has no entry of its own, so it
 // falls back to the repo's entry, which carries the repo source. repoRelPath is

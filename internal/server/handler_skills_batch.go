@@ -207,12 +207,7 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, d := range discovered {
-		baseName := filepath.Base(d.SourcePath)
-		if d.FlatName != name && baseName != name {
-			continue
-		}
-
+	if d := findDiscovered(discovered, name); d != nil {
 		var values []string
 		if req.Target != "" {
 			values = []string{req.Target}

@@ -39,7 +39,8 @@ func cmdStatusProject(root string) error {
 	}
 	show := func(path string) string { return projectStatusPath(runtime.root, path) }
 	counts := sync.CountSkills(discovered)
-	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants)
+	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants,
+		findDuplicates(runtime.sourcePath, discovered))
 	printTrackedReposStatus(runtime.sourcePath, discovered, trackedRepos)
 	if err := printProjectTargetsStatus(runtime, discovered); err != nil {
 		return err
@@ -82,6 +83,7 @@ func cmdStatusProjectJSON(root string) error {
 	}
 	counts := sync.CountSkills(discovered)
 	output.SkillCount, output.VariantCount = counts.Skills, counts.Variants
+	output.DuplicateCount = len(findDuplicates(runtime.sourcePath, discovered))
 	output.TrackedRepos = buildTrackedRepoJSON(runtime.sourcePath, true, trackedRepos, discovered, walk)
 	warningSkills := variantWarningSkills(runtime.sourcePath, runtime.targets, "merge", walk, discovered)
 

@@ -210,6 +210,20 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 - skillshare skill 버전 (더 새로운 skill이 공개되면 경고, `skillshare upgrade --skill`; `.skillignore`가 비활성화한 경우에도 경고, `skillshare enable skillshare`)
 - 사용 가능한 업데이트 확인
 
+### 중복 설치 {#duplicate-installs}
+
+branch와 관계없이 같은 repository와 경로에서 하나의 skill이 두 번 이상 설치되어 있으면 경고합니다. 예를 들어 최상위에 한 번, 그룹 폴더 안에 한 번 설치된 경우입니다. 각 복사본은 자체 폴더와 이름을 가지므로 모든 복사본이 모든 target에 동기화되며, 한 복사본의 이름으로 작성한 target exclude는 다른 복사본에는 적용되지 않습니다.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+제안되는 `skillshare disable`은 각 skill의 첫 번째 복사본을 남기며, 폴더 안에 있는 복사본이 있으면 그것을 남깁니다. 비활성화된 복사본, tracked repository, 로컬 skill은 세지 않으므로 각 skill의 복사본이 하나만 활성화되어 있으면 경고가 사라집니다. 대시보드의 Skills 페이지에서도 skill마다 같은 선택을 할 수 있으며, 먼저 복사본의 파일을 비교할 수 있습니다.
+
 ### Skill Integrity
 
 파일 해시 메타데이터가 있는 설치된 skill에 대해, doctor는 설치 이후 파일이 변조되지 않았는지 검증합니다:

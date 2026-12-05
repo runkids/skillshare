@@ -136,6 +136,18 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 			lines = append(lines, it.RelPath)
 		}
 	}
+	for i, l := range lines {
+		if _, ok := s.byRelPath[l]; ok && !enable {
+			lines[i] = s.line(l)
+		}
+	}
+	if enable {
+		for _, it := range items {
+			if !strings.Contains(it.RelPath, "/") && !slices.Contains(lines, "/"+it.RelPath) {
+				lines = append(lines, "/"+it.RelPath)
+			}
+		}
+	}
 	return lines, items
 }
 
@@ -143,18 +155,36 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 // writes (disable) or removes (enable), as the list TUI and the dashboard do.
 // Enable also removes each item's folder or file name line, which
 // `disable <name>` writes, unless that line also matches the path of a skill
-// or agent not in relPaths.
+// or agent not in relPaths, and the anchored line of a top-level item.
 func (s *Set) ItemLines(relPaths []string, enable bool) []string {
-	lines := slices.Clone(relPaths)
 	if !enable {
+		lines := make([]string, len(relPaths))
+		for i, relPath := range relPaths {
+			lines[i] = s.line(relPath)
+		}
 		return lines
 	}
+	lines := slices.Clone(relPaths)
 	for _, relPath := range relPaths {
+		if !strings.Contains(relPath, "/") {
+			lines = append(lines, "/"+relPath)
+		}
 		if base := path.Base(relPath); !slices.Contains(lines, base) && !s.nameMatchesOthers(base, relPaths) {
 			lines = append(lines, base)
 		}
 	}
 	return lines
+}
+
+// line returns the ignore line that disables the item at relPath alone. A line
+// without "/" matches that name at any depth, so a top-level item whose name is
+// also a folder in another item's path, such as one skill installed both at the
+// top level and into a group, gets a leading "/".
+func (s *Set) line(relPath string) string {
+	if !strings.Contains(relPath, "/") && s.nameMatchesOthers(relPath, []string{relPath}) {
+		return "/" + relPath
+	}
+	return relPath
 }
 
 // nameMatchesOthers reports whether a line of name matches the path of an
@@ -168,9 +198,9 @@ func (s *Set) nameMatchesOthers(name string, relPaths []string) bool {
 	return false
 }
 
-// lineNames reports whether line, as a plain name or path, names it.
+// lineNames reports whether line, as a plain name, path or anchored path, names it.
 func lineNames(it Item, line string) bool {
-	return it.RelPath == line || path.Base(it.RelPath) == line
+	return it.RelPath == line || "/"+it.RelPath == line || path.Base(it.RelPath) == line
 }
 
 // Outcome is what a toggle did for one item.

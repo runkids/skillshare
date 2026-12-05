@@ -95,6 +95,8 @@ import TreeDetailPane from '../components/resources/TreeDetailPane';
 import type { PaneSubject } from '../components/resources/TreeDetailPane';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { MoveDialog } from '../components/resources/MoveDialog';
+import DuplicatesDialog from '../components/resources/DuplicatesDialog';
+import { duplicateNames } from '../lib/duplicates';
 import { canMove, canMoveFolder } from '../lib/moveFolders';
 import LinkFolderDialog from '../components/resources/LinkFolderDialog';
 import UnlinkFolderDialog from '../components/resources/UnlinkFolderDialog';
@@ -405,6 +407,23 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const all = data?.resources ?? EMPTY;
   const items = useMemo(() => all.filter((s) => s.kind === kind), [all, kind]);
+  // Skills installed more than once from one repo path (#1201); agents have none.
+  const duplicates = useMemo(
+    () => (isAgent ? [] : (data?.duplicates ?? [])),
+    [isAgent, data?.duplicates],
+  );
+  const dupNames = useMemo(() => duplicateNames(duplicates), [duplicates]);
+  // The dialog lives in the URL so the dashboard and Doctor can open it.
+  const dedupeOpen = !isAgent && params.has('dedupe') && duplicates.length > 0;
+  const setDedupe = (open: boolean) =>
+    setParams(
+      (p) => {
+        if (open) p.set('dedupe', '1');
+        else p.delete('dedupe');
+        return p;
+      },
+      { replace: true },
+    );
   const sourceLinks = useMemo(
     () => (isAgent ? [] : (data?.sourceLinks ?? [])),
     [isAgent, data?.sourceLinks],
@@ -970,6 +989,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           </span>
         )}
         <span className="shrink-0 text-ink-3">{meta.filter(Boolean).join(' · ')}</span>
+        {dupSets(g.items)}
         <span className="flex-1" />
         {!isAgent && (g.link ? unlinkButton(g.link) : g.repo && repoActions(g.repo))}
       </div>
@@ -1008,6 +1028,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       <span className="shrink-0 text-ink-3">
         {g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length)}
       </span>
+      {dupSets(g.items)}
       {g.link && !isAgent && (
         <>
           <span className="flex-1" />
@@ -1049,6 +1070,23 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       </span>
     ) : null;
   /** The skill's own `metadata.version`, when its frontmatter has one. */
+  const dupTag = (s: Skill) =>
+    dupNames.has(s.flatName) ? (
+      <span className="ss-tag warn shrink-0" title={t('duplicates.tagHint')}>
+        {t('duplicates.tag')}
+      </span>
+    ) : null;
+  /** How many duplicated skills have a copy among items. */
+  const dupSets = (items: Skill[]) => {
+    if (!duplicates.length) return null;
+    const names = new Set(items.map((s) => s.flatName));
+    const n = duplicates.filter((d) => d.copies.some((c) => names.has(c.flatName))).length;
+    return n > 0 ? (
+      <span className="ss-tag warn shrink-0">
+        {t(plural('duplicates.groupTag', n), { count: n })}
+      </span>
+    ) : null;
+  };
   const versionTag = (s: Skill) =>
     s.metadataVersion ? (
       <span className="ss-tag shrink-0 max-w-[10rem] font-mono" title={s.metadataVersion}>
@@ -1128,6 +1166,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {dupTag(s)}
             {versionTag(s)}
             {branchTag(s)}
             {pkg && pill(s, pkg)}
@@ -1184,6 +1223,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             manual only
           </span>
         )}
+        {dupTag(s)}
         {versionTag(s)}
         {branchTag(s)}
         {pkg && pill(s, pkg)}
@@ -1294,6 +1334,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 manual only
               </span>
             )}
+            {dupTag(s)}
             {versionTag(s)}
             {branchTag(s)}
           </span>
@@ -1660,6 +1701,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 </div>
               </div>
             )}
+
+          {duplicates.length > 0 && (
+            <section className="ss-list">
+              <div className="ss-r !min-h-0 bg-warn-bg text-[13px]">
+                <TriangleAlert size={16} className="shrink-0 text-warn" />
+                <span className="flex-1 break-words">
+                  {t(plural('duplicates.notice', duplicates.length), {
+                    count: duplicates.length,
+                  })}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => setDedupe(true)}>
+                  {t('duplicates.choose')}
+                </Button>
+              </div>
+            </section>
+          )}
 
           {/* Pulled up so the controls sit 16px under the tabs; the marker stays one flex gap above the bar, as before. */}
           <div ref={sentinel} aria-hidden className="-mt-[52px] h-0" />
@@ -2127,6 +2184,21 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                     setUninstalling(items.filter((s) => repoOf(s) === shownMenu.repo)),
                 },
               ]}
+            />
+          )}
+
+          {dedupeOpen && (
+            <DuplicatesDialog
+              sets={duplicates}
+              busy={toggleMany.isPending}
+              onDisable={(names) =>
+                toggleMany.mutate(
+                  { kind, names, enable: false },
+                  // A partial failure keeps the picks open for another try.
+                  { onSuccess: (res) => res.summary.failed === 0 && setDedupe(false) },
+                )
+              }
+              onClose={() => setDedupe(false)}
             />
           )}
 

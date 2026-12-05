@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1073,4 +1074,68 @@ func TestDoctor_JSON_StreamPrintsEachCheckBeforeResult(t *testing.T) {
 	if strings.Join(pending, ",") != "source,git_status" {
 		t.Fatalf("pending rows %v, want the source scan and Git status", pending)
 	}
+}
+
+// A skill installed twice from one repo path, once into a folder and once at
+// the top level, is reported until the suggested disable leaves one copy (#1201).
+func TestDoctor_DuplicateInstalls_ReportedUntilOneCopyIsLeft(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	installTDDTwice(t, sb)
+
+	out := parseDoctorJSON(t, sb.RunCLI("doctor", "--json").Stdout)
+	check := findDoctorCheck(t, out, "duplicate_installs")
+	if check.Status != "warning" || !slices.Equal(check.Details, []string{"github.com/mattpocock/skills skills/tdd: matt-pocock/tdd, tdd"}) {
+		t.Fatalf("duplicate_installs = %+v, want a warning naming both copies", check)
+	}
+	if !slices.Equal(check.Suggestions, []string{"skillshare disable tdd"}) {
+		t.Errorf("suggestions = %q, want the command that keeps the folder copy", check.Suggestions)
+	}
+
+	sb.RunCLI("disable", "tdd").AssertSuccess(t)
+
+	out = parseDoctorJSON(t, sb.RunCLI("doctor", "--json").Stdout)
+	if check := findDoctorCheck(t, out, "duplicate_installs"); check.Status != "pass" {
+		t.Errorf("after disable, duplicate_installs = %+v, want pass", check)
+	}
+	list := sb.RunCLI("list", "--json", "--status", "all")
+	list.AssertSuccess(t)
+	var items []struct {
+		RelPath  string `json:"relPath"`
+		Disabled bool   `json:"disabled"`
+	}
+	if err := json.Unmarshal([]byte(list.Stdout), &items); err != nil {
+		t.Fatalf("list --json: %v\n%s", err, list.Stdout)
+	}
+	disabled := map[string]bool{}
+	for _, it := range items {
+		disabled[it.RelPath] = it.Disabled
+	}
+	if want := map[string]bool{"tdd": true, "matt-pocock/tdd": false}; !maps.Equal(disabled, want) {
+		t.Errorf("disabled = %v, want %v: only the top-level copy is disabled", disabled, want)
+	}
+}
+
+func findDoctorCheck(t *testing.T, out doctorJSON, name string) doctorJSONCheck {
+	t.Helper()
+	for _, c := range out.Checks {
+		if c.Name == name {
+			return c
+		}
+	}
+	t.Fatalf("no %s check in %+v", name, out.Checks)
+	return doctorJSONCheck{}
+}
+
+// installTDDTwice installs one repo skill twice: into matt-pocock/ and at the top level.
+func installTDDTwice(t *testing.T, sb *testutil.Sandbox) {
+	t.Helper()
+	sb.CreateSkill("tdd", map[string]string{"SKILL.md": "# tdd"})
+	sb.CreateNestedSkill("matt-pocock/tdd", map[string]string{"SKILL.md": "# tdd"})
+	for _, rel := range []string{"tdd", "matt-pocock/tdd"} {
+		writeListMeta(t, sb.SourcePath, rel, &install.MetadataEntry{
+			Source: "github.com/mattpocock/skills/skills/tdd", RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd",
+		})
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 }

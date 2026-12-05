@@ -57,6 +57,8 @@ skills フォルダとその中の skill 数を表示します。agents フォ�
 
 Source と tracked repository の数は論理スキル数です。対応するエージェント別コピーは一つのスキルとして数えます。物理的な数が異なる場合は `2 skills, 4 variants` のように両方を表示します。Target の linked/copied 数は、その target に選択された物理エントリ数のままです。
 
+同じ repository とパスから skill が複数回インストールされている場合、Source の行に件数が加わります（例: `9 skills · 3 installed twice`）。JSON 出力では `duplicate_count` がその件数です。コピーを確認するには [`doctor`](./doctor.md#duplicate-installs) を実行してください。
+
 ### Tracked Repositories
 
 `--track` でインストールした git リポジトリと、それぞれの skill 数を一覧表示します。`✓` はリポジトリに未コミットの変更がないことを示します。`!` には `uncommitted changes`、または git status を読み取れない場合はそのエラーが付きます。
@@ -140,6 +142,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}

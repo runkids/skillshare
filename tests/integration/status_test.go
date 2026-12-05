@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -251,5 +252,53 @@ func TestStatus_JSON_TrackedRepoGitStatusError_ShowsUnknown(t *testing.T) {
 	}
 	if len(output.TrackedRepos) != 1 || output.TrackedRepos[0].Status != "unknown" {
 		t.Fatalf("expected one tracked repo with status unknown, got %+v", output.TrackedRepos)
+	}
+}
+
+func TestStatusProject_CountsSkillsInstalledTwice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectDir := sb.SetupProjectDir("claude")
+	src := filepath.Join(projectDir, ".skillshare", "skills")
+	for _, rel := range []string{"tdd", "matt-pocock/tdd"} {
+		if err := os.MkdirAll(filepath.Join(src, rel), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, rel, "SKILL.md"), []byte("# tdd"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		writeListMeta(t, src, rel, &install.MetadataEntry{RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd"})
+	}
+
+	result := sb.RunCLIInDir(projectDir, "status", "-p", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		DuplicateCount int `json:"duplicate_count"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("status -p --json: %v\n%s", err, result.Stdout)
+	}
+	if out.DuplicateCount != 1 {
+		t.Errorf("duplicate_count = %d, want 1", out.DuplicateCount)
+	}
+}
+
+func TestStatus_CountsSkillsInstalledTwice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	installTDDTwice(t, sb)
+
+	sb.RunCLI("status").AssertOutputContains(t, "2 skills · 1 installed twice")
+
+	result := sb.RunCLI("status", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		DuplicateCount int `json:"duplicate_count"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("status --json: %v\n%s", err, result.Stdout)
+	}
+	if out.DuplicateCount != 1 {
+		t.Errorf("duplicate_count = %d, want 1", out.DuplicateCount)
 	}
 }

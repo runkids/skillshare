@@ -81,7 +81,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version'],
   trashChanged: ['trash', ...S, ...SM, 'version'],
   skillSyncChanged: [...S, ...SM, 'version'],
-  skillsToggled: [...S, ...SM, 'overview', 'version'],
+  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor'],
   skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],
   sourceLinked: [...S, 'overview', 'config', 'diff', 'syncMatrix', 'version'],
   sourceUnlinked: [

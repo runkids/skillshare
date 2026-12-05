@@ -58,6 +58,8 @@ Shows the skills folder and how many skills it holds. When an agents folder exis
 
 Source and tracked-repository counts are logical: matching agent-specific copies count as one skill. When the physical count differs, text output shows both, for example `2 skills, 4 variants`. Target linked/copied counts still describe physical entries selected for that target.
 
+When a skill is installed more than once from the same repository and path, the source line adds the count, for example `9 skills · 3 installed twice`, and `duplicate_count` in JSON output gives it. Run [`doctor`](./doctor.md#duplicate-installs) to see the copies.
+
 ### Tracked Repositories
 
 Lists git repositories installed with `--track`, each with its skill count. `✓` means the repository is clean; `!` adds `uncommitted changes`, or the git error when its status cannot be read.
@@ -141,6 +143,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}

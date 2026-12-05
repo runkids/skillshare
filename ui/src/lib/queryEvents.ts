@@ -35,7 +35,8 @@ const events = {
     keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck),
   trashChanged: () => keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck),
   skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
-  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck),
+  // Doctor reports duplicate installs and ignored skills, which a toggle changes.
+  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),

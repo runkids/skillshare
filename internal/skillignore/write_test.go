@@ -249,3 +249,12 @@ func TestRenamePatterns_KeepsLinePlacement(t *testing.T) {
 		t.Error("changed = true without a matching line")
 	}
 }
+
+// Disabling one of two same-named skills writes an anchored "/name" line, which
+// must follow the skill when it moves.
+func TestRenamePatterns_FollowsAnchoredLine(t *testing.T) {
+	got, _ := RenamePatterns("/tdd\n!/demo\n", map[string]string{"tdd": "grp/tdd", "demo": "grp/demo"})
+	if want := "/grp/tdd\n!/grp/demo\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
