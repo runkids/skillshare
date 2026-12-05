@@ -246,7 +246,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							}
 
 						}
-						if opts.ProfileAware && checksumErr == nil && current == expectedChecksum {
+						if opts.ProfileAware && checksumErr == nil && oldChecksum == srcChecksum && current == expectedChecksum {
 							recordNaming()
 							result.Skipped = append(result.Skipped, activeName)
 							continue
