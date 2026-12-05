@@ -2345,6 +2345,7 @@
   "analyze.stat.unused": "直近 {days} 日は未使用、常時読み込みの {tokens}",
   "analyze.filter.unused": "未使用",
   "analyze.footnoteUsage": "使用回数は、このコンピューター上の Claude Code、Codex、Pi、Oh My Pi の直近 {days} 日分の会話記録から読み取ります。読み取るのはスキル名だけで、アップロードはしません。",
+  "analyze.footnoteUsageFrom": "{target} の使用回数は、このコンピューター上の {agents} の直近 {days} 日分の会話記録から読み取ります。記録を残さないツールは数えません。読み取るのはスキル名だけで、アップロードはしません。",
   "analyze.detail.lastUsed": "{when}に使用",
   "analyze.detail.usedBy": "Claude が {agent} 回、/{name} の入力が {user} 回",
   "analyze.detail.unusedNote": "このスキルは会話のたびに {tokens} トークンを使い、直近 {days} 日は使われていません。不要ならスキルのページで無効にできます。",

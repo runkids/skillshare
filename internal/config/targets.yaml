@@ -462,6 +462,9 @@ targets:
       project: ".omp/skills"
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
+      # Project only: OMP reads ~/.claude/skills just with skills.enableClaudeUser,
+      # which is off by default; skills.enableClaudeProject is on.
+      - {project: ".claude/skills"}
     # OMP keys skills by name; a later same-named skill is shadowed.
     one_skill_per_name: true
     instructions:

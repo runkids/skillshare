@@ -205,7 +205,7 @@ skillshare 提供 **81 个内置 target**，其中包括共享的 Universal targ
 使用 `omp` 管理原生 skill、[MCP 配置](../commands/mcp.md#omp)和
 [code hooks](../commands/hooks.md#omp)。
 Skill 默认在全局写入 `~/.omp/agent/skills`，在项目中写入 `.omp/skills`。
-OMP 还会读取全局的 `~/.agents/skills` 和项目中的 `.agents/skills`（`universal` 同步到的文件夹），因此重叠检查和 `analyze` 的使用次数都按此处理。
+OMP 还会读取全局的 `~/.agents/skills` 和项目中的 `.agents/skills`（`universal` 同步到的文件夹），以及项目中的 `.claude/skills`，因此重叠检查和 `analyze` 的使用次数都按此处理。只有在 `skills.enableClaudeUser` 设置开启时它才会读取 `~/.claude/skills`，默认是关闭的。
 只有省略 skill 路径的全局 OMP 配置条目才遵循 `PI_CODING_AGENT_DIR`。
 会去除前后空白；空值或相对路径使用标准默认路径。如果变量指向已声明的 OMP 账号
 `config_dir`（包括符号链接），普通 `omp` 仍使用 `~/.omp/agent/skills`，使账号筛选条件保持独立。

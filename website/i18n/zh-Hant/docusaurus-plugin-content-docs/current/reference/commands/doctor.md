@@ -192,7 +192,7 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 如果 OpenCode 是從其他環境啟動（例如桌面捷徑），那邊也要設定這個變數。
 
-OMP（`omp`）在 `~/.agents/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾載入了自己資料夾沒有的 skill 時才警告。
+OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾（在 project 中還有 `claude` 的資料夾）載入了自己資料夾沒有的 skill 時才警告。OMP 只在 `skills.enableClaudeUser` 設定開啟時才讀 `~/.claude/skills`，預設是關閉的，所以 skillshare 不計入這個資料夾。
 
 `shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode` 和 `omp` 還會看每個 target 拿到哪些 skill。
 

@@ -192,7 +192,7 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OpenCode を別の環境（デスクトップのランチャーなど）から起動する場合は、そちらでも変数を設定してください。
 
-OMP（`omp`）も `~/.agents/skills` と自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。
+OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。OMP が `~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフのため、skillshare はそのフォルダを数えません。
 
 `shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode` と `omp` については各 target が受け取る skill も確認します。
 

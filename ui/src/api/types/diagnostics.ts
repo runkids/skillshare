@@ -96,6 +96,8 @@ export interface AnalyzeTargetUsage {
   who: boolean;
   unused_skills: number;
   unused_tokens: number;
+  /** Set for a target that keeps no log, such as universal: the agents whose logs counted it. */
+  from?: string[];
 }
 
 export interface AnalyzeTarget {
