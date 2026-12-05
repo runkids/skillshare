@@ -239,6 +239,18 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				if isManaged || force {
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+						if checksumErr != nil {
+							// A managed copy we cannot fingerprint is unsafe to replace.
+							// Keep it for the user to inspect and retry after the read error
+							// is resolved, rather than treating the failure as clean.
+							result.KeptModified = append(result.KeptModified, EntryChange{
+								Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy,
+								Reason: fmt.Sprintf("cannot verify managed copy: %v", checksumErr),
+								IgnorePatterns: ignorePatterns,
+							})
+							result.Skipped = append(result.Skipped, activeName)
+							continue
+						}
 						ownedByOther := manifest.Origins[activeName] != "" && manifest.Origins[activeName] != skill.RelPath
 						ownershipChangeClean := !ownedByOther
 						if ownedByOther && checksumErr == nil {

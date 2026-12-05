@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/profileapply"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
@@ -73,6 +74,10 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 
 	out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
 	if err != nil {
+		if errors.Is(err, profileapply.ErrRefused) {
+			writeProfileError(w, err, nil)
+			return
+		}
 		writeError(w, code, err.Error())
 		return
 	}
@@ -134,6 +139,17 @@ func (s *Server) projectTargets(root string) map[string]config.TargetConfig {
 // warnings; an error, with the HTTP status to report, means nothing could run.
 // Callers must hold s.mu.
 func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, project string) (*syncOutcome, int, error) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, profileErr := profileapply.Load(profileScope)
+	if profileErr != nil {
+		return nil, http.StatusInternalServerError, profileErr
+	}
+	if profileErr := profileView.ActiveProfileError(); profileErr != nil {
+		return nil, http.StatusConflict, profileErr
+	}
 	targets := s.cfg.Targets
 	if project != "" {
 		targets = s.projectTargets(project)
@@ -206,7 +222,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		kinds = []string{kind}
 	}
 	executed, err := ssync.ExecuteTargets(context.Background(), s.cfg, runTargets, ssync.ExecuteOptions{
-		Kinds: kinds, DryRun: dryRun, Force: force, ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
+		Kinds: kinds, DryRun: dryRun, Force: force, ProfileAware: true, ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
 		AgentsSource: s.agentsSource(), Discovery: discovery, BuiltinAgentTargets: s.builtinAgentTargets(),
 		ResolveExtension: s.resolveExtensionSpec, DiagnosticsTargets: s.cfg.Targets,
 		MovedTargets: ssync.MovedProjectTargets(s.projectCfg, s.cfg.Targets),
@@ -459,6 +475,19 @@ type diffTarget struct {
 }
 
 func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, err := profileapply.Load(profileScope)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := profileView.ActiveProfileError(); err != nil {
+		writeProfileError(w, err, nil)
+		return
+	}
 	// Snapshot config under RLock, then release before slow I/O.
 	s.mu.RLock()
 	source := s.cfg.EffectiveSkillsSource()
