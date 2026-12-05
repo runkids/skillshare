@@ -65,7 +65,8 @@ export default function HooksImportRow({
 }: Props) {
   const t = useT();
   const removed = Boolean(change && 'remove' in change);
-  const before = rowEvents(row);
+  // A pending change shows against what it was made from, as saving it will replace.
+  const before = change?.before ?? rowEvents(row);
   const events = change && 'events' in change ? change.events : before;
   const binding = row.candidate.entry.bindings[row.target];
   const lines = bindingLines(binding?.events ? { ...binding, events } : binding);

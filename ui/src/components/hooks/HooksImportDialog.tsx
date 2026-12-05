@@ -184,7 +184,6 @@ export default function HooksImportDialog({
       target: r.target,
       root: project,
       source: r.candidate.source,
-      before: rowEvents(r),
       change: changeOf(r)!,
     })),
   );
@@ -423,7 +422,11 @@ export default function HooksImportDialog({
           onEdit={editable ? () => setEditing(row.id) : undefined}
           onRemove={
             editable
-              ? () => setChanges((prev) => ({ ...prev, [row.id]: { remove: true } }))
+              ? () =>
+                  setChanges((prev) => ({
+                    ...prev,
+                    [row.id]: { remove: true, before: rowEvents(row) },
+                  }))
               : undefined
           }
           onUndo={() => undo(row.id)}
@@ -544,15 +547,23 @@ export default function HooksImportDialog({
               const change = changeOf(row);
               return change && 'events' in change ? change.events : rowEvents(row);
             })()}
-            original={rowEvents(row)}
+            original={changes[row.id]?.before ?? rowEvents(row)}
             onCancel={() => setEditing('')}
             onDone={(events) => {
-              if (events) setChanges((prev) => ({ ...prev, [row.id]: { events } }));
+              if (events)
+                setChanges((prev) => ({
+                  ...prev,
+                  // A second edit keeps what the first was made from.
+                  [row.id]: { events, before: prev[row.id]?.before ?? rowEvents(row) },
+                }));
               else undo(row.id);
               setEditing('');
             }}
             onRemove={() => {
-              setChanges((prev) => ({ ...prev, [row.id]: { remove: true } }));
+              setChanges((prev) => ({
+                ...prev,
+                [row.id]: { remove: true, before: prev[row.id]?.before ?? rowEvents(row) },
+              }));
               setEditing('');
             }}
           />

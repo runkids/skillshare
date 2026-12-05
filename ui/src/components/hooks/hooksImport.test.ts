@@ -47,8 +47,8 @@ describe('nativeEdits', () => {
     const after = { Stop: [group('', 'b')] };
     expect(
       nativeEdits([
-        { target: 'claude', before, change: { remove: true } },
-        { target: 'codex', root: '/repo', before, change: { events: after } },
+        { target: 'claude', change: { remove: true, before } },
+        { target: 'codex', root: '/repo', change: { events: after, before } },
       ]),
     ).toEqual([
       { target: 'claude', before },
@@ -58,8 +58,17 @@ describe('nativeEdits', () => {
   it('names the block or file a hook was read from', () => {
     const before = { Stop: [{ command: 'a' }] };
     expect(
-      nativeEdits([{ target: 'antigravity', source: 'lint', before, change: { remove: true } }]),
+      nativeEdits([{ target: 'antigravity', source: 'lint', change: { remove: true, before } }]),
     ).toEqual([{ target: 'antigravity', source: 'lint', before }]);
+  });
+  // An ignore rule added or removed after the edit changes which groups the event lists; the edit
+  // still replaces only what it was made from, so a tool's group is neither dropped nor doubled.
+  it('replaces the events the edit was made from, not the event as listed now', () => {
+    const before = { Stop: [group('', 'mine')] };
+    const after = { Stop: [group('', 'mine --quiet')] };
+    expect(
+      nativeEdits([{ target: 'claude', change: { events: after, before } }])[0].before,
+    ).toEqual(before);
   });
 });
 

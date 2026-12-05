@@ -2,8 +2,12 @@ import type { HookCandidate, HookNativeEdit } from '../../api/hooks';
 import { bindingLines } from './hookCatalog';
 
 export type HookEvents = Record<string, unknown>;
-/** What the import dialog will write to a hook it has not imported: new events, or its removal. */
-export type NativeChange = { remove: true } | { events: HookEvents };
+/**
+ * What the import dialog will write to a hook it has not imported: new events, or its removal.
+ * `before` is the hook's events when the change was made: what the change replaces, even after the
+ * list is read again and an ignore rule added or removed lists more or fewer of the event's groups.
+ */
+export type NativeChange = ({ remove: true } | { events: HookEvents }) & { before: HookEvents };
 
 /** A candidate as the dialog shows it: where it was read from and whether saving takes over its native registrations. */
 export interface ImportRow {
@@ -59,21 +63,20 @@ const stable = (v: unknown): unknown =>
 export const sameEvents = (a: HookEvents | undefined, b: HookEvents | undefined) =>
   JSON.stringify(stable(a ?? {})) === JSON.stringify(stable(b ?? {}));
 
-/** The edits to send: each changed hook's events as read, and what replaces them. */
+/** The edits to send: each changed hook's events as the change was made from, and what replaces them. */
 export function nativeEdits(
   rows: {
     target: string;
     root?: string;
     source?: string;
-    before: HookEvents;
     change: NativeChange;
   }[],
 ): HookNativeEdit[] {
-  return rows.map(({ target, root, source, before, change }) => ({
+  return rows.map(({ target, root, source, change }) => ({
     target,
     ...(root && { root }),
     ...(source && { source }),
-    before,
+    before: change.before,
     ...('events' in change && { after: change.events }),
   }));
 }
