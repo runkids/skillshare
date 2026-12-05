@@ -417,6 +417,8 @@
   "doctor.check.duplicate_installs": "중복 설치",
   "doctor.duplicates.twice": "두 번 설치 · {repo}에서",
   "doctor.duplicates.more": "여러 번 설치 · {repo}에서",
+  "doctor.duplicates.summary.one": "{count}개의 skill이 같은 repo, 같은 경로에서 두 번 이상 설치되었습니다",
+  "doctor.duplicates.summary.other": "{count}개의 skill이 같은 repo, 같은 경로에서 두 번 이상 설치되었습니다",
   "doctor.check.shared_skill_names": "공유된 Skill 이름",
   "doctor.check.cross_scope_skill_names": "범위 간 공유된 Skill 이름",
   "doctor.check.extras": "Extras",

@@ -413,6 +413,8 @@
   "doctor.check.duplicate_installs": "重复安装",
   "doctor.duplicates.twice": "装了两份 · 来自 {repo}",
   "doctor.duplicates.more": "装了多份 · 来自 {repo}",
+  "doctor.duplicates.summary.one": "{count} 个 skill 从同一个 repo、同一个路径装了不止一份",
+  "doctor.duplicates.summary.other": "{count} 个 skill 从同一个 repo、同一个路径装了不止一份",
   "doctor.check.shared_skill_names": "重名 Skill",
   "doctor.check.cross_scope_skill_names": "跨范围重名 Skill",
   "doctor.check.extras": "附加设置",

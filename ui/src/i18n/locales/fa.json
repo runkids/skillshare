@@ -400,6 +400,8 @@
   "doctor.check.duplicate_installs": "نصب‌های تکراری",
   "doctor.duplicates.twice": "دو بار نصب شده · از {repo}",
   "doctor.duplicates.more": "چند بار نصب شده · از {repo}",
+  "doctor.duplicates.summary.one": "{count} skill بیش از یک بار از همان repo و مسیر نصب شده است",
+  "doctor.duplicates.summary.other": "{count} skill بیش از یک بار از همان repo و مسیر نصب شده است",
   "doctor.check.shared_skill_names": "نام‌های مشترک اسکیل",
   "doctor.check.cross_scope_skill_names": "نام‌های مشترک اسکیل میان دامنه‌ها",
   "doctor.check.extras": "Extras",

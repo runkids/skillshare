@@ -72,14 +72,14 @@ const SM: Label[] = ['syncMatrix', 'syncMatrixClaude'];
 const TARGETS: Label[] = [...T, 'projects', 'config', 'overview', 'diff', 'syncMatrix'];
 
 const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = {
-  skillsChanged: [...S, 'overview', 'diff', 'version'],
+  skillsChanged: [...S, 'overview', 'diff', 'version', 'doctor'],
   skillBranchSwitched: [...S, 'overview', 'diff', 'config'],
   skillEdited: { args: ['a'], stale: S },
-  installDialogClosed: [...S, 'version'],
-  reposChanged: [...S, 'overview', 'trash', 'missingConfigEntries'],
-  skillsMoved: [...S, 'overview', ...SM, 'diff', 'version'],
-  skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version'],
-  trashChanged: ['trash', ...S, ...SM, 'version'],
+  installDialogClosed: [...S, 'version', 'doctor'],
+  reposChanged: [...S, 'overview', 'trash', 'missingConfigEntries', 'doctor'],
+  skillsMoved: [...S, 'overview', ...SM, 'diff', 'version', 'doctor'],
+  skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version', 'doctor'],
+  trashChanged: ['trash', ...S, ...SM, 'version', 'doctor'],
   skillSyncChanged: [...S, ...SM, 'version'],
   skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor'],
   skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],

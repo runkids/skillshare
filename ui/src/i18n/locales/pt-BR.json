@@ -400,6 +400,8 @@
   "doctor.check.duplicate_installs": "Instalações duplicadas",
   "doctor.duplicates.twice": "Instalada duas vezes · de {repo}",
   "doctor.duplicates.more": "Instalada várias vezes · de {repo}",
+  "doctor.duplicates.summary.one": "{count} skill está instalado mais de uma vez a partir do mesmo repo e caminho",
+  "doctor.duplicates.summary.other": "{count} skills estão instalados mais de uma vez a partir do mesmo repo e caminho",
   "doctor.check.shared_skill_names": "Nomes de skill compartilhados",
   "doctor.check.cross_scope_skill_names": "Nomes de skill compartilhados entre escopos",
   "doctor.check.extras": "Extras",

@@ -401,6 +401,8 @@
   "doctor.check.duplicate_installs": "Pemasangan Duplikat",
   "doctor.duplicates.twice": "Terpasang dua kali · dari {repo}",
   "doctor.duplicates.more": "Terpasang lebih dari sekali · dari {repo}",
+  "doctor.duplicates.summary.one": "{count} skill terpasang lebih dari sekali dari repo dan path yang sama",
+  "doctor.duplicates.summary.other": "{count} skill terpasang lebih dari sekali dari repo dan path yang sama",
   "doctor.check.shared_skill_names": "Nama Skill Bersama",
   "doctor.check.cross_scope_skill_names": "Nama Skill Lintas Cakupan",
   "doctor.check.extras": "Extras",

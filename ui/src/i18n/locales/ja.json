@@ -413,6 +413,8 @@
   "doctor.check.duplicate_installs": "重複インストール",
   "doctor.duplicates.twice": "2 回インストール · {repo} から",
   "doctor.duplicates.more": "複数回インストール · {repo} から",
+  "doctor.duplicates.summary.one": "{count} 個の skill が同じ repo・同じパスから複数回インストールされています",
+  "doctor.duplicates.summary.other": "{count} 個の skill が同じ repo・同じパスから複数回インストールされています",
   "doctor.check.shared_skill_names": "共有されたスキル名",
   "doctor.check.cross_scope_skill_names": "スコープ間で共有されたスキル名",
   "doctor.check.extras": "Extras",

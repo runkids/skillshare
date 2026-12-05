@@ -371,7 +371,14 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
     .filter(Boolean)
     .join(', ');
   const message = (check: DoctorCheck) =>
-    check.status === 'pending' ? t('update.check.checking') : check.message;
+    check.status === 'pending'
+      ? t('update.check.checking')
+      : // One detail line per set of copies; the Go message is English.
+        check.name === 'duplicate_installs' && check.details?.length
+        ? t(plural('doctor.duplicates.summary', check.details.length), {
+            count: check.details.length,
+          })
+        : check.message;
   // One check speaks for itself; several are summed up, and listed one by one below.
   const summary = single && files.length === 0 ? message(single) : counts;
 

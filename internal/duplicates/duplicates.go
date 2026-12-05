@@ -58,7 +58,6 @@ type found struct {
 // a disabled copy no longer syncs, so disabling all but one resolves a set.
 func Find(discovered []ssync.DiscoveredSkill, entry func(relPath string) *install.MetadataEntry) []Set {
 	bySource := map[key][]found{}
-	var order []key
 	for _, d := range discovered {
 		if d.Disabled || d.IsInRepo || d.Local {
 			continue
@@ -76,9 +75,6 @@ func Find(discovered []ssync.DiscoveredSkill, entry func(relPath string) *instal
 			subdir = "."
 		}
 		k := key{repo, subdir}
-		if _, seen := bySource[k]; !seen {
-			order = append(order, k)
-		}
 		folder := path.Dir(d.RelPath)
 		if folder == "." {
 			folder = ""
@@ -90,8 +86,7 @@ func Find(discovered []ssync.DiscoveredSkill, entry func(relPath string) *instal
 	}
 
 	var sets []Set
-	for _, k := range order {
-		copies := bySource[k]
+	for k, copies := range bySource {
 		if len(copies) < 2 {
 			continue
 		}

@@ -413,6 +413,8 @@
   "doctor.check.duplicate_installs": "Doppelte Installationen",
   "doctor.duplicates.twice": "Zweimal installiert · aus {repo}",
   "doctor.duplicates.more": "Mehrfach installiert · aus {repo}",
+  "doctor.duplicates.summary.one": "{count} Skill ist mehrfach aus demselben Repo und Pfad installiert",
+  "doctor.duplicates.summary.other": "{count} Skills sind mehrfach aus demselben Repo und Pfad installiert",
   "doctor.check.shared_skill_names": "Gemeinsame Skill-Namen",
   "doctor.check.cross_scope_skill_names": "Bereichsübergreifende Skill-Namen",
   "doctor.check.extras": "Extras",
