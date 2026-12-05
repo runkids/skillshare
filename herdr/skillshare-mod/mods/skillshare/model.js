@@ -33,6 +33,10 @@ export const ALIVE = '[ -s "$1/code" ] || { p=$(cat "$1/pid" 2>/dev/null); kill 
 // The longest the panel waits for one job (jobs.js), and so how old a job folder must be before
 // SWEEP may remove it.
 export const JOB_MINUTES = 15;
+// The code a call resolves with when Herdr did not run it at all (it refused, or the machine is out
+// of reach): not 127, which the shell gives when skillshare is missing, and not 1, which ALIVE
+// gives when a job has died.
+export const NOT_RUN = -1;
 // sh -c SWEEP: removes job folders nobody will read: a panel that closed mid-job never collects
 // its result. Keeps a job that still runs and any folder changed in the last JOB_MINUTES.
 export const SWEEP = `for d in "\${TMPDIR:-/tmp}"/skillshare-panel.*; do

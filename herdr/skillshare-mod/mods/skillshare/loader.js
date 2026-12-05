@@ -3,7 +3,7 @@
 // and the tests pass a fake machine.
 //   io.job(args, { on, cwd, script }): skillshare (or a script of ours) run detached;
 //   io.run(args, { on, cwd }): a short read; io.sh(script, args, on): one exec of a script.
-import { GIT_STATUS, PROJECT, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, releaseTag, parseJSON, failure, flag, parseGitStatus, driftFrom, targetDrift, splitFrontmatter, mcpServer } from "./model.js";
+import { NOT_RUN, GIT_STATUS, PROJECT, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, releaseTag, parseJSON, failure, flag, parseGitStatus, driftFrom, targetDrift, splitFrontmatter, mcpServer } from "./model.js";
 
 const scopesOf = (project) => (project ? ["project", "global"] : ["global"]);
 const at = (on, project, scope) => ({ on, cwd: scope === "project" ? project : null });
@@ -75,14 +75,17 @@ export async function loadChecks(io, on, project) {
   return out;
 }
 
-// One Machines card: the CLI's version and health, drift, and the source's git state.
+// One Machines card: the CLI's version and health, drift, and the source's git state. A read Herdr
+// did not run fails the card with Herdr's reason, so it is not mistaken for a missing skillshare or
+// a machine in sync.
 export async function loadMachine(io, on) {
+  const ran = (r) => { if (r.code === NOT_RUN) throw new Error(r.stderr); return r; };
   const [host, doctor, diff, status] = await Promise.all([
     on ? Promise.resolve({ stdout: on }) : io.sh("hostname -s"),
-    io.job(["doctor", "--json", "-g"], { on }), io.run(["diff", "--json", "-g"], { on }), io.run(["status", "--json", "-g"], { on }),
+    io.job(["doctor", "--json", "-g"], { on }).then(ran), io.run(["diff", "--json", "-g"], { on }).then(ran), io.run(["status", "--json", "-g"], { on }).then(ran),
   ]);
   const st = parseJSON(status.stdout), d = parseJSON(doctor.stdout), df = parseJSON(diff.stdout);
-  const git = st?.source?.path ? parseGitStatus((await io.sh(GIT_STATUS, [st.source.path], on)).stdout) : null;
+  const git = st?.source?.path ? parseGitStatus(ran(await io.sh(GIT_STATUS, [st.source.path], on)).stdout) : null;
   return {
     on, label: on ?? (host.stdout.trim() || "this computer"), here: !on, missing: status.code === 127 || /not found/.test(status.stderr),
     version: d?.version?.current ?? st?.version ?? null, latest: d?.version?.latest ?? null, update: Boolean(d?.version?.update_available),

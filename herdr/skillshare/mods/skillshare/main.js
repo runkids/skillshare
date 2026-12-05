@@ -10,7 +10,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView, HoverCard } from "gpui-base";
 import { exec, hc, run, spaces, agents, focused, machines, shared, setShared, theme, settings, layout, openOverlay, closeOverlay, nextCommand, readTextFile, knownAgents, props as blockProps } from "herdr";
 import {
-  KINDS, SCOPES, DISCOVER, AUDIT,
+  KINDS, SCOPES, DISCOVER, AUDIT, NOT_RUN,
   parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, sourceGroups, counts,
   cloneUrl, installResult, newerVersion, panelUpdate, updateState, ago, auditMessage, parseDiscover, parseAudit,
 } from "./model.js";
@@ -36,7 +36,7 @@ const PATHS = 'PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/
 const shell = withShell((command, args, on) => exec(command, args, { on }));
 const runner = createRunner({
   exec: (script, args, on) => shell(["-c", `${PATHS}\n${script}`, "skillshare-panel", ...args], on)
-    .catch((e) => ({ code: 127, stdout: "", stderr: String(e.message ?? e) })),
+    .catch((e) => ({ code: NOT_RUN, stdout: "", stderr: String(e.message ?? e) })),
   readText: (path, on) => readTextFile(path, { on }),
 });
 const { sh } = runner;

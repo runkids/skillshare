@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProject, loadResources, loadMachine, loadLatestRelease, loadPreview, loadFile } from "../skillshare/mods/skillshare/loader.js";
 import { createRunner, AT_ONCE } from "../skillshare/mods/skillshare/jobs.js";
-import { GIT_STATUS, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, START } from "../skillshare/mods/skillshare/model.js";
+import { GIT_STATUS, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, START, NOT_RUN } from "../skillshare/mods/skillshare/model.js";
 
 // A fake machine answering by command: `jobs` and `runs` keyed by skillshare args joined by
 // spaces, `scripts` by script. `seen` records each call's options.
@@ -128,7 +128,7 @@ function remoteMachine() {
     }
     if (script.includes("exec skillshare")) return { code: 0, stdout: out(args), stderr: "" };
     return { code: 0, stdout: script === GIT_STATUS ? "norepo\n" : "", stderr: "" };
-  }).catch((e) => ({ code: 127, stdout: "", stderr: String(e.message ?? e) }));
+  }).catch((e) => ({ code: NOT_RUN, stdout: "", stderr: String(e.message ?? e) }));
   const readText = (path) => call(() => files.get(path) ?? null);
   // One view task's session, as main.js's machineIO gives it.
   const io = createRunner({ exec, readText, pollMs: 20 }).session();
@@ -152,6 +152,16 @@ test("a machine card counts targets that take skills and the source's git state"
   });
   const m = await loadMachine(io, "mini");
   assert.deepEqual([m.label, m.version, m.update, m.targets, m.git.behind], ["mini", "0.28.4", true, 1, 2]);
+});
+
+test("a machine card says why Herdr did not read it, and only the shell's 127 means skillshare is missing", async () => {
+  const refused = { code: NOT_RUN, stdout: "", stderr: "`herdr.exec`: 16 execs are running already" };
+  const withSource = { "status --json -g": { stdout: JSON.stringify({ source: { path: "/src" } }) } };
+  for (const fake of [{ runs: { "status --json -g": refused } }, { runs: { ...withSource, "diff --json -g": refused } }, { runs: withSource, scripts: { [GIT_STATUS]: refused } }]) {
+    await assert.rejects(loadMachine(machine(fake).io, "spark"), /16 execs are running already/);
+  }
+  const { io } = machine({ runs: { "status --json -g": { code: 127, stdout: "", stderr: "sh: 1: exec: skillshare: not found" } } });
+  assert.equal((await loadMachine(io, "spark")).missing, true);
 });
 
 test("each scope's target names and folders come from its own status", async () => {

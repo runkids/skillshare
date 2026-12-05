@@ -56,7 +56,7 @@ function perMachine(n) {
 
 // createRunner({ exec, readText }):
 //   exec(script, args, on) runs `sh -c script` on machine `on` (null: this computer) and resolves
-//     to { code, stdout, stderr }; it must not reject. Herdr stops an exec after 30 s.
+//     to { code, stdout, stderr }; it must not reject (main.js resolves code NOT_RUN when Herdr did not run it). Herdr stops an exec after 30 s.
 //   readText(path, on) resolves to the file's text, or null when it can't be read.
 // The returned runner, and each runner.session():
 //   sh(script, args, on): one exec of a script of ours.
