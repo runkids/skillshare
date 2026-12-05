@@ -109,30 +109,31 @@ test("a scope whose list did not parse carries the CLI's error", async () => {
 
 // Another machine as Herdr reaches it: each exec and each file read is a call into that machine,
 // and Herdr refuses a call while 16 run. A refused exec reaches the runner as main.js's adapter
-// passes it on; a refused read as null. A call takes 5 to 15 ms, a job 5 to 45 ms.
+// passes it on; a refused read as a rejection. Each call takes 5 ms, each job 5 ms.
 function remoteMachine() {
   const LIMIT = "`herdr.exec`: 16 execs are running already";
   const answers = { ...resources("-g"), ...resources("-p"), "status --json -g": { stdout: '{"source":{"path":"/src"}}' }, "status --json -p": emptyStatus };
   const out = (args) => answers[args.join(" ")]?.stdout ?? "";
-  const files = new Map(), state = { running: 0, most: 0, jobs: 0, calls: 0 };
+  const files = new Map(), state = { running: 0, most: 0, jobs: 0 };
   const call = (answer) => new Promise((resolve, reject) => {
     if (state.running >= 16) return reject(new Error(LIMIT));
     state.most = Math.max(state.most, ++state.running);
-    setTimeout(() => { state.running--; resolve(answer()); }, 5 + (state.calls++ * 7) % 11);
+    setTimeout(() => { state.running--; resolve(answer()); }, 5);
   });
-  const exec = (script, [cwd, ...args]) => call(() => {
+  const exec = (script, [, ...args]) => call(() => {
     if (script === START) {
       const d = `/tmp/skillshare-panel.${++state.jobs}`;
-      setTimeout(() => { files.set(`${d}/out`, out(args)); files.set(`${d}/err`, ""); files.set(`${d}/code`, "0\n"); }, 5 + (state.jobs * 13) % 41);
+      setTimeout(() => { files.set(`${d}/out`, out(args)); files.set(`${d}/err`, ""); files.set(`${d}/code`, "0\n"); }, 5);
       return { code: 0, stdout: `${d}\n`, stderr: "" };
     }
     if (script.includes("exec skillshare")) return { code: 0, stdout: out(args), stderr: "" };
     return { code: 0, stdout: script === GIT_STATUS ? "norepo\n" : "", stderr: "" };
   }).catch((e) => ({ code: 127, stdout: "", stderr: String(e.message ?? e) }));
   const readText = (path) => call(() => files.get(path) ?? null);
-  const runner = createRunner({ exec, readText, pollMs: 20 });
+  // One view task's session, as main.js's machineIO gives it.
+  const io = createRunner({ exec, readText, pollMs: 20 }).session();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  return { state, io: { sh: runner.sh, run: runner.run, job: (args, opt) => runner.job(args, { ...opt, sleep }) } };
+  return { state, io: { sh: io.sh, run: io.run, job: (args, opt) => io.job(args, { ...opt, sleep }) } };
 }
 
 test("a load on another machine never meets Herdr's limit of 16 running execs", async () => {

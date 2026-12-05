@@ -40,14 +40,16 @@ const runner = createRunner({
   readText: (path, on) => readTextFile(path, { on }),
 });
 const { sh } = runner;
-// What operations.js and loader.js run things with, from a view's task. With lock, the caller
+// What operations.js and loader.js run things with, from a view's task: a session of its own, so
+// its calls on another machine queue for that machine's few slots (jobs.js). With lock, the caller
 // holds that machine's lock (channel.js), and every command keeps it fresh.
 const machineIO = (cx, { lock } = {}) => {
   const held = lock !== undefined, touch = () => { if (held) channel.touch(lock); };
+  const io = runner.session();
   return {
-    sh: (...a) => { touch(); return sh(...a); },
-    run: (...a) => { touch(); return runner.run(...a); },
-    job: (args, opt) => { touch(); return runner.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
+    sh: (...a) => { touch(); return io.sh(...a); },
+    run: (...a) => { touch(); return io.run(...a); },
+    job: (args, opt) => { touch(); return io.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
   };
 };
 

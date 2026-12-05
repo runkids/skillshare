@@ -78,7 +78,7 @@ and removal then go through `skillshare plugin`. Use the steps below when it is 
 - Keep the panel outside the per-space `panel` stack; otherwise switching spaces restores that stack and closes it.
 - Renaming the mod requires rewriting its own asset/overlay paths too. The built-in updater checks the canonical `mods/skillshare` destination and refuses a renamed installation.
 - Herdr ends an exec's process group and enforces a 30-second timeout. Detached jobs must drop `HC_SCOPE`, get their own process group, and report when killed rather than waiting indefinitely.
-- Herdr refuses an exec while 16 run on a machine, a limit shared by every mod. On another machine, keep at most 4 calls (execs and file reads) in flight and queue the rest.
+- Herdr refuses an exec while 16 run on a machine, a limit shared by every mod. On another machine, keep at most 4 calls (execs and file reads) in flight per view task and queue the rest; this computer needs no cap. Never share that queue between views: Herdr never settles a call whose view closed.
 - Avoid `setShared` or `notify` during render. Do not retain `cx` beyond its callback. QuickJS rejects unparenthesized mixing of `??` and `||`/`&&`.
 - Updating files reloads the mod. Copy dependencies before `main.js` and `version.js` last; the reloaded build reports the outcome through shared state. Changes to mod code are backed up, not merged into a new release.
 

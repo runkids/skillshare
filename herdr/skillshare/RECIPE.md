@@ -101,7 +101,7 @@ Left to right, everything as in Herdr's `main` layout, plus two blocks:
 - `mods/skillshare/`:
   - `main.js` holds the panel and its roles (`props.role`): the panel by default, `toggle`, and the dialogs.
   - `model.js` holds the parsing and the shell scripts, with no Herdr imports.
-  - `jobs.js` runs skillshare: short reads as one `exec`, longer work detached and polled.
+  - `jobs.js` runs skillshare: short reads as one `exec`, longer work detached and polled, at most 4 calls at once per task on another machine.
   - `channel.js` passes requests from dialogs to the panel through `shared`, with one lock per machine and the notice line.
   - `operations.js` holds the commands each request runs and the conflict handling of a pull.
   - `loader.js` reads the panel's data, the Machines cards and what a preview shows.
@@ -130,7 +130,7 @@ Left to right, everything as in Herdr's `main` layout, plus two blocks:
 ## Watch out
 
 - Herdr stops an `exec` after 30 s. Long commands (the list snapshot, check, doctor, install, update, sync, pull, push, upgrade, the panel update) run detached into a temp folder on that machine, and the panel polls for their exit code. Herdr ends an exec's whole process group when it returns, and hangs up programs that still carry the exec's `HC_SCOPE`, so each job drops `HC_SCOPE` and gets its own group (`setsid`, or sh job control where `setsid` is missing, as on macOS). The panel checks every 5 s that the job still runs, and reports "skillshare stopped before it finished" when it was killed instead of waiting the full 15 minutes. A panel closed mid-job never collects the result, so the first job on each machine removes `skillshare-panel.*` folders unchanged for 15 minutes whose job no longer runs.
-- Herdr runs at most 16 execs at once on a machine, shared by every mod and its own spaces list, and refuses the next ("16 execs are running already"). On another machine the panel keeps at most 4 calls in flight (execs and file reads, including a job's polls) and queues the rest in order; on this computer its calls don't wait.
+- Herdr runs at most 16 execs at once on a machine, shared by every mod and its own spaces list, and refuses the next ("16 execs are running already"). On another machine each task of the panel (a load, a request, a preview) keeps at most 4 calls in flight there (execs and file reads, a job's polls included) and queues the rest in order; on this computer Herdr runs programs itself, so calls don't wait. The queue is the task's own, not shared by views: Herdr never settles a call once the view that made it closes, so a shared queue would lose that slot.
 - The CLI has no JSON for git state. Git state comes from `git status --porcelain=v1 --branch`.
 - The CLI's dry-run `planned` field owns skill discovery; the dialog does not scan for skills itself. `install --json` names a blocked skill without its findings, so the dialog keeps a separate clone for audit. Preview, audit and install fetch separately; a moving upstream branch can change between them.
 - `install --json` preserves existing skills. The dialog asks before replacing one and passes `--force` after confirmation. A skill the install kept, listed in `skipped`, is reported like a failed one.
