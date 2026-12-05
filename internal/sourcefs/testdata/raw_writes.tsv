@@ -589,4 +589,4 @@ internal/profile/state.go	WriteState	os.CreateTemp	dir	config
 internal/profile/state.go	WriteState	os.MkdirAll	dir	config
 internal/profile/state.go	WriteState	os.Remove	f.Name()	config
 internal/profile/state.go	WriteState	os.Rename	f.Name(), path	config
-internal/sync/copy.go	pruneOrphanCopiesWithPolicy	os.RemoveAll	entryPath	target
+internal/sync/copy.go	pruneOrphanCopiesWithPolicy	os.RemoveAll	path	target
