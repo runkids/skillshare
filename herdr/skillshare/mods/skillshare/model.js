@@ -569,15 +569,17 @@ export function previewTargets(item, names = []) {
 }
 
 // sh -c READ_SKILL <name> <dir>: its files (40 at most), "@@", then SKILL.md's first 60 kB.
+// Names sort by byte (LC_ALL=C), so every machine lists the same 40 in the same order whatever
+// its locale.
 export const READ_SKILL = `cd "$1" 2>/dev/null || exit 3
-find . -type f -not -path './.git/*' | sed 's|^\\./||' | sort | head -40
+find . -type f -not -path './.git/*' | sed 's|^\\./||' | LC_ALL=C sort | head -40
 echo @@
 head -c 60000 SKILL.md 2>/dev/null`;
 // sh -c READ_EXTRA <name> <dir>: a folder extra's files as extras sync sees them (41 at most, one
 // past the 40 shown, so a preview knows the list goes on), then as READ_SKILL.
 // DiscoverExtraFiles (internal/sync/extras.go) skips every .git folder and every .metadata.json.
 export const READ_EXTRA = `cd "$1" 2>/dev/null || exit 3
-find . -type d -name .git -prune -o -type f ! -name .metadata.json -print | sed 's|^\\./||' | sort | head -41
+find . -type d -name .git -prune -o -type f ! -name .metadata.json -print | sed 's|^\\./||' | LC_ALL=C sort | head -41
 echo @@
 head -c 60000 SKILL.md 2>/dev/null`;
 // sh -c READ_FILE <name> <path>: a file's first 60 kB.
