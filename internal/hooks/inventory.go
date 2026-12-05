@@ -81,13 +81,16 @@ func (s *Service) sortNative(source *Source, state ledger, ext externalRules) (u
 // additional sources Skillshare reads but never edits. Those another tool owns, by
 // ext, are listed apart in external.
 func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Unmanaged) {
-	add := func(target, path string, names, owned []string, importable bool) {
+	addWith := func(target, path string, names, owned []string, commands map[string][]string, importable bool) {
 		if len(names) > 0 {
 			out = append(out, Unmanaged{Target: target, Path: path, Names: names, Importable: importable})
 		}
 		if len(owned) > 0 {
-			external = append(external, Unmanaged{Target: target, Path: path, Names: owned})
+			external = append(external, Unmanaged{Target: target, Path: path, Names: owned, Commands: commands})
 		}
+	}
+	add := func(target, path string, names, owned []string, importable bool) {
+		addWith(target, path, names, owned, nil, importable)
 	}
 	addFiles := func(target, path string, names []string, importable bool) {
 		plain, owned := ext.files(names)
@@ -96,8 +99,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 	// Files Skillshare never writes have no owners in state.
 	none := ledger{}
 	addEvents := func(target, path string, doc *nativeDoc, owners ledger, importable bool) {
-		plain, owned := unownedEvents(doc, path, owners, ext)
-		add(target, path, plain, owned, importable)
+		plain, owned, commands := unownedEvents(doc, path, owners, ext)
+		addWith(target, path, plain, owned, commands, importable)
 	}
 	for _, t := range s.targetDefs() {
 		if t.Kind == KindGit {
@@ -169,15 +172,22 @@ func (s *Service) readDoc(target, path string) (*nativeDoc, bool, error) {
 
 // unownedEvents names the events holding elements no record locates: plain ones,
 // and ones holding elements another tool owns, by ext. An event can be in both.
-func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules) (plain, external []string) {
+func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules) (plain, external []string, commands map[string][]string) {
 	items := unownedItems(doc, path, state)
 	for _, event := range sortedKeys(items) {
 		var mine, theirs bool
 		for _, i := range items[event] {
-			if ext.element(doc.events[event][i]) {
-				theirs = true
-			} else {
+			item := doc.events[event][i]
+			if !ext.element(item) {
 				mine = true
+				continue
+			}
+			theirs = true
+			if commands == nil {
+				commands = map[string][]string{}
+			}
+			for _, h := range hookHandlers(item) {
+				commands[event] = append(commands[event], handlerCommands(h)...)
 			}
 		}
 		if mine {
@@ -187,7 +197,7 @@ func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules)
 			external = append(external, event)
 		}
 	}
-	return plain, external
+	return plain, external, commands
 }
 
 // unownedItems lists, per event, the indexes of the elements no record locates.

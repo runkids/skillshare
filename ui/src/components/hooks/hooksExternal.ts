@@ -83,6 +83,9 @@ const elementsOf = (row: ImportRow): string[][] =>
 /** The file or package folder a file rule names this hook by, or '' when it has none. */
 export const ruleFile = (row: ImportRow) => row.candidate.source ?? row.candidate.package ?? '';
 
+/** Every command the hook runs, in order. */
+export const rowCommands = (row: ImportRow) => elementsOf(row).flat();
+
 export function ruleMatchesRow(rule: HookExternalRule, row: ImportRow) {
   if (rule.file !== undefined) return ruleFile(row) !== '' && wildcard(rule.file, ruleFile(row));
   return elementsOf(row).some(
@@ -90,7 +93,8 @@ export function ruleMatchesRow(rule: HookExternalRule, row: ImportRow) {
   );
 }
 
-const programRule = (command: string): HookExternalRule => {
+/** A rule for a command's program in any folder, with any arguments. */
+export const programRule = (command: string): HookExternalRule => {
   // A quoted program can hold spaces; its closing quote stays in the rule, as in the command.
   const [, program = '', args = ''] =
     /^("[^"]*"|'[^']*'|\S+)(\s[\s\S]*)?$/.exec(command.trim()) ?? [];
@@ -126,9 +130,20 @@ export function commandRules(row: ImportRow) {
     });
 }
 
-/** The listed hooks in this scope, each with its target, in the order the server lists them. */
-export function scopeHooks(data: HookInventory, list: HookUnmanaged[], project?: string) {
+/** One hook a rule ignores: its target, its event or file name, and the commands the rule matched. */
+export interface IgnoredHook {
+  target: string;
+  name: string;
+  commands: string[];
+}
+
+/** The listed hooks in this scope, in the order the server lists them. */
+export function scopeHooks(
+  data: HookInventory,
+  list: HookUnmanaged[],
+  project?: string,
+): IgnoredHook[] {
   return scopeUnmanaged({ ...data, unmanaged: list }, project).flatMap((u) =>
-    u.names.map((name) => ({ target: u.target, name })),
+    u.names.map((name) => ({ target: u.target, name, commands: u.commands?.[name] ?? [] })),
   );
 }

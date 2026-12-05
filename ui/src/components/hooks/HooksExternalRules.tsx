@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { hooksApi } from '../../api/hooks';
 import type { HookExternalRule, HookInventory } from '../../api/hooks';
-import { plural, useT } from '../../i18n';
+import { useT } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -11,7 +11,7 @@ import IconButton from '../IconButton';
 import Spinner from '../Spinner';
 import Tooltip from '../Tooltip';
 import { rulePattern, scopeHooks } from './hooksExternal';
-import HooksExternalForm, { HookChips } from './HooksExternalForm';
+import HooksExternalDialog, { IgnoredHooks } from './HooksExternalDialog';
 
 interface Props {
   data: HookInventory;
@@ -88,15 +88,13 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
                 {match.isPending ? (
                   <Spinner size="sm" />
                 ) : (
-                  <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
-                    <span className="mr-1">
+                  <span className="flex flex-col gap-1.5 text-xs text-ink-2">
+                    <span>
                       {hooks.length === 0
                         ? t('hooks.external.ruleMatchesNone')
-                        : t(plural('hooks.external.ruleMatches', hooks.length), {
-                            count: String(hooks.length),
-                          })}
+                        : t('hooks.external.ignoring')}
                     </span>
-                    <HookChips hooks={hooks} labelOf={labelOf} agentOf={agentOf} />
+                    <IgnoredHooks hooks={hooks} labelOf={labelOf} agentOf={agentOf} />
                   </span>
                 )}
               </span>
@@ -119,8 +117,8 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
           <span className="flex-1 whitespace-pre-wrap">{error}</span>
         </div>
       )}
-      {adding ? (
-        <HooksExternalForm
+      {adding && (
+        <HooksExternalDialog
           data={data}
           project={project}
           labelOf={labelOf}
@@ -131,14 +129,13 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
             onChanged();
           }}
         />
-      ) : (
-        <span className="flex flex-wrap items-center gap-2.5 px-1">
-          <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
-            <Plus size={14} />
-            {t('hooks.external.newRule')}
-          </Button>
-        </span>
       )}
+      <span className="flex flex-wrap items-center gap-2.5 px-1">
+        <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
+          <Plus size={14} />
+          {t('hooks.external.newRule')}
+        </Button>
+      </span>
       <ConfirmDialog
         open={confirming !== null}
         variant="danger"

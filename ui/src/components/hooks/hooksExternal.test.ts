@@ -119,13 +119,14 @@ describe('ruleProblem', () => {
 });
 
 describe('scopeHooks', () => {
-  it('lists only the hooks of the scope the dialog shows, each with its target', () => {
+  it('lists only the hooks of the scope the dialog shows, with their targets and commands', () => {
     const data = { source: { projects: { '/work/app': {} } } } as unknown as HookInventory;
     const list = [
       {
         target: 'claude',
         path: '/home/.claude/settings.json',
         names: ['Stop', 'Notification'],
+        commands: { Stop: ['/opt/moshi/moshi-hook stop'] },
         importable: false,
       },
       {
@@ -143,9 +144,9 @@ describe('scopeHooks', () => {
       },
     ];
     expect(scopeHooks(data, list)).toEqual([
-      { target: 'claude', name: 'Stop' },
-      { target: 'claude', name: 'Notification' },
-      { target: 'gemini', name: 'AfterAgent' },
+      { target: 'claude', name: 'Stop', commands: ['/opt/moshi/moshi-hook stop'] },
+      { target: 'claude', name: 'Notification', commands: [] },
+      { target: 'gemini', name: 'AfterAgent', commands: [] },
     ]);
   });
 });

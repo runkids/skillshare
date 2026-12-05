@@ -17,7 +17,7 @@ import { Select } from '../Input';
 import Spinner from '../Spinner';
 import { bindingLines, defaultImportNames } from './hookCatalog';
 import { ruleFile, ruleKind, scopeHooks } from './hooksExternal';
-import HooksExternalForm from './HooksExternalForm';
+import HooksExternalDialog from './HooksExternalDialog';
 import HooksExternalRules from './HooksExternalRules';
 import HooksImportEditor from './HooksImportEditor';
 import HooksImportRow from './HooksImportRow';
@@ -190,6 +190,7 @@ export default function HooksImportDialog({
   );
   // The hook being edited, while its target still has it.
   const row = rows.find((r) => r.id === editing);
+  const marked = rows.find((r) => r.id === marking);
   const undo = (id: string) =>
     setChanges((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
 
@@ -431,31 +432,10 @@ export default function HooksImportDialog({
             row.adopt &&
             !changeOf(row) &&
             (ruleKind(agentOf(row.target)) === 'command' || ruleFile(row) !== '')
-              ? () => setMarking((prev) => (prev === row.id ? '' : row.id))
+              ? () => setMarking(row.id)
               : undefined
           }
           externalOpen={marking === row.id}
-          below={
-            marking === row.id &&
-            !changeOf(row) && (
-              <div className="pb-3.5 pl-11 pr-4">
-                <HooksExternalForm
-                  row={row}
-                  agent={agentOf(row.target)}
-                  data={data}
-                  project={project}
-                  labelOf={labelOf}
-                  agentOf={agentOf}
-                  onCancel={() => setMarking('')}
-                  onAdded={() => {
-                    setMarking('');
-                    // The rule is saved: the inventory and each target's hooks are read again.
-                    onChanged();
-                  }}
-                />
-              </div>
-            )
-          }
         />
       );
     });
@@ -745,6 +725,22 @@ export default function HooksImportDialog({
           </>
         )}
       </div>
+      {marked && (
+        <HooksExternalDialog
+          row={marked}
+          path={rowPath(marked, paths[marked.target])}
+          data={data}
+          project={project}
+          labelOf={labelOf}
+          agentOf={agentOf}
+          onCancel={() => setMarking('')}
+          onAdded={() => {
+            setMarking('');
+            // The rule is saved: the inventory and each target's hooks are read again.
+            onChanged();
+          }}
+        />
+      )}
     </DialogShell>
   );
 }

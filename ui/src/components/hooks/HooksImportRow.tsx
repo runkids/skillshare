@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ChevronDown, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { plural, useT } from '../../i18n';
 import Button from '../Button';
@@ -38,7 +37,6 @@ interface Props {
   onExternal?: () => void;
   externalOpen?: boolean;
   /** Shown under the row, such as that rule's form. */
-  below?: ReactNode;
 }
 
 /**
@@ -64,7 +62,6 @@ export default function HooksImportRow({
   onUndo,
   onExternal,
   externalOpen,
-  below,
 }: Props) {
   const t = useT();
   const removed = Boolean(change && 'remove' in change);
@@ -288,7 +285,6 @@ export default function HooksImportRow({
           )}
         </div>
       </Reveal>
-      {below}
     </div>
   );
 }

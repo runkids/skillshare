@@ -297,6 +297,21 @@ func TestExternal_AddAndRemoveKeepTheRest(t *testing.T) {
 }
 
 // A rule the config could not load is refused before anything is written.
+// Each ignored event names the commands a rule matched, so the dashboard can show
+// what is ignored; the user's own hook in the same event stays out of it.
+func TestExternal_MatchNamesTheCommands(t *testing.T) {
+	e := newEnv(t)
+	write(t, filepath.Join(e.home, ".claude", "settings.json"), `{"hooks":{"PreToolUse":[
+		{"hooks":[{"type":"command","command":"~/bin/guard.sh"}]},
+		{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook pre"}]}
+	]}}`)
+	got, err := e.service.MatchExternal([]External{{Command: "*/moshi-hook *"}})
+	must(t, err)
+	if len(got[0]) != 1 || strings.Join(got[0][0].Commands["PreToolUse"], ",") != "/opt/moshi/moshi-hook pre" {
+		t.Fatalf("matches = %+v", got)
+	}
+}
+
 // Removing the last rule leaves `hooks: {}`; the next rule is written as a block
 // all the same.
 func TestExternal_AddAfterEmptyHooksWritesBlock(t *testing.T) {

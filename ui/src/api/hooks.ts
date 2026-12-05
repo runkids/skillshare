@@ -119,6 +119,8 @@ export interface HookUnmanaged {
   target: string;
   path: string;
   names: string[];
+  /** Per event of an ignored hooks list, the commands a hooks.external rule matched there. */
+  commands?: Record<string, string[]>;
   project?: string;
   /** False for sources Skillshare only lists, such as Codex inline TOML or Git config: import cannot take them over. */
   importable: boolean;

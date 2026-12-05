@@ -188,6 +188,9 @@ type Unmanaged struct {
 	Target  string   `json:"target"`
 	Path    string   `json:"path"`
 	Names   []string `json:"names"`
+	// Commands lists, per event of an ignored hooks list, the commands a hooks.external
+	// rule matched there.
+	Commands map[string][]string `json:"commands,omitempty"`
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`
