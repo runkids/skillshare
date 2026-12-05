@@ -233,6 +233,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		if c.Action == "blocked" {
 			p.Blocked = true
 		}
+		if c.MessageKey == SkipCLIMissingKey && !slices.Contains(p.SkippedTargets, c.Target) {
+			p.SkippedTargets = append(p.SkippedTargets, c.Target)
+		}
 		p.Changes = append(p.Changes, c)
 	}
 	appendChange := func(c Change) {
@@ -907,6 +910,9 @@ func existingNativeSourceChange(c Change, installed []Installed, agent, market, 
 	return c
 }
 
+// SkipCLIMissingKey marks a sync change left for a machine that has the Agent's CLI.
+const SkipCLIMissingKey = "plugins.skip.cliMissing"
+
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
 		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
@@ -914,6 +920,16 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		return c
 	}
 	h := host(c.Target)
+	// A shared config names Agents this machine may not have (#1189): sync leaves a target
+	// whose CLI is not installed here, whatever else would block it, and applies the rest.
+	// Nothing runs for it, so its receipts and pending removals wait for the CLI. A target
+	// named with --target still fails; a change that touches no Agent keeps its own action.
+	if r.Action == "sync" && h.Status == HostMissing && h.Error != "" && !slices.Contains(r.Targets, c.Target) &&
+		c.Action != "skip" && c.Action != "forget" && c.Action != "selection" {
+		c.Action, c.Failed, c.Message = "skip", false, c.Target+" CLI is not installed here; skipped."
+		c.MessageKey, c.MessageArgs = SkipCLIMissingKey, map[string]string{"target": c.Target}
+		return c
+	}
 	agent := s.agentOf(c.Target)
 	failChange := func(message, key string, args map[string]string) {
 		if r.isolatesTargets() {

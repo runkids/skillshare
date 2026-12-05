@@ -61,7 +61,7 @@ Check `skillshare <command> --help` if the installed version differs from these 
    Do not add `--force` simply to avoid a prompt: it can overwrite conflicts or override audits.
 2. **Keep previews separate from writes.** Use `--dry-run` where supported. After changing
    skills or agents, sync the intended resource and scope. MCP and hooks mutations save source only
-   unless `--sync` is supplied; `sync --all` also includes extras, MCP and hooks, but excludes plugins.
+   unless `--sync` is supplied; `sync --all` also includes extras, MCP and hooks, but excludes plugins unless `--plugins` is added.
 3. **Inspect audit blocks.** Review findings before choosing an override. `install --json`
    selects all when no skill/agent filter is given, preserves existing items unless
    `--force` is supplied, and retains
@@ -196,7 +196,7 @@ adopts an existing native installation. Run only the requested operation. Read
 [plugins.md](references/plugins.md) before applying changes; it covers the scoped
 upstream workflow, supported targets, and source-ref rules.
 `plugin check/update` handles upstream changes; `sync plugins` reconciles target
-selection. Plugins are excluded from `sync --all`.
+selection. Plugins are excluded from `sync --all` unless `--plugins` is added.
 
 ### Skill hubs
 

@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # 안내형: 소스, plugin, target, 확인
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin 동기화는 sync --all과 별도
+skillshare sync plugins --dry-run     # sync --all은 --plugins를 붙일 때만 plugin을 포함
 ```
 
 도구에 이미 설치된 plugin은 `plugin import`로 관리 대상에 포함할 수 있습니다.

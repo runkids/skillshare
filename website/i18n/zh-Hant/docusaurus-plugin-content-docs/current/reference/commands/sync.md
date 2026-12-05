@@ -122,7 +122,7 @@ skillshare sync -f           # 簡寫
 
 | 旗標 | 縮寫 | 說明 |
 |------|-------|-------------|
-| `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（不含 plugins） |
+| `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（plugins 僅在加 `--plugins` 時包含） |
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
 | `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode） |
 | `--json` | | 以 JSON 輸出 |
@@ -561,7 +561,7 @@ Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 targ
 ## Sync Plugins
 
 `sync plugins [name]` 是 [`plugin sync`](./plugin.md) 的別名。Plugins
-**不包含在 `sync --all` 中**，而是使用原生安裝操作，而非 skill sync modes。
+**不包含在 `sync --all` 中**（除非加上 `--plugins`），而是使用原生安裝操作，而非 skill sync modes。
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -571,9 +571,13 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` 與 `plugin disable` 只會儲存 target 選擇。下一次 plugin
 sync 會安裝已選取的綁定並解除安裝已取消選取的，同時保留它們的
 定義。未受管理的 plugins 不受影響。Plugin sync 接受 `--target`、
-`--dry-run`、`--json`、`--no-tui`、`--revision` 以及 mode 旗標；一般的 sync 選項
-如 `--force`、`--quiet` 與 `--all` 則不適用。原生客戶端需求、專案範圍與
+`--dry-run`、`--json`、`--no-tui`、`--revision` 以及 mode 旗標；`--force` 與 `--quiet` 不適用，`sync plugins` 本身也不接受 `--all`
+（請使用 `sync --all --plugins`）。原生客戶端需求、專案範圍與
 部分失敗的復原方式，見 [plugin](./plugin.md)。
+
+`plugin sync` 會略過 CLI 未安裝在本機的 Agent，每個 Agent 輸出一行 `skipped: <agent> (not installed here)`，`--json` 會把它們列在 `skippedTargets`；以 `--target` 指定時仍會失敗。CLI 已安裝但執行失敗時，仍會擋下 sync。
+
+要讓 plugins 加入 `--all`，請加上 `--plugins`（`skillshare sync --all --plugins`）。Skills、agents、extras、MCP 和 hooks 只寫檔案，而 plugin sync 會執行各 Agent 的原生安裝器：要用網路、準備 source 快照，較慢，也更容易失敗，所以是 opt-in。plugin sync 作為最後一步在其他所有步驟之後執行，行為與不帶 `--target` 的 `sync plugins` 相同，不會開啟 plugin TUI。`--force` 與 `--quiet` 不適用於這一步。plugin 失敗時指令以非零狀態結束；前面任何一個步驟（包括 extras）失敗時，不會執行 plugin 步驟；使用 `--json` 時結果會加入 `plugins`。不帶 `--all` 單獨使用 `--plugins` 會報錯。
 
 ## 同步 Extras {#sync-extras}
 

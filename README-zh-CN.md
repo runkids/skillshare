@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # 引导式：来源、plugin、target、确认
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin 的同步独立于 sync --all
+skillshare sync plugins --dry-run     # sync --all 仅在加 --plugins 时包含 plugin
 ```
 
 工具里已经装好的 plugin 可以用 `plugin import` 纳入管理。

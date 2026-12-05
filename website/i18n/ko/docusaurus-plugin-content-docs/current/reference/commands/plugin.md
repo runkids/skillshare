@@ -47,7 +47,9 @@ skillshare plugin prune --target omp --dry-run
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
 | `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
-인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하세요.
+인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
+
+`sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
 ## 옵션
 

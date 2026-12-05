@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -1263,5 +1264,150 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 			}
 			same()
 		})
+	}
+}
+
+// Issue #1189: a shared config binds packages to Agents whose CLI is not installed on
+// every machine; sync applies the rest and names what it left for that machine.
+func TestSyncSkipsTargetsWhoseCLIIsNotInstalledHere(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "omp CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked {
+		t.Fatalf("sync blocked: %+v", p.Changes)
+	}
+	if !slices.Equal(p.SkippedTargets, []string{"omp"}) {
+		t.Fatalf("SkippedTargets = %v", p.SkippedTargets)
+	}
+	for _, c := range p.Changes {
+		switch c.Target {
+		case "claude":
+			if c.Action != "install" {
+				t.Errorf("claude change = %+v", c)
+			}
+		case "omp":
+			if c.Action != "skip" || c.Failed || c.MessageKey != "plugins.skip.cliMissing" {
+				t.Errorf("omp change = %+v", c)
+			}
+		}
+	}
+	result, err := s.Apply(context.Background(), Request{Action: "sync"}, p.Revision)
+	if err != nil {
+		t.Fatalf("apply: %+v %v", result, err)
+	}
+	if !slices.Equal(result.SkippedTargets, []string{"omp"}) || len(agents.installed["claude"]) != 1 {
+		t.Fatalf("result = %+v, claude = %+v", result, agents.installed["claude"])
+	}
+	// Naming the target keeps the failure.
+	if p, err = s.Preview(context.Background(), Request{Action: "sync", Targets: []string{"omp"}}); err != nil || !p.Blocked || len(p.SkippedTargets) != 0 {
+		t.Fatalf("named target: %+v %v", p, err)
+	}
+}
+
+// A removal waiting for a CLI that is not installed here must still be there once it is.
+func TestSyncSkippedTargetKeepsItsReceiptForALaterRun(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"claude"}})
+	readState := func() string {
+		files, _ := filepath.Glob(filepath.Join(s.StateDir, "plugins", "*", "state.json"))
+		if len(files) != 1 {
+			t.Fatalf("state files = %v", files)
+		}
+		raw, err := os.ReadFile(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	before := readState()
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "claude" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "claude CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if after := readState(); before != after {
+		t.Fatalf("skipped target changed its receipt\nbefore %s\nafter %s", before, after)
+	}
+	s.Run = run
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil || !slices.ContainsFunc(p.Changes, func(c Change) bool { return c.Target == "claude" && c.Action == "uninstall" }) {
+		t.Fatalf("the removal did not wait for the CLI: %+v %v", p, err)
+	}
+}
+
+// A Pi binding with a filtered registration is prepared before the host check; a missing
+// pi CLI must still skip it rather than block every other Agent's plugins.
+func TestSyncSkipsPiRegistrationWhenPiIsNotInstalledHere(t *testing.T) {
+	var commands []string
+	s := fakePiNpm(t, &commands)
+	source, _ := repairGitSource(t, "skip-pi")
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, SourceRef: "main", Targets: []string{"pi"}})
+	b := readState(t, s).packages["demo"].Bindings["pi"]
+	native, _ := s.piSettingsPath("pi")
+	relative, err := filepath.Rel(filepath.Dir(native), b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]any{"packages": []any{map[string]any{"source": relative, "extensions": []string{"-extensions/demo.ts"}}}})
+	writePluginFile(t, filepath.Dir(native), filepath.Base(native), string(raw))
+	applyPluginRequest(t, s, Request{Action: "import", Name: "demo", From: "pi", Plugin: b.ID})
+	if readState(t, s).packages["demo"].Bindings["pi"].PiRegistration == "" {
+		t.Fatal("fixture lacks a Pi registration")
+	}
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "pi" {
+			return nil, agentError{cause: ErrCLIMissing, key: "plugins.error.cliMissing", message: "pi CLI is not installed or not on PATH"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Blocked || !slices.Equal(p.SkippedTargets, []string{"pi"}) {
+		t.Fatalf("plan = %+v", p.Changes)
+	}
+}
+
+// A CLI that is installed but fails is not "not installed here": sync still blocks on it.
+func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	root := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude", "omp"}})
+	agents.installed["claude"] = nil
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "omp" {
+			return nil, errors.New("omp command failed; open the native client")
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Blocked || len(p.SkippedTargets) != 0 {
+		t.Fatalf("plan = %+v", p)
 	}
 }

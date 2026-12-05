@@ -2810,6 +2810,7 @@
   "plugins.skip.codexDisabled": "Ele está desativado no Codex, e atualizar o ativaria de novo. Ative-o primeiro no Codex para atualizar.",
   "plugins.skip.codexNoUpgrade": "Esta versão do Codex não consegue atualizar marketplaces; atualize o plugin no Codex.",
   "plugins.skip.npmPinned": "Fixado em {version}; para usar outra versão, adicione o pacote de novo com essa versão.",
+  "plugins.skip.cliMissing": "A CLI de {target} não está instalada nesta máquina; ignorado.",
   "plugins.note.codexUpgrade": "Atualiza o marketplace do Codex {market}, o que reinstala todos os plugins instalados a partir dele.",
   "plugins.note.marketplaceCleanup": "O plugin já não existe; a sincronização remove o marketplace que o Skillshare registrou.",
   "plugins.note.sourceChanged": "A origem mudou; revise a atualização antes de aplicá-la.",

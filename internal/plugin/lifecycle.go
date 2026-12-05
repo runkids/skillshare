@@ -184,7 +184,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 	}
 	s.applyConfig = &d.raw
 	defer func() { s.applyConfig = nil }()
-	result := &Result{Results: []Outcome{}}
+	result := &Result{Results: []Outcome{}, SkippedTargets: p.SkippedTargets}
 	var layout herdrLayoutReceipt
 	if p.HerdrPanel != nil && p.HerdrPanel.Mod != "" {
 		// On first install Herdr can dock into the active layout as soon as

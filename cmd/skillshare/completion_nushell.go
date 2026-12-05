@@ -454,6 +454,7 @@ export extern "skillshare list" [
 export extern "skillshare sync" [
     scope?: string@"nu-complete skillshare sync-scope"
     --all                    # Sync skills + agents + extras
+    --plugins                # With --all, also sync plugins
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force sync
     --json                   # JSON output

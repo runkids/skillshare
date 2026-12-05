@@ -319,12 +319,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 		return nil
 	}
-	start := time.Now()
-	result, err := s.Apply(ctx, r, p.Revision)
-	entry := oplog.NewEntry("plugin "+r.Action, statusFromErr(err), time.Since(start))
-	if logErr := oplog.Write(s.ConfigPath, oplog.OpsFile, entry); logErr != nil {
-		fmt.Fprintln(os.Stderr, "Warning: could not write plugin operation log")
-	}
+	result, err := applyPluginPlan(ctx, s, r, p.Revision)
 	if result != nil {
 		if o.json {
 			if outErr := json.NewEncoder(os.Stdout).Encode(result); outErr != nil {
@@ -337,6 +332,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 			width := ui.RowWidth(names...)
 			for _, r := range result.Results {
+				if r.MessageKey == plugin.SkipCLIMissingKey {
+					continue
+				}
 				mark := ui.MarkNone
 				switch r.Status {
 				case "installed", "saved":
@@ -351,6 +349,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					ui.Note(r.Message)
 				}
 			}
+			printPluginSkippedTargets(result.SkippedTargets)
 		}
 		return pluginJSONWritten(o, err)
 	}
@@ -368,15 +367,31 @@ func pluginJSONWritten(o pluginOptions, err error) error {
 	return err
 }
 
+// applyPluginPlan applies a previewed plan and records it in the operation log.
+func applyPluginPlan(ctx context.Context, s *plugin.Service, r plugin.Request, revision string) (*plugin.Result, error) {
+	start := time.Now()
+	result, err := s.Apply(ctx, r, revision)
+	entry := oplog.NewEntry("plugin "+r.Action, statusFromErr(err), time.Since(start))
+	if logErr := oplog.Write(s.ConfigPath, oplog.OpsFile, entry); logErr != nil {
+		fmt.Fprintln(os.Stderr, "Warning: could not write plugin operation log")
+	}
+	return result, err
+}
+
 // printPluginPlan prints one row per change, marking blocked ones as
 // failures, with what each includes and why beneath.
 func printPluginPlan(p *plugin.Plan) {
-	names := make([]string, len(p.Changes))
-	for i, c := range p.Changes {
-		names[i] = c.Name
+	names := make([]string, 0, len(p.Changes))
+	for _, c := range p.Changes {
+		if c.MessageKey != plugin.SkipCLIMissingKey {
+			names = append(names, c.Name)
+		}
 	}
 	width := ui.RowWidth(names...)
 	for _, c := range p.Changes {
+		if c.MessageKey == plugin.SkipCLIMissingKey {
+			continue
+		}
 		mark := ui.MarkNone
 		action := c.Action
 		if c.Action == "blocked" || c.Failed {
@@ -409,7 +424,16 @@ func printPluginPlan(p *plugin.Plan) {
 	if p.HerdrNote != "" {
 		ui.Note(p.HerdrNote)
 	}
+	printPluginSkippedTargets(p.SkippedTargets)
 	ui.Note("revision " + p.Revision)
+}
+
+// printPluginSkippedTargets names the Agents a sync left alone because their CLI is
+// not installed here: one line per Agent, however many packages are bound to it.
+func printPluginSkippedTargets(targets []string) {
+	for _, target := range targets {
+		ui.Warning("skipped: %s (not installed here)", target)
+	}
 }
 
 // pluginTargetLabel names package-level changes, which apply to Skillshare rather than an Agent.

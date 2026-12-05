@@ -2810,6 +2810,7 @@
   "plugins.skip.codexDisabled": "Plugin ini dinonaktifkan di Codex, dan pembaruan akan mengaktifkannya kembali. Aktifkan dulu di Codex untuk memperbaruinya.",
   "plugins.skip.codexNoUpgrade": "Versi Codex ini tidak bisa meng-upgrade marketplace; perbarui plugin di Codex.",
   "plugins.skip.npmPinned": "Dikunci di {version}; untuk versi lain, tambahkan paket lagi dengan versi tersebut.",
+  "plugins.skip.cliMissing": "CLI {target} tidak terpasang di mesin ini; dilewati.",
   "plugins.note.codexUpgrade": "Meng-upgrade marketplace Codex {market}, yang memasang ulang semua plugin yang dipasang darinya.",
   "plugins.note.marketplaceCleanup": "plugin sudah tidak ada; sinkronisasi akan menghapus marketplace yang didaftarkan Skillshare.",
   "plugins.note.sourceChanged": "Sumber berubah; tinjau pembaruan sebelum menerapkannya.",
