@@ -14,6 +14,7 @@ func TestApplyDryRunDoesNotWriteState(t *testing.T) {
 	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"} {
 		t.Setenv(key, filepath.Join(home, key))
 	}
+	os.MkdirAll(filepath.Join(home, "skills"), 0o755)
 	path := filepath.Join(home, "config.yaml")
 	if err := os.WriteFile(path, []byte("source: "+filepath.Join(home, "skills")+"\nprofiles:\n  work: {}\n"), 0600); err != nil {
 		t.Fatal(err)
