@@ -222,10 +222,20 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
 						if checksumErr == nil && current != oldChecksum {
-							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified"}
-							result.KeptModified = append(result.KeptModified, change)
-							result.Skipped = append(result.Skipped, activeName)
-							continue
+							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
+							discard := false
+							for _, d := range opts.Discard {
+								if d.Target == name && d.Entry == activeName && d.Fingerprint == current {
+									discard = true
+									break
+								}
+							}
+							if !discard {
+								result.KeptModified = append(result.KeptModified, change)
+								result.Skipped = append(result.Skipped, activeName)
+								continue
+							}
+
 						}
 					}
 					// Managed or forced — overwrite
