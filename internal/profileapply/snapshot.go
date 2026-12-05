@@ -41,7 +41,7 @@ func snapshots(v *View, targets map[string]config.TargetConfig, entries []ssync.
 			paths[entry.Target] = path
 			saved = append(saved, Snapshot{Target: entry.Target, Path: path, Restore: v.RestoreCommand(entry.Target, path), Retention: "Existing backup retention applies; restore before cleanup removes this snapshot."})
 		}
-		actual, err := ssync.CopyOutputFingerprint(filepath.Join(path, entry.Entry))
+		actual, err := ssync.DirChecksumWithIgnore(filepath.Join(path, entry.Entry), entry.IgnorePatterns)
 		if err != nil || actual != entry.Fingerprint {
 			return saved, nil, fmt.Errorf("snapshot verification failed for %s/%s; no edits discarded", entry.Target, entry.Entry)
 		}
