@@ -91,11 +91,6 @@ func ClassifyEntry(in EntryInput) EntryClassification {
 	recorded := in.Manifest.Managed[in.Name]
 	if output := in.Manifest.OutputChecksums[in.Name]; output != "" {
 		recorded = output
-	} else if in.Manifest.Naming[in.Name] == "prefixed" {
-		if name, err := utils.ParseSkillName(in.Path); err == nil && name == in.Name {
-			in.Manifest.OutputChecksums[in.Name] = sum
-			return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
-		}
 	}
 	if recorded != "" && recorded == sum {
 		return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
