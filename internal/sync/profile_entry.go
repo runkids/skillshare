@@ -22,6 +22,7 @@ type EntryInput struct {
 	Name, Path, SourceRoot string
 	Manifest               *Manifest
 	Skills                 []DiscoveredSkill
+	IgnorePatterns         []string
 }
 
 type EntryClassification struct {
@@ -87,7 +88,11 @@ func ClassifyEntry(in EntryInput) EntryClassification {
 	if !info.IsDir() || managed == "" || managed == manifestSymlink {
 		return EntryClassification{Class: EntryUnmanaged, Reason: "entry is not a recorded copy"}
 	}
-	sum, _ := CopyOutputFingerprint(in.Path)
+	ignorePatterns := in.IgnorePatterns
+	if ignorePatterns == nil {
+		ignorePatterns = DefaultFileIgnorePatterns()
+	}
+	sum, _ := DirChecksumWithIgnore(in.Path, ignorePatterns)
 	recorded := in.Manifest.Managed[in.Name]
 	if output := in.Manifest.OutputChecksums[in.Name]; output != "" {
 		recorded = output
@@ -97,7 +102,7 @@ func ClassifyEntry(in EntryInput) EntryClassification {
 			if err != nil || PrefixedTargetName(skill, skillName) != in.Name {
 				continue
 			}
-			expected, err := DirChecksumWithRewrittenName(skill.SourcePath, in.Name, DefaultFileIgnorePatterns())
+			expected, err := DirChecksumWithRewrittenName(skill.SourcePath, in.Name, ignorePatterns)
 			if err == nil && expected == sum {
 				in.Manifest.OutputChecksums[in.Name] = sum
 				return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
