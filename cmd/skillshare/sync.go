@@ -80,6 +80,7 @@ func cmdSync(args []string) error {
 
 func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 	originalArgs := slices.Clone(args)
+	withPlugins := slices.Contains(args, "--plugins")
 	if slices.Contains(args, "--plugins") && !slices.Contains(args, "--all") {
 		return fmt.Errorf("--plugins only works with --all; to sync plugins alone, run: skillshare sync plugins")
 	}
@@ -607,6 +608,17 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 	// An extras failure fails the run but, as in JSON mode, does not hold back MCP or hooks.
 	if err := finishNative(syncErr); err != nil {
 		return err
+	}
+	if withPlugins {
+		pluginArgs := []string{"sync"}
+		for _, arg := range originalArgs {
+			if arg != "--all" && arg != "--plugins" {
+				pluginArgs = append(pluginArgs, arg)
+			}
+		}
+		if err := cmdPlugin(pluginArgs); err != nil {
+			return err
+		}
 	}
 	return extrasErr
 }
