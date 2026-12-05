@@ -46,9 +46,6 @@ func cmdBackup(args []string) error {
 
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
-	if mode == modeProject && kind != kindAgents && kind != kindAll {
-		return fmt.Errorf("restore is not supported in project mode (except for agents)")
-	}
 	start := time.Now()
 	var targetName string
 	doList := false
@@ -378,9 +375,6 @@ func cmdRestore(args []string) error {
 	// Extract kind filter (e.g. "skillshare restore agents").
 	// Extract kind filter (e.g. "skillshare restore agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
-	if mode == modeProject && kind != kindAgents && kind != kindAll {
-		return fmt.Errorf("restore is not supported in project mode (except for agents)")
-	}
 
 	cwd, _ := os.Getwd()
 	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {
@@ -418,6 +412,10 @@ func cmdRestore(args []string) error {
 				targetName = args[i]
 			}
 		}
+	}
+
+	if mode == modeProject && kind != kindAgents && !projectConfigExists(cwd) {
+		return fmt.Errorf("restore is not supported in project mode (except for agents)")
 	}
 
 	// Agent restore uses agent-specific backup entries (name suffixed with "-agents")
