@@ -18,12 +18,21 @@ interface Props {
   project?: string;
   labelOf: (target: string) => string;
   agentOf: (target: string) => string;
+  /** Edits of target hooks are waiting: no rule is added until they are applied or discarded. */
+  pending?: boolean;
   /** A rule was added or removed: the inventory and each target's hooks are read again. */
   onChanged: () => void;
 }
 
 /** The hooks.external rules, each with the hooks of this scope it names, and a form for a new one. */
-export default function HooksExternalRules({ data, project, labelOf, agentOf, onChanged }: Props) {
+export default function HooksExternalRules({
+  data,
+  project,
+  labelOf,
+  agentOf,
+  pending,
+  onChanged,
+}: Props) {
   const t = useT();
   const rules = data.source.external ?? [];
   const [adding, setAdding] = useState(false);
@@ -123,6 +132,7 @@ export default function HooksExternalRules({ data, project, labelOf, agentOf, on
           project={project}
           labelOf={labelOf}
           agentOf={agentOf}
+          pending={pending}
           onCancel={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);

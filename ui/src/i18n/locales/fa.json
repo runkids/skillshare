@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "هیچ hookی جور نیست",
   "hooks.external.willIgnore": "نادیده گرفته می‌شود",
   "hooks.external.ignoring": "نادیده گرفته‌شده",
+  "hooks.external.applyFirst": "اول تغییرات hookهای مقصد را اعمال یا رد کنید. یک قاعدهٔ تازه ممکن است hookهایی را که این تغییرات در بر می‌گیرند عوض کند.",
   "hooks.external.notThisHook": "این قاعده با این hook جور نیست.",
   "hooks.external.saveNote": "ذخیره در {file}",
   "hooks.external.add": "افزودن قاعده",

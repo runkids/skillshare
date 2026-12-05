@@ -546,14 +546,14 @@ export default function HooksImportDialog({
               const change = changeOf(row);
               return change && 'events' in change ? change.events : rowEvents(row);
             })()}
-            original={changes[row.id]?.before ?? rowEvents(row)}
+            original={changeOf(row)?.before ?? rowEvents(row)}
             onCancel={() => setEditing('')}
             onDone={(events) => {
               if (events)
                 setChanges((prev) => ({
                   ...prev,
-                  // A second edit keeps what the first was made from.
-                  [row.id]: { events, before: prev[row.id]?.before ?? rowEvents(row) },
+                  // A second edit keeps what the first was made from, unless the file now holds it.
+                  [row.id]: { events, before: changeOf(row)?.before ?? rowEvents(row) },
                 }));
               else undo(row.id);
               setEditing('');
@@ -561,7 +561,7 @@ export default function HooksImportDialog({
             onRemove={() => {
               setChanges((prev) => ({
                 ...prev,
-                [row.id]: { remove: true, before: prev[row.id]?.before ?? rowEvents(row) },
+                [row.id]: { remove: true, before: changeOf(row)?.before ?? rowEvents(row) },
               }));
               setEditing('');
             }}
@@ -572,6 +572,7 @@ export default function HooksImportDialog({
             project={project}
             labelOf={labelOf}
             agentOf={agentOf}
+            pending={changed.length > 0}
             onChanged={onChanged}
           />
         ) : active === PASTE ? (
@@ -743,6 +744,7 @@ export default function HooksImportDialog({
           project={project}
           labelOf={labelOf}
           agentOf={agentOf}
+          pending={changed.length > 0}
           onCancel={() => setMarking('')}
           onAdded={() => {
             setMarking('');

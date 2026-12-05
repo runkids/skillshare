@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "一致する hook はありません",
   "hooks.external.willIgnore": "無視される hook",
   "hooks.external.ignoring": "無視中",
+  "hooks.external.applyFirst": "先に target の hook への変更を適用するか破棄してください。新しいルールで、変更の対象となる hook が変わることがあります。",
   "hooks.external.notThisHook": "このルールはこの hook に一致しません。",
   "hooks.external.saveNote": "{file} に保存",
   "hooks.external.add": "ルールを追加",

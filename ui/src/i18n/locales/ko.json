@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "일치하는 hook이 없습니다",
   "hooks.external.willIgnore": "무시할 hook",
   "hooks.external.ignoring": "무시 중",
+  "hooks.external.applyFirst": "먼저 대상 hook의 변경 사항을 적용하거나 취소하세요. 새 규칙이 변경 대상 hook을 바꿀 수 있습니다.",
   "hooks.external.notThisHook": "이 규칙은 이 hook과 일치하지 않습니다.",
   "hooks.external.saveNote": "{file}에 저장",
   "hooks.external.add": "규칙 추가",

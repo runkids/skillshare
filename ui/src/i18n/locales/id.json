@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "Tidak ada hook yang cocok",
   "hooks.external.willIgnore": "Akan diabaikan",
   "hooks.external.ignoring": "Diabaikan",
+  "hooks.external.applyFirst": "Terapkan atau buang dulu perubahan pada hook target. Aturan baru dapat mengubah hook yang dicakupnya.",
   "hooks.external.notThisHook": "Aturan ini tidak cocok dengan hook ini.",
   "hooks.external.saveNote": "Disimpan ke {file}",
   "hooks.external.add": "Tambahkan aturan",

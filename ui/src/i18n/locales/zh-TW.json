@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "沒有符合的 hook",
   "hooks.external.willIgnore": "會忽略",
   "hooks.external.ignoring": "目前忽略",
+  "hooks.external.applyFirst": "請先套用或捨棄目標 hook 的變更。新規則可能改變這些變更涵蓋的 hook。",
   "hooks.external.notThisHook": "這條規則對不到這個 hook。",
   "hooks.external.saveNote": "儲存到 {file}",
   "hooks.external.add": "加入規則",

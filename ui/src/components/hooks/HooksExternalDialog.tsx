@@ -38,6 +38,11 @@ interface Props {
   project?: string;
   labelOf: (target: string) => string;
   agentOf: (target: string) => string;
+  /**
+   * Edits or removals of target hooks are waiting. Each replaces the events it was made from, so a
+   * rule added now would set aside part of them and saving would still rewrite or delete that part.
+   */
+  pending?: boolean;
   onCancel: () => void;
   onAdded: () => void;
 }
@@ -54,6 +59,7 @@ export default function HooksExternalDialog({
   project,
   labelOf,
   agentOf,
+  pending = false,
   onCancel,
   onAdded,
 }: Props) {
@@ -177,6 +183,11 @@ export default function HooksExternalDialog({
             {!ownRow && <span className="text-xs text-bad">{t('hooks.external.notThisHook')}</span>}
           </div>
         )}
+        {pending && (
+          <div className="ss-note warn">
+            <span className="flex-1">{t('hooks.external.applyFirst')}</span>
+          </div>
+        )}
         {error && (
           <div className="ss-note bad" role="alert">
             <span className="flex-1 whitespace-pre-wrap">{error}</span>
@@ -193,7 +204,7 @@ export default function HooksExternalDialog({
         <Button
           variant="primary"
           loading={saving}
-          disabled={Boolean(problem) || !ownRow}
+          disabled={Boolean(problem) || !ownRow || pending}
           onClick={() => void add()}
         >
           {t('hooks.external.add')}

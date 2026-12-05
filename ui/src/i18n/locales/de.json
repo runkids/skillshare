@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "Kein Hook passt",
   "hooks.external.willIgnore": "Wird ignoriert",
   "hooks.external.ignoring": "Ignoriert",
+  "hooks.external.applyFirst": "Übernimm oder verwirf zuerst deine Änderungen an Ziel-Hooks. Eine neue Regel kann ändern, welche Hooks sie betreffen.",
   "hooks.external.notThisHook": "Diese Regel passt nicht zu diesem Hook.",
   "hooks.external.saveNote": "Gespeichert in {file}",
   "hooks.external.add": "Regel hinzufügen",

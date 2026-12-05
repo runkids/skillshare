@@ -4000,6 +4000,7 @@
   "hooks.external.matchNone": "No hook matches",
   "hooks.external.willIgnore": "Will ignore",
   "hooks.external.ignoring": "Ignoring",
+  "hooks.external.applyFirst": "Apply or discard your changes to target hooks first. A new rule can change which hooks they cover.",
   "hooks.external.notThisHook": "This rule doesn't match this hook.",
   "hooks.external.saveNote": "Saved to {file}",
   "hooks.external.add": "Add rule",
