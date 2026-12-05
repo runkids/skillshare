@@ -148,3 +148,45 @@ func walkCopiedFiles(root, relPrefix string, active map[string]bool, ignore *ski
 		return visit(full, path)
 	})
 }
+
+type SharedName struct {
+	Target   string   `json:"target"`
+	Name     string   `json:"name"`
+	Paths    []string `json:"paths"`
+	SameName bool     `json:"same_name"`
+}
+
+func (s SharedName) Warning() string {
+	paths := strings.Join(s.Paths[:len(s.Paths)-1], ", ") + " and " + s.Paths[len(s.Paths)-1]
+	if s.SameName {
+		return fmt.Sprintf("%s: %s share the name %s; all but a top-level one sync under their full path names, and a tool that loads skills by name may load only one", s.Target, paths, s.Name)
+	}
+	return fmt.Sprintf("%s: %s would both sync as %s; all but a top-level one sync under their full path names instead", s.Target, paths, s.Name)
+}
+func SharedNames(skills []DiscoveredSkill, targets map[string]config.TargetConfig, defaultMode string) []SharedName {
+	_, pts := CheckNameCollisionsForTargets(skills, PerSkillTargets(targets, defaultMode))
+	var out []SharedName
+	src := map[string]string{}
+	for _, s := range skills {
+		src[s.RelPath] = s.SourcePath
+	}
+	for _, tc := range pts {
+		for _, c := range tc.Collisions {
+			names := map[string]bool{}
+			for _, p := range c.Paths {
+				n, _ := utils.ParseSkillName(src[p])
+				names[n] = true
+			}
+			out = append(out, SharedName{Target: tc.TargetName, Name: c.Name, Paths: c.Paths, SameName: len(names) == 1})
+		}
+	}
+	return out
+}
+func SharedNameWarnings(skills []DiscoveredSkill, targets map[string]config.TargetConfig, defaultMode string) []string {
+	var out []string
+	for _, s := range SharedNames(skills, targets, defaultMode) {
+		out = append(out, s.Warning())
+	}
+	return out
+}
+func DirMaxMtime(dir string) (int64, error) { return DirMaxMtimeWithIgnore(dir, nil) }
