@@ -412,7 +412,7 @@ func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConf
 			continue
 		}
 		path := filepath.Join(sc.Path, name)
-		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest})
+		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest, Skills: skills})
 		if entry.Class == EntryModifiedCopy && !discardAllowed(targetName, name, entry, discard) {
 			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint})
 			continue

@@ -46,6 +46,12 @@ func cmdBackup(args []string) error {
 
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
+	if mode == modeProject && kind != kindAgents && kind != kindAll {
+		cwd, _ := os.Getwd()
+		if !projectConfigExists(cwd) {
+			return fmt.Errorf("restore is not supported in project mode (except for agents)")
+		}
+	}
 
 	start := time.Now()
 	var targetName string

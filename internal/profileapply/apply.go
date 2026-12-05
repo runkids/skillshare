@@ -359,7 +359,7 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 	out.Selection = Selection{Previous: v.State.Active, Active: v.State.Active, Pending: v.State.Pending}
 	var discard []ssync.DiscardEntry
 	if req.DiscardEdits {
-		plan, err := execute(ctx, v, targets, discovery, true, req.Force, aware, nil, true)
+		plan, err := execute(ctx, v, targets, discovery, true, false, aware, nil, true)
 		if err != nil {
 			return out, err
 		}
