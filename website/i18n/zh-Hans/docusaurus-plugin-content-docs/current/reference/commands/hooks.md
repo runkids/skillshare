@@ -34,13 +34,17 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 的「目标里的 hook」对话框打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML；导入时为原生配置或代码 |
+| `--file PATH` | Entry JSON/YAML；导入时为原生配置或代码。配合 `external`：hook 文件或文件夹的名称，而不是路径 |
+| `--command PATTERN` | 配合 `external`：hook 的命令。参见[下文](#external) |
 | `--from AGENT` | `codex-2` 等账号 target 也可使用。  原生 Agent 格式或要读取的 Agent |
 | `--sync` | 保存并同步 |
 | `--keep-files` | 配合 `remove` 使用：停止管理该 hook，并让它的原生条目保持原样。不能与 `--sync` 同时使用。参见[下文](#stop-managing-a-hook) |
@@ -75,6 +79,16 @@ hooks:
     - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
     - file: moshi-hooks*          # hook files or folders, matched by name
 ```
+
+也可以在命令行添加和移除规则。请给模式加上引号，让 shell 原样传递 `*`：
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # 列出它会忽略的 hook，然后添加
+skillshare hooks external                                  # 列出每条规则及其忽略的 hook
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add` 和 `remove` 支持用 `--dry-run` 预览，也支持 `--json`。即使规则在这台机器上没有匹配任何 hook，`add` 也会写入，因为该工具可能装在别处；列表中已有的规则不会重复添加。`remove` 会拒绝列表中不存在的规则。`-p` 写入 project 的配置。
 
 `*` 匹配任意一段字符，包括 `/` 和空格。`command` 规则匹配设置文件里的 hook，条件是该 hook 的每个 handler 运行的命令都与规则匹配；同时带有 prompt 或 HTTP handler 的 hook 仍不受管理。对 Copilot，`bash` 和 `powershell` 必须都匹配；hook 文件是整份导入的，所以只有文件里每个 hook 都匹配时才算。`file` 规则匹配的是代码文件（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 软件包文件夹或 Copilot hook 文件的名称，而不是路径。`moshi-hooks*.ts` 只匹配 `.ts` 文件；`moshi-hooks*` 还会匹配 `moshi-hooks-tui` 这样的文件夹。
 

@@ -46,6 +46,9 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
@@ -86,7 +89,8 @@ not one transaction.
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import |
+| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import. With `external`: a hook file or folder name, not a path |
+| `--command PATTERN` | With `external`: a hook's command. See [below](#external) |
 | `--from AGENT` | Native Agent format or existing Agent/account configuration to import |
 | `--sync` | Save and synchronize the mutation |
 | `--keep-files` | With `remove`: stop managing the hook and leave its native entries as they are. Not with `--sync`. See [below](#stop-managing-a-hook) |
@@ -136,6 +140,20 @@ hooks:
     - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
     - file: moshi-hooks*          # hook files or folders, matched by name
 ```
+
+Or add and remove rules from the command line. Quote the pattern, so the shell
+passes `*` as written:
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # lists the hooks it ignores, then adds it
+skillshare hooks external                                  # each rule with the hooks it ignores
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add` and `remove` take `--dry-run` to preview and `--json`. `add` writes a rule
+even when it matches no hook on this machine, since the tool may be installed
+elsewhere; a rule already in the list is not added twice. `remove` refuses a
+rule that is not in the list. `-p` writes the project's config.
 
 `*` matches any run of characters, including `/` and spaces. A `command` rule
 matches a hook in a settings file when every handler of that hook runs a command

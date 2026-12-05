@@ -106,7 +106,7 @@ def "nu-complete skillshare account-agent" [] {
 }
 
 def "nu-complete skillshare hooks" [] {
-    [add disable edit enable import list remove restore sync]
+    [add disable edit enable external import list remove restore sync]
 }
 
 def "nu-complete skillshare plugin-target" [] {
@@ -165,6 +165,17 @@ export extern "skillshare hooks" [
     --project(-p)
     --global(-g)
     --help(-h)
+]
+
+export extern "skillshare hooks external" [
+    command?: string@[list add remove]
+    --command: string        # Hook command pattern; * matches anything
+    --file: string           # Hook file or folder name, not a path
+    --dry-run(-n)            # Preview changes
+    --json                   # JSON output
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
 ]
 
 export extern "skillshare plugin" [

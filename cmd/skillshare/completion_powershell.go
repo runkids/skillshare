@@ -64,11 +64,17 @@ $_skillshareCompleter = {
             @{ Name = 'disable'; Desc = 'Hooks disable' }
             @{ Name = 'edit'; Desc = 'Hooks edit' }
             @{ Name = 'enable'; Desc = 'Hooks enable' }
+            @{ Name = 'external'; Desc = 'Hooks skillshare ignores (hooks.external)' }
             @{ Name = 'import'; Desc = 'Hooks import' }
             @{ Name = 'list'; Desc = 'Hooks list' }
             @{ Name = 'remove'; Desc = 'Hooks remove' }
             @{ Name = 'restore'; Desc = 'Hooks restore' }
             @{ Name = 'sync'; Desc = 'Hooks sync' }
+        )
+        'hooks external' = @(
+            @{ Name = 'list'; Desc = 'List ignore rules' }
+            @{ Name = 'add'; Desc = 'Ignore hooks a rule matches' }
+            @{ Name = 'remove'; Desc = 'Stop ignoring them' }
         )
         'plugin' = @(
             @{ Name = 'add'; Desc = 'Plugin add' }
@@ -229,6 +235,7 @@ $_skillshareCompleter = {
         'updates' = '--json', '--help', '-h'
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'completion' = '--install', '--help', '-h'
     }
 

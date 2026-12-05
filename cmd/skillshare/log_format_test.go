@@ -445,3 +445,14 @@ func TestFormatSyncLog_ShowsProjectRoot(t *testing.T) {
 		t.Fatalf("sync pairs should lead with the project root: %+v", pairs)
 	}
 }
+
+func TestFormatHooksExternalLog_NamesTheRule(t *testing.T) {
+	e := oplog.Entry{Command: "hooks external", Args: map[string]any{"action": "add", "command": "*/moshi-hook *", "scope": "ui"}}
+	if detail := formatLogDetail(e, false); detail != "add command '*/moshi-hook *', scope=ui" {
+		t.Fatalf("unexpected detail: %q", detail)
+	}
+	pairs := formatLogDetailPairs(e)
+	if len(pairs) < 2 || pairs[0].value != "add" || pairs[1].key != "command" || pairs[1].value != "*/moshi-hook *" {
+		t.Fatalf("unexpected pairs: %+v", pairs)
+	}
+}

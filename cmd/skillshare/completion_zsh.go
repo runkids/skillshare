@@ -133,21 +133,34 @@ _skillshare() {
                         '-h[Show help]'
                     ;;
                 hooks)
-                    _arguments \
-                        '1:command:(add disable edit enable import list remove restore sync)' \
-                        '--file[Entry or native file]:file:_files' \
-                        '--from[Import Agent]:agent:' \
-                        '--sync[Sync after saving]' \
-                        '--replace[Replace an existing entry]' \
-                        '--keep-files[remove: leave Agent entries as they are]' \
-                        '--trust[sync: record Codex trust]' \
-                        '(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]' \
-                        '--revision[Preview revision]:revision:' \
-                        '--dry-run[Preview changes]' \
-                        '-n[Preview changes]' \
-                        '--json[JSON output]' \
-                        $global_flags \
-                        '--help[Show help]'
+                    if [[ ${words[2]} == external ]] && (( CURRENT > 2 )); then
+                        shift words; (( CURRENT-- ))
+                        _arguments \
+                            '1:command:(list add remove)' \
+                            '--command[Hook command pattern; * matches anything]:pattern:' \
+                            '--file[Hook file or folder name, not a path]:name:' \
+                            '--dry-run[Preview changes]' \
+                            '-n[Preview changes]' \
+                            '--json[JSON output]' \
+                            $global_flags \
+                            '--help[Show help]'
+                    else
+                        _arguments \
+                            '1:command:(add disable edit enable external import list remove restore sync)' \
+                            '--file[Entry or native file]:file:_files' \
+                            '--from[Import Agent]:agent:' \
+                            '--sync[Sync after saving]' \
+                            '--replace[Replace an existing entry]' \
+                            '--keep-files[remove: leave Agent entries as they are]' \
+                            '--trust[sync: record Codex trust]' \
+                            '(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]' \
+                            '--revision[Preview revision]:revision:' \
+                            '--dry-run[Preview changes]' \
+                            '-n[Preview changes]' \
+                            '--json[JSON output]' \
+                            $global_flags \
+                            '--help[Show help]'
+                    fi
                     ;;
                 plugin)
                     _arguments \
