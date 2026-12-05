@@ -56,7 +56,12 @@ func Load(scope Scope) (*View, error) {
 			return nil, err
 		}
 		if v.Config.Source == "" && v.Config.Sources.Skills == "" {
-			v.Config.Source = filepath.Join(filepath.Dir(scope.Path()), "skills")
+			dir := filepath.Dir(scope.Path())
+			if filepath.Base(dir) == "skillshare" {
+				v.Config.Source = filepath.Join(dir, "skills")
+			} else {
+				v.Config.Source = filepath.Join(dir, ".config", "skillshare", "skills")
+			}
 		}
 		v.State = v.Config.ProfileState()
 		v.Catalog = profile.Parse(&v.Config.Profiles)
