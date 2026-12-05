@@ -418,9 +418,6 @@ func cmdRestore(args []string) error {
 	if kind == kindAgents {
 		return restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
 	}
-	if mode == modeProject {
-		return fmt.Errorf("restore is not supported in project mode (except for agents)")
-	}
 
 	// No target specified → TUI dispatch (or plain text fallback)
 	if targetName == "" && fromTimestamp == "" && !dryRun {
@@ -437,6 +434,9 @@ func cmdRestore(args []string) error {
 		project, loadErr := config.LoadProject(cwd)
 		if loadErr != nil {
 			return loadErr
+		}
+		if len(project.Targets) == 0 {
+			return fmt.Errorf("restore is not supported in project mode (except for agents)")
 		}
 		project = project.WithActiveProfile(project.ProfileState().Active)
 		cfg = &config.Config{Targets: map[string]config.TargetConfig{}}
