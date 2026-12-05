@@ -70,7 +70,7 @@ _skillshare() {
     local tui_flags="--help -h"
     local enable_flags="--dry-run -n --kind --help -h"
     local disable_flags="--dry-run -n --kind --help -h"
-    local analyze_flags="--verbose -v --filter --no-tui --json --help -h"
+    local analyze_flags="--verbose -v --filter --fail-on --no-tui --json --help -h"
     local extras_flags="--mode --target --flatten --no-flatten --add-include --add-exclude --remove-include --remove-exclude --add-target --as --remove-target --prune --help -h"
     local extras_init_flags="--target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
     local extras_list_flags="--json --no-tui --help -h"
