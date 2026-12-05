@@ -180,6 +180,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				// Non-directory entries are invalid for managed skills.
 				// Managed/forced entries should be replaced with a proper skill directory.
 				if !targetInfo.IsDir() {
+					if opts.ProfileAware && !force && isManaged {
+						result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed entry was replaced by a non-directory"})
+						result.Skipped = append(result.Skipped, activeName)
+						continue
+					}
 					if isManaged || force {
 						if dryRun {
 							if !quietDryRun {
