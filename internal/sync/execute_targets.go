@@ -133,7 +133,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		}
 		runOpts := SkillRunOptions{
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
-			DryRun: dryRun, Force: force, SourceIncomplete: sourceIncomplete,
+			DryRun: dryRun, Force: force, ProfileAware: opts.ProfileAware, Discard: opts.Discard, SourceIncomplete: sourceIncomplete,
 		}
 		for _, name := range slices.Sorted(maps.Keys(runTargets)) {
 			if err := ctx.Err(); err != nil {
