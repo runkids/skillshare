@@ -78,9 +78,11 @@ hooks:
 
 `*` 符合任意一段字元，包含 `/` 與空白。`command` 規則符合設定檔裡的 hook，條件是該 hook 的每個 handler 執行的指令都與規則相符；同時帶有 prompt 或 HTTP handler 的 hook 仍不受管理。對 Copilot，`bash` 與 `powershell` 必須都符合；hook 檔是整份匯入的，所以只有檔案裡每個 hook 都符合時才算。`file` 規則符合的是程式碼檔（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 套件資料夾或 Copilot hook 檔的名稱，而不是路徑。`moshi-hooks*.ts` 只符合 `.ts` 檔案；`moshi-hooks*` 還會符合 `moshi-hooks-tui` 這樣的資料夾。
 
-符合的 hook 在 `hooks list` 中顯示為 `external`，不帶 `!`。`--json` 把它們列在 `external` 而不是 `unmanaged` 之下，Dashboard 也不會把它們放進提示。`hooks import` 不會提供它們。若仍要匯入這樣的檔案，請指定名稱：`hooks import moshi-hooks --from omp`。對於設定檔，請指定該 event 的候選項目，例如 `claude-stop`。只有在該 event 中不受管理的 hook 全都符合規則時才有效；否則該名稱指的是你自己的 hook 的候選項目，不包含該工具的 hook。規則只分類 Skillshare 沒有管理的 hook；已受管理的 hook 仍受管理。
+符合的 hook 在 `hooks list` 中顯示為 `external`，不帶 `!`。`--json` 把它們列在 `external` 而不是 `unmanaged` 之下，設定檔的項目還會在 `commands` 中列出每個 event 裡規則符合的指令。Dashboard 不會把它們放進提示。`hooks import` 不會提供它們。若仍要匯入這樣的檔案，請指定名稱：`hooks import moshi-hooks --from omp`。對於設定檔，請指定該 event 的候選項目，例如 `claude-stop`。只有在該 event 中不受管理的 hook 全都符合規則時才有效；否則該名稱指的是你自己的 hook 的候選項目，不包含該工具的 hook。規則只分類 Skillshare 沒有管理的 hook；已受管理的 hook 仍受管理。
 
 該清單存放在設定中，因此對使用該設定的每台機器都生效。project 設定可以有自己的清單。global 清單也適用於 `hooks.projects` 的根目錄。
+
+在 Dashboard 的 **目標裡的 hook** 對話框中，hook 上的 **忽略這個 hook**（隱藏圖示按鈕）會開啟一個對話框，列出這個 hook 的 Agent、檔案和指令，並建議一條規則：工具的檔名，或不限資料夾、不限參數的程式名稱。一個 event 有多個指令時，可以選要忽略哪一個。加入前會列出規則會忽略的每個 hook，加入後立即存進設定。**忽略的 hook** 列出每條規則和它忽略的 hook；刪除規則前會先確認。
 
 ## 來源欄位
 

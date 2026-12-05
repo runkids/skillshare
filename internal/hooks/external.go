@@ -43,17 +43,127 @@ func decodeExternal(node *yaml.Node, where string) ([]External, error) {
 		if err := item.Decode(&rule); err != nil {
 			return nil, fmt.Errorf("%s: command and file must be strings", at)
 		}
-		switch {
-		case (rule.Command == "") == (rule.File == ""):
-			return nil, fmt.Errorf("%s needs exactly one of command or file", at)
-		case strings.Trim(rule.Command+rule.File, "*") == "":
-			return nil, fmt.Errorf("%s matches every hook; name the other tool's command or file", at)
-		case rule.File != "" && strings.ContainsAny(rule.File, `/\`):
-			return nil, fmt.Errorf("%s: file matches a file or folder name, not a path", at)
+		if err := rule.check(at); err != nil {
+			return nil, err
 		}
 		rules = append(rules, rule)
 	}
 	return rules, nil
+}
+
+// check refuses a rule that cannot work, at is where it was written.
+func (rule External) check(at string) error {
+	switch {
+	case (rule.Command == "") == (rule.File == ""):
+		return fmt.Errorf("%s needs exactly one of command or file", at)
+	case strings.Trim(rule.Command+rule.File, "*") == "":
+		return fmt.Errorf("%s matches every hook; name the other tool's command or file", at)
+	case rule.File != "" && strings.ContainsAny(rule.File, `/\`):
+		return fmt.Errorf("%s: file matches a file or folder name, not a path", at)
+	}
+	return nil
+}
+
+// AddExternal appends rule to hooks.external, refusing a rule the config could not load.
+// A rule already there is not added twice. The rest of the config, other rules and
+// their comments included, stays as written.
+func (s *Service) AddExternal(rule External) error {
+	if err := rule.check("rule"); err != nil {
+		return err
+	}
+	return s.editExternal(func(source *Source, section *yaml.Node) (bool, error) {
+		if slices.Contains(source.External, rule) {
+			return false, nil
+		}
+		list := field(section, "external")
+		if list == nil || list.Kind != yaml.SequenceNode {
+			if err := put(section, "external", []External{}); err != nil {
+				return false, err
+			}
+			list = field(section, "external")
+		}
+		var item yaml.Node
+		if err := item.Encode(rule); err != nil {
+			return false, err
+		}
+		list.Content = append(list.Content, &item)
+		// A hand-written `external: []` is a flow list, and removing the last rule leaves
+		// `hooks: {}`; written out, the rules read as a block.
+		section.Style &^= yaml.FlowStyle
+		blockStyle(list)
+		return true, nil
+	})
+}
+
+// RemoveExternal takes rule out of hooks.external, and the key with the last rule.
+func (s *Service) RemoveExternal(rule External) error {
+	return s.editExternal(func(_ *Source, section *yaml.Node) (bool, error) {
+		list := field(section, "external")
+		if list == nil || list.Kind != yaml.SequenceNode {
+			return false, nil
+		}
+		before := len(list.Content)
+		list.Content = slices.DeleteFunc(list.Content, func(item *yaml.Node) bool {
+			var got External
+			return item.Decode(&got) == nil && got == rule
+		})
+		if len(list.Content) == 0 {
+			drop(section, "external")
+		}
+		return len(list.Content) != before, nil
+	})
+}
+
+// editExternal changes hooks.external in the config as read under the lock, so a rule
+// another writer added after the dashboard loaded is kept.
+func (s *Service) editExternal(edit func(*Source, *yaml.Node) (bool, error)) error {
+	lock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer lock.Unlock()
+	source, err := s.readSource()
+	if err != nil {
+		return err
+	}
+	root := mapping(&source.doc)
+	section := field(root, "hooks")
+	if section == nil || section.Kind != yaml.MappingNode {
+		if err := put(root, "hooks", map[string]any{}); err != nil {
+			return err
+		}
+		section = field(root, "hooks")
+	}
+	changed, err := edit(source, section)
+	if err != nil || !changed {
+		return err
+	}
+	return source.write(s.ProjectRoot != "")
+}
+
+// MatchExternal lists, for each rule, the native hooks it would name as another
+// tool's among those no Skillshare config owns, in every scope List reads.
+func (s *Service) MatchExternal(rules []External) ([][]Unmanaged, error) {
+	for i, rule := range rules {
+		if err := rule.check(fmt.Sprintf("rules[%d]", i)); err != nil {
+			return nil, err
+		}
+	}
+	s = s.memoProbe()
+	source, err := s.readSource()
+	if err != nil {
+		return nil, err
+	}
+	state, _, err := s.loadLedger()
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]Unmanaged, len(rules))
+	for i, rule := range rules {
+		_, matched := s.sortNative(source, state, externalRules{rule})
+		out[i] = append([]Unmanaged{}, matched...)
+	}
+	return out, nil
 }
 
 // wildcard reports whether s matches pattern as a whole, where * stands for any run

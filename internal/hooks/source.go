@@ -472,6 +472,11 @@ func (s *Source) save(project bool) error {
 	// Empty mappings are encoded in flow style, and entries added to one would inherit it,
 	// so the section is expanded like the MCP section to stay readable in the editor.
 	blockStyle(section)
+	return s.write(project)
+}
+
+// write saves the document as it is now.
+func (s *Source) write(project bool) error {
 	data, err := utils.MarshalYAML(&s.doc)
 	if err != nil {
 		return err

@@ -152,6 +152,8 @@ type SourceInfo struct {
 	Projects map[string]Project `json:"projects,omitempty"`
 	// Problems are entries listed above that sync refuses; every write waits for them.
 	Problems []Problem `json:"problems,omitempty"`
+	// External are the hooks.external rules, in config order.
+	External []External `json:"external,omitempty"`
 }
 
 // Problem is a hook the config holds but sync refuses. It stays listed so the rest
@@ -186,6 +188,9 @@ type Unmanaged struct {
 	Target  string   `json:"target"`
 	Path    string   `json:"path"`
 	Names   []string `json:"names"`
+	// Commands lists, per event of an ignored hooks list, the commands a hooks.external
+	// rule matched there.
+	Commands map[string][]string `json:"commands,omitempty"`
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`
@@ -232,6 +237,9 @@ type Candidate struct {
 	Editable bool `json:"editable,omitempty"`
 	// Source is the Antigravity block, Copilot file, or code-agent file an imported hook was read from.
 	Source string `json:"source,omitempty"`
+	// Package is the folder an OpenCode v2 package hook was read from. Unlike Source
+	// it is never adopted: a hooks.external file rule can name it.
+	Package string `json:"package,omitempty"`
 }
 
 // ConfigDirsFromEnv reads the Agent directory overrides Agents themselves honor.
