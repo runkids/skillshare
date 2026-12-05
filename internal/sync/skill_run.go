@@ -28,6 +28,8 @@ type SkillRunOptions struct {
 	IgnorePatterns []string
 	DryRun         bool
 	Force          bool
+	ProfileAware   bool
+	Discard        []DiscardEntry
 	// SourceIncomplete means a followed source link could not be read, so
 	// skills are missing from the list without being removed. Nothing is
 	// pruned; linking and copying still run.
@@ -92,7 +94,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 
 	case "copy":
-		result, err := SyncTargetCopyWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.OnProgress, CopyOptions{IgnorePatterns: opts.IgnorePatterns})
+		result, err := SyncTargetCopyWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.OnProgress, CopyOptions{IgnorePatterns: opts.IgnorePatterns, ProfileAware: opts.ProfileAware, Discard: opts.Discard})
 		if err != nil {
 			res.Err = err
 			return res

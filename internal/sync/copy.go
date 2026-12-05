@@ -30,6 +30,8 @@ type CopyResult struct {
 // CopyOptions controls copy-mode sync behavior.
 type CopyOptions struct {
 	IgnorePatterns []string
+	ProfileAware   bool
+	Discard        []DiscardEntry
 }
 
 // SyncTargetCopy performs copy mode sync — copies each skill individually
