@@ -174,6 +174,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			switch mode {
 			case "merge", "copy":
 				res.Linked, res.Updated, res.Skipped, res.DirCreated = run.Linked, run.Updated, run.Skipped, run.DirCreated
+				res.KeptModified, res.Blocked = run.KeptModified, run.Blocked
 				if run.Pruned != nil {
 					res.Pruned = run.Pruned
 				}
