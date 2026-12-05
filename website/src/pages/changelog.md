@@ -9,6 +9,32 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.0] - 2026-12-05
+
+
+### New Features
+
+* **analyze:** count Oh My Pi skill loads, also for universal ([#1203](https://github.com/runkids/skillshare/issues/1203)) ([a19274b](https://github.com/runkids/skillshare/commit/a19274bfda464e27a3b7b608aa6b2b963f2090c1))
+* **analyze:** lint skill files and token budgets, add --fail-on ([#1173](https://github.com/runkids/skillshare/issues/1173)) ([99d66f6](https://github.com/runkids/skillshare/commit/99d66f6aa5d8af5aaceaae2ca8d261c2f4b21009))
+* **analyze:** name the targets that counted the same skill loads ([#1205](https://github.com/runkids/skillshare/issues/1205)) ([10fded9](https://github.com/runkids/skillshare/commit/10fded915c105dd95276545cadd72fe3cd694b27))
+* **hooks:** add and remove hooks.external rules from the dashboard ([#1207](https://github.com/runkids/skillshare/issues/1207)) ([c3cf5d4](https://github.com/runkids/skillshare/commit/c3cf5d4971590977fce780b09935334c3bbca898))
+* **hooks:** list hooks another tool installs apart with hooks.external ([#1206](https://github.com/runkids/skillshare/issues/1206)) ([d630bba](https://github.com/runkids/skillshare/commit/d630bbab70bd20117c2c84630c4cd0a102e6bae0))
+* **hooks:** list, add and remove hooks.external rules from the CLI ([#1209](https://github.com/runkids/skillshare/issues/1209)) ([26b9244](https://github.com/runkids/skillshare/commit/26b92446ba7b3c2805190d008abaa81536b334d3))
+* **plugin:** skip Agents whose CLI is missing here; add sync --all --plugins ([#1202](https://github.com/runkids/skillshare/issues/1202)) ([e9af2c2](https://github.com/runkids/skillshare/commit/e9af2c24b23b6b188baa350b3bad8f5ed810204b))
+* **targets:** add Claw Code coverage ([#1186](https://github.com/runkids/skillshare/issues/1186)) ([cb6e73a](https://github.com/runkids/skillshare/commit/cb6e73af0c0aba208693de6e7e382e636725222d))
+
+
+### Bug Fixes
+
+* **analyze:** skip hidden folders in a target, such as Claude Code's .trash ([#1210](https://github.com/runkids/skillshare/issues/1210)) ([61b377d](https://github.com/runkids/skillshare/commit/61b377d09b13f24abe335784b837dd8e6e75dcc2)), closes [#1208](https://github.com/runkids/skillshare/issues/1208)
+* **herdr:** keep the panel under Herdr's exec limit on another machine ([#1199](https://github.com/runkids/skillshare/issues/1199)) ([3aa3cf5](https://github.com/runkids/skillshare/commit/3aa3cf5f06a168d55d07c69f273b1674f3b9093f))
+* **herdr:** list a previewed folder's files in the same order on every machine ([#1200](https://github.com/runkids/skillshare/issues/1200)) ([673067f](https://github.com/runkids/skillshare/commit/673067fa128c7c90445dc2f77ed6f7ed6be60c27))
+* **herdr:** show a machine card's status error instead of "skillshare not found" ([6bc9f27](https://github.com/runkids/skillshare/commit/6bc9f277088348eb44f854c1eac87e9d7bd647ad))
+* **herdr:** show why Herdr did not read a machine instead of "skillshare not found" ([1945898](https://github.com/runkids/skillshare/commit/19458987368f4947180ba40a96b8e23a8ef739c1))
+* **opencode:** find the CLI that OpenCode Desktop bundles ([#1194](https://github.com/runkids/skillshare/issues/1194)) ([6d6e53f](https://github.com/runkids/skillshare/commit/6d6e53f07dead650ddb01c3586d4fca04af7fd87)), closes [#1195](https://github.com/runkids/skillshare/issues/1195)
+* **ui:** show the expanded hook editor above its dialog ([6fb28d9](https://github.com/runkids/skillshare/commit/6fb28d98befebb349ad97f9f8eea82ff097fe038))
+* **usage:** count OMP's .claude/skills loads; say whose logs counted a target ([#1204](https://github.com/runkids/skillshare/issues/1204)) ([06e3ce5](https://github.com/runkids/skillshare/commit/06e3ce574f1acf1a61ef5cfea83c55ff5a10cb9a))
+
 ## [0.37.1] - 2026-12-04
 
 ### New Features
