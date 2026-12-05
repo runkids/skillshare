@@ -63,9 +63,10 @@ func Load(scope Scope) (*View, error) {
 
 func projectView(root string, pc *config.ProjectConfig) *config.Config {
 	targets, _ := config.ResolveValidProjectTargets(root, pc)
-	return &config.Config{Source: pc.EffectiveSkillsSource(root), AgentsSource: pc.EffectiveAgentsSource(root), Targets: targets,
+	view := &config.Config{Source: pc.EffectiveSkillsSource(root), AgentsSource: pc.EffectiveAgentsSource(root), Targets: targets,
 		Mode: "merge", TargetNaming: pc.TargetNaming, Ignore: pc.Ignore, FollowSourceLinks: pc.FollowSourceLinks,
 		ContextBudget: pc.ContextBudget, Profiles: pc.Profiles}
+	return view.WithActiveProfile(pc.ProfileState().Active)
 }
 
 func (v *View) Selector() profile.Selector {

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/profile"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -826,6 +827,9 @@ type PruneResult struct {
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
 type PruneOptions struct {
+	ProfileAware  bool
+	Discard       []DiscardEntry
+	Profile       profile.Selector
 	SharedTargets []config.SkillTargetIdentity
 	Agent         string
 	TargetPath    string
@@ -872,6 +876,9 @@ func PruneOrphanLinks(targetPath, sourcePath string, include, exclude []string, 
 // PruneOrphanLinksWithSkills is like PruneOrphanLinks but accepts pre-discovered skills
 // via PruneOptions, avoiding redundant filesystem walks.
 func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
+	if opts.ProfileAware {
+		opts.ManagedOnly = true
+	}
 	targetPath := opts.TargetPath
 	sourcePath := opts.SourcePath
 	allSourceSkills := opts.Skills
@@ -894,6 +901,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		TargetNaming:  targetNaming,
 		Include:       include,
 		Exclude:       exclude,
+		Profile:       opts.Profile,
 	}, allSourceSkills)
 	if err != nil {
 		return nil, err
@@ -928,6 +936,16 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		// Check if this entry is still valid
 		if validTargetNames[name] {
 			continue // Still exists in source, keep it
+		}
+		if opts.ProfileAware {
+			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest})
+			if classified.Class == EntryModifiedCopy && !discardAllowed(targetName, name, classified, opts.Discard) {
+				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: classified.Class, Reason: classified.Reason, Fingerprint: classified.Fingerprint})
+				continue
+			}
+			if classified.Class == EntryUnmanaged {
+				continue
+			}
 		}
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue // Still exists in source, keep it

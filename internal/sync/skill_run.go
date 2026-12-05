@@ -40,11 +40,13 @@ type SkillRunOptions struct {
 
 // SkillTargetResult is the outcome of a skill sync for one target.
 type SkillTargetResult struct {
-	Name    string
-	Mode    string
-	Linked  []string // merge: linked; copy: copied
-	Updated []string
-	Skipped []string
+	Name         string
+	Mode         string
+	Linked       []string // merge: linked; copy: copied
+	Updated      []string
+	Skipped      []string
+	KeptModified []EntryChange
+	Blocked      []EntryChange
 	// KeptLocal are the skipped entries that are a user's folder, or a link
 	// skillshare did not create, on a skill's name.
 	KeptLocal []string
@@ -82,6 +84,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
+			ProfileAware: opts.ProfileAware, Discard: opts.Discard, Profile: sc.Profile,
 			SharedTargets: sc.SharedTargets,
 			Agent:         sc.Agent,
 			TargetPath:    sc.Path, SourcePath: opts.Source, Skills: skills,
@@ -107,7 +110,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
-		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.DryRun)
+		prune, err := pruneOrphanCopiesWithPolicy(t.Name, sc, skills, opts.DryRun, opts.Source, opts.ProfileAware, opts.Discard)
 		res.addPrune(prune, err)
 
 	default:
@@ -168,6 +171,8 @@ func (res *SkillTargetResult) addPrune(prune *PruneResult, err error) {
 	}
 	if prune != nil {
 		res.Pruned = prune.Removed
+		res.KeptModified = append(res.KeptModified, prune.KeptModified...)
+		res.Blocked = append(res.Blocked, prune.Blocked...)
 		res.Warnings = append(res.Warnings, prune.Warnings...)
 	}
 }
