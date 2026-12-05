@@ -817,9 +817,11 @@ func replaceWithLink(path string, link func() error) error {
 
 // PruneResult holds the result of a prune operation
 type PruneResult struct {
-	Removed   []string // Items that were removed
-	Warnings  []string // Items that were kept with warnings
-	LocalDirs []string // User-created entries (directories or links) not managed by skillshare
+	KeptModified []EntryChange
+	Blocked      []EntryChange
+	Removed      []string // Items that were removed
+	Warnings     []string // Items that were kept with warnings
+	LocalDirs    []string // User-created entries (directories or links) not managed by skillshare
 }
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
