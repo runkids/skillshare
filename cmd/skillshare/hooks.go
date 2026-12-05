@@ -62,7 +62,7 @@ func parseHooksOptions(args []string) (hooksOptions, error) {
 }
 
 func hooksContext(args []string) (*hooks.Service, []string, error) {
-	mode, rest, err := parseModeArgs(args, "--file", "--from", "--revision")
+	mode, rest, err := parseModeArgs(args, "--file", "--from", "--revision", "--command")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -100,6 +100,9 @@ func cmdHooks(args []string) error {
 		args = append([]string{"list"}, args...)
 	}
 	sub, args := args[0], args[1:]
+	if sub == "external" {
+		return cmdHooksExternal(args)
+	}
 	service, rest, err := hooksContext(args)
 	if err != nil {
 		return err
@@ -202,9 +205,13 @@ func printHooksHelp() {
 			{"remove <name>", "Delete the entry; the next sync prunes its owned outputs,\nor stop managing it and keep its Agent entries (--keep-files)"},
 			{"sync [name...]", "Write hooks to each Agent's native configuration; with names\nand --replace, take over those hooks' conflicting Agent entries"},
 			{"restore <id>", "Preview and restore an Agent file from a hooks backup"},
+			{"external [list]", "List the rules for hooks to ignore, with the hooks each matches"},
+			{"external add", "Ignore hooks skillshare should neither import nor change,\nsuch as those a tool installs and rewrites: --command or --file"},
+			{"external remove", "Stop ignoring the hooks a rule matches: --command or --file"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--file <path>", "Entry document for add/edit, or native file for import"},
+			{"--file <path>", "Entry document for add/edit, or native file for import;\nfor external, a hook file or folder name, not a path"},
+			{"--command <pattern>", "external: a hook's command; * matches anything (quote it)"},
 			{"--from <agent>", "Agent or account target to import from, such as claude, codex or codex-2"},
 			{"--sync", "Save and synchronize (default: save the source only)"},
 			{"--replace", "Replace an existing entry, or take over its conflicting\nAgent entries (unmanaged duplicates or outside edits)"},
@@ -223,6 +230,7 @@ func printHooksHelp() {
 			"Git commands cannot use --keep-files; copy them to your own include first.",
 			"Sync alias: skillshare sync hooks [--dry-run] [--json] [-g|-p]; sync --all includes hooks.",
 			"Import reads configuration and code only; it never runs hook commands.",
+			"Ignored hooks: skillshare hooks external add --command '*/tool-hook *' (also -n, --json).",
 			"Sync never changes Agent trust unless you pass --trust; --trust needs codex on PATH.",
 			"Without a terminal, --trust records nothing unless --yes is given.",
 		),
