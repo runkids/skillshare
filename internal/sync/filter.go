@@ -199,6 +199,19 @@ func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.R
 	if err != nil {
 		return targetSkillSelection{}, err
 	}
+	if sc.Profile.Active() {
+		selected := make([]DiscoveredSkill, 0, len(filtered))
+		for _, skill := range filtered {
+			ok, selectErr := sc.Profile.Selects(skill.FlatName)
+			if selectErr != nil {
+				return targetSkillSelection{}, selectErr
+			}
+			if ok {
+				selected = append(selected, skill)
+			}
+		}
+		filtered = selected
+	}
 	if len(sc.SharedTargets) == 0 {
 		return filterSkillsByTarget(filtered, targetName, targetAgent(targetName, sc)), nil
 	}
