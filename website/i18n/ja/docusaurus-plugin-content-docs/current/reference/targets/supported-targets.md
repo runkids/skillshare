@@ -260,7 +260,7 @@ skillshare は、ツールと同じネイティブのホームの上書きを付
 |-------|-------------|-------|
 | `agents` | `universal` | レガシー名 |
 | `claude-code` | `claude` | レガシー名 |
-| `claw-code` | `claw` | Full product name |
+| `claw-code` | `claw` | 正式な製品名 |
 | `aider-desk` | `aiderdesk` | ハイフン区切りのバリエーション |
 | `codearts-agent` | `codearts` | agent サフィックス付き |
 | `code-studio` | `codestudio` | ハイフン区切りのバリエーション |

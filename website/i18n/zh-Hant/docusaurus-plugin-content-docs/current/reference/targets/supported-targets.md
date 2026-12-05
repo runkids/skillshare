@@ -252,7 +252,7 @@ GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cl
 |-------|-------------|-------|
 | `agents` | `universal` | 舊名稱 |
 | `claude-code` | `claude` | 舊名稱 |
-| `claw-code` | `claw` | Full product name |
+| `claw-code` | `claw` | 完整產品名稱 |
 | `aider-desk` | `aiderdesk` | 帶連字號的變體 |
 | `codearts-agent` | `codearts` | 帶 agent 後綴 |
 | `code-studio` | `codestudio` | 帶連字號的變體 |

@@ -91,7 +91,8 @@ targets:
         global: "~/.claude/rules"
         project: ".claude/rules"
     aliases: [claude-code]
-  # Source: Claw Code discover_skill_roots (https://github.com/ultraworkers/claw-code/blob/main/rust/crates/commands/src/lib.rs).
+  # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
+  # https://github.com/ultraworkers/claw-code/blob/0492eb3aa54312eab5ca338b5e7a5d554f86a648/rust/crates/commands/src/lib.rs#L3607-L3757
   - name: claw
     skills:
       global: "~/.claw/skills"

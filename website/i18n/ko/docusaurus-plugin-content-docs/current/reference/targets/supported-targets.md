@@ -253,7 +253,7 @@ GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --e
 |-------|-------------|-------|
 | `agents` | `universal` | 레거시 이름 |
 | `claude-code` | `claude` | 레거시 이름 |
-| `claw-code` | `claw` | Full product name |
+| `claw-code` | `claw` | 전체 제품명 |
 | `aider-desk` | `aiderdesk` | 하이픈 변형 |
 | `codearts-agent` | `codearts` | agent 접미사가 붙은 형태 |
 | `code-studio` | `codestudio` | 하이픈 변형 |

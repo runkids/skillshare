@@ -251,7 +251,7 @@ GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --ena
 |-------|-------------|-------|
 | `agents` | `universal` | 旧版名称 |
 | `claude-code` | `claude` | 旧版名称 |
-| `claw-code` | `claw` | Full product name |
+| `claw-code` | `claw` | 完整产品名称 |
 | `aider-desk` | `aiderdesk` | 带连字符的变体 |
 | `codearts-agent` | `codearts` | 带 agent 后缀 |
 | `code-studio` | `codestudio` | 带连字符的变体 |
