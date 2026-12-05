@@ -19,3 +19,7 @@ type EntryChange struct {
 	Fingerprint string     `json:"-"`
 }
 type DiscardEntry struct{ Target, Entry, Fingerprint string }
+
+func CopyOutputFingerprint(dir string) (string, error) {
+	return DirChecksumWithIgnore(dir, DefaultFileIgnorePatterns())
+}
