@@ -91,6 +91,18 @@ func ClassifyEntry(in EntryInput) EntryClassification {
 	recorded := in.Manifest.Managed[in.Name]
 	if output := in.Manifest.OutputChecksums[in.Name]; output != "" {
 		recorded = output
+	} else if in.Manifest.Naming[in.Name] == "prefixed" {
+		for _, skill := range in.Skills {
+			skillName, err := utils.ParseSkillName(skill.SourcePath)
+			if err != nil || PrefixedTargetName(skill, skillName) != in.Name {
+				continue
+			}
+			expected, err := DirChecksumWithRewrittenName(skill.SourcePath, in.Name, DefaultFileIgnorePatterns())
+			if err == nil && expected == sum {
+				in.Manifest.OutputChecksums[in.Name] = sum
+				return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
+			}
+		}
 	}
 	if recorded != "" && recorded == sum {
 		return EntryClassification{Class: EntryCleanCopy, Fingerprint: sum}
