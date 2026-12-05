@@ -337,7 +337,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
 	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
-	checkDuplicateInstalls(cfg.EffectiveSkillsSource(), discovered, result)
+	checkDuplicateInstalls(cfg.EffectiveSkillsSource(), discovered, isProject, result)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {

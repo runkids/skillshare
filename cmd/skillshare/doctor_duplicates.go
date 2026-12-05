@@ -14,7 +14,7 @@ import (
 // checkDuplicateInstalls reports skills installed more than once from the same
 // repo path. Every copy syncs, and a target exclude written for one copy's
 // name misses the others (#1201).
-func checkDuplicateInstalls(source string, discovered []sync.DiscoveredSkill, result *doctorResult) {
+func checkDuplicateInstalls(source string, discovered []sync.DiscoveredSkill, isProject bool, result *doctorResult) {
 	if discovered == nil {
 		return
 	}
@@ -55,7 +55,13 @@ func checkDuplicateInstalls(source string, discovered []sync.DiscoveredSkill, re
 		}
 	}
 
-	cmd := "skillshare disable " + strings.Join(disable, " ")
+	// The scope flag keeps the command on this source: run inside a project,
+	// a bare disable would pick the project's .skillignore.
+	modeFlag := " --global"
+	if isProject {
+		modeFlag = " --project"
+	}
+	cmd := "skillshare disable " + strings.Join(disable, " ") + modeFlag
 	result.addWarning()
 	result.addCheckWithSuggestions("duplicate_installs", checkWarning, msg, details, []string{cmd})
 	result.suggest(cmd, keepReason(sets))

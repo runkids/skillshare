@@ -117,7 +117,9 @@ func (s *Set) Named(name string) []Item {
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
-// Enable also removes each item's relPath line, which the TUI and dashboard write.
+// Enable also removes each item's relPath line, which the TUI and dashboard
+// write, in both forms: `move` keeps the "/" of a line it renames, so a
+// top-level item disabled as "/tdd" and then moved is disabled as "/new/tdd".
 func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
@@ -143,7 +145,7 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	}
 	if enable {
 		for _, it := range items {
-			if !strings.Contains(it.RelPath, "/") && !slices.Contains(lines, "/"+it.RelPath) {
+			if !slices.Contains(lines, "/"+it.RelPath) {
 				lines = append(lines, "/"+it.RelPath)
 			}
 		}
@@ -155,7 +157,7 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 // writes (disable) or removes (enable), as the list TUI and the dashboard do.
 // Enable also removes each item's folder or file name line, which
 // `disable <name>` writes, unless that line also matches the path of a skill
-// or agent not in relPaths, and the anchored line of a top-level item.
+// or agent not in relPaths, and each item's anchored "/relPath" line.
 func (s *Set) ItemLines(relPaths []string, enable bool) []string {
 	if !enable {
 		lines := make([]string, len(relPaths))
@@ -166,9 +168,7 @@ func (s *Set) ItemLines(relPaths []string, enable bool) []string {
 	}
 	lines := slices.Clone(relPaths)
 	for _, relPath := range relPaths {
-		if !strings.Contains(relPath, "/") {
-			lines = append(lines, "/"+relPath)
-		}
+		lines = append(lines, "/"+relPath)
 		if base := path.Base(relPath); !slices.Contains(lines, base) && !s.nameMatchesOthers(base, relPaths) {
 			lines = append(lines, base)
 		}

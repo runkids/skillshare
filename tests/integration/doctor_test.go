@@ -1088,7 +1088,8 @@ func TestDoctor_DuplicateInstalls_ReportedUntilOneCopyIsLeft(t *testing.T) {
 	if check.Status != "warning" || !slices.Equal(check.Details, []string{"github.com/mattpocock/skills skills/tdd: matt-pocock/tdd, tdd"}) {
 		t.Fatalf("duplicate_installs = %+v, want a warning naming both copies", check)
 	}
-	if !slices.Equal(check.Suggestions, []string{"skillshare disable tdd"}) {
+	// The scope flag keeps the command on the source doctor checked, even run inside a project.
+	if !slices.Equal(check.Suggestions, []string{"skillshare disable tdd --global"}) {
 		t.Errorf("suggestions = %q, want the command that keeps the folder copy", check.Suggestions)
 	}
 
@@ -1116,6 +1117,18 @@ func TestDoctor_DuplicateInstalls_ReportedUntilOneCopyIsLeft(t *testing.T) {
 	}
 }
 
+func TestDoctorProject_DuplicateInstallsSuggestProjectDisable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectDir := installTDDTwiceInProject(t, sb)
+
+	out := parseDoctorJSON(t, sb.RunCLIInDir(projectDir, "doctor", "-p", "--json").Stdout)
+	check := findDoctorCheck(t, out, "duplicate_installs")
+	if check.Status != "warning" || !slices.Equal(check.Suggestions, []string{"skillshare disable tdd --project"}) {
+		t.Errorf("duplicate_installs = %+v, want a warning suggesting the project-mode disable", check)
+	}
+}
+
 func findDoctorCheck(t *testing.T, out doctorJSON, name string) doctorJSONCheck {
 	t.Helper()
 	for _, c := range out.Checks {
@@ -1138,4 +1151,22 @@ func installTDDTwice(t *testing.T, sb *testutil.Sandbox) {
 		})
 	}
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+}
+
+// installTDDTwiceInProject installs one repo skill twice in a project's source:
+// into matt-pocock/ and at the top level. It returns the project root.
+func installTDDTwiceInProject(t *testing.T, sb *testutil.Sandbox) string {
+	t.Helper()
+	projectDir := sb.SetupProjectDir("claude")
+	src := filepath.Join(projectDir, ".skillshare", "skills")
+	for _, rel := range []string{"tdd", "matt-pocock/tdd"} {
+		if err := os.MkdirAll(filepath.Join(src, rel), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, rel, "SKILL.md"), []byte("# tdd"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		writeListMeta(t, src, rel, &install.MetadataEntry{RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd"})
+	}
+	return projectDir
 }

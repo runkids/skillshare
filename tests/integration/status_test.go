@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -258,17 +257,7 @@ func TestStatus_JSON_TrackedRepoGitStatusError_ShowsUnknown(t *testing.T) {
 func TestStatusProject_CountsSkillsInstalledTwice(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	projectDir := sb.SetupProjectDir("claude")
-	src := filepath.Join(projectDir, ".skillshare", "skills")
-	for _, rel := range []string{"tdd", "matt-pocock/tdd"} {
-		if err := os.MkdirAll(filepath.Join(src, rel), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(src, rel, "SKILL.md"), []byte("# tdd"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		writeListMeta(t, src, rel, &install.MetadataEntry{RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd"})
-	}
+	projectDir := installTDDTwiceInProject(t, sb)
 
 	result := sb.RunCLIInDir(projectDir, "status", "-p", "--json")
 	result.AssertSuccess(t)
