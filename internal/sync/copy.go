@@ -242,6 +242,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 						expectedChecksum := oldChecksum
 						if output := manifest.OutputChecksums[activeName]; output != "" {
 							expectedChecksum = output
+						} else if manifest.Naming[activeName] == "prefixed" && oldChecksum == srcChecksum && checksumErr == nil {
+							if generated, replayErr := DirChecksumWithRewrittenName(skill.SourcePath, activeName, ignorePatterns); replayErr == nil && generated == current {
+								manifest.OutputChecksums[activeName] = generated
+								expectedChecksum = generated
+							}
 						}
 						if checksumErr == nil && current != expectedChecksum {
 							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
@@ -600,6 +605,51 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 	return hashSortedChecksumEntries(entries)
 }
 
+// DirChecksumWithRewrittenName computes the checksum of a copy after the
+// deterministic SKILL.md name rewrite used by prefixed target naming.
+func DirChecksumWithRewrittenName(dir, name string, ignorePatterns []string) (string, error) {
+	var entries []checksumEntry
+	if err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns)); err != nil {
+		return "", err
+	}
+	for i := range entries {
+		if filepath.Base(entries[i].relPath) != "SKILL.md" {
+			continue
+		}
+		data, err := os.ReadFile(entries[i].path)
+		if err != nil {
+			return "", err
+		}
+		entries[i].data = rewriteSkillName(data, name)
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].relPath < entries[j].relPath })
+	return hashSortedChecksumEntries(entries)
+}
+
+func rewriteSkillName(data []byte, name string) []byte {
+	lines := strings.SplitAfter(string(data), "\n")
+	inFrontmatter := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(strings.TrimSuffix(line, "\n"))
+		if i == 0 && trimmed == "---" {
+			inFrontmatter = true
+			continue
+		}
+		if inFrontmatter && trimmed == "---" {
+			break
+		}
+		if inFrontmatter && strings.HasPrefix(trimmed, "name:") {
+			ending := ""
+			if strings.HasSuffix(line, "\n") {
+				ending = "\n"
+			}
+			lines[i] = "name: " + name + ending
+			break
+		}
+	}
+	return []byte(strings.Join(lines, ""))
+}
+
 func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
@@ -607,6 +657,11 @@ func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+		if e.data != nil {
+			h.Write(e.data)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {
@@ -636,6 +691,7 @@ func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 type checksumEntry struct {
 	relPath string
 	path    string
+	data    []byte
 }
 
 // collectChecksumEntries recursively collects file entries for checksumming.
