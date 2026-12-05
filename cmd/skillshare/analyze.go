@@ -77,6 +77,7 @@ type analyzeOutput struct {
 
 type analyzeLoadResult struct {
 	targets []analyzeTargetEntry
+	listing []listing.Warning // targets over their Agent's listing limit
 	err     error
 }
 
@@ -344,7 +345,7 @@ func runAnalyze(opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, cfg.Targets, "", false)
-			return analyzeLoadResult{targets: entries}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets)}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}

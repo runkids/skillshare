@@ -344,7 +344,7 @@ Web UI でも、検索やフィルタが有効なときは動的なトークン�
 
 `context_budget` の閾値が設定されている場合、`analyze` はいずれかの Target が予算を超えていると警告を表示します（MCP ツール定義には `warn_mcp_tool_tokens`）。設定の詳細については [sync — Context Cost](/docs/reference/commands/sync#context-cost) を参照してください。
 
-`--filter` を指定しない場合、テキスト出力（`--no-tui`、またはターミナルがない場合）でも、[`sync` と同様に](/docs/reference/commands/sync#skill-listing-limits)、Target の Skill 一覧がその Agent 自身の上限を超えていると警告し、`--json` ではそれらの Target を `skill_listing` に一覧します。`analyze` は比較するだけで、Agent の設定を書き込むことはありません。TUI にはこの警告はまだ表示されません。
+`--filter` を指定しない場合、テキスト出力（`--no-tui`、またはターミナルがない場合）でも、[`sync` と同様に](/docs/reference/commands/sync#skill-listing-limits)、Target の Skill 一覧がその Agent 自身の上限を超えていると警告し、`--json` ではそれらの Target を `skill_listing` に一覧します。`analyze` は比較するだけで、Agent の設定を書き込むことはありません。TUI では開いている Target について、キー一覧の上の注記行にこの警告が表示され、ダッシュボードの **Context** ページではその Target の合計の上に表示されます。
 
 ## 関連項目
 

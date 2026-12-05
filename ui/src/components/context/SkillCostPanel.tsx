@@ -19,6 +19,7 @@ import { formatSkillDisplayName } from '../../lib/resourceNames';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { segSlide } from '../../lib/segSlide';
 import CostSortHeader from './CostSortHeader';
+import SkillListingWarning from './SkillListingWarning';
 import { kTokens, nextCostSort, sortSkillCosts, type SkillCostSort } from './contextCost';
 
 const STEP = 100;
@@ -171,6 +172,8 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
           />,
           actions,
         )}
+
+      {current.skill_listing && <SkillListingWarning warning={current.skill_listing} />}
 
       <div className={`ss-counts ${usage ? '!grid-cols-4' : '!grid-cols-3'}`}>
         <div>

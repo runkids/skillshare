@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 
+	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
 )
@@ -38,6 +40,9 @@ type analyzeTargetResponse struct {
 	OnDemandMax  analyzeCharTokensResponse `json:"on_demand_max"`
 	Skills       []analyzeSkillResponse    `json:"skills"`
 	Usage        *usage.TargetUsage        `json:"usage,omitempty"` // nil when the agent keeps no usage data
+	// SkillListing is set when the listing is over the Agent's own limit, so
+	// the Agent hides some descriptions.
+	SkillListing *listing.Warning `json:"skill_listing,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -124,12 +129,31 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	for i, t := range used {
 		entries[i].Usage = targetUsage(t)
 	}
+	attachListing(entries, targets)
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {
 		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
 	})
 
 	writeJSON(w, map[string]any{"targets": entries})
+}
+
+// attachListing marks each entry whose skill listing is over its Agent's own
+// limit. The Agent lists every skill it finds, so local skills count too.
+func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig) {
+	skills := make(map[string][]listing.Skill, len(entries))
+	index := make(map[string]int, len(entries))
+	for i, e := range entries {
+		list := make([]listing.Skill, 0, len(e.Skills))
+		for _, sk := range e.Skills {
+			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens})
+		}
+		skills[e.Name] = list
+		index[e.Name] = i
+	}
+	for _, w := range listing.Check(skills, targets) {
+		entries[index[w.Target]].SkillListing = &w
+	}
 }
 
 // targetUsage is a target's usage summary, or nil when it has no usage data.

@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,5 +60,46 @@ func TestHandleSync_WritesTheSkillListingSetting(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(claudeDir, "settings.json"))
 	if err != nil || !strings.Contains(string(data), `"skillListingBudgetFraction": 0.02`) {
 		t.Fatalf("settings.json = %s, %v", data, err)
+	}
+}
+
+// The Context page reads the listing warning from analyze: only the target
+// whose Agent has a known limit, and is over it, carries one.
+func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	s, src := newTestServerWithTargets(t, map[string]string{
+		"claude": filepath.Join(t.TempDir(), "claude"),
+		"cursor": filepath.Join(t.TempDir(), "cursor"),
+	})
+	// 30 descriptions of 400 characters: ~3,000 tokens, over Claude Code's
+	// default of 1% of a 200K window (2,000 tokens).
+	for i := 0; i < 30; i++ {
+		dir := filepath.Join(src, fmt.Sprintf("skill-%02d", i))
+		os.MkdirAll(dir, 0755)
+		md := fmt.Sprintf("---\nname: skill-%02d\ndescription: %s\n---\nbody", i, strings.Repeat("a", 400))
+		os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(md), 0644)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*analyzeTargetResponse{}
+	for i := range resp.Targets {
+		got[resp.Targets[i].Name] = &resp.Targets[i]
+	}
+	w := got["claude"].SkillListing
+	if w == nil || w.Unit != "tokens" || w.Limit != 2000 || w.Listing <= w.Limit || w.Setting != "skillListingBudgetFraction" {
+		t.Fatalf("claude skill_listing = %+v", w)
+	}
+	if got["cursor"].SkillListing != nil {
+		t.Fatalf("cursor has no known limit, got %+v", got["cursor"].SkillListing)
 	}
 }
