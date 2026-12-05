@@ -69,7 +69,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 
 各 target は、ツールが実際に見る内容で計測します。
 
-- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
+- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。target 内の隠しフォルダは数えません。agent も skills を読み込むときに飛ばすためで、たとえば Claude Code が `.trash` に置く古いコピーがこれに当たります。skillshare が管理するコピーと、Codex が `~/.codex/skills` に組み込み skills を入れる `.system` フォルダは数えます。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
 - **symlink モード** — `.skillignore` で除外した skills を含む source フォルダ全体（JSON では `disabled` が付きます）。symlink によってツールからはそれらも見えるためです。
 
 ### Skill 品質 Lint

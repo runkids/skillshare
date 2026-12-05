@@ -69,7 +69,7 @@ token 估算採用 `chars / 4` 作為近似值。
 
 每個 target 都依照工具實際看到的內容計算：
 
-- **merge / copy 模式**：通過 target 的 include/exclude 與 `targets:` 篩選的 source skills，扣掉 `.skillignore` 停用的項目，再加上原本就放在 target 資料夾、並非來自 source 的 skills（JSON 中標為 `local`）。在 Claude target 上，Claude Code 從 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文字輸出與 dashboard 中顯示為 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
+- **merge / copy 模式**：通過 target 的 include/exclude 與 `targets:` 篩選的 source skills，扣掉 `.skillignore` 停用的項目，再加上原本就放在 target 資料夾、並非來自 source 的 skills（JSON 中標為 `local`）。target 裡的隱藏資料夾不列入，因為 agent 載入 skills 時也會略過它們，例如 Claude Code 放在 `.trash` 的舊副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安裝內建 skills 的 `.system` 資料夾，仍然列入。在 Claude target 上，Claude Code 從 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文字輸出與 dashboard 中顯示為 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
 - **symlink 模式**：整個 source 資料夾，包含被 `.skillignore` 排除的 skills（JSON 中標為 `disabled`），因為 symlink 本來就會讓工具看到它們。
 
 ### Skill Quality Lint
