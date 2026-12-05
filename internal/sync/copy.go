@@ -270,7 +270,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							}
 						}
 						if checksumErr == nil && current != expectedChecksum && !namingMigrationClean && (!ownedByOther || !ownershipChangeClean) {
-							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
+							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current, IgnorePatterns: ignorePatterns}
 							discard := false
 							for _, d := range opts.Discard {
 								if d.Target == name && d.Entry == activeName && d.Fingerprint == current {
@@ -487,7 +487,7 @@ func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConf
 		path := filepath.Join(sc.Path, name)
 		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest, Skills: skills, IgnorePatterns: ignorePatterns})
 		if entry.Class == EntryModifiedCopy && !discardAllowed(targetName, name, entry, discard) {
-			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint})
+			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint, IgnorePatterns: ignorePatterns})
 			continue
 		}
 		if entry.Class == EntryUnmanaged {
