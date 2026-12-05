@@ -10,6 +10,8 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +21,22 @@ import (
 	"skillshare/internal/profileapply"
 	"skillshare/internal/server"
 )
+
+func profileTwinTree(t *testing.T, root string) map[string]string {
+	t.Helper()
+	tree := make(map[string]string)
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil { return err }
+		rel, err := filepath.Rel(root, path); if err != nil { return err }
+		if rel == "." { return nil }
+		key := filepath.ToSlash(rel) + "|" + info.Mode().String()
+		if info.Mode().IsRegular() { data, err := os.ReadFile(path); if err != nil { return err }; key += "|" + string(data) }
+		tree[rel] = key
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	return tree
+}
 
 func profileDefinitionAPI(t *testing.T, f profileFixture, project bool) func(string, string, string) (int, []byte) {
 	t.Helper()
