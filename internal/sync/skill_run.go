@@ -23,8 +23,6 @@ type SkillTarget struct {
 
 // SkillRunOptions holds what differs between skill sync callers.
 type SkillRunOptions struct {
-	ProfileAware   bool
-	Discard        []DiscardEntry
 	Source         string // skills source directory
 	ProjectRoot    string // "" in global mode
 	IgnorePatterns []string
@@ -40,18 +38,13 @@ type SkillRunOptions struct {
 
 // SkillTargetResult is the outcome of a skill sync for one target.
 type SkillTargetResult struct {
-	KeptModified   []EntryChange
-	Blocked        []EntryChange
-	Refreshed      []string
-	Converted      []string
-	PruneErr       error
-	FailedRemovals []string
-	Name           string
-	Mode           string
-	Linked         []string // merge: linked; copy: copied
-	Updated        []string
-	Skipped        []string
-	// KeptLocal are the skipped entries that are a user's folder on a skill's name.
+	Name    string
+	Mode    string
+	Linked  []string // merge: linked; copy: copied
+	Updated []string
+	Skipped []string
+	// KeptLocal are the skipped entries that are a user's folder, or a link
+	// skillshare did not create, on a skill's name.
 	KeptLocal []string
 	Pruned    []string // nil when no prune ran or it returned nothing
 	// LocalDirs are user folders a merge prune kept.
@@ -74,27 +67,22 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 
 	switch t.Mode {
 	case "merge":
-		result, err := SyncTargetMergeWithPolicy(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.ProjectRoot, opts.ProfileAware, opts.Discard, opts.IgnorePatterns)
+		result, err := SyncTargetMergeWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.ProjectRoot, MergeOptions{IgnorePatterns: opts.IgnorePatterns})
 		if err != nil {
 			res.Err = err
 			return res
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Linked, result.Updated, result.Skipped, result.DirCreated
-		res.Converted = result.Converted
-		res.KeptModified, res.Blocked = result.KeptModified, result.Blocked
-		res.KeptLocal = result.Skipped // merge skips only folders the user made
+		res.KeptLocal = result.Skipped // merge skips only entries skillshare did not create
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
-			ProfileAware:   opts.ProfileAware,
-			IgnorePatterns: opts.IgnorePatterns,
-			Discard:        opts.Discard,
-			SharedTargets:  sc.SharedTargets,
-			Agent:          sc.Agent,
-			TargetPath:     sc.Path, SourcePath: opts.Source, Skills: skills,
+			SharedTargets: sc.SharedTargets,
+			Agent:         sc.Agent,
+			TargetPath:    sc.Path, SourcePath: opts.Source, Skills: skills,
 			Include: sc.Include, Exclude: sc.Exclude, TargetNaming: sc.TargetNaming, TargetName: t.Name,
 			DryRun: opts.DryRun, Force: opts.Force,
 		})
@@ -104,22 +92,19 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 
 	case "copy":
-		result, err := SyncTargetCopyWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.OnProgress, CopyOptions{IgnorePatterns: opts.IgnorePatterns, ProfileAware: opts.ProfileAware, Discard: opts.Discard})
+		result, err := SyncTargetCopyWithSkillsOptions(t.Name, t.Target, skills, opts.Source, opts.DryRun, opts.Force, opts.OnProgress, CopyOptions{IgnorePatterns: opts.IgnorePatterns})
 		if err != nil {
 			res.Err = err
 			return res
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Copied, result.Updated, result.Skipped, result.DirCreated
-		res.Refreshed = result.Updated
-		res.Converted = result.Converted
 		res.KeptLocal = result.KeptLocal
-		res.KeptModified, res.Blocked = result.KeptModified, result.Blocked
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
-		prune, err := pruneOrphanCopiesWithPolicy(t.Name, sc, skills, opts.DryRun, opts.Source, opts.ProfileAware, opts.Discard, opts.IgnorePatterns)
+		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.DryRun)
 		res.addPrune(prune, err)
 
 	default:
@@ -143,20 +128,10 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 	if len(res.KeptLocal) > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, keptLocalWarning(res.KeptLocal)))
 	}
-	res.addProfileWarnings()
 	if warning := variantRemovalWarning(t.Name, sc, skills, res.Pruned, opts.DryRun); warning != "" {
 		res.Warnings = append(res.Warnings, warning)
 	}
 	return res
-}
-
-func (res *SkillTargetResult) addProfileWarnings() {
-	for _, entry := range res.KeptModified {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: kept modified %s during %s: %s; use collect or --discard-edits", entry.Target, entry.Entry, entry.Step, entry.Reason))
-	}
-	for _, entry := range res.Blocked {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: kept unmanaged %s during %s: %s", entry.Target, entry.Entry, entry.Step, entry.Reason))
-	}
 }
 
 // SourceLinkWarnings returns one warning per first-level source link the walk
@@ -186,14 +161,10 @@ func (res SkillTargetResult) UnmatchedWarnings() []string {
 // addPrune records a prune's removals and reports its failure and warnings.
 func (res *SkillTargetResult) addPrune(prune *PruneResult, err error) {
 	if err != nil {
-		res.PruneErr = err
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: prune failed: %v", res.Name, err))
 	}
 	if prune != nil {
 		res.Pruned = prune.Removed
-		res.KeptModified = append(res.KeptModified, prune.KeptModified...)
-		res.Blocked = append(res.Blocked, prune.Blocked...)
-		res.FailedRemovals = append(res.FailedRemovals, prune.FailedRemovals...)
 		res.Warnings = append(res.Warnings, prune.Warnings...)
 	}
 }
