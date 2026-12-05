@@ -69,7 +69,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 
 각 target은 도구가 실제로 보는 내용으로 측정합니다.
 
-- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터를 통과한 source skills에서 `.skillignore`로 비활성화한 항목을 빼고, source에서 온 것이 아니라 원래 target 폴더에 있던 skills를 더한 것입니다(JSON에서 `local`로 표시). Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
+- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터를 통과한 source skills에서 `.skillignore`로 비활성화한 항목을 빼고, source에서 온 것이 아니라 원래 target 폴더에 있던 skills를 더한 것입니다(JSON에서 `local`로 표시). target 안의 숨김 폴더는 세지 않습니다. agent도 skills를 불러올 때 건너뛰기 때문이며, 예를 들어 Claude Code가 `.trash`에 두는 예전 복사본이 그렇습니다. skillshare가 관리하는 복사본과, Codex가 `~/.codex/skills`에 기본 skills를 설치하는 `.system` 폴더는 계속 셉니다. Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
 - **symlink 모드** — `.skillignore`로 제외한 skills를 포함한 source 폴더 전체(JSON에서 `disabled`로 표시). symlink 때문에 도구가 어차피 그 skills를 보기 때문입니다.
 
 ### Skill 품질 Lint
