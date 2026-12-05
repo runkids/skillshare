@@ -544,6 +544,8 @@ type MergeResult struct {
 	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
+	KeptModified      []EntryChange
+	Blocked           []EntryChange
 }
 
 // IsSymlinkToSource checks whether targetPath is a symlink pointing to sourcePath.
@@ -642,6 +644,8 @@ type MergeOptions struct {
 	// IgnorePatterns are the effective copy-mode patterns, used to recognize
 	// an unedited copy that copy mode left behind.
 	IgnorePatterns []string
+	ProfileAware   bool
+	Discard        []DiscardEntry
 }
 
 // SyncTargetMergeWithSkillsOptions is SyncTargetMergeWithSkills with options.
@@ -704,6 +708,9 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
+						if !opts.ProfileAware {
+							result.Linked = append(result.Linked, activeName)
+						}
 						continue
 					}
 					// Correct target but wrong format (abs↔rel) — recreate
@@ -735,7 +742,22 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 				result.Updated = append(result.Updated, activeName)
 			} else {
 				// It's a real directory
-				if force || manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns) {
+				ownsCopy := manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns)
+				discardedModified := false
+				if opts.ProfileAware && !force && !ownsCopy {
+					if recorded, managed := manifest.Managed[activeName]; managed && recorded != manifestSymlink {
+						fingerprint, checksumErr := DirChecksumWithIgnore(targetSkillPath, opts.IgnorePatterns)
+						if checksumErr == nil && fingerprint != recorded {
+							discardedModified = discardAllowed(name, activeName, EntryClassification{Class: EntryModifiedCopy, Fingerprint: fingerprint}, opts.Discard)
+							if !discardedModified {
+								result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: fingerprint})
+								result.Skipped = append(result.Skipped, activeName)
+								continue
+							}
+						}
+					}
+				}
+				if force || ownsCopy || discardedModified {
 					// Force, or an unedited copy left by copy mode: replace it with a symlink
 					if dryRun {
 						if !quietDryRun {

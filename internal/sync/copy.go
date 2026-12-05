@@ -140,7 +140,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
+		if !opts.ProfileAware && mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -192,7 +192,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 							}
+							outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+							if checksumErr != nil {
+								return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+							}
 							manifest.Managed[activeName] = srcChecksum
+							manifest.OutputChecksums[activeName] = outputChecksum
 							recordNaming()
 							if mtimeErr == nil {
 								manifest.Mtimes[activeName] = currentMtime
@@ -208,7 +213,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
+				if !opts.ProfileAware && !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
 					// Unchanged — skip (but update mtime record if it changed)
 					if mtimeErr == nil && currentMtime != oldMtime && !dryRun {
 						manifest.Mtimes[activeName] = currentMtime
@@ -221,7 +226,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				if isManaged || force {
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
-						if checksumErr == nil && current != oldChecksum {
+						expectedChecksum := oldChecksum
+						if output := manifest.OutputChecksums[activeName]; output != "" {
+							expectedChecksum = output
+						}
+						if checksumErr == nil && current != expectedChecksum {
 							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
 							discard := false
 							for _, d := range opts.Discard {
@@ -236,6 +245,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								continue
 							}
 
+						}
+						if opts.ProfileAware && checksumErr == nil && current == expectedChecksum {
+							recordNaming()
+							result.Skipped = append(result.Skipped, activeName)
+							continue
 						}
 					}
 					// Managed or forced — overwrite
@@ -252,7 +266,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 						}
+						outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+						if checksumErr != nil {
+							return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+						}
 						manifest.Managed[activeName] = srcChecksum
+						manifest.OutputChecksums[activeName] = outputChecksum
 						recordNaming()
 						if mtimeErr == nil {
 							manifest.Mtimes[activeName] = currentMtime
@@ -263,6 +282,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				// Not managed (local skill) — preserve
+				if opts.ProfileAware {
+					fingerprint, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+					if checksumErr == nil {
+						result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryUnmanaged, Reason: "target folder is not managed by skillshare", Fingerprint: fingerprint})
+					}
+				}
 				result.Skipped = append(result.Skipped, activeName)
 				result.KeptLocal = append(result.KeptLocal, activeName)
 				continue
@@ -286,7 +311,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 				return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 			}
+			outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+			if checksumErr != nil {
+				return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+			}
 			manifest.Managed[activeName] = srcChecksum
+			manifest.OutputChecksums[activeName] = outputChecksum
 			recordNaming()
 			if mtimeErr == nil {
 				manifest.Mtimes[activeName] = currentMtime
