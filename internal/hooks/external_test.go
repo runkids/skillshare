@@ -229,3 +229,32 @@ func TestExternal_Wildcard(t *testing.T) {
 		}
 	}
 }
+
+// A Copilot hooks file whose every hook runs only the tool's commands, in both shells,
+// is the tool's; a file with one other command stays unmanaged. Naming it imports it.
+func TestExternal_CopilotFilesByCommand(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "targets: {}\nhooks:\n  external:\n    - command: '*moshi-hook*'\n")
+	dir := filepath.Join(e.home, ".copilot", "hooks")
+	tool := `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"moshi-hook start","powershell":"moshi-hook.ps1 start"}]}}`
+	write(t, filepath.Join(dir, "moshi.json"), tool)
+	write(t, filepath.Join(dir, "mixed.json"), `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"moshi-hook start","powershell":"moshi-hook.ps1 start"}],"sessionEnd":[{"type":"command","bash":"echo mine"}]}}`)
+	inv, err := e.service.List()
+	must(t, err)
+	if got := strings.Join(listed(inv.Unmanaged, "copilot")["hooks"], ","); got != "mixed.json" {
+		t.Fatalf("copilot unmanaged = %q", got)
+	}
+	if got := strings.Join(listed(inv.External, "copilot")["hooks"], ","); got != "moshi.json" {
+		t.Fatalf("copilot external = %q", got)
+	}
+	found, err := e.service.Import(ImportRequest{From: "copilot"})
+	must(t, err)
+	if len(found) != 1 || found[0].Source != "mixed.json" {
+		t.Fatalf("import offered %+v", found)
+	}
+	named, err := e.service.Import(ImportRequest{From: "copilot", Name: "moshi"})
+	must(t, err)
+	if len(named) != 1 || named[0].Source != "moshi.json" {
+		t.Fatalf("named import = %+v", named)
+	}
+}

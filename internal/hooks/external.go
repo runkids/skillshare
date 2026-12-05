@@ -2,6 +2,8 @@ package hooks
 
 import (
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -96,6 +98,46 @@ func (r externalRules) files(names []string) (plain, external []string) {
 		}
 	}
 	return plain, external
+}
+
+// copilotFiles splits Copilot hooks files like files, and also names a file another
+// tool's when every hook in it is one element names: a file is imported whole, so a
+// file with one other hook stays unmanaged.
+func (r externalRules) copilotFiles(dir string, names []string) (plain, external []string) {
+	for _, name := range names {
+		if r.file(name) || r.copilotFile(filepath.Join(dir, name)) {
+			external = append(external, name)
+		} else {
+			plain = append(plain, name)
+		}
+	}
+	return plain, external
+}
+
+func (r externalRules) copilotFile(path string) bool {
+	if !slices.ContainsFunc(r, func(rule External) bool { return rule.Command != "" }) {
+		return false
+	}
+	data, _, _, err := safeRead(path)
+	if err != nil {
+		return false
+	}
+	events, err := copilotHooks(filepath.Base(path), data)
+	if err != nil || len(events) == 0 {
+		return false
+	}
+	for _, list := range events {
+		items, ok := list.([]any)
+		if !ok || len(items) == 0 {
+			return false
+		}
+		for _, item := range items {
+			if !r.element(item) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // element reports whether an event's element belongs to another tool: every handler

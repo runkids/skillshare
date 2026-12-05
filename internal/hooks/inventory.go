@@ -112,7 +112,10 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 			}
 		}
 		switch {
-		case t.Kind == KindCode || agent == "copilot":
+		case agent == "copilot":
+			plain, owned := ext.copilotFiles(path, sc.unownedFiles(agent, path, state))
+			add(t.Name, path, plain, owned, true)
+		case t.Kind == KindCode:
 			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), true)
 		default:
 			doc, _, err := sc.readDoc(agent, path)
@@ -579,7 +582,7 @@ func (s *Service) importCopilot(req ImportRequest, state ledger, ext externalRul
 		return nil, err
 	}
 	out := []Candidate{}
-	files, _ := ext.files(s.unownedFiles("copilot", dir, state))
+	files, _ := ext.copilotFiles(dir, s.unownedFiles("copilot", dir, state))
 	for _, file := range files {
 		path := filepath.Join(dir, file)
 		if err := checkPath(s.baseOrDir("copilot"), path); err != nil {

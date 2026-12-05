@@ -140,7 +140,8 @@ hooks:
 `*` matches any run of characters, including `/` and spaces. A `command` rule
 matches a hook in a settings file when every handler of that hook runs a command
 the rule matches; a hook that also has a prompt or HTTP handler stays unmanaged.
-For Copilot, both `bash` and `powershell` must match. A `file` rule matches the
+For Copilot, both `bash` and `powershell` must match, and a hooks file counts only
+when every hook in it matches, since it is imported whole. A `file` rule matches the
 name of a code file (Pi, Oh My Pi, Amp, OpenCode), an OpenCode v2 package folder,
 or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
 `moshi-hooks*` also matches a folder such as `moshi-hooks-tui`.
