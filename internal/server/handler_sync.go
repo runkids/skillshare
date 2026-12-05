@@ -419,7 +419,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 // Callers must hold s.mu.
 func (s *Server) cachedUnused(name string, filtered, discovered []ssync.DiscoveredSkill) *usage.TargetUsage {
 	target := s.cfg.Targets[name]
-	used := usage.NewReader(true).Target(name, target, s.projectRoot)
+	used := usage.NewReader(true, s.cfg.Targets).Target(name, target, s.projectRoot)
 	if used == nil {
 		return nil
 	}

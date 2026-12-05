@@ -16,7 +16,7 @@ import (
 // projectRoot is the project in project mode. cacheOnly answers from the last scan,
 // for commands that must stay fast.
 func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, cacheOnly bool) {
-	reader := usage.NewReader(cacheOnly)
+	reader := usage.NewReader(cacheOnly, targets)
 	for i := range entries {
 		e := &entries[i]
 		t := reader.Target(e.Name, targets[e.Name], projectRoot)

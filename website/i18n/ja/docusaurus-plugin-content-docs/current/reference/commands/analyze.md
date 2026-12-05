@@ -112,7 +112,7 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 数値を読むときに知っておくべきこと:
 
 - 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、2 つの Codex Target が同じ source にリンクしている場合、1 回のロードは両方に数えられます。
-- `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。
+- `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。それらのツールの 2 つ目のアカウントを独自の Target として設定している場合、そのログも数えられます。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。
 - ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
 - 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。これらのツールのどれも読まない Target（Cursor の `~/.cursor/skills` など）は、表示がこれまでと変わりません。
 - `analyze` が読み取れないログは、データなしとして扱われます。そのためにコマンドが失敗することはありません。

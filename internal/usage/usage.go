@@ -75,9 +75,10 @@ func configDir(agent, skills string) string {
 
 // sourcesFor names the logs that record a target's skill loads. A target whose agent
 // keeps none, such as universal, is read through the agents that scan its folder and
-// do keep one (Codex, Pi and Oh My Pi read ~/.agents/skills). agent is the target's own,
-// and "" for such a borrowed folder.
-func sourcesFor(name string, target config.TargetConfig, projectRoot string) (srcs []Source, agent string) {
+// do keep one (Codex, Pi and Oh My Pi read ~/.agents/skills), in their default
+// directory and in each of accounts. agent is the target's own, and "" for such a
+// borrowed folder.
+func sourcesFor(name string, target config.TargetConfig, projectRoot string, accounts []Source) (srcs []Source, agent string) {
 	if src, ok := SourceFor(name, target); ok {
 		return []Source{src}, src.Agent
 	}
@@ -93,9 +94,16 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string) (sr
 	}
 	folder = filepath.Clean(folder)
 	for _, agent := range slices.Sorted(maps.Keys(parsers)) {
-		dir := configDir(agent, "")
-		if dir != "" && config.ToolReadsSkills(agent, folder, projectRoot) {
+		if !config.ToolReadsSkills(agent, folder, projectRoot) {
+			continue
+		}
+		if dir := configDir(agent, ""); dir != "" {
 			srcs = append(srcs, Source{Agent: agent, ConfigDir: dir})
+		}
+		for _, src := range accounts {
+			if src.Agent == agent && !slices.Contains(srcs, src) {
+				srcs = append(srcs, src)
+			}
 		}
 	}
 	return srcs, ""
@@ -203,13 +211,23 @@ var scanMu sync.Mutex
 // an agent's logs, as a project's target does with the global one, read them once.
 type Reader struct {
 	cacheOnly bool
+	accounts  []Source // the logs of configured accounts, such as a second Codex
 	indexes   map[Source]*index
 }
 
 // NewReader returns a reader. With cacheOnly it answers from the last scan and
-// reads no log, for commands that must stay fast.
-func NewReader(cacheOnly bool) *Reader {
-	return &Reader{cacheOnly: cacheOnly, indexes: map[Source]*index{}}
+// reads no log, for commands that must stay fast. targets are the configured ones:
+// an account among them also loads skills from a folder its agent reads.
+func NewReader(cacheOnly bool, targets map[string]config.TargetConfig) *Reader {
+	r := &Reader{cacheOnly: cacheOnly, indexes: map[Source]*index{}}
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		if t := targets[name]; t.Agent != "" {
+			if src, ok := SourceFor(name, t); ok {
+				r.accounts = append(r.accounts, src)
+			}
+		}
+	}
+	return r
 }
 
 // Target is the usage of one target's skills.
@@ -224,7 +242,7 @@ type Target struct {
 // window: no data must not read as "not used". projectRoot is the project in project
 // mode; a managed project's target knows its own.
 func (r *Reader) Target(name string, target config.TargetConfig, projectRoot string) *Target {
-	srcs, agent := sourcesFor(name, target, projectRoot)
+	srcs, agent := sourcesFor(name, target, projectRoot, r.accounts)
 	var ixs []*index
 	var from []string
 	who := true
@@ -242,7 +260,7 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 		if ix != nil {
 			ixs = append(ixs, ix)
 			who = who && ix.who
-			if agent == "" {
+			if agent == "" && !slices.Contains(from, src.Agent) {
 				from = append(from, src.Agent)
 			}
 		}

@@ -112,7 +112,7 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 수치를 읽을 때 알아 둘 점:
 
 - 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 두 Codex target이 같은 source에 연결되어 있으면 한 번의 로드가 양쪽 모두에 집계됩니다.
-- `universal`(`~/.agents/skills`)처럼 도구 자체가 읽을 수 있는 로그를 보관하지 않는 target에는 그 폴더를 읽는 위 도구들의 로드가 표시됩니다. `~/.agents/skills`를 읽는 도구는 Codex, Pi, OMP이며 Claude Code는 읽지 않습니다. 같은 폴더를 읽는 Cursor 같은 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 그 로드는 집계되지 않고, 그 도구만 쓰는 skill은 사용하지 않은 것으로 표시됩니다. 이런 target은 `by_user`와 `by_agent`를 구분하지 않으며, 미사용 줄에는 로그를 읽은 도구가 표시됩니다(`from omp, pi logs`).
+- `universal`(`~/.agents/skills`)처럼 도구 자체가 읽을 수 있는 로그를 보관하지 않는 target에는 그 폴더를 읽는 위 도구들의 로드가 표시됩니다. `~/.agents/skills`를 읽는 도구는 Codex, Pi, OMP이며 Claude Code는 읽지 않습니다. 이 도구들의 두 번째 계정을 별도의 target으로 설정했다면 그 로그도 집계됩니다. 같은 폴더를 읽는 Cursor 같은 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 그 로드는 집계되지 않고, 그 도구만 쓰는 skill은 사용하지 않은 것으로 표시됩니다. 이런 target은 `by_user`와 `by_agent`를 구분하지 않으며, 미사용 줄에는 로그를 읽은 도구가 표시됩니다(`from omp, pi logs`).
 - 로그는 도구가 보관하는 기간까지만 거슬러 올라갑니다. Claude Code는 기본적으로 30일이 지난 transcript를 삭제합니다.
 - 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. 이 도구들 중 어느 것도 읽지 않는 target(예: Cursor의 `~/.cursor/skills`)은 이전과 동일하게 표시됩니다.
 - `analyze`가 읽을 수 없는 로그는 데이터 없음으로 처리됩니다. 이 때문에 명령이 실패하는 일은 없습니다.

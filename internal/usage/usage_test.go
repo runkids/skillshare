@@ -477,7 +477,11 @@ func TestReaderTarget_ReadsTheAgentsThatScanATargetsFolder(t *testing.T) {
 	logAt(t, filepath.Join(home, ".pi", "agent", "sessions", "p", "b.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
 	logAt(t, filepath.Join(home, ".codex", "sessions", "2026", "11", "20", "rollout-c.jsonl"),
 		`{"timestamp":"`+time.Now().Add(-time.Hour).Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
-	reader := NewReader(false)
+	// A second Codex account keeps its own logs, and reads the shared folder too.
+	work := filepath.Join(home, ".codex-work")
+	logAt(t, filepath.Join(work, "sessions", "2026", "11", "20", "rollout-w.jsonl"),
+		`{"timestamp":"`+time.Now().Add(-time.Hour).Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/audit/SKILL.md\"]}"}}`+"\n")
+	reader := NewReader(false, map[string]config.TargetConfig{"codex-work": {Agent: "codex", ConfigDir: work}})
 
 	used := reader.Target("universal", config.TargetConfig{Path: shared}, "")
 
@@ -489,6 +493,9 @@ func TestReaderTarget_ReadsTheAgentsThatScanATargetsFolder(t *testing.T) {
 	}
 	if got := used.Skill(filepath.Join("/src", "deploy"), "deploy", 10).Count; got != 1 {
 		t.Errorf("deploy (read by OMP) = %d, want 1", got)
+	}
+	if got := used.Skill(filepath.Join("/src", "audit"), "audit", 10).Count; got != 1 {
+		t.Errorf("audit (read by the second Codex account) = %d, want 1", got)
 	}
 	if got := used.Skill(filepath.Join("/src", "lint"), "lint", 10).Count; got != 0 {
 		t.Errorf("lint (never read) = %d, want 0", got)
@@ -519,11 +526,11 @@ func TestSourcesFor_FollowsOmpsAgentDirOverride(t *testing.T) {
 	}
 	shared := config.TargetConfig{Path: filepath.Join(home, ".agents", "skills")}
 
-	following, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(alt, "skills")}, "")
+	following, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(alt, "skills")}, "", nil)
 	// An account owns the variable's directory, so the plain target keeps the default.
-	kept, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(home, ".omp", "agent", "skills")}, "")
-	account, _ := sourcesFor("work", config.TargetConfig{Agent: "omp", ConfigDir: "/alt/omp"}, "")
-	borrowed, _ := sourcesFor("universal", shared, "")
+	kept, _ := sourcesFor("omp", config.TargetConfig{Path: filepath.Join(home, ".omp", "agent", "skills")}, "", nil)
+	account, _ := sourcesFor("work", config.TargetConfig{Agent: "omp", ConfigDir: "/alt/omp"}, "", nil)
+	borrowed, _ := sourcesFor("universal", shared, "", nil)
 
 	for name, c := range map[string]struct{ got, want string }{
 		"following": {dir(following, "omp"), alt},

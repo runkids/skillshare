@@ -112,7 +112,7 @@ token 估算採用 `chars / 4` 作為近似值。
 解讀數字時要知道的事：
 
 - 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以兩個 Codex target 連到同一個 source 時，一次載入會同時算在兩者上。
-- 工具本身沒有可讀記錄的 target，例如 `universal`（`~/.agents/skills`），會顯示上述工具中讀取其資料夾的那些載入：Codex、Pi 與 OMP 會讀取 `~/.agents/skills`，Claude Code 不會。同樣讀取該資料夾的其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，所以它們的載入不會被計入，只有它們在用的 skill 會顯示為未使用。這類 target 不區分 `by_user` 與 `by_agent`，它的未使用那一行會列出讀了哪些工具的記錄（`from omp, pi logs`）。
+- 工具本身沒有可讀記錄的 target，例如 `universal`（`~/.agents/skills`），會顯示上述工具中讀取其資料夾的那些載入：Codex、Pi 與 OMP 會讀取 `~/.agents/skills`，Claude Code 不會。這些工具的第二個帳號若設定成自己的 target，它的記錄也會計入。同樣讀取該資料夾的其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，所以它們的載入不會被計入，只有它們在用的 skill 會顯示為未使用。這類 target 不區分 `by_user` 與 `by_agent`，它的未使用那一行會列出讀了哪些工具的記錄（`from omp, pi logs`）。
 - 記錄只能回溯到工具保留的範圍。Claude Code 預設會在 30 天後刪除對話記錄。
 - 過去 30 天內沒有任何 session 的 target 完全不會顯示用量，因為「沒有資料」不等於「沒有使用」。上述工具都不讀取的 target（例如 Cursor 的 `~/.cursor/skills`），顯示方式與以前相同。
 - `analyze` 無法讀取的記錄會視為沒有資料，絕不會讓指令失敗。
