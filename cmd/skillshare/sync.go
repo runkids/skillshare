@@ -405,6 +405,11 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 				}
 			}
 		}
+		if err == nil && hasAll && withPlugins {
+			if _, pluginErr := runSyncPlugins(mode, dryRun, false); pluginErr != nil {
+				return pluginErr
+			}
+		}
 		return err
 	}
 
