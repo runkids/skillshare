@@ -239,11 +239,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				if isManaged || force {
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
-						if checksumErr == nil && manifest.OutputChecksums[activeName] == "" && manifest.Naming[activeName] == "prefixed" && oldChecksum == srcChecksum {
-							if copiedName, nameErr := utils.ParseSkillName(targetSkillPath); nameErr == nil && copiedName == activeName {
-								manifest.OutputChecksums[activeName] = current
-							}
-						}
 						expectedChecksum := oldChecksum
 						if output := manifest.OutputChecksums[activeName]; output != "" {
 							expectedChecksum = output
