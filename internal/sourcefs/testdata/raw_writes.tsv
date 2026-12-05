@@ -561,3 +561,9 @@ internal/config/config.go	(*Config).Save	os.MkdirAll	dir	config
 internal/config/config.go	(*Config).Save	os.WriteFile	path	config
 internal/plugin/state.go	(*Service).saveState	os.MkdirAll	s.managedRoot()	config
 internal/testutil/private_git.go	ServePrivateGit	os.Mkdir	filepath.Join(root, "org")	test-helper
+internal/profile/lock.go	Lock	os.MkdirAll	filepath.Dir(path)	config
+internal/profile/state.go	WriteState	os.CreateTemp	dir	config
+internal/profile/state.go	WriteState	os.MkdirAll	dir	config
+internal/profile/state.go	WriteState	os.Remove	f.Name()	config
+internal/profile/state.go	WriteState	os.Rename	f.Name(), path	config
+internal/sync/copy.go	pruneOrphanCopiesWithPolicy	os.RemoveAll	entryPath	target
