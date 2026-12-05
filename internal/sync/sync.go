@@ -937,7 +937,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			continue // Still exists in source, keep it
 		}
 		if opts.ProfileAware {
-			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest})
+			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest, Skills: allSourceSkills})
 			if classified.Class == EntryModifiedCopy && !discardAllowed(targetName, name, classified, opts.Discard) {
 				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: classified.Class, Reason: classified.Reason, Fingerprint: classified.Fingerprint})
 				continue
