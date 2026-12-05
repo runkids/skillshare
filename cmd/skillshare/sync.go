@@ -279,10 +279,6 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 
 	prevDiagOutput := sync.DiagOutput
 	if jsonOutput {
-		var pluginsResult *syncPluginsJSON
-		if withPlugins && hasAll {
-			pluginsResult, _ = runSyncPlugins(mode, dryRun, true)
-		}
 		sync.DiagOutput = io.Discard
 		defer func() {
 			sync.DiagOutput = prevDiagOutput
@@ -598,13 +594,9 @@ func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 			if syncErr == nil {
 				syncErr = extrasErr
 			}
-			out := syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
-			out.Plugins = pluginsResult
-			return out
+			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots, extrasEntries)
 		}
-		out := syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
-		out.Plugins = pluginsResult
-		return out
+		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, linkWarnings, profileInfo, profileSnapshots)
 	}
 
 	var extrasErr error
