@@ -289,7 +289,9 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
 						}
 						manifest.Managed[activeName] = srcChecksum
-						manifest.OutputChecksums[activeName] = outputChecksum
+						if rewriteName != "" {
+							manifest.OutputChecksums[activeName] = outputChecksum
+						}
 						recordNaming()
 						if mtimeErr == nil {
 							manifest.Mtimes[activeName] = currentMtime
@@ -334,7 +336,9 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
 			}
 			manifest.Managed[activeName] = srcChecksum
-			manifest.OutputChecksums[activeName] = outputChecksum
+			if rewriteName != "" {
+				manifest.OutputChecksums[activeName] = outputChecksum
+			}
 			recordNaming()
 			if mtimeErr == nil {
 				manifest.Mtimes[activeName] = currentMtime
