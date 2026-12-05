@@ -240,7 +240,17 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					if opts.ProfileAware && !force {
 						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
 						expectedChecksum := oldChecksum
-						if rewriteName == "" {
+						namingMigrationClean := false
+						if namingChanged && checksumErr == nil {
+							oldExpected := oldChecksum
+							if output := manifest.OutputChecksums[activeName]; output != "" {
+								oldExpected = output
+							} else if recordedNaming == "prefixed" && oldChecksum == srcChecksum {
+								oldExpected, _ = DirChecksumWithRewrittenName(skill.SourcePath, activeName, ignorePatterns)
+							}
+							namingMigrationClean = current == oldExpected
+						}
+						if namingChanged {
 							// A prefixed copy may have just been migrated to a standard name.
 							// Its rewritten checksum is stale and must not protect the old bytes.
 							delete(manifest.OutputChecksums, activeName)
@@ -252,7 +262,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								expectedChecksum = generated
 							}
 						}
-						if checksumErr == nil && current != expectedChecksum {
+						if checksumErr == nil && current != expectedChecksum && !namingMigrationClean {
 							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current}
 							discard := false
 							for _, d := range opts.Discard {
@@ -268,7 +278,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							}
 
 						}
-						if opts.ProfileAware && checksumErr == nil && oldChecksum == srcChecksum && current == expectedChecksum {
+						if opts.ProfileAware && checksumErr == nil && !namingChanged && oldChecksum == srcChecksum && current == expectedChecksum {
 							recordNaming()
 							result.Skipped = append(result.Skipped, activeName)
 							continue

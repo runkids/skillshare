@@ -80,6 +80,9 @@ func cmdSync(args []string) error {
 
 func cmdSyncPrepared(args []string, prepared *profileSyncRun) error {
 	originalArgs := slices.Clone(args)
+	if slices.Contains(args, "--plugins") && !slices.Contains(args, "--all") {
+		return fmt.Errorf("--plugins only works with --all; to sync plugins alone, run: skillshare sync plugins")
+	}
 	if i := slices.Index(args, "plugins"); i >= 0 {
 		return cmdPlugin(append([]string{"sync"}, slices.Delete(slices.Clone(args), i, i+1)...))
 	}
