@@ -2378,6 +2378,7 @@
   "context.listing.tokens": "{actual} / {limit} tokens en {target}.",
   "context.listing.chars": "{actual} / {limit} caracteres en {target}.",
   "context.listing.raise": "El Agent oculta el resto de las descripciones. Sube su límite con skills.listing_budget en el destino global {target} y un sync global lo escribe en {setting}.",
+  "context.listing.project": "El Agent oculta el resto de las descripciones. Este límite es skills.listing_budget en el destino del proyecto {target}, que solo cambia la comparación: súbelo o quítalo allí.",
   "context.listing.shorten": "El Agent oculta el resto de las descripciones. Acórtalas o sincroniza menos skills con este destino.",
   "context.mcp.uncounted.one": "{count} MCP aún no se ha contado. Compruébalo en vivo para contar sus herramientas.",
   "context.mcp.uncounted.other": "{count} MCP aún no se han contado. Compruébalos en vivo para contar sus herramientas.",

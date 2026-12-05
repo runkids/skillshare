@@ -3,6 +3,17 @@ import type { AnalyzeSkillListing } from '../../api/client';
 import { formatNumber, useI18n, useT } from '../../i18n';
 import { kTokens } from './contextCost';
 
+/** What to change to clear the warning: the global target that sets the limit, or a project's own budget. */
+function nextStep(warning: AnalyzeSkillListing, t: ReturnType<typeof useT>): string {
+  if (warning.budget_target) {
+    return t('context.listing.raise', { target: warning.budget_target, setting: warning.setting });
+  }
+  if (warning.setting && warning.limit_source === 'listing_budget') {
+    return t('context.listing.project', { target: warning.target });
+  }
+  return t('context.listing.shorten');
+}
+
 /** The target's skill listing is over its Agent's own limit, so the Agent hides some descriptions. */
 export default function SkillListingWarning({ warning }: { warning: AnalyzeSkillListing }) {
   const t = useT();
@@ -19,12 +30,7 @@ export default function SkillListingWarning({ warning }: { warning: AnalyzeSkill
           limit: amount(warning.limit),
           target: warning.target,
         })}{' '}
-        {warning.setting
-          ? t('context.listing.raise', {
-              target: warning.budget_target ?? warning.agent,
-              setting: warning.setting,
-            })
-          : t('context.listing.shorten')}
+        {nextStep(warning, t)}
       </span>
     </div>
   );

@@ -57,12 +57,17 @@ func printListingWarning(warnings []listing.Warning) {
 		return
 	}
 	ui.Warning("Skill listing is over the Agent's limit on %s", plural(len(warnings), "target"))
-	var budget []string
+	var budget, project []string
 	for _, w := range warnings {
 		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingAmount(w.Listing, w.Unit), listingLimitText(w))
 		fmt.Printf("   %-12s %s\n", "", w.Overflow)
-		if w.BudgetTarget != "" && !slices.Contains(budget, w.BudgetTarget) {
-			budget = append(budget, w.BudgetTarget)
+		switch {
+		case w.BudgetTarget != "":
+			if !slices.Contains(budget, w.BudgetTarget) {
+				budget = append(budget, w.BudgetTarget)
+			}
+		case w.Setting != "" && w.LimitSource == listing.LimitBudget:
+			project = append(project, w.Target)
 		}
 	}
 	fmt.Println("   Skills from other sources, such as plugins, count toward the same limit.")
@@ -70,6 +75,11 @@ func printListingWarning(warnings []listing.Warning) {
 		sort.Strings(budget)
 		fmt.Printf("   Raise it with skills.listing_budget on the global target%s %s; a global sync writes it to the Agent.\n",
 			pluralS(len(budget)), strings.Join(budget, ", "))
+	}
+	if len(project) > 0 {
+		sort.Strings(project)
+		fmt.Printf("   The limit of %s is the project's own skills.listing_budget, which only changes the comparison: raise or remove it there.\n",
+			strings.Join(project, ", "))
 	}
 }
 

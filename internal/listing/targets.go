@@ -52,7 +52,8 @@ type Warning struct {
 	// BudgetTarget is the global target whose skills.listing_budget a global
 	// sync writes to Setting: Target itself, such as an account target with
 	// its own config_dir, or for a project target the Agent's global target.
-	// Empty when the Agent has no setting.
+	// Empty when the Agent has no setting, and when a project target's own
+	// skills.listing_budget sets the limit, which only changes the comparison.
 	BudgetTarget string `json:"budget_target,omitempty"`
 }
 
@@ -79,7 +80,7 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 					w.Group = name
 				}
 				if w.Setting != "" {
-					w.BudgetTarget = budgetTarget(m.name, l.Agent, project || targets[name].ProjectRoot() != "")
+					w.BudgetTarget = budgetTarget(m.name, l, project || targets[name].ProjectRoot() != "")
 				}
 				warnings = append(warnings, w)
 			}
@@ -98,11 +99,17 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 // budgetTarget is the global target whose skills.listing_budget sets an
 // Agent's limit for a target: the target itself when it is global, else the
 // Agent's own global target, since a project sync never writes the setting.
-func budgetTarget(target, agent string, project bool) string {
-	if project {
-		return agent
+// A project target's own budget is the limit compared, and no global value
+// changes that, so there is none.
+func budgetTarget(target string, l config.SkillListing, project bool) string {
+	switch {
+	case !project:
+		return target
+	case l.Custom:
+		return ""
+	default:
+		return l.Agent
 	}
-	return target
 }
 
 // group is the analyzed target a warning belongs to.

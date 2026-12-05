@@ -2378,6 +2378,7 @@
   "context.listing.tokens": "{target} で {actual} / {limit} tokens。",
   "context.listing.chars": "{target} で {actual} / {limit} 文字。",
   "context.listing.raise": "Agent は残りの説明を表示しません。グローバルの {target} ターゲットの skills.listing_budget で上限を上げると、グローバルの sync が {setting} に書き込みます。",
+  "context.listing.project": "Agent は残りの説明を表示しません。この上限はプロジェクトのターゲット {target} の skills.listing_budget で、比較だけを変えます。そこで上げるか削除してください。",
   "context.listing.shorten": "Agent は残りの説明を表示しません。説明を短くするか、このターゲットに同期するスキルを減らしてください。",
   "context.mcp.uncounted.one": "{count} 個の MCP がまだ計測されていません。ライブチェックでツールを数えます。",
   "context.mcp.uncounted.other": "{count} 個の MCP がまだ計測されていません。ライブチェックでツールを数えます。",

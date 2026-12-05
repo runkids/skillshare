@@ -68,9 +68,14 @@ func TestPrintListingWarningNamesTheGlobalTargetsToRaise(t *testing.T) {
 		printListingWarning([]listing.Warning{
 			{Target: "claude-work", Unit: "tokens", Listing: 3000, Limit: 2000, Setting: "skillListingBudgetFraction", BudgetTarget: "claude-work"},
 			{Target: "qwen", Unit: "chars", Listing: 9000, Limit: 8000},
+			{Target: "codex", Unit: "tokens", Listing: 5000, Limit: 3000, Setting: "skills.max_context_tokens", LimitSource: listing.LimitBudget},
 		})
 	})
 	if !strings.Contains(out, "Raise it with skills.listing_budget on the global target claude-work; a global sync writes it to the Agent.") {
+		t.Fatalf("output = %q", out)
+	}
+	// A project target's own budget is the limit compared: the hint points back to it.
+	if !strings.Contains(out, "The limit of codex is the project's own skills.listing_budget, which only changes the comparison: raise or remove it there.") {
 		t.Fatalf("output = %q", out)
 	}
 }

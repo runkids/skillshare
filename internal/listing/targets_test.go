@@ -86,6 +86,15 @@ func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
 	if got := budgets(true); got["claude-work"] != "claude" || got["claude"] != "claude" {
 		t.Fatalf("project = %v", got)
 	}
+	// A project target's own budget is the limit compared, so no global
+	// target can clear the warning.
+	low := 0.005
+	targets["claude"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{ListingBudget: &low}}
+	for _, w := range Check(skills, targets, true) {
+		if w.Target == "claude" && (w.LimitSource != LimitBudget || w.BudgetTarget != "") {
+			t.Fatalf("project budget = %+v", w)
+		}
+	}
 }
 
 func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {

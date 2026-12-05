@@ -2378,6 +2378,7 @@
   "context.listing.tokens": "{target}에서 {actual} / {limit} tokens.",
   "context.listing.chars": "{target}에서 {actual} / {limit}자.",
   "context.listing.raise": "Agent가 나머지 설명을 숨깁니다. 전역 {target} 대상의 skills.listing_budget으로 한도를 올리면 전역 sync가 {setting}에 씁니다.",
+  "context.listing.project": "Agent가 나머지 설명을 숨깁니다. 이 한도는 프로젝트 대상 {target}의 skills.listing_budget이며 비교만 바꿉니다. 그곳에서 올리거나 제거하세요.",
   "context.listing.shorten": "Agent가 나머지 설명을 숨깁니다. 설명을 줄이거나 이 대상에 동기화할 skills을 줄이세요.",
   "context.mcp.uncounted.one": "MCP {count}개가 아직 측정되지 않았습니다. 실시간 확인으로 도구를 세세요.",
   "context.mcp.uncounted.other": "MCP {count}개가 아직 측정되지 않았습니다. 실시간 확인으로 도구를 세세요.",

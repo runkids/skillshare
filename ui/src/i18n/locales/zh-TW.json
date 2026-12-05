@@ -2378,6 +2378,7 @@
   "context.listing.tokens": "{target} 中 {actual} / {limit} tokens。",
   "context.listing.chars": "{target} 中 {actual} / {limit} 個字元。",
   "context.listing.raise": "Agent 會隱藏其餘說明。在全域 {target} 目標上用 skills.listing_budget 提高上限，全域 sync 會把它寫入 {setting}。",
+  "context.listing.project": "Agent 會隱藏其餘說明。這個上限是專案目標 {target} 上的 skills.listing_budget，它只影響比較：請在那裡提高或刪除它。",
   "context.listing.shorten": "Agent 會隱藏其餘說明。縮短說明，或少同步一些 skills 到此目標。",
   "context.mcp.uncounted.one": "有 {count} 個 MCP 還沒計算。即時檢查後就會計算它的 tool。",
   "context.mcp.uncounted.other": "有 {count} 個 MCP 還沒計算。即時檢查後就會計算它們的 tool。",
