@@ -97,7 +97,9 @@ For Claude Code, Codex, Pi and OMP targets (and targets they read, such as `univ
 (read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
 Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
 `usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,
-which is not the same as unused. `sync`'s budget warning repeats the unused total from the
+which is not the same as unused. `usage.shared` (on a target and on each skill) names other targets that
+counted some of the same loads (such as `codex` and `universal`, which share `~/.agents/skills`), so
+do not add their counts. `sync`'s budget warning repeats the unused total from the
 last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 
 ## updates

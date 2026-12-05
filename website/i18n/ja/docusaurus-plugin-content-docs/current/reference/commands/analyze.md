@@ -111,7 +111,7 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 
 数値を読むときに知っておくべきこと:
 
-- 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、2 つの Codex Target が同じ source にリンクしている場合、1 回のロードは両方に数えられます。
+- 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。1 回のロードが複数の Target に数えられることがあります。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、同じ source にリンクしている 2 つの Codex Target はどちらもそのロードを数えます。`codex` と `universal`（どちらも `~/.agents/skills`）のようにフォルダを共有する Target も、そのフォルダからのロードをどちらも数えます。こうした Target はそれぞれ、ほかの Target を **Also counted for** に表示し、ターミナル UI の Skill の詳細とダッシュボードの表の下の注記にも表示されます。それらの数を足し合わせると、これらのロードを二重に数えることになります。
 - `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。それらのツールの 2 つ目のアカウントを独自の Target として設定している場合、そのログも数えられます。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。ダッシュボードの **Context** ページでは、表の下の注記にそれらのロゴが表示されます。
 - ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
 - 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。これらのツールのどれも読まない Target（Cursor の `~/.cursor/skills` など）は、表示がこれまでと変わりません。
@@ -281,7 +281,7 @@ skillshare analyze --json
 
 Lint の問題がない Skill では `lint_issues` フィールドは省略されます。
 
-`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
+`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。Target と各 Skill の `shared` は、同じロードの一部を数えた他の Target を示します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
 
 source 全体を対象にした実行では `mcp` オブジェクトも追加されます。どの MCP Target にもサーバーが渡されない場合は省略されます:
 

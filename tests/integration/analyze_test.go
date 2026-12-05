@@ -705,6 +705,62 @@ func TestAnalyzeProject_JSON_CountsLoadsFromTheProjectFolderOnly(t *testing.T) {
 	}
 }
 
+// codex and universal both sync to ~/.agents/skills, so one Codex load from there
+// counts for each; each says which other target counted it.
+func TestAnalyze_NamesTheTargetsThatCountedTheSameLoads(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("review", map[string]string{
+		"SKILL.md": "---\nname: review\ndescription: Reviews a change\n---\n# Review",
+	})
+	shared := filepath.Join(sb.Home, ".agents", "skills")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  codex:
+    path: ` + shared + `
+  universal:
+    path: ` + shared + `
+`)
+	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
+		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
+
+	result := sb.RunCLI("analyze", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		Targets []struct {
+			Name  string `json:"name"`
+			Usage *struct {
+				Shared []string `json:"shared"`
+			} `json:"usage"`
+			Skills []struct {
+				Usage *struct {
+					Shared []string `json:"shared"`
+				} `json:"usage"`
+			} `json:"skills"`
+		} `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	want := map[string]string{"codex": "universal", "universal": "codex"}
+	for _, target := range out.Targets {
+		if target.Usage == nil || strings.Join(target.Usage.Shared, ",") != want[target.Name] {
+			t.Errorf("%s usage = %+v, want shared with %s", target.Name, target.Usage, want[target.Name])
+		}
+		if len(target.Skills) != 1 || target.Skills[0].Usage == nil || strings.Join(target.Skills[0].Usage.Shared, ",") != want[target.Name] {
+			t.Errorf("%s review usage = %+v, want shared with %s", target.Name, target.Skills, want[target.Name])
+		}
+	}
+	if len(out.Targets) != 2 {
+		t.Fatalf("targets = %d, want 2:\n%s", len(out.Targets), result.Stdout)
+	}
+
+	plain := sb.RunCLI("analyze", "universal", "--no-tui")
+	plain.AssertSuccess(t)
+	plain.AssertRowContains(t, "Also counted for", "codex")
+}
+
 func TestAnalyze_JSON_NoUsageWithoutRecentSessions(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

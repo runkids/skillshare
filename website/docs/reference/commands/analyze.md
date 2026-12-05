@@ -112,7 +112,7 @@ The counts come from the session logs these tools already keep on this computer:
 
 Things to know when reading the numbers:
 
-- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. Codex names the skill's real folder instead of the target's, so when two Codex targets link to the same source a load counts for both.
+- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. One load can count for more than one target. Codex names the skill's real folder instead of the target's, so two Codex targets linked to the same source both count it, and targets that share a folder, such as `codex` and `universal` (both `~/.agents/skills`), both count a load from it. Each such target names the others under **Also counted for**, as do the skill's details in the terminal UI and the note under the dashboard's table; adding their counts counts those loads twice.
 - A target whose tool keeps no readable log, such as `universal` (`~/.agents/skills`), shows the loads of the tools above that read its folder: Codex, Pi and OMP read `~/.agents/skills`, Claude Code does not. A second account of one of them, configured as its own target, counts too. Another tool that reads the folder, such as Cursor, keeps no log `analyze` can read, so its loads are not counted and a skill only it uses shows as not used. Such a target does not tell `by_user` from `by_agent`, and its unused line names the tools whose logs were read (`from omp, pi logs`). On the dashboard's **Context** page the note under the table shows their logos.
 - The logs go back only as far as the tool keeps them. Claude Code deletes transcripts after 30 days by default.
 - A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". A target none of these tools read, such as Cursor's `~/.cursor/skills`, looks as before.
@@ -282,7 +282,7 @@ skillshare analyze --json
 
 Skills with no lint issues omit the `lint_issues` field.
 
-`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. `from` lists the tools whose logs were read for a target whose own tool keeps none, such as `universal`. A target or skill without `usage` has no data, which is not the same as unused.
+`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. `from` lists the tools whose logs were read for a target whose own tool keeps none, such as `universal`. `shared`, on the target and on each skill, names the other targets that counted some of the same loads. A target or skill without `usage` has no data, which is not the same as unused.
 
 A whole-source run also adds an `mcp` object, omitted when no MCP target receives a server:
 

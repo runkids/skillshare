@@ -111,7 +111,7 @@ token 估算使用 `chars / 4` 作为近似值。
 
 阅读这些数字时需要了解：
 
-- 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此两个 Codex target 链接到同一个 source 时，一次加载会同时算在两者上。
+- 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。一次加载可能同时算在不止一个 target 上。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此链接到同一个 source 的两个 Codex target 都会计入它；共用同一个文件夹的 target，例如 `codex` 和 `universal`（两者都是 `~/.agents/skills`），也都会计入从该文件夹加载的次数。每个这样的 target 会在 **Also counted for** 下列出其他的 target，终端 UI 中该 skill 的详情和仪表板表格下方的说明也一样；把它们的次数相加，这些加载就会被重复计算。
 - 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。这些工具的第二个账号若配置成自己的 target，其日志也会计入。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。在仪表板的 **Context** 页面，表格下方的说明会显示这些工具的图标。
 - 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
 - 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。上述工具都不读取的 target（例如 Cursor 的 `~/.cursor/skills`）显示与以前相同。
@@ -281,7 +281,7 @@ skillshare analyze --json
 
 没有 lint 问题的 skills 会省略 `lint_issues` 字段。
 
-只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
+只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。target 和每个 skill 上的 `shared` 列出也计入了其中部分相同加载的其他 target。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
 
 对整个 source 运行时还会加上一个 `mcp` 对象；没有任何 MCP target 接收 server 时省略：
 
