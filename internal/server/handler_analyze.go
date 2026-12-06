@@ -31,6 +31,7 @@ type analyzeSkillResponse struct {
 	Targets           []string          `json:"targets,omitempty"`
 	Description       string            `json:"description,omitempty"`
 	Usage             *usage.SkillUsage `json:"usage,omitempty"` // set when the target's agent has usage data
+	manualOnly        bool              // disable-model-invocation: true, which some Agents leave out of the listing
 }
 
 type analyzeTargetResponse struct {
@@ -103,6 +104,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 				Targets:           sk.Targets,
 				Description:       sk.Description,
 				Usage:             skillUsage,
+				manualOnly:        sk.ManualOnly,
 			})
 		}
 
@@ -153,7 +155,7 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 	for i, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
 		for _, sk := range e.Skills {
-			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens, Description: sk.Description})
+			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens, Description: sk.Description, ManualOnly: sk.manualOnly})
 		}
 		skills[e.Name] = list
 		index[e.Name] = i

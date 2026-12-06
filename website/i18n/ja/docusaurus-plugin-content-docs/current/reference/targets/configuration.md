@@ -443,7 +443,7 @@ targets:
 
 | Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
 |-------|---------------|--------------------------|------------|
-| `claude` | コンテキストウィンドウの 1%、各説明は 1,536 文字で切り詰め | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `claude` | コンテキストウィンドウの 1%、各説明は 1,536 文字で切り詰め、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
 | `codex` | コンテキストウィンドウの 2%（200K で 4,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
 | `universal` | Codex の上限（Codex は `~/.agents/skills` を自分のフォルダーとして読む） | `codex` と同じくトークン数 | Codex の `skills.max_context_tokens` |
 | `copilot` | 同じフォルダーを読む VS Code で 15,000 文字（Copilot CLI には文書化された上限なし） | 文字数、比較のみ | なし |
@@ -451,7 +451,7 @@ targets:
 | `antigravity` | 20,000 トークン、MCP ツール、サブエージェント、ワークフローと共有（数えた MCP ツールを加算） | トークン数、比較のみ | なし |
 
 - ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。
-- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。
 - グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
 - `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
 - 各書き込みの前に、`sync` は置き換える値を `listing/backups/`（ファイルごとに最新 20 件）に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。

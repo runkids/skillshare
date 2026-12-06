@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,6 +142,61 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 	wants := Wants(map[string]config.TargetConfig{"universal": {Skills: &config.ResourceTargetConfig{ListingBudget: &low}}}, nil)
 	if len(wants) != 1 || wants[0].File != filepath.Join(home, "config.toml") || wants[0].Key != "skills.max_context_tokens" || *wants[0].Value != 3000 {
 		t.Fatalf("wants = %+v", wants)
+	}
+}
+
+func TestCheckLeavesOutManualOnlySkillsWhereTheAgentDoes(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	// 30 skills of 400 characters are ~3,000 tokens, over Claude Code's 2,000.
+	// With 10 of them manual-only, Claude Code lists 2,000 tokens: at the limit.
+	list := listOf(30, 400)
+	for i := range list {
+		list[i].Tokens = 100
+		list[i].ManualOnly = i < 10
+	}
+	targets := map[string]config.TargetConfig{"claude": {}, "claude-work": {Agent: "claude", ConfigDir: t.TempDir()}, "qwen": {}}
+	got := Check(map[string][]Skill{"claude": list, "claude-work": list, "qwen": listOf(30, 400)}, targets, false, nil)
+	if len(got) != 1 || got[0].Target != "qwen" {
+		t.Fatalf("got %+v", got)
+	}
+	// An Agent that documents no such rule counts every skill.
+	qwen := slices.Clone(list)
+	if got := Check(map[string][]Skill{"qwen": qwen[:24]}, targets, false, nil); len(got) != 1 || got[0].Listing != 24*400 {
+		t.Fatalf("qwen = %+v", got)
+	}
+	if list[0].ManualOnly != true {
+		t.Fatal("Check changed the caller's list")
+	}
+}
+
+func TestCheckPlannedReadsTheSettingAsTheDryRunLeavesIt(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	file := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(file, []byte(`{"skillListingBudgetFraction": 0.02}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skills := map[string][]Skill{"claude": listOf(30, 400)}
+	targets := map[string]config.TargetConfig{"claude": {}}
+	if got := Check(skills, targets, false, nil); len(got) != 0 {
+		t.Fatalf("the file's 2%% covers the listing, got %+v", got)
+	}
+	// A planned removal leaves the default 1%, which the listing is over.
+	remove := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionRemove}}}
+	if got := CheckPlanned(skills, targets, false, nil, remove); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 2000 {
+		t.Fatalf("planned removal = %+v", got)
+	}
+	// A planned value is the one compared; a conflict leaves the file's.
+	update := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionUpdate, Value: "0.005"}}}
+	if got := CheckPlanned(skills, targets, false, nil, update); len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 {
+		t.Fatalf("planned update = %+v", got)
+	}
+	conflict := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionConflict, Value: "0.005"}}}
+	if got := CheckPlanned(skills, targets, false, nil, conflict); len(got) != 0 {
+		t.Fatalf("conflict = %+v", got)
+	}
+	if got := CheckPlanned(skills, targets, false, nil, nil); len(got) != 0 {
+		t.Fatalf("no plan = %+v", got)
 	}
 }
 

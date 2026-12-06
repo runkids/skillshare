@@ -43,6 +43,7 @@ type analyzeSkillEntry struct {
 	targetNames []string
 	description string
 	displayName string // see ssync.SkillLabel; empty means Name
+	manualOnly  bool   // disable-model-invocation: true, which some Agents leave out of the listing
 }
 
 // label is the name text output shows; Name stays the identity in JSON.
@@ -345,7 +346,7 @@ func runAnalyze(opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, cfg.Targets, "", false)
-			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false)}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false, nil)}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
@@ -442,7 +443,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		} else if opts.filter != "" {
 			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "")}
+		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
@@ -478,9 +479,11 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		fmt.Println()
 		printBudgetWarning(violations, false)
 	}
-	if listingWarnings := checkListing(entries, targets, projectRoot != ""); opts.filter == "" && len(listingWarnings) > 0 {
-		fmt.Println()
-		printListingWarning(listingWarnings)
+	if opts.filter == "" {
+		if listingWarnings := checkListing(entries, targets, projectRoot != "", nil); len(listingWarnings) > 0 {
+			fmt.Println()
+			printListingWarning(listingWarnings)
+		}
 	}
 
 	if wantMCP {
@@ -553,6 +556,7 @@ func buildAnalyzeEntries(
 				targetNames:       s.Targets,
 				description:       s.Description,
 				displayName:       ssync.SkillLabel(name, target, s),
+				manualOnly:        s.ManualOnly,
 			})
 		}
 

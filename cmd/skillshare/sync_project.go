@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
 	"skillshare/internal/trash"
@@ -152,7 +153,10 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		ctxCost = buildContextCostJSON(analyzeEntries, runtime.config.ContextBudget)
 		// Project targets compare with the Agent's limit but never write the
 		// Agent's user-wide setting.
-		listingWarnings := checkListing(analyzeEntries, runtime.targets, true)
+		var listingWarnings []listing.Warning
+		if jsonOutput || !quiet {
+			listingWarnings = checkListing(analyzeEntries, runtime.targets, true, nil)
+		}
 		ctxCost = withListing(ctxCost, listingWarnings, nil, nil)
 
 		if !jsonOutput && !quiet {

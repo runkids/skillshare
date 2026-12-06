@@ -35,6 +35,7 @@ type DiscoveredSkill struct {
 	DescTokens     int         // Estimated tokens of name + description (populated when collectContext)
 	BodyTokens     int         // Estimated tokens of body (populated when collectContext)
 	Description    string      // Frontmatter description text (populated when collectContext)
+	ManualOnly     bool        // disable-model-invocation: true (populated when collectContext)
 	LintIssues     []LintIssue // Lint issues (populated when collectContext)
 	Disabled       bool        // Whether this skill is ignored by .skillignore
 	Local          bool        // Found in a target folder rather than the source; see TargetSkills

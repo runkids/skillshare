@@ -106,9 +106,13 @@ targets:
     # Without a known context window the budget is 8,000 characters, per
     # SLASH_COMMAND_TOOL_CHAR_BUDGET in https://code.claude.com/docs/en/env-vars
     # (checked 2026-12-06); the comparison always assumes a known window.
+    # A skill with disable-model-invocation: true has its "Description not in
+    # context", per https://code.claude.com/docs/en/skills#control-who-invokes-a-skill
+    # (checked 2026-12-06), so it does not count.
     skill_listing:
       fraction: 0.01
       description_cap: 1536
+      hides_manual_only: true
       overflow: "lists every skill by name and drops the descriptions of the least-used skills"
       setting: {file: "settings.json", key: "skillListingBudgetFraction", unit: fraction, max: 1}
     aliases: [claude-code]

@@ -372,6 +372,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 				DescTokens:     ctx.DescTokens,
 				BodyTokens:     ctx.BodyTokens,
 				Description:    ctx.Description,
+				ManualOnly:     ctx.ManualOnly,
 				LintIssues:     lintIssues,
 				Disabled:       disabled,
 			})

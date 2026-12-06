@@ -499,13 +499,18 @@ func cmdSync(args []string) error {
 		}
 	}
 
-	// Each Agent's own skill listing limit: compare, then write the native key
-	// that a target's skills.listing_budget asks for.
-	var listingWarnings []listing.Warning
-	if analyzeErr == nil {
-		listingWarnings = checkListing(analyzeEntries, syncCfg.Targets, false)
-	}
+	// Each Agent's own skill listing limit: write the native key that a
+	// target's skills.listing_budget asks for, then compare with the value
+	// the Agent reads from now on. A dry run compares with its plan.
 	listingResult, listingErr := syncListingSettings(cfg, invalid, dryRun)
+	var listingWarnings []listing.Warning
+	if analyzeErr == nil && (jsonOutput || !quiet) {
+		var planned *listing.Result
+		if dryRun {
+			planned = listingResult
+		}
+		listingWarnings = checkListing(analyzeEntries, syncCfg.Targets, false, planned)
+	}
 	if !jsonOutput {
 		if !quiet {
 			printListingWarning(listingWarnings)

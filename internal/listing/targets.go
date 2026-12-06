@@ -3,6 +3,7 @@ package listing
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"unicode/utf8"
@@ -15,10 +16,13 @@ import (
 // Skill is what one skill adds to an Agent's listing: its name and
 // description, in characters (runes) and estimated tokens. Description is the
 // description alone, so an Agent's per-description cap leaves the name whole.
+// ManualOnly marks disable-model-invocation: true, which an Agent that hides
+// such skills does not list.
 type Skill struct {
 	Chars       int
 	Tokens      int
 	Description string
+	ManualOnly  bool
 }
 
 // Where the limit a Warning compares with comes from.
@@ -74,6 +78,38 @@ type Warning struct {
 // project's, whose budgets only change the comparison. pools holds, by
 // place, what else fills a shared limit (see Pool).
 func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
+	return check(skills, targets, project, pools, Current)
+}
+
+// CheckPlanned is Check as the Agents will read their settings once a dry
+// run's planned changes apply: a key the plan sets counts at its new value,
+// and a key it removes as absent. A real sync compares after writing, so
+// Check reads what it wrote.
+func CheckPlanned(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, planned *Result) []Warning {
+	return check(skills, targets, project, pools, planned.current)
+}
+
+// current reads a native key as r's planned changes leave it, and the file
+// for a key r does not change.
+func (r *Result) current(file, key string) (float64, bool) {
+	if r != nil {
+		for _, c := range r.Changes {
+			if c.Key != key || filepath.Clean(c.File) != filepath.Clean(file) {
+				continue
+			}
+			switch c.Action {
+			case ActionAdd, ActionUpdate:
+				v, err := strconv.ParseFloat(c.Value, 64)
+				return v, err == nil
+			case ActionRemove:
+				return 0, false
+			}
+		}
+	}
+	return Current(file, key)
+}
+
+func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool)) []Warning {
 	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
@@ -99,7 +135,7 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 				continue
 			}
 			compared[key] = true
-			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot())); over {
+			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot()), current); over {
 				w.Target = m.name
 				if m.name != name {
 					w.Group = name
@@ -174,19 +210,23 @@ func members(name string, tc config.TargetConfig) []member {
 	return out
 }
 
-// compare reports whether a listing is over the limit the Agent applies. A
-// shared limit also counts the pool's MCP tool definitions.
-func compare(l config.SkillListing, list []Skill, pool Pool) (Warning, bool) {
+// compare reports whether a listing is over the limit the Agent applies,
+// reading the Agent's setting with current. A shared limit also counts the
+// pool's MCP tool definitions.
+func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, key string) (float64, bool)) (Warning, bool) {
 	value, source := l.Limit, LimitDefault
 	switch {
 	case l.Custom:
 		source = LimitBudget
 	case l.Setting != nil:
-		if v, ok := Current(l.Setting.File, l.Setting.Key); ok {
+		if v, ok := current(l.Setting.File, l.Setting.Key); ok {
 			value, source = v, LimitAgent
 		}
 	}
 	limit, unit := l.LimitIn(value)
+	if l.HidesManualOnly {
+		list = slices.DeleteFunc(slices.Clone(list), func(s Skill) bool { return s.ManualOnly })
+	}
 	used := Measure(list, unit, l.DescriptionCapChars)
 	shared := l.Shared && unit == config.ListingUnitTokens
 	if shared {

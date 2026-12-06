@@ -31,7 +31,7 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, runtime.targets, root, false)
-			return analyzeLoadResult{targets: entries, listing: checkListing(entries, runtime.targets, true)}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, runtime.targets, true, nil)}
 		}
 		return runAnalyzeTUI(loadFn, "project", opts.filter)
 	}

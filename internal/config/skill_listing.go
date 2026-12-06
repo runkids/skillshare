@@ -34,6 +34,9 @@ type skillListingSpec struct {
 	DescriptionCap int `yaml:"description_cap,omitempty"`
 	// Shared marks a limit the skills share with other entries (MCP tools, subagents).
 	Shared bool `yaml:"shared,omitempty"`
+	// HidesManualOnly marks a runtime that leaves a skill with
+	// disable-model-invocation: true out of the listing.
+	HidesManualOnly bool `yaml:"hides_manual_only,omitempty"`
 	// Reader names the program whose limit this is, when several programs
 	// read the target's folder, such as VS Code for the copilot target.
 	Reader string `yaml:"reader,omitempty"`
@@ -82,7 +85,10 @@ type SkillListing struct {
 	// DescriptionCapChars is the per-description cap, 0 when there is none.
 	DescriptionCapChars int
 	Shared              bool
-	Overflow            string
+	// HidesManualOnly reports that the Agent lists no skill with
+	// disable-model-invocation: true, so such a skill does not count.
+	HidesManualOnly bool
+	Overflow        string
 	// Reader is the program whose limit this is when several read the
 	// folder, and Others how the rest list skills; both empty otherwise.
 	Reader string
@@ -132,6 +138,7 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 		Via:                 via,
 		DescriptionCapChars: l.DescriptionCap,
 		Shared:              l.Shared,
+		HidesManualOnly:     l.HidesManualOnly,
 		Overflow:            l.Overflow,
 		Reader:              l.Reader,
 		Others:              l.Others,

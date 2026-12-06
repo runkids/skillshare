@@ -30,13 +30,13 @@ func TestCheckListing(t *testing.T) {
 	entries := []analyzeTargetEntry{listingEntry("claude", 30, 400), listingEntry("cursor", 30, 400)}
 	budget := 0.02
 
-	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}}, false)
+	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}}, false, nil)
 	if len(got) != 1 || got[0].Target != "claude" || got[0].Listing != 3000 || got[0].Limit != 2000 || got[0].Unit != "tokens" ||
 		got[0].Window != config.ListingReferenceWindow || got[0].LimitSource != "default" || got[0].Setting != "skillListingBudgetFraction" {
 		t.Fatalf("got %+v", got)
 	}
 
-	got = checkListing(entries, map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}, false)
+	got = checkListing(entries, map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}, false, nil)
 	if len(got) != 0 {
 		t.Fatalf("a raised budget covers the listing, got %+v", got)
 	}
@@ -45,8 +45,21 @@ func TestCheckListing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), []byte(`{"skillListingBudgetFraction": 0.02}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false); len(got) != 0 {
+	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false, nil); len(got) != 0 {
 		t.Fatalf("the Agent's own value covers the listing, got %+v", got)
+	}
+	// A dry run that would remove that value compares with the default again.
+	planned := &listing.Result{Changes: []listing.Change{{File: filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), Key: "skillListingBudgetFraction", Action: listing.ActionRemove}}}
+	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false, planned); len(got) != 1 || got[0].LimitSource != listing.LimitDefault {
+		t.Fatalf("a planned removal brings the default back, got %+v", got)
+	}
+
+	// Claude Code lists no manual-only skill: 10 of the 30 leave 2,000 tokens, at the limit.
+	for i := range 10 {
+		entries[0].Skills[i].manualOnly = true
+	}
+	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false, planned); len(got) != 0 {
+		t.Fatalf("manual-only skills do not count, got %+v", got)
 	}
 }
 
@@ -57,7 +70,7 @@ func TestCheckListingCountsCharactersWhereTheAgentDoes(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		e.Skills = append(e.Skills, analyzeSkillEntry{Name: fmt.Sprintf("s%d", i), DescriptionChars: 400, DescriptionTokens: 400})
 	}
-	got := checkListing([]analyzeTargetEntry{e}, map[string]config.TargetConfig{"qwen": {}}, false)
+	got := checkListing([]analyzeTargetEntry{e}, map[string]config.TargetConfig{"qwen": {}}, false, nil)
 	if len(got) != 1 || got[0].Unit != "chars" || got[0].Listing != 16000 || got[0].Limit != 8000 {
 		t.Fatalf("got %+v", got)
 	}

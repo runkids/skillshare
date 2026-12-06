@@ -15,17 +15,18 @@ import (
 )
 
 // checkListing compares each analyzed target's skill listing with its Agent's
-// own limit (see listing.Check); project marks a project's targets.
-func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, project bool) []listing.Warning {
+// own limit (see listing.Check); project marks a project's targets. planned
+// is a dry run's native writes, which the comparison counts as done.
+func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, project bool, planned *listing.Result) []listing.Warning {
 	skills := make(map[string][]listing.Skill, len(entries))
 	for _, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
 		for _, s := range e.Skills {
-			list = append(list, listing.Skill{Chars: s.DescriptionChars, Tokens: s.DescriptionTokens, Description: s.description})
+			list = append(list, listing.Skill{Chars: s.DescriptionChars, Tokens: s.DescriptionTokens, Description: s.description, ManualOnly: s.manualOnly})
 		}
 		skills[e.Name] = list
 	}
-	return listing.Check(skills, targets, project, listingPools(targets, project))
+	return listing.CheckPlanned(skills, targets, project, listingPools(targets, project), planned)
 }
 
 // listingPools reads, for the Agents whose listing limit is shared, the MCP

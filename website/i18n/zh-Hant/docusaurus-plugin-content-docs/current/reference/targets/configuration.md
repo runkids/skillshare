@@ -436,7 +436,7 @@ targets:
 
 | Agent | 預設上限 | `listing_budget` 的單位 | 寫入位置 |
 |-------|---------------|--------------------------|------------|
-| `claude` | context 視窗的 1%，每則描述在 1,536 個字元處截斷 | 視窗比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `claude` | context 視窗的 1%，每則描述在 1,536 個字元處截斷，`disable-model-invocation: true` 的 skill 不列出 | 視窗比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
 | `codex` | context 視窗的 2%（200K 時為 4,000 token） | token 數，不超過 `10000` 的整數 | `config.toml` 中的 `skills.max_context_tokens` |
 | `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 當作自己的資料夾讀取） | 與 `codex` 相同的 token 數 | Codex 的 `skills.max_context_tokens` |
 | `copilot` | 讀取同一資料夾的 VS Code 中為 15,000 個字元（Copilot CLI 沒有文件化的上限） | 字元數，僅比較 | 不寫入 |
@@ -444,7 +444,7 @@ targets:
 | `antigravity` | 20,000 token，與 MCP 工具、子代理和工作流程共用（加上已統計的 MCP 工具） | token 數，僅比較 | 不寫入 |
 
 - 該檔案位於 Agent 的 config 目錄中：`~/.claude` 與 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目錄。[另一個帳號](#agent-config-dir)的 Target 會寫入它自己的 `config_dir`；當環境變數指向某個帳號的目錄時，一般 Target 仍使用預設目錄。
-- 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。
+- 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。全域 `sync` 在寫入鍵之後比較，`--dry-run` 則與將要寫入的值比較。專案內的設定檔（如 `.claude/settings.json`）不會被讀取。
 - 全域 `sync`（無論來自 CLI 或 dashboard）會寫入該鍵。專案 Target 只做比較，絕不變更 Agent 的使用者層級設定。
 - `sync` 只寫入它自己設定的鍵。它會保留檔案的其餘部分（包括註解），並把寫入的內容記錄在 state 目錄下的 `listing/state.json`。別人設定或變更過的值會被回報並維持原樣。
 - 每次寫入前，`sync` 會把被取代的值保存在 `listing/backups/`（每個檔案保留最新 20 個），並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。

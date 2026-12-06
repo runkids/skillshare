@@ -44,8 +44,14 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 			t.Fatalf("%s = %+v", name, l)
 		}
 	}
-	if codex.Via != "" || codex.Reader != "" {
+	if codex.Via != "" || codex.Reader != "" || codex.HidesManualOnly {
 		t.Fatalf("codex = %+v", codex)
+	}
+	// Claude Code lists no skill with disable-model-invocation: true, in an account too.
+	for name, tc := range map[string]TargetConfig{"claude": {}, "claude-work": {Agent: "claude", ConfigDir: t.TempDir()}} {
+		if l, _ := TargetSkillListing(name, tc); !l.HidesManualOnly {
+			t.Fatalf("%s = %+v", name, l)
+		}
 	}
 	if _, ok := TargetSkillListing("cursor", TargetConfig{}); ok {
 		t.Fatal("an Agent without a documented limit must report false")
