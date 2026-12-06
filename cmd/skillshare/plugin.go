@@ -480,9 +480,17 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 	}
+	// updateBundles runs `update --all` for unpacked bundles alongside native
+	// plugins. It runs only after the native preview and the --revision check
+	// pass, so a stale revision or a failed preview leaves the bundles
+	// untouched. A real run updates them after Apply: writing config.yaml
+	// first would change the revision Apply verifies.
 	var bundleUpdateAll []bundle.UpdateResult
 	var bundleUpdateErr error
-	if r.Action == "update" && r.All {
+	updateBundles := func() {
+		if r.Action != "update" || !r.All {
+			return
+		}
 		if bundles, bErr := bundleSvc.List(); bErr == nil && len(bundles) > 0 {
 			bundleUpdateAll, bundleUpdateErr = bundleSvc.Update(ctx, bundle.UpdateOptions{
 				All:            true,
@@ -501,6 +509,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return fmt.Errorf("plugin state changed; preview again")
 	}
 	if o.dryRun || r.Action == "check" {
+		if o.dryRun {
+			updateBundles()
+		}
 		if o.json {
 			if len(bundleUpdateAll) > 0 {
 				err = json.NewEncoder(os.Stdout).Encode(struct {
@@ -541,6 +552,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	}
 	start := time.Now()
 	result, err := s.Apply(ctx, r, p.Revision)
+	updateBundles()
 	if err == nil {
 		err = bundleUpdateErr
 	}
@@ -590,6 +602,17 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				ui.Section("Unpacked plugins (bundles)")
 				printBundleUpdateResults(bundleUpdateAll, false)
 			}
+		}
+		return pluginJSONWritten(o, err)
+	}
+	if len(bundleUpdateAll) > 0 {
+		if o.json {
+			if outErr := json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": bundleUpdateAll}); outErr != nil {
+				return outErr
+			}
+		} else {
+			ui.Section("Unpacked plugins (bundles)")
+			printBundleUpdateResults(bundleUpdateAll, false)
 		}
 		return pluginJSONWritten(o, err)
 	}

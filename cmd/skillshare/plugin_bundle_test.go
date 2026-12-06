@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +13,7 @@ import (
 	"skillshare/internal/bundle"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/mcp"
+	"skillshare/internal/plugin"
 )
 
 func TestParsePluginUnpackOptions(t *testing.T) {
@@ -290,5 +293,117 @@ func TestCLI_ProjectMode_NamedBundleUpdate(t *testing.T) {
 	}
 	if !slices.Contains(mcpSrc.Servers["demo-mcp"].Args, "demo-mcp==1.2.0") {
 		t.Fatalf("expected demo-mcp==1.2.0 in project config, got %v", mcpSrc.Servers["demo-mcp"].Args)
+	}
+}
+
+// bumpCLIBundleMCP commits a new demo-mcp pin to a makeCLIBundleFixture repo.
+func bumpCLIBundleMCP(t *testing.T, repo, pin string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(repo, "mcp.json"), []byte(`{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "demo-mcp": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["demo-mcp==`+pin+`"]
+    }
+  }
+}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := gitenv.Command("commit", "-am", "bump mcp "+pin)
+	cmd.Dir = repo
+	cmd.Env = append(cmd.Env,
+		"GIT_AUTHOR_NAME=Test",
+		"GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test",
+		"GIT_COMMITTER_EMAIL=test@example.com",
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git commit: %v\n%s", err, out)
+	}
+}
+
+// setupGlobalBundleHome points the global config at a fresh home and returns
+// the config path, skills source, and state directory.
+func setupGlobalBundleHome(t *testing.T, extraConfig string) (string, string, string) {
+	t.Helper()
+	home := t.TempDir()
+	cfgDir := filepath.Join(home, ".config", "skillshare")
+	skillsDir := filepath.Join(cfgDir, "skills")
+	stateDir := filepath.Join(home, ".local", "state", "skillshare")
+	if err := os.MkdirAll(skillsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(cfgDir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte("source: "+skillsDir+"\ntargets: {}\n"+extraConfig), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
+	t.Setenv("SKILLSHARE_STATE_DIR", stateDir)
+	return cfgPath, skillsDir, stateDir
+}
+
+func demoMCPArgs(t *testing.T, cfgPath string) []string {
+	t.Helper()
+	src, err := mcp.LoadSource(cfgPath)
+	if err != nil {
+		t.Fatalf("mcp.LoadSource: %v", err)
+	}
+	return src.Servers["demo-mcp"].Args
+}
+
+// A stale --revision or a dry run of `plugin update --all` must not write
+// bundles; only a real run that passed the revision check updates them.
+func TestPluginUpdateAll_BundlesWaitForRevisionCheck(t *testing.T) {
+	cfgPath, _, stateDir := setupGlobalBundleHome(t,
+		"plugins:\n  version: 2\n  packages:\n    native:\n      source: /missing-fixture-source\n      plugin: native\n      bindings:\n        claude: {}\n")
+	s := &plugin.Service{ConfigPath: cfgPath, StateDir: stateDir}
+	s.Run = func(context.Context, string, []string, string, ...string) ([]byte, error) {
+		return nil, errors.New("fixture agent unavailable")
+	}
+
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	if _, err := bundleServiceFromPluginService(s).Unpack(context.Background(), bundle.UnpackRequest{
+		Source: repo,
+		MCP:    &bundle.MCPSelection{Include: bundle.StringList{"demo-mcp"}, Targets: mcp.TargetList{"claude"}},
+	}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	bumpCLIBundleMCP(t, repo, "1.1.0")
+	update := plugin.Request{Action: "update", All: true}
+
+	var runErr error
+	captureStdout(t, func() {
+		runErr = executePlugin(s, pluginOptions{request: update, revision: "stale", noTUI: true})
+	})
+	if runErr == nil || !strings.Contains(runErr.Error(), "preview again") {
+		t.Fatalf("stale revision: got %v", runErr)
+	}
+	if args := demoMCPArgs(t, cfgPath); !slices.Contains(args, "demo-mcp==1.0.0") {
+		t.Fatalf("stale revision updated the bundle: %v", args)
+	}
+
+	out := captureStdout(t, func() {
+		runErr = executePlugin(s, pluginOptions{request: update, dryRun: true, json: true, noTUI: true})
+	})
+	var preview struct {
+		Bundles []bundle.UpdateResult `json:"bundles"`
+	}
+	if err := json.Unmarshal([]byte(out), &preview); err != nil || len(preview.Bundles) != 1 || preview.Bundles[0].Status != "updated" {
+		t.Fatalf("dry run should preview the bundle update: %v\n%s", err, out)
+	}
+	if args := demoMCPArgs(t, cfgPath); !slices.Contains(args, "demo-mcp==1.0.0") {
+		t.Fatalf("dry run updated the bundle: %v", args)
+	}
+
+	captureStdout(t, func() {
+		runErr = executePlugin(s, pluginOptions{request: update, noTUI: true})
+	})
+	if args := demoMCPArgs(t, cfgPath); !slices.Contains(args, "demo-mcp==1.1.0") {
+		t.Fatalf("real run did not update the bundle (err %v): %v", runErr, args)
 	}
 }
