@@ -305,11 +305,16 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 // extras remove-target --prune does: a single file goes back to how it was, a
 // directory loses the files sync placed. It runs before the config is
 // written, so a failure leaves the project declared. A dry run lists each
-// target that exists.
+// target that exists. What another remaining extra still delivers to the same
+// place stays.
 func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
 	kept := map[string]bool{}
+	delivered := map[string]bool{}
 	for _, extra := range after.EffectiveExtras() {
 		kept[extra.Name] = true
+		for _, target := range extra.Targets {
+			delivered[deliveryKey(extra, target)] = true
+		}
 	}
 	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
 	var errs []string
@@ -318,6 +323,9 @@ func clearDepartingExtras(before, after *config.Config, name string, dryRun bool
 			continue
 		}
 		for _, target := range extra.Targets {
+			if delivered[deliveryKey(extra, target)] {
+				continue
+			}
 			if dryRun {
 				path := target.Path
 				if extra.File != "" {
@@ -362,6 +370,16 @@ func clearDepartingExtras(before, after *config.Config, name string, dryRun bool
 		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// deliveryKey names what a target puts in the folder: the source it comes from
+// and the path it lands on.
+func deliveryKey(extra config.ExtraConfig, target config.ExtraTargetConfig) string {
+	path := target.Path
+	if extra.File != "" {
+		path = filepath.Join(path, cmp.Or(target.As, extra.File))
+	}
+	return strings.Join([]string{filepath.Clean(extra.Source), extra.File, filepath.Clean(path)}, "\x00")
 }
 
 // clearGitExclude drops the removed project's lines from its checkout's

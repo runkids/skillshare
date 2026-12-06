@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -333,4 +334,35 @@ func TestProjectExtras_ExtrasListShowsThem(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, `"name": "app@instructions"`)
 	r.AssertOutputContains(t, `"project": "app"`)
+}
+
+// sharedImportSandbox declares the same import twice: as a top-level extra and
+// as an extra of the project, both reading TEAM.md into the project's CLAUDE.md.
+func sharedImportSandbox(t *testing.T) (*testutil.Sandbox, string) {
+	t.Helper()
+	sb, extras, root := projectExtrasSandbox(t, "")
+	team := filepath.Join(extras, "team")
+	sb.WriteFile(filepath.Join(team, "TEAM.md"), "# Team")
+	target := "        file: TEAM.md\n        source: " + team + "\n        targets:\n          - path: %s\n            as: CLAUDE.md\n            mode: import\n"
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: team\n" +
+		strings.Replace(fmt.Sprintf(target, root), "        ", "    ", -1) +
+		"projects:\n  " + root + ":\n    extras:\n      - name: team\n" + fmt.Sprintf(target, "."))
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	if data, err := os.ReadFile(filepath.Join(root, "CLAUDE.md")); err != nil || !strings.Contains(string(data), "TEAM.md") {
+		t.Fatalf("CLAUDE.md after sync: %q, %v", data, err)
+	}
+	return sb, root
+}
+
+// Removing a project leaves what a top-level extra still delivers to the same
+// place.
+func TestProjectExtras_RemoveKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
+	sb, root := sharedImportSandbox(t)
+	defer sb.Cleanup()
+
+	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+
+	if data, _ := os.ReadFile(filepath.Join(root, "CLAUDE.md")); !strings.Contains(string(data), "TEAM.md") {
+		t.Fatalf("CLAUDE.md lost the import the top-level extra still delivers: %q", data)
+	}
 }
