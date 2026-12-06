@@ -21,13 +21,21 @@ func (r rule) matchesSensitiveLine(line string) bool {
 	if r.matchKind == "" || r.matchKind == "ssrf-metadata-0" {
 		return r.Regex.MatchString(line)
 	}
-	for _, loc := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
-		if r.matchKind == "hidden-unicode-0" {
-			if !emojiJoiner(line, loc) {
+	if r.matchKind == "hidden-unicode-0" {
+		// One match at a time, so the first reportable character ends the scan.
+		for off := 0; off < len(line); {
+			loc := r.Regex.FindStringIndex(line[off:])
+			if loc == nil {
+				break
+			}
+			if !emojiJoiner(line, off+loc[0], off+loc[1]) {
 				return true
 			}
-			continue
+			off += loc[1]
 		}
+		return false
+	}
+	for _, loc := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
 		if r.matchKind == "unsafe-deserialization-php" {
 			if !phpFunctionDeclaration.MatchString(line[:loc[0]]) {
 				return true
@@ -324,25 +332,25 @@ const (
 	emojiPresentationSelector = 0xFE0F
 )
 
-// emojiJoiner reports whether a match is a zero-width joiner between two
-// emoji, as in a family or a person with a skin tone. Unicode places U+200D
-// there to build one visible emoji, so it hides nothing.
-func emojiJoiner(line string, match []int) bool {
-	if r, _ := utf8.DecodeRuneInString(line[match[0]:]); r != zeroWidthJoiner {
+// emojiJoiner reports whether line[start:end] is a zero-width joiner between
+// two emoji, as in a family or a person with a skin tone. Unicode places
+// U+200D there to build one visible emoji, so it hides nothing.
+func emojiJoiner(line string, start, end int) bool {
+	if r, _ := utf8.DecodeRuneInString(line[start:]); r != zeroWidthJoiner {
 		return false
 	}
-	before, size := utf8.DecodeLastRuneInString(line[:match[0]])
+	before, size := utf8.DecodeLastRuneInString(line[:start])
 	if before == emojiPresentationSelector {
-		before, _ = utf8.DecodeLastRuneInString(line[:match[0]-size])
+		before, _ = utf8.DecodeLastRuneInString(line[:start-size])
 	}
-	after, _ := utf8.DecodeRuneInString(line[match[1]:])
+	after, _ := utf8.DecodeRuneInString(line[end:])
 	return pictographic(before) && pictographic(after)
 }
 
 // pictographic covers the emoji blocks that Unicode's joiner sequences use:
 // U+1F000 to U+1FAFF (skin-tone modifiers included), the symbol and dingbat
-// blocks, and the Arrows block, which holds the arrows of a shaking head.
+// blocks, and the two arrows of a shaking head (U+2194, U+2195).
 func pictographic(r rune) bool {
 	return r >= 0x1F000 && r <= 0x1FAFF || r >= 0x2600 && r <= 0x27BF || r >= 0x2B00 && r <= 0x2BFF ||
-		r >= 0x2190 && r <= 0x21FF
+		r == 0x2194 || r == 0x2195
 }

@@ -570,6 +570,7 @@ func TestScanContent_HiddenUnicodeEmojiJoiners(t *testing.T) {
 		"joiner after the last emoji":    "\U0001F469\u200D",
 		"joiner after a lone selector":   "a\uFE0F\u200D\U0001F469",
 		"two joiners between emoji":      "\U0001F468\u200D\u200D\U0001F469",
+		"joiner between plain arrows":    "\u21A0\u200D\u21A0",
 		"hidden joiner beside an emoji":  "\U0001F468\u200D\U0001F469 and hid\u200Dden",
 		"zero-width space between emoji": "\U0001F469\u200B\U0001F469",
 		"zero-width non-joiner in emoji": "\U0001F469\u200C\U0001F469",
@@ -588,6 +589,25 @@ func TestScanContent_HiddenUnicodeEmojiJoiners(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The check stops at the first reportable character, like the plain regex
+// match it replaces, instead of collecting every match on a long line first.
+func TestHiddenUnicodeStopsAtFirstReportableMatch(t *testing.T) {
+	rules, err := loadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hidden rule
+	for _, r := range rules {
+		if r.ID == "hidden-unicode-0" {
+			hidden = r
+		}
+	}
+	line := strings.Repeat("\u200B", 10000)
+	if allocs := testing.AllocsPerRun(10, func() { hidden.matchesLine(line) }); allocs > 10 {
+		t.Errorf("matchesLine allocated %.0f times on a line of 10000 hidden characters", allocs)
 	}
 }
 
