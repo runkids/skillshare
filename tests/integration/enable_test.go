@@ -317,6 +317,27 @@ func TestDisable_Glob(t *testing.T) {
 	}
 }
 
+func TestDisable_NegatedGlob(t *testing.T) {
+	sb := toggleSandbox(t, []string{"draft-alpha", "group/draft-beta", "other"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	preview := sb.RunCLI("disable", "-g", "--dry-run", "!draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "(2 skills matched)")
+	preview.AssertRowContains(t, "draft-alpha", "matches !draft-*")
+	preview.AssertRowContains(t, "group/draft-beta", "matches !draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected dry-run to leave no .skillignore, stat error: %v", err)
+	}
+
+	result := sb.RunCLI("disable", "-g", "!draft-*")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "!draft-*", "added to .skillignore (2 skills matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "!draft-*\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want original negated rule", data, err)
+	}
+}
+
 func TestDisable_NoArgs(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

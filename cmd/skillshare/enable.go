@@ -109,9 +109,10 @@ func cmdToggleSkill(args []string, enable bool) error {
 	var lines, relPaths []string
 	for i, pattern := range patterns {
 		argLines[i], argItems[i] = set.Lines(pattern, enable)
-		if !enable && !isAgent && len(argItems[i]) == 0 && !strings.HasPrefix(pattern, "!") {
+		glob := isGlobPattern(pattern)
+		if !enable && !isAgent && len(argItems[i]) == 0 && (glob || !strings.HasPrefix(pattern, "!")) {
 			matches := set.MatchingPaths(pattern)
-			if len(matches) == 0 && !isGlobPattern(pattern) {
+			if len(matches) == 0 && !glob {
 				return fmt.Errorf("no skill matches %q", pattern)
 			}
 			patternMatches[pattern] = matches
