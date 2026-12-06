@@ -130,10 +130,10 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	for i, t := range used {
 		entries[i].Usage = targetUsage(t)
 	}
-	var pools map[string]listing.Pool
+	var pools map[listing.PoolKey]listing.Pool
 	if listing.NeedsPools(targets) {
 		if costs, err := mcpService.ToolCosts(); err == nil {
-			pools = listing.MCPPools(costs, s.IsProjectMode())
+			pools = listing.MCPPools(costs)
 		}
 	}
 	attachListing(entries, targets, s.IsProjectMode(), pools)
@@ -147,7 +147,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 
 // attachListing marks each entry whose skill listing is over its Agent's own
 // limit. The Agent lists every skill it finds, so local skills count too.
-func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool, pools map[string]listing.Pool) {
+func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool, pools map[listing.PoolKey]listing.Pool) {
 	skills := make(map[string][]listing.Skill, len(entries))
 	index := make(map[string]int, len(entries))
 	for i, e := range entries {

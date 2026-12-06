@@ -72,8 +72,8 @@ type Warning struct {
 // else the documented default. Agents without a documented limit are left to
 // the generic context_budget threshold. project reports that targets are a
 // project's, whose budgets only change the comparison. pools holds, by
-// target, what else fills a shared limit (see Pool).
-func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[string]Pool) []Warning {
+// place, what else fills a shared limit (see Pool).
+func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
 	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
@@ -85,7 +85,7 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if !ok {
 				continue
 			}
-			if w, over := compare(l, list, pools[m.name]); over {
+			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot())); over {
 				w.Target = m.name
 				if m.name != name {
 					w.Group = name

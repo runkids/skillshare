@@ -31,7 +31,7 @@ func checkListing(entries []analyzeTargetEntry, targets map[string]config.Target
 // listingPools reads, for the Agents whose listing limit is shared, the MCP
 // tool definitions the last live check counted. It plans nothing when no
 // target's limit is shared, and an MCP config it cannot read counts nothing.
-func listingPools(targets map[string]config.TargetConfig, project bool) map[string]listing.Pool {
+func listingPools(targets map[string]config.TargetConfig, project bool) map[listing.PoolKey]listing.Pool {
 	if !listing.NeedsPools(targets) {
 		return nil
 	}
@@ -43,7 +43,7 @@ func listingPools(targets map[string]config.TargetConfig, project bool) map[stri
 	if err != nil {
 		return nil
 	}
-	return listing.MCPPools(costs, project)
+	return listing.MCPPools(costs)
 }
 
 func listingAmount(n int, unit string) string {
