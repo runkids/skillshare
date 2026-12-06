@@ -571,6 +571,14 @@ func (s *Service) planBundleMCPs(
 			}
 			curHash := hashMCPServer(existing)
 			wantHash := hashMCPServer(srv)
+			// An entry that already matches the plugin is up to date even if it
+			// differs from the recorded hash: editing the bundle's mcp.targets and
+			// the server's targets together is not a local edit to protect, and
+			// recording it as up to date refreshes the hash.
+			if curHash == wantHash {
+				planned = append(planned, plannedMCP{name: mi.Name, server: srv, action: "up_to_date"})
+				continue
+			}
 			if prevHash != "" && curHash != prevHash && !opts.force {
 				modifiedItems = append(modifiedItems, ItemAction{
 					Kind:   "mcp",
@@ -581,16 +589,12 @@ func (s *Service) planBundleMCPs(
 				warnings = append(warnings, fmt.Sprintf("MCP server %q was edited locally and skipped (use --force to overwrite)", mi.Name))
 				continue
 			}
-			if curHash == wantHash {
-				planned = append(planned, plannedMCP{name: mi.Name, server: srv, action: "up_to_date"})
-			} else {
-				planned = append(planned, plannedMCP{
-					name:   mi.Name,
-					server: srv,
-					action: "update",
-					detail: describeMCPDiff(existing, srv),
-				})
-			}
+			planned = append(planned, plannedMCP{
+				name:   mi.Name,
+				server: srv,
+				action: "update",
+				detail: describeMCPDiff(existing, srv),
+			})
 		} else {
 			planned = append(planned, plannedMCP{
 				name:   mi.Name,

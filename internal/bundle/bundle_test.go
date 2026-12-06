@@ -671,6 +671,67 @@ func TestUnpack_HandEditedMCPProtectedOnUpdateAndRemove(t *testing.T) {
 	}
 }
 
+// Adding a target to both the bundle's mcp.targets and the server entry makes
+// the entry match the plugin again; it must not be reported as a local edit.
+func TestUpdate_MCPEntryMatchingPluginIsNotLocalEdit(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{
+		Source: repo,
+		Plugin: "aws-core",
+		MCP:    &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{"claude"}},
+	}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+
+	items, err := svc.List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("List: %v %+v", err, items)
+	}
+	edited := items[0].Bundle
+	edited.MCP.Targets = mcp.TargetList{"claude", "codex"}
+	if err := svc.saveBundles([]Bundle{edited}); err != nil {
+		t.Fatalf("saveBundles: %v", err)
+	}
+	mcpSrc, err := mcp.LoadSource(svc.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := mcpSrc.Servers["aws-mcp"]
+	srv.Targets = mcp.TargetList{"claude", "codex"}
+	if _, err := svc.mcpService().MutateBatch([]mcp.Mutation{{Name: "aws-mcp", Server: &srv, Replace: true}}, "", false); err != nil {
+		t.Fatalf("edit aws-mcp targets: %v", err)
+	}
+
+	checks, err := svc.Check(ctx)
+	if err != nil || len(checks) != 1 {
+		t.Fatalf("Check: %v %+v", err, checks)
+	}
+	if checks[0].Status != "up_to_date" {
+		t.Fatalf("expected up_to_date, got %q: %+v", checks[0].Status, checks[0].Items)
+	}
+
+	updates, err := svc.Update(ctx, UpdateOptions{All: true})
+	if err != nil || len(updates) != 1 || updates[0].Status == "skipped" {
+		t.Fatalf("Update: %v %+v", err, updates)
+	}
+	items, _ = svc.List()
+	if items[0].State.MCPs["aws-mcp"] != hashMCPServer(srv) {
+		t.Fatal("update did not record the matching entry's hash")
+	}
+
+	// A real local edit is still protected.
+	srv.Args = append(slices.Clone(srv.Args), "--custom-user-flag")
+	if _, err := svc.mcpService().MutateBatch([]mcp.Mutation{{Name: "aws-mcp", Server: &srv, Replace: true}}, "", false); err != nil {
+		t.Fatalf("hand-edit aws-mcp: %v", err)
+	}
+	checks, err = svc.Check(ctx)
+	if err != nil || len(checks) != 1 || checks[0].Status != "modified" {
+		t.Fatalf("expected modified after a real edit: %v %+v", err, checks)
+	}
+}
+
 func TestUnpack_TargetNonePreservesEmptyTargets(t *testing.T) {
 	svc, _ := newTestService(t)
 	repo := makeAWSCoreFixture(t, "2.0.0")
