@@ -143,6 +143,8 @@ export interface AnalyzeSkillListing {
   setting?: string;
   /** The target whose folder `target` shares with other Agents. */
   group?: string;
+  /** Other targets writing the same folder for the same Agent setting, compared once with this one. */
+  also?: string[];
   /**
    * The global target whose skills.listing_budget a global sync writes to `setting`. Unset when a
    * project target's own skills.listing_budget sets the limit, which only changes the comparison.
