@@ -432,3 +432,12 @@ func TestCheckAndUpdate_ReportBundleConfigErrors(t *testing.T) {
 		t.Fatalf("update --all without bundles: %v", runErr)
 	}
 }
+
+func TestPluginHelpListsUnpackFlags(t *testing.T) {
+	out := captureStdout(t, printPluginHelp)
+	for _, flag := range []string{"--no-skills", "--no-mcp", "-f, --force", "--skip-audit", "--audit-threshold"} {
+		if !strings.Contains(out, flag) {
+			t.Errorf("plugin help omits %s", flag)
+		}
+	}
+}
