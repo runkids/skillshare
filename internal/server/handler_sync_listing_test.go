@@ -127,3 +127,36 @@ func TestHandleAnalyze_ReportsTheSkillListingLimit(t *testing.T) {
 		t.Fatalf("cursor has no known limit, got %+v", got["cursor"].SkillListing)
 	}
 }
+
+func TestAttachListing_ShowsOneSharedLimitOnEveryTargetAndSkipsManualOnly(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	// 50 skills of ~100 tokens: ~5,000, over Codex's 4,000 and Claude Code's 2,000.
+	skills := func(manualOnly int) []analyzeSkillResponse {
+		list := make([]analyzeSkillResponse, 50)
+		for i := range list {
+			list[i] = analyzeSkillResponse{Name: fmt.Sprintf("s%02d", i), DescriptionChars: 400, DescriptionTokens: 100, manualOnly: i < manualOnly}
+		}
+		return list
+	}
+	dir := t.TempDir()
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{
+		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
+		"universal": {Skills: &config.ResourceTargetConfig{Path: dir}},
+		"claude":    {},
+	}, "merge")
+	entries := []analyzeTargetResponse{
+		{Name: "codex", Skills: skills(0)},
+		{Name: "universal", Skills: skills(0)},
+		// With 35 manual-only skills Claude Code lists ~1,500 tokens.
+		{Name: "claude", Skills: skills(35)},
+	}
+	attachListing(entries, targets, false, nil)
+	codex, universal := entries[0].SkillListing, entries[1].SkillListing
+	if len(codex) != 1 || len(universal) != 1 || codex[0].Target != "codex" || universal[0].Target != "codex" {
+		t.Fatalf("codex = %+v, universal = %+v", codex, universal)
+	}
+	if entries[2].SkillListing != nil {
+		t.Fatalf("claude = %+v", entries[2].SkillListing)
+	}
+}

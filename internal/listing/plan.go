@@ -210,6 +210,11 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 	dir := filepath.Dir(statePath)
 	if !dryRun {
+		lock, err := lockWrites(dir)
+		if err != nil {
+			return nil, err
+		}
+		defer lock.Unlock()
 		if err := recoverPending(dir, statePath); err != nil {
 			return nil, err
 		}
@@ -294,6 +299,14 @@ func apply(dir, statePath string, c *Change, l ledger) (ledger, bool, error) {
 	data, mode, err := readFile(c.File)
 	if err != nil {
 		return l, false, err
+	}
+	// A value set since the plan read the file is someone else's, and stays.
+	current, present, err := currentValue(c.File, data, c.Key)
+	if err != nil {
+		return l, false, fmt.Errorf("%s: %w", c.File, err)
+	}
+	if present != (c.Action != ActionAdd) || (present && current != c.Current) {
+		return l, false, fmt.Errorf("%s in %s changed while sync ran; run sync again", c.Key, c.File)
 	}
 	next := ledger{Version: l.Version, Entries: maps.Clone(l.Entries)}
 	var out []byte

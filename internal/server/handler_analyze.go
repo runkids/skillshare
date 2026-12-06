@@ -165,8 +165,11 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 		if w.Group != "" {
 			group = w.Group
 		}
-		if i, ok := index[group]; ok {
-			entries[i].SkillListing = append(entries[i].SkillListing, w)
+		// A target that shares the limit shows it too.
+		for _, name := range append([]string{group}, w.Also...) {
+			if i, ok := index[name]; ok {
+				entries[i].SkillListing = append(entries[i].SkillListing, w)
+			}
 		}
 	}
 }

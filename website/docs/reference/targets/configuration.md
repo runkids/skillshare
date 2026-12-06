@@ -457,7 +457,7 @@ targets:
 - The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default. A global `sync` compares after it writes the key, and `--dry-run` with the value it would write. Settings files inside a project, such as `.claude/settings.json`, are not read.
 - A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
 - `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
-- Before each write, `sync` keeps the value it replaces in `listing/backups/` (the newest 20 per file) and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted.
+- Before each write, `sync` keeps the value it replaces in `listing/backups/` (the newest 20 per file) and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted. One `sync` writes these keys at a time, and a value changed while it runs is left in place.
 - When you remove `listing_budget`, the next `sync` removes the key again, unless it was changed since. A `[skills]` table that `sync` added to `config.toml` goes with it once it is empty.
 - `sync --dry-run` shows the change without writing it. A key that cannot be read or written fails the sync.
 - On a target whose Agent has no known limit, `listing_budget` is ignored with a warning, and the target syncs as usual.

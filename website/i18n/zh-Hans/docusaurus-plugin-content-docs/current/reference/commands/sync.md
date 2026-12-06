@@ -765,7 +765,7 @@ context_budget:
 
 ### Skill 列表上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：估算的 token 数，Copilot 和 Qwen Code 则是字符数。以上下文窗口比例给出的上限按 200K 窗口比较，警告中也会注明。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 Claude Code 中不计入。超过 Agent 单个 skill 上限的描述只计到该上限为止：
+Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：估算的 token 数，Copilot 和 Qwen Code 则是字符数。以上下文窗口比例给出的上限按 200K 窗口比较，警告中也会注明。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 Claude Code 中不计入。超过 Agent 单个 skill 上限的描述只计到该上限为止：
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
@@ -781,7 +781,7 @@ Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限�
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，并说明应在哪里修改。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回。
+`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，并说明应在哪里修改。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。同一时间只有一个 `sync` 写入这些键，运行期间被修改的值会保持原样。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回。
 
 ### MCP 工具定义
 
@@ -801,7 +801,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超过其 Agent 列表上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限为窗口比例时的 `fraction` 和 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定义）和 `pool_uncounted`（尚未统计的 MCP 服务器）、`reader` 和 `others`（采用该上限的程序，以及读取同一文件夹的其他程序如何列出 skill）、`overflow`、`setting`、`group`（多个 Agent 共用文件夹时，`target` 所属的被分析 target）和 `budget_target`（其 `skills.listing_budget` 决定上限的全局 target：通常是该 target 本身，包括有自己 `config_dir` 的账号 target；项目 target 则是该 Agent 的全局 target；若上限来自项目 target 自己的 `skills.listing_budget`（它只影响比较），则不提供）），`context_cost.listing_settings` 列出 `sync` 对各 Agent 原生键做了什么（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 和 `message`），`context_cost.listing_settings_error` 则说明某个键为何无法读取或写入。
+JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超过其 Agent 列表上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限为窗口比例时的 `fraction` 和 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定义）和 `pool_uncounted`（尚未统计的 MCP 服务器）、`reader` 和 `others`（采用该上限的程序，以及读取同一文件夹的其他程序如何列出 skill）、`overflow`、`setting`、`group`（多个 Agent 共用文件夹时，`target` 所属的被分析 target）、`also`（以同一 Agent 设置写入同一文件夹、由这一次比较代表的其他 target）和 `budget_target`（其 `skills.listing_budget` 决定上限的全局 target：通常是该 target 本身，包括有自己 `config_dir` 的账号 target；项目 target 则是该 Agent 的全局 target；若上限来自项目 target 自己的 `skills.listing_budget`（它只影响比较），则不提供）），`context_cost.listing_settings` 列出 `sync` 对各 Agent 原生键做了什么（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 和 `message`），`context_cost.listing_settings_error` 则说明某个键为何无法读取或写入。
 
 ---
 

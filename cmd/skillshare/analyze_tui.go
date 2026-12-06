@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -283,7 +284,10 @@ func (m analyzeTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if w.Group != "" {
 				group = w.Group
 			}
-			m.listing[group] = append(m.listing[group], w)
+			// A target that shares the limit shows it too.
+			for _, name := range append([]string{group}, w.Also...) {
+				m.listing[name] = append(m.listing[name], w)
+			}
 		}
 		delegate := analyzeSkillDelegate{}
 		l := list.New(nil, delegate, 0, 0)
@@ -536,7 +540,12 @@ func (m analyzeTUIModel) listingNote() string {
 	}
 	var over []listing.Warning
 	for _, name := range m.groups[m.groupIdx].names {
-		over = append(over, m.listing[name]...)
+		for _, w := range m.listing[name] {
+			// Targets that share one limit list the same warning.
+			if !slices.ContainsFunc(over, func(o listing.Warning) bool { return o.Target == w.Target && o.Group == w.Group && o.Agent == w.Agent }) {
+				over = append(over, w)
+			}
+		}
 	}
 	if len(over) == 0 {
 		return ""

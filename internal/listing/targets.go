@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"skillshare/internal/config"
@@ -63,6 +64,10 @@ type Warning struct {
 	// Group is the target whose folder Target shares with other Agents, set
 	// when Target is one of several writers to that folder.
 	Group string `json:"group,omitempty"`
+	// Also lists the other analyzed targets that write the same folder for
+	// the same Agent setting, such as codex beside universal: the Agent
+	// applies one limit there, so it is compared once, for all of them.
+	Also []string `json:"also,omitempty"`
 	// BudgetTarget is the global target whose skills.listing_budget a global
 	// sync writes to Setting: Target itself, such as an account target with
 	// its own config_dir, or for a project target the Agent's global target.
@@ -109,17 +114,32 @@ func (r *Result) current(file, key string) (float64, bool) {
 	return Current(file, key)
 }
 
+// pick is the one comparison of an Agent's limit for one folder: the
+// analyzed target and member compared, and every analyzed target that writes
+// the folder for the same Agent setting.
+type pick struct {
+	name     string
+	m        member
+	l        config.SkillListing
+	analyzed map[string]bool
+}
+
 func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool)) []Warning {
 	r := newResolver(targets)
-	var warnings []Warning
-	for name, list := range skills {
-		// Two writers of one folder can resolve to one Agent setting, such as
-		// codex and universal, which share Codex's limit. The analyzed target
-		// goes first, since only it carries a skills.listing_budget.
-		ms := members(name, targets[name])
-		sort.SliceStable(ms, func(i, j int) bool { return ms[i].name == name && ms[j].name != name })
-		compared := map[string]bool{}
-		for _, m := range ms {
+	names := make([]string, 0, len(skills))
+	for name := range skills {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	// One Agent reading one folder applies one limit, however many targets
+	// write the folder, such as codex and universal, which share Codex's
+	// limit. A member with its own skills.listing_budget is compared, since
+	// only it carries the budget; else the first by name.
+	picks := map[string]*pick{}
+	var order []string
+	for _, name := range names {
+		folder := folderKey(name, targets[name])
+		for _, m := range members(name, targets[name]) {
 			if _, own := skills[m.name]; own && m.name != name {
 				continue // analyzed as a target of its own
 			}
@@ -127,25 +147,43 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if !ok {
 				continue
 			}
-			key := l.Agent
+			key := folder + "\x00" + l.Agent
 			if l.Setting != nil {
 				key += "\x00" + filepath.Clean(l.Setting.File)
 			}
-			if compared[key] {
-				continue
+			p, seen := picks[key]
+			if !seen {
+				p = &pick{analyzed: map[string]bool{}}
+				picks[key] = p
+				order = append(order, key)
 			}
-			compared[key] = true
-			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot()), current); over {
-				w.Target = m.name
-				if m.name != name {
-					w.Group = name
-				}
-				if w.Setting != "" {
-					w.BudgetTarget = budgetTarget(m.name, l, project || targets[name].ProjectRoot() != "")
-				}
-				warnings = append(warnings, w)
+			p.analyzed[name] = true
+			if !seen || (l.Custom && !p.l.Custom) {
+				p.name, p.m, p.l = name, m, l
 			}
 		}
+	}
+	var warnings []Warning
+	for _, key := range order {
+		p := picks[key]
+		w, over := compare(p.l, skills[p.name], poolFor(pools, p.m.name, targets[p.name].ProjectRoot()), current)
+		if !over {
+			continue
+		}
+		w.Target = p.m.name
+		if p.m.name != p.name {
+			w.Group = p.name
+		}
+		if w.Setting != "" {
+			w.BudgetTarget = budgetTarget(p.m.name, p.l, project || targets[p.name].ProjectRoot() != "")
+		}
+		for name := range p.analyzed {
+			if name != p.name {
+				w.Also = append(w.Also, name)
+			}
+		}
+		sort.Strings(w.Also)
+		warnings = append(warnings, w)
 	}
 	sort.Slice(warnings, func(i, j int) bool {
 		gi, gj := warnings[i].group(), warnings[j].group()
@@ -174,6 +212,21 @@ func budgetTarget(target string, l config.SkillListing, project bool) string {
 	default:
 		return l.Agent
 	}
+}
+
+// folderKey names the folder an analyzed target writes: the writers that
+// share it, or the target alone.
+func folderKey(name string, tc config.TargetConfig) string {
+	shared := tc.SkillsConfig().SharedTargets
+	if len(shared) == 0 {
+		return name
+	}
+	names := make([]string, 0, len(shared))
+	for _, id := range shared {
+		names = append(names, id.Name)
+	}
+	sort.Strings(names)
+	return strings.Join(names, "\x00")
 }
 
 // group is the analyzed target a warning belongs to.

@@ -241,6 +241,7 @@ internal/instructions/project.go	ApplyShim	os.MkdirAll	filepath.Dir(own)	plugin
 internal/instructions/project.go	ApplyShim	os.Symlink	rel, own	plugin
 internal/listing/journal.go	commit	os.Remove	pendingPath(dir)	config
 internal/listing/journal.go	commit	os.Remove	pendingPath(dir)	config
+internal/listing/journal.go	lockWrites	os.MkdirAll	dir	config
 internal/listing/journal.go	pruneBackups	os.Remove	filepath.Join(backupDir(dir), name)	config
 internal/listing/journal.go	recoverPending	os.Remove	pendingPath(dir)	config
 internal/listing/plan.go	atomicWrite	os.CreateTemp	filepath.Dir(path)	plugin

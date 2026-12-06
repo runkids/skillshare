@@ -447,7 +447,7 @@ targets:
 - 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。全域 `sync` 在寫入鍵之後比較，`--dry-run` 則與將要寫入的值比較。專案內的設定檔（如 `.claude/settings.json`）不會被讀取。
 - 全域 `sync`（無論來自 CLI 或 dashboard）會寫入該鍵。專案 Target 只做比較，絕不變更 Agent 的使用者層級設定。
 - `sync` 只寫入它自己設定的鍵。它會保留檔案的其餘部分（包括註解），並把寫入的內容記錄在 state 目錄下的 `listing/state.json`。別人設定或變更過的值會被回報並維持原樣。
-- 每次寫入前，`sync` 會把被取代的值保存在 `listing/backups/`（每個檔案保留最新 20 個），並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。
+- 每次寫入前，`sync` 會把被取代的值保存在 `listing/backups/`（每個檔案保留最新 20 個），並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。同一時間只有一個 `sync` 寫入這些鍵，執行期間被變更的值會維持原樣。
 - 移除 `listing_budget` 後，下一次 `sync` 會再次移除該鍵，除非該鍵在這段期間被變更過。`sync` 加到 `config.toml` 的 `[skills]` 表格在變空後會一併移除。
 - `sync --dry-run` 會顯示變更但不寫入。無法讀取或寫入的鍵會讓 sync 失敗。
 - 對於 Agent 沒有已知上限的 Target，`listing_budget` 會被忽略並發出警告，該 Target 照常同步。

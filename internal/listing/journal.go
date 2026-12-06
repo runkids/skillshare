@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/gofrs/flock"
 )
 
 // keepBackups bounds the backups kept per native file, like the MCP writer's;
@@ -43,6 +45,23 @@ type backup struct {
 }
 
 func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
+
+// lockWrites keeps a second sync, from the CLI or the dashboard, from
+// recovering or writing while one writes, as MCP's operation.lock does.
+func lockWrites(dir string) (*flock.Flock, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	lock := flock.New(filepath.Join(dir, "operation.lock"))
+	ok, err := lock.TryLock()
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("another sync is writing skill listing limits; retry when it completes")
+	}
+	return lock, nil
+}
 
 func pendingPath(dir string) string { return filepath.Join(dir, "pending.json") }
 

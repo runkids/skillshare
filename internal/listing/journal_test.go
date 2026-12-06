@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gofrs/flock"
 )
 
 func readBackups(t *testing.T, dir string) []backup {
@@ -27,6 +29,67 @@ func readBackups(t *testing.T, dir string) []backup {
 		out = append(out, b)
 	}
 	return out
+}
+
+func TestSyncWaitsForNoOtherWriter(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	state := filepath.Join(dir, "state", "state.json")
+	wants := []Want{{Target: "claude", File: settings, Key: "skillListingBudgetFraction", Unit: "fraction", Value: value(0.02)}}
+	if err := os.MkdirAll(filepath.Dir(state), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other := flock.New(filepath.Join(filepath.Dir(state), "operation.lock"))
+	if ok, err := other.TryLock(); err != nil || !ok {
+		t.Fatalf("lock: %v %v", ok, err)
+	}
+	if _, err := Sync(wants, state, false); err == nil || !strings.Contains(err.Error(), "another sync") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(settings); !os.IsNotExist(err) {
+		t.Fatalf("settings written while another sync held the lock: %v", err)
+	}
+	// A dry run only reads.
+	if r, err := Sync(wants, state, true); err != nil || len(r.Changes) != 1 || r.Changes[0].Action != ActionAdd {
+		t.Fatalf("dry run = %+v, %v", r, err)
+	}
+	if err := other.Unlock(); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Sync(wants, state, false); err != nil || !r.Applied {
+		t.Fatalf("after the other writer = %+v, %v", r, err)
+	}
+}
+
+func TestApplyLeavesAValueSetSinceThePlan(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	state := filepath.Join(dir, "state.json")
+	for _, tc := range []struct {
+		file string
+		c    Change
+	}{
+		// The plan read no key, and someone added one.
+		{`{"skillListingBudgetFraction": 0.05}`, Change{Action: ActionAdd, Value: "0.02"}},
+		// The plan read 0.02, and someone changed it.
+		{`{"skillListingBudgetFraction": 0.05}`, Change{Action: ActionUpdate, Value: "0.03", Current: "0.02"}},
+		{`{"skillListingBudgetFraction": 0.05}`, Change{Action: ActionRemove, Current: "0.02"}},
+		// The plan read 0.02, and someone removed it.
+		{`{}`, Change{Action: ActionRemove, Current: "0.02"}},
+	} {
+		if err := os.WriteFile(settings, []byte(tc.file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c := tc.c
+		c.File, c.Key, c.unit, c.Targets = settings, "skillListingBudgetFraction", "fraction", []string{"claude"}
+		_, written, err := apply(dir, state, &c, ledger{Version: 1, Entries: map[string]record{}})
+		if written || err == nil || !strings.Contains(err.Error(), "changed while sync ran") {
+			t.Fatalf("%s %s: written %v, err %v", c.Action, tc.file, written, err)
+		}
+		if data, _ := os.ReadFile(settings); string(data) != tc.file {
+			t.Fatalf("%s: settings = %s", c.Action, data)
+		}
+	}
 }
 
 func TestSyncBacksUpTheValueItReplaces(t *testing.T) {

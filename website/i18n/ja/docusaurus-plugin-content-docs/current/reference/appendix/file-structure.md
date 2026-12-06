@@ -64,6 +64,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   └── audit.log            # Security audit scans
 ├── listing/
 │   ├── state.json           # sync が書き込んだ Agent の skill 一覧キー（skills.listing_budget）
+│   ├── operation.lock       # これらのキーを一度に 1 つの sync だけが書き込むようにする
 │   ├── pending.json         # まだ記録されていない書き込みのジャーナル（次の sync が完了させる）
 │   └── backups/             # 各書き込みが置き換えた値（ファイルごとに最新 20 件）
 ├── mcp/                     # MCP sync state (auto-managed)
