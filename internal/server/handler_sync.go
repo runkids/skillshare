@@ -105,8 +105,12 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
-			syncCode = code
 			if err != nil {
+				// Keep the 500 fallback for failures that happen after a successful
+				// target sync, such as pending-profile state settlement. A successful
+				// sync returns code 0; using it for a later error would make
+				// http.ResponseWriter.WriteHeader panic with an invalid status.
+				syncCode = code
 				return ssync.ExecuteResult{}, err
 			}
 			syncOut = out
