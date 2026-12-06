@@ -521,9 +521,9 @@ func cmdSync(args []string) error {
 		if analyzeErr == nil && len(analyzeEntries) > 0 {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
-		if hasAll && len(cfg.Extras) > 0 {
+		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(cfg.Extras, func(extra config.ExtraConfig) string {
+			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 			}, dryRun, force, "", agentPaths)
 			if syncErr == nil {

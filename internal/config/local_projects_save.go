@@ -295,7 +295,8 @@ func (c *Config) SharedProjectRoots() []string {
 func SameManagedProject(a, b ManagedProject) bool {
 	return a.Name == b.Name && slices.Equal(a.Targets, b.Targets) &&
 		sameManagedProjectResource(a.Skills, b.Skills) && sameManagedProjectResource(a.Agents, b.Agents) &&
-		reflect.DeepEqual(a.GitExclude, b.GitExclude)
+		reflect.DeepEqual(a.GitExclude, b.GitExclude) &&
+		(len(a.Extras) == 0 && len(b.Extras) == 0 || reflect.DeepEqual(a.Extras, b.Extras))
 }
 
 func sameManagedProjectResource(a, b *ResourceTargetConfig) bool {

@@ -170,8 +170,9 @@ export function resourceGroups(
 }
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
-// So is a symlink-mode folder that is a real folder (syncExtraSymlinkMode).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
+export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
 /**
@@ -209,13 +210,19 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
-                ? editedRow(force, i.reason === LINKED_ELSEWHERE)
-                : {
-                    icon: i.action === 'update' ? 'update' : 'add',
-                    text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
-                    counts: true,
-                  }),
+              ...(i.reason === HOLDS_OWN_FILES
+                ? ({
+                    icon: 'kept',
+                    text: 'sync.row.extraHoldsOwnFiles',
+                    counts: false,
+                  } as const)
+                : i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
+                  ? editedRow(force, i.reason === LINKED_ELSEWHERE)
+                  : {
+                      icon: i.action === 'update' ? 'update' : 'add',
+                      text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
+                      counts: true,
+                    }),
             },
       ),
     }));
@@ -605,7 +612,10 @@ export async function runSync(run: SyncRun) {
     ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
   );
   if (run.extras) {
-    const extras = await api.syncExtras({ force: run.force });
+    const extras = await api.syncExtras({
+      force: run.force,
+      ...(run.project && { project: run.project.root }),
+    });
     for (const e of extras.extras) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');

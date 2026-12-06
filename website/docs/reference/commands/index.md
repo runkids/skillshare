@@ -81,7 +81,7 @@ Complete reference for all skillshare commands.
 | Command | Description |
 |---------|-------------|
 | [target](./target.md) | Manage targets |
-| [project](/docs/reference/commands/project) | Manage project folders and sync their skills and agents |
+| [project](/docs/reference/commands/project) | Manage project folders and sync their skills, agents and extras |
 | [diff](./diff.md) | Show differences between source and targets |
 
 ## Extras Management

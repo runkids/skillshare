@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 
+	"skillshare/internal/sync"
 	"skillshare/internal/theme"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -49,7 +50,7 @@ func extrasStatusBadge(e extrasListEntry) string {
 		switch t.Status {
 		case "synced":
 			synced++
-		case "drift", "invalid mode":
+		case "drift", "invalid mode", sync.ExtraFolderHoldsOwnFiles:
 			drift++
 		}
 	}

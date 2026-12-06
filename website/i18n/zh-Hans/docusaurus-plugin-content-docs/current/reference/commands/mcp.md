@@ -685,7 +685,7 @@ mcp:
 - 标签页右侧的 **Agents** 列表显示该 project 的 Agent、project 专属服务器发往的 Agent，
   以及文件已在 project 中的其他 Agent，附带文件名和 **Copy path**。**View file**、**Open folder** 和 **Open in editor** 与 MCP 页面相同。
 - 该标签页 Sync 框中的 **Sync MCP** 会写入整个 MCP 计划，并说明其中有多少更改
-  位于此项目之外。项目页面顶部的 **Sync project** 只写入此项目的 skills、agents 和 MCP。
+  位于此项目之外。项目页面顶部的 **Sync project** 只写入此项目的 skills、agents、extras 和 MCP。
 - **默认值** 位于 **MCP** 标签页底部，用于编辑 `mcp.targets`。
 - 当项目自己的 Agent 文件中有 Skillshare 未管理的 server 时，该标签页会在列表上方
   说明这一点，并提供 **Import**。参见[下文](#unmanaged-servers)。

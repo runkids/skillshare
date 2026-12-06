@@ -381,6 +381,33 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it("refuses a folder holding the user's own files, whatever force says", () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'symlink',
+        items: [
+          { action: 'update', file: 'rules', reason: 'holds files skillshare did not place' },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(
+      [false, true].map((force) => {
+        const groups = extraGroups(extras, force);
+        return [
+          groups[0].rows[0].text,
+          groups[0].rows[0].icon,
+          countChanges(groups),
+          countEdited(groups),
+        ];
+      }),
+    ).toEqual([
+      ['sync.row.extraHoldsOwnFiles', 'kept', 0, 0],
+      ['sync.row.extraHoldsOwnFiles', 'kept', 0, 0],
+    ]);
+  });
+
   it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
     const extras = [
       { mode: 'symlink', reason: 'drift' },

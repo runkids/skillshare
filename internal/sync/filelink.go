@@ -106,6 +106,20 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
+// recordSourceDir remembers which extra's source folder rel was converted
+// from, so a merge extra sharing the folder can tell it from its own.
+func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
+	key := filepath.ToSlash(rel)
+	if t.m.SourceDirs[key] == sourceDir {
+		return
+	}
+	if t.m.SourceDirs == nil {
+		t.m.SourceDirs = make(map[string]string)
+	}
+	t.m.SourceDirs[key] = sourceDir
+	t.changed = true
+}
+
 // sourceMatches reports whether rel was converted from srcPath's current
 // content. An output recorded before source fingerprints existed has no
 // entry and is taken as current; the next sync records it.
@@ -126,6 +140,10 @@ func (t *copyTracker) forget(rel string) {
 	}
 	if _, ok := t.m.Sources[key]; ok {
 		delete(t.m.Sources, key)
+		t.changed = true
+	}
+	if _, ok := t.m.SourceDirs[key]; ok {
+		delete(t.m.SourceDirs, key)
 		t.changed = true
 	}
 }
