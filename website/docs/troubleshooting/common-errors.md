@@ -539,7 +539,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation.
+**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
 **Solution:** Open the file in an editor that shows hidden characters and remove them, or force install if you trust the source.
 

@@ -502,7 +502,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**原因：** 該 Skill 包含隱藏的 Unicode 字元，可能是複製貼上留下的痕跡，也可能是刻意的混淆手法。
+**原因：** 該 Skill 包含隱藏的 Unicode 字元，可能是複製貼上留下的痕跡，也可能是刻意的混淆手法。兩個表情符號之間的零寬度連接字元（用於組合家庭等表情符號）不會被回報（參見[Audit Engine](/docs/understand/audit-engine)）。
 
 **解決方法：** 用能顯示隱藏字元的編輯器開啟檔案並移除它們，或如果信任此 Source，強制安裝。
 
