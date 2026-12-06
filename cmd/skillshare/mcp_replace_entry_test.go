@@ -151,3 +151,18 @@ func TestReplaceEntryCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestSyncCompletionsIncludeReplaceEntry(t *testing.T) {
+	want := map[string]string{
+		"bash":       "local sync_flags=\"--all --dry-run -n --force -f --json --quiet -q --replace-entry",
+		"zsh":        "'*--replace-entry[mcp: back up and overwrite an unmanaged Agent entry (target:server)]:entry:'",
+		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command sync' -l replace-entry -r",
+		"powershell": "'sync' = '--all', '--dry-run', '-n', '--force', '-f', '--json', '--quiet', '-q', '--replace-entry'",
+		"nushell":    "--replace-entry: string",
+	}
+	for shell, snippet := range want {
+		if !strings.Contains(shells[shell].script, snippet) {
+			t.Errorf("%s completion does not offer sync --replace-entry", shell)
+		}
+	}
+}

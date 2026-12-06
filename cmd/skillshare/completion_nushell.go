@@ -470,6 +470,7 @@ export extern "skillshare sync" [
     --force(-f)              # Force sync
     --json                   # JSON output
     --quiet(-q)              # Suppress token summary
+    --replace-entry: string  # mcp: back up and overwrite an unmanaged Agent entry (target:server)
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help

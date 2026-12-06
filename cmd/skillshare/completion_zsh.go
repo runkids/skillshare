@@ -291,6 +291,7 @@ _skillshare() {
                         '--json[JSON output]' \
                         '--quiet[Suppress token summary]' \
                         '-q[Suppress token summary]' \
+                        '*--replace-entry[mcp: back up and overwrite an unmanaged Agent entry (target:server)]:entry:' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'

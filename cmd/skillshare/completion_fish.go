@@ -247,6 +247,7 @@ complete -c skillshare -n '__fish_skillshare_using_command sync' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l force -s f -d 'Force sync'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l quiet -s q -d 'Suppress token summary'
+complete -c skillshare -n '__fish_skillshare_using_command sync' -l replace-entry -r -d 'mcp: back up and overwrite an unmanaged Agent entry (target:server)'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l help -s h -d 'Show help'
 
 # status
