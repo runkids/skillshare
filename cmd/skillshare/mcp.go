@@ -249,6 +249,11 @@ func cmdSyncMCP(args []string) error {
 		return fmt.Errorf("sync mcp accepts only --dry-run, --json, --revision, --replace-entry and scope flags")
 	}
 	if o.dryRun {
+		if service.ProjectRoot != "" {
+			if err := requireProjectConfig(service.ProjectRoot, o.json); err != nil {
+				return err
+			}
+		}
 		p, err := service.PreviewResolved(o.replaceEntries)
 		if err != nil {
 			return err

@@ -211,6 +211,11 @@ func runPluginCommand(args []string) error {
 	if err != nil {
 		return err
 	}
+	if o.request.Action == "sync" && o.dryRun && s.ProjectRoot != "" {
+		if err := requireProjectConfig(s.ProjectRoot, o.json); err != nil {
+			return err
+		}
+	}
 	bundleSvc := bundleServiceFromPluginService(s)
 	isBundleTarget := false
 	if o.request.Name != "" {

@@ -155,9 +155,11 @@ skillshare init -p --visible
 
 ### Config が見つからない場合
 
-Project 系コマンドは、プロジェクトがまだ存在しない場合は自動的に初期化し、`--config local` を使用する[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)も同様に gitignore された `config.yaml` を再生成します。
+skillshare プロジェクトがないディレクトリで `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（target の詳細表示）、`sync --dry-run` を project モードで実行すると、`skillshare init -p` を実行するように案内し、ディレクトリには何も書き込みません。`--json` を指定すると、`error` フィールドを持つ JSON オブジェクトを返します。
 
-ただし 1 つのケースだけは対応しません。プロジェクトディレクトリにすでに skill や agent が存在するのに `config.yaml` が見つからない場合、再初期化すると空の config が書き込まれ、設定済みの target がすべて失われてしまいます。この場合、これらのコマンドは処理を実行する代わりに問題を報告するので、バージョン管理から `config.yaml` を復元するか、意図的に `skillshare init -p` を実行してください。
+`install`、`sync`、`update`、`uninstall`、`target add`、`target remove` などの書き込みコマンドは、引き続きプロジェクトを自動で初期化します。`--config local` で作成した[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)にはすでにプロジェクトディレクトリがあるため、最初の読み取り時にも gitignore された `config.yaml` を再生成できます。
+
+プロジェクトディレクトリに skill や agent があり、gitignore されていない `config.yaml` が見つからない場合は、バージョン管理からファイルを復元するか、`skillshare init -p` を明示的に実行して新しい config を作成してください。
 
 ---
 
