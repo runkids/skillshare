@@ -447,7 +447,7 @@ targets:
 - 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。全局 `sync` 在写入键之后比较，`--dry-run` 则与将要写入的值比较。项目内的设置文件（如 `.claude/settings.json`）不会被读取。
 - 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
 - `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
-- 每次写入前，`sync` 会把被替换的值保存在 `listing/backups/`（每个文件保留最新 20 个）中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。同一时间只有一个 `sync` 写入这些键，运行期间被修改的值会保持原样。
+- 每次写入前，`sync` 会把被替换的值保存在 `listing/backups/`（每个文件保留最新 20 个）中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。
 - 移除 `listing_budget` 后，下一次 `sync` 会再次移除该键，除非该键在此期间被修改过。`sync` 添加到 `config.toml` 的 `[skills]` 表在变空后会随之移除。
 - `sync --dry-run` 会显示变更但不写入。无法读取或写入的键会导致 sync 失败。
 - 对于 Agent 没有已知上限的 target，`listing_budget` 会被忽略并给出警告，该 target 照常同步。

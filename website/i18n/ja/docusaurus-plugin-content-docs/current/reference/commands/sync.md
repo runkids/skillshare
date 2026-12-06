@@ -738,7 +738,7 @@ Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`sync` は書き込んだ後に比較するため、警告には Agent がそれ以降読む値が使われます。`--dry-run` は `Would set` と表示し、何も書き込まず、書き込んだ場合に残る値と比較します。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。各書き込みの前に、`sync` は置き換える値を state ディレクトリの `listing/backups/` に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーを書き込む `sync` は一度に 1 つだけで、実行中に変更された値はそのまま残されます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。
+`sync` は書き込んだ後に比較するため、警告には Agent がそれ以降読む値が使われます。`--dry-run` は `Would set` と表示し、何も書き込まず、書き込んだ場合に残る値と比較します。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。各書き込みの前に、`sync` は置き換える値を state ディレクトリの `listing/backups/` に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。
 
 ### MCP ツール定義
 

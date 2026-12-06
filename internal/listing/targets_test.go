@@ -160,6 +160,25 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 	if len(got) != 1 || got[0].Target != "codex" || got[0].BudgetTarget != "codex" || len(got[0].Also) != 1 || got[0].Also[0] != "universal" {
 		t.Fatalf("both analyzed without a budget = %+v", got)
 	}
+	// The comparison that stands for both keeps universal's note on the
+	// other programs scanning the folder.
+	if got[0].Reader != "Codex" || got[0].Others == "" {
+		t.Fatalf("shared warning lost universal's reader = %+v", got[0])
+	}
+	// A value set in Codex by hand is not replaced by a higher budget, so
+	// Codex still applies it: the strictest limit is the one reported.
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("[skills]\nmax_context_tokens = 4000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	high := 8000.0
+	raised := config.WithSharedSkillsTargets(map[string]config.TargetConfig{
+		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
+		"universal": {Skills: &config.ResourceTargetConfig{Path: dir, ListingBudget: &high}},
+	}, "merge")
+	got = Check(both, raised, false, nil)
+	if len(got) != 1 || got[0].Target != "codex" || got[0].Limit != 4000 || got[0].LimitSource != LimitAgent || len(got[0].Also) != 1 || got[0].Also[0] != "universal" {
+		t.Fatalf("hand-set value under a higher budget = %+v", got)
+	}
 	// Its budget writes Codex's own setting.
 	wants := Wants(map[string]config.TargetConfig{"universal": {Skills: &config.ResourceTargetConfig{ListingBudget: &low}}}, nil)
 	if len(wants) != 1 || wants[0].File != filepath.Join(home, "config.toml") || wants[0].Key != "skills.max_context_tokens" || *wants[0].Value != 3000 {

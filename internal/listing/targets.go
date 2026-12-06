@@ -114,14 +114,23 @@ func (r *Result) current(file, key string) (float64, bool) {
 	return Current(file, key)
 }
 
-// pick is the one comparison of an Agent's limit for one folder: the
-// analyzed target and member compared, and every analyzed target that writes
-// the folder for the same Agent setting.
-type pick struct {
-	name     string
-	m        member
-	l        config.SkillListing
-	analyzed map[string]bool
+// candidate is one member that can stand for an Agent's limit on a folder:
+// the analyzed target it was found under, the member and its limit.
+type candidate struct {
+	name string
+	m    member
+	l    config.SkillListing
+}
+
+// preferred reports whether a goes before b when both apply the same limit:
+// the member with its own skills.listing_budget, since only it carries the
+// budget, then an analyzed target before a writer that only shares its
+// folder. Otherwise the first found, by name, stays first.
+func preferred(a, b candidate) bool {
+	if a.l.Custom != b.l.Custom {
+		return a.l.Custom
+	}
+	return a.m.name == a.name && b.m.name != b.name
 }
 
 func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool)) []Warning {
@@ -133,10 +142,8 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 	sort.Strings(names)
 	// One Agent reading one folder applies one limit, however many targets
 	// write the folder, such as codex and universal, which share Codex's
-	// limit. A member with its own skills.listing_budget is compared, since
-	// only it carries the budget; else an analyzed target before a writer
-	// that only shares its folder; else the first by name.
-	picks := map[string]*pick{}
+	// limit. Its candidates are collected by folder, Agent and setting file.
+	groups := map[string][]candidate{}
 	var order []string
 	for _, name := range names {
 		folder := folderKey(name, targets[name])
@@ -152,37 +159,55 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if l.Setting != nil {
 				key += "\x00" + filepath.Clean(l.Setting.File)
 			}
-			p, seen := picks[key]
-			if !seen {
-				p = &pick{analyzed: map[string]bool{}}
-				picks[key] = p
+			if _, seen := groups[key]; !seen {
 				order = append(order, key)
 			}
-			p.analyzed[name] = true
-			own := m.name == name
-			if !seen || (l.Custom && !p.l.Custom) || (l.Custom == p.l.Custom && own && p.m.name != p.name) {
-				p.name, p.m, p.l = name, m, l
-			}
+			groups[key] = append(groups[key], candidate{name, m, l})
 		}
 	}
 	var warnings []Warning
 	for _, key := range order {
-		p := picks[key]
-		w, over := compare(p.l, skills[p.name], poolFor(pools, p.m.name, targets[p.name].ProjectRoot()), current)
-		if !over {
+		cands := groups[key]
+		sort.SliceStable(cands, func(i, j int) bool { return preferred(cands[i], cands[j]) })
+		// The candidates disagree only when their budgets do, or when the
+		// Agent's setting holds a value a budget could not replace; the
+		// strictest of them is reported, so no limit the Agent may apply
+		// is missed.
+		var w Warning
+		var c candidate
+		found := false
+		for _, cand := range cands {
+			cw, over := compare(cand.l, skills[cand.name], poolFor(pools, cand.m.name, targets[cand.name].ProjectRoot()), current)
+			if over && (!found || cw.Limit < w.Limit) {
+				w, c, found = cw, cand, true
+			}
+		}
+		if !found {
 			continue
 		}
-		w.Target = p.m.name
-		if p.m.name != p.name {
-			w.Group = p.name
+		w.Target = c.m.name
+		if c.m.name != c.name {
+			w.Group = c.name
 		}
 		if w.Setting != "" {
-			w.BudgetTarget = budgetTarget(p.m.name, p.l, project || targets[p.name].ProjectRoot() != "")
+			w.BudgetTarget = budgetTarget(c.m.name, c.l, project || targets[c.name].ProjectRoot() != "")
 		}
-		for name := range p.analyzed {
-			if name != p.name {
-				w.Also = append(w.Also, name)
+		also := map[string]bool{}
+		for _, cand := range cands {
+			// A member such as universal names the program whose limit this
+			// is and how the other programs reading its folder list skills.
+			if w.Reader == "" {
+				w.Reader = cand.l.Reader
 			}
+			if w.Others == "" {
+				w.Others = cand.l.Others
+			}
+			if cand.name != c.name {
+				also[cand.name] = true
+			}
+		}
+		for name := range also {
+			w.Also = append(w.Also, name)
 		}
 		sort.Strings(w.Also)
 		warnings = append(warnings, w)
