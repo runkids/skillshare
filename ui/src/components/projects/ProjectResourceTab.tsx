@@ -14,7 +14,8 @@ import { patternName } from '../targets/targetView';
 import { useFilterFeedback } from '../targets/useFilterFeedback';
 import ProjectTools from './ProjectTools';
 import { syncBoxState, writeFolders, type ProjectState } from './projectView';
-import Switch, { SwitchMark } from '../Switch';
+import { SwitchMark } from '../Switch';
+import { Checkbox } from '../Checkbox';
 
 const FOLDERS_SHOWN = 5;
 
@@ -233,17 +234,17 @@ export default function ProjectResourceTab({
             className="w-[268px] shrink-0"
           />
         </div>
-        <div className="ss-setrow">
-          <div className="l">
-            <b id="project-git-exclude">{t('projects.gitExclude')}</b>
-            <span>{t('projects.gitExclude.hint')}</span>
-          </div>
-          <Switch
+        {/* A project-wide setting, so a small checkbox under the targets rather
+            than a second switch beside the resource's own. */}
+        <div className="-mt-1 flex items-center gap-0.5 px-[18px] pb-2">
+          <Checkbox
+            label={t('projects.gitExclude')}
             checked={gitExclude}
             onChange={onGitExclude}
-            aria-labelledby="project-git-exclude"
             disabled={disabled}
+            size="sm"
           />
+          <InfoTip hint={t('projects.gitExclude.hint')} />
         </div>
       </div>
 

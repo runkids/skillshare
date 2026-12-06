@@ -3203,7 +3203,7 @@
   "projects.col.project": "プロジェクト",
   "projects.col.content": "同期内容",
   "projects.col.status": "状態",
-  "projects.gitExclude": "git status に表示しない",
+  "projects.gitExclude": "同期したファイルを git status に表示しない",
   "projects.gitExclude.hint": "sync がこのプロジェクトに追加したファイルを、Git の変更一覧に表示しなくなります。このコンピューターだけの設定で、リポジトリやチームには影響しません。",
   "projects.targets": "ターゲット",
   "projects.content.allSkills": "すべてのスキル",

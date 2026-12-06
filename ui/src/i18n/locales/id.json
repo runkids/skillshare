@@ -3203,7 +3203,7 @@
   "projects.col.project": "Proyek",
   "projects.col.content": "Sinkronisasi",
   "projects.col.status": "Status",
-  "projects.gitExclude": "Sembunyikan dari git status",
+  "projects.gitExclude": "Sembunyikan file hasil sync dari git status",
   "projects.gitExclude.hint": "File yang ditambahkan sync ke proyek ini tidak lagi muncul sebagai perubahan di Git. Hanya berlaku di komputer ini; repositori dan tim tidak terpengaruh.",
   "projects.targets": "Target",
   "projects.content.allSkills": "Semua skill",

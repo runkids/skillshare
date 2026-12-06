@@ -115,7 +115,9 @@ describe('Project detail page', () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
-    await user.click(await screen.findByRole('switch', { name: 'Keep out of git status' }));
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Keep synced files out of git status' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(api.saveProject).toHaveBeenCalledWith(

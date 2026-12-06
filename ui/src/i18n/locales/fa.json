@@ -3203,7 +3203,7 @@
   "projects.col.project": "پروژه",
   "projects.col.content": "همگام‌سازی",
   "projects.col.status": "وضعیت",
-  "projects.gitExclude": "پنهان از git status",
+  "projects.gitExclude": "پنهان کردن فایل‌های همگام‌شده از git status",
   "projects.gitExclude.hint": "فایل‌هایی که sync به این پروژه اضافه می‌کند دیگر در Git به‌عنوان تغییر نشان داده نمی‌شوند. فقط روی همین رایانه اعمال می‌شود و مخزن و هم‌تیمی‌ها تحت تأثیر قرار نمی‌گیرند.",
   "projects.targets": "هدف‌ها",
   "projects.content.allSkills": "همه اسکیل‌ها",

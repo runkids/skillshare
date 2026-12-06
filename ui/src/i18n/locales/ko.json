@@ -3203,7 +3203,7 @@
   "projects.col.project": "프로젝트",
   "projects.col.content": "동기화 내용",
   "projects.col.status": "상태",
-  "projects.gitExclude": "git status에서 숨기기",
+  "projects.gitExclude": "동기화된 파일을 git status에서 숨기기",
   "projects.gitExclude.hint": "sync가 이 프로젝트에 추가한 파일이 더 이상 Git 변경 목록에 표시되지 않습니다. 이 컴퓨터에만 적용되며 저장소나 팀에는 영향을 주지 않습니다.",
   "projects.targets": "대상",
   "projects.content.allSkills": "모든 skill",
