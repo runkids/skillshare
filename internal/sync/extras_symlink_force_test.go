@@ -168,3 +168,21 @@ func TestSyncExtraPerFile_KeepsOtherExtrasTransformOutputs(t *testing.T) {
 		t.Fatalf("own = %v, %v; foo.mdc should stay recorded as placed", own, err)
 	}
 }
+
+// An extra that stops using its extension prunes the outputs it converted
+// earlier, even though another extra's outputs in a shared folder are kept.
+func TestSyncExtraPerFile_PrunesOwnOutputsAfterExtensionRemoved(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"foo.md": "# foo"})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "toml"}
+	if _, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(tgt, "foo.toml")); !os.IsNotExist(err) {
+		t.Fatalf("foo.toml after switching to merge: err = %v, want it pruned", err)
+	}
+}

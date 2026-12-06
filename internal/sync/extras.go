@@ -234,6 +234,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
 					copies.record(tgtRel)
 					copies.recordSource(tgtRel, srcFile)
+					copies.recordSourceDir(tgtRel, sourcePath)
 					result.Synced++
 					continue
 				}
@@ -255,6 +256,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}
 		copies.record(tgtRel)
 		copies.recordSource(tgtRel, srcFile)
+		copies.recordSourceDir(tgtRel, sourcePath)
 		result.Synced++
 	}
 
@@ -504,10 +506,13 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
 		if copies != nil {
-			// Outputs another extra's extension converted share this manifest;
-			// they carry a source fingerprint, and this extra does not own them.
-			for key := range copies.m.Sources {
-				sourceSet[filepath.FromSlash(key)] = true
+			// Outputs another extra's extension converted share this manifest,
+			// and this extra does not own them. Its own earlier outputs, from
+			// before it stopped using an extension, are pruned.
+			for key, dir := range copies.m.SourceDirs {
+				if dir != sourcePath {
+					sourceSet[filepath.FromSlash(key)] = true
+				}
 			}
 			removed, err := copies.pruneOrphans(sourceSet, false)
 			if err != nil {
