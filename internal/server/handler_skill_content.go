@@ -249,10 +249,7 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				if d.FlatName != name && filepath.Base(d.SourcePath) != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				return &metadataLookup{
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
@@ -306,11 +303,7 @@ func (s *Server) resolveEditableSkillPath(source, agentsSource, name, kind strin
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				baseName := filepath.Base(d.SourcePath)
-				if d.FlatName != name && baseName != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				skillMd := filepath.Join(d.SourcePath, "SKILL.md")
 				if !withinDir(skillMd, d.SourcePath) {
 					return "", "", fmt.Errorf("invalid skill path")

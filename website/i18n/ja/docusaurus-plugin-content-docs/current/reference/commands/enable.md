@@ -25,6 +25,8 @@ skillshare disable my-skill -p      # Project mode
 
 Skill 名はその名前のフォルダにあるすべての Skill を指すため、`enable inner` は `group/inner` と `other/inner` の両方に作用します。`group/inner` のような正確なパスや `group__inner` のような flat name は、その Skill だけを指します。`enable` は名前が指す各 Skill について、そのパスの行（list TUI とダッシュボードが書き込む行）も削除するため、`enable inner` は `group/inner` も削除します。各 `✓` 行には、書き込み・削除した行が表示されます。`disable` は、その行が Skill に一致する場合は入力した名前をそのまま書き込みます。どの行にも一致しない flat name の場合は、代わりに Skill のパスを書き込みます。
 
+トップレベル skill のパスと同じ名前は、その skill だけを指します。`/` を含まない行は任意の深さで名前に一致するため、同名のフォルダに別の skill がある場合（`matt-pocock/tdd` の隣に `tdd` がある場合など）、`disable tdd` はトップレベルだけに一致する `/tdd` を書き込みます。`enable tdd` はどちらの行も削除します。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]

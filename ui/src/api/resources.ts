@@ -9,6 +9,7 @@ import type {
   CollectScanResult,
   CreateSkillRequest,
   CreateSkillResponse,
+  DuplicateSet,
   Overview,
   LinkedRepo,
   LocalFileChange,
@@ -35,6 +36,8 @@ export const resourcesApi = {
       sourceLinks?: SourceLink[];
       sourceLinkWarnings?: string[];
       linked_repos?: LinkedRepo[];
+      /** Skills installed more than once; only with skills listed. */
+      duplicates?: DuplicateSet[];
     }>(`/resources${kindQuery(kind)}`, signal),
   getResource: (name: string, kind?: 'skill' | 'agent') =>
     http.get<{ resource: Skill; skillMdContent: string; files: string[] }>(

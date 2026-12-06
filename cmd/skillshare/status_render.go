@@ -9,6 +9,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
+	"skillshare/internal/duplicates"
 	"skillshare/internal/git"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
@@ -185,7 +186,7 @@ func modesNote(targets []statusTarget) string {
 
 // printSourceStatus prints where skills and agents come from, with paths
 // shown by show. agentCount is negative when there is no agents folder.
-func printSourceStatus(skillsPath, agentsPath string, show func(string) string, skillCount, agentCount int, stats *skillignore.IgnoreStats, variants int) {
+func printSourceStatus(skillsPath, agentsPath string, show func(string) string, skillCount, agentCount int, stats *skillignore.IgnoreStats, variants int, dupes []duplicates.Set) {
 	ui.Section("Source")
 	width := ui.RowWidth("skills", "agents")
 	if _, err := os.Stat(skillsPath); err != nil {
@@ -197,7 +198,11 @@ func printSourceStatus(skillsPath, agentsPath string, show func(string) string, 
 	if agentCount >= 0 {
 		pathW = max(pathW, runewidth.StringWidth(agents))
 	}
-	ui.Row(ui.MarkNone, "skills", pad(skills, pathW)+"  "+theme.Dim().Render(sourceSkillCountText(skillCount, variants)), width)
+	count := theme.Dim().Render(sourceSkillCountText(skillCount, variants))
+	if len(dupes) > 0 {
+		count += theme.Warning().Render(fmt.Sprintf(" · %d installed %s", len(dupes), installedTimes(dupes)))
+	}
+	ui.Row(ui.MarkNone, "skills", pad(skills, pathW)+"  "+count, width)
 	if agentCount >= 0 {
 		ui.Row(ui.MarkNone, "agents", pad(agents, pathW)+"  "+theme.Dim().Render(plural(agentCount, "agent")), width)
 	}

@@ -78,6 +78,8 @@ Diagnose configuration and environment issues. Also checks sync drift for skills
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
 
+A skill installed more than once from the same repository and path, from any branch (for example once at the top level and once into a group folder) is a `duplicate_installs` warning: every copy syncs, and a target exclude for one copy's name misses the others. Its suggestion disables all but one copy (`skillshare disable tdd` writes `/tdd` when `matt-pocock/tdd` also exists, so only the top-level copy stops). `status` shows the count as `· N installed twice` and `duplicate_count` in JSON.
+
 ```bash
 skillshare doctor
 ```

@@ -57,6 +57,8 @@ Version  CLI 0.24.0 · skill 0.21.12
 
 Source 與 tracked 儲存庫以邏輯 skill 計數：對應的代理專用副本算作一個 skill。實體數量不同時，文字輸出會同時顯示兩者，例如 `2 skills, 4 variants`。Target 的 linked/copied 數量仍是該 target 選取的實體項目數。
 
+當同一個 skill 從相同的儲存庫與路徑被安裝多次時，source 那一行會加上數量，例如 `9 skills · 3 installed twice`，JSON 輸出中的 `duplicate_count` 即為該數量。執行 [`doctor`](./doctor.md#duplicate-installs) 可查看這些副本。
+
 ### Tracked Repositories
 
 列出以 `--track` 安裝的 git 儲存庫與各自的 skill 數量。`✓` 表示儲存庫沒有未提交的變更；`!` 會加上 `uncommitted changes`，或在無法讀取 git status 時附上錯誤訊息。
@@ -140,6 +142,7 @@ skillshare status --json
   },
   "skill_count": 12,
   "variant_count": 17,
+  "duplicate_count": 0,
   "tracked_repos": [
     {"name": "_team-skills", "skill_count": 5, "variant_count": 10, "dirty": false},
     {"name": "_personal-repo", "skill_count": 3, "variant_count": 3, "dirty": true}

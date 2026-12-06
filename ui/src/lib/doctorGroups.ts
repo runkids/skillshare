@@ -73,6 +73,7 @@ const CATEGORY: Record<string, DoctorCategory> = {
   skill_targets_field: 'skills',
   bundled_references: 'skills',
   duplicate_skills: 'skills',
+  duplicate_installs: 'skills',
   shared_skill_names: 'skills',
   cross_scope_skill_names: 'skills',
   targets: 'targets',

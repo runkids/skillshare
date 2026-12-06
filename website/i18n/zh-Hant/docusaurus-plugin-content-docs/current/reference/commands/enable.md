@@ -25,6 +25,8 @@ skillshare disable my-skill -p      # Project mode
 
 skill 名稱指向所有位於同名資料夾中的 skill，因此 `enable inner` 會同時作用於 `group/inner` 和 `other/inner`。像 `group/inner` 這樣的完整路徑，或像 `group__inner` 這樣的 flat name，只指向該 skill。對名稱指向的每個 skill，`enable` 也會移除其路徑那一行（list TUI 和 dashboard 寫入的行），因此 `enable inner` 也會移除 `group/inner`；每個 `✓` 列會顯示實際寫入或移除的那一行。若輸入的名稱作為一行能比對到該 skill，`disable` 會照輸入寫入；flat name 無法被任何一行比對到，因此會改為寫入該 skill 的路徑。
 
+若某個名稱同時是頂層 skill 的路徑，則只指向該 skill。不含 `/` 的一行會在任意深度比對該名稱，因此當同名資料夾中還有另一個 skill 時（例如 `tdd` 與 `matt-pocock/tdd` 並存），`disable tdd` 會寫入 `/tdd`，它只會比對到頂層。`enable tdd` 會移除這兩行。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
