@@ -262,3 +262,19 @@ func TestFindUnmatchedIncludes_SilentOnInvalidPattern(t *testing.T) {
 		t.Fatalf("FindUnmatchedIncludes() = %+v, want none", got)
 	}
 }
+
+// A flat name written as an exclude matches that name alone, even when it holds glob characters.
+func TestLiteralPattern_MatchesOnlyTheName(t *testing.T) {
+	for _, name := range []string{"tdd", "a[1]", "what?", "star*"} {
+		p := LiteralPattern(name)
+		if ok, err := ShouldSyncFlatName(name, nil, []string{p}); err != nil || ok {
+			t.Errorf("%q excluded by %q = %v (%v), want excluded", name, p, !ok, err)
+		}
+	}
+	if ok, _ := ShouldSyncFlatName("a1", nil, []string{LiteralPattern("a[1]")}); !ok {
+		t.Error("a[1] as a literal excluded a1")
+	}
+	if ok, _ := ShouldSyncFlatName("starfish", nil, []string{LiteralPattern("star*")}); !ok {
+		t.Error("star* as a literal excluded starfish")
+	}
+}

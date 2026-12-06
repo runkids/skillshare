@@ -195,7 +195,6 @@ describe('Skills tree view', () => {
       results: [],
       summary: { updated: 1, unchanged: 0, failed: 0 },
     } as Awaited<ReturnType<typeof api.batchToggleResources>>);
-    vi.mocked(api.batchSetTargets).mockResolvedValue({ updated: 2, skipped: 0, errors: [] });
   });
 
   it('turns every skill of a partly enabled folder on from its switch', async () => {
@@ -240,24 +239,83 @@ describe('Skills tree view', () => {
     expect(screen.queryByRole('menuitem', { name: 'Move whole folder…' })).toBeNull();
   });
 
-  it('sets targets for a folder inside a tracked repo, offering a custom target', async () => {
-    // "my-tool" is in no built-in list of tools; only the configured targets name it.
-    vi.mocked(api.listTargets).mockImplementation(
-      async (scope) =>
-        ({ targets: scope ? [] : [{ name: 'my-tool' }], sourceSkillCount: 0 }) as Awaited<
-          ReturnType<typeof api.listTargets>
-        >,
-    );
+  it('stops a folder inside a tracked repo syncing to a custom target, after a confirm', async () => {
+    // "my-tool" is in no built-in list of tools; the sync matrix names it all the same.
+    const names = ['_repo__plugins__demo__skills__alpha', '_repo__plugins__demo__skills__beta'];
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({
+      entries: names.map((skill) => ({ skill, target: 'my-tool', status: 'synced', reason: '' })),
+    } as unknown as Awaited<ReturnType<typeof api.getSyncMatrix>>);
     const user = userEvent.setup();
     mount();
     await user.click(await row('plugins/demo/skills'));
-    await user.click(screen.getByRole('button', { name: 'Set targets' }));
-    await user.click(
-      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'my-tool' }),
-    );
+    await user.click(await screen.findByRole('button', { name: /^Targets for / }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: /my-tool/ }));
+    await user.click(await screen.findByRole('button', { name: 'Stop syncing' }));
     await waitFor(() =>
-      expect(api.batchSetTargets).toHaveBeenCalledWith('_repo/plugins/demo/skills', 'my-tool'),
+      expect(api.setTargetExclude).toHaveBeenCalledWith(['my-tool'], names, true),
     );
+  });
+});
+
+describe('Target switches', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('local/one')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({
+      entries: [{ skill: 'local__one', target: 'claude', status: 'synced', reason: '' }],
+    } as unknown as Awaited<ReturnType<typeof api.getSyncMatrix>>);
+  });
+
+  // A disabled skill syncs nowhere and the panel does not count it, so switching a group off must
+  // not leave it excluded for when it is enabled again.
+  it('writes only the enabled skills of a group to the exclude list', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('local/one'), at('local/two', { disabled: true })],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.setTargetExclude).mockResolvedValue({ success: true });
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Targets for Local' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Targets for Local' })).getByRole(
+        'menuitemcheckbox',
+        { name: /claude/ },
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Stop syncing' }));
+    await waitFor(() =>
+      expect(api.setTargetExclude).toHaveBeenCalledWith(['claude'], ['local__one'], true),
+    );
+  });
+
+  // Its own targets field leaves cursor out: no switch can send it there, so the panel offers to
+  // remove the limit, as the menu's "All targets" did.
+  it('removes the targets limit that keeps a skill out of a target', async () => {
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({
+      entries: [
+        { skill: 'local__one', target: 'claude', status: 'synced', reason: '' },
+        {
+          skill: 'local__one',
+          target: 'cursor',
+          status: 'skill_target_mismatch',
+          reason: 'claude',
+        },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.getSyncMatrix>>);
+    const user = userEvent.setup();
+    mount();
+    fireEvent.contextMenu(await screen.findByRole('link', { name: 'one' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Set targets' }));
+    const panel = await screen.findByRole('dialog', { name: 'Targets for one' });
+    await user.click(within(panel).getByRole('menuitem', { name: /Remove the targets limit/ }));
+    expect(api.clearSkillTargets).toHaveBeenCalledWith('local__one');
   });
 });
 

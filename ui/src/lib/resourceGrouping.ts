@@ -147,7 +147,10 @@ export function sourceName(s: Skill): string {
 export interface Group {
   key: string;
   source: SourceType;
+  /** A tracked repo's folder. */
   repo?: string;
+  /** The repository loose installs came from (`github.com/o/r`), one group per repository. */
+  upstream?: string;
   link?: SourceLink;
   items: Skill[];
 }
@@ -158,8 +161,10 @@ export function groupBySource(items: Skill[], links: SourceLink[] = []): Group[]
     const source = resolveSource(s.type, s.isInRepo);
     const link = sourceLinkOf(s);
     const repo = repoOf(s);
-    const key = link ? `link:${link.name}` : (repo ?? source);
-    if (!groups.has(key)) groups.set(key, { key, source, repo, link, items: [] });
+    const upstream =
+      !link && !repo && (source === 'github' || source === 'remote') ? s.repoKey : undefined;
+    const key = link ? `link:${link.name}` : (repo ?? (upstream ? `up:${upstream}` : source));
+    if (!groups.has(key)) groups.set(key, { key, source, repo, upstream, link, items: [] });
     groups.get(key)!.items.push(s);
   }
   for (const link of links) {

@@ -37,9 +37,12 @@ type skillItem struct {
 	Source      string   `json:"source,omitempty"`
 	Type        string   `json:"type,omitempty"`
 	RepoURL     string   `json:"repoUrl,omitempty"`
-	Version     string   `json:"version,omitempty"`
-	Branch      string   `json:"branch,omitempty"`
-	Disabled    bool     `json:"disabled"`
+	// RepoKey is RepoURL in the form every clone URL of the repository shares, so
+	// the Skills page groups an https and an ssh install of it together.
+	RepoKey  string `json:"repoKey,omitempty"`
+	Version  string `json:"version,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+	Disabled bool   `json:"disabled"`
 	// ManualOnly mirrors disable-model-invocation: installed and invocable by name, but the
 	// model does not load it on its own. The list TUI toggles it with M.
 	ManualOnly bool `json:"manualOnly,omitempty"`
@@ -149,6 +152,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Branch = entry.Branch
 			}
 			enrichSkillBranch(&item)
+			item.RepoKey = install.CloneURLKey(item.RepoURL)
 
 			items = append(items, item)
 		}

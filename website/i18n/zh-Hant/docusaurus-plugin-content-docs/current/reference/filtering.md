@@ -67,9 +67,9 @@ targets: [claude, cursor]
 
 **行為：** 白名單機制 — 該 skill 只會 sync 到列出的 targets。省略此欄位表示 sync 到所有 targets。若 `metadata.targets` 與頂層的 `targets` 同時存在，以 `metadata.targets` 為準。
 
-**Tracked repos：** 在 dashboard 為 tracked repo 內的 skill 設定的 targets 會存在 source 的 `.metadata.json`，而不是它的 SKILL.md，因此 clone 保持乾淨，`update` 也能照常運作。這個設定優先於 skill 的 `metadata.targets`。
+**Tracked repos：** tracked repo 內的 skill 也可以把 targets 放在 source 的 `.metadata.json`（`target_overrides`，早期的 dashboard 會寫入），而不是它的 SKILL.md，因此 clone 保持乾淨，`update` 也能照常運作。這個設定優先於 skill 的 `metadata.targets`；其中的空清單表示所有 target。
 
-**Dashboard 編輯：** 在 dashboard 設定或清除 targets 時，只會改寫檔案 frontmatter 裡的 `targets` 那幾行；其他欄位、換行格式與內文都維持原樣。frontmatter 的寫法無法這樣安全編輯時，dashboard 會拒絕並保持檔案不變，例如 frontmatter 前面有其他文字、`---` 行有縮排或缺少結尾的 `---` 行、`metadata` 是 YAML alias 或含有非字串的 key、最外層 mapping 整個縮排，或 flow 寫法的 `metadata: {...}` 裡 target 清單不是 `[a, b]` 這種形式。遇到這種情況，請直接在檔案中編輯 `targets`。
+**Dashboard 編輯：** Skills 頁面 [target 開關](/docs/reference/commands/ui)中的 **Remove the targets limit** 只會移除檔案 frontmatter 裡的 `targets` 那幾行（對於 tracked repo 內的 skill，則改為把覆寫設為空清單）；其他欄位、換行格式與內文都維持原樣。frontmatter 的寫法無法這樣安全編輯時，dashboard 會拒絕並保持檔案不變，例如 frontmatter 前面有其他文字、`---` 行有縮排或缺少結尾的 `---` 行、`metadata` 是 YAML alias 或含有非字串的 key、最外層 mapping 整個縮排，或 flow 寫法的 `metadata: {...}` 裡 target 清單不是 `[a, b]` 這種形式。遇到這種情況，請直接在檔案中編輯 `targets`。
 
 ### Tracked repo 中的 Agent 專用變體 {#agent-specific-variants-in-tracked-repositories}
 

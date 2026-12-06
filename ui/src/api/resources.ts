@@ -69,23 +69,13 @@ export const resourcesApi = {
       `/resources/templates/preview?${new URLSearchParams(Object.entries(data).filter(([, v]) => v) as [string, string][])}`,
     ),
   createSkill: (data: CreateSkillRequest) => http.post<CreateSkillResponse>('/resources', data),
-  batchSetTargets: (folder: string, target: string | null) =>
-    http.post<{
-      updated: number;
-      skipped: number;
-      unchanged?: number;
-      errors: string[];
-      error_details?: { name: string; error_code?: string }[];
-    }>('/resources/batch/targets', {
-      folder,
-      target: target ?? '',
+  /** Drops a skill's own targets limit: the frontmatter field, or a tracked repo's override. */
+  clearSkillTargets: (name: string) =>
+    http.patch<{ success: boolean }>(`/resources/${encodeURIComponent(name)}/targets`, {
+      target: '',
     }),
   batchToggleResources: (names: string[], enable: boolean, kind?: 'skill' | 'agent') =>
     http.post<BatchToggleResult>('/resources/batch/toggle', { names, enable, kind }),
-  setSkillTargets: (name: string, target: string | null) =>
-    http.patch<{ success: boolean }>(`/resources/${encodeURIComponent(name)}/targets`, {
-      target: target ?? '',
-    }),
   // Repo uninstall
   deleteRepo: (name: string, force = false, recordOnly = false) =>
     http.delete<{ success: boolean; name: string; movedToTrash: boolean }>(

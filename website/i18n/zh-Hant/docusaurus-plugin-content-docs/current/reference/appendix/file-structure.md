@@ -172,7 +172,7 @@ ignore:
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
-| `target_overrides` | 在 dashboard 為 tracked repo 內的 skill 設定的 targets，讓該 repo 的 `SKILL.md` 保持不變 |
+| `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---

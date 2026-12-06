@@ -177,7 +177,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
 | `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
-| `target_overrides` | Tracked repo 内の Skill に Dashboard から設定した Targets。repo の `SKILL.md` は変更されません |
+| `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |
 | `source_baselines` | 各ソースリポジトリが前回のインストールまたは更新時点で持っていた skill。`check` がその後に追加された skill を判断するために使います（[upstream で追加された Skill](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
