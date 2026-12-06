@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -556,5 +557,43 @@ func TestProjectExtras_CollectUsesTheProjectFolder(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(extras, "rules", "mine.md")); err != nil {
 		t.Fatalf("file not collected: %v", err)
+	}
+}
+
+// sharedImportSandbox declares the same import twice: as a top-level extra and
+// as an extra of the project, both reading TEAM.md into the project's CLAUDE.md.
+func sharedImportSandbox(t *testing.T) (*testutil.Sandbox, string) {
+	t.Helper()
+	sb, extras, root := projectExtrasSandbox(t, "")
+	team := filepath.Join(extras, "team")
+	sb.WriteFile(filepath.Join(team, "TEAM.md"), "# Team")
+	target := "        file: TEAM.md\n        source: " + team + "\n        targets:\n          - path: %s\n            as: CLAUDE.md\n            mode: import\n"
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: team\n" +
+		strings.Replace(fmt.Sprintf(target, root), "        ", "    ", -1) +
+		"projects:\n  " + root + ":\n    extras:\n      - name: team\n" + fmt.Sprintf(target, "."))
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	if data, err := os.ReadFile(filepath.Join(root, "CLAUDE.md")); err != nil || !strings.Contains(string(data), "TEAM.md") {
+		t.Fatalf("CLAUDE.md after sync: %q, %v", data, err)
+	}
+	return sb, root
+}
+
+// Clearing a project's extras leaves what a top-level extra still delivers to
+// the same place.
+func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
+	for name, args := range map[string][]string{
+		"extras remove":  {"extras", "remove", "app@team", "--force", "--prune"},
+		"project remove": {"project", "remove", "app", "--yes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb, root := sharedImportSandbox(t)
+			defer sb.Cleanup()
+
+			sb.RunCLI(args...).AssertSuccess(t)
+
+			if data, _ := os.ReadFile(filepath.Join(root, "CLAUDE.md")); !strings.Contains(string(data), "TEAM.md") {
+				t.Fatalf("CLAUDE.md lost the import the top-level extra still delivers: %q", data)
+			}
+		})
 	}
 }

@@ -313,26 +313,22 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 // put in its folder, for each one the remaining declaration no longer has, as
 // extras remove-target --prune does: a single file goes back to how it was, a
 // directory loses the files sync placed. It runs before the config is
-// written, so a failure leaves the project declared. A dry run lists each
-// target that exists.
+// written, so a failure leaves the project declared. What another remaining
+// extra still delivers to the same place stays. A dry run lists each target
+// that exists.
 func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
+	remaining := after.EffectiveExtras()
 	kept := map[string]bool{}
-	for _, extra := range after.EffectiveExtras() {
+	for _, extra := range remaining {
 		kept[extra.Name] = true
 	}
-	var errs []string
+	var departed []config.ExtraConfig
 	for _, extra := range before.EffectiveExtras() {
-		if !strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) || kept[extra.Name] {
-			continue
-		}
-		for _, target := range extra.Targets {
-			errs = append(errs, clearExtraDelivery(extra, target, dryRun, report)...)
+		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) && !kept[extra.Name] {
+			departed = append(departed, extra)
 		}
 	}
-	if len(errs) > 0 {
-		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))
-	}
-	return nil
+	return clearDepartingDeliveries(departed, remaining, dryRun, report)
 }
 
 // clearExtraDelivery takes out what one target of an extra put in its folder

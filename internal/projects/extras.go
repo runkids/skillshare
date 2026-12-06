@@ -409,7 +409,9 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 			return err
 		}
 		if opts.Prune {
-			return clearDepartingDeliveries(out.Before, out.After, opts.DryRun, &report)
+			// Compared with every extra left, so what another extra still
+			// delivers to the same place stays.
+			return clearDepartingDeliveries(out.Before, expanded.EffectiveExtras(), opts.DryRun, &report)
 		}
 		return nil
 	}})
@@ -420,7 +422,7 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 		return out, err
 	}
 	if !opts.Prune {
-		forgetDepartingFiles(out.Before, out.After)
+		forgetDepartingFiles(out.Before, out.Result.Expanded.EffectiveExtras())
 	}
 	if opts.CreateSource {
 		want := config.ProjectTargetName(out.Project, opts.Extra)
@@ -470,8 +472,8 @@ func departing(before, after []config.ExtraConfig) []delivery {
 	return out
 }
 
-// clearDepartingDeliveries takes out what the extras delivered before and no
-// longer deliver after, as extras remove-target --prune does.
+// clearDepartingDeliveries takes out what the extras in before delivered and
+// no extra in after delivers, as extras remove-target --prune does.
 func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
 	var errs []string
 	for _, d := range departing(before, after) {

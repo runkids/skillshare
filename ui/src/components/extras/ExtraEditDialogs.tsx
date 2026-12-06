@@ -169,6 +169,8 @@ export function EditTargetDialog({
     placeholderData: keepPreviousData,
     enabled: filtered && extra.source_exists,
   });
+  const trimmed = path.trim();
+  const next = project ? cleanRelPath(trimmed) : trimmed;
   const files = preview.data?.files ?? [];
   const entries = files.map((f) => ({
     skill: f.file,
@@ -179,8 +181,6 @@ export function EditTargetDialog({
   const dropped = files.filter((f) => f.status !== 'synced').length;
   const unmatched = preview.data?.unmatched ?? [];
 
-  const trimmed = path.trim();
-  const next = project ? cleanRelPath(trimmed) : trimmed;
   const outside = project !== undefined && leavesProject(trimmed);
   const moved = next !== original || as.trim() !== (target.as ?? '');
   const patterns = (target.include?.length ?? 0) + (target.exclude?.length ?? 0);
