@@ -77,6 +77,7 @@ export default function ProjectDetailPage() {
       key={`${root}:${project.origin}`}
       project={project}
       tools={list.data.tools}
+      gitExcludeDefault={list.data.gitExclude ?? false}
       mcp={mcp.data}
       hooks={hooks.data}
       hooksError={hooks.error?.message}
@@ -87,12 +88,14 @@ export default function ProjectDetailPage() {
 function ProjectEditor({
   project,
   tools,
+  gitExcludeDefault,
   mcp,
   hooks,
   hooksError,
 }: {
   project: ProjectRow;
   tools: ProjectList['tools'];
+  gitExcludeDefault: boolean;
   mcp: MCPList | undefined;
   hooks: HookInventory | undefined;
   hooksError?: string;
@@ -124,7 +127,12 @@ function ProjectEditor({
     .filter((a) => a.installed || a.detected)
     .map((a) => a.name);
 
-  const saved = { targets: project.targets, skills: project.skills, agents: project.agents };
+  const saved = {
+    targets: project.targets,
+    skills: project.skills,
+    agents: project.agents,
+    gitExclude: project.gitExclude ?? null,
+  };
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -178,7 +186,13 @@ function ProjectEditor({
   const save = async () => {
     setSaving(true);
     try {
-      await api.saveProject({ root: project.root, ...draft, create: !project.declared });
+      // The save replaces the whole entry, so the custom name this page does not edit goes back too.
+      await api.saveProject({
+        root: project.root,
+        name: project.customName ?? '',
+        ...draft,
+        create: !project.declared,
+      });
       refresh();
       toast(t('projects.saved', { name: project.name }), 'success');
     } catch (e) {
@@ -402,6 +416,14 @@ function ProjectEditor({
           common={common}
           targets={draft.targets}
           onTargets={(next) => setDraft({ ...draft, targets: next })}
+          gitExclude={draft.gitExclude ?? gitExcludeDefault}
+          onGitExclude={(on) =>
+            // Back at the default with nothing saved, the project keeps following it.
+            setDraft({
+              ...draft,
+              gitExclude: on === gitExcludeDefault && saved.gitExclude === null ? null : on,
+            })
+          }
           health={health}
           dirty={dirty}
           onSync={() => setSyncing(true)}

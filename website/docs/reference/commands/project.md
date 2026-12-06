@@ -38,6 +38,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, or `prefixed`; empty value inherits |
 | `--skills-include P`, `--skills-exclude P` | add, edit | Repeat for multiple glob patterns; replaces the corresponding list; empty value clears it |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Same replacement semantics for agents; filters require merge or copy mode |
+| `--git-exclude`, `--no-git-exclude` | add, edit | List what sync delivers into the folder in its Git `info/exclude`, or stop; without either, [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) decides. See [keep synced files out of git status](#git-exclude) |
 | `--scan DIR` | add | Also add each Git checkout below this folder of the root, with the same settings; repeat for more folders. See [checkouts in a workspace](#scan) |
 | `--machine-local` | add | Save on this machine only, not in `config.yaml` |
 | `--shared` | add, remove | add: save in `config.yaml` even when [`projects_storage`](#local-registrations) is `machine-local`. remove: also remove `config.yaml`'s copy of a project this machine overrides |
@@ -125,7 +126,7 @@ CLI edits detach dropped skill paths by the same rules. While a project's skills
 
 With `--scan`, `project` is the root and add also returns a `scan` array with one entry per folder: `root`, `path` (relative to the root; `.` for the root itself), `name`, `result` (`added`, `kept`, or `skipped`), and for a skipped folder `skip` (`different`, `storage`, `removed`, `own-config`, `name-taken`, or `bad-name`) and `reason`. With `--sync`, each entry also has that project's `sync` and any `error`.
 
-Project objects include `root` (stored spelling), `path` (expanded path), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, and `hasOwnConfig`, `origin` (`shared` or `local`), `originPath` (the owning file), and `sharedCopy` (a local project that `config.yaml` also declares). An omitted or disabled resource is `null`. Enabled resources expose their settings. Text `project list` and `project show` report the on/off state and origin. The sync result includes `results`, `failed`, `warnings`, and discovery/filter diagnostics.
+Project objects include `root` (stored spelling), `path` (expanded path), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, and `hasOwnConfig`, `origin` (`shared` or `local`), `originPath` (the owning file), `sharedCopy` (a local project that `config.yaml` also declares), `gitExclude` (the project's own [`git_exclude`](#git-exclude), `null` when it follows `projects_git_exclude`), and `gitExcludeOn` (the value in effect). An omitted or disabled resource is `null`. Enabled resources expose their settings. Text `project list` and `project show` report the on/off state and origin, and `project show` reports the Git exclude setting, marked `(projects_git_exclude)` when the project follows the default. The sync result includes `results`, `failed`, `warnings`, and discovery/filter diagnostics.
 
 A failed target makes sync exit 1 while reporting completed targets. Sync previews report conflicts in `failed` and exit 0; invalid input still fails. If add/edit saves successfully but its sync fails, the registration stays saved; fix the target and retry with `project sync`. A missing project folder can still be edited, but cannot be synced.
 
@@ -156,6 +157,23 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
 The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+
+## Keep synced files out of git status {#git-exclude}
+
+Skills, agents, and extras that sync writes into a project checkout show up in `git status` as new files. To hide them on your machine only, turn on `git_exclude` for the project, or [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) for every project:
+
+```bash
+skillshare project edit shop-web --git-exclude --sync
+```
+
+Each sync then lists the paths it delivered into the folder in the checkout's `.git/info/exclude`, a file Git reads like `.gitignore` but never commits. Nothing in the repository changes, so teammates are not affected.
+
+- **Only what sync delivered.** The list holds the skill and agent entries sync placed in the project's tool folders, the copy manifest, and extras files written inside the folder, including the files a transform extension generates (a file at a generated file's name counts, as in the extras status). Each line is anchored to one path, so a skill you create in the same folder still shows in `git status`.
+- **One block per project.** The lines sit between `# BEGIN SKILLSHARE PROJECT <folder>` and `# END SKILLSHARE PROJECT <folder>`. Each sync rewrites the block, so a dropped target or skill leaves no line behind. Lines outside the block are yours and stay as they are.
+- **Changes apply on save.** `project add`, `project edit` and the dashboard's save rewrite the block at once, so turning the setting off removes it. So does a dashboard change that writes into the folder and saves the config, such as an instructions location added there. `project remove` deletes it.
+- **Tracked files are left out.** A delivered path the repository already tracks is not listed, since `info/exclude` cannot hide it. `skillshare doctor` warns about each one, and about a project folder that is not inside a Git work tree.
+- **Worktrees and subfolders.** A linked worktree shares the main checkout's `info/exclude`, and a project in a subfolder of a repository gets lines anchored from the repository's top.
+- **Not touched:** files an extra edits in place (`import`, `prepend`, `append` modes), MCP and hook files written into the folder, extras delivered into a folder that is not a registered project, and anything on a dry run.
 
 ## Concurrent project writers {#concurrency}
 

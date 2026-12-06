@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/install"
 	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
@@ -342,7 +344,50 @@ func (s *Server) saveAndReloadConfig() error {
 	if err := s.reloadConfig(); err != nil {
 		return fmt.Errorf("failed to reload config: %w", err)
 	}
+	s.reconcileGitExclude(false)
 	return nil
+}
+
+// reconcileGitExclude rewrites the git exclude block of each project with
+// git_exclude on, since a handler may have written into its folder, such as an
+// instructions location; with all, it also clears the blocks of projects with
+// it off, for an edit that may have turned it off. It reads the config just
+// reloaded from disk, which may hold projects the CLI added while the server
+// ran. Callers must hold s.mu.
+func (s *Server) reconcileGitExclude(all bool) {
+	if s.IsProjectMode() {
+		return
+	}
+	var roots []string
+	for root := range s.cfg.Projects {
+		if all || s.cfg.ProjectGitExclude(root) {
+			roots = append(roots, root)
+		}
+	}
+	if len(roots) == 0 {
+		return
+	}
+	for _, w := range gitexclude.Warnings(s.cfg, roots) {
+		log.Printf("warning: %s", w)
+	}
+}
+
+// clearRemovedGitExclude deletes the git exclude block of each root in before
+// that the reloaded config no longer declares, as project remove does. Reconcile
+// visits only declared projects, so nothing else would clear it. Callers must
+// hold s.mu.
+func (s *Server) clearRemovedGitExclude(before []string) {
+	if s.IsProjectMode() {
+		return
+	}
+	for _, root := range before {
+		if _, ok := s.cfg.ProjectKey(root); ok {
+			continue
+		}
+		if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+			log.Printf("warning: git exclude for %s not cleared: %v", root, err)
+		}
+	}
 }
 
 // reloadConfig reloads the config for the current mode

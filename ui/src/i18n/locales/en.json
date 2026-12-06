@@ -3335,6 +3335,8 @@
   "projects.col.project": "Project",
   "projects.col.content": "Syncs",
   "projects.col.status": "Status",
+  "projects.gitExclude": "Keep synced files out of git status",
+  "projects.gitExclude.hint": "Files sync adds to this project stop showing up as changes in Git. Applies to this computer only; the repository and your team are not affected.",
   "projects.targets": "Targets",
   "projects.content.allSkills": "All skills",
   "projects.content.skills.one": "{count} skill",

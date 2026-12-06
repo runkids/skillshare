@@ -204,6 +204,14 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 
 해결 방법: 각 쌍 중 하나의 이름(폴더 이름과 SKILL.md의 `name:`)을 바꾸거나, include/exclude 필터로 하나를 해당 폴더에서 제외하세요.
 
+**`project_git_exclude`** — global 모드에서 [등록된 project](./project.md)의 [`git_exclude`](./project.md#git-exclude)가 켜져 있을 때 실행됩니다. Git 작업 트리 밖에 있는 project 폴더와, 저장소가 이미 추적하고 있어 `info/exclude`로 숨길 수 없는 배치 경로에 대해 경고합니다. 해당하는 project가 없으면 이 검사는 실행되지 않습니다.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+해결 방법: 커밋하지 않을 파일이면 추적을 중단하고(`git rm --cached`), 유지하려면 변경 사항이 `git status`에 표시되는 것을 감수하세요.
+
 ### Version
 
 - CLI 버전

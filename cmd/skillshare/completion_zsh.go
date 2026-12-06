@@ -444,6 +444,8 @@ _skillshare() {
                         '--no-skills[Disable skills]' \
                         '--agents[Enable agents]' \
                         '--no-agents[Disable agents]' \
+                        '--git-exclude[List delivered files in Git info/exclude]' \
+                        '--no-git-exclude[Stop listing delivered files in Git info/exclude]' \
                         '--skills-mode[Set skills mode]:mode:(merge symlink copy)' \
                         '--agents-mode[Set agents mode]:mode:(merge symlink copy)' \
                         '--skills-naming[Set skills naming]:naming:(flat standard prefixed)' \

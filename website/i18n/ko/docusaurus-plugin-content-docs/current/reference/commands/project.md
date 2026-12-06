@@ -37,6 +37,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, `prefixed` 중 하나. 빈 값은 상속으로 돌아갑니다 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 여러 glob 패턴은 반복해서 지정합니다. 해당 목록을 교체하며, 빈 값은 목록을 지웁니다 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | agent에 대해 같은 교체 규칙을 적용합니다. 필터에는 merge 또는 copy mode가 필요합니다 |
+| `--git-exclude`, `--no-git-exclude` | add, edit | sync가 폴더에 배치한 항목을 Git의 `info/exclude`에 나열하거나, 나열을 중단합니다. 둘 다 지정하지 않으면 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)가 결정합니다. [sync한 파일을 git status에서 제외하기](#git-exclude) 참고 |
 | `--scan DIR` | add | 루트 안의 이 폴더 아래에 있는 각 Git checkout도 같은 설정으로 추가합니다. 여러 폴더는 반복해서 지정합니다. [워크스페이스의 checkout](#scan) 참고 |
 | `--machine-local` | add | `config.yaml`이 아니라 이 기기에만 저장합니다 |
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations)가 `machine-local`이어도 `config.yaml`에 저장합니다. remove: 이 기기가 재정의한 프로젝트의 `config.yaml` 사본도 함께 제거합니다 |
@@ -124,7 +125,7 @@ CLI edit은 빠진 skill 경로를 같은 규칙으로 분리합니다. 프로�
 
 `--scan`을 쓰면 `project`는 루트이고, add는 폴더마다 한 항목씩 담긴 `scan` 배열도 반환합니다: `root`, `path`(루트 기준 상대 경로, 루트 자체는 `.`), `name`, `result`(`added`, `kept`, `skipped`), 그리고 건너뛴 폴더에는 `skip`(`different`, `storage`, `removed`, `own-config`, `name-taken`, `bad-name`)과 `reason`. `--sync`를 쓰면 각 항목에 그 프로젝트의 `sync`와, 있다면 `error`도 포함됩니다.
 
-프로젝트 객체에는 `root`(저장된 표기), `path`(확장된 경로), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, `hasOwnConfig`, `origin`(`shared` 또는 `local`), `originPath`(소유 파일), `sharedCopy`(`config.yaml`에도 선언된 로컬 프로젝트)가 포함됩니다. 생략되었거나 꺼진 리소스는 `null`입니다. 켜진 리소스는 해당 설정을 노출합니다. 텍스트 형식의 `project list`와 `project show`는 켜짐/꺼짐 상태를 보고합니다. sync 결과에는 `results`, `failed`, `warnings`, 그리고 탐색/필터 진단 정보가 포함됩니다.
+프로젝트 객체에는 `root`(저장된 표기), `path`(확장된 경로), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, `hasOwnConfig`, `origin`(`shared` 또는 `local`), `originPath`(소유 파일), `sharedCopy`(`config.yaml`에도 선언된 로컬 프로젝트), `gitExclude`(프로젝트 자체의 [`git_exclude`](#git-exclude), `projects_git_exclude`를 따르면 `null`), `gitExcludeOn`(실제로 적용되는 값)이 포함됩니다. 생략되었거나 꺼진 리소스는 `null`입니다. 켜진 리소스는 해당 설정을 노출합니다. 텍스트 형식의 `project list`와 `project show`는 켜짐/꺼짐 상태와 origin을 보고하며, `project show`는 Git exclude 설정도 보고합니다. 프로젝트가 기본값을 따르면 `(projects_git_exclude)`로 표시됩니다. sync 결과에는 `results`, `failed`, `warnings`, 그리고 탐색/필터 진단 정보가 포함됩니다.
 
 target 하나가 실패하면 sync는 완료된 target을 보고하면서 종료 코드 1로 끝납니다. sync 미리보기는 충돌을 `failed`에 보고하고 종료 코드 0으로 끝나지만, 잘못된 입력은 여전히 실패합니다. add/edit 저장은 성공했지만 sync가 실패하면 등록은 저장된 상태로 남습니다. target을 수정한 뒤 `project sync`로 다시 시도하세요. 없는 프로젝트 폴더도 edit은 할 수 있지만 sync는 할 수 없습니다.
 
@@ -155,6 +156,23 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 저장 위치는 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`입니다. 지정하지 않으면 Unix는 `~/.local/state/skillshare/projects`, Windows는 `%LOCALAPPDATA%\skillshare\state\projects`를 사용합니다. 상태 디렉터리는 로컬에 두세요. 식별자는 해석된 설정 파일 대상에 따르므로 설정 심볼릭 링크 별칭은 상태를 공유합니다. 대상을 이동하면 새 등록 영역을 사용합니다. 읽기는 파일을 만들지 않으며 잘못된 내용이나 버전은 거부합니다.
 
 대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
+
+## sync한 파일을 git status에서 제외하기 {#git-exclude}
+
+sync가 프로젝트 checkout에 쓰는 skill, agent, extras는 `git status`에 새 파일로 나타납니다. 이 기기에서만 숨기려면 해당 프로젝트의 `git_exclude`를 켜세요. 모든 프로젝트에 적용하려면 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)를 켭니다:
+
+```bash
+skillshare project edit shop-web --git-exclude --sync
+```
+
+이후 sync할 때마다 폴더에 배치한 경로가 checkout의 `.git/info/exclude`에 나열됩니다. 이 파일은 Git이 `.gitignore`처럼 읽지만 커밋되지는 않습니다. 저장소의 내용은 바뀌지 않으므로 팀원에게는 영향이 없습니다.
+
+- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 폴더 안에 쓴 extras 파일(transform extension이 생성하는 파일 포함. extras 상태와 마찬가지로 생성 파일 이름에 있는 파일이면 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
+- **프로젝트당 블록 하나.** 줄은 `# BEGIN SKILLSHARE PROJECT <folder>`와 `# END SKILLSHARE PROJECT <folder>` 사이에 들어갑니다. sync할 때마다 블록을 다시 쓰므로, 제외한 target이나 skill의 줄은 남지 않습니다. 블록 밖의 줄은 사용자의 것이며 그대로 유지됩니다.
+- **변경은 저장할 때 적용됩니다.** `project add`, `project edit`, 대시보드의 저장은 블록을 즉시 다시 쓰므로, 설정을 끄면 블록이 제거됩니다. 폴더에 쓰고 설정을 저장하는 대시보드 변경도 마찬가지입니다(예: 그곳에 추가한 instructions location). `project remove`는 블록을 삭제합니다.
+- **추적 중인 파일은 제외합니다.** 저장소가 이미 추적하는 배치 경로는 `info/exclude`로 숨길 수 없으므로 나열하지 않습니다. `skillshare doctor`는 그런 경로마다, 그리고 Git 작업 트리 밖에 있는 프로젝트 폴더에 대해 경고합니다.
+- **worktree와 하위 폴더.** 연결된 worktree는 메인 checkout의 `info/exclude`를 공유하며, 저장소의 하위 폴더에 있는 프로젝트는 저장소 최상위를 기준으로 고정된 줄을 갖습니다.
+- **건드리지 않는 것:** extra가 제자리에서 편집하는 파일(`import`, `prepend`, `append` mode), 폴더 안에 쓴 MCP와 hook 파일, 등록된 프로젝트가 아닌 폴더에 배치한 extras, dry run 중의 모든 작업.
 
 ## 동시 프로젝트 쓰기 {#concurrency}
 

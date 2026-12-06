@@ -3335,6 +3335,8 @@
   "projects.col.project": "Projeto",
   "projects.col.content": "Sincronizações",
   "projects.col.status": "Status",
+  "projects.gitExclude": "Ocultar os arquivos sincronizados do git status",
+  "projects.gitExclude.hint": "Os arquivos que o sync coloca neste projeto deixam de aparecer como alterações no Git. Vale só neste computador; o repositório e o time não são afetados.",
   "projects.targets": "Destinos",
   "projects.content.allSkills": "Todas as skills",
   "projects.content.skills.one": "{count} skill",

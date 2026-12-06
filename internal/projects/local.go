@@ -66,6 +66,7 @@ func configItem(cfg *config.Config, root string, p config.ManagedProject) Item {
 	v := item(root, p)
 	v.Origin, v.OriginPath = cfg.ProjectOrigin(root)
 	v.SharedCopy = v.Origin == OriginLocal && cfg.HasSharedProject(root)
+	v.GitExcludeOn = cfg.ProjectGitExclude(root)
 	return v
 }
 

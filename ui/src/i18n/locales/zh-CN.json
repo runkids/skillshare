@@ -3335,6 +3335,8 @@
   "projects.col.project": "项目",
   "projects.col.content": "同步内容",
   "projects.col.status": "状态",
+  "projects.gitExclude": "同步的文件不显示在 git status 中",
+  "projects.gitExclude.hint": "sync 放进这个项目的文件，不会再出现在 Git 的变更列表里。只在这台电脑生效，不会改动仓库，也不影响团队其他人。",
   "projects.targets": "目标",
   "projects.content.allSkills": "全部 skill",
   "projects.content.skills.one": "{count} 个 Skill",

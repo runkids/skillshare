@@ -32,6 +32,8 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-agents
+complete -c skillshare -n '__fish_skillshare_using_command project' -l git-exclude
+complete -c skillshare -n '__fish_skillshare_using_command project' -l no-git-exclude
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-mode -r -a 'merge symlink copy'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-mode -r -a 'merge symlink copy'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-naming -r -a 'flat standard prefixed'

@@ -37,6 +37,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值代表沿用繼承值 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重複指定以提供多個 glob pattern；會取代對應的清單；空值會清空清單 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agents 套用相同的取代規則；filters 需要 merge 或 copy 模式 |
+| `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放進資料夾的內容列入 Git 的 `info/exclude`，或停止列入；兩者都不指定時，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 決定。請參閱[讓同步的檔案不出現在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 一併新增根路徑中此資料夾底下的每個 Git checkout，設定相同；可重複指定多個資料夾。請參閱[工作區裡的 checkout](#scan) |
 | `--machine-local` | add | 只儲存在本機，不寫入 `config.yaml` |
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 為 `machine-local`，也儲存到 `config.yaml`。remove：同時移除本機所覆寫專案在 `config.yaml` 中的副本 |
@@ -124,7 +125,7 @@ CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 ski
 
 使用 `--scan` 時，`project` 是根路徑，add 另外回傳 `scan` 陣列，每個資料夾一筆：`root`、`path`（相對於根路徑；根路徑本身為 `.`）、`name`、`result`（`added`、`kept` 或 `skipped`），略過的資料夾另有 `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken` 或 `bad-name`）與 `reason`。加上 `--sync` 時，每筆還會包含該專案的 `sync` 與 `error`（若有）。
 
-Project 物件包含 `root`（儲存時的寫法）、`path`（展開後的路徑）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所屬檔案）與 `sharedCopy`（`config.yaml` 中也宣告了的本機專案）。省略或停用的資源為 `null`。啟用的資源會列出其設定。文字格式的 `project list` 與 `project show` 會回報開/關狀態。Sync 結果包含 `results`、`failed`、`warnings`，以及探索與 filter 的診斷資訊。
+Project 物件包含 `root`（儲存時的寫法）、`path`（展開後的路徑）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所屬檔案）、`sharedCopy`（`config.yaml` 中也宣告了的本機專案）、`gitExclude`（專案自身的 [`git_exclude`](#git-exclude)，跟隨 `projects_git_exclude` 時為 `null`）與 `gitExcludeOn`（實際生效的值）。省略或停用的資源為 `null`。啟用的資源會列出其設定。文字格式的 `project list` 與 `project show` 會回報開/關狀態與 origin，`project show` 還會回報 Git exclude 設定，專案跟隨預設值時標示為 `(projects_git_exclude)`。Sync 結果包含 `results`、`failed`、`warnings`，以及探索與 filter 的診斷資訊。
 
 某個 target 失敗時，sync 會回報已完成的 targets，並以結束碼 1 結束。Sync 預覽會在 `failed` 中回報衝突並以結束碼 0 結束；無效的輸入仍然會失敗。如果 add/edit 儲存成功但 sync 失敗，註冊會維持已儲存的狀態；修正 target 後再用 `project sync` 重試。找不到的 project 資料夾仍可以 edit，但無法 sync。
 
@@ -155,6 +156,23 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 儲存位置為 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定時，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。請保持狀態目錄為本機位置。識別碼依解析後的設定檔目的地決定；設定檔符號連結別名共用狀態，搬移目的地會使用新註冊。讀取不建立檔案，無效版本或內容會拒絕載入。
 
 儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
+
+## 讓同步的檔案不出現在 git status 中 {#git-exclude}
+
+sync 寫入專案 checkout 的 skills、agents 與 extras 會在 `git status` 中顯示為新檔案。若只想在本機隱藏它們，請為該專案開啟 `git_exclude`；要對所有專案生效，則開啟 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)：
+
+```bash
+skillshare project edit shop-web --git-exclude --sync
+```
+
+之後每次 sync 都會把它放進該資料夾的路徑列入 checkout 的 `.git/info/exclude`。Git 會像讀取 `.gitignore` 一樣讀取這個檔案，但它不會被 commit。儲存庫中的內容不會改變，因此不影響團隊成員。
+
+- **只包含 sync 放入的內容。** 清單中有 sync 放在專案工具資料夾裡的 skill 與 agent 項目、copy manifest，以及寫在該資料夾內的 extras 檔案，包括 transform extension 產生的檔案（與 extras 狀態相同，位於產生檔案名稱處的檔案即計入）。每一行都固定指向一個路徑，所以你在同一資料夾中自己建立的 skill 仍會顯示在 `git status` 中。
+- **每個專案一個區塊。** 這些行位於 `# BEGIN SKILLSHARE PROJECT <folder>` 與 `# END SKILLSHARE PROJECT <folder>` 之間。每次 sync 都會重寫該區塊，所以移除的 target 或 skill 不會留下行。區塊之外的行屬於你，保持不變。
+- **變更在儲存時生效。** `project add`、`project edit` 和儀表板的儲存會立即重寫該區塊，所以關閉該設定會移除它。向該資料夾寫入並儲存設定的儀表板變更也一樣，例如在其中新增的 instructions location。`project remove` 會刪除它。
+- **已追蹤的檔案不列入。** 儲存庫已經追蹤的放入路徑不會列出，因為 `info/exclude` 無法隱藏它們。`skillshare doctor` 會對每一個這樣的路徑發出警告，也會對不在 Git 工作樹內的專案資料夾發出警告。
+- **worktree 與子資料夾。** 連結的 worktree 共用主 checkout 的 `info/exclude`；位於儲存庫子資料夾中的專案，其各行以儲存庫最上層為基準固定。
+- **不會處理：** extra 就地編輯的檔案（`import`、`prepend`、`append` mode）、寫入該資料夾的 MCP 和 hook 檔案、放入非已註冊專案資料夾的 extras，以及 dry run 期間的一切。
 
 ## 並行寫入 projects {#concurrency}
 

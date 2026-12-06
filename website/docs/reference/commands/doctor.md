@@ -205,6 +205,14 @@ OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project'
 
 Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md), or keep one of them out of that folder with include/exclude filters.
 
+**`project_git_exclude`** — runs in global mode when a [registered project](./project.md) has [`git_exclude`](./project.md#git-exclude) on. It warns about a project folder that is not inside a Git work tree, and about a delivered path the repository already tracks, which `info/exclude` cannot hide. Without such a project the check does not run.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+Resolution: stop tracking the file (`git rm --cached`) if it should not be committed, or keep it and accept that its changes show in `git status`.
+
 ### Version
 
 - CLI version
