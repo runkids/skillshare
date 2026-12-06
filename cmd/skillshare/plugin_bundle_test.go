@@ -407,3 +407,28 @@ func TestPluginUpdateAll_BundlesWaitForRevisionCheck(t *testing.T) {
 		t.Fatalf("real run did not update the bundle (err %v): %v", runErr, args)
 	}
 }
+
+// An invalid bundles: entry must fail check and update instead of the bundles
+// being skipped with exit 0; a config without bundles keeps succeeding.
+func TestCheckAndUpdate_ReportBundleConfigErrors(t *testing.T) {
+	setupGlobalBundleHome(t, "bundles:\n  - name: demo-bundle\n")
+	var runErr error
+	captureStdout(t, func() { runErr = cmdCheck([]string{"-g"}) })
+	if runErr == nil || !strings.Contains(runErr.Error(), "bundle requires a source") {
+		t.Fatalf("check: want bundle config error, got %v", runErr)
+	}
+	captureStdout(t, func() { runErr = cmdUpdate([]string{"--all", "-g"}) })
+	if runErr == nil || !strings.Contains(runErr.Error(), "bundle requires a source") {
+		t.Fatalf("update --all: want bundle config error, got %v", runErr)
+	}
+
+	setupGlobalBundleHome(t, "")
+	captureStdout(t, func() { runErr = cmdCheck([]string{"-g"}) })
+	if runErr != nil {
+		t.Fatalf("check without bundles: %v", runErr)
+	}
+	captureStdout(t, func() { runErr = cmdUpdate([]string{"--all", "-g"}) })
+	if runErr != nil {
+		t.Fatalf("update --all without bundles: %v", runErr)
+	}
+}

@@ -813,26 +813,38 @@ func bundleServiceForProjectRoot(projectRoot string) (*bundle.Service, error) {
 	return bundleServiceFromScope(modeGlobal, "")
 }
 
-func listBundlesForScope(projectRoot string) []bundle.ListItem {
+// listBundlesForScope returns the unpacked plugin bundles declared for the
+// scope. A scope without bundles: returns none and no error; an invalid
+// bundles: entry or an unreadable state file returns the error.
+func listBundlesForScope(projectRoot string) ([]bundle.ListItem, error) {
 	svc, err := bundleServiceForProjectRoot(projectRoot)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("unpacked plugin bundles: %w", err)
 	}
 	items, err := svc.List()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("unpacked plugin bundles: %w", err)
 	}
-	return items
+	return items, nil
+}
+
+// bundlesConfiguredForScope reports whether the scope has unpacked plugin
+// bundles to check or update. A listing error also counts, so the caller takes
+// the bundle path, where checkBundlesForScope or applyBundleUpdatesToResult
+// reports it instead of the bundles being skipped silently.
+func bundlesConfiguredForScope(projectRoot string) bool {
+	items, err := listBundlesForScope(projectRoot)
+	return err != nil || len(items) > 0
 }
 
 func checkBundlesForScope(projectRoot string, names ...string) ([]bundle.CheckResult, error) {
+	items, err := listBundlesForScope(projectRoot)
+	if err != nil || len(items) == 0 {
+		return nil, err
+	}
 	svc, err := bundleServiceForProjectRoot(projectRoot)
 	if err != nil {
-		return nil, nil
-	}
-	items, err := svc.List()
-	if err != nil || len(items) == 0 {
-		return nil, nil
+		return nil, err
 	}
 	return svc.Check(context.Background(), names...)
 }
@@ -845,11 +857,14 @@ func applyBundleUpdatesToResult(projectRoot string, opts *updateOptions, names [
 	}
 	svc, err := bundleServiceForProjectRoot(projectRoot)
 	if err != nil {
-		return nil
+		return fmt.Errorf("unpacked plugin bundles: %w", err)
 	}
 	if opts.all {
 		items, lErr := svc.List()
-		if lErr != nil || len(items) == 0 {
+		if lErr != nil {
+			return fmt.Errorf("unpacked plugin bundles: %w", lErr)
+		}
+		if len(items) == 0 {
 			return nil
 		}
 	}

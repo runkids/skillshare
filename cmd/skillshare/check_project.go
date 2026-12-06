@@ -26,7 +26,7 @@ func cmdCheckProject(root string, opts *checkOptions) error {
 	sourcePath := projectCfg.EffectiveSkillsSource(root)
 	// --all still has the agents to check when the project has no skills, and
 	// MCP-only bundles may have no skills directory yet.
-	if _, err := os.Stat(sourcePath); os.IsNotExist(err) && !opts.allKinds && len(listBundlesForScope(root)) == 0 {
+	if _, err := os.Stat(sourcePath); os.IsNotExist(err) && !opts.allKinds && !bundlesConfiguredForScope(root) {
 		return fmt.Errorf("no project skills directory found")
 	}
 

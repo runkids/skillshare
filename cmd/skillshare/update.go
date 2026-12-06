@@ -301,7 +301,11 @@ func cmdUpdate(args []string) error {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
 		configuredBundles := map[string]bool{}
-		for _, item := range listBundlesForScope("") {
+		bundleItems, bundleErr := listBundlesForScope("")
+		if bundleErr != nil {
+			resolveWarnings = append(resolveWarnings, bundleErr.Error())
+		}
+		for _, item := range bundleItems {
 			configuredBundles[item.Bundle.EffectiveName()] = true
 		}
 		// Resolve by specific names/groups
@@ -385,7 +389,7 @@ func cmdUpdate(args []string) error {
 		ui.Warning("%s", w)
 	}
 
-	hasBundlesToUpdate := len(bundleNames) > 0 || (opts.all && len(listBundlesForScope("")) > 0)
+	hasBundlesToUpdate := len(bundleNames) > 0 || (opts.all && bundlesConfiguredForScope(""))
 	if len(targets) == 0 && !hasBundlesToUpdate {
 		if opts.all {
 			if opts.jsonOutput {

@@ -75,7 +75,11 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
 	configuredBundles := map[string]bool{}
-	for _, item := range listBundlesForScope(projectRoot) {
+	bundleItems, bundleErr := listBundlesForScope(projectRoot)
+	if bundleErr != nil {
+		resolveWarnings = append(resolveWarnings, bundleErr.Error())
+	}
+	for _, item := range bundleItems {
 		configuredBundles[item.Bundle.EffectiveName()] = true
 	}
 	var bundleNames []string
@@ -270,7 +274,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		}
 	}
 
-	hasBundles := len(listBundlesForScope(uc.projectRoot)) > 0
+	hasBundles := bundlesConfiguredForScope(uc.projectRoot)
 	total := len(targets)
 	if total == 0 {
 		if hasBundles {

@@ -359,7 +359,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		if scanSpinner != nil {
 			scanSpinner.Stop()
 		}
-		hasBundles := len(listBundlesForScope(projectRoot)) > 0
+		hasBundles := bundlesConfiguredForScope(projectRoot)
 		if !jsonOutput && !hasBundles {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
 			ui.Next("skillshare install <repo> --track", "add a tracked repository")
