@@ -3204,7 +3204,7 @@
   "projects.col.content": "Synchronisation",
   "projects.col.status": "État",
   "projects.gitExclude": "Masquer dans git status",
-  "projects.gitExclude.hint": "Inscrit ce que sync dépose ici dans le .git/info/exclude de ce checkout, sur cette machine uniquement",
+  "projects.gitExclude.hint": "Les fichiers que sync ajoute à ce projet n'apparaissent plus comme des modifications dans Git. Uniquement sur cet ordinateur ; le dépôt et votre équipe ne sont pas concernés.",
   "projects.targets": "Cibles",
   "projects.content.allSkills": "Tous les skills",
   "projects.content.skills.one": "{count} skill",

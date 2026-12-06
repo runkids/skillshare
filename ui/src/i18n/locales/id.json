@@ -3204,7 +3204,7 @@
   "projects.col.content": "Sinkronisasi",
   "projects.col.status": "Status",
   "projects.gitExclude": "Sembunyikan dari git status",
-  "projects.gitExclude.hint": "Mencatat apa yang ditaruh sync di sini ke .git/info/exclude checkout ini, hanya di mesin ini",
+  "projects.gitExclude.hint": "File yang ditambahkan sync ke proyek ini tidak lagi muncul sebagai perubahan di Git. Hanya berlaku di komputer ini; repositori dan tim tidak terpengaruh.",
   "projects.targets": "Target",
   "projects.content.allSkills": "Semua skill",
   "projects.content.skills.one": "{count} skill",

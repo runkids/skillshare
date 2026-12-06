@@ -3204,7 +3204,7 @@
   "projects.col.content": "Sync-Inhalt",
   "projects.col.status": "Status",
   "projects.gitExclude": "Aus git status heraushalten",
-  "projects.gitExclude.hint": "Trägt ein, was sync hier ablegt, in .git/info/exclude dieses Checkouts ein – nur auf diesem Rechner",
+  "projects.gitExclude.hint": "Dateien, die sync in dieses Projekt legt, erscheinen in Git nicht mehr als Änderungen. Gilt nur auf diesem Rechner; Repository und Team sind nicht betroffen.",
   "projects.targets": "Ziele",
   "projects.content.allSkills": "Alle Skills",
   "projects.content.skills.one": "{count} Skill",

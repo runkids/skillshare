@@ -3204,7 +3204,7 @@
   "projects.col.content": "همگام‌سازی",
   "projects.col.status": "وضعیت",
   "projects.gitExclude": "پنهان از git status",
-  "projects.gitExclude.hint": "آنچه sync اینجا می‌گذارد را در ‎.git/info/exclude این checkout می‌نویسد، فقط روی همین دستگاه",
+  "projects.gitExclude.hint": "فایل‌هایی که sync به این پروژه اضافه می‌کند دیگر در Git به‌عنوان تغییر نشان داده نمی‌شوند. فقط روی همین رایانه اعمال می‌شود و مخزن و هم‌تیمی‌ها تحت تأثیر قرار نمی‌گیرند.",
   "projects.targets": "هدف‌ها",
   "projects.content.allSkills": "همه اسکیل‌ها",
   "projects.content.skills.one": "{count} اسکیل",

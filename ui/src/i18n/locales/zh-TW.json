@@ -3204,7 +3204,7 @@
   "projects.col.content": "同步內容",
   "projects.col.status": "狀態",
   "projects.gitExclude": "不顯示在 git status",
-  "projects.gitExclude.hint": "把 sync 放進這裡的檔案列進此 checkout 的 .git/info/exclude，只影響這台電腦",
+  "projects.gitExclude.hint": "sync 放進這個專案的檔案，不會再出現在 Git 的變更清單裡。只在這台電腦生效，不會改到儲存庫，也不影響團隊其他人。",
   "projects.targets": "目標",
   "projects.content.allSkills": "全部 skills",
   "projects.content.skills.one": "{count} 個 skills",
