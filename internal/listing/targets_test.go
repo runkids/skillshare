@@ -150,6 +150,12 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
 		"universal": {Skills: &config.ResourceTargetConfig{Path: dir}},
 	}, "merge")
+	// Analyzed alone, universal is compared itself rather than the codex
+	// writer it shares the folder with.
+	got = Check(map[string][]Skill{"universal": listOf(50, 400)}, plain, false, nil)
+	if len(got) != 1 || got[0].Target != "universal" || got[0].Group != "" || got[0].Also != nil {
+		t.Fatalf("universal analyzed alone = %+v", got)
+	}
 	got = Check(both, plain, false, nil)
 	if len(got) != 1 || got[0].Target != "codex" || got[0].BudgetTarget != "codex" || len(got[0].Also) != 1 || got[0].Also[0] != "universal" {
 		t.Fatalf("both analyzed without a budget = %+v", got)

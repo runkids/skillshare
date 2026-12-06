@@ -134,7 +134,8 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 	// One Agent reading one folder applies one limit, however many targets
 	// write the folder, such as codex and universal, which share Codex's
 	// limit. A member with its own skills.listing_budget is compared, since
-	// only it carries the budget; else the first by name.
+	// only it carries the budget; else an analyzed target before a writer
+	// that only shares its folder; else the first by name.
 	picks := map[string]*pick{}
 	var order []string
 	for _, name := range names {
@@ -158,7 +159,8 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 				order = append(order, key)
 			}
 			p.analyzed[name] = true
-			if !seen || (l.Custom && !p.l.Custom) {
+			own := m.name == name
+			if !seen || (l.Custom && !p.l.Custom) || (l.Custom == p.l.Custom && own && p.m.name != p.name) {
 				p.name, p.m, p.l = name, m, l
 			}
 		}
