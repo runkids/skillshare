@@ -350,7 +350,7 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 	out.Selection = Selection{Previous: v.State.Active, Active: v.State.Active, Pending: v.State.Pending}
 	if req.Run != nil {
 		executed, err := req.Run(ctx, v)
-		out.outcome(executed, false)
+		out.outcome(executed, executed.SourceIncomplete)
 		if err != nil {
 			out.Complete = false
 			return out, err

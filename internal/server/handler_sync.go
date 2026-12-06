@@ -96,6 +96,17 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		Run: func(ctx context.Context, _ *profileapply.View) (ssync.ExecuteResult, error) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
+			if body.Project != "" {
+				root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
+				if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
+					syncCode = http.StatusBadRequest
+					return ssync.ExecuteResult{}, lookupErr
+				}
+				if _, ok := s.cfg.Projects[root]; !ok {
+					syncCode = http.StatusBadRequest
+					return ssync.ExecuteResult{}, fmt.Errorf("unknown project: %s", body.Project)
+				}
+			}
 			out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
 			syncCode = code
 			if err != nil {
