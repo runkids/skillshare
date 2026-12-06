@@ -175,4 +175,8 @@ func renameManifestEntry(manifest *Manifest, oldName, newName, oldNaming string)
 		manifest.Origins[newName] = origin
 		delete(manifest.Origins, oldName)
 	}
+	if output, ok := manifest.OutputChecksums[oldName]; ok {
+		manifest.OutputChecksums[newName] = output
+		delete(manifest.OutputChecksums, oldName)
+	}
 }
