@@ -245,7 +245,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							// is resolved, rather than treating the failure as clean.
 							result.KeptModified = append(result.KeptModified, EntryChange{
 								Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy,
-								Reason: fmt.Sprintf("cannot verify managed copy: %v", checksumErr),
+								Reason:         fmt.Sprintf("cannot verify managed copy: %v", checksumErr),
 								IgnorePatterns: ignorePatterns,
 							})
 							result.Skipped = append(result.Skipped, activeName)
