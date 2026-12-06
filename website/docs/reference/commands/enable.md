@@ -28,7 +28,9 @@ A skill name refers to every skill in a folder of that name, so `enable inner` a
 
 A name that is also a top-level skill's path refers to that skill alone. A line without `/` matches its name at any depth, so when another skill sits in a folder of that name, such as `tdd` beside `matt-pocock/tdd`, `disable tdd` writes `/tdd`, which matches only the top level. `enable tdd` removes either line.
 
-If a plain skill name or path matches nothing, `disable` exits with status 1 without writing any rules. A glob is saved even when it matches no skills, so it can apply to future installs. The result shows the match count and uses `!` for zero matches. `disable --dry-run` lists the skill paths the glob matches without writing the rule.
+If a skill name or path contains no glob characters and matches nothing, `disable` exits with status 1 before writing any rules. This also applies to names and paths prefixed with `!`.
+
+Globs for skills and agents (`--kind agent`) are saved even when they match nothing, so they can apply to future installs. Only plain globs show a match count, with a `!` marker for zero matches. `disable --dry-run` lists the paths those globs match without writing the rules. A rule that starts with `!` re-includes matching resources.
 
 ```mermaid
 flowchart LR

@@ -109,13 +109,15 @@ func cmdToggleSkill(args []string, enable bool) error {
 	var lines, relPaths []string
 	for i, pattern := range patterns {
 		argLines[i], argItems[i] = set.Lines(pattern, enable)
-		glob := isGlobPattern(pattern)
-		if !enable && !isAgent && len(argItems[i]) == 0 && (glob || !strings.HasPrefix(pattern, "!")) {
-			matches := set.MatchingPaths(pattern)
-			if len(matches) == 0 && !glob {
+		if !enable && len(argItems[i]) == 0 {
+			switch {
+			case isGlobPattern(pattern):
+				if !strings.HasPrefix(pattern, "!") {
+					patternMatches[pattern] = set.MatchingPaths(pattern)
+				}
+			case !isAgent && len(set.MatchingPaths(pattern)) == 0:
 				return fmt.Errorf("no skill matches %q", pattern)
 			}
-			patternMatches[pattern] = matches
 		}
 		lines = append(lines, argLines[i]...)
 		for _, it := range argItems[i] {
@@ -126,15 +128,11 @@ func cmdToggleSkill(args []string, enable bool) error {
 	type row struct{ mark, label, value string }
 	resultRow := func(mark, line, value string) row {
 		if matches, ok := patternMatches[line]; ok {
-			switch len(matches) {
-			case 0:
+			count := len(matches)
+			if count == 0 {
 				mark = ui.MarkWarn
-				value += " (0 skills matched)"
-			case 1:
-				value += " (1 skill matched)"
-			default:
-				value += fmt.Sprintf(" (%d skills matched)", len(matches))
 			}
+			value += fmt.Sprintf(" (%d %s matched)", count, kind.Noun(count))
 		}
 		return row{mark, line, value}
 	}

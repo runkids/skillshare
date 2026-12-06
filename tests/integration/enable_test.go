@@ -267,6 +267,7 @@ func TestDisable_UnknownSkill(t *testing.T) {
 		want string
 	}{
 		{"name", []string{"nosuchskill"}, "nosuchskill"},
+		{"negated name", []string{"alpha", "!nosuchskill"}, "!nosuchskill"},
 		{"path", []string{"../missing"}, "../missing"},
 		{"dry run", []string{"--dry-run", "nosuchskill"}, "nosuchskill"},
 		{"mixed arguments", []string{"alpha", "nosuchskill"}, "nosuchskill"},
@@ -323,18 +324,76 @@ func TestDisable_NegatedGlob(t *testing.T) {
 
 	preview := sb.RunCLI("disable", "-g", "--dry-run", "!draft-*")
 	preview.AssertSuccess(t)
-	preview.AssertOutputContains(t, "(2 skills matched)")
-	preview.AssertRowContains(t, "draft-alpha", "matches !draft-*")
-	preview.AssertRowContains(t, "group/draft-beta", "matches !draft-*")
+	preview.AssertRowContains(t, "!draft-*", "would be added to")
+	preview.AssertOutputNotContains(t, "matched)")
+	preview.AssertOutputNotContains(t, "matches !draft-*")
 	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
 		t.Fatalf("expected dry-run to leave no .skillignore, stat error: %v", err)
 	}
 
-	result := sb.RunCLI("disable", "-g", "!draft-*")
+	result := sb.RunCLI("disable", "-g", "!draft-*", "!group/draft-beta")
 	result.AssertSuccess(t)
-	result.AssertRowContains(t, "!draft-*", "added to .skillignore (2 skills matched)")
-	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "!draft-*\n" {
-		t.Fatalf(".skillignore = %q, err = %v, want original negated rule", data, err)
+	result.AssertRowContains(t, "!draft-*", "added to .skillignore")
+	result.AssertRowContains(t, "!group/draft-beta", "added to .skillignore")
+	result.AssertOutputNotContains(t, "matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "!draft-*\n!group/draft-beta\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want both negated rules", data, err)
+	}
+}
+
+func TestDisable_AgentGlobs(t *testing.T) {
+	sb := toggleSandbox(t, nil, map[string]string{
+		"agents/draft-alpha.md":      "# Agent",
+		"agents/group/draft-beta.md": "# Agent",
+	})
+	ignorePath := filepath.Join(filepath.Dir(sb.SourcePath), "agents", ".agentignore")
+
+	preview := sb.RunCLI("disable", "-g", "--kind", "agent", "--dry-run", "draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "(2 agents matched)")
+	preview.AssertRowContains(t, "draft-alpha.md", "matches draft-*")
+	preview.AssertRowContains(t, "group/draft-beta.md", "matches draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no .agentignore after dry-run, stat error: %v", err)
+	}
+
+	result := sb.RunCLI("disable", "-g", "--kind", "agent", "draft-*", "future-*")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "draft-*", "added to .agentignore (2 agents matched)")
+	result.AssertRowContains(t, "future-*", "added to .agentignore (0 agents matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "draft-*\nfuture-*\n" {
+		t.Fatalf(".agentignore = %q, err = %v, want both glob rules", data, err)
+	}
+}
+
+func TestDisable_ProjectPatterns(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir()
+	sb.CreateProjectSkill(root, "group/draft-one", map[string]string{"SKILL.md": "# Project skill"})
+	sb.CreateSkill("draft-global", map[string]string{"SKILL.md": "# Global skill"})
+	ignorePath := filepath.Join(root, ".skillshare", "skills", ".skillignore")
+
+	unknown := sb.RunCLIInDir(root, "disable", "-p", "group/draft-one", "missing")
+	unknown.AssertExitCode(t, 1)
+	unknown.AssertOutputContains(t, `no skill matches "missing"`)
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no project .skillignore after validation failure, stat error: %v", err)
+	}
+
+	preview := sb.RunCLIInDir(root, "disable", "-p", "--dry-run", "draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "(1 skill matched)")
+	preview.AssertRowContains(t, "group/draft-one", "matches draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no project .skillignore after dry-run, stat error: %v", err)
+	}
+
+	result := sb.RunCLIInDir(root, "disable", "-p", "draft-*")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "draft-*", "added to .skillignore (1 skill matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "draft-*\n" {
+		t.Fatalf("project .skillignore = %q, err = %v, want draft-*", data, err)
 	}
 }
 

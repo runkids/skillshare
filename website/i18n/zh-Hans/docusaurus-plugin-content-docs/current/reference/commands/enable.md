@@ -27,7 +27,9 @@ skill 名称指向所有位于同名文件夹中的 skill，因此 `enable inner
 
 若某个名称同时是顶层 skill 的路径，则只指向该 skill。不含 `/` 的一行会在任意深度匹配该名称，因此当同名文件夹中还有另一个 skill 时（例如 `tdd` 与 `matt-pocock/tdd` 并存），`disable tdd` 会写入 `/tdd`，它只匹配顶层。`enable tdd` 会移除这两行。
 
-如果普通 skill 名称或路径没有匹配项，`disable` 会以状态码 1 退出，且不写入任何规则。glob 即使当前没有匹配项也会保存，以便应用到以后安装的 skill。结果会显示匹配数量，零匹配时用 `!` 提醒。`disable --dry-run` 会列出 glob 匹配的 skill 路径，不写入规则。
+如果不含通配符的 skill 名称或路径没有匹配项，`disable` 会在写入任何规则前以状态码 1 退出。以 `!` 开头的名称或路径也会做同样的检查。
+
+skill 和 agent（`--kind agent`）的 glob 即使当前没有匹配项也会保存，方便应用到以后安装的资源。只有不以 `!` 开头的 glob 才会显示匹配数量，零匹配时用 `!` 提醒。`disable --dry-run` 会列出这些 glob 匹配的路径，不写入规则。以 `!` 开头的规则会重新纳入匹配的资源。
 
 ```mermaid
 flowchart LR
