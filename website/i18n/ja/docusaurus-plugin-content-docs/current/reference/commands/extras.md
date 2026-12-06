@@ -128,7 +128,7 @@ Source ファイルがまだ存在しない場合、Source の行の末尾に `(
 
 ### `extras list`
 
-設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。
+設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。グローバルモードでは、プロジェクトが [`projects`](/docs/reference/targets/configuration#projects) で宣言した Extras も一覧に含まれ、`<project>@<extra>` という名前で表示されます。TUI ではそれらを sync と collect できますが、編集と削除はできません。`config.yaml` で編集するためです。
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -138,7 +138,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | フラグ | 説明 |
 |------|-------------|
-| `--json` | JSON 出力（`source_type`: `per-extra` / `extras_source` / `default`、および設定されている場合は Target ごとの `extension` フィールドを含む） |
+| `--json` | JSON 出力（`source_type`: `per-extra` / `extras_source` / `default`、設定されている場合は Target ごとの `extension` フィールド、およびプロジェクトが宣言する Extras の `project` を含む） |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキスト出力を使用 |
 | `--project, -p` | Project モードの Extras（`.skillshare/`）を使用 |
 | `--global, -g` | グローバルの Extras（`~/.config/skillshare/`）を使用 |
@@ -167,7 +167,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 [単一ファイルの Extras](#single-file-extras) では、Source と各 Target にディレクトリではなくファイルのフルパスが表示されます。
 
-sync 済みの行にはアイコン、パス、モードのみが表示されます。未 sync の行にはステータス語（`drift`、`modified`、`not synced`、`no source`）が追記されます。変換拡張子（extension）を持つ Target は、sync モードの代わりに `extension: <name>` と表示されます（実際のモードは常に `copy` です）。
+sync 済みの行にはアイコン、パス、モードのみが表示されます。未 sync の行にはステータス語（`drift`、`modified`、`not synced`、`no source`、または `--force` でも置き換えられない `symlink` Target フォルダーに対する `holds files skillshare did not place`。この場合、一覧にはそれらのファイルを移動するよう案内が表示されます）が追記されます。変換拡張子（extension）を持つ Target は、sync モードの代わりに `extension: <name>` と表示されます（実際のモードは常に `copy` です）。
 
 ### `extras source`
 
@@ -314,7 +314,7 @@ Developer Mode がオフの Windows では、`merge` は各ファイルをリン
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
 
-モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。`--force` は不要です — シンボリックリンクは常に安全に置き換えられます。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。
+モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。`--force` は不要です — シンボリックリンクは常に安全に置き換えられます。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。`--force` が置き換えるのは、sync が配置したもの（source へのリンク、source のファイルと今も一致するコピー（`flatten` が付けた名前のものも含む）、そして sync がそのフォルダーの `.skillshare-manifest.json` に記録し、あなたが編集していない extension の出力と Windows のコピー）だけが入ったフォルダーです。extension の出力は、sync がそれを書き込んだとき、または最新であると確認したときに記録されるため、古い Skillshare で作られた出力も、extension を設定したまま sync を 1 回実行すれば対象になります。ユーザー自身のファイルも入っているフォルダーは残され、sync は最初の数件を報告します。それらを移動してから、もう一度 sync してください。`skillshare diff` とダッシュボードは、そのようなフォルダーを `holds files skillshare did not place` と表示します。
 
 ---
 

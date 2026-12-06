@@ -17,6 +17,14 @@ type Group struct {
 	AgentsPath string   `json:"agentsPath"`
 }
 
+// Extra is one extra declared inside a project.
+type Extra struct {
+	Name    string   `json:"name"`
+	File    string   `json:"file,omitempty"`
+	Source  string   `json:"source"`
+	Targets []string `json:"targets"`
+}
+
 type Item struct {
 	Origin     string `json:"origin"`
 	OriginPath string `json:"originPath"`
@@ -34,6 +42,8 @@ type Item struct {
 	// GitExcludeOn is the value in effect, GitExclude or projects_git_exclude.
 	GitExcludeOn bool    `json:"gitExcludeOn"`
 	Groups       []Group `json:"groups"`
+	// Extras are the extras declared in the project, with absolute paths.
+	Extras       []Extra `json:"extras"`
 	Missing      bool    `json:"missing"`
 	HasOwnConfig bool    `json:"hasOwnConfig"`
 }

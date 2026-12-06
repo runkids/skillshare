@@ -23,7 +23,10 @@ type Manifest struct {
 	Managed map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
 	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
 	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
-	Naming  map[string]string `json:"naming,omitempty"`  // entry name → target_naming that produced it, copy mode only
+	// SourceDirs maps an extension output to the source folder of the extra
+	// that converted it, so an extra sharing the target folder leaves it alone.
+	SourceDirs map[string]string `json:"source_dirs,omitempty"`
+	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill it
 	// was copied from, copy mode only. A name passes between skills when a
 	// shared name appears or goes, so an unchanged mtime alone is not enough.

@@ -811,7 +811,7 @@ project has an **MCP** tab.
   **View file**, **Open folder** and **Open in editor** work as on the MCP page.
 - **Sync MCP** in the tab's Sync box writes the whole MCP plan, and says how many of
   its changes are outside this project. **Sync project**, at the top of the project
-  page, writes only this project's skills, agents and MCP.
+  page, writes only this project's skills, agents, extras and MCP.
 - **Defaults**, at the bottom of the MCP page, edits `mcp.targets`.
 - When the project's own Agent files hold servers Skillshare does not manage, the tab
   says so above the lists, with **Import**. See [below](#unmanaged-servers).

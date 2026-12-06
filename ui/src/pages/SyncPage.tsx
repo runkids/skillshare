@@ -79,6 +79,7 @@ import { formatAgentDisplayName, formatTrackedRepoName } from '../lib/resourceNa
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import {
   useDiffQuery,
+  useExtrasDiffQuery,
   useHooksQuery,
   useMcpOverBudget,
   useMcpQuery,
@@ -198,11 +199,7 @@ export default function SyncPage() {
   const { toast } = useToast();
   const targets = useSyncedTargetsQuery();
   const diff = useDiffQuery();
-  const extras = useQuery({
-    queryKey: queryKeys.extrasDiff(),
-    queryFn: () => api.diffExtras(),
-    staleTime: staleTimes.extras,
-  });
+  const extras = useExtrasDiffQuery();
   const mcp = useMcpQuery({ staleTime: staleTimes.extras });
   const hooks = useHooksQuery({ staleTime: staleTimes.extras });
   const log = useQuery({

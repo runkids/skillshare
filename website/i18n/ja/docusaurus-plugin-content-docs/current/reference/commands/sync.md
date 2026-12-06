@@ -600,7 +600,7 @@ skillshare sync --all             # skills + agents + extras + MCP + hooks を s
 extras sync にエラーがある場合、`--json` はゼロ以外の終了コードを返します。`sync --all` も、`--json` の有無にかかわらず、extras の target が失敗するとゼロ以外の終了コードで終了します。ソースディレクトリが存在しない extra は作成されず、ヒントを表示してスキップされます。単一ファイルの Extras では、`--dry-run` が置き換え前にバックアップされる編集内容も示します。
 
 :::info 両方の mode をサポート
-`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。
+`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。global mode では、[`projects:`](/docs/reference/targets/configuration#projects) エントリー内で宣言された extras も sync され、名前は `<project>@<extra>` になります。
 :::
 
 ### 設定

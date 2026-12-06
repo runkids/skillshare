@@ -1480,3 +1480,41 @@ func TestExtrasSyncPreservedLocalMessage(t *testing.T) {
 		})
 	}
 }
+
+// sync extras --force does not replace a symlink-mode target folder that
+// holds the user's own files.
+func TestExtrasSymlinkForce_KeepsOwnFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	extras := filepath.Join(filepath.Dir(sb.SourcePath), "extras")
+	sb.WriteFile(filepath.Join(extras, "rules", "a.md"), "# A")
+	target := filepath.Join(sb.Home, "rules")
+	sb.WriteFile(filepath.Join(target, "mine.md"), "# Mine")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n        mode: symlink\n")
+
+	r := sb.RunCLI("sync", "extras", "--force")
+
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "mine.md")
+	if data, err := os.ReadFile(filepath.Join(target, "mine.md")); err != nil || string(data) != "# Mine" {
+		t.Fatalf("own file after sync --force: %q, %v", data, err)
+	}
+}
+
+// extras list says to move the user's files out of a symlink-mode folder
+// rather than promising that --force replaces it.
+func TestExtrasList_SymlinkFolderWithOwnFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	extras := filepath.Join(filepath.Dir(sb.SourcePath), "extras")
+	sb.WriteFile(filepath.Join(extras, "rules", "a.md"), "# A")
+	target := filepath.Join(sb.Home, "rules")
+	sb.WriteFile(filepath.Join(target, "mine.md"), "# Mine")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n        mode: symlink\n")
+
+	r := sb.RunCLI("extras", "list", "--no-tui")
+
+	r.AssertSuccess(t)
+	r.AssertOutputContains(t, "holds files skillshare did not place")
+	r.AssertOutputContains(t, "--force does not replace them")
+}

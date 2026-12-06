@@ -7,7 +7,6 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/projects"
-	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -16,7 +15,7 @@ type projectScanRow struct {
 	projects.ScanRow
 	Sync   *projectSyncJSON `json:"sync,omitempty"`
 	Error  string           `json:"error,omitempty"`
-	synced *ssync.ExecuteResult
+	synced *projectSyncRun
 }
 
 type projectScanJSON struct {

@@ -4,7 +4,7 @@ sidebar_position: 21
 
 # project
 
-각 폴더에 `.skillshare/`를 만들지 않고, global 설정이 스킬과 agent를 동기화하는 프로젝트 폴더를 관리합니다. 프로젝트는 이 기기에만 보관하도록 선택하지 않는 한 `config.yaml`에 저장됩니다.
+각 폴더에 `.skillshare/`를 만들지 않고, global 설정이 스킬, agent, extras를 동기화하는 프로젝트 폴더를 관리합니다. 프로젝트는 이 기기에만 보관하도록 선택하지 않는 한 `config.yaml`에 저장됩니다.
 
 `project`는 프로젝트 안에서 실행하더라도 항상 global 설정을 사용합니다. 이는 저장소 자체의 설정을 선택하는 `-p` / `--project`와 다르며, 이 명령어에서 `-p` / `--project`는 거부됩니다. 팀원이 저장소와 함께 설정을 받아야 한다면 [project mode](/docs/understand/project-skills)를 사용하세요.
 
@@ -41,7 +41,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--scan DIR` | add | 루트 안의 이 폴더 아래에 있는 각 Git checkout도 같은 설정으로 추가합니다. 여러 폴더는 반복해서 지정합니다. [워크스페이스의 checkout](#scan) 참고 |
 | `--machine-local` | add | `config.yaml`이 아니라 이 기기에만 저장합니다 |
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations)가 `machine-local`이어도 `config.yaml`에 저장합니다. remove: 이 기기가 재정의한 프로젝트의 `config.yaml` 사본도 함께 제거합니다 |
-| `--sync` | add, edit | 저장한 뒤 이 프로젝트의 skill과 agent를 동기화합니다. force는 꺼져 있습니다 |
+| `--sync` | add, edit | 저장한 뒤 이 프로젝트의 skill, agent, extras를 동기화합니다. force는 꺼져 있습니다 |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 쓰기나 확인 없이 미리 봅니다 |
 | `--yes` | remove, share | 확인을 건너뜁니다. 미리보기가 아닌 상태에서 JSON으로 제거할 때 필수입니다. share는 `config.yaml`에 같은 프로젝트의 다른 설정이 있을 때만 묻습니다 |
 | `--json` | all | 구조화된 출력. 프로세스 종료 코드도 함께 확인하세요 |
@@ -110,6 +110,8 @@ skillshare project remove shop-web --yes --json
 
 제거는 프로젝트를 지우기 전에 skill을 분리합니다. 폴더 전체 링크는 제거되고, merge mode 링크는 source 내용이 존재하는 동안 로컬 사본이 되며, copy mode 파일은 남기고 manifest만 제거합니다. 남아 있는 활성 target이 여전히 소유한 경로는 유지됩니다.
 
+제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <name> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
+
 제거해도 그 폴더의 `mcp.projects`와 `hooks.projects` 항목은 남으며, 각 항목에 대해 경고가 표시됩니다. 대시보드의 **Projects** 페이지에는 폴더가 계속 표시됩니다. 거기서 한 번 더 제거하면 이 항목들도 삭제되며, `config.yaml`을 직접 편집해도 됩니다.
 
 CLI edit은 빠진 skill 경로를 같은 규칙으로 분리합니다. 프로젝트의 skill이 꺼진 상태라면 이름 변경이나 agent 설정만 바꾸는 편집을 포함한 모든 CLI edit이 남은 skill 경로도 분리합니다. 앞서 대시보드에서 skill을 껐더라도 동일하며, 복사 복원과 남아 있는 활성 target의 경로 소유권 규칙은 그대로 적용됩니다. 대시보드 저장은 skill을 분리하지 않습니다. Agent 파일은 그대로 남습니다. 미리보기와 결과에는 제거, 복사 복원, 유지된 경로가 나열됩니다.
@@ -125,13 +127,13 @@ CLI edit은 빠진 skill 경로를 같은 규칙으로 분리합니다. 프로�
 
 `--scan`을 쓰면 `project`는 루트이고, add는 폴더마다 한 항목씩 담긴 `scan` 배열도 반환합니다: `root`, `path`(루트 기준 상대 경로, 루트 자체는 `.`), `name`, `result`(`added`, `kept`, `skipped`), 그리고 건너뛴 폴더에는 `skip`(`different`, `storage`, `removed`, `own-config`, `name-taken`, `bad-name`)과 `reason`. `--sync`를 쓰면 각 항목에 그 프로젝트의 `sync`와, 있다면 `error`도 포함됩니다.
 
-프로젝트 객체에는 `root`(저장된 표기), `path`(확장된 경로), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, `hasOwnConfig`, `origin`(`shared` 또는 `local`), `originPath`(소유 파일), `sharedCopy`(`config.yaml`에도 선언된 로컬 프로젝트), `gitExclude`(프로젝트 자체의 [`git_exclude`](#git-exclude), `projects_git_exclude`를 따르면 `null`), `gitExcludeOn`(실제로 적용되는 값)이 포함됩니다. 생략되었거나 꺼진 리소스는 `null`입니다. 켜진 리소스는 해당 설정을 노출합니다. 텍스트 형식의 `project list`와 `project show`는 켜짐/꺼짐 상태와 origin을 보고하며, `project show`는 Git exclude 설정도 보고합니다. 프로젝트가 기본값을 따르면 `(projects_git_exclude)`로 표시됩니다. sync 결과에는 `results`, `failed`, `warnings`, 그리고 탐색/필터 진단 정보가 포함됩니다.
+프로젝트 객체에는 `root`(저장된 표기), `path`(확장된 경로), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, `hasOwnConfig`, `origin`(`shared` 또는 `local`), `originPath`(소유 파일), `sharedCopy`(`config.yaml`에도 선언된 로컬 프로젝트), `gitExclude`(프로젝트 자체의 [`git_exclude`](#git-exclude), `projects_git_exclude`를 따르면 `null`), `gitExcludeOn`(실제로 적용되는 값), `extras`(프로젝트의 [extras](/docs/reference/targets/configuration#projects)이며, 각각 절대 경로인 `name`, `file`, `source`, `targets`를 가짐)가 포함됩니다. 생략되었거나 꺼진 리소스는 `null`입니다. 켜진 리소스는 해당 설정을 노출합니다. 텍스트 형식의 `project list`와 `project show`는 켜짐/꺼짐 상태와 origin을 보고하며, `project show`는 Git exclude 설정도 보고합니다. 프로젝트가 기본값을 따르면 `(projects_git_exclude)`로 표시됩니다. 또한 프로젝트 extra마다 기록 위치를 보여 주는 `Extra` 행을 하나씩 보고합니다. sync 결과에는 `results`, `failed`, `warnings`, `extras`(프로젝트 extra마다 한 항목이며 [`sync extras --json`](/docs/reference/commands/sync#sync-extras)와 같은 형식), 그리고 탐색/필터 진단 정보가 포함됩니다. source 폴더가 없는 프로젝트 extra는 warning을 추가합니다.
 
 target 하나가 실패하면 sync는 완료된 target을 보고하면서 종료 코드 1로 끝납니다. sync 미리보기는 충돌을 `failed`에 보고하고 종료 코드 0으로 끝나지만, 잘못된 입력은 여전히 실패합니다. add/edit 저장은 성공했지만 sync가 실패하면 등록은 저장된 상태로 남습니다. target을 수정한 뒤 `project sync`로 다시 시도하세요. 없는 프로젝트 폴더도 edit은 할 수 있지만 sync는 할 수 없습니다.
 
 edit과 제거는 트랜잭션이 아닙니다. 이후의 분리나 저장이 실패하면 그 이전의 파일 시스템 변경이 남을 수 있습니다. JSON 결과는 완료된 `detach`, `registration`(`kept`, `updated`, `removed`), `error`를 보고합니다. edit 저장이 실패하면 `applied: false`이며 영속화된 프로젝트를 설명합니다. 저장이 성공한 뒤 sync가 실패하면 `applied: true`가 유지됩니다. 다시 시도하기 전에 이 필드들을 확인하세요. 변경이 일어나기 전의 실패는 오류 payload를 사용합니다. 모든 project 명령은 시작 시 마이그레이션, 정리 및 버전 확인을 건너뜁니다.
 
-이 명령어는 skill과 agent만 관리합니다. MCP 프로젝트 설정과 hook은 각각 전용 명령어를 사용하며, target을 변환하거나 프로젝트 자체 설정을 편집하지 않습니다.
+이 명령어는 프로젝트의 skill, agent, [extras](/docs/reference/targets/configuration#projects)를 관리합니다. MCP 프로젝트 설정과 hook은 각각 전용 명령어를 사용하며, target을 변환하거나 프로젝트 자체 설정을 편집하지 않습니다.
 
 ## 프로젝트 저장 위치 {#local-registrations}
 

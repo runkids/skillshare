@@ -15,7 +15,7 @@ import type { ProjectRow } from './projectView';
 
 vi.mock('../../api/client', async (load) => ({
   ...(await load<typeof import('../../api/client')>()),
-  api: { diff: vi.fn(), sync: vi.fn() },
+  api: { diff: vi.fn(), diffExtras: vi.fn(), sync: vi.fn(), syncExtras: vi.fn() },
 }));
 vi.mock('../../api/mcp', async (load) => ({
   ...(await load<typeof import('../../api/mcp')>()),
@@ -91,6 +91,8 @@ const inventory = (plan: HookPlan | null) => ({
   unmanaged: [],
 });
 
+const noExtras = { extras: [] } as unknown as Awaited<ReturnType<typeof api.diffExtras>>;
+
 describe('Project sync dialog', () => {
   it('previews and syncs only this project, leaving global changes out', async () => {
     vi.mocked(api.diff).mockResolvedValue({
@@ -99,6 +101,7 @@ describe('Project sync dialog', () => {
         { target: 'claude', items: [{ skill: 'global-only', action: 'link', reason: 'new' }] },
       ],
     } as Awaited<ReturnType<typeof api.diff>>);
+    vi.mocked(api.diffExtras).mockResolvedValue(noExtras);
     vi.mocked(mcpApi.list).mockResolvedValue({
       source: {
         path: '',
@@ -154,6 +157,64 @@ describe('Project sync dialog', () => {
     expect(mcpApi.configure).not.toHaveBeenCalled();
     await waitFor(() => expect(hooksApi.syncProject).toHaveBeenCalledWith('/work/app', 'h2'));
     expect(hooksApi.configure).not.toHaveBeenCalled();
+    expect(api.syncExtras).not.toHaveBeenCalled();
+  });
+
+  it('syncs the extras this project declares, and only those', async () => {
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.diffExtras).mockResolvedValue({
+      extras: [
+        {
+          name: 'app@rules',
+          target: '/work/app/.claude/rules',
+          mode: 'copy',
+          synced: false,
+          items: [{ action: 'create', file: 'a.md', reason: 'missing in target' }],
+        },
+        {
+          name: 'other@rules',
+          target: '/work/other/.claude/rules',
+          mode: 'copy',
+          synced: false,
+          items: [{ action: 'create', file: 'b.md', reason: 'missing in target' }],
+        },
+      ],
+    } as Awaited<ReturnType<typeof api.diffExtras>>);
+    vi.mocked(api.syncExtras).mockResolvedValue({ extras: [] });
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      source: { path: '', configPath: '', targets: null, servers: {}, projects: {} },
+      projectConfigs: [],
+      paths: {},
+      detected: [],
+      openable: [],
+      local: false,
+      projectPaths: {},
+      projectExisting: {},
+      plan: { ...plan, changes: [] },
+      previewError: '',
+      backups: [],
+      unmanaged: [],
+    });
+    vi.mocked(hooksApi.list).mockResolvedValue(inventory(null));
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ProjectSyncDialog open onClose={vi.fn()} project={project} targets={targets} />
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('app@rules')).toBeInTheDocument();
+    expect(screen.queryByText('other@rules')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sync Now' }));
+    await waitFor(() =>
+      expect(api.syncExtras).toHaveBeenCalledWith({ force: false, project: '~/work/app' }),
+    );
   });
 
   it('syncs MCP when only the config needs saving without settings 0.23.0 retired', async () => {
@@ -163,6 +224,7 @@ describe('Project sync dialog', () => {
       ],
     } as Awaited<ReturnType<typeof api.diff>>);
     const migrates = { ...plan, changes: [], migrates: true };
+    vi.mocked(api.diffExtras).mockResolvedValue(noExtras);
     vi.mocked(mcpApi.list).mockResolvedValue({
       source: {
         path: '',

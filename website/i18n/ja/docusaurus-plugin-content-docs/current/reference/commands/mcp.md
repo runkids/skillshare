@@ -578,7 +578,7 @@ global mode では、ダッシュボードに **プロジェクト** ページ�
   表示され、`targets` なしでそのエントリを保存し直します。
 - タブ右側の **Agents** には、この project の Agent、project 専用サーバーの送信先 Agent、ファイルがすでに project にあるその他の Agent が、ファイル名と **Copy path** 付きで表示されます。**View file**、**Open folder**、**Open in editor** は MCP ページと同じように動作します。
 - タブの Sync ボックスにある **Sync MCP** は MCP の計画全体を書き込み、そのうち何件の変更がこの project の外に
-  あるかを表示します。project ページの上部にある **Sync project** は、この project の skills、agents、MCP だけを
+  あるかを表示します。project ページの上部にある **Sync project** は、この project の skills、agents、extras、MCP だけを
   書き込みます。
 - MCP ページの一番下にある **デフォルト** では、`mcp.targets` を編集します。
 - project 自身の Agent ファイルに Skillshare が管理していないサーバーがある場合、タブの一覧の上にそのことが

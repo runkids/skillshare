@@ -203,10 +203,8 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return err
 	}
 	cfg.Extras = append(cfg.Extras, extra)
-	if o.file != "" {
-		if err := cfg.ValidateExtras(o.name); err != nil {
-			return err
-		}
+	if err := cfg.ValidateExtras(o.name); err != nil {
+		return err
 	}
 
 	// Create source directory

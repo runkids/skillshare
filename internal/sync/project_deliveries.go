@@ -35,7 +35,7 @@ func ProjectDeliveries(cfg *config.Config, root string) []string {
 		}
 	}
 	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
-	for _, extra := range cfg.Extras {
+	for _, extra := range cfg.EffectiveExtras() {
 		source := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), skillsSource)
 		for _, target := range extra.Targets {
 			path := config.ExpandPath(target.Path)
