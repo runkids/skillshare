@@ -27,6 +27,8 @@ skill 이름은 그 이름의 폴더에 있는 모든 skill을 가리키므로, 
 
 최상위 skill의 경로와 같은 이름은 그 skill 하나만 가리킵니다. `/`가 없는 줄은 어떤 깊이에서든 이름과 일치하므로, 같은 이름의 폴더에 다른 skill이 있으면(예: `matt-pocock/tdd` 옆에 `tdd`가 있는 경우) `disable tdd`는 최상위에만 일치하는 `/tdd`를 씁니다. `enable tdd`는 두 줄 모두 제거합니다.
 
+skill 이름이나 경로와 일치하는 항목이 없으면 `disable`은 규칙을 기록하지 않고 상태 코드 1로 종료합니다. glob은 일치하는 skill이 없어도 저장되므로 나중에 설치하는 skill에 적용할 수 있습니다. 결과에는 일치하는 개수가 표시되고, 0개면 `!`가 붙습니다. `disable --dry-run`은 규칙을 기록하지 않고 glob과 일치하는 skill 경로를 나열합니다.
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -71,7 +73,7 @@ Next
 
 # Disable by glob pattern
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -113,7 +115,7 @@ $ skillshare enable draft-one
 
 여러 개가 막히면 각각 `✗` 행이 출력됩니다. 적용된 변경은 그대로 유지되어 `✓`로 표시되고, 작업 로그에는 `partial`로 기록됩니다. `disable`이 쓴 줄이 지정한 모든 skill에서 `!` 규칙에 덮어써지면 그 줄은 다시 제거되어 ignore 파일이 원래대로 유지됩니다.
 
-`"draft-*"` 같은 glob 인자는 특정 skill 하나를 가리키지 않으므로 이 확인 없이 쓰거나 지웁니다.
+glob은 한 줄로 추가되거나 제거됩니다. 일치 개수는 해당 규칙만 적용한 결과입니다. 일치한 skill이 최종적으로 비활성화되는지는 다른 규칙에도 영향을 받습니다.
 
 ## 폴더 전체 비활성화
 
@@ -122,7 +124,7 @@ $ skillshare enable draft-one
 ```bash
 # Disable every skill under frontend/ (any depth)
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

@@ -27,6 +27,8 @@ Skill 名はその名前のフォルダにあるすべての Skill を指すた�
 
 トップレベル skill のパスと同じ名前は、その skill だけを指します。`/` を含まない行は任意の深さで名前に一致するため、同名のフォルダに別の skill がある場合（`matt-pocock/tdd` の隣に `tdd` がある場合など）、`disable tdd` はトップレベルだけに一致する `/tdd` を書き込みます。`enable tdd` はどちらの行も削除します。
 
+Skill 名やパスに一致する Skill がなければ、`disable` はルールを書き込まず、終了ステータス 1 で終了します。glob は一致がなくても保存され、後でインストールした Skill にも適用されます。結果には一致件数が表示され、0 件の場合は `!` が付きます。`disable --dry-run` はルールを書き込まず、glob に一致する Skill のパスを表示します。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -71,7 +73,7 @@ Next
 
 # glob パターンで無効化
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -113,7 +115,7 @@ $ skillshare enable draft-one
 
 複数がブロックされた場合は、それぞれに `✗` 行が出ます。反映された変更はそのまま残って `✓` で表示され、操作ログには `partial` として記録されます。`disable` が書いた行が、指定したすべての Skill で `!` ルールに上書きされる場合、その行は取り除かれ、ignore ファイルは元のままになります。
 
-`"draft-*"` のような glob 引数は単一の Skill を指さないため、この確認なしで書き込み・削除されます。
+glob は 1 行として追加または削除されます。一致件数はそのルール単体での件数です。一致した Skill が最終的に無効になるかどうかは、ほかのルールにも左右されます。
 
 ## フォルダ全体を無効化する
 
@@ -122,7 +124,7 @@ $ skillshare enable draft-one
 ```bash
 # frontend/ 配下のすべての Skill を無効化（深さを問わず）
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

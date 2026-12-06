@@ -260,6 +260,63 @@ func TestDisable_DryRun(t *testing.T) {
 	}
 }
 
+func TestDisable_UnknownSkill(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"name", []string{"nosuchskill"}, "nosuchskill"},
+		{"path", []string{"../missing"}, "../missing"},
+		{"dry run", []string{"--dry-run", "nosuchskill"}, "nosuchskill"},
+		{"mixed arguments", []string{"alpha", "nosuchskill"}, "nosuchskill"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := toggleSandbox(t, []string{"alpha", "beta"}, nil)
+
+			result := sb.RunCLI(append([]string{"disable", "-g"}, tc.args...)...)
+			result.AssertExitCode(t, 1)
+			result.AssertOutputContains(t, "no skill matches")
+			result.AssertOutputContains(t, tc.want)
+			if _, err := os.Stat(filepath.Join(sb.SourcePath, ".skillignore")); !os.IsNotExist(err) {
+				t.Fatalf("expected no .skillignore, stat error: %v", err)
+			}
+		})
+	}
+}
+
+func TestDisable_Glob(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha", "group/beta"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	preview := sb.RunCLI("disable", "-g", "--dry-run", "*")
+	preview.AssertSuccess(t)
+	preview.AssertRowContains(t, "alpha", "matches *")
+	preview.AssertRowContains(t, "group/beta", "matches *")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected dry-run to leave no .skillignore, stat error: %v", err)
+	}
+
+	future := sb.RunCLI("disable", "-g", "future-*")
+	future.AssertSuccess(t)
+	future.AssertOutputContains(t, "! future-*")
+	future.AssertRowContains(t, "future-*", "added to .skillignore (0 skills matched)")
+
+	disable := sb.RunCLI("disable", "-g", "*")
+	disable.AssertSuccess(t)
+	disable.AssertRowContains(t, "*", "added to .skillignore (2 skills matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "future-*\n*\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want both glob rules", data, err)
+	}
+
+	enable := sb.RunCLI("enable", "-g", "*")
+	enable.AssertSuccess(t)
+	enable.AssertRowContains(t, "*", "removed from .skillignore")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "future-*\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want only the future glob", data, err)
+	}
+}
+
 func TestDisable_NoArgs(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

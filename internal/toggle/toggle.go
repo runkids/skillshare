@@ -111,6 +111,19 @@ func (s *Set) Named(name string) []Item {
 	return s.byBase[name]
 }
 
+// MatchingPaths returns the sorted resource paths a single ignore rule would exclude.
+func (s *Set) MatchingPaths(rule string) []string {
+	matcher := skillignore.Compile([]string{rule})
+	var paths []string
+	for rel := range s.byRelPath {
+		if matcher.Match(rel, !s.src.Agent) {
+			paths = append(paths, rel)
+		}
+	}
+	slices.Sort(paths)
+	return paths
+}
+
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
 // for arg, and the items arg names. A glob names no item and is written as
 // typed. A name is written as typed when that line matches the items it names;
