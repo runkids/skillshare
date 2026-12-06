@@ -317,9 +317,9 @@ A skill with the following findings:
 | Shell chaining detected | INFO | 1 |
 | **Total** | | **49** |
 
-**Risk score: 49** → Label: **medium**
+**Risk score: 49** → Label: **critical**
 
-Even though a CRITICAL finding is present, the score reflects the aggregate risk. The `--threshold` flag and `audit.block_threshold` config control blocking behavior independently from the score.
+The score alone maps to `medium`, but the CRITICAL finding sets the floor at `critical`, so the label is `critical`. The score still reports the aggregate risk. The `--threshold` flag and `audit.block_threshold` config control blocking behavior independently from the score.
 
 In other words, block decisions are **severity-threshold based**, while aggregate risk is **score/label based** for triage context.
 

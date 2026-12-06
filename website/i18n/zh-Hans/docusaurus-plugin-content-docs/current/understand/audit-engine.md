@@ -317,9 +317,9 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 | 检测到 shell 链式命令 | INFO | 1 |
 | **合计** | | **49** |
 
-**风险评分：49** → 标签：**medium**
+**风险评分：49** → 标签：**critical**
 
-即使存在一条 CRITICAL 发现结果，评分反映的是综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
+仅看评分对应的是 `medium`，但 CRITICAL 发现结果将风险下限设为 `critical`，因此标签为 `critical`。评分仍然反映综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
 
 换句话说，阻止决策是**基于严重级别阈值**的，而综合风险是**基于评分/标签**的，用于分诊上下文。
 

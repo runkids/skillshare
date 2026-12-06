@@ -317,9 +317,9 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 | Shell chaining detected | INFO | 1 |
 | **합계** | | **49** |
 
-**위험 점수: 49** → 레이블: **medium**
+**위험 점수: 49** → 레이블: **critical**
 
-CRITICAL 발견이 있더라도, 점수는 전체 위험을 반영합니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
+점수만으로는 `medium`이지만, CRITICAL 발견이 위험 하한선을 `critical`로 정하므로 레이블은 `critical`입니다. 점수는 여전히 전체 위험을 나타냅니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
 
 즉, 차단 결정은 **심각도 임계값 기반**이고, 전체 위험은 분류 목적을 위한 **점수/레이블 기반**입니다.
 
