@@ -35,6 +35,7 @@ func TestProject_ReadOnlyCommandsRequireInit(t *testing.T) {
 		{"sync", "extras", "--dry-run"},
 		{"sync", "--dry-run", "mcp"},
 		{"sync", "hooks", "--dry-run"},
+		{"hooks", "sync", "--dry-run"},
 		{"sync", "plugins", "--dry-run"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -74,6 +75,7 @@ func TestProject_ReadOnlyCommandsProjectControls(t *testing.T) {
 			{"status", "--json"}, {"list", "--json"}, {"diff", "--json"},
 			{"diff", "agents", "--json"}, {"target", "list", "--json"},
 			{"target", "claude"}, {"sync", "--dry-run", "--json"},
+			{"sync", "hooks", "--dry-run", "--json"}, {"hooks", "sync", "--dry-run", "--json"},
 		} {
 			sb.RunCLIInDir(root, append(args, "-p")...).AssertSuccess(t)
 		}

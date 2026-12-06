@@ -114,7 +114,7 @@ func cmdHooks(args []string) error {
 	if err := checkHooksFlags(sub, o); err != nil {
 		return err
 	}
-	return hooksJSONError(runHooks(service, sub, o), o)
+	return runHooksCommand(service, sub, o)
 }
 
 // cmdSyncHooks is "skillshare sync hooks", the same as "skillshare hooks sync".
@@ -134,12 +134,16 @@ func cmdSyncHooks(args []string) error {
 	if o.name != "" || o.file != "" || o.from != "" || o.sync || o.replace || o.keepFiles || o.trust || o.yes {
 		return fmt.Errorf("sync hooks accepts only --dry-run, --json, --revision and scope flags; use 'skillshare hooks sync <name>... --replace' to take over conflicts")
 	}
-	if o.dryRun && service.ProjectRoot != "" {
+	return runHooksCommand(service, "sync", o)
+}
+
+func runHooksCommand(service *hooks.Service, sub string, o hooksOptions) error {
+	if sub == "sync" && o.dryRun && service.ProjectRoot != "" {
 		if err := requireProjectConfig(service.ProjectRoot, o.json); err != nil {
 			return err
 		}
 	}
-	return hooksJSONError(runHooks(service, "sync", o), o)
+	return hooksJSONError(runHooks(service, sub, o), o)
 }
 
 // hooksJSONError keeps --json failures machine-readable.
