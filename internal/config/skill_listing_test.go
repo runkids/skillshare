@@ -47,8 +47,9 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 	if codex.Via != "" || codex.Reader != "" || codex.HidesManualOnly {
 		t.Fatalf("codex = %+v", codex)
 	}
-	// Claude Code lists no skill with disable-model-invocation: true, in an account too.
-	for name, tc := range map[string]TargetConfig{"claude": {}, "claude-work": {Agent: "claude", ConfigDir: t.TempDir()}} {
+	// Claude Code lists no skill with disable-model-invocation: true, in an
+	// account too, and nor does VS Code, whose limit the copilot target gets.
+	for name, tc := range map[string]TargetConfig{"claude": {}, "claude-work": {Agent: "claude", ConfigDir: t.TempDir()}, "copilot": {}} {
 		if l, _ := TargetSkillListing(name, tc); !l.HidesManualOnly {
 			t.Fatalf("%s = %+v", name, l)
 		}

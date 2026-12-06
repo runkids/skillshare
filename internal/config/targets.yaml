@@ -224,8 +224,12 @@ targets:
       project: ".github/copilot-instructions.md"
     # VS Code reads these skills too and caps their descriptions while its skill
     # tool is on. Source: computeAutomaticInstructions.ts in microsoft/vscode (checked 2026-12-05)
+    # It leaves out a skill with disable-model-invocation: true before the cap, per
+    # https://github.com/microsoft/vscode/blob/546e503724123e12f12e2010ae78d32147d51783/src/vs/workbench/contrib/chat/common/promptSyntax/computeAutomaticInstructions.ts#L412-L425
+    # (checked 2026-12-06), so it does not count.
     skill_listing:
       chars: 15000
+      hides_manual_only: true
       reader: "VS Code"
       # Source: Copilot CLI changelog, dynamicRetrieval.skills (checked 2026-12-05)
       others: "Copilot CLI picks skills per turn and documents no listing limit"
