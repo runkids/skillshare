@@ -79,15 +79,16 @@ type ExecuteOptions struct {
 
 // ExecuteResult retains completed rows even when one or every target fails.
 type ExecuteResult struct {
-	Results         []TargetResult
-	Warnings        []string
-	Unmatched       []TargetUnmatchedInclude
-	Failed          []TargetFailure
-	FolderConflicts []config.SkillsFolderConflict
-	PathOverlap     int
-	Skills          []DiscoveredSkill
-	IgnoreStats     *skillignore.IgnoreStats
-	AllAgents       []resource.DiscoveredResource
+	Results          []TargetResult
+	Warnings         []string
+	Unmatched        []TargetUnmatchedInclude
+	Failed           []TargetFailure
+	FolderConflicts  []config.SkillsFolderConflict
+	PathOverlap      int
+	Skills           []DiscoveredSkill
+	IgnoreStats      *skillignore.IgnoreStats
+	AllAgents        []resource.DiscoveredResource
+	SourceIncomplete bool
 }
 
 // ExecuteTargets syncs prepared resources directly, without HTTP, prompts or logs.
@@ -137,7 +138,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		}
 		for _, name := range slices.Sorted(maps.Keys(runTargets)) {
 			if err := ctx.Err(); err != nil {
-				return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, err
+				return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents, SourceIncomplete: sourceIncomplete}, err
 			}
 			target := runTargets[name]
 			sc := target.SkillsConfig()
@@ -204,7 +205,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			agentTargets := make([]AgentTarget, 0, len(runTargets))
 			for _, name := range slices.Sorted(maps.Keys(runTargets)) {
 				if err := ctx.Err(); err != nil {
-					return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, err
+					return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents, SourceIncomplete: sourceIncomplete}, err
 				}
 				target := runTargets[name]
 				agentTargets = append(agentTargets, AgentTarget{
@@ -278,7 +279,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	}
 	conflicts, overlap := TargetFolderConflicts(diagnostics, opts.ProjectMode, globalMode, HarmlessOverlap(diagnostics, globalMode, allSkills))
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
-	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
+	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents, SourceIncomplete: sourceIncomplete}, nil
 }
 
 func runsKind(kinds []string, kind string) bool {
