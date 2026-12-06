@@ -24,6 +24,7 @@ import {
   List,
   Link2,
   Loader2,
+  Package,
   Plus,
   Power,
   Puzzle,
@@ -62,6 +63,7 @@ import {
   withAncestors,
   SOURCE_LABEL,
   SOURCE_ORDER,
+  canUninstall,
   type FolderGroup,
   type Group,
   type Nest,
@@ -112,6 +114,8 @@ import {
 } from '../components/resources/tree';
 import type { TreeRow } from '../components/resources/tree';
 import { useToast } from '../components/Toast';
+import { editedSkills } from '../components/bundles/bundleView';
+import { useBundles } from '../components/bundles/useBundles';
 import TrashPage from './TrashPage';
 import UpdatePage, { countUpdates, updateUnits, useCheckStatuses } from './UpdatePage';
 import { useDiffQuery, useSkillsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
@@ -307,6 +311,13 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const isAgent = kind === 'agent';
 
   const { data, isPending, error } = useSkillsQuery();
+  // Which plugin skills the user edited: the update check knows, and it runs only for skills.
+  // Plugins checks the plugins; this only reads what that check found.
+  const { checks: bundleChecks } = useBundles({ check: false });
+  const edited = useMemo(
+    () => new Set([...bundleChecks.values()].flatMap((c) => [...editedSkills(c)])),
+    [bundleChecks],
+  );
   const { data: trashData } = useQuery({
     queryKey: queryKeys.trash,
     queryFn: () => api.listTrash(),
@@ -886,8 +897,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   };
 
   const groupHead = (g: Group, asLabel: boolean) => {
-    const Icon = g.link ? Link2 : SOURCE_ICON[g.source];
+    const Icon = g.bundle ? Package : g.link ? Link2 : SOURCE_ICON[g.source];
     const name =
+      g.bundle ??
       g.link?.name ??
       (g.upstream
         ? repoLabel(g.upstream)
@@ -912,7 +924,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {groupBox(g.items, name)}
         {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
-        {g.link ? (
+        {g.bundle ? (
+          <b>{g.bundle}</b>
+        ) : g.link ? (
           <b className="font-mono">{g.link.name}</b>
         ) : g.repo ? (
           <b className="font-mono">{formatTrackedRepoName(g.repo)}</b>
@@ -923,6 +937,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         ) : (
           <b>{SOURCE_LABEL[g.source]}</b>
         )}
+        {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}
         {g.repo && !g.link && repoOrigin(g.repo, g.items)}
         {g.link && (
@@ -1048,6 +1063,13 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       </span>
     ) : null;
   };
+  /** A plugin skill the user changed: the next update of its plugin skips it. */
+  const editedTag = (s: Skill) =>
+    s.bundle && edited.has(s.relPath) ? (
+      <span className="ss-tag warn shrink-0" title={t('bundle.manage.editedHint')}>
+        {t('bundle.manage.edited')}
+      </span>
+    ) : null;
   const versionTag = (s: Skill) =>
     s.metadataVersion ? (
       <span className="ss-tag shrink-0 max-w-[10rem] font-mono" title={s.metadataVersion}>
@@ -1128,6 +1150,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
               </span>
             )}
             {dupTag(s)}
+            {editedTag(s)}
             {versionTag(s)}
             {branchTag(s)}
             {pkg && pill(s, pkg)}
@@ -1185,6 +1208,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           </span>
         )}
         {dupTag(s)}
+        {editedTag(s)}
         {versionTag(s)}
         {branchTag(s)}
         {pkg && pill(s, pkg)}
@@ -1296,6 +1320,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
               </span>
             )}
             {dupTag(s)}
+            {editedTag(s)}
             {versionTag(s)}
             {branchTag(s)}
           </span>
@@ -1435,7 +1460,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
               toggleMany.mutate({ kind, names: list.map((s) => s.flatName), enable })
             }
             onToggleOne={(s) => toggleOne.mutate({ s, disable: !s.disabled })}
-            onUninstall={() => setUninstalling(treeSkills)}
+            onUninstall={() => setUninstalling(treeSkills.filter(canUninstall))}
             move={paneMove}
             syncedTo={subject.type === 'skill' && syncedCell(subject.skill)}
             repoActions={
@@ -1963,7 +1988,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                   {t('move.menu.skill')}
                 </Button>
               )}
-              <Button variant="secondary" size="sm" onClick={() => setUninstalling(selectedItems)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!selectedItems.some(canUninstall)}
+                onClick={() => setUninstalling(selectedItems.filter(canUninstall))}
+              >
                 <Trash2 size={15} />
                 {t('resources.contextMenu.uninstall')}
               </Button>
@@ -2023,17 +2053,21 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                       },
                     ]
                   : []),
-                {
-                  key: 'uninstall',
-                  label: t(
-                    shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
-                      ? 'resources.contextMenu.uninstallRepo'
-                      : 'resources.contextMenu.uninstall',
-                  ),
-                  icon: <Trash2 size={14} />,
-                  danger: true,
-                  onSelect: () => setUninstalling([shownMenu.skill]),
-                },
+                ...(canUninstall(shownMenu.skill)
+                  ? [
+                      {
+                        key: 'uninstall',
+                        label: t(
+                          shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
+                            ? 'resources.contextMenu.uninstallRepo'
+                            : 'resources.contextMenu.uninstall',
+                        ),
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        onSelect: () => setUninstalling([shownMenu.skill]),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}

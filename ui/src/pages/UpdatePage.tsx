@@ -310,7 +310,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   const missing = useInstallFromConfig();
   const showMissing = kind === 'skill' && missing.entries.length > 0;
 
-  const resources = useMemo(() => skillsData?.resources ?? [], [skillsData]);
+  // A bundle's skills update with their bundle, from its own menu; skill check skips them.
+  const resources = useMemo(
+    () => (skillsData?.resources ?? []).filter((s) => !s.bundle),
+    [skillsData],
+  );
   // A full check covers both kinds, so results are applied to every updatable item.
   const updatable = useMemo(() => resources.filter((s) => s.isInRepo || s.source), [resources]);
   const linkedRepos = useMemo(

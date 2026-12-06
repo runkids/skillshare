@@ -150,6 +150,12 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
+  bundles: ['bundles'] as const,
+  bundleCheck: ['bundles', 'check'] as const,
+  bundleDiscover: (...parts: unknown[]) => ['bundle-discover', ...parts] as const,
+  // Not under `bundles`: the dry run must not refetch once the real removal has run.
+  bundleRemovePreview: (name: string) => ['bundle-remove-preview', name] as const,
   hubConfig: ['hub-config'] as const,
   // Everything under `hub`, so invalidating `hub.drafts` also refreshes each draft.
   hub: {

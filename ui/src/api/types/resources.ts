@@ -61,6 +61,8 @@ export interface Skill {
   /** Frontmatter `metadata.version` as written; `version` is the installed commit. */
   metadataVersion?: string;
   branch?: string;
+  /** The unpacked plugin (bundles: entry) that owns this skill; it updates and is removed with that plugin. */
+  bundle?: string;
 }
 
 /** One installed copy of a skill installed more than once from the same source. */
@@ -201,6 +203,8 @@ export interface BatchUninstallItemResult {
   success: boolean;
   movedToTrash?: boolean;
   error?: string;
+  /** A refusal the dashboard has text for, such as `bundle_skill`. */
+  code?: string;
 }
 
 export interface BatchUninstallResult {

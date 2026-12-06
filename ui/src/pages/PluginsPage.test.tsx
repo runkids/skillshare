@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PluginsPage from './PluginsPage';
 import { pluginsApi, type PluginInventory } from '../api/plugins';
+import { bundlesApi } from '../api/bundles';
 import { ToastProvider } from '../components/Toast';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -21,6 +22,10 @@ vi.mock('../api/plugins', async (importOriginal) => ({
     stopUpdate: vi.fn(),
   },
 }));
+vi.mock('../api/bundles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/bundles')>()),
+  bundlesApi: { list: vi.fn(), check: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 vi.mock('../i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../i18n')>()),
   useT: () => (key: string) => key,
@@ -36,7 +41,10 @@ vi.mock('../components/plugins/PluginAddDialog', () => ({
 const synced = vi.hoisted(() => ({
   targets: [{ name: 'pi' }] as { name: string; agent?: string }[],
 }));
-vi.mock('../hooks/useSharedQueries', () => ({ useSyncedTargetsQuery: () => ({ data: synced }) }));
+vi.mock('../hooks/useSharedQueries', () => ({
+  useSyncedTargetsQuery: () => ({ data: synced }),
+  useMcpQuery: () => ({ data: { source: { targets: ['claude'] } } }),
+}));
 
 function mount(
   path = '/plugins',
@@ -56,6 +64,8 @@ function mount(
 describe('PluginsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(bundlesApi.list).mockResolvedValue({ bundles: [] });
+    vi.mocked(bundlesApi.check).mockResolvedValue({ results: [] });
     vi.mocked(pluginsApi.hosts).mockImplementation(() => pluginsApi.list());
     // jsdom has no scrolling API; Select scrolls its focused option in browsers.
     HTMLElement.prototype.scrollIntoView = vi.fn();

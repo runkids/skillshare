@@ -69,8 +69,12 @@ function lastName(parts: string[]): string | null {
   return isValidFolderName(name) ? name : null;
 }
 
-/** A skill the move dialog can take: not an agent, not in a tracked repo, not below a followed link. */
-export const canMove = (s: Skill) => s.kind === 'skill' && !s.isInRepo && !sourceLinkOf(s);
+/**
+ * A skill the move dialog can take: not an agent, not in a tracked repo, not below a followed link,
+ * not owned by an unpacked plugin (it moves with `--into` on the plugin instead).
+ */
+export const canMove = (s: Skill) =>
+  s.kind === 'skill' && !s.isInRepo && !sourceLinkOf(s) && !s.bundle;
 
 /** The last segment of a path. */
 export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
