@@ -105,22 +105,52 @@ func cmdToggleSkill(args []string, enable bool) error {
 	}
 	argLines := make([][]string, len(patterns))
 	argItems := make([][]toggle.Item, len(patterns))
+	patternMatches := make(map[string][]string)
 	var lines, relPaths []string
 	for i, pattern := range patterns {
 		argLines[i], argItems[i] = set.Lines(pattern, enable)
+		if !enable && len(argItems[i]) == 0 {
+			switch {
+			case isGlobPattern(pattern):
+				if !strings.HasPrefix(pattern, "!") {
+					patternMatches[pattern] = set.MatchingPaths(pattern)
+				}
+			case !isAgent && len(set.MatchingPaths(pattern)) == 0:
+				return fmt.Errorf("no skill matches %q", pattern)
+			}
+		}
 		lines = append(lines, argLines[i]...)
 		for _, it := range argItems[i] {
 			relPaths = append(relPaths, it.RelPath)
 		}
 	}
 
+	type row struct{ mark, label, value string }
+	resultRow := func(mark, line, value string) row {
+		if matches, ok := patternMatches[line]; ok {
+			count := len(matches)
+			if count == 0 {
+				mark = ui.MarkWarn
+			}
+			value += fmt.Sprintf(" (%d %s matched)", count, kind.Noun(count))
+		}
+		return row{mark, line, value}
+	}
+
 	if dryRun {
 		width := ui.RowWidth(lines...)
+		for _, matches := range patternMatches {
+			width = max(width, ui.RowWidth(matches...))
+		}
+		value := "would be added to " + shortenPath(ignorePath)
+		if enable {
+			value = "would be removed from " + shortenPath(ignorePath)
+		}
 		for _, line := range lines {
-			if enable {
-				ui.Row(ui.MarkNone, line, "would be removed from "+shortenPath(ignorePath), width)
-			} else {
-				ui.Row(ui.MarkNone, line, "would be added to "+shortenPath(ignorePath), width)
+			r := resultRow(ui.MarkNone, line, value)
+			ui.Row(r.mark, r.label, r.value, width)
+			for _, rel := range patternMatches[line] {
+				ui.Row(ui.MarkNone, rel, "matches "+line, width)
 			}
 		}
 		fmt.Println()
@@ -137,7 +167,6 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if enable {
 		done, unchanged = "removed from "+ignoreLabel, "not disabled"
 	}
-	type row struct{ mark, label, value string }
 	var rows []row
 	var failed []row
 	printed := map[string]bool{}
@@ -146,7 +175,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		if !printed[line] {
 			printed[line] = true
 			applied++
-			rows = append(rows, row{ui.MarkOK, line, done})
+			rows = append(rows, resultRow(ui.MarkOK, line, done))
 		}
 	}
 	next := 0 // res.Items follows relPaths, argument by argument
@@ -155,7 +184,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 			if line := argLines[i][0]; res.Changed[line] {
 				ok(line)
 			} else {
-				rows = append(rows, row{ui.MarkWarn, line, unchanged})
+				rows = append(rows, resultRow(ui.MarkWarn, line, unchanged))
 			}
 			continue
 		}
