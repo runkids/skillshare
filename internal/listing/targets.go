@@ -77,7 +77,13 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 	r := newResolver(targets)
 	var warnings []Warning
 	for name, list := range skills {
-		for _, m := range members(name, targets[name]) {
+		// Two writers of one folder can resolve to one Agent setting, such as
+		// codex and universal, which share Codex's limit. The analyzed target
+		// goes first, since only it carries a skills.listing_budget.
+		ms := members(name, targets[name])
+		sort.SliceStable(ms, func(i, j int) bool { return ms[i].name == name && ms[j].name != name })
+		compared := map[string]bool{}
+		for _, m := range ms {
 			if _, own := skills[m.name]; own && m.name != name {
 				continue // analyzed as a target of its own
 			}
@@ -85,6 +91,14 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			if !ok {
 				continue
 			}
+			key := l.Agent
+			if l.Setting != nil {
+				key += "\x00" + filepath.Clean(l.Setting.File)
+			}
+			if compared[key] {
+				continue
+			}
+			compared[key] = true
 			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot())); over {
 				w.Target = m.name
 				if m.name != name {
@@ -109,7 +123,8 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 
 // budgetTarget is the global target whose skills.listing_budget sets an
 // Agent's limit for a target: the target itself when it is global, else the
-// Agent's own global target, since a project sync never writes the setting.
+// global target of the same kind, such as universal for a project's
+// universal folder, since a project sync never writes the setting.
 // A project target's own budget is the limit compared, and no global value
 // changes that, so there is none.
 func budgetTarget(target string, l config.SkillListing, project bool) string {
@@ -118,6 +133,8 @@ func budgetTarget(target string, l config.SkillListing, project bool) string {
 		return target
 	case l.Custom:
 		return ""
+	case l.Via != "":
+		return l.Via
 	default:
 		return l.Agent
 	}

@@ -113,6 +113,37 @@ func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {
 	}
 }
 
+func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	dir := t.TempDir()
+	// universal writes the folder Codex reads as its own.
+	got := Check(map[string][]Skill{"universal": listOf(50, 400)}, map[string]config.TargetConfig{"universal": {}}, false, nil)
+	if len(got) != 1 || got[0].Agent != "codex" || got[0].Limit != 4000 || got[0].Reader != "Codex" || got[0].Setting != "skills.max_context_tokens" || got[0].BudgetTarget != "universal" {
+		t.Fatalf("universal = %+v", got)
+	}
+	// A project's universal folder names the global universal target.
+	if got := Check(map[string][]Skill{"universal": listOf(50, 400)}, map[string]config.TargetConfig{"universal": {}}, true, nil); len(got) != 1 || got[0].BudgetTarget != "universal" {
+		t.Fatalf("project universal = %+v", got)
+	}
+	// With codex writing the same folder, Codex's one limit is compared once,
+	// under the analyzed target, which carries the budget.
+	low := 3000.0
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{
+		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
+		"universal": {Skills: &config.ResourceTargetConfig{Path: dir, ListingBudget: &low}},
+	}, "merge")
+	got = Check(map[string][]Skill{"universal": listOf(50, 400)}, targets, false, nil)
+	if len(got) != 1 || got[0].Target != "universal" || got[0].Limit != 3000 || got[0].LimitSource != LimitBudget {
+		t.Fatalf("shared folder = %+v", got)
+	}
+	// Its budget writes Codex's own setting.
+	wants := Wants(map[string]config.TargetConfig{"universal": {Skills: &config.ResourceTargetConfig{ListingBudget: &low}}}, nil)
+	if len(wants) != 1 || wants[0].File != filepath.Join(home, "config.toml") || wants[0].Key != "skills.max_context_tokens" || *wants[0].Value != 3000 {
+		t.Fatalf("wants = %+v", wants)
+	}
+}
+
 func TestWants(t *testing.T) {
 	work := t.TempDir()
 	// An account shell: CLAUDE_CONFIG_DIR points at the account's directory.

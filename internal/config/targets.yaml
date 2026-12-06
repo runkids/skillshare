@@ -11,6 +11,12 @@ targets:
       global: "~/.agents/AGENTS.md"
       project: "AGENTS.md"
     aliases: [agents]
+    # Codex reads this folder as its own skills folder, so its limit and its
+    # setting apply. Other Agents only scan the folder next to their own.
+    skill_listing:
+      same_as: codex
+      reader: "Codex"
+      others: "Other Agents that scan this folder apply their own limits, if they document one"
   - name: amp
     skills:
       global: "~/.config/agents/skills"
@@ -96,7 +102,10 @@ targets:
         global: "~/.claude/rules"
         project: ".claude/rules"
     # Sources: https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction
-    # and https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short (checked 2026-12-05)
+    # and https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short (checked 2026-12-05).
+    # Without a known context window the budget is 8,000 characters, per
+    # SLASH_COMMAND_TOOL_CHAR_BUDGET in https://code.claude.com/docs/en/env-vars
+    # (checked 2026-12-06); the comparison always assumes a known window.
     skill_listing:
       fraction: 0.01
       description_cap: 1536
@@ -169,7 +178,10 @@ targets:
       global: "~/.codex/AGENTS.md"
       project: "AGENTS.md"
     # Sources: codex-rs/ext/skills/src/render.rs and skills.max_context_tokens in
-    # https://learn.chatgpt.com/docs/config-file/config-reference (checked 2026-12-05)
+    # https://learn.chatgpt.com/docs/config-file/config-reference (checked 2026-12-05).
+    # Without a known context window the budget is 8,000 characters
+    # (DEFAULT_SKILL_METADATA_CHAR_BUDGET in render.rs at openai/codex
+    # 75ed70fb8c90b118e8c910a5a5561a5d4013dbf0, checked 2026-12-06).
     skill_listing:
       fraction: 0.02
       overflow: "shortens descriptions, then omits skills with a warning"

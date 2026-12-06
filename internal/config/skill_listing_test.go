@@ -23,6 +23,8 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 		{"copilot", 15000, ListingUnitChars, false},
 		{"qwen", 8000, ListingUnitChars, false},
 		{"antigravity", 20000, ListingUnitTokens, false},
+		// universal writes the folder Codex reads as its own.
+		{"universal", 4000, ListingUnitTokens, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -34,6 +36,16 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 				t.Fatalf("got %+v", l)
 			}
 		})
+	}
+	codex, _ := TargetSkillListing("codex", TargetConfig{})
+	for _, name := range []string{"universal", "agents"} {
+		l, _ := TargetSkillListing(name, TargetConfig{})
+		if l.Agent != "codex" || l.Via != "universal" || l.Reader != "Codex" || l.Others == "" || *l.Setting != *codex.Setting || l.Overflow != codex.Overflow {
+			t.Fatalf("%s = %+v", name, l)
+		}
+	}
+	if codex.Via != "" || codex.Reader != "" {
+		t.Fatalf("codex = %+v", codex)
 	}
 	if _, ok := TargetSkillListing("cursor", TargetConfig{}); ok {
 		t.Fatal("an Agent without a documented limit must report false")

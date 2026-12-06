@@ -39,6 +39,10 @@ type skillListingSpec struct {
 	Reader string `yaml:"reader,omitempty"`
 	// Others says how the other programs reading the folder list skills.
 	Others string `yaml:"others,omitempty"`
+	// SameAs names the Agent whose limit and setting apply, for a target
+	// whose folder that Agent reads as its own, such as universal for Codex.
+	// Reader and Others stay the target's own.
+	SameAs string `yaml:"same_as,omitempty"`
 	// Overflow says what the runtime does when the listing is over the limit.
 	Overflow string `yaml:"overflow"`
 	// Setting is the runtime's own key for the limit, when it documents one.
@@ -64,7 +68,11 @@ type ListingSetting struct {
 
 // SkillListing is the effective skill listing limit of one target.
 type SkillListing struct {
+	// Agent is the Agent whose limit applies.
 	Agent string
+	// Via is the built-in target whose folder Agent reads as its own, such as
+	// universal for Codex; empty when the target is Agent's own.
+	Via string
 	// Unit is what Limit, a listing's size and skills.listing_budget are
 	// measured in: the native setting's unit when the Agent has one, else the
 	// default's. A share of the window is compared in tokens.
@@ -114,13 +122,14 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 	} else if _, tool, ok := SplitProjectTarget(name); ok {
 		agent = tool
 	}
-	spec, ok := globalSpec(agent)
-	if !ok || spec.SkillListing == nil {
+	spec, via, ok := listingSpec(agent)
+	if !ok {
 		return SkillListing{}, false
 	}
 	l := spec.SkillListing
 	out := SkillListing{
 		Agent:               spec.Name,
+		Via:                 via,
 		DescriptionCapChars: l.DescriptionCap,
 		Shared:              l.Shared,
 		Overflow:            l.Overflow,
@@ -162,6 +171,27 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 		out.Custom, out.Budget, out.Limit = true, &v, v
 	}
 	return out, true
+}
+
+// listingSpec returns the target spec whose skill listing limit applies to
+// agent: its own, or for a skill_listing with same_as the named Agent's, with
+// the target's own Reader and Others. via is then the target's own name.
+func listingSpec(agent string) (spec targetSpec, via string, ok bool) {
+	spec, ok = globalSpec(agent)
+	if !ok || spec.SkillListing == nil {
+		return targetSpec{}, "", false
+	}
+	if spec.SkillListing.SameAs == "" {
+		return spec, "", true
+	}
+	base, ok := globalSpec(spec.SkillListing.SameAs)
+	if !ok || base.SkillListing == nil || base.SkillListing.SameAs != "" {
+		return targetSpec{}, "", false
+	}
+	l := *base.SkillListing
+	l.Reader, l.Others = spec.SkillListing.Reader, spec.SkillListing.Others
+	base.SkillListing = &l
+	return base, spec.Name, true
 }
 
 // ListingBudgetWarning reports a skills.listing_budget skillshare cannot use,
@@ -214,8 +244,8 @@ func ValidateListingBudget(name string, tc TargetConfig) error {
 // plain target uses it when the Agent's environment variable points at an
 // account target's config_dir, so the account keeps its own value.
 func DefaultListingSettingFile(agent string) string {
-	spec, ok := globalSpec(agent)
-	if !ok || spec.SkillListing == nil || spec.SkillListing.Setting == nil || spec.ConfigDir == "" {
+	spec, _, ok := listingSpec(agent)
+	if !ok || spec.SkillListing.Setting == nil || spec.ConfigDir == "" {
 		return ""
 	}
 	return filepath.Join(normalizeTargetPath(spec.ConfigDir), filepath.FromSlash(spec.SkillListing.Setting.File))
