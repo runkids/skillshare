@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Commit project-scoped skills to a repository with skillshare init -p and install -p, so every contributor gets the same versioned skills after cloning.
 ---
 
 # Recipe: Project Mode Workflow

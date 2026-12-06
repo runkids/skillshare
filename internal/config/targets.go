@@ -153,6 +153,26 @@ func loadTargetSpecs() ([]targetSpec, error) {
 		if home := targetConfigHome(spec.Name, runtime.GOOS); home != "" {
 			specs[i].Skills.Global = filepath.Join(home, "skills")
 		}
+		if spec.Name == "claw" {
+			// loadTargetSpecs shallow-copies the templates, so copy nested scan
+			// paths before adding environment-dependent entries.
+			globalScans := append([]string(nil), specs[i].AlsoScans.Global...)
+			// Claw always scans its default home in addition to CLAW_CONFIG_HOME.
+			if custom := strings.TrimSpace(os.Getenv("CLAW_CONFIG_HOME")); custom != "" {
+				globalScans = append(globalScans, "~/.claw/skills")
+			}
+			for _, env := range []string{"CODEX_HOME", "CLAUDE_CONFIG_DIR"} {
+				if value := strings.TrimSpace(os.Getenv(env)); value != "" {
+					if absolute, err := filepath.Abs(expandPath(value)); err == nil {
+						globalScans = append(globalScans, filepath.Join(absolute, "skills"))
+						if env == "CLAUDE_CONFIG_DIR" {
+							globalScans = append(globalScans, filepath.Join(absolute, "skills", "omc-learned"))
+						}
+					}
+				}
+			}
+			specs[i].AlsoScans.Global = globalScans
+		}
 	}
 	return specs, loadTargetsErr
 }
@@ -897,6 +917,15 @@ func normalizeTargetPath(path string) string {
 
 func targetConfigHome(name, goos string) string {
 	switch name {
+	case "claw":
+		// Claw Code resolves CLAW_CONFIG_HOME as its user-level config root.
+		// Match its relative-path behavior while returning an absolute target
+		// path, as the other environment-controlled targets do.
+		if home := strings.TrimSpace(os.Getenv("CLAW_CONFIG_HOME")); home != "" {
+			if path, err := filepath.Abs(expandPath(home)); err == nil {
+				return filepath.Clean(path)
+			}
+		}
 	case "omp":
 		// Match MCP: trim the override and never resolve it against the working directory.
 		if home := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); filepath.IsAbs(home) {

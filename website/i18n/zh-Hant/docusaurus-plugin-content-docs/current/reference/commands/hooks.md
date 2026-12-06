@@ -34,13 +34,17 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 沒有子指令時列出 entries。`add`／`edit` 從 `--file` 讀取 Entry JSON 或 YAML；匯入不指定名稱時列出候選項目（每個 Agent event 或檔案各一項），指定名稱才儲存。儲存匯入即原地接管讀到的註冊：下次同步直接 adopt，不需 `--replace`；沒匯入的 event 維持不受管理。直接從目標的原生目錄匯入（不帶 `--file`）時，單一檔案程式碼（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 檔會在同步時寫入 `skillshare-NAME`，並在備份後移除匯入的原始檔案（同名的既有 `skillshare-NAME` 則原地接管，但輸出為目錄套件的 OpenCode v2 除外）；可透過 `hooks restore` 還原被移除的原始檔案，`--file` 匯入則只讀取指定檔案，不會移除。匯入只讀取設定或程式碼，不會執行。`hooks list` 也會列出 Agent 會載入、但匯入不會讀取的來源：Codex `config.toml` 裡的 inline `[hooks]`、OMP 的 `hooks/pre` 與 `hooks/post`、Droid 舊版的 `hooks/hooks.json`、project 裡 Claude 的 `settings.local.json`，以及 Git config 的 hook。這些來源顯示為 `left as is` 而不是 `not managed`，在 `--json` 中帶有 `"importable": false`，Dashboard 也只列出、不提供「檢視」按鈕。新增、編輯、匯入、啟用、停用與移除預設只儲存來源，加入 `--sync` 才同步。同步與還原會重新預覽。Dashboard 的「目標裡的 hook」對話框打開時不會預先勾選任何 hook，要匯入的自己勾選；它也能直接修改或移除 Agent 設定檔裡還沒匯入的 hook（hook 是設定的 Agent 都可以：存在同一個設定檔的 event（Claude、Codex、Gemini、Cursor、Qwen，以及 Droid 的 `hooks.json`）、Antigravity 的具名區塊，或 Copilot 的 hook 檔，移除時會刪掉那個檔案；程式碼形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先匯入）。寫入前會顯示檔案差異並備份，該 hook 維持不受管理。
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML；匯入時為原生設定或程式碼 |
+| `--file PATH` | Entry JSON/YAML；匯入時為原生設定或程式碼。搭配 `external`：hook 檔案或資料夾的名稱，而不是路徑 |
+| `--command PATTERN` | 搭配 `external`：hook 的指令。參見[下方說明](#external) |
 | `--from AGENT` | `codex-2` 等帳號 target 也可使用。  原生 Agent 格式或要讀取的 Agent |
 | `--sync` | 儲存並同步 |
 | `--keep-files` | 搭配 `remove`：停止管理該 hook，並讓它的原生項目維持原樣。不可與 `--sync` 併用。參見[下方說明](#stop-managing-a-hook) |
@@ -64,6 +68,35 @@ skillshare hooks remove check --keep-files
 這會從來源移除 `check`，並忘記 Skillshare 為它寫入的原生註冊與檔案。Agent 檔案不會變動。之後這些項目就屬於你：同步不會再移除或更新它們，`hooks import` 也會再次列出它們。`--keep-files` 不可與 `--sync` 併用。Dashboard 的移除對話框在 Hooks 頁面與專案的 **Hooks** 分頁都提供 **停止管理**。**只從來源移除** 則不同：下次同步時，會從 Agent 檔案刪掉該 hook 的項目。
 
 只會影響你移除它的那個範圍。停止管理 global hook 時，專案中同名的 hook 仍受管理，反之亦然。若要重新管理這些項目，請匯入它們。
+
+## 其他工具安裝的 hook {#external}
+
+有些工具會把自己的 hook 寫入 Agent 的檔案，並在每次升級時重寫。把它們列在 `hooks.external` 中，Skillshare 就不再建議管理它們：
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+也可以在命令列新增和移除規則。請為模式加上引號，讓 shell 原樣傳遞 `*`：
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # 列出它會忽略的 hook，然後加入
+skillshare hooks external                                  # 列出每條規則及其忽略的 hook
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add` 和 `remove` 支援用 `--dry-run` 預覽，也支援 `--json`。即使規則在這台機器上沒有符合任何 hook，`add` 也會寫入，因為該工具可能裝在別處；清單中已有的規則不會重複加入。`remove` 會拒絕清單中不存在的規則。`-p` 寫入 project 的設定。
+
+`*` 符合任意一段字元，包含 `/` 與空白。`command` 規則符合設定檔裡的 hook，條件是該 hook 的每個 handler 執行的指令都與規則相符；同時帶有 prompt 或 HTTP handler 的 hook 仍不受管理。對 Copilot，`bash` 與 `powershell` 必須都符合；hook 檔是整份匯入的，所以只有檔案裡每個 hook 都符合時才算。`file` 規則符合的是程式碼檔（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 套件資料夾或 Copilot hook 檔的名稱，而不是路徑。`moshi-hooks*.ts` 只符合 `.ts` 檔案；`moshi-hooks*` 還會符合 `moshi-hooks-tui` 這樣的資料夾。
+
+符合的 hook 在 `hooks list` 中顯示為 `external`，不帶 `!`。`--json` 把它們列在 `external` 而不是 `unmanaged` 之下，設定檔的項目還會在 `commands` 中列出每個 event 裡規則符合的指令。Dashboard 不會把它們放進提示。`hooks import` 不會提供它們。若仍要匯入這樣的檔案，請指定名稱：`hooks import moshi-hooks --from omp`。對於設定檔，請指定該 event 的候選項目，例如 `claude-stop`。只有在該 event 中不受管理的 hook 全都符合規則時才有效；否則該名稱指的是你自己的 hook 的候選項目，不包含該工具的 hook。規則只分類 Skillshare 沒有管理的 hook；已受管理的 hook 仍受管理。
+
+該清單存放在設定中，因此對使用該設定的每台機器都生效。project 設定可以有自己的清單。global 清單也適用於 `hooks.projects` 的根目錄。
+
+在 Dashboard 的 **目標裡的 hook** 對話框中，hook 上的 **忽略這個 hook**（隱藏圖示按鈕）會開啟一個對話框，列出這個 hook 的 Agent、檔案和指令，並建議一條規則：工具的檔名，或不限資料夾、不限參數的程式名稱。一個 event 有多個指令時，可以選要忽略哪一個。加入前會列出規則會忽略的每個 hook，加入後立即存進設定。**忽略的 hook** 列出每條規則和它忽略的 hook；刪除規則前會先確認。
 
 ## 來源欄位
 
@@ -278,7 +311,7 @@ global 設定的 `hooks.projects` 將絕對專案路徑對應到相同 Entry 格
 
 Windows 上的 hook 版本探測會將 `opencode-ai`（較新 v1）和 `@opencode/cli`（v2）的標準 npm `.cmd` 啟動器直接解析為已安裝的 `bin/opencode.exe`，不使用 shell。不會推測或執行早期 v1 的 Node 啟動器或自訂批次包裝器。此類安裝請將 OpenCode 帳戶的 `cli` 設為已安裝的原生 `opencode.exe` 的絕對路徑（例如相符的 `opencode-windows-x64-baseline` 套件內的 `bin/opencode.exe`），或將其目錄放在 `PATH` 最前面。Skillshare 不執行 postinstall 腳本，也不修復缺少的二進位檔。
 
-Skillshare 只探測 `opencode --version`（或帳戶的 `cli`）。當無法偵測到版本時（二進位檔缺少、執行失敗，或回報的主要版本不是 1 或 2），只會略過 OpenCode 的 binding：預覽會顯示警告，現有的 OpenCode 輸出保持不變，其他所有 Agent 照常同步。v1 保留單一的 `.ts` 檔案。v2 寫入 `plugins/skillshare-NAME/index.ts` 和 `package.json`（宣告 `@opencode/plugin: ^2.0.0`），並將該目錄的 `file://` URL 加入 `opencode.json(c)` 的 `plugins` 中。專案 hook 使用 `.opencode/opencode.json(c)`。註解和無關的註冊保持不變。存在衝突的 JSON/JSONC 檔案，或 `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` 覆寫，會被 hooks 拒絕。`code` binding 在兩個版本上都依給定內容寫入；Skillshare 不檢查它是否符合 v1 或 v2 的外掛 API。
+Skillshare 只探測 `opencode --version`（或帳戶的 `cli`）。[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli) 可以在這台機器上指定另一個 CLI；`opencode` 不在 `PATH` 上時，Skillshare 會向 OpenCode Desktop 內附的 CLI 查詢版本。當無法偵測到版本時（二進位檔缺少、執行失敗，或回報的主要版本不是 1 或 2），只會略過 OpenCode 的 binding：預覽會顯示警告，現有的 OpenCode 輸出保持不變，其他所有 Agent 照常同步。v1 保留單一的 `.ts` 檔案。v2 寫入 `plugins/skillshare-NAME/index.ts` 和 `package.json`（宣告 `@opencode/plugin: ^2.0.0`），並將該目錄的 `file://` URL 加入 `opencode.json(c)` 的 `plugins` 中。專案 hook 使用 `.opencode/opencode.json(c)`。註解和無關的註冊保持不變。存在衝突的 JSON/JSONC 檔案，或 `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` 覆寫，會被 hooks 拒絕。`code` binding 在兩個版本上都依給定內容寫入；Skillshare 不檢查它是否符合 v1 或 v2 的外掛 API。
 
 完整的 v2 套件請使用 `bindings.opencode.package` 取代 `code`/`codeFile`：這是一個從相對檔名到 UTF-8 內容的對應，其中包含 `package.json`。manifest 及其相依需求會原樣保留。允許巢狀檔案；路徑越界、符號連結、檔案與目錄衝突、`.git` 和 `node_modules` 都不屬於套件的內容。原生編輯器會將此檔案對應顯示為 JSON。server 進入點必須是帶有套件名稱的字串形式根匯出或 `./server` 匯出，或是慣例的根目錄 `server`/`index` 檔案（`.ts`、`.tsx`、`.js`）。條件式和後備式 server 匯出會被拒絕，而不是猜測。`package` binding 需要 OpenCode v2；在 v1 上會被略過並給出警告。
 

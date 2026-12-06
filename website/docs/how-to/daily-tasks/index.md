@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Picks the right skillshare workflow guide for daily use, memory sharing, discovery, backup, or project skills, with quick command sequences for the daily, discovery, and safety cycles.
 ---
 
 # Workflows

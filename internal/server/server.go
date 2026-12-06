@@ -674,6 +674,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeApply))
 	s.mux.HandleFunc("POST /api/hooks/native/preview", s.requireLocalHooks(s.handleHooksNativePreview))
 	s.mux.HandleFunc("POST /api/hooks/restore", s.requireLocalHooks(s.handleHooksRestore))
+	s.mux.HandleFunc("POST /api/hooks/external", s.requireLocalHooks(s.handleHooksExternal))
+	s.mux.HandleFunc("POST /api/hooks/external/match", s.requireLocalHooks(s.handleHooksExternalMatch))
 	s.mux.HandleFunc("POST /api/hooks/codex-trust/preview", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksCodexTrustPreview)))
 	s.mux.HandleFunc("POST /api/hooks/codex-trust", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksCodexTrust)))
 	s.mux.HandleFunc("GET /api/hooks/catalog", s.requireLocalHooks(s.handleHooksCatalog))

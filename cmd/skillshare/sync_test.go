@@ -23,3 +23,11 @@ func TestPrintIgnoredSkills_CountsSkillsPerFolder(t *testing.T) {
 		t.Errorf("skills in a folder are still listed one by one:\n%s", out)
 	}
 }
+
+// --plugins adds the plugin step to --all; it means nothing without it.
+func TestSyncPluginsFlagNeedsAll(t *testing.T) {
+	err := cmdSync([]string{"--plugins"})
+	if err == nil || !strings.Contains(err.Error(), "--all") || !strings.Contains(err.Error(), "skillshare sync plugins") {
+		t.Fatalf("err = %v", err)
+	}
+}

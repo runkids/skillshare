@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare analyze, which reports per-target context window usage, skill lint issues and unused skills through a TUI or JSON output.
 ---
 
 # analyze
@@ -55,6 +56,7 @@ Get machine-readable context metrics and lint results:
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## What It Does
@@ -68,7 +70,7 @@ Token estimates count about 4 characters per token for ASCII text and 1 token pe
 
 Each target is measured as the tool sees it:
 
-- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters, minus anything disabled in `.skillignore`, plus skills that already live in the target folder without coming from the source (flagged `local` in JSON). On a Claude target, a skill Claude Code syncs from claude.ai into `synced/<id>/skill-creator` reads `skill-creator (claude.ai)` in text output and the dashboard. JSON keeps the full `name`.
+- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters, minus anything disabled in `.skillignore`, plus skills that already live in the target folder without coming from the source (flagged `local` in JSON). Hidden folders in the target are skipped, as agents skip them when they load skills: for example the old copies Claude Code keeps in `.trash`. Copies skillshare manages there, and the `.system` folder of built-in skills Codex installs in `~/.codex/skills`, still count. On a Claude target, a skill Claude Code syncs from claude.ai into `synced/<id>/skill-creator` reads `skill-creator (claude.ai)` in text output and the dashboard. JSON keeps the full `name`.
 - **symlink mode** — the whole source folder, including `.skillignore`'d skills (flagged `disabled` in JSON), because the symlink exposes them anyway.
 
 ### Skill Quality Lint
@@ -85,12 +87,17 @@ In addition to token analysis, `analyze` runs a built-in lint engine against eve
 | `description-near-limit` | warning | Description between 900–1024 characters |
 | `body-too-long` | warning | Skill body (after frontmatter) is more than 500 lines; move detail into reference files |
 | `no-trigger-phrase` | warning | Description lacks trigger phrases (e.g. "Use when…") |
+| `unreadable-skill-file` | error | SKILL.md could not be read (for example a broken link) |
+| `description-over-token-budget` | warning | Name and description are over about 300 estimated tokens |
+| `body-over-token-budget` | warning | Skill body is over about 5000 estimated tokens, the limit the Agent Skills specification recommends |
+| `hidden-files` | warning | Dot-prefixed files or folders directly in the skill folder, other than git's, `.skillignore`, OS metadata such as `.DS_Store`, and files the config's `ignore:` patterns keep out of sync |
+| `symlinks` | warning | Links directly in the skill folder, which may not resolve where the skill is copied or installed |
 
 In the TUI, skills with lint issues show ✗ (error) or ⚠ (warning) icons next to their name. The detail panel includes a **Quality** section listing all findings.
 
 ### Skill Usage {#skill-usage}
 
-For Claude Code, Codex and Pi targets, `analyze` also shows how often each skill was loaded in the last 30 days. A skill whose description is loaded into every conversation but is never used is the first candidate to disable when a target is over its context budget.
+For Claude Code, Codex, Pi and Oh My Pi (OMP) targets, `analyze` also shows how often each skill was loaded in the last 30 days. A skill whose description is loaded into every conversation but is never used is the first candidate to disable when a target is over its context budget.
 
 The counts come from the session logs these tools already keep on this computer:
 
@@ -99,14 +106,16 @@ The counts come from the session logs these tools already keep on this computer:
 | Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
 | Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
 | Pi | `~/.pi/agent/sessions/` | Pi reads the skill's `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`, or the folder `PI_CODING_AGENT_DIR` names | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
 
 `analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
 
 Things to know when reading the numbers:
 
-- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. Codex names the skill's real folder instead of the target's, so when two Codex targets link to the same source a load counts for both.
+- A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. One load can count for more than one target. Codex names the skill's real folder instead of the target's, so two Codex targets linked to the same source both count it, and targets that share a folder, such as `codex` and `universal` (both `~/.agents/skills`), both count a load from it. Each such target names the others under **Also counted for**, as do the skill's details in the terminal UI and the note under the dashboard's table; adding their counts counts those loads twice.
+- A target whose tool keeps no readable log, such as `universal` (`~/.agents/skills`), shows the loads of the tools above that read its folder: Codex, Pi and OMP read `~/.agents/skills`, Claude Code does not. A second account of one of them, configured as its own target, counts too. Another tool that reads the folder, such as Cursor, keeps no log `analyze` can read, so its loads are not counted and a skill only it uses shows as not used. Such a target does not tell `by_user` from `by_agent`, and its unused line names the tools whose logs were read (`from omp, pi logs`). On the dashboard's **Context** page the note under the table shows their logos.
 - The logs go back only as far as the tool keeps them. Claude Code deletes transcripts after 30 days by default.
-- A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". Other tools, such as Cursor, keep no log `analyze` can read, and look as before.
+- A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". A target none of these tools read, such as Cursor's `~/.cursor/skills`, looks as before.
 - A log `analyze` cannot read counts as no data. It never makes the command fail.
 
 In text output a target with unused skills gets one more line, and `--verbose` adds the count to each skill it lists:
@@ -207,8 +216,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Analyze project-level skills (`.skillshare/`) |
 | `--global`, `-g` | Analyze global skills (`~/.config/skillshare`) |
 | `--filter <text>` | Filter skills by name/path substring |
+| `--fail-on <severity>` | Exit 1 when a skill has lint issues at or above `error` or `warning`; skips the TUI |
 | `--json` | Output as JSON (for scripting/CI) |
 | `--help`, `-h` | Show help |
+
+`--fail-on` checks every skill in the source that `.skillignore` does not disable, including skills that reach no target. With a target argument it checks that target's skills, and `--filter` narrows either set. The plain text output lists the failing issues; with `--json` the output is unchanged and only the exit code differs.
 
 :::tip Auto-detection
 If neither `--project` nor `--global` is specified, skillshare auto-detects: if `.skillshare/config.yaml` exists in the current directory, it defaults to project mode; otherwise global mode.
@@ -270,7 +282,7 @@ skillshare analyze --json
 
 Skills with no lint issues omit the `lint_issues` field.
 
-`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. A target or skill without `usage` has no data, which is not the same as unused.
+`usage` is present only when the target has [usage data](#skill-usage): on the target it sums up the skills not used in the last `days` days and the tokens they always load, and on each skill it gives the number of loads, with `count: 0` for an unused skill. `who` says whether the counts tell `by_user` (you typed the skill's name) from `by_agent` (the tool loaded it); only Claude Code's logs do. `from` lists the tools whose logs were read for a target whose own tool keeps none, such as `universal`. `shared`, on the target and on each skill, names the other targets that counted some of the same loads. A target or skill without `usage` has no data, which is not the same as unused.
 
 A whole-source run also adds an `mcp` object, omitted when no MCP target receives a server:
 

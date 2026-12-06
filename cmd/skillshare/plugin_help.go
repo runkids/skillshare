@@ -65,7 +65,7 @@ func printPluginHelp() {
 			"Use --source-ref for a Git branch/tag/commit; plugins do not use install --track.",
 			"Omit --source-ref when adding a package to follow the remote default branch; update reuses its stored ref.",
 			"Sync alias: skillshare sync plugins [name] [--dry-run] [--json]",
-			"Plugins are not included in sync --all. Complete plugin trees stay together.",
+			"sync --all includes plugins only with --plugins. Complete plugin trees stay together.",
 			"Grok requires native trust: install there first, then import.",
 			"Cursor/Antigravity sync whole local folders; OpenCode syncs registrations.",
 			"Pi project operations require native project trust.",

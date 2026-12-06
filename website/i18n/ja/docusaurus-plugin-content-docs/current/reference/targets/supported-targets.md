@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **80 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **81 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -29,6 +29,7 @@ skillshare は、共有の Universal target を含む **80 の組み込み targe
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -120,6 +121,7 @@ skillshare は、共有の Universal target を含む **80 の組み込み targe
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -209,6 +211,7 @@ skillshare は、共有の Universal target を含む **80 の組み込み targe
 ネイティブの Skill、[MCP 設定](../commands/mcp.md#omp)、
 [コード hooks](../commands/hooks.md#omp) には `omp` を使います。
 Skill の既定の保存先は global では `~/.omp/agent/skills`、project では `.omp/skills` です。
+OMP は global の `~/.agents/skills` と project の `.agents/skills`（`universal` が同期するフォルダ）、さらに project の `.claude/skills` も読むため、重複チェックと `analyze` の使用回数はそれを前提に扱います。`~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフです。
 Skill パスを省略した global OMP 設定だけが `PI_CODING_AGENT_DIR` に従います。
 前後の空白を除去し、空の値や相対パスでは標準の既定パスを使います。宣言済みの OMP アカウントの
 `config_dir` と一致する場合（シンボリックリンクを含む）、通常の `omp` は `~/.omp/agent/skills` を使い、
@@ -238,10 +241,11 @@ extension 編集の検証済みバージョン、所有権、ネイティブロ�
 OMP には project の信頼確認がありません。hooks を同期する前にコードを確認してください。書き込まれた
 extension は次回の OMP 起動時に実行される可能性があります。
 
-## DeepSeek Harness と GitLab Duo
+## Claw Code、DeepSeek Harness と GitLab Duo
 
 上記のパスはデフォルトです。組み込みの global パスについて、skillshare は次の設定にも従います。
 
+- **Claw Code:** `CLAW_CONFIG_HOME` で `<CLAW_CONFIG_HOME>/skills` を選択します。空または空白だけの値の場合はデフォルトの `~/.claw/skills` を使います。project target は `.claw/skills` です。Claw Code はプロジェクトの `.agents/skills` と、共有の `.omc/skills`、`.codex/skills`、`.claude/skills`、`~/.claude/skills/omc-learned` も読み込みます。`CLAW_CONFIG_HOME` を設定してもデフォルトの `~/.claw/skills` はスキャンされます。`CODEX_HOME` は `$CODEX_HOME/skills` を、`CLAUDE_CONFIG_DIR` は `$CLAUDE_CONFIG_DIR/skills` と `$CLAUDE_CONFIG_DIR/skills/omc-learned` を追加します。
 - **DeepSeek Harness:** `DSH_HOME` で `<DSH_HOME>/skills` を選択します。空または空白だけの値の場合はデフォルトを使います。このツールは `~/.agents/skills` と project の `.agents/skills` も読み込みますが、project の target は `.dsh/skills` のままです。[ネイティブの Skill 検出のドキュメント](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)を参照してください。
 - **GitLab Duo:** `GLAB_CONFIG_DIR` で `<GLAB_CONFIG_DIR>/skills` を選択します。それ以外の場合、`XDG_CONFIG_HOME` で `<XDG_CONFIG_HOME>/gitlab/duo/skills` を選択します。どちらの上書きもない場合、Windows は `%APPDATA%\GitLab\duo\skills`、macOS/Linux は `~/.gitlab/duo/skills` を使います。project の target は `.gitlab/duo/skills` ではなく `skills` です。
 
@@ -257,6 +261,7 @@ skillshare は、ツールと同じネイティブのホームの上書きを付
 |-------|-------------|-------|
 | `agents` | `universal` | レガシー名 |
 | `claude-code` | `claude` | レガシー名 |
+| `claw-code` | `claw` | 正式な製品名 |
 | `aider-desk` | `aiderdesk` | ハイフン区切りのバリエーション |
 | `codearts-agent` | `codearts` | agent サフィックス付き |
 | `code-studio` | `codestudio` | ハイフン区切りのバリエーション |

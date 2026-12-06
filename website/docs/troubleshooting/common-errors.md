@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: skillshare error messages with their causes and fixes, grouped by config, target, sync, extras, Git, install, update, audit, upgrade, skill, agent and plugin errors.
 ---
 
 # Common Errors

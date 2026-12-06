@@ -34,13 +34,17 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | 추가／편집의 Entry JSON/YAML 또는 가져올 네이티브 설정／코드 |
+| `--file PATH` | 추가／편집의 Entry JSON/YAML 또는 가져올 네이티브 설정／코드. `external`과 함께: 경로가 아닌 hook 파일 또는 폴더의 이름 |
+| `--command PATTERN` | `external`과 함께: hook의 command. [아래](#external) 참고 |
 | `--from AGENT` | `codex-2` 계정 target도 지원.   가져올 Agent 또는 네이티브 형식 |
 | `--sync` | 저장 후 동기화 |
 | `--keep-files` | `remove`와 함께 사용: hook 관리를 멈추고 네이티브 항목은 그대로 둡니다. `--sync`와 함께 쓸 수 없습니다. [아래](#stop-managing-a-hook) 참고 |
@@ -64,6 +68,35 @@ skillshare hooks remove check --keep-files
 소스에서 `check`를 제거하고, Skillshare가 이 hook을 위해 쓴 네이티브 등록과 파일을 더 이상 기억하지 않습니다. Agent 파일은 바뀌지 않습니다. 이후 그 항목은 사용자의 것이 되어, 동기화가 제거하거나 업데이트하지 않으며 `hooks import`에서 다시 후보로 나타납니다. `--keep-files`는 `--sync`와 함께 쓸 수 없습니다. 대시보드의 제거 대화상자는 Hooks 페이지와 프로젝트의 **Hooks** 탭에서 **관리 중단**으로 이 선택지를 제공합니다. **소스에서만 제거**는 다릅니다. 다음 동기화 때 Agent 파일에서 해당 hook 항목을 삭제합니다.
 
 제거한 범위만 바뀝니다. global hook의 관리를 멈춰도 같은 이름의 프로젝트 hook은 계속 관리되며, 그 반대도 마찬가지입니다. 다시 관리하려면 가져오기(import)하세요.
+
+## 다른 도구가 설치하는 hook {#external}
+
+일부 도구는 자체 hook을 Agent 파일에 쓰고 업그레이드할 때마다 다시 씁니다. 이런 hook을 `hooks.external`에 지정하면 Skillshare가 관리를 제안하지 않습니다.
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+또는 명령줄에서 규칙을 추가하고 제거합니다. 셸이 `*`를 그대로 넘기도록 패턴을 따옴표로 감싸세요.
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # 무시할 hook을 나열한 뒤 추가
+skillshare hooks external                                  # 각 규칙과 그 규칙이 무시하는 hook을 표시
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add`와 `remove`는 미리보기용 `--dry-run`과 `--json`을 받습니다. `add`는 이 머신의 어떤 hook과도 일치하지 않는 규칙도 씁니다. 도구가 다른 머신에 설치되어 있을 수 있기 때문입니다. 목록에 이미 있는 규칙은 두 번 추가되지 않습니다. `remove`는 목록에 없는 규칙을 거부합니다. `-p`는 project의 설정에 씁니다.
+
+`*`는 `/`와 공백을 포함한 모든 문자열에 일치합니다. `command` 규칙은 설정 파일 안 hook의 모든 핸들러가 규칙에 일치하는 command를 실행할 때 그 hook에 일치합니다. prompt나 HTTP 핸들러도 가진 hook은 관리되지 않은 채 남습니다. Copilot에서는 `bash`와 `powershell`이 모두 일치해야 하며, hook 파일은 통째로 가져오므로 그 안의 모든 hook이 일치할 때만 해당됩니다. `file` 규칙은 경로가 아니라 코드 파일(Pi, Oh My Pi, Amp, OpenCode), OpenCode v2 패키지 폴더, Copilot hook 파일의 이름에 일치합니다. `moshi-hooks*.ts`는 `.ts` 파일에만 일치하지만, `moshi-hooks*`는 `moshi-hooks-tui` 같은 폴더에도 일치합니다.
+
+일치한 hook은 `hooks list`에서 `!` 없이 `external`로 표시됩니다. `--json`은 이들을 `unmanaged` 대신 `external` 아래에 나열하며, 설정 파일 항목에는 event마다 규칙이 일치한 명령이 `commands`로 함께 나옵니다. Dashboard는 알림에서 제외합니다. `hooks import`도 이들을 후보로 보여 주지 않습니다. 그래도 그런 파일을 가져오려면 이름을 지정하세요: `hooks import moshi-hooks --from omp`. 설정 파일의 경우 `claude-stop`처럼 event의 후보를 지정하세요. 그 event의 관리되지 않은 hook이 모두 규칙에 일치할 때만 가능합니다. 그렇지 않으면 그 이름은 자신의 hook 후보를 가리키며 도구의 hook은 포함되지 않습니다. 규칙은 Skillshare가 관리하지 않는 hook만 분류하며, 관리 중인 hook은 계속 관리됩니다.
+
+목록은 설정에 저장되므로 그 설정을 쓰는 모든 머신에 적용됩니다. project 설정은 자체 목록을 가질 수 있습니다. global 목록은 `hooks.projects` 루트에도 적용됩니다.
+
+Dashboard의 **대상에 있는 hook** 대화 상자에서 hook의 **이 hook 무시**(숨김 아이콘 버튼)를 누르면 대화 상자가 열리고, 그 hook의 Agent, 파일, 명령과 제안된 규칙이 표시됩니다. 규칙은 도구의 파일 이름이나, 어느 폴더에 있든 인수가 무엇이든 일치하는 프로그램 이름입니다. 한 event에 명령이 여러 개면 무시할 명령을 고를 수 있습니다. 추가하기 전에 규칙이 무시할 hook이 모두 표시되고, 추가하면 바로 설정에 저장됩니다. **무시한 hook**에는 규칙과 각 규칙이 무시하는 hook이 나열되며, 규칙을 삭제하기 전에 확인합니다.
 
 ## 소스 필드
 
@@ -282,7 +315,7 @@ global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 
 
 Windows의 훅 버전 확인은 `opencode-ai`(후기 v1)와 `@opencode/cli`(v2)의 표준 npm `.cmd` 래퍼에서 설치된 `bin/opencode.exe`를 셸 없이 직접 실행합니다. 초기 v1의 Node 실행기나 사용자 지정 배치 래퍼는 추측하거나 실행하지 않습니다. 이 경우 OpenCode 계정의 `cli`를 설치된 네이티브 `opencode.exe`의 절대 경로(예: 해당 `opencode-windows-x64-baseline` 패키지의 `bin/opencode.exe`)로 설정하거나 해당 디렉터리를 `PATH` 맨 앞에 두세요. postinstall 스크립트를 실행하거나 누락된 바이너리를 복구하지 않습니다.
 
-Skillshare는 `opencode --version`(또는 계정의 `cli`)만 실행합니다. 바이너리가 없거나 실패하거나 주 버전이 1 또는 2가 아니어서 버전을 감지할 수 없으면 OpenCode binding만 건너뜁니다. 미리보기에 경고가 표시되고 기존 OpenCode 출력은 그대로 유지되며 다른 모든 Agent는 정상적으로 동기화됩니다. v1은 단일 `.ts` 파일을 유지합니다. v2는 `plugins/skillshare-NAME/index.ts`와 `package.json`(`@opencode/plugin: ^2.0.0` 선언)을 쓰고, 해당 디렉터리의 `file://` URL을 `opencode.json(c)`의 `plugins`에 추가합니다. 프로젝트 hook은 `.opencode/opencode.json(c)`를 사용합니다. 주석과 관련 없는 등록은 변경되지 않습니다. 충돌하는 JSON/JSONC 파일이나 `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` override는 hooks에서 거부됩니다. `code` binding은 두 버전 모두에서 지정한 그대로 기록되며, Skillshare는 이것이 v1 또는 v2 플러그인 API에 맞는지 확인하지 않습니다.
+Skillshare는 `opencode --version`(또는 계정의 `cli`)만 실행합니다. [`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli)로 이 머신에서만 다른 CLI를 지정할 수 있고, `opencode`가 `PATH`에 없으면 Skillshare는 OpenCode Desktop에 포함된 CLI에 버전을 묻습니다. 바이너리가 없거나 실패하거나 주 버전이 1 또는 2가 아니어서 버전을 감지할 수 없으면 OpenCode binding만 건너뜁니다. 미리보기에 경고가 표시되고 기존 OpenCode 출력은 그대로 유지되며 다른 모든 Agent는 정상적으로 동기화됩니다. v1은 단일 `.ts` 파일을 유지합니다. v2는 `plugins/skillshare-NAME/index.ts`와 `package.json`(`@opencode/plugin: ^2.0.0` 선언)을 쓰고, 해당 디렉터리의 `file://` URL을 `opencode.json(c)`의 `plugins`에 추가합니다. 프로젝트 hook은 `.opencode/opencode.json(c)`를 사용합니다. 주석과 관련 없는 등록은 변경되지 않습니다. 충돌하는 JSON/JSONC 파일이나 `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` override는 hooks에서 거부됩니다. `code` binding은 두 버전 모두에서 지정한 그대로 기록되며, Skillshare는 이것이 v1 또는 v2 플러그인 API에 맞는지 확인하지 않습니다.
 
 완전한 v2 패키지에는 `code`/`codeFile` 대신 `bindings.opencode.package`를 사용합니다. `package.json`을 포함해 상대 파일명을 UTF-8 내용에 대응시킨 맵입니다. manifest와 의존성 요구 사항은 그대로 보존됩니다. 중첩된 파일은 허용되지만 경로 이탈, 심볼릭 링크, 파일/디렉터리 충돌, `.git`, `node_modules`는 패키지 내용이 될 수 없습니다. 네이티브 편집기는 이 파일 맵을 JSON으로 표시합니다. server entry는 패키지 이름이 있는 문자열 root 또는 `./server` export이거나, 관례적인 루트 `server`/`index` 파일(`.ts`, `.tsx`, `.js`)이어야 합니다. 조건부 및 폴백 server export는 추측하지 않고 거부합니다. `package` binding에는 OpenCode v2가 필요하며, v1에서는 경고와 함께 건너뜁니다.
 

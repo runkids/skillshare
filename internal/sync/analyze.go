@@ -101,7 +101,7 @@ func localTargetSkills(targetPath, sourcePath string) []DiscoveredSkill {
 		return nil
 	}
 	// filepath.Walk does not follow symlinks, so merge-mode links never yield a SKILL.md.
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true})
+	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(manifest)})
 	if err != nil {
 		return nil
 	}
@@ -158,10 +158,11 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	}
 	// Real folders: copies and local skills alike (filepath.Walk skips the links above).
 	managedSet := map[string]string{}
-	if m, err := ReadManifest(targetPath); err == nil {
+	m, err := ReadManifest(targetPath)
+	if err == nil {
 		managedSet = m.Managed
 	}
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true})
+	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(m)})
 	if err != nil {
 		return skills
 	}
@@ -174,3 +175,25 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	}
 	return skills
 }
+
+// hiddenTargetDir prunes the hidden folders of a target folder: agents skip them
+// when they load skills, and other tools keep things there that are not loaded,
+// such as the old copies Claude Code sets aside in .trash. Kept are the entries
+// skillshare manages (a source .system/x synced as .system__x) and the .system
+// folder of built-in skills Codex installs in ~/.codex/skills, which Codex loads
+// as a skills root of its own.
+func hiddenTargetDir(m *Manifest) func(path string) bool {
+	return func(path string) bool {
+		name := filepath.Base(path)
+		if name == ".system" {
+			if _, err := os.Stat(filepath.Join(path, codexSystemSkillsMarker)); err == nil {
+				return false
+			}
+		}
+		return m.SkipsHidden(name)
+	}
+}
+
+// codexSystemSkillsMarker is the file Codex writes into the .system folder it
+// installs its built-in skills in.
+const codexSystemSkillsMarker = ".codex-system-skills.marker"

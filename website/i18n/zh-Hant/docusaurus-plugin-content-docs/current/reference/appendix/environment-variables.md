@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # 環境變數
 
-skillshare 所辨識的所有環境變數。
+會改變 skillshare 行為的環境變數。屬於其他工具、由 skillshare 用來尋找這些工具檔案的變數，列在[其他工具的變數](#other-tools)中。
 
 ## 設定
 
@@ -183,6 +183,91 @@ SKILLSHARE_UI_TRUSTED_ORIGINS=https://tools.example.com skillshare ui --host 0.0
 **預設值：** 無
 
 參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+
+### SKILLSHARE_UI_HOST
+
+`skillshare ui start` 綁定的位址，也是 `skillshare ui stop` 要停止的位址。
+
+```bash
+SKILLSHARE_UI_HOST=0.0.0.0 skillshare ui start --no-open
+```
+
+`--host` 優先。單獨執行 `skillshare ui` 不會讀取這個變數，請在那裡傳入 `--host`。設定了這個變數、`SKILLSHARE_UI_PORT` 或 `SKILLSHARE_UI_BASE_PATH` 其中之一時，`start` 與 `stop` 會使用這些變數，而不是上一次背景伺服器記錄的位址。
+
+**預設值：**`127.0.0.1`
+
+### SKILLSHARE_UI_PORT
+
+`skillshare ui start` 監聽的連接埠，也是 `skillshare ui stop` 要停止的連接埠。
+
+```bash
+SKILLSHARE_UI_PORT=8080 skillshare ui start
+```
+
+`--port` 優先。單獨執行 `skillshare ui` 不會讀取這個變數，請在那裡傳入 `--port`。
+
+**預設值：**`19420`
+
+### SKILLSHARE_HEADLESS
+
+在沒有人坐在伺服器螢幕前的環境（例如遠端主機或容器）中設為 `1`。此後，dashboard 上用來在伺服器所在機器開啟檔案管理員或編輯器的按鈕會回傳錯誤，而不是在那台機器上跳出視窗。其他值沒有效果。
+
+```bash
+SKILLSHARE_HEADLESS=1 skillshare ui --host 0.0.0.0 --no-open
+```
+
+**預設值：**無
+
+### VISUAL / EDITOR
+
+dashboard 用編輯器開啟檔案且尚未選定編輯器時，會依序嘗試 `$VISUAL`、`$EDITOR`。值可以帶參數，例如 `code --wait`。終端機編輯器（`vi`、`vim`、`nvim`、`nano`、`pico`、`micro`、`hx`、`helix`）會被略過，因為 dashboard 沒有終端機可以執行它們。
+
+```bash
+export VISUAL="code --wait"
+```
+
+**預設值：**沒有可用的值時，使用 `PATH` 上最先找到的 `code`、`cursor`、`zed`、`subl`、`windsurf`、`idea`，再不行則使用作業系統對該檔案的預設應用程式
+
+---
+
+## MCP 伺服器 {#mcp-server}
+
+### SKILLSHARE_MCP_TOKEN
+
+HTTP 用戶端必須送給 [`skillshare mcp serve --http`](/docs/reference/commands/mcp#serve-skills-over-mcp) 的 bearer token。當位址不是 loopback 位址時為必要。設定後，每個請求都必須帶有它。
+
+```bash
+SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
+  --tls-cert cert.pem --tls-key key.pem
+```
+
+**預設值：**無
+
+---
+
+## 終端機色彩 {#terminal-colors}
+
+### SKILLSHARE_THEME
+
+CLI 與 TUI 輸出的配色：`light`、`dark` 或 `auto`。值為 `auto`、未知值或未設定時，skillshare 會向終端機查詢背景色，無法查詢或沒有回應就使用 `dark`。[`doctor`](/docs/reference/commands/doctor) 會回報目前使用的主題。
+
+```bash
+export SKILLSHARE_THEME=light
+```
+
+**預設值：**`auto`
+
+### NO_COLOR
+
+任何非空的值都會關閉顏色，定義見 [no-color.org](https://no-color.org/)。它優先於 `SKILLSHARE_THEME`。
+
+```bash
+NO_COLOR=1 skillshare status
+```
+
+### CI / TERM
+
+在 Windows 以外，只有 stdin 和 stdout 都是終端機、未設定 `CI`，且 `TERM` 既不為空也不是 `dumb` 時，skillshare 才會向終端機查詢背景色。其他情況下，未設定 `SKILLSHARE_THEME` 時，使用 `dark` 配色。
 
 ---
 
@@ -386,7 +471,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin 與 hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -409,6 +494,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 自己設了 `cli` 的 [account target](/docs/reference/commands/plugin#accounts) 仍使用那個 `cli`。
+
+### SKILLSHARE_OPENCODE_CLI
+
+[Plugin 指令](/docs/reference/commands/plugin)和 [hooks](/docs/reference/commands/hooks) 要執行的 OpenCode CLI，只對這台機器有效。兩者都會向它查詢版本，以在 OpenCode v1 和 v2 之間選擇。Skillshare 自己找不到 OpenCode 時再設定，例如使用 AppImage 的情況。它從環境變數讀取，所以多台機器共用的 `config.yaml` 不需要寫某台機器專用的路徑。
+
+沒有設定時，Skillshare 先從 `PATH` 執行 `opencode`，再嘗試 OpenCode Desktop 內附的 CLI，順序是：先穩定版應用程式，再 Beta 和 Dev，最後是更早版本安裝到的資料夾。
+
+| 作業系統 | 位置 |
+|---|---|
+| macOS | `/Applications` 或 `~/Applications` 裡的 `OpenCode.app`、`OpenCode Beta.app` 或 `OpenCode Dev.app`，位於 `Contents/Resources/opencode-cli`（更早版本：`Contents/MacOS/opencode-cli`） |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`，其他頻道在應用程式 ID 後加 `.beta` 或 `.dev`（更早版本：`%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`，或 `%LOCALAPPDATA%\OpenCode`、`OpenCode Beta`、`OpenCode Dev` 中的 `opencode-cli.exe`） |
+| Linux | deb 或 rpm 套件安裝的 `/opt/OpenCode/resources/opencode-cli`，其他頻道是 `/opt/OpenCode Beta/…` 或 `/opt/OpenCode Dev/…`（更早版本：`/usr/bin/opencode-cli`） |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+自己設了 `cli` 的 account target，無論用於 [plugins](/docs/reference/commands/plugin#accounts) 還是 [hooks](/docs/reference/commands/hooks#accounts)，仍使用那個 `cli`。
 
 ---
 
@@ -442,6 +550,16 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 skillshare install git@gitlab.internal.company.com:team/skills.git --track
 ```
 
+### GIT_SSH_COMMAND
+
+Git 使用的 SSH 指令，與上面的變數一樣原樣傳給 git，用於自訂金鑰或 proxy。
+
+```bash
+GIT_SSH_COMMAND="ssh -i ~/.ssh/skills_key" skillshare install git@github.com:org/skills.git --track
+```
+
+未設定時，[`init --remote`](/docs/reference/commands/init) 的遠端檢查會執行 `ssh -o BatchMode=yes -o ConnectTimeout=8`，因此缺少金鑰時幾秒內就會失敗，而不是等待輸入密碼短語。
+
 ---
 
 ## 測試
@@ -455,6 +573,25 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 ```
 
 **預設值：** 專案根目錄下的 `bin/skillshare`
+
+---
+
+## 其他工具的變數 {#other-tools}
+
+這些變數屬於 skillshare 同步的目標工具。請依各工具的文件設定；skillshare 會讀取它們來尋找該工具使用的檔案。
+
+| 變數 | 工具 | skillshare 的行為 |
+|----------|------|----------------------|
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 及其他 Agent home | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Grok、Copilot 等 | 在變數所指的 home 中寫入該 Agent 的全域 MCP 與 hook 檔案；[原生目的地](/docs/reference/commands/mcp#native-destinations)列出了這些檔案。對於 Claude Code、Codex、OpenCode、Pi 和 Oh My Pi，當變數值與已宣告的 [account 的 `config_dir`](/docs/reference/targets/configuration#agent-config-dir) 相符時，一般 target 仍維持使用其預設 home |
+| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 全域 [plugin](/docs/reference/commands/plugin) 同步會遵循絕對路徑的 `OPENCODE_CONFIG`。設定了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 時，專案 plugin 同步會拒絕執行；設定了 `OPENCODE_CONFIG_CONTENT` 時，任何 plugin 同步都會拒絕執行。設定了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_CONTENT` 時，[Hooks](/docs/reference/commands/hooks) 會拒絕管理 OpenCode 註冊 |
+| `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare 不再把 OpenCode 此時會跳過的資料夾（如 `~/.claude/skills` 和 `.claude/skills`）算作 OpenCode 會讀取的資料夾；[`doctor`](/docs/reference/commands/doctor) 會回報它們 |
+| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 與 `PI_CODING_AGENT_DIR` 一樣，會阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
+| `PI_CONFIG_FILES` | Oh My Pi | 由於設定疊加層可能改變它，會把已啟用的 OMP 擴充功能回報為未知 |
+| `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，取代 `~/.config/herdr-app` |
+| `CLAW_CONFIG_HOME` | Claw Code | 全域 skills 放入 `<CLAW_CONFIG_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | 全域 skills 放入 `<DSH_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
+| `GLAB_CONFIG_DIR` | GitLab Duo | 全域 skills 放入 `<GLAB_CONFIG_DIR>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
+| `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) 把 include 加到這個檔案，而不是平常的全域 Git 設定 |
 
 ---
 
@@ -492,9 +629,17 @@ export GITHUB_TOKEN="ghp_your_token_here"
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
+| `SKILLSHARE_AUTO_UPDATE_CHECK` | 自動檢查發行版本 | `updates.auto_check`，否則為 `true` |
 | `SKILLSHARE_CONFIG` | 設定檔路徑 | `~/.config/skillshare/config.yaml` |
 | `SKILLSHARE_UI_BASE_PATH` | Reverse proxy 用的 Web UI 子路徑 | 無 |
 | `SKILLSHARE_UI_TRUSTED_ORIGINS` | Web UI 在 localhost 和 IP 之外回應的位址（逗號分隔） | 無 |
+| `SKILLSHARE_UI_HOST` | `ui start` 與 `ui stop` 使用的位址 | `127.0.0.1` |
+| `SKILLSHARE_UI_PORT` | `ui start` 與 `ui stop` 使用的連接埠 | `19420` |
+| `SKILLSHARE_HEADLESS` | 設為 `1` 時，dashboard 不再開啟檔案管理員或編輯器 | 無 |
+| `VISUAL`, `EDITOR` | dashboard 開啟檔案所用的編輯器 | `PATH` 上已知的編輯器，再到系統預設 |
+| `SKILLSHARE_MCP_TOKEN` | `mcp serve --http` 的 bearer token | 無 |
+| `SKILLSHARE_THEME` | CLI 與 TUI 配色（`light`、`dark`、`auto`） | `auto` |
+| `NO_COLOR` | 關閉顏色 | 無 |
 | `SKILLSHARE_GITLAB_HOSTS` | 自訂 GitLab 主機名稱（逗號分隔） | 無 |
 | `SKILLSHARE_AZURE_HOSTS` | 自訂 Azure DevOps Server 主機名稱（逗號分隔） | 無 |
 | `SKILLSHARE_GITEA_HOSTS` | 自訂 Gitea 主機名稱（逗號分隔） | 無 |
@@ -513,8 +658,10 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 驗證 | 無 |
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 驗證（備援） | 無 |
 | `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
+| `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
 | `GIT_SSL_CAINFO` | 自訂 CA 憑證組合檔路徑 | 系統預設值 |
 | `GIT_SSL_NO_VERIFY` | 停用 SSL 憑證驗證 | `false` |
+| `GIT_SSH_COMMAND` | git 使用的 SSH 指令 | Git 的預設值；`init --remote` 檢查使用 batch 模式 |
 | `SKILLSHARE_TEST_BINARY` | 測試執行檔路徑 | `bin/skillshare` |
 
 ---

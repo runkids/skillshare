@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 有多少 skills 没人加载过
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 它做了什么
@@ -68,7 +69,7 @@ token 估算使用 `chars / 4` 作为近似值。
 
 每个 target 都按照工具实际看到的内容计算：
 
-- **merge / copy 模式**：通过 target 的 include/exclude 和 `targets:` 筛选的 source skills，去掉 `.skillignore` 停用的项目，再加上原本就在 target 文件夹中、并非来自 source 的 skills（JSON 中标为 `local`）。在 Claude target 上，Claude Code 从 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文本输出和 dashboard 中显示为 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
+- **merge / copy 模式**：通过 target 的 include/exclude 和 `targets:` 筛选的 source skills，去掉 `.skillignore` 停用的项目，再加上原本就在 target 文件夹中、并非来自 source 的 skills（JSON 中标为 `local`）。target 中的隐藏文件夹不计入，因为 agent 加载 skills 时也会跳过它们，例如 Claude Code 放在 `.trash` 的旧副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安装内建 skills 的 `.system` 文件夹，仍然计入。在 Claude target 上，Claude Code 从 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文本输出和 dashboard 中显示为 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
 - **symlink 模式**：整个 source 文件夹，包括被 `.skillignore` 排除的 skills（JSON 中标为 `disabled`），因为 symlink 本来就会让工具看到它们。
 
 ### Skill 质量 Lint
@@ -85,12 +86,17 @@ token 估算使用 `chars / 4` 作为近似值。
 | `description-near-limit` | warning | 描述介于 900–1024 字符之间 |
 | `body-too-long` | warning | Skill 正文（front matter 之后）超过 500 行；请把细节移到参考文件中 |
 | `no-trigger-phrase` | warning | 描述缺少触发短语（例如 "Use when…"） |
+| `unreadable-skill-file` | error | 无法读取 SKILL.md（例如链接失效） |
+| `description-over-token-budget` | warning | name 和描述超过约 300 个估算 token |
+| `body-over-token-budget` | warning | Skill 正文超过约 5000 个估算 token（Agent Skills 规范建议的上限） |
+| `hidden-files` | warning | Skill 文件夹顶层有以点开头的文件或文件夹（git 的文件、`.skillignore`、`.DS_Store` 等系统元数据文件，以及配置中 `ignore:` 规则排除在同步之外的文件除外） |
+| `symlinks` | warning | Skill 文件夹顶层有链接；复制或安装到别处后可能无法解析 |
 
 在 TUI 中，存在 lint 问题的 skills 会在名称旁显示 ✗（error）或 ⚠（warning）图标。详情面板包含一个 **Quality** 区块，列出所有 findings。
 
 ### Skill 使用情况 {#skill-usage}
 
-对于 Claude Code、Codex 和 Pi target，`analyze` 还会显示每个 skill 在最近 30 天内被加载的次数。如果某个 skill 的描述每次对话都会加载、却从未被使用，那么当 target 超出上下文预算时，它就是最先该停用的候选。
+对于 Claude Code、Codex、Pi 和 Oh My Pi（OMP）target，`analyze` 还会显示每个 skill 在最近 30 天内被加载的次数。如果某个 skill 的描述每次对话都会加载、却从未被使用，那么当 target 超出上下文预算时，它就是最先该停用的候选。
 
 这些次数来自这些工具本来就保存在这台电脑上的会话日志：
 
@@ -99,14 +105,16 @@ token 估算使用 `chars / 4` 作为近似值。
 | Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
 | Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
 | Pi | `~/.pi/agent/sessions/` | Pi 读取该 skill 的 `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的文件夹 | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
 
 `analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
 
 阅读这些数字时需要了解：
 
-- 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此两个 Codex target 链接到同一个 source 时，一次加载会同时算在两者上。
+- 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。一次加载可能同时算在不止一个 target 上。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此链接到同一个 source 的两个 Codex target 都会计入它；共用同一个文件夹的 target，例如 `codex` 和 `universal`（两者都是 `~/.agents/skills`），也都会计入从该文件夹加载的次数。每个这样的 target 会在 **Also counted for** 下列出其他的 target，终端 UI 中该 skill 的详情和仪表板表格下方的说明也一样；把它们的次数相加，这些加载就会被重复计算。
+- 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。这些工具的第二个账号若配置成自己的 target，其日志也会计入。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。在仪表板的 **Context** 页面，表格下方的说明会显示这些工具的图标。
 - 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
-- 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。其他工具（例如 Cursor）不保留 `analyze` 能读取的日志，显示与以前相同。
+- 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。上述工具都不读取的 target（例如 Cursor 的 `~/.cursor/skills`）显示与以前相同。
 - `analyze` 无法读取的日志会被视为没有数据，绝不会让命令失败。
 
 在文本输出中，有未使用 skills 的 target 会多出一行，`--verbose` 还会在列出的每个 skill 后加上次数：
@@ -207,8 +215,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 分析 project 级 skills（`.skillshare/`） |
 | `--global`, `-g` | 分析 global 级 skills（`~/.config/skillshare`） |
 | `--filter <text>` | 按名称/路径子串过滤 skills |
+| `--fail-on <severity>` | 有 skill 存在 `error` 或 `warning` 及以上级别的 lint 问题时以退出码 1 结束；不启动 TUI |
 | `--json` | 以 JSON 格式输出（用于脚本/CI） |
 | `--help`, `-h` | 显示帮助信息 |
+
+`--fail-on` 会检查 source 中所有未被 `.skillignore` 禁用的 skill，包括不会同步到任何 target 的 skill。指定 target 参数时检查该 target 的 skill，`--filter` 可进一步缩小两者的范围。纯文本输出会列出导致失败的问题；使用 `--json` 时输出不变，只有退出码不同。
 
 :::tip 自动检测
 如果既没有指定 `--project` 也没有指定 `--global`，skillshare 会自动检测：如果当前目录存在 `.skillshare/config.yaml`，默认使用 project mode；否则使用 global mode。
@@ -270,7 +281,7 @@ skillshare analyze --json
 
 没有 lint 问题的 skills 会省略 `lint_issues` 字段。
 
-只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
+只有当 target 有[使用数据](#skill-usage)时才会出现 `usage`：在 target 上，它汇总最近 `days` 天内未使用的 skills，以及这些 skills 每次都会加载的 token；在每个 skill 上，它给出加载次数，未使用的 skill 为 `count: 0`。`who` 表示这些次数是否区分 `by_user`（你输入了 skill 名称）和 `by_agent`（工具加载了它）；只有 Claude Code 的日志能区分。对于工具本身不保留日志的 target（例如 `universal`），`from` 列出读取了哪些工具的日志。target 和每个 skill 上的 `shared` 列出也计入了其中部分相同加载的其他 target。没有 `usage` 的 target 或 skill 表示没有数据，这与未使用不是一回事。
 
 对整个 source 运行时还会加上一个 `mcp` 对象；没有任何 MCP target 接收 server 时省略：
 

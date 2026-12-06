@@ -105,9 +105,12 @@ Project sync 会清理它们。对于每个没有显式设置 `path:` 的 Target
 该 Target 的运行时同样会扫描的目录；在其中任何没有已配置 Target 写入的目录里，
 移除 skillshare 创建的条目。你自己建立的文件夹，以及指向 project 之外的 symlink，
 一律不会改动。
+移除某个 Target，而它的目录另一个 Target 也会读取时，同样会执行这项清理：
+去掉 `claude`、保留 `goose`，goose 的 sync 就会移除 skillshare 留在
+`.claude/skills` 里的链接。
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 为某个 Target 设置显式的 `path:` 即可让它跳过这项清理；`--dry-run` 只预览会移除
@@ -131,7 +134,7 @@ skillshare sync -f           # 简写形式
 
 | Flag | 简写 | 说明 |
 |------|-------|-------------|
-| `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（不含 plugins） |
+| `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（plugins 仅在加 `--plugins` 时包含） |
 | `--dry-run` | `-n` | 预览变更但不写入 |
 | `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式） |
 | `--json` | | 以 JSON 格式输出 |
@@ -598,7 +601,7 @@ Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filter
 ## Sync Plugins
 
 `sync plugins [name]` 是 [`plugin sync`](./plugin.md) 的别名。Plugins 会
-**被排除在 `sync --all` 之外**，并使用原生安装操作而非 skill sync 模式。
+**被排除在 `sync --all` 之外**（除非加上 `--plugins`），并使用原生安装操作而非 skill sync 模式。
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -608,8 +611,12 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` 和 `plugin disable` 只保存 target 选择。下一次 plugin sync
 会安装被选中的绑定，并卸载被取消选中的绑定，同时保留它们的定义。未受管理的
 plugins 不受影响。plugin sync 接受 `--target`、`--dry-run`、`--json`、`--no-tui`、
-`--revision` 以及模式相关的 flag；普通 sync 的选项如 `--force`、`--quiet`、`--all`
-不适用。原生客户端要求、project scope 以及部分失败恢复参见 [plugin](./plugin.md)。
+`--revision` 以及模式相关的 flag；`--force` 和 `--quiet` 不适用，`sync plugins` 本身也不接受 `--all`（请使用
+`sync --all --plugins`）。原生客户端要求、project scope 以及部分失败恢复参见 [plugin](./plugin.md)。
+
+`plugin sync` 会跳过 CLI 未安装在本机的 Agent，每个 Agent 输出一行 `skipped: <agent> (not installed here)`，`--json` 会把它们列在 `skippedTargets` 中；用 `--target` 指定时仍会失败。CLI 已安装但运行失败时，仍会阻止 sync。
+
+要让 plugins 加入 `--all`，请加上 `--plugins`（`skillshare sync --all --plugins`）。Skills、agents、extras、MCP 和 hooks 只写文件，而 plugin sync 会运行各 Agent 的原生安装器：要用网络、准备 source 快照，更慢，也更容易失败，所以是 opt-in。plugin sync 作为最后一步在其他所有步骤之后运行，行为与不带 `--target` 的 `sync plugins` 相同，不会打开 plugin TUI。`--force` 和 `--quiet` 对这一步不适用。plugin 失败时命令以非零状态退出；前面任何一个步骤（包括 extras）失败时，不会执行 plugin 步骤；使用 `--json` 时结果会加入 `plugins`。不带 `--all` 单独使用 `--plugins` 会报错。
 
 ## Sync Extras {#sync-extras}
 
@@ -752,7 +759,7 @@ context_budget:
    Run `skillshare analyze` for details.
 ```
 
-一旦 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 统计过每个 skill 被加载的次数，Claude Code、Codex 和 Pi target 就会出现 `Not used in 30 days` 这一行。`sync` 直接沿用该统计结果，自己不读取任何会话日志，因此这一行的新旧程度取决于上次运行 `analyze` 或打开 Context 页面的时间；超过 7 天就不显示。
+一旦 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 统计过每个 skill 被加载的次数，Claude Code、Codex、Pi 和 OMP target，以及它们读取的 `universal` 等 target 就会出现 `Not used in 30 days` 这一行。`sync` 直接沿用该统计结果，自己不读取任何会话日志，因此这一行的新旧程度取决于上次运行 `analyze` 或打开 Context 页面的时间；超过 7 天就不显示。
 
 ### MCP 工具定义
 

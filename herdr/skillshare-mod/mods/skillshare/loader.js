@@ -3,7 +3,7 @@
 // and the tests pass a fake machine.
 //   io.job(args, { on, cwd, script }): skillshare (or a script of ours) run detached;
 //   io.run(args, { on, cwd }): a short read; io.sh(script, args, on): one exec of a script.
-import { GIT_STATUS, PROJECT, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, releaseTag, parseJSON, failure, flag, parseGitStatus, driftFrom, targetDrift, splitFrontmatter, mcpServer } from "./model.js";
+import { NOT_RUN, GIT_STATUS, PROJECT, READ_SKILL, READ_EXTRA, READ_FILE, LATEST_RELEASE, releaseTag, parseJSON, failure, flag, parseGitStatus, driftFrom, targetDrift, splitFrontmatter, mcpServer } from "./model.js";
 
 const scopesOf = (project) => (project ? ["project", "global"] : ["global"]);
 const at = (on, project, scope) => ({ on, cwd: scope === "project" ? project : null });
@@ -75,16 +75,22 @@ export async function loadChecks(io, on, project) {
   return out;
 }
 
-// One Machines card: the CLI's version and health, drift, and the source's git state.
+// One Machines card: the CLI's version and health, drift, and the source's git state. A read Herdr
+// did not run fails the card with Herdr's reason, and a status that fails (no config yet) with the
+// CLI's, so neither is mistaken for a missing skillshare or a machine in sync. Only the shell's 127
+// (no skillshare command) means skillshare is missing.
 export async function loadMachine(io, on) {
+  const ran = (r) => { if (r.code === NOT_RUN) throw new Error(r.stderr); return r; };
   const [host, doctor, diff, status] = await Promise.all([
     on ? Promise.resolve({ stdout: on }) : io.sh("hostname -s"),
-    io.job(["doctor", "--json", "-g"], { on }), io.run(["diff", "--json", "-g"], { on }), io.run(["status", "--json", "-g"], { on }),
+    io.job(["doctor", "--json", "-g"], { on }).then(ran), io.run(["diff", "--json", "-g"], { on }).then(ran), io.run(["status", "--json", "-g"], { on }).then(ran),
   ]);
+  const missing = status.code === 127;
+  if (status.code !== 0 && !missing) throw new Error(failure(status, "skillshare status"));
   const st = parseJSON(status.stdout), d = parseJSON(doctor.stdout), df = parseJSON(diff.stdout);
-  const git = st?.source?.path ? parseGitStatus((await io.sh(GIT_STATUS, [st.source.path], on)).stdout) : null;
+  const git = st?.source?.path ? parseGitStatus(ran(await io.sh(GIT_STATUS, [st.source.path], on)).stdout) : null;
   return {
-    on, label: on ?? (host.stdout.trim() || "this computer"), here: !on, missing: status.code === 127 || /not found/.test(status.stderr),
+    on, label: on ?? (host.stdout.trim() || "this computer"), here: !on, missing,
     version: d?.version?.current ?? st?.version ?? null, latest: d?.version?.latest ?? null, update: Boolean(d?.version?.update_available),
     doctor: d?.summary ?? null, targets: (st?.targets ?? []).filter((x) => x.skills_enabled !== false).length,
     drift: driftFrom(df).size, pending: targetDrift(df).filter((x) => x.n), git,

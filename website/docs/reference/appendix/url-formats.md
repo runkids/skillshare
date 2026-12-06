@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Source URL patterns accepted by skillshare install, including GitHub shorthand, HTTPS and SSH with subdirectories, GitHub Enterprise, Azure DevOps, GitLab, Gitea and local paths.
 ---
 
 # URL Formats

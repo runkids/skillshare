@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare plugin and its subcommands, which add, import, enable, disable, update and remove native plugins across supported AI tools.
 ---
 
 # plugin
@@ -65,7 +66,16 @@ Updating one package for several Agents (no `--target`, or more than one) works 
 same way per Agent: a failed Agent is reported with its reason,
 the others still update, and the command exits non-zero. When no other Agent has
 anything to update, or the update names a single `--target`, it is blocked instead.
-`sync --all` does **not** include plugins; use `sync plugins` explicitly.
+`sync` skips an Agent whose CLI is not installed on this machine, so a shared
+config can bind packages to Agents that only some machines have. It prints one
+line per skipped Agent, such as `skipped: omp (not installed here)`, applies the
+rest, and still exits 0; `--json` lists them in `skippedTargets`. A skipped
+binding keeps its declaration, receipt and any pending removal, so the next sync
+with the CLI installed finishes them. Its source is not fetched, so it need not
+exist on this machine. `sync --target omp` on such a machine, a
+CLI that is installed but failing, and every other action still block.
+`sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
+`--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
 ## Options
 
@@ -602,7 +612,9 @@ OpenCode v1 registers the managed entry file; v2 registers the package directory
 existing `opencode.jsonc`, preserving comments and unrelated entries. Version 1
 uses `plugin`; version 2 uses `plugins`. `XDG_CONFIG_HOME` and an absolute global
 `OPENCODE_CONFIG` are respected; ambiguous or unsupported overrides are rejected.
-OpenCode must be on PATH so Skillshare can choose the version's schema.
+Skillshare asks the OpenCode CLI for its version to choose the schema: the one
+[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli)
+names, otherwise `opencode` on PATH, otherwise the CLI that OpenCode Desktop bundles.
 A v2 directory package that [`hooks`](./hooks.md) registers in the same `plugins`
 array (`plugins/skillshare-NAME`) belongs to hooks; `plugin list` and
 `plugin import` do not show it.

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare uninstall, which moves skills, groups or tracked repositories from the source to the trash for 7 days.
 ---
 
 # uninstall

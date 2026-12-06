@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: The structure of a SKILL.md file, with its required and optional frontmatter fields, the metadata block, custom fields, the Markdown body and centralized metadata.
 ---
 
 # Skill Format

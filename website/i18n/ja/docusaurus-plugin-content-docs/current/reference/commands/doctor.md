@@ -192,7 +192,9 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OpenCode を別の環境（デスクトップのランチャーなど）から起動する場合は、そちらでも変数を設定してください。
 
-`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode` については各 target が受け取る skill も確認します。
+OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分のフォルダの間で同じ名前の skill を 1 つだけ残すため、同じチェックが適用されます。`universal` のフォルダ、または project では `claude` のフォルダから読み込む skill のうち、自分のフォルダにないものだけを警告します。OMP が `~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフのため、skillshare はそのフォルダを数えません。
+
+`shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode` と `omp` については各 target が受け取る skill も確認します。
 
 **`cross_scope_skill_names`** — プロジェクトのフォルダが、あるツールに対して、そのツールが読むグローバルフォルダ内の別の Skill と同じ名前（フォルダ名または `name:`）の Skill を提供している場合に発生します。例: `~/.claude/skills` とプロジェクトの `.claude/skills`。skillshare は両方に書き込みます。どちらを読み込むかはツール自身のルールで決まるため、片方のコピーを編集しても、実行されるのはそのコピーとは限りません。グローバルモードでは、[登録済みプロジェクト](./project.md)とグローバル target を比較します。`doctor -p` はプロジェクトをグローバル config と比較し、グローバル config がない場合はこのチェックをスキップします。両方のスコープに同期された Skill や、同一内容のコピーは報告されません。symlink モードの target はスキップされます。
 

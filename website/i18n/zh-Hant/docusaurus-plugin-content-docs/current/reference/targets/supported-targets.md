@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **81 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -28,6 +28,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -119,6 +120,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -203,6 +205,7 @@ skillshare 提供 **80 個內建 targets**，包含共用的 Universal target。
 使用 `omp` 管理原生 skills、[MCP 設定](../commands/mcp.md#omp)與
 [程式碼 hooks](../commands/hooks.md#omp)。
 Skills 預設在全域會放到 `~/.omp/agent/skills`，在 project 中放到 `.omp/skills`。
+OMP 也會讀取全域的 `~/.agents/skills` 與 project 中的 `.agents/skills`（`universal` 同步的資料夾），以及 project 中的 `.claude/skills`，所以重疊檢查與 `analyze` 的使用次數都依此處理。只有在 `skills.enableClaudeUser` 設定開啟時它才會讀取 `~/.claude/skills`，預設是關閉的。
 只有省略 skill 路徑的全域 OMP 設定項目才遵循 `PI_CODING_AGENT_DIR`。
 會去除前後空白；空值或相對路徑使用標準預設路徑。若變數指向已宣告的 OMP 帳號
 `config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent/skills`，讓帳號篩選條件保持獨立。
@@ -230,10 +233,11 @@ marketplace 為基礎的本機/Git source。OMP 帳號不會改變 plugin 的儲
 OMP 沒有 project 信任提示。同步 hooks 前請先審閱程式碼：寫入的 extension 可能會在下次
 OMP 啟動時執行。
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code、DeepSeek Harness 與 GitLab Duo
 
 上方列出的是預設路徑。對於內建的全域路徑，skillshare 也會遵循：
 
+- **Claw Code：** `CLAW_CONFIG_HOME` 選擇 `<CLAW_CONFIG_HOME>/skills`；空值或只有空白的值會使用預設的 `~/.claw/skills`。其 project target 為 `.claw/skills`。Claw Code 也會讀取專案的 `.agents/skills`，以及共用的 `.omc/skills`、`.codex/skills`、`.claude/skills` 路徑與 `~/.claude/skills/omc-learned`。設定 `CLAW_CONFIG_HOME` 時，仍會掃描預設的 `~/.claw/skills`；`CODEX_HOME` 會加上 `$CODEX_HOME/skills`，`CLAUDE_CONFIG_DIR` 會加上 `$CLAUDE_CONFIG_DIR/skills` 與 `$CLAUDE_CONFIG_DIR/skills/omc-learned`。
 - **DeepSeek Harness：** `DSH_HOME` 會選擇 `<DSH_HOME>/skills`。空值或只有空白的值會使用預設路徑。該工具也會讀取 `~/.agents/skills` 與 project 的 `.agents/skills`；它的 project target 仍為 `.dsh/skills`。參見[原生 skill 探索文件](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)。
 - **GitLab Duo：** `GLAB_CONFIG_DIR` 會選擇 `<GLAB_CONFIG_DIR>/skills`；否則由 `XDG_CONFIG_HOME` 選擇 `<XDG_CONFIG_HOME>/gitlab/duo/skills`。兩者都未設定時，Windows 使用 `%APPDATA%\GitLab\duo\skills`，macOS/Linux 則使用 `~/.gitlab/duo/skills`。它的 project target 是 `skills`，不是 `.gitlab/duo/skills`。
 
@@ -249,6 +253,7 @@ GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cl
 |-------|-------------|-------|
 | `agents` | `universal` | 舊名稱 |
 | `claude-code` | `claude` | 舊名稱 |
+| `claw-code` | `claw` | 完整產品名稱 |
 | `aider-desk` | `aiderdesk` | 帶連字號的變體 |
 | `codearts-agent` | `codearts` | 帶 agent 後綴 |
 | `code-studio` | `codestudio` | 帶連字號的變體 |

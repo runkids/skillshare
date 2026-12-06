@@ -160,11 +160,12 @@ func TestPluginJSONFailuresKeepStdoutJSON(t *testing.T) {
 	}
 
 	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      source: npm:demo\n      bindings:\n        pi:\n          source: npm:demo\n")
+	// A named target whose CLI is missing stays blocked; an unnamed one is skipped (#1189).
 	empty := filepath.Join(sb.Home, "empty-bin")
 	if err := os.MkdirAll(empty, 0755); err != nil {
 		t.Fatal(err)
 	}
-	r = sb.RunCLIEnv(map[string]string{"PATH": empty}, "plugin", "sync", "demo", "--dry-run", "--json", "-g")
+	r = sb.RunCLIEnv(map[string]string{"PATH": empty}, "plugin", "sync", "demo", "--target", "pi", "--dry-run", "--json", "-g")
 	r.AssertFailure(t)
 	var plan struct {
 		Blocked bool `json:"blocked"`

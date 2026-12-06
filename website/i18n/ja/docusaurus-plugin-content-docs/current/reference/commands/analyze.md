@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 誰もロードしていない Skill の
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 実行内容
@@ -68,7 +69,7 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 
 各 target は、ツールが実際に見る内容で計測します。
 
-- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
+- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。target 内の隠しフォルダは数えません。agent も skills を読み込むときに飛ばすためで、たとえば Claude Code が `.trash` に置く古いコピーがこれに当たります。skillshare が管理するコピーと、Codex が `~/.codex/skills` に組み込み skills を入れる `.system` フォルダは数えます。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
 - **symlink モード** — `.skillignore` で除外した skills を含む source フォルダ全体（JSON では `disabled` が付きます）。symlink によってツールからはそれらも見えるためです。
 
 ### Skill 品質 Lint
@@ -85,12 +86,17 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `description-near-limit` | warning | 説明文が 900〜1024 文字の範囲にある |
 | `body-too-long` | warning | Skill 本文（front matter の後）が 500 行を超えている。詳細は参照ファイルへ移す |
 | `no-trigger-phrase` | warning | 説明文にトリガーフレーズ（例: "Use when…"）がない |
+| `unreadable-skill-file` | error | SKILL.md を読み込めない（リンク切れなど） |
+| `description-over-token-budget` | warning | name と説明文が推定約 300 トークンを超えている |
+| `body-over-token-budget` | warning | Skill 本文が推定約 5000 トークンを超えている（Agent Skills 仕様の推奨上限） |
+| `hidden-files` | warning | Skill フォルダ直下にドットで始まるファイルやフォルダがある（git のもの、`.skillignore`、`.DS_Store` などの OS メタデータ、設定の `ignore:` パターンで同期から外したファイルを除く） |
+| `symlinks` | warning | Skill フォルダ直下にリンクがある。コピー先やインストール先で解決できない場合がある |
 
 TUI では、Lint 上の問題がある Skill は名前の横に ✗（error）または ⚠（warning）アイコンが表示されます。詳細パネルには、すべての検出結果を一覧する **Quality** セクションが含まれます。
 
 ### Skill の使用状況 {#skill-usage}
 
-Claude Code、Codex、Pi の Target では、`analyze` は各 Skill が直近 30 日間に何回ロードされたかも表示します。説明文がすべての会話にロードされるのに一度も使われていない Skill は、Target がコンテキスト予算を超えているときに最初に無効化を検討する候補です。
+Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各 Skill が直近 30 日間に何回ロードされたかも表示します。説明文がすべての会話にロードされるのに一度も使われていない Skill は、Target がコンテキスト予算を超えているときに最初に無効化を検討する候補です。
 
 回数は、これらのツールがこのコンピューター上にすでに保存しているセッションログから取得します。
 
@@ -99,14 +105,16 @@ Claude Code、Codex、Pi の Target では、`analyze` は各 Skill が直近 30
 | Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
 | Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
 | Pi | `~/.pi/agent/sessions/` | Pi が Skill の `SKILL.md` を読んだとき |
+| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
 
 `analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
 
 数値を読むときに知っておくべきこと:
 
-- 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、2 つの Codex Target が同じ source にリンクしている場合、1 回のロードは両方に数えられます。
+- 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。1 回のロードが複数の Target に数えられることがあります。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、同じ source にリンクしている 2 つの Codex Target はどちらもそのロードを数えます。`codex` と `universal`（どちらも `~/.agents/skills`）のようにフォルダを共有する Target も、そのフォルダからのロードをどちらも数えます。こうした Target はそれぞれ、ほかの Target を **Also counted for** に表示し、ターミナル UI の Skill の詳細とダッシュボードの表の下の注記にも表示されます。それらの数を足し合わせると、これらのロードを二重に数えることになります。
+- `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。それらのツールの 2 つ目のアカウントを独自の Target として設定している場合、そのログも数えられます。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。ダッシュボードの **Context** ページでは、表の下の注記にそれらのロゴが表示されます。
 - ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
-- 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。Cursor など他のツールは `analyze` が読み取れるログを保持しないため、表示はこれまでと変わりません。
+- 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。これらのツールのどれも読まない Target（Cursor の `~/.cursor/skills` など）は、表示がこれまでと変わりません。
 - `analyze` が読み取れないログは、データなしとして扱われます。そのためにコマンドが失敗することはありません。
 
 テキスト出力では、未使用の Skill がある Target に 1 行追加され、`--verbose` では一覧に出る各 Skill に回数が付きます。
@@ -207,8 +215,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Project レベルの Skill（`.skillshare/`）を分析 |
 | `--global`, `-g` | グローバルの Skill（`~/.config/skillshare`）を分析 |
 | `--filter <text>` | 名前/パスの部分文字列で Skill をフィルタ |
+| `--fail-on <severity>` | `error` または `warning` 以上の lint 問題を持つ Skill があれば終了コード 1 で終了。TUI は起動しない |
 | `--json` | JSON として出力（スクリプト/CI 向け） |
 | `--help`, `-h` | ヘルプを表示 |
+
+`--fail-on` は、`.skillignore` で無効化されていないソース内のすべての Skill を検査します。どのターゲットにも届かない Skill も対象です。ターゲットを指定した場合はそのターゲットの Skill を検査し、`--filter` はどちらの対象も絞り込みます。プレーンテキスト出力には失敗の原因となった問題が表示されます。`--json` では出力は変わらず、終了コードだけが変わります。
 
 :::tip 自動検出
 `--project` も `--global` も指定しない場合、skillshare は自動検出します。カレントディレクトリに `.skillshare/config.yaml` が存在すれば Project mode、それ以外はグローバルモードになります。
@@ -270,7 +281,7 @@ skillshare analyze --json
 
 Lint の問題がない Skill では `lint_issues` フィールドは省略されます。
 
-`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
+`usage` は、Target に[使用状況のデータ](#skill-usage)がある場合にのみ含まれます。Target では、直近 `days` 日間に使われていない Skill の数と、それらが常時ロードするトークン数を集計します。各 Skill では、ロードされた回数を示し、未使用の Skill は `count: 0` になります。`who` は、回数が `by_user`（ユーザーが Skill 名を入力した）と `by_agent`（ツールがロードした）を区別しているかどうかを示します。区別できるのは Claude Code のログだけです。`from` は、`universal` のようにツール自身がログを保持しない Target について、読み取ったログのツールを列挙します。Target と各 Skill の `shared` は、同じロードの一部を数えた他の Target を示します。`usage` のない Target や Skill はデータがないことを意味し、未使用とは異なります。
 
 source 全体を対象にした実行では `mcp` オブジェクトも追加されます。どの MCP Target にもサーバーが渡されない場合は省略されます:
 

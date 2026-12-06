@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Reference for skillshare hooks, which manages named hooks and syncs them into each Agent's or Git's native hook configuration, covering source fields, accounts, Git hooks and recovery.
 ---
 
 # hooks
@@ -45,6 +46,9 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
@@ -85,7 +89,8 @@ not one transaction.
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import |
+| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import. With `external`: a hook file or folder name, not a path |
+| `--command PATTERN` | With `external`: a hook's command. See [below](#external) |
 | `--from AGENT` | Native Agent format or existing Agent/account configuration to import |
 | `--sync` | Save and synchronize the mutation |
 | `--keep-files` | With `remove`: stop managing the hook and leave its native entries as they are. Not with `--sync`. See [below](#stop-managing-a-hook) |
@@ -123,6 +128,63 @@ the hook's entries from the Agent files.
 Only the scope you remove it from changes. Stopping a global hook leaves a
 project's hook of the same name managed, and the other way round. To manage the
 entries again, import them.
+
+## Hooks another tool installs {#external}
+
+Some tools write their own hooks into an Agent's files and rewrite them on every
+upgrade. Name them in `hooks.external` so Skillshare stops offering to manage them:
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+Or add and remove rules from the command line. Quote the pattern, so the shell
+passes `*` as written:
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # lists the hooks it ignores, then adds it
+skillshare hooks external                                  # each rule with the hooks it ignores
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add` and `remove` take `--dry-run` to preview and `--json`. `add` writes a rule
+even when it matches no hook on this machine, since the tool may be installed
+elsewhere; a rule already in the list is not added twice. `remove` refuses a
+rule that is not in the list. `-p` writes the project's config.
+
+`*` matches any run of characters, including `/` and spaces. A `command` rule
+matches a hook in a settings file when every handler of that hook runs a command
+the rule matches; a hook that also has a prompt or HTTP handler stays unmanaged.
+For Copilot, both `bash` and `powershell` must match, and a hooks file counts only
+when every hook in it matches, since it is imported whole. A `file` rule matches the
+name of a code file (Pi, Oh My Pi, Amp, OpenCode), an OpenCode v2 package folder,
+or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
+`moshi-hooks*` also matches a folder such as `moshi-hooks-tui`.
+
+Matching hooks show as `external` in `hooks list`, without `!`. `--json` lists
+them under `external` instead of `unmanaged`; a settings-file entry there also
+lists, under `commands`, the commands a rule matched in each event. The dashboard
+leaves them out of its notice. `hooks import` does not offer them. To import such a file anyway,
+name it: `hooks import moshi-hooks --from omp`. For a settings file, name
+the event's candidate, such as `claude-stop`. This works only when every
+unmanaged hook of that event matches a rule; otherwise that name is the candidate
+of your own hooks and leaves the tool's out. Rules only sort hooks Skillshare does not manage; a managed
+hook stays managed.
+
+The list lives in the config, so it applies on every machine that uses it. A
+project config can have its own list. The global list also applies to the
+`hooks.projects` roots.
+
+In the dashboard's **Hooks in targets** dialog, **Ignore this hook** (the
+eye-off button on a hook) opens a dialog with the hook's Agent, file and
+commands, and a suggested rule: the tool's file name, or its program in any
+folder with any arguments. When an event runs several commands, you pick the
+one to ignore. The dialog lists every hook the rule would ignore before you add
+it, and adding saves it to the config at once. **Ignored hooks** lists the
+rules with the hooks each one ignores; removing a rule asks first.
 
 ## Source fields
 
@@ -513,7 +575,7 @@ commands during management or changes native trust automatically; only
 
 On Windows, the hook version probe resolves npm's standard native `.cmd` shims for `opencode-ai` (later v1) and `@opencode/cli` (v2) directly to their installed `bin/opencode.exe`, without a shell. Older v1 Node-based launchers and custom batch wrappers are not inferred or executed. For those installations, set the OpenCode account's `cli` to the absolute path of its installed native `opencode.exe` (for example, the matching `opencode-windows-x64-baseline` package's `bin/opencode.exe`), or put that native executable's directory first on `PATH`. Skillshare does not run postinstall scripts or repair missing binaries.
 
-Skillshare probes only `opencode --version` (or the account's `cli`). When the version cannot be detected, because the binary is missing or fails or reports a major version other than 1 or 2, only the OpenCode bindings are skipped: the preview shows a warning, existing OpenCode output is left as it is, and every other Agent syncs normally. v1 keeps the flat `.ts` file. v2 writes `plugins/skillshare-NAME/index.ts` plus `package.json`, declaring `@opencode/plugin: ^2.0.0`, and adds the directory's `file://` URL to `plugins` in `opencode.json(c)`. Project hooks use `.opencode/opencode.json(c)`. Comments and unrelated registrations remain unchanged. Conflicting JSON/JSONC files or `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` overrides are refused for hooks. A `code` binding is written as given on either version; Skillshare does not check that it matches the v1 or v2 plugin API.
+Skillshare probes only `opencode --version` (or the account's `cli`). [`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli) can name another CLI on this machine, and when `opencode` is not on `PATH`, Skillshare asks the CLI that OpenCode Desktop bundles. When the version cannot be detected, because the binary is missing or fails or reports a major version other than 1 or 2, only the OpenCode bindings are skipped: the preview shows a warning, existing OpenCode output is left as it is, and every other Agent syncs normally. v1 keeps the flat `.ts` file. v2 writes `plugins/skillshare-NAME/index.ts` plus `package.json`, declaring `@opencode/plugin: ^2.0.0`, and adds the directory's `file://` URL to `plugins` in `opencode.json(c)`. Project hooks use `.opencode/opencode.json(c)`. Comments and unrelated registrations remain unchanged. Conflicting JSON/JSONC files or `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` overrides are refused for hooks. A `code` binding is written as given on either version; Skillshare does not check that it matches the v1 or v2 plugin API.
 
 For a complete v2 package, use `bindings.opencode.package` instead of `code`/`codeFile`: a map of relative filenames to UTF-8 contents, including `package.json`. The manifest and its dependency requirements are preserved verbatim. Nested files are allowed; traversal, symlinks, file/directory collisions, `.git`, and `node_modules` are not package payloads. The native editor displays this file map as JSON. The server entry must be a string root or `./server` export with a package name, or a conventional root `server`/`index` file (`.ts`, `.tsx`, `.js`). Conditional and fallback server exports are refused rather than guessed. A `package` binding needs OpenCode v2; on v1 it is skipped with a warning.
 

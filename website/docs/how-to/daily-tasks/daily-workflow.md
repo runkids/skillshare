@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The everyday edit, sync, commit, push and pull cycle for global skills, including Git checkpoints and keeping skills in step across machines.
 ---
 
 # Daily Workflow

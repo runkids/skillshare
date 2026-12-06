@@ -52,7 +52,9 @@ target：指定套件沒有綁定的 target 會失敗，並提示新增它的 `p
 | `prune --target omp` | 移除先前更新留下、且沒有任何地方使用的 [OMP marketplace 與 cache](#omp-prune) |
 
 在終端機中執行不帶參數的指令會提示輸入缺少的內容。非互動式的異動指令則需要明確的輸入。
-`sync` 和 `check` 可以對所有套件操作；`update` 傳入 `--all`（`-a`）時會更新所有受管理的套件。為多個 Agent 更新單一套件時（不帶 `--target`，或指定多個），各個 Agent 也以同樣方式處理：失敗的 Agent 會連同原因回報，其他 Agent 照常更新，指令以非零狀態結束。沒有其他 Agent 需要更新，或只指定一個 `--target` 時，更新會被擋下。`sync --all` **不會**包含 plugin；請明確使用 `sync plugins`。
+`sync` 和 `check` 可以對所有套件操作；`update` 傳入 `--all`（`-a`）時會更新所有受管理的套件。為多個 Agent 更新單一套件時（不帶 `--target`，或指定多個），各個 Agent 也以同樣方式處理：失敗的 Agent 會連同原因回報，其他 Agent 照常更新，指令以非零狀態結束。沒有其他 Agent 需要更新，或只指定一個 `--target` 時，更新會被擋下。`sync --all` **不會**包含 plugin；請明確使用 `sync plugins`，或加上 `--plugins`（`sync --all --plugins`），讓 plugin sync 作為最後一步執行。
+
+`sync` 會略過 CLI 未安裝在本機的 Agent，因此共用設定可以把套件綁定到只有部分機器才有的 Agent。每個被略過的 Agent 輸出一行，例如 `skipped: omp (not installed here)`，其餘照常套用，結束碼仍為 0；`--json` 會把它們列在 `skippedTargets`。被略過的綁定保留其宣告、回執與待處理的移除，安裝 CLI 後下一次 sync 會完成。它的 source 不會被抓取，所以本機上不需要有。在這樣的機器上以 `sync --target omp` 指定它、CLI 已安裝但執行失敗，以及其他所有動作，仍會被擋下。
 
 ## Options
 
@@ -357,8 +359,7 @@ Skillshare 讀取套件時不會執行它們，因此這個分頁顯示的是設
 
 OpenCode v1 將受管理的進入點檔案、v2 將 package 目錄作為 file URL 註冊到 `opencode.json` 或既有的 `opencode.jsonc` 中，
 並保留註解與無關的項目。Version 1 使用 `plugin`；version 2 使用 `plugins`。會遵循
-`XDG_CONFIG_HOME` 與絕對路徑的全域 `OPENCODE_CONFIG`；模糊或不支援的覆寫會被拒絕。OpenCode
-必須位於 PATH 上，Skillshare 才能選擇對應版本的 schema。
+`XDG_CONFIG_HOME` 與絕對路徑的全域 `OPENCODE_CONFIG`；模糊或不支援的覆寫會被拒絕。Skillshare 向 OpenCode CLI 查詢版本來選擇 schema：優先用 [`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli) 指定的 CLI，否則用 PATH 上的 `opencode`，再否則用 OpenCode Desktop 內附的 CLI。
 [`hooks`](./hooks.md) 在同一個 `plugins` 陣列中註冊的 v2 目錄套件（`plugins/skillshare-NAME`）歸 hooks 所有；`plugin list` 與 `plugin import` 不會顯示它。
 
 本機 OpenCode v1 source 需要建置好的進入點（`main`、字串形式的 root export，或 `index.js`）。v2 使用目錄載入器：需要 `name` 加字串形式的 root 或 `./server` export，或根目錄的 `server`/`index` 檔案（`.ts`、`.tsx`、`.js`）。`--entry` 不會覆寫 v2 的目錄載入；條件式或後備形式的 server export 會被拒絕。`@opencode-ai/plugin` 與 `@opencode/plugin` 都能識別 OpenCode package。manifest 與依賴要求保持不變。Skillshare 不會執行建置腳本，也不會將依賴安裝進 source。

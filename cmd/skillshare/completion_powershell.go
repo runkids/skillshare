@@ -64,11 +64,17 @@ $_skillshareCompleter = {
             @{ Name = 'disable'; Desc = 'Hooks disable' }
             @{ Name = 'edit'; Desc = 'Hooks edit' }
             @{ Name = 'enable'; Desc = 'Hooks enable' }
+            @{ Name = 'external'; Desc = 'Hooks skillshare ignores (hooks.external)' }
             @{ Name = 'import'; Desc = 'Hooks import' }
             @{ Name = 'list'; Desc = 'Hooks list' }
             @{ Name = 'remove'; Desc = 'Hooks remove' }
             @{ Name = 'restore'; Desc = 'Hooks restore' }
             @{ Name = 'sync'; Desc = 'Hooks sync' }
+        )
+        'hooks external' = @(
+            @{ Name = 'list'; Desc = 'List ignore rules' }
+            @{ Name = 'add'; Desc = 'Ignore hooks a rule matches' }
+            @{ Name = 'remove'; Desc = 'Stop ignoring them' }
         )
         'plugin' = @(
             @{ Name = 'add'; Desc = 'Plugin add' }
@@ -199,7 +205,7 @@ $_skillshareCompleter = {
         'unlink' = '--help', '-h', '--project', '-p', '--global', '-g'
         'move' = '--dry-run', '-n', '--force', '-f', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'list' = '--verbose', '-v', '--json', '-j', '--no-tui', '--type', '-t', '--status', '--sort', '-s', '--all', '--help', '-h', '--project', '-p', '--global', '-g'
-        'sync' = '--all', '--dry-run', '-n', '--force', '-f', '--json', '--quiet', '-q', '--replace-entry', '--help', '-h', '--project', '-p', '--global', '-g'
+        'sync' = '--all', '--plugins', '--dry-run', '-n', '--force', '-f', '--json', '--quiet', '-q', '--replace-entry', '--help', '-h', '--project', '-p', '--global', '-g'
         'diff' = '--no-tui', '--patch', '--stat', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--unlink', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
         'restore' = '--from', '-f', '--force', '--all', '--dry-run', '-n', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -219,7 +225,7 @@ $_skillshareCompleter = {
         'ui' = '--port', '--host', '--base-path', '-b', '--trusted-origin', '--no-open', '--clear-cache', '--app', '--help', '-h', '--project', '-p', '--global', '-g'
         'enable' = '--dry-run', '-n', '--kind', '--help', '-h', '--project', '-p', '--global', '-g'
         'disable' = '--dry-run', '-n', '--kind', '--help', '-h', '--project', '-p', '--global', '-g'
-        'analyze' = '--verbose', '-v', '--filter', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'analyze' = '--verbose', '-v', '--filter', '--fail-on', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--into', '--skills', '--exclude-skills', '--all-skills', '--no-skills', '--mcp', '--exclude-mcp', '--all-mcp', '--no-mcp', '--force', '-f', '--skip-audit', '--audit-threshold', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras memory' = '--from', '--version', '--search', '--update-mode', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -230,6 +236,7 @@ $_skillshareCompleter = {
         'updates' = '--json', '--help', '-h'
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'completion' = '--install', '--help', '-h'
     }
 
@@ -281,7 +288,7 @@ $_skillshareCompleter = {
             '--skills-mode' { @('merge', 'symlink', 'copy') }
             '--agents-mode' { @('merge', 'symlink', 'copy') }
             '--skills-naming' { @('flat', 'standard', 'prefixed') }
-            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crush', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
+            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crush', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
         }
         if ($values) {
             $values | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {

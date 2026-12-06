@@ -34,13 +34,17 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run
 skillshare hooks restore BACKUP_ID
+skillshare hooks external
+skillshare hooks external add --command '*/moshi-hook *' --dry-run
+skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
 サブコマンドなしでは entries を一覧表示します。`add`／`edit` は `--file` の Entry JSON/YAML を読み込みます。インポートで名前を省略すると候補（Agent の event またはファイルごとに 1 件）を表示し、名前を指定すると保存します。インポートを保存すると、読み取った登録をその場で引き継ぎます。次回の同期は `--replace` なしで adopt し、インポートしなかった event は管理外のままです。ターゲットのネイティブフォルダから直接（`--file` なしで）インポートした場合、フラットなコードファイル（Pi、Oh My Pi、Amp、OpenCode）と Copilot の hook ファイルは、同期時に `skillshare-NAME` を書き出し、バックアップ後にインポート元のファイルを退避します（同名の既存 `skillshare-NAME` はその場で引き継ぎます。ただし出力がディレクトリパッケージになる OpenCode v2 は除きます）。退避した元のファイルは `hooks restore` で戻せます。`--file` によるインポートは指定ファイルを読むだけで退避しません。設定とコードを読むだけで実行しません。`hooks list` は、Agent が読み込むもののインポートでは読まないソースも表示します：Codex の `config.toml` 内の inline `[hooks]`、OMP の `hooks/pre` と `hooks/post`、Droid の旧 `hooks/hooks.json`、プロジェクト内の Claude の `settings.local.json`、Git config の hook。これらは `not managed` ではなく `left as is` と表示され、`--json` では `"importable": false` を持ち、Dashboard では「確認」ボタンなしで表示されます。追加、編集、インポート、有効化、無効化、削除はソースのみを保存し、`--sync` で同期します。同期と復元は適用前に再プレビューします。Dashboard の「ターゲット内の hook」ダイアログは何も選択していない状態で開き、インポートする hook にチェックを入れます。インポートしていない hook を Agent の設定ファイル内で直接編集・削除することもできます（hook が設定である Agent すべて：1 つの設定ファイルの event（Claude、Codex、Gemini、Cursor、Qwen、および Droid の `hooks.json`）、Antigravity の名前付きブロック、Copilot の hook ファイル。Copilot の hook を削除するとそのファイルを削除します。コードの hook（Pi、Oh My Pi、Amp、OpenCode）は先にインポートが必要です）。書き込み前にファイルの差分を表示してバックアップを取り、hook は管理外のままです。
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | 追加／編集の Entry JSON/YAML、またはインポートのネイティブ設定／コード |
+| `--file PATH` | 追加／編集の Entry JSON/YAML、またはインポートのネイティブ設定／コード。`external` と併用: パスではなく hook のファイルまたはフォルダの名前 |
+| `--command PATTERN` | `external` と併用: hook の command。[下記](#external)を参照 |
 | `--from AGENT` | `codex-2` などのアカウント target も可。  インポート元 Agent またはネイティブ形式 |
 | `--sync` | 保存して同期 |
 | `--keep-files` | `remove` と併用: hook の管理をやめ、ネイティブのエントリはそのまま残す。`--sync` とは併用できない。[下記](#stop-managing-a-hook)を参照 |
@@ -64,6 +68,35 @@ skillshare hooks remove check --keep-files
 ソースから `check` を削除し、Skillshare がそのために書き込んだネイティブの登録とファイルの記録を忘れます。Agent のファイルは変わりません。以後それらのエントリはあなたのものです。同期は削除も更新もせず、`hooks import` で再び候補に表示されます。`--keep-files` は `--sync` と併用できません。ダッシュボードの削除ダイアログでは、Hooks ページとプロジェクトの **Hooks** タブで **管理を停止** として選べます。**ソースからのみ削除** は異なり、次回の同期で Agent のファイルからその hook のエントリを削除します。
 
 変わるのは削除したスコープだけです。global の hook の管理をやめても、同じ名前のプロジェクトの hook は管理されたままで、その逆も同様です。再び管理するには、インポートしてください。
+
+## 他のツールがインストールする hook {#external}
+
+一部のツールは、独自の hook を Agent のファイルに書き込み、アップグレードのたびに書き換えます。それらを `hooks.external` に指定すると、Skillshare は管理を提案しなくなります。
+
+```yaml
+hooks:
+  external:
+    - command: '*/moshi-hook *'   # hooks in a settings file, matched by command
+    - file: moshi-hooks*          # hook files or folders, matched by name
+```
+
+あるいは、コマンドラインからルールを追加・削除します。シェルが `*` をそのまま渡すように、パターンを引用符で囲みます：
+
+```bash
+skillshare hooks external add --command '*/moshi-hook *'   # 無視する hook を一覧表示してから追加
+skillshare hooks external                                  # 各ルールと、それが無視する hook を表示
+skillshare hooks external remove --command '*/moshi-hook *'
+```
+
+`add` と `remove` は、プレビュー用の `--dry-run` と `--json` を受け付けます。`add` は、このマシンのどの hook にも一致しないルールでも書き込みます。ツールが別のマシンにインストールされている場合があるためです。リストにあるルールは重複して追加されません。`remove` は、リストにないルールを拒否します。`-p` は project の設定に書き込みます。
+
+`*` は `/` や空白を含む任意の文字列に一致します。`command` ルールは、設定ファイル内の hook のすべてのハンドラーが、ルールに一致する command を実行するときに、その hook に一致します。prompt や HTTP のハンドラーも持つ hook は管理外のままです。Copilot では `bash` と `powershell` の両方が一致する必要があり、hook ファイルはまとめて取り込まれるため、その中のすべての hook が一致したときだけ対象になります。`file` ルールは、パスではなく、コードファイル（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 のパッケージフォルダ、または Copilot の hook ファイルの名前に一致します。`moshi-hooks*.ts` は `.ts` ファイルにのみ一致しますが、`moshi-hooks*` は `moshi-hooks-tui` のようなフォルダにも一致します。
+
+一致した hook は `hooks list` で `!` なしの `external` と表示されます。`--json` では `unmanaged` ではなく `external` に入り、設定ファイルの項目には event ごとにルールが一致したコマンドが `commands` として入ります。Dashboard は通知に含めません。`hooks import` も候補に出しません。そのようなファイルをそれでもインポートするには、名前を指定します：`hooks import moshi-hooks --from omp`。設定ファイルの場合は、`claude-stop` のように event の候補を指定します。その event の管理外 hook がすべてルールに一致する場合に限ります。そうでなければ、その名前は自分の hook の候補を指し、ツールの hook は含まれません。ルールが分類するのは Skillshare が管理していない hook だけで、管理中の hook は管理されたままです。
+
+リストは設定に保存されるため、その設定を使うすべてのマシンに適用されます。project 設定には独自のリストを持てます。global のリストは `hooks.projects` のルートにも適用されます。
+
+Dashboard の **ターゲット内の hook** ダイアログでは、hook の **この hook を無視**（非表示アイコンのボタン）からダイアログが開き、その hook の Agent、ファイル、コマンドと、提案されたルールが表示されます。ルールはツールのファイル名、またはどのフォルダにあっても任意の引数で一致するプログラム名です。1 つの event に複数のコマンドがあるときは、無視するコマンドを選べます。追加する前にルールが無視する hook がすべて表示され、追加するとすぐ設定に保存されます。**無視する hook** にはルールとそれぞれが無視する hook が並び、ルールを削除するときは確認があります。
 
 ## ソースのフィールド
 
@@ -286,7 +319,7 @@ global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Ent
 
 Windows のフック用バージョン検出は、`opencode-ai`（後期 v1）と `@opencode/cli`（v2）の標準 npm `.cmd` ラッパーから、インストール済みの `bin/opencode.exe` をシェルなしで直接実行します。初期 v1 の Node ランチャーや独自のバッチラッパーは推測・実行しません。その場合は OpenCode アカウントの `cli` にインストール済みネイティブ `opencode.exe` の絶対パス（例：対応する `opencode-windows-x64-baseline` パッケージの `bin/opencode.exe`）を設定するか、そのディレクトリを `PATH` の先頭に置いてください。postinstall スクリプトの実行や欠落したバイナリの修復は行いません。
 
-Skillshare が実行するのは `opencode --version`（またはアカウントの `cli`）のみです。バイナリが見つからない、失敗する、またはメジャーバージョンが 1 でも 2 でもないなどでバージョンを検出できない場合、スキップされるのは OpenCode の binding だけです。プレビューに警告が表示され、既存の OpenCode の出力はそのまま残り、他の Agent は通常どおり同期されます。v1 は単一の `.ts` ファイルのままです。v2 は `plugins/skillshare-NAME/index.ts` と `package.json`（`@opencode/plugin: ^2.0.0` を宣言）を書き出し、そのディレクトリの `file://` URL を `opencode.json(c)` の `plugins` に追加します。プロジェクトの hook は `.opencode/opencode.json(c)` を使います。コメントと無関係な登録は変更しません。競合する JSON/JSONC ファイルや `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` の override は、hooks では拒否されます。`code` binding はどちらのバージョンでも指定どおりに書き出され、v1 と v2 のどちらのプラグイン API に合うかは確認しません。
+Skillshare が実行するのは `opencode --version`（またはアカウントの `cli`）のみです。[`SKILLSHARE_OPENCODE_CLI`](/docs/reference/appendix/environment-variables#skillshare_opencode_cli) でこのマシンだけ別の CLI を指定でき、`opencode` が `PATH` にないときは、Skillshare は OpenCode Desktop に同梱の CLI に問い合わせます。バイナリが見つからない、失敗する、またはメジャーバージョンが 1 でも 2 でもないなどでバージョンを検出できない場合、スキップされるのは OpenCode の binding だけです。プレビューに警告が表示され、既存の OpenCode の出力はそのまま残り、他の Agent は通常どおり同期されます。v1 は単一の `.ts` ファイルのままです。v2 は `plugins/skillshare-NAME/index.ts` と `package.json`（`@opencode/plugin: ^2.0.0` を宣言）を書き出し、そのディレクトリの `file://` URL を `opencode.json(c)` の `plugins` に追加します。プロジェクトの hook は `.opencode/opencode.json(c)` を使います。コメントと無関係な登録は変更しません。競合する JSON/JSONC ファイルや `OPENCODE_CONFIG`/`OPENCODE_CONFIG_CONTENT` の override は、hooks では拒否されます。`code` binding はどちらのバージョンでも指定どおりに書き出され、v1 と v2 のどちらのプラグイン API に合うかは確認しません。
 
 完全な v2 パッケージには、`code`/`codeFile` の代わりに `bindings.opencode.package` を使います。`package.json` を含め、相対ファイル名を UTF-8 の内容に対応させたマップです。manifest と依存関係の要件はそのまま保持されます。ネストしたファイルは使えますが、パスの逸脱、シンボリックリンク、ファイルとディレクトリの衝突、`.git`、`node_modules` はパッケージの内容になりません。ネイティブエディタはこのファイルマップを JSON として表示します。server entry は、パッケージ名を持つ文字列の root または `./server` export、もしくはルートの `server`/`index` ファイル（`.ts`、`.tsx`、`.js`）である必要があります。条件付き・フォールバックの server export は推測せず拒否します。`package` binding には OpenCode v2 が必要で、v1 では警告を出してスキップされます。
 

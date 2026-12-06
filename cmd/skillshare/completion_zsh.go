@@ -133,21 +133,34 @@ _skillshare() {
                         '-h[Show help]'
                     ;;
                 hooks)
-                    _arguments \
-                        '1:command:(add disable edit enable import list remove restore sync)' \
-                        '--file[Entry or native file]:file:_files' \
-                        '--from[Import Agent]:agent:' \
-                        '--sync[Sync after saving]' \
-                        '--replace[Replace an existing entry]' \
-                        '--keep-files[remove: leave Agent entries as they are]' \
-                        '--trust[sync: record Codex trust]' \
-                        '(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]' \
-                        '--revision[Preview revision]:revision:' \
-                        '--dry-run[Preview changes]' \
-                        '-n[Preview changes]' \
-                        '--json[JSON output]' \
-                        $global_flags \
-                        '--help[Show help]'
+                    if [[ ${words[2]} == external ]] && (( CURRENT > 2 )); then
+                        shift words; (( CURRENT-- ))
+                        _arguments \
+                            '1:command:(list add remove)' \
+                            '--command[Hook command pattern; * matches anything]:pattern:' \
+                            '--file[Hook file or folder name, not a path]:name:' \
+                            '--dry-run[Preview changes]' \
+                            '-n[Preview changes]' \
+                            '--json[JSON output]' \
+                            $global_flags \
+                            '--help[Show help]'
+                    else
+                        _arguments \
+                            '1:command:(add disable edit enable external import list remove restore sync)' \
+                            '--file[Entry or native file]:file:_files' \
+                            '--from[Import Agent]:agent:' \
+                            '--sync[Sync after saving]' \
+                            '--replace[Replace an existing entry]' \
+                            '--keep-files[remove: leave Agent entries as they are]' \
+                            '--trust[sync: record Codex trust]' \
+                            '(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]' \
+                            '--revision[Preview revision]:revision:' \
+                            '--dry-run[Preview changes]' \
+                            '-n[Preview changes]' \
+                            '--json[JSON output]' \
+                            $global_flags \
+                            '--help[Show help]'
+                    fi
                     ;;
                 plugin)
                     _arguments \
@@ -284,6 +297,7 @@ _skillshare() {
                     _arguments \
                         '1:scope:(agents extras mcp hooks plugins)' \
                         '--all[Sync skills + agents + extras]' \
+                        '--plugins[With --all, also sync plugins]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--force[Force sync]' \
@@ -421,7 +435,7 @@ _skillshare() {
                     _arguments \
                         '1:project command:(list show add edit sync remove localize share)' \
                         '2:project: ' \
-                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
+                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
                         '--name[Set project name]:name: ' \
                         '--skills[Enable skills]' \
                         '--no-skills[Disable skills]' \
@@ -839,6 +853,7 @@ _skillshare() {
                         '--verbose[Show detailed information]' \
                         '-v[Show detailed information]' \
                         '--filter[Filter skills by name or path]:text:' \
+                        '--fail-on[Exit 1 on lint issues at or above a severity]:severity:(error warning)' \
                         '--no-tui[Skip interactive TUI]' \
                         '--json[JSON output]' \
                         $global_flags \

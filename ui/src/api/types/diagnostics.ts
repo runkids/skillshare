@@ -87,6 +87,8 @@ export interface AnalyzeSkillUsage {
   by_user?: number;
   by_agent?: number;
   last_used?: string;
+  /** Other targets that counted some of these loads too. */
+  shared?: string[];
 }
 
 export interface AnalyzeTargetUsage {
@@ -96,6 +98,10 @@ export interface AnalyzeTargetUsage {
   who: boolean;
   unused_skills: number;
   unused_tokens: number;
+  /** Set for a target that keeps no log, such as universal: the agents whose logs counted it. */
+  from?: string[];
+  /** Other targets that counted some of the same loads, such as codex and universal, which share ~/.agents/skills. */
+  shared?: string[];
 }
 
 export interface AnalyzeTarget {

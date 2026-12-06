@@ -36,6 +36,8 @@ type Source struct {
 	adoptSources map[string]string
 	// Problems are entries kept as written although sync refuses them.
 	Problems []Problem
+	// External names native hooks another tool owns, in every scope this config reaches.
+	External []External
 }
 
 func mapping(node *yaml.Node) *yaml.Node {
@@ -179,10 +181,15 @@ func parseSource(path string, data []byte, accounts map[string]string, project b
 		return nil, fmt.Errorf("hooks must be a mapping")
 	}
 	for i := 0; i < len(section.Content); i += 2 {
-		if k := section.Content[i].Value; k != "entries" && k != "projects" {
+		if k := section.Content[i].Value; k != "entries" && k != "projects" && k != "external" {
 			return nil, fmt.Errorf("unknown hooks field %q", k)
 		}
 	}
+	external, err := decodeExternal(field(section, "external"), "hooks.external")
+	if err != nil {
+		return nil, err
+	}
+	s.External = external
 	entries, problems, err := decodeEntries(field(section, "entries"), "hooks.entries", filepath.Dir(path), accounts, project)
 	if err != nil {
 		return nil, err
@@ -465,6 +472,11 @@ func (s *Source) save(project bool) error {
 	// Empty mappings are encoded in flow style, and entries added to one would inherit it,
 	// so the section is expanded like the MCP section to stay readable in the editor.
 	blockStyle(section)
+	return s.write(project)
+}
+
+// write saves the document as it is now.
+func (s *Source) write(project bool) error {
 	data, err := utils.MarshalYAML(&s.doc)
 	if err != nil {
 		return err

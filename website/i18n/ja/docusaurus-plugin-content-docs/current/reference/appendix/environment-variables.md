@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # 環境変数
 
-skillshare が認識するすべての環境変数です。
+skillshare の動作を変える環境変数です。skillshare が他のツールのファイルを探すために参照する、そのツール側の変数は[他のツールの変数](#other-tools)にまとめています。
 
 ## 設定
 
@@ -194,6 +194,91 @@ SKILLSHARE_UI_TRUSTED_ORIGINS=https://tools.example.com skillshare ui --host 0.0
 **デフォルト:** なし
 
 [リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
+
+### SKILLSHARE_UI_HOST
+
+`skillshare ui start` がバインドするアドレスで、`skillshare ui stop` が停止する対象のアドレスです。
+
+```bash
+SKILLSHARE_UI_HOST=0.0.0.0 skillshare ui start --no-open
+```
+
+`--host` が優先されます。`skillshare ui` 単体ではこの変数を読まないため、そちらでは `--host` を指定してください。この変数、`SKILLSHARE_UI_PORT`、`SKILLSHARE_UI_BASE_PATH` のいずれかが設定されている場合、`start` と `stop` は、最後にバックグラウンドで動いたサーバーが記録したアドレスではなく、これらの変数を使います。
+
+**デフォルト:** `127.0.0.1`
+
+### SKILLSHARE_UI_PORT
+
+`skillshare ui start` が待ち受けるポートで、`skillshare ui stop` が停止する対象のポートです。
+
+```bash
+SKILLSHARE_UI_PORT=8080 skillshare ui start
+```
+
+`--port` が優先されます。`skillshare ui` 単体ではこの変数を読まないため、そちらでは `--port` を指定してください。
+
+**デフォルト:** `19420`
+
+### SKILLSHARE_HEADLESS
+
+リモートホストやコンテナなど、サーバーの画面の前に誰もいない環境では `1` に設定します。ダッシュボードのボタンのうち、サーバーのマシン上でファイルマネージャーやエディタを開くものは、そこにウィンドウを開く代わりにエラーを返すようになります。`1` 以外の値は効果がありません。
+
+```bash
+SKILLSHARE_HEADLESS=1 skillshare ui --host 0.0.0.0 --no-open
+```
+
+**デフォルト:** なし
+
+### VISUAL / EDITOR
+
+ダッシュボードがファイルをエディタで開くとき、エディタが選ばれていなければ `$VISUAL`、次に `$EDITOR` を試します。値には `code --wait` のように引数を含められます。ダッシュボードにはターミナルがなく実行できないため、ターミナルエディタ（`vi`、`vim`、`nvim`、`nano`、`pico`、`micro`、`hx`、`helix`）はスキップされます。
+
+```bash
+export VISUAL="code --wait"
+```
+
+**デフォルト:** 使える値がない場合は、`PATH` 上で最初に見つかった `code`、`cursor`、`zed`、`subl`、`windsurf`、`idea` のいずれか。それもなければ、そのファイルに対するオペレーティングシステムの既定アプリ
+
+---
+
+## MCP サーバー {#mcp-server}
+
+### SKILLSHARE_MCP_TOKEN
+
+HTTP クライアントが [`skillshare mcp serve --http`](/docs/reference/commands/mcp#serve-skills-over-mcp) に送る必要がある Bearer トークンです。アドレスがループバックアドレスでない場合は必須です。設定した場合、すべてのリクエストにこのトークンが必要です。
+
+```bash
+SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
+  --tls-cert cert.pem --tls-key key.pem
+```
+
+**デフォルト:** なし
+
+---
+
+## ターミナルの色 {#terminal-colors}
+
+### SKILLSHARE_THEME
+
+CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、問い合わせができない場合や応答がない場合は `dark` を使います。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
+
+```bash
+export SKILLSHARE_THEME=light
+```
+
+**デフォルト:** `auto`
+
+### NO_COLOR
+
+空でない値を設定すると、[no-color.org](https://no-color.org/) の定義に従って色が無効になります。`SKILLSHARE_THEME` より優先されます。
+
+```bash
+NO_COLOR=1 skillshare status
+```
+
+### CI / TERM
+
+Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。
 
 ---
 
@@ -413,7 +498,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ---
 
-## Plugin {#plugins}
+## Plugin と hook {#plugins}
 
 ### SKILLSHARE_CODEX_CLI
 
@@ -436,6 +521,29 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 ```
 
 独自の `cli` を設定した [account target](/docs/reference/commands/plugin#accounts) は、その `cli` を使い続けます。
+
+### SKILLSHARE_OPENCODE_CLI
+
+[plugin コマンド](/docs/reference/commands/plugin)と [hooks](/docs/reference/commands/hooks) が実行する OpenCode CLI を、このマシンだけで指定します。どちらも CLI にバージョンを問い合わせ、OpenCode v1 と v2 のどちらかを選びます。AppImage など、Skillshare が OpenCode を自分で見つけられないときに設定します。環境変数から読むため、複数のマシンで共有する `config.yaml` にマシン固有のパスを書く必要はありません。
+
+設定しない場合、Skillshare はまず `PATH` の `opencode` を実行し、次に OpenCode Desktop に同梱の CLI を次の順に試します。安定版アプリが先、次に Beta と Dev、最後に以前のリリースがインストールしていたフォルダーです。
+
+| OS | 場所 |
+|---|---|
+| macOS | `/Applications` または `~/Applications` の `OpenCode.app`、`OpenCode Beta.app`、`OpenCode Dev.app` にある `Contents/Resources/opencode-cli`（以前のリリース：`Contents/MacOS/opencode-cli`） |
+| Windows | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe`。他のチャンネルはアプリ ID の後ろに `.beta` または `.dev` が付きます（以前のリリース：`%LOCALAPPDATA%\Programs\@opencodedesktop\resources\opencode-cli.exe`、または `%LOCALAPPDATA%\OpenCode`、`OpenCode Beta`、`OpenCode Dev` の `opencode-cli.exe`） |
+| Linux | deb または rpm パッケージの `/opt/OpenCode/resources/opencode-cli`。他のチャンネルは `/opt/OpenCode Beta/…` または `/opt/OpenCode Dev/…`（以前のリリース：`/usr/bin/opencode-cli`） |
+
+```bash
+export SKILLSHARE_OPENCODE_CLI=/path/to/opencode-cli
+```
+
+**Windows:**
+```powershell
+$env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
+```
+
+独自の `cli` を設定した account target は、[plugins](/docs/reference/commands/plugin#accounts) でも [hooks](/docs/reference/commands/hooks#accounts) でも、その `cli` を使い続けます。
 
 ---
 
@@ -473,6 +581,16 @@ GIT_SSL_NO_VERIFY=true skillshare install https://gitlab.internal.company.com/te
 skillshare install git@gitlab.internal.company.com:team/skills.git --track
 ```
 
+### GIT_SSH_COMMAND
+
+git に渡される SSH コマンドです。上の変数と同様にそのまま git へ渡され、独自のキーやプロキシを使うときに指定します。
+
+```bash
+GIT_SSH_COMMAND="ssh -i ~/.ssh/skills_key" skillshare install git@github.com:org/skills.git --track
+```
+
+未設定の場合、[`init --remote`](/docs/reference/commands/init) のリモート確認は `ssh -o BatchMode=yes -o ConnectTimeout=8` を実行するため、キーがなくてもパスフレーズを待たずに数秒で失敗します。
+
 ---
 
 ## テスト
@@ -486,6 +604,25 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 ```
 
 **デフォルト:** プロジェクトルートの `bin/skillshare`
+
+---
+
+## 他のツールの変数 {#other-tools}
+
+skillshare が同期先とするツール側の変数です。各ツールのドキュメントどおりに設定してください。skillshare はそのツールが使うファイルを探すためにこれらを読みます。
+
+| 変数 | ツール | skillshare の動作 |
+|----------|------|----------------------|
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` などの Agent ホーム | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot など | 変数が指すホームに、その Agent のグローバルな MCP ファイルと hook ファイルを書き込みます。一覧は[ネイティブの書き込み先](/docs/reference/commands/mcp#native-destinations)を参照。Claude Code、Codex、OpenCode、Pi、Oh My Pi では、変数の値が宣言済みの [account の `config_dir`](/docs/reference/targets/configuration#agent-config-dir) と一致する場合、通常の target は既定のホームのままになります |
+| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | グローバルな [plugin](/docs/reference/commands/plugin) 同期は絶対パスの `OPENCODE_CONFIG` を尊重します。プロジェクトの plugin 同期は `OPENCODE_CONFIG` または `OPENCODE_CONFIG_DIR` が設定されていると拒否し、`OPENCODE_CONFIG_CONTENT` が設定されていると、どの plugin 同期も拒否します。[Hooks](/docs/reference/commands/hooks) は、`OPENCODE_CONFIG` または `OPENCODE_CONFIG_CONTENT` が設定されている間、OpenCode の登録管理を拒否します |
+| `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare は、OpenCode がスキップするフォルダ（`~/.claude/skills` や `.claude/skills` など）を、OpenCode が読み込むフォルダとして数えなくなります。[`doctor`](/docs/reference/commands/doctor) がこれらを報告します |
+| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
+| `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
+| `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
+| `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
+| `DSH_HOME` | DeepSeek Harness | グローバルな skills は `<DSH_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
+| `GLAB_CONFIG_DIR` | GitLab Duo | グローバルな skills は `<GLAB_CONFIG_DIR>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
+| `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) は通常のグローバル Git 設定の代わりにこのファイルに include を追加します |
 
 ---
 
@@ -523,9 +660,17 @@ export GITHUB_TOKEN="ghp_your_token_here"
 
 | 変数 | 用途 | デフォルト |
 |----------|---------|---------|
+| `SKILLSHARE_AUTO_UPDATE_CHECK` | リリースバージョンの自動確認 | `updates.auto_check`、なければ `true` |
 | `SKILLSHARE_CONFIG` | Config ファイルのパス | `~/.config/skillshare/config.yaml` |
 | `SKILLSHARE_UI_BASE_PATH` | リバースプロキシ用の Web UI サブパス | なし |
 | `SKILLSHARE_UI_TRUSTED_ORIGINS` | localhost と IP 以外で Web UI が応答するアドレス（カンマ区切り） | なし |
+| `SKILLSHARE_UI_HOST` | `ui start` と `ui stop` のアドレス | `127.0.0.1` |
+| `SKILLSHARE_UI_PORT` | `ui start` と `ui stop` のポート | `19420` |
+| `SKILLSHARE_HEADLESS` | `1` でダッシュボードがファイルマネージャーやエディタを開かなくなる | なし |
+| `VISUAL`, `EDITOR` | ダッシュボードがファイルを開くエディタ | `PATH` 上の既知のエディタ、次にシステムの既定 |
+| `SKILLSHARE_MCP_TOKEN` | `mcp serve --http` の Bearer トークン | なし |
+| `SKILLSHARE_THEME` | CLI と TUI のパレット（`light`、`dark`、`auto`） | `auto` |
+| `NO_COLOR` | 色を無効にする | なし |
 | `SKILLSHARE_GITLAB_HOSTS` | カスタム GitLab ホスト名（カンマ区切り） | なし |
 | `SKILLSHARE_AZURE_HOSTS` | カスタム Azure DevOps Server ホスト名（カンマ区切り） | なし |
 | `SKILLSHARE_GITEA_HOSTS` | カスタム Gitea ホスト名（カンマ区切り） | なし |
@@ -544,8 +689,10 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `CNB_TOKEN` | CNB git clone + contents API 認証 | なし |
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
 | `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
+| `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
 | `GIT_SSL_CAINFO` | カスタム CA 証明書バンドルのパス | システムデフォルト |
 | `GIT_SSL_NO_VERIFY` | SSL 証明書の検証を無効化する | `false` |
+| `GIT_SSH_COMMAND` | git が使う SSH コマンド | git のデフォルト。`init --remote` の確認ではバッチモード |
 | `SKILLSHARE_TEST_BINARY` | テストバイナリのパス | `bin/skillshare` |
 
 ---

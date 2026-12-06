@@ -55,6 +55,7 @@ skillshare analyze claude --no-tui    # 아무도 로드하지 않은 skill의 �
 ```bash
 skillshare analyze --json | jq '.targets[].always_loaded.estimated_tokens'
 skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | length > 0)'
+skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 ```
 
 ## 동작 방식
@@ -68,7 +69,7 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 
 각 target은 도구가 실제로 보는 내용으로 측정합니다.
 
-- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터를 통과한 source skills에서 `.skillignore`로 비활성화한 항목을 빼고, source에서 온 것이 아니라 원래 target 폴더에 있던 skills를 더한 것입니다(JSON에서 `local`로 표시). Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
+- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터를 통과한 source skills에서 `.skillignore`로 비활성화한 항목을 빼고, source에서 온 것이 아니라 원래 target 폴더에 있던 skills를 더한 것입니다(JSON에서 `local`로 표시). target 안의 숨김 폴더는 세지 않습니다. agent도 skills를 불러올 때 건너뛰기 때문이며, 예를 들어 Claude Code가 `.trash`에 두는 예전 복사본이 그렇습니다. skillshare가 관리하는 복사본과, Codex가 `~/.codex/skills`에 기본 skills를 설치하는 `.system` 폴더는 계속 셉니다. Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
 - **symlink 모드** — `.skillignore`로 제외한 skills를 포함한 source 폴더 전체(JSON에서 `disabled`로 표시). symlink 때문에 도구가 어차피 그 skills를 보기 때문입니다.
 
 ### Skill 품질 Lint
@@ -85,12 +86,17 @@ skillshare analyze --json | jq '.targets[].skills[] | select(.lint_issues | leng
 | `description-near-limit` | warning | description이 900–1024자 사이 |
 | `body-too-long` | warning | skill 본문(front matter 이후)이 500줄을 초과함; 세부 내용은 reference 파일로 옮기세요 |
 | `no-trigger-phrase` | warning | description에 trigger phrase가 없음 (예: "Use when…") |
+| `unreadable-skill-file` | error | SKILL.md를 읽을 수 없음 (예: 끊어진 링크) |
+| `description-over-token-budget` | warning | name과 description이 추정 약 300 토큰을 초과함 |
+| `body-over-token-budget` | warning | skill 본문이 추정 약 5000 토큰을 초과함 (Agent Skills 사양의 권장 한도) |
+| `hidden-files` | warning | skill 폴더 바로 아래에 점으로 시작하는 파일이나 폴더가 있음 (git 파일, `.skillignore`, `.DS_Store` 같은 OS 메타데이터, 설정의 `ignore:` 패턴으로 동기화에서 빠진 파일 제외) |
+| `symlinks` | warning | skill 폴더 바로 아래에 링크가 있음; 복사되거나 설치된 위치에서 해석되지 않을 수 있음 |
 
 TUI에서는 lint 문제가 있는 skill의 이름 옆에 ✗ (error) 또는 ⚠ (warning) 아이콘이 표시됩니다. detail 패널에는 모든 결과를 나열하는 **Quality** 섹션이 있습니다.
 
 ### Skill 사용량 {#skill-usage}
 
-Claude Code, Codex, Pi target의 경우 `analyze`는 지난 30일 동안 각 skill이 얼마나 자주 로드되었는지도 표시합니다. description이 모든 대화에 로드되지만 한 번도 사용되지 않는 skill은 target이 context 예산을 초과했을 때 가장 먼저 비활성화할 후보입니다.
+Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일 동안 각 skill이 얼마나 자주 로드되었는지도 표시합니다. description이 모든 대화에 로드되지만 한 번도 사용되지 않는 skill은 target이 context 예산을 초과했을 때 가장 먼저 비활성화할 후보입니다.
 
 횟수는 이 도구들이 이 컴퓨터에 이미 보관하고 있는 세션 로그에서 가져옵니다:
 
@@ -99,14 +105,16 @@ Claude Code, Codex, Pi target의 경우 `analyze`는 지난 30일 동안 각 ski
 | Claude Code | `~/.claude/projects/` | Claude가 skill을 로드하거나 사용자가 `/skill-name`을 입력함. 두 경우는 따로 집계됩니다 |
 | Codex | `~/.codex/sessions/` | Codex가 skill의 `SKILL.md`를 읽음 |
 | Pi | `~/.pi/agent/sessions/` | Pi가 skill의 `SKILL.md`를 읽음 |
+| Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더 | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
 
 `analyze`는 이 로그를 읽기만 합니다. hook을 설치하지 않고, 도구의 파일을 변경하지 않으며, 어디로도 아무것도 보내지 않습니다. 로그 파일 이름과 그 안에서 찾아낸 skill 폴더 및 시각을 skillshare의 cache 폴더(`usage/`)에 보관하므로, 다음 실행에서는 변경된 로그만 읽습니다. 이 폴더는 삭제해도 안전합니다. 두 번째 계정용 target은 자체 config 디렉터리에 있는 로그를 읽습니다.
 
 수치를 읽을 때 알아 둘 점:
 
-- 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 두 Codex target이 같은 source에 연결되어 있으면 한 번의 로드가 양쪽 모두에 집계됩니다.
+- 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. 한 번의 로드가 둘 이상의 target에 집계될 수 있습니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 같은 source에 연결된 두 Codex target은 모두 그 로드를 집계하고, `codex`와 `universal`(둘 다 `~/.agents/skills`)처럼 폴더를 공유하는 target도 그 폴더에서의 로드를 모두 집계합니다. 이런 target은 각각 다른 target을 **Also counted for** 아래에 표시하며, 터미널 UI의 skill 상세 정보와 대시보드 표 아래의 안내도 마찬가지입니다. 이들의 횟수를 더하면 해당 로드를 두 번 세게 됩니다.
+- `universal`(`~/.agents/skills`)처럼 도구 자체가 읽을 수 있는 로그를 보관하지 않는 target에는 그 폴더를 읽는 위 도구들의 로드가 표시됩니다. `~/.agents/skills`를 읽는 도구는 Codex, Pi, OMP이며 Claude Code는 읽지 않습니다. 이 도구들의 두 번째 계정을 별도의 target으로 설정했다면 그 로그도 집계됩니다. 같은 폴더를 읽는 Cursor 같은 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 그 로드는 집계되지 않고, 그 도구만 쓰는 skill은 사용하지 않은 것으로 표시됩니다. 이런 target은 `by_user`와 `by_agent`를 구분하지 않으며, 미사용 줄에는 로그를 읽은 도구가 표시됩니다(`from omp, pi logs`). 대시보드의 **Context** 페이지에서는 표 아래 안내에 그 도구들의 로고가 표시됩니다.
 - 로그는 도구가 보관하는 기간까지만 거슬러 올라갑니다. Claude Code는 기본적으로 30일이 지난 transcript를 삭제합니다.
-- 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. Cursor 같은 다른 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 이전과 동일하게 표시됩니다.
+- 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. 이 도구들 중 어느 것도 읽지 않는 target(예: Cursor의 `~/.cursor/skills`)은 이전과 동일하게 표시됩니다.
 - `analyze`가 읽을 수 없는 로그는 데이터 없음으로 처리됩니다. 이 때문에 명령이 실패하는 일은 없습니다.
 
 텍스트 출력에서는 사용하지 않는 skill이 있는 target에 한 줄이 더 추가되며, `--verbose`는 나열하는 각 skill에 횟수를 덧붙입니다:
@@ -207,8 +215,11 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 프로젝트 레벨 skill 분석 (`.skillshare/`) |
 | `--global`, `-g` | 전역 skill 분석 (`~/.config/skillshare`) |
 | `--filter <text>` | 이름/경로 부분 문자열로 skill 필터링 |
+| `--fail-on <severity>` | `error` 또는 `warning` 이상의 lint 문제가 있는 skill이 있으면 종료 코드 1로 종료; TUI를 열지 않음 |
 | `--json` | JSON으로 출력 (스크립팅/CI용) |
 | `--help`, `-h` | 도움말 표시 |
+
+`--fail-on`은 `.skillignore`로 비활성화되지 않은 소스의 모든 skill을 검사하며, 어떤 target에도 도달하지 않는 skill도 포함합니다. target 인수를 주면 해당 target의 skill을 검사하고, `--filter`는 두 경우 모두 대상을 좁힙니다. 일반 텍스트 출력에는 실패 원인이 된 문제가 나열됩니다. `--json`에서는 출력이 그대로이고 종료 코드만 달라집니다.
 
 :::tip Auto-detection
 `--project`와 `--global` 모두 지정하지 않으면, skillshare는 자동으로 감지합니다: 현재 디렉터리에 `.skillshare/config.yaml`이 존재하면 프로젝트 모드가 기본값이 되고, 그렇지 않으면 전역 모드가 기본값이 됩니다.
@@ -270,7 +281,7 @@ skillshare analyze --json
 
 lint 문제가 없는 skill은 `lint_issues` 필드를 생략합니다.
 
-`usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
+`usage`는 target에 [사용량 데이터](#skill-usage)가 있을 때만 포함됩니다. target에서는 지난 `days`일 동안 사용하지 않은 skill과 그 skill들이 항상 로드하는 토큰을 합산하고, 각 skill에서는 로드 횟수를 제공하며 사용하지 않은 skill은 `count: 0`입니다. `who`는 횟수가 `by_user`(사용자가 skill 이름을 입력함)와 `by_agent`(도구가 로드함)를 구분하는지를 나타내며, Claude Code의 로그만 구분합니다. `from`은 `universal`처럼 도구 자체가 로그를 보관하지 않는 target에 대해 로그를 읽은 도구를 나열합니다. target과 각 skill의 `shared`는 같은 로드 중 일부를 집계한 다른 target을 나타냅니다. `usage`가 없는 target이나 skill은 데이터가 없는 것이며, 사용하지 않은 것과는 다릅니다.
 
 전체 source 실행은 `mcp` 객체도 추가하며, MCP target이 서버를 받지 않으면 생략됩니다:
 

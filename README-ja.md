@@ -261,7 +261,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # ガイド付き：ソース、plugin、target、確認
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugin の同期は sync --all とは別
+skillshare sync plugins --dry-run     # sync --all に plugin が含まれるのは --plugins を付けたときのみ
 ```
 
 ツールにインストール済みの plugin は `plugin import` で管理下に置けます。

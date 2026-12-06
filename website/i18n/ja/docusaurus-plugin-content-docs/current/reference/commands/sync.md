@@ -96,10 +96,10 @@ sync が手動で移動した宣言済み skill を引き継ぐときは、そ�
 
 Project の設定はパスではなく target 名を保存するため、target は組み込みのデフォルトパスに従います。ツールがそのデフォルトを変更すると — goose と openhands が `.agents/skills` を採用したときのように — skillshare が以前のディレクトリに書き込んだ Skill が残り、ツールは両方の場所を読み込んですべての Skill を二重に一覧表示してしまいます。
 
-Project sync はそれらを削除します。明示的な `path:` を持たない各 target について、その target のランタイムがあわせてスキャンするディレクトリを調べ、そのうち設定済みのどの target も書き込まないディレクトリから、skillshare が作成したエントリを削除します。自分で作成したフォルダや、project の外を指すシンボリックリンクが変更されることはありません。
+Project sync はそれらを削除します。明示的な `path:` を持たない各 target について、その target のランタイムがあわせてスキャンするディレクトリを調べ、そのうち設定済みのどの target も書き込まないディレクトリから、skillshare が作成したエントリを削除します。自分で作成したフォルダや、project の外を指すシンボリックリンクが変更されることはありません。別の target が読むフォルダを持つ target を削除したときも、同じクリーンアップが実行されます。たとえば `claude` を削除して `goose` を残すと、goose の sync が `.claude/skills` に skillshare が残したリンクを削除します。
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 target に明示的な `path:` を設定すると、その target はクリーンアップの対象外になります。また `--dry-run` は、何も変更せずに削除される対象をプレビューします。
@@ -122,7 +122,7 @@ skillshare sync -f           # 短縮形
 
 | フラグ | 短縮形 | 説明 |
 |------|-------|-------------|
-| `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は除く） |
+| `--all` | | skills の後に agents、extras、MCP + hooks も sync（plugins は `--plugins` を付けたときのみ） |
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
 | `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode） |
 | `--json` | | JSON として出力 |
@@ -561,7 +561,7 @@ Orphan のクリーンアップ、`.agentignore` フィルタリング、target 
 ## Plugin の Sync
 
 `sync plugins [name]` は [`plugin sync`](./plugin.md) のエイリアスです。Plugins は
-`sync --all` から**除外され**、skill sync mode の代わりにネイティブなインストール操作を使用します。
+`sync --all` から**除外され**（`--plugins` を付けた場合を除く）、skill sync mode の代わりにネイティブなインストール操作を使用します。
 
 ```bash
 skillshare sync plugins --dry-run --json
@@ -571,9 +571,13 @@ skillshare sync plugins demo --target claude --no-tui
 `plugin enable` と `plugin disable` は target の選択のみを保存します。次の plugin
 sync は選択されたバインディングをインストールし、選択解除されたものを定義を保持したまま
 uninstall します。管理対象外の plugins は影響を受けません。Plugin sync は `--target`、
-`--dry-run`、`--json`、`--no-tui`、`--revision`、mode フラグを受け付けます。`--force`、
-`--quiet`、`--all` のような通常の sync オプションは適用されません。ネイティブクライアントの要件、
+`--dry-run`、`--json`、`--no-tui`、`--revision`、mode フラグを受け付けます。`--force` と
+`--quiet` は適用されず、`sync plugins` 自体は `--all` を受け付けません（`sync --all --plugins` を使ってください）。ネイティブクライアントの要件、
 project スコープ、部分的な失敗からの復旧については [plugin](./plugin.md) を参照してください。
+
+`plugin sync` は、この環境に CLI がインストールされていない Agent をスキップし、Agent ごとに `skipped: <agent> (not installed here)` を 1 行表示します。`--json` では `skippedTargets` に一覧されます。`--target` で指定した場合は引き続き失敗します。インストール済みでも失敗する CLI は、引き続き sync をブロックします。
+
+Plugin を `--all` に含めるには `--plugins` を付けます（`skillshare sync --all --plugins`）。Skills、agents、extras、MCP、hooks はファイルを書くだけですが、plugin sync は各 Agent のネイティブインストーラーを実行するため、ネットワークを使い、source スナップショットの準備に時間がかかり、失敗の要因も増えます。そのため opt-in です。plugin sync は他のすべての後に最後のステップとして実行され、`sync plugins`（`--target` なし）と同じ動作で、plugin TUI は開きません。`--force` と `--quiet` はこのステップには適用されません。plugin が失敗するとコマンドは 0 以外で終了し、extras を含め、前のいずれかのステップが失敗した場合は plugin ステップは実行されません。`--json` では結果が `plugins` に追加されます。`--all` なしの `--plugins` はエラーです。
 
 ## Extras の Sync {#sync-extras}
 
@@ -712,7 +716,7 @@ context_budget:
    Run `skillshare analyze` for details.
 ```
 
-`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi の target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
+`Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi、OMP の target と、それらが読む `universal` などの target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
 
 ### MCP ツール定義
 

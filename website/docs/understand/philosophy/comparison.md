@@ -1,5 +1,6 @@
 ---
 sidebar_position: 9
+description: A feature comparison of Vercel's npx skills v1.10.0 and skillshare, with guidance on choosing between them and migrating to skillshare.
 ---
 
 # Comparing Skill Management Approaches

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Reference for skillshare completion, which generates and installs shell tab-completion scripts for supported shells, including alias support and post-install steps.
 ---
 
 # completion

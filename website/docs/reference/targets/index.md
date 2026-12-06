@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: Explains skillshare targets, the AI CLI skill directories it syncs to, with commands to list, inspect, add, remove, and change the sync mode of a target, and how init auto-detects them.
 ---
 
 # Targets
@@ -15,7 +16,7 @@ flowchart LR
     TGT_CURSOR["cursor &nbsp; ~/.cursor/skills"]
     TGT_CODEX["codex &nbsp; ~/.agents/skills"]
     TGT_GEMINI["gemini &nbsp; ~/.gemini/skills"]
-    TGT_MORE["... &nbsp; 80 supported"]
+    TGT_MORE["... &nbsp; 81 supported"]
 
     SRC -->|sync| TGT_CLAUDE
     SRC -->|sync| TGT_CURSOR
@@ -36,7 +37,7 @@ flowchart LR
 
 | Topic | Description |
 |-------|-------------|
-| [Supported Targets](./supported-targets.md) | Complete list of 80 supported AI CLIs |
+| [Supported Targets](./supported-targets.md) | Complete list of 81 supported AI CLIs |
 | [Adding Custom Targets](./adding-custom-targets.md) | Add any tool with a skills directory |
 | [Configuration](./configuration.md) | Config file reference |
 

@@ -108,7 +108,7 @@ func checkBudget(entries []analyzeTargetEntry, budget config.ContextBudgetConfig
 					Actual:    e.AlwaysLoaded.EstimatedTokens,
 					Budget:    alwaysThreshold,
 					Offenders: topOffenders(e.Skills, 3, true),
-					Unused:    e.Usage,
+					Unused:    unusedOnly(e.Usage),
 				})
 			}
 		}
@@ -309,4 +309,15 @@ func buildContextCostJSON(entries []analyzeTargetEntry, budget config.ContextBud
 		result.Warnings = append(result.Warnings, cw)
 	}
 	return result
+}
+
+// unusedOnly is a target's unused total for the budget warning, without which
+// other targets counted the same loads: the warning shows no counts.
+func unusedOnly(u *usage.TargetUsage) *usage.TargetUsage {
+	if u == nil {
+		return nil
+	}
+	unused := *u
+	unused.Shared = nil
+	return &unused
 }

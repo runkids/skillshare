@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5
+description: Keep the same skill library on several machines by pushing the skillshare source to a Git remote with skillshare push and pulling it elsewhere.
 ---
 
 # Recipe: Cross-Machine Sync

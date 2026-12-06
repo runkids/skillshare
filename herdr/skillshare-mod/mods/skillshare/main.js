@@ -10,7 +10,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView, HoverCard } from "gpui-base";
 import { exec, hc, run, spaces, agents, focused, machines, shared, setShared, theme, settings, layout, openOverlay, closeOverlay, nextCommand, readTextFile, knownAgents, props as blockProps } from "herdr";
 import {
-  KINDS, SCOPES, DISCOVER, AUDIT,
+  KINDS, SCOPES, DISCOVER, AUDIT, NOT_RUN,
   parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, sourceGroups, counts,
   cloneUrl, installResult, newerVersion, panelUpdate, updateState, ago, auditMessage, parseDiscover, parseAudit,
 } from "./model.js";
@@ -36,18 +36,20 @@ const PATHS = 'PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/
 const shell = withShell((command, args, on) => exec(command, args, { on }));
 const runner = createRunner({
   exec: (script, args, on) => shell(["-c", `${PATHS}\n${script}`, "skillshare-panel", ...args], on)
-    .catch((e) => ({ code: 127, stdout: "", stderr: String(e.message ?? e) })),
+    .catch((e) => ({ code: NOT_RUN, stdout: "", stderr: String(e.message ?? e) })),
   readText: (path, on) => readTextFile(path, { on }),
 });
 const { sh } = runner;
-// What operations.js and loader.js run things with, from a view's task. With lock, the caller
+// What operations.js and loader.js run things with, from a view's task: a session of its own, so
+// its calls on another machine queue for that machine's few slots (jobs.js). With lock, the caller
 // holds that machine's lock (channel.js), and every command keeps it fresh.
 const machineIO = (cx, { lock } = {}) => {
   const held = lock !== undefined, touch = () => { if (held) channel.touch(lock); };
+  const io = runner.session();
   return {
-    sh: (...a) => { touch(); return sh(...a); },
-    run: (...a) => { touch(); return runner.run(...a); },
-    job: (args, opt) => { touch(); return runner.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
+    sh: (...a) => { touch(); return io.sh(...a); },
+    run: (...a) => { touch(); return io.run(...a); },
+    job: (args, opt) => { touch(); return io.job(args, { ...opt, sleep: (ms) => { touch(); return cx.sleep(ms); } }); },
   };
 };
 

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Directory layout and file locations skillshare uses, including config.yaml, the skills source, metadata, backups, trash, logs, targets and per-platform paths.
 ---
 
 # File Structure

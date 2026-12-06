@@ -585,3 +585,38 @@ hooks:
 	list.AssertOutputContains(t, `"SessionStart": [`)
 	sb.RunCLI("hooks", "sync", "-g").AssertFailure(t)
 }
+
+// Hooks another tool installs, named in hooks.external, are listed apart from the
+// hooks Skillshare could manage and are not offered for import.
+func TestHooksList_ShowsExternalHooksApart(t *testing.T) {
+	sb := newHooksSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nhooks:\n  external:\n    - command: '*/moshi-hook *'\n")
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "settings.json"), `{"hooks":{
+		"Stop":[{"hooks":[{"type":"command","command":"/opt/moshi/moshi-hook stop"}]}],
+		"PreToolUse":[{"hooks":[{"type":"command","command":"echo mine"}]}]}}`)
+
+	list := sb.RunCLI("hooks", "list", "-g")
+	list.AssertSuccess(t)
+	list.AssertRowContains(t, "claude", "not managed")
+	list.AssertRowContains(t, "claude", "external")
+	list.AssertOutputContains(t, "settings.json: Stop")
+
+	asJSON := sb.RunCLI("hooks", "list", "--json", "-g")
+	asJSON.AssertSuccess(t)
+	var inv struct {
+		Unmanaged []struct{ Names []string } `json:"unmanaged"`
+		External  []struct{ Names []string } `json:"external"`
+	}
+	if err := json.Unmarshal([]byte(asJSON.Stdout), &inv); err != nil {
+		t.Fatal(err)
+	}
+	if len(inv.Unmanaged) != 1 || strings.Join(inv.Unmanaged[0].Names, ",") != "PreToolUse" ||
+		len(inv.External) != 1 || strings.Join(inv.External[0].Names, ",") != "Stop" {
+		t.Fatalf("unmanaged %+v, external %+v", inv.Unmanaged, inv.External)
+	}
+
+	imported := sb.RunCLI("hooks", "import", "--from", "claude", "--json", "-g")
+	imported.AssertSuccess(t)
+	imported.AssertOutputNotContains(t, "moshi-hook")
+}

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare link, which links an outside folder such as a skills checkout under the skills source so follow_source_links can list and sync it, including refused and manual links.
 ---
 
 # link

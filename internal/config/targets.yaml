@@ -91,6 +91,20 @@ targets:
         global: "~/.claude/rules"
         project: ".claude/rules"
     aliases: [claude-code]
+  # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
+  # https://github.com/ultraworkers/claw-code/blob/0492eb3aa54312eab5ca338b5e7a5d554f86a648/rust/crates/commands/src/lib.rs#L3607-L3757
+  - name: claw
+    skills:
+      global: "~/.claw/skills"
+      project: ".claw/skills"
+    also_scans:
+      - {global: "~/.omc/skills", project: ".omc/skills"}
+      - {project: ".agents/skills"}
+      - {global: "~/.codex/skills", project: ".codex/skills"}
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+      - {global: "~/.claude/skills/omc-learned"}
+    aliases: [claw-code]
+    one_skill_per_name: true
   - name: codearts
     skills:
       global: "~/.codeartsdoer/skills"
@@ -446,6 +460,13 @@ targets:
     skills:
       global: "~/.omp/agent/skills"
       project: ".omp/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      # Project only: OMP reads ~/.claude/skills just with skills.enableClaudeUser,
+      # which is off by default; skills.enableClaudeProject is on.
+      - {project: ".claude/skills"}
+    # OMP keys skills by name; a later same-named skill is shadowed.
+    one_skill_per_name: true
     instructions:
       global: "~/.omp/agent/AGENTS.md"
       project: "AGENTS.md"

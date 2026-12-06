@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare mcp, which manages portable MCP server definitions and syncs them into native Agent settings, covering per-project overrides, server checks, tool policy and serving skills over MCP.
 ---
 
 # mcp

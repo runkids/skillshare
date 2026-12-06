@@ -59,7 +59,7 @@ export extern "skillshare updates" [
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -106,7 +106,7 @@ def "nu-complete skillshare account-agent" [] {
 }
 
 def "nu-complete skillshare hooks" [] {
-    [add disable edit enable import list remove restore sync]
+    [add disable edit enable external import list remove restore sync]
 }
 
 def "nu-complete skillshare plugin-target" [] {
@@ -165,6 +165,17 @@ export extern "skillshare hooks" [
     --project(-p)
     --global(-g)
     --help(-h)
+]
+
+export extern "skillshare hooks external" [
+    command?: string@[list add remove]
+    --command: string        # Hook command pattern; * matches anything
+    --file: string           # Hook file or folder name, not a path
+    --dry-run(-n)            # Preview changes
+    --json                   # JSON output
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
 ]
 
 export extern "skillshare plugin" [
@@ -466,6 +477,7 @@ export extern "skillshare list" [
 export extern "skillshare sync" [
     scope?: string@"nu-complete skillshare sync-scope"
     --all                    # Sync skills + agents + extras
+    --plugins                # With --all, also sync plugins
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force sync
     --json                   # JSON output
@@ -836,6 +848,7 @@ export extern "skillshare disable" [
 export extern "skillshare analyze" [
     --verbose(-v)            # Show detailed information
     --filter: string         # Filter skills by name or path
+    --fail-on: string        # Exit 1 on lint issues at or above a severity (error, warning)
     --no-tui                 # Skip interactive TUI
     --json                   # JSON output
     --project(-p)            # Use project-level config

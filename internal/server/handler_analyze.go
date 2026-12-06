@@ -45,16 +45,18 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	source := s.cfg.EffectiveSkillsSource()
 	targets := s.cfg.Targets
 	defaultMode := s.cfg.Mode
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	s.mu.RUnlock()
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, s.skillsWalk())
+	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, ignorePatterns, s.skillsWalk())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	entries := make([]analyzeTargetResponse, 0)
-	reader := usage.NewReader(false)
+	var used []*usage.Target // by entry
+	reader := usage.NewReader(false, targets)
 	for name, target := range targets {
 		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
 		if ferr != nil || len(filtered) == 0 {
@@ -62,7 +64,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// No usage data must not read as "not used", so those targets carry none.
-		used := reader.Target(name, target, s.projectRoot)
+		targetUsed := reader.Target(name, target, s.projectRoot)
 		entryNames := ssync.TargetEntryNames(name, target, discovered)
 
 		skills := make([]analyzeSkillResponse, 0, len(filtered))
@@ -77,8 +79,8 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 			totalDescTokens += sk.DescTokens
 			totalBodyTokens += sk.BodyTokens
 			var skillUsage *usage.SkillUsage
-			if used != nil {
-				skillUsage = used.Skill(sk.SourcePath, ssync.TargetEntryName(entryNames, sk), sk.DescTokens)
+			if targetUsed != nil {
+				skillUsage = targetUsed.Skill(sk.SourcePath, ssync.TargetEntryName(entryNames, sk), sk.DescTokens)
 			}
 			skills = append(skills, analyzeSkillResponse{
 				Name:              sk.FlatName,
@@ -114,8 +116,13 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 				EstimatedTokens: totalBodyTokens,
 			},
 			Skills: skills,
-			Usage:  targetUsage(used),
 		})
+		used = append(used, targetUsed)
+	}
+	// A summary names the other targets that counted the same loads, so it waits
+	// for all of them.
+	for i, t := range used {
+		entries[i].Usage = targetUsage(t)
 	}
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {

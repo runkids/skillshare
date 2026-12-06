@@ -164,7 +164,7 @@ skillshare push --pull -m "Update my-skill"
 ```bash
 skillshare pull
 skillshare sync --all              # 加上 agents、extras、MCP 和 hooks
-skillshare sync plugins --no-tui   # plugins 永遠不包含在 --all 裡
+skillshare sync plugins --no-tui   # plugins 僅在加 --plugins 時才包含在 --all 裡
 ```
 
 ### MCP servers {#mcp-servers}

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 5.5
+description: How to group skills into nested folders in the skillshare source, how auto-flattening maps them to targets, installing into folders, and migrating from a flat layout.
 ---
 
 # Organizing Skills with Folders

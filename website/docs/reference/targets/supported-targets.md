@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The 81 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -8,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **80 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **81 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -28,6 +29,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-autohand-code">Autohand Code</a>
   <a className="target-badge" href="#target-bob">Bob</a>
   <a className="target-badge" href="#target-claude">Claude</a>
+  <a className="target-badge" href="#target-claw">Claw Code</a>
   <a className="target-badge" href="#target-codearts">CodeArts</a>
   <a className="target-badge" href="#target-cline">Cline</a>
   <a className="target-badge" href="#target-codebuddy">CodeBuddy</a>
@@ -119,6 +121,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-autohand-code"><td>autohand-code</td><td><code>&#126;/.autohand/skills</code></td><td><code>.autohand/skills</code></td></tr>
 <tr id="target-bob"><td>bob</td><td><code>&#126;/.bob/skills</code></td><td><code>.bob/skills</code></td></tr>
 <tr id="target-claude"><td>claude</td><td><code>&#126;/.claude/skills</code></td><td><code>.claude/skills</code></td></tr>
+<tr id="target-claw"><td>claw</td><td><code>&#126;/.claw/skills</code></td><td><code>.claw/skills</code></td></tr>
 <tr id="target-codearts"><td>codearts</td><td><code>&#126;/.codeartsdoer/skills</code></td><td><code>.codeartsdoer/skills</code></td></tr>
 <tr id="target-cline"><td>cline</td><td><code>&#126;/.cline/skills</code></td><td><code>.cline/skills</code></td></tr>
 <tr id="target-codebuddy"><td>codebuddy</td><td><code>&#126;/.codebuddy/skills</code></td><td><code>.codebuddy/skills</code></td></tr>
@@ -203,6 +206,7 @@ This is the same path used by the [npx skills CLI](https://github.com/vercel-lab
 Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 [code hooks](../commands/hooks.md#omp).
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
+OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
 Only a global OMP config entry with its skills path omitted follows
 `PI_CODING_AGENT_DIR`. Surrounding whitespace is trimmed; empty or relative values
 use the canonical default. If the override matches a declared OMP account's
@@ -236,10 +240,11 @@ ownership and native-lock requirements.
 OMP has no project trust prompt. Review code before syncing hooks: a written
 extension may execute at the next OMP startup.
 
-## DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness and GitLab Duo
 
 The paths above show defaults. For built-in global paths, skillshare also honors:
 
+- **Claw Code:** `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Its project target is `.claw/skills`. Claw Code also scans the project `.agents/skills` root, the shared `.omc/skills`, `.codex/skills`, and `.claude/skills` roots, and `~/.claude/skills/omc-learned`. With `CLAW_CONFIG_HOME` set it still scans the default `~/.claw/skills`; `CODEX_HOME` adds `$CODEX_HOME/skills`, and `CLAUDE_CONFIG_DIR` adds `$CLAUDE_CONFIG_DIR/skills` and `$CLAUDE_CONFIG_DIR/skills/omc-learned`.
 - **DeepSeek Harness:** `DSH_HOME` selects `<DSH_HOME>/skills`. Empty or whitespace-only values use the default. The tool also reads `~/.agents/skills` and project `.agents/skills`; its project target stays at `.dsh/skills`. See the [native skill discovery documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md).
 - **GitLab Duo:** `GLAB_CONFIG_DIR` selects `<GLAB_CONFIG_DIR>/skills`; otherwise `XDG_CONFIG_HOME` selects `<XDG_CONFIG_HOME>/gitlab/duo/skills`. With neither override, Windows uses `%APPDATA%\GitLab\duo\skills`, while macOS/Linux use `~/.gitlab/duo/skills`. Its project target is `skills`, not `.gitlab/duo/skills`.
 
@@ -255,6 +260,7 @@ Some targets have alternative names for backward compatibility or convenience:
 |-------|-------------|-------|
 | `agents` | `universal` | Legacy name |
 | `claude-code` | `claude` | Legacy name |
+| `claw-code` | `claw` | Full product name |
 | `aider-desk` | `aiderdesk` | Hyphenated variant |
 | `codearts-agent` | `codearts` | With agent suffix |
 | `code-studio` | `codestudio` | Hyphenated variant |

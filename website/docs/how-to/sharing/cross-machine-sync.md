@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+description: Sync skills, plugins, MCP servers and hooks across computers through a Git remote, covering first and second machine setup, daily push and pull, and conflict handling.
 ---
 
 # Cross-Machine Sync
@@ -164,7 +165,7 @@ After pulling on another machine, apply the rest yourself:
 ```bash
 skillshare pull
 skillshare sync --all              # adds agents, extras, MCP and hooks
-skillshare sync plugins --no-tui   # plugins are never part of --all
+skillshare sync plugins --no-tui   # plugins join --all only with --plugins
 ```
 
 ### MCP servers {#mcp-servers}

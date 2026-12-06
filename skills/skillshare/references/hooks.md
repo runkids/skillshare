@@ -18,6 +18,14 @@ extension API; Pi compatibility is not guaranteed. Native `hooks/pre` and
 `hooks list --json` marks such list-only sources (also Codex inline TOML,
 Droid's legacy `hooks/hooks.json`, Claude's project `settings.local.json` and
 Git config) with `"importable": false`.
+Hooks another tool installs and rewrites go in `hooks.external` as
+`- command: '*/tool-hook *'` (settings-file hooks; every handler must match) or
+`- file: tool-hooks*` (code file or folder name); `*` matches anything. They list
+as `external` (JSON `external`, not `unmanaged`; settings-file entries add `commands`, the matched commands per event), and import skips them unless
+the import name is the file's, or an event's (such as `claude-stop`) whose
+unmanaged hooks all match a rule. `hooks external [list|add|remove] --command '<pattern>' | --file <name>` (`-n`, `--json`)
+and the dashboard's Hooks in targets dialog add
+and remove these rules (Ignore this hook on a row, Ignored hooks).
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
 An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
 each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync
@@ -38,6 +46,8 @@ skillshare hooks remove check --sync
 skillshare hooks remove check --keep-files
 skillshare hooks restore BACKUP_ID --dry-run --json
 skillshare hooks restore BACKUP_ID
+skillshare hooks external --json
+skillshare hooks external add --command '*/tool-hook *' --dry-run --json
 ```
 
 The file for add/edit is an Entry, without the `hooks.entries` wrapper. Import
@@ -148,7 +158,10 @@ scanning/recognizers and doctor checks are not implemented in this phase.
 Inspect old hookdir copies manually before migration; Git can execute both.
 Management never executes hooks. Native Windows execution is unverified.
 
-OpenCode probes the installed major with `--version`: v1 keeps flat `.ts` output;
+OpenCode probes the installed major with `--version`. Without an account `cli`,
+the probe runs `SKILLSHARE_OPENCODE_CLI` (machine-local), else `opencode` on
+`PATH`, else the CLI OpenCode Desktop bundles; an account `cli` runs as given.
+v1 keeps flat `.ts` output;
 v2 writes a package directory, manifest and directory URL in `opencode.json(c)`.
 Use `package` instead of `code`/`codeFile` to retain a relative-filename → UTF-8
 contents map, including package.json and dependencies. Native directory imports

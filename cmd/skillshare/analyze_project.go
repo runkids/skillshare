@@ -22,7 +22,7 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, nil) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(runtime.sourcePath, runtime.skillsWalk())
+			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(runtime.sourcePath, ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.skillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -36,5 +36,5 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 		return runAnalyzeTUI(loadFn, "project", opts.filter)
 	}
 
-	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
+	return runAnalyzeCore(runtime.sourcePath, root, runtime.skillsWalk(), ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.targets, "", runtime.config.ContextBudget, "-p", opts)
 }

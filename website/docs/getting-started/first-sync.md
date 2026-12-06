@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: A complete first-time skillshare setup, from installing the CLI to a working sync across your AI tools.
 ---
 
 # First Sync

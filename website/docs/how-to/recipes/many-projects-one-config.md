@@ -1,5 +1,6 @@
 ---
 sidebar_position: 8
+description: Register several project folders under projects in the global config so one sync sends each project its own set of skills and MCP servers.
 ---
 
 # Recipe: Many Projects, One Config

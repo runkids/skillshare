@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Install and update skills from private GitHub, GitLab, Bitbucket, Azure DevOps or Gitea repositories using token environment variables instead of credentials in config.
 ---
 
 # Recipe: Private Enterprise Skills

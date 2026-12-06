@@ -26,6 +26,16 @@ func TestCompletion_Updates_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_AnalyzeFailOn_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "fail-on")
+	}
+}
+
 func TestCompletion_Bash_OutputsScript(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -312,11 +322,11 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 	defer sb.Cleanup()
 
 	for shell, want := range map[string][2]string{
-		"bash":       {"add disable edit enable import list remove restore sync", "--keep-files --trust --yes -y"},
-		"zsh":        {"(add disable edit enable import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
-		"fish":       {"-a 'add disable edit enable import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
+		"bash":       {"add disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
+		"zsh":        {"(add disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
+		"fish":       {"-a 'add disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
 		"powershell": {"@{ Name = 'sync'; Desc = 'Hooks sync' }", "'--keep-files', '--trust', '--yes', '-y'"},
-		"nushell":    {"[add disable edit enable import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
+		"nushell":    {"[add disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -362,7 +372,7 @@ COMP_WORDS=(skillshare hooks '')
 COMP_CWORD=2
 _skillshare
 printf '%s\n' "${COMPREPLY[@]}"
-`, "bash", destPath), "add", "disable", "edit", "enable", "import", "list", "remove", "restore", "sync")
+`, "bash", destPath), "add", "disable", "edit", "enable", "external", "import", "list", "remove", "restore", "sync")
 	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
 source "$1"
 COMP_WORDS=(skillshare sync '')
@@ -370,6 +380,20 @@ COMP_CWORD=2
 _skillshare
 printf '%s\n' "${COMPREPLY[@]}"
 `, "bash", destPath), "agents", "extras", "mcp", "hooks", "plugins")
+	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
+source "$1"
+COMP_WORDS=(skillshare hooks external '')
+COMP_CWORD=3
+_skillshare
+printf '%s\n' "${COMPREPLY[@]}"
+`, "bash", destPath), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
+source "$1"
+COMP_WORDS=(skillshare hooks external add --)
+COMP_CWORD=4
+_skillshare
+printf '%s\n' "${COMPREPLY[@]}"
+`, "bash", destPath), "--command", "--file", "--dry-run")
 	assertCandidates(t, completeIn(t, "bash", "--noprofile", "--norc", "-c", `
 source "$1"
 COMP_WORDS=(skillshare mcp check --)
@@ -454,6 +478,11 @@ func TestCompletion_Fish_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory '"), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory write --'"), "--from", "--version")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external '"), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add --'"), "--command", "--file", "--dry-run")
+	if got := completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add '"); slices.Contains(got, "remove") {
+		t.Errorf("fish offers subcommands after one: %q", got)
+	}
 }
 
 func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
@@ -483,6 +512,8 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory write --"), "--from", "--version")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external "), "list", "add", "remove")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external add --"), "--command", "--file", "--dry-run")
 }
 
 func TestCompletion_Memory_AllShells(t *testing.T) {
@@ -503,6 +534,24 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 				result.AssertOutputContains(t, flag)
 			}
 		})
+	}
+}
+
+func TestCompletion_HooksExternal_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {"enable external import", `hooks_external_flags="--command --file`},
+		"zsh":        {"enable external import", "'1:command:(list add remove)'", "'--command["},
+		"fish":       {"enable external import", "-a 'list add remove'", "hooks external' -l command"},
+		"powershell": {"Name = 'external'", "'hooks external' = @(", "'hooks external' = '--command'"},
+		"nushell":    {"enable external import", `export extern "skillshare hooks external"`, "--command: string"},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, s := range want {
+			result.AssertOutputContains(t, s)
+		}
 	}
 }
 

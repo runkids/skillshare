@@ -97,10 +97,10 @@ sync가 수동으로 이동한 선언된 skill을 인계받으면 해당 skill�
 
 Project config는 경로가 아니라 target 이름을 저장하므로, 각 target은 자신의 built-in 기본 경로를 따라갑니다. 어떤 도구가 그 기본값을 변경하면 — goose와 openhands가 `.agents/skills`를 채택했을 때처럼 — skillshare가 이전 디렉터리에 썼던 skill이 그대로 남고, 그 도구는 두 위치를 모두 읽어 모든 skill을 두 번씩 나열합니다.
 
-Project sync는 이를 제거합니다. 명시적인 `path:`가 없는 각 target에 대해 해당 target의 runtime이 함께 scan하는 디렉터리를 살펴보고, 그중 구성된 어떤 target도 쓰지 않는 디렉터리에서 skillshare가 만든 항목을 제거합니다. 사용자가 직접 만든 폴더와 project 바깥을 가리키는 symlink는 절대 건드리지 않습니다.
+Project sync는 이를 제거합니다. 명시적인 `path:`가 없는 각 target에 대해 해당 target의 runtime이 함께 scan하는 디렉터리를 살펴보고, 그중 구성된 어떤 target도 쓰지 않는 디렉터리에서 skillshare가 만든 항목을 제거합니다. 사용자가 직접 만든 폴더와 project 바깥을 가리키는 symlink는 절대 건드리지 않습니다. 다른 target이 읽는 폴더를 가진 target을 제거할 때도 같은 정리가 실행됩니다. 예를 들어 `claude`를 제거하고 `goose`를 남기면, goose의 sync가 skillshare가 `.claude/skills`에 남긴 링크를 제거합니다.
 
 ```
-  Cleaned 1 leftover skill from .goose/skills: the default path for 'goose' moved to .agents/skills
+  Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills
 ```
 
 target에 명시적인 `path:`를 설정하면 해당 target은 이 정리에서 제외되며, `--dry-run`은 아무것도 변경하지 않고 제거될 항목만 미리 보여줍니다.
@@ -123,7 +123,7 @@ skillshare sync -f           # 축약형
 
 | Flag | 축약형 | 설명 |
 |------|-------|-------------|
-| `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 제외) |
+| `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
 | `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode) |
 | `--json` | | JSON으로 출력 |
@@ -562,7 +562,7 @@ Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 �
 ## Sync Plugins
 
 `sync plugins [name]`은 [`plugin sync`](./plugin.md)의 alias입니다. Plugin은
-`sync --all`에서 **제외**되며 skill sync mode 대신 native installation
+`sync --all`에서 **제외**되며(`--plugins`를 추가하면 포함) skill sync mode 대신 native installation
 작업을 사용합니다.
 
 ```bash
@@ -574,9 +574,13 @@ skillshare sync plugins demo --target claude --no-tui
 sync는 선택된 binding을 설치하고 선택 해제된 binding을 제거하되 그 정의는
 유지합니다. 관리되지 않는 plugin은 영향을 받지 않습니다. Plugin sync는
 `--target`, `--dry-run`, `--json`, `--no-tui`, `--revision`, mode flag를
-받습니다. `--force`, `--quiet`, `--all` 같은 일반 sync 옵션은 적용되지
-않습니다. native client 요구 사항, project scope, 부분 실패 복구에
+받습니다. `--force`와 `--quiet`는 적용되지 않으며, `sync plugins` 자체는 `--all`을
+받지 않습니다(`sync --all --plugins`를 사용하세요). native client 요구 사항, project scope, 부분 실패 복구에
 대해서는 [plugin](./plugin.md)을 참고하세요.
+
+`plugin sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뛰고 Agent마다 `skipped: <agent> (not installed here)` 한 줄을 출력하며, `--json`에서는 `skippedTargets`에 나열합니다. `--target`으로 지정하면 계속 실패합니다. 설치되어 있지만 실패하는 CLI는 계속 sync를 차단합니다.
+
+Plugin을 `--all`에 포함하려면 `--plugins`를 추가합니다(`skillshare sync --all --plugins`). Skills, agents, extras, MCP, hooks는 파일만 쓰지만 plugin sync는 각 Agent의 native installer를 실행하므로 네트워크를 사용하고, source 스냅샷 준비로 더 오래 걸리며, 실패할 수 있는 경로도 많습니다. 그래서 opt-in입니다. plugin sync는 다른 모든 단계 뒤에 마지막으로 실행되며 `--target` 없는 `sync plugins`와 같게 동작하고 plugin TUI를 열지 않습니다. `--force`와 `--quiet`는 이 단계에 적용되지 않습니다. plugin이 실패하면 명령은 0이 아닌 코드로 종료하고, extras를 포함해 앞 단계 중 하나라도 실패하면 plugin 단계는 실행되지 않으며, `--json`에서는 결과가 `plugins`에 추가됩니다. `--all` 없이 `--plugins`만 쓰면 오류입니다.
 
 ## Sync Extras {#sync-extras}
 
@@ -715,7 +719,7 @@ context_budget:
    Run `skillshare analyze` for details.
 ```
 
-`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
+`Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi, OMP target과 이들이 읽는 `universal` 같은 target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
 
 ### MCP Tool Definitions
 

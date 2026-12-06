@@ -35,7 +35,7 @@ When adding a new package, omit `--source-ref` to follow the remote's default br
 or the ref named in a GitHub folder or Herdr mod link. Updates reuse the selected ref;
 omitting the flag on update does not unpin an existing package.
 Adding a plugin does not schedule automatic updates; run `check` and `update` later.
-`sync --all` does not update or sync plugins; use `plugin update --all` (`-a`) to update all managed plugins.
+`sync --all` does not sync plugins unless `--plugins` is added (`sync --all --plugins` runs plugin sync last; it never updates); use `plugin update --all` (`-a`) to update all managed plugins.
 To follow a branch again after a pin, run `plugin update NAME --source-ref BRANCH`: the stored
 ref becomes that branch, and later updates fetch its latest commit. Pin a tag or commit only
 when the user asks for that version.
@@ -113,7 +113,7 @@ skillshare plugin enable demo --target codex --no-tui -g
 Enable/disable only select targets for synchronization. Deselecting a managed
 binding removes its installation on the next sync, but keeps the definition.
 A target the package has no binding for fails; add it with `plugin add SOURCE --name NAME --target TARGET`.
-This is not native enable/disable. `sync --all` does not include plugins.
+This is not native enable/disable. `sync --all` includes plugins only with `--plugins`.
 
 ## Update and remove
 
@@ -253,13 +253,20 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
   `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`, and the account keeps its own bindings. Global scope only. With
   `cli:` it runs that compatible CLI instead (such as `omo` for Pi); a Pi account also sets
-  `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI fails, with no fallback.
+  `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI never falls back to the default one; `plugin sync` skips that account like any Agent whose CLI is missing here.
+- `plugin sync` skips an Agent whose CLI is not installed on this machine (one `skipped: omp (not installed here)`
+  line per Agent, exit 0, `skippedTargets` in `--json`) and applies the rest; the skipped binding keeps its receipt and
+  pending removal for a later sync, and its source is not fetched. Naming that Agent with `--target`, a failing CLI, and other actions still block.
 - Codex without `cli:`: `codex` on PATH, then Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`) or the
   Windows installer (`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`)
   and the CLI shipped in the Codex desktop app (macOS `ChatGPT.app`, or `Codex.app` from an older install, Windows
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<version>`). The machine-local env var
   `SKILLSHARE_CODEX_CLI` overrides the search; prefer it over a path in a shared config.
   The missing-CLI error lists every place searched.
+- OpenCode without `cli:`: `opencode` on PATH, then the `opencode-cli` that OpenCode Desktop
+  bundles (stable, then Beta and Dev; macOS app `Contents/Resources`, Windows
+  `%LOCALAPPDATA%\Programs\ai.opencode.desktop*\resources`, Linux `/opt/OpenCode*/resources`, plus
+  earlier Electron/Tauri folders). `SKILLSHARE_OPENCODE_CLI` overrides the search; hooks use the same one.
 - Local directory plugins cannot import unowned folders or marketplace installs.
   Pi 0.99.2 or later can import supported filtered entries without changing
   native settings. Preview shows retained keys; raw entries stay in private state

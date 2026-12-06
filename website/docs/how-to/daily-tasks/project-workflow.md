@@ -1,5 +1,6 @@
 ---
 sidebar_position: 6
+description: The edit, sync and commit cycle for project-level skills in .skillshare/skills/, including team collaboration, managing project targets, status checks and the web dashboard.
 ---
 
 # Project Workflow

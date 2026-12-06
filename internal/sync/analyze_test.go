@@ -47,7 +47,7 @@ func TestTargetSkills_SymlinkKeepsDisabledMergeDropsIt(t *testing.T) {
 	writeAnalyzeSkill(t, src, "off", "body")
 	os.WriteFile(filepath.Join(src, ".skillignore"), []byte("off\n"), 0644)
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	discovered, err := DiscoverSourceSkillsForAnalyze(src)
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,6 +123,76 @@ func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 	byName := namesOf(got)
 	if len(byName) != 3 || byName["linked"].Local || byName["copied"].Local || !byName["mine"].Local {
 		t.Errorf("want linked + copied (managed) + mine (local), not unlinked; got %+v", got)
+	}
+}
+
+// Agents skip hidden folders when they load skills, and Claude Code sets old
+// copies aside in .trash/<id>/<name>, so those are not local skills (#1208).
+func TestTargetSkills_MergeSkipsHiddenFolders(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, tgt, "mine", "body")
+	writeAnalyzeSkill(t, tgt, ".trash/123-abc/mine", "body")
+	writeAnalyzeSkill(t, tgt, ".system/not-codex", "body")
+
+	got, err := TargetSkills("claude", skillTarget(tgt, "merge"), "merge", src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byName := namesOf(got); len(byName) != 1 || !byName["mine"].Local {
+		t.Errorf("want only mine, got %+v", got)
+	}
+}
+
+func TestTargetSkills_MergeSkipsNestedHiddenFolders(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, tgt, "group/kept", "body")
+	writeAnalyzeSkill(t, tgt, "group/.cache/old", "body")
+
+	got, err := TargetSkills("claude", skillTarget(tgt, "merge"), "merge", src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byName := namesOf(got); len(byName) != 1 || !byName["group__kept"].Local {
+		t.Errorf("want only group__kept, got %+v", got)
+	}
+}
+
+// Codex installs its built-in skills in skills/.system, with a marker file, and
+// loads them as a root of its own.
+func TestTargetSkills_KeepsCodexSystemSkills(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, tgt, ".system/skill-creator", "body")
+	if err := os.WriteFile(filepath.Join(tgt, ".system", codexSystemSkillsMarker), []byte("fingerprint\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := TargetSkills("codex", skillTarget(tgt, "merge"), "merge", src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byName := namesOf(got); len(byName) != 1 || !byName[".system__skill-creator"].Local {
+		t.Errorf("want .system__skill-creator, got %+v", got)
+	}
+}
+
+// With skills off, a copy skillshare made of a source .system/example keeps its
+// dot name and still counts; another tool's .trash does not.
+func TestTargetSkills_SkillsOffSkipsUnmanagedHiddenFolders(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, tgt, ".system__example", "body")
+	writeAnalyzeSkill(t, tgt, ".trash/123-abc/old", "body")
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{".system__example": "sha"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	off := false
+	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: tgt, Mode: "copy", Enabled: &off}}
+	got, err := TargetSkills("claude", target, "copy", src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byName := namesOf(got); len(byName) != 1 || byName[".system__example"].Local {
+		t.Errorf("want only the managed .system__example copy, got %+v", got)
 	}
 }
 

@@ -1,5 +1,6 @@
 ---
 sidebar_position: 3
+description: Reference for skillshare check, which reports available updates for tracked repositories and installed skills without applying them, with exit status, JSON output and local edit diffs.
 ---
 
 # check

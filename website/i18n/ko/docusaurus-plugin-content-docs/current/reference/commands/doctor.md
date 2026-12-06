@@ -192,7 +192,9 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OpenCode를 다른 환경(예: 데스크톱 런처)에서 실행한다면 그쪽에도 변수를 설정하세요.
 
-`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`의 경우 각 target이 받는 skill도 확인합니다.
+OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 사이에서 이름이 같은 skill을 하나만 남기므로 같은 검사가 적용됩니다. `universal`의 폴더나 project에서는 `claude`의 폴더에서 로드하는 skill 중 자신의 폴더에 없는 것만 경고합니다. OMP는 `skills.enableClaudeUser` 설정이 켜져 있을 때만 `~/.claude/skills`를 읽고 기본값은 꺼져 있으므로, skillshare는 그 폴더를 세지 않습니다.
+
+`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`와 `omp`의 경우 각 target이 받는 skill도 확인합니다.
 
 **`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다.
 

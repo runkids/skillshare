@@ -298,6 +298,8 @@ type Plan struct {
 	Revision      string            `json:"revision"`
 	Blocked       bool              `json:"blocked"`
 	Changes       []Change          `json:"changes"`
+	// SkippedTargets lists the Agents a sync left alone because their CLI is not installed here.
+	SkippedTargets []string `json:"skippedTargets,omitempty"`
 }
 
 type Outcome struct {
@@ -312,7 +314,8 @@ type Outcome struct {
 }
 
 type Result struct {
-	Results []Outcome `json:"results"`
+	Results        []Outcome `json:"results"`
+	SkippedTargets []string  `json:"skippedTargets,omitempty"`
 }
 
 // Runner runs one native CLI: a working directory, environment entries on top of the

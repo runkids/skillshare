@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: A step-by-step walkthrough for GitHub Copilot users that installs skillshare, switches the Copilot target to copy mode, then installs, syncs and verifies a first skill.
 ---
 
 # Using skillshare with GitHub Copilot

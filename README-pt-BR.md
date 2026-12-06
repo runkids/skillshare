@@ -262,7 +262,7 @@ skillshare hooks sync
 ```bash
 skillshare plugin add                 # guiado: fonte, plugin, targets, revisão
 skillshare plugin add owner/repo --target claude --target codex --no-tui
-skillshare sync plugins --dry-run     # plugins são sincronizados à parte do sync --all
+skillshare sync plugins --dry-run     # sync --all inclui plugins somente com --plugins
 ```
 
 Instalações nativas existentes podem ser adotadas com `plugin import`.

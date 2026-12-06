@@ -192,7 +192,9 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 如果 OpenCode 是從其他環境啟動（例如桌面捷徑），那邊也要設定這個變數。
 
-`shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode` 還會看每個 target 拿到哪些 skill。
+OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的資料夾之間同樣只保留一個同名 skill，所以這項檢查也適用於它：只在它從 `universal` 的資料夾（在 project 中還有 `claude` 的資料夾）載入了自己資料夾沒有的 skill 時才警告。OMP 只在 `skills.enableClaudeUser` 設定開啟時才讀 `~/.claude/skills`，預設是關閉的，所以 skillshare 不計入這個資料夾。
+
+`shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode` 和 `omp` 還會看每個 target 拿到哪些 skill。
 
 **`cross_scope_skill_names`**——當某個專案資料夾為某個工具提供的 skill，與該工具同樣會讀取的全域資料夾中另一個 skill 同名（資料夾名稱或 `name:`）時觸發，例如 `~/.claude/skills` 與專案的 `.claude/skills`。skillshare 會同時寫入兩者。工具載入哪一個由工具自己的規則決定，所以編輯其中一份，實際執行的不一定是它。在 global 模式下，此檢查會將[已註冊的專案](./project.md)與 global targets 比較；`doctor -p` 則將專案與 global config 比較，沒有 global config 時會略過此檢查。同步到兩個範圍的同一個 skill、或內容相同的副本不會被回報。symlink 模式的 targets 會被略過。
 

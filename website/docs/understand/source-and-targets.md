@@ -1,5 +1,6 @@
 ---
 sidebar_position: 2
+description: The one-source, many-targets model behind skillshare, covering the skills and agents source directories, targets, how sync works, why sync is a separate step and where to edit skills.
 ---
 
 # Source & Targets
@@ -215,7 +216,7 @@ Targets are AI CLI skill directories that skillshare syncs to.
 - `~/.gemini/config/skills/` — Antigravity (app)
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- And [80 targets in all](/docs/reference/targets/supported-targets)
+- And [81 targets in all](/docs/reference/targets/supported-targets)
 
 **Auto-detection:** When you run `skillshare init`, it automatically detects installed AI CLIs and adds them as targets.
 
