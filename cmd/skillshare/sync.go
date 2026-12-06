@@ -550,9 +550,9 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if hasAll && len(cfg.Extras) > 0 {
+		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(cfg.Extras, func(extra config.ExtraConfig) string {
+			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 			}, dryRun, force, "", agentPaths)
 			if syncErr == nil {

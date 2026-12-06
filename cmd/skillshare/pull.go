@@ -172,11 +172,13 @@ func integrateRemote(source string, force, keepConfig bool, spinner *ui.Spinner,
 // extras are skipped when none are configured so sync does not print its
 // setup guide. The config is read again because the pull may have changed it.
 func syncPulledScope(cfg *config.Config) error {
+	extras := cfg.EffectiveExtras()
 	if pulled, err := config.Load(); err == nil {
 		cfg.Extras = pulled.Extras
+		extras = pulled.EffectiveExtras()
 	}
 	for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-		if args[0] == "extras" && len(cfg.Extras) == 0 {
+		if args[0] == "extras" && len(extras) == 0 {
 			continue
 		}
 		if err := cmdSync(args); err != nil {

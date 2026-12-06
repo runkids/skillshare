@@ -459,6 +459,31 @@ func TestScanProjects_RejectsBadRequests(t *testing.T) {
 	}
 }
 
+// The dashboard does not edit a project's extras, so saving its other
+// settings keeps them.
+func TestSaveProject_KeepsExtras(t *testing.T) {
+	s, src := newTestServer(t)
+	root := filepath.Join(filepath.Dir(src), "app")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	raw := "source: " + src + "\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n"
+	if err := os.WriteFile(s.configPath(), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"create":false,"root":"` + root + `","targets":["codex"],"skills":{"mode":"merge","include":[],"exclude":[]},"gitExclude":null}`
+	if rr := projectRequest(t, s, http.MethodPut, "/api/projects", body); rr.Code != http.StatusOK {
+		t.Fatalf("save project: %d %s", rr.Code, rr.Body)
+	}
+	var out struct {
+		Projects []projects.Item `json:"projects"`
+	}
+	json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &out)
+	if len(out.Projects) != 1 || len(out.Projects[0].Extras) != 1 || out.Projects[0].Extras[0].Name != "instructions" {
+		t.Fatalf("extras after a save = %+v, want instructions kept", out.Projects)
+	}
+}
+
 // The dashboard sends back the gitExclude it listed, so an edit keeps it.
 func TestSaveProject_KeepsGitExclude(t *testing.T) {
 	s, src := newTestServer(t)

@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
-import type { AvailableTarget, Extra, ExtraTarget } from '../api/client';
+import type { AvailableTarget, Extra, ExtraTarget, Project } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import Switch from '../components/Switch';
@@ -37,6 +37,7 @@ import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu
 import { useT, plural } from '../i18n';
 import { buildSyncToast, sumEntry, syncToastType } from '../lib/extrasSyncToast';
 import { shortenHome } from '../lib/paths';
+import { projectUrl } from '../components/projects/projectView';
 import ProjectInstructions from '../components/instructions/ProjectInstructions';
 import SharedInstructions from '../components/instructions/SharedInstructions';
 import { isAgentsExtra } from '../components/instructions/instructionsView';
@@ -52,6 +53,7 @@ import {
 import { invalidate } from '../lib/queryEvents';
 import { segSlide } from '../lib/segSlide';
 import Tabs, { TabLink } from '../components/Tabs';
+import { HOLDS_OWN_FILES } from '../components/sync/syncView';
 
 /** A file name typed where a path would be wrong. */
 const isPathLike = (name: string) => /[\\/]/.test(name);
@@ -62,6 +64,7 @@ const STATUS: Record<string, { tone: string; labelKey: string }> = {
   modified: { tone: 'warn', labelKey: 'extras.status.modified' },
   'not synced': { tone: 'warn', labelKey: 'extras.status.notSynced' },
   'no source': { tone: 'bad', labelKey: 'extras.status.sourceMissing' },
+  [HOLDS_OWN_FILES]: { tone: 'warn', labelKey: 'extras.status.holdsOwnFiles' },
 };
 
 /** The tool a target folder belongs to: the known target whose home folder (e.g. ~/.claude) holds the path. */
@@ -662,6 +665,23 @@ function AddTargetRow({
   );
 }
 
+/** Which project declares a read-only extra, linking to the project's page when it is known. */
+function ProjectTag({ name, projects }: { name: string; projects?: Project[] }) {
+  const t = useT();
+  const project = projects?.find((p) => p.name === name);
+  return (
+    <span className="ss-tag shrink-0" title={t('extras.projectDeclared', { name })}>
+      {project ? (
+        <Link to={projectUrl(project.path)} className="hover:text-ink">
+          {name}
+        </Link>
+      ) : (
+        name
+      )}
+    </span>
+  );
+}
+
 function TargetTags({ target, total }: { target: ExtraTarget; total: number }) {
   const t = useT();
   const filtered = (target.include?.length ?? 0) + (target.exclude?.length ?? 0) > 0;
@@ -703,6 +723,14 @@ export default function ExtrasPage() {
     queryKey: queryKeys.extras,
     queryFn: () => api.listExtras(),
     staleTime: staleTimes.extras,
+  });
+  const hasProjectExtras = (data?.extras ?? []).some((e) => e.project);
+  // Resolves a project's name to the folder its page is addressed by.
+  const { data: projectList } = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => api.listProjects(),
+    staleTime: staleTimes.targets,
+    enabled: hasProjectExtras,
   });
   const { data: extData } = useQuery({
     queryKey: queryKeys.extrasExtensions,
@@ -863,19 +891,24 @@ export default function ExtrasPage() {
       icon: <Zap size={14} />,
       onSelect: () => void sync(extra.name, true),
     },
-    {
-      key: 'edit',
-      label: t('extras.editExtra'),
-      icon: <Pencil size={14} />,
-      onSelect: () => setEditing({ extra }),
-    },
-    {
-      key: 'remove',
-      label: t('extras.removeConfirm.title'),
-      icon: <Trash2 size={14} />,
-      danger: true,
-      onSelect: () => setRemoveExtra(extra.name),
-    },
+    // A project's extras are edited in config.yaml.
+    ...(extra.project
+      ? []
+      : [
+          {
+            key: 'edit',
+            label: t('extras.editExtra'),
+            icon: <Pencil size={14} />,
+            onSelect: () => setEditing({ extra }),
+          },
+          {
+            key: 'remove',
+            label: t('extras.removeConfirm.title'),
+            icon: <Trash2 size={14} />,
+            danger: true,
+            onSelect: () => setRemoveExtra(extra.name),
+          },
+        ]),
   ];
 
   // Single files: merge, copy or import; symlink only when a target already uses it.
@@ -1022,7 +1055,7 @@ export default function ExtrasPage() {
         ];
 
   // Shared AGENTS.md files have their own tab.
-  const extras = (data?.extras ?? []).filter((e) => !isAgentsExtra(e));
+  const extras = (data?.extras ?? []).filter((e) => e.project || !isAgentsExtra(e));
   const sharedCount = (data?.extras ?? []).length - extras.length;
 
   return (
@@ -1118,6 +1151,9 @@ export default function ExtrasPage() {
                     {extra.file ? <FileText size={14} /> : <FolderPlus size={14} />}
                   </span>
                   <span className="font-mono font-semibold">{extra.name}</span>
+                  {extra.project && (
+                    <ProjectTag name={extra.project} projects={projectList?.projects} />
+                  )}
                   {extra.file ? (
                     <>
                       <span
@@ -1170,18 +1206,22 @@ export default function ExtrasPage() {
                           {status ? t(status.labelKey) : tg.status}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        className="ss-ib"
-                        aria-label={t('extras.targetActions', { path: tg.path })}
-                        onClick={(e) => openMenu(e, targetMenu(extra, tg))}
-                      >
-                        <Ellipsis size={16} />
-                      </button>
+                      {extra.project ? (
+                        <span className="w-7 shrink-0" />
+                      ) : (
+                        <button
+                          type="button"
+                          className="ss-ib"
+                          aria-label={t('extras.targetActions', { path: tg.path })}
+                          onClick={(e) => openMenu(e, targetMenu(extra, tg))}
+                        >
+                          <Ellipsis size={16} />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
-                {addingTo === extra.name ? (
+                {extra.project ? null : addingTo === extra.name ? (
                   <AddTargetRow
                     onAdd={(d) => addTarget(extra, d)}
                     onCancel={() => setAddingTo(null)}

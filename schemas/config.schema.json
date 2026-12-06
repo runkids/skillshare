@@ -364,6 +364,12 @@
           "type": "boolean",
           "description": "List the files sync delivers into this folder in its Git info/exclude, so they stay out of git status. A path the repository tracks is left out. Defaults to projects_git_exclude."
         },
+        "extras": {
+          "type": "array",
+          "description": "Extras that belong to this project, with the fields of a top-level extra. source defaults to projects/<project name> under the extras source, and a relative source resolves against the extras source. targets default to the project folder, and a relative path resolves against it. They sync as <project name>@<extra name>, follow the project to the machine-local file, and project remove takes them out of the folder.",
+          "items": { "$ref": "#/$defs/projectExtraConfig" },
+          "examples": [[{ "name": "instructions", "file": "AGENTS.md" }, { "name": "rules", "source": "team-rules", "targets": [{ "path": ".claude/rules" }] }]]
+        },
         "agents": {
           "type": "object",
           "description": "Send agents into this project. An empty value sends all of them.",
@@ -624,6 +630,42 @@
         "targets": {
           "type": "array",
           "description": "Target directories to sync this extra resource to.",
+          "items": {
+            "$ref": "#/$defs/extraTargetConfig"
+          }
+        }
+      }
+    },
+    "projectExtraConfig": {
+      "type": "object",
+      "description": "An extra declared inside a project entry.",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the extra inside the project. It syncs as <project name>@<name>."
+        },
+        "source": {
+          "type": "string",
+          "description": "Source directory. Defaults to projects/<project name> under the extras source; a relative path resolves against the extras source. Supports ~ for home directory.",
+          "examples": [
+            "team-rules"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "description": "Sync one file instead of the whole source directory: a plain filename inside the extra's source directory. Each target receives <path>/<as or file>.",
+          "pattern": "^[^/\\\\]+$",
+          "examples": [
+            "AGENTS.md"
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "description": "Target directories. Defaults to the project folder; a relative path resolves against it and cannot leave it. A directory extra cannot use symlink mode on the folder itself.",
           "items": {
             "$ref": "#/$defs/extraTargetConfig"
           }

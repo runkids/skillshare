@@ -140,7 +140,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 		var managedFiles map[string]bool
 		if extras[idx].File == "" && targetMode == "copy" {
 			var managedErr error
-			managedFiles, managedErr = managedExtraTargetFiles(target, sourceDir, extensionsDir)
+			managedFiles, managedErr = sync.ManagedExtraTargetFiles(target, sourceDir, extensionsDir)
 			if managedErr != nil {
 				return managedErr
 			}
@@ -184,35 +184,6 @@ func cmdExtrasRemoveTarget(args []string) error {
 	oplog.WriteWithLimit(configPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return nil
-}
-
-func managedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensionsDir string) (map[string]bool, error) {
-	files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", target)
-	if err != nil {
-		return nil, err
-	}
-
-	outputExt := ""
-	if target.Extension != "" {
-		spec, err := resolveExtension(target.Extension, extensionsDir)
-		if err != nil {
-			return nil, err
-		}
-		if spec != nil {
-			outputExt = spec.OutputExt
-		}
-	}
-
-	seen := make(map[string]bool)
-	managed := make(map[string]bool)
-	for _, rel := range files {
-		tgtRel, ok := sync.FlattenRel(rel, target.Flatten, seen)
-		if !ok {
-			continue
-		}
-		managed[sync.ApplyOutputExt(tgtRel, outputExt)] = true
-	}
-	return managed, nil
 }
 
 func printExtrasRemoveTargetHelp() {

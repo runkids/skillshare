@@ -196,6 +196,16 @@ naming flag, and agents filters with symlink mode are rejected. `--git-exclude` 
 delivered there (transform-extension outputs included); add/edit and dashboard saves rewrite
 it at once, `project remove` drops it; tracked paths are left out and `doctor` warns.
 
+A `projects:` entry can list `extras` with the fields of a top-level extra. `source` defaults
+to `projects/<name>` under the extras source (relative resolves against it); `targets` default
+to the folder (relative paths resolve against it and cannot leave it). They sync with
+`sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
+folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
+`project remove` restores their targets. Renaming the project moves the default source. A
+top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
+dashboard Extras page lists them read-only; there is no CLI flag for them and `extras`
+commands edit top-level extras only: edit them in `config.yaml`.
+
 `--dry-run` / `-n` previews add/edit/sync/remove/localize/share without writes or prompts. `--sync`
 on add/edit saves first and syncs only that project, without force. On sync failure,
 exit 1 does not undo the saved registration: inspect `sync.failed` and retry with

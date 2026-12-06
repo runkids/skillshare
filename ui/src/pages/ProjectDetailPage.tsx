@@ -23,7 +23,12 @@ import { projectHealth, projectRows, type ProjectRow } from '../components/proje
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { shortenHome } from '../lib/paths';
 import { useT, plural } from '../i18n';
-import { useAvailableTargetsQuery, useHooksQuery, useMcpQuery } from '../hooks/useSharedQueries';
+import {
+  useAvailableTargetsQuery,
+  useExtrasDiffQuery,
+  useHooksQuery,
+  useMcpQuery,
+} from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 import Tabs, { TabLink } from '../components/Tabs';
 
@@ -102,6 +107,7 @@ function ProjectEditor({
 }) {
   const t = useT();
   const navigate = useNavigate();
+  const extras = useExtrasDiffQuery();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [params] = useSearchParams();
@@ -262,7 +268,13 @@ function ProjectEditor({
       ))}
     </Tabs>
   );
-  const health = projectHealth(project, targets.data?.targets ?? [], mcp, hooks);
+  const health = projectHealth(
+    project,
+    targets.data?.targets ?? [],
+    mcp,
+    hooks,
+    extras.data?.extras,
+  );
 
   return (
     <div className="animate-page-in">

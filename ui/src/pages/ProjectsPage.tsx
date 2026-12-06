@@ -20,7 +20,12 @@ import {
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { shortenHome } from '../lib/paths';
 import { useT, plural } from '../i18n';
-import { useAvailableTargetsQuery, useHooksQuery, useMcpQuery } from '../hooks/useSharedQueries';
+import {
+  useAvailableTargetsQuery,
+  useExtrasDiffQuery,
+  useHooksQuery,
+  useMcpQuery,
+} from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 const TONE = {
@@ -49,6 +54,7 @@ export default function ProjectsPage() {
   });
   const mcp = useMcpQuery();
   const hooks = useHooksQuery();
+  const extras = useExtrasDiffQuery();
   const available = useAvailableTargetsQuery();
   const [adding, setAdding] = useState(false);
   const [converting, setConverting] = useState<ProjectList['convertible'][number] | null>(null);
@@ -82,6 +88,8 @@ export default function ProjectsPage() {
           (servers > 0 ? t('projects.content.mcp', { count: servers }) : 'MCP'),
         hooks.data?.source.projects?.[p.path] &&
           (hookCount > 0 ? t('projects.content.hooks', { count: hookCount }) : 'Hooks'),
+        p.extras?.length &&
+          t(plural('projects.content.extras', p.extras.length), { count: p.extras.length }),
       ]
         .filter(Boolean)
         .join(' · ') || t('projects.content.none')
@@ -145,6 +153,7 @@ export default function ProjectsPage() {
               targets.data?.targets ?? [],
               mcp.data,
               hooks.data,
+              extras.data?.extras,
             );
             const tools =
               p.targets.length > 0

@@ -711,6 +711,12 @@ projects:
       include: [<glob>, ...]
       exclude: [<glob>, ...]
     git_exclude: <bool>      # オプション、デフォルトは projects_git_exclude
+    extras:                  # オプション、この project に属する extras
+      - name: <name>
+        file: <file>         # オプション、トップレベルの extra と同じ
+        source: <dir>        # オプション、デフォルトは extras の Source 配下の projects/<name>
+        targets:             # オプション、デフォルトはフォルダー
+          - path: <dir>      # フォルダーからの相対パス、または絶対パス
 ```
 
 **例:**
@@ -725,6 +731,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # extras/projects/api-server/AGENTS.md から
 ```
 
 `targets` の各エントリは[対応する Target](./supported-targets.md) 名です。Skillshare はそのフォルダー内にあるツールの project パスに書き込むため（`claude` なら `.claude/skills` と `.claude/agents` など）、`path` を設定する必要はありません。
@@ -736,6 +745,7 @@ projects:
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。
 - **`git_exclude: true`** は、sync がフォルダーに配置したものを checkout の `.git/info/exclude` に載せ、このマシンの `git status` に表示されないようにします。[`projects_git_exclude`](#projects-git-exclude) がオンのとき、`false` で 1 つの project だけオフにできます。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
+- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、デフォルトの `source` も名前に合わせて移動するため、1 つのフォルダーを使い続けるには `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。ダッシュボードの **Extras** ページは project の extras をその project と一緒に一覧表示しますが編集はできず、`skillshare extras` が扱うのはトップレベルの extras だけです。project の extras はこのファイルで編集してください。
 
 同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。`global: false` のサーバーは、`use` に列挙したフォルダーにのみ読み込まれます。[選んだ project とサーバーを共有する](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)を参照してください。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
 

@@ -634,7 +634,7 @@ directory does not exist is skipped with a hint, not created. For single-file ex
 `--dry-run` also reports edits that would be backed up before replacement.
 
 :::info Both modes supported
-`sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`.
+`sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`. Global mode also syncs the extras declared inside [`projects:`](/docs/reference/targets/configuration#projects) entries, named `<project>@<extra>`.
 :::
 
 ### Configuration

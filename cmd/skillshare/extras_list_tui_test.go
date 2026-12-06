@@ -1,9 +1,12 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
 	xansi "github.com/charmbracelet/x/ansi"
@@ -68,5 +71,28 @@ func TestExtrasRemoveAsksOnTheKeyLine(t *testing.T) {
 	got := xansi.Strip(next.(extrasListTUIModel).renderBottom())
 	if !strings.Contains(got, "Remove extra rules?") || !strings.Contains(got, "run sync to clean up") {
 		t.Fatalf("d should ask on the key line and say what removal does, got %q", got)
+	}
+}
+
+// Reloading the list after an action keeps the extras a project declares.
+func TestExtrasListReload_KeepsProjectExtras(t *testing.T) {
+	home := t.TempDir()
+	root := filepath.Join(home, "work", "app")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(home, "config.yaml")
+	yaml := "source: " + filepath.Join(home, "source") + "\nextras_source: " + filepath.Join(home, "extras") +
+		"\ntargets: {}\nprojects:\n  " + root + ":\n    extras:\n      - name: instructions\n        file: AGENTS.md\n"
+	if err := os.WriteFile(cfgPath, []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
+	m := newExtrasListTUIModel(nil, "global", &config.Config{}, nil, home, cfgPath, func(e config.ExtraConfig) string { return e.Source })
+
+	m.reloadExtras()
+
+	if len(m.allItems) != 1 || m.allItems[0].Name != "app@instructions" {
+		t.Fatalf("items after reload = %+v, want app@instructions", m.allItems)
 	}
 }

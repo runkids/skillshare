@@ -687,6 +687,12 @@ projects:
       include: [<glob>, ...]
       exclude: [<glob>, ...]
     git_exclude: <bool>      # 옵션, 기본값은 projects_git_exclude
+    extras:                  # 옵션, 이 프로젝트에 속한 extras
+      - name: <name>
+        file: <file>         # 옵션, 최상위 extra와 동일
+        source: <dir>        # 옵션, 기본값은 extras source 아래의 projects/<name>
+        targets:             # 옵션, 기본값은 폴더
+          - path: <dir>      # 폴더 기준 상대 경로 또는 절대 경로
 ```
 
 **Example:**
@@ -701,6 +707,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # extras/projects/api-server/AGENTS.md에서
 ```
 
 `targets`의 각 항목은 [supported target](./supported-targets.md) 이름입니다. Skillshare는 폴더 내부의 해당 tool의 프로젝트 경로에 기록합니다. 예를 들어 `claude`의 경우 `.claude/skills`와 `.claude/agents`입니다. 설정할 `path`는 없습니다.
@@ -712,6 +721,7 @@ projects:
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
 - **`git_exclude: true`**는 sync가 폴더에 배치한 항목을 checkout의 `.git/info/exclude`에 나열하여 이 기기의 `git status`에 나타나지 않게 합니다. [`projects_git_exclude`](#projects-git-exclude)가 켜져 있을 때 `false`는 프로젝트 하나에서만 끕니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
+- **`extras`**는 프로젝트에 속한 [extras](#extras)이며, 최상위 extra와 필드가 같습니다. `source`의 기본값은 extras source 아래의 `projects/<name>`이고, 상대 `source`는 extras source를 기준으로 해석됩니다. `targets`의 기본값은 폴더이며, 상대 `path`는 폴더를 기준으로 해석되고 폴더 밖으로 나갈 수 없습니다. 디렉터리 extra는 폴더 자체에 `symlink` mode를 쓸 수 없습니다. 폴더가 링크로 바뀌기 때문입니다. 다른 extras와 함께(`sync --all`, `sync extras`), 그리고 프로젝트와 함께(`project sync`, `--sync`) `<name>@<extra>`(예: `api-server@instructions`)로 sync되며, extras만 선언한 프로젝트도 해당됩니다. 폴더가 없으면 아무것도 배치되지 않습니다. 프로젝트 이름을 바꾸면 기본 `source`도 이름을 따라 옮겨지므로, 폴더 하나를 계속 쓰려면 `source`를 지정하세요. 프로젝트와 함께 이 기기의 레지스트리로 이동했다가 다시 돌아옵니다(`project localize`, `project share`). `project show`가 이를 나열하고, `project remove`는 폴더에서 이를 제거합니다. source 폴더가 프로젝트 extra의 source를 포함하는 최상위 디렉터리 extra는 그 프로젝트의 파일까지 sync하게 되므로 sync가 거부합니다. `projects`라는 이름의 최상위 extra는 둘 중 하나에 `source`를 지정하지 않으면 여기에 해당합니다. 대시보드의 **Extras** 페이지는 프로젝트 extras를 해당 프로젝트와 함께 나열하지만 편집하지는 않으며, `skillshare extras`는 최상위 extras만 다룹니다. 프로젝트의 extras는 이 파일에서 편집하세요.
 
 같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. `global: false`로 설정한 서버는 `use`에 나열한 폴더에서만 로드됩니다. [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)를 참고하세요. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
 

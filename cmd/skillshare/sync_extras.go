@@ -72,7 +72,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
-	if len(cfg.Extras) == 0 {
+	// Top-level extras, then those declared inside projects.
+	extras := cfg.EffectiveExtras()
+	if len(extras) == 0 {
 		// Clean up empty extras directory
 		removeEmptyDir(config.ExtrasParentDir(cfg.EffectiveSkillsSource()))
 
@@ -106,14 +108,14 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 	// Detect overlap between extras "agents" and the agents sync system
 	var agentTargetPaths map[string]bool
-	for _, extra := range cfg.Extras {
+	for _, extra := range extras {
 		if extra.Name == config.AgentsExtraName {
 			agentTargetPaths = collectAgentTargetPathsGlobal(cfg)
 			break
 		}
 	}
 
-	totals := extrasSyncTotals{width: extrasRowWidth(cfg.Extras)}
+	totals := extrasSyncTotals{width: extrasRowWidth(extras)}
 	var jsonEntries []syncExtrasJSONEntry
 
 	if !jsonOutput {
@@ -130,7 +132,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		AgentTargetPaths: agentTargetPaths,
 	}
 
-	for _, extra := range cfg.Extras {
+	for _, extra := range extras {
 		extraSource := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
@@ -157,7 +159,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 	e := oplog.NewEntry("sync-extras", status, time.Since(start))
 	e.Args = map[string]any{
-		"extras_count": len(cfg.Extras),
+		"extras_count": len(extras),
 		"synced":       totals.synced,
 		"skipped":      totals.skipped,
 		"pruned":       totals.pruned,
@@ -184,7 +186,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return nil
 	}
 
-	printExtrasDone(len(cfg.Extras), totals, dryRun, time.Since(start))
+	printExtrasDone(len(extras), totals, dryRun, time.Since(start))
 
 	if totals.errors > 0 {
 		return fmt.Errorf("%d extras sync error(s)", totals.errors)

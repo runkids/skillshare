@@ -141,8 +141,8 @@ func cmdStatus(args []string) error {
 			return err
 		}
 
-		if len(cfg.Extras) > 0 {
-			printExtrasStatus(cfg.Extras, func(extra config.ExtraConfig) string {
+		if extras := cfg.EffectiveExtras(); len(extras) > 0 {
+			printExtrasStatus(extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 			})
 		}
