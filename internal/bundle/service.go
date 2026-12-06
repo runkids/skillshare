@@ -366,6 +366,9 @@ type stagedSkill struct {
 	plan     plannedSkill
 	stageDir string
 	cleanup  func()
+	// accepted holds the audit.AcceptKey values that --force overrode for
+	// this skill, recorded in metadata only once the skill is published.
+	accepted []string
 }
 
 func (s *Service) applyPluginToWorkspace(
@@ -411,6 +414,11 @@ func (s *Service) applyPluginToWorkspace(
 	warnings = append(warnings, auditWarnings...)
 	if auditErr != nil {
 		return prev, items, warnings, auditErr
+	}
+	// Record --force acceptances in the store that publishBundleSkills saves:
+	// a separate save of the metadata file would be overwritten by it.
+	for _, stg := range staged {
+		store.AcceptFindings(stg.plan.relPath, stg.accepted)
 	}
 
 	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
@@ -648,6 +656,7 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBu
 			cleanup()
 			return staged, items, warnings, fmt.Errorf("stage skill %q: %w", ps.relPath, err)
 		}
+		var accepted []string
 		if !opts.skipAudit {
 			scanRes, scanErr := s.scanSkill(stageDir)
 			if scanErr != nil {
@@ -655,7 +664,8 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBu
 				return staged, items, warnings, fmt.Errorf("audit skill %q: %w", ps.relPath, scanErr)
 			}
 			scanRes.Threshold = threshold
-			install.ApplyAcceptedFindings(s.SkillsSource, ps.relPath, scanRes)
+			// acceptedKeyPath needs the absolute skill path to derive its key.
+			install.ApplyAcceptedFindings(s.SkillsSource, ps.destDir, scanRes)
 			scanRes.IsBlocked = scanRes.HasSeverityAtOrAbove(threshold)
 			if scanRes.IsBlocked && !opts.force {
 				cleanup()
@@ -666,10 +676,10 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBu
 			}
 			if scanRes.IsBlocked && opts.force {
 				warnings = append(warnings, fmt.Sprintf("skill %q had audit findings at/above %s; proceeding due to --force", ps.relPath, threshold))
-				_, _ = install.RecordAcceptedFindings(s.SkillsSource, ps.relPath, scanRes, threshold)
+				accepted = scanRes.AcceptKeysAtOrAbove(threshold)
 			}
 		}
-		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup})
+		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup, accepted: accepted})
 	}
 	if len(blockedErrs) > 0 {
 		return staged, items, warnings, fmt.Errorf("security audit blocked %d skill(s):\n%s\n%w", len(blockedErrs), strings.Join(blockedErrs, "\n"), audit.ErrBlocked)
