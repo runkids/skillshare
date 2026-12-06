@@ -61,6 +61,30 @@ export interface Skill {
   branch?: string;
 }
 
+/** One installed copy of a skill installed more than once from the same source. */
+export interface DuplicateCopy {
+  relPath: string;
+  flatName: string;
+  /** Source folder holding the copy; absent at the top level. */
+  folder?: string;
+  installedAt?: string;
+  /** The branch it was installed from; absent for the default branch. */
+  branch?: string;
+}
+
+/** A skill installed more than once from one repository and path (#1201). */
+export interface DuplicateSet {
+  /** The repository without scheme or `.git`, such as github.com/o/r. */
+  repo: string;
+  repoUrl: string;
+  /** The skill's path in the repository, `.` for its root. */
+  subdir: string;
+  /** The copy the CLI suggests keeping comes first. */
+  copies: DuplicateCopy[];
+  /** The copies' files are not identical. */
+  differ: boolean;
+}
+
 export interface SourceLink {
   name: string;
   target: string;

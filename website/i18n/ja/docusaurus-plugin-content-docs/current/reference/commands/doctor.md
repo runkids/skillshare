@@ -210,6 +210,20 @@ OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分の�
 - skillshare skill のバージョン（新しい skill が公開されていれば警告。`skillshare upgrade --skill`。`.skillignore` で無効になっている場合も警告。`skillshare enable skillshare`）
 - 利用可能な更新のチェック
 
+### 重複インストール {#duplicate-installs}
+
+同じ repository とパスから（branch を問わず）同じ skill が複数回インストールされている場合に警告します。たとえば、トップレベルに一つ、グループフォルダ内に一つ、というケースです。各コピーは別々のフォルダと名前を持つため、すべてのコピーがすべての target に同期され、あるコピーの名前に対して書いた target の exclude は他のコピーには効きません。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+提案される `skillshare disable` は、各 skill の最初のコピーを残します。フォルダ内のコピーがある場合は、そのコピーを残します。無効化済みのコピー、tracked repository、ローカル skill は数えないため、各 skill のコピーが一つだけ有効な状態になれば警告は消えます。ダッシュボードの Skills ページでも skill ごとに同じ選択ができ、先にコピー間のファイルを比較できます。
+
 ### Skill の整合性
 
 ファイルハッシュのメタデータを持つインストール済み Skill について、doctor はインストール以降にファイルが改ざんされていないかを検証します。

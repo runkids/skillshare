@@ -25,6 +25,8 @@ skillshare disable my-skill -p      # Project mode
 
 skill 이름은 그 이름의 폴더에 있는 모든 skill을 가리키므로, `enable inner`는 `group/inner`와 `other/inner` 모두에 적용됩니다. `group/inner` 같은 정확한 경로나 `group__inner` 같은 flat name은 그 skill 하나만 가리킵니다. `enable`은 이름이 가리키는 각 skill에 대해 그 경로의 줄(list TUI와 대시보드가 쓰는 줄)도 제거하므로, `enable inner`는 `group/inner`도 제거합니다. 각 `✓` 행에는 쓰거나 제거한 줄이 표시됩니다. `disable`은 그 줄이 skill과 일치하면 입력한 이름을 그대로 쓰고, 어떤 줄로도 일치시킬 수 없는 flat name이면 대신 skill의 경로를 씁니다.
 
+최상위 skill의 경로와 같은 이름은 그 skill 하나만 가리킵니다. `/`가 없는 줄은 어떤 깊이에서든 이름과 일치하므로, 같은 이름의 폴더에 다른 skill이 있으면(예: `matt-pocock/tdd` 옆에 `tdd`가 있는 경우) `disable tdd`는 최상위에만 일치하는 `/tdd`를 씁니다. `enable tdd`는 두 줄 모두 제거합니다.
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]

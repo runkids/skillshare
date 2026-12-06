@@ -214,6 +214,20 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 - skillshare skill 版本；有较新的 skill 发布时会给出警告（`skillshare upgrade --skill`），被 `.skillignore` 禁用时也会给出警告（`skillshare enable skillshare`）
 - 检查是否有可用更新
 
+### 重复安装 {#duplicate-installs}
+
+当同一个 skill 从相同的仓库和路径被安装多次（不论分支）时给出警告，例如一次安装在顶层，一次安装到分组文件夹中。每个副本都有自己的文件夹和名称，因此所有副本都会同步到每个 target，而针对某个副本名称写下的 target exclude 对其他副本不生效。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+建议执行的 `skillshare disable` 会保留每个 skill 的第一个副本；若有位于文件夹内的副本，则保留该副本。已禁用的副本、tracked 仓库和本地 skill 不计入，因此每个 skill 只剩一个已启用的副本后警告就会消失。dashboard 的 Skills 页面也能按 skill 做同样的选择，并可先比较各副本的文件。
+
 ### Skill Integrity
 
 对于带有文件哈希 metadata 的已安装 skills，doctor 会验证自安装以来是否有文件被篡改：

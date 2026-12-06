@@ -4,7 +4,10 @@ import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { useT } from '../../i18n';
 
-type DiffOp = { t: 'eq'; a: string; b: string } | { t: 'del'; a: string } | { t: 'ins'; b: string };
+export type DiffOp =
+  | { t: 'eq'; a: string; b: string }
+  | { t: 'del'; a: string }
+  | { t: 'ins'; b: string };
 
 const CONTEXT = 3;
 

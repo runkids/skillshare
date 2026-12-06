@@ -211,6 +211,20 @@ Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md)
 - skillshare skill version, with a warning when a newer skill is published (`skillshare upgrade --skill`) or when `.skillignore` disables it (`skillshare enable skillshare`)
 - Checks for available updates
 
+### Duplicate Installs
+
+Warns when one skill is installed more than once from the same repository and path, from any branch, for example once at the top level and once into a group folder. Each copy has its own folder and name, so every copy syncs to every target, and a target exclude written for one copy's name misses the others.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+The suggested `skillshare disable` keeps the first copy of each skill, one inside a folder when there is one. Disabled copies, tracked repositories and local skills are not counted, so the warning clears once one copy of each is left enabled. The dashboard's Skills page offers the same choice per skill and can compare the copies' files first.
+
 ### Skill Integrity
 
 For installed skills with file hash metadata, doctor verifies that no files have been tampered with since installation:

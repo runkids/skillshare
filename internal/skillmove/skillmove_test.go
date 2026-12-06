@@ -505,7 +505,7 @@ func TestPlan_SkillignoreWarningsAndLiteralRewrite(t *testing.T) {
 	f := newFixture(t)
 	f.skill(t, "demo")
 	f.skill(t, "globbed")
-	f.file(t, ".skillignore", "# keep\ndemo\n!other\n/globbed\n")
+	f.file(t, ".skillignore", "# keep\ndemo\n!other\n/glob*\n")
 	f.skill(t, "other")
 
 	planned := f.plan(t, "grp", "demo", "globbed")
@@ -523,7 +523,7 @@ func TestPlan_SkillignoreWarningsAndLiteralRewrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "# keep\ngrp/demo\n!other\n/globbed\n"; string(data) != want {
+	if want := "# keep\ngrp/demo\n!other\n/glob*\n"; string(data) != want {
 		t.Errorf(".skillignore = %q, want the literal rewritten in place: %q", data, want)
 	}
 }

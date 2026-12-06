@@ -22,20 +22,22 @@ const pluginReads = (): InvalidateQueryFilters[] => [
  */
 const events = {
   // Skills and agents
-  skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck),
+  // Doctor reports skills installed twice, so events that add, remove or disable a skill refresh it.
+  skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck, k.doctor),
   // A project's config.yaml declares the branch, so the config editor reloads too.
   skillBranchSwitched: () => keys(k.skills.all, k.overview, k.diff(), k.config),
   // The list shows frontmatter (description, manual only), so an edit refreshes it too.
   skillEdited: (name: string) => keys(k.skills.all, k.skills.detail(name)),
   // The version card reads the built-in skill and .skillignore from the source, so events that add, remove or disable a skill refresh it.
-  installDialogClosed: () => keys(k.skills.all, k.versionCheck),
-  reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries),
-  skillsMoved: () => keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck),
+  installDialogClosed: () => keys(k.skills.all, k.versionCheck, k.doctor),
+  reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries, k.doctor),
+  skillsMoved: () =>
+    keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
   skillsUninstalled: () =>
-    keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck),
-  trashChanged: () => keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck),
+    keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+  trashChanged: () => keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck, k.doctor),
   skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
-  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck),
+  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),

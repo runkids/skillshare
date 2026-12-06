@@ -276,6 +276,12 @@ func repoURLsMatch(a, b string) bool {
 	return na != "" && nb != "" && na == nb
 }
 
+// CloneURLKey returns the form every clone URL of one repository shares
+// (no scheme, user or ".git", lower case), or "" for an empty URL.
+func CloneURLKey(u string) string {
+	return normalizeCloneURL(u)
+}
+
 func normalizeCloneURL(u string) string {
 	u = strings.TrimSpace(u)
 	u = strings.TrimSuffix(u, ".git")

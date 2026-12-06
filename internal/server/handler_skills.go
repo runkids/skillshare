@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"skillshare/internal/duplicates"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/resource"
@@ -99,6 +101,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 
 	var items []skillItem
 	sourceLinks := []sourceLinkItem{}
+	dupes := []duplicates.Set{}
 
 	// Skills
 	if kindFilter == "" || kindFilter == "skill" {
@@ -111,6 +114,11 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 		if sourceLinks, err = listSourceLinks(source, walk); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
+		}
+
+		if found := duplicates.Find(discovered, s.skillEntryExact); found != nil {
+			duplicates.MarkDiffer(found, discovered, walk.Follow)
+			dupes = found
 		}
 
 		// Resolve each first-level entry once with the same policy used for discovery.
@@ -193,7 +201,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, linked := dashboardRepos(source, walk)
-	writeJSON(w, map[string]any{"resources": items, "sourceLinks": sourceLinks, "sourceLinkWarnings": sync.SourceLinkWarnings(walk, false), "linked_repos": linked})
+	writeJSON(w, map[string]any{"resources": items, "sourceLinks": sourceLinks, "sourceLinkWarnings": sync.SourceLinkWarnings(walk, false), "linked_repos": linked, "duplicates": dupes})
 }
 
 func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
@@ -219,24 +227,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Two-pass: prefer FlatName exact match over baseName fallback.
-		var match *sync.DiscoveredSkill
-		for i := range discovered {
-			if discovered[i].FlatName == name {
-				match = &discovered[i]
-				break
-			}
-		}
-		if match == nil {
-			for i := range discovered {
-				if filepath.Base(discovered[i].SourcePath) == name {
-					match = &discovered[i]
-					break
-				}
-			}
-		}
-
-		if match != nil {
+		if match := findDiscovered(discovered, name); match != nil {
 			d := match
 			baseName := filepath.Base(d.SourcePath)
 			item := skillItem{
@@ -361,6 +352,19 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, "skill not found: "+name)
 }
 
+// findDiscovered returns the skill a dashboard name refers to: the one with that
+// exact flat name, else the first whose folder has that name. A top-level skill
+// shares its name with any copy of it in a folder, which may be discovered first.
+func findDiscovered(discovered []sync.DiscoveredSkill, name string) *sync.DiscoveredSkill {
+	if i := slices.IndexFunc(discovered, func(d sync.DiscoveredSkill) bool { return d.FlatName == name }); i >= 0 {
+		return &discovered[i]
+	}
+	if i := slices.IndexFunc(discovered, func(d sync.DiscoveredSkill) bool { return filepath.Base(d.SourcePath) == name }); i >= 0 {
+		return &discovered[i]
+	}
+	return nil
+}
+
 func (s *Server) handleGetSkillFile(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
@@ -383,11 +387,7 @@ func (s *Server) handleGetSkillFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, d := range discovered {
-		baseName := filepath.Base(d.SourcePath)
-		if d.FlatName != name && baseName != name {
-			continue
-		}
+	if d := findDiscovered(discovered, name); d != nil {
 
 		// Resolve and verify the file is within the skill directory
 		absPath := filepath.Join(d.SourcePath, filepath.FromSlash(fp))
