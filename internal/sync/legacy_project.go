@@ -125,10 +125,8 @@ func CleanMovedProjectDirs(root, sourcePath string, targets []MovedTarget, dryRu
 				if len(removed) == 1 {
 					noun = "skill"
 				}
-				// Not "the default path moved": a target whose default never moved
-				// also cleans leftovers another target left in a folder it reads.
 				messages = append(messages, fmt.Sprintf(
-					"%s %d leftover %s from %s: '%s' also reads that folder; its skills are in %s",
+					"%s %d leftover %s from %s: the default path for '%s' moved to %s",
 					verb, len(removed), noun, rel, t.Name, defaultProjectSkillsPath(t.Name)))
 			}
 		}

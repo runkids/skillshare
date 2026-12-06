@@ -8,6 +8,7 @@ import { queryKeys as k } from './queryKeys';
 // to show which events reach them by prefix.
 const cached = {
   overview: k.overview,
+  profiles: k.profiles,
   version: k.versionCheck,
   policy: k.updatePolicy,
   skills: k.skills.all,
@@ -74,6 +75,7 @@ const SM: Label[] = ['syncMatrix', 'syncMatrixClaude'];
 const TARGETS: Label[] = [...T, 'projects', 'config', 'overview', 'diff', 'syncMatrix'];
 
 const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = {
+  profilesChanged: ['profiles', 'overview', 'diff', 'syncMatrix', 'syncMatrixClaude', 'doctor'],
   skillsChanged: [...S, 'overview', 'diff', 'version', 'doctor'],
   skillBranchSwitched: [...S, 'overview', 'diff', 'config'],
   skillEdited: { args: ['a'], stale: S },

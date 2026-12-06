@@ -9,6 +9,7 @@ import Button from '../Button';
 import Switch from '../Switch';
 import GroupTargets from './GroupTargets';
 import { canUninstall } from '../../lib/resourceGrouping';
+import ProfileMembershipMenu from '../profiles/ProfileMembershipMenu';
 import { isRepoRoot } from './tree';
 import type { FolderNode } from './tree';
 
@@ -139,6 +140,7 @@ export default function TreeDetailPane({
         {link && <p className="break-all font-mono text-xs text-ink-3">{link.target}</p>}
       </div>
 
+      {!isAgent && skills.length > 0 && <div className="flex flex-wrap gap-2"><ProfileMembershipMenu names={skills.map((skill) => skill.flatName)} /></div>}
       <div className="ss-tree-props">
         {skills.length > 0 && (
           <div>

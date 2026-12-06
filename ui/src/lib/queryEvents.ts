@@ -23,6 +23,7 @@ const pluginReads = (): InvalidateQueryFilters[] => [
  * `syncMatrixAll` and `diffAll` are prefixes that reach every target; `syncMatrix()` and `diff()` are the all-targets query only.
  */
 const events = {
+  profilesChanged: () => keys(k.profiles, k.overview, k.diff(), k.syncMatrixAll, k.doctor),
   // Skills and agents
   // Doctor reports skills installed twice, so events that add, remove or disable a skill refresh it.
   skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck, k.doctor),
