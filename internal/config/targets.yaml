@@ -350,6 +350,11 @@ targets:
       project: "IFLOW.md"
       import: true
     aliases: [iflow-cli]
+  - name: jcode
+    skills:
+      global: "~/.jcode/skills"
+      project: ".jcode/skills"
+
   - name: jazz
     skills:
       global: "~/.jazz/skills"
