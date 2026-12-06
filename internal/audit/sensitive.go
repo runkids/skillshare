@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -334,7 +335,9 @@ const (
 
 // emojiJoiner reports whether line[start:end] is a zero-width joiner between
 // two emoji, as in a family or a person with a skin tone. Unicode places
-// U+200D there to build one visible emoji, so it hides nothing.
+// U+200D there to build one visible emoji, so it hides nothing. Both sides
+// must have the Unicode Emoji property (emojiTable), so a joiner between
+// other symbols, letters or digits is still reported.
 func emojiJoiner(line string, start, end int) bool {
 	if r, _ := utf8.DecodeRuneInString(line[start:]); r != zeroWidthJoiner {
 		return false
@@ -344,13 +347,5 @@ func emojiJoiner(line string, start, end int) bool {
 		before, _ = utf8.DecodeLastRuneInString(line[:start-size])
 	}
 	after, _ := utf8.DecodeRuneInString(line[end:])
-	return pictographic(before) && pictographic(after)
-}
-
-// pictographic covers the emoji blocks that Unicode's joiner sequences use:
-// U+1F000 to U+1FAFF (skin-tone modifiers included), the symbol and dingbat
-// blocks, and the two arrows of a shaking head (U+2194, U+2195).
-func pictographic(r rune) bool {
-	return r >= 0x1F000 && r <= 0x1FAFF || r >= 0x2600 && r <= 0x27BF || r >= 0x2B00 && r <= 0x2BFF ||
-		r == 0x2194 || r == 0x2195
+	return unicode.Is(emojiTable, before) && unicode.Is(emojiTable, after)
 }
