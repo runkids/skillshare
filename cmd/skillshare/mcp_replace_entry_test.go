@@ -39,6 +39,7 @@ func setupReplaceEntry(t *testing.T, unmanaged ...string) (agyPath string) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
 	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
