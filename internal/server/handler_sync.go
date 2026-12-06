@@ -84,6 +84,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	syncCode := http.StatusInternalServerError
 	profileOut, err := profileapply.WithSkillSync(r.Context(), profileapply.SyncRequest{
 		Scope: scope, DryRun: body.DryRun, Force: body.Force,
+		SkipPendingSettlement: body.Kind == kindAgent,
 		Run: func(ctx context.Context, _ *profileapply.View) (ssync.ExecuteResult, error) {
 			s.mu.Lock()
 			defer s.mu.Unlock()

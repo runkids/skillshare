@@ -310,6 +310,8 @@ type SyncRequest struct {
 	Scope                       Scope
 	DryRun, Force, DiscardEdits bool
 	Targets                     []string // nil means every eligible target; an explicit subset cannot settle pending
+	// SkipPendingSettlement keeps non-skill syncs from completing a pending profile switch.
+	SkipPendingSettlement bool
 	// Before preserves the caller's existing all-resource preflight: a native
 	// settings conflict must refuse before any skill target is written.
 	Before func(*View) error
@@ -353,7 +355,7 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 			out.Complete = false
 			return out, err
 		}
-		if !req.DryRun && req.Targets == nil && out.Complete && v.State.Pending {
+		if !req.DryRun && !req.SkipPendingSettlement && req.Targets == nil && out.Complete && v.State.Pending {
 			state := v.State
 			state.Pending = false
 			if err := profile.WriteState(v.StatePath, state); err != nil {
