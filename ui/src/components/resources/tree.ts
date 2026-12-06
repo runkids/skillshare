@@ -3,12 +3,6 @@ import { repoOf, sourceLinkOf } from '../../lib/resourceGrouping';
 
 /* Pure helpers behind the Skills page tree view: folder tree, visible rows, selection. */
 
-export interface TargetSummary {
-  display: string; // "claude" | "claude, cursor" | "4 targets"
-  targets: string[]; // sorted union
-  isUniform: boolean; // every skill has the same target set
-}
-
 export interface FolderNode {
   name: string;
   path: string;
@@ -36,32 +30,8 @@ export type TreeRow =
     }
   | { type: 'item'; id: string; skill: Skill; depth: number };
 
-const ALL_TARGETS: TargetSummary = { display: '', targets: [], isUniform: true };
-
 export const folderId = (path: string) => `f:${path}`;
 export const skillId = (flatName: string) => `s:${flatName}`;
-
-/** Normalize skill targets: ["*"] or empty/null → [] (meaning All). */
-export function normalizeTargets(targets?: string[] | null): string[] {
-  if (!targets || targets.length === 0 || targets.includes('*')) return [];
-  return targets;
-}
-
-export function summarize(skills: Skill[]): TargetSummary {
-  const sets = skills.map((s) => [...normalizeTargets(s.targets)].sort());
-  if (sets.length === 0) return ALL_TARGETS;
-  const first = sets[0];
-  const isUniform = sets.every(
-    (x) => x.length === first.length && x.every((v, i) => v === first[i]),
-  );
-  const union = [...new Set(sets.flat())].sort();
-  const shown = isUniform ? first : union;
-  return {
-    display: shown.length > 3 ? `${shown.length} targets` : shown.join(', '),
-    targets: shown,
-    isUniform,
-  };
-}
 
 /** A tracked repo root, as marked by buildTree from its skills' repo paths. */
 export function isRepoRoot(node: FolderNode): boolean {

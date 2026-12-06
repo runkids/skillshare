@@ -1,15 +1,14 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Bot, FolderInput, Puzzle, Target, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Bot, FolderInput, Puzzle, Trash2 } from 'lucide-react';
 import type { Skill } from '../../api/client';
 import { useT } from '../../i18n';
 import { formatTrackedRepoName, resourceHref } from '../../lib/resourceNames';
 import { formatVersion } from '../../lib/format';
-import AgentStack from '../AgentStack';
-import Tooltip from '../Tooltip';
 import Button from '../Button';
 import Switch from '../Switch';
-import { isRepoRoot, summarize } from './tree';
+import GroupTargets from './GroupTargets';
+import { isRepoRoot } from './tree';
 import type { FolderNode } from './tree';
 
 export type PaneSubject =
@@ -25,13 +24,12 @@ interface Props {
   /** Turn every listed skill on or off. */
   onToggleAll: (skills: Skill[], enable: boolean) => void;
   onToggleOne: (skill: Skill) => void;
-  onSetTargets: (e: MouseEvent) => void;
   onUninstall: () => void;
   /** Opens the move dialog for what is selected; leave out when it cannot move. */
   move?: { label: string; run: () => void };
   /** Update / Uninstall or Unlink for a source group root. */
   repoActions?: ReactNode;
-  /** Where a single selected item actually syncs to, as the list's Targets column shows it; replaces its `targets:` setting. */
+  /** Where a single selected agent syncs to, as the list's Targets column shows it. Skills show the target switches instead. */
   syncedTo?: ReactNode;
 }
 
@@ -51,7 +49,6 @@ export default function TreeDetailPane({
   busy,
   onToggleAll,
   onToggleOne,
-  onSetTargets,
   onUninstall,
   move,
   repoActions,
@@ -105,7 +102,6 @@ export default function TreeDetailPane({
     : noneOn
       ? t('resources.status.disabled')
       : t('resources.tree.pane.partial', { count: enabled, total: skills.length });
-  const summary = summarize(skills);
 
   return (
     <div className="flex flex-col gap-5 p-6">
@@ -156,36 +152,11 @@ export default function TreeDetailPane({
             <span className="text-[13px] font-semibold">{state}</span>
           </div>
         )}
-        {skills.length > 0 && (!isAgent || syncedTo) && (
+        {/* A disabled skill syncs nowhere, so there is no target to switch. */}
+        {(isAgent ? syncedTo : enabled > 0) && (
           <div>
             <span className="lb">{t('resources.col.targets')}</span>
-            {syncedTo ? (
-              // One item: where it actually goes. Its own `targets:` only shows when it narrows that.
-              <span className="flex min-w-0 items-center gap-2">
-                {syncedTo}
-                {summary.targets.length > 0 && (
-                  <Tooltip content={summary.targets.join(', ')}>
-                    <span className="ss-tag">{t('resources.tree.pane.limited')}</span>
-                  </Tooltip>
-                )}
-              </span>
-            ) : !summary.isUniform ? (
-              <span className="text-[13px]">{t('resources.tree.mixed')}</span>
-            ) : summary.targets.length === 0 ? (
-              <span className="text-[13px]">{t('targetMenu.allTargets')}</span>
-            ) : (
-              <span className="flex min-w-0 items-center gap-2">
-                <AgentStack targets={summary.targets} max={4} iconSize={14} className="shrink-0" />
-                <span className="truncate text-[13px]">{summary.display}</span>
-              </span>
-            )}
-            <span className="flex-1" />
-            {!isAgent && (
-              <Button variant="secondary" size="sm" className="shrink-0" onClick={onSetTargets}>
-                <Target size={14} />
-                {t('resources.setTargets')}
-              </Button>
-            )}
+            {isAgent ? syncedTo : <GroupTargets name={title} pool={skills} />}
           </div>
         )}
         {repoActions && (

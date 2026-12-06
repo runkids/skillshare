@@ -60,6 +60,15 @@ func ShouldSyncFlatName(flatName string, include, exclude []string) (bool, error
 	return shouldSyncFlatName(flatName, includePatterns, excludePatterns), nil
 }
 
+// LiteralPattern returns an include/exclude pattern that matches name alone: the
+// glob characters a folder name may hold are each put in a class of their own.
+// A class, not a backslash, because filepath.Match on Windows has no escape.
+func LiteralPattern(name string) string {
+	return literalReplacer.Replace(name)
+}
+
+var literalReplacer = strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]")
+
 func normalizedFilterPatterns(include, exclude []string) ([]string, []string, error) {
 	includePatterns, err := normalizePatterns(include)
 	if err != nil {
