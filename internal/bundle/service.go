@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -787,10 +788,23 @@ func mcpRunChanges(old, cur mcp.Server, showOld bool) []string {
 	}
 	add("command", old.Command, cur.Command)
 	if !slices.Equal(old.Args, cur.Args) {
-		add("args", strings.Join(old.Args, " "), strings.Join(cur.Args, " "))
+		add("args", displayArgs(old.Args), displayArgs(cur.Args))
 	}
 	add("url", old.URL, cur.URL)
 	return out
+}
+
+// displayArgs joins args for display, quoting an argument that is empty or holds
+// a space or quote, so lists that differ only in where an argument ends differ.
+func displayArgs(args []string) string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		if a == "" || strings.ContainsAny(a, " \t\n\"'") {
+			a = strconv.Quote(a)
+		}
+		out[i] = a
+	}
+	return strings.Join(out, " ")
 }
 
 func orNone(s string) string {
@@ -884,14 +898,27 @@ func (s *Service) publishBundleSkills(
 	var items []ItemAction
 	var warnings []string
 
+	// Trashing a replaced copy prunes its audit acceptances. The plugin's copy
+	// keeps the ones this run accepted, and a skill the bundle already owned
+	// (a local edit --force replaces) keeps its earlier ones too.
 	var takeovers []string
+	accepted := map[string][]string{}
 	for _, stg := range staged {
-		if stg.plan.takeover {
-			takeovers = append(takeovers, stg.plan.relPath)
+		if !stg.plan.takeover {
+			continue
+		}
+		rel := stg.plan.relPath
+		takeovers = append(takeovers, rel)
+		accepted[rel] = stg.accepted
+		if e := store.GetByPath(rel); e != nil && e.Bundle == b.Name {
+			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
 	}
 	if err := s.trashSkills(root, store, takeovers); err != nil {
 		return nil, items, warnings, err
+	}
+	for rel, keys := range accepted {
+		store.AcceptFindings(rel, keys)
 	}
 
 	for _, stg := range staged {

@@ -278,7 +278,7 @@ global mode では、checkout のない不要な宣言を `skillshare uninstall 
 
 ## 展開したプラグインの Skill
 
-展開したプラグイン（`bundles:` に記載）が追加した Skill は、プラグインと一緒に `skillshare plugin update <name>` で更新します。`skillshare update` と `skillshare check` はこれに触れません。`--all` と `--group` はスキップし、その Skill やプラグインの名前を指定すると、`plugin update`（または `plugin check`）コマンドを示すヒント付きで失敗します。プラグインと同じ名前の Skill、グループ、追跡リポジトリがあれば、そちらが優先されます。編集した Skill はプラグインと一緒に更新されなくなるため、ダッシュボードでも SKILL.md の編集やターゲットの選択はできません。
+展開したプラグイン（`bundles:` に記載）が追加した Skill は、プラグインと一緒に `skillshare plugin update <name>` で更新します。`skillshare update` と `skillshare check` はこれに触れません。`--all` と `--group` はスキップし、その Skill やプラグインの名前を指定すると、`plugin update`（または `plugin check`）コマンドを示すヒント付きで失敗します。プラグインと同じ名前の Skill、グループ、追跡リポジトリがあれば、そちらが優先されます。編集した Skill はプラグインと一緒に更新されなくなるため、ダッシュボードでも SKILL.md は保存できません。
 
 ## 新しい Skill のインストール（`--discover`） {#discover}
 

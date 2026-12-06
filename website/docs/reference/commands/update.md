@@ -279,7 +279,7 @@ In global mode, you can instead run `skillshare uninstall <name> -g` to remove a
 
 ## Unpacked Plugin Skills
 
-A skill that an unpacked plugin added (listed under `bundles:`) is updated with its plugin, by `skillshare plugin update <name>`. `skillshare update` and `skillshare check` leave it alone: `--all` and `--group` skip it, and naming it, or naming the plugin, fails with a hint that gives the `plugin update` (or `plugin check`) command. A skill, group or tracked repo of the same name as a plugin is resolved first. Its SKILL.md cannot be edited in the dashboard either, nor its targets chosen there: an edited skill no longer updates with its plugin.
+A skill that an unpacked plugin added (listed under `bundles:`) is updated with its plugin, by `skillshare plugin update <name>`. `skillshare update` and `skillshare check` leave it alone: `--all` and `--group` skip it, and naming it, or naming the plugin, fails with a hint that gives the `plugin update` (or `plugin check`) command. A skill, group or tracked repo of the same name as a plugin is resolved first. Its SKILL.md cannot be saved from the dashboard either: an edited skill no longer updates with its plugin.
 
 ## Install New Skills (`--discover`) {#discover}
 
