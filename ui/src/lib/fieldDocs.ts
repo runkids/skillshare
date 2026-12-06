@@ -91,6 +91,76 @@ export const fieldDocs: Record<string, FieldDoc> = {
     type: 'string',
     example: 'sources:\n  mcp: ./mcp.yaml',
   },
+  bundles: {
+    description:
+      'Unpacked plugins: an Agent Plugin whose chosen skills and MCP servers Skillshare added to the Skills and MCP lists. Manage them on the Plugins page or with skillshare plugin unpack, update and remove.',
+    type: 'array',
+    example:
+      'bundles:\n  - name: aws-core\n    source: github.com/acme/agent-plugins\n    plugin: aws-core',
+  },
+  'bundles.name': {
+    description:
+      'What the unpacked plugin is saved as. It owns the skills and servers it added and stays when you change what it adds.',
+    type: 'string',
+    example: 'name: aws-core',
+  },
+  'bundles.source': {
+    description: 'The directory or Git repository the plugin is read from.',
+    type: 'string',
+    example: 'source: github.com/acme/agent-plugins',
+  },
+  'bundles.source_ref': {
+    description: 'Git branch, tag or commit to read the source at.',
+    type: 'string',
+    example: 'source_ref: v1.0.0',
+  },
+  'bundles.plugin': {
+    description: 'Which plugin of the source to unpack, when it holds more than one.',
+    type: 'string',
+    example: 'plugin: aws-core',
+  },
+  'bundles.into': {
+    description:
+      'Folder of the skills source to put its skills in, so their names cannot clash with skills you already have.',
+    type: 'string',
+    example: 'into: vendor',
+  },
+  'bundles.skills': {
+    description:
+      'Which of its skills to add: include names them, exclude takes the rest. exclude: [] takes every skill, new ones included.',
+    type: 'object',
+    example: 'skills:\n  include:\n    - aws-cdk',
+  },
+  'bundles.skills.include': {
+    description: 'Only these skills are added; new skills of the plugin are left out.',
+    type: 'string[]',
+    example: 'include:\n  - aws-cdk',
+  },
+  'bundles.skills.exclude': {
+    description: 'Every skill but these is added, new skills of the plugin included.',
+    type: 'string[]',
+    example: 'exclude: []',
+  },
+  'bundles.mcp': {
+    description: 'Which of its MCP servers to add, as for skills, and the Agents they sync to.',
+    type: 'object',
+    example: 'mcp:\n  include:\n    - aws-mcp\n  targets:\n    - claude',
+  },
+  'bundles.mcp.include': {
+    description: 'Only these servers are added; new servers of the plugin are left out.',
+    type: 'string[]',
+    example: 'include:\n  - aws-mcp',
+  },
+  'bundles.mcp.exclude': {
+    description: 'Every server but these is added, new servers of the plugin included.',
+    type: 'string[]',
+    example: 'exclude: []',
+  },
+  'bundles.mcp.targets': {
+    description: 'Agents its servers sync to. Omitted means the MCP defaults (mcp.targets).',
+    type: 'string[]',
+    example: 'targets:\n  - claude\n  - codex',
+  },
   mcp: {
     description:
       'MCP connection settings. Define servers here, or use sources.mcp for a separate file. Skillshare writes client configuration files; it does not run servers.',

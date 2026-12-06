@@ -187,7 +187,7 @@ skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
 ```
 
-dashboard 的 API 也以 `bundle_skill` 代码拒绝卸载这些 Skill；请如上所述用 `plugin unpack` 取消选择。
+在 dashboard 中，这些 Skill 不显示 Uninstall；请改用 Plugins 页面上插件菜单里的 "Choose skills and MCP servers…"。API 以 `bundle_skill` 代码拒绝。
 
 给出多个名称、glob、`--group` 或 `--all` 时，bundle 的 Skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。已用 `plugin remove` 移除 bundle 的 Skill 是普通 Skill，可以 uninstall。
 

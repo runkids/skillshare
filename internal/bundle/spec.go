@@ -561,7 +561,8 @@ func parseAgentPluginsMCP(data []byte) ([]MCPItem, []SkippedItem, error) {
 		return []MCPItem{}, nil, nil
 	}
 
-	var items []MCPItem
+	// Never nil: discovery sends it as mcpServers, which the dashboard reads as a list.
+	items := []MCPItem{}
 	var skipped []SkippedItem
 
 	for _, name := range slices.Sorted(maps.Keys(doc.MCPServers)) {

@@ -183,7 +183,7 @@ A skill that an unpacked plugin bundle owns cannot be uninstalled while the bund
 skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
 ```
 
-The dashboard API refuses to uninstall these skills with the code `bundle_skill`; deselect them with `plugin unpack` as above.
+In the dashboard, Uninstall is hidden for these skills; choose "Choose skills and MCP servers…" from the plugin's menu on the Plugins page instead. The API refuses with the code `bundle_skill`.
 
 When several names, a glob, `--group` or `--all` are given, the bundle's skills are skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled. A skill whose bundle was removed with `plugin remove` is an ordinary skill and can be uninstalled.
 

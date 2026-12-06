@@ -14,6 +14,7 @@ const CONFIG_SECTIONS = [
   'extras',
   'mcp',
   'plugins',
+  'bundles',
   'hooks',
   'updates',
   'projects',

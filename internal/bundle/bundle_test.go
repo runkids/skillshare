@@ -1025,3 +1025,18 @@ func TestSelection_JSONKeepsAnEmptyExclude(t *testing.T) {
 		t.Fatalf("round trip %s lost mcp targets: [], which would sync the servers to the defaults", out)
 	}
 }
+
+// A plugin whose servers all need its own files still lists them as an empty
+// array, which the dashboard reads as "no servers", not as null.
+func TestParseAgentPluginsMCP_AllSkippedIsAnEmptyList(t *testing.T) {
+	items, skipped, err := parseAgentPluginsMCP([]byte(`{"mcpServers": {"local-helper": {"command": "node", "args": ["${PLUGIN_ROOT}/bin/helper.js"]}}}`))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(skipped) != 1 {
+		t.Fatalf("expected local-helper skipped, got %+v", skipped)
+	}
+	if b, _ := json.Marshal(items); string(b) != "[]" {
+		t.Fatalf("expected [], got %s", b)
+	}
+}

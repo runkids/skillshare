@@ -67,5 +67,6 @@ export function limitedSkills(items: Skill[], matrix: SyncMatrixEntry[]): Skill[
       )
       .map((e) => e.skill),
   );
-  return items.filter((s) => limited.has(s.flatName));
+  // A plugin's skill is left out: its SKILL.md is the plugin's, which the server refuses to rewrite.
+  return items.filter((s) => limited.has(s.flatName) && !s.bundle);
 }
