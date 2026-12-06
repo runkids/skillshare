@@ -56,15 +56,10 @@ func (s *Service) Discover(ctx context.Context, source, ref string) (*Discovery,
 	if err != nil {
 		return nil, err
 	}
-	digest, err := hashDir(acq.Root)
-	if err != nil {
-		return nil, err
-	}
 	return &Discovery{
 		Source:    acq.Normalized,
 		SourceRef: ref,
 		Commit:    acq.Commit,
-		Digest:    digest,
 		Plugins:   plugins,
 		Warnings:  warnings,
 	}, nil
@@ -443,10 +438,8 @@ func (s *Service) applyPluginToWorkspace(
 	for i, m := range pi.MCPServers {
 		knownMCPs[i] = m.Name
 	}
-	digest, _ := hashDir(acq.Root)
 	nextState := BundleState{
 		Commit:      acq.Commit,
-		Digest:      digest,
 		Version:     pi.Version,
 		PluginPath:  pi.Path,
 		KnownSkills: knownSkills,

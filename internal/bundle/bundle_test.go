@@ -784,3 +784,22 @@ func TestUnpack_RecordsSelectionAndAppliesEditedSelection(t *testing.T) {
 		t.Fatal("update did not record the edited selection")
 	}
 }
+
+// Discover must not walk the whole repository: a symlink outside the plugin
+// that points outside the repository used to fail it.
+func TestDiscover_IgnoresContentOutsidePlugins(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	if err := os.Symlink(t.TempDir(), filepath.Join(repo, "docs-link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	runGitTest(t, repo, "add", "-A")
+	runGitTest(t, repo, "commit", "-m", "add outside link")
+	disc, err := svc.Discover(context.Background(), repo, "")
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(disc.Plugins) != 2 {
+		t.Fatalf("expected 2 plugins, got %+v", disc.Plugins)
+	}
+}

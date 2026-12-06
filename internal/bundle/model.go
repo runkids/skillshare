@@ -150,7 +150,6 @@ type Discovery struct {
 	Source    string       `json:"source"`
 	SourceRef string       `json:"sourceRef,omitempty"`
 	Commit    string       `json:"commit,omitempty"`
-	Digest    string       `json:"digest,omitempty"`
 	Plugins   []PluginInfo `json:"plugins"`
 	Warnings  []string     `json:"warnings,omitempty"`
 }
@@ -254,7 +253,6 @@ type RemoveResult struct {
 // BundleState is machine-local provenance stored under StateDir.
 type BundleState struct {
 	Commit      string            `json:"commit,omitempty"`
-	Digest      string            `json:"digest,omitempty"`
 	Version     string            `json:"version,omitempty"`
 	PluginPath  string            `json:"pluginPath,omitempty"`
 	KnownSkills []string          `json:"knownSkills,omitempty"`

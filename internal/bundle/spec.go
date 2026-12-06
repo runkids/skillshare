@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"net/url"
@@ -24,11 +23,7 @@ import (
 	"skillshare/internal/utils"
 )
 
-const (
-	agentPluginsSchemaPrefix = "https://agent-plugins.org/schemas/"
-	maxTreeFiles             = 20000
-	maxTreeBytes             = 100 * 1024 * 1024
-)
+const agentPluginsSchemaPrefix = "https://agent-plugins.org/schemas/"
 
 var (
 	namePattern   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
@@ -745,60 +740,6 @@ func ensureInsideRoot(root, target string) error {
 		return fmt.Errorf("path escapes root")
 	}
 	return nil
-}
-
-// hashDir computes a deterministic SHA-256 digest of a directory tree (skipping .git).
-func hashDir(root string) (string, error) {
-	h := sha256.New()
-	var size int64
-	count := 0
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		if utils.IsLinkMode(p, info.Mode()) {
-			if err := ensureInsideRoot(root, p); err != nil {
-				return fmt.Errorf("unsafe symlink %s: %w", rel, err)
-			}
-			link, err := os.Readlink(p)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(h, "%s\x00link\x00%s\x00", filepath.ToSlash(rel), link)
-			return nil
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("unsupported special file: %s", rel)
-		}
-		count++
-		size += info.Size()
-		if count > maxTreeFiles || size > maxTreeBytes {
-			return fmt.Errorf("plugin content exceeds size or file count limit")
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", filepath.ToSlash(rel), info.Mode().Perm(), info.Size())
-		f, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(h, f)
-		_ = f.Close()
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // copySkillDir copies a skill directory safely into dest, rejecting escaping symlinks and special files.
