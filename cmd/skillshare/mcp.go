@@ -27,6 +27,7 @@ type mcpOptions struct {
 	piOptions                                    mcp.PiOptions
 	targets                                      []string
 	command                                      []string
+	replaceEntries                               []mcp.Resolution
 	sync, dryRun, json, replace, noTUI, disabled bool
 	keepFiles                                    bool
 }
@@ -50,13 +51,24 @@ func parseMCPOptions(args []string) (mcpOptions, error) {
 		case "--":
 			o.command = args[i+1:]
 			i = len(args)
-		case "--url", "--target", "--from", "--file", "--revision", "--tools-allow", "--tools-deny", "--pi-options":
+		case "--url", "--target", "--from", "--file", "--revision", "--tools-allow", "--tools-deny", "--pi-options", "--replace-entry":
 			if i+1 == len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
 			}
 			i++
 			value := args[i]
 			switch a {
+			case "--replace-entry":
+				target, name, ok := strings.Cut(value, ":")
+				target, name = strings.TrimSpace(target), strings.TrimSpace(name)
+				if !ok || target == "" || name == "" {
+					return o, fmt.Errorf("--replace-entry requires <target>:<server>, such as antigravity:aws-mcp")
+				}
+				o.replaceEntries = append(o.replaceEntries, mcp.Resolution{
+					Target: mcp.CanonicalTarget(target),
+					Name:   name,
+					Action: "replace",
+				})
 			case "--tools-allow":
 				o.toolsAllow = &value
 			case "--tools-deny":
@@ -174,6 +186,9 @@ func cmdMCP(args []string) (resultErr error) {
 	if o.keepFiles && (sub != "remove" || o.sync) {
 		return fmt.Errorf("--keep-files only applies to mcp remove without --sync: it leaves Agent files as they are")
 	}
+	if len(o.replaceEntries) > 0 {
+		return fmt.Errorf("--replace-entry only applies to skillshare sync mcp")
+	}
 	start := time.Now()
 	switch sub {
 	case "list":
@@ -231,10 +246,10 @@ func cmdSyncMCP(args []string) error {
 		return err
 	}
 	if o.piOptions != nil || o.toolFlags() || o.name != "" || o.url != "" || o.from != "" || o.file != "" || len(o.command) > 0 || o.targets != nil || o.replace || o.sync || o.disabled || o.keepFiles {
-		return fmt.Errorf("sync mcp accepts only --dry-run, --json, --revision and scope flags")
+		return fmt.Errorf("sync mcp accepts only --dry-run, --json, --revision, --replace-entry and scope flags")
 	}
 	if o.dryRun {
-		p, err := service.Preview()
+		p, err := service.PreviewResolved(o.replaceEntries)
 		if err != nil {
 			return err
 		}
@@ -242,22 +257,68 @@ func cmdSyncMCP(args []string) error {
 			return err
 		}
 		if p.Blocked {
+			if !o.json {
+				printMCPConflictReplaceHint(service, p, o.replaceEntries)
+			}
 			return fmt.Errorf("MCP conflicts found; no files changed")
 		}
 		return nil
 	}
 	start := time.Now()
-	result, err := service.Apply(o.revision)
+	result, err := service.ApplyResolved(o.revision, o.replaceEntries)
 	logMCPOp(service.ConfigPath, "sync mcp", start, err)
 	if result != nil {
 		if outputErr := printMCPResult(result, o.json); outputErr != nil {
 			return outputErr
+		}
+		if result.Plan != nil && result.Plan.Blocked && !o.json {
+			printMCPConflictReplaceHint(service, result.Plan, o.replaceEntries)
 		}
 	}
 	if err == nil && !o.json {
 		printServiceMCPToolCosts(service)
 	}
 	return err
+}
+
+// printMCPConflictReplaceHint suggests the sync mcp command that settles a blocked plan
+// with --replace-entry, when one exists.
+func printMCPConflictReplaceHint(service *mcp.Service, p *mcp.Plan, named []mcp.Resolution) {
+	if command := replaceEntryCommand(service, p, named); command != "" {
+		ui.Next(command, "back up and overwrite the listed unmanaged entries")
+	}
+}
+
+// replaceEntryCommand returns the sync mcp command that settles every conflict in p, or ""
+// when there is none: an entry another live config owns stays a conflict whatever the
+// flags say. The command keeps the scope of this run, so a project folder does not turn a
+// global retry into a project one, and the entries already named. A flag is listed once
+// per target and name, since one resolution covers that name in every project root.
+func replaceEntryCommand(service *mcp.Service, p *mcp.Plan, named []mcp.Resolution) string {
+	var flags []string
+	for _, r := range named {
+		flags = append(flags, fmt.Sprintf("--replace-entry %s:%s", r.Target, r.Name))
+	}
+	found := len(flags)
+	for _, c := range p.Changes {
+		if c.Action != "conflict" {
+			continue
+		}
+		if !c.ReplaceableConflict() {
+			return ""
+		}
+		if flag := fmt.Sprintf("--replace-entry %s:%s", c.Target, c.Name); !slices.Contains(flags, flag) {
+			flags = append(flags, flag)
+		}
+	}
+	if len(flags) == found {
+		return ""
+	}
+	scope := "-g"
+	if service.ProjectRoot != "" {
+		scope = "-p"
+	}
+	return "skillshare sync mcp " + scope + " " + strings.Join(flags, " ")
 }
 
 // mcpServersWithoutTargets lists the servers kept in Skillshare only, as a name and a note
@@ -402,13 +463,14 @@ func printMCPHelp() {
 			{"--json", "Machine-readable, credential-free sync results"},
 			{"--no-tui", "Disable interactive menus (also honors tui: false)"},
 			{"--revision <id>", "Require the matching preview revision"},
+			{"--replace-entry <target>:<server>", "sync mcp only: back up and overwrite that Agent's unmanaged\nentry with the source definition, in every project root\nwhere it conflicts (repeatable)"},
 			{"-g, --global", "Global configuration"},
 			{"-p, --project", "Project configuration"},
 		}},
 		helpNotes("Notes",
 			"In a terminal, mcp opens a manager; its keys are at the bottom of the screen.",
 			"JSON and non-TTY output never open a TUI. Scripted edits require a name.",
-			"Sync: skillshare sync mcp [--dry-run] [--json] [--no-tui] [-g|-p]",
+			"Sync: skillshare sync mcp [--dry-run] [--json] [--no-tui] [--replace-entry T:S] [-g|-p]",
 			"Import does not start MCP servers or copy OAuth credentials.",
 		),
 	)

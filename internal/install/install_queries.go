@@ -22,10 +22,10 @@ func getUpdatableSkillsImpl(sourceDir string) ([]string, error) {
 		if entry == nil || entry.Source == "" {
 			continue
 		}
-		// Skip tracked repos (they are handled separately), including an entry
-		// the old dashboard update rewrote as a regular install (#473).
+		// Skip tracked repos and unpacked plugin bundles (they are handled separately),
+		// including an entry the old dashboard update rewrote as a regular install (#473).
 		rel := KeyToRelPath(name, entry)
-		if entry.Tracked || IsTrackedCheckout(filepath.Join(sourceDir, rel)) {
+		if entry.Tracked || entry.Bundle != "" || IsTrackedCheckout(filepath.Join(sourceDir, rel)) {
 			continue
 		}
 		skills = append(skills, rel)

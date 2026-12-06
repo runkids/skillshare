@@ -78,11 +78,26 @@ func RecordAcceptedFindings(sourceDir, path string, res *audit.Result, threshold
 	if err != nil {
 		return 0, err
 	}
-	if store.AuditAccepted == nil {
-		store.AuditAccepted = make(map[string][]string)
+	added := store.AcceptFindings(rel, keys)
+	if added == 0 {
+		return 0, nil
 	}
-	existing := make(map[string]bool, len(store.AuditAccepted[rel]))
-	for _, k := range store.AuditAccepted[rel] {
+	return added, store.Save(dir)
+}
+
+// AcceptFindings merges keys into the acceptances recorded for rel in this
+// in-memory store, without saving it. A caller that saves its own loaded copy
+// later uses this instead of RecordAcceptedFindings, whose separate save that
+// copy would overwrite. Returns the number of newly recorded keys.
+func (s *MetadataStore) AcceptFindings(rel string, keys []string) int {
+	if len(keys) == 0 {
+		return 0
+	}
+	if s.AuditAccepted == nil {
+		s.AuditAccepted = make(map[string][]string)
+	}
+	existing := make(map[string]bool, len(s.AuditAccepted[rel]))
+	for _, k := range s.AuditAccepted[rel] {
 		existing[k] = true
 	}
 	added := 0
@@ -93,13 +108,13 @@ func RecordAcceptedFindings(sourceDir, path string, res *audit.Result, threshold
 		}
 	}
 	if added == 0 {
-		return 0, nil
+		return 0
 	}
 	merged := make([]string, 0, len(existing))
 	for k := range existing {
 		merged = append(merged, k)
 	}
 	sort.Strings(merged)
-	store.AuditAccepted[rel] = merged
-	return added, store.Save(dir)
+	s.AuditAccepted[rel] = merged
+	return added
 }
