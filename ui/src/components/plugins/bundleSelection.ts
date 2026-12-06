@@ -88,7 +88,7 @@ export function sameDeclaration(a: Bundle, b: Bundle): boolean {
   const norm = (x: Bundle) =>
     JSON.stringify(x, (_key, v: unknown) =>
       Array.isArray(v)
-        ? [...v].sort()
+        ? [...v].sort((x, y) => String(x).localeCompare(String(y)))
         : v && typeof v === 'object'
           ? Object.fromEntries(Object.entries(v).sort(([k1], [k2]) => k1.localeCompare(k2)))
           : v,
