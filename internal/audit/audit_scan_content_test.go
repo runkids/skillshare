@@ -540,8 +540,9 @@ func TestScanContent_HiddenUnicode(t *testing.T) {
 	}
 }
 
-// A zero-width joiner between two emoji builds one visible emoji, such as a
-// person with a skin tone or a family; anywhere else it still hides text.
+// Unicode builds emoji such as a person with a skin tone or a family with a
+// zero-width joiner between two emoji characters; next to any other character
+// the joiner still hides text.
 func TestScanContent_HiddenUnicodeEmojiJoiners(t *testing.T) {
 	visible := map[string]string{
 		"technologist with skin tone": "Test names like \U0001F469\U0001F3FD\u200D\U0001F4BB Priya",
