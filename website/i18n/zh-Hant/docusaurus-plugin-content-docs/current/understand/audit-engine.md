@@ -317,9 +317,9 @@ Output suppression 依命中的證據分級，不取決於 Markdown 上下文：
 | 偵測到 shell 串接 | INFO | 1 |
 | **總計** | | **49** |
 
-**風險評分：49** → 標籤：**medium**
+**風險評分：49** → 標籤：**critical**
 
-即使存在一筆 CRITICAL 發現，分數仍反映的是整體風險。`--threshold` flag 與 `audit.block_threshold` 設定會獨立於分數之外，控制封鎖行為。
+單看分數對應的是 `medium`，但 CRITICAL 發現將風險底線設為 `critical`，因此標籤為 `critical`。分數仍反映整體風險。`--threshold` flag 與 `audit.block_threshold` 設定會獨立於分數之外，控制封鎖行為。
 
 換句話說，封鎖決策是**以嚴重程度門檻為基礎**，而整體風險則是為了分流情境**以分數／標籤為基礎**。
 
