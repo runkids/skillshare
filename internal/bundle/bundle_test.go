@@ -695,3 +695,92 @@ func TestUnpack_TargetNonePreservesEmptyTargets(t *testing.T) {
 		t.Fatalf("expected non-nil empty Targets list, got %#v", srv.Targets)
 	}
 }
+
+func TestCanSkipFetch_RequiresUnchangedSelection(t *testing.T) {
+	base := func() Bundle {
+		return Bundle{
+			Name:   "aws-core",
+			Source: "https://github.com/aws/agent-toolkit-for-aws.git",
+			Plugin: "aws-core",
+			Skills: &SkillSelection{Include: StringList{"aws-cdk"}},
+			MCP:    &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{"claude"}},
+		}
+	}
+	prev := BundleState{Commit: "abc123", Selection: selectionFingerprint(base())}
+	if !canSkipFetch(base(), "", prev, nil, false) {
+		t.Fatal("unchanged selection should allow the fast path")
+	}
+
+	edits := map[string]func(*Bundle){
+		"skill added to include": func(b *Bundle) { b.Skills.Include = append(b.Skills.Include, "aws-investigation") },
+		"skill removed":          func(b *Bundle) { b.Skills.Include = StringList{} },
+		"skills switched to all": func(b *Bundle) { b.Skills = &SkillSelection{Exclude: StringList{}} },
+		"skills dropped":         func(b *Bundle) { b.Skills = nil },
+		"mcp excluded":           func(b *Bundle) { b.MCP.Include = StringList{} },
+		"mcp targets changed":    func(b *Bundle) { b.MCP.Targets = mcp.TargetList{"claude", "codex"} },
+		"mcp targets none":       func(b *Bundle) { b.MCP.Targets = mcp.TargetList{} },
+		"into changed":           func(b *Bundle) { b.Into = "aws" },
+		"plugin changed":         func(b *Bundle) { b.Plugin = "aws-extra" },
+	}
+	for name, edit := range edits {
+		b := base()
+		edit(&b)
+		if canSkipFetch(b, "", prev, nil, false) {
+			t.Errorf("%s: fast path must not skip a selection change", name)
+		}
+	}
+
+	if canSkipFetch(base(), "", BundleState{Commit: "abc123"}, nil, false) {
+		t.Error("state without a recorded selection must take the full path")
+	}
+	if canSkipFetch(base(), "v1", prev, nil, false) {
+		t.Error("a pinned ref must take the full path")
+	}
+	if canSkipFetch(base(), "", prev, []ItemAction{{Kind: "skill", Name: "aws-cdk", Action: "modified"}}, false) {
+		t.Error("local drift must take the full path")
+	}
+	if canSkipFetch(base(), "", prev, nil, true) {
+		t.Error("a missing item must take the full path")
+	}
+}
+
+// The selection recorded on apply must match the declaration read back from
+// config.yaml, or every check would miss the fast path; an edited selection
+// must install the new skill and record the new selection.
+func TestUnpack_RecordsSelectionAndAppliesEditedSelection(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{
+		Source: repo,
+		Plugin: "aws-core",
+		Skills: &SkillSelection{Include: StringList{"aws-cdk"}},
+		MCP:    &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{}},
+	}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	items, err := svc.List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("List: %v %+v", err, items)
+	}
+	if items[0].State.Selection == "" || items[0].State.Selection != selectionFingerprint(items[0].Bundle) {
+		t.Fatalf("recorded selection %q does not match config %q", items[0].State.Selection, selectionFingerprint(items[0].Bundle))
+	}
+
+	edited := items[0].Bundle
+	edited.Skills = &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}
+	if err := svc.saveBundles([]Bundle{edited}); err != nil {
+		t.Fatalf("saveBundles: %v", err)
+	}
+	updates, err := svc.Update(ctx, UpdateOptions{All: true})
+	if err != nil || len(updates) != 1 || updates[0].Status != "updated" {
+		t.Fatalf("Update: %v %+v", err, updates)
+	}
+	if _, err := os.Stat(filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")); err != nil {
+		t.Fatalf("newly selected skill not installed: %v", err)
+	}
+	items, _ = svc.List()
+	if items[0].State.Selection != selectionFingerprint(edited) {
+		t.Fatal("update did not record the edited selection")
+	}
+}

@@ -848,6 +848,32 @@ func copySkillDir(src, dest string) error {
 
 // hashMCPServer computes a deterministic hash of an mcp.Server's definition
 // (including its targets) so update/remove can detect hand edits in config.yaml.
+// selectionFingerprint hashes the declaration fields that decide what a bundle
+// installs: source, plugin, into, and the skill and MCP selections with their
+// targets. Lists keep their order and nil stays distinct from an empty list
+// (an empty exclude selects everything), so any edit counts as a change.
+// SourceRef is left out because the fast path only runs without one.
+func selectionFingerprint(b Bundle) string {
+	type selection struct {
+		Include []string
+		Exclude []string
+		Targets []string
+	}
+	fp := struct {
+		Source, Plugin, Into string
+		Skills, MCP          *selection
+	}{Source: b.Source, Plugin: b.Plugin, Into: b.Into}
+	if b.Skills != nil {
+		fp.Skills = &selection{Include: b.Skills.Include, Exclude: b.Skills.Exclude}
+	}
+	if b.MCP != nil {
+		fp.MCP = &selection{Include: b.MCP.Include, Exclude: b.MCP.Exclude, Targets: b.MCP.Targets}
+	}
+	data, _ := json.Marshal(fp)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
 func hashMCPServer(s mcp.Server) string {
 	data, _ := json.Marshal(s)
 	sum := sha256.Sum256(bytes.TrimSpace(data))

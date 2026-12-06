@@ -261,6 +261,10 @@ type BundleState struct {
 	KnownMCPs   []string          `json:"knownMcps,omitempty"`
 	Skills      []string          `json:"skills,omitempty"`
 	MCPs        map[string]string `json:"mcps,omitempty"`
+	// Selection is selectionFingerprint of the declaration last applied, so a
+	// changed include/exclude, targets, or into bypasses the up-to-date fast
+	// path even when upstream has not moved. Empty in older state files.
+	Selection string `json:"selection,omitempty"`
 }
 
 // Service manages unpacked Agent Plugins for a global or project configuration.

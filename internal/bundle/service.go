@@ -453,6 +453,7 @@ func (s *Service) applyPluginToWorkspace(
 		KnownMCPs:   knownMCPs,
 		Skills:      slices.Sorted(maps.Keys(newOwnedSkills)),
 		MCPs:        newOwnedMCPs,
+		Selection:   selectionFingerprint(b),
 	}
 	return nextState, items, warnings, nil
 }
@@ -937,16 +938,13 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 		// Detect local drift first.
 		localModItems, missingLocal := s.detectLocalDrift(b, prev, store, mcpSrc)
 
-		// Fast path: remote Git source with no pinned ref, no local drift, and matching HEAD.
-		if !missingLocal && len(localModItems) == 0 && b.SourceRef == "" && prev.Commit != "" && !isLocalDir(b.Source) {
-			if _, _, _, isTree := parseGitHubTreeURL(b.Source); !isTree {
-				if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
-					res.Status = "up_to_date"
-					res.LatestCommit = head
-					res.LatestVer = prev.Version
-					results = append(results, res)
-					continue
-				}
+		if canSkipFetch(b, b.SourceRef, prev, localModItems, missingLocal) {
+			if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
+				res.Status = "up_to_date"
+				res.LatestCommit = head
+				res.LatestVer = prev.Version
+				results = append(results, res)
+				continue
 			}
 		}
 
@@ -1073,14 +1071,12 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 		}
 
 		localModItems, missingLocal := s.detectLocalDrift(b, prev, store, mcpSrc)
-		if !opts.Force && !missingLocal && len(localModItems) == 0 && ref == "" && prev.Commit != "" && !isLocalDir(b.Source) {
-			if _, _, _, isTree := parseGitHubTreeURL(b.Source); !isTree {
-				if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
-					res.Status = "up_to_date"
-					res.LatestCommit = head
-					results = append(results, res)
-					continue
-				}
+		if !opts.Force && canSkipFetch(b, ref, prev, localModItems, missingLocal) {
+			if head, headErr := remoteHead(ctx, b.Source); headErr == nil && head == prev.Commit {
+				res.Status = "up_to_date"
+				res.LatestCommit = head
+				results = append(results, res)
+				continue
 			}
 		}
 
@@ -1291,6 +1287,24 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		return res, err
 	}
 	return res, nil
+}
+
+// canSkipFetch reports whether b may be reported up to date when the remote
+// HEAD still matches the recorded commit, without fetching the source: a remote
+// Git source with no pinned ref, no local drift, and the same selection as the
+// last apply. detectLocalDrift only sees items from that apply, so a selection
+// edit (by hand or from a teammate's project config) must take the full path to
+// install or remove what it changed. State written before the selection was
+// recorded takes the full path once.
+func canSkipFetch(b Bundle, ref string, prev BundleState, drift []ItemAction, missing bool) bool {
+	if missing || len(drift) > 0 || ref != "" || prev.Commit == "" || isLocalDir(b.Source) {
+		return false
+	}
+	if prev.Selection == "" || prev.Selection != selectionFingerprint(b) {
+		return false
+	}
+	_, _, _, isTree := parseGitHubTreeURL(b.Source)
+	return !isTree
 }
 
 func (s *Service) detectLocalDrift(b Bundle, prev BundleState, store *install.MetadataStore, mcpSrc *mcp.Source) (modified []ItemAction, missing bool) {
