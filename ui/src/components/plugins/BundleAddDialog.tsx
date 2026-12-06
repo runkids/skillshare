@@ -37,6 +37,7 @@ import {
   draftFromBundle,
   effectiveName,
   initialDraft,
+  sameDeclaration,
   leaveOut,
   mentions,
   picked,
@@ -323,6 +324,8 @@ interface Review {
   blocked: boolean;
   /** The commit the result came from: "Add anyway" accepts the findings for it alone. */
   commit?: string;
+  /** The edited bundle's declaration changes (such as what happens to items added later), even with no item to change. */
+  redeclares: boolean;
 }
 
 function BundleEditor({
@@ -419,6 +422,7 @@ function BundleEditor({
         failure: out.failure,
         blocked: apply && items.some((i) => i.action === 'blocked'),
         commit: out.result?.commit,
+        redeclares: !!saved && !!out.result && !sameDeclaration(saved.bundle, out.result.bundle),
       });
     } catch (e) {
       if (apply) void invalidate(cache, 'bundlesChanged');
@@ -533,6 +537,7 @@ function BundleEditor({
         agents={agents.map(targetLabel).join(', ')}
         busy={busy}
         blocked={review.blocked}
+        redeclares={review.redeclares}
         onBack={() => setReview(null)}
         onClose={onClose}
         onApply={() => void run(draft, true)}

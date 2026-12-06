@@ -125,6 +125,45 @@ describe('BundleAddDialog', () => {
     });
   });
 
+  // Changing only what happens to items the plugin adds later changes no item, but is still saved.
+  describe('editing a bundle', () => {
+    const saved = {
+      name: 'aws-core',
+      source: '/demo',
+      plugin: 'aws-core',
+      skills: { include: ['aws-cdk'] },
+    };
+    const reviewWith = async (next: typeof saved | { skills: { exclude: string[] } }) => {
+      vi.mocked(bundlesApi.list).mockResolvedValue({
+        bundles: [{ bundle: saved, state: {}, installedSkills: ['aws-cdk'], installedMcps: [] }],
+      });
+      vi.mocked(bundlesApi.preview).mockResolvedValue({
+        result: {
+          bundle: { ...saved, ...next },
+          items: [{ kind: 'skill', name: 'aws-cdk', action: 'up_to_date' }],
+        },
+        failure: '',
+      });
+      vi.mocked(bundlesApi.apply).mockResolvedValue({ result: null, failure: '' });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <BundleAddDialog edit="aws-core" onClose={() => {}} />
+        </QueryClientProvider>,
+      );
+      fireEvent.click(await screen.findByText('plugins.preview'));
+      return screen.findByRole('button', { name: 'plugins.apply' });
+    };
+
+    it('applies a change to the selection rule alone', async () => {
+      fireEvent.click(await reviewWith({ skills: { exclude: [] } }));
+      await waitFor(() => expect(bundlesApi.apply).toHaveBeenCalled());
+    });
+
+    it('offers no Apply when nothing would change', async () => {
+      expect(await reviewWith(saved)).toBeDisabled();
+    });
+  });
+
   // A plugin folder without git has no commit: Apply and Add anyway still confirm, without one.
   it('confirms and adds anyway for a plugin folder without a commit', async () => {
     const blocked = {

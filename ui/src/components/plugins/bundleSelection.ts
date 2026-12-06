@@ -83,6 +83,19 @@ export function picked(
 }
 
 /** A fresh add takes everything the plugin has; new upstream items are left out until asked for. */
+/** Whether two bundle declarations save the same thing; the order of keys and lists does not count. */
+export function sameDeclaration(a: Bundle, b: Bundle): boolean {
+  const norm = (x: Bundle) =>
+    JSON.stringify(x, (_key, v: unknown) =>
+      Array.isArray(v)
+        ? [...v].sort()
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).sort(([k1], [k2]) => k1.localeCompare(k2)))
+          : v,
+    );
+  return norm(a) === norm(b);
+}
+
 export function initialDraft(plugin: BundlePluginInfo): BundleDraft {
   return {
     skills: plugin.skills.map((s) => s.name),

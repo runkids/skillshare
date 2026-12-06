@@ -37,6 +37,8 @@ interface Props {
   busy: boolean;
   /** The audit stopped these on apply: nothing was written. */
   blocked: boolean;
+  /** The bundle's declaration changes even when no item does: Apply saves it. */
+  redeclares?: boolean;
   onBack: () => void;
   onClose: () => void;
   onApply: () => void;
@@ -53,6 +55,7 @@ export default function BundleReviewDialog({
   agents,
   busy,
   blocked,
+  redeclares,
   onBack,
   onClose,
   onApply,
@@ -69,7 +72,7 @@ export default function BundleReviewDialog({
           name: taken.name,
         })
       : failure;
-  const changes = items.some((i) => i.action !== 'up_to_date');
+  const changes = redeclares || items.some((i) => i.action !== 'up_to_date');
   return (
     <DialogShell
       open
