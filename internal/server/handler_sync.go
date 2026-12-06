@@ -11,11 +11,8 @@ import (
 	"time"
 
 	"skillshare/internal/config"
-<<<<<<< HEAD
 	"skillshare/internal/gitexclude"
-=======
 	"skillshare/internal/profileapply"
->>>>>>> 503045a (fix: guard profile-aware dashboard sync paths)
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"

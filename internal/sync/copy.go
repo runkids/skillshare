@@ -471,6 +471,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
 		} else {
 			if err := os.RemoveAll(entryPath); err != nil {
+				result.FailedRemovals = append(result.FailedRemovals, entryName)
 				result.Warnings = append(result.Warnings,
 					fmt.Sprintf("%s: failed to remove: %v", entryName, err))
 				continue
@@ -521,6 +522,7 @@ func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConf
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", path)
 		} else {
 			if err := os.RemoveAll(path); err != nil {
+				result.FailedRemovals = append(result.FailedRemovals, name)
 				result.Warnings = append(result.Warnings, fmt.Sprintf("%s: failed to remove: %v", name, err))
 				continue
 			}

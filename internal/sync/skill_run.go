@@ -178,5 +178,6 @@ func (res *SkillTargetResult) addPrune(prune *PruneResult, err error) {
 		res.KeptModified = append(res.KeptModified, prune.KeptModified...)
 		res.Blocked = append(res.Blocked, prune.Blocked...)
 		res.Warnings = append(res.Warnings, prune.Warnings...)
+		res.FailedRemovals = append(res.FailedRemovals, prune.FailedRemovals...)
 	}
 }

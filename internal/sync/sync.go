@@ -839,11 +839,12 @@ func replaceWithLink(path string, link func() error) error {
 
 // PruneResult holds the result of a prune operation
 type PruneResult struct {
-	KeptModified []EntryChange
-	Blocked      []EntryChange
-	Removed      []string // Items that were removed
-	Warnings     []string // Items that were kept with warnings
-	LocalDirs    []string // User-created entries (directories or links) not managed by skillshare
+	KeptModified   []EntryChange
+	Blocked        []EntryChange
+	Removed        []string // Items that were removed
+	FailedRemovals []string // Items that could not be removed
+	Warnings       []string // Items that were kept with warnings
+	LocalDirs      []string // User-created entries (directories or links) not managed by skillshare
 }
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
@@ -1020,6 +1021,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 				fmt.Fprintf(DiagOutput, "[dry-run] Would remove %s: %s\n", reason, entryPath)
 			} else {
 				if err := os.RemoveAll(entryPath); err != nil {
+					result.FailedRemovals = append(result.FailedRemovals, name)
 					result.Warnings = append(result.Warnings,
 						fmt.Sprintf("%s: failed to remove: %v", name, err))
 					continue
@@ -1036,7 +1038,9 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 
 	// Write back manifest if entries were removed (skip in dry-run)
 	if manifestChanged && !dryRun {
-		WriteManifest(targetPath, manifest) //nolint:errcheck
+		if err := WriteManifest(targetPath, manifest); err != nil {
+			return result, fmt.Errorf("failed to write manifest: %w", err)
+		}
 	}
 
 	return result, nil
