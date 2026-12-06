@@ -81,12 +81,14 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		scope = profileapply.Scope{ProjectRoot: s.projectRoot}
 	}
 	var syncOut *syncOutcome
+	syncCode := http.StatusInternalServerError
 	profileOut, err := profileapply.WithSkillSync(r.Context(), profileapply.SyncRequest{
 		Scope: scope, DryRun: body.DryRun, Force: body.Force,
 		Run: func(ctx context.Context, _ *profileapply.View) (ssync.ExecuteResult, error) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			out, _, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
+			out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
+			syncCode = code
 			if err != nil {
 				return ssync.ExecuteResult{}, err
 			}
@@ -99,7 +101,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 			writeProfileError(w, err, nil)
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeError(w, syncCode, err.Error())
 		return
 	}
 
@@ -113,7 +115,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		"profile":          profileOut.Selection,
 	}
 	if len(profileOut.Executed.Warnings) > 0 {
-		resp["warnings"] = append(append([]string{}, syncOut.warnings...), profileOut.Executed.Warnings...)
+		resp["warnings"] = syncOut.warnings
 	}
 	if syncOut != nil {
 		resp["shared_names"] = syncOut.sharedNames
