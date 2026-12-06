@@ -11,8 +11,9 @@ describe('parseRunDiff', () => {
   });
 
   it('shows only the new value when the old one is not the plugin’s', () => {
-    expect(parseRunDiff(['command: now uvx']).changes).toEqual([
+    expect(parseRunDiff(['command: now uvx', 'args: now a → b']).changes).toEqual([
       { field: 'command', after: 'uvx' },
+      { field: 'args', after: 'a → b' },
     ]);
   });
 });

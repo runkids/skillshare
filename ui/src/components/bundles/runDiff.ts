@@ -35,9 +35,11 @@ export function parseRunDiff(details: string[]): RunDiff {
     }
     const [, field, rest] = m;
     const at = rest.indexOf(ARROW);
-    if (at >= 0)
+    // "now" first: the new value alone may hold an arrow of its own.
+    if (rest.startsWith('now ')) changes.push({ field, after: rest.slice('now '.length) });
+    else if (at >= 0)
       changes.push({ field, before: rest.slice(0, at), after: rest.slice(at + ARROW.length) });
-    else changes.push({ field, after: rest.replace(/^now /, '') });
+    else changes.push({ field, after: rest });
   }
   const shown = new Set(changes.map((c) => c.field));
   return { changes, also: changed.filter((f) => !shown.has(f)), other };
