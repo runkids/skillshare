@@ -151,3 +151,44 @@ func TestHandleBatchUninstall_DirtyCheckErrorBlocksRepo(t *testing.T) {
 		t.Fatalf("expected repo to stay in place: %v", err)
 	}
 }
+
+// A skill an unpacked plugin bundle owns is refused with a code the dashboard
+// translates, even forced; the other skills of a batch still go.
+func TestUninstall_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "owned")
+	addSkill(t, src, "plain")
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "x", Bundle: "demo"})
+	cfg := "bundles:\n  - name: demo\n    source: /nowhere\n"
+	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(cfg)
+	f.Close()
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodDelete, "/api/resources/owned?force=true", nil)
+	req.SetPathValue("name", "owned")
+	s.handleUninstallSkill(rr, req)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), `"error_code":"bundle_skill"`) {
+		t.Fatalf("single: got %d %s; want 409 bundle_skill", rr.Code, rr.Body.String())
+	}
+
+	b, _ := json.Marshal(batchUninstallRequest{Names: []string{"owned", "plain"}, Force: true})
+	rr = httptest.NewRecorder()
+	s.handleBatchUninstall(rr, httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(b)))
+	var resp struct {
+		Results []batchUninstallItemResult `json:"results"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 2 || resp.Results[0].Code != "bundle_skill" || resp.Results[0].Success || !resp.Results[1].Success {
+		t.Fatalf("batch results = %+v; want owned refused with bundle_skill, plain removed", resp.Results)
+	}
+	if _, err := os.Stat(filepath.Join(src, "owned")); err != nil {
+		t.Fatal("the bundle skill must stay in the source")
+	}
+}

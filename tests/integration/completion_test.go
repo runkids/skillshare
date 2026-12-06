@@ -212,6 +212,23 @@ func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--force -f --accept-audit --yes -y --skip-audit",
+		"zsh":        "'--accept-audit[Accept audit findings (unpack, update)]'",
+		"fish":       "plugin' -l yes -s y",
+		"powershell": "'-f', '--accept-audit', '--yes', '-y'",
+		"nushell":    "--accept-audit\n    --yes(-y)",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_AuditRespectAccepted_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

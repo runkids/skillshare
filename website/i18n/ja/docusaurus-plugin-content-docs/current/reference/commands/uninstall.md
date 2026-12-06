@@ -174,6 +174,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks は 1 回だけ削除される
 ```
 
+## プラグインバンドルの Skill
+
+展開済みプラグインバンドルが所有する Skill は、そのバンドルが `bundles:` に残っている間は uninstall できません。次の `skillshare plugin update` で再びインストールされてしまうためです。`--force` でも回避できません。コマンドは次のように失敗します。
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+ダッシュボードの API も、これらの Skill のアンインストールを `bundle_skill` コードで拒否します。上記のとおり `plugin unpack` で選択から外してください。
+
+複数の名前、glob、`--group`、`--all` を指定した場合、バンドルの Skill は警告を出してスキップされ（`--json` では `failed` に入ります）、残りは uninstall されます。`plugin remove` でバンドルを削除した Skill は通常の Skill として uninstall できます。
+
 ## トラック対象リポジトリ
 
 既存の checkout（Git checkout へのリンクを含む）の場合:

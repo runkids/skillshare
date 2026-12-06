@@ -69,6 +69,14 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if resolvedKind == "skill" {
+		// A plugin's skill changes from Plugins: an edited skill no longer updates
+		// with its plugin.
+		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
+			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+				writeError(w, http.StatusConflict, bErr.Error())
+				return
+			}
+		}
 		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
 	} else {
 		err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
@@ -145,6 +153,10 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusNotFound, "resource not found: "+name)
 		return
 	}
+	if bErr := install.BundleSkillError(name, m.Entry); bErr != nil {
+		writeError(w, http.StatusBadRequest, bErr.Error())
+		return
+	}
 	entry := m.Entry
 	if entry == nil {
 		entry = &install.MetadataEntry{}
@@ -191,7 +203,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
 			e := m.Store.Get(key)
-			if e == nil || e.RepoURL != oldRepoURL {
+			if e == nil || e.Bundle != "" || e.RepoURL != oldRepoURL {
 				continue
 			}
 			e.RepoURL = newRepoURL
