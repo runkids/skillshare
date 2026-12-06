@@ -11,7 +11,7 @@ type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
 /** A project as the pages show it. `declared` is false for a folder that only mcp.projects names. */
 export type ProjectRow = Project & { declared: boolean };
 
-export const projectUrl = (path: string, tab?: 'agents' | 'mcp' | 'hooks') =>
+export const projectUrl = (path: string, tab?: 'agents' | 'extras' | 'mcp' | 'hooks') =>
   `/projects/${encodeURIComponent(path)}${tab ? `?tab=${tab}` : ''}`;
 
 export const baseName = (path: string) =>

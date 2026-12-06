@@ -110,7 +110,7 @@ skillshare project remove shop-web --yes --json
 
 削除では、project を外す前に Skill を切り離します。フォルダー全体のリンクは削除され、merge モードのリンクは Source の内容が存在する限りローカルコピーになり、copy モードのファイルは残してマニフェストだけを削除します。存続している有効な Target がまだ所有するパスは残されます。
 
-削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <name> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
+削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
 
 削除しても、そのフォルダーの `mcp.projects` と `hooks.projects` のエントリーは残り、それぞれについて警告が表示されます。ダッシュボードの **Projects** ページにはフォルダーが表示されたままです。そこでもう一度削除するとこれらのエントリーも消えます。`config.yaml` を直接編集してもかまいません。
 
@@ -133,7 +133,7 @@ Target が失敗すると、sync は完了した Target を報告しつつ終了
 
 edit と削除はトランザクションではありません。後続の切り離しや保存が失敗すると、それ以前のファイルシステムの変更が残ることがあります。JSON の結果には、完了した `detach`、`registration`（`kept`、`updated`、`removed`）、`error` が報告されます。edit の保存に失敗した場合は `applied: false` となり、永続化された project を記述します。保存に成功した後に sync が失敗した場合は `applied: true` のままです。再試行の前にこれらのフィールドを確認してください。変更が行われる前の失敗はエラーペイロードを使います。すべての project コマンドは起動時の移行、クリーンアップ、バージョン確認を省略します。
 
-このコマンドは project の Skill、Agent、[extras](/docs/reference/targets/configuration#projects) を管理します。MCP の project 設定と hooks はそれぞれ専用のコマンドを使います。Target の変換や、project 自身の設定の編集は行いません。
+このコマンドは project の Skill、Agent、[extras](/docs/reference/targets/configuration#projects) を宣言として管理します。個々の extra を編集するには [`skillshare extras <project>@<extra>`](./extras.md#project-extras) を使います。MCP の project 設定と hooks はそれぞれ専用のコマンドを使います。Target の変換や、project 自身の設定の編集は行いません。
 
 ## project の保存先 {#local-registrations}
 

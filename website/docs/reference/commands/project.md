@@ -111,7 +111,7 @@ Removal deletes the project where it is saved. Removing a project from `config.y
 
 Removal detaches skills before removing the project. A whole-folder link is removed; merge-mode links become local copies while their source content exists; copy-mode files remain and their manifest is removed. A path still owned by a surviving enabled target is retained.
 
-Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <name> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
+Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
 
 Removal leaves the folder's entries under `mcp.projects` and `hooks.projects` in place and warns about each one. The dashboard's **Projects** page keeps listing the folder; remove it there again to delete those entries, or edit `config.yaml`.
 
@@ -134,7 +134,7 @@ A failed target makes sync exit 1 while reporting completed targets. Sync previe
 
 Edits and removals are not transactional: a later detach or save failure can leave earlier filesystem changes in place. The JSON result reports completed `detach`, `registration` (`kept`, `updated`, or `removed`), and `error`. A failed edit save has `applied: false` and describes the persisted project; a successful save followed by failed sync keeps `applied: true`; inspect those fields before retrying. Failures before any changes use an error payload. Every project command skips startup migrations, cleanup, and the version check, including text mutations.
 
-This command manages a project's skills, agents and [extras](/docs/reference/targets/configuration#projects). MCP project settings and hooks use their own commands; it does not convert targets or edit a project's own config.
+This command manages a project's skills, agents and [extras](/docs/reference/targets/configuration#projects) as declarations; to edit one extra, use [`skillshare extras <project>@<extra>`](./extras.md#project-extras). MCP project settings and hooks use their own commands; it does not convert targets or edit a project's own config.
 
 ## Where projects are saved {#local-registrations}
 

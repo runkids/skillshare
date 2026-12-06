@@ -128,7 +128,7 @@ Source ファイルがまだ存在しない場合、Source の行の末尾に `(
 
 ### `extras list`
 
-設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。グローバルモードでは、プロジェクトが [`projects`](/docs/reference/targets/configuration#projects) で宣言した Extras も一覧に含まれ、`<project>@<extra>` という名前で表示されます。TUI ではそれらを sync と collect できますが、編集と削除はできません。`config.yaml` で編集するためです。
+設定済みのすべての Extras と、その sync 状態を一覧表示します。デフォルトでインタラクティブ TUI を起動します。グローバルモードでは、プロジェクトが [`projects`](/docs/reference/targets/configuration#projects) で宣言した Extras も一覧に含まれ、`<project>@<extra>` という名前で表示されます。TUI ではそれらも他の extras と同じように編集できます。`e` で Target のモードや flatten 設定を変更し、`d` で extra を削除して、それが配置したファイルを project フォルダーから取り除きます。[project の Extras](#project-extras) を参照してください。
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -227,6 +227,8 @@ skillshare extras <name> --help
 | `--project, -p` | Project モードの Extras（`.skillshare/`）を使用 |
 | `--global, -g` | グローバルの Extras（`~/.config/skillshare/`）を使用 |
 
+ここにあるすべてのコマンドは、[project の extra](#project-extras) を指す `<project>@<extra>` も受け付けます。その場合、Target のパスは project フォルダーからの相対パスです。
+
 **例:**
 
 ```bash
@@ -264,9 +266,12 @@ TUI（`e` キー）と Web UI の Target メニューからも操作できます
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 Source ファイルは残ります。ディレクトリの Extras は sync 済みの Target を残します。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
+
+`--prune` は [project の extra](#project-extras) にのみ適用されます。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
 
 ### `extras collect`
 
@@ -300,6 +305,31 @@ skillshare extras collect rules --force
 ```
 
 ---
+
+## project の Extras {#project-extras}
+
+[`projects`](/docs/reference/targets/configuration#projects) のエントリー内で宣言された extra は、上記のすべてのコマンドとダッシュボードで `<project>@<extra>` として指定します。`<project>` は project の名前です。これらは global 設定から管理します。`-p` を付けた場合や `.skillshare/` のあるフォルダー内では、`<project>@<extra>` という名前はエラーになり、`-g` を使うよう案内されます。存在しない project は `project not found` で失敗します。
+
+```bash
+# ディレクトリの extra: Target は project フォルダーからの相対パス
+skillshare extras init app@rules --target .claude/rules
+
+# Target を指定しない単一ファイルの extra は project フォルダーに配置される
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **保存先。** 編集は project を宣言している場所に保存されます。`config.yaml`、またはこのマシンだけに置いた project ではこのマシンのレジストリです。結果は通常の project 編集と同様に検証され、他の extras と同じファイル所有権のチェックも行われます。
+- **Target のパス** は project フォルダーからの相対パスで、`.` はフォルダー自体を指します。フォルダー内の絶対パスは相対パスに変換して保存されます。`../x` のようにフォルダーの外へ出るパスは、フォルダー名を示して拒否されます。既存の Target はどちらの形式でも指定できます。
+- **Source。** `--source` なしで作成したディレクトリの extra には、extras source 配下の `source: projects/<project>/<extra>` が設定されるため、2 つのディレクトリの extra が project のフォルダー全体を共有することはありません。単一ファイルの extra は project の既定のフォルダー `projects/<project>` を使い続けます。相対パスの `--source` は extras source を基準に解決されます。
+- **最後の Target は残ります。** `targets` のない extra はフォルダーに配置されるため、`--remove-target` は最後の 1 つを拒否します。その場合は extra を削除してください。ディレクトリの extra は、フォルダー自体に `symlink` モードを使えません。
+- **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
+- ダッシュボードでは、project の extras はその project のページの **Extras** タブで編集します。**Add extra**、**Edit target**、**Edit extra**（名前の変更のみ。ディスク上では何も移動しません）、**Remove**（配置したファイルを project フォルダーから取り除くか確認します）が使えます。**Extras** ページには一覧が表示され、そのタブへのリンクがあります。
 
 ## Sync モード
 

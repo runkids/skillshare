@@ -75,7 +75,7 @@ _skillshare() {
     local extras_flags="--mode --target --flatten --no-flatten --add-include --add-exclude --remove-include --remove-exclude --add-target --as --remove-target --prune --help -h"
     local extras_init_flags="--target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
     local extras_list_flags="--json --no-tui --help -h"
-    local extras_remove_flags="--force -f --help -h"
+    local extras_remove_flags="--force -f --prune --help -h"
     local extras_collect_flags="--from --dry-run --force -f --help -h"
     local completion_flags="--install --help -h"
 

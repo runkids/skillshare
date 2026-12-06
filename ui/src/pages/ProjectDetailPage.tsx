@@ -15,6 +15,7 @@ import HooksScope from '../components/hooks/HooksScope';
 import MCPProjectView from '../components/mcp/MCPProjectView';
 import ProjectSyncDialog from '../components/projects/ProjectSyncDialog';
 import RemoveProjectDialog from '../components/projects/RemoveProjectDialog';
+import ProjectExtrasTab from '../components/projects/ProjectExtrasTab';
 import ProjectResourceTab from '../components/projects/ProjectResourceTab';
 import { removeProject } from '../components/projects/projectActions';
 import TargetOmpExtensions from '../components/targets/TargetOmpExtensions';
@@ -33,15 +34,18 @@ import { invalidate } from '../lib/queryEvents';
 import Tabs, { TabLink } from '../components/Tabs';
 
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
-type Tab = 'skills' | 'agents' | 'mcp' | 'hooks' | 'extensions';
-const TABS: Tab[] = ['skills', 'agents', 'mcp', 'hooks', 'extensions'];
+type Tab = 'skills' | 'agents' | 'extras' | 'mcp' | 'hooks' | 'extensions';
+const TABS: Tab[] = ['skills', 'agents', 'extras', 'mcp', 'hooks', 'extensions'];
 const LABEL = {
   skills: 'Skills',
   agents: 'Agents',
+  extras: 'Extras',
   mcp: 'MCP',
   hooks: 'Hooks',
   extensions: 'Extensions',
 };
+/** Tabs that are not the skills or agents form: they have their own content and no Save. */
+const OTHER_TABS: Tab[] = ['extras', 'mcp', 'hooks', 'extensions'];
 const EVERYTHING: ProjectResource = { mode: 'merge', include: [], exclude: [] };
 
 export default function ProjectDetailPage() {
@@ -176,7 +180,7 @@ function ProjectEditor({
         filters.agents?.exclude ?? [],
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(previewTool) && tab !== 'mcp' && tab !== 'hooks' && tab !== 'extensions',
+    enabled: Boolean(previewTool) && !OTHER_TABS.includes(tab),
   });
   const entries = (preview.data?.entries ?? []).filter(
     (e) => (e.kind === 'agent') === agent && e.status !== 'na',
@@ -308,7 +312,7 @@ function ProjectEditor({
             <Button variant="ghost" onClick={() => setRemoving(true)}>
               {t('projects.remove')}
             </Button>
-            {tab !== 'mcp' && tab !== 'hooks' && tab !== 'extensions' && (
+            {!OTHER_TABS.includes(tab) && (
               <Button variant="primary" onClick={save} loading={saving} disabled={!canSave}>
                 {t('common.save')}
               </Button>
@@ -351,6 +355,8 @@ function ProjectEditor({
             <TargetPiExtensions name={`${project.name}@pi`} />
           )}
         </div>
+      ) : tab === 'extras' ? (
+        <ProjectExtrasTab project={project} />
       ) : tab === 'hooks' ? (
         hooksError ? (
           <div className="ss-note bad">

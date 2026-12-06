@@ -773,6 +773,23 @@ func TestCompletion_UpdateMerge_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_ExtrasRemovePrune_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `extras_remove_flags="--force -f --prune --help -h"`,
+		"zsh":        "'--prune[Project extras: also take delivered files out]'",
+		"fish":       "using_subcommand extras remove' -l prune",
+		"powershell": "'--add-target', '--remove-target', '--prune'",
+		"nushell":    "# With --remove-target, or remove of a project extra: delete managed files",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
 func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

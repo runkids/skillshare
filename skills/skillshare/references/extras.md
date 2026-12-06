@@ -63,11 +63,33 @@ target's file filters. A pattern without `/` matches at any depth; `dir/` covers
 The next sync removes links to files that stop matching in `merge` mode; `copy` mode leaves
 copied files in place. `sync` warns when an include matches no file.
 
+## Extras of a project
+
+`<project>@<extra>` addresses an extra declared in a `projects:` entry in every `extras`
+command (`init`, `remove`, `collect`, `--mode`, `--flatten`, `--add-target`, `--remove-target`,
+filters) and in the dashboard. Global mode only: `-p` or a folder with `.skillshare/` fails
+with a hint to use `-g`; an unknown project fails with `project not found`. The edit is saved
+where the project is declared (`config.yaml` or this machine's registry).
+
+- Target paths are relative to the project folder (`.` = the folder; absolute paths inside it
+  are stored relative; paths leaving it are refused). No `--target` on `init` delivers to the folder.
+- A directory extra gets `source: projects/<project>/<extra>`; a single-file extra keeps the
+  default `projects/<project>` folder. The last target cannot be removed.
+- `extras remove <p>@<x> --prune` and `--remove-target <path> --prune` take delivered files out
+  of the folder (single file restored, directory loses sync's files); without `--prune` they stay.
+  `--prune` on a top-level `remove` is an error.
+
+```bash
+skillshare extras init app@rules --target .claude/rules
+skillshare extras app@rules --add-target docs/rules
+skillshare extras remove app@rules --prune
+```
+
 ## extras list
 
 Show all configured extras with sync status per target. In global mode it also lists the
-extras a project declares, named `<project>@<extra>`, with `project` in `--json`; they are
-edited in `config.yaml`, not from the list.
+extras a project declares, named `<project>@<extra>`, with `project` in `--json`; the TUI edits
+them like any other, and its remove (`d`) also takes their files out of the project folder.
 
 ```bash
 skillshare extras list

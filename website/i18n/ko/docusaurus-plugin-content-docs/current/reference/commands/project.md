@@ -110,7 +110,7 @@ skillshare project remove shop-web --yes --json
 
 제거는 프로젝트를 지우기 전에 skill을 분리합니다. 폴더 전체 링크는 제거되고, merge mode 링크는 source 내용이 존재하는 동안 로컬 사본이 되며, copy mode 파일은 남기고 manifest만 제거합니다. 남아 있는 활성 target이 여전히 소유한 경로는 유지됩니다.
 
-제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <name> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
+제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <project>@<extra> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
 
 제거해도 그 폴더의 `mcp.projects`와 `hooks.projects` 항목은 남으며, 각 항목에 대해 경고가 표시됩니다. 대시보드의 **Projects** 페이지에는 폴더가 계속 표시됩니다. 거기서 한 번 더 제거하면 이 항목들도 삭제되며, `config.yaml`을 직접 편집해도 됩니다.
 
@@ -133,7 +133,7 @@ target 하나가 실패하면 sync는 완료된 target을 보고하면서 종료
 
 edit과 제거는 트랜잭션이 아닙니다. 이후의 분리나 저장이 실패하면 그 이전의 파일 시스템 변경이 남을 수 있습니다. JSON 결과는 완료된 `detach`, `registration`(`kept`, `updated`, `removed`), `error`를 보고합니다. edit 저장이 실패하면 `applied: false`이며 영속화된 프로젝트를 설명합니다. 저장이 성공한 뒤 sync가 실패하면 `applied: true`가 유지됩니다. 다시 시도하기 전에 이 필드들을 확인하세요. 변경이 일어나기 전의 실패는 오류 payload를 사용합니다. 모든 project 명령은 시작 시 마이그레이션, 정리 및 버전 확인을 건너뜁니다.
 
-이 명령어는 프로젝트의 skill, agent, [extras](/docs/reference/targets/configuration#projects)를 관리합니다. MCP 프로젝트 설정과 hook은 각각 전용 명령어를 사용하며, target을 변환하거나 프로젝트 자체 설정을 편집하지 않습니다.
+이 명령어는 프로젝트의 skill, agent, [extras](/docs/reference/targets/configuration#projects)를 선언 단위로 관리합니다. extra 하나를 편집하려면 [`skillshare extras <project>@<extra>`](./extras.md#project-extras)를 사용하세요. MCP 프로젝트 설정과 hook은 각각 전용 명령어를 사용하며, target을 변환하거나 프로젝트 자체 설정을 편집하지 않습니다.
 
 ## 프로젝트 저장 위치 {#local-registrations}
 

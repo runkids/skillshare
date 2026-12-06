@@ -174,8 +174,8 @@ to the folder (relative paths resolve against it and cannot leave it). They sync
 folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
 `project remove` restores their targets. Renaming the project moves the default source. A
 top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
-dashboard Extras page lists them read-only; there is no CLI flag for them and `extras`
-commands edit top-level extras only: edit them in `config.yaml`.
+`skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
+relative to the folder; `remove --prune` clears what they delivered).
 
 `--dry-run` / `-n` previews add/edit/sync/remove/localize/share without writes or prompts. `--sync`
 on add/edit saves first and syncs only that project, without force. On sync failure,

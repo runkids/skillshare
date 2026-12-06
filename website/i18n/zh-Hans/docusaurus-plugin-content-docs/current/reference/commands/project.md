@@ -110,7 +110,7 @@ skillshare project remove shop-web --yes --json
 
 移除时会先分离 Skill，再删除项目。整个文件夹的链接会被删除；merge 模式的链接在 Source 内容仍存在时会变成本地副本；copy 模式的文件会保留，只删除其 manifest。仍被某个存续且启用的 Target 拥有的路径会被保留。
 
-移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <name> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
+移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
 
 移除不会改动该文件夹在 `mcp.projects` 和 `hooks.projects` 下的设置，并会逐一给出警告。Dashboard 的 **Projects** 页会继续列出该文件夹；在那里再移除一次即可删除这些设置，或直接编辑 `config.yaml`。
 
@@ -133,7 +133,7 @@ CLI edit 会按相同规则分离被移出的 Skill 路径。只要项目的 Ski
 
 edit 和移除不是事务性的：之后的分离或保存失败可能会留下先前已完成的文件系统变更。JSON 结果会报告已完成的 `detach`、`registration`（`kept`、`updated` 或 `removed`）以及 `error`。edit 保存失败时为 `applied: false`，并描述已持久化的项目；保存成功但随后 sync 失败时仍为 `applied: true`。重试前请检查这些字段。在任何变更发生前的失败使用错误 payload。所有 project 命令都会跳过启动迁移、清理与版本检查。
 
-本命令管理项目的 Skill、Agent 和 [extras](/docs/reference/targets/configuration#projects)。MCP 项目设置和 hooks 使用各自的命令；它不会转换 Target，也不会编辑项目自己的配置。
+本命令管理项目的 Skill、Agent 和 [extras](/docs/reference/targets/configuration#projects) 的声明；要编辑某个 extra，请使用 [`skillshare extras <project>@<extra>`](./extras.md#project-extras)。MCP 项目设置和 hooks 使用各自的命令；它不会转换 Target，也不会编辑项目自己的配置。
 
 ## 项目的保存位置 {#local-registrations}
 

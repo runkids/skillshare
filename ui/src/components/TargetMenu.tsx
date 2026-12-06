@@ -32,6 +32,8 @@ export interface ContextMenuItem {
   danger?: boolean;
   /** An on/off option: announced as a checkbox in the menu. */
   checked?: boolean;
+  /** A line above this item, for a group that is not destructive. */
+  separatorBefore?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,7 +162,9 @@ export function SkillContextMenu({
       >
         {shownItems.map((item, i) => (
           <Fragment key={item.key}>
-            {item.danger && !shownItems[i - 1]?.danger && i > 0 && <hr />}
+            {((item.danger && !shownItems[i - 1]?.danger) || item.separatorBefore) && i > 0 && (
+              <hr />
+            )}
             {item.items ? (
               <SubmenuTrigger
                 item={item}
