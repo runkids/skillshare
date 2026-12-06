@@ -15,6 +15,7 @@ A `projects:` entry can list `extras`. They resolve against the project (source 
 - A relative target that leaves the folder fails the load with the path in the error.
 - `project sync` syncs a project's extras, also when the project declares nothing else.
 - A top-level extra whose source holds a project extra's source (one named `projects`) is refused, also for a project whose folder is missing.
+- `skillshare extras` edits a project's extras by `<project>@<extra>`: init, add and remove a target, and remove with `--prune`; a path leaving the folder and `-p` are refused.
 
 ## Environment
 
@@ -177,6 +178,36 @@ test ! -e "$HOME/elsewhere" && echo "elsewhere not created"
 - the source of gone@instructions
 - exit=1
 - elsewhere not created
+
+### 9. extras edits a project's extras by name
+
+```bash
+cd "$HOME"
+ss extras init notes@rules --target .cursor/rules >/dev/null
+grep -A3 "name: rules" "$SKILLSHARE_CONFIG" | grep -E "source: projects/notes/rules|path: .cursor/rules"
+printf '# Lint\n' > "$HOME/extras/projects/notes/rules/lint.md"
+ss extras notes@rules --add-target docs/rules >/dev/null
+ss sync extras >/dev/null
+readlink "$HOME/work/notes/docs/rules/lint.md"
+ss extras notes@rules --remove-target docs/rules --prune >/dev/null
+test ! -e "$HOME/work/notes/docs/rules/lint.md" && echo "docs/rules cleared"
+ss extras notes@rules --add-target ../outside 2>&1; echo "exit=$?"
+mkdir -p "$HOME/proj/.skillshare" && (cd "$HOME/proj" && ss extras remove notes@rules -p 2>&1; echo "exit=$?")
+ss extras remove notes@rules --prune --force >/dev/null
+test ! -e "$HOME/work/notes/.cursor/rules/lint.md" && echo ".cursor/rules cleared"
+test -f "$HOME/extras/projects/notes/rules/lint.md" && echo "source kept"
+```
+
+**Expected:**
+- source: projects/notes/rules
+- path: .cursor/rules
+- extras/projects/notes/rules/lint.md
+- docs/rules cleared
+- leaves the project folder
+- exit=1
+- managed from the global config
+- .cursor/rules cleared
+- source kept
 
 ## Pass Criteria
 

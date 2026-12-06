@@ -804,7 +804,7 @@ export extern "skillshare extras" [
     --remove-exclude: string # Remove an exclude pattern
     --add-target: string     # Add a target
     --remove-target: string  # Detach a target
-    --prune                  # With --remove-target: delete managed files
+    --prune                  # With --remove-target, or remove of a project extra: delete managed files
     --from: string           # collect: target directory
     --dry-run                # collect: preview changes
     --force(-f)              # Overwrite existing
