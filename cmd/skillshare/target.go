@@ -64,6 +64,11 @@ func cmdTarget(args []string) error {
 	case "list", "ls":
 		jsonOutput := hasFlag(subargs, "--json")
 		noTUI := hasFlag(subargs, "--no-tui")
+		if mode == modeProject {
+			if err := requireProjectConfig(cwd, jsonOutput); err != nil {
+				return err
+			}
+		}
 		if jsonOutput {
 			if mode == modeProject {
 				return targetListProjectWithJSON(cwd, true)

@@ -259,10 +259,6 @@ func targetListProject(root string) error {
 }
 
 func targetListProjectWithJSON(root string, jsonOutput bool) error {
-	if err := ensureProjectConfigQuiet(root, jsonOutput); err != nil {
-		return err
-	}
-
 	if jsonOutput {
 		items, err := buildTargetTUIItems(true, root)
 		if err != nil {
@@ -290,10 +286,6 @@ func targetListProjectWithJSON(root string, jsonOutput bool) error {
 }
 
 func targetInfoProject(name string, args []string, root string) error {
-	if err := ensureProjectConfig(root); err != nil {
-		return err
-	}
-
 	// Parse filter flags first, pass remaining to mode parsing
 	filterOpts, remaining, err := parseFilterFlags(args)
 	if err != nil {
@@ -304,6 +296,14 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 	if err := checkTargetFlagCombination(settings, filterOpts); err != nil {
+		return err
+	}
+
+	if filterOpts.hasUpdates() || settings.Skills != nil || settings.changesTarget() {
+		if err := ensureProjectConfig(root); err != nil {
+			return err
+		}
+	} else if err := requireProjectConfig(root, hasFlag(args, "--json")); err != nil {
 		return err
 	}
 

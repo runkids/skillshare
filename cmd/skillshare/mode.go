@@ -89,19 +89,23 @@ func projectConfigExists(root string) bool {
 	return ok
 }
 
-// ensureProjectConfig initializes a project when that is safe, and reports the
-// case where initializing would discard an existing project instead.
-//
-// Auto-init is intentional in two situations and both are preserved: a
-// repository with no project directory at all, and the shared skills repo
-// produced by 'init -p --config local', which gitignores config.yaml so every
-// developer regenerates their own.
-//
-// The case in between used to be silent. A project directory that already holds
-// skills or agents, whose config.yaml is simply gone, was re-initialized into an
-// empty config — dropping every configured target, leaving stale target links,
-// and exiting 0.
 func ensureProjectConfig(root string) error {
+	return ensureProjectConfigQuiet(root, false)
+}
+
+func ensureProjectConfigQuiet(root string, jsonOutput bool) error {
+	return prepareProjectConfig(root, jsonOutput, true)
+}
+
+func requireProjectConfig(root string, jsonOutput bool) error {
+	err := prepareProjectConfig(root, jsonOutput, false)
+	if err != nil && jsonOutput {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	if projectConfigExists(root) {
 		return nil
 	}
@@ -113,16 +117,13 @@ func ensureProjectConfig(root string) error {
 					"Restore it from version control, or run 'skillshare init -p' to write a new one",
 				filepath.Base(dir), root, projectdir.ConfigFileName)
 		}
+	} else if !allowFresh {
+		return fmt.Errorf("project not initialized: run 'skillshare init -p' first")
 	}
-	return performProjectInit(root, projectInitOptions{})
-}
 
-// ensureProjectConfigQuiet is ensureProjectConfig for a command that prints
-// JSON: the first run's init banner and summary stay off stdout.
-func ensureProjectConfigQuiet(root string, jsonOutput bool) error {
 	setupUI := newJSONUISuppressor(jsonOutput)
 	defer setupUI.Flush()
-	return ensureProjectConfig(root)
+	return performProjectInit(root, projectInitOptions{})
 }
 
 // projectDirHasContent reports whether the project directory holds authored

@@ -134,6 +134,11 @@ func cmdSyncHooks(args []string) error {
 	if o.name != "" || o.file != "" || o.from != "" || o.sync || o.replace || o.keepFiles || o.trust || o.yes {
 		return fmt.Errorf("sync hooks accepts only --dry-run, --json, --revision and scope flags; use 'skillshare hooks sync <name>... --replace' to take over conflicts")
 	}
+	if o.dryRun && service.ProjectRoot != "" {
+		if err := requireProjectConfig(service.ProjectRoot, o.json); err != nil {
+			return err
+		}
+	}
 	return hooksJSONError(runHooks(service, "sync", o), o)
 }
 

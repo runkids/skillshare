@@ -14,7 +14,7 @@ import (
 )
 
 func cmdStatusProject(root string) error {
-	if err := ensureProjectConfig(root); err != nil {
+	if err := requireProjectConfig(root, false); err != nil {
 		return err
 	}
 
@@ -58,8 +58,8 @@ func cmdStatusProject(root string) error {
 }
 
 func cmdStatusProjectJSON(root string) error {
-	if err := ensureProjectConfigQuiet(root, true); err != nil {
-		return writeJSONError(err)
+	if err := requireProjectConfig(root, true); err != nil {
+		return err
 	}
 
 	runtime, err := loadProjectRuntime(root)

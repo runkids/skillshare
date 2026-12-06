@@ -735,8 +735,7 @@ func TestUninstall_Project_JSON_PureOnFirstRun(t *testing.T) {
 	assertPureJSON(t, strings.TrimSpace(result.Stdout))
 }
 
-// These -p commands initialize the project on their first run too; under
-// --json the banner stays off stdout, like uninstall above.
+// Auto-initialization keeps the setup banner off JSON stdout, including when a shared project regenerates its local config.
 func TestProject_JSON_PureOnFirstRun(t *testing.T) {
 	for _, args := range [][]string{
 		{"status", "-p", "--json"},
@@ -754,8 +753,15 @@ func TestProject_JSON_PureOnFirstRun(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if args[0] != "sync" {
+				sb.WriteFile(filepath.Join(root, ".skillshare", ".gitignore"), "/config.yaml\n")
+			}
+
 			result := sb.RunCLIInDir(root, args...)
 			result.AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(root, ".skillshare", "config.yaml")) {
+				t.Fatal("expected project config to be generated")
+			}
 			if out := strings.TrimSpace(result.Stdout); !json.Valid([]byte(out)) {
 				t.Fatalf("stdout is not pure JSON:\n%s", out)
 			}
