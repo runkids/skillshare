@@ -285,6 +285,9 @@ func patchProject(entry config.ManagedProject, o projectOptions) (config.Managed
 			return entry, err
 		}
 	}
+	if on, set := o.toggles["--git-exclude"], o.toggles["--no-git-exclude"]; on || set {
+		entry.GitExclude = &on
+	}
 	for _, kind := range []string{"skills", "agents"} {
 		slot := &entry.Skills
 		if kind == "agents" {

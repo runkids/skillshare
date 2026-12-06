@@ -103,6 +103,7 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*ssync.ExecuteRe
 		ResolveExtension: func(ext string) (*ssync.ExtensionSpec, error) { return resolveExtension(ext, extensionsDir) },
 	})
 	executed.Warnings = append(warnings, executed.Warnings...)
+	executed.Warnings = append(executed.Warnings, gitExcludeWarnings(cfg, []string{root}, dryRun)...)
 	executed.Failed = append(failed, executed.Failed...)
 	return &executed, err
 }

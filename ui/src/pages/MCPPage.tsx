@@ -8,6 +8,7 @@ import {
   Eye,
   Globe,
   Pencil,
+  Package,
   Plug,
   Plus,
   PowerOff,
@@ -43,6 +44,7 @@ import { problemsByServer, useMCPCheck } from '../components/mcp/useMCPCheck';
 import { projectUrl } from '../components/projects/projectView';
 import MCPSyncBox, { MCPRailActions } from '../components/mcp/MCPSyncBox';
 import MCPServerList from '../components/mcp/MCPServerList';
+import { useBundles } from '../components/bundles/useBundles';
 import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import MCPPreview, { type MCPResolve } from '../components/mcp/MCPPreview';
 import { MCPConfigDialog } from '../components/mcp/MCPConfigView';
@@ -286,6 +288,8 @@ function MCPContent({
   onBackups,
 }: ContentProps) {
   const t = useT();
+  // In project mode the server reads the project's bundles:, so its servers can belong to one too.
+  const { owners: bundleOwners } = useBundles({ check: false });
   const {
     rows,
     roots,
@@ -327,6 +331,7 @@ function MCPContent({
       onUnsavedChange={onUnsavedChange}
       defaults={defaults}
       onInherit={onInherit}
+      bundleOf={(name) => bundleOwners.get(name)}
     />
   );
   const actions = {
@@ -693,6 +698,7 @@ export default function MCPPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const openProject = (root: string) => void navigate(projectUrl(root, 'mcp'));
+  const { owners: bundleOwners } = useBundles({ check: false });
   // Project ticks not saved in an expanded row; the Edit dialog's project links wait for them too.
   const [rowsUnsaved, setRowsUnsaved] = useState(false);
   const { data, error, isPending } = useMcpQuery();
@@ -814,6 +820,28 @@ export default function MCPPage() {
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, name: string) => {
     const r = e.currentTarget.getBoundingClientRect();
+    // A plugin's server is read here and changed from Plugins.
+    if (bundleOwners.has(name)) {
+      setMenu({
+        x: r.left,
+        y: r.bottom + 4,
+        items: [
+          {
+            key: 'view',
+            label: t('mcp.viewConfig'),
+            icon: <Eye size={14} />,
+            onSelect: () => setViewing(name),
+          },
+          {
+            key: 'plugins',
+            label: t('bundle.manage.openInPlugins'),
+            icon: <Package size={14} />,
+            onSelect: () => void navigate('/plugins'),
+          },
+        ],
+      });
+      return;
+    }
     setMenu({
       x: r.left,
       y: r.bottom + 4,

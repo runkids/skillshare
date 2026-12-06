@@ -1,6 +1,7 @@
 import { scalarText } from '../../lib/scalarText';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Ellipsis, Pencil } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Ellipsis, Lock, Package, Pencil } from 'lucide-react';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Reveal from '../Reveal';
@@ -24,6 +25,7 @@ import MCPProjectPicker from './MCPProjectPicker';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
 import SharedStatus, { type SharedLookup } from './SharedStatus';
+import AgentStack from '../AgentStack';
 
 interface Props {
   rows: MatrixRow[];
@@ -57,6 +59,8 @@ interface Props {
   defaults?: string[];
   /** Drops a server's own targets so it follows the defaults; left out, it is not offered. */
   onInherit?: (name: string) => void;
+  /** The unpacked plugin that owns a server, if any; its tag opens that plugin's menu. */
+  bundleOf?: (name: string) => string | undefined;
 }
 
 /**
@@ -80,6 +84,7 @@ export default function MCPServerList({
   onUnsavedChange,
   defaults = [],
   onInherit,
+  bundleOf,
 }: Props) {
   const t = useT();
   const [open, setOpen] = useState<string[]>([]);
@@ -160,7 +165,20 @@ export default function MCPServerList({
           text: t(`mcp.piExposureShort.${exposure}`, undefined, exposure),
           title: t(`mcp.piExposure.${exposure}`, undefined, exposure),
         };
-        const targetPill = (
+        // A plugin's server changes from Plugins, its targets too.
+        const owner = row.server ? bundleOf?.(row.name) : undefined;
+        const targetPill = owner ? (
+          <span
+            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-ink-2"
+            title={t('bundle.manage.targetsInPlugins')}
+          >
+            {selected.length > 0 && (
+              <AgentStack targets={selected} max={6} showRest aria-hidden="true" />
+            )}
+            {inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
+            <Lock size={13} />
+          </span>
+        ) : (
           <TargetPill
             selected={selected}
             text={inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
@@ -184,6 +202,16 @@ export default function MCPServerList({
                 >
                   {row.name}
                 </span>
+                {owner && (
+                  <Link
+                    to="/plugins"
+                    className="ss-tag shrink-0"
+                    title={t('bundle.manage.managedBy', { name: owner })}
+                  >
+                    <Package size={11} className="shrink-0" />
+                    {owner}
+                  </Link>
+                )}
                 {row.server && Object.values(row.cells).some(writes) && (
                   <span className="ss-tag warn">{t('plugins.pending')}</span>
                 )}
@@ -241,7 +269,7 @@ export default function MCPServerList({
               )}
             </div>
             {problems[row.name] && <MCPCheckFindings findings={problems[row.name]} />}
-            <Reveal open={expanded && Boolean(row.server)} className="ss-rv">
+            <Reveal open={expanded && Boolean(row.server) && !owner} className="ss-rv">
               <div className="ss-r fold !min-h-0 flex-wrap gap-x-6 gap-y-3.5 !py-3.5">
                 <TargetToggles
                   offered={offered}

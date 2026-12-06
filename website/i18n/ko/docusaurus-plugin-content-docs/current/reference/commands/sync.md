@@ -198,6 +198,8 @@ flowchart TD
     S2 --> SYMLINK --> S3
 ```
 
+[`git_exclude`](./project.md#git-exclude)가 켜진 [project](./project.md)는 sync가 그 폴더에 배치한 항목도 해당 checkout의 `.git/info/exclude`에 나열됩니다. dry run은 이 파일을 건드리지 않습니다.
+
 ### target이 실패하는 경우 {#when-a-target-fails}
 
 sync는 모든 target을 실행하며, target 하나가 실패해도 나머지 target은 멈추지 않습니다. target은 sync 중 오류가 발생하거나, 해당 target 자체의 설정이 잘못된 경우(예: skills path가 폴더가 아닌 파일이거나 `mode`를 알 수 없는 경우) 실패합니다. 설정이 잘못된 target은 해당 실행에서 skills와 agents 모두 건너뜁니다. 실패한 target은 각각 보고되며(텍스트 출력에서는 `✗ <target>  invalid config: …`, `--json`에서는 해당 `details` 항목의 `error`), 나머지 target의 sync가 끝난 뒤 명령은 0이 아닌 코드로 종료됩니다.

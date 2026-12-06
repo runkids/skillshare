@@ -373,3 +373,24 @@ func TestTargetWriteIOFailureIsServerError(t *testing.T) {
 		t.Fatalf("ordinary I/O failure: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+// A plugin's skill takes its targets from the plugin: a target written into its
+// SKILL.md would make the plugin's next update put the file back.
+func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "owned")
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "/plugins/demo/skills/owned", Bundle: "demo"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/owned/targets", bytes.NewBufferString(`{"target":"claude"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	after, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
+	if rr.Code != http.StatusConflict || string(after) != string(before) {
+		t.Fatalf("got %d %s, SKILL.md changed: %v; want 409 and no change", rr.Code, rr.Body.String(), string(after) != string(before))
+	}
+}

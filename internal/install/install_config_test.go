@@ -179,3 +179,15 @@ func TestMatchDiscoveredSkillBySubdir(t *testing.T) {
 		}
 	})
 }
+
+func TestMetadataSkillEntries_SkipsBundleSkills(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("plain", &MetadataEntry{Source: "org/repo/plain"})
+	store.Set("owned", &MetadataEntry{Source: "org/repo/owned", Bundle: "demo"})
+
+	got := MetadataSkillEntries(store)
+
+	if len(got) != 1 || got[0].Name != "plain" {
+		t.Fatalf("MetadataSkillEntries = %+v, want only plain", got)
+	}
+}

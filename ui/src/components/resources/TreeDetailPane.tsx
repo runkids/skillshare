@@ -8,6 +8,7 @@ import { formatVersion } from '../../lib/format';
 import Button from '../Button';
 import Switch from '../Switch';
 import GroupTargets from './GroupTargets';
+import { canUninstall } from '../../lib/resourceGrouping';
 import { isRepoRoot } from './tree';
 import type { FolderNode } from './tree';
 
@@ -127,7 +128,7 @@ export default function TreeDetailPane({
               <ArrowUpRight size={14} />
             </Link>
           )}
-          {subject.type === 'multi' && (
+          {subject.type === 'multi' && subject.skills.some(canUninstall) && (
             <Button variant="secondary" size="sm" className="shrink-0" onClick={onUninstall}>
               <Trash2 size={14} />
               {t('resources.contextMenu.uninstall')}

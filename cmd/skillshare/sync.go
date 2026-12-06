@@ -51,7 +51,8 @@ type syncJSONOutput struct {
 	Hooks         *hooks.Result          `json:"hooks,omitempty"`
 	Plugins       *syncPluginsJSON       `json:"plugins,omitempty"`
 	// Warnings lists source links the run did not follow; a run that kept
-	// target entries because a link was unavailable says so here.
+	// target entries because a link was unavailable says so here. A project
+	// whose Git info/exclude could not be updated is listed too.
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -387,6 +388,7 @@ func cmdSync(args []string) error {
 			DryRun:        dryRun,
 			Force:         force,
 		}, start, agentErr)
+		syncGitExclude(cfg, dryRun, jsonOutput)
 		return agentErr
 	}
 
@@ -547,9 +549,11 @@ func cmdSync(args []string) error {
 			if syncErr == nil {
 				syncErr = extrasErr
 			}
+			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 			syncErr = syncPluginsStep(syncErr)
 			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, extrasEntries)
 		}
+		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 		syncErr = syncPluginsStep(syncErr)
 		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings)
 	}
@@ -560,6 +564,8 @@ func cmdSync(args []string) error {
 			ui.Warning("Extras sync: %v", extrasErr)
 		}
 	}
+
+	syncGitExclude(cfg, dryRun, false)
 
 	// An extras failure fails the run but, as in JSON mode, does not hold back MCP or hooks.
 	err = finishNative(syncErr)

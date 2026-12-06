@@ -370,6 +370,10 @@ func TestPlan_Refusals(t *testing.T) {
 			f.record("grp/demo")
 			f.store.Set("demo", &install.MetadataEntry{Source: "s/stale", Group: "grp"})
 		}, "archive", []string{"grp/demo"}, CodeAmbiguousRecord},
+		{"bundle_skill", func(t *testing.T, f *fixture) {
+			f.skill(t, "demo")
+			f.store.Set("demo", &install.MetadataEntry{Source: "s/plugin", Bundle: "demo-bundle"})
+		}, "archive", []string{"demo"}, CodeBundleSkill},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

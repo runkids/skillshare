@@ -91,4 +91,14 @@ describe('limitedSkills', () => {
       ]).map((s) => s.flatName),
     ).toEqual(['a']);
   });
+
+  // A plugin's SKILL.md is the plugin's: the server refuses to rewrite it.
+  it('leaves out a plugin skill', () => {
+    expect(
+      limitedSkills(
+        [{ ...skill('a'), bundle: 'aws-core' }],
+        [row('a', 'claude', 'skill_target_mismatch', 'cursor')],
+      ),
+    ).toEqual([]);
+  });
 });

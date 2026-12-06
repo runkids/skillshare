@@ -197,6 +197,8 @@ flowchart TD
     S2 --> SYMLINK --> S3
 ```
 
+開啟了 [`git_exclude`](./project.md#git-exclude) 的[專案](./project.md)，sync 放入其中的內容還會列入它所在 checkout 的 `.git/info/exclude`。dry run 不會更動該檔案。
+
 ### target 失敗時 {#when-a-target-fails}
 
 sync 會執行每個 target，一個 target 失敗不會中斷其他 target。target 在同步出錯時失敗，或在自身設定無效時失敗，例如 skills path 是檔案而不是資料夾，或 `mode` 無法辨識。設定無效的 target 在該次執行中會略過 skills 與 agents。每個失敗的 target 都會被回報（文字輸出為 `✗ <target>  invalid config: …`，`--json` 中為對應 `details` 項目的 `error`），並在其他 target 同步完成後以非零狀態結束。

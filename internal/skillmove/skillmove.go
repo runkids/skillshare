@@ -47,6 +47,7 @@ const (
 	CodeSameFolder            Code = "same_folder"
 	CodeNameCollision         Code = "name_collision"
 	CodeAmbiguousRecord       Code = "ambiguous_record"
+	CodeBundleSkill           Code = "bundle_skill"
 	CodeMoveFailed            Code = "move_failed"
 )
 
@@ -404,6 +405,11 @@ func checkRecords(planned []Planned, o Options) {
 		seen := map[string]bool{}
 		for _, key := range o.Store.KeysUnder(p.From) {
 			rel := filepath.ToSlash(install.KeyToRelPath(key, o.Store.Get(key)))
+			// An unpacked plugin bundle owns its skills' place in the source.
+			if bErr := install.BundleSkillMoveError(rel, o.Store.Get(key)); bErr != nil {
+				p.Err = &Refusal{CodeBundleSkill, bErr.Error()}
+				break
+			}
 			if seen[rel] {
 				p.Err = &Refusal{CodeAmbiguousRecord, fmt.Sprintf("two install records claim %s; remove the stale one from .metadata.json first", rel)}
 				break

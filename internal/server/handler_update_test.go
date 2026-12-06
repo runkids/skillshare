@@ -507,3 +507,59 @@ func TestHandleUpdate_TrackedRepoOffRecordedBranchLogsError(t *testing.T) {
 		t.Errorf("ops log = %q; want %q", got, want)
 	}
 }
+
+// recordBundleSkill makes the recorded skill name an unpacked plugin bundle's.
+func recordBundleSkill(t *testing.T, s *Server, src, name string) {
+	t.Helper()
+	s.skillsStore.Get(name).Bundle = "demo"
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantBundleRefusal(t *testing.T, item updateResultItem) {
+	t.Helper()
+	if item.Action != "error" || !strings.Contains(item.Message, `unpacked plugin "demo"`) {
+		t.Fatalf("got %q (%s), want an error naming bundle demo", item.Action, item.Message)
+	}
+}
+
+func TestUpdateSingle_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	wantBundleRefusal(t, s.updateSingle("owned", true, true))
+	wantBundleRefusal(t, s.switchSkillBranch("owned", "dev", true, true))
+	if got, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md")); !strings.Contains(string(got), "old") {
+		t.Errorf("the refused update rewrote the skill: %s", got)
+	}
+}
+
+// A batch skips a bundle skill, as it skips a modified one, and says why.
+func TestHandleUpdateStream_SkipsABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	items := streamUpdate(t, s, "owned")
+
+	if len(items) != 1 || items[0].Action != "skipped" || !strings.Contains(items[0].Message, `unpacked plugin "demo"`) {
+		t.Fatalf("results = %+v, want one skip naming bundle demo", items)
+	}
+}
+
+func TestHandleUpdate_AllSkipsBundleSkills(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	recordRemoteSkills(t, s, src, "plain", "owned")
+	recordBundleSkill(t, s, src, "owned")
+
+	items := updateResults(t, postUpdate(s, `{"all":true,"skipAudit":true}`), false)
+
+	if len(items) != 1 || items[0].Name != "plain" {
+		t.Fatalf("results = %+v, want only plain", items)
+	}
+}

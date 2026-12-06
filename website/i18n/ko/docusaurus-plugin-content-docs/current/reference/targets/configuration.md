@@ -686,6 +686,7 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 옵션, 기본값은 projects_git_exclude
 ```
 
 **Example:**
@@ -710,6 +711,7 @@ projects:
 - **폴더가 없으면 건너뜁니다.** 전역 Skill 동기화는 없는 프로젝트 폴더 수를 경고 한 줄로 요약하며, 이동하거나 삭제한 프로젝트를 다시 만들지 않습니다. `skillshare project list`로 전체 목록을 확인하거나 `skillshare project list --json`으로 각 항목의 `missing` 필드를 읽을 수 있습니다.
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
+- **`git_exclude: true`**는 sync가 폴더에 배치한 항목을 checkout의 `.git/info/exclude`에 나열하여 이 기기의 `git status`에 나타나지 않게 합니다. [`projects_git_exclude`](#projects-git-exclude)가 켜져 있을 때 `false`는 프로젝트 하나에서만 끕니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
 
 같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. `global: false`로 설정한 서버는 `use`에 나열한 폴더에서만 로드됩니다. [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)를 참고하세요. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
 
@@ -727,6 +729,16 @@ projects_storage: machine-local
 ```
 
 추가하는 폴더가 다른 기기에는 거의 없을 때 `machine-local`을 사용하세요. `skillshare project add --shared` 또는 `--machine-local`로 프로젝트 하나에 대해 이 설정을 재정의할 수 있으며, 대시보드의 **프로젝트 추가** 대화상자도 이 설정을 초기값으로 사용합니다. 기존 프로젝트는 있던 곳에 그대로 남으며, `skillshare project share` 또는 `skillshare project localize`로 옮깁니다. [프로젝트 저장 위치](/docs/reference/commands/project#local-registrations)를 참고하세요.
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+각 프로젝트의 `git_exclude` 기본값입니다. `true`이면 sync는 모든 프로젝트 checkout에서 폴더에 배치한 항목을 해당 checkout의 `.git/info/exclude`에 나열합니다. 기본값은 `false`입니다.
+
+```yaml
+projects_git_exclude: true
+```
+
+프로젝트 자체의 `git_exclude` 또는 `skillshare project edit --git-exclude` / `--no-git-exclude`가 이 설정을 재정의합니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
 
 ### `extras` {#extras}
 

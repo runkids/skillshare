@@ -692,6 +692,7 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # optional, defaults to projects_git_exclude
 ```
 
 **Example:**
@@ -716,6 +717,7 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.
+- **`git_exclude: true`** lists what sync delivers into the folder in the checkout's `.git/info/exclude`, so it stays out of `git status` on this machine. `false` turns it off for one project when [`projects_git_exclude`](#projects-git-exclude) is on. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
 
 MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. A server set to `global: false` loads only in the folders that list it under `use`; see [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
 
@@ -733,6 +735,16 @@ projects_storage: machine-local
 ```
 
 Use `machine-local` when the folders you add rarely exist on your other machines. `skillshare project add --shared` or `--machine-local` overrides the setting for one project, and the dashboard's **Add project** dialog starts from it. Existing projects stay where they are; move one with `skillshare project share` or `skillshare project localize`. See [where projects are saved](/docs/reference/commands/project#local-registrations).
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+The default for each project's `git_exclude`. When `true`, sync lists what it delivers into every project checkout in that checkout's `.git/info/exclude`. Default `false`.
+
+```yaml
+projects_git_exclude: true
+```
+
+A project's own `git_exclude`, or `skillshare project edit --git-exclude` / `--no-git-exclude`, overrides it. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
 
 ### `extras` {#extras}
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -22,14 +23,7 @@ import (
 // current mode's extensions dir; a path (contains a separator or starts with
 // ".") is used directly. An empty value yields (nil, nil) — no transform.
 func (s *Server) resolveExtensionSpec(ext string) (*syncpkg.ExtensionSpec, error) {
-	if ext == "" {
-		return nil, nil
-	}
-	execPath := filepath.Join(s.extensionsDir(), ext)
-	if strings.ContainsAny(ext, "/\\") || strings.HasPrefix(ext, ".") {
-		execPath = config.ExpandPath(ext)
-	}
-	return syncpkg.LoadExtensionSpec(execPath, ext)
+	return syncpkg.ResolveExtensionSpec(ext, s.extensionsDir())
 }
 
 // extrasListEntry is the JSON response shape for a single extra.
@@ -766,8 +760,34 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 		results = append(results, result)
 	}
+	if !dryRun && !s.IsProjectMode() {
+		// A failure shows on the extras that deliver into that project.
+		for _, r := range gitexclude.Reconcile(s.cfg, nil) {
+			w := r.Warning()
+			for i := range results {
+				if w != "" && extraDeliversInto(s.cfg, results[i].Name, config.ExpandPath(r.Root)) {
+					results[i].Warnings = append(results[i].Warnings, w)
+				}
+			}
+		}
+	}
 
 	return results
+}
+
+// extraDeliversInto reports whether the extra named name has a target in root.
+func extraDeliversInto(cfg *config.Config, name, root string) bool {
+	for _, extra := range cfg.Extras {
+		if extra.Name != name {
+			continue
+		}
+		for _, t := range extra.Targets {
+			if path := filepath.Clean(config.ExpandPath(t.Path)); utils.PathsEqual(path, root) || utils.PathHasPrefix(path, root+string(filepath.Separator)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // extrasAgentTargetPaths returns the agents sync target paths for

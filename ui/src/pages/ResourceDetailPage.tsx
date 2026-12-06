@@ -20,6 +20,7 @@ import {
   FolderOpen,
   Github,
   Globe,
+  Package,
   Pencil,
   Power,
   RefreshCw,
@@ -45,7 +46,7 @@ import { formatVersion } from '../lib/format';
 import { isMarkdown } from '../lib/highlight';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { resourceHref } from '../lib/resourceNames';
-import { repoOf, sourceLinkOf } from '../lib/resourceGrouping';
+import { canUninstall, repoOf, sourceLinkOf } from '../lib/resourceGrouping';
 import { targetFilterPatch } from '../lib/targetFilter';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
 import Switch from '../components/Switch';
@@ -73,6 +74,7 @@ import { useToast } from '../components/Toast';
 import { SkillEditor } from '../components/skill-editor';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { MoveDialog } from '../components/resources/MoveDialog';
+import { useBundles } from '../components/bundles/useBundles';
 import { canMove } from '../lib/moveFolders';
 import {
   checkKey,
@@ -363,7 +365,7 @@ export default function ResourceDetailPage() {
       icon: <FolderOpen size={14} />,
       onSelect: openInEditor,
     },
-    ...(unit && !updateAvailable && !updating
+    ...(unit && !resource.bundle && !updateAvailable && !updating
       ? [
           {
             key: 'update',
@@ -391,17 +393,21 @@ export default function ResourceDetailPage() {
           },
         ]
       : []),
-    {
-      key: 'uninstall',
-      label: t(
-        resource.isInRepo && !isAgent && !sourceLinkOf(resource)
-          ? 'resourceDetail.actions.uninstallRepo'
-          : 'resourceDetail.actions.uninstall',
-      ),
-      icon: <Trash2 size={14} />,
-      danger: true,
-      onSelect: () => setUninstalling(true),
-    },
+    ...(canUninstall(resource)
+      ? [
+          {
+            key: 'uninstall',
+            label: t(
+              resource.isInRepo && !isAgent && !sourceLinkOf(resource)
+                ? 'resourceDetail.actions.uninstallRepo'
+                : 'resourceDetail.actions.uninstall',
+            ),
+            icon: <Trash2 size={14} />,
+            danger: true,
+            onSelect: () => setUninstalling(true),
+          },
+        ]
+      : []),
   ];
 
   const resolveSkillRef = (ref: string) =>
@@ -479,12 +485,20 @@ export default function ResourceDetailPage() {
               >
                 <Ellipsis size={16} />
               </button>
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                <Pencil size={15} />
-                {t('resourceDetail.actions.edit')}
-              </Button>
+              {/* A plugin's skill changes from Plugins: an edited skill no longer updates with it. */}
+              {resource.bundle ? (
+                <Link to="/plugins" className="ss-tag inline-flex items-center gap-1">
+                  <Package size={12} />
+                  {t('bundle.manage.managedBy', { name: resource.bundle })}
+                </Link>
+              ) : (
+                <Button variant="secondary" onClick={() => setEditing(true)}>
+                  <Pencil size={15} />
+                  {t('resourceDetail.actions.edit')}
+                </Button>
+              )}
               {/* Also shown while an update started from the menu runs, so it has visible progress */}
-              {unit && (updateAvailable || updating) && (
+              {unit && !resource.bundle && (updateAvailable || updating) && (
                 <Button variant="primary" loading={updating} onClick={() => runUpdate(false)}>
                   {!updating && <CircleArrowUp size={15} />}
                   {t('resourceDetail.actions.update')}
@@ -716,6 +730,7 @@ function MetaBox({
 }) {
   const t = useT();
   const { locale } = useI18n();
+  const { bundles } = useBundles({ check: false });
   const isAgent = resource.kind === 'agent';
   const remote = parseRemoteURL(resource.repoUrl ?? resource.source);
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
@@ -738,6 +753,22 @@ function MetaBox({
 
   const rows: [string, React.ReactNode][] = [];
   const addRow = (label: string, value: React.ReactNode) => rows.push([label, value]);
+  if (resource.bundle) {
+    const bundle = bundles.find((b) => b.bundle.name === resource.bundle);
+    addRow(
+      t('resourceDetail.metadata.source'),
+      <span className="inline-flex items-center gap-1.5">
+        <Package size={14} className="shrink-0" />
+        <span className="font-mono">{resource.bundle}</span>
+        <span className="text-ink-3">plugin</span>
+      </span>,
+    );
+    if (bundle?.state.version)
+      addRow(
+        t('resourceDetail.metadata.version'),
+        <span className="font-mono">{bundle.state.version}</span>,
+      );
+  }
   if (resource.metadataVersion)
     addRow(
       t('resourceDetail.metadata.version'),
@@ -764,7 +795,7 @@ function MetaBox({
     );
   }
   addRow(
-    t('resourceDetail.metadata.source'),
+    resource.bundle ? t('bundle.manage.from') : t('resourceDetail.metadata.source'),
     remote ? (
       <a
         href={remote.webURL ?? undefined}
@@ -787,7 +818,7 @@ function MetaBox({
     ),
   );
   // A tracked repo changes branch on the Git Sync page; other remote skills reinstall from the branch picked here.
-  if (!isAgent && remote && resource.source && !resource.isInRepo) {
+  if (!isAgent && remote && resource.source && !resource.isInRepo && !resource.bundle) {
     addRow(
       t('resourceDetail.meta.branch'),
       <BranchPicker resource={resource} busy={branchBusy} onPick={onBranch} />,
@@ -873,13 +904,21 @@ function MetaBox({
   return (
     <div className="ss-box">
       <dl className="ss-kv">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
+        {rows.map(([label, value], i) => (
+          <div key={`${i}:${label}`} className="contents">
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
+      {resource.bundle && (
+        <p className="mt-3 text-xs text-ink-3">
+          {t('bundle.manage.detailNote', { name: resource.bundle })}{' '}
+          <Link to="/plugins" className="text-link hover:underline">
+            {t('bundle.manage.openInPlugins')}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

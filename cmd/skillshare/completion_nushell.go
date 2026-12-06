@@ -70,6 +70,8 @@ export extern "skillshare project" [
     --no-skills
     --agents
     --no-agents
+    --git-exclude
+    --no-git-exclude
     --skills-mode: string@"nu-complete skillshare sync-mode"
     --agents-mode: string@"nu-complete skillshare sync-mode"
     --skills-naming: string@"nu-complete skillshare project-naming"
@@ -201,6 +203,8 @@ export extern "skillshare plugin" [
     --all-mcp
     --no-mcp
     --force(-f)
+    --accept-audit
+    --yes(-y)
     --skip-audit
     --audit-threshold: string
     --dry-run(-n)

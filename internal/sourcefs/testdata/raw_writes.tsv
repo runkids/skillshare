@@ -139,6 +139,11 @@ internal/git/scope.go	removeCheckedOut	os.RemoveAll	path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.Chmod	path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.Symlink	target, path	source-unmigrated
 internal/git/scope.go	snapshotConfig	os.WriteFile	path	source-unmigrated
+internal/gitexclude/gitexclude.go	writeBlock	os.Chmod	tmp.Name()	project
+internal/gitexclude/gitexclude.go	writeBlock	os.CreateTemp	filepath.Dir(file)	project
+internal/gitexclude/gitexclude.go	writeBlock	os.MkdirAll	filepath.Dir(file)	project
+internal/gitexclude/gitexclude.go	writeBlock	os.Remove	tmp.Name()	project
+internal/gitexclude/gitexclude.go	writeBlock	os.Rename	tmp.Name(), file	project
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	f.path	plugin
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	s.journalPath()	plugin
 internal/hooks/apply.go	(*Service).applyScoped	os.Remove	s.journalPath()	plugin

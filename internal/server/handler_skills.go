@@ -39,9 +39,11 @@ type skillItem struct {
 	RepoURL     string   `json:"repoUrl,omitempty"`
 	// RepoKey is RepoURL in the form every clone URL of the repository shares, so
 	// the Skills page groups an https and an ssh install of it together.
-	RepoKey  string `json:"repoKey,omitempty"`
-	Version  string `json:"version,omitempty"`
-	Branch   string `json:"branch,omitempty"`
+	RepoKey string `json:"repoKey,omitempty"`
+	Version string `json:"version,omitempty"`
+	Branch  string `json:"branch,omitempty"`
+	// Bundle names the unpacked plugin that owns the skill; per-skill update, move and source edits refuse it.
+	Bundle   string `json:"bundle,omitempty"`
 	Disabled bool   `json:"disabled"`
 	// ManualOnly mirrors disable-model-invocation: installed and invocable by name, but the
 	// model does not load it on its own. The list TUI toggles it with M.
@@ -150,6 +152,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.RepoURL = entry.RepoURL
 				item.Version = entry.Version
 				item.Branch = entry.Branch
+				item.Bundle = entry.Bundle
 			}
 			enrichSkillBranch(&item)
 			item.RepoKey = install.CloneURLKey(item.RepoURL)
@@ -257,6 +260,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 				item.RepoURL = entry.RepoURL
 				item.Version = entry.Version
 				item.Branch = entry.Branch
+				item.Bundle = entry.Bundle
 			}
 			enrichSkillBranch(&item)
 
@@ -568,6 +572,9 @@ func (s *Server) handleUninstallSkill(w http.ResponseWriter, r *http.Request) {
 		}
 
 		res := s.uninstallSkills([]uninstall.Item{skillUninstallItem(d, followed)}, false)[0]
+		if writeUninstallConflict(w, res) {
+			return
+		}
 		if res.Err != nil {
 			status := uninstallErrorStatus(res.Err)
 			if errors.Is(res.Err, sourcefs.ErrLinkedSkillRoot) {

@@ -681,6 +681,7 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 選用，預設為 projects_git_exclude
 ```
 
 **範例：**
@@ -705,6 +706,7 @@ projects:
 - **找不到的資料夾會被跳過。** 全域 Skill 同步只用一則警告彙總缺失的 project 資料夾數量，不會重新建立你已經搬移或刪除的 project。執行 `skillshare project list` 查看完整清單，或用 `skillshare project list --json` 讀取各項的 `missing` 欄位。
 - **`target` 與 `collect` 不會動到 projects。** `skillshare target` 只會列出並編輯 `targets` 區塊，`collect` 也不會把 project 自己的 skills 拉回 source。使用 [`skillshare project`](/docs/reference/commands/project) 新增、編輯、同步或移除專案，也可以使用 dashboard 的 **Projects** 頁面。
 - 帶有 `targets` frontmatter 欄位的 skill 會依工具比對，因此 `targets: [claude]` 會涵蓋 `shop-web@claude`。
+- **`git_exclude: true`** 會把 sync 放進該資料夾的內容列入 checkout 的 `.git/info/exclude`，使其在本機的 `git status` 中不出現。當 [`projects_git_exclude`](#projects-git-exclude) 開啟時，`false` 可只為某一個專案關閉。請參閱[讓同步的檔案不出現在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 同樣這些資料夾的 MCP servers 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 底下，以相同的資料夾為 key。設為 `global: false` 的 server 只會在以 `use` 列出它的資料夾中載入；請參閱[與指定的 projects 共用 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。逐步設定教學請參見[多個 Projects，一份 Config](/docs/how-to/recipes/many-projects-one-config)。
 
@@ -722,6 +724,16 @@ projects_storage: machine-local
 ```
 
 當你新增的資料夾很少存在於其他機器上時，請使用 `machine-local`。`skillshare project add --shared` 或 `--machine-local` 可為單一專案覆寫該設定，儀表板的 **新增專案** 對話框也以該設定作為初始值。既有的專案維持原位；用 `skillshare project share` 或 `skillshare project localize` 移動。請參閱[專案的儲存位置](/docs/reference/commands/project#local-registrations)。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+每個專案 `git_exclude` 的預設值。為 `true` 時，sync 會在每個專案 checkout 中，把放進該 checkout 的內容列入其 `.git/info/exclude`。預設為 `false`。
+
+```yaml
+projects_git_exclude: true
+```
+
+專案自己的 `git_exclude`，或 `skillshare project edit --git-exclude` / `--no-git-exclude`，會覆寫該設定。請參閱[讓同步的檔案不出現在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 ### `extras` {#extras}
 

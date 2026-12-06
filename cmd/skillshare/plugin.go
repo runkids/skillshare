@@ -19,11 +19,12 @@ import (
 )
 
 type pluginOptions struct {
-	request                      plugin.Request
-	json, dryRun, noTUI, noPlace bool
-	force, skipAudit             bool
-	auditThreshold               string
-	revision                     string
+	request                       plugin.Request
+	json, dryRun, noTUI, noPlace  bool
+	force, skipAudit, acceptAudit bool
+	yes                           bool
+	auditThreshold                string
+	revision                      string
 }
 
 func parsePluginOptions(args []string) (pluginOptions, error) {
@@ -48,6 +49,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.force = true
 		case "--skip-audit":
 			o.skipAudit = true
+		case "--accept-audit":
+			o.acceptAudit = true
+		case "--yes", "-y":
+			o.yes = true
 		case "--place":
 			o.request.HerdrPanel = true
 		case "--no-place":
@@ -95,6 +100,9 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	}
 	if (o.force || o.skipAudit || o.auditThreshold != "") && o.request.Action != "update" && o.request.Action != "remove" {
 		return o, fmt.Errorf("--force, --skip-audit and --audit-threshold are only supported for update or remove")
+	}
+	if (o.acceptAudit || o.yes) && o.request.Action != "update" {
+		return o, fmt.Errorf("--accept-audit and --yes are only supported for update")
 	}
 	// A Herdr mod's panel goes into the layout in use when the mod can show one.
 	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
@@ -225,8 +233,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	r := o.request
 	bundleSvc := bundleServiceFromPluginService(s)
 	// check and update include the unpacked bundles. An invalid bundles: entry or
-	// an unreadable state file fails them here, as it fails skillshare check and
-	// update, instead of the bundle branches below skipping the bundles.
+	// an unreadable state file fails them here, instead of the bundle branches
+	// below skipping the bundles.
 	if r.Action == "check" || r.Action == "update" {
 		if _, err := bundleSvc.List(); err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
@@ -403,12 +411,14 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		if r.Name != "" {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
 				start := time.Now()
-				results, err := bundleSvc.Update(ctx, bundle.UpdateOptions{
+				results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 					Names:          []string{r.Name},
 					SourceRef:      r.SourceRef,
 					DryRun:         o.dryRun,
 					Force:          o.force,
 					SkipAudit:      o.skipAudit,
+					AcceptAudit:    o.acceptAudit,
+					ConfirmMCP:     o.yes,
 					AuditThreshold: o.auditThreshold,
 				})
 				if !o.dryRun {
@@ -418,17 +428,19 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					return err
 				}
 				if o.json {
-					return json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": results})
+					if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": results}); err != nil {
+						return err
+					}
+					// A bundle that did not update still fails the command, after its JSON.
+					return pluginJSONWritten(o, bundleUpdateFailure(results))
 				}
 				printBundleUpdateResults(results, o.dryRun)
 				if o.dryRun {
 					fmt.Println()
 					ui.DryRun()
 				}
-				for _, res := range results {
-					if res.Status == "security_blocked" || res.Status == "failed" {
-						return fmt.Errorf("%s: %s", res.Name, res.Error)
-					}
+				if err := bundleUpdateFailure(results); err != nil {
+					return err
 				}
 				return nil
 			}
@@ -438,11 +450,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				hasNative := invErr == nil && len(inv.Packages) > 0
 				if !hasNative {
 					start := time.Now()
-					results, err := bundleSvc.Update(ctx, bundle.UpdateOptions{
+					results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 						All:            true,
 						DryRun:         o.dryRun,
 						Force:          o.force,
 						SkipAudit:      o.skipAudit,
+						AcceptAudit:    o.acceptAudit,
+						ConfirmMCP:     o.yes,
 						AuditThreshold: o.auditThreshold,
 					})
 					if !o.dryRun {
@@ -452,17 +466,19 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 						return err
 					}
 					if o.json {
-						return json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": results})
+						if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": results}); err != nil {
+							return err
+						}
+						// A bundle that did not update still fails the command, after its JSON.
+						return pluginJSONWritten(o, bundleUpdateFailure(results))
 					}
 					printBundleUpdateResults(results, o.dryRun)
 					if o.dryRun {
 						fmt.Println()
 						ui.DryRun()
 					}
-					for _, res := range results {
-						if res.Status == "security_blocked" || res.Status == "failed" {
-							return fmt.Errorf("%s: %s", res.Name, res.Error)
-						}
+					if err := bundleUpdateFailure(results); err != nil {
+						return err
 					}
 					return nil
 				}
@@ -502,11 +518,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			return
 		}
 		if bundles, bErr := bundleSvc.List(); bErr == nil && len(bundles) > 0 {
-			bundleUpdateAll, bundleUpdateErr = bundleSvc.Update(ctx, bundle.UpdateOptions{
+			bundleUpdateAll, bundleUpdateErr = updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 				All:            true,
 				DryRun:         o.dryRun,
 				Force:          o.force,
 				SkipAudit:      o.skipAudit,
+				AcceptAudit:    o.acceptAudit,
+				ConfirmMCP:     o.yes,
 				AuditThreshold: o.auditThreshold,
 			})
 		}
@@ -566,10 +584,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	if err == nil {
 		err = bundleUpdateErr
 	}
-	for _, bRes := range bundleUpdateAll {
-		if err == nil && (bRes.Status == "security_blocked" || bRes.Status == "failed") {
-			err = fmt.Errorf("%s: %s", bRes.Name, bRes.Error)
-		}
+	if err == nil {
+		err = bundleUpdateFailure(bundleUpdateAll)
 	}
 	logPluginOperation(s, r.Action, err, start)
 	if result != nil {

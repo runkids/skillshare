@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/listing"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
@@ -223,6 +224,13 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	failed = append(failed, executed.Failed...)
 	unmatched = executed.Unmatched
 	warnings = append(warnings, executed.Warnings...)
+	if !dryRun && !s.IsProjectMode() {
+		var roots []string
+		if project != "" {
+			roots = []string{project}
+		}
+		warnings = append(warnings, gitexclude.Warnings(s.cfg, roots)...)
+	}
 
 	// Log the sync operation. A target counts once however many parts failed.
 	failedNames := failedTargetNames(failed)

@@ -681,6 +681,7 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # 可选，默认为 projects_git_exclude
 ```
 
 **示例：**
@@ -705,6 +706,7 @@ projects:
 - **缺失的文件夹会被跳过。** 全局 Skill 同步只用一条警告汇总缺失的项目文件夹数量，不会重新创建你已经移动或删除的项目。运行 `skillshare project list` 查看完整列表，或用 `skillshare project list --json` 读取各项的 `missing` 字段。
 - **`target` 和 `collect` 不会改动 projects。** `skillshare target` 只列出并编辑 `targets` 部分，`collect` 也不会把项目自己的 Skill 拉回 Source。使用 [`skillshare project`](/docs/reference/commands/project) 添加、编辑、同步或移除项目，也可以使用仪表盘的 **Projects** 页面。
 - 带有 `targets` frontmatter 字段的 Skill 会与工具进行匹配，因此 `targets: [claude]` 能到达 `shop-web@claude`。
+- **`git_exclude: true`** 会把 sync 放进该文件夹的内容列入 checkout 的 `.git/info/exclude`，使其在本机的 `git status` 中不出现。当 [`projects_git_exclude`](#projects-git-exclude) 开启时，`false` 可只为某一个项目关闭。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 同样，这些文件夹下的 MCP server 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 中，以相同的文件夹作为 key。设为 `global: false` 的 server 只会在 `use` 中列出它的文件夹里加载；参见[与选定的项目共享 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。完整的分步设置参见 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)。
 
@@ -722,6 +724,16 @@ projects_storage: machine-local
 ```
 
 当你添加的文件夹很少存在于其他机器上时，请使用 `machine-local`。`skillshare project add --shared` 或 `--machine-local` 可为单个项目覆盖该设置，仪表板的 **添加项目** 对话框也以该设置作为初始值。已有的项目保持原位；用 `skillshare project share` 或 `skillshare project localize` 移动。参见[项目的保存位置](/docs/reference/commands/project#local-registrations)。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+每个项目 `git_exclude` 的默认值。为 `true` 时，sync 会在每个项目 checkout 中，把放进该 checkout 的内容列入其 `.git/info/exclude`。默认为 `false`。
+
+```yaml
+projects_git_exclude: true
+```
+
+项目自己的 `git_exclude`，或 `skillshare project edit --git-exclude` / `--no-git-exclude`，会覆盖该设置。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
 
 ### `extras` {#extras}
 

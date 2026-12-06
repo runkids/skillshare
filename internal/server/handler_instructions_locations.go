@@ -190,6 +190,7 @@ func (s *Server) handleAddSharedInstructionsLocation(w http.ResponseWriter, r *h
 		writeCodedError(w, http.StatusInternalServerError, "instructions_location_failed", "failed to reload config: "+err.Error(), map[string]string{"detail": err.Error()})
 		return
 	}
+	s.reconcileGitExclude(false)
 	s.writeOpsLog("instructions-location", "ok", start, args, "")
 	writeJSON(w, map[string]any{"success": true, "warnings": append([]syncpkg.FileWarning{}, result.FileWarnings...)})
 }

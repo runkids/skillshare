@@ -89,4 +89,40 @@ describe('Project detail page', () => {
     await waitFor(() => expect(api.listProjects).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
   });
+
+  // The save replaces the whole entry, so a custom name the page does not edit is sent back.
+  it('keeps a custom name when saving other settings', async () => {
+    const user = userEvent.setup();
+    const named = list('shared', ['claude']);
+    named.projects[0] = { ...named.projects[0], name: 'shop', customName: 'shop' };
+    vi.mocked(api.listProjects).mockResolvedValue(named);
+    vi.mocked(api.saveProject).mockResolvedValue({
+      success: true,
+      root: '/work/app',
+      origin: 'shared',
+      originPath: '',
+    });
+    render(
+      <MemoryRouter initialEntries={['/projects/%2Fwork%2Fapp']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <Routes>
+                <Route path="/projects/:root" element={<ProjectDetailPage />} />
+              </Routes>
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Keep synced files out of git status' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.saveProject).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'shop', gitExclude: true }),
+      ),
+    );
+  });
 });

@@ -86,7 +86,8 @@ func cmdUninstallProject(args []string, root string) error {
 				ui.Warning("Failed to update the project config and %s: %v", install.LockFileName, err)
 			}
 		},
-		preflight: projectUninstallPreflight,
+		preflight:      projectUninstallPreflight,
+		bundleDeclared: bundleDeclaredForScope(root),
 	}
 	return runUninstallSkills(opts, mode, args, start)
 }

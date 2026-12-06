@@ -74,21 +74,9 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	var resolveWarnings []string
 
 	metaStore, _ := install.LoadMetadataWithMigration(sourcePath, "")
-	configuredBundles := map[string]bool{}
-	bundleItems, bundleErr := listBundlesForScope(projectRoot)
-	if bundleErr != nil {
-		resolveWarnings = append(resolveWarnings, bundleErr.Error())
-	}
-	for _, item := range bundleItems {
-		configuredBundles[item.Bundle.EffectiveName()] = true
-	}
-	var bundleNames []string
+	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
-		if configuredBundles[name] {
-			bundleNames = append(bundleNames, name)
-			continue
-		}
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
@@ -99,7 +87,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 				continue
 			}
 			if len(groupMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 				continue
 			}
 			ui.Note(fmt.Sprintf("'%s' is a group — expanding to %s", name, plural(len(groupMatches), "updatable skill")))
@@ -124,6 +112,10 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		skillPath := filepath.Join(sourcePath, name)
 		if info, err := os.Stat(skillPath); err == nil && info.IsDir() {
 			entry := metaStore.Get(name)
+			if bErr := install.BundleSkillError(name, entry); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
 			if entry != nil && entry.Source != "" {
 				if !seen[skillPath] {
 					seen[skillPath] = true
@@ -135,7 +127,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 			continue
 		}
 
-		resolveWarnings = append(resolveWarnings, fmt.Sprintf("skill '%s' not found", name))
+		resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("skill '%s' not found", name), bundleNames))
 	}
 
 	for _, group := range opts.groups {
@@ -160,16 +152,11 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		ui.Warning("%s", w)
 	}
 
-	if len(targets) == 0 && len(bundleNames) == 0 {
+	if len(targets) == 0 {
 		if len(resolveWarnings) > 0 {
 			return nil, fmt.Errorf("no valid skills to update")
 		}
 		return nil, fmt.Errorf("no skills found")
-	}
-	if len(targets) == 0 {
-		var r updateResult
-		bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &r)
-		return &r, bErr
 	}
 
 	// --- Execute ---
@@ -184,21 +171,11 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
-		if len(bundleNames) > 0 {
-			if bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &r); bErr != nil && updateErr == nil {
-				updateErr = bErr
-			}
-		}
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	if len(bundleNames) > 0 {
-		if bErr := applyBundleUpdatesToResult(projectRoot, opts, bundleNames, &batchResult); bErr != nil && batchErr == nil {
-			batchErr = bErr
-		}
-	}
 	return &batchResult, batchErr
 }
 
@@ -274,14 +251,8 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		}
 	}
 
-	hasBundles := bundlesConfiguredForScope(uc.projectRoot)
 	total := len(targets)
 	if total == 0 {
-		if hasBundles {
-			var r updateResult
-			bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &r)
-			return &r, bErr
-		}
 		ui.UpdateSummary(ui.UpdateStats{})
 		return &updateResult{}, nil
 	}
@@ -301,19 +272,9 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
-		if hasBundles {
-			if bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &r); bErr != nil && updateErr == nil {
-				updateErr = bErr
-			}
-		}
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	if hasBundles {
-		if bErr := applyBundleUpdatesToResult(uc.projectRoot, uc.opts, nil, &batchResult); bErr != nil && batchErr == nil {
-			batchErr = bErr
-		}
-	}
 	return &batchResult, batchErr
 }

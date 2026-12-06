@@ -15,6 +15,7 @@ import { useFilterFeedback } from '../targets/useFilterFeedback';
 import ProjectTools from './ProjectTools';
 import { syncBoxState, writeFolders, type ProjectState } from './projectView';
 import { SwitchMark } from '../Switch';
+import { Checkbox } from '../Checkbox';
 
 const FOLDERS_SHOWN = 5;
 
@@ -34,6 +35,9 @@ interface Props {
   common: string[];
   targets: string[];
   onTargets: (next: string[]) => void;
+  /** Whether sync lists what it delivers in the checkout's Git info/exclude */
+  gitExclude: boolean;
+  onGitExclude: (on: boolean) => void;
   /** The whole project's sync state, as its header shows it */
   health: { state: ProjectState; count: number };
   /** The draft differs from what is saved, which sync does not use yet */
@@ -56,6 +60,8 @@ export default function ProjectResourceTab({
   common,
   targets,
   onTargets,
+  gitExclude,
+  onGitExclude,
   health,
   dirty,
   onSync,
@@ -227,6 +233,18 @@ export default function ProjectResourceTab({
             summary={t(plural('projects.tools.count', targets.length), { count: targets.length })}
             className="w-[268px] shrink-0"
           />
+        </div>
+        {/* A project-wide setting, so a small checkbox under the targets rather
+            than a second switch beside the resource's own. */}
+        <div className="-mt-1 flex items-center gap-0.5 px-[18px] pb-2">
+          <Checkbox
+            label={t('projects.gitExclude')}
+            checked={gitExclude}
+            onChange={onGitExclude}
+            disabled={disabled}
+            size="sm"
+          />
+          <InfoTip hint={t('projects.gitExclude.hint')} />
         </div>
       </div>
 

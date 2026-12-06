@@ -188,7 +188,11 @@ multiple patterns, use an empty value to clear. `--skills` / `--no-skills` and
 when it is omitted from the project. Enabling an existing resource keeps its settings.
 `--skills-mode` / `--agents-mode` accept merge, symlink or copy; an empty value inherits.
 `--skills-naming` accepts flat, standard or prefixed; empty inherits. There is no agents
-naming flag, and agents filters with symlink mode are rejected.
+naming flag, and agents filters with symlink mode are rejected. `--git-exclude` /
+`--no-git-exclude` set `git_exclude` (default: `projects_git_exclude`): each sync rewrites a
+`# BEGIN/END SKILLSHARE PROJECT <root>` block in the checkout's `info/exclude` listing what it
+delivered there (transform-extension outputs included); add/edit and dashboard saves rewrite
+it at once, `project remove` drops it; tracked paths are left out and `doctor` warns.
 
 `--dry-run` / `-n` previews add/edit/sync/remove/localize/share without writes or prompts. `--sync`
 on add/edit saves first and syncs only that project, without force. On sync failure,

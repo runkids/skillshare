@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
 import {
+  canUninstall,
   groupByFolder,
   groupBySource,
   limitGroups,
@@ -49,6 +50,21 @@ describe('groupBySource', () => {
       ['_repo-a', 2],
       ['_repo-b', 1],
       ['local', 1],
+    ]);
+  });
+
+  it('gives each unpacked plugin its own group, ahead of the other sources', () => {
+    const groups = groupBySource([
+      skill('solo'),
+      skill('aws-cdk', { bundle: 'aws-core', type: 'github' }),
+      skill('aws-s3', { bundle: 'aws-core', type: 'github' }),
+      skill('gh-skill', { type: 'github' }),
+    ]);
+
+    expect(groups.map((g) => [g.key, g.bundle, g.items.length])).toEqual([
+      ['bundle:aws-core', 'aws-core', 2],
+      ['github', undefined, 1],
+      ['local', undefined, 1],
     ]);
   });
 
@@ -171,5 +187,12 @@ describe('nestSkills', () => {
       'portrait',
       'visual-pack-extra',
     ]);
+  });
+});
+
+describe('canUninstall', () => {
+  it('refuses a skill an unpacked plugin owns', () => {
+    expect(canUninstall({ ...skill('aws-cdk'), bundle: 'aws-core' })).toBe(false);
+    expect(canUninstall(skill('plain'))).toBe(true);
   });
 });

@@ -9,6 +9,8 @@ const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
 const sourceLinks = [k.skills.all, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
 const ignoreFile = [k.diff(), k.overview, k.skills.all, k.doctor];
+/** The unpacked plugins and what they own, without their update check, which fetches every source. */
+const bundleList: InvalidateQueryFilters = { queryKey: k.bundles, exact: true };
 /** What the Agents report about plugins, without the update check that also sits under `plugins`. */
 const pluginReads = (): InvalidateQueryFilters[] => [
   { queryKey: k.plugins, exact: true },
@@ -33,9 +35,15 @@ const events = {
   reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries, k.doctor),
   skillsMoved: () =>
     keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
-  skillsUninstalled: () =>
-    keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
-  trashChanged: () => keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck, k.doctor),
+  // An unpacked plugin's skill can be uninstalled or restored, which changes what the plugin owns.
+  skillsUninstalled: () => [
+    ...keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+    bundleList,
+  ],
+  trashChanged: () => [
+    ...keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck, k.doctor),
+    bundleList,
+  ],
   skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
   skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
@@ -75,8 +83,9 @@ const events = {
   ],
 
   // Config
-  configSaved: () =>
-    keys(
+  configSaved: () => [
+    bundleList,
+    ...keys(
       k.plugins,
       k.updatePolicy,
       k.versionCheck,
@@ -93,6 +102,7 @@ const events = {
       k.instructions.all,
       k.memory.all,
     ),
+  ],
   updatePolicyChanged: () => keys(k.versionCheck, k.doctor),
   settingsSaved: () => keys(k.updatePolicy, k.config, k.versionCheck, k.doctor),
   skillignoreSaved: () => keys(k.skillignore, ...ignoreFile, k.versionCheck),
@@ -109,7 +119,8 @@ const events = {
   memoryRefreshed: () => keys(k.memory.all),
 
   // MCP, hooks and plugins
-  mcpChanged: () => keys(k.mcp, k.config),
+  // The MCP page tags a server with the unpacked plugin that owns it.
+  mcpChanged: () => [...keys(k.mcp, k.config), bundleList],
   mcpSynced: () => keys(k.mcp, k.logAll),
   mcpRestored: () => keys(k.mcp),
   // A live check records each server's tool token count.
@@ -118,6 +129,19 @@ const events = {
   hooksSynced: () => keys(k.hooks, k.logAll),
   hooksRestored: () => keys(k.hooks),
   pluginsChanged: () => keys(k.plugins, k.config, k.piExtensionsAll, k.ompExtensionsAll),
+  // An unpacked plugin writes skills, mcp.servers and bundles:, and its removals go to the trash.
+  bundlesChanged: () =>
+    keys(
+      k.bundles,
+      k.skills.all,
+      k.mcp,
+      k.config,
+      k.overview,
+      k.diff(),
+      k.syncMatrixAll,
+      k.trash,
+      k.doctor,
+    ),
   // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
   pluginTargetsToggled: () => pluginReads(),
   // The Tools panel asks the Agents again; checking for updates is the header button's job.
@@ -133,8 +157,9 @@ const events = {
   backupRestored: () => keys(k.backups, k.targets.all),
   logsCleared: () => keys(k.logAll, k.logStatsAll),
   gitFetched: () => keys(k.gitStatus),
-  gitChanged: () =>
-    keys(
+  gitChanged: () => [
+    bundleList,
+    ...keys(
       k.gitStatus,
       k.gitBranches,
       k.skills.all,
@@ -144,6 +169,7 @@ const events = {
       k.diff(),
       k.versionCheck,
     ),
+  ],
   // Root scope can change any of the source resources shown elsewhere.
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),

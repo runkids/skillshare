@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/projectdir"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
@@ -77,7 +78,7 @@ func resource(rc *config.ResourceTargetConfig) *Resource {
 func item(root string, p config.ManagedProject) Item {
 	abs := config.ExpandPath(root)
 	_, own := projectdir.Find(abs)
-	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), Groups: []Group{}, HasOwnConfig: own}
+	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), GitExclude: p.GitExclude, Groups: []Group{}, HasOwnConfig: own}
 	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 		v.Missing = true
 	}
@@ -198,6 +199,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err := commit(c, opts.DryRun, &result, "updated"); err != nil {
 		return result, err
 	}
+	if !opts.DryRun {
+		// A changed git_exclude, or a changed set of targets, applies to the
+		// checkout's info/exclude now, not at the next sync.
+		result.Warnings = append(result.Warnings, gitexclude.Warnings(c.Save.Expanded, []string{root})...)
+	}
 	v := resultItem(c.Save.Expanded, root)
 	result.Item = &v
 	result.Expanded = c.Save.Expanded
@@ -293,6 +299,18 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
+// clearGitExclude drops the removed project's lines from its checkout's
+// info/exclude, or rewrites them from the declaration that remains.
+func clearGitExclude(after *config.Config, root string, remains bool) []string {
+	if remains {
+		return gitexclude.Warnings(after, []string{root})
+	}
+	if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+		return []string{fmt.Sprintf("git exclude for %s not cleared: %v", root, err)}
+	}
+	return nil
+}
+
 // Remove validates before detaching skills, then persists the registration change.
 // Agents stay in place; a failure preserves the completed detach report.
 func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
@@ -340,6 +358,9 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 		result.Remaining = &remaining
 	} else {
 		result.Warnings = leftoverWarnings(cfg, root)
+	}
+	if !opts.DryRun {
+		result.Warnings = append(result.Warnings, clearGitExclude(c.Save.Expanded, root, keepShared)...)
 	}
 	return result, nil
 }

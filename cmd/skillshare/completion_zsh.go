@@ -187,6 +187,9 @@ _skillshare() {
                         '--no-mcp[Keep no MCP servers (unpack)]' \
                         '--force[Overwrite collisions or local edits]' \
                         '-f[Overwrite collisions or local edits]' \
+                        '--accept-audit[Accept audit findings (unpack, update)]' \
+                        '--yes[Confirm MCP servers that run something else (unpack, update)]' \
+                        '-y[Confirm MCP servers that run something else (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \
@@ -441,6 +444,8 @@ _skillshare() {
                         '--no-skills[Disable skills]' \
                         '--agents[Enable agents]' \
                         '--no-agents[Disable agents]' \
+                        '--git-exclude[List delivered files in Git info/exclude]' \
+                        '--no-git-exclude[Stop listing delivered files in Git info/exclude]' \
                         '--skills-mode[Set skills mode]:mode:(merge symlink copy)' \
                         '--agents-mode[Set agents mode]:mode:(merge symlink copy)' \
                         '--skills-naming[Set skills naming]:naming:(flat standard prefixed)' \

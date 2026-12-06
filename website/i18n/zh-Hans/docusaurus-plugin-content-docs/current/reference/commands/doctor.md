@@ -208,6 +208,14 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 解决方法：为每一对中的一个重命名（其文件夹名以及 SKILL.md 中的 `name:`），或用 include/exclude 过滤器让其中一个不进入该文件夹。
 
+**`project_git_exclude`** —— 在全局模式下，当某个[已注册的项目](./project.md)开启了 [`git_exclude`](./project.md#git-exclude) 时运行。它会对不在 Git 工作树内的项目文件夹发出警告，也会对仓库已经跟踪、`info/exclude` 无法隐藏的放入路径发出警告。没有这样的项目时，该检查不会运行。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解决方法：如果该文件不应提交，就停止跟踪它（`git rm --cached`）；如果要保留，就接受它的更改会显示在 `git status` 中。
+
 ### Version
 
 - CLI 版本
