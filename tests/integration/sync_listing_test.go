@@ -84,6 +84,42 @@ targets:
 		t.Fatalf("settings.json = %s", sb.ReadFile(settings))
 	}
 
+	// A value set by hand stays, so Claude Code keeps applying it: the budget
+	// it blocks is not the limit compared, in sync, its dry run or analyze.
+	sb.WriteFile(settings, `{"skillListingBudgetFraction": 0.005}`)
+	config("\n      listing_budget: 0.02")
+	handSet := func(what string, got []struct {
+		Target      string `json:"target"`
+		Limit       int    `json:"limit"`
+		LimitSource string `json:"limit_source"`
+	}) {
+		t.Helper()
+		if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "agent setting" || got[0].Limit != 1000 {
+			t.Fatalf("%s = %+v", what, got)
+		}
+	}
+	for _, args := range [][]string{{"--dry-run"}, nil} {
+		handSet(fmt.Sprintf("sync %v", args), listingWarnings(t, sb, args...))
+	}
+	if !strings.Contains(sb.ReadFile(settings), "0.005") {
+		t.Fatalf("settings.json = %s", sb.ReadFile(settings))
+	}
+	analyzed := sb.RunCLI("analyze", "--json")
+	analyzed.AssertSuccess(t)
+	var out struct {
+		SkillListing []struct {
+			Target      string `json:"target"`
+			Limit       int    `json:"limit"`
+			LimitSource string `json:"limit_source"`
+		} `json:"skill_listing"`
+	}
+	if err := json.Unmarshal([]byte(analyzed.Stdout), &out); err != nil {
+		t.Fatalf("parse analyze --json: %v\n%s", err, analyzed.Stdout)
+	}
+	handSet("analyze", out.SkillListing)
+	sb.WriteFile(settings, `{}`)
+	config("")
+
 	// Claude Code lists no skill with disable-model-invocation: true.
 	for i := range 20 {
 		name := fmt.Sprintf("skill-%02d", i)

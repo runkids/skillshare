@@ -501,15 +501,19 @@ func cmdSync(args []string) error {
 
 	// Each Agent's own skill listing limit: write the native key that a
 	// target's skills.listing_budget asks for, then compare with the value
-	// the Agent reads from now on. A dry run compares with its plan.
+	// the Agent reads from now on, so a budget the sync could not write gives
+	// way to the setting's own value. A dry run compares with its plan.
 	listingResult, listingErr := syncListingSettings(cfg, invalid, dryRun)
 	var listingWarnings []listing.Warning
 	if analyzeErr == nil && (jsonOutput || !quiet) {
-		var planned *listing.Result
+		// The whole configuration, as syncListingSettings reads it, so an
+		// account target skipped for invalid settings still moves the plain
+		// target's setting to the default directory.
 		if dryRun {
-			planned = listingResult
+			listingWarnings = checkListing(analyzeEntries, cfg.Targets, false, listingResult)
+		} else {
+			listingWarnings = checkSyncedListing(analyzeEntries, cfg.Targets)
 		}
-		listingWarnings = checkListing(analyzeEntries, syncCfg.Targets, false, planned)
 	}
 	if !jsonOutput {
 		if !quiet {

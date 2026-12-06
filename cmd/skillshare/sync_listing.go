@@ -18,6 +18,16 @@ import (
 // own limit (see listing.Check); project marks a project's targets. planned
 // is a dry run's native writes, which the comparison counts as done.
 func checkListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, project bool, planned *listing.Result) []listing.Warning {
+	return listing.CheckPlanned(listingSkills(entries), targets, project, listingPools(targets, project), planned)
+}
+
+// checkSyncedListing is checkListing after a global sync ran, with the
+// settings as it left them (see listing.CheckSynced).
+func checkSyncedListing(entries []analyzeTargetEntry, targets map[string]config.TargetConfig) []listing.Warning {
+	return listing.CheckSynced(listingSkills(entries), targets, listingPools(targets, false))
+}
+
+func listingSkills(entries []analyzeTargetEntry) map[string][]listing.Skill {
 	skills := make(map[string][]listing.Skill, len(entries))
 	for _, e := range entries {
 		list := make([]listing.Skill, 0, len(e.Skills))
@@ -26,7 +36,7 @@ func checkListing(entries []analyzeTargetEntry, targets map[string]config.Target
 		}
 		skills[e.Name] = list
 	}
-	return listing.CheckPlanned(skills, targets, project, listingPools(targets, project), planned)
+	return skills
 }
 
 // listingPools reads, for the Agents whose listing limit is shared, the MCP
@@ -92,7 +102,7 @@ func printListingWarning(warnings []listing.Warning) {
 		return
 	}
 	ui.Warning("Skill listing is over the Agent's limit on %s", plural(len(warnings), "target"))
-	var budget, project []string
+	var budget, project, setting []string
 	for _, w := range warnings {
 		fmt.Printf("   %-12s %s, limit %s\n", w.Target, listingUsedText(w), listingLimitText(w))
 		fmt.Printf("   %-12s %s\n", "", w.Overflow)
@@ -106,6 +116,8 @@ func printListingWarning(warnings []listing.Warning) {
 			}
 		case w.Setting != "" && w.LimitSource == listing.LimitBudget:
 			project = append(project, w.Target)
+		case w.Setting != "" && w.LimitSource == listing.LimitAgent:
+			setting = append(setting, w.Target)
 		}
 	}
 	fmt.Println("   Skills from other sources, such as plugins, count toward the same limit.")
@@ -118,6 +130,11 @@ func printListingWarning(warnings []listing.Warning) {
 		sort.Strings(project)
 		fmt.Printf("   The limit of %s is the project's own skills.listing_budget, which only changes the comparison: raise or remove it there.\n",
 			strings.Join(project, ", "))
+	}
+	if len(setting) > 0 {
+		sort.Strings(setting)
+		fmt.Printf("   The limit of %s is the value already in the Agent's own setting, which sync leaves in place: raise it there.\n",
+			strings.Join(setting, ", "))
 	}
 }
 

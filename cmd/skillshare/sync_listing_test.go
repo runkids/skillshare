@@ -82,8 +82,13 @@ func TestPrintListingWarningNamesTheGlobalTargetsToRaise(t *testing.T) {
 			{Target: "claude-work", Unit: "tokens", Listing: 3000, Limit: 2000, Setting: "skillListingBudgetFraction", BudgetTarget: "claude-work"},
 			{Target: "qwen", Unit: "chars", Listing: 9000, Limit: 8000},
 			{Target: "codex", Unit: "tokens", Listing: 5000, Limit: 3000, Setting: "skills.max_context_tokens", LimitSource: listing.LimitBudget},
+			{Target: "claude", Unit: "tokens", Listing: 3000, Limit: 1000, Setting: "skillListingBudgetFraction", LimitSource: listing.LimitAgent},
 		})
 	})
+	// A value set outside skillshare stays: the hint points at the setting.
+	if !strings.Contains(out, "The limit of claude is the value already in the Agent's own setting, which sync leaves in place: raise it there.") {
+		t.Fatalf("output = %q", out)
+	}
 	if !strings.Contains(out, "Raise it with skills.listing_budget on the global target claude-work; a global sync writes it to the Agent.") {
 		t.Fatalf("output = %q", out)
 	}

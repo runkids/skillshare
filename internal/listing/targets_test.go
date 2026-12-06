@@ -87,6 +87,17 @@ func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
 	if got := budgets(true); got["claude-work"] != "claude" || got["claude"] != "claude" {
 		t.Fatalf("project = %v", got)
 	}
+	// A value set in the Agent by hand stays where sync leaves it, so a
+	// budget cannot raise it there; a project may read one skillshare wrote.
+	if err := os.WriteFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), []byte(`{"skillListingBudgetFraction": 0.005}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := budgets(false); got["claude"] != "" || got["claude-work"] != "claude-work" {
+		t.Fatalf("global, value set in the Agent = %v", got)
+	}
+	if got := budgets(true); got["claude"] != "claude" {
+		t.Fatalf("project, value set in the Agent = %v", got)
+	}
 	// A project target's own budget is the limit compared, so no global
 	// target can clear the warning.
 	low := 0.005
@@ -166,18 +177,24 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 		t.Fatalf("shared warning lost universal's reader = %+v", got[0])
 	}
 	// A value set in Codex by hand is not replaced by a higher budget, so
-	// Codex still applies it: the strictest limit is the one reported.
+	// Codex still applies it, under the target that carries the budget too.
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("[skills]\nmax_context_tokens = 4000\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	high := 8000.0
 	raised := config.WithSharedSkillsTargets(map[string]config.TargetConfig{
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
 		"universal": {Skills: &config.ResourceTargetConfig{Path: dir, ListingBudget: &high}},
 	}, "merge")
 	got = Check(both, raised, false, nil)
-	if len(got) != 1 || got[0].Target != "codex" || got[0].Limit != 4000 || got[0].LimitSource != LimitAgent || len(got[0].Also) != 1 || got[0].Also[0] != "universal" {
+	if len(got) != 1 || got[0].Target != "universal" || got[0].Limit != 4000 || got[0].LimitSource != LimitAgent || len(got[0].Also) != 1 || got[0].Also[0] != "codex" {
 		t.Fatalf("hand-set value under a higher budget = %+v", got)
+	}
+	// A project's universal budget is only compared: there the stricter
+	// Codex value read by the codex writer is the one reported.
+	if got = Check(both, raised, true, nil); len(got) != 1 || got[0].Target != "codex" || got[0].Limit != 4000 || got[0].LimitSource != LimitAgent {
+		t.Fatalf("project, hand-set value under a higher budget = %+v", got)
 	}
 	// Its budget writes Codex's own setting.
 	wants := Wants(map[string]config.TargetConfig{"universal": {Skills: &config.ResourceTargetConfig{ListingBudget: &low}}}, nil)
@@ -207,6 +224,63 @@ func TestCheckLeavesOutManualOnlySkillsWhereTheAgentDoes(t *testing.T) {
 	}
 	if list[0].ManualOnly != true {
 		t.Fatal("Check changed the caller's list")
+	}
+	// VS Code, whose limit the copilot target gets, leaves them out too: 50
+	// skills of 400 characters are over its 15,000, the 35 it lists are not.
+	copilot := map[string]config.TargetConfig{"copilot": {}}
+	vscode := listOf(50, 400)
+	if got := Check(map[string][]Skill{"copilot": vscode}, copilot, false, nil); len(got) != 1 || got[0].Listing != 20000 {
+		t.Fatalf("copilot = %+v", got)
+	}
+	for i := range 15 {
+		vscode[i].ManualOnly = true
+	}
+	if got := Check(map[string][]Skill{"copilot": vscode}, copilot, false, nil); len(got) != 0 {
+		t.Fatalf("copilot with manual-only skills = %+v", got)
+	}
+}
+
+func TestCheckIgnoresABudgetSyncRefuses(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	// ~5,000 tokens, over Codex's default 4,000 and Copilot's 15,000 characters.
+	skills := map[string][]Skill{"codex": listOf(50, 400), "copilot": listOf(50, 400)}
+	over, zero := 20000.0, 0.0
+	targets := map[string]config.TargetConfig{
+		"codex":   {Skills: &config.ResourceTargetConfig{ListingBudget: &over}},
+		"copilot": {Skills: &config.ResourceTargetConfig{ListingBudget: &zero}},
+	}
+	if config.ValidateListingBudget("codex", targets["codex"]) == nil || config.ValidateListingBudget("copilot", targets["copilot"]) == nil {
+		t.Fatal("both budgets must be invalid")
+	}
+	// sync skips both targets and writes nothing, so each Agent keeps its default.
+	got := Check(skills, targets, false, nil)
+	if len(got) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	for _, w := range got {
+		if w.LimitSource != LimitDefault || w.BudgetTarget != "" {
+			t.Fatalf("an invalid budget is not the limit, got %+v", w)
+		}
+	}
+	if got[0].Limit != 4000 || got[1].Limit != 15000 {
+		t.Fatalf("defaults = %+v", got)
+	}
+}
+
+func TestCurrentReadsASymlinkedSetting(t *testing.T) {
+	dir := t.TempDir()
+	actual := filepath.Join(dir, "dotfiles-settings.json")
+	if err := os.WriteFile(actual, []byte(`{"skillListingBudgetFraction": 0.03}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "settings.json")
+	if err := os.Symlink(actual, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	// The Agent reads through the link, so the comparison does too.
+	if v, ok := Current(link, "skillListingBudgetFraction"); !ok || v != 0.03 {
+		t.Fatalf("Current = %v, %v", v, ok)
 	}
 }
 
@@ -241,6 +315,77 @@ func TestCheckPlannedReadsTheSettingAsTheDryRunLeavesIt(t *testing.T) {
 	}
 }
 
+func TestCheckGivesWayToAValueTheBudgetCannotReplace(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	file := filepath.Join(dir, "settings.json")
+	set := func(v string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(`{"skillListingBudgetFraction": `+v+`}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// ~3,000 tokens: within a 2% budget (4,000), over a hand-set 0.5% (1,000).
+	skills := map[string][]Skill{"claude": listOf(30, 400)}
+	budget := func(v float64) map[string]config.TargetConfig {
+		return map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &v}}}
+	}
+	handSet := func(t *testing.T, got []Warning) {
+		t.Helper()
+		if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+			t.Fatalf("the Agent keeps its own 0.5%%, and the budget is no way to raise it, got %+v", got)
+		}
+	}
+
+	set("0.005")
+	targets := budget(0.02)
+	handSet(t, Check(skills, targets, false, nil))
+	planned, err := Sync(Wants(targets, nil), StatePath(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handSet(t, CheckPlanned(skills, targets, false, nil, planned))
+	synced, err := Sync(Wants(targets, nil), StatePath(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(synced.Changes) != 1 || synced.Changes[0].Action != ActionConflict {
+		t.Fatalf("a hand-set value is a conflict, got %+v", synced.Changes)
+	}
+	handSet(t, CheckSynced(skills, targets, nil))
+	// A project's own budget only changes its comparison, whatever the file holds.
+	if got := Check(skills, targets, true, nil); len(got) != 0 {
+		t.Fatalf("a project budget is compared as set, got %+v", got)
+	}
+
+	// A key sync keeps for a target with invalid settings is not written
+	// either: without it, the Agent applies its default 1%.
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := Sync(Wants(targets, map[string]error{"claude": errors.New("invalid")}), StatePath(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := CheckPlanned(skills, targets, false, nil, kept); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 2000 {
+		t.Fatalf("kept key = %+v", got)
+	}
+	// A value skillshare wrote is replaced by a new budget, which applies.
+	if _, err := Sync(Wants(targets, nil), StatePath(), false); err != nil {
+		t.Fatal(err)
+	}
+	if got := CheckSynced(skills, targets, nil); len(got) != 0 {
+		t.Fatalf("a written budget applies, got %+v", got)
+	}
+	if got := Check(skills, budget(0.03), false, nil); len(got) != 0 {
+		t.Fatalf("an update applies the new budget, got %+v", got)
+	}
+	// Once changed by hand, it is the Agent's own value again.
+	set("0.005")
+	handSet(t, Check(skills, targets, false, nil))
+}
+
 func TestWants(t *testing.T) {
 	work := t.TempDir()
 	// An account shell: CLAUDE_CONFIG_DIR points at the account's directory.
@@ -264,5 +409,32 @@ func TestWants(t *testing.T) {
 	}
 	if w := byTarget["codex"]; !w.Keep {
 		t.Fatalf("an invalid target keeps its key, got %+v", w)
+	}
+}
+
+func TestCheckWithoutAPlanComparesWhatTheSettingHolds(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"skillListingBudgetFraction": 0.005}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A damaged journal stops sync before it writes anything.
+	journal := filepath.Dir(StatePath())
+	if err := os.MkdirAll(journal, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pendingPath(journal), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	budget := 0.02
+	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	if _, err := Sync(Wants(targets, nil), StatePath(), true); err == nil {
+		t.Fatal("the plan must fail")
+	}
+	// ~3,000 tokens: over the 1,000 the Agent keeps, under the 4,000 asked for.
+	got := Check(map[string][]Skill{"claude": listOf(30, 400)}, targets, false, nil)
+	if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+		t.Fatalf("got %+v", got)
 	}
 }

@@ -71,27 +71,77 @@ type Warning struct {
 	// BudgetTarget is the global target whose skills.listing_budget a global
 	// sync writes to Setting: Target itself, such as an account target with
 	// its own config_dir, or for a project target the Agent's global target.
-	// Empty when the Agent has no setting, and when a project target's own
-	// skills.listing_budget sets the limit, which only changes the comparison.
+	// Empty when the Agent has no setting, when a project target's own
+	// skills.listing_budget sets the limit, which only changes the comparison,
+	// when Target's budget does not apply (see budgetBlocked), and when a
+	// global target's limit is the value already in the Agent's setting.
 	BudgetTarget string `json:"budget_target,omitempty"`
+
+	// budgetBlocked reports that Target's budget does not apply, because sync
+	// refuses it or the Agent's setting holds another value, so the comparison
+	// used the setting or the default instead.
+	budgetBlocked bool
 }
 
 // Check compares each target's listing with the limit its Agent applies: the
 // target's skills.listing_budget, else the value in the Agent's own setting,
-// else the documented default. Agents without a documented limit are left to
-// the generic context_budget threshold. project reports that targets are a
-// project's, whose budgets only change the comparison. pools holds, by
-// place, what else fills a shared limit (see Pool).
+// else the documented default. A global budget that sync would not write, such
+// as over a value set outside skillshare, does not apply: the plan a global
+// sync would make now says which. Agents without a documented limit are left
+// to the generic context_budget threshold. project reports that targets are a
+// project's, whose budgets only change the comparison. pools holds, by place,
+// what else fills a shared limit (see Pool).
 func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
-	return check(skills, targets, project, pools, Current)
+	var applies func(file, key string, budget float64) bool
+	if !project {
+		// Planned as sync plans it, which keeps the key of a target whose
+		// budget it refuses. When no plan can be made, sync fails before it
+		// writes, so a budget applies only where the setting already holds it.
+		applies = holds
+		if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
+			applies = planned.writes
+		}
+	}
+	return check(skills, targets, project, pools, Current, applies)
 }
 
 // CheckPlanned is Check as the Agents will read their settings once a dry
-// run's planned changes apply: a key the plan sets counts at its new value,
-// and a key it removes as absent. A real sync compares after writing, so
-// Check reads what it wrote.
+// run's planned changes apply: a key the plan sets counts at its new value, a
+// key it removes as absent, and a budget it does not write not at all.
+// Without a plan it is Check.
 func CheckPlanned(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, planned *Result) []Warning {
-	return check(skills, targets, project, pools, planned.current)
+	if planned == nil {
+		return Check(skills, targets, project, pools)
+	}
+	return check(skills, targets, project, pools, planned.current, planned.writes)
+}
+
+// CheckSynced is Check after a global sync ran: it reads the settings as the
+// sync left them, so a budget applies only where the Agent's setting holds
+// it, whether the sync wrote it, met a conflict or stopped.
+func CheckSynced(skills map[string][]Skill, targets map[string]config.TargetConfig, pools map[PoolKey]Pool) []Warning {
+	return check(skills, targets, false, pools, Current, holds)
+}
+
+// invalidBudgets lists the global targets whose skills.listing_budget sync
+// refuses, so it leaves their keys as they are.
+func invalidBudgets(targets map[string]config.TargetConfig) map[string]error {
+	invalid := map[string]error{}
+	for name, tc := range targets {
+		if tc.ProjectRoot() != "" {
+			continue
+		}
+		if err := config.ValidateListingBudget(name, tc); err != nil {
+			invalid[name] = err
+		}
+	}
+	return invalid
+}
+
+// holds reports whether a native key holds budget.
+func holds(file, key string, budget float64) bool {
+	v, ok := Current(file, key)
+	return ok && FormatValue(v) == FormatValue(budget)
 }
 
 // current reads a native key as r's planned changes leave it, and the file
@@ -114,6 +164,19 @@ func (r *Result) current(file, key string) (float64, bool) {
 	return Current(file, key)
 }
 
+// writes reports whether r leaves a native key holding the budget asked for:
+// it adds or updates the key, or finds it set already. A conflict, such as a
+// value set outside skillshare, or a key r keeps for an invalid target, stays
+// as it is, and the Agent goes on applying that.
+func (r *Result) writes(file, key string, _ float64) bool {
+	for _, c := range r.Changes {
+		if c.Key == key && filepath.Clean(c.File) == filepath.Clean(file) {
+			return c.Action == ActionAdd || c.Action == ActionUpdate || c.Action == ActionUnchanged
+		}
+	}
+	return false
+}
+
 // candidate is one member that can stand for an Agent's limit on a folder:
 // the analyzed target it was found under, the member and its limit.
 type candidate struct {
@@ -133,7 +196,10 @@ func preferred(a, b candidate) bool {
 	return a.m.name == a.name && b.m.name != b.name
 }
 
-func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool)) []Warning {
+// check compares with the settings current reads. applies reports whether a
+// global target's budget is what its Agent's setting holds; nil applies every
+// budget, and a project's budget always applies, since it is only compared.
+func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool) []Warning {
 	r := newResolver(targets)
 	names := make([]string, 0, len(skills))
 	for name := range skills {
@@ -177,7 +243,20 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 		var c candidate
 		found := false
 		for _, cand := range cands {
-			cw, over := compare(cand.l, skills[cand.name], poolFor(pools, cand.m.name, targets[cand.name].ProjectRoot()), current)
+			root := targets[cand.name].ProjectRoot()
+			l := cand.l
+			// A budget sync refuses as invalid is never written, and one sync
+			// cannot write is not what the setting holds: the Agent keeps the
+			// setting's own value, or its default.
+			blocked := l.Budget != nil && config.ValidateListingBudget(cand.m.name, cand.m.tc) != nil
+			if !blocked && !project && root == "" && applies != nil && l.Budget != nil && l.Setting != nil {
+				blocked = !applies(l.Setting.File, l.Setting.Key, *l.Budget)
+			}
+			if blocked {
+				l.Custom, l.Limit = false, l.Default
+			}
+			cw, over := compare(l, skills[cand.name], poolFor(pools, cand.m.name, root), current)
+			cw.budgetBlocked = blocked
 			if over && (!found || cw.Limit < w.Limit) {
 				w, c, found = cw, cand, true
 			}
@@ -189,8 +268,14 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 		if c.m.name != c.name {
 			w.Group = c.name
 		}
-		if w.Setting != "" {
-			w.BudgetTarget = budgetTarget(c.m.name, c.l, project || targets[c.name].ProjectRoot() != "")
+		inProject := project || targets[c.name].ProjectRoot() != ""
+		if w.Setting != "" && !w.budgetBlocked && (inProject || w.LimitSource != LimitAgent) {
+			// A budget sync cannot write is no way to raise the limit, and nor
+			// is one under a value already in a global target's setting, which
+			// sync leaves in place: the warning points at the setting instead.
+			// A project's limit read from the global setting may be a value
+			// skillshare wrote, so it still names the global target.
+			w.BudgetTarget = budgetTarget(c.m.name, c.l, inProject)
 		}
 		also := map[string]bool{}
 		for _, cand := range cands {
@@ -421,9 +506,11 @@ func Measure(list []Skill, unit string, capChars int) int {
 }
 
 // Current reads the numeric value of an Agent's native key, reporting false
-// when the file, the key or a number is missing.
+// when the file, the key or a number is missing. It follows a symlink, such as
+// one a dotfiles manager keeps, since the Agent reads through it; only a
+// write refuses one.
 func Current(file, key string) (float64, bool) {
-	data, _, err := readFile(file)
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return 0, false
 	}

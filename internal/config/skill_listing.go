@@ -82,6 +82,9 @@ type SkillListing struct {
 	Unit string
 	// Limit is the default limit, or the target's skills.listing_budget, in Unit.
 	Limit float64
+	// Default is the Agent's default limit in Unit, which applies when neither
+	// a budget nor the Agent's own setting does.
+	Default float64
 	// DescriptionCapChars is the per-description cap, 0 when there is none.
 	DescriptionCapChars int
 	Shared              bool
@@ -173,6 +176,7 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 			out.Unit = l.Setting.Unit
 		}
 	}
+	out.Default = out.Limit
 	if tc.Skills != nil && tc.Skills.ListingBudget != nil {
 		v := *tc.Skills.ListingBudget
 		out.Custom, out.Budget, out.Limit = true, &v, v
