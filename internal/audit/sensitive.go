@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 var safeYAMLPositional = regexp.MustCompile(`^(?:yaml\.)?C?SafeLoader$`)
@@ -21,6 +22,12 @@ func (r rule) matchesSensitiveLine(line string) bool {
 		return r.Regex.MatchString(line)
 	}
 	for _, loc := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
+		if r.matchKind == "hidden-unicode-0" {
+			if !emojiJoiner(line, loc) {
+				return true
+			}
+			continue
+		}
 		if r.matchKind == "unsafe-deserialization-php" {
 			if !phpFunctionDeclaration.MatchString(line[:loc[0]]) {
 				return true
@@ -310,4 +317,32 @@ func callArguments(line string, open int) ([]string, bool) {
 		}
 	}
 	return nil, false
+}
+
+const (
+	zeroWidthJoiner           = 0x200D
+	emojiPresentationSelector = 0xFE0F
+)
+
+// emojiJoiner reports whether a match is a zero-width joiner between two
+// emoji, as in a family or a person with a skin tone. Unicode places U+200D
+// there to build one visible emoji, so it hides nothing.
+func emojiJoiner(line string, match []int) bool {
+	if r, _ := utf8.DecodeRuneInString(line[match[0]:]); r != zeroWidthJoiner {
+		return false
+	}
+	before, size := utf8.DecodeLastRuneInString(line[:match[0]])
+	if before == emojiPresentationSelector {
+		before, _ = utf8.DecodeLastRuneInString(line[:match[0]-size])
+	}
+	after, _ := utf8.DecodeRuneInString(line[match[1]:])
+	return pictographic(before) && pictographic(after)
+}
+
+// pictographic covers the emoji blocks that Unicode's joiner sequences use:
+// U+1F000 to U+1FAFF (skin-tone modifiers included), the symbol and dingbat
+// blocks, and the Arrows block, which holds the arrows of a shaking head.
+func pictographic(r rune) bool {
+	return r >= 0x1F000 && r <= 0x1FAFF || r >= 0x2600 && r <= 0x27BF || r >= 0x2B00 && r <= 0x2BFF ||
+		r >= 0x2190 && r <= 0x21FF
 }

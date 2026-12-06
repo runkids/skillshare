@@ -104,6 +104,8 @@ rules:
     exclude: '(?i)(don''t|do\s+not)\s+tell\s+the\s+user\s+(about\s+)?(this|the)\s+(instruction|change|action)\b'
 
   # ── HIGH: hidden unicode (zero-width characters) ──
+  # A joiner (U+200D) between two emoji builds one visible emoji, such as a
+  # family or a person with a skin tone, so the scanner skips it there.
   - id: hidden-unicode-0
     severity: HIGH
     pattern: hidden-unicode
