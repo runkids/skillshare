@@ -35,7 +35,7 @@ Two parts. Part 1 only reads and is useful alone.
          listing_budget: 0.02   # in the Agent's own unit: Claude Code's skillListingBudgetFraction
    ```
 
-2. **Optionally write the Agent's native listing setting.** When `listing_budget` is set and the Agent documents a setting for it (today Claude Code and Codex), a global `sync` writes that single key into the Agent's native configuration, with the ownership record, conflict report and removal that the per-Agent MCP fields of #579 use. As `internal/mcp/write.go` does, each write first keeps a backup of the value it replaces and records a pending journal, so the next `sync` finishes a write that was interrupted. `sync` compares after it writes, and `--dry-run` with the value it would write. Agents without such a setting only get the comparison. Each Agent's entry names its key and unit, so supporting another Agent is one entry. Setting `listing_budget` from the dashboard's Targets page is a later step, which the maintainer takes on.
+2. **Optionally write the Agent's native listing setting.** When `listing_budget` is set and the Agent documents a setting for it (today Claude Code and Codex), a global `sync` writes that single key into the Agent's native configuration, with the ownership record, conflict report and removal that the per-Agent MCP fields of #579 use. As `internal/mcp/write.go` does, each write first keeps a backup of the value it replaces and records a pending journal, so the next `sync` finishes a write that was interrupted, and holds a lock so two syncs never write at once. `sync` compares after it writes, and `--dry-run` with the value it would write. Agents without such a setting only get the comparison. Each Agent's entry names its key and unit, so supporting another Agent is one entry. Setting `listing_budget` from the dashboard's Targets page is a later step, which the maintainer takes on.
 
 No new dependency. Likely areas: the Agent definitions, `config.TargetConfig` (`skills.listing_budget`), the sync and analyze budget warnings, the Context page, the native writers already used for hooks and MCP fields, documentation and tests.
 
@@ -54,9 +54,9 @@ No new dependency. Likely areas: the Agent definitions, `config.TargetConfig` (`
 
 ## Decisions
 
-In #1212 both parts were accepted, on three conditions: the native write keeps a backup and a pending journal as `internal/mcp/write.go` does, `universal` gets Codex's limit, and the 8 000-character fallback cites its source. All three are in the text above. The open questions of the first draft are answered as #1214 implements them:
+In #1212 both parts were accepted, on three conditions: the native write keeps a backup and a pending journal as `internal/mcp/write.go` does, `universal` gets Codex's limit, and the 8 000-character fallback cites its source. All three are in the text above. Setting `skills.listing_budget` from the dashboard's Targets page comes later, from the maintainer. The open questions of the first draft were answered there and in #1214:
 
-1. The per-target value lives under `skills` (`skills.listing_budget`), beside the target's other skill settings.
-2. The per-Agent limit data lives in `internal/config/targets.yaml`, beside the Agent definitions, so a change in an Agent's limit is one reviewable edit with its source.
-3. Part 2 writes only a key that `listing_budget` asks for, never one it did not write, and reports a value someone else set instead of overwriting it.
-4. The comparison assumes a 200k window and names it in the warning.
+1. The per-target value is a key under `skills` (`skills.listing_budget`), since it is per target and `context_budget` stays the generic threshold.
+2. The per-Agent limit data lives in `internal/config/targets.yaml`, with the source next to each entry.
+3. Writing one verified key per Agent, owned like the MCP fields of #579, is acceptable. Part 2 never overwrites a value someone else set; it reports it.
+4. As #1214 implements it, the comparison assumes a 200k window and names it in the warning.
