@@ -17,7 +17,7 @@ import (
 
 // diffProjectAgents computes agent diffs for project mode.
 func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.Time) error {
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigQuiet(root, opts.jsonOutput); err != nil {
 		return err
 	}
 

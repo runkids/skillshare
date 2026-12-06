@@ -21,7 +21,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		ProjectScope: true,
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigQuiet(root, jsonOutput); err != nil {
 		return stats, nil, nil, nil, nil, nil, err
 	}
 
