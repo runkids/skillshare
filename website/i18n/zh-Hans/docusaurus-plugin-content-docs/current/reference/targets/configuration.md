@@ -420,6 +420,36 @@ targets:
 
 路径、模式和过滤器都会保留在配置中，以便之后重新开启 skills。可以用 `skillshare target <name> --skills=false` 设置它（这也会移除该文件夹中指向 source 的链接），或在添加 target 时使用 `--no-skills`。参见 [开启或关闭 Skills](/docs/reference/commands/target#skills-off)。
 
+#### Skill 列表上限 {#skills-listing-budget}
+
+有些 Agent 只会把自身上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 和 `analyze` 会把每个 target 的列表与该上限进行比较（参见 [sync — Skill 列表上限](/docs/reference/commands/sync#skill-listing-limits)）。在 Agent 有相应设置时，`skills.listing_budget` 可以提高这个上限，`sync` 会把该值写入 Agent 自己的配置：
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | 默认上限 | `listing_budget` 的单位 | 写入位置 |
+|-------|---------------|--------------------------|------------|
+| `claude` | 上下文窗口的 1%，每条描述在 1,536 个字符处截断 | 窗口比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
+| `codex` | 上下文窗口的 2%（200K 时为 4,000 token） | token 数，不超过 `10000` 的整数 | `config.toml` 中的 `skills.max_context_tokens` |
+| `copilot` | 读取同一文件夹的 VS Code 中为 15,000 个字符（Copilot CLI 没有文档化的上限） | 字符数，仅比较 | 不写入 |
+| `qwen` | 8,000 个字符 | 字符数，仅比较 | 不写入 |
+| `antigravity` | 20,000 token，与 MCP 工具、子代理和工作流共享（加上已统计的 MCP 工具） | token 数，仅比较 | 不写入 |
+
+- 该文件位于 Agent 的配置目录中：`~/.claude` 和 `~/.codex`，或 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指向的目录。[另一个账号](#agent-config-dir)的 target 会写入它自己的 `config_dir`；当环境变量指向某个账号的目录时，普通 target 仍使用默认目录。
+- 比较使用 Agent 实际采用的值：设置了 `listing_budget` 时取该值，否则取 Agent 文件中已有的值，再否则取默认值。
+- 全局 `sync`（无论来自 CLI 还是控制台）会写入该键。项目 target 只做比较，绝不更改 Agent 的用户级配置。
+- `sync` 只写入它自己设置的键。它保留文件的其余部分（包括注释），并把写入的内容记录在 state 目录下的 `listing/state.json` 中。别人设置或修改过的值会被报告并保持原样。
+- 移除 `listing_budget` 后，下一次 `sync` 会再次移除该键，除非该键在此期间被修改过。`sync` 添加到 `config.toml` 的 `[skills]` 表在变空后会随之移除。
+- `sync --dry-run` 会显示变更但不写入。无法读取或写入的键会导致 sync 失败。
+- 对于 Agent 没有已知上限的 target，`listing_budget` 会被忽略并给出警告，该 target 照常同步。
+
 ### `include` / `exclude`（Target 过滤器） {#include--exclude-target-filters}
 
 使用逐 Target 的过滤器，控制在 **merge 和 copy 模式**下哪些 Skill 会被 sync。

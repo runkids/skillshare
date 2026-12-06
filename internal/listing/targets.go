@@ -1,0 +1,341 @@
+package listing
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"unicode/utf8"
+
+	"skillshare/internal/config"
+	"skillshare/internal/tokens"
+	"skillshare/internal/utils"
+)
+
+// Skill is what one skill adds to an Agent's listing: its name and
+// description, in characters (runes) and estimated tokens. Description is the
+// description alone, so an Agent's per-description cap leaves the name whole.
+type Skill struct {
+	Chars       int
+	Tokens      int
+	Description string
+}
+
+// Where the limit a Warning compares with comes from.
+const (
+	LimitDefault = "default"        // the Agent's documented default
+	LimitBudget  = "listing_budget" // the target's skills.listing_budget
+	LimitAgent   = "agent setting"  // the value in the Agent's own configuration
+)
+
+// Warning is a target whose skill listing is over its Agent's limit, so the
+// Agent hides some of the descriptions skillshare synced.
+type Warning struct {
+	Target string `json:"target"`
+	Agent  string `json:"agent"`
+	// Unit is what Listing and Limit count: "tokens" (estimated) or "chars".
+	Unit    string `json:"unit"`
+	Listing int    `json:"listing"`
+	Limit   int    `json:"limit"`
+	// Fraction and Window are set when the limit is a share of the context
+	// window, compared at Window tokens.
+	Fraction float64 `json:"fraction,omitempty"`
+	Window   int     `json:"window,omitempty"`
+	// Shared marks a limit the skills share with other entries. Listing then
+	// includes PoolTokens, the MCP tool definitions the last live check
+	// counted for the target, and PoolUncounted names how many of its MCP
+	// servers no live check has counted yet.
+	Shared        bool `json:"shared,omitempty"`
+	PoolTokens    int  `json:"pool_tokens,omitempty"`
+	PoolUncounted int  `json:"pool_uncounted,omitempty"`
+	// Reader is the program whose limit this is when several read the
+	// target's folder, and Others how the rest list skills.
+	Reader      string `json:"reader,omitempty"`
+	Others      string `json:"others,omitempty"`
+	LimitSource string `json:"limit_source"`
+	Overflow    string `json:"overflow"`
+	// Setting is the Agent's own key for the limit, which skills.listing_budget writes.
+	Setting string `json:"setting,omitempty"`
+	// Group is the target whose folder Target shares with other Agents, set
+	// when Target is one of several writers to that folder.
+	Group string `json:"group,omitempty"`
+	// BudgetTarget is the global target whose skills.listing_budget a global
+	// sync writes to Setting: Target itself, such as an account target with
+	// its own config_dir, or for a project target the Agent's global target.
+	// Empty when the Agent has no setting, and when a project target's own
+	// skills.listing_budget sets the limit, which only changes the comparison.
+	BudgetTarget string `json:"budget_target,omitempty"`
+}
+
+// Check compares each target's listing with the limit its Agent applies: the
+// target's skills.listing_budget, else the value in the Agent's own setting,
+// else the documented default. Agents without a documented limit are left to
+// the generic context_budget threshold. project reports that targets are a
+// project's, whose budgets only change the comparison. pools holds, by
+// place, what else fills a shared limit (see Pool).
+func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
+	r := newResolver(targets)
+	var warnings []Warning
+	for name, list := range skills {
+		for _, m := range members(name, targets[name]) {
+			if _, own := skills[m.name]; own && m.name != name {
+				continue // analyzed as a target of its own
+			}
+			l, ok := r.listing(m.name, m.tc)
+			if !ok {
+				continue
+			}
+			if w, over := compare(l, list, poolFor(pools, m.name, targets[name].ProjectRoot())); over {
+				w.Target = m.name
+				if m.name != name {
+					w.Group = name
+				}
+				if w.Setting != "" {
+					w.BudgetTarget = budgetTarget(m.name, l, project || targets[name].ProjectRoot() != "")
+				}
+				warnings = append(warnings, w)
+			}
+		}
+	}
+	sort.Slice(warnings, func(i, j int) bool {
+		gi, gj := warnings[i].group(), warnings[j].group()
+		if gi != gj {
+			return gi < gj
+		}
+		return warnings[i].Target < warnings[j].Target
+	})
+	return warnings
+}
+
+// budgetTarget is the global target whose skills.listing_budget sets an
+// Agent's limit for a target: the target itself when it is global, else the
+// Agent's own global target, since a project sync never writes the setting.
+// A project target's own budget is the limit compared, and no global value
+// changes that, so there is none.
+func budgetTarget(target string, l config.SkillListing, project bool) string {
+	switch {
+	case !project:
+		return target
+	case l.Custom:
+		return ""
+	default:
+		return l.Agent
+	}
+}
+
+// group is the analyzed target a warning belongs to.
+func (w Warning) group() string {
+	if w.Group != "" {
+		return w.Group
+	}
+	return w.Target
+}
+
+// member is one Agent that reads a target's skills folder.
+type member struct {
+	name string
+	tc   config.TargetConfig
+}
+
+// members lists the Agents that read a target's folder: the target itself,
+// or each compatible writer when several share it, such as the tools of a
+// managed project under .agents/skills. Only the target's own entry carries
+// its skills.listing_budget.
+func members(name string, tc config.TargetConfig) []member {
+	shared := tc.SkillsConfig().SharedTargets
+	if len(shared) == 0 {
+		return []member{{name, tc}}
+	}
+	out := make([]member, 0, len(shared))
+	for _, id := range shared {
+		if id.Name == name {
+			out = append(out, member{name, tc})
+			continue
+		}
+		out = append(out, member{id.Name, config.TargetConfig{Agent: id.Agent}})
+	}
+	return out
+}
+
+// compare reports whether a listing is over the limit the Agent applies. A
+// shared limit also counts the pool's MCP tool definitions.
+func compare(l config.SkillListing, list []Skill, pool Pool) (Warning, bool) {
+	value, source := l.Limit, LimitDefault
+	switch {
+	case l.Custom:
+		source = LimitBudget
+	case l.Setting != nil:
+		if v, ok := Current(l.Setting.File, l.Setting.Key); ok {
+			value, source = v, LimitAgent
+		}
+	}
+	limit, unit := l.LimitIn(value)
+	used := Measure(list, unit, l.DescriptionCapChars)
+	shared := l.Shared && unit == config.ListingUnitTokens
+	if shared {
+		used += pool.Tokens
+	}
+	if limit <= 0 || float64(used) <= limit {
+		return Warning{}, false
+	}
+	w := Warning{
+		Agent:       l.Agent,
+		Unit:        unit,
+		Listing:     used,
+		Limit:       int(limit),
+		Shared:      l.Shared,
+		Reader:      l.Reader,
+		Others:      l.Others,
+		LimitSource: source,
+		Overflow:    l.Overflow,
+	}
+	if shared {
+		w.PoolTokens, w.PoolUncounted = pool.Tokens, pool.Uncounted
+	}
+	if l.Unit == config.ListingUnitFraction {
+		w.Fraction, w.Window = value, config.ListingReferenceWindow
+	}
+	if l.Setting != nil {
+		w.Setting = l.Setting.Key
+	}
+	return w, true
+}
+
+// resolver resolves targets' listing limits against the whole configuration.
+type resolver struct {
+	accountDirs map[string][]string // by Agent: the directories of its account targets' settings
+}
+
+func newResolver(targets map[string]config.TargetConfig) resolver {
+	r := resolver{accountDirs: map[string][]string{}}
+	for name, tc := range targets {
+		if tc.Agent == "" || tc.ConfigDir == "" || tc.ProjectRoot() != "" {
+			continue
+		}
+		if l, ok := config.TargetSkillListing(name, tc); ok && l.Setting != nil {
+			r.accountDirs[l.Agent] = append(r.accountDirs[l.Agent], filepath.Dir(l.Setting.File))
+		}
+	}
+	return r
+}
+
+// listing is a target's listing limit. When the Agent's environment variable
+// points a plain target at an account target's directory, the plain target
+// uses the Agent's default directory, so it neither reads nor writes the
+// account's value. Directories are compared by filesystem identity, so a
+// symlink or a case alias counts as the account's directory too.
+func (r resolver) listing(name string, tc config.TargetConfig) (config.SkillListing, bool) {
+	l, ok := config.TargetSkillListing(name, tc)
+	if !ok || l.Setting == nil || tc.Agent != "" {
+		return l, ok
+	}
+	dir := filepath.Dir(l.Setting.File)
+	for _, account := range r.accountDirs[l.Agent] {
+		if !sameDir(dir, account) {
+			continue
+		}
+		setting := *l.Setting
+		if setting.File = config.DefaultListingSettingFile(l.Agent); setting.File == "" {
+			l.Setting = nil
+		} else {
+			l.Setting = &setting
+		}
+		break
+	}
+	return l, ok
+}
+
+// sameDir reports whether two paths name one directory, like the MCP writer's
+// account check.
+func sameDir(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
+		return true
+	}
+	resolve := func(path string) string {
+		if real, err := filepath.EvalSymlinks(path); err == nil {
+			return real
+		}
+		return filepath.Clean(path)
+	}
+	return utils.PathsEqual(resolve(a), resolve(b))
+}
+
+// Measure sums a listing in unit ("chars" or "tokens"), counting each
+// description only up to the Agent's per-description cap in characters. The
+// name before it always counts whole.
+func Measure(list []Skill, unit string, capChars int) int {
+	total := 0
+	for _, s := range list {
+		chars, toks := s.Chars, s.Tokens
+		if n := utf8.RuneCountInString(s.Description); capChars > 0 && n > capChars {
+			capped := string([]rune(s.Description)[:capChars])
+			chars -= n - capChars
+			toks = max(toks-tokens.Estimate(s.Description)+tokens.Estimate(capped), 0)
+		}
+		if unit == config.ListingUnitChars {
+			total += chars
+		} else {
+			total += toks
+		}
+	}
+	return total
+}
+
+// Current reads the numeric value of an Agent's native key, reporting false
+// when the file, the key or a number is missing.
+func Current(file, key string) (float64, bool) {
+	data, _, err := readFile(file)
+	if err != nil {
+		return 0, false
+	}
+	text, present, err := currentValue(file, data, key)
+	if err != nil || !present {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(text, 64)
+	return v, err == nil
+}
+
+// Wants lists, per target whose Agent has a native listing key, the value its
+// skills.listing_budget asks for. A target sync skips for invalid settings
+// keeps its key as it is. Project targets never write the Agent's user-wide
+// configuration. When the Agent's environment variable points a plain target
+// at an account target's config_dir, the plain target uses the Agent's default
+// directory, so the account keeps its own value.
+func Wants(targets map[string]config.TargetConfig, invalid map[string]error) []Want {
+	names := make([]string, 0, len(targets))
+	for name := range targets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	r := newResolver(targets)
+	var wants []Want
+	for _, name := range names {
+		tc := targets[name]
+		if tc.ProjectRoot() != "" {
+			continue
+		}
+		l, ok := r.listing(name, tc)
+		if !ok || l.Setting == nil {
+			continue
+		}
+		_, skip := invalid[name]
+		wants = append(wants, Want{Target: name, File: l.Setting.File, Key: l.Setting.Key, Unit: l.Setting.Unit, Value: l.Budget, Keep: skip})
+	}
+	return wants
+}
+
+// StatePath is the record of the native keys skillshare wrote.
+func StatePath() string {
+	return filepath.Join(config.StateDir(), "listing", "state.json")
+}
+
+// SyncTargets writes each Agent's native listing key from the targets'
+// skills.listing_budget, and removes a key skillshare wrote once the value is
+// gone. targets is the whole global configuration, not only the targets one
+// sync writes, so a skipped target never loses its key.
+func SyncTargets(targets map[string]config.TargetConfig, invalid map[string]error, dryRun bool) (*Result, error) {
+	return Sync(Wants(targets, invalid), StatePath(), dryRun)
+}

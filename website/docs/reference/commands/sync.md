@@ -752,6 +752,26 @@ When a threshold is exceeded, one warning per budget lists the targets over it, 
 
 The `Not used in 30 days` line appears for Claude Code, Codex, Pi and OMP targets, and for a target they read such as `universal`, once [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) has counted how often each skill was loaded. `sync` reuses that count and reads no session log itself, so the line is as fresh as the last `analyze` run or Context page visit, and is left out when that was more than 7 days ago.
 
+### Skill Listing Limits {#skill-listing-limits}
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show the model the names and descriptions of their skills only up to a limit of their own, and hide the rest without telling you. `sync` compares each of those targets with the limit its Agent applies, in the Agent's own unit: estimated tokens, or characters for Copilot and Qwen Code. A limit given as a share of the context window is compared at a 200K window, and the warning says so. The copilot target's limit is the one VS Code applies, since VS Code reads the same folder; the warning says so, and that Copilot CLI documents no limit. Antigravity shares its limit with MCP tools, subagents and workflows, so the comparison adds the MCP tool definitions the last [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) counted for the target and names its servers no live check has counted yet. Subagents and workflows are not counted. A description longer than the Agent's per-skill cap counts only up to the cap:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+This warning comes in addition to `warn_always_loaded_tokens`, which stays the same for every Agent. The limit is the target's [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) when it is set, else the value already in the Agent's own setting, else the documented default; the warning names the first two. A global `sync` writes `listing_budget` to the Agent's own setting where there is one:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`--dry-run` prints `Would set` and writes nothing. A value set or changed outside skillshare is never overwritten: `sync` warns `Skill listing limit not written` and says where to change it. A key that cannot be read or written fails the run, and each write is logged as `sync listing` in the operations log. `--quiet` hides the comparison but not the writes or their warnings. A project sync compares only. The dashboard's Sync writes the same keys and returns them as `listing_settings`.
+
 ### MCP Tool Definitions
 
 `skillshare sync mcp` and `skillshare sync --all` also print, after the MCP step (even when no file changed), what each MCP target's tool definitions cost, and warn when a target (or an `mcp.projects` root) passes `warn_mcp_tool_tokens`. The counts come from [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens), so nothing is printed until a live check has counted a server; servers not counted yet are named, never counted as 0:
@@ -770,7 +790,7 @@ Use `--quiet` or `-q` to suppress token summary and budget warnings:
 skillshare sync --quiet
 ```
 
-JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage.
+JSON output (`--json`) always includes `context_cost` regardless of `--quiet`. An always-loaded warning there also carries `unused` (`days`, `unused_skills`, `unused_tokens`) when the last `analyze` counted that target's skill usage. `context_cost.skill_listing` lists the targets over their Agent's listing limit (`target`, `agent`, `unit`, `listing`, `limit`, `limit_source` (`default`, `listing_budget` or `agent setting`), `fraction` and `window` for a share of the window, `shared` with `pool_tokens` (the MCP tool definitions `listing` includes) and `pool_uncounted` (MCP servers not counted yet), `reader` and `others` (the program whose limit it is, and how the other programs reading the folder list skills), `overflow`, `setting`, `group`, the analyzed target, when `target` is one of several Agents sharing its folder, and `budget_target`, the global target whose `skills.listing_budget` sets the limit: the target itself, such as an account target with its own `config_dir`, or the Agent's global target for a project target, and unset when a project target's own `skills.listing_budget` sets the limit, which only changes the comparison), `context_cost.listing_settings` what `sync` did to the Agents' native keys (`changes` with `targets`, `file`, `key`, `action` (`add`, `update`, `remove`, `unchanged` or `conflict`), `value`, `current` and `message`), and `context_cost.listing_settings_error` why a key could not be read or written.
 
 ---
 

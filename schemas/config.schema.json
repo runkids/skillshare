@@ -445,11 +445,18 @@
               "type": "boolean",
               "default": true,
               "description": "Set to false to stop syncing skills to this target while it keeps managing agents, MCP servers and instructions. Turning it off removes only links into the skills source; path, mode and filters are kept for turning it back on."
+            },
+            "listing_budget": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Skill listing limit in the Agent's own unit: Claude Code's skillListingBudgetFraction (share of the context window, at most 1) or Codex's skills.max_context_tokens (tokens, at most 10000). A global sync writes it to the Agent's configuration (following CLAUDE_CONFIG_DIR and CODEX_HOME) and removes it again when the value is removed. For Copilot and Qwen Code (characters) and Antigravity (tokens) it only changes the comparison; for other Agents it is ignored with a warning.",
+              "examples": [0.02, 8000]
             }
           },
           "examples": [
             { "mode": "merge" },
             { "enabled": false },
+            { "listing_budget": 0.02 },
             { "path": "~/.custom-ide/skills", "mode": "symlink" },
             { "mode": "merge", "include": ["team-*"], "exclude": ["wip-*"] }
           ]

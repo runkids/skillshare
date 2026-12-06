@@ -112,11 +112,14 @@ type ResourceTargetConfig struct {
 	// Enabled set to false stops syncing skills to the target (skills only).
 	// The other fields are kept so switching it back restores them.
 	Enabled *bool `yaml:"enabled,omitempty"`
+	// ListingBudget is the skill listing limit in the Agent's own unit, such as
+	// Claude Code's skillListingBudgetFraction (skills only; see SkillListing).
+	ListingBudget *float64 `yaml:"listing_budget,omitempty"`
 }
 
 // IsEmpty reports whether all fields are zero-valued.
 func (r ResourceTargetConfig) IsEmpty() bool {
-	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil
+	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil && r.ListingBudget == nil
 }
 
 // IsEnabled reports whether the resource is synced; an unset Enabled means true.

@@ -718,6 +718,26 @@ context_budget:
 
 對 Claude Code、Codex、Pi 與 OMP 的 target，以及它們讀取的 `universal` 等 target，在 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 計算過每個 skill 被載入的次數之後，就會出現 `Not used in 30 days` 這一行。`sync` 直接沿用那份計數，自己不讀取任何 session 記錄，所以這一行的新舊程度取決於上一次執行 `analyze` 或開啟 Context 頁面的時間；超過 7 天就不顯示。
 
+### Skill 清單上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限以內的 skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 會把每個這類 target 與其 Agent 實際採用的上限比較，單位用該 Agent 自己的單位：估算的 token 數，Copilot 與 Qwen Code 則是字元數。以 context 視窗比例指定的上限會以 200K 視窗比較，警告中也會註明。copilot target 的上限是 VS Code 採用的上限，因為 VS Code 讀取同一資料夾；警告會說明這一點，並指出 Copilot CLI 沒有文件化的上限。Antigravity 與 MCP 工具、子代理和工作流程共用上限，因此比較時會加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 為該 target 統計的 MCP 工具定義，並列出尚未經即時檢查統計的伺服器。子代理和工作流程不計入。超過 Agent 單一 skill 上限的描述只計到該上限為止：
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+這則警告是在 `warn_always_loaded_tokens` 之外額外顯示的，`warn_always_loaded_tokens` 對所有 Agent 維持不變。上限在設定了 target 的 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) 時取該值，否則取 Agent 自己設定中已有的值，再否則取文件記載的預設值；警告會點名前兩種來源。全域 `sync` 會在 Agent 有自己的設定時，把 `listing_budget` 寫入該設定：
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`--dry-run` 會印出 `Would set`，不寫入任何內容。在 skillshare 之外設定或變更過的值絕不會被覆寫：`sync` 會警告 `Skill listing limit not written`，並說明該在哪裡修改。無法讀取或寫入的鍵會讓這次執行失敗，每次寫入都會以 `sync listing` 記錄在 operations 記錄檔中。`--quiet` 會隱藏比較結果，但不會隱藏寫入及其警告。專案 sync 只做比較。dashboard 的 Sync 會寫入相同的鍵，並以 `listing_settings` 回傳。
+
 ### MCP 工具定義
 
 `skillshare sync mcp` 與 `skillshare sync --all` 在 MCP 步驟之後（即使沒有檔案改變），也會印出每個 MCP target 的工具定義成本，並在某個 target（或某個 `mcp.projects` 根目錄）超過 `warn_mcp_tool_tokens` 時發出警告。數字來自 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)，所以在即時檢查計算過某個 server 之前不會印出任何內容；尚未計算的 server 會被點名，絕不當成 0：
@@ -736,7 +756,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。
+JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超過其 Agent 清單上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限為視窗比例時的 `fraction` 與 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定義）與 `pool_uncounted`（尚未統計的 MCP 伺服器）、`reader` 與 `others`（採用該上限的程式，以及讀取同一資料夾的其他程式如何列出 skill）、`overflow`、`setting`、`group`（多個 Agent 共用資料夾時，`target` 所屬的被分析 target）與 `budget_target`（其 `skills.listing_budget` 決定上限的全域 target：通常是該 target 本身，包括有自己 `config_dir` 的帳號 target；專案 target 則是該 Agent 的全域 target；若上限來自專案 target 自己的 `skills.listing_budget`（它只影響比較），則不提供）），`context_cost.listing_settings` 列出 `sync` 對各 Agent 原生鍵做了什麼（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 與 `message`），`context_cost.listing_settings_error` 則說明某個鍵為何無法讀取或寫入。
 
 ---
 

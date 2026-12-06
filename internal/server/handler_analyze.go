@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 
+	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
 )
@@ -38,6 +40,9 @@ type analyzeTargetResponse struct {
 	OnDemandMax  analyzeCharTokensResponse `json:"on_demand_max"`
 	Skills       []analyzeSkillResponse    `json:"skills"`
 	Usage        *usage.TargetUsage        `json:"usage,omitempty"` // nil when the agent keeps no usage data
+	// SkillListing names each Agent reading this target's folder whose listing
+	// is over its own limit, so it hides some descriptions.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +51,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	targets := s.cfg.Targets
 	defaultMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
+	mcpService := s.mcpService()
 	s.mu.RUnlock()
 
 	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, ignorePatterns, s.skillsWalk())
@@ -124,12 +130,43 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	for i, t := range used {
 		entries[i].Usage = targetUsage(t)
 	}
+	var pools map[listing.PoolKey]listing.Pool
+	if listing.NeedsPools(targets) {
+		if costs, err := mcpService.ToolCosts(); err == nil {
+			pools = listing.MCPPools(costs)
+		}
+	}
+	attachListing(entries, targets, s.IsProjectMode(), pools)
 
 	slices.SortFunc(entries, func(a, b analyzeTargetResponse) int {
 		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
 	})
 
 	writeJSON(w, map[string]any{"targets": entries})
+}
+
+// attachListing marks each entry whose skill listing is over its Agent's own
+// limit. The Agent lists every skill it finds, so local skills count too.
+func attachListing(entries []analyzeTargetResponse, targets map[string]config.TargetConfig, project bool, pools map[listing.PoolKey]listing.Pool) {
+	skills := make(map[string][]listing.Skill, len(entries))
+	index := make(map[string]int, len(entries))
+	for i, e := range entries {
+		list := make([]listing.Skill, 0, len(e.Skills))
+		for _, sk := range e.Skills {
+			list = append(list, listing.Skill{Chars: sk.DescriptionChars, Tokens: sk.DescriptionTokens, Description: sk.Description})
+		}
+		skills[e.Name] = list
+		index[e.Name] = i
+	}
+	for _, w := range listing.Check(skills, targets, project, pools) {
+		group := w.Target
+		if w.Group != "" {
+			group = w.Group
+		}
+		if i, ok := index[group]; ok {
+			entries[i].SkillListing = append(entries[i].SkillListing, w)
+		}
+	}
 }
 
 // targetUsage is a target's usage summary, or nil when it has no usage data.

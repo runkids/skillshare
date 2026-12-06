@@ -112,6 +112,42 @@ export interface AnalyzeTarget {
   skills: AnalyzeSkill[];
   /** Absent when the tool keeps no usage data, or has no session in the window. */
   usage?: AnalyzeTargetUsage;
+  /** Each Agent reading this target's folder whose listing is over its own limit, so it hides some descriptions. */
+  skill_listing?: AnalyzeSkillListing[];
+}
+
+/** A target whose skill listing (names and descriptions) is over its Agent's limit. */
+export interface AnalyzeSkillListing {
+  target: string;
+  agent: string;
+  /** What listing and limit count: estimated tokens, or characters. */
+  unit: 'tokens' | 'chars';
+  listing: number;
+  limit: number;
+  /** Set when the limit is a share of the context window, compared at window tokens. */
+  fraction?: number;
+  window?: number;
+  /** Set when the skills share the limit with other entries; `listing` then includes `pool_tokens`. */
+  shared?: boolean;
+  /** MCP tool definitions the last live check counted toward a shared limit. */
+  pool_tokens?: number;
+  /** MCP servers of the target no live check has counted yet. */
+  pool_uncounted?: number;
+  /** The program whose limit this is, when several read the target's folder. */
+  reader?: string;
+  /** How the other programs reading the folder list skills, in English. */
+  others?: string;
+  limit_source: 'default' | 'listing_budget' | 'agent setting';
+  overflow: string;
+  /** The Agent's own key for the limit, which skills.listing_budget writes. */
+  setting?: string;
+  /** The target whose folder `target` shares with other Agents. */
+  group?: string;
+  /**
+   * The global target whose skills.listing_budget a global sync writes to `setting`. Unset when a
+   * project target's own skills.listing_budget sets the limit, which only changes the comparison.
+   */
+  budget_target?: string;
 }
 
 export interface AnalyzeResponse {

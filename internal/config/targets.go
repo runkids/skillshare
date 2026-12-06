@@ -113,6 +113,9 @@ type targetSpec struct {
 	// relative to its file root (see TargetFileRoot).
 	Files   []string `yaml:"files,omitempty"`
 	Aliases []string `yaml:"aliases,omitempty"`
+	// SkillListing is the documented limit of the skill listing the runtime
+	// shows the model every turn (see skill_listing.go).
+	SkillListing *skillListingSpec `yaml:"skill_listing,omitempty"`
 }
 
 type targetsFile struct {

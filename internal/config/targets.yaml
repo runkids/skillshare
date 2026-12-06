@@ -31,6 +31,11 @@ targets:
       global: "~/.gemini/GEMINI.md"
       project: "AGENTS.md"
       same_as: gemini
+    # Source: https://antigravity.google/docs/skills (checked 2026-12-05)
+    skill_listing:
+      tokens: 20000
+      shared: true
+      overflow: "drops the largest entries and keeps their names"
   - name: antigravity-cli
     skills:
       global: "~/.gemini/antigravity-cli/skills"
@@ -90,6 +95,13 @@ targets:
       rules:
         global: "~/.claude/rules"
         project: ".claude/rules"
+    # Sources: https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction
+    # and https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short (checked 2026-12-05)
+    skill_listing:
+      fraction: 0.01
+      description_cap: 1536
+      overflow: "lists every skill by name and drops the descriptions of the least-used skills"
+      setting: {file: "settings.json", key: "skillListingBudgetFraction", unit: fraction, max: 1}
     aliases: [claude-code]
   # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
   # https://github.com/ultraworkers/claw-code/blob/0492eb3aa54312eab5ca338b5e7a5d554f86a648/rust/crates/commands/src/lib.rs#L3607-L3757
@@ -156,6 +168,12 @@ targets:
     instructions:
       global: "~/.codex/AGENTS.md"
       project: "AGENTS.md"
+    # Sources: codex-rs/ext/skills/src/render.rs and skills.max_context_tokens in
+    # https://learn.chatgpt.com/docs/config-file/config-reference (checked 2026-12-05)
+    skill_listing:
+      fraction: 0.02
+      overflow: "shortens descriptions, then omits skills with a warning"
+      setting: {file: "config.toml", key: "skills.max_context_tokens", unit: tokens, max: 10000}
   - name: commandcode
     skills:
       global: "~/.commandcode/skills"
@@ -188,6 +206,14 @@ targets:
     instructions:
       global: "~/.copilot/copilot-instructions.md"
       project: ".github/copilot-instructions.md"
+    # VS Code reads these skills too and caps their descriptions while its skill
+    # tool is on. Source: computeAutomaticInstructions.ts in microsoft/vscode (checked 2026-12-05)
+    skill_listing:
+      chars: 15000
+      reader: "VS Code"
+      # Source: Copilot CLI changelog, dynamicRetrieval.skills (checked 2026-12-05)
+      others: "Copilot CLI picks skills per turn and documents no listing limit"
+      overflow: "VS Code lists the remaining skills by name only"
     aliases: [github-copilot]
   - name: crush
     skills:
@@ -573,6 +599,10 @@ targets:
       global: "~/.qwen/QWEN.md"
       project: "QWEN.md"
       import: true
+    # Source: environmentContext.ts in QwenLM/qwen-code (checked 2026-12-05)
+    skill_listing:
+      chars: 8000
+      overflow: "cuts descriptions to their first line"
     aliases: [qwen-code]
   - name: reasonix
     skills:
