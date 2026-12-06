@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"skillshare/internal/bundle"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
@@ -47,7 +46,6 @@ type updateJSONOutput struct {
 	// NewSkills are the skills added upstream that this update recorded as
 	// seen without installing them, in the form check --json reports them.
 	NewSkills           []checkNewSkill             `json:"new_skills"`
-	Bundles             []bundle.UpdateResult       `json:"bundles,omitempty"`
 	MissingTrackedRepos *missingTrackedReposSummary `json:"missing_tracked_repos,omitempty"`
 }
 
@@ -295,25 +293,12 @@ func cmdUpdate(args []string) error {
 				targets = append(targets, updateTarget{name: repo.Name, path: filepath.Join(sourcePath, filepath.FromSlash(repo.Name)), isRepo: true})
 			}
 		}
-	}
-	var bundleNames []string
-	if !opts.all {
+	} else {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
-		configuredBundles := map[string]bool{}
-		bundleItems, bundleErr := listBundlesForScope("")
-		if bundleErr != nil {
-			resolveWarnings = append(resolveWarnings, bundleErr.Error())
-		}
-		for _, item := range bundleItems {
-			configuredBundles[item.Bundle.EffectiveName()] = true
-		}
+		bundleNames := configuredBundleNames("", &resolveWarnings)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
-			if configuredBundles[name] {
-				bundleNames = append(bundleNames, name)
-				continue
-			}
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
 				globMatches, globErr := resolveByGlob(sourcePath, name, walk)
@@ -342,7 +327,7 @@ func cmdUpdate(args []string) error {
 					continue
 				}
 				if len(groupMatches) == 0 {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+					resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 					continue
 				}
 				ui.Note(fmt.Sprintf("'%s' is a group — expanding to %s", name, plural(len(groupMatches), "updatable skill")))
@@ -355,9 +340,14 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
+			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
+
 			match, err := resolveByBasename(sourcePath, name, walk)
 			if err != nil {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
 			}
 			if !seen[match.name] {
@@ -389,8 +379,7 @@ func cmdUpdate(args []string) error {
 		ui.Warning("%s", w)
 	}
 
-	hasBundlesToUpdate := len(bundleNames) > 0 || (opts.all && bundlesConfiguredForScope(""))
-	if len(targets) == 0 && !hasBundlesToUpdate {
+	if len(targets) == 0 {
 		if opts.all {
 			if opts.jsonOutput {
 				return jsonWriteResult(nil, nil)
@@ -406,23 +395,6 @@ func cmdUpdate(args []string) error {
 			return jsonWriteError(noTargetsErr)
 		}
 		return noTargetsErr
-	}
-
-	// Bundles-only update path (no regular skills or tracked repos).
-	if len(targets) == 0 && hasBundlesToUpdate {
-		var r updateResult
-		bundleErr := applyBundleUpdatesToResult("", opts, bundleNames, &r)
-		var opNames []string
-		if opts.all {
-			opNames = []string{"--all"}
-		} else {
-			opNames = opts.names
-		}
-		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, bundleErr, &r)
-		if opts.jsonOutput {
-			return jsonWriteResult(&r, bundleErr)
-		}
-		return bundleErr
 	}
 
 	// --- Execute ---
@@ -451,12 +423,6 @@ func cmdUpdate(args []string) error {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 
-		if hasBundlesToUpdate {
-			if bErr := applyBundleUpdatesToResult("", opts, bundleNames, &r); bErr != nil && updateErr == nil {
-				updateErr = bErr
-			}
-		}
-
 		var opNames []string
 		if opts.all {
 			opNames = []string{"--all"}
@@ -473,11 +439,6 @@ func cmdUpdate(args []string) error {
 
 	// Multiple targets: batch path
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	if hasBundlesToUpdate {
-		if bErr := applyBundleUpdatesToResult("", opts, bundleNames, &batchResult); bErr != nil && batchErr == nil {
-			batchErr = bErr
-		}
-	}
 
 	// Build oplog names
 	var opNames []string
@@ -513,9 +474,6 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 		output.Items = result.items
 		if result.newSkills != nil {
 			output.NewSkills = result.newSkills
-		}
-		if len(result.bundles) > 0 {
-			output.Bundles = result.bundles
 		}
 		if len(result.missingTrackedRepos) > 0 {
 			output.MissingTrackedRepos = &missingTrackedReposSummary{

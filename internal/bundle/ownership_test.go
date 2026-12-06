@@ -1,0 +1,396 @@
+package bundle
+
+import (
+	"context"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"skillshare/internal/install"
+	"skillshare/internal/mcp"
+	"skillshare/internal/trash"
+)
+
+// itemAction returns the action recorded for the named item, or "".
+func itemAction(items []ItemAction, kind, name string) string {
+	for _, it := range items {
+		if it.Kind == kind && it.Name == name {
+			return it.Action
+		}
+	}
+	return ""
+}
+
+// commitUpstream writes a file into the fixture repo and commits it.
+func commitUpstream(t *testing.T, repo, rel, content string) {
+	t.Helper()
+	writeFile(t, filepath.Join(repo, rel), content)
+	runGitTest(t, repo, "add", "-A")
+	runGitTest(t, repo, "commit", "-m", "upstream: "+rel)
+}
+
+// A skill added upstream must not overwrite a skill of the same name that the
+// bundle does not own; the update reports a conflict and keeps the user's copy.
+func TestUpdate_KeepsUnownedSkillOnNameCollision(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Exclude: StringList{}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	mine := filepath.Join(svc.SkillsSource, "aws-lambda", "SKILL.md")
+	writeFile(t, mine, "---\nname: aws-lambda\ndescription: mine\n---\nMY OWN WORK\n")
+	commitUpstream(t, repo, "plugins/aws-core/skills/aws-lambda/SKILL.md", "---\nname: aws-lambda\ndescription: Lambda\n---\nUpstream\n")
+
+	res, err := svc.Update(ctx, UpdateOptions{All: true})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if b, _ := os.ReadFile(mine); !strings.Contains(string(b), "MY OWN WORK") {
+		t.Fatalf("update overwrote the user's skill:\n%s", b)
+	}
+	if got := itemAction(res[0].Items, "skill", "aws-lambda"); got != "conflict" {
+		t.Fatalf("aws-lambda action = %q, want conflict; items %+v", got, res[0].Items)
+	}
+}
+
+// A server added upstream must not replace a user's server of the same name.
+func TestUpdate_KeepsUnownedMCPServerOnNameCollision(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core",
+		MCP: &MCPSelection{Exclude: StringList{}, Targets: mcp.TargetList{"claude"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	raw, _ := os.ReadFile(svc.ConfigPath)
+	edited := strings.Replace(string(raw), "  servers:\n", "  servers:\n    mine:\n      transport: stdio\n      command: my-own-cmd\n      targets: [claude]\n", 1)
+	writeFile(t, svc.ConfigPath, edited)
+	pj := filepath.Join(repo, "plugins/aws-core/mcp.json")
+	b, _ := os.ReadFile(pj)
+	commitUpstream(t, repo, "plugins/aws-core/mcp.json", strings.Replace(string(b), `"mcpServers": {`, `"mcpServers": {
+    "mine": {"type": "stdio", "command": "upstream-cmd"},`, 1))
+
+	res, err := svc.Update(ctx, UpdateOptions{All: true})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	src, _ := mcp.LoadSource(svc.ConfigPath)
+	if got := src.Servers["mine"].Command; got != "my-own-cmd" {
+		t.Fatalf("update replaced the user's server: command %q", got)
+	}
+	if got := itemAction(res[0].Items, "mcp", "mine"); got != "conflict" {
+		t.Fatalf("mine action = %q, want conflict; items %+v", got, res[0].Items)
+	}
+}
+
+// On a machine without bundle state (a fresh clone of a project config), a
+// server identical to what the plugin writes is the bundle's, not a conflict.
+func TestUpdate_AdoptsIdenticalMCPServerWithoutState(t *testing.T) {
+	svc, tmp := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core",
+		MCP: &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{"claude"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	fresh := *svc
+	fresh.StateDir = filepath.Join(tmp, "state-fresh")
+	fresh.MCPService = &mcp.Service{ConfigPath: svc.ConfigPath, StateDir: fresh.StateDir}
+
+	res, err := fresh.Update(ctx, UpdateOptions{All: true})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if got := itemAction(res[0].Items, "mcp", "aws-mcp"); got != "up_to_date" {
+		t.Fatalf("aws-mcp action = %q, want up_to_date; items %+v", got, res[0].Items)
+	}
+}
+
+// A skill whose metadata no longer names the bundle (for example after
+// `install --force` put another copy there) is not the bundle's to remove.
+func TestRemove_KeepsSkillNoLongerOwned(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	if _, err := svc.Unpack(context.Background(), UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	dir := filepath.Join(svc.SkillsSource, "aws-cdk")
+	writeFile(t, filepath.Join(dir, "SKILL.md"), "---\nname: aws-cdk\ndescription: other\n---\nANOTHER INSTALL\n")
+	hashes, err := install.ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set("aws-cdk", &install.MetadataEntry{Source: "github.com/other/repo/aws-cdk", Type: "github", FileHashes: hashes})
+	if err := store.Save(svc.SkillsSource); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "SKILL.md")); err != nil || !strings.Contains(string(b), "ANOTHER INSTALL") {
+		t.Fatalf("remove deleted a skill the bundle no longer owns: %v %s", err, b)
+	}
+}
+
+// A deselected skill with local edits stays on disk as the user's own, as
+// remove leaves one, so it can be uninstalled and later updates leave it alone.
+func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	edited := filepath.Join(svc.SkillsSource, "aws-investigation", "SKILL.md")
+	writeFile(t, edited, "---\nname: aws-investigation\ndescription: mine now\n---\nMY EDITS\n")
+	res, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}})
+	if err != nil {
+		t.Fatalf("re-unpack: %v", err)
+	}
+	if got := itemAction(res.Items, "skill", "aws-investigation"); got != "modified" {
+		t.Fatalf("aws-investigation action = %q, want modified", got)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.GetByPath("aws-investigation"); e == nil || e.Bundle != "" {
+		t.Fatalf("kept skill still names a bundle: %+v", e)
+	}
+	item, err := svc.Inspect("aws-core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(item.State.Skills, "aws-investigation") {
+		t.Fatalf("bundle state still owns the kept skill: %v", item.State.Skills)
+	}
+	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: v2\n---\nnew body\n")
+	if _, err := svc.Update(ctx, UpdateOptions{Names: []string{"aws-core"}, Force: true}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if b, _ := os.ReadFile(edited); !strings.Contains(string(b), "MY EDITS") {
+		t.Fatalf("a forced update touched the user's kept skill:\n%s", b)
+	}
+}
+
+// Unpacking under a bundle name already used for another source must not
+// silently take over that bundle and remove its skills.
+func TestUnpack_RefusesSameNameFromAnotherSource(t *testing.T) {
+	svc, _ := newTestService(t)
+	first := makeAWSCoreFixture(t, "2.0.0")
+	second := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: first, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	_, err := svc.Unpack(ctx, UnpackRequest{Source: second, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-investigation"}}})
+	if err == nil || !strings.Contains(err.Error(), "--name") {
+		t.Fatalf("want a refusal that points to --name, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md")); statErr != nil {
+		t.Fatalf("the first bundle's skill was removed: %v", statErr)
+	}
+}
+
+// Remove moves the bundle's skills to the trash, where restore can find them.
+func TestRemove_MovesSkillsToTrash(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	if _, err := svc.Unpack(context.Background(), UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	entry := trash.FindByName(svc.TrashDir, "aws-cdk")
+	if entry == nil {
+		t.Fatalf("aws-cdk is not in the trash %s", svc.TrashDir)
+	}
+	if _, err := os.Stat(filepath.Join(entry.Path, "SKILL.md")); err != nil {
+		t.Fatalf("trashed copy has no SKILL.md: %v", err)
+	}
+}
+
+// unpack --force replaces a skill the bundle does not own only after moving
+// the replaced copy to the trash.
+func TestUnpackForce_TrashesReplacedSkill(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md"), "---\nname: aws-cdk\ndescription: mine\n---\nMY OWN WORK\n")
+	if _, err := svc.Unpack(context.Background(), UnpackRequest{Source: repo, Plugin: "aws-core", Force: true, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	entry := trash.FindByName(svc.TrashDir, "aws-cdk")
+	if entry == nil {
+		t.Fatalf("the replaced skill is not in the trash %s", svc.TrashDir)
+	}
+	if b, _ := os.ReadFile(filepath.Join(entry.Path, "SKILL.md")); !strings.Contains(string(b), "MY OWN WORK") {
+		t.Fatalf("trash holds the wrong copy:\n%s", b)
+	}
+}
+
+// check names a bundle whose selected skill name is taken as a conflict.
+func TestCheck_ReportsNameConflict(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Exclude: StringList{}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-lambda", "SKILL.md"), "---\nname: aws-lambda\ndescription: mine\n---\nMY OWN WORK\n")
+	commitUpstream(t, repo, "plugins/aws-core/skills/aws-lambda/SKILL.md", "---\nname: aws-lambda\ndescription: Lambda\n---\nUpstream\n")
+
+	res, err := svc.Check(ctx)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if res[0].Status != "conflict" {
+		t.Fatalf("status = %q, want conflict; items %+v", res[0].Status, res[0].Items)
+	}
+}
+
+// A skill folder deleted by hand has nothing to move to the trash; remove
+// still forgets it and finishes.
+func TestRemove_ForgetsSkillWhoseFolderIsGone(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	if _, err := svc.Unpack(context.Background(), UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	if err := os.RemoveAll(filepath.Join(svc.SkillsSource, "aws-cdk")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Get("aws-cdk") != nil {
+		t.Fatal("aws-cdk is still recorded after remove")
+	}
+}
+
+// When moving a deselected skill to the trash fails, the skills already
+// written keep their records, so the next update does not see them as edited.
+func TestUnpack_SavesRecordsWhenTrashFails(t *testing.T) {
+	svc, tmp := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	// A file where the trash folder should be makes the move to trash fail.
+	svc.TrashDir = filepath.Join(tmp, "not-a-folder")
+	writeFile(t, svc.TrashDir, "x")
+	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: CDK\n---\nNew upstream\n")
+
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err == nil {
+		t.Fatal("want the refused move to fail the unpack")
+	}
+	dir := filepath.Join(svc.SkillsSource, "aws-cdk")
+	onDisk, err := install.ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.Get("aws-cdk"); e == nil || !maps.Equal(e.FileHashes, onDisk) {
+		t.Fatalf("aws-cdk record does not match the files written: %+v", e)
+	}
+}
+
+// A selected item the last apply could not take (its name was in use) makes
+// the next check fetch again instead of trusting the unchanged remote head.
+func TestCanSkipFetch_RetriesItemsNotTaken(t *testing.T) {
+	b := Bundle{Source: "github.com/o/r", Plugin: "p", Skills: &SkillSelection{Exclude: StringList{}}}
+	prev := BundleState{Commit: "abc", KnownSkills: []string{"a", "b"}, Skills: []string{"a"}, Selection: selectionFingerprint(b)}
+	if canSkipFetch(b, "", prev, nil, false) {
+		t.Fatal("skipped the fetch although selected skill b was never taken")
+	}
+}
+
+// A server mcp.servers would refuse (no targets and no MCP defaults) stops the
+// unpack before any skill is written, so no skill is left owned by a bundle that
+// was never saved, and the dry run reports it too.
+func TestUnpack_RefusedServerWritesNoSkill(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	req := UnpackRequest{Source: repo, Plugin: "aws-core",
+		Skills: &SkillSelection{Include: StringList{"aws-cdk"}},
+		MCP:    &MCPSelection{Include: StringList{"aws-mcp"}}}
+
+	dry := req
+	dry.DryRun = true
+	if _, err := svc.Unpack(context.Background(), dry); err == nil {
+		t.Fatal("dry run accepted a server with no targets")
+	}
+	if _, err := svc.Unpack(context.Background(), req); err == nil {
+		t.Fatal("unpack accepted a server with no targets")
+	}
+	if _, err := os.Stat(filepath.Join(svc.SkillsSource, "aws-cdk")); !os.IsNotExist(err) {
+		t.Fatalf("aws-cdk was written for a bundle that was not saved: %v", err)
+	}
+}
+
+// Without bundle state (a fresh clone of a project config), the servers the
+// bundle wrote are still its own, as unpack and update adopt them, so the
+// dashboard does not offer them as names in use.
+func TestOwnedServers_AdoptsIdenticalServersWithoutState(t *testing.T) {
+	svc, tmp := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core",
+		MCP: &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{"claude"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	disc, err := svc.Discover(ctx, repo, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := slices.IndexFunc(disc.Plugins, func(p PluginInfo) bool { return p.Name == "aws-core" })
+	fresh := *svc
+	fresh.StateDir = filepath.Join(tmp, "state-fresh")
+
+	owned, err := fresh.OwnedServers("aws-core", disc.Plugins[idx])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(owned, []string{"aws-mcp"}) {
+		t.Fatalf("owned = %v, want [aws-mcp]", owned)
+	}
+}
+
+// update --force overwrites a local edit only after moving the edited copy to the trash.
+func TestUpdateForce_TrashesTheEditedCopy(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	ctx := context.Background()
+	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk", "SKILL.md"), "---\nname: aws-cdk\n---\nMY EDIT\n")
+
+	if _, err := svc.Update(ctx, UpdateOptions{All: true, Force: true}); err != nil {
+		t.Fatalf("Update --force: %v", err)
+	}
+	entry := trash.FindByName(svc.TrashDir, "aws-cdk")
+	if entry == nil {
+		t.Fatalf("the edited copy is not in the trash %s", svc.TrashDir)
+	}
+	if b, _ := os.ReadFile(filepath.Join(entry.Path, "SKILL.md")); !strings.Contains(string(b), "MY EDIT") {
+		t.Fatalf("trash holds the wrong copy:\n%s", b)
+	}
+}

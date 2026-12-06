@@ -14,13 +14,13 @@ import (
 // future upstream additions), while nil means that mode is not set.
 type StringList []string
 
-// IsZero lets gopkg.in/yaml.v3 with omitempty drop nil lists while keeping [].
+// IsZero lets yaml.v3 omitempty and encoding/json omitzero drop nil lists while keeping [].
 func (l StringList) IsZero() bool { return l == nil }
 
 // SkillSelection holds the user's include or exclude filter for a plugin's skills.
 type SkillSelection struct {
-	Include StringList `yaml:"include,omitempty" json:"include,omitempty"`
-	Exclude StringList `yaml:"exclude,omitempty" json:"exclude,omitempty"`
+	Include StringList `yaml:"include,omitempty" json:"include,omitzero"`
+	Exclude StringList `yaml:"exclude,omitempty" json:"exclude,omitzero"`
 }
 
 // Mode returns "include", "exclude", or "none".
@@ -54,9 +54,9 @@ func (s *SkillSelection) Selects(name string) bool {
 // MCPSelection holds the user's include or exclude filter and optional target
 // list for a plugin's portable MCP servers.
 type MCPSelection struct {
-	Include StringList     `yaml:"include,omitempty" json:"include,omitempty"`
-	Exclude StringList     `yaml:"exclude,omitempty" json:"exclude,omitempty"`
-	Targets mcp.TargetList `yaml:"targets,omitempty" json:"targets,omitempty"`
+	Include StringList     `yaml:"include,omitempty" json:"include,omitzero"`
+	Exclude StringList     `yaml:"exclude,omitempty" json:"exclude,omitzero"`
+	Targets mcp.TargetList `yaml:"targets,omitempty" json:"targets,omitzero"`
 }
 
 // Mode returns "include", "exclude", or "none".
@@ -114,6 +114,10 @@ type SkillItem struct {
 	RelPath string `json:"relPath"`
 	// Dir is the absolute path inside the acquired checkout (not serialized).
 	Dir string `json:"-"`
+	// Mentions names the plugin's portable MCP servers that SKILL.md mentions.
+	// The Agent Plugins spec has no field for the servers a skill needs, so this
+	// is a guess from the text, for a warning when a skill is kept without them.
+	Mentions []string `json:"mentions,omitempty"`
 }
 
 // MCPItem describes one portable MCP server parsed from an Agent Plugin's root mcp.json.
@@ -143,6 +147,9 @@ type PluginInfo struct {
 	// Problem is non-empty if the candidate exists in a marketplace catalog
 	// but cannot be unpacked (for example, it has no Agent Plugins root plugin.json).
 	Problem string `json:"problem,omitempty"`
+	// ProblemKey names the sentence the dashboard translates; Problem stays the
+	// English the CLI prints, and is the fallback.
+	ProblemKey string `json:"problemKey,omitempty"`
 }
 
 // Discovery is the result of inspecting a source for unpackable Agent Plugins.
@@ -156,24 +163,36 @@ type Discovery struct {
 
 // UnpackRequest configures a plugin unpack operation.
 type UnpackRequest struct {
-	Source         string
-	SourceRef      string
-	Plugin         string
-	Name           string
-	Into           string
-	Skills         *SkillSelection
-	MCP            *MCPSelection
-	DryRun         bool
-	Force          bool
-	SkipAudit      bool
+	Source    string
+	SourceRef string
+	Plugin    string
+	Name      string
+	Into      string
+	Skills    *SkillSelection
+	MCP       *MCPSelection
+	DryRun    bool
+	Force     bool
+	SkipAudit bool
+	// AcceptAudit unpacks skills whose audit findings would block, and records
+	// those findings as accepted so a later update does not stop on them.
+	AcceptAudit bool
+	// ConfirmMCP applies a change to what a server runs (its command, args or
+	// URL); without it the unpack fails with ErrMCPChangeUnconfirmed.
+	ConfirmMCP     bool
 	AuditThreshold string
+	// Commit, when set, is the commit the caller reviewed: the unpack fails with
+	// ErrSourceMoved if the source now resolves to another one.
+	Commit string
+	// Reviewed holds the unpack to Commit even when it is empty, which matches
+	// only a source without a commit (a local folder that is not a git repo).
+	Reviewed bool
 }
 
 // ItemAction describes one planned or completed skill/MCP operation.
 type ItemAction struct {
 	Kind    string   `json:"kind"`   // "skill" or "mcp"
 	Name    string   `json:"name"`   // destination relPath for skills, server name for MCP
-	Action  string   `json:"action"` // "install", "update", "remove", "up_to_date", "skipped", "blocked", "modified"
+	Action  string   `json:"action"` // "install", "update", "remove", "up_to_date", "skipped", "blocked", "modified", "conflict"
 	Reason  string   `json:"reason,omitempty"`
 	Details []string `json:"details,omitempty"`
 }
@@ -203,7 +222,7 @@ type CheckResult struct {
 	Name          string        `json:"name"`
 	Source        string        `json:"source"`
 	Plugin        string        `json:"plugin,omitempty"`
-	Status        string        `json:"status"` // "up_to_date", "update_available", "modified", "error"
+	Status        string        `json:"status"` // "up_to_date", "update_available", "conflict", "modified", "error"
 	CurrentCommit string        `json:"currentCommit,omitempty"`
 	LatestCommit  string        `json:"latestCommit,omitempty"`
 	CurrentVer    string        `json:"currentVersion,omitempty"`
@@ -218,19 +237,28 @@ type CheckResult struct {
 
 // UpdateOptions configures bundle update runs.
 type UpdateOptions struct {
-	Names          []string
-	All            bool
-	SourceRef      string
-	DryRun         bool
-	Force          bool
-	SkipAudit      bool
+	Names       []string
+	All         bool
+	SourceRef   string
+	DryRun      bool
+	Force       bool
+	SkipAudit   bool
+	AcceptAudit bool
+	// ConfirmMCP applies a change to what a server runs; without it such a
+	// bundle ends "needs_confirm" with nothing written.
+	ConfirmMCP     bool
 	AuditThreshold string
+	// Commit, when set, is the commit the caller reviewed: a bundle whose source
+	// now resolves to another one fails with ErrSourceMoved.
+	Commit string
+	// Reviewed holds the update to Commit even when it is empty, as in UnpackRequest.
+	Reviewed bool
 }
 
 // UpdateResult reports the outcome of updating one bundle.
 type UpdateResult struct {
 	Name          string        `json:"name"`
-	Status        string        `json:"status"` // "updated", "up_to_date", "skipped", "security_blocked", "failed"
+	Status        string        `json:"status"` // "updated", "up_to_date", "skipped", "needs_confirm", "security_blocked", "failed"
 	CurrentCommit string        `json:"currentCommit,omitempty"`
 	LatestCommit  string        `json:"latestCommit,omitempty"`
 	Version       string        `json:"version,omitempty"`
@@ -271,7 +299,10 @@ type Service struct {
 	StateDir     string
 	SkillsSource string
 	ProjectRoot  string
-	MCPService   *mcp.Service
+	// TrashDir receives the skills that remove, a deselection or a forced
+	// unpack moves out of SkillsSource.
+	TrashDir   string
+	MCPService *mcp.Service
 	// AuditThreshold is the default block threshold from config.yaml when a request omits one.
 	AuditThreshold string
 }

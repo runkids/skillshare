@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,11 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/audit"
 	"skillshare/internal/bundle"
 	"skillshare/internal/config"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
 	"skillshare/internal/plugin"
+	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 )
 
@@ -36,6 +39,8 @@ type pluginUnpackOptions struct {
 	dryRun         bool
 	force          bool
 	skipAudit      bool
+	acceptAudit    bool
+	yes            bool
 	auditThreshold string
 	json           bool
 	noTUI          bool
@@ -64,6 +69,10 @@ func parsePluginUnpackOptions(args []string) (pluginUnpackOptions, error) {
 			o.force = true
 		case "--skip-audit":
 			o.skipAudit = true
+		case "--accept-audit":
+			o.acceptAudit = true
+		case "--yes", "-y":
+			o.yes = true
 		case "--no-tui":
 			o.noTUI = true
 		case "--all-skills":
@@ -216,6 +225,7 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 			StateDir:       config.StateDir(),
 			SkillsSource:   pcfg.EffectiveSkillsSource(cwd),
 			ProjectRoot:    cwd,
+			TrashDir:       trash.ProjectTrashDir(cwd),
 			AuditThreshold: pcfg.Audit.BlockThreshold,
 			MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir(), ProjectRoot: cwd},
 		}, nil
@@ -229,6 +239,7 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 		ConfigPath:     cfgPath,
 		StateDir:       config.StateDir(),
 		SkillsSource:   cfg.EffectiveSkillsSource(),
+		TrashDir:       trash.TrashDir(),
 		AuditThreshold: cfg.Audit.BlockThreshold,
 		MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir()},
 	}, nil
@@ -238,7 +249,9 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 func bundleServiceFromPluginService(ps *plugin.Service) *bundle.Service {
 	skillsSource := ""
 	auditThreshold := ""
+	trashDir := trash.TrashDir()
 	if ps.ProjectRoot != "" {
+		trashDir = trash.ProjectTrashDir(ps.ProjectRoot)
 		if pcfg, err := config.LoadProject(ps.ProjectRoot); err == nil {
 			skillsSource = pcfg.EffectiveSkillsSource(ps.ProjectRoot)
 			auditThreshold = pcfg.Audit.BlockThreshold
@@ -258,6 +271,7 @@ func bundleServiceFromPluginService(ps *plugin.Service) *bundle.Service {
 		StateDir:       ps.StateDir,
 		SkillsSource:   skillsSource,
 		ProjectRoot:    ps.ProjectRoot,
+		TrashDir:       trashDir,
 		AuditThreshold: auditThreshold,
 		MCPService:     &mcp.Service{ConfigPath: ps.ConfigPath, StateDir: ps.StateDir, ProjectRoot: ps.ProjectRoot},
 	}
@@ -348,11 +362,29 @@ func runPluginUnpack(args []string) error {
 		DryRun:         o.dryRun,
 		Force:          o.force,
 		SkipAudit:      o.skipAudit,
+		AcceptAudit:    o.acceptAudit,
+		ConfirmMCP:     o.yes,
 		AuditThreshold: o.auditThreshold,
 	}
 
 	start := time.Now()
 	res, err := svc.Unpack(ctx, req)
+	if errors.Is(err, bundle.ErrMCPChangeUnconfirmed) && res != nil {
+		ok, askErr := askBundleMCPChanges(res.Bundle.EffectiveName(), res.Items, o.json)
+		switch {
+		case askErr != nil:
+			err = askErr
+		case ok:
+			// Bound to the commit just shown, so a source that moved is refused.
+			req.ConfirmMCP, req.Commit = true, res.Commit
+			res, err = svc.Unpack(ctx, req)
+		default:
+			err = fmt.Errorf("%w; rerun with --yes to apply it", err)
+		}
+	}
+	if errors.Is(err, audit.ErrBlocked) {
+		err = fmt.Errorf("%w\nreview the findings; --accept-audit accepts them", err)
+	}
 	if !o.dryRun {
 		entry := oplog.NewEntry("plugin unpack", statusFromErr(err), time.Since(start))
 		_ = oplog.Write(svc.ConfigPath, oplog.OpsFile, entry)
@@ -556,7 +588,7 @@ func printBundleUnpackResult(res *bundle.UnpackResult) {
 		switch it.Action {
 		case "up_to_date":
 			mark = ui.MarkNone
-		case "modified", "skipped":
+		case "modified", "skipped", "conflict":
 			mark = ui.MarkWarn
 		case "blocked":
 			mark = ui.MarkFail
@@ -686,7 +718,17 @@ func printBundleCheckResults(results []bundle.CheckResult) {
 				if len(it.Details) > 0 {
 					note += " (" + strings.Join(it.Details, "; ") + ")"
 				}
+				if it.Reason != "" {
+					note += " — " + it.Reason
+				}
 				ui.Note(note)
+			}
+		case "conflict":
+			ui.Row(ui.MarkWarn, r.Name, "name already in use", width)
+			for _, it := range r.Items {
+				if it.Action == "conflict" {
+					ui.Note(fmt.Sprintf("%s %s: %s", it.Kind, it.Name, it.Reason))
+				}
 			}
 		case "modified":
 			ui.Row(ui.MarkWarn, r.Name, "locally modified", width)
@@ -710,6 +752,83 @@ func printBundleCheckResults(results []bundle.CheckResult) {
 	}
 }
 
+// updateBundlesConfirming updates bundles, then asks about each one that
+// stopped because a server would run something else, and updates the ones the
+// user confirms again, bound to the commit shown. Without a terminal or with
+// --json it asks nothing and the results stay needs_confirm. A dry run never
+// stops there: it lists the changes it would make.
+func updateBundlesConfirming(ctx context.Context, svc *bundle.Service, jsonOut bool, opts bundle.UpdateOptions) ([]bundle.UpdateResult, error) {
+	results, err := svc.Update(ctx, opts)
+	if err != nil || opts.DryRun || opts.ConfirmMCP {
+		return results, err
+	}
+	for i, r := range results {
+		if r.Status != "needs_confirm" {
+			continue
+		}
+		ok, askErr := askBundleMCPChanges(r.Name, r.Items, jsonOut)
+		if askErr != nil {
+			return results, askErr
+		}
+		if !ok {
+			continue
+		}
+		again := opts
+		again.Names, again.All = []string{r.Name}, false
+		again.ConfirmMCP, again.Commit = true, r.LatestCommit
+		redone, err := svc.Update(ctx, again)
+		if err != nil {
+			return results, err
+		}
+		if len(redone) == 1 {
+			results[i] = redone[0]
+		}
+	}
+	return results, nil
+}
+
+// askBundleMCPChanges lists how the bundle's servers would change what they run
+// and asks to apply it. It answers no without a terminal or with --json.
+func askBundleMCPChanges(name string, items []bundle.ItemAction, jsonOut bool) (bool, error) {
+	if jsonOut || !canAsk() {
+		return false, nil
+	}
+	var ok bool
+	var err error
+	ui.WithLivePaused(func() {
+		fmt.Println()
+		ui.Warning("%s: MCP servers would run something else", name)
+		for _, it := range items {
+			if it.Kind == "mcp" && it.Action == "update" {
+				fmt.Printf("  %s\n", it.Name)
+				for _, d := range it.Details {
+					fmt.Printf("    %s\n", d)
+				}
+			}
+		}
+		ok, err = ui.ConfirmAction("Apply these changes?", false)
+		if err == nil && !ok {
+			ui.Cancelled("changed")
+		}
+	})
+	return ok, err
+}
+
+// bundleUpdateFailure is the error for the first bundle that did not update.
+func bundleUpdateFailure(results []bundle.UpdateResult) error {
+	for _, r := range results {
+		switch r.Status {
+		case "needs_confirm":
+			return fmt.Errorf("%s: %s; rerun with --yes to apply it", r.Name, r.Error)
+		case "security_blocked":
+			return fmt.Errorf("%s: %s\nreview the findings; --accept-audit accepts them", r.Name, r.Error)
+		case "failed":
+			return fmt.Errorf("%s: %s", r.Name, r.Error)
+		}
+	}
+	return nil
+}
+
 func printBundleUpdateResults(results []bundle.UpdateResult, dryRun bool) {
 	if len(results) == 0 {
 		return
@@ -724,7 +843,7 @@ func printBundleUpdateResults(results []bundle.UpdateResult, dryRun bool) {
 		switch r.Status {
 		case "updated":
 			mark = ui.MarkOK
-		case "skipped":
+		case "skipped", "needs_confirm":
 			mark = ui.MarkWarn
 		case "security_blocked", "failed":
 			mark = ui.MarkFail
@@ -828,84 +947,27 @@ func listBundlesForScope(projectRoot string) ([]bundle.ListItem, error) {
 	return items, nil
 }
 
-// bundlesConfiguredForScope reports whether the scope has unpacked plugin
-// bundles to check or update. A listing error also counts, so the caller takes
-// the bundle path, where checkBundlesForScope or applyBundleUpdatesToResult
-// reports it instead of the bundles being skipped silently.
-func bundlesConfiguredForScope(projectRoot string) bool {
+// configuredBundleNames names the unpacked plugins declared for the scope, so
+// skill commands can point a plugin's name at the plugin command. A listing
+// error becomes a warning.
+func configuredBundleNames(projectRoot string, warnings *[]string) map[string]bool {
 	items, err := listBundlesForScope(projectRoot)
-	return err != nil || len(items) > 0
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
+	}
+	names := make(map[string]bool, len(items))
+	for _, item := range items {
+		names[item.Bundle.EffectiveName()] = true
+	}
+	return names
 }
 
-func checkBundlesForScope(projectRoot string, names ...string) ([]bundle.CheckResult, error) {
-	items, err := listBundlesForScope(projectRoot)
-	if err != nil || len(items) == 0 {
-		return nil, err
+// notFoundOrBundleHint explains a name update or check could not resolve: an
+// unpacked plugin's name points at `plugin <verb>`, anything else keeps
+// notFound. A skill, group or repo of the same name resolves first.
+func notFoundOrBundleHint(verb, name, notFound string, bundleNames map[string]bool) string {
+	if bundleNames[name] {
+		return fmt.Sprintf("%s is an unpacked plugin; %s it with: skillshare plugin %s %s", name, verb, verb, name)
 	}
-	svc, err := bundleServiceForProjectRoot(projectRoot)
-	if err != nil {
-		return nil, err
-	}
-	return svc.Check(context.Background(), names...)
-}
-
-// applyBundleUpdatesToResult updates unpacked plugin bundles for the given scope
-// and merges their outcomes into res.
-func applyBundleUpdatesToResult(projectRoot string, opts *updateOptions, names []string, res *updateResult) error {
-	if !opts.all && len(names) == 0 {
-		return nil
-	}
-	svc, err := bundleServiceForProjectRoot(projectRoot)
-	if err != nil {
-		return fmt.Errorf("unpacked plugin bundles: %w", err)
-	}
-	if opts.all {
-		items, lErr := svc.List()
-		if lErr != nil {
-			return fmt.Errorf("unpacked plugin bundles: %w", lErr)
-		}
-		if len(items) == 0 {
-			return nil
-		}
-	}
-	bResults, err := svc.Update(context.Background(), bundle.UpdateOptions{
-		Names:          names,
-		All:            opts.all && len(names) == 0,
-		DryRun:         opts.dryRun,
-		Force:          opts.force,
-		SkipAudit:      opts.skipAudit,
-		AuditThreshold: opts.threshold,
-	})
-	if err != nil {
-		return err
-	}
-	if len(bResults) == 0 {
-		return nil
-	}
-	res.bundles = append(res.bundles, bResults...)
-	var firstErr error
-	for _, br := range bResults {
-		switch br.Status {
-		case "updated":
-			res.updated++
-		case "up_to_date":
-			res.upToDate++
-		case "skipped":
-			res.skipped++
-		case "security_blocked":
-			res.securityFailed++
-			if firstErr == nil {
-				firstErr = fmt.Errorf("bundle %s: %s", br.Name, br.Error)
-			}
-		case "failed":
-			if firstErr == nil {
-				firstErr = fmt.Errorf("bundle %s: %s", br.Name, br.Error)
-			}
-		}
-	}
-	if !opts.jsonOutput {
-		ui.Section("Bundles")
-		printBundleUpdateResults(bResults, opts.dryRun)
-	}
-	return firstErr
+	return notFound
 }

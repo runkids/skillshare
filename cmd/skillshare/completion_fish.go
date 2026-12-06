@@ -86,6 +86,8 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l exclude-mc
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-mcp -d 'Keep all portable MCP servers (unpack)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-mcp -d 'Keep no MCP servers (unpack)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l force -s f -d 'Overwrite collisions or local edits'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-audit -d 'Accept audit findings (unpack, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l yes -s y -d 'Confirm MCP servers that run something else (unpack, update)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l audit-threshold -r -d 'Override audit block threshold'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l dry-run -s n

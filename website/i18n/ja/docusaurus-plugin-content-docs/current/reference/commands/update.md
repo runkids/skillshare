@@ -276,6 +276,10 @@ Next
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode の案内は `skillshare install -p` のみで、宣言だけの削除には対応しません。
 
+## 展開したプラグインの Skill
+
+展開したプラグイン（`bundles:` に記載）が追加した Skill は、プラグインと一緒に `skillshare plugin update <name>` で更新します。`skillshare update` と `skillshare check` はこれに触れません。`--all` と `--group` はスキップし、その Skill やプラグインの名前を指定すると、`plugin update`（または `plugin check`）コマンドを示すヒント付きで失敗します。プラグインと同じ名前の Skill、グループ、追跡リポジトリがあれば、そちらが優先されます。編集した Skill はプラグインと一緒に更新されなくなるため、ダッシュボードでも SKILL.md の編集やターゲットの選択はできません。
+
 ## 新しい Skill のインストール（`--discover`） {#discover}
 
 `update` は既にある skill だけを更新します。`--discover` を付けると、前回インストールまたは更新した後にソースリポジトリへ追加された skill もインストールします。

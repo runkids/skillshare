@@ -278,3 +278,21 @@ func TestHandleBatchMove_ReportsReconcileFailure(t *testing.T) {
 		t.Errorf("oplog = %+v, want a non-ok entry", entries)
 	}
 }
+
+func TestHandleBatchMove_RefusesABundleSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "owned")
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "github.com/user/plugin", Bundle: "demo"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	_, resp := postMove(t, s, map[string]any{"names": []string{"owned"}, "dest": "grp"})
+
+	if len(resp.Results) != 1 || resp.Results[0].Success || resp.Results[0].ErrorCode != "bundle_skill" {
+		t.Fatalf("results = %+v, want a bundle_skill refusal", resp.Results)
+	}
+	if _, err := os.Stat(filepath.Join(src, "owned", "SKILL.md")); err != nil {
+		t.Errorf("the refused move touched the skill: %v", err)
+	}
+}

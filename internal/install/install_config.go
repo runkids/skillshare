@@ -108,12 +108,13 @@ func matchDiscoveredSkillBySubdir(discovery *DiscoveryResult, subdir string) (Sk
 
 // MetadataSkillEntries lists the entries of a metadata store as config skills,
 // sorted by key; it is the global-mode source of InstallContext.ConfigSkills.
+// Skills an unpacked plugin bundle owns are left out: the bundle's update reinstalls them.
 func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	names := store.List() // sorted
 	dtos := make([]SkillEntryDTO, 0, len(names))
 	for _, name := range names {
 		entry := store.Get(name)
-		if entry == nil {
+		if entry == nil || entry.Bundle != "" {
 			continue
 		}
 		group, bareName := splitTrackedRelPath(filepath.ToSlash(KeyToRelPath(name, entry)))
