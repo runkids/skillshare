@@ -187,6 +187,9 @@ _skillshare() {
                         '--no-mcp[Keep no MCP servers (unpack)]' \
                         '--force[Overwrite collisions or local edits]' \
                         '-f[Overwrite collisions or local edits]' \
+                        '--accept-audit[Accept audit findings (unpack, update)]' \
+                        '--yes[Confirm MCP servers that run something else (unpack, update)]' \
+                        '-y[Confirm MCP servers that run something else (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \

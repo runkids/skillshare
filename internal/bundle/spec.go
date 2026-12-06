@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -324,6 +325,7 @@ func discoverPlugins(root string) ([]PluginInfo, []string, error) {
 						Skills:     []SkillItem{},
 						MCPServers: []MCPItem{},
 						Problem:    inspectErr.Error(),
+						ProblemKey: problemKey(inspectErr),
 					})
 				}
 				continue
@@ -388,6 +390,17 @@ func parseCatalogSourcePath(raw json.RawMessage) string {
 	return ""
 }
 
+func problemKey(err error) string {
+	if errors.Is(err, errNoManifest) {
+		return "bundle.add.problem.noManifest"
+	}
+	return ""
+}
+
+// errNoManifest marks a folder that is not an Agent Plugin, such as a plugin in
+// one tool's own format (.claude-plugin/plugin.json), which can be added whole.
+var errNoManifest = errors.New("no Agent Plugins root plugin.json manifest")
+
 // inspectPluginDir parses a single Agent Plugin directory strictly following the
 // Agent Plugins specification: root plugin.json, skills/<name>/SKILL.md, and root mcp.json.
 func inspectPluginDir(dir, relPath string) (PluginInfo, error) {
@@ -400,7 +413,7 @@ func inspectPluginDir(dir, relPath string) (PluginInfo, error) {
 	manifestPath := filepath.Join(dir, "plugin.json")
 	fi, err := os.Lstat(manifestPath)
 	if err != nil {
-		return info, fmt.Errorf("no Agent Plugins root plugin.json manifest")
+		return info, errNoManifest
 	}
 	if !fi.Mode().IsRegular() {
 		return info, fmt.Errorf("plugin.json must be a regular file")
@@ -529,6 +542,7 @@ func inspectPluginDir(dir, relPath string) (PluginInfo, error) {
 		}
 	}
 
+	markServerMentions(&info)
 	return info, nil
 }
 
@@ -819,4 +833,33 @@ func hashMCPServer(s mcp.Server) string {
 	data, _ := json.Marshal(s)
 	sum := sha256.Sum256(bytes.TrimSpace(data))
 	return hex.EncodeToString(sum[:])
+}
+
+// markServerMentions records, for each skill, the portable MCP servers its
+// SKILL.md names as a whole word.
+func markServerMentions(info *PluginInfo) {
+	if len(info.MCPServers) == 0 {
+		return
+	}
+	patterns := make([]*regexp.Regexp, len(info.MCPServers))
+	for i, srv := range info.MCPServers {
+		patterns[i] = mentionPattern(srv.Name)
+	}
+	for i := range info.Skills {
+		data, err := os.ReadFile(filepath.Join(info.Skills[i].Dir, "SKILL.md"))
+		if err != nil {
+			continue
+		}
+		for j, srv := range info.MCPServers {
+			if patterns[j].Match(data) {
+				info.Skills[i].Mentions = append(info.Skills[i].Mentions, srv.Name)
+			}
+		}
+	}
+}
+
+// mentionPattern matches name with no name character (letter, digit, '-' or '_')
+// on either side, so aws-mcp does not match aws-mcp-legacy.
+func mentionPattern(name string) *regexp.Regexp {
+	return regexp.MustCompile(`(^|[^A-Za-z0-9_-])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_-])`)
 }

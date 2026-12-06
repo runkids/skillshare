@@ -175,6 +175,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 ```
 
+## Plugin Bundle Skills
+
+A skill that an unpacked plugin bundle owns cannot be uninstalled while the bundle is still listed under `bundles:`, because the next `skillshare plugin update` would install it again. `--force` does not override this. The command fails with:
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+The dashboard API refuses to uninstall these skills with the code `bundle_skill`; deselect them with `plugin unpack` as above.
+
+When several names, a glob, `--group` or `--all` are given, the bundle's skills are skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled. A skill whose bundle was removed with `plugin remove` is an ordinary skill and can be uninstalled.
+
 ## Tracked Repositories
 
 For existing checkouts (including links to Git checkouts):

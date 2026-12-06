@@ -512,6 +512,10 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
 	}
+	// A reinstall would drop the bundle ownership; the bundle updates its skills.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
+	}
 	modified := !force && entry.LocallyModified(skillPath, follow...)
 	if modified && !merge {
 		return updateResultItem{Name: name, Action: "skipped", Message: locallyModifiedMessage}
@@ -629,6 +633,10 @@ func (b *skillBatch) update(name string) updateResultItem {
 		return item
 	}
 	entry := b.s.skillsStore.GetByPath(name)
+	// In a batch a bundle skill is skipped like a modified one; its bundle updates it.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return updateResultItem{Name: name, Action: "skipped", Message: bErr.Error()}
+	}
 	if entry == nil || entry.RepoURL == "" {
 		skillPath := filepath.Join(b.s.cfg.EffectiveSkillsSource(), name)
 		return b.s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
@@ -650,7 +658,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 			continue
 		}
 		entry := s.skillsStore.GetByPath(name)
-		if entry == nil || entry.RepoURL != repoURL || entry.Branch != branch {
+		if entry == nil || entry.Bundle != "" || entry.RepoURL != repoURL || entry.Branch != branch {
 			continue
 		}
 		skillPath := filepath.Join(sourceDir, name)
@@ -764,6 +772,9 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 		entry := store.GetByPath(relName)
 		if entry == nil || entry.Source == "" {
 			return nil // continue walking into subdirectories
+		}
+		if entry.Bundle != "" {
+			return filepath.SkipDir // an unpacked plugin bundle updates its own skills
 		}
 		relPath, relErr := filepath.Rel(walkRoot, path)
 		if relErr == nil {

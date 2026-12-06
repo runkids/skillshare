@@ -201,6 +201,8 @@ export extern "skillshare plugin" [
     --all-mcp
     --no-mcp
     --force(-f)
+    --accept-audit
+    --yes(-y)
     --skip-audit
     --audit-threshold: string
     --dry-run(-n)

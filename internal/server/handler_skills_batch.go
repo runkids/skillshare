@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
@@ -49,6 +50,10 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if d := findDiscovered(discovered, name); d != nil {
+		if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(d.RelPath))); bErr != nil {
+			writeError(w, http.StatusConflict, bErr.Error())
+			return
+		}
 		var values []string
 		if req.Target != "" {
 			values = []string{req.Target}

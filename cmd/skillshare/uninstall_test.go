@@ -230,3 +230,35 @@ func TestResolveUninstallName_DeclarationWiring(t *testing.T) {
 		t.Fatalf("wrong declaration summary: %+v", summary)
 	}
 }
+
+// A group holding a bundle skill is replaced by its other skills, and the bundle
+// skill is named in the refusals; a bundle that is no longer declared frees it.
+func TestUninstallMode_WithoutBundleSkills(t *testing.T) {
+	src := t.TempDir()
+	for _, rel := range []string{"aws/owned", "aws/plain", "solo"} {
+		dir := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# x"), 0o644)
+	}
+	store := install.NewMetadataStore()
+	store.Set("aws/owned", &install.MetadataEntry{Source: "x", Bundle: "demo"})
+	declared := true
+	mode := &uninstallMode{sourceDir: src, store: store, bundleDeclared: func(string) bool { return declared }}
+	targets := []*uninstallTarget{{name: "aws", path: filepath.Join(src, "aws")}, {name: "solo", path: filepath.Join(src, "solo")}}
+
+	kept, refused := mode.withoutBundleSkills(targets)
+	var names []string
+	for _, k := range kept {
+		names = append(names, k.name)
+	}
+	if !reflect.DeepEqual(names, []string{"aws/plain", "solo"}) || len(refused) != 1 || refused[0].Name != "aws/owned" || refused[0].Bundle != "demo" {
+		t.Fatalf("kept %v, refused %+v; want aws/plain and solo kept, aws/owned refused", names, refused)
+	}
+
+	declared = false
+	if kept, refused = mode.withoutBundleSkills(targets); len(kept) != 2 || len(refused) != 0 || kept[0].name != "aws" {
+		t.Fatalf("undeclared bundle: kept %d, refused %+v; want both targets untouched", len(kept), refused)
+	}
+}

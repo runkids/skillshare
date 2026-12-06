@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"skillshare/internal/bundle"
 	"skillshare/internal/check"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -59,8 +58,6 @@ type checkOutput struct {
 	NewSkills []checkNewSkill `json:"new_skills"`
 	// Agents is set only by --all, so check --json keeps its shape.
 	Agents *[]check.AgentCheckResult `json:"agents,omitempty"`
-	// Bundles is set only when unpacked plugin bundles are configured.
-	Bundles []bundle.CheckResult `json:"bundles,omitempty"`
 	// Warnings names the requested names and groups that were skipped.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -359,12 +356,11 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		if scanSpinner != nil {
 			scanSpinner.Stop()
 		}
-		hasBundles := bundlesConfiguredForScope(projectRoot)
-		if !jsonOutput && !hasBundles {
+		if !jsonOutput {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
 			ui.Next("skillshare install <repo> --track", "add a tracked repository")
 		}
-		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
+		return finishCheck(nil, nil, nil, agentsDir, opts)
 	}
 
 	// Collect & group
@@ -412,13 +408,13 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		warnings := unknownSkillTargetWarnings(sourceDir, extraTargetNames, walk)
 		renderCheckResults(repoResults, skillResults, newSkills, false, warnings, start)
 	}
-	return finishCheck(repoResults, skillResults, newSkills, agentsDir, projectRoot, opts)
+	return finishCheck(repoResults, skillResults, newSkills, agentsDir, opts)
 }
 
-// finishCheck closes a whole-source check: it checks unpacked plugin bundles,
-// checks the agents when agentsDir is set (--all), writes the JSON result, and
-// decides the exit status from everything that was checked.
-func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir, projectRoot string, opts *checkOptions) error {
+// finishCheck closes a whole-source check: it checks the agents when agentsDir
+// is set (--all), writes the JSON result, and decides the exit status from
+// everything that was checked.
+func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
 	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
 	if output.NewSkills == nil {
@@ -429,20 +425,6 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 	}
 	if output.Skills == nil {
 		output.Skills = []checkSkillResult{}
-	}
-
-	if bResults, bErr := checkBundlesForScope(projectRoot); bErr != nil {
-		return bErr
-	} else if len(bResults) > 0 {
-		for _, b := range bResults {
-			tally.add(b.Status)
-		}
-		if opts.json {
-			output.Bundles = bResults
-		} else {
-			ui.Section("Bundles")
-			printBundleCheckResults(bResults)
-		}
 	}
 
 	if agentsDir != "" {
@@ -668,6 +650,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
+	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -678,7 +661,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 				continue
 			}
 			if len(groupMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 				continue
 			}
 			if !opts.json {
@@ -693,9 +676,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
+		// A bundle skill is checked with its unpacked plugin.
+		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+			resolveWarnings = append(resolveWarnings, bErr.Error())
+			continue
+		}
+
 		match, err := resolveByBasename(sourceDir, name, walks...)
 		if err != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
 		}
 		if !seen[match.name] {

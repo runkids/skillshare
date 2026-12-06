@@ -207,6 +207,29 @@ func TestReconcileProjectSkills_AddsToConfigSkills(t *testing.T) {
 	}
 }
 
+// A skill an unpacked plugin bundle wrote is declared by the bundles: entry,
+// not as a plain skill a teammate's install -p would fetch without its bundle.
+func TestReconcileProjectSkills_SkipsBundleSkills(t *testing.T) {
+	root := t.TempDir()
+	skillsDir := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(filepath.Join(skillsDir, "aws-cdk"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("aws-cdk", &install.MetadataEntry{Source: "github.com/aws/toolkit/plugins/aws-core/skills/aws-cdk", Bundle: "aws-core"})
+
+	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+		t.Fatalf("ReconcileProjectSkills failed: %v", err)
+	}
+	if len(cfg.Skills) != 0 {
+		t.Fatalf("bundle skill declared in config skills: %+v", cfg.Skills)
+	}
+}
+
 // Issue #157: reconcile should remove config skills whose folder was deleted
 // after this machine installed them.
 func TestReconcileProjectSkills_PrunesConfigSkills(t *testing.T) {

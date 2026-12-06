@@ -131,6 +131,7 @@ Each refusal has a stable code. It appears in `--json` output (`failed[].code`) 
 | `same_folder` | Already in that folder. A no-op, exit code 0 |
 | `name_collision` | The new flat or target name equals another skill's name in a sync target. `--force` accepts it. Under `flat` naming only one of them reaches the target until one is renamed; under `standard` or `prefixed` both sync under their full path name |
 | `ambiguous_record` | Two install records in `.metadata.json` claim the same path below the moved name (a legacy basename key and a full-path key), so moving would drop one with its audit acceptances. Remove the stale one from `.metadata.json` by hand, then retry |
+| `bundle_skill` | The skill, or a skill inside the moved folder, belongs to an unpacked plugin bundle. Unpack the plugin again with `skillshare plugin unpack <source> --into <folder>` instead |
 
 ## Target filters
 
