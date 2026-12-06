@@ -110,11 +110,12 @@ targets:
 ```
 
 The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
-Claude Code does not list skills with `disable-model-invocation: true`, so they do not count for it.
+Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
 Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
 Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
 `listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
-reported, never overwritten. Each write keeps a backup of the replaced value and a journal under
+reported, never overwritten, and stays the limit compared, as the Agent's own value does when
+`listing_budget` is invalid or two targets set different values for one key. Each write keeps a backup of the replaced value and a journal under
 `listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
 `listing_budget` removes the key on the next `sync`. Project
 targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed.

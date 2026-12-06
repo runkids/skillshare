@@ -446,15 +446,15 @@ targets:
 
 | Agent | Default limit | Unit of `listing_budget` | Written to |
 |-------|---------------|--------------------------|------------|
-| `claude` | 1% of the context window, each description cut at 1,536 characters; skills with `disable-model-invocation: true` are not listed | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
+| `claude` | 1% of the context window, counted in characters, the `description` and `when_to_use` of each skill cut at 1,536 characters together (`skillListingMaxDescChars`); skills with `disable-model-invocation: true` are not listed | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
 | `codex` | 2% of the context window (4,000 tokens at 200K) | Tokens, a whole number up to `10000` | `skills.max_context_tokens` in `config.toml` |
 | `universal` | Codex's, since Codex reads `~/.agents/skills` as its own folder | Tokens, as for `codex` | Codex's `skills.max_context_tokens` |
-| `copilot` | 15,000 characters in VS Code, which reads the same folder (Copilot CLI documents no limit) | Characters, compared only | Nothing |
+| `copilot` | 15,000 characters in VS Code, which reads the same folder (Copilot CLI documents no limit); skills with `disable-model-invocation: true` are not listed | Characters, compared only | Nothing |
 | `qwen` | 8,000 characters | Characters, compared only | Nothing |
 | `antigravity` | 20,000 tokens, shared with MCP tools, subagents and workflows (counted MCP tools are added) | Tokens, compared only | Nothing |
 
 - The file is in the Agent's config directory: `~/.claude` and `~/.codex`, or the directory `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points at. A target of [another account](#agent-config-dir) writes into its own `config_dir`, and when the variable points at an account's directory, the plain target keeps the default one.
-- The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default. A global `sync` compares after it writes the key, and `--dry-run` with the value it would write. Settings files inside a project, such as `.claude/settings.json`, are not read.
+- The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default. A global target's `listing_budget` gives way to a value set outside skillshare, which `sync` leaves in place, and the Agent keeps its own value too when the `listing_budget` is invalid or two targets, such as codex and universal, set different values for the same key. A global `sync` compares after it writes the key, and `--dry-run` with the value it would write. Settings files inside a project, such as `.claude/settings.json`, are not read. skillshare compares Claude Code's character budget in estimated tokens and counts `description` alone at the default cap, so text outside ASCII may count higher than in Claude Code.
 - A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
 - `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
 - Before each write, `sync` keeps the value it replaces in `listing/backups/` (the newest 20 per file) and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted. A second `sync` that starts while one writes these keys stops with an error, and a key changed while `sync` runs is left in place and fails the run, so `sync` can be run again.
