@@ -320,7 +320,8 @@ type SyncRequest struct {
 	After func(*View, *Result) error
 	// Run lets callers execute their complete target pipeline while the
 	// profile lock is held. Its result is used for pending-state settlement.
-	Run func(context.Context, *View) (ssync.ExecuteResult, error)
+	Run                   func(context.Context, *View) (ssync.ExecuteResult, error)
+	SkipProfileValidation bool
 }
 
 // WithSkillSync reloads under the same lock as Apply, executes skills through
@@ -332,13 +333,15 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 		return out, err
 	}
 	defer unlock()
-	if err := v.ActiveProfileError(); err != nil {
-		return out, err
+	if !req.SkipProfileValidation {
+		if err := v.ActiveProfileError(); err != nil {
+			return out, err
+		}
+		if err := v.validate(); err != nil {
+			return out, err
+		}
 	}
-	if err := v.validate(); err != nil {
-		return out, err
-	}
-	aware := v.State.Active != "" || v.State.Pending
+	aware := !req.SkipProfileValidation && (v.State.Active != "" || v.State.Pending)
 	if req.DiscardEdits && !aware {
 		return out, refusal("--discard-edits requires an active profile or a pending profile switch")
 	}

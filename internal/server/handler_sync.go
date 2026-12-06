@@ -111,6 +111,13 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 			syncOut = out
 			return out.executed, nil
 		},
+		Targets: func() []string {
+			if body.Kind == kindAgent || body.Project != "" {
+				return []string{}
+			}
+			return nil
+		}(),
+		SkipProfileValidation: body.Kind == kindAgent,
 	})
 	if err != nil {
 		if errors.Is(err, profileapply.ErrRefused) {

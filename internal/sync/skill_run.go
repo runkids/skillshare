@@ -55,8 +55,10 @@ type SkillTargetResult struct {
 	LocalDirs  []string
 	DirCreated string
 	// SymlinkStatus is the target path's status before a symlink-mode sync.
-	SymlinkStatus TargetStatus
-	Warnings      []string // prune failure, the prune's own warnings, then the kept user folders
+	SymlinkStatus  TargetStatus
+	Warnings       []string // prune failure, the prune's own warnings, then the kept user folders
+	PruneError     string
+	FailedRemovals []string
 	// UnmatchedIncludes are the include patterns that select no skill;
 	// UnmatchedWarnings renders them for the CLI.
 	UnmatchedIncludes []UnmatchedInclude
@@ -168,6 +170,7 @@ func (res SkillTargetResult) UnmatchedWarnings() []string {
 // addPrune records a prune's removals and reports its failure and warnings.
 func (res *SkillTargetResult) addPrune(prune *PruneResult, err error) {
 	if err != nil {
+		res.PruneError = err.Error()
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: prune failed: %v", res.Name, err))
 	}
 	if prune != nil {
