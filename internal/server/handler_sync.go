@@ -61,20 +61,28 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.Lock()
-	if body.Project != "" {
-		root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
-		if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, lookupErr.Error())
-			return
+	projectOK := true
+	func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if body.Project != "" {
+			root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
+			if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, lookupErr.Error())
+				projectOK = false
+				return
+			}
+			if _, ok := s.cfg.Projects[root]; !ok {
+				writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
+				projectOK = false
+				return
+			}
+			body.Project = root
 		}
-		if _, ok := s.cfg.Projects[root]; !ok {
-			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
-			return
-		}
-		body.Project = root
+	}()
+	if !projectOK {
+		return
 	}
-	s.mu.Unlock()
 
 	scope := profileapply.Scope{ConfigPath: s.configPath()}
 	if s.IsProjectMode() {
