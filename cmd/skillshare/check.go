@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/bundle"
 	"skillshare/internal/check"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -58,6 +59,8 @@ type checkOutput struct {
 	NewSkills []checkNewSkill `json:"new_skills"`
 	// Agents is set only by --all, so check --json keeps its shape.
 	Agents *[]check.AgentCheckResult `json:"agents,omitempty"`
+	// Bundles is set only when unpacked plugin bundles are configured.
+	Bundles []bundle.CheckResult `json:"bundles,omitempty"`
 	// Warnings names the requested names and groups that were skipped.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -356,11 +359,12 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		if scanSpinner != nil {
 			scanSpinner.Stop()
 		}
-		if !jsonOutput {
+		hasBundles := bundlesConfiguredForScope(projectRoot)
+		if !jsonOutput && !hasBundles {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
 			ui.Next("skillshare install <repo> --track", "add a tracked repository")
 		}
-		return finishCheck(nil, nil, nil, agentsDir, opts)
+		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
 	}
 
 	// Collect & group
@@ -408,13 +412,13 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		warnings := unknownSkillTargetWarnings(sourceDir, extraTargetNames, walk)
 		renderCheckResults(repoResults, skillResults, newSkills, false, warnings, start)
 	}
-	return finishCheck(repoResults, skillResults, newSkills, agentsDir, opts)
+	return finishCheck(repoResults, skillResults, newSkills, agentsDir, projectRoot, opts)
 }
 
-// finishCheck closes a whole-source check: it checks the agents when agentsDir
-// is set (--all), writes the JSON result, and decides the exit status from
-// everything that was checked.
-func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
+// finishCheck closes a whole-source check: it checks unpacked plugin bundles,
+// checks the agents when agentsDir is set (--all), writes the JSON result, and
+// decides the exit status from everything that was checked.
+func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir, projectRoot string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
 	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
 	if output.NewSkills == nil {
@@ -425,6 +429,20 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 	}
 	if output.Skills == nil {
 		output.Skills = []checkSkillResult{}
+	}
+
+	if bResults, bErr := checkBundlesForScope(projectRoot); bErr != nil {
+		return bErr
+	} else if len(bResults) > 0 {
+		for _, b := range bResults {
+			tally.add(b.Status)
+		}
+		if opts.json {
+			output.Bundles = bResults
+		} else {
+			ui.Section("Bundles")
+			printBundleCheckResults(bResults)
+		}
 	}
 
 	if agentsDir != "" {

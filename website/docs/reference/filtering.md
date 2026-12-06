@@ -68,9 +68,9 @@ targets: [claude, cursor]
 
 **Behavior:** Whitelist — the skill only syncs to the listed targets. Omitting the field means sync to all targets. If both `metadata.targets` and top-level `targets` are present, `metadata.targets` wins.
 
-**Tracked repos:** targets set in the dashboard for a skill inside a tracked repo are stored in the source's `.metadata.json` instead of its SKILL.md, so the clone stays clean and `update` keeps working. That setting takes precedence over the skill's `metadata.targets`.
+**Tracked repos:** a skill inside a tracked repo can also have its targets in the source's `.metadata.json` (`target_overrides`, which earlier dashboards wrote) instead of its SKILL.md, so the clone stays clean and `update` keeps working. That setting takes precedence over the skill's `metadata.targets`; an empty list there means every target.
 
-**Dashboard edits:** setting or clearing targets in the dashboard rewrites only the `targets` lines of the file's frontmatter; the other fields, the line endings, and the body stay as written. A file whose frontmatter cannot be edited that way is refused and left unchanged, for example when other text comes before the frontmatter, when one of its `---` lines is indented or the closing one is missing, when `metadata` is a YAML alias or has non-string keys, when the whole top-level mapping is indented, or when a flow-style `metadata: {...}` writes its target list in a form other than `[a, b]`. Edit `targets` in the file directly in that case.
+**Dashboard edits:** **Remove the targets limit**, in the Skills page's [target switches](/docs/reference/commands/ui), removes only the `targets` lines of the file's frontmatter (for a skill inside a tracked repo, it sets the override to an empty list instead); the other fields, the line endings, and the body stay as written. A file whose frontmatter cannot be edited that way is refused and left unchanged, for example when other text comes before the frontmatter, when one of its `---` lines is indented or the closing one is missing, when `metadata` is a YAML alias or has non-string keys, when the whole top-level mapping is indented, or when a flow-style `metadata: {...}` writes its target list in a form other than `[a, b]`. Edit `targets` in the file directly in that case.
 
 ### Agent-specific variants in tracked repositories
 

@@ -38,7 +38,7 @@ _skillshare() {
     local unlink_flags="--help -h"
     local move_flags="--dry-run -n --force -f --json --help -h"
     local list_flags="--verbose -v --json -j --no-tui --type -t --status --sort -s --all --help -h"
-    local sync_flags="--all --plugins --dry-run -n --force -f --json --quiet -q --help -h"
+    local sync_flags="--all --plugins --dry-run -n --force -f --json --quiet -q --replace-entry --help -h"
     local mcp_flags="--tools-allow --tools-deny --pi-options --url --target --from --file --sync --replace --disabled --keep-files --revision --dry-run -n --json --no-tui --no-dns --live --accept-tools --timeout --http --tls-cert --tls-key --http-allow-insecure --check --help -h"
     local status_flags="--json --help -h"
     local hooks_flags="--file --from --sync --replace --keep-files --trust --yes -y --revision --dry-run -n --json --help -h"
@@ -293,7 +293,7 @@ _skillshare() {
         move)       COMPREPLY=($(compgen -W "${move_flags} ${global_flags}" -- "${cur}")) ;;
         list)       COMPREPLY=($(compgen -W "${list_flags} ${global_flags}" -- "${cur}")) ;;
         sync)       COMPREPLY=($(compgen -W "${sync_flags} ${global_flags}" -- "${cur}")) ;;
-        plugin)     COMPREPLY=($(compgen -W "add discover import unimport list inspect sync check update enable disable remove prune --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a --dry-run -n --json --no-tui --help -h ${global_flags}" -- "${cur}")) ;;
+        plugin)     COMPREPLY=($(compgen -W "add discover import unimport list inspect sync check update enable disable remove prune unpack --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a --into --skills --exclude-skills --all-skills --no-skills --mcp --exclude-mcp --all-mcp --no-mcp --force -f --skip-audit --audit-threshold --dry-run -n --json --no-tui --help -h ${global_flags}" -- "${cur}")) ;;
         mcp)        COMPREPLY=($(compgen -W "add check edit import list remove restore serve ${mcp_flags} ${global_flags}" -- "${cur}")) ;;
         status)     COMPREPLY=($(compgen -W "${status_flags} ${global_flags}" -- "${cur}")) ;;
         hooks)      COMPREPLY=($(compgen -W "add disable edit enable external import list remove restore sync ${hooks_flags} ${global_flags}" -- "${cur}")) ;;

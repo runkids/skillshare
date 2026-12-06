@@ -248,7 +248,7 @@ skillshare sync
 
 連結資料夾的根目錄包含 `SKILL.md` 時也適用；`uninstall` 會拒絕移除該根層 skill。請使用 dashboard 的 **Unlink** 或 `skillshare unlink _dev-skills`，只移除連結而不改動目標資料夾。
 
-dashboard 的 Target 分配寫入 frontmatter 時，也遵守這個寫入邊界：巢狀的 `SKILL.md` 連結會被拒絕，不會修改連結目標。批次分配會回報該 Skill 的拒絕原因，並繼續處理一般 Skill。
+dashboard 的 **Remove the targets limit** 寫入 frontmatter 時，也遵守這個寫入邊界：巢狀的 `SKILL.md` 連結會被拒絕，不會修改連結目標，其他 Skill 仍會照常更新。
 
 替換被跟隨連結內的 Skill 時，會保留舊 Skill 直到替換成功；複製失敗會還原舊內容。傳入內容中的連結會複製為實際檔案或目錄，目標不存在的連結會跳過。
 

@@ -175,7 +175,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
-| `target_overrides` | Targets set from the dashboard for skills inside a tracked repo, so the repo's `SKILL.md` stays untouched |
+| `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
 | `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---

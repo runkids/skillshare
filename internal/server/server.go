@@ -515,7 +515,6 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/resources/{name}/disable", s.handleDisableSkill)
 	s.mux.HandleFunc("POST /api/resources/{name}/enable", s.handleEnableSkill)
 	s.mux.HandleFunc("DELETE /api/resources/{name}", s.handleUninstallSkill)
-	s.mux.HandleFunc("POST /api/resources/batch/targets", s.handleBatchSetTargets)
 	s.mux.HandleFunc("POST /api/resources/batch/toggle", s.handleBatchToggleSkills)
 	s.mux.HandleFunc("POST /api/resources/batch/move", s.handleBatchMove)
 	s.mux.HandleFunc("PATCH /api/resources/{name}/targets", s.handleSetSkillTargets)
@@ -523,6 +522,7 @@ func (s *Server) registerRoutes() {
 	// Targets
 	s.mux.HandleFunc("GET /api/targets", s.handleListTargets)
 	s.mux.HandleFunc("POST /api/targets", s.handleAddTarget)
+	s.mux.HandleFunc("POST /api/targets/exclude", s.handleTargetExclude)
 	s.mux.HandleFunc("PATCH /api/targets/{name}", s.handleUpdateTarget)
 	s.mux.HandleFunc("DELETE /api/targets/{name}", s.handleRemoveTarget)
 	s.mux.HandleFunc("GET /api/targets/{name}/skills-off-preview", s.handleSkillsOffPreview)

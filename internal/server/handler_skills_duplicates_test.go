@@ -102,3 +102,42 @@ func TestSkillLookups_PreferExactFlatName(t *testing.T) {
 		t.Errorf("metadata lookup = %+v, want relPath tdd", got)
 	}
 }
+
+// The Skills page groups loose installs by repository; an https and an ssh install of one repo share a key.
+func TestHandleListSkills_RepoKeyJoinsCloneURLs(t *testing.T) {
+	s, src := newTestServer(t)
+	s.skillsStore = install.NewMetadataStore()
+	urls := map[string]string{"tdd": "https://github.com/mattpocock/skills.git", "matt-pocock/tdd": "git@github.com:mattpocock/skills.git"}
+	for rel, url := range urls {
+		if err := os.MkdirAll(filepath.Join(src, rel), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, rel, "SKILL.md"), []byte("# tdd"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.skillsStore.Set(rel, &install.MetadataEntry{RepoURL: url, Subdir: "skills/tdd"})
+	}
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/resources?kind=skill", nil))
+	var res struct {
+		Resources []struct {
+			RelPath string `json:"relPath"`
+			RepoKey string `json:"repoKey"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range res.Resources {
+		if r.RepoKey != "github.com/mattpocock/skills" {
+			t.Errorf("%s repoKey = %q", r.RelPath, r.RepoKey)
+		}
+	}
+	if len(res.Resources) != 2 {
+		t.Errorf("got %d resources, want 2", len(res.Resources))
+	}
+}

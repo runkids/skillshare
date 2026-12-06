@@ -61,6 +61,24 @@ describe('groupBySource', () => {
 
     expect(groups.map((g) => [g.key, g.items.length])).toEqual([['org/_repo', 2]]);
   });
+
+  it('splits skills installed from GitHub by repository, keeping a copy in a folder with its repo (#1201)', () => {
+    const from = (repoKey: string) => ({ type: 'github', repoKey });
+    const groups = groupBySource([
+      skill('tdd', from('github.com/mattpocock/skills')),
+      skill('matt-pocock/tdd', from('github.com/mattpocock/skills')),
+      skill('react', from('github.com/vercel-labs/agent-skills')),
+      skill('loose', { type: 'github' }),
+      skill('solo'),
+    ]);
+
+    expect(groups.map((g) => [g.key, g.upstream, g.items.length])).toEqual([
+      ['github', undefined, 1],
+      ['up:github.com/mattpocock/skills', 'github.com/mattpocock/skills', 2],
+      ['up:github.com/vercel-labs/agent-skills', 'github.com/vercel-labs/agent-skills', 1],
+      ['local', undefined, 1],
+    ]);
+  });
 });
 
 describe('groupByFolder', () => {

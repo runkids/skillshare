@@ -402,6 +402,7 @@ type Config struct {
 	// Ordinary Load removes this section through migrateSkillsToRegistry first.
 	legacySkills yaml.Node     `yaml:"-"`
 	Plugins      yaml.Node     `yaml:"plugins,omitempty"`
+	Bundles      yaml.Node     `yaml:"bundles,omitempty"`
 	Hooks        yaml.Node     `yaml:"hooks,omitempty"`
 	MCP          *MCPConfig    `yaml:"mcp,omitempty"`
 	Source       string        `yaml:"source,omitempty"`

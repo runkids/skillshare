@@ -50,6 +50,8 @@ export interface Skill {
   source?: string;
   type?: string;
   repoUrl?: string;
+  /** repoUrl in the form every clone URL of the repository shares (`github.com/o/r`). */
+  repoKey?: string;
   version?: string;
   disabled?: boolean;
   /** disable-model-invocation: invocable by name, never loaded by the model on its own. */

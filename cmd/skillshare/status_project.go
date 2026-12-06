@@ -58,7 +58,7 @@ func cmdStatusProject(root string) error {
 }
 
 func cmdStatusProjectJSON(root string) error {
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigQuiet(root, true); err != nil {
 		return writeJSONError(err)
 	}
 

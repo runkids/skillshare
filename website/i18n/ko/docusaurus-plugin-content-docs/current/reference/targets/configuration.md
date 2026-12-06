@@ -248,7 +248,7 @@ skillshare sync
 
 링크된 폴더 바로 아래에 `SKILL.md`가 있는 경우도 같습니다. 해당 루트 skill의 `uninstall`은 거부됩니다. 대시보드의 **Unlink** 또는 `skillshare unlink _dev-skills`로 대상을 변경하지 않고 링크만 제거하세요.
 
-대시보드의 Target 할당이 frontmatter를 쓸 때도 같은 쓰기 경계가 적용됩니다. 중첩된 `SKILL.md` 링크는 대상을 변경하지 않고 거부합니다. 일괄 할당은 해당 Skill의 거부 사유를 보고하고 일반 Skill 처리를 계속합니다.
+대시보드의 **Remove the targets limit**이 frontmatter를 쓸 때도 같은 쓰기 경계가 적용됩니다. 중첩된 `SKILL.md` 링크는 대상을 변경하지 않고 거부하며, 나머지 Skill은 계속 업데이트됩니다.
 
 따라가는 링크 내부의 Skill을 교체할 때는 교체가 성공할 때까지 기존 Skill을 보존하고, 복사가 실패하면 복원합니다. 가져오는 콘텐츠의 링크는 실제 파일이나 디렉터리로 복사하며, 대상이 없는 링크는 건너뜁니다.
 

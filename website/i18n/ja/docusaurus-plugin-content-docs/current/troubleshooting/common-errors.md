@@ -541,7 +541,7 @@ skillshare install <source> --force
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
-Unicode 文字が含まれている。
+Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
 
 **解決策:** 隠し文字を表示できるエディタでファイルを開いて削除するか、Source を信頼する場合は
 強制インストールしてください。

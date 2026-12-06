@@ -104,6 +104,10 @@ rules:
     exclude: '(?i)(don''t|do\s+not)\s+tell\s+the\s+user\s+(about\s+)?(this|the)\s+(instruction|change|action)\b'
 
   # ── HIGH: hidden unicode (zero-width characters) ──
+  # A joiner (U+200D) whose neighbours both have the Unicode Emoji property
+  # (other than #, *, 0-9, (c) and (R), which are ordinary text) is skipped:
+  # that is how emoji such as a family or a person with a skin tone are built.
+  # The pair is not checked against Unicode's list of sequences.
   - id: hidden-unicode-0
     severity: HIGH
     pattern: hidden-unicode

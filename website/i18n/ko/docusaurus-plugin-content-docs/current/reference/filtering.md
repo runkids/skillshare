@@ -67,9 +67,9 @@ targets: [claude, cursor]
 
 **동작:** 화이트리스트 — 해당 Skill은 나열된 Target에만 Sync됩니다. 필드를 생략하면 모든 Target에 Sync됩니다. `metadata.targets`와 최상위 `targets`가 모두 존재하는 경우 `metadata.targets`가 우선합니다.
 
-**Tracked repo:** dashboard에서 tracked repo 안의 skill에 설정한 targets는 해당 SKILL.md가 아니라 source의 `.metadata.json`에 저장됩니다. 그래서 clone은 깨끗하게 유지되고 `update`도 정상적으로 동작합니다. 이 설정은 skill의 `metadata.targets`보다 우선합니다.
+**Tracked repo:** tracked repo 안의 skill은 targets를 해당 SKILL.md 대신 source의 `.metadata.json`(`target_overrides`, 이전 dashboard가 기록한 것)에 둘 수도 있습니다. 그래서 clone은 깨끗하게 유지되고 `update`도 정상적으로 동작합니다. 이 설정은 skill의 `metadata.targets`보다 우선하며, 거기에 빈 목록이 있으면 모든 target을 뜻합니다.
 
-**Dashboard 편집:** dashboard에서 targets를 설정하거나 지우면 파일 frontmatter의 `targets` 줄만 다시 씁니다. 다른 필드, 줄바꿈 형식, 본문은 그대로 유지됩니다. 이 방식으로 안전하게 편집할 수 없는 형태의 frontmatter는 거부되며 파일은 바뀌지 않습니다. 예를 들어 frontmatter 앞에 다른 텍스트가 있거나, `---` 줄이 들여쓰기되어 있거나 닫는 `---` 줄이 없거나, `metadata`가 YAML 별칭이거나 문자열이 아닌 키를 포함하거나, 최상위 mapping 전체가 들여쓰기되어 있거나, flow 형식의 `metadata: {...}`에서 target 목록이 `[a, b]` 형태가 아닌 경우입니다. 이런 경우에는 파일에서 `targets`를 직접 편집하세요.
+**Dashboard 편집:** Skills 페이지의 [target 스위치](/docs/reference/commands/ui)에 있는 **Remove the targets limit**은 파일 frontmatter의 `targets` 줄만 제거합니다(tracked repo 안의 skill은 대신 재정의를 빈 목록으로 설정합니다). 다른 필드, 줄바꿈 형식, 본문은 그대로 유지됩니다. 이 방식으로 안전하게 편집할 수 없는 형태의 frontmatter는 거부되며 파일은 바뀌지 않습니다. 예를 들어 frontmatter 앞에 다른 텍스트가 있거나, `---` 줄이 들여쓰기되어 있거나 닫는 `---` 줄이 없거나, `metadata`가 YAML 별칭이거나 문자열이 아닌 키를 포함하거나, 최상위 mapping 전체가 들여쓰기되어 있거나, flow 형식의 `metadata: {...}`에서 target 목록이 `[a, b]` 형태가 아닌 경우입니다. 이런 경우에는 파일에서 `targets`를 직접 편집하세요.
 
 ### Tracked 저장소의 Agent별 변형본 {#agent-specific-variants-in-tracked-repositories}
 

@@ -189,6 +189,39 @@
       "uniqueItems": true,
       "examples": [["git.company.com"]]
     },
+    "bundles": {
+      "type": "array",
+      "description": "Unpacked Agent Plugins selections synced as ordinary skills and MCP servers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source"],
+        "properties": {
+          "name": { "type": "string" },
+          "source": { "type": "string" },
+          "source_ref": { "type": "string" },
+          "plugin": { "type": "string" },
+          "into": { "type": "string" },
+          "skills": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include": { "type": "array", "items": { "type": "string" } },
+              "exclude": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "mcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include": { "type": "array", "items": { "type": "string" } },
+              "exclude": { "type": "array", "items": { "type": "string" } },
+              "targets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
     "plugins": {
       "type": "object",
       "description": "Shared plugin declarations written by the CLI and dashboard; edit with those rather than by hand, while native receipts and pending operations remain in machine-local state.",
