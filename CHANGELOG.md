@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.38.0](https://github.com/runkids/skillshare/compare/v0.37.1...v0.38.0) (2026-12-06)
+## [0.38.0] - 2026-12-06
 
 
 ### New Features
