@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/profile"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -543,6 +544,8 @@ type MergeResult struct {
 	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
+	KeptModified      []EntryChange
+	Blocked           []EntryChange
 }
 
 // IsSymlinkToSource checks whether targetPath is a symlink pointing to sourcePath.
@@ -641,6 +644,8 @@ type MergeOptions struct {
 	// IgnorePatterns are the effective copy-mode patterns, used to recognize
 	// an unedited copy that copy mode left behind.
 	IgnorePatterns []string
+	ProfileAware   bool
+	Discard        []DiscardEntry
 }
 
 // SyncTargetMergeWithSkillsOptions is SyncTargetMergeWithSkills with options.
@@ -703,7 +708,9 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
-						result.Linked = append(result.Linked, activeName)
+						if !opts.ProfileAware {
+							result.Linked = append(result.Linked, activeName)
+						}
 						continue
 					}
 					// Correct target but wrong format (abs↔rel) — recreate
@@ -735,7 +742,22 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 				result.Updated = append(result.Updated, activeName)
 			} else {
 				// It's a real directory
-				if force || manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns) {
+				ownsCopy := manifest.OwnsCopy(activeName, targetSkillPath, opts.IgnorePatterns)
+				discardedModified := false
+				if opts.ProfileAware && !force && !ownsCopy {
+					if recorded, managed := manifest.Managed[activeName]; managed && recorded != manifestSymlink {
+						fingerprint, checksumErr := DirChecksumWithIgnore(targetSkillPath, opts.IgnorePatterns)
+						if checksumErr == nil && fingerprint != recorded {
+							discardedModified = discardAllowed(name, activeName, EntryClassification{Class: EntryModifiedCopy, Fingerprint: fingerprint}, opts.Discard)
+							if !discardedModified {
+								result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: fingerprint, IgnorePatterns: opts.IgnorePatterns})
+								result.Skipped = append(result.Skipped, activeName)
+								continue
+							}
+						}
+					}
+				}
+				if force || ownsCopy || discardedModified {
 					// Force, or an unedited copy left by copy mode: replace it with a symlink
 					if dryRun {
 						if !quietDryRun {
@@ -817,24 +839,30 @@ func replaceWithLink(path string, link func() error) error {
 
 // PruneResult holds the result of a prune operation
 type PruneResult struct {
-	Removed   []string // Items that were removed
-	Warnings  []string // Items that were kept with warnings
-	LocalDirs []string // User-created entries (directories or links) not managed by skillshare
+	KeptModified []EntryChange
+	Blocked      []EntryChange
+	Removed      []string // Items that were removed
+	Warnings     []string // Items that were kept with warnings
+	LocalDirs    []string // User-created entries (directories or links) not managed by skillshare
 }
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
 type PruneOptions struct {
-	SharedTargets []config.SkillTargetIdentity
-	Agent         string
-	TargetPath    string
-	SourcePath    string
-	Skills        []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
-	Include       []string
-	Exclude       []string
-	TargetNaming  string
-	TargetName    string
-	DryRun        bool
-	Force         bool
+	ProfileAware   bool
+	IgnorePatterns []string
+	Discard        []DiscardEntry
+	Profile        profile.Selector
+	SharedTargets  []config.SkillTargetIdentity
+	Agent          string
+	TargetPath     string
+	SourcePath     string
+	Skills         []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
+	Include        []string
+	Exclude        []string
+	TargetNaming   string
+	TargetName     string
+	DryRun         bool
+	Force          bool
 	// ManagedOnly removes only entries that are provably skillshare's: broken
 	// links into the source and manifest-tracked links and directories. The name
 	// heuristic is skipped. For directories that are not a configured target's
@@ -870,6 +898,9 @@ func PruneOrphanLinks(targetPath, sourcePath string, include, exclude []string, 
 // PruneOrphanLinksWithSkills is like PruneOrphanLinks but accepts pre-discovered skills
 // via PruneOptions, avoiding redundant filesystem walks.
 func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
+	if opts.ProfileAware {
+		opts.ManagedOnly = true
+	}
 	targetPath := opts.TargetPath
 	sourcePath := opts.SourcePath
 	allSourceSkills := opts.Skills
@@ -892,6 +923,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		TargetNaming:  targetNaming,
 		Include:       include,
 		Exclude:       exclude,
+		Profile:       opts.Profile,
 	}, allSourceSkills)
 	if err != nil {
 		return nil, err
@@ -926,6 +958,16 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		// Check if this entry is still valid
 		if validTargetNames[name] {
 			continue // Still exists in source, keep it
+		}
+		if opts.ProfileAware {
+			classified := ClassifyEntry(EntryInput{Name: name, Path: entryPath, SourceRoot: sourcePath, Manifest: manifest, Skills: allSourceSkills, IgnorePatterns: opts.IgnorePatterns})
+			if classified.Class == EntryModifiedCopy && !discardAllowed(targetName, name, classified, opts.Discard) {
+				result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: classified.Class, Reason: classified.Reason, Fingerprint: classified.Fingerprint, IgnorePatterns: opts.IgnorePatterns})
+				continue
+			}
+			if classified.Class == EntryUnmanaged {
+				continue
+			}
 		}
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue // Still exists in source, keep it

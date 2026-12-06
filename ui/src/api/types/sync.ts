@@ -71,6 +71,9 @@ export interface SyncTargetFailure {
 }
 
 export interface SyncResponse extends IgnoreSources {
+  profile?: { name: string; state: 'none' | 'active' | 'unavailable'; pending: boolean };
+  /** Whether the profile selection was fully applied. */
+  profileComplete?: boolean;
   results: SyncResult[];
   warnings?: string[];
   /** Targets whose include filter selects no skill */

@@ -16,11 +16,13 @@ import (
 
 // CopyResult holds the result of a copy sync operation.
 type CopyResult struct {
-	Copied     []string // newly copied skills
-	Skipped    []string // checksum unchanged, or a user's folder kept
-	KeptLocal  []string // the Skipped that are a user's folder, or a link skillshare did not create, on a skill's name; --force replaces them
-	Updated    []string // checksum changed, overwritten
-	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
+	KeptModified []EntryChange
+	Blocked      []EntryChange
+	Copied       []string // newly copied skills
+	Skipped      []string // checksum unchanged, or a user's folder kept
+	KeptLocal    []string // the Skipped that are a user's folder, or a link skillshare did not create, on a skill's name; --force replaces them
+	Updated      []string // checksum changed, overwritten
+	DirCreated   string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
 }
@@ -28,6 +30,8 @@ type CopyResult struct {
 // CopyOptions controls copy-mode sync behavior.
 type CopyOptions struct {
 	IgnorePatterns []string
+	ProfileAware   bool
+	Discard        []DiscardEntry
 }
 
 // SyncTargetCopy performs copy mode sync — copies each skill individually
@@ -128,15 +132,17 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			if dryRun {
 				return
 			}
-			if manifest.Origins == nil {
-				manifest.Origins = make(map[string]string)
+			if opts.ProfileAware || naming != "flat" || manifest.Origins[activeName] != "" {
+				if manifest.Origins == nil {
+					manifest.Origins = make(map[string]string)
+				}
+				manifest.Origins[activeName] = skill.RelPath
 			}
-			manifest.Origins[activeName] = skill.RelPath
 			if onDesiredName {
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
+		if !opts.ProfileAware && mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -176,6 +182,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				// Non-directory entries are invalid for managed skills.
 				// Managed/forced entries should be replaced with a proper skill directory.
 				if !targetInfo.IsDir() {
+					if opts.ProfileAware && !force && isManaged {
+						result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed entry was replaced by a non-directory"})
+						result.Skipped = append(result.Skipped, activeName)
+						continue
+					}
 					if isManaged || force {
 						if dryRun {
 							if !quietDryRun {
@@ -188,7 +199,18 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 							}
+							outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+							if checksumErr != nil {
+								return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+							}
 							manifest.Managed[activeName] = srcChecksum
+							if naming == "prefixed" {
+								if rewriteName != "" {
+									if rewriteName != "" {
+										manifest.OutputChecksums[activeName] = outputChecksum
+									}
+								}
+							}
 							recordNaming()
 							if mtimeErr == nil {
 								manifest.Mtimes[activeName] = currentMtime
@@ -204,7 +226,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
+				if !opts.ProfileAware && !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
 					// Unchanged — skip (but update mtime record if it changed)
 					if mtimeErr == nil && currentMtime != oldMtime && !dryRun {
 						manifest.Mtimes[activeName] = currentMtime
@@ -215,6 +237,84 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				if isManaged || force {
+					if opts.ProfileAware && !force {
+						current, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+						if checksumErr != nil {
+							// A managed copy we cannot fingerprint is unsafe to replace.
+							// Keep it for the user to inspect and retry after the read error
+							// is resolved, rather than treating the failure as clean.
+							result.KeptModified = append(result.KeptModified, EntryChange{
+								Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy,
+								Reason: fmt.Sprintf("cannot verify managed copy: %v", checksumErr),
+								IgnorePatterns: ignorePatterns,
+							})
+							result.Skipped = append(result.Skipped, activeName)
+							continue
+						}
+						ownedByOther := manifest.Origins[activeName] != "" && manifest.Origins[activeName] != skill.RelPath
+						ownershipChangeClean := !ownedByOther
+						if ownedByOther && checksumErr == nil {
+							oldExpected := oldChecksum
+							if output := manifest.OutputChecksums[activeName]; output != "" {
+								oldExpected = output
+							} else if manifest.Naming[activeName] == "prefixed" {
+								for _, oldSkill := range allSkills {
+									if oldSkill.RelPath != manifest.Origins[activeName] {
+										continue
+									}
+									if replay, replayErr := DirChecksumWithRewrittenName(oldSkill.SourcePath, activeName, ignorePatterns); replayErr == nil {
+										oldExpected = replay
+									}
+									break
+								}
+							}
+							ownershipChangeClean = current == oldExpected
+						}
+						expectedChecksum := oldChecksum
+						namingMigrationClean := false
+						if namingChanged && checksumErr == nil {
+							oldExpected := oldChecksum
+							if output := manifest.OutputChecksums[activeName]; output != "" {
+								oldExpected = output
+							} else if recordedNaming == "prefixed" && oldChecksum == srcChecksum {
+								oldExpected, _ = DirChecksumWithRewrittenName(skill.SourcePath, activeName, ignorePatterns)
+							}
+							namingMigrationClean = current == oldExpected
+						}
+						if namingChanged {
+							// A prefixed copy may have just been migrated to a standard name.
+							// Its rewritten checksum is stale and must not protect the old bytes.
+							delete(manifest.OutputChecksums, activeName)
+						} else if output := manifest.OutputChecksums[activeName]; output != "" {
+							expectedChecksum = output
+						} else if manifest.Naming[activeName] == "prefixed" && oldChecksum == srcChecksum && checksumErr == nil {
+							if generated, replayErr := DirChecksumWithRewrittenName(skill.SourcePath, activeName, ignorePatterns); replayErr == nil && generated == current {
+								manifest.OutputChecksums[activeName] = generated
+								expectedChecksum = generated
+							}
+						}
+						if checksumErr == nil && current != expectedChecksum && !namingMigrationClean && (!ownedByOther || !ownershipChangeClean) {
+							change := EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryModifiedCopy, Reason: "managed copy was modified", Fingerprint: current, IgnorePatterns: ignorePatterns}
+							discard := false
+							for _, d := range opts.Discard {
+								if d.Target == name && d.Entry == activeName && d.Fingerprint == current {
+									discard = true
+									break
+								}
+							}
+							if !discard {
+								result.KeptModified = append(result.KeptModified, change)
+								result.Skipped = append(result.Skipped, activeName)
+								continue
+							}
+
+						}
+						if opts.ProfileAware && checksumErr == nil && !namingChanged && oldChecksum == srcChecksum && current == expectedChecksum {
+							recordNaming()
+							result.Skipped = append(result.Skipped, activeName)
+							continue
+						}
+					}
 					// Managed or forced — overwrite
 					if dryRun {
 						if !quietDryRun {
@@ -229,7 +329,14 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 						}
+						outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+						if checksumErr != nil {
+							return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+						}
 						manifest.Managed[activeName] = srcChecksum
+						if naming == "prefixed" {
+							manifest.OutputChecksums[activeName] = outputChecksum
+						}
 						recordNaming()
 						if mtimeErr == nil {
 							manifest.Mtimes[activeName] = currentMtime
@@ -240,6 +347,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				// Not managed (local skill) — preserve
+				if opts.ProfileAware {
+					fingerprint, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+					if checksumErr == nil {
+						result.KeptModified = append(result.KeptModified, EntryChange{Target: name, Entry: activeName, Step: "refresh", Class: EntryUnmanaged, Reason: "target folder is not managed by skillshare", Fingerprint: fingerprint})
+					}
+				}
 				result.Skipped = append(result.Skipped, activeName)
 				result.KeptLocal = append(result.KeptLocal, activeName)
 				continue
@@ -263,7 +376,14 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 				return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 			}
+			outputChecksum, checksumErr := DirChecksumWithIgnore(targetSkillPath, ignorePatterns)
+			if checksumErr != nil {
+				return nil, fmt.Errorf("failed to checksum copied skill %s: %w", activeName, checksumErr)
+			}
 			manifest.Managed[activeName] = srcChecksum
+			if naming == "prefixed" {
+				manifest.OutputChecksums[activeName] = outputChecksum
+			}
 			recordNaming()
 			if mtimeErr == nil {
 				manifest.Mtimes[activeName] = currentMtime
@@ -367,6 +487,52 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 	}
 
+	return result, nil
+}
+
+func pruneOrphanCopiesWithPolicy(targetName string, sc config.ResourceTargetConfig, skills []DiscoveredSkill, dryRun bool, sourceRoot string, profileAware bool, discard []DiscardEntry, ignorePatterns []string) (*PruneResult, error) {
+	if !profileAware {
+		return pruneOrphanCopiesWithConfig(targetName, sc, skills, dryRun)
+	}
+	result := &PruneResult{}
+	manifest, err := ReadManifest(sc.Path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read manifest: %w", err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget(targetName, sc, skills)
+	if err != nil {
+		return nil, err
+	}
+	valid := resolution.ValidTargetNames()
+	for name := range manifest.Managed {
+		if valid[name] {
+			continue
+		}
+		path := filepath.Join(sc.Path, name)
+		entry := ClassifyEntry(EntryInput{Name: name, Path: path, SourceRoot: sourceRoot, Manifest: manifest, Skills: skills, IgnorePatterns: ignorePatterns})
+		if entry.Class == EntryModifiedCopy && !discardAllowed(targetName, name, entry, discard) {
+			result.KeptModified = append(result.KeptModified, EntryChange{Target: targetName, Entry: name, Step: "prune", Class: entry.Class, Reason: entry.Reason, Fingerprint: entry.Fingerprint, IgnorePatterns: ignorePatterns})
+			continue
+		}
+		if entry.Class == EntryUnmanaged {
+			continue
+		}
+		if dryRun {
+			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", path)
+		} else {
+			if err := os.RemoveAll(path); err != nil {
+				result.Warnings = append(result.Warnings, fmt.Sprintf("%s: failed to remove: %v", name, err))
+				continue
+			}
+			manifest.Remove(name)
+		}
+		result.Removed = append(result.Removed, name)
+	}
+	if !dryRun && len(result.Removed) > 0 {
+		if err := WriteManifest(sc.Path, manifest); err != nil {
+			return result, fmt.Errorf("failed to write manifest: %w", err)
+		}
+	}
 	return result, nil
 }
 
@@ -488,6 +654,38 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 	return hashSortedChecksumEntries(entries)
 }
 
+// DirChecksumWithRewrittenName computes the checksum of a copy after the
+// deterministic SKILL.md name rewrite used by prefixed target naming.
+func DirChecksumWithRewrittenName(dir, name string, ignorePatterns []string) (string, error) {
+	var entries []checksumEntry
+	if err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns)); err != nil {
+		return "", err
+	}
+	for i := range entries {
+		if entries[i].relPath != "SKILL.md" {
+			continue
+		}
+		data, err := os.ReadFile(entries[i].path)
+		if err != nil {
+			return "", err
+		}
+		entries[i].data, err = rewriteSkillName(data, name)
+		if err != nil {
+			return "", err
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].relPath < entries[j].relPath })
+	return hashSortedChecksumEntries(entries)
+}
+
+func rewriteSkillName(data []byte, name string) ([]byte, error) {
+	rewritten, err := utils.WithFrontmatterValue(string(data), "name", name)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(rewritten), nil
+}
+
 func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
@@ -495,6 +693,11 @@ func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+		if e.data != nil {
+			h.Write(e.data)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {
@@ -524,6 +727,7 @@ func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
 type checksumEntry struct {
 	relPath string
 	path    string
+	data    []byte
 }
 
 // collectChecksumEntries recursively collects file entries for checksumming.

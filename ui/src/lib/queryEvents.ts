@@ -21,6 +21,7 @@ const pluginReads = (): InvalidateQueryFilters[] => [
  * `syncMatrixAll` and `diffAll` are prefixes that reach every target; `syncMatrix()` and `diff()` are the all-targets query only.
  */
 const events = {
+  profilesChanged: () => keys(k.profiles, k.overview, k.diff(), k.syncMatrixAll, k.doctor),
   // Skills and agents
   skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck),
   // A project's config.yaml declares the branch, so the config editor reloads too.

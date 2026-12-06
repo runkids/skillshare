@@ -15,12 +15,18 @@ import (
 
 // TargetResult records completed skill and agent operations for a target.
 type TargetResult struct {
-	Target     string   `json:"target"`
-	Linked     []string `json:"linked"`
-	Updated    []string `json:"updated"`
-	Skipped    []string `json:"skipped"`
-	Pruned     []string `json:"pruned"`
-	DirCreated string   `json:"dir_created,omitempty"`
+	FailedRemovals []string      `json:"failed_removals,omitempty"`
+	PruneError     string        `json:"prune_error,omitempty"`
+	Refreshed      []string      `json:"refreshed,omitempty"`
+	Converted      []string      `json:"converted,omitempty"`
+	KeptModified   []EntryChange `json:"kept_modified,omitempty"`
+	Blocked        []EntryChange `json:"blocked,omitempty"`
+	Target         string        `json:"target"`
+	Linked         []string      `json:"linked"`
+	Updated        []string      `json:"updated"`
+	Skipped        []string      `json:"skipped"`
+	Pruned         []string      `json:"pruned"`
+	DirCreated     string        `json:"dir_created,omitempty"`
 }
 
 // TargetFailure reports one failed resource without discarding completed work.
@@ -56,6 +62,8 @@ type TargetDiscovery struct {
 // Kinds accepts "skill" and "agent"; empty syncs both. Preparation, backups and logging are
 // owned by adapters; Discovery must describe the resources selected by Kinds.
 type ExecuteOptions struct {
+	ProfileAware               bool
+	Discard                    []DiscardEntry
 	Kinds                      []string
 	Force, DryRun, ProjectMode bool
 	ProjectRoot                string
@@ -125,7 +133,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		}
 		runOpts := SkillRunOptions{
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
-			DryRun: dryRun, Force: force, SourceIncomplete: sourceIncomplete,
+			DryRun: dryRun, Force: force, ProfileAware: opts.ProfileAware, Discard: opts.Discard, SourceIncomplete: sourceIncomplete,
 		}
 		for _, name := range slices.Sorted(maps.Keys(runTargets)) {
 			if err := ctx.Err(); err != nil {
@@ -166,6 +174,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			switch mode {
 			case "merge", "copy":
 				res.Linked, res.Updated, res.Skipped, res.DirCreated = run.Linked, run.Updated, run.Skipped, run.DirCreated
+				res.KeptModified, res.Blocked = run.KeptModified, run.Blocked
 				if run.Pruned != nil {
 					res.Pruned = run.Pruned
 				}

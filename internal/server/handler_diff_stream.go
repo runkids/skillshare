@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"skillshare/internal/config"
+	"skillshare/internal/profileapply"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -18,6 +19,19 @@ import (
 //   - "result"      → diffTarget                     per-target diff result
 //   - "done"        → {"diffs":[...]}                final payload (same shape as GET /api/diff)
 func (s *Server) handleDiffStream(w http.ResponseWriter, r *http.Request) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, err := profileapply.Load(profileScope)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := profileView.ActiveProfileError(); err != nil {
+		writeProfileError(w, err, nil)
+		return
+	}
 	safeSend, ok := initSSE(w)
 	if !ok {
 		return
