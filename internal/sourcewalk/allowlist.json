@@ -608,6 +608,14 @@
     "note": "Read MCP backup records"
   },
   {
+    "file": "internal/listing/journal.go",
+    "function": "pruneBackups",
+    "callee": "os.ReadDir",
+    "root": "backupDir(dir)",
+    "reason": "backup",
+    "note": "Prune skill listing setting backups"
+  },
+  {
     "file": "internal/mcp/backups.go",
     "function": "(*Service).pruneBackups",
     "callee": "os.ReadDir",
