@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -78,7 +79,7 @@ func resource(rc *config.ResourceTargetConfig) *Resource {
 func item(root string, p config.ManagedProject) Item {
 	abs := config.ExpandPath(root)
 	_, own := projectdir.Find(abs)
-	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), GitExclude: p.GitExclude, Groups: []Group{}, HasOwnConfig: own}
+	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), GitExclude: p.GitExclude, Groups: []Group{}, Extras: []Extra{}, HasOwnConfig: own}
 	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 		v.Missing = true
 	}
@@ -299,6 +300,61 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
+// clearDepartingExtras takes out what the extras of the project named name
+// put in its folder, for each one the remaining declaration no longer has, as
+// extras remove-target --prune does: a single file goes back to how it was, a
+// directory loses the files sync placed. It runs before the config is
+// written, so a failure leaves the project declared. A dry run lists each
+// target that exists.
+func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
+	kept := map[string]bool{}
+	for _, extra := range after.EffectiveExtras() {
+		kept[extra.Name] = true
+	}
+	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
+	var errs []string
+	for _, extra := range before.EffectiveExtras() {
+		if !strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) || kept[extra.Name] {
+			continue
+		}
+		for _, target := range extra.Targets {
+			if dryRun {
+				path := target.Path
+				if extra.File != "" {
+					path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
+				}
+				if _, err := os.Lstat(path); err == nil {
+					report.Removed = append(report.Removed, path)
+				}
+				continue
+			}
+			var managed map[string]bool
+			if extra.File == "" && ssync.EffectiveMode(target.Mode) == "copy" {
+				files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
+				if err != nil {
+					errs = append(errs, err.Error())
+					continue
+				}
+				managed = files
+			}
+			pruned, retained, targetErrs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, target.Mode, managed)
+			errs = append(errs, targetErrs...)
+			switch {
+			case retained:
+				report.Retained = append(report.Retained, target.Path)
+			case pruned > 0 && extra.File != "":
+				report.Removed = append(report.Removed, filepath.Join(target.Path, cmp.Or(target.As, extra.File)))
+			case pruned > 0:
+				report.Removed = append(report.Removed, target.Path)
+			}
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))
+	}
+	return nil
+}
+
 // clearGitExclude drops the removed project's lines from its checkout's
 // info/exclude, or rewrites them from the declaration that remains.
 func clearGitExclude(after *config.Config, root string, remains bool) []string {
@@ -343,6 +399,9 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	report, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
 	result.Detach = &report
 	if err != nil {
+		return result, err
+	}
+	if err := clearDepartingExtras(cfg, c.Save.Expanded, v.Name, opts.DryRun, &report); err != nil {
 		return result, err
 	}
 	if !opts.DryRun {

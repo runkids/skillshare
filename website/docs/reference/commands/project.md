@@ -1,11 +1,11 @@
 ---
 sidebar_position: 21
-description: Reference for skillshare project, which registers project folders in the global config so skills and agents sync into them without a per-repo .skillshare/ setup.
+description: Reference for skillshare project, which registers project folders in the global config so skills, agents and extras sync into them without a per-repo .skillshare/ setup.
 ---
 
 # project
 
-Manage the project folders the global config syncs skills and agents into, without creating a `.skillshare/` configuration in each folder. A project is saved in `config.yaml` unless you keep it on this machine only.
+Manage the project folders the global config syncs skills, agents and extras into, without creating a `.skillshare/` configuration in each folder. A project is saved in `config.yaml` unless you keep it on this machine only.
 
 `project` always uses the global config, even when run inside a project. This differs from `-p` / `--project`, which selects a repo's own configuration and is rejected by this command. Use [project mode](/docs/understand/project-skills) when teammates should receive the setup with the repo.
 
@@ -42,7 +42,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--scan DIR` | add | Also add each Git checkout below this folder of the root, with the same settings; repeat for more folders. See [checkouts in a workspace](#scan) |
 | `--machine-local` | add | Save on this machine only, not in `config.yaml` |
 | `--shared` | add, remove | add: save in `config.yaml` even when [`projects_storage`](#local-registrations) is `machine-local`. remove: also remove `config.yaml`'s copy of a project this machine overrides |
-| `--sync` | add, edit | Save, then sync this project's skills and agents; force is off |
+| `--sync` | add, edit | Save, then sync this project's skills, agents and extras; force is off |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | Preview without writing or prompting |
 | `--yes` | remove, share | Skip confirmation; required for removal with JSON unless previewing. share asks only when `config.yaml` has different settings for the project |
 | `--json` | all | Structured output; check the process exit code as well |
@@ -111,6 +111,8 @@ Removal deletes the project where it is saved. Removing a project from `config.y
 
 Removal detaches skills before removing the project. A whole-folder link is removed; merge-mode links become local copies while their source content exists; copy-mode files remain and their manifest is removed. A path still owned by a surviving enabled target is retained.
 
+Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <name> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
+
 Removal leaves the folder's entries under `mcp.projects` and `hooks.projects` in place and warns about each one. The dashboard's **Projects** page keeps listing the folder; remove it there again to delete those entries, or edit `config.yaml`.
 
 CLI edits detach dropped skill paths by the same rules. While a project's skills remain off, any CLI edit, including a rename or an agents-only edit, also detaches its remaining skill paths, even if skills were turned off earlier in the dashboard. Copy-back and surviving enabled-target ownership rules still apply. Dashboard saves never detach skills. Agent files remain in place. The preview and result list removed, copied-back, and retained paths.
@@ -126,13 +128,13 @@ CLI edits detach dropped skill paths by the same rules. While a project's skills
 
 With `--scan`, `project` is the root and add also returns a `scan` array with one entry per folder: `root`, `path` (relative to the root; `.` for the root itself), `name`, `result` (`added`, `kept`, or `skipped`), and for a skipped folder `skip` (`different`, `storage`, `removed`, `own-config`, `name-taken`, or `bad-name`) and `reason`. With `--sync`, each entry also has that project's `sync` and any `error`.
 
-Project objects include `root` (stored spelling), `path` (expanded path), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, and `hasOwnConfig`, `origin` (`shared` or `local`), `originPath` (the owning file), `sharedCopy` (a local project that `config.yaml` also declares), `gitExclude` (the project's own [`git_exclude`](#git-exclude), `null` when it follows `projects_git_exclude`), and `gitExcludeOn` (the value in effect). An omitted or disabled resource is `null`. Enabled resources expose their settings. Text `project list` and `project show` report the on/off state and origin, and `project show` reports the Git exclude setting, marked `(projects_git_exclude)` when the project follows the default. The sync result includes `results`, `failed`, `warnings`, and discovery/filter diagnostics.
+Project objects include `root` (stored spelling), `path` (expanded path), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, and `hasOwnConfig`, `origin` (`shared` or `local`), `originPath` (the owning file), `sharedCopy` (a local project that `config.yaml` also declares), `gitExclude` (the project's own [`git_exclude`](#git-exclude), `null` when it follows `projects_git_exclude`), `gitExcludeOn` (the value in effect), and `extras` (the project's [extras](/docs/reference/targets/configuration#projects), each with `name`, `file`, `source` and `targets` as absolute paths). An omitted or disabled resource is `null`. Enabled resources expose their settings. Text `project list` and `project show` report the on/off state and origin, and `project show` reports the Git exclude setting, marked `(projects_git_exclude)` when the project follows the default, and one `Extra` row per project extra with where it writes. The sync result includes `results`, `failed`, `warnings`, `extras` (one entry per project extra, in the [`sync extras --json`](/docs/reference/commands/sync#sync-extras) shape), and discovery/filter diagnostics. A project extra whose source folder is missing adds a warning.
 
 A failed target makes sync exit 1 while reporting completed targets. Sync previews report conflicts in `failed` and exit 0; invalid input still fails. If add/edit saves successfully but its sync fails, the registration stays saved; fix the target and retry with `project sync`. A missing project folder can still be edited, but cannot be synced.
 
 Edits and removals are not transactional: a later detach or save failure can leave earlier filesystem changes in place. The JSON result reports completed `detach`, `registration` (`kept`, `updated`, or `removed`), and `error`. A failed edit save has `applied: false` and describes the persisted project; a successful save followed by failed sync keeps `applied: true`; inspect those fields before retrying. Failures before any changes use an error payload. Every project command skips startup migrations, cleanup, and the version check, including text mutations.
 
-This command manages skills and agents only. MCP project settings and hooks use their own commands; it does not convert targets or edit a project's own config.
+This command manages a project's skills, agents and [extras](/docs/reference/targets/configuration#projects). MCP project settings and hooks use their own commands; it does not convert targets or edit a project's own config.
 
 ## Where projects are saved {#local-registrations}
 

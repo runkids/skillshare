@@ -65,7 +65,9 @@ copied files in place. `sync` warns when an include matches no file.
 
 ## extras list
 
-Show all configured extras with sync status per target.
+Show all configured extras with sync status per target. In global mode it also lists the
+extras a project declares, named `<project>@<extra>`, with `project` in `--json`; they are
+edited in `config.yaml`, not from the list.
 
 ```bash
 skillshare extras list
@@ -73,7 +75,7 @@ skillshare extras list --json
 skillshare extras list -p
 ```
 
-Statuses: `synced`, `drift`, `modified` (a single-file symlink or merge target replaced by a different real file), `not synced`, `no source`.
+Statuses: `synced`, `drift`, `modified` (a single-file symlink or merge target replaced by a different real file), `not synced`, `no source`, `holds files skillshare did not place` (a `symlink` target folder with files of the user's own; `--force` does not replace it, so move them out first).
 
 JSON output returns an array of:
 ```json
@@ -136,7 +138,7 @@ skillshare sync --all               # Skills + agents + extras + MCP
 Sync modes (per-target):
 - `merge` (default): per-file symlinks, preserves local files in target
 - `copy`: real-file copies
-- `symlink`: entire directory symlinked
+- `symlink`: entire directory symlinked; `--force` replaces a folder already there only when it holds nothing but what sync placed
 
 `--json` returns a non-zero exit status when extras sync has errors. For single-file extras, `--dry-run` also reports edits that would be backed up before replacement.
 

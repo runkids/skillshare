@@ -191,7 +191,7 @@ If the source file does not exist yet, the source line ends with `(not found)` a
 
 ### `extras list`
 
-List all configured extras and their sync status. Launches an interactive TUI by default.
+List all configured extras and their sync status. Launches an interactive TUI by default. In global mode the list also includes the extras a project declares in [`projects`](/docs/reference/targets/configuration#projects), named `<project>@<extra>`; the TUI syncs and collects them but does not edit or remove them, since they are edited in `config.yaml`.
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -201,7 +201,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | Flag | Description |
 |------|-------------|
-| `--json` | JSON output (includes `source_type`: `per-extra` / `extras_source` / `default`, and a per-target `extension` field when set) |
+| `--json` | JSON output (includes `source_type`: `per-extra` / `extras_source` / `default`, a per-target `extension` field when set, and `project` for an extra a project declares) |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `--project, -p` | Use project-mode extras (`.skillshare/`) |
 | `--global, -g` | Use global extras (`~/.config/skillshare/`) |
@@ -230,7 +230,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 For a [single-file extra](#single-file-extras), the source and each target show the full file path instead of the directory.
 
-A synced row shows only its icon, path, and mode; non-synced rows append a status word (`drift`, `modified`, `not synced`, `no source`). Targets with a transform extension are labeled `extension: <name>` in place of the sync mode (their underlying mode is always `copy`).
+A synced row shows only its icon, path, and mode; non-synced rows append a status word (`drift`, `modified`, `not synced`, `no source`, or `holds files skillshare did not place` for a `symlink` target folder that `--force` will not replace; the list then says to move those files out). Targets with a transform extension are labeled `extension: <name>` in place of the sync mode (their underlying mode is always `copy`).
 
 ### `extras source`
 
@@ -385,7 +385,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 

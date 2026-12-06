@@ -2,7 +2,11 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
+
+	"skillshare/internal/utils"
 )
 
 // ExtraTargetConflict identifies another shared file holding the target.
@@ -87,15 +91,43 @@ func ExtraSourceAt(extras []ExtraConfig, file string, sourceDir func(ExtraConfig
 	return ""
 }
 
-// ValidateExtras checks file ownership and import support in global mode.
+// ValidateExtras checks file ownership and import support in global mode,
+// across top-level extras and those declared in projects.
 func (c *Config) ValidateExtras(focus ...string) error {
 	source := func(e ExtraConfig) string {
 		return ResolveExtrasSourceDir(e, c.EffectiveExtrasSource(), c.EffectiveSkillsSource())
 	}
-	if err := ValidateExtraConnections(c.Extras, source, ExpandPath, focus...); err != nil {
+	extras := c.EffectiveExtras()
+	if err := ValidateExtraConnections(extras, source, ExpandPath, focus...); err != nil {
 		return err
 	}
-	return validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath)
+	if err := c.validateProjectExtraSources(source, focus...); err != nil {
+		return err
+	}
+	return validateExtrasImportSupport(extras, c.Targets, false, "", ExpandPath)
+}
+
+// validateProjectExtraSources refuses a top-level directory extra whose
+// source folder holds a project extra's source, since syncing it would deliver
+// that project's files too. Every declared project counts, its folder present
+// or not, so the check agrees across machines.
+func (c *Config) validateProjectExtraSources(source func(ExtraConfig) string, focus ...string) error {
+	for _, root := range slices.Sorted(maps.Keys(c.Projects)) {
+		// A project that does not resolve fails the load on its own.
+		inner, _ := c.ProjectExtras(root, c.Projects[root])
+		for _, pe := range inner {
+			for _, top := range c.Extras {
+				if top.File != "" || len(focus) > 0 && !slices.Contains(focus, top.Name) && !slices.Contains(focus, pe.Name) {
+					continue
+				}
+				outer := filepath.Clean(source(top))
+				if dir := filepath.Clean(source(pe)); utils.PathsEqual(dir, outer) || utils.PathHasPrefix(dir, outer+string(filepath.Separator)) {
+					return fmt.Errorf("extra %q: its source %s holds %s, the source of %s; rename the extra or set its source", top.Name, outer, dir, pe.Name)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // ValidateExtras checks file ownership and import support in project mode.

@@ -97,11 +97,11 @@ func TestProjectPatchExplicitEnablePreservesDisabledSettings(t *testing.T) {
 func TestProjectTextPreparedSyncDiagnostics(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "RUNNER~1", "app")
 	expanded := loadProjectConfig(t, root, "claude, cursor")
-	r := projectResult{Result: projects.Result{Expanded: expanded}, Sync: &ssync.ExecuteResult{
+	r := projectResult{Result: projects.Result{Expanded: expanded}, Sync: &projectSyncRun{ExecuteResult: ssync.ExecuteResult{
 		Unmatched:       []ssync.TargetUnmatchedInclude{{Target: "app@claude", Patterns: []string{"typo"}, Suggestions: []string{"team_alpha"}, All: true}},
 		FolderConflicts: []config.SkillsFolderConflict{{Targets: []string{"app@claude", "ordinary"}, Path: "/prepared/skills", Stop: []string{"ordinary", "app@claude"}}},
 		PathOverlap:     2,
-	}}
+	}}}
 	output := stripANSIWarnings(captureStdout(t, func() {
 		if err := renderProjectResult(projectOptions{action: "sync", dryRun: true}, r, nil, time.Now()); err != nil {
 			t.Fatal(err)

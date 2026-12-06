@@ -41,6 +41,8 @@ export interface ExtraTarget {
 
 export interface Extra {
   name: string;
+  /** The project that declares it, when the name is `<project>@<extra>`; read-only in the dashboard */
+  project?: string;
   file?: string; // single-file extra: the file in source_dir (AGENTS.md ones are shared instruction files)
   source_dir: string;
   source_type: 'per-extra' | 'extras_source' | 'default';

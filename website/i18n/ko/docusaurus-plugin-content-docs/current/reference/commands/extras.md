@@ -128,7 +128,7 @@ source 파일이 아직 없으면 source 줄 끝에 `(not found)`가 붙고, 마
 
 ### `extras list`
 
-구성된 모든 extra와 동기화 상태를 나열합니다. 기본적으로 interactive TUI를 실행합니다.
+구성된 모든 extra와 동기화 상태를 나열합니다. 기본적으로 interactive TUI를 실행합니다. global mode에서는 프로젝트가 [`projects`](/docs/reference/targets/configuration#projects)에 선언한 extra도 목록에 포함되며 `<project>@<extra>`라는 이름으로 표시됩니다. TUI에서는 이들을 sync하고 collect할 수 있지만 편집하거나 제거할 수는 없습니다. `config.yaml`에서 편집하기 때문입니다.
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -138,7 +138,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | Flag | 설명 |
 |------|-------------|
-| `--json` | JSON 출력 (`source_type`: `per-extra` / `extras_source` / `default` 포함, 설정된 경우 target별 `extension` 필드 포함) |
+| `--json` | JSON 출력 (`source_type`: `per-extra` / `extras_source` / `default` 포함, 설정된 경우 target별 `extension` 필드, 프로젝트가 선언한 extra의 `project` 포함) |
 | `--no-tui` | interactive TUI 비활성화, 일반 텍스트 출력 사용 |
 | `--project, -p` | 프로젝트 모드 extras 사용 (`.skillshare/`) |
 | `--global, -g` | 전역 extras 사용 (`~/.config/skillshare/`) |
@@ -167,7 +167,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 [single-file extra](#single-file-extras)의 경우 source와 각 target은 디렉터리 대신 파일의 전체 경로를 표시합니다.
 
-동기화된 행은 아이콘, 경로, mode만 표시합니다. 동기화되지 않은 행은 상태 단어(`drift`, `modified`, `not synced`, `no source`)를 추가로 표시합니다. transform extension이 있는 target은 동기화 mode 대신 `extension: <name>`으로 표시됩니다 (실제 mode는 항상 `copy`).
+동기화된 행은 아이콘, 경로, mode만 표시합니다. 동기화되지 않은 행은 상태 단어(`drift`, `modified`, `not synced`, `no source`, 또는 `--force`로도 대체되지 않는 `symlink` target 폴더에 대한 `holds files skillshare did not place`. 이 경우 목록이 그 파일들을 옮기라고 안내합니다)를 추가로 표시합니다. transform extension이 있는 target은 동기화 mode 대신 `extension: <name>`으로 표시됩니다 (실제 mode는 항상 `copy`).
 
 ### `extras source`
 
@@ -314,7 +314,7 @@ Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
-mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다.
+mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
 
 ---
 

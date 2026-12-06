@@ -53,6 +53,7 @@ func cloneProjects(projects map[string]config.ManagedProject) map[string]config.
 		p.Targets = slices.Clone(p.Targets)
 		p.Skills = cloneProjectResource(p.Skills)
 		p.Agents = cloneProjectResource(p.Agents)
+		p.Extras = slices.Clone(p.Extras)
 		if p.GitExclude != nil {
 			on := *p.GitExclude
 			p.GitExclude = &on

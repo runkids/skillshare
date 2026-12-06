@@ -376,7 +376,7 @@ type ExtraConfig struct {
 	// File makes this a single-file extra: a plain filename inside the
 	// resolved source directory, synced to <target path>/<as or file>.
 	File    string              `yaml:"file,omitempty"`
-	Targets []ExtraTargetConfig `yaml:"targets"`
+	Targets []ExtraTargetConfig `yaml:"targets,omitempty"`
 }
 
 // GlobalSources overrides default source directories for global resources.
@@ -420,19 +420,22 @@ type Config struct {
 	// Projects are project folders synced from this config, keyed by root as written.
 	Projects       map[string]ManagedProject `yaml:"projects,omitempty"`
 	projectOverlay *projectOverlay
-	Extras         []ExtraConfig       `yaml:"extras,omitempty"`
-	Ignore         []string            `yaml:"ignore,omitempty"`
-	Audit          AuditConfig         `yaml:"audit,omitempty"`
-	Hub            HubConfig           `yaml:"hub,omitempty"`
-	Log            LogConfig           `yaml:"log,omitempty"`
-	Backup         BackupConfig        `yaml:"backup,omitempty"`
-	Updates        UpdatesConfig       `yaml:"updates,omitempty"`
-	ContextBudget  ContextBudgetConfig `yaml:"context_budget,omitempty"`
-	TUI            *bool               `yaml:"tui,omitempty"` // nil = default true
-	GitLabHosts    []string            `yaml:"gitlab_hosts,omitempty"`
-	AzureHosts     []string            `yaml:"azure_hosts,omitempty"`
-	CNBHosts       []string            `yaml:"cnb_hosts,omitempty"`
-	GiteaHosts     []string            `yaml:"gitea_hosts,omitempty"`
+	// projectExtras are the extras of existing project folders, resolved by
+	// expandProjects. Save never writes them; EffectiveExtras adds them.
+	projectExtras []ExtraConfig
+	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
+	Ignore        []string            `yaml:"ignore,omitempty"`
+	Audit         AuditConfig         `yaml:"audit,omitempty"`
+	Hub           HubConfig           `yaml:"hub,omitempty"`
+	Log           LogConfig           `yaml:"log,omitempty"`
+	Backup        BackupConfig        `yaml:"backup,omitempty"`
+	Updates       UpdatesConfig       `yaml:"updates,omitempty"`
+	ContextBudget ContextBudgetConfig `yaml:"context_budget,omitempty"`
+	TUI           *bool               `yaml:"tui,omitempty"` // nil = default true
+	GitLabHosts   []string            `yaml:"gitlab_hosts,omitempty"`
+	AzureHosts    []string            `yaml:"azure_hosts,omitempty"`
+	CNBHosts      []string            `yaml:"cnb_hosts,omitempty"`
+	GiteaHosts    []string            `yaml:"gitea_hosts,omitempty"`
 
 	// ProjectsStorage is where a new project is saved: "shared" (config.yaml,
 	// the default) or "machine-local" (this machine's project registry).

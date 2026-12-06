@@ -643,6 +643,7 @@ extras sync 发生错误时，`--json` 会以非零状态退出。无论是否�
 `sync extras` 在 global mode 和 project mode 下都能运行。使用 `sync --all`
 一起同步 skills、agents、extras 和 MCP + hooks，或使用 `sync extras` 只同步 extras。
 在 project mode 下，extras source 位于 `.skillshare/extras/<name>/`。
+在 global mode 下，[`projects:`](/docs/reference/targets/configuration#projects) 条目中声明的 extras 也会同步，名称为 `<project>@<extra>`。
 :::
 
 ### 配置

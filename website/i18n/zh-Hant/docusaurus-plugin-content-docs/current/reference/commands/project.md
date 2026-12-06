@@ -4,7 +4,7 @@ sidebar_position: 21
 
 # project
 
-管理 global config 會同步 skills 與 agents 的專案資料夾，不必在每個資料夾建立 `.skillshare/`。除非選擇只保存在本機，專案都儲存在 `config.yaml` 中。
+管理 global config 會同步 skills、agents 與 extras 的專案資料夾，不必在每個資料夾建立 `.skillshare/`。除非選擇只保存在本機，專案都儲存在 `config.yaml` 中。
 
 `project` 一律使用 global config，即使在 project 內執行也一樣。這和 `-p` / `--project` 不同：後者會選擇 repo 自己的設定，而且會被這個指令拒絕。如果隊友應該隨著 repo 一起拿到這套設定，請使用 [project mode](/docs/understand/project-skills)。
 
@@ -41,7 +41,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--scan DIR` | add | 一併新增根路徑中此資料夾底下的每個 Git checkout，設定相同；可重複指定多個資料夾。請參閱[工作區裡的 checkout](#scan) |
 | `--machine-local` | add | 只儲存在本機，不寫入 `config.yaml` |
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 為 `machine-local`，也儲存到 `config.yaml`。remove：同時移除本機所覆寫專案在 `config.yaml` 中的副本 |
-| `--sync` | add, edit | 儲存後同步這個 project 的 skills 與 agents；不啟用 force |
+| `--sync` | add, edit | 儲存後同步這個 project 的 skills、agents 與 extras；不啟用 force |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 預覽，不寫入也不提示確認 |
 | `--yes` | remove, share | 略過確認；非預覽情況下以 JSON 輸出移除時必須提供。share 只在 `config.yaml` 中已有該專案的不同設定時才會詢問 |
 | `--json` | all | 結構化輸出；也請一併檢查程序的結束碼 |
@@ -110,6 +110,8 @@ skillshare project remove shop-web --yes --json
 
 移除時會先分離 skills，再移除專案。整個資料夾的連結會被移除；merge 模式的連結在 source 內容仍存在時會變成本機副本；copy 模式的檔案會保留，只移除其 manifest。仍被某個存續且啟用的 target 擁有的路徑會被保留。
 
+移除時也會把該專案的 [extras](/docs/reference/targets/configuration#projects) 從資料夾中取走，效果與 `extras <name> --remove-target <path> --prune` 相同：單一檔案 extra 的 target 會恢復成 Skillshare 取代之前的樣子，目錄 extra 會失去 sync 放入的檔案。`config.yaml` 中仍有宣告的 extras 會保留。dry run 會把它們列在 `removed` 中，但不會改動。
+
 移除不會動到該資料夾在 `mcp.projects` 和 `hooks.projects` 底下的設定，並會逐一提出警告。Dashboard 的 **Projects** 頁會繼續列出該資料夾；在那裡再移除一次即可刪除這些設定，或直接編輯 `config.yaml`。
 
 CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 skills 仍停用，任何 CLI 編輯（包括改名或僅修改 Agent 設定）也會分離其殘留的 skill 路徑，即使先前是在 Dashboard 中停用也一樣。複製回本機及保留存續且啟用的 target 所擁有路徑的規則仍然適用。Dashboard 儲存不會分離 skills。Agent 檔案會原地保留。預覽與結果會列出被移除、複製回來以及被保留的路徑。
@@ -125,13 +127,13 @@ CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 ski
 
 使用 `--scan` 時，`project` 是根路徑，add 另外回傳 `scan` 陣列，每個資料夾一筆：`root`、`path`（相對於根路徑；根路徑本身為 `.`）、`name`、`result`（`added`、`kept` 或 `skipped`），略過的資料夾另有 `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken` 或 `bad-name`）與 `reason`。加上 `--sync` 時，每筆還會包含該專案的 `sync` 與 `error`（若有）。
 
-Project 物件包含 `root`（儲存時的寫法）、`path`（展開後的路徑）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所屬檔案）、`sharedCopy`（`config.yaml` 中也宣告了的本機專案）、`gitExclude`（專案自身的 [`git_exclude`](#git-exclude)，跟隨 `projects_git_exclude` 時為 `null`）與 `gitExcludeOn`（實際生效的值）。省略或停用的資源為 `null`。啟用的資源會列出其設定。文字格式的 `project list` 與 `project show` 會回報開/關狀態與 origin，`project show` 還會回報 Git exclude 設定，專案跟隨預設值時標示為 `(projects_git_exclude)`。Sync 結果包含 `results`、`failed`、`warnings`，以及探索與 filter 的診斷資訊。
+Project 物件包含 `root`（儲存時的寫法）、`path`（展開後的路徑）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所屬檔案）、`sharedCopy`（`config.yaml` 中也宣告了的本機專案）、`gitExclude`（專案自身的 [`git_exclude`](#git-exclude)，跟隨 `projects_git_exclude` 時為 `null`）、`gitExcludeOn`（實際生效的值）與 `extras`（專案的 [extras](/docs/reference/targets/configuration#projects)，各含絕對路徑形式的 `name`、`file`、`source` 與 `targets`）。省略或停用的資源為 `null`。啟用的資源會列出其設定。文字格式的 `project list` 與 `project show` 會回報開/關狀態與 origin，`project show` 還會回報 Git exclude 設定，專案跟隨預設值時標示為 `(projects_git_exclude)`，並為每個專案 extra 回報一列 `Extra`，說明它寫入的位置。Sync 結果包含 `results`、`failed`、`warnings`、`extras`（每個專案 extra 一筆，格式與 [`sync extras --json`](/docs/reference/commands/sync#sync-extras) 相同），以及探索與 filter 的診斷資訊。source 資料夾不存在的專案 extra 會增加一則 warning。
 
 某個 target 失敗時，sync 會回報已完成的 targets，並以結束碼 1 結束。Sync 預覽會在 `failed` 中回報衝突並以結束碼 0 結束；無效的輸入仍然會失敗。如果 add/edit 儲存成功但 sync 失敗，註冊會維持已儲存的狀態；修正 target 後再用 `project sync` 重試。找不到的 project 資料夾仍可以 edit，但無法 sync。
 
 Edit 與移除並非交易式操作：後續的分離或儲存失敗，可能會留下先前已完成的檔案系統變更。JSON 結果會回報已完成的 `detach`、`registration`（`kept`、`updated` 或 `removed`）以及 `error`。Edit 儲存失敗時為 `applied: false`，並描述已持久化的 project；儲存成功但之後 sync 失敗時仍為 `applied: true`。重試前請先檢查這些欄位。在任何變更發生前的失敗會使用錯誤 payload。所有 project 命令都略過啟動遷移、清理與版本檢查。
 
-這個指令只管理 skills 與 agents。MCP 的 project 設定與 hooks 使用各自的指令；它不會轉換 targets，也不會編輯 project 自己的設定。
+這個指令管理專案的 skills、agents 與 [extras](/docs/reference/targets/configuration#projects)。MCP 的 project 設定與 hooks 使用各自的指令；它不會轉換 targets，也不會編輯 project 自己的設定。
 
 ## 專案的儲存位置 {#local-registrations}
 

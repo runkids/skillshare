@@ -161,6 +161,9 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 	case sync.ExtraLinkElsewhere:
 		return []extraDiffItem{{action: "modify", file: name, reason: "linked elsewhere (use --force)"}}
 	case sync.ExtraLinkNotLink:
+		if own, _ := sync.OwnExtraFiles(targetPath, sourceDir, 1); len(own) > 0 {
+			return []extraDiffItem{{action: "modify", file: name, reason: sync.ExtraFolderHoldsOwnFiles + " (move them out first)"}}
+		}
 		return []extraDiffItem{{action: "modify", file: name, reason: "not a symlink (local folder, use --force)"}}
 	}
 	return nil

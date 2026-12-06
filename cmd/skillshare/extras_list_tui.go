@@ -296,12 +296,18 @@ func (m extrasListTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.wantsNew = true
 			return m, tea.Quit
 		case "d":
+			if m.projectDeclared() {
+				return m, nil
+			}
 			return m.enterExtrasConfirm("remove")
 		case "s":
 			return m.enterTargetMenu("sync")
 		case "c":
 			return m.enterTargetMenu("collect")
 		case "e":
+			if m.projectDeclared() {
+				return m, nil
+			}
 			if item, ok := m.list.SelectedItem().(extraTUIItem); ok {
 				if len(item.entry.Targets) == 0 {
 					m.lastActionMsg = "✗ No targets configured"
@@ -491,7 +497,7 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 	if len(e.Targets) == 0 {
 		b.WriteString(theme.Dim().Render("  No targets configured") + "\n")
 	} else {
-		hasDrift := false
+		hasDrift, holdsOwn := false, false
 		for _, t := range e.Targets {
 			var icon string
 			var style lipgloss.Style
@@ -507,6 +513,10 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 				icon = "✗"
 				style = theme.Danger()
 				hasDrift = true
+			case sync.ExtraFolderHoldsOwnFiles:
+				icon = "△"
+				style = theme.Warning()
+				holdsOwn = true
 			default:
 				icon = "-"
 				style = theme.Dim()
@@ -526,6 +536,12 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 		}
 		if hasDrift {
 			b.WriteString("\n" + theme.Warning().Render("hint:") + " press s to sync, or use --force to overwrite conflicts\n")
+		}
+		if holdsOwn {
+			b.WriteString("\n" + theme.Warning().Render("hint:") + " move your files out of the folder, then sync; --force does not replace them\n")
+		}
+		if e.Project != "" {
+			b.WriteString("\n" + theme.Dim().Render("Declared by project "+e.Project+" in config.yaml; edit it there") + "\n")
 		}
 	}
 
@@ -623,7 +639,7 @@ func (m *extrasListTUIModel) reloadExtras() {
 		cfg, err := config.Load()
 		if err == nil {
 			m.cfg = cfg
-			extras = cfg.Extras
+			extras = cfg.EffectiveExtras()
 		}
 	}
 
@@ -996,13 +1012,24 @@ func (m extrasListTUIModel) doRemove(name string) (string, error) {
 	return fmt.Sprintf("✓ Removed %q", name), nil
 }
 
+// projectDeclared reports, and says in the status line, that the selected
+// extra comes from a project entry, which the list does not edit.
+func (m *extrasListTUIModel) projectDeclared() bool {
+	item, ok := m.list.SelectedItem().(extraTUIItem)
+	if !ok || item.entry.Project == "" {
+		return false
+	}
+	m.lastActionMsg = "✗ " + item.entry.Name + " is declared by project " + item.entry.Project + "; edit it in config.yaml"
+	return true
+}
+
 // resolveExtraWithTargets finds the extra config by name and filters targets.
 func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*config.ExtraConfig, []config.ExtraTargetConfig, error) {
 	var extras []config.ExtraConfig
 	if m.projCfg != nil {
 		extras = m.projCfg.Extras
 	} else {
-		extras = m.cfg.Extras
+		extras = m.cfg.EffectiveExtras()
 	}
 
 	var extra *config.ExtraConfig

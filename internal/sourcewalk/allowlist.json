@@ -969,6 +969,14 @@
   },
   {
     "file": "internal/sync/extras.go",
+    "function": "OwnExtraFiles",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "extras",
+    "note": "Find files in a symlink-mode extra target that sync did not place"
+  },
+  {
+    "file": "internal/sync/extras.go",
     "function": "cleanEmptyParents",
     "callee": "os.ReadDir",
     "root": "dir",

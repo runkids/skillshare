@@ -146,6 +146,18 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
 	}
 
+	// The outputs are recorded in the target's manifest, so a later switch to
+	// symlink mode can tell them from the user's own files.
+	var copies *copyTracker
+	if !dryRun {
+		copies = loadCopyTracker(targetPath)
+		defer func() {
+			if err := copies.save(); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
+			}
+		}()
+	}
+
 	seen := make(map[string]string) // flatten: basename → original rel
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
@@ -220,6 +232,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			default:
 				// Regular file: idempotent if identical, otherwise needs --force.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
+					copies.record(tgtRel)
 					result.Synced++
 					continue
 				}
@@ -239,6 +252,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: write target: %v", rel, wErr))
 			continue
 		}
+		copies.record(tgtRel)
 		result.Synced++
 	}
 
@@ -250,7 +264,10 @@ const (
 	ExtraLinkSynced    = "synced"           // a link to the source
 	ExtraLinkMissing   = "missing"          // nothing there yet
 	ExtraLinkElsewhere = "linked elsewhere" // a link to another path; replaced only with --force
-	ExtraLinkNotLink   = "not a symlink"    // a real file or folder; replaced only with --force
+	ExtraLinkNotLink   = "not a symlink"    // a real file or folder; --force replaces it only when it holds nothing but what sync placed
+	// ExtraFolderHoldsOwnFiles is a real folder that holds files skillshare did
+	// not place: not replaced, even with --force.
+	ExtraFolderHoldsOwnFiles = "holds files skillshare did not place"
 )
 
 // ExtraDirLinkState reports where the target of a symlink-mode extra stands.
@@ -268,6 +285,69 @@ func ExtraDirLinkState(sourcePath, targetPath string) string {
 		return ExtraLinkElsewhere
 	}
 	return ExtraLinkSynced
+}
+
+// OwnExtraFiles lists what sits in dir that a directory extra synced from
+// sourceDir did not place, stopping after limit entries when limit > 0. Placed
+// are links into sourceDir, the manifest, copies the manifest records and the
+// user has not edited (extension outputs, copies made for merge mode), and
+// copies still equal to a source file at the same path or, as flatten places
+// them, with the same name. A dir that is a file is listed whole.
+func OwnExtraFiles(dir, sourceDir string, limit int) ([]string, error) {
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return []string{dir}, nil
+	}
+	copies := loadCopyTracker(dir)
+	var byName map[string][]string // source files by base name, for flatten
+	placed := func(rel, path string) bool {
+		if rel == ManifestFile || copies.owns(rel) || contentEqual(filepath.Join(sourceDir, rel), path) {
+			return true
+		}
+		if byName == nil {
+			byName = map[string][]string{}
+			files, _ := DiscoverExtraFiles(sourceDir)
+			for _, f := range files {
+				byName[filepath.Base(f)] = append(byName[filepath.Base(f)], f)
+			}
+		}
+		for _, f := range byName[filepath.Base(rel)] {
+			if contentEqual(filepath.Join(sourceDir, f), path) {
+				return true
+			}
+		}
+		return false
+	}
+	var own []string
+	err = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, path)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if utils.IsLinkMode(path, info.Mode()) {
+			if dest, err := utils.ResolveLinkTarget(path); err == nil && within(dest, sourceDir) {
+				return nil
+			}
+		} else if info.Mode().IsRegular() && placed(rel, path) {
+			return nil
+		}
+		own = append(own, filepath.ToSlash(rel))
+		if limit > 0 && len(own) >= limit {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return own, err
 }
 
 // syncExtraSymlinkMode symlinks the entire source directory to the target path.
@@ -306,8 +386,22 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 			result.Skipped = 1
 			return result, nil
 		}
+		// Force replaces a folder of what skillshare placed, never the
+		// user's own files.
+		own, err := OwnExtraFiles(targetPath, absSrc, 4)
+		if err != nil {
+			return nil, err
+		}
+		if len(own) > 0 {
+			if len(own) > 3 {
+				own = append(own[:3], "…")
+			}
+			return nil, fmt.Errorf("%s holds files skillshare did not place (%s); move them out, then sync again", targetPath, strings.Join(own, ", "))
+		}
 		if !dryRun {
-			os.RemoveAll(targetPath)
+			if err := os.RemoveAll(targetPath); err != nil {
+				return nil, fmt.Errorf("failed to replace %s: %w", targetPath, err)
+			}
 		}
 	}
 
@@ -640,6 +734,36 @@ func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles
 	return pruned, false, errors
 }
 
+// ManagedExtraTargetFiles lists the files a directory extra places in target,
+// after flatten and the output extension of the target's extension: the
+// managedFiles ClearExtraTarget takes for a copy-mode target.
+func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensionsDir string) (map[string]bool, error) {
+	files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
+	if err != nil {
+		return nil, err
+	}
+	outputExt := ""
+	if target.Extension != "" {
+		spec, err := ResolveExtensionSpec(target.Extension, extensionsDir)
+		if err != nil {
+			return nil, err
+		}
+		if spec != nil {
+			outputExt = spec.OutputExt
+		}
+	}
+	seen := make(map[string]bool)
+	managed := make(map[string]bool)
+	for _, rel := range files {
+		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
+		if !ok {
+			continue
+		}
+		managed[ApplyOutputExt(tgtRel, outputExt)] = true
+	}
+	return managed, nil
+}
+
 // LinksTo reports whether link is a symlink to dir, comparing the link text
 // too, so a link whose folder has since moved or been deleted still counts.
 func LinksTo(link, dir string) bool {
@@ -699,13 +823,22 @@ func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pr
 		return nil
 	})
 
+	// A transform target's manifest records its outputs; forget the removed
+	// ones, which drops the manifest once it records nothing.
+	copies := loadCopyTracker(targetPath)
 	for _, path := range toRemove {
 		if err := os.Remove(path); err != nil {
 			errors = append(errors, fmt.Sprintf("prune %s: %v", path, err))
 			continue
 		}
 		pruned++
+		if rel, err := filepath.Rel(targetPath, path); err == nil {
+			copies.forget(rel)
+		}
 		cleanEmptyParents(filepath.Dir(path), targetPath)
+	}
+	if err := copies.save(); err != nil {
+		errors = append(errors, fmt.Sprintf("prune %s: %v", targetPath, err))
 	}
 
 	return pruned, errors
@@ -788,8 +921,13 @@ func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, 
 // transformed extension (e.g. foo.md → foo.toml) instead of the source name.
 func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) string {
 	if mode == "symlink" {
-		if ExtraDirLinkState(sourceDir, targetDir) == ExtraLinkSynced {
+		switch ExtraDirLinkState(sourceDir, targetDir) {
+		case ExtraLinkSynced:
 			return "synced"
+		case ExtraLinkNotLink:
+			if own, _ := OwnExtraFiles(targetDir, sourceDir, 1); len(own) > 0 {
+				return ExtraFolderHoldsOwnFiles
+			}
 		}
 		return "drift"
 	}

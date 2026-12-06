@@ -35,6 +35,9 @@ type extrasListEntry struct {
 	FileCount    int                `json:"file_count"`
 	SourceExists bool               `json:"source_exists"`
 	Targets      []extrasTargetInfo `json:"targets"`
+	// Project names the project that declares the extra. The dashboard lists
+	// it but edits it only through config.yaml.
+	Project string `json:"project,omitempty"`
 }
 
 // extrasTargetInfo is the per-target sync status inside an extra entry.
@@ -67,6 +70,16 @@ func (s *Server) extrasConfig() []config.ExtraConfig {
 	return s.cfg.Extras
 }
 
+// syncedExtras returns the extras sync covers in the current mode: in global
+// mode also those declared inside projects, which the dashboard lists and
+// syncs but does not edit.
+func (s *Server) syncedExtras() []config.ExtraConfig {
+	if s.IsProjectMode() {
+		return s.projectCfg.Extras
+	}
+	return s.cfg.EffectiveExtras()
+}
+
 func resolveExtrasTargetPath(projectRoot, path string) string {
 	resolved := config.ExpandPath(path)
 	if projectRoot != "" && !filepath.IsAbs(resolved) {
@@ -79,7 +92,7 @@ func resolveExtrasTargetPath(projectRoot, path string) string {
 func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
-	extras := s.extrasConfig()
+	extras := s.syncedExtras()
 	projectRoot := s.projectRoot
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
@@ -118,6 +131,9 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 			File:       extra.File,
 			SourceDir:  sourceDir,
 			SourceType: config.ResolveExtrasSourceType(extra, resolvedExtrasSource),
+		}
+		if project, _, ok := config.SplitProjectTarget(extra.Name); ok && !isProjectMode {
+			entry.Project = project
 		}
 
 		files, err := syncpkg.DiscoverExtraSource(sourceDir, extra.File)
@@ -234,7 +250,7 @@ type extrasDiffEntry struct {
 func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
-	extras := s.extrasConfig()
+	extras := s.syncedExtras()
 	projectRoot := s.projectRoot
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
@@ -416,6 +432,11 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 		return nil
 	case syncpkg.ExtraLinkMissing:
 		return []extrasDiffItem{{Action: "create", File: name, Reason: "missing in target"}}
+	case syncpkg.ExtraLinkNotLink:
+		if own, _ := syncpkg.OwnExtraFiles(targetDir, sourceDir, 1); len(own) > 0 {
+			return []extrasDiffItem{{Action: "update", File: name, Reason: syncpkg.ExtraFolderHoldsOwnFiles}}
+		}
+		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	default:
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
@@ -602,9 +623,12 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
 	var body struct {
-		Name   string `json:"name"`
-		DryRun bool   `json:"dry_run"`
-		Force  bool   `json:"force"`
+		Name string `json:"name"`
+		// Project limits the sync to the extras declared in that project,
+		// given as its config key.
+		Project string `json:"project"`
+		DryRun  bool   `json:"dry_run"`
+		Force   bool   `json:"force"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); errors.Is(err, errBodyTooLarge) {
 		return
@@ -627,7 +651,19 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	results := s.syncExtras(body.Name, body.DryRun, body.Force)
+	match := func(name string) bool { return body.Name == "" || name == body.Name }
+	if body.Project != "" && !s.IsProjectMode() {
+		root, err := lookupProjectRoot(s.cfg.Projects, body.Project)
+		if err != nil {
+			s.mu.RUnlock()
+			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
+			return
+		}
+		prefix := config.ProjectTargetName(s.cfg.Projects[root].ProjectName(root), "")
+		byName := match
+		match = func(name string) bool { return strings.HasPrefix(name, prefix) && byName(name) }
+	}
+	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
 	s.mu.RUnlock()
 
 	if body.Name != "" && len(results) == 0 {
@@ -637,12 +673,13 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 
 	status, errCount := extrasSyncStatus(results)
 	s.writeOpsLog("extras-sync", status, start, map[string]any{
-		"name":   body.Name,
-		"dryRun": body.DryRun,
-		"force":  body.Force,
-		"count":  len(results),
-		"errors": errCount,
-		"scope":  "ui",
+		"name":    body.Name,
+		"project": body.Project,
+		"dryRun":  body.DryRun,
+		"force":   body.Force,
+		"count":   len(results),
+		"errors":  errCount,
+		"scope":   "ui",
 	}, "")
 
 	writeJSON(w, map[string]any{"extras": results})
@@ -683,6 +720,11 @@ func extrasSyncStatus(results []extraSyncResult) (string, int) {
 // syncExtras syncs every extra (or only the one named) into its targets.
 // Per-target failures are reported in the results. Callers must hold s.mu.
 func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
+	return s.syncExtrasMatching(func(n string) bool { return name == "" || n == name }, dryRun, force)
+}
+
+// syncExtrasMatching syncs the extras whose name match accepts.
+func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
 	projectRoot := s.projectRoot
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
@@ -698,7 +740,9 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 		ResolvePath:      func(path string) string { return resolveExtrasTargetPath(projectRoot, path) },
 		ResolveExtension: s.resolveExtensionSpec,
 	}
-	for _, extra := range s.extrasConfig() {
+	// Global sync also covers the extras declared inside projects.
+	extras := s.syncedExtras()
+	for _, extra := range extras {
 		if extra.Name == config.AgentsExtraName {
 			opts.AgentTargetPaths = s.extrasAgentTargetPaths()
 			break
@@ -707,8 +751,8 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 	results := make([]extraSyncResult, 0)
 
-	for _, extra := range s.extrasConfig() {
-		if name != "" && extra.Name != name {
+	for _, extra := range extras {
+		if !match(extra.Name) {
 			continue
 		}
 		var sourceDir string
@@ -777,7 +821,7 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 // extraDeliversInto reports whether the extra named name has a target in root.
 func extraDeliversInto(cfg *config.Config, name, root string) bool {
-	for _, extra := range cfg.Extras {
+	for _, extra := range cfg.EffectiveExtras() {
 		if extra.Name != name {
 			continue
 		}
