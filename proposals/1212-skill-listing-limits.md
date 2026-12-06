@@ -10,7 +10,7 @@ Agents do not show every skill description to the model. Each Agent has its own 
 |---|---|---|---|
 | Claude Code | 1 % of the context window, 8 000 characters when unknown; skills with `disable-model-invocation: true` are not listed | lists every name, drops the descriptions of the least-used skills, warns only with `--debug` | `skillListingBudgetFraction` in `settings.json` |
 | Codex, and the `universal` target, whose `~/.agents/skills` Codex reads as its own folder | 2 % of the context window, 8 000 characters when unknown | shortens descriptions, then omits skills with a warning | `skills.max_context_tokens` in `config.toml` (at most 10 000) |
-| VS Code Copilot | 15 000 characters of descriptions while the skill tool is on | lists the rest by name only | none |
+| VS Code Copilot | 15 000 characters of descriptions while the skill tool is on; skills with `disable-model-invocation: true` are not listed | lists the rest by name only | none |
 | Qwen Code | 8 000 characters | cuts descriptions to their first line | none |
 | Antigravity | 20 000 tokens shared with MCP tools, subagents and workflows | drops the largest entries, keeps their names | none |
 | Copilot CLI | undocumented token limit, skills picked per turn by embedding retrieval | skills over the limit stay invocable by name | `dynamicRetrieval.skills` (on or off only) |
@@ -26,7 +26,7 @@ Measured with 70 skills synced to `claude`, `copilot` and `opencode` (skillshare
 
 Two parts. Part 1 only reads and is useful alone.
 
-1. **Compare each target with its own Agent's limit.** Keep the documented default listing limit of each built-in Agent (unit, value, overflow behavior, source version) beside the existing Agent definitions. `sync`, `analyze --json` and the Context page compare a target's description total with that limit and name the effect, for example `claude: descriptions exceed Claude Code's listing budget (~2 000 tokens at a 200k window); the least-used skills are listed by name only`. Agents without a documented limit keep the generic `context_budget` threshold. The `universal` target writes the folder Codex reads as its own, so it gets Codex's limit and setting, and a folder that two targets of one Agent share is compared once. Skills an Agent leaves out of its listing, such as Claude Code's `disable-model-invocation: true` skills, do not count. When several programs read one target's folder, the data names whose limit it is: the `copilot` target is compared with VS Code's limit and the warning says so, while Copilot CLI, which picks skills per turn and documents no limit, is named as such instead of being warned. When the limit is shared, as Antigravity's is with MCP tools, subagents and workflows, the comparison adds the MCP tool definitions the last `mcp check --live` counted for the target and names its servers no live check has counted yet. Subagents and workflows have no count and stay out of the comparison. A per-target value records a limit the user already changed in the Agent:
+1. **Compare each target with its own Agent's limit.** Keep the documented default listing limit of each built-in Agent (unit, value, overflow behavior, source version) beside the existing Agent definitions. `sync`, `analyze --json` and the Context page compare a target's description total with that limit and name the effect, for example `claude: descriptions exceed Claude Code's listing budget (~2 000 tokens at a 200k window); the least-used skills are listed by name only`. Agents without a documented limit keep the generic `context_budget` threshold. The `universal` target writes the folder Codex reads as its own, so it gets Codex's limit and setting, and a folder that two targets of one Agent share is compared once. Skills an Agent leaves out of its listing, such as skills with `disable-model-invocation: true` in Claude Code and VS Code, do not count. When several programs read one target's folder, the data names whose limit it is: the `copilot` target is compared with VS Code's limit and the warning says so, while Copilot CLI, which picks skills per turn and documents no limit, is named as such instead of being warned. When the limit is shared, as Antigravity's is with MCP tools, subagents and workflows, the comparison adds the MCP tool definitions the last `mcp check --live` counted for the target and names its servers no live check has counted yet. Subagents and workflows have no count and stay out of the comparison. A per-target value sets the limit to compare with, and part 2 writes it; a value already in the Agent's setting is read and compared as it is:
 
    ```yaml
    targets:
@@ -35,7 +35,7 @@ Two parts. Part 1 only reads and is useful alone.
          listing_budget: 0.02   # in the Agent's own unit: Claude Code's skillListingBudgetFraction
    ```
 
-2. **Optionally write the Agent's native listing setting.** When `listing_budget` is set and the Agent documents a setting for it (today Claude Code and Codex), a global `sync` writes that single key into the Agent's native configuration, with the ownership record, conflict report and removal that the per-Agent MCP fields of #579 use. As `internal/mcp/write.go` does, each write first keeps a backup of the value it replaces and records a pending journal, so the next `sync` finishes a write that was interrupted, and holds a lock so two syncs never write at once. `sync` compares after it writes, and `--dry-run` with the value it would write. Agents without such a setting only get the comparison. Each Agent's entry names its key and unit, so supporting another Agent is one entry. Setting `listing_budget` from the dashboard's Targets page is a later step, which the maintainer takes on.
+2. **Optionally write the Agent's native listing setting.** When `listing_budget` is set and the Agent documents a setting for it (today Claude Code and Codex), a global `sync` writes that single key into the Agent's native configuration, with the ownership record, conflict report and removal that the per-Agent MCP fields of #579 use. As `internal/mcp/write.go` does, each write first keeps a backup of the value it replaces and records a pending journal, so the next `sync` finishes a write that was interrupted, and holds a lock so two syncs never write at once. `sync` compares after it writes, and `--dry-run` with the value it would write. A value set outside skillshare, and two targets that want different values for one key, such as `codex` and `universal`, are reported as a conflict and left in place, and the comparison uses the value the Agent keeps. Agents without such a setting only get the comparison. Each Agent's entry names its key and unit, so supporting another Agent is one entry. Setting `listing_budget` from the dashboard's Targets page is a later step, which the maintainer takes on.
 
 No new dependency. Likely areas: the Agent definitions, `config.TargetConfig` (`skills.listing_budget`), the sync and analyze budget warnings, the Context page, the native writers already used for hooks and MCP fields, documentation and tests.
 
@@ -49,8 +49,8 @@ No new dependency. Likely areas: the Agent definitions, `config.TargetConfig` (`
 ## Scope
 
 - [ ] Small (1-3 files, < 200 lines)
-- [x] Medium (3-10 files, 200-500 lines), part 1 alone. Part 2 adds a similar amount.
-- [ ] Large (10+ files, 500+ lines)
+- [ ] Medium (3-10 files, 200-500 lines)
+- [x] Large (10+ files, 500+ lines): #1214 changes about 80 files and adds about 4 700 lines, most of them tests and documentation in five locales.
 
 ## Decisions
 
@@ -59,4 +59,5 @@ In #1212 both parts were accepted, on three conditions: the native write keeps a
 1. The per-target value is a key under `skills` (`skills.listing_budget`), since it is per target and `context_budget` stays the generic threshold.
 2. The per-Agent limit data lives in `internal/config/targets.yaml`, with the source next to each entry.
 3. Writing one verified key per Agent, owned like the MCP fields of #579, is acceptable. Part 2 never overwrites a value someone else set; it reports it.
-4. As #1214 implements it, the comparison assumes a 200k window and names it in the warning.
+4. As #1214 implements it, the comparison assumes a 200k window. The warning names Claude Code's 1 %, and Codex's 2 % is compared as the 4 000 tokens it gives there, in the unit of Codex's setting.
+5. Claude Code documents its budget in characters. #1214 compares it in estimated tokens of about four characters each, which agree for ASCII text and count other scripts higher.
