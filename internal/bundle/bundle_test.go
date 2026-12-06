@@ -803,3 +803,44 @@ func TestDiscover_IgnoresContentOutsidePlugins(t *testing.T) {
 		t.Fatalf("expected 2 plugins, got %+v", disc.Plugins)
 	}
 }
+
+func TestDescribeMCPDiff_NamesFieldsWithoutValues(t *testing.T) {
+	old := mcp.Server{Command: "npx", Args: []string{"server", "--token=sk-old-secret"}, Targets: mcp.TargetList{"claude"}}
+	cur := mcp.Server{Command: "uvx", Args: []string{"server==2.0"}, Targets: mcp.TargetList{"claude"}}
+	got := describeMCPDiff(old, cur)
+	if got != "changed: args, command" {
+		t.Fatalf("describeMCPDiff = %q", got)
+	}
+	remote := describeMCPDiff(mcp.Server{URL: "https://mcp.example/?key=secret"}, mcp.Server{URL: "https://mcp.example/v2", Targets: mcp.TargetList{}})
+	if strings.Contains(remote, "secret") || remote != "changed: targets, url" {
+		t.Fatalf("describeMCPDiff = %q", remote)
+	}
+	if got := describeMCPDiff(cur, cur); got != "configuration updated" {
+		t.Fatalf("identical servers: %q", got)
+	}
+}
+
+// Replacing a user's own server with --force must not print its values.
+func TestUnpack_ForceReplaceDoesNotEchoExistingServer(t *testing.T) {
+	svc, _ := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	if _, err := svc.mcpService().MutateBatch([]mcp.Mutation{{Name: "aws-mcp", Server: &mcp.Server{
+		Command: "uvx", Args: []string{"my-proxy", "--token=sk-user-secret"}, Targets: mcp.TargetList{"claude"},
+	}}}, "", false); err != nil {
+		t.Fatalf("seed user server: %v", err)
+	}
+	res, err := svc.Unpack(context.Background(), UnpackRequest{
+		Source: repo, Plugin: "aws-core", Force: true, DryRun: true,
+		MCP: &MCPSelection{Include: StringList{"aws-mcp"}, Targets: mcp.TargetList{"claude"}},
+	})
+	if err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	out, _ := json.Marshal(res)
+	if strings.Contains(string(out), "sk-user-secret") {
+		t.Fatalf("existing server values leaked: %s", out)
+	}
+	if !strings.Contains(string(out), "changed: args") {
+		t.Fatalf("expected changed field names, got %s", out)
+	}
+}

@@ -1,7 +1,9 @@
 package bundle
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -1426,14 +1428,35 @@ func describeMCPServer(s mcp.Server) string {
 	return s.URL
 }
 
+// describeMCPDiff names the fields that differ between the existing server and
+// the plugin's, without their values: the existing server may be the user's
+// own, and its command, args, URL, or headers can carry a token that would
+// otherwise reach the terminal, --json output, or logs.
 func describeMCPDiff(old, cur mcp.Server) string {
-	oldDesc := describeMCPServer(old)
-	newDesc := describeMCPServer(cur)
-	if oldDesc != newDesc {
-		return fmt.Sprintf("%s -> %s", oldDesc, newDesc)
+	oldFields, curFields := mcpServerFields(old), mcpServerFields(cur)
+	keys := map[string]bool{}
+	for k := range oldFields {
+		keys[k] = true
 	}
-	if !slices.Equal([]string(old.Targets), []string(cur.Targets)) {
-		return fmt.Sprintf("targets: [%s] -> [%s]", strings.Join(old.Targets, ", "), strings.Join(cur.Targets, ", "))
+	for k := range curFields {
+		keys[k] = true
 	}
-	return "configuration updated"
+	var changed []string
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		if !bytes.Equal(oldFields[k], curFields[k]) {
+			changed = append(changed, k)
+		}
+	}
+	if len(changed) == 0 {
+		return "configuration updated"
+	}
+	return "changed: " + strings.Join(changed, ", ")
+}
+
+// mcpServerFields returns a server's JSON-encoded fields keyed by their JSON names.
+func mcpServerFields(s mcp.Server) map[string]json.RawMessage {
+	data, _ := json.Marshal(s)
+	fields := map[string]json.RawMessage{}
+	_ = json.Unmarshal(data, &fields)
+	return fields
 }
