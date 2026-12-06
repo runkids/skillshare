@@ -438,6 +438,7 @@ targets:
 |-------|---------------|--------------------------|------------|
 | `claude` | context 視窗的 1%，每則描述在 1,536 個字元處截斷 | 視窗比例，最大 `1` | `settings.json` 中的 `skillListingBudgetFraction` |
 | `codex` | context 視窗的 2%（200K 時為 4,000 token） | token 數，不超過 `10000` 的整數 | `config.toml` 中的 `skills.max_context_tokens` |
+| `universal` | Codex 的上限（Codex 把 `~/.agents/skills` 當作自己的資料夾讀取） | 與 `codex` 相同的 token 數 | Codex 的 `skills.max_context_tokens` |
 | `copilot` | 讀取同一資料夾的 VS Code 中為 15,000 個字元（Copilot CLI 沒有文件化的上限） | 字元數，僅比較 | 不寫入 |
 | `qwen` | 8,000 個字元 | 字元數，僅比較 | 不寫入 |
 | `antigravity` | 20,000 token，與 MCP 工具、子代理和工作流程共用（加上已統計的 MCP 工具） | token 數，僅比較 | 不寫入 |
@@ -446,6 +447,7 @@ targets:
 - 比較使用 Agent 實際採用的值：設定了 `listing_budget` 時取該值，否則取 Agent 檔案中已有的值，再否則取預設值。
 - 全域 `sync`（無論來自 CLI 或 dashboard）會寫入該鍵。專案 Target 只做比較，絕不變更 Agent 的使用者層級設定。
 - `sync` 只寫入它自己設定的鍵。它會保留檔案的其餘部分（包括註解），並把寫入的內容記錄在 state 目錄下的 `listing/state.json`。別人設定或變更過的值會被回報並維持原樣。
+- 每次寫入前，`sync` 會把被取代的值保存在 `listing/backups/`（每個檔案保留最新 20 個），並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。
 - 移除 `listing_budget` 後，下一次 `sync` 會再次移除該鍵，除非該鍵在這段期間被變更過。`sync` 加到 `config.toml` 的 `[skills]` 表格在變空後會一併移除。
 - `sync --dry-run` 會顯示變更但不寫入。無法讀取或寫入的鍵會讓 sync 失敗。
 - 對於 Agent 沒有已知上限的 Target，`listing_budget` 會被忽略並發出警告，該 Target 照常同步。

@@ -63,7 +63,9 @@ skillshare 的目录布局与文件位置。
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全审计扫描
 ├── listing/
-│   └── state.json           # sync 写入的 Agent skill 列表键（skills.listing_budget）
+│   ├── state.json           # sync 写入的 Agent skill 列表键（skills.listing_budget）
+│   ├── pending.json         # 尚未记录的写入日志（由下一次 sync 完成）
+│   └── backups/             # 每次写入替换的值（每个文件保留最新 20 个）
 ├── mcp/                     # MCP 同步状态（自动管理）
 │   ├── state.json           # 记录 Skillshare 拥有哪些原生条目
 │   ├── tool-pins.json       # mcp check --live 记录的工具定义哈希

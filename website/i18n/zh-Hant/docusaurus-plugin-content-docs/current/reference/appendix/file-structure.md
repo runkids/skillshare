@@ -63,7 +63,9 @@ skillshare 的目錄配置與檔案位置。
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
 ├── listing/
-│   └── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
+│   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
+│   ├── pending.json         # 尚未記錄的寫入日誌（由下一次 sync 完成）
+│   └── backups/             # 每次寫入取代的值（每個檔案保留最新 20 個）
 ├── mcp/                     # MCP sync 狀態（自動管理）
 │   ├── state.json           # Skillshare 擁有哪些原生項目
 │   ├── tool-pins.json       # mcp check --live 記錄的工具定義雜湊

@@ -720,7 +720,7 @@ context_budget:
 
 ### Skill 一覧の上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較され、警告にもそのことが示されます。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
+Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較され、警告にもそのことが示されます。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。universal target は Codex が自分のフォルダーとして読む `~/.agents/skills` に書き込むため、Codex の上限と比較されます。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
@@ -736,7 +736,7 @@ Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`--dry-run` は `Would set` と表示し、何も書き込みません。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。
+`--dry-run` は `Would set` と表示し、何も書き込みません。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。各書き込みの前に、`sync` は置き換える値を state ディレクトリの `listing/backups/` に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。
 
 ### MCP ツール定義
 

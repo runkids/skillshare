@@ -723,7 +723,7 @@ context_budget:
 
 ### Skill 목록 한도 {#skill-listing-limits}
 
-Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 추정 token 수이며, Copilot과 Qwen Code는 문자 수입니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 200K 윈도우를 기준으로 비교하며, 경고에도 그렇게 표시됩니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
+Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 추정 token 수이며, Copilot과 Qwen Code는 문자 수입니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 200K 윈도우를 기준으로 비교하며, 경고에도 그렇게 표시됩니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. universal target은 Codex가 자신의 폴더로 읽는 `~/.agents/skills`에 쓰므로 Codex의 한도와 비교됩니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
@@ -739,7 +739,7 @@ Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않습니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 줍니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다.
+`--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않습니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 줍니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. 각 쓰기 전에 `sync`는 바꾸는 값을 state 디렉터리 아래 `listing/backups/`에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다.
 
 ### MCP Tool Definitions
 

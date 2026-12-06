@@ -443,6 +443,7 @@ targets:
 |-------|---------------|--------------------------|------------|
 | `claude` | 컨텍스트 윈도우의 1%, 각 설명은 1,536자에서 잘림 | 윈도우 대비 비율, 최대 `1` | `settings.json`의 `skillListingBudgetFraction` |
 | `codex` | 컨텍스트 윈도우의 2%(200K에서 4,000 token) | token 수, `10000`까지의 정수 | `config.toml`의 `skills.max_context_tokens` |
+| `universal` | Codex의 한도 (Codex는 `~/.agents/skills`를 자신의 폴더로 읽음) | `codex`와 같은 token 수 | Codex의 `skills.max_context_tokens` |
 | `copilot` | 같은 폴더를 읽는 VS Code에서 15,000자 (Copilot CLI는 문서화된 한도 없음) | 문자 수, 비교만 함 | 없음 |
 | `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
 | `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
@@ -451,6 +452,7 @@ targets:
 - 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다.
 - CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
 - `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
+- 각 쓰기 전에 `sync`는 바꾸는 값을 `listing/backups/`(파일마다 최신 20개)에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다.
 - `listing_budget`을 제거하면 다음 `sync`가 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
 - `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 읽거나 쓸 수 없는 키가 있으면 sync가 실패합니다.
 - 알려진 한도가 없는 Agent의 target에서는 `listing_budget`이 경고와 함께 무시되고, target은 평소처럼 sync됩니다.

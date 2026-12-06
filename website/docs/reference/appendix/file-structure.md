@@ -64,7 +64,9 @@ Directory layout and file locations for skillshare.
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
 ├── listing/
-│   └── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
+│   ├── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
+│   ├── pending.json         # Journal of a write not recorded yet (finished by the next sync)
+│   └── backups/             # Values each write replaced (newest 20 per file)
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live

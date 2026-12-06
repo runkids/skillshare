@@ -109,10 +109,13 @@ targets:
       listing_budget: 8000   # Codex: tokens, up to 10000 (skills.max_context_tokens)
 ```
 
+The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
 Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
 Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
 `listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
-reported, never overwritten. Removing `listing_budget` removes the key on the next `sync`. Project
+reported, never overwritten. Each write keeps a backup of the replaced value and a journal under
+`listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
+`listing_budget` removes the key on the next `sync`. Project
 targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed.
 Disabling unused skills is the other fix.
 
