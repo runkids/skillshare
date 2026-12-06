@@ -1161,14 +1161,6 @@
   },
   {
     "file": "internal/bundle/spec.go",
-    "function": "hashDir",
-    "callee": "filepath.WalkDir",
-    "root": "root",
-    "reason": "clone",
-    "note": "Digest of the plugin checkout for update detection"
-  },
-  {
-    "file": "internal/bundle/spec.go",
     "function": "inspectPluginDir",
     "callee": "os.ReadDir",
     "root": "dir",

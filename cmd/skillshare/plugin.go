@@ -224,6 +224,14 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	ctx := context.Background()
 	r := o.request
 	bundleSvc := bundleServiceFromPluginService(s)
+	// check and update include the unpacked bundles. An invalid bundles: entry or
+	// an unreadable state file fails them here, as it fails skillshare check and
+	// update, instead of the bundle branches below skipping the bundles.
+	if r.Action == "check" || r.Action == "update" {
+		if _, err := bundleSvc.List(); err != nil {
+			return fmt.Errorf("unpacked plugin bundles: %w", err)
+		}
+	}
 	switch r.Action {
 	case "discover":
 		d, err := s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
@@ -256,6 +264,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		}
 		bundles, bundleErr := bundleSvc.List()
 		if bundleErr != nil {
+			// Native plugins still list; the broken bundles: entry is named, not hidden.
+			fmt.Fprintf(os.Stderr, "Warning: unpacked plugin bundles: %v\n", bundleErr)
 			bundles = nil
 		}
 		if r.Name != "" {

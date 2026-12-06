@@ -433,6 +433,20 @@ func TestCheckAndUpdate_ReportBundleConfigErrors(t *testing.T) {
 	}
 }
 
+// The same invalid bundles: entry must fail `plugin check` and
+// `plugin update --all` instead of those commands skipping the bundles.
+func TestPluginCheckAndUpdateAll_ReportBundleConfigErrors(t *testing.T) {
+	cfgPath, _, stateDir := setupGlobalBundleHome(t, "bundles:\n  - name: demo-bundle\n")
+	s := &plugin.Service{ConfigPath: cfgPath, StateDir: stateDir}
+	for _, r := range []plugin.Request{{Action: "check"}, {Action: "update", All: true}} {
+		var runErr error
+		captureStdout(t, func() { runErr = executePlugin(s, pluginOptions{request: r, noTUI: true}) })
+		if runErr == nil || !strings.Contains(runErr.Error(), "bundle requires a source") {
+			t.Fatalf("plugin %s: want bundle config error, got %v", r.Action, runErr)
+		}
+	}
+}
+
 func TestPluginHelpListsUnpackFlags(t *testing.T) {
 	out := captureStdout(t, printPluginHelp)
 	for _, flag := range []string{"--no-skills", "--no-mcp", "-f, --force", "--skip-audit", "--audit-threshold"} {
