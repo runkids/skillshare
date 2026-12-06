@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -333,4 +334,266 @@ func TestProjectExtras_ExtrasListShowsThem(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, `"name": "app@instructions"`)
 	r.AssertOutputContains(t, `"project": "app"`)
+}
+
+// extras init creates a directory extra inside a project. Its targets are
+// relative to the project folder, its source is its own folder, and sync
+// delivers it.
+func TestProjectExtras_InitCreatesADirectoryExtra(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+
+	sb.RunCLI("extras", "init", "app@rules", "--target", ".claude/rules").AssertSuccess(t)
+
+	data, _ := os.ReadFile(sb.ConfigPath)
+	if !strings.Contains(string(data), "source: projects/app/rules") || !strings.Contains(string(data), "path: .claude/rules") {
+		t.Fatalf("config.yaml:\n%s", data)
+	}
+	sb.WriteFile(filepath.Join(extras, "projects", "app", "rules", "style.md"), "# Style")
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(root, ".claude", "rules", "style.md"), filepath.Join(extras, "projects", "app", "rules"))
+}
+
+// A single-file extra with no target delivers to the folder and keeps the
+// project's default source.
+func TestProjectExtras_InitFileExtraDefaultsToTheFolder(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    targets: []\n")
+	defer sb.Cleanup()
+
+	sb.RunCLI("extras", "init", "app@instructions", "--file", "AGENTS.md").AssertSuccess(t)
+
+	data, _ := os.ReadFile(sb.ConfigPath)
+	if strings.Contains(string(data), "projects/app") || strings.Contains(string(data), "path:") {
+		t.Fatalf("config.yaml has more than name and file:\n%s", data)
+	}
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(root, "AGENTS.md"), filepath.Dir(sb.SourcePath))
+}
+
+// A target outside the project folder is refused and names the folder.
+func TestProjectExtras_InitTargetOutsideTheFolderIsRefused(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    targets: []\n")
+	defer sb.Cleanup()
+	before, _ := os.ReadFile(sb.ConfigPath)
+
+	for _, target := range []string{"../elsewhere", filepath.Join(sb.Home, "elsewhere")} {
+		r := sb.RunCLI("extras", "init", "app@rules", "--target", target)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, root)
+	}
+	if after, _ := os.ReadFile(sb.ConfigPath); string(after) != string(before) {
+		t.Fatalf("a refused init changed config.yaml:\n%s", after)
+	}
+}
+
+// A project extra name is refused in project mode, given or detected from
+// .skillshare/, and says to use -g.
+func TestProjectExtras_ProjectModeRefusesTheName(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
+
+	for _, args := range [][]string{
+		{"extras", "remove", "app@instructions", "--force"},
+		{"extras", "app@instructions", "--mode", "copy"},
+		{"extras", "init", "app@rules", "--target", "."},
+	} {
+		r := sb.RunCLIInDir(root, args...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, "-g")
+	}
+	r := sb.RunCLI("extras", "remove", "app@instructions", "--force", "-p")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "-g")
+}
+
+func TestProjectExtras_UnknownProjectIsReported(t *testing.T) {
+	sb, _, _ := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+
+	r := sb.RunCLI("extras", "remove", "nope@x", "--force")
+
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "project not found")
+}
+
+// remove drops the declaration and leaves the delivered file; --prune takes
+// it out too.
+func TestProjectExtras_RemovePruneOrNot(t *testing.T) {
+	for _, prune := range []bool{false, true} {
+		name := "keeps"
+		args := []string{"extras", "remove", "app@instructions", "--force"}
+		if prune {
+			name, args = "prunes", append(args, "--prune")
+		}
+		t.Run(name, func(t *testing.T) {
+			sb, _, root := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+			defer sb.Cleanup()
+			sb.RunCLI("sync", "extras").AssertSuccess(t)
+
+			sb.RunCLI(args...).AssertSuccess(t)
+
+			if data, _ := os.ReadFile(sb.ConfigPath); strings.Contains(string(data), "instructions") {
+				t.Fatalf("extra still declared:\n%s", data)
+			}
+			if _, err := os.Lstat(filepath.Join(root, "AGENTS.md")); (err == nil) == prune {
+				t.Fatalf("prune=%v but AGENTS.md present = %v", prune, err == nil)
+			}
+		})
+	}
+}
+
+// --prune belongs to project extras; a top-level remove refuses it.
+func TestProjectExtras_PruneIsRefusedOnTopLevelRemove(t *testing.T) {
+	sb, _, _ := projectExtrasSandbox(t, "    targets: []\n")
+	defer sb.Cleanup()
+	sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "out")).AssertSuccess(t)
+
+	r := sb.RunCLI("extras", "remove", "rules", "--force", "--prune")
+
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "--prune")
+}
+
+// An extension target implies copy mode, so removing the extra with --prune
+// clears the generated files and their manifest.
+func TestProjectExtras_RemovePruneClearsExtensionOutput(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: cmds\n        source: cmds\n        targets:\n          - path: out\n            extension: upper\n")
+	defer sb.Cleanup()
+	extDir := filepath.Join(sb.Home, ".config", "skillshare", "extensions", "upper")
+	sb.WriteFile(filepath.Join(extDir, "extension.yaml"), "run: [\"tr\", \"a-z\", \"A-Z\"]\noutput_ext: toml\n")
+	sb.WriteFile(filepath.Join(extras, "cmds", "hello.md"), "body")
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(root, "out", "hello.toml")); err != nil {
+		t.Fatalf("sync did not generate the output: %v", err)
+	}
+
+	r := sb.RunCLI("extras", "remove", "app@cmds", "--force", "--prune")
+
+	r.AssertSuccess(t)
+	if entries, _ := os.ReadDir(filepath.Join(root, "out")); len(entries) != 0 {
+		t.Fatalf("prune left %v in the target\n%s", entries, r.Output())
+	}
+}
+
+// --add-target and --remove-target take paths relative to the folder. The
+// last target cannot go, and a path outside the folder is refused.
+func TestProjectExtras_TargetsAreEditedInTheFolder(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+
+	sb.RunCLI("extras", "app@instructions", "--add-target", "docs").AssertSuccess(t)
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(root, "docs", "AGENTS.md"), filepath.Dir(sb.SourcePath))
+	assertLinkInto(t, filepath.Join(root, "AGENTS.md"), filepath.Dir(sb.SourcePath))
+
+	sb.RunCLI("extras", "app@instructions", "--remove-target", "docs", "--prune").AssertSuccess(t)
+	if _, err := os.Lstat(filepath.Join(root, "docs", "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatalf("--prune left docs/AGENTS.md (err %v)", err)
+	}
+	last := sb.RunCLI("extras", "app@instructions", "--remove-target", ".")
+	last.AssertFailure(t)
+	last.AssertAnyOutputContains(t, "remove the extra")
+	outside := sb.RunCLI("extras", "app@instructions", "--add-target", "../x")
+	outside.AssertFailure(t)
+	outside.AssertAnyOutputContains(t, root)
+}
+
+// --mode and --flatten change the target a project extra has by default.
+func TestProjectExtras_ModeAndFlatten(t *testing.T) {
+	sb, _, _ := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: out\n")
+	defer sb.Cleanup()
+
+	sb.RunCLI("extras", "app@rules", "--mode", "copy").AssertSuccess(t)
+	sb.RunCLI("extras", "app@rules", "--flatten").AssertSuccess(t)
+
+	data, _ := os.ReadFile(sb.ConfigPath)
+	if !strings.Contains(string(data), "mode: copy") || !strings.Contains(string(data), "flatten: true") {
+		t.Fatalf("config.yaml:\n%s", data)
+	}
+}
+
+// An edit of a machine-local project is saved in this machine's registry and
+// leaves config.yaml as it was.
+func TestProjectExtras_EditOfALocalProjectLeavesConfigYAML(t *testing.T) {
+	sb, _, _ := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	sb.RunCLI("project", "localize", "app").AssertSuccess(t)
+	before, _ := os.ReadFile(sb.ConfigPath)
+
+	sb.RunCLI("extras", "init", "app@rules", "--target", "rules").AssertSuccess(t)
+
+	if after, _ := os.ReadFile(sb.ConfigPath); string(after) != string(before) {
+		t.Fatalf("config.yaml changed:\n%s", after)
+	}
+	r := sb.RunCLI("project", "show", "app", "--json")
+	if extras, _ := projectJSON(t, r)["project"].(map[string]any)["extras"].([]any); len(extras) != 2 {
+		t.Fatalf("project extras = %v, want 2", extras)
+	}
+}
+
+// A project whose folder is gone can still have its extras edited.
+func TestProjectExtras_MissingFolderCanBeEdited(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("extras", "remove", "app@instructions", "--force", "--prune").AssertSuccess(t)
+
+	if data, _ := os.ReadFile(sb.ConfigPath); strings.Contains(string(data), "instructions") {
+		t.Fatalf("extra still declared:\n%s", data)
+	}
+}
+
+// collect pulls files a target holds into the extra's own source.
+func TestProjectExtras_CollectUsesTheProjectFolder(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    extras:\n      - name: rules\n        source: rules\n        targets:\n          - path: out\n")
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(root, "out", "mine.md"), "# Mine")
+
+	sb.RunCLI("extras", "collect", "app@rules").AssertSuccess(t)
+
+	if _, err := os.Stat(filepath.Join(extras, "rules", "mine.md")); err != nil {
+		t.Fatalf("file not collected: %v", err)
+	}
+}
+
+// sharedImportSandbox declares the same import twice: as a top-level extra and
+// as an extra of the project, both reading TEAM.md into the project's CLAUDE.md.
+func sharedImportSandbox(t *testing.T) (*testutil.Sandbox, string) {
+	t.Helper()
+	sb, extras, root := projectExtrasSandbox(t, "")
+	team := filepath.Join(extras, "team")
+	sb.WriteFile(filepath.Join(team, "TEAM.md"), "# Team")
+	target := "        file: TEAM.md\n        source: " + team + "\n        targets:\n          - path: %s\n            as: CLAUDE.md\n            mode: import\n"
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: team\n" +
+		strings.Replace(fmt.Sprintf(target, root), "        ", "    ", -1) +
+		"projects:\n  " + root + ":\n    extras:\n      - name: team\n" + fmt.Sprintf(target, "."))
+	sb.RunCLI("sync", "extras").AssertSuccess(t)
+	if data, err := os.ReadFile(filepath.Join(root, "CLAUDE.md")); err != nil || !strings.Contains(string(data), "TEAM.md") {
+		t.Fatalf("CLAUDE.md after sync: %q, %v", data, err)
+	}
+	return sb, root
+}
+
+// Clearing a project's extras leaves what a top-level extra still delivers to
+// the same place.
+func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
+	for name, args := range map[string][]string{
+		"extras remove":  {"extras", "remove", "app@team", "--force", "--prune"},
+		"project remove": {"project", "remove", "app", "--yes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb, root := sharedImportSandbox(t)
+			defer sb.Cleanup()
+
+			sb.RunCLI(args...).AssertSuccess(t)
+
+			if data, _ := os.ReadFile(filepath.Join(root, "CLAUDE.md")); !strings.Contains(string(data), "TEAM.md") {
+				t.Fatalf("CLAUDE.md lost the import the top-level extra still delivers: %q", data)
+			}
+		})
+	}
 }

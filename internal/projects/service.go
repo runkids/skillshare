@@ -34,6 +34,10 @@ type PutOptions struct {
 	DryRun  bool
 	Detach  bool
 	Storage string
+	// Before runs once the candidate has validated and before anything is
+	// detached or written, with the config as it is and as it would become. An
+	// error stops the write.
+	Before func(before, after *config.Config) error
 }
 
 // RemoveOptions requests a detach and candidate preview when DryRun is set.
@@ -190,6 +194,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
+	if opts.Before != nil {
+		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
+			return result, err
+		}
+	}
 	if opts.Detach {
 		report, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
 		result.Detach = &report
@@ -304,64 +313,65 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 // put in its folder, for each one the remaining declaration no longer has, as
 // extras remove-target --prune does: a single file goes back to how it was, a
 // directory loses the files sync placed. It runs before the config is
-// written, so a failure leaves the project declared. A dry run lists each
-// target that exists.
+// written, so a failure leaves the project declared. What another remaining
+// extra still delivers to the same place stays. A dry run lists each target
+// that exists.
 func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
+	remaining := after.EffectiveExtras()
 	kept := map[string]bool{}
-	for _, extra := range after.EffectiveExtras() {
+	for _, extra := range remaining {
 		kept[extra.Name] = true
 	}
-	extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
-	var errs []string
+	var departed []config.ExtraConfig
 	for _, extra := range before.EffectiveExtras() {
-		if !strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) || kept[extra.Name] {
-			continue
-		}
-		for _, target := range extra.Targets {
-			if dryRun {
-				path := target.Path
-				if extra.File != "" {
-					path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
-				}
-				if _, err := os.Lstat(path); err == nil {
-					report.Removed = append(report.Removed, path)
-				}
-				continue
-			}
-			mode := target.Mode
-			if target.Extension != "" {
-				// An extension implies copy mode, as sync resolves it.
-				var err error
-				if mode, err = ssync.ResolveExtensionMode(mode); err != nil {
-					errs = append(errs, fmt.Sprintf("%s: %v", target.Path, err))
-					continue
-				}
-			}
-			var managed map[string]bool
-			if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
-				files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
-				if err != nil {
-					errs = append(errs, err.Error())
-					continue
-				}
-				managed = files
-			}
-			pruned, retained, targetErrs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
-			errs = append(errs, targetErrs...)
-			switch {
-			case retained:
-				report.Retained = append(report.Retained, target.Path)
-			case pruned > 0 && extra.File != "":
-				report.Removed = append(report.Removed, filepath.Join(target.Path, cmp.Or(target.As, extra.File)))
-			case pruned > 0:
-				report.Removed = append(report.Removed, target.Path)
-			}
+		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) && !kept[extra.Name] {
+			departed = append(departed, extra)
 		}
 	}
-	if len(errs) > 0 {
-		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))
+	return clearDepartingDeliveries(departed, remaining, dryRun, report)
+}
+
+// clearExtraDelivery takes out what one target of an extra put in its folder
+// and adds it to report, returning each failure. A dry run only lists the
+// targets that exist.
+func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, dryRun bool, report *DetachReport) []string {
+	if dryRun {
+		path := target.Path
+		if extra.File != "" {
+			path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
+		}
+		if _, err := os.Lstat(path); err == nil {
+			report.Removed = append(report.Removed, path)
+		}
+		return nil
 	}
-	return nil
+	mode := target.Mode
+	if target.Extension != "" {
+		// An extension implies copy mode, as sync resolves it.
+		var err error
+		if mode, err = ssync.ResolveExtensionMode(mode); err != nil {
+			return []string{fmt.Sprintf("%s: %v", target.Path, err)}
+		}
+	}
+	var managed map[string]bool
+	if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
+		extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
+		files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
+		if err != nil {
+			return []string{err.Error()}
+		}
+		managed = files
+	}
+	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
+	switch {
+	case retained:
+		report.Retained = append(report.Retained, target.Path)
+	case pruned > 0 && extra.File != "":
+		report.Removed = append(report.Removed, filepath.Join(target.Path, cmp.Or(target.As, extra.File)))
+	case pruned > 0:
+		report.Removed = append(report.Removed, target.Path)
+	}
+	return errs
 }
 
 // clearGitExclude drops the removed project's lines from its checkout's

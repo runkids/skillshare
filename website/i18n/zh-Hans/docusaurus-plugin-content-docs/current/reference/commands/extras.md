@@ -128,7 +128,7 @@ Next
 
 ### `extras list`
 
-列出所有已配置的 extras 及其同步状态。默认启动交互式 TUI。在 global 模式下，列表还会包含项目在 [`projects`](/docs/reference/targets/configuration#projects) 中声明的 extras，名称为 `<project>@<extra>`；TUI 可以同步和 collect 它们，但不能编辑或移除，因为它们要在 `config.yaml` 中编辑。
+列出所有已配置的 extras 及其同步状态。默认启动交互式 TUI。在 global 模式下，列表还会包含项目在 [`projects`](/docs/reference/targets/configuration#projects) 中声明的 extras，名称为 `<project>@<extra>`；TUI 可以像编辑其他 extra 一样编辑它们：`e` 更改某个 target 的模式或 flatten 设置，`d` 移除该 extra，并把它投放的文件从项目文件夹中取走。参见[项目的 extras](#project-extras)。
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -227,6 +227,8 @@ skillshare extras <name> --help
 | `--project, -p` | 使用 project-mode extras（`.skillshare/`） |
 | `--global, -g` | 使用 global extras（`~/.config/skillshare/`） |
 
+这里的每个命令也都接受 `<project>@<extra>`，用于[项目的 extra](#project-extras)，其 target 路径相对于项目文件夹。
+
 **Examples:**
 
 ```bash
@@ -264,9 +266,12 @@ skillshare extras rules --remove-target ~/.cursor/rules --prune
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 Source 文件会保留。目录 extra 会保留已同步的 target。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
+
+`--prune` 只适用于[项目的 extra](#project-extras)：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
 
 ### `extras collect`
 
@@ -300,6 +305,31 @@ skillshare extras collect rules --force
 ```
 
 ---
+
+## 项目的 extras {#project-extras}
+
+在 [`projects`](/docs/reference/targets/configuration#projects) 条目中声明的 extra，在上述所有命令和 dashboard 中都以 `<project>@<extra>` 指定，其中 `<project>` 是项目的名称。它们通过 global 配置管理：使用 `-p`，或在带有 `.skillshare/` 的文件夹内，`<project>@<extra>` 这样的名称会失败，并提示改用 `-g`。未知的项目会以 `project not found` 失败。
+
+```bash
+# 目录 extra：它的 target 相对于项目文件夹
+skillshare extras init app@rules --target .claude/rules
+
+# 没有 --target 的单文件 extra 会投放到项目文件夹
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **保存位置。** 修改会保存到声明该项目的地方：`config.yaml`，或者对仅保存在本机的项目，保存到本机的注册表。结果会像任何项目修改一样接受检查，另外还有其他 extras 同样要过的文件归属检查。
+- **Target 路径** 相对于项目文件夹，`.` 表示文件夹本身。文件夹内的绝对路径会以相对路径存储。离开文件夹的路径（如 `../x`）会被拒绝，并指出该文件夹。已有的 target 用两种写法都可以指定。
+- **Source。** 未指定 `--source` 创建的目录 extra 会得到 extras source 下的 `source: projects/<project>/<extra>`，因此两个目录 extra 不会共用项目的整个文件夹。单文件 extra 沿用项目的默认文件夹 `projects/<project>`。相对的 `--source` 以 extras source 为基准解析。
+- **最后一个 target 会保留。** 没有 `targets` 的 extra 会投放到项目文件夹，所以 `--remove-target` 会拒绝移除最后一个；请改为移除该 extra。目录 extra 不能对文件夹本身使用 `symlink` 模式。
+- `remove` 和 `--remove-target` 上的 **`--prune`** 会清除不再投放的内容：单个文件恢复原状，目录 extra 会失去 sync 放入的文件，extension target 会清除其生成的文件。不加时文件会保留。文件夹缺失的项目也可以编辑。
+- 在 dashboard 中，项目的 extras 在其页面的 **Extras** 标签页编辑：**Add extra**、**Edit target**、**Edit extra**（仅重命名；磁盘上不会移动任何东西）和 **Remove**（会询问是否把已投放的文件从项目文件夹中取走）。**Extras** 页面会列出它们，并链接到该标签页。
 
 ## Sync Mode
 

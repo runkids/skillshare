@@ -28,10 +28,13 @@ func cmdExtrasRemove(args []string) error {
 	// Parse flags
 	var name string
 	force := false
+	prune := false
 	for _, a := range rest {
 		switch a {
 		case "--force", "-f":
 			force = true
+		case "--prune":
+			prune = true
 		case "--help", "-h":
 			printExtrasRemoveHelp()
 			return nil
@@ -48,6 +51,16 @@ func cmdExtrasRemove(args []string) error {
 		return fmt.Errorf("extras name is required: skillshare extras remove <name>")
 	}
 
+	project, extra, ok, err := parseProjectExtra(mode, name)
+	if err != nil {
+		return err
+	}
+	if ok {
+		return extrasRemoveProjectExtra(project, extra, force, prune)
+	}
+	if prune {
+		return fmt.Errorf("--prune applies to project extras (<project>@<extra>); use --remove-target --prune to clear one target of %q", name)
+	}
 	if mode == modeProject {
 		return extrasRemoveProject(cwd, name, force, start)
 	}
@@ -253,9 +266,10 @@ func findExtraByName(extras []config.ExtraConfig, name string) (int, config.Extr
 func printExtrasRemoveHelp() {
 	printHelp("skillshare extras remove <name> [options]", "Remove an extra resource type from config.\n\nSource files are NOT deleted. Single-file targets are restored to their\npre-attach state. Directory extras leave target files in place; run\n'skillshare sync extras' to clean up their orphaned links.",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name", "Name of the extra to remove"},
+			{"name", "Name of the extra to remove, or <project>@<name> for an extra of a project"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
+			{"--prune", "Project extras only: also take the files it delivered out of the project folder"},
 			{"-f, --force", "Skip confirmation prompt"},
 			{"-p, --project", "Remove from project config (.skillshare/)"},
 			{"-g, --global", "Remove from global config (~/.config/skillshare/)"},

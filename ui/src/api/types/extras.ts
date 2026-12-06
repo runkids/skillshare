@@ -29,6 +29,7 @@ export interface ExtensionActionResult {
 
 export interface ExtraTarget {
   path: string;
+  rel_path?: string; // project extra: the path from the project folder, `.` for the folder itself
   mode: string;
   flatten: boolean;
   extension?: string; // transform extension name; presence implies copy mode
@@ -41,7 +42,7 @@ export interface ExtraTarget {
 
 export interface Extra {
   name: string;
-  /** The project that declares it, when the name is `<project>@<extra>`; read-only in the dashboard */
+  /** The project that declares it, when the name is `<project>@<extra>`; edited from the project's page */
   project?: string;
   file?: string; // single-file extra: the file in source_dir (AGENTS.md ones are shared instruction files)
   source_dir: string;

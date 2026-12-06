@@ -191,7 +191,7 @@ If the source file does not exist yet, the source line ends with `(not found)` a
 
 ### `extras list`
 
-List all configured extras and their sync status. Launches an interactive TUI by default. In global mode the list also includes the extras a project declares in [`projects`](/docs/reference/targets/configuration#projects), named `<project>@<extra>`; the TUI syncs and collects them but does not edit or remove them, since they are edited in `config.yaml`.
+List all configured extras and their sync status. Launches an interactive TUI by default. In global mode the list also includes the extras a project declares in [`projects`](/docs/reference/targets/configuration#projects), named `<project>@<extra>`. The TUI edits them like any other: `e` changes a target's mode or flatten setting and `d` removes the extra and takes the files it delivered out of the project folder. See [Extras of a project](#project-extras).
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -293,6 +293,8 @@ skillshare extras <name> --help
 | `--project, -p` | Use project-mode extras (`.skillshare/`) |
 | `--global, -g` | Use global extras (`~/.config/skillshare/`) |
 
+Every command here also takes `<project>@<extra>` for an [extra of a project](#project-extras), with target paths relative to the project folder.
+
 **Examples:**
 
 ```bash
@@ -334,9 +336,12 @@ Remove an extra from configuration.
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 Source files are kept. Directory extras leave synced targets in place. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+
+`--prune` applies to an [extra of a project](#project-extras) only: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
 ### `extras collect`
 
@@ -370,6 +375,31 @@ skillshare extras collect rules --force
 ```
 
 ---
+
+## Extras of a project {#project-extras}
+
+An extra declared inside a [`projects`](/docs/reference/targets/configuration#projects) entry is addressed as `<project>@<extra>`, where `<project>` is the project's name, in every command above and in the dashboard. They are managed from the global config: with `-p`, or inside a folder that has `.skillshare/`, a `<project>@<extra>` name fails and tells you to use `-g`. An unknown project fails with `project not found`.
+
+```bash
+# A directory extra: its target is relative to the project folder
+skillshare extras init app@rules --target .claude/rules
+
+# A single-file extra with no --target delivers to the project folder
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **Where it is saved.** The edit goes to the place that declares the project: `config.yaml`, or this machine's registry for a project kept on this machine only. The result is checked like any project edit, plus the file-ownership checks other extras get.
+- **Target paths** are relative to the project folder, and `.` is the folder itself. An absolute path inside the folder is stored relative. A path that leaves the folder, such as `../x`, is refused and names the folder. Existing targets can be named by either form.
+- **Source.** A directory extra created without `--source` gets `source: projects/<project>/<extra>` under the extras source, so two directory extras never share the project's whole folder. A single-file extra keeps the project's default folder, `projects/<project>`. A relative `--source` resolves against the extras source.
+- **The last target stays.** An extra with no `targets` delivers to the folder, so `--remove-target` refuses the last one; remove the extra instead. A directory extra cannot use `symlink` mode on the folder itself.
+- **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. Without it the files stay. A project whose folder is missing can still be edited.
+- In the dashboard, a project's extras are edited on its page, in the **Extras** tab: **Add extra**, **Edit target**, **Edit extra** (rename only; nothing moves on disk) and **Remove**, which offers to take the delivered files out of the project folder. The **Extras** page lists them and links to that tab.
 
 ## Sync Modes
 

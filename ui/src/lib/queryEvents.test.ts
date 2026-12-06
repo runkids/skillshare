@@ -138,6 +138,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   auditRulesChanged: ['auditRules', 'auditCompiled'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', 'memory', 'memoryOverview'],
+  projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
   instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', 'memory', 'memoryOverview'],
   managedFilesChanged: ['fileBackups', 'instructions', 'memory', 'memoryOverview'],
   memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],

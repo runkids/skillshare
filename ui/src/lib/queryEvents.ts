@@ -112,6 +112,8 @@ const events = {
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
+  // A project's extras also count in the project list and in its health.
+  projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
   instructionsChanged: () =>
     keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
   managedFilesChanged: () => keys(k.fileBackups.all, k.instructions.all, k.memory.all),

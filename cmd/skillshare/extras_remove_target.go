@@ -57,6 +57,11 @@ func cmdExtrasRemoveTarget(args []string) error {
 	if rmPath == "" {
 		return fmt.Errorf("--remove-target requires a path argument")
 	}
+	if project, extra, ok, err := parseProjectExtra(mode, name); err != nil {
+		return err
+	} else if ok {
+		return extrasRemoveTargetProjectExtra(project, extra, rmPath, prune, start)
+	}
 
 	var extras []config.ExtraConfig
 	var configPath string
@@ -189,7 +194,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 func printExtrasRemoveTargetHelp() {
 	printHelp("skillshare extras <name> --remove-target <path> [--prune]", "Remove one target from an existing extra. By default only the config entry is\nremoved; synced files are left on disk. Use --prune to also delete the\nskillshare-managed files under that target.",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--remove-target <path>", "Target directory to remove (required)"},
+			{"--remove-target <path>", "Target directory to remove (required; relative to the project folder for a project extra)"},
 			{"--prune", "Also delete skillshare-managed files under that target"},
 			{"-p, --project", "Use project mode (.skillshare/)"},
 			{"-g, --global", "Use global mode (~/.config/skillshare/)"},
