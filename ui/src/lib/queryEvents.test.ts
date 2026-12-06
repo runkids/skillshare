@@ -8,6 +8,7 @@ import { queryKeys as k } from './queryKeys';
 // to show which events reach them by prefix.
 const cached = {
   overview: k.overview,
+  profiles: k.profiles,
   version: k.versionCheck,
   policy: k.updatePolicy,
   skills: k.skills.all,
@@ -53,8 +54,6 @@ const cached = {
   plugins: k.plugins,
   pluginPackages: k.pluginPackages,
   pluginCheck: k.pluginCheck,
-  bundles: k.bundles,
-  bundleCheck: k.bundleCheck,
   hubDrafts: k.hub.drafts,
   hubDraft1: k.hub.draft('1'),
   hubDraft2: k.hub.draft('2'),
@@ -74,16 +73,17 @@ const SM: Label[] = ['syncMatrix', 'syncMatrixClaude'];
 const TARGETS: Label[] = [...T, 'projects', 'config', 'overview', 'diff', 'syncMatrix'];
 
 const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = {
-  skillsChanged: [...S, 'overview', 'diff', 'version', 'doctor'],
+  profilesChanged: ['profiles', 'overview', 'diff', 'syncMatrix', 'syncMatrixClaude', 'doctor'],
+  skillsChanged: [...S, 'overview', 'diff', 'version'],
   skillBranchSwitched: [...S, 'overview', 'diff', 'config'],
   skillEdited: { args: ['a'], stale: S },
-  installDialogClosed: [...S, 'version', 'doctor'],
-  reposChanged: [...S, 'overview', 'trash', 'missingConfigEntries', 'doctor'],
-  skillsMoved: [...S, 'overview', ...SM, 'diff', 'version', 'doctor'],
-  skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version', 'doctor', 'bundles'],
-  trashChanged: ['trash', ...S, ...SM, 'version', 'doctor', 'bundles'],
+  installDialogClosed: [...S, 'version'],
+  reposChanged: [...S, 'overview', 'trash', 'missingConfigEntries'],
+  skillsMoved: [...S, 'overview', ...SM, 'diff', 'version'],
+  skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version'],
+  trashChanged: ['trash', ...S, ...SM, 'version'],
   skillSyncChanged: [...S, ...SM, 'version'],
-  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor'],
+  skillsToggled: [...S, ...SM, 'overview', 'version'],
   skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],
   sourceLinked: [...S, 'overview', 'config', 'diff', 'syncMatrix', 'version'],
   sourceUnlinked: [
@@ -112,7 +112,6 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   targetFileRemoved: { args: ['claude'], stale: ['targetFiles'] },
 
   configSaved: [
-    'bundles',
     ...P,
     'policy',
     'version',
@@ -143,7 +142,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],
   memoryRefreshed: ['memory', 'memoryOverview'],
 
-  mcpChanged: [...M, 'config', 'bundles'],
+  mcpChanged: [...M, 'config'],
   mcpSynced: [...M, 'log'],
   mcpToolsCounted: ['mcpCosts'],
   mcpRestored: M,
@@ -151,18 +150,6 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   hooksSynced: [...H, 'log'],
   hooksRestored: H,
   pluginsChanged: [...P, 'config', 'pi', 'pi2', 'omp'],
-  bundlesChanged: [
-    'bundles',
-    'bundleCheck',
-    ...S,
-    ...M,
-    'config',
-    'overview',
-    'diff',
-    ...SM,
-    'trash',
-    'doctor',
-  ],
   pluginTargetsToggled: ['plugins', 'pluginPackages', 'config', 'pi', 'pi2', 'omp'],
   pluginAgentsRefreshed: ['plugins', 'pluginPackages', 'config', 'pi', 'pi2', 'omp'],
   piExtensionsStale: { args: ['pi'], stale: ['pi'] },
@@ -175,17 +162,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   backupRestored: ['backups', ...T],
   logsCleared: ['log', 'logStats'],
   gitFetched: ['gitStatus'],
-  gitChanged: [
-    'gitStatus',
-    'gitBranches',
-    ...S,
-    'overview',
-    'config',
-    ...T,
-    'diff',
-    'version',
-    'bundles',
-  ],
+  gitChanged: ['gitStatus', 'gitBranches', ...S, 'overview', 'config', ...T, 'diff', 'version'],
   sourceDiscarded: Object.keys(cached) as Label[],
   appUpgraded: ['version'],
 

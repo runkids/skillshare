@@ -8,6 +8,7 @@ import { instructionsApi } from './instructions';
 import { logApi } from './log';
 import { memoryApi } from './memory';
 import { resourcesApi } from './resources';
+import { profilesApi } from './profiles';
 import { syncApi } from './sync';
 import { systemApi } from './system';
 import { targetsApi } from './targets';
@@ -18,6 +19,7 @@ export * from './types/audit';
 export * from './types/backups';
 export * from './types/config';
 export * from './types/diagnostics';
+export * from './types/profiles';
 export * from './types/extras';
 export * from './types/git';
 export * from './types/install';
@@ -31,6 +33,7 @@ export * from './types/update';
 // Typed API helpers. Each domain module owns its methods; this object only composes them.
 export const api = {
   ...resourcesApi,
+  ...profilesApi,
   ...targetsApi,
   ...syncApi,
   ...installApi,

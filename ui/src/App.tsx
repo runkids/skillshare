@@ -28,6 +28,7 @@ import { useRouteReport } from './hooks/useRouteReport';
 
 const HubPage = lazy(() => import('./pages/HubPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
+const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
 const ResourceDetailPage = lazy(() => import('./pages/ResourceDetailPage'));
 const TargetsPage = lazy(() => import('./pages/TargetsPage'));
 const ExtrasPage = lazy(() => import('./pages/ExtrasPage'));
@@ -126,6 +127,8 @@ function AppRoutes() {
                 </Lazy>
               }
             />
+            <Route path="profiles" element={<Lazy><ProfilesPage /></Lazy>} />
+            <Route path="profiles/:name" element={<Lazy><ProfilesPage /></Lazy>} />
             <Route
               path="skills/new"
               element={

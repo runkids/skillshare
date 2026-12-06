@@ -3,7 +3,7 @@ import { AlertCircle, CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
-import { api, type UnmatchedInclude } from '../api/client';
+import { api, type SyncResponse, type UnmatchedInclude } from '../api/client';
 import Button from './Button';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
@@ -18,8 +18,11 @@ import { invalidate } from '../lib/queryEvents';
 interface SyncPreviewModalProps {
   open: boolean;
   onClose: () => void;
+  onComplete?: (result: SyncResponse) => void;
   /** Syncs only this kind and says so; unset syncs skills and agents together. */
   kind?: 'skill' | 'agent';
+  /** Allow a pending profile selection to be applied even without target changes. */
+  profilePending?: boolean;
   /** Extra classes for the dialog, e.g. a slide-in when it replaces another dialog. */
   className?: string;
 }
@@ -31,8 +34,10 @@ interface SyncPreviewModalProps {
 export default function SyncPreviewModal({
   open,
   onClose,
+  onComplete,
   kind,
   className,
+  profilePending = false,
 }: SyncPreviewModalProps) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -63,7 +68,14 @@ export default function SyncPreviewModal({
       const res = await api.sync({ dryRun: false, kind });
       setWarnings(res.warnings ?? []);
       setUnmatched(res.unmatched ?? []);
-      setSynced(true);
+      const complete =
+        res.profileComplete !== false &&
+        !res.profile?.pending &&
+        !res.failed?.length &&
+        !res.folder_conflicts?.length &&
+        !res.path_overlap;
+      setSynced(complete);
+      if (complete) onComplete?.(res);
       void invalidate(queryClient, 'synced');
     } catch (e: unknown) {
       setError((e as Error).message);
@@ -83,7 +95,7 @@ export default function SyncPreviewModal({
   const loadError = error ?? diff.error?.message ?? targets.error?.message;
   const count = countChanges(groups);
   const noTargets = !loading && list.length === 0;
-  const canSync = !loading && !loadError && count > 0;
+  const canSync = !loading && !loadError && (count > 0 || (kind === 'skill' && profilePending));
 
   const title = synced
     ? t('syncPreview.titleComplete')
