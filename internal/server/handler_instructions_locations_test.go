@@ -1,10 +1,13 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	ssync "skillshare/internal/sync"
@@ -56,6 +59,52 @@ func TestSharedInstructionsLocations_AddSyncsRightAway(t *testing.T) {
 				t.Errorf("%s: info = %v, err = %v", file, info, err)
 			}
 		})
+	}
+}
+
+// A location added into a project with git_exclude on is listed in the
+// checkout's info/exclude at once, and dropped when the location is removed or
+// the setting is turned off in the config editor. The project is only on disk,
+// as when the CLI adds it while the server runs.
+func TestSharedInstructionsLocations_GitExclude(t *testing.T) {
+	s, home := newInstructionsServer(t)
+	app := filepath.Join(home, "app")
+	if out, err := exec.Command("git", "init", "-q", app).CombinedOutput(); err != nil {
+		t.Skipf("git init: %v %s", err, out)
+	}
+	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
+	raw := readFile(t, cfgPath) + "projects:\n  " + app + ":\n    targets: [claude]\n    git_exclude: true\n"
+	if err := os.WriteFile(cfgPath, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exclude := filepath.Join(app, ".git", "info", "exclude")
+
+	createShared(t, s, "team")
+	addLocation(t, s, "team", `{"path":"~/app","as":"AGENTS.md"}`)
+	if got := readFile(t, exclude); !strings.Contains(got, "\n/AGENTS.md\n") {
+		t.Fatalf("after add, info/exclude = %q, want /AGENTS.md listed", got)
+	}
+
+	raw = strings.Replace(readFile(t, cfgPath), "git_exclude: true", "git_exclude: false", 1)
+	body, _ := json.Marshal(map[string]string{"raw": raw})
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != http.StatusOK {
+		t.Fatalf("config edit: %d %s", rr.Code, rr.Body.String())
+	}
+	if got := readFile(t, exclude); strings.Contains(got, "/AGENTS.md") {
+		t.Fatalf("after turning it off, info/exclude = %q, want /AGENTS.md gone", got)
+	}
+	raw = strings.Replace(raw, "git_exclude: false", "git_exclude: true", 1)
+	body, _ = json.Marshal(map[string]string{"raw": raw})
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != http.StatusOK {
+		t.Fatalf("config edit: %d %s", rr.Code, rr.Body.String())
+	}
+
+	q := url.Values{"path": {"~/app"}}
+	if rr := instructionsRequest(t, s, http.MethodDelete, "/api/instructions/team/locations?"+q.Encode(), ""); rr.Code != http.StatusOK {
+		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
+	}
+	if got := readFile(t, exclude); strings.Contains(got, "/AGENTS.md") {
+		t.Errorf("after delete, info/exclude = %q, want /AGENTS.md gone", got)
 	}
 }
 

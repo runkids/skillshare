@@ -3203,6 +3203,8 @@
   "projects.col.project": "项目",
   "projects.col.content": "同步内容",
   "projects.col.status": "状态",
+  "projects.gitExclude": "不显示在 git status 中",
+  "projects.gitExclude.hint": "把 sync 放到这里的文件列入此 checkout 的 .git/info/exclude，只影响这台电脑",
   "projects.targets": "目标",
   "projects.content.allSkills": "全部 skill",
   "projects.content.skills.one": "{count} 个 Skill",

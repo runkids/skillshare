@@ -166,7 +166,7 @@ func renderProjectSync(synced *ssync.ExecuteResult, expanded *config.Config) {
 }
 
 func renderProjectItem(item projects.Item) {
-	width := ui.RowWidth("Project", "Root", "Origin", "Origin file", "Targets", "Skills", "Agents")
+	width := ui.RowWidth("Project", "Root", "Origin", "Origin file", "Targets", "Skills", "Agents", "Git exclude")
 	ui.Row(ui.MarkNone, "Project", item.Name, width)
 	ui.Row(ui.MarkNone, "Root", item.Root, width)
 	origin := item.Origin
@@ -190,6 +190,11 @@ func renderProjectItem(item projects.Item) {
 		}
 		ui.Row(ui.MarkNone, kind, value, width)
 	}
+	gitExclude := map[bool]string{true: "on", false: "off"}[item.GitExcludeOn]
+	if item.GitExclude == nil {
+		gitExclude += " (projects_git_exclude)"
+	}
+	ui.Row(ui.MarkNone, "Git exclude", gitExclude, width)
 	if item.Missing {
 		ui.Warning("Project folder is missing: %s", item.Path)
 	}

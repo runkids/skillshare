@@ -213,6 +213,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "config saved but failed to reload: "+err.Error())
 		return
 	}
+	s.reconcileGitExclude(true)
 
 	s.writeOpsLog("config", "ok", start, map[string]any{
 		"scope": "ui",

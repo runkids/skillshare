@@ -617,7 +617,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag

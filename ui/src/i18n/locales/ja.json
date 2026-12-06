@@ -3203,6 +3203,8 @@
   "projects.col.project": "プロジェクト",
   "projects.col.content": "同期内容",
   "projects.col.status": "状態",
+  "projects.gitExclude": "git status に表示しない",
+  "projects.gitExclude.hint": "sync がここに置いたものをこのチェックアウトの .git/info/exclude に書きます。このマシンだけに効きます",
   "projects.targets": "ターゲット",
   "projects.content.allSkills": "すべてのスキル",
   "projects.content.skills.one": "{count} 件のスキル",

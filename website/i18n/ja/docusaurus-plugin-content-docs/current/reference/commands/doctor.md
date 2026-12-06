@@ -204,6 +204,14 @@ OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分の�
 
 解決方法: 各ペアの片方の名前（フォルダ名と SKILL.md の `name:`）を変更するか、include/exclude フィルターで片方をそのフォルダから外してください。
 
+**`project_git_exclude`** — グローバルモードで、[登録済みプロジェクト](./project.md)の [`git_exclude`](./project.md#git-exclude) がオンのときに実行されます。Git 作業ツリーの外にある project フォルダーと、リポジトリがすでに追跡していて `info/exclude` では隠せない配置先のパスについて警告します。該当する project がなければ、このチェックは実行されません。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解決方法: そのファイルをコミットしないなら追跡をやめ（`git rm --cached`）、残すなら変更が `git status` に表示されることを受け入れてください。
+
 ### バージョン
 
 - CLI のバージョン

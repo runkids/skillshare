@@ -678,6 +678,7 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # オプション、デフォルトは projects_git_exclude
 ```
 
 **例:**
@@ -702,6 +703,7 @@ projects:
 - **見つからないフォルダーはスキップされます。** グローバルの Skill 同期では、見つからない project フォルダーの数を 1 件の警告にまとめ、移動または削除した project を再作成しません。`skillshare project list` で全件を確認するか、`skillshare project list --json` で各項目の `missing` フィールドを取得できます。
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。
+- **`git_exclude: true`** は、sync がフォルダーに配置したものを checkout の `.git/info/exclude` に載せ、このマシンの `git status` に表示されないようにします。[`projects_git_exclude`](#projects-git-exclude) がオンのとき、`false` で 1 つの project だけオフにできます。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
 
 同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。`global: false` のサーバーは、`use` に列挙したフォルダーにのみ読み込まれます。[選んだ project とサーバーを共有する](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)を参照してください。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
 
@@ -719,6 +721,16 @@ projects_storage: machine-local
 ```
 
 他のマシンにはあまり存在しないフォルダーを追加する場合は `machine-local` を使います。`skillshare project add --shared` または `--machine-local` で 1 つの project についてこの設定を上書きでき、ダッシュボードの **プロジェクトを追加** ダイアログもこの設定を初期値にします。既存の project はそのままの場所に残ります。移動するには `skillshare project share` または `skillshare project localize` を使います。[project の保存先](/docs/reference/commands/project#local-registrations)を参照してください。
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+各 project の `git_exclude` のデフォルト値です。`true` にすると、sync はすべての project の checkout で、フォルダーに配置したものをその checkout の `.git/info/exclude` に載せます。デフォルトは `false` です。
+
+```yaml
+projects_git_exclude: true
+```
+
+project 自身の `git_exclude`、または `skillshare project edit --git-exclude` / `--no-git-exclude` がこの設定を上書きします。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
 
 ### `extras` {#extras}
 

@@ -3203,6 +3203,8 @@
   "projects.col.project": "Projekt",
   "projects.col.content": "Sync-Inhalt",
   "projects.col.status": "Status",
+  "projects.gitExclude": "Aus git status heraushalten",
+  "projects.gitExclude.hint": "Trägt ein, was sync hier ablegt, in .git/info/exclude dieses Checkouts ein – nur auf diesem Rechner",
   "projects.targets": "Ziele",
   "projects.content.allSkills": "Alle Skills",
   "projects.content.skills.one": "{count} Skill",

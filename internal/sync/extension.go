@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"skillshare/internal/config"
 )
 
 // extensionTimeout bounds a single transform subprocess. Transforms convert one
@@ -49,6 +51,20 @@ func ResolveExtensionMode(rawMode string) (string, error) {
 	default:
 		return "", fmt.Errorf("extension requires copy mode, but mode %q was set on the target", rawMode)
 	}
+}
+
+// ResolveExtensionSpec resolves a target's extension value into a spec. A bare
+// name resolves under extensionsDir; a path (contains a separator or starts
+// with ".") is used directly. An empty value resolves to (nil, nil).
+func ResolveExtensionSpec(ext, extensionsDir string) (*ExtensionSpec, error) {
+	if ext == "" {
+		return nil, nil
+	}
+	execPath := filepath.Join(extensionsDir, ext)
+	if strings.ContainsAny(ext, "/\\") || strings.HasPrefix(ext, ".") {
+		execPath = config.ExpandPath(ext)
+	}
+	return LoadExtensionSpec(execPath, ext)
 }
 
 // LoadExtensionSpec resolves an extension at execPath into a spec. execPath may be

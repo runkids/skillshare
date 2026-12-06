@@ -3203,6 +3203,8 @@
   "projects.col.project": "پروژه",
   "projects.col.content": "همگام‌سازی",
   "projects.col.status": "وضعیت",
+  "projects.gitExclude": "پنهان از git status",
+  "projects.gitExclude.hint": "آنچه sync اینجا می‌گذارد را در ‎.git/info/exclude این checkout می‌نویسد، فقط روی همین دستگاه",
   "projects.targets": "هدف‌ها",
   "projects.content.allSkills": "همه اسکیل‌ها",
   "projects.content.skills.one": "{count} اسکیل",

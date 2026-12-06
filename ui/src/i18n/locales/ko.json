@@ -3203,6 +3203,8 @@
   "projects.col.project": "프로젝트",
   "projects.col.content": "동기화 내용",
   "projects.col.status": "상태",
+  "projects.gitExclude": "git status에서 숨기기",
+  "projects.gitExclude.hint": "sync가 여기에 넣은 항목을 이 체크아웃의 .git/info/exclude에 적습니다. 이 컴퓨터에만 적용됩니다",
   "projects.targets": "대상",
   "projects.content.allSkills": "모든 skill",
   "projects.content.skills.one": "skill {count}개",

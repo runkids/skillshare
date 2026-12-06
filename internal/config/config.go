@@ -437,6 +437,8 @@ type Config struct {
 	// ProjectsStorage is where a new project is saved: "shared" (config.yaml,
 	// the default) or "machine-local" (this machine's project registry).
 	ProjectsStorage string `yaml:"projects_storage,omitempty"`
+	// ProjectsGitExclude is the git_exclude of a project that does not set it.
+	ProjectsGitExclude bool `yaml:"projects_git_exclude,omitempty"`
 
 	// PreserveTildeOnSave folds $HOME prefixes back to ~ when serializing the
 	// config to YAML. Useful when the config is shared via dotfiles across

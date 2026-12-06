@@ -70,6 +70,8 @@ export extern "skillshare project" [
     --no-skills
     --agents
     --no-agents
+    --git-exclude
+    --no-git-exclude
     --skills-mode: string@"nu-complete skillshare sync-mode"
     --agents-mode: string@"nu-complete skillshare sync-mode"
     --skills-naming: string@"nu-complete skillshare project-naming"

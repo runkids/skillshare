@@ -166,6 +166,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		"force":        force,
 	}
 	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+	if !partOfAll {
+		syncGitExclude(cfg, dryRun, jsonOutput)
+	}
 
 	if jsonOutput {
 		output := syncExtrasJSONOutput{

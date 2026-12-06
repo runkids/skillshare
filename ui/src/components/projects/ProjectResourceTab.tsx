@@ -14,7 +14,7 @@ import { patternName } from '../targets/targetView';
 import { useFilterFeedback } from '../targets/useFilterFeedback';
 import ProjectTools from './ProjectTools';
 import { syncBoxState, writeFolders, type ProjectState } from './projectView';
-import { SwitchMark } from '../Switch';
+import Switch, { SwitchMark } from '../Switch';
 
 const FOLDERS_SHOWN = 5;
 
@@ -34,6 +34,9 @@ interface Props {
   common: string[];
   targets: string[];
   onTargets: (next: string[]) => void;
+  /** Whether sync lists what it delivers in the checkout's Git info/exclude */
+  gitExclude: boolean;
+  onGitExclude: (on: boolean) => void;
   /** The whole project's sync state, as its header shows it */
   health: { state: ProjectState; count: number };
   /** The draft differs from what is saved, which sync does not use yet */
@@ -56,6 +59,8 @@ export default function ProjectResourceTab({
   common,
   targets,
   onTargets,
+  gitExclude,
+  onGitExclude,
   health,
   dirty,
   onSync,
@@ -226,6 +231,18 @@ export default function ProjectResourceTab({
             disabled={disabled}
             summary={t(plural('projects.tools.count', targets.length), { count: targets.length })}
             className="w-[268px] shrink-0"
+          />
+        </div>
+        <div className="ss-setrow">
+          <div className="l">
+            <b id="project-git-exclude">{t('projects.gitExclude')}</b>
+            <span>{t('projects.gitExclude.hint')}</span>
+          </div>
+          <Switch
+            checked={gitExclude}
+            onChange={onGitExclude}
+            aria-labelledby="project-git-exclude"
+            disabled={disabled}
           />
         </div>
       </div>

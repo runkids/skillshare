@@ -21,13 +21,17 @@ export interface Project {
   targets: string[];
   skills: ProjectResource | null;
   agents: ProjectResource | null;
+  /** The project's own git_exclude; null takes projects_git_exclude. Saving sends it back unchanged. */
+  gitExclude?: boolean | null;
+  /** The git exclude setting in effect: gitExclude, or projects_git_exclude when that is null. */
+  gitExcludeOn?: boolean;
   /** Tools that share a skills folder are one group, written once */
   groups: { target: string; tools: string[]; skillsPath: string; agentsPath: string }[];
   missing: boolean;
   hasOwnConfig: boolean;
 }
 
-export type ProjectInput = Pick<Project, 'root' | 'targets' | 'skills' | 'agents'> & {
+export type ProjectInput = Pick<Project, 'root' | 'targets' | 'skills' | 'agents' | 'gitExclude'> & {
   name?: string;
   create?: boolean;
   /** Where a new project is saved; used only with `create`. */ storage?: ProjectStorage;
@@ -85,6 +89,8 @@ export interface ProjectList {
   storage?: ProjectStorage;
   /** The file each layer is saved in */
   storagePaths?: Record<ProjectStorage, string>;
+  /** projects_git_exclude: the git exclude setting of a project that sets none */
+  gitExclude?: boolean;
 }
 
 export interface Target {

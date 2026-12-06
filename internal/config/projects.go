@@ -26,6 +26,18 @@ type ManagedProject struct {
 	// Skills and Agents turn that resource on when present; an empty value syncs all.
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`
+	// GitExclude lists what sync delivers into the folder in its Git
+	// info/exclude. nil takes projects_git_exclude.
+	GitExclude *bool `yaml:"git_exclude,omitempty"`
+}
+
+// ProjectGitExclude reports whether sync keeps the project declared under root
+// out of its checkout's git status.
+func (c *Config) ProjectGitExclude(root string) bool {
+	if p, ok := c.Projects[root]; ok && p.GitExclude != nil {
+		return *p.GitExclude
+	}
+	return c.ProjectsGitExclude
 }
 
 // ProjectTargetName returns the target name of one tool in a project.
