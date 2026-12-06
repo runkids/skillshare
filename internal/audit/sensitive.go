@@ -334,7 +334,8 @@ const (
 )
 
 // emojiJoiner reports whether line[start:end] is a zero-width joiner whose
-// neighbours both have the Unicode Emoji property (emojiTable). Unicode puts
+// neighbours both have the Unicode Emoji property, from U+0100 up (emojiTable;
+// #, *, 0-9, (c) and (R) are left out as ordinary text). Unicode puts
 // U+200D between emoji to build one, as in a family or a person with a skin
 // tone. The pair is not checked against Unicode's list of sequences: a joiner
 // between two emoji cannot split a word. Next to any other character it is
