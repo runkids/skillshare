@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -202,9 +204,17 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 }
 
 // Sync plans the changes and, unless dryRun, writes them and updates the
-// ownership record. Conflicts are reported and never written.
+// ownership record. Conflicts are reported and never written. Each write
+// keeps a backup of the value it replaces and a journal, next to statePath,
+// so a sync that stops halfway is finished by the next one.
 func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
-	l, err := loadLedger(statePath)
+	dir := filepath.Dir(statePath)
+	if !dryRun {
+		if err := recoverPending(dir, statePath); err != nil {
+			return nil, err
+		}
+	}
+	l, err := loadState(dir, statePath)
 	if err != nil {
 		return nil, err
 	}
@@ -223,23 +233,22 @@ func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 		k := ledgerKey(c.File, c.Key)
 		rec, owned := l.Entries[k]
 		switch c.Action {
-		case ActionAdd, ActionUpdate:
-			created, err := write(c)
+		case ActionAdd, ActionUpdate, ActionRemove:
+			next, written, err := apply(dir, statePath, c, l)
+			if written {
+				l = next
+				result.Applied = true
+			}
 			if err != nil {
 				errs = append(errs, err)
+				if written {
+					// The file holds the write and its journal records the
+					// ownership, which the next sync recovers; writing more
+					// now could leave a record the journal does not hold.
+					return result, errors.Join(errs...)
+				}
 				c.Action, c.Message = ActionConflict, err.Error()
-				continue
 			}
-			l.Entries[k] = record{File: c.File, Key: c.Key, Value: c.Value, Targets: c.Targets, CreatedTable: created || (owned && rec.CreatedTable)}
-			ledgerChanged = true
-		case ActionRemove:
-			if err := remove(c, rec.CreatedTable); err != nil {
-				errs = append(errs, err)
-				c.Action, c.Message = ActionConflict, err.Error()
-				continue
-			}
-			delete(l.Entries, k)
-			ledgerChanged = true
 		case ActionUnchanged, ActionConflict:
 			switch {
 			case owned && c.release:
@@ -264,32 +273,55 @@ func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 	return result, errors.Join(errs...)
 }
 
-func write(c *Change) (createdTable bool, err error) {
-	data, mode, err := readFile(c.File)
+// loadState reads the ownership record. A journal whose write reached the file
+// holds the record a write recovers, so a dry run plans from that one.
+func loadState(dir, statePath string) (ledger, error) {
+	pending, written, err := readPending(dir)
 	if err != nil {
-		return false, err
+		return ledger{}, err
 	}
-	var value float64
-	if _, err := fmt.Sscan(c.Value, &value); err != nil {
-		return false, err
+	if written {
+		return pending.State, nil
 	}
-	out, createdTable, err := setValue(c.File, data, c.Key, value, c.unit)
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", c.File, err)
-	}
-	return createdTable, atomicWrite(c.File, out, mode)
+	return loadLedger(statePath)
 }
 
-func remove(c *Change, dropTable bool) error {
+// apply writes one add, update or remove, and returns the ownership record
+// that follows from it and whether the file was written.
+func apply(dir, statePath string, c *Change, l ledger) (ledger, bool, error) {
+	k := ledgerKey(c.File, c.Key)
+	rec, owned := l.Entries[k]
 	data, mode, err := readFile(c.File)
 	if err != nil {
-		return err
+		return l, false, err
 	}
-	out, err := removeValue(c.File, data, c.Key, dropTable)
-	if err != nil {
-		return fmt.Errorf("%s: %w", c.File, err)
+	next := ledger{Version: l.Version, Entries: maps.Clone(l.Entries)}
+	var out []byte
+	if c.Action == ActionRemove {
+		if out, err = removeValue(c.File, data, c.Key, rec.CreatedTable); err != nil {
+			return l, false, fmt.Errorf("%s: %w", c.File, err)
+		}
+		delete(next.Entries, k)
+	} else {
+		value, err := strconv.ParseFloat(c.Value, 64)
+		if err != nil {
+			return l, false, err
+		}
+		var created bool
+		if out, created, err = setValue(c.File, data, c.Key, value, c.unit); err != nil {
+			return l, false, fmt.Errorf("%s: %w", c.File, err)
+		}
+		next.Entries[k] = record{File: c.File, Key: c.Key, Value: c.Value, Targets: c.Targets, CreatedTable: created || (owned && rec.CreatedTable)}
 	}
-	return atomicWrite(c.File, out, mode)
+	var prev *record
+	if owned {
+		prev = &rec
+	}
+	written, err := commit(dir, statePath, c, data, out, mode, prev, next)
+	if !written {
+		return l, false, err
+	}
+	return next, true, err
 }
 
 // atomicWrite replaces path through a temporary file, as the MCP and hooks
