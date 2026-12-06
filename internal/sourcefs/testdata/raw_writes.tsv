@@ -106,6 +106,7 @@ internal/config/registry.go	MigrateRegistryToSource	os.Remove	oldPath	source-unm
 internal/config/registry.go	MigrateRegistryToSource	os.WriteFile	newPath	source-unmigrated
 internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	dir	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	dest	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	tmp.Name()	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Rename	tmp.Name(), dest	config
 internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
