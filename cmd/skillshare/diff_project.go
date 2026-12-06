@@ -73,6 +73,9 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 			return fmt.Errorf("target '%s' not resolved", entry.Name)
 		}
 		sc := target.SkillsConfig()
+		if runtime.config.ProfileSelector().Active() {
+			sc.Profile = runtime.config.ProfileSelector()
+		}
 		// Skills off: nothing is synced, so there is nothing to compare.
 		if !sc.IsEnabled() {
 			continue

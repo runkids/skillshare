@@ -12,6 +12,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/profileapply"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
@@ -39,8 +40,6 @@ type syncTargetResult = ssync.TargetResult
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	var body struct {
 		DryRun bool   `json:"dryRun"`
@@ -59,45 +58,110 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Project != "" {
-		root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
-		if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, lookupErr.Error())
-			return
+	projectOK := true
+	func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if body.Project != "" {
+			root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
+			if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, lookupErr.Error())
+				projectOK = false
+				return
+			}
+			if _, ok := s.cfg.Projects[root]; !ok {
+				writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
+				projectOK = false
+				return
+			}
+			body.Project = root
 		}
-		if _, ok := s.cfg.Projects[root]; !ok {
-			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
-			return
-		}
-		body.Project = root
+	}()
+	if !projectOK {
+		return
 	}
 
-	out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
+	scope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		scope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	var syncOut *syncOutcome
+	syncCode := http.StatusInternalServerError
+	profileOut, err := profileapply.WithSkillSync(r.Context(), profileapply.SyncRequest{
+		Scope: scope, DryRun: body.DryRun, Force: body.Force,
+		SkipPendingSettlement: body.Kind == kindAgent,
+		Run: func(ctx context.Context, _ *profileapply.View) (ssync.ExecuteResult, error) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if body.Project != "" {
+				root, lookupErr := lookupProjectRoot(s.cfg.Projects, body.Project)
+				if lookupErr != nil && !errors.Is(lookupErr, projects.ErrNotFound) {
+					syncCode = http.StatusBadRequest
+					return ssync.ExecuteResult{}, lookupErr
+				}
+				if _, ok := s.cfg.Projects[root]; !ok {
+					syncCode = http.StatusBadRequest
+					return ssync.ExecuteResult{}, fmt.Errorf("unknown project: %s", body.Project)
+				}
+			}
+			out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
+			if err != nil {
+				// Keep the 500 fallback for failures that happen after a successful
+				// target sync, such as pending-profile state settlement. A successful
+				// sync returns code 0; using it for a later error would make
+				// http.ResponseWriter.WriteHeader panic with an invalid status.
+				syncCode = code
+				return ssync.ExecuteResult{}, err
+			}
+			syncOut = out
+			return out.executed, nil
+		},
+		Targets: func() []string {
+			if body.Kind == kindAgent || body.Project != "" {
+				return []string{}
+			}
+			return nil
+		}(),
+		SkipProfileValidation: body.Kind == kindAgent,
+	})
 	if err != nil {
-		writeError(w, code, err.Error())
+		if errors.Is(err, profileapply.ErrRefused) {
+			writeProfileError(w, err, nil)
+			return
+		}
+		writeError(w, syncCode, err.Error())
 		return
 	}
 
 	resp := map[string]any{
-		"results":          out.results,
-		"warnings":         out.warnings,
-		"unmatched":        out.unmatched,
-		"shared_names":     out.sharedNames,
-		"failed":           out.failed,
-		"folder_conflicts": out.folderConflicts,
-		"path_overlap":     out.pathOverlap,
+		"results":          syncOut.results,
+		"warnings":         syncOut.warnings,
+		"unmatched":        syncOut.unmatched,
+		"failed":           syncOut.failed,
+		"folder_conflicts": syncOut.folderConflicts,
+		"path_overlap":     syncOut.pathOverlap,
+		"profile":          profileOut.Selection,
 	}
-	if len(out.skills) > 0 {
-		if contextCost := s.computeContextCost(out.skills); contextCost != nil {
+	if len(profileOut.Executed.Warnings) > 0 {
+		resp["warnings"] = syncOut.warnings
+	}
+	if syncOut != nil {
+		resp["shared_names"] = syncOut.sharedNames
+	}
+	if len(syncOut.skills) > 0 {
+		if contextCost := s.computeContextCost(syncOut.skills); contextCost != nil {
 			resp["context_cost"] = contextCost
 		}
 	}
-	maps.Copy(resp, ignorePayload(out.ignoreStats))
-	maps.Copy(resp, agentIgnorePayload(s.agentsSource(), out.allAgents))
+	maps.Copy(resp, ignorePayload(syncOut.ignoreStats))
+	if syncOut != nil {
+		maps.Copy(resp, agentIgnorePayload(s.agentsSource(), syncOut.allAgents))
+	}
 	writeJSON(w, resp)
 }
 
 type syncOutcome struct {
+	executed        ssync.ExecuteResult
 	results         []syncTargetResult
 	warnings        []string
 	unmatched       []unmatchedInclude
@@ -135,6 +199,17 @@ func (s *Server) projectTargets(root string) map[string]config.TargetConfig {
 // warnings; an error, with the HTTP status to report, means nothing could run.
 // Callers must hold s.mu.
 func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, project string) (*syncOutcome, int, error) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, profileErr := profileapply.Load(profileScope)
+	if profileErr != nil {
+		return nil, http.StatusInternalServerError, profileErr
+	}
+	if profileErr := profileView.ActiveProfileError(); profileErr != nil {
+		return nil, http.StatusConflict, profileErr
+	}
 	targets := s.cfg.Targets
 	if project != "" {
 		targets = s.projectTargets(project)
@@ -207,7 +282,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		kinds = []string{kind}
 	}
 	executed, err := ssync.ExecuteTargets(context.Background(), s.cfg, runTargets, ssync.ExecuteOptions{
-		Kinds: kinds, DryRun: dryRun, Force: force, ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
+		Kinds: kinds, DryRun: dryRun, Force: force, ProfileAware: profileView.State.Active != "" || profileView.State.Pending, ProjectMode: s.IsProjectMode(), ProjectRoot: s.projectRoot,
 		AgentsSource: s.agentsSource(), Discovery: discovery, BuiltinAgentTargets: s.builtinAgentTargets(),
 		ResolveExtension: s.resolveExtensionSpec, DiagnosticsTargets: s.cfg.Targets,
 		MovedTargets: ssync.MovedProjectTargets(s.projectCfg, s.cfg.Targets),
@@ -252,7 +327,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	}
 	s.writeOpsLog("sync", status, start, logArgs, "")
 
-	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents}, 0, nil
+	return &syncOutcome{executed: executed, results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents}, 0, nil
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.
@@ -467,6 +542,19 @@ type diffTarget struct {
 }
 
 func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
+	profileScope := profileapply.Scope{ConfigPath: s.configPath()}
+	if s.IsProjectMode() {
+		profileScope = profileapply.Scope{ProjectRoot: s.projectRoot}
+	}
+	profileView, err := profileapply.Load(profileScope)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := profileView.ActiveProfileError(); err != nil {
+		writeProfileError(w, err, nil)
+		return
+	}
 	// Snapshot config under RLock, then release before slow I/O.
 	s.mu.RLock()
 	source := s.cfg.EffectiveSkillsSource()
