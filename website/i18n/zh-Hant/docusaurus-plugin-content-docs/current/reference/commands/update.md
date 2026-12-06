@@ -278,7 +278,7 @@ Next
 
 ## 解包 plugin 的 Skills
 
-解包 plugin（列在 `bundles:` 底下）加入的 Skill 跟著 plugin 一起更新，使用 `skillshare plugin update <name>`。`skillshare update` 與 `skillshare check` 不會處理它：`--all` 與 `--group` 會略過它，指定它或 plugin 的名稱會失敗，並提示改用 `plugin update`（或 `plugin check`）指令。與 plugin 同名的 Skill、群組或追蹤 repo 會優先解析。dashboard 也不能編輯它的 SKILL.md 或選擇它的 targets：編輯過的 Skill 不會再跟著 plugin 更新。
+解包 plugin（列在 `bundles:` 底下）加入的 Skill 跟著 plugin 一起更新，使用 `skillshare plugin update <name>`。`skillshare update` 與 `skillshare check` 不會處理它：`--all` 與 `--group` 會略過它，指定它或 plugin 的名稱會失敗，並提示改用 `plugin update`（或 `plugin check`）指令。與 plugin 同名的 Skill、群組或追蹤 repo 會優先解析。dashboard 也不能儲存它的 SKILL.md：編輯過的 Skill 不會再跟著 plugin 更新。
 
 ## 安裝新增的 Skills（`--discover`） {#discover}
 

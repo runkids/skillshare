@@ -278,7 +278,7 @@ global mode에서는 checkout이 없는 불필요한 선언을 `skillshare unins
 
 ## 압축 해제한 플러그인의 Skill
 
-압축 해제한 플러그인(`bundles:`에 기록)이 추가한 Skill은 플러그인과 함께 `skillshare plugin update <name>`으로 업데이트합니다. `skillshare update`와 `skillshare check`는 이를 건드리지 않습니다. `--all`과 `--group`은 건너뛰고, 그 Skill이나 플러그인 이름을 지정하면 `plugin update`(또는 `plugin check`) 명령을 알려 주는 힌트와 함께 실패합니다. 플러그인과 이름이 같은 Skill, 그룹, 추적 저장소가 있으면 그쪽이 먼저 처리됩니다. 편집한 Skill은 더 이상 플러그인과 함께 업데이트되지 않으므로 대시보드에서도 SKILL.md를 편집하거나 대상을 고를 수 없습니다.
+압축 해제한 플러그인(`bundles:`에 기록)이 추가한 Skill은 플러그인과 함께 `skillshare plugin update <name>`으로 업데이트합니다. `skillshare update`와 `skillshare check`는 이를 건드리지 않습니다. `--all`과 `--group`은 건너뛰고, 그 Skill이나 플러그인 이름을 지정하면 `plugin update`(또는 `plugin check`) 명령을 알려 주는 힌트와 함께 실패합니다. 플러그인과 이름이 같은 Skill, 그룹, 추적 저장소가 있으면 그쪽이 먼저 처리됩니다. 편집한 Skill은 더 이상 플러그인과 함께 업데이트되지 않으므로 대시보드에서도 SKILL.md를 저장할 수 없습니다.
 
 ## 새 Skill 설치 (`--discover`) {#discover}
 
