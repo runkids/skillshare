@@ -104,7 +104,18 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	return validateExtrasImportSupport(extras, c.Targets, false, "", ExpandPath)
+	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath); err != nil {
+		return err
+	}
+	// A project's extras land in its folder, so they meet its project-relative
+	// instruction paths, not the global ones.
+	for _, root := range slices.Sorted(maps.Keys(c.Projects)) {
+		inner, _ := c.ProjectExtras(root, c.Projects[root])
+		if err := validateExtrasImportSupport(inner, nil, true, ExpandPath(root), ExpandPath); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // validateProjectExtraSources refuses a top-level directory extra whose

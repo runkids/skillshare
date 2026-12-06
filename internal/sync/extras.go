@@ -233,6 +233,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 				// Regular file: idempotent if identical, otherwise needs --force.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
 					copies.record(tgtRel)
+					copies.recordSource(tgtRel, srcFile)
 					result.Synced++
 					continue
 				}
@@ -253,6 +254,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			continue
 		}
 		copies.record(tgtRel)
+		copies.recordSource(tgtRel, srcFile)
 		result.Synced++
 	}
 
@@ -502,6 +504,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
 		if copies != nil {
+			// Outputs another extra's extension converted share this manifest;
+			// they carry a source fingerprint, and this extra does not own them.
+			for key := range copies.m.Sources {
+				sourceSet[filepath.FromSlash(key)] = true
+			}
 			removed, err := copies.pruneOrphans(sourceSet, false)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())

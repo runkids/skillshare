@@ -99,6 +99,27 @@ func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
 	}
 }
 
+// A directory extra with an extension and no mode syncs as copy, so removing
+// the project clears the generated files and their manifest the same way.
+func TestProjectExtras_RemoveClearsExtensionOutputWithoutMode(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: cmds\n        source: cmds\n        targets:\n          - path: out\n            extension: upper\n")
+	defer sb.Cleanup()
+	extDir := filepath.Join(sb.Home, ".config", "skillshare", "extensions", "upper")
+	sb.WriteFile(filepath.Join(extDir, "extension.yaml"), "run: [\"tr\", \"a-z\", \"A-Z\"]\noutput_ext: toml\n")
+	sb.WriteFile(filepath.Join(extras, "cmds", "hello.md"), "body")
+	sb.RunCLI("sync", "--all").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(root, "out", "hello.toml")); err != nil {
+		t.Fatalf("sync did not generate the output: %v", err)
+	}
+
+	res := sb.RunCLI("project", "remove", "app", "--yes")
+	res.AssertSuccess(t)
+
+	if entries, _ := os.ReadDir(filepath.Join(root, "out")); len(entries) != 0 {
+		t.Fatalf("project remove left %v in the target\n%s", entries, res.Output())
+	}
+}
+
 // With git_exclude on, the project's extras are kept out of git status.
 func TestProjectExtras_GitExcludeCoversThem(t *testing.T) {
 	sb, _, root := projectExtrasSandbox(t, "    git_exclude: true\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")

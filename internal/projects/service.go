@@ -328,8 +328,17 @@ func clearDepartingExtras(before, after *config.Config, name string, dryRun bool
 				}
 				continue
 			}
+			mode := target.Mode
+			if target.Extension != "" {
+				// An extension implies copy mode, as sync resolves it.
+				var err error
+				if mode, err = ssync.ResolveExtensionMode(mode); err != nil {
+					errs = append(errs, fmt.Sprintf("%s: %v", target.Path, err))
+					continue
+				}
+			}
 			var managed map[string]bool
-			if extra.File == "" && ssync.EffectiveMode(target.Mode) == "copy" {
+			if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
 				files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
 				if err != nil {
 					errs = append(errs, err.Error())
@@ -337,7 +346,7 @@ func clearDepartingExtras(before, after *config.Config, name string, dryRun bool
 				}
 				managed = files
 			}
-			pruned, retained, targetErrs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, target.Mode, managed)
+			pruned, retained, targetErrs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
 			errs = append(errs, targetErrs...)
 			switch {
 			case retained:

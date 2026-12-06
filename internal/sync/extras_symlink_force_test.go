@@ -143,3 +143,28 @@ func TestClearExtraTarget_TransformDropsManifest(t *testing.T) {
 		t.Fatalf("target after clear holds %v, want nothing", entries)
 	}
 }
+
+// An extension extra and a merge extra may share a target folder; the merge
+// extra's prune must not delete the outputs the extension placed.
+func TestSyncExtraPerFile_KeepsOtherExtrasTransformOutputs(t *testing.T) {
+	srcA, tgt := setupExtrasTest(t, map[string]string{"foo.md": "# foo"})
+	srcB, _ := setupExtrasTest(t, map[string]string{"bar.md": "# bar"})
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "mdc"}
+	if _, err := syncExtraDir(srcA, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 2; i++ {
+		if _, err := syncExtraDir(srcB, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(tgt, "foo.mdc")); err != nil {
+		t.Fatalf("transform output was pruned by the merge extra: %v", err)
+	}
+	own, err := OwnExtraFiles(tgt, srcA, 0)
+	if err != nil || strings.Contains(strings.Join(own, ","), "foo.mdc") {
+		t.Fatalf("own = %v, %v; foo.mdc should stay recorded as placed", own, err)
+	}
+}
