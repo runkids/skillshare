@@ -372,6 +372,24 @@ func (s *Server) reconcileGitExclude(all bool) {
 	}
 }
 
+// clearRemovedGitExclude deletes the git exclude block of each root in before
+// that the reloaded config no longer declares, as project remove does. Reconcile
+// visits only declared projects, so nothing else would clear it. Callers must
+// hold s.mu.
+func (s *Server) clearRemovedGitExclude(before []string) {
+	if s.IsProjectMode() {
+		return
+	}
+	for _, root := range before {
+		if _, ok := s.cfg.ProjectKey(root); ok {
+			continue
+		}
+		if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+			log.Printf("warning: git exclude for %s not cleared: %v", root, err)
+		}
+	}
+}
+
 // reloadConfig reloads the config for the current mode
 func (s *Server) reloadConfig() error {
 	if s.IsProjectMode() {

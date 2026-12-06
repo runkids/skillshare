@@ -135,6 +135,11 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The edit may drop projects; their git exclude blocks are cleared below.
+	var before []string
+	for root := range s.cfg.Projects {
+		before = append(before, root)
+	}
 
 	var body struct {
 		Raw string `json:"raw"`
@@ -214,6 +219,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reconcileGitExclude(true)
+	s.clearRemovedGitExclude(before)
 
 	s.writeOpsLog("config", "ok", start, map[string]any{
 		"scope": "ui",
