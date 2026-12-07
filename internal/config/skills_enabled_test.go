@@ -245,12 +245,16 @@ func TestSkillsReaders_AccountTarget(t *testing.T) {
 		"claude":      {Skills: &ResourceTargetConfig{Path: "~/.claude/skills"}},
 		"codex-work":  account("codex", "~/.codex-work"),
 		"claude-work": account("claude", "~/.claude-work"),
+		"omp-work":    account("oh-my-pi", "~/.omp-work"),
 	}
 	if got := SkillsReadFrom(targets, "codex-work", ""); !slices.Equal(got, []string{"universal"}) {
 		t.Errorf("SkillsReadFrom(codex-work) = %v, want [universal]", got)
 	}
 	if got := SkillsAlsoReadBy(targets, "universal", ""); !slices.Contains(got, "codex-work") {
 		t.Errorf("SkillsAlsoReadBy(universal) = %v, missing codex-work", got)
+	}
+	if got := SkillsReadFrom(targets, "omp-work", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("an account naming its Agent by an alias reads universal too, got %v", got)
 	}
 	if got := SkillsReadFrom(targets, "claude-work", ""); len(got) != 0 {
 		t.Errorf("claude-work reads its own directory, not claude's folder, got %v", got)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	_ "embed"
 	"os"
 	"path/filepath"
@@ -567,7 +568,9 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 	agent := name
 	isAccount := target.Agent != ""
 	if isAccount {
-		agent = target.Agent
+		// Scan paths are kept under the Agent's own name, which an alias such as
+		// oh-my-pi resolves to.
+		agent = cmp.Or(CanonicalTargetName(target.Agent), target.Agent)
 	}
 
 	var candidatePaths []string
