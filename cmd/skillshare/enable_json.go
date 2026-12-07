@@ -102,31 +102,38 @@ func attachToggleResults(args []toggleArg, res toggle.Result) {
 	}
 }
 
-// claimToggleWrites decides which argument wrote each ignore line: a repeated
-// argument names a line that is already written, so only the first occurrence
-// counts as updated, just as the text output prints one row per line. It
-// returns the owning argument of each line and the number of distinct lines
-// written. A blocked outcome is left out: the text output reports it as a
-// failure, not as an update.
-func claimToggleWrites(args []toggleArg) (map[string]int, int) {
+// claimToggleWrites decides which argument wrote each ignore line: a line
+// belongs to the first argument whose own lines (toggleArg.lines) contain it
+// and that Apply actually wrote. An argument's outcomes cannot decide this,
+// because every outcome lists every changed batch line that names its item.
+// A repeated line is claimed once, just as the text output prints one row per
+// line. A blocked outcome is left out: the text output reports it as a failure,
+// not as an update. It returns the owning argument of each line and the number
+// of distinct lines written.
+func claimToggleWrites(args []toggleArg, changed map[string]bool) (map[string]int, int) {
 	owners := make(map[string]int)
 	applied := 0
 	for i := range args {
 		a := &args[i]
-		var lines []string
+		effective := make(map[string]bool)
 		if len(a.items) == 0 {
-			if !a.changed || len(a.lines) == 0 {
-				continue
+			for _, line := range a.lines {
+				effective[line] = changed[line]
 			}
-			lines = a.lines[:1]
 		} else {
 			for _, out := range a.outcomes {
-				if out.Blocked == "" {
-					lines = append(lines, out.Lines...)
+				if out.Blocked != "" {
+					continue
+				}
+				for _, line := range out.Lines {
+					effective[line] = true
 				}
 			}
 		}
-		for _, line := range lines {
+		for _, line := range a.lines {
+			if !effective[line] {
+				continue
+			}
 			if _, ok := owners[line]; ok {
 				continue
 			}
@@ -163,19 +170,44 @@ func buildToggleDocument(args []toggleArg, enable bool, ignorePath string) toggl
 // previous one when another rule blocks it.
 func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 	if len(a.items) == 0 {
-		return toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}, a.updated
+		return toggleItemResult{Name: a.name, Success: true, Disabled: patternToggleState(a.name, enable), Matched: a.matched}, a.updated
 	}
-	blocked := ""
+	applied := 0
+	var blocked []string
 	for _, out := range a.outcomes {
-		if out.Blocked != "" {
-			blocked = out.Blocked
-			break
+		switch {
+		case out.Blocked != "":
+			if len(a.items) > 1 {
+				blocked = append(blocked, out.RelPath+": "+out.Blocked)
+			} else {
+				blocked = append(blocked, out.Blocked)
+			}
+		case len(out.Lines) > 0:
+			applied++
 		}
 	}
-	if blocked != "" {
-		return toggleItemResult{Name: a.name, Disabled: enable, Matched: a.matched, Error: blocked}, false
+	if len(blocked) > 0 {
+		msg := strings.Join(blocked, "; ")
+		// A name can cover several items; report the ones that did change
+		// rather than presenting the whole argument as blocked.
+		if applied > 0 && applied < len(a.items) {
+			msg = fmt.Sprintf("applied to %d of %d; %s", applied, len(a.items), msg)
+		}
+		return toggleItemResult{Name: a.name, Disabled: enable, Matched: a.matched, Error: msg}, false
 	}
 	return toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}, a.updated
+}
+
+// patternToggleState is the state a pattern argument leaves its matches in. A
+// "!" pattern writes a re-inclusion rule, so under disable it leaves the
+// resources enabled and under enable it disables them again; any other pattern
+// writes the requested state. Like the text output, this describes the rule,
+// not the state of each matching resource.
+func patternToggleState(name string, enable bool) bool {
+	if strings.HasPrefix(name, "!") {
+		return enable
+	}
+	return !enable
 }
 
 // buildToggleDryRunDocument reports what each argument would do. Nothing was
@@ -183,7 +215,7 @@ func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 func buildToggleDryRunDocument(args []toggleArg, enable bool, ignorePath string) toggleDocument {
 	doc := toggleDocument{IgnoreFile: ignorePath, DryRun: true, Results: make([]toggleItemResult, len(args))}
 	for i, a := range args {
-		r := toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}
+		r := toggleItemResult{Name: a.name, Success: true, Disabled: patternToggleState(a.name, enable), Matched: a.matched}
 		if a.matched != nil {
 			matches := append([]string{}, a.matches...)
 			r.Matches = &matches

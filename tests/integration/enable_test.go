@@ -698,6 +698,106 @@ func TestEnable_JSON_BlockedByAnotherRule(t *testing.T) {
 	}
 }
 
+// A name can be covered by an earlier argument and still supply its own line:
+// the first argument owns the "foo" line and the second the "group/foo" line,
+// so both count as updated.
+func TestDisable_JSON_EachArgumentCountsItsOwnLine(t *testing.T) {
+	sb := toggleSandbox(t, []string{"group/foo"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	result := sb.RunCLI("disable", "-g", "foo", "group/foo", "--json")
+	result.AssertSuccess(t)
+	doc := decodeToggleJSON(t, result)
+	if len(doc.Results) != 2 {
+		t.Fatalf("results = %+v, want one per argument", doc.Results)
+	}
+	for i, want := range []string{"foo", "group/foo"} {
+		r := doc.Results[i]
+		if r.Name != want || !r.Success || !r.Disabled {
+			t.Errorf("result %d = %+v, want %s success and disabled", i, r, want)
+		}
+	}
+	if doc.Summary.Updated != 2 || doc.Summary.Unchanged != 0 || doc.Summary.Failed != 0 {
+		t.Errorf("summary = %+v, want each argument updated for its own line", doc.Summary)
+	}
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "foo\ngroup/foo\n" {
+		t.Errorf(".skillignore = %q, err = %v, want both lines", data, err)
+	}
+
+	// Repeating the pair writes nothing, so both arguments are unchanged.
+	again := sb.RunCLI("disable", "-g", "foo", "group/foo", "--json")
+	again.AssertSuccess(t)
+	doc = decodeToggleJSON(t, again)
+	if doc.Summary.Updated != 0 || doc.Summary.Unchanged != 2 {
+		t.Errorf("summary = %+v, want both arguments unchanged", doc.Summary)
+	}
+}
+
+// A negated pattern writes a re-inclusion rule, so under disable it leaves the
+// matching resources enabled, in both the real and the preview document.
+func TestDisable_JSON_NegatedPatternReportsEnabled(t *testing.T) {
+	sb := toggleSandbox(t, []string{"draft-a", "draft-b", "other"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	first := sb.RunCLI("disable", "-g", "*", "--json")
+	first.AssertSuccess(t)
+	doc := decodeToggleJSON(t, first)
+	if len(doc.Results) != 1 || !doc.Results[0].Disabled {
+		t.Errorf("results = %+v, want the glob disabled", doc.Results)
+	}
+
+	preview := sb.RunCLI("disable", "-g", "--dry-run", "!draft-*", "--json")
+	preview.AssertSuccess(t)
+	doc = decodeToggleJSON(t, preview)
+	if len(doc.Results) != 1 || !doc.Results[0].Success || doc.Results[0].Disabled {
+		t.Errorf("preview results = %+v, want a success that leaves drafts enabled", doc.Results)
+	}
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "*\n" {
+		t.Errorf(".skillignore after dry-run = %q, err = %v, want only the glob", data, err)
+	}
+
+	second := sb.RunCLI("disable", "-g", "!draft-*", "--json")
+	second.AssertSuccess(t)
+	doc = decodeToggleJSON(t, second)
+	r := doc.Results[0]
+	if r.Name != "!draft-*" || !r.Success || r.Disabled {
+		t.Errorf("result = %+v, want a success that leaves drafts enabled", r)
+	}
+	if r.Matched != nil {
+		t.Errorf("matched = %d, want it absent for a negated pattern", *r.Matched)
+	}
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "*\n!draft-*\n" {
+		t.Errorf(".skillignore = %q, err = %v, want both rules", data, err)
+	}
+}
+
+// One name can refer to several skills; when another rule blocks only some of
+// them, the argument still fails but its error reports what was applied.
+func TestEnable_JSON_PartialArgumentNamesAppliedCount(t *testing.T) {
+	sb := toggleSandbox(t, []string{"a/inner", "b/inner"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	sb.RunCLI("disable", "-g", "inner").AssertSuccess(t)
+	sb.RunCLI("disable", "-g", "a/*").AssertSuccess(t)
+
+	result := sb.RunCLI("enable", "-g", "inner", "--json")
+	result.AssertExitCode(t, 1)
+	doc := decodeToggleJSON(t, result)
+	if len(doc.Results) != 1 {
+		t.Fatalf("results = %+v, want one", doc.Results)
+	}
+	r := doc.Results[0]
+	if r.Success || !r.Disabled || !strings.Contains(r.Error, "applied to 1 of 2") || !strings.Contains(r.Error, "a/inner") {
+		t.Errorf("result = %+v, want a failure naming the applied count and the blocked item", r)
+	}
+	if doc.Summary.Failed != 1 {
+		t.Errorf("summary = %+v, want one failed", doc.Summary)
+	}
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "a/*\n" {
+		t.Errorf(".skillignore = %q, err = %v, want only the remaining glob", data, err)
+	}
+}
+
 func TestDisable_JSON_ProjectModeStdoutPurity(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

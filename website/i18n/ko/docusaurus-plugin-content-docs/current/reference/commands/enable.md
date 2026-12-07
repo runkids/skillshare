@@ -87,7 +87,7 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 입력한 그대로의 인수 |
 | `results[].success` | 인수가 적용되었거나 이미 요청한 상태였음 |
-| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 실패한 인수는 이전 상태를 유지 |
+| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 패턴의 경우 텍스트 출력과 마찬가지로 일치하는 각 skill이 아니라 기록한 규칙을 나타냅니다. 예를 들어 `disable "!draft-*"`는 다시 포함하는 규칙을 기록하고 `false`를 보고합니다. 실패한 인수는 이전 상태를 유지 |
 | `results[].error` | 인수가 실패한 이유(다른 규칙이 이전 상태를 유지하는 경우 등) |
 | `results[].matched` | `!`로 시작하지 않는 `disable` glob의 경우 텍스트 출력의 `(N skills matched)`(`--kind agent`에서는 `(N agents matched)`)와 같은 개수. 일치하는 항목이 없는 glob도 줄을 기록하고 `"matched": 0`을 보고 |
 | `summary.updated` | 줄이 기록된 인수 |

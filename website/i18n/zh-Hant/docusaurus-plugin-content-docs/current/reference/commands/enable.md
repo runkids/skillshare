@@ -87,7 +87,7 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 與輸入完全一致的參數 |
 | `results[].success` | 該參數已套用，或已處於要求的狀態 |
-| `results[].disabled` | 該參數讓 skill 處於的狀態：`disable` 後為 `true`，`enable` 後為 `false`。失敗的參數保持原狀態 |
+| `results[].disabled` | 該參數讓 skill 處於的狀態：`disable` 後為 `true`，`enable` 後為 `false`。對於 pattern，它描述的是寫入的規則，與文字輸出一致，而不是每個符合的 skill：`disable "!draft-*"` 寫入一條重新納入規則並回報 `false`。失敗的參數保持原狀態 |
 | `results[].error` | 參數失敗的原因（例如另一條規則使其保持原狀態） |
 | `results[].matched` | 對於不以 `!` 開頭的 `disable` glob，為文字輸出 `(N skills matched)`（使用 `--kind agent` 時為 `(N agents matched)`）中的數量。零筆符合的 glob 仍會寫入其行，並回報 `"matched": 0` |
 | `summary.updated` | 寫入了行的參數 |

@@ -89,7 +89,7 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | The argument exactly as typed |
 | `results[].success` | The argument was applied or was already in the requested state |
-| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. A failed argument keeps its previous state |
+| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. For a pattern, it describes the rule that was written, as the text output does, not each matching skill: `disable "!draft-*"` writes a re-inclusion rule and reports `false`. A failed argument keeps its previous state |
 | `results[].error` | Why the argument failed, for example another rule keeps it in its previous state |
 | `results[].matched` | For a `disable` glob that is not `!`-prefixed, the count the text output prints as `(N skills matched)`, or `(N agents matched)` with `--kind agent`. A glob that matches nothing keeps its line and reports `"matched": 0` |
 | `summary.updated` | Arguments whose lines were written |

@@ -171,7 +171,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if enable {
 		done, unchanged = "removed from "+ignoreLabel, "not disabled"
 	}
-	owners, applied := claimToggleWrites(toggleArgs)
+	owners, applied := claimToggleWrites(toggleArgs, res.Changed)
 	var rows []row
 	var failed []row
 	for i := range toggleArgs {

@@ -87,7 +87,7 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 与输入完全一致的参数 |
 | `results[].success` | 该参数已应用，或已处于请求的状态 |
-| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。失败的参数保持原状态 |
+| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。对于模式，它描述的是写入的规则，与文本输出一致，而不是每个匹配的 skill：`disable "!draft-*"` 写入一条重新纳入规则并报告 `false`。失败的参数保持原状态 |
 | `results[].error` | 参数失败的原因（例如另一条规则使其保持原状态） |
 | `results[].matched` | 对于不以 `!` 开头的 `disable` glob，为文本输出 `(N skills matched)`（使用 `--kind agent` 时为 `(N agents matched)`）中的数量。零匹配的 glob 仍会写入其行，并报告 `"matched": 0` |
 | `summary.updated` | 写入了行的参数 |
