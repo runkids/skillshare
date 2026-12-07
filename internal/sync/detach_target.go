@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"skillshare/internal/config"
 	"skillshare/internal/utils"
 )
 
@@ -28,15 +29,26 @@ type DetachReport struct {
 
 var removeTargetPath = os.Remove
 
-// CopiesAlsoReadWarning says that the tools of readers also read folder, where
-// a removed target left copies of synced skills that no longer follow the source.
-func CopiesAlsoReadWarning(folder string, readers []string) string {
+// CopiesAlsoReadWarning names the targets, other than those leaving, whose
+// tools also read folder, where a removed target left copies of synced skills
+// that no longer follow the source; "" when none does. projectRoot is "" in
+// global mode; a folder inside it is shown relative to it.
+func CopiesAlsoReadWarning(targets map[string]config.TargetConfig, folder, projectRoot string, leaving map[string]bool) string {
+	folder = filepath.Clean(config.ExpandPath(folder))
+	readers := config.SkillsFolderReadBy(targets, folder, projectRoot, leaving)
+	if len(readers) == 0 {
+		return ""
+	}
+	shown := utils.FoldHomePath(folder)
+	if rel, err := filepath.Rel(projectRoot, folder); projectRoot != "" && err == nil && !strings.HasPrefix(rel, "..") {
+		shown = filepath.ToSlash(rel)
+	}
 	verb, who := "reads", readers[0]
 	if len(readers) > 1 {
 		verb, who = "read", "those tools"
 	}
 	return fmt.Sprintf("%s also %s %s, where the skills left behind no longer follow your source; delete them if %s should not load them",
-		strings.Join(readers, ", "), verb, folder, who)
+		strings.Join(readers, ", "), verb, shown, who)
 }
 
 // ManagedCopies lists the entries in targetPath that its manifest records as

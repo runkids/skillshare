@@ -172,11 +172,7 @@ func targetRemoveProject(args []string, root string) error {
 			if _, left, err := unlinkTarget(target, sourcePath); err != nil {
 				ui.Warning("%s: %v", name, err)
 			} else if left {
-				shown := target.SkillsConfig().Path
-				if rel, err := filepath.Rel(root, shown); err == nil {
-					shown = filepath.ToSlash(rel)
-				}
-				if warning := copiesAlsoReadWarning(targets, target, root, leaving, shown); warning != "" {
+				if warning := sync.CopiesAlsoReadWarning(targets, target.SkillsConfig().Path, root, leaving); warning != "" {
 					copyWarnings = append(copyWarnings, warning)
 				}
 			}

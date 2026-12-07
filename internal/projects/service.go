@@ -288,8 +288,8 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 			return report, warnings, fmt.Errorf("%w: %s: %w", ErrDetach, name, err)
 		}
 		if !dryRun && (len(kept) > 0 || len(detached.CopiedBack) > 0) {
-			if readers := config.SkillsFolderReadBy(after.Targets, path, "", nil); len(readers) > 0 {
-				warnings = append(warnings, ssync.CopiesAlsoReadWarning(path, readers))
+			if warning := ssync.CopiesAlsoReadWarning(after.Targets, path, "", nil); warning != "" {
+				warnings = append(warnings, warning)
 			}
 		}
 	}

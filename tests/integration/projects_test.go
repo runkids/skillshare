@@ -92,5 +92,5 @@ func TestProjects_EditWarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	// Dropping claude copies its skills back into .claude/skills, which goose reads.
 	result := sb.RunCLI("project", "edit", root, "--target", "goose")
 	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "app@goose also reads "+filepath.Join(root, ".claude", "skills"))
+	result.AssertAnyOutputContains(t, "app@goose also reads ~/work/app/.claude/skills")
 }

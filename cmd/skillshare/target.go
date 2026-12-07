@@ -393,17 +393,6 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (done string, l
 	return "", false, nil
 }
 
-// copiesAlsoReadWarning warns when tools of the targets that stay also read
-// the folder where a removed target left copies of synced skills. shown is how
-// the folder is printed.
-func copiesAlsoReadWarning(targets map[string]config.TargetConfig, target config.TargetConfig, projectRoot string, leaving map[string]bool, shown string) string {
-	readers := config.SkillsFolderReadBy(targets, target.SkillsConfig().Path, projectRoot, leaving)
-	if len(readers) == 0 {
-		return ""
-	}
-	return sync.CopiesAlsoReadWarning(shown, readers)
-}
-
 // unlinkKind is what target remove undoes in a skills folder.
 type unlinkKind int
 
@@ -471,7 +460,7 @@ func targetRemove(args []string) error {
 		} else if done != "" {
 			ui.Row(ui.MarkOK, targetName, done, width)
 			if left {
-				if warning := copiesAlsoReadWarning(cfg.Targets, target, "", leaving, shortenPath(target.SkillsConfig().Path)); warning != "" {
+				if warning := sync.CopiesAlsoReadWarning(cfg.Targets, target.SkillsConfig().Path, "", leaving); warning != "" {
 					warnings = append(warnings, warning)
 				}
 			}

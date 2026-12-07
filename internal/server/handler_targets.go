@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -368,12 +367,8 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(kept) > 0 || len(report.CopiedBack) > 0 {
-			if readers := config.SkillsFolderReadBy(s.cfg.Targets, sc.Path, s.projectRoot, map[string]bool{name: true}); len(readers) > 0 {
-				shown := sc.Path
-				if rel, err := filepath.Rel(s.projectRoot, shown); s.IsProjectMode() && err == nil {
-					shown = filepath.ToSlash(rel)
-				}
-				warnings = append(warnings, ssync.CopiesAlsoReadWarning(shown, readers))
+			if warning := ssync.CopiesAlsoReadWarning(s.cfg.Targets, sc.Path, s.projectRoot, map[string]bool{name: true}); warning != "" {
+				warnings = append(warnings, warning)
 			}
 		}
 	}
