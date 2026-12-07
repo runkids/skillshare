@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type Target } from '../api/client';
+import { api, type Target, type TargetSkillListing } from '../api/client';
 import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
 import TargetDetailPage from './TargetDetailPage';
@@ -19,6 +19,7 @@ vi.mock('../api/client', async (load) => ({
     listTargetFiles: vi.fn(offline),
     listExtraExtensions: vi.fn(offline),
     updateTarget: vi.fn(),
+    analyze: vi.fn(() => Promise.resolve({ targets: [] })),
   },
 }));
 vi.mock('../api/mcp', async (load) => ({
@@ -183,5 +184,90 @@ describe('Target page naming', () => {
     await user.click(await screen.findByRole('button', { name: 'Use merge like universal' }));
 
     expect(screen.getByRole('button', { name: 'flat' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Target page skill listing limit', () => {
+  const listing = (over: Partial<TargetSkillListing> = {}): TargetSkillListing => ({
+    agent: 'codex',
+    unit: 'tokens',
+    max: 10000,
+    limit: 8000,
+    limitUnit: 'tokens',
+    limitSource: 'default',
+    setting: 'skills.max_context_tokens',
+    settingFile: '/home/me/.codex/config.toml',
+    ...over,
+  });
+  const block = async () =>
+    within(await screen.findByRole('region', { name: 'Skill listing limit' }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.previewSyncMatrix).mockResolvedValue({ entries: [] });
+    vi.mocked(api.analyze).mockResolvedValue({ targets: [] });
+    vi.mocked(api.updateTarget).mockResolvedValue({ success: true });
+  });
+
+  it('saves the typed budget in the Agent unit', async () => {
+    const user = userEvent.setup();
+    renderPage({ skillListing: listing() });
+    const limit = await block();
+    await user.type(limit.getByLabelText('listing_budget'), '3000');
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 3000 });
+  });
+
+  it('clears the budget by sending 0', async () => {
+    const user = userEvent.setup();
+    renderPage({ skillListing: listing({ budget: 3000, budgetState: 'applied' }) });
+    await user.click((await block()).getByRole('button', { name: 'Clear' }));
+    expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 0 });
+  });
+
+  it.each([
+    ['0', listing(), 'Enter a number greater than 0.'],
+    ['1.5', listing(), 'Enter a whole number.'],
+    ['20000', listing(), 'The highest value is 10,000.'],
+    ['2', listing({ unit: 'fraction', max: 1 }), 'The highest value is 1.'],
+  ])('sends nothing for %s', async (typed, skillListing, message) => {
+    const user = userEvent.setup();
+    renderPage({ skillListing });
+    const limit = await block();
+    await user.type(limit.getByLabelText('listing_budget'), typed);
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(limit.getByRole('alert')).toHaveTextContent(message);
+    expect(api.updateTarget).not.toHaveBeenCalled();
+  });
+
+  it('shows the server reason when the save is refused', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateTarget).mockRejectedValue(new Error('listing_budget 5 is not supported'));
+    renderPage({ skillListing: listing() });
+    const limit = await block();
+    await user.type(limit.getByLabelText('listing_budget'), '5');
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(await limit.findByRole('alert')).toHaveTextContent('listing_budget 5 is not supported');
+  });
+
+  it('says a pending budget is written by the next sync', async () => {
+    renderPage({ skillListing: listing({ budget: 3000, budgetState: 'pending' }) });
+    expect(
+      await screen.findByText(/The next sync writes 3,000 to skills\.max_context_tokens/),
+    ).toBeInTheDocument();
+  });
+
+  it('says a conflicting setting is left alone, with the value it holds', async () => {
+    renderPage({
+      skillListing: listing({ budget: 3000, budgetState: 'conflict', agentValue: 5000 }),
+    });
+    expect(await screen.findByText(/holds 5,000, set outside skillshare/)).toBeInTheDocument();
+  });
+
+  it('shows a managed project target read-only', async () => {
+    renderPage({ project: '/work/app', skillListing: listing() });
+    const limit = await block();
+    expect(limit.queryByLabelText('listing_budget')).toBeNull();
+    expect(limit.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

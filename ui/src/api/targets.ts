@@ -59,6 +59,8 @@ export const targetsApi = {
       agent_exclude?: string[];
       agent_extension?: string;
       skills_enabled?: boolean;
+      /** In the Agent's own unit; 0 clears it. */
+      listing_budget?: number;
     },
   ) =>
     http.patch<{ success: boolean; detach?: SkillsDetach }>(

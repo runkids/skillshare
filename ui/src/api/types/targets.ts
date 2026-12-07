@@ -98,6 +98,31 @@ export interface ProjectList {
   gitExclude?: boolean;
 }
 
+/** The skill listing limit a target's Agent applies, and the skills.listing_budget that can set it. */
+export interface TargetSkillListing {
+  agent: string;
+  /** listing_budget's unit: a share of the context window, estimated tokens or characters. */
+  unit: 'fraction' | 'tokens' | 'chars';
+  /** The highest budget the Agent takes; absent when there is no upper bound. */
+  max?: number;
+  budget?: number;
+  /** applied: the Agent's setting holds it; pending: the next sync writes it; conflict: the setting holds another value; invalid: sync refuses it; compare: it only changes the comparison. */
+  budgetState?: 'applied' | 'pending' | 'conflict' | 'invalid' | 'compare';
+  budgetError?: string;
+  /** The limit in use, in limitUnit; a fraction is `fraction` of a `window`-token window. */
+  limit: number;
+  limitUnit: 'tokens' | 'chars';
+  fraction?: number;
+  window?: number;
+  limitSource: 'default' | 'listing_budget' | 'agent setting';
+  /** The Agent's own key a global sync writes the budget to, its file, and the value it holds now. */
+  setting?: string;
+  settingFile?: string;
+  agentValue?: number;
+  /** Other targets whose budget writes the same setting. */
+  sharedWith?: string[];
+}
+
 export interface Target {
   name: string;
   /** Root of the project this target belongs to */
@@ -138,6 +163,8 @@ export interface Target {
   skillsAlsoReadBy?: string[];
   /** Other targets with skills on that write to this target's skills folder. */
   skillsSharedWith?: string[];
+  /** Absent when the Agent documents no skill listing limit. */
+  skillListing?: TargetSkillListing | null;
 }
 
 export interface SkillsDetach {

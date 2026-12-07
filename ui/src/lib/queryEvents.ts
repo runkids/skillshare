@@ -72,6 +72,8 @@ const events = {
   // Targets, projects and sync
   targetsChanged: () => keys(...targets, k.instructions.all),
   synced: () => keys(k.targets.all, k.overview, k.diff()),
+  // The listing budget moves the limit the Context page compares against.
+  listingBudgetChanged: () => keys(...targets, k.instructions.all, k.analyze),
   syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
   projectSynced: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
   projectChanged: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),

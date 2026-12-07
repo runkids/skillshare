@@ -7,17 +7,25 @@ export class ApiError extends Error {
   code?: string;
   params?: Record<string, unknown>;
   fallbackMessage: string;
+  /** The parsed response body, for a failure whose body carries more than the error. */
+  data?: unknown;
 
   constructor(
     status: number,
     message: string,
-    opts?: { code?: string; params?: Record<string, unknown>; fallbackMessage?: string },
+    opts?: {
+      code?: string;
+      params?: Record<string, unknown>;
+      fallbackMessage?: string;
+      data?: unknown;
+    },
   ) {
     super(message);
     this.status = status;
     this.code = opts?.code;
     this.params = opts?.params;
     this.fallbackMessage = opts?.fallbackMessage ?? message;
+    this.data = opts?.data;
   }
 }
 
@@ -128,6 +136,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       code: parsed.code,
       params: parsed.params,
       fallbackMessage: parsed.message,
+      data,
     });
   }
   return data as T;

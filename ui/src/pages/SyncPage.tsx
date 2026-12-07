@@ -67,6 +67,7 @@ import {
 } from '../components/sync/syncView';
 import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
+import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
 import SyncError from '../components/sync/SyncError';
@@ -218,6 +219,8 @@ export default function SyncPage() {
   const [collecting, setCollecting] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState('');
+  // A skill listing key sync could not write; the rest of the sync ran.
+  const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
@@ -342,11 +345,16 @@ export default function SyncPage() {
   const sync = async () => {
     setRunning(true);
     setRunError('');
+    setListingError('');
     setOutcome(null);
     setFailures([]);
     setWritten(0);
     try {
-      const { resources: result, failures: failed } = await runSync({
+      const {
+        resources: result,
+        failures: failed,
+        listingError: listingFailed = '',
+      } = await runSync({
         resources:
           parts.has('skill') && parts.has('agent')
             ? 'both'
@@ -361,8 +369,10 @@ export default function SyncPage() {
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
+      else if (listingFailed) toast(t('sync.listing.failed'), 'warning');
       else {
         setWritten(count);
         toast(t('sync.toast.done'), 'success');
@@ -939,6 +949,7 @@ export default function SyncPage() {
           force={force}
           onForce={() => setForce(true)}
         />
+        <ListingSettingsNotice settings={outcome?.listing_settings} error={listingError} />
       </div>
 
       {(loading || diff.error || done || (previewEmpty && !leftOut)) && (

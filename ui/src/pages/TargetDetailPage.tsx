@@ -32,6 +32,7 @@ import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import { RailLayout } from '../components/StatusRail';
 import RemoveTargetDialog from '../components/targets/RemoveTargetDialog';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
+import SkillListingLimit from '../components/targets/SkillListingLimit';
 import TargetMCP from '../components/targets/TargetMCP';
 import TargetHooks from '../components/targets/TargetHooks';
 import TargetOmpExtensions from '../components/targets/TargetOmpExtensions';
@@ -751,6 +752,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                     </span>
                   )}
                 </div>
+              )}
+
+              {!agent && target.skillListing && (
+                <SkillListingLimit target={target} listing={target.skillListing} />
               )}
 
               {local > 0 && (
