@@ -246,3 +246,32 @@ func TestTargetProject_AddUnderPrefixedNamingUsesCopyMode(t *testing.T) {
 	// A project target defaults to merge, which prefixed naming cannot sync.
 	sb.RunCLIInDir(projectRoot, "sync", "-p").AssertOutputNotContains(t, "cursor    invalid config")
 }
+
+func TestTargetProject_RemoveWarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// goose also reads the project's .claude/skills, where removing claude copies the skills back.
+	projectRoot := sb.SetupProjectDir("claude", "goose")
+	sb.CreateProjectSkill(projectRoot, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(projectRoot, "target", "remove", "claude", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "goose also reads .claude/skills, where the skills left behind no longer follow your source")
+}
+
+func TestTargetProject_RemoveCopyModeWarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// Copy mode leaves its copies in place, where goose still reads them.
+	projectRoot := sb.SetupProjectDir()
+	sb.WriteProjectConfig(projectRoot, "targets:\n  - name: claude\n    skills:\n      mode: copy\n  - goose\n")
+	sb.CreateProjectSkill(projectRoot, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(projectRoot, "target", "remove", "claude", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
+}

@@ -34,6 +34,25 @@ func SkillsAlsoReadBy(targets map[string]TargetConfig, name, projectRoot string)
 	return names
 }
 
+// SkillsFolderReadBy names the configured targets, other than those leaving,
+// whose tool reads folder without syncing its own skills into it, with skills
+// on or off: what stays in folder reaches those tools too. Only built-in tools
+// are known readers. projectRoot is "" in global mode.
+func SkillsFolderReadBy(targets map[string]TargetConfig, folder, projectRoot string, leaving map[string]bool) []string {
+	folder = filepath.Clean(ExpandPath(folder))
+	var names []string
+	for name, tc := range targets {
+		if leaving[name] || (tc.SkillsConfig().IsEnabled() && skillsFolder(tc) == folder) {
+			continue
+		}
+		if targetReadsSkills(name, tc, folder, projectRoot) {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 // SkillsSharedWith names the other targets with skills on that write to the
 // same skills folder as target name, or nil when name has skills off itself.
 func SkillsSharedWith(targets map[string]TargetConfig, name string) []string {

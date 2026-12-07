@@ -370,24 +370,38 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 }
 
 // unlinkTarget unlinks a single target and says what it did, or "" when
-// there was nothing to unlink.
-func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error) {
+// there was nothing to unlink. left reports whether copies of synced skills
+// stay in the folder: copied back from links, or left from copy mode.
+func unlinkTarget(target config.TargetConfig, sourcePath string) (done string, left bool, err error) {
 	sc := target.SkillsConfig()
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
 	case unlinkFolderLink:
 		if err := unlinkSymlinkMode(sc.Path, sourcePath); err != nil {
-			return "", err
+			return "", false, err
 		}
-		return "unlinked and restored", nil
+		return "unlinked and restored", true, nil
 	case unlinkSkillLinks:
+		kept := len(sync.ManagedCopies(sc.Path)) > 0
 		// Remove manifest if present (merge/copy mode)
 		sync.RemoveManifest(sc.Path) //nolint:errcheck
-		if err := unlinkMergeMode(sc.Path, sourcePath); err != nil {
-			return "", err
+		n, err := unlinkMergeMode(sc.Path, sourcePath)
+		if err != nil {
+			return "", false, err
 		}
-		return "skill symlinks removed", nil
+		return "skill symlinks removed", kept || n > 0, nil
 	}
-	return "", nil
+	return "", false, nil
+}
+
+// copiesAlsoReadWarning warns when tools of the targets that stay also read
+// the folder where a removed target left copies of synced skills. shown is how
+// the folder is printed.
+func copiesAlsoReadWarning(targets map[string]config.TargetConfig, target config.TargetConfig, projectRoot string, leaving map[string]bool, shown string) string {
+	readers := config.SkillsFolderReadBy(targets, target.SkillsConfig().Path, projectRoot, leaving)
+	if len(readers) == 0 {
+		return ""
+	}
+	return sync.CopiesAlsoReadWarning(shown, readers)
 }
 
 // unlinkKind is what target remove undoes in a skills folder.
@@ -442,7 +456,7 @@ func targetRemove(args []string) error {
 	for _, targetName := range toRemove {
 		leaving[targetName] = true
 	}
-	var stillNamed []string
+	var warnings []string
 	removed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
@@ -451,11 +465,16 @@ func targetRemove(args []string) error {
 			ui.Row(ui.MarkNone, targetName, "skills off, folder left as is", width)
 		} else if keeper := sync.SkillsFolderKeptBy(cfg.Targets, targetName, leaving, cfg.EffectiveSkillsSource()); keeper != "" {
 			ui.Row(ui.MarkNone, targetName, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
-		} else if done, err := unlinkTarget(target, cfg.EffectiveSkillsSource()); err != nil {
+		} else if done, left, err := unlinkTarget(target, cfg.EffectiveSkillsSource()); err != nil {
 			ui.Row(ui.MarkFail, targetName, err.Error(), width)
 			continue
 		} else if done != "" {
 			ui.Row(ui.MarkOK, targetName, done, width)
+			if left {
+				if warning := copiesAlsoReadWarning(cfg.Targets, target, "", leaving, shortenPath(target.SkillsConfig().Path)); warning != "" {
+					warnings = append(warnings, warning)
+				}
+			}
 		} else {
 			ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 		}
@@ -463,10 +482,10 @@ func targetRemove(args []string) error {
 		// own name no longer resolves, so the config no longer loads.
 		if target.Agent != "" {
 			if warning := mcp.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				stillNamed = append(stillNamed, warning)
+				warnings = append(warnings, warning)
 			}
 			if warning := hooks.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				stillNamed = append(stillNamed, warning)
+				warnings = append(warnings, warning)
 			}
 		}
 		delete(cfg.Targets, targetName)
@@ -476,7 +495,7 @@ func targetRemove(args []string) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	for _, warning := range stillNamed {
+	for _, warning := range warnings {
 		ui.Warning("%s", warning)
 	}
 	if removed > 0 {
@@ -542,19 +561,21 @@ func unlinkSymlinkMode(targetPath, sourcePath string) error {
 }
 
 // unlinkMergeMode removes individual skill symlinks pointing to source and
-// copies the skill contents back so the target retains real files.
-func unlinkMergeMode(targetPath, sourcePath string) error {
+// copies the skill contents back so the target retains real files. It returns
+// how many skills it copied back.
+func unlinkMergeMode(targetPath, sourcePath string) (int, error) {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	absSource, err := filepath.Abs(sourcePath)
 	if err != nil {
-		return fmt.Errorf("failed to resolve source path: %w", err)
+		return 0, fmt.Errorf("failed to resolve source path: %w", err)
 	}
 	absSourcePrefix := absSource + string(filepath.Separator)
 
+	copied := 0
 	for _, entry := range entries {
 		skillPath := filepath.Join(targetPath, entry.Name())
 
@@ -576,12 +597,13 @@ func unlinkMergeMode(targetPath, sourcePath string) error {
 		os.Remove(skillPath)
 		if _, statErr := os.Stat(absLink); statErr == nil {
 			if err := copyDir(absLink, skillPath); err != nil {
-				return fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
+				return copied, fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
 			}
+			copied++
 		}
 	}
 
-	return nil
+	return copied, nil
 }
 
 // targetListJSONItem is the JSON representation for a single target.

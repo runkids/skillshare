@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/utils"
 )
@@ -26,6 +27,36 @@ type DetachReport struct {
 }
 
 var removeTargetPath = os.Remove
+
+// CopiesAlsoReadWarning says that the tools of readers also read folder, where
+// a removed target left copies of synced skills that no longer follow the source.
+func CopiesAlsoReadWarning(folder string, readers []string) string {
+	verb, who := "reads", readers[0]
+	if len(readers) > 1 {
+		verb, who = "read", "those tools"
+	}
+	return fmt.Sprintf("%s also %s %s, where the skills left behind no longer follow your source; delete them if %s should not load them",
+		strings.Join(readers, ", "), verb, folder, who)
+}
+
+// ManagedCopies lists the entries in targetPath that its manifest records as
+// copy-mode copies. Removing the target keeps them.
+func ManagedCopies(targetPath string) []string {
+	m, err := ReadManifest(targetPath)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for name, value := range m.Managed {
+		if value == manifestSymlink {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(targetPath, name)); err == nil {
+			names = append(names, name)
+		}
+	}
+	return names
+}
 
 // DetachSkillsTarget removes what sync owns in a skills folder before its target leaves
 // the config: the folder symlink, or the manifest and the symlinks into the source.

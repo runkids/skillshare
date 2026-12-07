@@ -95,6 +95,8 @@ skillshare target remove cursor --dry-run # Preview
 
 [关闭 skills](#skills-off) 的 target 没有同步任何内容，因此同样会跳过第 2 步，其文件夹保持原样。
 
+如果另一个 target 的工具也会读取该文件夹（例如 goose 会读取 project 的 `.claude/skills`），它会继续加载第 2 步留下的 skills，而这些 skills 不再跟随你的 source。`target remove` 会警告哪些 target 读取它们；不想让那些工具加载的话，请删除它们。
+
 ### target list
 
 列出所有已配置的 targets。

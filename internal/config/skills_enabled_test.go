@@ -260,3 +260,20 @@ func TestSkillsReaders_AccountTarget(t *testing.T) {
 		t.Errorf("claude-work reads its own directory, not claude's folder, got %v", got)
 	}
 }
+
+func TestSkillsFolderReadBy(t *testing.T) {
+	root := t.TempDir()
+	claude := filepath.Join(root, ".claude", "skills")
+	targets := map[string]TargetConfig{
+		"claude": {Skills: &ResourceTargetConfig{Path: claude}},
+		"goose":  {Skills: &ResourceTargetConfig{Path: filepath.Join(root, ".agents", "skills")}},
+		"cursor": disabledAt(filepath.Join(root, ".cursor", "skills")),
+		"gemini": {Skills: &ResourceTargetConfig{Path: filepath.Join(root, ".gemini", "skills")}},
+	}
+	if got := SkillsFolderReadBy(targets, claude, root, map[string]bool{"claude": true}); !slices.Equal(got, []string{"cursor", "goose"}) {
+		t.Errorf("SkillsFolderReadBy(.claude/skills) = %v, want [cursor goose]", got)
+	}
+	if got := SkillsFolderReadBy(targets, claude, root, map[string]bool{"claude": true, "goose": true}); !slices.Equal(got, []string{"cursor"}) {
+		t.Errorf("a leaving target still listed: %v", got)
+	}
+}

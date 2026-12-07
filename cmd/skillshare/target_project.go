@@ -162,10 +162,23 @@ func targetRemoveProject(args []string, root string) error {
 		return targetRemoveProjectDryRun(toRemove, targets, sourcePath)
 	}
 
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			if _, err := unlinkTarget(target, sourcePath); err != nil {
+			if _, left, err := unlinkTarget(target, sourcePath); err != nil {
 				ui.Warning("%s: %v", name, err)
+			} else if left {
+				shown := target.SkillsConfig().Path
+				if rel, err := filepath.Rel(root, shown); err == nil {
+					shown = filepath.ToSlash(rel)
+				}
+				if warning := copiesAlsoReadWarning(targets, target, root, leaving, shown); warning != "" {
+					copyWarnings = append(copyWarnings, warning)
+				}
 			}
 		}
 	}
@@ -173,6 +186,9 @@ func targetRemoveProject(args []string, root string) error {
 	cfg.Targets = filterProjectTargets(cfg.Targets, toRemove)
 	if err := cfg.Save(root); err != nil {
 		return err
+	}
+	for _, warning := range copyWarnings {
+		ui.Warning("%s", warning)
 	}
 
 	ui.Done(ui.MarkOK, "Removed "+plural(len(toRemove), "target"), 0)

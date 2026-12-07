@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -358,16 +359,27 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	// Another target writing the same folder (codex and universal) still owns its
 	// links; a target with skills off no longer manages its folder.
+	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
-		if status, err := s.detachSkillsTarget(sc.Path); err != nil {
+		kept := ssync.ManagedCopies(sc.Path)
+		report, status, err := s.detachSkillsTarget(sc.Path)
+		if err != nil {
 			writeError(w, status, err.Error())
 			return
+		}
+		if len(kept) > 0 || len(report.CopiedBack) > 0 {
+			if readers := config.SkillsFolderReadBy(s.cfg.Targets, sc.Path, s.projectRoot, map[string]bool{name: true}); len(readers) > 0 {
+				shown := sc.Path
+				if rel, err := filepath.Rel(s.projectRoot, shown); s.IsProjectMode() && err == nil {
+					shown = filepath.ToSlash(rel)
+				}
+				warnings = append(warnings, ssync.CopiesAlsoReadWarning(shown, readers))
+			}
 		}
 	}
 
 	// Read the MCP config before it is saved without the target: afterwards its own
 	// name no longer resolves, so the config no longer loads.
-	var warnings []string
 	if target.Agent != "" {
 		if warning := mcp.ReferenceWarning(s.configPath(), name); warning != "" {
 			warnings = append(warnings, warning)
@@ -696,9 +708,10 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 }
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
-func (s *Server) detachSkillsTarget(path string) (int, error) {
-	if _, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()}); err != nil {
-		return http.StatusInternalServerError, err
+func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	if err != nil {
+		return report, http.StatusInternalServerError, err
 	}
-	return 0, nil
+	return report, 0, nil
 }
