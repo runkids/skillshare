@@ -288,6 +288,7 @@ plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌
 - Skill 수준 `targets:` 필드 검증 (알 수 없는 target 이름에 대해 경고)
 - 마지막 backup 타임스탬프 (global mode)
 - Trash 상태 (항목 수, 총 용량, 가장 오래된 항목의 경과 시간)
+- Skill 목록 한도(global mode): state 디렉터리의 `listing/pending.json` 저널이나 `listing/state.json` 기록을 읽을 수 없으면 오류이며, 복구할 때까지 모든 global `sync`가 Agent의 [목록 키](./sync.md#skill-listing-limits)를 쓰지 못합니다. 그렇지 않으면 skillshare가 키를 썼을 때 그 개수를 표시합니다
 - target 내 깨진 symlink. 대상을 사용할 수 없는 source 링크(마운트되지 않은 드라이브) 뒤의 target 링크는 prune 제안 없이 `N links behind an unavailable source link, kept until it is back`이라는 warning으로 따로 보고됩니다. `sync`는 이를 의도적으로 유지하며, `doctor --json`에서 `broken_symlinks` 검사는 `error` 대신 `warning`입니다.
 
 :::note Project Mode

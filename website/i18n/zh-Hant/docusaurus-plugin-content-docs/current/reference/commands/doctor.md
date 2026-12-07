@@ -288,6 +288,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 - Skill 層級的 `targets:` 欄位驗證（對未知的 target 名稱發出警告）
 - 上次備份時間戳（global mode）
 - Trash 狀態（項目數量、總大小、最舊項目的存放時間）
+- Skill 清單上限（global mode）：state 目錄下的 `listing/pending.json` 日誌或 `listing/state.json` 記錄無法讀取時會回報錯誤，在修復之前，每次 global `sync` 都無法寫入 Agent 的[清單鍵](./sync.md#skill-listing-limits)；否則在 skillshare 寫入過鍵時，顯示寫入了多少個鍵
 - Targets 中損壞的 symlinks。若 source 連結的目標無法使用（例如未掛載的硬碟），其背後的 target 連結會另外以警告回報：`N links behind an unavailable source link, kept until it is back`，且不會建議 prune：`sync` 是刻意保留它們的，而 `doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而非 `error`。
 
 :::note Project Mode

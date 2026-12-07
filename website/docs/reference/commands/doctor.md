@@ -294,6 +294,7 @@ in `skillshare plugin check`. Shows `info` when no package is configured.
 - Skill-level `targets:` field validation (warns on unknown target names)
 - Last backup timestamp (global mode)
 - Trash status (item count, total size, oldest item age)
+- Skill listing limits (global mode): an error when the `listing/pending.json` journal or the `listing/state.json` record under the state directory cannot be read, which stops every global `sync` from writing the Agents' [listing keys](./sync.md#skill-listing-limits) until it is repaired; otherwise how many keys skillshare wrote, when it wrote any
 - Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`.
 
 :::note Project Mode

@@ -782,7 +782,7 @@ Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限�
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，说明应在哪里修改，并与 Agent 继续采用的该值比较。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回。
+`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，说明应在哪里修改，并与 Agent 继续采用的该值比较。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回；写入失败时，其 500 响应中仍会带有该次运行已同步的内容，以及 `listing_error`。
 
 ### MCP 工具定义
 
