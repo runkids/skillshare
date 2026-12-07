@@ -45,7 +45,8 @@ type toggleArg struct {
 	items    []toggle.Item
 	outcomes []toggle.Outcome
 	changed  bool
-	updated  bool // this argument wrote at least one line no earlier argument wrote
+	updated  bool            // this argument wrote at least one line no earlier argument wrote
+	wrote    map[string]bool // the lines this argument wrote, from claimToggleWrites
 	matched  *int
 	matches  []string
 }
@@ -109,7 +110,8 @@ func attachToggleResults(args []toggleArg, res toggle.Result) {
 // A repeated line is claimed once, just as the text output prints one row per
 // line. A blocked outcome is left out: the text output reports it as a failure,
 // not as an update. It returns the owning argument of each line and the number
-// of distinct lines written.
+// of distinct lines written, and records the lines each argument wrote in
+// toggleArg.wrote for the per-argument results.
 func claimToggleWrites(args []toggleArg, changed map[string]bool) (map[string]int, int) {
 	owners := make(map[string]int)
 	applied := 0
@@ -138,6 +140,10 @@ func claimToggleWrites(args []toggleArg, changed map[string]bool) (map[string]in
 				continue
 			}
 			owners[line] = i
+			if a.wrote == nil {
+				a.wrote = make(map[string]bool)
+			}
+			a.wrote[line] = true
 			a.updated = true
 			applied++
 		}
@@ -182,7 +188,7 @@ func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 			} else {
 				blocked = append(blocked, out.Blocked)
 			}
-		case len(out.Lines) > 0:
+		case a.wroteLine(out.Lines):
 			applied++
 		}
 	}
@@ -196,6 +202,19 @@ func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 		return toggleItemResult{Name: a.name, Disabled: enable, Matched: a.matched, Error: msg}, false
 	}
 	return toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}, a.updated
+}
+
+// wroteLine reports whether out.Lines holds a line this argument wrote. Every
+// outcome lists every changed batch line that names its item, including lines
+// an earlier argument supplied, so the partial count must use this argument's
+// own writes instead of any line in the outcome.
+func (a toggleArg) wroteLine(outcomeLines []string) bool {
+	for _, line := range outcomeLines {
+		if a.wrote[line] {
+			return true
+		}
+	}
+	return false
 }
 
 // patternToggleState is the state a pattern argument leaves its matches in. A

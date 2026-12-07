@@ -798,6 +798,42 @@ func TestEnable_JSON_PartialArgumentNamesAppliedCount(t *testing.T) {
 	}
 }
 
+// An argument only reports the lines it supplied: a line an earlier argument
+// wrote, even when it names this argument's items, is not what this argument
+// applied. The text output credits it to the first argument, so JSON must not
+// claim a partial application either.
+func TestDisable_JSON_PartialCountOnlyOwnsItsLines(t *testing.T) {
+	sb := toggleSandbox(t, []string{"a/inner", "b/inner"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	sb.RunCLI("disable", "-g", "inner").AssertSuccess(t)
+	sb.RunCLI("disable", "-g", "!a/*").AssertSuccess(t)
+
+	result := sb.RunCLI("disable", "-g", "b/inner", "inner", "--json")
+	result.AssertExitCode(t, 1)
+	doc := decodeToggleJSON(t, result)
+	if len(doc.Results) != 2 {
+		t.Fatalf("results = %+v, want one per argument", doc.Results)
+	}
+	first := doc.Results[0]
+	if first.Name != "b/inner" || !first.Success || !first.Disabled {
+		t.Errorf("first result = %+v, want b/inner applied", first)
+	}
+	second := doc.Results[1]
+	if second.Name != "inner" || second.Success || second.Disabled || !strings.Contains(second.Error, "a/inner") {
+		t.Errorf("second result = %+v, want inner failing on the blocked item", second)
+	}
+	if strings.Contains(second.Error, "applied to") {
+		t.Errorf("error = %q, want no applied count: the inner argument wrote nothing", second.Error)
+	}
+	if doc.Summary.Updated != 1 || doc.Summary.Failed != 1 || doc.Summary.Unchanged != 0 {
+		t.Errorf("summary = %+v, want one updated and one failed", doc.Summary)
+	}
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "inner\n!a/*\nb/inner\n" {
+		t.Errorf(".skillignore = %q, err = %v, want the earlier rules and b/inner", data, err)
+	}
+}
+
 func TestDisable_JSON_ProjectModeStdoutPurity(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
