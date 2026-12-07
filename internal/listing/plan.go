@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -109,6 +110,9 @@ type group struct {
 	targets         []string
 	values          map[string]float64 // canonical text -> value
 	keep            bool
+	// wanted marks a file and key some target now names; a file only the
+	// ledger names is one a target wrote before.
+	wanted bool
 	// elsewhere marks a key kept for targets whose file follows the
 	// environment and now names another file (see plan).
 	elsewhere bool
@@ -127,6 +131,7 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 			groups[k] = g
 		}
 		g.keep = g.keep || w.Keep
+		g.wanted = true
 		if w.Value != nil {
 			g.targets = append(g.targets, w.Target)
 			g.values[FormatValue(*w.Value)] = *w.Value
@@ -136,9 +141,15 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 	// sets a budget keeps the key it wrote in another file, at the budget's
 	// value: a sync from a shell that sets the variable and one from the
 	// dashboard, started without it, would otherwise remove and write it in turn.
+	// A file another target now names, such as an account's config_dir, is
+	// that target's, and a target sync skips leaves every key it wrote alone.
 	moved := map[string]Want{}
+	skipped := map[string]bool{}
 	for _, w := range wants {
-		if w.FollowsEnv && w.Value != nil {
+		switch {
+		case w.Keep:
+			skipped[w.Target+"\x00"+w.Key] = true
+		case w.FollowsEnv && w.Value != nil:
 			moved[w.Target+"\x00"+w.Key] = w
 		}
 	}
@@ -161,7 +172,10 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 		if g.keep || (len(g.values) == 0 && !owned) {
 			continue
 		}
-		if len(g.values) == 0 {
+		if len(g.values) == 0 && !g.wanted {
+			if slices.ContainsFunc(rec.Targets, func(t string) bool { return skipped[t+"\x00"+g.key] }) {
+				continue
+			}
 			for _, t := range rec.Targets {
 				if w, ok := moved[t+"\x00"+g.key]; ok {
 					g.targets = append(g.targets, t)

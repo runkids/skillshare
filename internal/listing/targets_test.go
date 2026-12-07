@@ -578,3 +578,64 @@ func TestLogEntryRecordsOnlyAWriteOrAFailure(t *testing.T) {
 		t.Fatalf("failure = %+v", e)
 	}
 }
+
+// A budget sync refuses leaves the key alone in every directory, the one the
+// variable picked before included.
+func TestSyncTargetsLeavesTheMovedKeyAloneWhenTheBudgetIsRefused(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	moved := filepath.Join(home, "claude-work", "settings.json")
+	for _, d := range []string{filepath.Join(home, ".claude"), filepath.Dir(moved)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	budget := 0.02
+	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	sync := func(env string, invalid map[string]error) {
+		t.Helper()
+		t.Setenv("CLAUDE_CONFIG_DIR", env)
+		if _, err := SyncTargets(targets, invalid, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync(filepath.Dir(moved), nil)
+	sync("", nil)
+	budget = 2
+	sync("", map[string]error{"claude": errors.New("must be at most 1")})
+	if v, ok := Current(moved, "skillListingBudgetFraction"); !ok || v != 0.02 {
+		t.Fatalf("the refused budget reached %s: %v, %v", moved, v, ok)
+	}
+}
+
+// An account target's config_dir is its own, even where the plain target's
+// key was written before the account was added.
+func TestSyncTargetsLetsAnAccountDirectoryGoFromThePlainTarget(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	work := filepath.Join(home, "claude-work")
+	moved := filepath.Join(work, "settings.json")
+	for _, d := range []string{filepath.Join(home, ".claude"), work} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	budget := 0.02
+	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	sync := func(env string) {
+		t.Helper()
+		t.Setenv("CLAUDE_CONFIG_DIR", env)
+		if _, err := SyncTargets(targets, nil, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync(work)
+	targets["claude-work"] = config.TargetConfig{Agent: "claude", ConfigDir: work}
+	budget = 0.03
+	sync("")
+	if v, ok := Current(moved, "skillListingBudgetFraction"); ok {
+		t.Fatalf("the plain target's budget still reaches the account's settings: %v", v)
+	}
+}
