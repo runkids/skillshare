@@ -170,7 +170,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | DELETE | `/api/skills/{name}` | skill 제거 |
 | GET | `/api/targets` | 상태, include/exclude 필터, target별 예상 개수, `skillListing`(각 target의 Agent가 적용하는 skill 목록 한도, 그 출처, target의 `listing_budget` 상태)과 함께 target 목록 조회 |
 | POST | `/api/targets` | target 추가 |
-| DELETE | `/api/targets/{name}` | target 제거 |
+| DELETE | `/api/targets/{name}` | target 제거. `warnings`에는 그 target을 여전히 지정하는 MCP와 hooks 설정, 그리고 동기화한 skill의 복사본이 폴더에 남을 때 그 폴더를 계속 읽는 target이 들어갑니다 |
 | PATCH | `/api/targets/{name}` | target의 설정과 필터 업데이트. `listing_budget`은 `skills.listing_budget`을 설정하고 `0`이면 해제 |
 | POST | `/api/targets/exclude` | skill을 하나 이상의 target의 `exclude` 목록에 추가하거나 거기서 제거합니다(`targets`, `names`, `exclude`). 각 이름은 리터럴 패턴으로 기록되며 그 항목만 제거됩니다. 켤 때는 `include` 목록에 없는 이름도 추가합니다. 같은 skills 폴더에 쓰는 target은 함께 기록됩니다. `kept`는 이름을 지정한 skill 중 패턴이 여전히 제외하는 것의 수를 target별로 셉니다. symlink 모드 target, skill이 꺼진 target, project target은 거부됩니다 |
 | POST | `/api/sync` | sync 실행(`dryRun`, `force`, `kind`, 그리고 sync를 해당 프로젝트의 target으로 제한하는 선언된 프로젝트 루트인 `project` 지원). `dryRun`이 설정되지 않은 한 먼저 target을 백업합니다. 읽거나 쓸 수 없는 skill 목록 키가 있으면 500으로 응답하며, 본문에 sync 결과와 `listing_error`가 담깁니다 |

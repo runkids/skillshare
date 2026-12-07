@@ -95,7 +95,7 @@ skills 폴더가 다른 도구의 링크(dotfiles manager)인 경우 링크는 �
 
 [skills를 끈](#skills-off) target은 동기화된 것이 없으므로 이 경우에도 2단계를 건너뛰고 폴더를 그대로 둡니다.
 
-다른 target의 도구도 그 폴더를 읽는 경우(예: goose는 project의 `.claude/skills`를 읽음), 그 도구는 2단계에서 남은 skill을 계속 불러오지만, 그 skill은 더 이상 source를 따라가지 않습니다. `target remove`는 그것을 읽는 target을 경고로 알려 줍니다. 그 도구가 불러오지 않아야 한다면 삭제하세요.
+다른 target의 도구도 그 폴더를 읽는 경우(예: goose는 project의 `.claude/skills`를 읽음), 그 도구는 2단계에서 남은 skill을 계속 불러오지만, 그 skill은 더 이상 source를 따라가지 않습니다. `target remove`는 그것을 읽는 target을 경고로 알려 주며, `--dry-run`에서도 같은 경고를 미리 보여 줍니다. 그 도구가 불러오지 않아야 한다면 삭제하세요.
 
 ### target list
 

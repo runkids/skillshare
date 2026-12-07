@@ -275,3 +275,16 @@ func TestTargetProject_RemoveCopyModeWarnsWhenAnotherToolReadsTheCopies(t *testi
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
 }
+
+func TestTargetProject_RemoveDryRunPreviewsTheCopiesWarning(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude", "goose")
+	sb.CreateProjectSkill(projectRoot, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(projectRoot, "target", "remove", "claude", "-p", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
+}

@@ -159,7 +159,7 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
 	}
 
 	leaving := make(map[string]bool, len(toRemove))
@@ -169,12 +169,11 @@ func targetRemoveProject(args []string, root string) error {
 	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			if _, left, err := unlinkTarget(target, sourcePath); err != nil {
+			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
+			if _, err := unlinkTarget(target, sourcePath); err != nil {
 				ui.Warning("%s: %v", name, err)
-			} else if left {
-				if warning := sync.CopiesAlsoReadWarning(targets, target.SkillsConfig().Path, root, leaving); warning != "" {
-					copyWarnings = append(copyWarnings, warning)
-				}
+			} else if warning != "" {
+				copyWarnings = append(copyWarnings, warning)
 			}
 		}
 	}
@@ -192,8 +191,13 @@ func targetRemoveProject(args []string, root string) error {
 	return nil
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
 	width := ui.RowWidth(toRemove...)
+	leaving := make(map[string]bool, len(toRemove))
+	for _, name := range toRemove {
+		leaving[name] = true
+	}
+	var warnings []string
 	for _, name := range toRemove {
 		target, ok := targets[name]
 		if !ok {
@@ -223,6 +227,12 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		default:
 			ui.Row(ui.MarkNone, name, "would remove from config", width)
 		}
+		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	for _, warning := range warnings {
+		ui.Warning("%s", warning)
 	}
 
 	fmt.Println()
