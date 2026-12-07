@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **81 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **82 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -56,6 +56,7 @@ skillshare 提供 **81 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-hermes">Hermes</a>
   <a className="target-badge" href="#target-iflow">iFlow</a>
   <a className="target-badge" href="#target-jazz">Jazz</a>
+  <a className="target-badge" href="#target-jcode">JCode</a>
   <a className="target-badge" href="#target-junie">Junie</a>
   <a className="target-badge" href="#target-kilocode">Kilocode</a>
   <a className="target-badge" href="#target-kimchi">Kimchi</a>
@@ -149,6 +150,7 @@ skillshare 提供 **81 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-hermes"><td>hermes</td><td><code>&#126;/.hermes/skills</code></td><td><code>.hermes/skills</code></td></tr>
 <tr id="target-iflow"><td>iflow</td><td><code>&#126;/.iflow/skills</code></td><td><code>.iflow/skills</code></td></tr>
 <tr id="target-jazz"><td>jazz</td><td><code>&#126;/.jazz/skills</code></td><td><code>skills</code></td></tr>
+<tr id="target-jcode"><td>jcode</td><td><code>&#126;/.jcode/skills</code></td><td><code>.jcode/skills</code></td></tr>
 <tr id="target-junie"><td>junie</td><td><code>&#126;/.junie/skills</code></td><td><code>.junie/skills</code></td></tr>
 <tr id="target-kilocode"><td>kilocode</td><td><code>&#126;/.kilo/skills</code></td><td><code>.kilo/skills</code></td></tr>
 <tr id="target-kimchi"><td>kimchi</td><td><code>&#126;/.config/kimchi/harness/skills</code></td><td><code>.kimchi/skills</code></td></tr>

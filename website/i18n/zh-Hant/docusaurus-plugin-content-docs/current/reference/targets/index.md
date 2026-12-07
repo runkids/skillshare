@@ -15,7 +15,7 @@ flowchart LR
     TGT_CURSOR["cursor &nbsp; ~/.cursor/skills"]
     TGT_CODEX["codex &nbsp; ~/.agents/skills"]
     TGT_GEMINI["gemini &nbsp; ~/.gemini/skills"]
-    TGT_MORE["... &nbsp; 支援 81 個"]
+    TGT_MORE["... &nbsp; 支援 82 個"]
 
     SRC -->|sync| TGT_CLAUDE
     SRC -->|sync| TGT_CURSOR
@@ -36,7 +36,7 @@ flowchart LR
 
 | 主題 | 說明 |
 |-------|-------------|
-| [支援的 Targets](./supported-targets.md) | 81 個支援的 AI CLI 完整清單 |
+| [支援的 Targets](./supported-targets.md) | 82 個支援的 AI CLI 完整清單 |
 | [新增自訂 Targets](./adding-custom-targets.md) | 新增任何有 Skill 目錄的工具 |
 | [設定](./configuration.md) | 設定檔參考 |
 
