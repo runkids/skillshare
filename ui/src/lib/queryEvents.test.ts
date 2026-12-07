@@ -103,7 +103,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   },
   configInstalled: ['missingConfigEntries', ...S, 'overview', ...SM, 'diff', 'version'],
 
-  targetsChanged: [...TARGETS, 'instructions'],
+  targetsChanged: [...TARGETS, 'instructions', 'analyze'],
   listingBudgetChanged: [...TARGETS, 'instructions', 'analyze'],
   synced: [...T, 'overview', 'diff', 'analyze'],
   syncRan: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log', 'analyze'],

@@ -166,3 +166,15 @@ func TestListTargets_APendingSharedBudgetIsNotTheAgentsSettingYet(t *testing.T) 
 		t.Fatalf("universal: %+v", l)
 	}
 }
+
+// Two Agents reading one folder each keep their own limit: antigravity's in
+// tokens, copilot's in characters.
+func TestListTargets_AgentsSharingAFolderKeepTheirOwnLimits(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "skills")
+	s, _ := newTestServerWithTargets(t, map[string]string{"antigravity": dir, "copilot": dir})
+	for name, unit := range map[string]string{"antigravity": "tokens", "copilot": "chars"} {
+		if l := listTargetListing(t, s, name); l == nil || l.Agent != name || l.LimitUnit != unit {
+			t.Errorf("%s: %+v", name, l)
+		}
+	}
+}

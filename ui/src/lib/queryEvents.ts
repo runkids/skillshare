@@ -70,7 +70,8 @@ const events = {
     ),
 
   // Targets, projects and sync
-  targetsChanged: () => keys(...targets, k.instructions.all),
+  // Filters and skills on or off change what a target lists, which the listing usage counts.
+  targetsChanged: () => keys(...targets, k.instructions.all, k.analyze),
   // A sync changes what each target lists and writes or removes the Agents' listing settings.
   synced: () => keys(k.targets.all, k.overview, k.diff(), k.analyze),
   // The listing budget moves the limit the Context page compares against.

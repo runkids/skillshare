@@ -49,14 +49,15 @@ type targetSkillListing struct {
 // attachSkillListing sets each item's skill listing limit, for targets whose
 // Agent documents one.
 func attachSkillListing(items []targetItem, targets map[string]config.TargetConfig, project bool) {
-	byName := map[string]listing.Warning{}
+	// Keyed by target and Agent: Agents reading one folder each have their own limit.
+	byName := map[[2]string]listing.Warning{}
 	for _, w := range listing.Limits(targets, project) {
 		group := w.Target
 		if w.Group != "" {
 			group = w.Group
 		}
 		for _, name := range append([]string{group}, w.Also...) {
-			byName[name] = w
+			byName[[2]string{name, w.Agent}] = w
 		}
 	}
 	var wants []listing.Want
@@ -65,9 +66,9 @@ func attachSkillListing(items []targetItem, targets map[string]config.TargetConf
 	}
 	for i := range items {
 		name := items[i].Name
-		w, ok := byName[name]
 		tc := targets[name]
 		l, known := config.TargetSkillListing(name, tc)
+		w, ok := byName[[2]string{name, l.Agent}]
 		if !ok || !known {
 			continue
 		}
