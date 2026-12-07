@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -28,7 +29,11 @@ func optionsService(t *testing.T, version string) (*Service, string, *[]string) 
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	installed := []Installed{}
 	calls := []string{}
+	// Inventory asks every Agent at once.
+	var mu sync.Mutex
 	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state"), Run: func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
 		joined := strings.Join(args, " ")
 		calls = append(calls, joined)
 		switch {
