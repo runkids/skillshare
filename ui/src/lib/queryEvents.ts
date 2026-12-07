@@ -76,7 +76,8 @@ const events = {
   // The listing budget moves the limit the Context page compares against.
   listingBudgetChanged: () => keys(...targets, k.instructions.all, k.analyze),
   syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
-  projectSynced: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
+  projectSynced: () =>
+    keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
   projectChanged: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
   projectAdded: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
   targetFilesChanged: (target: string) => keys(k.targetFiles.list(target)),

@@ -112,9 +112,11 @@ func budgetApplies(targets map[string]config.TargetConfig, project bool) func(fi
 }
 
 // Usage reports each Agent's listing against its limit as Check works it
-// out, whether or not the listing is over it.
-func Usage(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
-	return check(skills, targets, project, pools, Current, budgetApplies(targets, project), true)
+// out, whether or not the listing is over it, along with Check's warnings,
+// so the sync plan both need is worked out once.
+func Usage(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) (all, over []Warning) {
+	applies := budgetApplies(targets, project)
+	return check(skills, targets, project, pools, Current, applies, true), check(skills, targets, project, pools, Current, applies, false)
 }
 
 // Limits is the limit each target's Agent applies to its skill listing and

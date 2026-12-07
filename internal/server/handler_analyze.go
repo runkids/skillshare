@@ -176,10 +176,11 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 			}
 		}
 	}
-	each(listing.Check(skills, targets, project, pools), func(e *analyzeTargetResponse, w listing.Warning) {
+	all, over := listing.Usage(skills, targets, project, pools)
+	each(over, func(e *analyzeTargetResponse, w listing.Warning) {
 		e.SkillListing = append(e.SkillListing, w)
 	})
-	each(listing.Usage(skills, targets, project, pools), func(e *analyzeTargetResponse, w listing.Warning) {
+	each(all, func(e *analyzeTargetResponse, w listing.Warning) {
 		e.ListingUsage = append(e.ListingUsage, w)
 	})
 }
