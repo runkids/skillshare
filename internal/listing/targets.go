@@ -104,7 +104,26 @@ func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			applies = planned.writes
 		}
 	}
-	return check(skills, targets, project, pools, Current, applies)
+	return check(skills, targets, project, pools, Current, applies, false)
+}
+
+// Limits is the limit each target's Agent applies to its skill listing and
+// where it comes from, once the next sync writes the budgets, worked out as
+// CheckPlanned does but for every target with a documented limit and without
+// measuring a listing: Listing is 0. A target that shares the limit is named
+// in Also or Group, as in Check.
+func Limits(targets map[string]config.TargetConfig, project bool) []Warning {
+	skills := make(map[string][]Skill, len(targets))
+	for name := range targets {
+		skills[name] = nil
+	}
+	current, applies := Current, holds
+	if project {
+		applies = nil
+	} else if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
+		current, applies = planned.current, planned.writes
+	}
+	return check(skills, targets, project, nil, current, applies, true)
 }
 
 // CheckPlanned is Check as the Agents will read their settings once a dry
@@ -115,14 +134,14 @@ func CheckPlanned(skills map[string][]Skill, targets map[string]config.TargetCon
 	if planned == nil {
 		return Check(skills, targets, project, pools)
 	}
-	return check(skills, targets, project, pools, planned.current, planned.writes)
+	return check(skills, targets, project, pools, planned.current, planned.writes, false)
 }
 
 // CheckSynced is Check after a global sync ran: it reads the settings as the
 // sync left them, so a budget applies only where the Agent's setting holds
 // it, whether the sync wrote it, met a conflict or stopped.
 func CheckSynced(skills map[string][]Skill, targets map[string]config.TargetConfig, pools map[PoolKey]Pool) []Warning {
-	return check(skills, targets, false, pools, Current, holds)
+	return check(skills, targets, false, pools, Current, holds, false)
 }
 
 // invalidBudgets lists the global targets whose skills.listing_budget sync
@@ -201,7 +220,9 @@ func preferred(a, b candidate) bool {
 // check compares with the settings current reads. applies reports whether a
 // global target's budget is what its Agent's setting holds; nil applies every
 // budget, and a project's budget always applies, since it is only compared.
-func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool) []Warning {
+// check reports the groups over their limit, or with all every group, the
+// strictest of its limits first among those over it.
+func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool, all bool) []Warning {
 	r := newResolver(targets)
 	names := make([]string, 0, len(skills))
 	for name := range skills {
@@ -243,7 +264,7 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 		// is missed.
 		var w Warning
 		var c candidate
-		found := false
+		found, wOver := false, false
 		for _, cand := range cands {
 			root := targets[cand.name].ProjectRoot()
 			l := cand.l
@@ -259,8 +280,8 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			}
 			cw, over := compare(l, skills[cand.name], poolFor(pools, cand.m.name, root), current)
 			cw.budgetBlocked = blocked
-			if over && (!found || cw.Limit < w.Limit) {
-				w, c, found = cw, cand, true
+			if (over || all) && (!found || over && !wOver || over == wOver && cw.Limit < w.Limit) {
+				w, c, found, wOver = cw, cand, true, over
 			}
 		}
 		if !found {
@@ -399,9 +420,6 @@ func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, 
 	if shared {
 		used += pool.Tokens
 	}
-	if limit <= 0 || float64(used) <= limit {
-		return Warning{}, false
-	}
 	w := Warning{
 		Agent:       l.Agent,
 		Unit:        unit,
@@ -422,7 +440,7 @@ func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, 
 	if l.Setting != nil {
 		w.Setting = l.Setting.Key
 	}
-	return w, true
+	return w, limit > 0 && float64(used) > limit
 }
 
 // resolver resolves targets' listing limits against the whole configuration.
