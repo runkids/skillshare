@@ -27,6 +27,10 @@ skill 名称指向所有位于同名文件夹中的 skill，因此 `enable inner
 
 若某个名称同时是顶层 skill 的路径，则只指向该 skill。不含 `/` 的一行会在任意深度匹配该名称，因此当同名文件夹中还有另一个 skill 时（例如 `tdd` 与 `matt-pocock/tdd` 并存），`disable tdd` 会写入 `/tdd`，它只匹配顶层。`enable tdd` 会移除这两行。
 
+如果不含通配符的 skill 名称或路径没有匹配项，`disable` 会在写入任何规则前以状态码 1 退出。以 `!` 开头的名称或路径也会做同样的检查。
+
+skill 和 agent（`--kind agent`）的 glob 即使当前没有匹配项也会保存，方便应用到以后安装的资源。只有不以 `!` 开头的 glob 才会显示匹配数量，零匹配时用 `!` 提醒。`disable --dry-run` 会列出这些 glob 匹配的路径，不写入规则。以 `!` 开头的规则会重新纳入匹配的资源。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -71,7 +75,7 @@ Next
 
 # 按 glob 模式禁用
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -113,7 +117,7 @@ $ skillshare enable draft-one
 
 若有多个被阻挡，每个都会有自己的 `✗` 行。已生效的更改会保留并以 `✓` 显示，操作日志会将这次运行记为 `partial`。如果 `disable` 写入的行对它指定的每个 skill 都被 `!` 规则覆盖，这一行会被移除，ignore 文件保持原样。
 
-像 `"draft-*"` 这样的 glob 参数不对应单一 skill，因此会直接写入或删除，不做这项检查。
+glob 会作为一行写入或移除。匹配数量只计算这条规则的匹配项，其他规则仍会影响匹配到的 skill 最终是否被禁用。
 
 ## 禁用整个文件夹
 
@@ -122,7 +126,7 @@ $ skillshare enable draft-one
 ```bash
 # 禁用 frontend/ 下的所有 skill（任意深度）
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

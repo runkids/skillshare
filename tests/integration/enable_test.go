@@ -260,6 +260,143 @@ func TestDisable_DryRun(t *testing.T) {
 	}
 }
 
+func TestDisable_UnknownSkill(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"name", []string{"nosuchskill"}, "nosuchskill"},
+		{"negated name", []string{"alpha", "!nosuchskill"}, "!nosuchskill"},
+		{"path", []string{"../missing"}, "../missing"},
+		{"dry run", []string{"--dry-run", "nosuchskill"}, "nosuchskill"},
+		{"mixed arguments", []string{"alpha", "nosuchskill"}, "nosuchskill"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := toggleSandbox(t, []string{"alpha", "beta"}, nil)
+
+			result := sb.RunCLI(append([]string{"disable", "-g"}, tc.args...)...)
+			result.AssertExitCode(t, 1)
+			result.AssertOutputContains(t, "no skill matches")
+			result.AssertOutputContains(t, tc.want)
+			if _, err := os.Stat(filepath.Join(sb.SourcePath, ".skillignore")); !os.IsNotExist(err) {
+				t.Fatalf("expected no .skillignore, stat error: %v", err)
+			}
+		})
+	}
+}
+
+func TestDisable_Glob(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha", "group/beta"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	preview := sb.RunCLI("disable", "-g", "--dry-run", "*")
+	preview.AssertSuccess(t)
+	preview.AssertRowContains(t, "alpha", "matches *")
+	preview.AssertRowContains(t, "group/beta", "matches *")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected dry-run to leave no .skillignore, stat error: %v", err)
+	}
+
+	future := sb.RunCLI("disable", "-g", "future-*")
+	future.AssertSuccess(t)
+	future.AssertOutputContains(t, "! future-*")
+	future.AssertRowContains(t, "future-*", "added to .skillignore (0 skills matched)")
+
+	disable := sb.RunCLI("disable", "-g", "*")
+	disable.AssertSuccess(t)
+	disable.AssertRowContains(t, "*", "added to .skillignore (2 skills matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "future-*\n*\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want both glob rules", data, err)
+	}
+
+	enable := sb.RunCLI("enable", "-g", "*")
+	enable.AssertSuccess(t)
+	enable.AssertRowContains(t, "*", "removed from .skillignore")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "future-*\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want only the future glob", data, err)
+	}
+}
+
+func TestDisable_NegatedGlob(t *testing.T) {
+	sb := toggleSandbox(t, []string{"draft-alpha", "group/draft-beta", "other"}, nil)
+	ignorePath := filepath.Join(sb.SourcePath, ".skillignore")
+
+	preview := sb.RunCLI("disable", "-g", "--dry-run", "!draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertRowContains(t, "!draft-*", "would be added to")
+	preview.AssertOutputNotContains(t, "matched)")
+	preview.AssertOutputNotContains(t, "matches !draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected dry-run to leave no .skillignore, stat error: %v", err)
+	}
+
+	result := sb.RunCLI("disable", "-g", "!draft-*", "!group/draft-beta")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "!draft-*", "added to .skillignore")
+	result.AssertRowContains(t, "!group/draft-beta", "added to .skillignore")
+	result.AssertOutputNotContains(t, "matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "!draft-*\n!group/draft-beta\n" {
+		t.Fatalf(".skillignore = %q, err = %v, want both negated rules", data, err)
+	}
+}
+
+func TestDisable_AgentGlobs(t *testing.T) {
+	sb := toggleSandbox(t, nil, map[string]string{
+		"agents/draft-alpha.md":      "# Agent",
+		"agents/group/draft-beta.md": "# Agent",
+	})
+	ignorePath := filepath.Join(filepath.Dir(sb.SourcePath), "agents", ".agentignore")
+
+	preview := sb.RunCLI("disable", "-g", "--kind", "agent", "--dry-run", "draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "(2 agents matched)")
+	preview.AssertRowContains(t, "draft-alpha.md", "matches draft-*")
+	preview.AssertRowContains(t, "group/draft-beta.md", "matches draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no .agentignore after dry-run, stat error: %v", err)
+	}
+
+	result := sb.RunCLI("disable", "-g", "--kind", "agent", "draft-*", "future-*")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "draft-*", "added to .agentignore (2 agents matched)")
+	result.AssertRowContains(t, "future-*", "added to .agentignore (0 agents matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "draft-*\nfuture-*\n" {
+		t.Fatalf(".agentignore = %q, err = %v, want both glob rules", data, err)
+	}
+}
+
+func TestDisable_ProjectPatterns(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir()
+	sb.CreateProjectSkill(root, "group/draft-one", map[string]string{"SKILL.md": "# Project skill"})
+	sb.CreateSkill("draft-global", map[string]string{"SKILL.md": "# Global skill"})
+	ignorePath := filepath.Join(root, ".skillshare", "skills", ".skillignore")
+
+	unknown := sb.RunCLIInDir(root, "disable", "-p", "group/draft-one", "missing")
+	unknown.AssertExitCode(t, 1)
+	unknown.AssertOutputContains(t, `no skill matches "missing"`)
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no project .skillignore after validation failure, stat error: %v", err)
+	}
+
+	preview := sb.RunCLIInDir(root, "disable", "-p", "--dry-run", "draft-*")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "(1 skill matched)")
+	preview.AssertRowContains(t, "group/draft-one", "matches draft-*")
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no project .skillignore after dry-run, stat error: %v", err)
+	}
+
+	result := sb.RunCLIInDir(root, "disable", "-p", "draft-*")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "draft-*", "added to .skillignore (1 skill matched)")
+	if data, err := os.ReadFile(ignorePath); err != nil || string(data) != "draft-*\n" {
+		t.Fatalf("project .skillignore = %q, err = %v, want draft-*", data, err)
+	}
+}
+
 func TestDisable_NoArgs(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
