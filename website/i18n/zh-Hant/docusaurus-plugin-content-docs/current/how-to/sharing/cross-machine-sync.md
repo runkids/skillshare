@@ -188,6 +188,8 @@ Skillshare 把憑證存成 `fromEnv` 參照，從不儲存實際的值。請在�
 共用設定的 `plugins:` 區段可保存 version 2 的來源、ref 與目標選擇。StateDir 應留在每台機器上。如果個別管理各機器的設定，也可從 **Plugins → Share** 複製 add 指令。
 若要讓某個 plugin 不在某台機器上安裝，或只安裝在一台機器上，請在那台機器上用 [`--machine-local`](/docs/reference/commands/plugin#machine-local) 或該 plugin 的 **只設定這台機器…** 選單選擇目標；共用的選擇保持不變。
 
+Claude plugin 的設定也可以用同樣的方式共用：在它的 binding 上使用 [`options:`](/docs/reference/commands/plugin#claude-options)；每台機器的 sync 會把它們寫入自己的 Claude Code 設定。
+
 在新機器上執行 `skillshare plugin sync`，檢視來源並使用本機 snapshot 路徑安裝。檢視與 commit 固定是各機器獨立的；分支 ref 在安裝或更新時解析，非互動 sync 可能安裝比另一台機器檢視時更新的 commit。若需要相同版本，請將 `source_ref` 設為 commit SHA。本機來源路徑必須在每台機器上存在。
 
 native-only 宣告顯示**此機器需要匯入**，sync 會略過。請在每台機器的原生用戶端中安裝後，再執行 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`。匯入既有來源宣告只保存本機安裝紀錄，其他機器的來源設定與安裝保持不變。

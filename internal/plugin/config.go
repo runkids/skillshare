@@ -33,6 +33,15 @@ func (s *Service) load() (*document, error) {
 	if err != nil {
 		return nil, err
 	}
+	if s.ProjectRoot != "" {
+		for name, p := range d.intent {
+			for target, b := range p.Bindings {
+				if len(b.Options) > 0 {
+					return nil, fmt.Errorf("plugin options apply to the global config only, because Claude Code reads them from its user settings: remove options from %s/%s", name, target)
+				}
+			}
+		}
+	}
 	if err = s.loadState(d); err != nil {
 		return nil, err
 	}
@@ -196,6 +205,9 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 				if !slices.Contains(Targets, target) {
 					return nil, fmt.Errorf("invalid plugin binding for %s", name)
 				}
+			}
+			if err := validateOptions(name, target, agent, b.Options); err != nil {
+				return nil, err
 			}
 			if b.Native != "" || b.Marketplace != "" {
 				if err := validateNative(b, agent, name); err != nil {

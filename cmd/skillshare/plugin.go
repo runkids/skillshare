@@ -343,6 +343,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 							}
 						}
 					}
+					if b.OptionsChanged && mark == ui.MarkOK {
+						mark, state = ui.MarkWarn, "options differ from config; sync to set them"
+					}
 					if b.ImportRetained {
 						mark, state = ui.MarkWarn, "shared recipe changed; local import retained"
 					}
@@ -641,7 +644,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				}
 				mark := ui.MarkNone
 				switch r.Status {
-				case "installed", "saved":
+				case "installed", "saved", "configured":
 					mark = ui.MarkOK
 				case "skipped":
 					mark = ui.MarkWarn
@@ -736,6 +739,9 @@ func printPluginPlan(p *plugin.Plan) {
 		}
 		if c.Message != "" {
 			ui.Note(c.Message)
+		}
+		if c.Options != nil && !strings.HasPrefix(c.MessageKey, "plugins.note.options") {
+			ui.Note(plugin.OptionsNote(c.Options))
 		}
 	}
 	if h := p.HerdrPanel; h != nil {

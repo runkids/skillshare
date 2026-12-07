@@ -828,6 +828,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 	}
 
+	for i := range p.Changes {
+		s.planOptions(ctx, r, d, host, &p.Changes[i])
+	}
 	// A native installation can have only one owner in this configuration.
 	for i := range p.Changes {
 		c := &p.Changes[i]

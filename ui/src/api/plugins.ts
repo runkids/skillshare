@@ -81,6 +81,10 @@ export interface PluginBinding {
   machineLocal?: boolean;
   /** What shared config selects; sent only with `machineLocal`. Otherwise it is `sync !== false`. */
   sharedSync?: boolean;
+  /** Claude plugin options config declares; sync writes them to Claude Code's user settings. */
+  options?: Record<string, unknown>;
+  /** Claude Code's user settings do not hold the declared options. */
+  optionsChanged?: boolean;
   components?: string[];
 }
 export interface NativePlugin {
@@ -146,7 +150,9 @@ export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][num
   if (b.sync === false) return exists || leftover ? 'uninstall' : '';
   if (b.refChanged && host?.status === 'ready' && !host.error) return exists ? 'update' : 'install';
   if (b.pending) return b.pending === 'install' && exists && !b.piRegistration ? '' : b.pending;
-  return !host || host.error || exists ? '' : 'install';
+  if (!host || host.error) return '';
+  if (!exists) return 'install';
+  return b.optionsChanged ? 'configure' : '';
 };
 /** What shared config selects for a binding, which this machine may override. */
 export const sharedSelected = (b: PluginBinding) =>

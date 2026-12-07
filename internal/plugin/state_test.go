@@ -150,6 +150,9 @@ func TestPluginDeclarationSchemas(t *testing.T) {
 				{`{"version":2,"packages":{"demo":{"source":"https://example.invalid/demo.git","bindings":{"pi":{},"omp":{"imported":true}}}}}`, true},
 				{`{"packages":{"demo":{"bindings":{"pi":{"id":"npm:demo"}}}}}`, true},
 				{`{"version":2,"packages":{"demo":{"bindings":{"pi":{"id":"foreign"}}}}}`, false},
+				// Claude Code reads plugin options from its user settings only.
+				{`{"version":2,"packages":{"demo":{"bindings":{"claude":{"options":{"refGuard":false,"tags":["x"]}}}}}}`, file == "config.schema.json"},
+				{`{"version":2,"packages":{"demo":{"bindings":{"claude":{"options":{"bad-name":1}}}}}}`, false},
 			} {
 				var value any
 				_ = json.Unmarshal([]byte(sample.raw), &value)

@@ -10,6 +10,7 @@ const statusKeys: Record<string, string> = {
   removed: 'plugins.outcome.removed',
   excluded: 'plugins.outcome.excluded',
   imported: 'plugins.outcome.imported',
+  configured: 'plugins.outcome.configured',
   failed: 'plugins.outcome.failed',
 };
 

@@ -12,6 +12,7 @@ describe('plugin outcome translations', () => {
     ['removed', '已移除'],
     ['excluded', '已排除'],
     ['imported', '已匯入'],
+    ['configured', '已設定'],
     ['failed', '失敗'],
   ])('localizes the %s status', (status, expected) => {
     expect(outcomeStatus(t, status)).toBe(expected);

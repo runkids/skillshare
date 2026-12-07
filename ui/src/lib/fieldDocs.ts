@@ -35,6 +35,12 @@ export const fieldDocs: Record<string, FieldDoc> = {
     type: 'boolean',
     example: 'sync: false',
   },
+  'plugins.packages.bindings.options': {
+    description:
+      "Claude Code plugin options (the plugin's userConfig). Sync writes them to Claude Code's user settings and removes only the ones it set. Global config only; set sensitive options in Claude Code.",
+    type: 'object',
+    example: 'options: { refGuard: false }',
+  },
   'plugins.packages.bindings.source': {
     description:
       'Original directory or HTTPS Git repository used to acquire the complete package. Omitted for imported native installations.',

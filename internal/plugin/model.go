@@ -29,11 +29,16 @@ type Binding struct {
 	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
 	// to the layout in use but has not, such as one added while Herdr was closed.
 	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
+	// OptionsChanged marks a Claude plugin whose options in Claude Code's user settings are not
+	// what config declares; sync sets them.
+	OptionsChanged bool `json:"optionsChanged,omitempty" yaml:"-"`
 	// MachineLocal marks a Sync value this machine's plugin state sets, in place of
 	// the shared declaration's.
 	MachineLocal bool `json:"machineLocal,omitempty" yaml:"-"`
 	// SharedSync is what the shared declaration selects, given only with MachineLocal.
 	SharedSync *bool `json:"sharedSync,omitempty" yaml:"-"`
+	// Options are the declared Claude plugin options; receipts never record them.
+	Options map[string]any `json:"options,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`
@@ -307,6 +312,8 @@ type Change struct {
 	MessageArgs map[string]string `json:"messageArgs,omitempty"`
 	Binding     Binding           `json:"binding"`
 	Components  []string          `json:"components,omitempty"`
+	// Options is what a sync changes in a Claude plugin's options.
+	Options *OptionsChange `json:"options,omitempty"`
 	// Logo is the package logo for a change with no Agent, as a data: URI.
 	Logo string `json:"logo,omitempty"`
 }

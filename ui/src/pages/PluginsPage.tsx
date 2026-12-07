@@ -230,6 +230,7 @@ export default function PluginsPage() {
           uninstall: 'plugins.remove',
           forget: 'plugins.remove',
           selection: 'common.save',
+          configure: 'plugins.configureOptions',
           record: 'plugins.record',
           blocked: 'plugins.blocked',
         } as Record<string, string>

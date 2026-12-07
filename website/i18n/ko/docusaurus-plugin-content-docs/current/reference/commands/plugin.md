@@ -368,6 +368,37 @@ native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되
 
 공유된 소스 관리 대상의 소스가 바뀌면 `plugin sync NAME`(또는 `plugin update NAME`)이 이전 설치 정리와 교체를 함께 검토합니다. OMP runtime link는 같은 계획에서 이전 설치가 정확히 그 링크를 소유함을 검증한 경우에만 해제 예정으로 취급합니다. 정리를 마친 뒤 교체본을 설치합니다. OMP는 새 소스를 먼저 다운로드하고 확인하므로, 소스를 읽을 수 없으면 이전 설치는 그대로 남습니다. 공유 cache와 플러그인 설정은 유지합니다. 다른 소유자의 링크, 실제 디렉터리, 소유권 충돌은 계속 교체를 차단합니다. 정리나 설치가 실패하면 sync를 다시 실행해 남은 로컬 작업을 재시도하세요.
 
+### Claude Code plugin 옵션 {#claude-options}
+
+Claude Code plugin은 자체 설정(`userConfig`)을 선언할 수 있습니다. 전역 config의 Claude binding은 패키지 binding이든 Claude [계정](#accounts)이든 `options:`로 이를 설정할 수 있습니다.
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    kata-cc:
+      source: https://github.com/Dangerboi/kata-plugin.git
+      plugin: kata-cc
+      bindings:
+        claude:
+          options:
+            refGuard: false
+```
+
+값은 불리언, 숫자, 한 줄 문자열이며, plugin이 `multiple`로 표시한 옵션에서는 문자열 목록입니다. 이름은 영문자, 숫자, `_`로 구성하며 숫자로 시작할 수 없습니다.
+
+`plugin sync`는 값을 Claude config 디렉터리(`CLAUDE_CONFIG_DIR`, 계정의 디렉터리, 그 외에는 `~/.claude`)의 `settings.json`에서 `pluginConfigs["NAME@MARKETPLACE"].options` 아래에 씁니다. Claude Code는 여기서 값을 읽습니다. 쓰기는 plugin을 설치한 뒤에 합니다. 이미 설치된 plugin에서 옵션만 바뀌면 계획에 `configure` 변경으로 표시됩니다. 옵션을 바꿔도 plugin을 다시 설치하지 않습니다. `plugin check`, `plugin list`, `plugin inspect`(`--json`에서는 `optionsChanged`), 대시보드, [`doctor`](./doctor.md#plugins)는 아무것도 쓰지 않고 이 차이를 보여 줍니다.
+
+쓰기 전에 Skillshare는 `claude plugin configure ID --json`으로 plugin의 스키마를 읽으며, 이를 위해 Claude Code 2.1.285 이상이 필요합니다. 다음은 거부합니다.
+
+- plugin이 선언하지 않은 옵션
+- 타입이 잘못된 값, 옵션의 선택지를 벗어난 값, `min`과 `max` 범위를 벗어난 값
+- `sensitive` 옵션. 비밀 값은 Claude Code에서 `/plugin configure`로 설정하세요. 공유 config에 두면 안 됩니다.
+
+`options:`에서 옵션을 제거하면 다음 sync에서 `settings.json`에서도 제거되지만, Skillshare가 쓴 경우에만 해당합니다. Claude Code에서 설정한 옵션은 그대로 둡니다. plugin을 제거하면 Claude Code가 옵션을 버리므로 옵션도 함께 제거됩니다.
+
+Claude Code는 plugin 옵션에 대해 프로젝트와 로컬 설정을 무시하므로 `options:`는 전역 전용입니다. 이를 포함한 프로젝트 config는 거부됩니다. 다른 Agent의 binding은 `options:`를 가질 수 없습니다.
+
 ### 머신 간에 공유하는 네이티브 ID {#native-ids}
 
 Agent 자체 marketplace에서 설치한 Claude 또는 Codex plugin은 모든 머신에서

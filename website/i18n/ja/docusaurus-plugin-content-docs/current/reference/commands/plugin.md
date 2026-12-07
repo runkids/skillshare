@@ -471,6 +471,37 @@ native-only ターゲットは「このマシンでインポートが必要」�
 
 共有するソース管理対象のソースが変わった場合、`plugin sync NAME`（または `plugin update NAME`）は古いインストールの cleanup と置換をまとめて確認します。OMP の runtime link を解放予定として扱うのは、同じ計画がそのリンクの所有権を検証できた場合だけです。cleanup 後に置換をインストールします。OMP では新しいソースを先にダウンロードして確認するため、ソースを読めない場合は古いインストールがそのまま残ります。共有 cache とプラグイン設定は保持します。他の所有者のリンク、実ディレクトリ、所有権の競合は引き続き置換をブロックします。cleanup やインストールが失敗した場合は、sync を再実行して残りのローカル操作を再試行してください。
 
+### Claude Code plugin のオプション {#claude-options}
+
+Claude Code の plugin は、独自の設定（`userConfig`）を宣言できます。グローバル設定にある Claude の binding（パッケージの binding でも、Claude の[アカウント](#accounts)でも）は、`options:` でそれらを設定できます。
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    kata-cc:
+      source: https://github.com/Dangerboi/kata-plugin.git
+      plugin: kata-cc
+      bindings:
+        claude:
+          options:
+            refGuard: false
+```
+
+値は、真偽値、数値、1 行の文字列、または plugin が `multiple` とするオプションでは文字列のリストです。名前は英数字と `_` で、数字から始めることはできません。
+
+`plugin sync` は、値を Claude の設定ディレクトリ（`CLAUDE_CONFIG_DIR`、アカウントのディレクトリ、またはそれ以外は `~/.claude`）の `settings.json` にある `pluginConfigs["NAME@MARKETPLACE"].options` へ書き込みます。Claude Code はここから読み取ります。書き込みは plugin のインストール後に行います。すでにインストール済みの plugin では、オプションだけが変わった場合、計画に `configure` の変更として表示されます。オプションの変更で plugin が再インストールされることはありません。`plugin check`、`plugin list`、`plugin inspect`（`--json` では `optionsChanged`）、ダッシュボード、[`doctor`](./doctor.md#plugins) は、何も書き込まずにこの差分を表示します。
+
+書き込む前に、Skillshare は `claude plugin configure ID --json` で plugin のスキーマを読み取ります。これには Claude Code 2.1.285 以降が必要で、次のものは拒否されます。
+
+- plugin が宣言していないオプション
+- 型が違う値、オプションの選択肢の範囲外の値、`min` と `max` の範囲外の値
+- `sensitive` なオプション。シークレットは Claude Code の `/plugin configure` で設定してください。共有設定に置くべきではありません。
+
+`options:` からオプションを削除すると、次の sync で `settings.json` からも削除されますが、Skillshare が書き込んだ場合に限ります。Claude Code で設定したオプションはそのまま残ります。plugin をアンインストールすると、Claude Code がオプションを破棄するため、オプションも一緒に削除されます。
+
+Claude Code は plugin オプションについてプロジェクトとローカルの設定を無視するため、`options:` はグローバル専用です。これを含むプロジェクト設定は拒否されます。他の Agent の binding は `options:` を持てません。
+
 ### マシン間で共有するネイティブ ID {#native-ids}
 
 Agent 自身の marketplace からインストールした Claude または Codex の plugin は、

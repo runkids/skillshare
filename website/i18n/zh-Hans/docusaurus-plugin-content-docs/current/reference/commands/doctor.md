@@ -291,7 +291,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 
 ### Plugins
 
-预览 plugin sync。缺少本机安装或共享 ref 改变时，可能需要获取来源。受阻、跳过（包括需要本机导入）、未完成安装与清理都会显示警告。旧格式读取会保存本机迁移证据，但不修改共享 YAML。新版本检查请使用 `skillshare plugin check`。没有软件包时显示 `info`。
+预览 plugin sync。缺少本机安装或共享 ref 改变时，可能需要获取来源。受阻、跳过（包括需要本机导入）、未完成安装与清理都会显示警告。旧格式读取会保存本机迁移证据，但不修改共享 YAML。新版本检查请使用 `skillshare plugin check`。如果 Claude plugin 的[已声明选项](./plugin.md#claude-options)与 Claude Code 的设置不同，会显示警告，标示为 `configure`。没有软件包时显示 `info`。
 
 ### 其他
 
