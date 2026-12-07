@@ -135,7 +135,9 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 // ~/.codex/skills primary plus its ~/.agents/skills also_scans means it sees
 // the universal target's content too). For a runtime that keeps one skill per
 // name, only the skills missing from its own folder count.
-func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProject bool, discovered []sync.DiscoveredSkill) {
+// projectRoot is "" in global mode.
+func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, projectRoot string, discovered []sync.DiscoveredSkill) {
+	isProject := projectRoot != ""
 	primaryByName := make(map[string]string, len(cfg.Targets))
 	for name, target := range cfg.Targets {
 		raw := target.SkillsConfig().Path
@@ -156,7 +158,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 	var skipped []string
 	for _, scanner := range slices.Sorted(maps.Keys(primaryByName)) {
 		for _, s := range config.ScansTurnedOff(config.ScanAgent(scanner, cfg.Targets[scanner]), isProject) {
-			if _, written := writersByPath[filepath.Clean(s.Path)]; !written {
+			if _, written := writersByPath[config.ScanPathIn(s.Path, projectRoot)]; !written {
 				continue
 			}
 			note := fmt.Sprintf("%s skips %s: %s is set in this environment", scanner, shortenPath(s.Path), s.EnvVar)
@@ -181,7 +183,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 
 	for scanner := range primaryByName {
 		for _, p := range config.TargetScanPaths(scanner, cfg.Targets[scanner], isProject) {
-			resolved := filepath.Clean(p)
+			resolved := config.ScanPathIn(p, projectRoot)
 			if resolved == primaryByName[scanner] {
 				// The scanner's own write path — checkSharedTargetPaths covers it.
 				continue

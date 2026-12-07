@@ -72,9 +72,10 @@ func WithSharedSkillsTargets(targets map[string]TargetConfig, defaultMode string
 // primary path or by being scanned via cross-runtime discovery (also_scans).
 //
 // Used by `sync` (CLI hint) and the Web UI sync handler to surface a brief
-// warning that points users at `doctor` for the full breakdown. A non-nil
-// harmless leaves out a scanner reading a writer's folder when it reports true.
-func DetectPathOverlap(targets map[string]TargetConfig, isProject bool, harmless func(scanner, writer string) bool) []string {
+// warning that points users at `doctor` for the full breakdown. projectRoot is
+// "" in global mode. A non-nil harmless leaves out a scanner reading a writer's
+// folder when it reports true.
+func DetectPathOverlap(targets map[string]TargetConfig, projectRoot string, harmless func(scanner, writer string) bool) []string {
 	if len(targets) < 2 {
 		return nil
 	}
@@ -105,8 +106,8 @@ func DetectPathOverlap(targets map[string]TargetConfig, isProject bool, harmless
 	}
 
 	for scanner := range primaryByName {
-		for _, p := range TargetScanPaths(scanner, targets[scanner], isProject) {
-			resolved := filepath.Clean(p)
+		for _, p := range TargetScanPaths(scanner, targets[scanner], projectRoot != "") {
+			resolved := ScanPathIn(p, projectRoot)
 			if resolved == primaryByName[scanner] {
 				// The scanner's own write path — the shared-primary pass above
 				// already covers anyone else writing there.

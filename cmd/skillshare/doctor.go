@@ -353,7 +353,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	targetCache := checkTargets(cfg, result, isProject, discovered, sourceComplete)
 	printSymlinkCompatHint(cfg.Targets, cfg.Mode, isProject)
 	checkSharedTargetPaths(cfg, result, isProject)
-	checkCrossTargetDiscovery(cfg, result, isProject, discovered)
+	checkCrossTargetDiscovery(cfg, result, projectRoot, discovered)
 	checkSyncDrift(cfg, result, discovered, targetCache)
 	checkBrokenSymlinks(cfg, walk.Follow, result, discovered, discoverErr == nil)
 	checkDuplicateSkills(cfg, result, discovered)

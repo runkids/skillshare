@@ -155,7 +155,7 @@ func TestPrintSyncOverlapHint_NamesConflictAndFix(t *testing.T) {
 		"universal": {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills", Exclude: []string{"feature-radar*"}}},
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 	}
-	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, true, false, "", nil) })
+	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, "/tmp/project", false, "", nil) })
 
 	for _, want := range []string{
 		"codex and universal sync skills to " + filepath.FromSlash("/tmp/agents/skills") + " with different settings, so each sync undoes the other",
@@ -175,7 +175,7 @@ func TestPrintSyncOverlapHint_SameSettingsKeepsGenericLine(t *testing.T) {
 		"universal": {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},
 	}
-	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, false, false, "", nil) })
+	out := captureStdout(t, func() { printSyncOverlapHint(targets, nil, "", false, "", nil) })
 
 	if !strings.Contains(out, "2 targets share skill folders") {
 		t.Errorf("expected generic overlap line:\n%s", out)
@@ -188,7 +188,7 @@ func TestPrintSyncOverlapHint_SameSettingsKeepsGenericLine(t *testing.T) {
 func TestPrintSyncOverlapHint_OpenCodeSameSkillsIsQuiet(t *testing.T) {
 	cfg := opencodeAndClaude(t)
 	discovered := []sync.DiscoveredSkill{{FlatName: "shared"}}
-	out := captureStdout(t, func() { printSyncOverlapHint(cfg.Targets, cfg.Projects, false, false, cfg.Mode, discovered) })
+	out := captureStdout(t, func() { printSyncOverlapHint(cfg.Targets, cfg.Projects, "", false, cfg.Mode, discovered) })
 
 	if strings.Contains(out, "share skill folders") {
 		t.Errorf("opencode loads nothing extra from claude's folder, expected no hint:\n%s", out)

@@ -130,8 +130,8 @@ type syncOutcome struct {
 // folderConflicts returns the skills folders whose targets undo each other's
 // sync, never nil, plus how many targets overlap in a way they don't explain.
 // harmless is passed on to config.DetectPathOverlap.
-func folderConflicts(targets map[string]config.TargetConfig, isProject bool, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
-	return ssync.TargetFolderConflicts(targets, isProject, defaultMode, harmless)
+func folderConflicts(targets map[string]config.TargetConfig, projectRoot string, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
+	return ssync.TargetFolderConflicts(targets, projectRoot, defaultMode, harmless)
 }
 
 // projectTargets returns the targets of the project declared under root.
@@ -515,7 +515,7 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	globalMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cloneTargets()
-	conflicts, _ := folderConflicts(targets, s.IsProjectMode(), globalMode, nil)
+	conflicts, _ := folderConflicts(targets, s.projectRoot, globalMode, nil)
 	s.mu.RUnlock()
 
 	if globalMode == "" {
