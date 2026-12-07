@@ -406,6 +406,12 @@ targets:
       global: "~/.agents/AGENTS.md"
       project: "AGENTS.md"
       same_as: universal
+  # Source: Skill::load_global and load_project_local_dirs in crates/jcode-base/src/skill.rs
+  # https://github.com/1jehuang/jcode/blob/e99a913294fe7cf837e36f50bf7955163afde814/crates/jcode-base/src/skill.rs#L271-L362
+  - name: jcode
+    skills:
+      global: "~/.jcode/skills"
+      project: ".jcode/skills"
   - name: junie
     skills:
       global: "~/.junie/skills"
