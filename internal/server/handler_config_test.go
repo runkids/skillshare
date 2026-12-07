@@ -223,6 +223,24 @@ func TestHandlePutConfig_InvalidHooks_400(t *testing.T) {
 	}
 }
 
+func TestHandlePutConfig_ProjectPluginOptionsRejectedBeforeSave(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	before, err := os.ReadFile(s.configPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"raw":"targets: [claude]\nplugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude: {native: demo@market, options: {mode: b}}\n"}`
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body)))
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "demo/claude") {
+		t.Errorf("expected 400 naming the binding, got %d: %s", rr.Code, rr.Body.String())
+	}
+	after, err := os.ReadFile(s.configPath())
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("invalid config was saved: %v", err)
+	}
+}
+
 func TestHandlePutConfig_ProjectHooksProjects_400(t *testing.T) {
 	s, _ := newTestProjectServerWithExtras(t, nil)
 	body := `{"raw":"targets: [claude]\nhooks:\n  projects:\n    /work/app:\n      entries: {}\n"}`

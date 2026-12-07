@@ -37,8 +37,6 @@ type Binding struct {
 	MachineLocal bool `json:"machineLocal,omitempty" yaml:"-"`
 	// SharedSync is what the shared declaration selects, given only with MachineLocal.
 	SharedSync *bool `json:"sharedSync,omitempty" yaml:"-"`
-	// Options are the declared Claude plugin options; receipts never record them.
-	Options map[string]any `json:"options,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`

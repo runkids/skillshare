@@ -159,7 +159,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid YAML: "+err.Error())
 			return
 		}
-		if err := plugin.Validate([]byte(body.Raw), nil); err != nil {
+		if err := plugin.ValidateProject([]byte(body.Raw)); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}

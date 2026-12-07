@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"skillshare/internal/hooks"
 )
 
 const optionsSchema = `{"pluginId":"demo","schema":{
@@ -21,6 +24,8 @@ const optionsSchema = `{"pluginId":"demo","schema":{
 func optionsService(t *testing.T, version string) (*Service, string, *[]string) {
 	t.Helper()
 	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	// Claude Code creates its config directory when it installs a plugin.
 	claudeDir := filepath.Join(home, "claude")
 	if err := os.MkdirAll(claudeDir, 0700); err != nil {
@@ -52,7 +57,7 @@ func optionsService(t *testing.T, version string) (*Service, string, *[]string) 
 			installed = append(installed, Installed{ID: args[2], PluginID: args[2], Installed: true, Enabled: true, Scope: "user"})
 		}
 		if len(args) > 2 && args[1] == "uninstall" {
-			installed = []Installed{}
+			installed = slices.DeleteFunc(installed, func(i Installed) bool { return i.ID == args[2] })
 		}
 		return []byte(`{}`), nil
 	}}
@@ -137,7 +142,7 @@ func TestSyncSetsChangedOptionsAndKeepsOtherSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Changes) != 1 || p.Changes[0].Action != "configure" || p.Changes[0].Options.Set["mode"] != "b" {
+	if len(p.Changes) != 1 || p.Changes[0].Action != "configure" || !slices.Equal(p.Changes[0].Options.Set, []string{"mode"}) {
 		t.Fatalf("plan = %+v", p.Changes)
 	}
 	if got := readSettings(t, settings); got["model"] != "opus" || pluginOptions(t, settings)["mode"] != "b" {
@@ -216,7 +221,7 @@ func TestCheckReportsChangedOptionsBesideAnUpdate(t *testing.T) {
 	}
 	writeOptionsConfig(t, s, root, "            mode: b\n")
 	p, err := s.Preview(context.Background(), Request{Action: "check"})
-	if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "update-available" || p.Changes[0].Options == nil || p.Changes[0].Options.Set["mode"] != "b" {
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "update-available" || p.Changes[0].Options == nil || !slices.Equal(p.Changes[0].Options.Set, []string{"mode"}) {
 		t.Fatalf("check = %+v %v", p, err)
 	}
 }
@@ -302,6 +307,171 @@ func TestSyncRefusesOptionsOnOldClaudeCodeBeforeInstalling(t *testing.T) {
 		if strings.HasPrefix(call, "plugin install demo@") {
 			t.Fatalf("installed the plugin: %v", *calls)
 		}
+	}
+}
+
+func TestSyncKeepsInstalledPluginWhenReplacementNeedsNewerClaude(t *testing.T) {
+	s, _, calls := optionsService(t, "2.1.278 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "")
+	initial, _, err := syncPlugins(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := initial.Changes[0].ID
+	*calls = nil
+	writeOptionsConfig(t, s, fixture(t), "            refGuard: false\n")
+	p, _, err := syncPlugins(t, s)
+	if err == nil || len(p.Changes) != 1 || p.Changes[0].MessageKey != "plugins.error.optionsClaudeVersion" {
+		t.Fatalf("replacement must only report the version problem: %+v, %v (calls: %v)", p.Changes, err, *calls)
+	}
+	out, err := s.Run(context.Background(), "", nil, "claude", "plugin", "list", "--json")
+	if err != nil || !strings.Contains(string(out), id) {
+		t.Fatalf("previous installation was lost: %s, %v", out, err)
+	}
+}
+
+func TestClaudeOptionValuesAreNeverInPlanOrInventoryJSON(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	root := fixture(t)
+	const value = "example-private-value"
+	writeOptionsConfig(t, s, root, "            token: "+value+"\n")
+	assertPrivate := func(v any) {
+		t.Helper()
+		data, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), value) {
+			t.Fatal("JSON exposed the option value")
+		}
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPrivate(p) // The native schema is not yet available.
+
+	writeOptionsConfig(t, s, root, "")
+	if _, _, err = syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	writeOptionsConfig(t, s, root, "            token: "+value+"\n")
+	p, err = s.Preview(context.Background(), Request{Action: "check"})
+	if err != nil || len(p.Changes) != 1 || !p.Changes[0].Failed || p.Changes[0].MessageKey != "plugins.error.optionSensitive" {
+		t.Fatalf("check did not refuse the sensitive option: %v", err)
+	}
+	assertPrivate(p)
+	inv, err := s.Packages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPrivate(inv)
+}
+
+func TestPluginOptionsRejectNonFiniteNumbers(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	root := fixture(t)
+	for _, value := range []string{".nan", ".inf", "-.inf"} {
+		t.Run(value, func(t *testing.T) {
+			writeOptionsConfig(t, s, root, "            limit: "+value+"\n")
+			if _, err := s.Preview(context.Background(), Request{Action: "sync"}); err == nil || !strings.Contains(err.Error(), "limit") {
+				t.Fatalf("preview must refuse non-finite limit: %v", err)
+			}
+		})
+	}
+}
+
+func TestSyncConfiguresAnAlreadyInstalledNativePluginOnAdoption(t *testing.T) {
+	s, settings, calls := optionsService(t, "2.1.337 (Claude Code)")
+	if _, err := s.Run(context.Background(), "", nil, "claude", "plugin", "install", "demo@market"); err != nil {
+		t.Fatal(err)
+	}
+	*calls = nil
+	writeNativeConfig(t, s, "claude: {native: demo@market, options: {mode: b}}")
+	p, _, err := syncPlugins(t, s)
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "import" || p.Changes[0].Options == nil {
+		t.Fatalf("first sync must adopt and configure: %+v, %v", p.Changes, err)
+	}
+	if got := pluginOptions(t, settings); got["mode"] != "b" {
+		t.Fatalf("adopted plugin options: %v", got)
+	}
+	for _, call := range *calls {
+		if strings.HasPrefix(call, "plugin install demo@") {
+			t.Fatalf("adoption reinstalled the plugin: %v", *calls)
+		}
+	}
+}
+
+func TestReplacementAdoptsNativeOptionsWithoutPreviousPluginsOwnership(t *testing.T) {
+	s, settings, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "            mode: a\n")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Run(context.Background(), "", nil, "claude", "plugin", "install", "demo@market"); err != nil {
+		t.Fatal(err)
+	}
+	setOptionInClaude(t, settings, "demo@market", "mode", "b")
+	writeNativeConfig(t, s, "claude: {native: demo@market}")
+	p, _, err := syncPlugins(t, s)
+	if err != nil || len(p.Changes) != 2 || p.Changes[1].Action != "import" || p.Changes[1].Options != nil {
+		t.Fatalf("replacement must not claim ownership of the native plugin's options: %+v, %v", p.Changes, err)
+	}
+	if got := pluginOptions(t, settings); got["mode"] != "b" {
+		t.Fatalf("replacement lost the native plugin's option: %v", got)
+	}
+}
+
+func TestClaudeOptionsAndHooksShareSettingsWriteLock(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	home := filepath.Dir(s.ConfigPath)
+	project := filepath.Join(home, "project")
+	claudeDir := filepath.Join(project, ".claude")
+	if err := os.MkdirAll(claudeDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "plugin-cache"))
+	settings := filepath.Join(claudeDir, "settings.json")
+	const hooksJSON = `{"Stop":[{"hooks":[{"type":"command","command":"echo old"}]}]}`
+	if err := os.WriteFile(settings, []byte(`{"hooks":`+hooksJSON+`}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ConfigPath, []byte("hooks:\n  projects:\n    "+project+":\n      entries: {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h := &hooks.Service{ConfigPath: s.ConfigPath, StateDir: s.StateDir, Home: home}
+	var before map[string]any
+	if err := json.Unmarshal([]byte(hooksJSON), &before); err != nil {
+		t.Fatal(err)
+	}
+	edits := []hooks.NativeEdit{{Target: "claude", Root: project, Before: before}}
+	p, err := h.PreviewNativeEdits(edits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if strings.Join(args, " ") == "plugin configure demo@market --json" {
+			t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "hooks-cache"))
+			if _, err := h.ApplyNativeEdits(edits, p.Revision); err == nil || !strings.Contains(err.Error(), "in use") {
+				t.Errorf("hooks should not write while options are being set: %v", err)
+			}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	if _, err := s.applyOptions(context.Background(), "claude", "demo@market", "2.1.337", map[string]any{"mode": "b"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	p, err = h.PreviewNativeEdits(edits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApplyNativeEdits(edits, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if got := pluginOptions(t, settings); got["mode"] != "b" {
+		t.Fatalf("hooks discarded plugin options: %v", got)
 	}
 }
 
@@ -442,7 +612,7 @@ func TestCheckReportsChangedOptionsOfAnImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, err := s.Preview(context.Background(), Request{Action: "check"})
-	if err != nil || len(p.Changes) != 1 || p.Changes[0].Options == nil || p.Changes[0].Options.Set["mode"] != "b" {
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Options == nil || !slices.Equal(p.Changes[0].Options.Set, []string{"mode"}) {
 		t.Fatalf("check = %+v %v", p, err)
 	}
 }

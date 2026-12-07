@@ -216,7 +216,6 @@ func (s *Service) compose(d *document) {
 			if r != nil {
 				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 			}
-			b.Options = decl.Options
 			pack.Bindings[target] = b
 		}
 		d.packages[name] = pack

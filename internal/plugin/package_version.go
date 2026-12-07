@@ -73,10 +73,11 @@ func reviewedChanges(changes []Change) any {
 		Change
 		SourceVersion   *string
 		HerdrLayoutView *herdrLayoutView `json:",omitempty"`
+		ReownOptions    bool             `json:",omitempty"`
 	}
 	out := make([]reviewedChange, 0, len(changes))
 	for _, c := range changes {
-		out = append(out, reviewedChange{c, c.sourceVersion, c.herdrLayoutView})
+		out = append(out, reviewedChange{c, c.sourceVersion, c.herdrLayoutView, c.reownOptions})
 	}
 	return out
 }

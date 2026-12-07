@@ -95,7 +95,7 @@ skillshare plugin check demo --json -g
 - `Set plugin options in Claude Code's user settings: limit, mode, refGuard, tags.`
 - `null`
 - `"action":"configure"`
-- `"options":{"set":{"limit":5,
+- `"options":{"set":["limit","mode","refGuard","tags"]}`
 
 ### 4. Sync writes them where Claude Code reads them
 
@@ -115,7 +115,7 @@ skillshare sync plugins --json -g
 - `  "`
 - `"status":"unchanged"`
 
-### 5. Inspect shows the declared options and no difference
+### 5. Inspect reports no difference without exposing option values
 
 ```bash
 skillshare plugin inspect demo --json -g
@@ -123,7 +123,7 @@ skillshare plugin inspect demo --json -g
 
 **Expected**:
 - exit_code: 0
-- jq: .packages.demo.bindings.claude.options.refGuard == false and (.packages.demo.bindings.claude.optionsChanged // false) == false
+- jq: .packages.demo.bindings.claude | (has("options") | not) and (.optionsChanged // false) == false
 
 ### 6. Removing options leaves the user's own
 
@@ -151,7 +151,9 @@ $HOME/edit "            limit: 5
 "
 skillshare sync plugins -g > $HOME/sync.out 2>&1; echo "sync=$?"
 skillshare doctor -g 2>&1 | grep 'demo → claude'
-grep -c s3cret $HOME/sync.out $S
+skillshare plugin check demo --json -g > $HOME/check.json
+skillshare plugin inspect demo --json -g > $HOME/inspect.json
+grep -c s3cret $HOME/sync.out $HOME/check.json $HOME/inspect.json $S
 $HOME/edit "            token: s3cret
 " ""
 ```
@@ -161,6 +163,8 @@ $HOME/edit "            token: s3cret
 - `demo → claude: not synced (skip): Option token of demo@`
 - `is sensitive; set it in Claude Code with /plugin configure`
 - `sync.out:0`
+- `check.json:0`
+- `inspect.json:0`
 - `settings.json:0`
 
 ### 8. Remove the plugin

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gofrs/flock"
 	"github.com/tailscale/hujson"
+	"skillshare/internal/utils"
 )
 
 // Claude Code keeps a plugin's userConfig values in its user settings file under
@@ -22,10 +23,11 @@ import (
 // (#1249). Skillshare writes the declared values there itself: claude plugin configure
 // takes values only on stdin and cannot clear a boolean or number option.
 
-// OptionsChange is what a sync does to one Claude plugin's options.
+// OptionsChange names the keys a sync changes. Configured values stay private,
+// including before the native schema can tell us which keys are sensitive.
 type OptionsChange struct {
-	Set   map[string]any `json:"set,omitempty"`
-	Unset []string       `json:"unset,omitempty"`
+	Set   []string `json:"set,omitempty"`
+	Unset []string `json:"unset,omitempty"`
 }
 
 // claudeConfigureVersion is the first Claude Code with plugin configure --json, the schema
@@ -49,7 +51,7 @@ func validateOptions(name, target, agent string, options map[string]any) error {
 			return fmt.Errorf("invalid plugin option name %q for %s/%s", key, name, target)
 		}
 		if !optionValue(options[key]) {
-			return fmt.Errorf("plugin option %s for %s/%s must be a boolean, a number, a single-line string or a list of strings", key, name, target)
+			return fmt.Errorf("plugin option %s for %s/%s must be a boolean, a finite number, a single-line string or a list of strings", key, name, target)
 		}
 	}
 	return nil
@@ -57,8 +59,10 @@ func validateOptions(name, target, agent string, options map[string]any) error {
 
 func optionValue(v any) bool {
 	switch v := v.(type) {
-	case bool, int, int64, uint64, float64:
+	case bool, int, int64, uint64:
 		return true
+	case float64:
+		return !math.IsNaN(v) && !math.IsInf(v, 0)
 	case string:
 		return !strings.ContainsAny(v, "\r\n")
 	case []any:
@@ -125,10 +129,7 @@ func diffOptions(want, current map[string]any, owned []string) *OptionsChange {
 	change := &OptionsChange{}
 	for key, v := range want {
 		if have, ok := current[key]; !ok || !reflect.DeepEqual(have, asJSON(v)) {
-			if change.Set == nil {
-				change.Set = map[string]any{}
-			}
-			change.Set[key] = v
+			change.Set = append(change.Set, key)
 		}
 	}
 	for _, key := range owned {
@@ -138,6 +139,7 @@ func diffOptions(want, current map[string]any, owned []string) *OptionsChange {
 			}
 		}
 	}
+	slices.Sort(change.Set)
 	slices.Sort(change.Unset)
 	if len(change.Set) == 0 && len(change.Unset) == 0 {
 		return nil
@@ -155,7 +157,7 @@ func ownedOptions(want map[string]any, owned []string, change *OptionsChange) []
 		}
 	}
 	if change != nil {
-		for key := range change.Set {
+		for _, key := range change.Set {
 			if !slices.Contains(next, key) {
 				next = append(next, key)
 			}
@@ -187,8 +189,8 @@ func optionsVersionError(version string) error {
 }
 
 // checkOptions checks values against the plugin's userConfig, read from Claude Code.
-func (s *Service) checkOptions(ctx context.Context, target, id, version string, set map[string]any) error {
-	if len(set) == 0 {
+func (s *Service) checkOptions(ctx context.Context, target, id, version string, want map[string]any, keys []string) error {
+	if len(keys) == 0 {
 		return nil
 	}
 	if err := optionsVersionError(version); err != nil {
@@ -204,7 +206,7 @@ func (s *Service) checkOptions(ctx context.Context, target, id, version string, 
 	if err := json.Unmarshal(data, &configured); err != nil {
 		return fmt.Errorf("read the options of %s: %w", id, err)
 	}
-	for _, key := range slices.Sorted(maps.Keys(set)) {
+	for _, key := range keys {
 		spec, ok := configured.Schema[key]
 		if !ok {
 			known := strings.Join(slices.Sorted(maps.Keys(configured.Schema)), ", ")
@@ -216,7 +218,7 @@ func (s *Service) checkOptions(ctx context.Context, target, id, version string, 
 		if spec.Sensitive {
 			return agentError{key: "plugins.error.optionSensitive", message: fmt.Sprintf("Option %s of %s is sensitive; set it in Claude Code with /plugin configure, not in the Skillshare config.", key, id), args: map[string]string{"id": id, "option": key}}
 		}
-		if err := optionTypeProblem(spec, id, key, set[key]); err != nil {
+		if err := optionTypeProblem(spec, id, key, want[key]); err != nil {
 			return err
 		}
 	}
@@ -286,7 +288,15 @@ func (s *Service) planOptions(ctx context.Context, r Request, d *document, host 
 		return
 	}
 	want := d.intent[c.Name].Bindings[c.Target].Options
-	owned := d.state.Bindings[c.Name][c.Target].Options
+	local := d.state.Bindings[c.Name][c.Target]
+	receipt := local.Applied
+	if receipt == nil {
+		receipt = local.Pending
+	}
+	var owned []string
+	if receipt != nil && receipt.Binding.ID == c.ID {
+		owned = local.Options
+	}
 	if len(want) == 0 && len(owned) == 0 {
 		return
 	}
@@ -306,21 +316,21 @@ func (s *Service) planOptions(ctx context.Context, r Request, d *document, host 
 			refuse(err)
 			return
 		}
-		c.Options = &OptionsChange{Set: want}
+		c.Options = &OptionsChange{Set: slices.Sorted(maps.Keys(want))}
 		return
-	case "noop", "update", "update-available", "native-check":
+	case "noop", "import", "update", "update-available", "native-check":
 	default:
 		return
 	}
 	read, err := s.readClaudeSettings(c.Target, c.ID)
 	switch {
-	case err != nil && c.Action == "noop":
+	case err != nil && (c.Action == "noop" || c.Action == "import"):
 		refuse(err)
 		return
 	case err != nil && c.Action == "update":
 		// The update reports what is wrong with the settings when it writes the options.
 		if len(want) > 0 {
-			c.Options = &OptionsChange{Set: want}
+			c.Options = &OptionsChange{Set: slices.Sorted(maps.Keys(want))}
 		}
 		return
 	case err != nil:
@@ -333,20 +343,22 @@ func (s *Service) planOptions(ctx context.Context, r Request, d *document, host 
 		c.reownOptions = true
 		return
 	}
-	if c.Action != "noop" {
-		// The new release may take other options; they are checked once Claude Code has it.
-		c.Options = change
-		if c.Message == "" {
-			c.Message, c.MessageKey, c.MessageArgs = optionsMessage(change)
+	if c.Action == "noop" || c.Action == "import" {
+		if err := s.checkOptions(ctx, c.Target, c.ID, host(c.Target).Version, want, change.Set); err != nil {
+			refuse(err)
+			return
 		}
+	}
+	// Check a new release's schema only after Claude Code has that release.
+	c.Options = change
+	if c.Action == "noop" {
+		c.Action = "configure"
+		c.Message, c.MessageKey, c.MessageArgs = optionsMessage(change)
 		return
 	}
-	if err := s.checkOptions(ctx, c.Target, c.ID, host(c.Target).Version, change.Set); err != nil {
-		refuse(err)
-		return
+	if c.Message == "" {
+		c.Message, c.MessageKey, c.MessageArgs = optionsMessage(change)
 	}
-	c.Action, c.Options = "configure", change
-	c.Message, c.MessageKey, c.MessageArgs = optionsMessage(change)
 }
 
 // OptionsNote says what a change does to a Claude plugin's options.
@@ -356,7 +368,7 @@ func OptionsNote(change *OptionsChange) string {
 }
 
 func optionsMessage(change *OptionsChange) (string, string, map[string]string) {
-	set := strings.Join(slices.Sorted(maps.Keys(change.Set)), ", ")
+	set := strings.Join(change.Set, ", ")
 	unset := strings.Join(change.Unset, ", ")
 	args := map[string]string{"set": set, "unset": unset}
 	switch {
@@ -379,12 +391,11 @@ func (s *Service) applyOptions(ctx context.Context, target, id, version string, 
 	if err := noSymlink(filepath.Dir(path), path); err != nil {
 		return owned, err
 	}
-	// Claude Code has installed the plugin, so its config directory exists.
-	lock := flock.New(path + ".skillshare-plugin.lock")
-	if err := lock.Lock(); err != nil {
+	unlock, err := utils.LockClaudeSettings(path)
+	if err != nil {
 		return owned, err
 	}
-	defer lock.Unlock()
+	defer unlock()
 	read, err := s.readClaudeSettings(target, id)
 	if err != nil {
 		return owned, err
@@ -393,7 +404,7 @@ func (s *Service) applyOptions(ctx context.Context, target, id, version string, 
 	if change == nil {
 		return ownedOptions(want, owned, nil), nil
 	}
-	if err := s.checkOptions(ctx, target, id, version, change.Set); err != nil {
+	if err := s.checkOptions(ctx, target, id, version, want, change.Set); err != nil {
 		return owned, err
 	}
 	configs := read.configs
@@ -411,8 +422,8 @@ func (s *Service) applyOptions(ctx context.Context, target, id, version string, 
 			return owned, err
 		}
 	}
-	for key, v := range change.Set {
-		data, err := json.Marshal(v)
+	for _, key := range change.Set {
+		data, err := json.Marshal(want[key])
 		if err != nil {
 			return owned, err
 		}
@@ -476,11 +487,12 @@ func (s *Service) applyOptions(ctx context.Context, target, id, version string, 
 func (s *Service) markChangedOptions(d *document) {
 	for name, pack := range d.packages {
 		for target, b := range pack.Bindings {
+			want := d.intent[name].Bindings[target].Options
 			owned := d.state.Bindings[name][target].Options
-			if b.ID == "" || !b.Selected() || b.Cleanup || b.ContextChanged || len(b.Options) == 0 && len(owned) == 0 || s.agentOf(target) != "claude" {
+			if b.ID == "" || !b.Selected() || b.Cleanup || b.ContextChanged || len(want) == 0 && len(owned) == 0 || s.agentOf(target) != "claude" {
 				continue
 			}
-			if read, err := s.readClaudeSettings(target, b.ID); err != nil || diffOptions(b.Options, read.options, owned) == nil {
+			if read, err := s.readClaudeSettings(target, b.ID); err != nil || diffOptions(want, read.options, owned) == nil {
 				continue
 			}
 			b.OptionsChanged = true

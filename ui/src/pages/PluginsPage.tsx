@@ -1154,9 +1154,11 @@ export default function PluginsPage() {
                         {c.action === 'record' ? (
                           <span className="text-xs text-ink-3">{t('plugins.recordHelp')}</span>
                         ) : (
-                          (c.message || c.components?.length) && (
+                          (c.message || c.options || c.components?.length) && (
                             <span className="text-xs text-ink-3">
-                              {c.message ? keyedMessage(t, c) : c.components!.join(' · ')}
+                              {c.message || c.options
+                                ? keyedMessage(t, c)
+                                : c.components!.join(' · ')}
                             </span>
                           )
                         )}

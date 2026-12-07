@@ -579,6 +579,7 @@ internal/usage/scan.go	writeCache	os.MkdirAll	filepath.Dir(path)	config
 internal/usage/scan.go	writeCache	os.Remove	tmp	config
 internal/usage/scan.go	writeCache	os.Rename	tmp, path	config
 internal/usage/scan.go	writeCache	os.WriteFile	tmp	config
+internal/utils/claude_settings_lock.go	LockClaudeSettings	os.MkdirAll	dir	config
 internal/utils/frontmatter_write.go	SetFrontmatterList	os.WriteFile	filePath	source-unmigrated
 internal/utils/frontmatter_write.go	SetFrontmatterValue	os.WriteFile	filePath	target
 internal/utils/frontmatter_write.go	ToggleFrontmatterFlag	os.WriteFile	filePath	source-unmigrated

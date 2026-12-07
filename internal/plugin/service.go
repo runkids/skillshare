@@ -254,7 +254,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			c.MessageKey = "plugins.note.importRecipeChanged"
 			c.MessageArgs = map[string]string{"name": c.Name, "target": c.Target}
 		}
-		appendPrepared(s.prepareChange(ctx, r, d, host, c, cleanup))
+		c = s.prepareChange(ctx, r, d, host, c, cleanup)
+		s.planOptions(ctx, r, d, host, &c)
+		appendPrepared(c)
 	}
 	find := func(target, id string) (Installed, bool) {
 		for _, i := range host(target).Installed {
@@ -707,6 +709,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					if len(changes) == 2 {
 						replacement := s.prepareChange(ctx, r, d, host, changes[1], removal.ompRemoval)
+						// Refuse an unsupported replacement before scheduling its removal.
+						s.planOptions(ctx, r, d, host, &replacement)
 						if replacement.Action != "blocked" && replacement.Action != "skip" {
 							appendPrepared(changes[0])
 						}
@@ -828,9 +832,6 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 	}
 
-	for i := range p.Changes {
-		s.planOptions(ctx, r, d, host, &p.Changes[i])
-	}
 	// A native installation can have only one owner in this configuration.
 	for i := range p.Changes {
 		c := &p.Changes[i]
@@ -921,7 +922,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}{p.HerdrPanel, p.HerdrPanel.dock})
 		herdrPanelRevision = string(reviewed) + "\x00" + p.HerdrPanel.digest
 	}
-	fingerprint, _ := json.Marshal(struct {
+	fingerprint, err := json.Marshal(struct {
 		Request         Request
 		Raw             string
 		State           string
@@ -933,6 +934,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		OMPRuntimePaths map[string]string
 		HerdrPanel      string
 	}{r, string(d.raw), string(d.stateRaw), stores, reviewedChanges(p.Changes), hosts, ompRoots, ompRemovals, ompRuntimePaths, herdrPanelRevision})
+	if err != nil {
+		return nil, fmt.Errorf("encode plugin preview revision: %w", err)
+	}
 	p.hosts = hosts
 	p.Revision = hash(fingerprint)
 	return p, nil

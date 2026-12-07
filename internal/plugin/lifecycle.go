@@ -380,7 +380,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			intent = local.Applied.Intent
 		}
 		b := c.Binding
-		b.Cleanup, b.ContextChanged, b.RefChanged, b.ImportRetained, b.MachineLocal, b.SharedSync, b.Options = false, false, false, false, false, nil, nil
+		b.Cleanup, b.ContextChanged, b.RefChanged, b.ImportRetained, b.MachineLocal, b.SharedSync = false, false, false, false, false, nil
 		local.Pending = &receipt{Intent: intent, Store: s.storeIdentity(c.Target), Binding: b, Action: c.Action}
 		if c.ompRemoval != nil {
 			local.Pending.OMPRemovalVersion = c.ompRemoval.version
@@ -470,7 +470,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					local.Options = owned
 					if err != nil {
 						outcome.Status = "failed"
-						outcome.Message = "Installed, but its options were not set: " + err.Error()
+						outcome.Message = "The plugin is installed, but its options were not set: " + err.Error()
 						outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.optionsFailed", map[string]string{"error": err.Error()}
 						failures = append(failures, err)
 					}

@@ -70,12 +70,20 @@ export default function PluginUpdateDialog({
   const names = pending.map((p) => p.name);
   const unverified = changes.filter(isUnverified);
   // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there until that changes.
-  const blocked = changes.filter((c) => c.action === 'blocked');
+  const blocked = changes.filter((c) => c.action === 'blocked' || c.failed);
+  const options = changes.filter(
+    (c) => c.options && (c.action === 'configure' || c.action === 'import'),
+  );
   const others = [
     {
       title: t('plugins.updateDialog.blockedTitle'),
       rows: blocked,
       tag: <span className="ss-tag bad">{t('plugins.blocked')}</span>,
+    },
+    {
+      title: t('plugins.configureOptions'),
+      rows: options,
+      tag: <span className="ss-tag warn">{t('plugins.pending')}</span>,
     },
     {
       title: t('plugins.updateDialog.unverifiedTitle'),

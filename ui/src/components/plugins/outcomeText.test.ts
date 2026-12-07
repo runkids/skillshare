@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '../../i18n';
-import { outcomeMessage, outcomeStatus } from './outcomeText';
+import { keyedMessage, outcomeMessage, outcomeStatus } from './outcomeText';
 
-const t = (key: string) => translate('zh-TW', key);
+const t = (key: string, params?: Parameters<typeof translate>[2], fallback?: string) =>
+  translate('zh-TW', key, params, fallback);
 
 describe('plugin outcome translations', () => {
   it.each([
@@ -42,6 +43,20 @@ describe('plugin outcome translations', () => {
     ],
   ])('localizes the fixed message: %s', (message, expected) => {
     expect(outcomeMessage(t, message)).toBe(expected);
+  });
+
+  it('shows option changes as part of native adoption without duplicating an options message', () => {
+    const options = { set: ['mode'], unset: ['old'] };
+    const note = '在 Claude Code 的使用者設定中設定 plugin 選項：mode；移除：old。';
+    const messageKey = 'plugins.note.nativeAdopted';
+    expect(keyedMessage(t, { messageKey, options })).toBe(`${t(messageKey)} ${note}`);
+    expect(
+      keyedMessage(t, {
+        messageKey: 'plugins.note.optionsSetUnset',
+        messageArgs: { set: 'mode', unset: 'old' },
+        options,
+      }),
+    ).toBe(note);
   });
 
   it('preserves unknown statuses and native error details', () => {

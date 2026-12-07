@@ -81,8 +81,6 @@ export interface PluginBinding {
   machineLocal?: boolean;
   /** What shared config selects; sent only with `machineLocal`. Otherwise it is `sync !== false`. */
   sharedSync?: boolean;
-  /** Claude plugin options config declares; sync writes them to Claude Code's user settings. */
-  options?: Record<string, unknown>;
   /** Claude Code's user settings do not hold the declared options. */
   optionsChanged?: boolean;
   components?: string[];
@@ -313,6 +311,7 @@ export interface PluginPlan {
     messageArgs?: Record<string, string>;
     components?: string[];
     preservedKeys?: string[];
+    options?: { set?: string[]; unset?: string[] };
     logo?: string;
     binding?: PluginBinding;
   }[];
