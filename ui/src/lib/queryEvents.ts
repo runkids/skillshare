@@ -71,10 +71,11 @@ const events = {
 
   // Targets, projects and sync
   targetsChanged: () => keys(...targets, k.instructions.all),
-  synced: () => keys(k.targets.all, k.overview, k.diff()),
+  // A sync changes what each target lists and writes or removes the Agents' listing settings.
+  synced: () => keys(k.targets.all, k.overview, k.diff(), k.analyze),
   // The listing budget moves the limit the Context page compares against.
   listingBudgetChanged: () => keys(...targets, k.instructions.all, k.analyze),
-  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
+  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
   projectSynced: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
   projectChanged: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
   projectAdded: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),

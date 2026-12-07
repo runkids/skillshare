@@ -105,8 +105,8 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
 
   targetsChanged: [...TARGETS, 'instructions'],
   listingBudgetChanged: [...TARGETS, 'instructions', 'analyze'],
-  synced: [...T, 'overview', 'diff'],
-  syncRan: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log'],
+  synced: [...T, 'overview', 'diff', 'analyze'],
+  syncRan: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log', 'analyze'],
   projectSynced: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log'],
   projectChanged: [...TARGETS, 'extrasDiff', ...X, ...M, ...H],
   projectAdded: [...TARGETS, 'extrasDiff', ...X, ...M, ...H],
