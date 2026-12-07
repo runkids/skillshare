@@ -289,6 +289,11 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	if r.Action == "inspect" || r.Action == "check" {
 		return executePlugin(s, o)
 	}
+	if r.Action == "sync" || r.Action == "update" {
+		// The plan below lists each native install, and nothing applies until it is confirmed.
+		r.AcceptNative = true
+		o.request = r
+	}
 	p, err := s.Preview(ctx, r)
 	if err != nil {
 		return err

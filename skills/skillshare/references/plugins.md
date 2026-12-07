@@ -329,7 +329,17 @@ State is keyed by the absolute config path: moving a config/project starts a new
 namespace and does not track or clean up the previous installations.
 A local source path must exist on every host. Native-only targets on another host
 require native installation and `plugin import LOCAL-ID --from TARGET --name NAME`;
-identical repeated import intent does not rewrite YAML. Importing into an existing
+identical repeated import intent does not rewrite YAML.
+A Claude or Codex binding can instead declare `native: NAME@MARKETPLACE` with an
+optional `marketplace:` (GitHub `owner/repo` or Git URL to add it from). Sync then
+installs that ID from the Agent's own marketplace, which Skillshare does not review:
+the terminal wizard and dashboard approve it with the plan they show; without them,
+sync skips it until `plugin sync --accept-native`. Ask the user before adding
+`--accept-native`. `plugin import ID --from claude --name NAME --share` writes that
+declaration from an installed plugin, replacing the binding's source; a marketplace
+added from a local folder or pinned ref is refused. Machines that installed from the
+old source, or imported another ID under that package name, switch to the native ID
+on their next approved sync, which removes the old install first. Importing into an existing
 source declaration preserves its recipe and other machines' installations.
 A local import remains installed when the shared recipe changes. To use that recipe
 on this machine, run `plugin unimport NAME --target TARGET --no-tui`, then

@@ -65,6 +65,8 @@ target：指定 package 没有绑定的 target 会失败，并给出新增它的
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--share` | 把导入 plugin 的[原生 ID 与 marketplace](#native-ids) 记录到共享配置，让其他机器从 Agent 的 marketplace 安装（从 Claude 或 Codex `import`） |
+| `--accept-native` | 允许 `sync` 或 `update` 从 Agent 自己的 marketplace 安装共享配置声明的[原生 ID](#native-ids)；当没有终端或 dashboard 审核批准时需要 |
 | `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
@@ -437,7 +439,7 @@ Skillshare 从不提供原生信任的批准 flags。
 - 更新会报告失败的 target 及其原因，同时继续处理正常的 target；有意跳过的目标仍待后续 sync 处理。预演会输出完整计划，失败时以非零状态退出；隔离的失败在 JSON 中包含 `failed: true`。
 - 已导入的 plugins 保留其原始的 marketplace 身份。`check` 无法为没有 source 的
   已导入 plugin 推断发布可用性，但 Pi 的 npm 包会向 npm 检查。若已导入的 Claude 或 Codex plugin 的原生
-  marketplace 已经不在，sync 和 update 会跳过该 target 并说明原因。新机器即使有同名 marketplace，仍需要明确在本机导入。请在 Agent
+  marketplace 已经不在，sync 和 update 会跳过该 target 并说明原因。新机器即使有同名 marketplace，仍需要明确在本机导入，除非 binding 声明了 [native ID](#native-ids)。请在 Agent
   中恢复该 marketplace，或移除该 target 后从 source 重新添加 plugin；Skillshare
   不会自行把已导入的 plugin 改到其他 source。
 - Skillshare 为每个受管理的 Claude/Codex plugin 注册一个 marketplace，命名为
@@ -490,7 +492,7 @@ sync、普通 update、验证、失败与重试不会改写共享声明。`updat
 
 来源检查与 commit 固定是**各机器独立**的。分支 ref 在该机器安装或更新时解析，因此非交互 sync 可能安装比另一台机器检查时更新的 commit。ref 变更也会在本地解析。若所有机器必须使用相同版本，请将 `source_ref` 设为 commit SHA。本地来源路径也必须在各机器存在。
 
-native-only 目标显示“此机器需要导入”，sync 会跳过。请先在原生客户端安装，再执行 `plugin import LOCAL-ID --from TARGET --name NAME`。导入已有来源声明只记录本机安装，不改变其他机器的来源或安装。重新导入已验证来源的同一 ID 也会保留来源。明确的 Pi `add npm:PACKAGE` 会共享安装方式，并由 Pi 执行安装脚本；npm import 则建立 native-only 声明。
+native-only 目标显示“此机器需要导入”，sync 会跳过。请先在原生客户端安装，再执行 `plugin import LOCAL-ID --from TARGET --name NAME`，或声明 [native ID](#native-ids) 让 sync 安装。导入已有来源声明只记录本机安装，不改变其他机器的来源或安装。重新导入已验证来源的同一 ID 也会保留来源。明确的 Pi `add npm:PACKAGE` 会共享安装方式，并由 Pi 执行安装脚本；npm import 则建立 native-only 声明。
 
 导入不会获取远程来源。手动编写的远程来源配置若缺少 `plugin:`，请在导入前将 `plugin:` 设为原生软件包名称，以便离线验证其身份。`plugin add` 创建的配置已经记录该名称。本地目录来源可以在本机发现。
 
@@ -501,6 +503,46 @@ native-only 目标显示“此机器需要导入”，sync 会跳过。请先在
 重复导入不会改写共享意图。清理失败会保留可重试的本机记录，供下次 sync 使用。旧版可执行文件无法写入 v2，因为它们不认识版本化的声明字段。
 
 共享的来源管理目标更换来源后，`plugin sync NAME`（或 `plugin update NAME`）会一起检查旧安装清理和替换。对于 OMP，只有同一计划验证旧安装拥有该确切运行时链接后，才会将链接视为即将释放。先完成清理再安装替换版本；对于 OMP，会先下载并检查新来源，无法读取时旧安装保持原样。保留共享缓存和插件设置。其他安装的链接、真实目录和所有权冲突仍会阻止替换。清理或安装失败时，请重新运行 sync，重试剩余的本机操作。
+
+### 跨机器共享的 native ID {#native-ids}
+
+从 Agent 自己的 marketplace 安装的 Claude 或 Codex plugin，在每台机器上都有相同的
+ID，例如 `name@claude-plugins-official`。binding 可以声明这个 ID 来代替来源，
+这样新机器就会以原生方式安装：
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native` 是 Agent 的 plugin ID，格式为 `NAME@MARKETPLACE`。`marketplace` 可省略：
+可以是 GitHub `owner/repo` 或 Git URL，当本机还没有该 marketplace 时，sync 会从这里添加。
+省略时，缺少该 marketplace 的机器会被阻止，并显示点名该 marketplace 的消息。`native` binding
+没有来源字段。Claude binding 同时适用于 global 与 project 配置；Codex 没有项目级安装，
+所以 Codex binding 仅限 global。
+
+Skillshare 不会审核从 Agent 的 marketplace 安装的 plugin。因此 sync 只会在获得批准时才安装
+声明的 native ID：终端向导与 dashboard 的 Plugins 页面会在你应用它们展示的计划时视为批准；
+`--no-tui`、`--json` 与 `sync --all --plugins` 会跳过并附上说明，直到你运行
+`skillshare plugin sync --accept-native`。已经安装了该 plugin 的机器只会记录，不会执行任何操作。
+
+要写入这项声明，请先在 Agent 中安装 plugin，再用 `--share` 导入：
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+导入会从 Agent 自己的列表读取 marketplace 的添加来源，并把 binding 的来源
+替换为 `native` 与 `marketplace`。从本地文件夹添加或固定到某个 ref 的 marketplace 会被拒绝，
+因为其他机器无法用同样的方式添加。从旧来源安装了该 plugin 的机器，会在下一次获得批准的 sync
+切换为原生安装：先移除来源安装，再安装 native ID。在此之前仍保留来源安装。以同一 package 名称导入了不同 ID 的机器也会以同样方式切换，计划会在安装 native ID 之前列出移除该本机安装的步骤。需要先添加 marketplace 时，计划会写明添加所用的来源。
+dashboard 的导入对话框以复选框提供同样的选择。
 
 共享来源配置更改时，本机导入仍会保留。若要在本机切换到共享来源安装，请运行：
 

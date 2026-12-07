@@ -103,7 +103,11 @@ describe('plugins flow', () => {
     expect(refresh).not.toHaveBeenCalled();
 
     await act(() => now().apply());
-    expect(pluginsApi.apply).toHaveBeenCalledWith({ action: 'sync' }, 'reviewed');
+    // The review is the approval a native install needs.
+    expect(pluginsApi.apply).toHaveBeenCalledWith(
+      { action: 'sync', acceptNative: true },
+      'reviewed',
+    );
     expect(now().review).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -1325,6 +1329,16 @@ it('keeps the chosen declaration name in single and batch import requests', () =
     plugin: 'npm:new',
   });
   expect(importPackageNames(inventory, 'claude')).toEqual([]);
+});
+
+it('asks to share the native ID only when the import is shared', () => {
+  expect(importRequest('claude', 'a@m', '', true)).toEqual({
+    action: 'import',
+    from: 'claude',
+    plugin: 'a@m',
+    share: true,
+  });
+  expect(importRequest('claude', 'a@m', '', false)).not.toHaveProperty('share');
 });
 
 it('leaves the declaration name unset unless explicitly selected', () => {

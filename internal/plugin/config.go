@@ -197,6 +197,13 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 					return nil, fmt.Errorf("invalid plugin binding for %s", name)
 				}
 			}
+			if b.Native != "" || b.Marketplace != "" {
+				if err := validateNative(b, agent, name); err != nil {
+					return nil, err
+				}
+				// A declared native ID is an import every machine makes for itself.
+				b.Imported = true
+			}
 			if b.Imported {
 				if b.Source != "" || b.SourceRef != "" || b.Plugin != "" || b.Entry != "" {
 					return nil, fmt.Errorf("imported binding cannot have a source for %s", name)

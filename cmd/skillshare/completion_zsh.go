@@ -191,6 +191,8 @@ _skillshare() {
                         '--yes[Confirm MCP servers that run something else (unpack, update)]' \
                         '-y[Confirm MCP servers that run something else (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
+                        '--share[Share the native ID in config (import)]' \
+                        '--accept-native[Install declared native IDs (sync, update)]' \
                         '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \

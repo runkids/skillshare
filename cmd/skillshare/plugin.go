@@ -53,6 +53,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.acceptAudit = true
 		case "--yes", "-y":
 			o.yes = true
+		case "--share":
+			o.request.Share = true
+		case "--accept-native":
+			o.request.AcceptNative = true
 		case "--place":
 			o.request.HerdrPanel = true
 		case "--no-place":
@@ -344,6 +348,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					}
 					if b.Imported && b.ID == "" {
 						mark, state = ui.MarkWarn, "Import required on this machine"
+						if b.Native != "" {
+							mark, state = ui.MarkWarn, "native install required; run skillshare plugin sync"
+						}
 					}
 					if b.Cleanup {
 						mark, state = ui.MarkWarn, "local cleanup required"
@@ -351,7 +358,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					if b.ContextChanged {
 						mark, state = ui.MarkWarn, "native account changed; restore its previous settings to resolve local state"
 					}
-					ui.Row(mark, name, target+" · "+state+ui.DimText(" · "+b.ID), width)
+					id := b.ID
+					if id == "" {
+						id = b.Native
+					}
+					ui.Row(mark, name, target+" · "+state+ui.DimText(" · "+id), width)
 				}
 			}
 		}
@@ -577,6 +588,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 		return nil
+	}
+	if p.Blocked && !o.json {
+		// Say which targets block and why; applying would only say that something does.
+		printPluginPlan(p)
+		return fmt.Errorf("plugin changes are blocked")
 	}
 	start := time.Now()
 	result, err := s.Apply(ctx, r, p.Revision)

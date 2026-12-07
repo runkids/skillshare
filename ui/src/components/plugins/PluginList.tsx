@@ -477,7 +477,7 @@ function Row({
                 <Toggle
                   target={target}
                   label={pluginTargets[target]?.label ?? target}
-                  title={b.id}
+                  title={b.id || b.native}
                   on={on}
                   applying={working === `${name}:${target}`}
                   disabled={busy || !!b.cleanup || !!b.contextChanged}

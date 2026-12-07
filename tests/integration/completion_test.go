@@ -229,6 +229,23 @@ func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_PluginShareAndAcceptNative_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--skip-audit --share --accept-native",
+		"zsh":        "'--accept-native[Install declared native IDs (sync, update)]'",
+		"fish":       "plugin' -l share -d",
+		"powershell": "'--skip-audit', '--share', '--accept-native'",
+		"nushell":    "--share\n    --accept-native",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_AuditRespectAccepted_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

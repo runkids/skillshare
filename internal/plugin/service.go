@@ -86,6 +86,12 @@ func (s *Service) validate(r Request) error {
 	if r.Plugin != "" && r.Action != "add" && r.Action != "import" {
 		return fmt.Errorf("plugin selector is only valid for add or import")
 	}
+	if r.Share && r.Action != "import" {
+		return fmt.Errorf("share is only valid for import")
+	}
+	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
+		return fmt.Errorf("accept-native is only valid for sync or update")
+	}
 	seen := map[string]bool{}
 	targets := s.targets()
 	for _, t := range r.Targets {
@@ -507,6 +513,18 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			return nil, fmt.Errorf("this native entry has resource filters or options; manage it in the native client to preserve those settings")
 		}
 		b := Binding{ID: installed.ID, Version: installed.Version, Imported: true}
+		share := ""
+		if r.Share {
+			if !nativeShareAgent(s.agentOf(r.From)) {
+				return nil, fmt.Errorf("--share is only supported for Claude and Codex plugins")
+			}
+			_, market, _ := strings.Cut(installed.ID, "@")
+			var err error
+			if share, err = s.sharedMarketplace(ctx, r.From, market); err != nil {
+				return nil, err
+			}
+			b.Native = installed.ID
+		}
 		if old, ok := d.packages[name].Bindings[r.From]; ok {
 			if old.ID != "" && old.ID != b.ID {
 				return nil, fmt.Errorf("package already manages a different plugin")
@@ -516,7 +534,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				old.Version = installed.Version
 			}
 			decl, declared := d.intent[name].Bindings[r.From]
-			if declared && !decl.Imported && old.ID == "" {
+			// Sharing replaces the declared recipe, so the install need not match it.
+			if declared && !decl.Imported && old.ID == "" && !r.Share {
 				matches, err := s.importMatchesRecipe(ctx, r.From, installed, decl)
 				if err != nil {
 					return nil, err
@@ -526,11 +545,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 			}
 
-			if old.ID != "" && declared && !decl.Imported {
+			if old.ID != "" && declared && !decl.Imported && !r.Share {
 				b = old
 			}
 		}
 		change := Change{Name: name, Target: r.From, ID: b.ID, Binding: b, Action: "import", Message: "Record the existing native installation locally; shared recipes, content and enabled state stay unchanged.", MessageKey: "plugins.note.localImportRecorded"}
+		if r.Share {
+			change.nativeShare, change.nativeMarket = installed.ID, share
+			change.Message, change.MessageKey = "Record the existing native installation, and share its ID so other machines install it from the same marketplace.", "plugins.note.nativeShared"
+		}
 		if installed.Filtered && !d.packages[name].Bindings[r.From].ContextChanged {
 			if err := s.preparePiRegistration(ctx, &change); err != nil {
 				return nil, err
@@ -630,6 +653,13 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
 					continue
 				}
+				// A native install that failed after its receipt was saved is planned again from
+				// the declaration, so it still needs approval and still adds the marketplace.
+				nativePending := b.Pending == "install" && b.ID == decl.Native
+				if (b.ID == "" || nativePending) && declared && decl.Native != "" && b.Selected() && (r.Action == "sync" || r.Action == "update" || r.Action == "check") {
+					appendChange(s.nativeChange(name, target, decl, b, host(target), r))
+					continue
+				}
 				if b.ID == "" && (decl.Imported || r.Action == "remove" || !b.Selected()) {
 					action, message, key := "skip", localImportMessage(), "plugins.note.localImportRequired"
 					if r.Action == "remove" {
@@ -653,7 +683,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						appendPrepared(removal)
 						continue
 					}
-					changes, err := s.sourceReplacementChanges(ctx, r, name, target, decl, declared, removal)
+					changes, err := s.sourceReplacementChanges(ctx, r, name, target, decl, declared, removal, host(target))
 					if err != nil {
 						return nil, err
 					}
@@ -997,7 +1027,12 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// marketplace before directing the user to repair it in the native client.
 	if c.Binding.Source == "" && marketplaceAgent(agent) && (c.Action == "install" || c.Action == "update") && h.Marketplaces != nil {
 		_, market, _ := strings.Cut(c.ID, "@")
-		if _, ok := h.Marketplaces[market]; !ok {
+		if _, ok := h.Marketplaces[market]; !ok && c.Binding.Native != "" && c.Action == "install" {
+			// A declared native ID adds its marketplace first, when it names one.
+			if c.nativeMarket == "" {
+				failChange(fmt.Sprintf("Marketplace %s is not registered here and the declaration names no marketplace to add it from; add marketplace: to the binding, or add the marketplace in the native client.", market), "plugins.error.nativeMarketplaceMissing", map[string]string{"market": market})
+			}
+		} else if !ok {
 			skip("plugins.skip.marketplaceGone", fmt.Sprintf("The native marketplace %s is gone. Restore it in the native client, or remove this Agent and add the plugin again from its source.", market), map[string]string{"market": market})
 		}
 	}

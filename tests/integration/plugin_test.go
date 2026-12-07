@@ -177,3 +177,49 @@ func TestPluginJSONFailuresKeepStdoutJSON(t *testing.T) {
 		t.Fatalf("error not reported on stderr: %q", r.Stderr)
 	}
 }
+
+// A native: binding installs from the Agent's marketplace only once approved:
+// without a terminal, sync waits for --accept-native.
+func TestPluginSyncInstallsADeclaredNativeIDWhenAccepted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nplugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude:\n          native: demo@claude-plugins-official\n          marketplace: anthropics/claude-plugins-official\n")
+	bin := filepath.Join(sb.Home, "bin")
+	state := filepath.Join(sb.Home, "claude-state")
+	for _, dir := range []string{bin, state} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake := `#!/bin/sh
+s="` + state + `"
+case "$*" in
+--version) echo 2.1.0 ;;
+*--help*) echo "install add remove uninstall update enable disable --json --scope" ;;
+"plugin list --json") cat "$s/installed" 2>/dev/null || echo '[]' ;;
+"plugin marketplace list --json")
+  if [ -f "$s/market" ]; then echo '[{"name":"claude-plugins-official","source":"github","repo":"anthropics/claude-plugins-official","installLocation":"/m"}]'; else echo '[]'; fi ;;
+"plugin marketplace add"*) echo "$*" >> "$s/log"; touch "$s/market"; echo '{}' ;;
+"plugin install"*) echo "$*" >> "$s/log"; printf '[{"id":"%s","pluginId":"%s","installed":true,"enabled":true,"enabledKnown":true,"scope":"user"}]' "$3" "$3" > "$s/installed"; echo '{}' ;;
+*) echo "$*" >> "$s/log"; echo '{}' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(fake), 0755); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"PATH": bin + ":" + os.Getenv("PATH")}
+
+	waiting := sb.RunCLIEnv(env, "plugin", "sync", "--no-tui", "-g")
+	waiting.AssertSuccess(t)
+	waiting.AssertAnyOutputContains(t, "--accept-native")
+	if log, _ := os.ReadFile(filepath.Join(state, "log")); len(log) != 0 {
+		t.Fatalf("sync changed Claude without approval: %s", log)
+	}
+
+	sb.RunCLIEnv(env, "plugin", "sync", "--accept-native", "--no-tui", "-g").AssertSuccess(t)
+	log, _ := os.ReadFile(filepath.Join(state, "log"))
+	want := "plugin marketplace add anthropics/claude-plugins-official --scope user\nplugin install demo@claude-plugins-official --scope user --json\n"
+	if string(log) != want {
+		t.Fatalf("native commands:\n%s\nwant:\n%s", log, want)
+	}
+}
