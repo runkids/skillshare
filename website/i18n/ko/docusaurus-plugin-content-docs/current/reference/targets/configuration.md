@@ -448,12 +448,12 @@ targets:
 | `qwen` | 8,000자 | 문자 수, 비교만 함 | 없음 |
 | `antigravity` | 20,000 token, MCP 도구, 서브에이전트, 워크플로와 공유 (센 MCP 도구를 더함) | token 수, 비교만 함 | 없음 |
 
-- 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다.
+- 파일은 Agent의 config 디렉터리에 있습니다. `~/.claude`와 `~/.codex`, 또는 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 가리키는 디렉터리입니다. [다른 계정](#agent-config-dir)의 target은 자신의 `config_dir`에 쓰며, 환경 변수가 계정의 디렉터리를 가리키는 경우 일반 target은 기본 디렉터리를 유지합니다. 환경 변수를 설정한 셸과 대시보드처럼 `sync`를 환경 변수가 있을 때와 없을 때 모두 실행하면, 키는 두 디렉터리에 모두 쓰이고, `listing_budget`을 제거할 때까지 양쪽 모두 그 값을 따릅니다. 키가 삭제된 디렉터리에는 다시 쓰지 않습니다.
 - 비교에는 Agent가 적용하는 값을 사용합니다. `listing_budget`이 설정되어 있으면 그 값, 아니면 Agent의 파일에 이미 있는 값, 그것도 없으면 기본값입니다. 전역 target의 `listing_budget`은 skillshare 밖에서 설정한 값이 있으면 그 값에 양보합니다. `sync`가 그 값을 덮어쓰지 않기 때문입니다. `listing_budget`이 유효하지 않거나 codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정한 경우에도 Agent는 자체 값을 유지합니다. 전역 `sync`는 키를 쓴 다음에 비교하고, `--dry-run`은 쓸 값과 비교합니다. `.claude/settings.json` 같은 프로젝트 안의 설정 파일은 읽지 않습니다. skillshare는 Claude Code의 문자 수 예산을 추정 token 수로 비교하고 `description`만 기본 상한으로 세므로, ASCII가 아닌 텍스트는 Claude Code보다 많게 셀 수 있습니다.
 - CLI에서든 대시보드에서든 전역 `sync`가 키를 씁니다. 프로젝트 target은 비교만 하며 Agent의 사용자 전체 설정을 바꾸지 않습니다.
 - `sync`는 자신이 설정한 키만 씁니다. 주석을 포함해 파일의 나머지는 그대로 두고, 쓴 내용을 state 디렉터리 아래 `listing/state.json`에 기록합니다. 다른 사람이 설정하거나 변경한 값은 보고하고 그대로 둡니다.
 - 각 쓰기 전에 `sync`는 바꾸는 값을 `listing/backups/`(파일마다 최신 20개)에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다.
-- `listing_budget`을 제거하면 다음 `sync`가 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
+- `listing_budget`을 제거하면 다음 `sync`가 키를 썼던 모든 디렉터리에서 키도 다시 제거합니다. 단, 그 사이에 키가 변경되었다면 제거하지 않습니다. `sync`가 `config.toml`에 추가한 `[skills]` 테이블은 비게 되면 함께 제거됩니다.
 - `sync --dry-run`은 변경 사항을 쓰지 않고 보여 줍니다. 읽거나 쓸 수 없는 키가 있으면 sync가 실패합니다.
 - 알려진 한도가 없는 Agent의 target에서는 `listing_budget`이 경고와 함께 무시되고, target은 평소처럼 sync됩니다.
 

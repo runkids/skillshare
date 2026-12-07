@@ -160,3 +160,30 @@ func TestAttachListing_ShowsOneSharedLimitOnEveryTargetAndSkipsManualOnly(t *tes
 		t.Fatalf("claude = %+v", entries[2].SkillListing)
 	}
 }
+
+// A dashboard started in a project syncs the project only: the global
+// target's listing_budget is not written to the Agent's user-wide settings.
+func TestHandleSync_ProjectModeWritesNoListingSetting(t *testing.T) {
+	s, claudeDir := newListingSyncServer(t)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".skillshare", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pcfg := &config.ProjectConfig{Targets: []config.ProjectTargetEntry{{Name: "claude"}}}
+	if err := pcfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s = NewProject(s.cfg, pcfg, root, "127.0.0.1:0", "", "")
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":false}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "listing_settings") {
+		t.Fatalf("project sync reported listing writes: %s", rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(claudeDir, "settings.json")); !os.IsNotExist(err) {
+		t.Fatalf("project sync wrote settings.json: %v", err)
+	}
+}

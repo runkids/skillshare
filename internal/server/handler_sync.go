@@ -271,12 +271,8 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 				}
 			}
 		}
-		if !dryRun && (listingErr != nil || (listingResult != nil && listingResult.Applied)) {
-			msg := ""
-			if listingErr != nil {
-				msg = listingErr.Error()
-			}
-			s.writeOpsLog("sync listing", statusFromError(listingErr), listingStart, map[string]any{"scope": "ui"}, msg)
+		if e := listing.LogEntry(listingResult, listingErr, dryRun, time.Since(listingStart)); e != nil {
+			s.writeOpsLog(e.Command, e.Status, listingStart, map[string]any{"scope": "ui"}, e.Message)
 		}
 		// A key that cannot be read or written fails the run, as in the CLI.
 		if listingErr != nil {
@@ -285,13 +281,6 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	}
 
 	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult}, 0, nil
-}
-
-func statusFromError(err error) string {
-	if err != nil {
-		return "error"
-	}
-	return "ok"
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.

@@ -67,6 +67,10 @@ type ListingSetting struct {
 	Key  string // dotted path inside File
 	Unit string // ListingUnitFraction or ListingUnitTokens
 	Max  float64
+	// FollowsEnv marks a File chosen by the Agent's environment variable
+	// (CLAUDE_CONFIG_DIR, CODEX_HOME) rather than an account's config_dir, so
+	// a sync run with the variable and one run without it name different files.
+	FollowsEnv bool
 }
 
 // SkillListing is the effective skill listing limit of one target.
@@ -156,7 +160,8 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 	}
 	if l.Setting != nil && spec.ConfigDir != "" {
 		dir := normalizeTargetPath(spec.ConfigDir)
-		if tc.Agent != "" && tc.ConfigDir != "" {
+		account := tc.Agent != "" && tc.ConfigDir != ""
+		if account {
 			dir = expandPath(tc.ConfigDir)
 		} else if env := strings.TrimSpace(os.Getenv(listingConfigDirEnv[spec.Name])); env != "" {
 			if abs, err := filepath.Abs(expandPath(env)); err == nil {
@@ -164,10 +169,11 @@ func TargetSkillListing(name string, tc TargetConfig) (SkillListing, bool) {
 			}
 		}
 		out.Setting = &ListingSetting{
-			File: filepath.Join(dir, filepath.FromSlash(l.Setting.File)),
-			Key:  l.Setting.Key,
-			Unit: l.Setting.Unit,
-			Max:  l.Setting.Max,
+			File:       filepath.Join(dir, filepath.FromSlash(l.Setting.File)),
+			Key:        l.Setting.Key,
+			Unit:       l.Setting.Unit,
+			Max:        l.Setting.Max,
+			FollowsEnv: !account && listingConfigDirEnv[spec.Name] != "",
 		}
 		if out.Unit != l.Setting.Unit {
 			// The default is documented in another unit than the key, such as

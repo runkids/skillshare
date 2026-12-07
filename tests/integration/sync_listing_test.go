@@ -130,3 +130,51 @@ targets:
 		t.Fatalf("manual-only skills do not count, got %+v", got)
 	}
 }
+
+// A project target's own listing_budget is the limit its comparison uses, and
+// a project sync never writes the Agent's user-wide setting.
+func TestSyncProject_ListingUsesTheProjectBudgetAndWritesNothing(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	claudeDir := filepath.Join(sb.Home, ".claude")
+	sb.SetEnv("CLAUDE_CONFIG_DIR", claudeDir)
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	root := sb.SetupProjectDir("claude")
+	// ~3,000 tokens of descriptions, over a project budget of 0.5% (1,000 tokens).
+	desc := strings.TrimSpace(strings.Repeat("Checks the listing limit with plain words. ", 9))
+	for i := range 30 {
+		name := fmt.Sprintf("skill-%02d", i)
+		sb.CreateProjectSkill(root, name, map[string]string{
+			"SKILL.md": "---\nname: " + name + "\ndescription: " + desc + "\n---\n# Body",
+		})
+	}
+	sb.WriteProjectConfig(root, `targets:
+  - name: claude
+    skills:
+      listing_budget: 0.005
+`)
+
+	result := sb.RunCLIInDir(root, "sync", "-p", "--json")
+	result.AssertSuccess(t)
+	var out struct {
+		ContextCost struct {
+			SkillListing []struct {
+				Target       string `json:"target"`
+				Limit        int    `json:"limit"`
+				LimitSource  string `json:"limit_source"`
+				BudgetTarget string `json:"budget_target"`
+			} `json:"skill_listing"`
+		} `json:"context_cost"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("parse sync -p --json: %v\n%s", err, result.Stdout)
+	}
+	got := out.ContextCost.SkillListing
+	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "listing_budget" || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+		t.Fatalf("skill_listing = %+v", got)
+	}
+	if sb.FileExists(filepath.Join(claudeDir, "settings.json")) {
+		t.Fatalf("a project sync wrote settings.json: %s", sb.ReadFile(filepath.Join(claudeDir, "settings.json")))
+	}
+}
