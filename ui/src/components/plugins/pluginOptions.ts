@@ -1,4 +1,4 @@
-import type { PluginOption, PluginOptionValue } from '../../api/plugins';
+import type { PluginOption } from '../../api/plugins';
 
 /** The Claude Code release that first reads plugin options from user settings. */
 export const OPTIONS_CLAUDE_VERSION = '2.1.285';
@@ -20,18 +20,21 @@ export type Drafts = Record<string, Draft>;
 /** The shared options: a sensitive one never goes into config.yaml. */
 export const shared = (options: PluginOption[]) => options.filter((o) => !o.sensitive);
 
-const toDraft = (declared: PluginOptionValue | null): Draft =>
+const toDraft = ({ declared, multiple }: PluginOption): Draft =>
   declared === null
     ? undefined
     : Array.isArray(declared)
       ? [...declared]
       : typeof declared === 'number'
         ? String(declared)
-        : declared;
+        : // config.yaml may give a list option one value, which the backend accepts.
+          multiple && typeof declared === 'string'
+          ? [declared]
+          : declared;
 
 /** The drafts as loaded: the options config.yaml declares are managed. */
 export const loadedDrafts = (options: PluginOption[]): Drafts =>
-  Object.fromEntries(shared(options).map((o) => [o.key, toDraft(o.declared)]));
+  Object.fromEntries(shared(options).map((o) => [o.key, toDraft(o)]));
 
 /** What an unmanaged control shows: Claude Code's value, else the default, as the control's own type. */
 export function effective(o: PluginOption): Exclude<Draft, undefined> {
@@ -73,8 +76,10 @@ export function problem(o: PluginOption, d: Draft): '' | 'number' | 'range' {
   return '';
 }
 
-export const same = (a: Draft, b: Draft) =>
-  JSON.stringify(managed(a)) === JSON.stringify(managed(b));
+/** Whether a draft still says what it started as. Unmanaging an empty string config.yaml declares is a change. */
+export const same = (draft: Draft, start: Draft) =>
+  !(draft === undefined && start === '') &&
+  JSON.stringify(managed(draft)) === JSON.stringify(managed(start));
 
 /** The values the request sends: only the managed options, numbers as numbers. */
 export function payload(options: PluginOption[], drafts: Drafts) {

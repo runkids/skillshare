@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import PluginOptionsDialog from './PluginOptionsDialog';
-import { loadedDrafts, payload } from './pluginOptions';
+import { loadedDrafts, payload, same } from './pluginOptions';
 import { pluginsApi, type PluginOption } from '../../api/plugins';
 import { ApiError } from '../../api/http';
 
@@ -142,4 +142,21 @@ it('keeps an empty string config.yaml declares when another option is saved', ()
   };
   const drafts = { ...loadedDrafts([...options, note]), mode: 'b' };
   expect(payload([...options, note], drafts)).toMatchObject({ note: '' });
+});
+
+it('loads a single declared value of a list option as a list', () => {
+  const tags: PluginOption = {
+    key: 'tags',
+    type: 'string',
+    multiple: true,
+    declared: 'a',
+    current: null,
+    configured: false,
+  };
+  expect(loadedDrafts([tags])).toEqual({ tags: ['a'] });
+});
+
+it('counts dropping a declared empty string as a change', () => {
+  expect(same(undefined, '')).toBe(false);
+  expect(same('', undefined)).toBe(true);
 });
