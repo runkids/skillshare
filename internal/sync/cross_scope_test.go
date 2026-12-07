@@ -187,3 +187,29 @@ func TestCrossScopeNames_AccountTargetReadsItsOwnFolder(t *testing.T) {
 		t.Fatalf("got %+v, want [%+v]", got, want)
 	}
 }
+
+// A symlink-mode account target is skipped, as a symlink-mode target is, even
+// where it reads another target's folder: codex-work reads universal's.
+func TestCrossScopeNames_SymlinkModeAccountIsSkipped(t *testing.T) {
+	home, _, _ := crossScopeFixture(t)
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	merge := func(path string) *config.ResourceTargetConfig {
+		return &config.ResourceTargetConfig{Path: path, Mode: "merge", TargetNaming: "standard"}
+	}
+	dir := filepath.Join(home, ".codex-work")
+	global := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"universal":  {Skills: merge(filepath.Join(home, ".agents", "skills"))},
+		"codex-work": {Agent: "codex", ConfigDir: dir, Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "skills"), Mode: "symlink"}},
+	}}
+	root := filepath.Join(home, "app")
+	project := ScopedTargets{Skills: []DiscoveredSkill{p}, Root: root, Targets: map[string]config.TargetConfig{
+		"universal": {Skills: merge(filepath.Join(root, ".agents", "skills"))},
+	}}
+
+	for _, c := range CrossScopeNames(global, project) {
+		if c.Tool == "codex-work" {
+			t.Fatalf("symlink-mode account checked: %+v", c)
+		}
+	}
+}

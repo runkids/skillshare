@@ -85,8 +85,7 @@ func CrossScopeNames(global, project ScopedTargets) []CrossScopeName {
 	seen := map[CrossScopeName]bool{}
 	var out []CrossScopeName
 	maps.Copy(globalTools, projectTools)
-	for _, r := range readers(globalTools, global.Targets) {
-		tool := r.name
+	for _, r := range readers(globalTools, PerSkillTargets(global.Targets, global.DefaultMode)) {
 		byKey := map[string][]scopedSkill{}
 		visible := map[string]bool{} // SourcePath of every global skill the tool sees
 		for _, g := range scanned(globalByPath, r.global, "") {
@@ -107,7 +106,7 @@ func CrossScopeNames(global, project ScopedTargets) []CrossScopeName {
 					if same(g.skill.Skill.SourcePath, p.skill.Skill.SourcePath) {
 						continue
 					}
-					c := CrossScopeName{Tool: tool, Name: k, ProjectTarget: p.target, ProjectSkill: p.skill.Skill.RelPath, GlobalTarget: g.target, GlobalSkill: g.skill.Skill.RelPath}
+					c := CrossScopeName{Tool: r.name, Name: k, ProjectTarget: p.target, ProjectSkill: p.skill.Skill.RelPath, GlobalTarget: g.target, GlobalSkill: g.skill.Skill.RelPath}
 					if !seen[c] {
 						seen[c] = true
 						out = append(out, c)
@@ -178,7 +177,7 @@ type reader struct {
 }
 
 // readers returns each tool with its scan paths, then each global account
-// target: it reads its Agent's folders, with the ones in the Agent's config
+// target that is not in symlink mode: it reads its Agent's folders, with the ones in the Agent's config
 // directory moved into its own, and the same project files as its Agent.
 func readers(tools map[string]bool, global map[string]config.TargetConfig) []reader {
 	var out []reader
