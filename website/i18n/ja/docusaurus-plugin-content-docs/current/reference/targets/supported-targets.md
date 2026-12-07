@@ -255,6 +255,10 @@ GitLab Duo のユーザーレベルの Skill は実験的機能で、`glab duo c
 
 skillshare は、ツールと同じネイティブのホームの上書きを付けて実行してください。skillshare の設定に明示的に書いた Skill のパスは変わりません。ツール固有の設定や、`DSH_AGENTS_HOME` などの別の共有ルートには、明示的な target パスが必要です。
 
+## JCode
+
+JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.claude/skills` も読むため、重複チェックはそれを前提に扱います。これらのフォルダに同名の skill がある場合、JCode が読み込むのはそのうち 1 つだけです。skillshare は JCode がサンドボックス実行に使う `JCODE_HOME` には従いません。この変数は JCode 自身のフォルダを `$JCODE_HOME/skills` に、上記の global フォルダを `$JCODE_HOME/external/.agents/skills` に移します。設定している場合は `jcode` target に skills パスを明示してください。その場合、JCode の重複チェックは正しくなりません。
+
 ## エイリアス
 
 一部の Target には、後方互換性や利便性のための別名があります。

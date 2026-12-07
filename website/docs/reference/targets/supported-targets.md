@@ -254,6 +254,10 @@ GitLab Duo's user-level skills are experimental and require `glab duo cli --enab
 
 Run skillshare with the same native home overrides as the tool. An explicit skills path in your skillshare configuration remains unchanged; tool-specific configuration and alternative shared roots such as `DSH_AGENTS_HOME` require an explicit target path.
 
+## JCode
+
+JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.
+
 ## Aliases
 
 Some targets have alternative names for backward compatibility or convenience:

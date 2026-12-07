@@ -248,6 +248,10 @@ GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --e
 
 도구와 같은 네이티브 home override로 skillshare를 실행하세요. skillshare 구성에 명시한 skills 경로는 그대로 유지됩니다. 도구별 구성과 `DSH_AGENTS_HOME` 같은 대체 공유 루트에는 명시적인 target 경로가 필요합니다.
 
+## JCode
+
+JCode는 global의 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. 이 폴더들에 같은 이름의 skill이 있으면 JCode는 그중 하나만 불러옵니다. skillshare는 JCode가 샌드박스 실행에 쓰는 `JCODE_HOME`을 따르지 않습니다. 이 변수는 JCode 자신의 폴더를 `$JCODE_HOME/skills`로, 위의 global 폴더를 `$JCODE_HOME/external/.agents/skills`로 옮깁니다. 이 값을 설정했다면 `jcode` target에 skills 경로를 직접 지정하세요. 이 경우 JCode의 중복 검사는 정확하지 않습니다.
+
 ## Aliases
 
 일부 Target은 하위 호환성이나 편의를 위한 대체 이름을 가지고 있습니다.

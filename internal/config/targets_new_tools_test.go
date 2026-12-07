@@ -17,7 +17,7 @@ func TestTargets_DeepSeekHarnessAndGitLabDuo(t *testing.T) {
 		{"claw", "~/.claw/skills", ".claw/skills", []string{"~/.omc/skills", "~/.codex/skills", "~/.claude/skills", "~/.claude/skills/omc-learned"}, []string{".omc/skills", ".agents/skills", ".codex/skills", ".claude/skills"}},
 		{"deepseek-harness", "~/.dsh/skills", ".dsh/skills", []string{"~/.agents/skills"}, []string{".agents/skills"}},
 		{"gitlab-duo", "~/.gitlab/duo/skills", "skills", []string{"~/.agents/skills"}, nil},
-		{"jcode", "~/.jcode/skills", ".jcode/skills", nil, nil},
+		{"jcode", "~/.jcode/skills", ".jcode/skills", []string{"~/.agents/skills"}, []string{".agents/skills", ".claude/skills"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			global, ok := LookupGlobalTarget(tt.name)
