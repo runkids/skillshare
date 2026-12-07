@@ -844,6 +844,7 @@ _skillshare() {
                         '--kind[Resource kind]:kind:(skill agent)' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--json[JSON output]' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'
@@ -853,6 +854,7 @@ _skillshare() {
                         '--kind[Resource kind]:kind:(skill agent)' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--json[JSON output]' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'

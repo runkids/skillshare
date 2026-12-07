@@ -60,9 +60,104 @@ After enabling or disabling, run `skillshare sync` to apply the change to target
 | `--project, -p` | Use project `.skillignore` (`.skillshare/skills/.skillignore`) |
 | `--global, -g` | Use global `.skillignore` (`~/.config/skillshare/.skillignore`) |
 | `--dry-run, -n` | Preview without writing |
+| `--json` | Output JSON |
 | `--help, -h` | Show help |
 
 Mode is auto-detected when neither `-p` nor `-g` is specified (same as other commands).
+
+## JSON Output
+
+`--json` prints exactly one JSON document, with no rows, sync hint or dry-run
+banner, in global and project mode.
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `results[].name` | The argument exactly as typed |
+| `results[].success` | The argument was applied or was already in the requested state |
+| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. A failed argument keeps its previous state |
+| `results[].error` | Why the argument failed, for example another rule keeps it in its previous state |
+| `results[].matched` | For a `disable` glob that is not `!`-prefixed, the count the text output prints as `(N skills matched)`, or `(N agents matched)` with `--kind agent`. A glob that matches nothing keeps its line and reports `"matched": 0` |
+| `summary.updated` | Arguments whose lines were written |
+| `summary.unchanged` | Arguments already in the requested state |
+| `summary.failed` | Arguments that failed |
+| `ignore_file` | The ignore file that was written. It ends with `.agentignore` with `--kind agent` |
+| `dry_run` | `true` under `--dry-run` |
+
+There is one result per argument, in the order typed. A glob reports its number
+of matches:
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` writes nothing: every result has `"success": true`, the summary stays
+at zero, and a glob lists the paths it would hit in `matches`, the same list the
+text preview prints:
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+The command exits with status 0 when every argument succeeds or is unchanged,
+and status 1 when any argument fails. A failed argument still prints the
+document, with `error` on that result and `failed` counted in the summary:
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+An error before anything is written, such as an unknown flag, no name, a
+`disable` name that matches no skill, or a config load error, prints only the
+error object and exits with status 1:
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## Examples
 

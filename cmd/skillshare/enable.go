@@ -15,11 +15,11 @@ import (
 )
 
 func cmdDisable(args []string) error {
-	return cmdToggleSkill(args, false)
+	return toggleJSONError(cmdToggleSkill(args, false), args)
 }
 
 func cmdEnable(args []string) error {
-	return cmdToggleSkill(args, true)
+	return toggleJSONError(cmdToggleSkill(args, true), args)
 }
 
 func cmdToggleSkill(args []string, enable bool) error {
@@ -28,6 +28,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if enable {
 		action = "enable"
 	}
+	jsonMode := hasFlag(args, "--json")
 
 	mode, rest, err := parseModeArgs(args, "--kind")
 	if err != nil {
@@ -46,6 +47,8 @@ func cmdToggleSkill(args []string, enable bool) error {
 		switch arg {
 		case "--dry-run", "-n":
 			dryRun = true
+		case "--json":
+			jsonMode = true
 		case "--help", "-h":
 			printToggleHelp(action)
 			return nil
@@ -68,6 +71,9 @@ func cmdToggleSkill(args []string, enable bool) error {
 
 	mode = resolveAutoMode(mode, cwd)
 	applyModeLabel(mode)
+
+	jsonUI := newJSONUISuppressor(jsonMode)
+	defer jsonUI.Flush()
 
 	isAgent := kind == kindAgents
 
@@ -103,32 +109,22 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if err != nil {
 		return err
 	}
-	argLines := make([][]string, len(patterns))
-	argItems := make([][]toggle.Item, len(patterns))
-	patternMatches := make(map[string][]string)
+	toggleArgs, err := collectToggleArgs(set, patterns, enable, kind.SingularNoun())
+	if err != nil {
+		return err
+	}
 	var lines, relPaths []string
-	for i, pattern := range patterns {
-		argLines[i], argItems[i] = set.Lines(pattern, enable)
-		if !enable && len(argItems[i]) == 0 {
-			switch {
-			case isGlobPattern(pattern):
-				if !strings.HasPrefix(pattern, "!") {
-					patternMatches[pattern] = set.MatchingPaths(pattern)
-				}
-			case len(set.MatchingPaths(pattern)) == 0:
-				return fmt.Errorf("no %s matches %q", kind.SingularNoun(), pattern)
-			}
-		}
-		lines = append(lines, argLines[i]...)
-		for _, it := range argItems[i] {
+	for _, a := range toggleArgs {
+		lines = append(lines, a.lines...)
+		for _, it := range a.items {
 			relPaths = append(relPaths, it.RelPath)
 		}
 	}
 
 	type row struct{ mark, label, value string }
-	resultRow := func(mark, line, value string) row {
-		if matches, ok := patternMatches[line]; ok {
-			count := len(matches)
+	resultRow := func(a *toggleArg, mark, line, value string) row {
+		if a.matched != nil {
+			count := *a.matched
 			if count == 0 {
 				mark = ui.MarkWarn
 			}
@@ -138,19 +134,26 @@ func cmdToggleSkill(args []string, enable bool) error {
 	}
 
 	if dryRun {
+		if jsonMode {
+			jsonUI.Flush()
+			return writeJSON(buildToggleDryRunDocument(toggleArgs, enable, ignorePath))
+		}
 		width := ui.RowWidth(lines...)
-		for _, matches := range patternMatches {
-			width = max(width, ui.RowWidth(matches...))
+		for _, a := range toggleArgs {
+			width = max(width, ui.RowWidth(a.matches...))
 		}
 		value := "would be added to " + shortenPath(ignorePath)
 		if enable {
 			value = "would be removed from " + shortenPath(ignorePath)
 		}
-		for _, line := range lines {
-			r := resultRow(ui.MarkNone, line, value)
-			ui.Row(r.mark, r.label, r.value, width)
-			for _, rel := range patternMatches[line] {
-				ui.Row(ui.MarkNone, rel, "matches "+line, width)
+		for i := range toggleArgs {
+			a := &toggleArgs[i]
+			for _, line := range a.lines {
+				r := resultRow(a, ui.MarkNone, line, value)
+				ui.Row(r.mark, r.label, r.value, width)
+			}
+			for _, rel := range a.matches {
+				ui.Row(ui.MarkNone, rel, "matches "+a.lines[0], width)
 			}
 		}
 		fmt.Println()
@@ -162,42 +165,39 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if err != nil {
 		return err
 	}
+	attachToggleResults(toggleArgs, res)
 
 	done, unchanged := "added to "+ignoreLabel, "already disabled"
 	if enable {
 		done, unchanged = "removed from "+ignoreLabel, "not disabled"
 	}
+	owners, applied := claimToggleWrites(toggleArgs)
 	var rows []row
 	var failed []row
-	printed := map[string]bool{}
-	applied := 0
-	ok := func(line string) {
-		if !printed[line] {
-			printed[line] = true
-			applied++
-			rows = append(rows, resultRow(ui.MarkOK, line, done))
-		}
-	}
-	next := 0 // res.Items follows relPaths, argument by argument
-	for i := range patterns {
-		if len(argItems[i]) == 0 {
-			if line := argLines[i][0]; res.Changed[line] {
-				ok(line)
-			} else {
-				rows = append(rows, resultRow(ui.MarkWarn, line, unchanged))
+	for i := range toggleArgs {
+		a := &toggleArgs[i]
+		if len(a.items) == 0 {
+			switch {
+			case !a.changed:
+				rows = append(rows, resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
+			case owners[a.lines[0]] == i:
+				rows = append(rows, resultRow(a, ui.MarkOK, a.lines[0], done))
 			}
 			continue
 		}
-		for range argItems[i] {
-			out := res.Items[next]
-			next++
+		seen := map[string]bool{}
+		for _, out := range a.outcomes {
 			switch {
 			case out.Blocked != "":
 				r := row{ui.MarkFail, out.RelPath, out.Blocked}
 				rows, failed = append(rows, r), append(failed, r)
 			case len(out.Lines) > 0:
 				for _, line := range out.Lines {
-					ok(line)
+					if owners[line] != i || seen[line] {
+						continue
+					}
+					seen[line] = true
+					rows = append(rows, resultRow(a, ui.MarkOK, line, done))
 				}
 			default:
 				rows = append(rows, row{ui.MarkWarn, out.RelPath, unchanged})
@@ -219,18 +219,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		}
 		cmdErr = fmt.Errorf("could not %s %s", action, strings.Join(names, ", "))
 	}
-	labels := make([]string, len(rows))
-	for i, r := range rows {
-		labels[i] = r.label
-	}
-	width := ui.RowWidth(labels...)
-	for _, r := range rows {
-		ui.Row(r.mark, r.label, r.value, width)
-	}
 
-	if applied > 0 {
-		ui.Next("skillshare sync", "apply the change")
-	}
 	if applied > 0 || cmdErr != nil {
 		status := statusFromErr(cmdErr)
 		if cmdErr != nil && applied > 0 {
@@ -245,6 +234,25 @@ func cmdToggleSkill(args []string, enable bool) error {
 			e.Message = cmdErr.Error()
 		}
 		oplog.Write(cfgPath, oplog.OpsFile, e)
+	}
+
+	if jsonMode {
+		jsonUI.Flush()
+		doc := buildToggleDocument(toggleArgs, enable, ignorePath)
+		return writeJSONResult(doc, toggleJSONCmdError(action, doc.Results))
+	}
+
+	labels := make([]string, len(rows))
+	for i, r := range rows {
+		labels[i] = r.label
+	}
+	width := ui.RowWidth(labels...)
+	for _, r := range rows {
+		ui.Row(r.mark, r.label, r.value, width)
+	}
+
+	if applied > 0 {
+		ui.Next("skillshare sync", "apply the change")
 	}
 	return cmdErr
 }
@@ -263,6 +271,7 @@ func printToggleHelp(action string) {
 			{"-p, --project", "Use project-mode .skillignore"},
 			{"-g, --global", "Use global-mode .skillignore"},
 			{"-n, --dry-run", "Preview changes without writing"},
+			{"--json", "Output results as JSON"},
 		}},
 		helpNotes("See also", "skillshare "+opposite),
 	)

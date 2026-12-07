@@ -59,9 +59,96 @@ flowchart LR
 | `--project, -p` | 使用 project 的 `.skillignore`（`.skillshare/skills/.skillignore`） |
 | `--global, -g` | 使用 global 的 `.skillignore`（`~/.config/skillshare/.skillignore`） |
 | `--dry-run, -n` | 预览而不写入 |
+| `--json` | 以 JSON 输出 |
 | `--help, -h` | 显示帮助 |
 
 当既未指定 `-p` 也未指定 `-g` 时会自动检测模式（与其他命令相同）。
+
+## JSON 输出
+
+`--json` 只输出一个 JSON 文档，不输出行、sync 提示或 dry-run 横幅；在 global 和 project 模式下都是如此。
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| 字段 | 含义 |
+|-------|---------|
+| `results[].name` | 与输入完全一致的参数 |
+| `results[].success` | 该参数已应用，或已处于请求的状态 |
+| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。失败的参数保持原状态 |
+| `results[].error` | 参数失败的原因（例如另一条规则使其保持原状态） |
+| `results[].matched` | 对于不以 `!` 开头的 `disable` glob，为文本输出 `(N skills matched)`（使用 `--kind agent` 时为 `(N agents matched)`）中的数量。零匹配的 glob 仍会写入其行，并报告 `"matched": 0` |
+| `summary.updated` | 写入了行的参数 |
+| `summary.unchanged` | 已处于请求状态的参数 |
+| `summary.failed` | 失败的参数 |
+| `ignore_file` | 写入的 ignore 文件。使用 `--kind agent` 时以 `.agentignore` 结尾 |
+| `dry_run` | 使用 `--dry-run` 时为 `true` |
+
+每个参数对应一个结果，按输入顺序排列。glob 会报告匹配数量。
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` 不写入任何内容：每个结果都是 `"success": true`，summary 保持为 0；glob 会在 `matches` 中列出会匹配的路径（与文本预览相同）。
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+当所有参数都成功或无需更改时，命令以退出码 0 结束；任一参数失败时以退出码 1 结束。即使有参数失败，仍会输出文档，该结果带有 `error`，并计入 summary 的 `failed`。
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+在写入任何内容之前发生的错误（未知标志、未提供名称、`disable` 的名称匹配不到 skill、config 加载错误等）只输出错误对象，并以退出码 1 结束。
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 示例
 

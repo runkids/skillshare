@@ -59,9 +59,96 @@ flowchart LR
 | `--project, -p` | project `.skillignore` 사용(`.skillshare/skills/.skillignore`) |
 | `--global, -g` | global `.skillignore` 사용(`~/.config/skillshare/.skillignore`) |
 | `--dry-run, -n` | 작성하지 않고 미리보기 |
+| `--json` | JSON으로 출력 |
 | `--help, -h` | 도움말 표시 |
 
 `-p`와 `-g` 둘 다 지정하지 않으면 다른 명령과 마찬가지로 mode가 자동 감지됩니다.
+
+## JSON 출력
+
+`--json`은 행, sync 힌트, dry-run 배너 없이 JSON 문서 하나만 출력합니다. global mode와 project mode 모두에서 같습니다.
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| 필드 | 의미 |
+|-------|---------|
+| `results[].name` | 입력한 그대로의 인수 |
+| `results[].success` | 인수가 적용되었거나 이미 요청한 상태였음 |
+| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 실패한 인수는 이전 상태를 유지 |
+| `results[].error` | 인수가 실패한 이유(다른 규칙이 이전 상태를 유지하는 경우 등) |
+| `results[].matched` | `!`로 시작하지 않는 `disable` glob의 경우 텍스트 출력의 `(N skills matched)`(`--kind agent`에서는 `(N agents matched)`)와 같은 개수. 일치하는 항목이 없는 glob도 줄을 기록하고 `"matched": 0`을 보고 |
+| `summary.updated` | 줄이 기록된 인수 |
+| `summary.unchanged` | 이미 요청한 상태였던 인수 |
+| `summary.failed` | 실패한 인수 |
+| `ignore_file` | 기록된 ignore 파일. `--kind agent`에서는 `.agentignore`로 끝남 |
+| `dry_run` | `--dry-run`일 때 `true` |
+
+인수마다 결과가 하나씩, 입력한 순서대로 나옵니다. glob은 일치 개수를 보고합니다.
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run`은 아무것도 기록하지 않습니다. 모든 결과가 `"success": true`가 되고 summary는 0으로 유지됩니다. glob의 경우 일치하는 경로를 `matches`에 나열합니다(텍스트 미리보기와 같은 목록).
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+모든 인수가 성공하거나 변경 사항이 없으면 종료 코드 0, 하나라도 실패하면 종료 코드 1로 종료합니다. 실패한 인수가 있어도 문서는 출력되며, 해당 결과에 `error`가 들어가고 summary의 `failed`에 집계됩니다.
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+아무것도 기록하기 전에 발생한 오류(알 수 없는 플래그, 이름 없음, 일치하는 skill이 없는 `disable` 이름, config 로드 오류 등)는 오류 객체만 출력하고 종료 코드 1로 종료합니다.
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 예시
 

@@ -531,11 +531,13 @@ complete -c skillshare -n '__fish_skillshare_using_command extras; and not __fis
 # enable
 complete -c skillshare -n '__fish_skillshare_using_command enable' -l kind -r -a 'skill agent' -d 'Resource kind'
 complete -c skillshare -n '__fish_skillshare_using_command enable' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_command enable' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command enable' -l help -s h -d 'Show help'
 
 # disable
 complete -c skillshare -n '__fish_skillshare_using_command disable' -l kind -r -a 'skill agent' -d 'Resource kind'
 complete -c skillshare -n '__fish_skillshare_using_command disable' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_command disable' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command disable' -l help -s h -d 'Show help'
 
 # analyze

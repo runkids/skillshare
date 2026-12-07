@@ -836,6 +836,7 @@ export extern "skillshare enable" [
     name: string             # Skill/agent name or pattern
     --kind: string@"nu-complete skillshare kind-flag"
     --dry-run(-n)            # Preview changes
+    --json                   # JSON output
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help
@@ -846,6 +847,7 @@ export extern "skillshare disable" [
     name: string             # Skill/agent name or pattern
     --kind: string@"nu-complete skillshare kind-flag"
     --dry-run(-n)            # Preview changes
+    --json                   # JSON output
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help
