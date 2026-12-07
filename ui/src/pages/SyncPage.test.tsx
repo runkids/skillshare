@@ -170,6 +170,41 @@ describe('Sync page folder conflicts', () => {
     expect(cells).toEqual(['merge', 'copy', 'all skills', 'excludes feature-radar*']);
     expect(screen.getByRole('link', { name: 'codex' })).toHaveAttribute('href', '/targets/codex');
   });
+
+  it('says a kept project target that declares no skills only prunes', async () => {
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [
+        target('app@claude', { exclude: ['*'], project: '/home/me/app' }),
+        target('mine'),
+      ],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      ...(await api.diff()),
+      folder_conflicts: [
+        {
+          path: '/home/me/app/.claude/skills',
+          targets: ['app@claude', 'mine'],
+          keep: 'app@claude',
+          stop: ['mine'],
+          keep_writes_no_skills: true,
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const columns = await screen.findAllByRole('columnheader');
+    expect(columns[0]).toHaveTextContent('app@claude · syncs no skills, prunes');
+  });
 });
 
 describe('Sync page last sync', () => {

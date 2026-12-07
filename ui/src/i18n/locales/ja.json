@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "{name} の Skills の同期を停止",
   "sync.folderConflict.editProject": "{name} のプロジェクトを編集",
   "sync.folderConflict.keeps": "{name} · 書き込みを続ける",
+  "sync.folderConflict.keepsPruning": "{name} · Skill を同期せず prune する",
   "sync.folderConflict.filters": "フィルター",
   "sync.folderConflict.filters.include": "{names} を含める",
   "sync.folderConflict.filters.exclude": "{names} を除外",

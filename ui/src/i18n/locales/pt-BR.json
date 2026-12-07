@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "Parar de sincronizar skills com {name}",
   "sync.folderConflict.editProject": "Editar o projeto de {name}",
   "sync.folderConflict.keeps": "{name} · continua gravando",
+  "sync.folderConflict.keepsPruning": "{name} · não sincroniza skills, remove",
   "sync.folderConflict.filters": "Filtros",
   "sync.folderConflict.filters.include": "inclui {names}",
   "sync.folderConflict.filters.exclude": "exclui {names}",

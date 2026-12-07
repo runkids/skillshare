@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "Berhenti menyinkronkan skill ke {name}",
   "sync.folderConflict.editProject": "Edit proyek {name}",
   "sync.folderConflict.keeps": "{name} · tetap menulis",
+  "sync.folderConflict.keepsPruning": "{name} · tidak menyinkronkan skill, memangkas",
   "sync.folderConflict.filters": "Filter",
   "sync.folderConflict.filters.include": "menyertakan {names}",
   "sync.folderConflict.filters.exclude": "mengecualikan {names}",

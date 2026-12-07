@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "停止同步 {name} 的 Skills",
   "sync.folderConflict.editProject": "编辑 {name} 所属的项目",
   "sync.folderConflict.keeps": "{name} · 持续写入",
+  "sync.folderConflict.keepsPruning": "{name} · 不同步 skills，只做清理",
   "sync.folderConflict.filters": "筛选",
   "sync.folderConflict.filters.include": "包含 {names}",
   "sync.folderConflict.filters.exclude": "排除 {names}",

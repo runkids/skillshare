@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "{name}의 Skills 동기화 중지",
   "sync.folderConflict.editProject": "{name}의 프로젝트 편집",
   "sync.folderConflict.keeps": "{name} · 계속 기록",
+  "sync.folderConflict.keepsPruning": "{name} · skill을 동기화하지 않고 prune",
   "sync.folderConflict.filters": "필터",
   "sync.folderConflict.filters.include": "{names} 포함",
   "sync.folderConflict.filters.exclude": "{names} 제외",

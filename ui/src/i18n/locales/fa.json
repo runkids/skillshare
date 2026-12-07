@@ -2452,6 +2452,7 @@
   "sync.folderConflict.stop": "توقف همگام‌سازی Skills برای {name}",
   "sync.folderConflict.editProject": "ویرایش پروژهٔ {name}",
   "sync.folderConflict.keeps": "{name} · همچنان می‌نویسد",
+  "sync.folderConflict.keepsPruning": "{name} · هیچ skill همگام نمی‌کند، پاک‌سازی می‌کند",
   "sync.folderConflict.filters": "فیلترها",
   "sync.folderConflict.filters.include": "شامل {names}",
   "sync.folderConflict.filters.exclude": "به‌جز {names}",

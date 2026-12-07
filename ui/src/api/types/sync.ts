@@ -131,6 +131,8 @@ export interface FolderConflict {
   keep: string;
   /** The targets to stop syncing skills for */
   stop: string[];
+  /** keep is a target of a project that declares no skills: it only prunes the folder */
+  keep_writes_no_skills?: boolean;
 }
 
 export interface DiffTarget {

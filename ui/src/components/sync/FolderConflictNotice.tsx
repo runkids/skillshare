@@ -100,9 +100,14 @@ export default function FolderConflictNotice({
                     scope="col"
                     className="break-words pb-1 pr-4 pt-2 text-[12px] font-medium text-ink-3"
                   >
-                    {x.name === conflict.keep
-                      ? t('sync.folderConflict.keeps', { name: x.name })
-                      : x.name}
+                    {x.name !== conflict.keep
+                      ? x.name
+                      : t(
+                          conflict.keep_writes_no_skills
+                            ? 'sync.folderConflict.keepsPruning'
+                            : 'sync.folderConflict.keeps',
+                          { name: x.name },
+                        )}
                   </th>
                 ))}
               </tr>

@@ -34,7 +34,7 @@ func folderConflictSuggestion(c config.SkillsFolderConflict, cfg *config.Config,
 	for _, name := range c.Stop {
 		cmds = append(cmds, "`"+skillsOffCommand(name, isProject, cfg.Targets, cfg.Projects)+"`")
 	}
-	if !cfg.Targets[c.Keep].WritesSkills() {
+	if c.KeepWritesNoSkills {
 		return fmt.Sprintf("%s prunes skills from %s on every sync; stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))
 	}
 	return fmt.Sprintf("Keep %s syncing skills to %s and stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))

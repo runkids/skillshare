@@ -159,12 +159,14 @@ func SkillsPathKeptBy(targets map[string]TargetConfig, name string, leaving map[
 
 // SkillsFolderConflict is a skills folder that two or more targets with skills
 // on sync into with different settings, so each sync undoes the others'
-// links. Keep is the target to leave on; Stop the rest.
+// links. Keep is the target to leave on; Stop the rest. KeepWritesNoSkills
+// marks a Keep from a project that declares no skills: it only prunes.
 type SkillsFolderConflict struct {
-	Path    string   `json:"path"`
-	Targets []string `json:"targets"`
-	Keep    string   `json:"keep"`
-	Stop    []string `json:"stop"`
+	Path               string   `json:"path"`
+	Targets            []string `json:"targets"`
+	Keep               string   `json:"keep"`
+	Stop               []string `json:"stop"`
+	KeepWritesNoSkills bool     `json:"keep_writes_no_skills,omitempty"`
 }
 
 // SkillsFolderConflicts returns the shared skills folders whose targets'
@@ -216,7 +218,7 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 				stop = append(stop, n)
 			}
 		}
-		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop})
+		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop, KeepWritesNoSkills: !targets[keep].WritesSkills()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out

@@ -163,7 +163,7 @@ func TestSkillsFolderConflicts_KeepsTheProjectTargetWithoutSkills(t *testing.T) 
 		"amp":        {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
 		"app@claude": {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills", Exclude: []string{"*"}}, projectRoot: "/tmp/app", noSkills: true},
 	}, "")
-	want := []SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"amp", "app@claude"}, Keep: "app@claude", Stop: []string{"amp"}}}
+	want := []SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"amp", "app@claude"}, Keep: "app@claude", Stop: []string{"amp"}, KeepWritesNoSkills: true}}
 	if !slices.EqualFunc(got, want, conflictEqual) {
 		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
 	}
@@ -242,7 +242,7 @@ func TestSkillsFolderConflicts_IgnoresSkillsOff(t *testing.T) {
 }
 
 func conflictEqual(a, b SkillsFolderConflict) bool {
-	return filepath.ToSlash(a.Path) == filepath.ToSlash(b.Path) && a.Keep == b.Keep && slices.Equal(a.Targets, b.Targets) && slices.Equal(a.Stop, b.Stop)
+	return filepath.ToSlash(a.Path) == filepath.ToSlash(b.Path) && a.Keep == b.Keep && slices.Equal(a.Targets, b.Targets) && slices.Equal(a.Stop, b.Stop) && a.KeepWritesNoSkills == b.KeepWritesNoSkills
 }
 
 func TestSkillsSharedWith(t *testing.T) {
