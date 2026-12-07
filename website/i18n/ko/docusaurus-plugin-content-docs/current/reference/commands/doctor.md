@@ -139,7 +139,8 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
   - `merge` 모드: 건너뜀 (local skill은 예상된 것)
   - `copy` 모드: manifest로 관리되는 복사본은 무시하며, local 충돌 복사본만 경고
 - 공유된 skill 이름: `standard` 또는 `prefixed` 명명에서 target이 sync하는 두 skill의 `name:`이 같은 경우. sync는 각각 전체 경로 이름을 쓰지만, 이름으로 skill을 읽는 도구는 하나만 읽을 수 있으므로 doctor가 경고하고 목록을 보여 줍니다
-- 유효한 include/exclude glob 패턴
+- Skill과 Agent의 include/exclude filter: 잘못된 glob 패턴은 오류입니다. source의 어떤 항목에도 일치하지 않는 `include` 패턴과, `include`가 고른 항목을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["t*"]`)는 경고이며, target이 아무것도 받지 못하므로 target 이름이 함께 표시됩니다. `--json`은 이를 `skills_filter_<target>`와 `agents_filter_<target>` 검사로 보고합니다
+- `include`와 `*`로만 이루어진 `exclude` 패턴(예: `exclude: ["*"]`)을 함께 쓰면 sync가 그 target을 거부하므로 오류입니다
 - Naming과 mode: copy 이외의 mode에서 `prefixed`로 결정되는 target은 sync가 건너뛰므로 오류로 표시됩니다
 - 해당하는 경우 target별 호환성 힌트 (info 수준) (예시 target 우선순위: `cursor` → `antigravity` → `copilot` → `opencode`; 이 target들이 없으면 힌트 없음)
 

@@ -21,6 +21,9 @@ type statusJSONAgentTarget struct {
 	Expected int    `json:"expected"`
 	Linked   int    `json:"linked"`
 	Drift    bool   `json:"drift"`
+	// FilterWarnings are the include/exclude problems sync agents reports
+	// for the target.
+	FilterWarnings []string `json:"filter_warnings,omitempty"`
 }
 
 // buildAgentStatusJSON builds the agents section for status --json output.
@@ -37,7 +40,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 		return result
 	}
 
-	agents, _ := resource.AgentKind{}.Discover(agentsSource)
+	agents, discoverErr := resource.AgentKind{}.Discover(agentsSource)
 	result.Count = len(agents)
 
 	builtinAgents := config.DefaultAgentTargets()
@@ -60,6 +63,8 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 			Expected: len(expected),
 			Linked:   linked,
 			Drift:    linked != len(expected) && len(expected) > 0,
+
+			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
 		})
 	}
 

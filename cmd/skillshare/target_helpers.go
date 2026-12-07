@@ -239,6 +239,19 @@ func applyFilterUpdates(include, exclude *[]string, opts filterUpdateOpts) ([]st
 	return changes, nil
 }
 
+// applyTargetFilterUpdates is applyFilterUpdates for a target's skills or
+// agents. It refuses a result whose exclude removes everything include selects.
+func applyTargetFilterUpdates(scope string, include, exclude *[]string, opts filterUpdateOpts) ([]string, error) {
+	changes, err := applyFilterUpdates(include, exclude, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := config.FilterExcludesAllError(*include, *exclude); err != nil {
+		return nil, fmt.Errorf("%s: %w", scope, err)
+	}
+	return changes, nil
+}
+
 func scopeFilterChanges(scope string, changes []string) []string {
 	if scope != "agents" {
 		return changes

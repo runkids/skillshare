@@ -19,7 +19,7 @@ const errAgentsEnabled = "agents.enabled is not supported (only skills.enabled)"
 func ValidateConfig(cfg *Config) (warnings []string, err error) {
 	warnings, invalid, err := ValidateConfigForSync(cfg)
 	// A raw config (the dashboard's config save) has not expanded projects into targets yet.
-	return warnings, errors.Join(joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode))
+	return warnings, errors.Join(joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode), ProjectFilterError(cfg.Projects))
 }
 
 // ValidateConfigForSync validates a global config for sync, which runs every
@@ -98,6 +98,7 @@ func validateGlobalTarget(name string, target TargetConfig, globalMode, globalNa
 	if target.Agents != nil && target.Agents.Enabled != nil {
 		problems = append(problems, errAgentsEnabled)
 	}
+	problems = append(problems, filterProblems(target.SkillsConfig(), target.AgentsConfig())...)
 	sc := target.SkillsConfig()
 	if !IsValidSyncMode(sc.Mode) {
 		return append(problems, fmt.Sprintf("invalid sync mode %q (valid: %s)", sc.Mode, strings.Join(ValidSyncModes, ", ")))
@@ -120,6 +121,43 @@ func validateGlobalTarget(name string, target TargetConfig, globalMode, globalNa
 		problems = append(problems, err.Error())
 	}
 	return problems
+}
+
+// FilterExcludesAllError rejects a filter that keeps nothing: an include list
+// with an exclude pattern made only of "*", which matches every name, so the
+// exclude removes everything the include selects (#1242). An exclude "*"
+// without include stays valid.
+func FilterExcludesAllError(include, exclude []string) error {
+	if !slices.ContainsFunc(include, func(p string) bool { return strings.TrimSpace(p) != "" }) {
+		return nil
+	}
+	for _, p := range exclude {
+		if p = strings.TrimSpace(p); p != "" && strings.Trim(p, "*") == "" {
+			return fmt.Errorf("exclude %q removes everything include selects, so nothing syncs; remove the exclude, since include already limits what syncs", p)
+		}
+	}
+	return nil
+}
+
+// filterProblems returns the filter problems of a target's skills and agents.
+// Skills off syncs no skill, so its filters do not matter.
+func filterProblems(skills, agents ResourceTargetConfig) []string {
+	var problems []string
+	if err := FilterExcludesAllError(skills.Include, skills.Exclude); err != nil && skills.IsEnabled() {
+		problems = append(problems, "skills: "+err.Error())
+	}
+	if err := FilterExcludesAllError(agents.Include, agents.Exclude); err != nil {
+		problems = append(problems, "agents: "+err.Error())
+	}
+	return problems
+}
+
+// FilterConfigError is the filter problem sync rejects the target for, nil when none.
+func (tc TargetConfig) FilterConfigError() error {
+	if problems := filterProblems(tc.SkillsConfig(), tc.AgentsConfig()); len(problems) > 0 {
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
 }
 
 // joinTargetErrors folds the per-target problems into err, as one error that
@@ -206,6 +244,7 @@ func validateProjectTarget(entry ProjectTargetEntry, projectRoot, sourcePath, ag
 	if entry.Agents != nil && entry.Agents.Enabled != nil {
 		problems = append(problems, errAgentsEnabled)
 	}
+	problems = append(problems, filterProblems(entry.SkillsConfig(), entry.AgentsConfig())...)
 	sc := entry.SkillsConfig()
 	if !IsValidSyncMode(sc.Mode) {
 		return append(problems, fmt.Sprintf("invalid sync mode %q (valid: %s)", sc.Mode, strings.Join(ValidSyncModes, ", ")))

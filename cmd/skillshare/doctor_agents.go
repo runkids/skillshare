@@ -34,6 +34,17 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 			fmt.Sprintf("Agent target %s: invalid filter: %v", name, filterErr), nil)
 		return
 	}
+	if err := config.FilterExcludesAllError(ac.Include, ac.Exclude); err != nil {
+		row(ui.MarkFail, "agents", "invalid include/exclude config: "+err.Error())
+		result.addError()
+		result.addCheck("agent_target_"+name, checkError,
+			fmt.Sprintf("Agent target %s: invalid include/exclude config: %v", name, err), nil)
+		return
+	}
+	// Symlink mode links the whole folder, so its filters select nothing.
+	if mode != "symlink" {
+		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
+	}
 	expected := sync.FilterAgentsByTarget(filtered, name)
 	agentCount := len(expected)
 
@@ -133,4 +144,19 @@ func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 		}
 	}
 	return linked, broken
+}
+
+// addFilterWarnings prints each filter warning under the target and records
+// them as one warning check, named by kind and target, for doctor --json. They
+// count as one warning, as the JSON summary counts that check.
+func addFilterWarnings(result *doctorResult, row func(mark, kind, text string), kind, name string, warnings []string) {
+	if len(warnings) == 0 {
+		return
+	}
+	for _, w := range warnings {
+		row(ui.MarkWarn, kind, w)
+	}
+	result.addWarning()
+	result.addCheck(kind+"_filter_"+name, checkWarning,
+		fmt.Sprintf("Target %s: %s", name, strings.Join(warnings, "; ")), warnings)
 }

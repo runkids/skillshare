@@ -51,6 +51,26 @@ func TestSyncSkillTarget_ReportsUnmatchedIncludeWithTargetName(t *testing.T) {
 	}
 }
 
+func TestSyncSkillTarget_WarnsWhenExcludeRemovesEveryIncludedSkill(t *testing.T) {
+	sourceDir, skills := skillRunSource(t)
+	for _, mode := range []string{"merge", "copy"} {
+		target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: t.TempDir(), Include: []string{"alpha"}, Exclude: []string{"a*"}}}
+
+		r := SyncSkillTarget(SkillTarget{Name: "claude", Target: target, Mode: mode}, skills, SkillRunOptions{Source: sourceDir})
+
+		want := "claude: exclude filter removes every skill the include filter selects, so this target gets no skills"
+		if r.Err != nil || !slices.Contains(r.Warnings, want) {
+			t.Fatalf("%s: warnings = %q, want %q", mode, r.Warnings, want)
+		}
+
+		// A partial source may hold an included skill the exclude does not name.
+		r = SyncSkillTarget(SkillTarget{Name: "claude", Target: target, Mode: mode}, skills, SkillRunOptions{Source: sourceDir, SourceIncomplete: true})
+		if r.Err != nil || slices.Contains(r.Warnings, want) {
+			t.Fatalf("%s: incomplete source warnings = %q, want none about exclude", mode, r.Warnings)
+		}
+	}
+}
+
 // A partial source may hold the skills the filter names, so it is not called unmatched.
 func TestSyncSkillTarget_IncompleteSourceReportsNoUnmatchedInclude(t *testing.T) {
 	sourceDir, skills := skillRunSource(t)

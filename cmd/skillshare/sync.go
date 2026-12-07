@@ -50,6 +50,8 @@ type syncJSONOutput struct {
 	MCP           *mcp.Result            `json:"mcp,omitempty"`
 	Hooks         *hooks.Result          `json:"hooks,omitempty"`
 	Plugins       *syncPluginsJSON       `json:"plugins,omitempty"`
+	// Agents is one row per agent target, with --all.
+	Agents []syncJSONTargetDetail `json:"agents,omitempty"`
 	// Warnings lists source links the run did not follow; a run that kept
 	// target entries because a link was unavailable says so here. A project
 	// whose Git info/exclude could not be updated is listed too.
@@ -66,6 +68,17 @@ type syncJSONTargetDetail struct {
 	Error   string `json:"error,omitempty"`
 	// SkillsOff is true for a target with skills switched off (nothing synced).
 	SkillsOff bool `json:"skills_off,omitempty"`
+	// Warnings are the lines text output prints under the target, such as an
+	// include filter that matches nothing or a failed prune.
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// syncAgentsJSONOutput is the --json output of sync agents.
+type syncAgentsJSONOutput struct {
+	Agents   []syncJSONTargetDetail `json:"agents"`
+	Duration string                 `json:"duration"`
+	// Error is the error the run ended with, such as an unreadable agents source.
+	Error string `json:"error,omitempty"`
 }
 
 // syncModeStats aggregates per-target sync results for UI summary.
@@ -304,12 +317,14 @@ func cmdSync(args []string) error {
 		stats.ProjectScope = true
 
 		// Append agent sync when kind=all or --all
+		var agentRows []syncJSONTargetDetail
 		if kind == kindAll || hasAll {
-			agentFailed, agentErr := syncAgentsProject(cwd, invalid, dryRun, force, jsonOutput, start)
+			agentStats, agentErr := syncAgentsProject(cwd, invalid, dryRun, force, jsonOutput, start)
 			if agentErr != nil && err == nil {
 				err = agentErr
 			}
-			stats.FailedTargets = mergeFailedTargets(stats.FailedTargets, agentFailed)
+			stats.FailedTargets = mergeFailedTargets(stats.FailedTargets, agentStats.failed)
+			agentRows = agentStats.rows
 		}
 		logSyncOp(config.ProjectConfigPath(cwd), stats, start, err)
 
@@ -326,11 +341,11 @@ func cmdSync(args []string) error {
 						err = extrasErr
 					}
 					err = syncPluginsStep(err)
-					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, extrasEntries)
+					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasEntries)
 				}
 			}
 			err = syncPluginsStep(err)
-			return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings)
+			return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows)
 		}
 		err = finishNative(err)
 		if hasAll {
@@ -389,6 +404,9 @@ func cmdSync(args []string) error {
 			Force:         force,
 		}, start, agentErr)
 		syncGitExclude(cfg, dryRun, jsonOutput)
+		if jsonOutput {
+			return writeAgentsJSON(agentStats.rows, invalid, start, agentErr)
+		}
 		return agentErr
 	}
 
@@ -534,8 +552,10 @@ func cmdSync(args []string) error {
 	}
 
 	// Agents are included in --all in both human-readable and JSON output.
+	var agentRows []syncJSONTargetDetail
 	if kind == kindAll || hasAll {
 		agentStats, agentErr := syncAgentsGlobal(syncCfg, dryRun, force, jsonOutput, start)
+		agentRows = agentStats.rows
 		if agentErr != nil && syncErr == nil {
 			syncErr = agentErr
 		}
@@ -560,11 +580,11 @@ func cmdSync(args []string) error {
 			}
 			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 			syncErr = syncPluginsStep(syncErr)
-			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, extrasEntries)
+			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasEntries)
 		}
 		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 		syncErr = syncPluginsStep(syncErr)
-		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings)
+		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows)
 	}
 
 	var extrasErr error
@@ -731,7 +751,7 @@ func ignoredSkillGroups(names []string) string {
 
 // syncOutputJSON converts sync results to JSON and writes to stdout.
 // extras is optional and included when --all is used.
-func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, pluginsResult *syncPluginsJSON, warnings []string, extras ...[]syncExtrasJSONEntry) error {
+func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, pluginsResult *syncPluginsJSON, warnings []string, agents []syncJSONTargetDetail, extras ...[]syncExtrasJSONEntry) error {
 	var totals syncModeStats
 	var details []syncJSONTargetDetail
 	for _, r := range results {
@@ -749,6 +769,7 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 			Error:   r.errMsg,
 
 			SkillsOff: r.skillsOff,
+			Warnings:  r.warnings,
 		})
 	}
 	output := syncJSONOutput{
@@ -775,6 +796,7 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 	output.MCP = mcpResult
 	output.Hooks = hooksResult
 	output.Plugins = pluginsResult
+	output.Agents = agents
 	return writeJSONResult(&output, syncErr)
 }
 

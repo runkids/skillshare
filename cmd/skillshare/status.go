@@ -71,6 +71,10 @@ type statusJSONTarget struct {
 	Exclude     []string `json:"exclude"`
 	// SkillsEnabled is false for a target with skills switched off.
 	SkillsEnabled bool `json:"skills_enabled"`
+	// FilterWarnings are the include/exclude problems sync reports for the
+	// target: an include that matches no skill, or an exclude that removes
+	// every skill the include selects.
+	FilterWarnings []string `json:"filter_warnings,omitempty"`
 	// Warning describes target configuration errors or routing limitations.
 	Warning string `json:"warning,omitempty"`
 }
@@ -137,7 +141,7 @@ func cmdStatus(args []string) error {
 		printSourceStatus(cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource(), utils.FoldHomePath, counts.Skills, countSourceAgents(cfg.EffectiveAgentsSource()), stats, counts.Variants,
 			findDuplicates(cfg.EffectiveSkillsSource(), discovered))
 		printTrackedReposStatus(cfg.EffectiveSkillsSource(), discovered, trackedRepos)
-		if err := printTargetsStatus(cfg, discovered); err != nil {
+		if err := printTargetsStatus(cfg, discovered, discoverErr == nil && !walk.Follow.Incomplete()); err != nil {
 			return err
 		}
 
@@ -157,7 +161,8 @@ func cmdStatus(args []string) error {
 		Version: version,
 	}
 
-	discovered, stats, _ := sync.DiscoverSourceSkillsWithStats(cfg.EffectiveSkillsSource(), walk)
+	discovered, stats, discoverErr := sync.DiscoverSourceSkillsWithStats(cfg.EffectiveSkillsSource(), walk)
+	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
 	trackedRepos := extractTrackedRepos(cfg.EffectiveSkillsSource(), walk)
 
 	printSkippedSourceLinkWarnings(walk, true)
@@ -185,8 +190,9 @@ func cmdStatus(args []string) error {
 			Include:     sc.Include,
 			Exclude:     sc.Exclude,
 
-			SkillsEnabled: sc.IsEnabled(),
-			Warning:       skillTargetWarning(target, tMode, warningSkills),
+			SkillsEnabled:  sc.IsEnabled(),
+			Warning:        skillTargetWarning(target, tMode, warningSkills),
+			FilterWarnings: skillFilterWarnings(sc, tMode, discovered, sourceComplete),
 		})
 	}
 
@@ -316,14 +322,19 @@ type targetStatusResult struct {
 	localCount  int
 }
 
-func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill) error {
+// printTargetsStatus prints each target. With sourceComplete, discovered is
+// the whole source, and include/exclude filters that select nothing are reported.
+func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, sourceComplete bool) error {
 	warningSkills := variantWarningSkills(cfg.EffectiveSkillsSource(), cfg.Targets, cfg.Mode, cfg.SkillsWalk(), discovered)
 	builtinAgents := config.DefaultAgentTargets()
 	agentsSource := cfg.EffectiveAgentsSource()
 	agentsExist := dirExists(agentsSource)
 	var agents []resource.DiscoveredResource
+	agentsRead := false
 	if agentsExist {
-		agents, _ = resource.AgentKind{}.Discover(agentsSource)
+		var err error
+		agents, err = resource.AgentKind{}.Discover(agentsSource)
+		agentsRead = err == nil
 	}
 
 	var rows []statusTarget
@@ -350,6 +361,9 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill) e
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, name+": include/exclude ignored in symlink mode")
 		}
+		for _, w := range skillFilterWarnings(sc, mode, discovered, sourceComplete) {
+			warnings = append(warnings, name+": "+w)
+		}
 
 		row := statusTarget{name: name, path: utils.FoldHomePath(sc.Path), skills: skillsCell(res, sc.Path, mode, expected)}
 		if sc.IsEnabled() {
@@ -365,12 +379,47 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill) e
 				preserved := 0
 				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
+				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
+					warnings = append(warnings, name+": agents "+w)
+				}
 			}
 		}
 		rows = append(rows, row)
 	}
 	printStatusTargets(rows, agentsExist, warnings, notSynced)
 	return nil
+}
+
+// skillFilterWarnings returns a merge or copy target's include/exclude
+// warnings, as sync reports them. Without sourceComplete it reports none: a
+// failed or partial discovery would make every include look unmatched.
+// A filter sync rejects as invalid config is reported in any case.
+func skillFilterWarnings(sc config.ResourceTargetConfig, mode string, skills []sync.DiscoveredSkill, sourceComplete bool) []string {
+	if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil && sc.IsEnabled() {
+		return []string{filterConfigWarning("skills", err)}
+	}
+	if !sourceComplete || !sc.IsEnabled() || (mode != "merge" && mode != "copy") {
+		return nil
+	}
+	return sync.SkillFilterWarnings(skills, sc.Include, sc.Exclude)
+}
+
+// agentFilterWarnings returns an agent target's include/exclude warnings, as
+// sync agents reports them. It reports none in symlink mode, which ignores
+// filters, or when the agents could not be read.
+func agentFilterWarnings(ac config.ResourceTargetConfig, agents []resource.DiscoveredResource, agentsRead bool) []string {
+	if err := config.FilterExcludesAllError(ac.Include, ac.Exclude); err != nil {
+		return []string{filterConfigWarning("agents", err)}
+	}
+	if !agentsRead || ac.Mode == "symlink" {
+		return nil
+	}
+	return sync.AgentFilterWarnings(resource.ActiveAgents(agents), ac.Include, ac.Exclude)
+}
+
+// filterConfigWarning is the status line for a filter sync rejects.
+func filterConfigWarning(scope string, err error) string {
+	return "invalid config, sync skips this target: " + scope + ": " + err.Error()
 }
 
 // namingWarning is the naming and mode error of a target that syncs skills, as text.

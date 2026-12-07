@@ -181,6 +181,8 @@ skillshare status --json
 
 A target can have a `warning` string for a configuration error, such as `prefixed` naming outside copy mode, or for the symlink-mode agent-routing limitation. The text explains how to address it.
 
+A target in `targets` or `agents.targets` can have `filter_warnings`, the include/exclude problems `sync` reports for it: an include filter that matches nothing in the source, or an exclude filter that removes everything the include filter selects. Text output prints them under the targets table. They are left out in symlink mode, which ignores filters, and when the source could not be read in full. An `include` list with an `exclude` made only of `*` is invalid config that sync skips; it is reported here in any mode, as `invalid config, sync skips this target: ...`.
+
 A tracked repo whose git status cannot be read has `"status": "unknown"` and `message` holding the error; `dirty` is then false and not meaningful.
 
 The `source.skillignore` field is present only when at least one `.skillignore` or `.skillignore.local` file exists. When absent: `"skillignore": { "active": false }`. The `files` array includes `.skillignore.local` paths when present. In text mode, the `.skillignore` line shows `(.local active)` when any `.skillignore.local` is in effect.

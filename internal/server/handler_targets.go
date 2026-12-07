@@ -556,6 +556,19 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Only a filter edit, or turning skills on (an off target may keep any
+	// filters), checks the filters, so other settings stay editable.
+	if body.Include == nil && body.Exclude == nil && (body.SkillsEnabled == nil || !*body.SkillsEnabled) {
+	} else if filterErr := config.FilterExcludesAllError(target.SkillsConfig().Include, target.SkillsConfig().Exclude); filterErr != nil {
+		writeError(w, http.StatusBadRequest, "skills: "+filterErr.Error())
+		return
+	}
+	if body.AgentInclude == nil && body.AgentExclude == nil {
+	} else if filterErr := config.FilterExcludesAllError(target.AgentsConfig().Include, target.AgentsConfig().Exclude); filterErr != nil {
+		writeError(w, http.StatusBadRequest, "agents: "+filterErr.Error())
+		return
+	}
+
 	s.cfg.Targets[name] = target
 
 	// In project mode, also update the project config

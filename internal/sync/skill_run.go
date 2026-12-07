@@ -52,7 +52,7 @@ type SkillTargetResult struct {
 	DirCreated string
 	// SymlinkStatus is the target path's status before a symlink-mode sync.
 	SymlinkStatus TargetStatus
-	Warnings      []string // prune failure, the prune's own warnings, then the kept user folders
+	Warnings      []string // an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
 	// UnmatchedIncludes are the include patterns that select no skill;
 	// UnmatchedWarnings renders them for the CLI.
 	UnmatchedIncludes []UnmatchedInclude
@@ -79,6 +79,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
+		res.warnExcludedAll(sc, skills)
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
 			SharedTargets: sc.SharedTargets,
 			Agent:         sc.Agent,
@@ -104,6 +105,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
+		res.warnExcludedAll(sc, skills)
 		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.DryRun)
 		res.addPrune(prune, err)
 
@@ -156,6 +158,15 @@ func (res SkillTargetResult) UnmatchedWarnings() []string {
 		warnings = append(warnings, fmt.Sprintf("%s: %s", res.Name, u.Warning()))
 	}
 	return warnings
+}
+
+// warnExcludedAll reports a target whose exclude removes every skill its
+// include selects. Callers skip it for a partial source, which may hold an
+// included skill the exclude does not name.
+func (res *SkillTargetResult) warnExcludedAll(sc config.ResourceTargetConfig, skills []DiscoveredSkill) {
+	if skillsExcludeEveryInclude(skills, sc.Include, sc.Exclude) {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, skillsExcludedWarning))
+	}
 }
 
 // addPrune records a prune's removals and reports its failure and warnings.

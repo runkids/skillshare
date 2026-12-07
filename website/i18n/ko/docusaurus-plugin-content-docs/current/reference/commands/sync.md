@@ -181,6 +181,27 @@ skillshare sync --json
 
 `warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다.
 
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목 등입니다.
+
+`sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
+
 ### 동작 방식
 
 ```mermaid
@@ -356,6 +377,8 @@ targets:
 
 - 매칭은 flat target 이름(예: `team__frontend__ui`)을 기준으로 합니다
 - 어떤 skill에도 일치하지 않는 `include` 패턴은 보고됩니다. 그런 target은 아무것도 동기화하지 못하고 이전 패턴이 링크한 항목을 제거하기 때문입니다. `target_naming: standard`나 `prefixed`로 target 폴더 이름이 SKILL.md 이름을 따라도 filter는 flat 이름을 기준으로 합니다
+- `include`가 고른 skill을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["t*"]`)도 보고됩니다. 그런 target은 skill을 하나도 받지 못하기 때문입니다. Agent filter에는 두 경고가 모두 적용됩니다
+- `include`와 `*`로만 이루어진 `exclude` 패턴(예: `exclude: ["*"]`)을 함께 쓰면 아무것도 sync되지 않으므로 잘못된 설정입니다. `sync`는 그 target을 건너뛰고 오류를 보고하며, `status`와 `doctor`도 이를 표시합니다. `target`과 `project` 명령, target list TUI, 대시보드는 이 설정을 저장하지 않습니다. `include` 없는 `exclude: ["*"]`는 계속 사용할 수 있습니다
 - `include`가 먼저 적용되고, 그다음 `exclude`가 적용됩니다
 - `diff`, `status`, `doctor`, 그리고 UI drift는 모두 필터링된 expected set을 사용합니다
 - symlink mode에서는 filter가 무시됩니다

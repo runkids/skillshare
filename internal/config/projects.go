@@ -330,7 +330,29 @@ func (c *Config) ValidateProjects(projects map[string]ManagedProject) error {
 	if err := c.ProjectNamingError(projects, c.Mode); err != nil {
 		return err
 	}
+	if err := ProjectFilterError(projects); err != nil {
+		return err
+	}
 	return probe.expandProjects()
+}
+
+// ProjectFilterError rejects a project whose filters keep nothing
+// (FilterExcludesAllError). Like ProjectNamingError, it covers projects whose
+// folder is missing, which expand into no target yet.
+func ProjectFilterError(projects map[string]ManagedProject) error {
+	for _, root := range slices.Sorted(maps.Keys(projects)) {
+		var skills, agents ResourceTargetConfig
+		if p := projects[root].Skills; p != nil {
+			skills = *p
+		}
+		if p := projects[root].Agents; p != nil {
+			agents = *p
+		}
+		if problems := filterProblems(skills, agents); len(problems) > 0 {
+			return fmt.Errorf("projects: %s: %s", root, strings.Join(problems, "; "))
+		}
+	}
+	return nil
 }
 
 // ProjectNamingError checks each project's effective skills naming against its

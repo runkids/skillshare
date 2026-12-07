@@ -180,6 +180,8 @@ skillshare status --json
 
 Target 的 `warning` 字符串可指出配置错误（例如在 copy 以外的 mode 使用 `prefixed` naming），或 symlink mode 的代理路由限制；文本会说明如何处理。
 
+`targets` 或 `agents.targets` 中的 Target 可以带有 `filter_warnings`，即 `sync` 为它报告的 include/exclude 问题：不匹配 Source 中任何内容的 include 过滤器，或把 include 过滤器选中的内容全部排除的 exclude 过滤器。文本输出会把它们打印在 targets 表格下方。symlink mode 会忽略过滤器，因此不会出现；Source 无法完整读取时也不会出现。`include` 搭配只由 `*` 组成的 `exclude` 是 sync 会跳过的无效配置，无论哪种 mode 都会以 `invalid config, sync skips this target: ...` 显示在这里。
+
 无法读取 git status 的 tracked repo 会显示 `"status": "unknown"`，`message` 中包含错误信息；此时 `dirty` 为 false，且没有意义。
 
 `source.skillignore` 字段仅在至少存在一个 `.skillignore` 或 `.skillignore.local` 文件时出现。不存在时：`"skillignore": { "active": false }`。`files` 数组在 `.skillignore.local` 存在时会包含其路径。在文本模式下，当任何 `.skillignore.local` 生效时，`.skillignore` 那一行会显示 `(.local active)`。

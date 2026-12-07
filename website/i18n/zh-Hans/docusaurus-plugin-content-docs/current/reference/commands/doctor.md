@@ -139,7 +139,8 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
   - `merge` 模式：跳过（本地 skills 是预期存在的）
   - `copy` 模式：忽略由 manifest 管理的副本；只警告本地冲突的副本
 - 重名 skill：在 `standard` 或 `prefixed` 命名下，target 同步的两个 skill 有相同的 `name:`。sync 会让它们改用完整路径名称，但按名称加载 skill 的工具可能只加载其中一个，所以 doctor 会警告并列出它们
-- 有效的 include/exclude glob 模式
+- Skills 与 agents 的 include/exclude filters：无效的 glob 模式会报错。在 source 中匹配不到任何内容的 `include` 模式，以及把 `include` 选中的内容全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）都会给出警告并标明 target，因为该 target 什么都得不到。`--json` 会把它们报告为 `skills_filter_<target>` 与 `agents_filter_<target>` 检查
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是错误，因为 sync 会拒绝该 target
 - Naming 与 mode：在 copy 以外的模式下解析为 `prefixed` 的 target 会被标为错误，因为 sync 会跳过它
 - 适用时给出的 info 级别的每个 target 兼容性提示（示例 target 优先级：`cursor` → `antigravity` → `copilot` → `opencode`；这些 targets 都不存在时不给提示）
 

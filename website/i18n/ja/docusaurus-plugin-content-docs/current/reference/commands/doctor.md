@@ -139,7 +139,8 @@ Source link の確認はグローバルモードとプロジェクトモード�
   - `merge` モード: スキップ（ローカルの Skill は想定内のため）
   - `copy` モード: マニフェストで管理されているコピーは無視され、ローカルで衝突しているコピーのみ警告
 - 共有されたスキル名：`standard` または `prefixed` の命名で、Target が sync する 2 つの Skill が同じ `name:` を持つ場合。sync はそれぞれをフルパス名にしますが、名前で Skill を読み込むツールは片方しか読み込まないことがあるため、doctor は警告して一覧を表示します
-- 有効な include/exclude glob パターン
+- Skills と Agents の include/exclude フィルター: 無効な glob パターンはエラーです。ソースのどれにも一致しない `include` パターンと、`include` が選んだものをすべて除外してしまう `exclude`（`include: [tdd]` と `exclude: ["t*"]` の組み合わせなど）は警告となり、Target には何も残らないため Target 名が示されます。`--json` ではこれらが `skills_filter_<target>` と `agents_filter_<target>` のチェックとして報告されます
+- `include` と、`*` だけでできた `exclude` パターン（`exclude: ["*"]` など）の組み合わせは、sync がその Target を拒否するためエラーになります
 - Naming と mode：copy 以外の mode で `prefixed` に解決される Target はエラーになります。sync がスキップするためです
 - 該当する場合、Target ごとの情報レベルの互換性ヒント（Target の優先順位の例: `cursor` → `antigravity` → `copilot` → `opencode`。これらの Target が存在しない場合はヒントなし）
 
