@@ -402,7 +402,8 @@ targets:
 
 - 匹配的是扁平化的 target 名称（例如 `team__frontend__ui`）
 - 匹配不到任何 skill 的 `include` 模式会被报告出来，因为这样的 target 什么都不会同步，还会删掉之前由正确模式链接的条目。即使 `target_naming: standard` 或 `prefixed` 让 target 目录按 SKILL.md 的名称命名，filters 用的仍是扁平化名称
-- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告
+- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是无效配置，因为永远不会同步任何内容：`sync` 会跳过该 target 并报告错误，`status` 与 `doctor` 也会显示它，`target` 与 `project` 命令、target list TUI 和仪表板都会拒绝保存。没有 `include` 的 `exclude: ["*"]` 仍然可以使用
 - `include` 先应用，然后是 `exclude`
 - `diff`、`status`、`doctor` 以及 UI drift 检测都使用过滤后的预期集合
 - 在 symlink 模式下，filters 会被忽略

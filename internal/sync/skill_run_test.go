@@ -54,7 +54,7 @@ func TestSyncSkillTarget_ReportsUnmatchedIncludeWithTargetName(t *testing.T) {
 func TestSyncSkillTarget_WarnsWhenExcludeRemovesEveryIncludedSkill(t *testing.T) {
 	sourceDir, skills := skillRunSource(t)
 	for _, mode := range []string{"merge", "copy"} {
-		target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: t.TempDir(), Include: []string{"alpha"}, Exclude: []string{"*"}}}
+		target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: t.TempDir(), Include: []string{"alpha"}, Exclude: []string{"a*"}}}
 
 		r := SyncSkillTarget(SkillTarget{Name: "claude", Target: target, Mode: mode}, skills, SkillRunOptions{Source: sourceDir})
 

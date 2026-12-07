@@ -393,7 +393,11 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 // skillFilterWarnings returns a merge or copy target's include/exclude
 // warnings, as sync reports them. Without sourceComplete it reports none: a
 // failed or partial discovery would make every include look unmatched.
+// A filter sync rejects as invalid config is reported in any case.
 func skillFilterWarnings(sc config.ResourceTargetConfig, mode string, skills []sync.DiscoveredSkill, sourceComplete bool) []string {
+	if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil && sc.IsEnabled() {
+		return []string{filterConfigWarning("skills", err)}
+	}
 	if !sourceComplete || !sc.IsEnabled() || (mode != "merge" && mode != "copy") {
 		return nil
 	}
@@ -404,10 +408,18 @@ func skillFilterWarnings(sc config.ResourceTargetConfig, mode string, skills []s
 // sync agents reports them. It reports none in symlink mode, which ignores
 // filters, or when the agents could not be read.
 func agentFilterWarnings(ac config.ResourceTargetConfig, agents []resource.DiscoveredResource, agentsRead bool) []string {
+	if err := config.FilterExcludesAllError(ac.Include, ac.Exclude); err != nil {
+		return []string{filterConfigWarning("agents", err)}
+	}
 	if !agentsRead || ac.Mode == "symlink" {
 		return nil
 	}
 	return sync.AgentFilterWarnings(resource.ActiveAgents(agents), ac.Include, ac.Exclude)
+}
+
+// filterConfigWarning is the status line for a filter sync rejects.
+func filterConfigWarning(scope string, err error) string {
+	return "invalid config, sync skips this target: " + scope + ": " + err.Error()
 }
 
 // namingWarning is the naming and mode error of a target that syncs skills, as text.

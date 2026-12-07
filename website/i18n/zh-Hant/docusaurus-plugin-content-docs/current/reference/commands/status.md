@@ -180,7 +180,7 @@ skillshare status --json
 
 Target 的 `warning` 字串可指出設定錯誤（例如在 copy 以外的 mode 使用 `prefixed` naming），或 symlink mode 的代理路由限制；文字會說明如何處理。
 
-`targets` 或 `agents.targets` 中的 target 可以帶有 `filter_warnings`，也就是 `sync` 為它回報的 include/exclude 問題：不符合 source 中任何內容的 include 篩選，或把 include 篩選選中的內容全部排除的 exclude 篩選。文字輸出會把它們印在 targets 表格下方。symlink mode 會忽略篩選，所以不會出現；source 無法完整讀取時也不會出現。
+`targets` 或 `agents.targets` 中的 target 可以帶有 `filter_warnings`，也就是 `sync` 為它回報的 include/exclude 問題：不符合 source 中任何內容的 include 篩選，或把 include 篩選選中的內容全部排除的 exclude 篩選。文字輸出會把它們印在 targets 表格下方。symlink mode 會忽略篩選，所以不會出現；source 無法完整讀取時也不會出現。`include` 搭配只由 `*` 組成的 `exclude` 是 sync 會跳過的無效設定，無論哪種 mode 都會以 `invalid config, sync skips this target: ...` 顯示在這裡。
 
 無法讀取 git status 的 tracked repo 會顯示 `"status": "unknown"`，`message` 中包含錯誤訊息；此時 `dirty` 為 false，且不具意義。
 

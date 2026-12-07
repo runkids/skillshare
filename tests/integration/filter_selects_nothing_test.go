@@ -18,8 +18,8 @@ const (
 	agentsExcludedWarning = "agents exclude filter removes every agent the include filter selects, so this target gets no agents"
 )
 
-// #1242: an include list with exclude ["*"] syncs nothing, for a target and a
-// projects entry alike, and sync and doctor now say so.
+// #1242: an include list with an exclude that removes everything it selects
+// syncs nothing, for a target and a projects entry alike, and sync and doctor now say so.
 func TestFilter_ExcludeRemovingEveryIncludedSkillIsReported(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -39,7 +39,7 @@ targets:
       path: ` + sb.CreateTarget("claude") + `
       mode: copy
       include: [handoff, tdd]
-      exclude: ["*"]
+      exclude: ["[ht]*"]
     agents:
       path: ` + claudeAgents + `
       include: [tutor, tutr]
@@ -47,7 +47,7 @@ targets:
 projects:
   ` + app + `:
     targets: [claude]
-    skills: { mode: copy, include: [tdd], exclude: ["*"] }
+    skills: { mode: copy, include: [tdd], exclude: ["t*"] }
 `)
 
 	sync := sb.RunCLI("sync")
@@ -102,7 +102,7 @@ func TestFilter_ProjectModeReportsExcludeRemovingEveryIncludedSkill(t *testing.T
 	sb.WriteProjectConfig(projectRoot, `targets:
   - name: claude
     include: [keep-me]
-    exclude: ["*"]
+    exclude: ["k*"]
 `)
 
 	sync := sb.RunCLIInDir(projectRoot, "sync", "-p")
@@ -154,7 +154,7 @@ targets:
     skills:
       path: ` + sb.CreateTarget("claude") + `
       include: [tdd]
-      exclude: ["*"]
+      exclude: ["t*"]
     agents:
       path: ` + createAgentTarget(t, sb, "claude") + `
       include: [tutr]
@@ -232,7 +232,7 @@ func TestFilter_ProjectSyncJSONCarriesTargetWarnings(t *testing.T) {
   - name: claude
     skills:
       include: [keep-me]
-      exclude: ["*"]
+      exclude: ["k*"]
     agents:
       include: [tutr]
 `)
@@ -280,4 +280,57 @@ func TestFilter_StatusReportsFilterWarnings(t *testing.T) {
 	if w := targetWarnings(t, js["agents"].(map[string]any)["targets"], "filter_warnings"); !containsPart(w, `include filter "tutr" matches no agent`) {
 		t.Errorf("status --json agents filter_warnings = %q, want the unmatched agent include", w)
 	}
+}
+
+const starExcludeError = `exclude "*" removes everything include selects`
+
+func TestFilter_IncludeWithStarExcludeIsAConfigError(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("tdd", map[string]string{"SKILL.md": "---\nname: tdd\n---\n# TDD"})
+	config := `source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+      include: [tdd]
+`
+	sb.WriteConfig(config)
+
+	edit := sb.RunCLI("target", "claude", "--add-exclude", "*", "-g")
+	edit.AssertFailure(t)
+	edit.AssertAnyOutputContains(t, starExcludeError)
+	if got := sb.ReadFile(sb.ConfigPath); got != config {
+		t.Errorf("target --add-exclude * wrote the config:\n%s", got)
+	}
+
+	sb.WriteConfig(config + "      exclude: [\"*\"]\n")
+	sync := sb.RunCLI("sync", "-g")
+	sync.AssertFailure(t)
+	sync.AssertAnyOutputContains(t, "invalid config: skills: "+starExcludeError)
+
+	status := sb.RunCLI("status", "-g")
+	status.AssertSuccess(t)
+	status.AssertOutputContains(t, "claude: invalid config, sync skips this target: skills: "+starExcludeError)
+
+	doctor := sb.RunCLI("doctor", "-g")
+	doctor.AssertOutputContains(t, "invalid include/exclude config: "+starExcludeError)
+
+	list := sb.RunCLI("target", "list", "--json", "-g")
+	list.AssertSuccess(t)
+	list.AssertOutputContains(t, "removes everything include selects")
+}
+
+func TestFilter_ProjectTargetRejectsIncludeWithStarExclude(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectRoot := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(projectRoot, `targets:
+  - name: claude
+    agents:
+      exclude: ["*"]
+`)
+	edit := sb.RunCLIInDir(projectRoot, "target", "claude", "--add-agent-include", "tutor", "-p")
+	edit.AssertFailure(t)
+	edit.AssertAnyOutputContains(t, starExcludeError)
 }

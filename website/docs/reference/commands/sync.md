@@ -392,7 +392,8 @@ targets:
 
 - Matching is against flat target names (for example `team__frontend__ui`)
 - An `include` pattern that matches no skill is reported, because such a target syncs nothing and drops what a previous pattern linked. Filters keep using flat names even when `target_naming: standard` or `prefixed` names the target entry after `SKILL.md`
-- An `exclude` that removes every skill the `include` selects, such as `include: [tdd]` with `exclude: ["*"]`, is reported too, because the target gets no skills. Agent filters get both warnings
+- An `exclude` that removes every skill the `include` selects, such as `include: [tdd]` with `exclude: ["t*"]`, is reported too, because the target gets no skills. Agent filters get both warnings
+- An `include` list with an `exclude` pattern made only of `*`, such as `exclude: ["*"]`, is invalid config, because nothing can ever sync: `sync` skips that target and reports the error, `status` and `doctor` show it, and the `target` and `project` commands, the target list TUI and the dashboard refuse to save it. `exclude: ["*"]` without `include` is still allowed
 - `include` is applied first, then `exclude`
 - `diff`, `status`, `doctor`, and UI drift all use the filtered expected set
 - In symlink mode, filters are ignored

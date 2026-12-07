@@ -638,3 +638,83 @@ func TestValidateConfigForSync_ManagedProjectPrefixedHintPointsAtProject(t *test
 		t.Fatalf("problems = %v, want the project settings hint", problems)
 	}
 }
+
+func TestFilterExcludesAllError(t *testing.T) {
+	tests := []struct {
+		name             string
+		include, exclude []string
+		wantErr          bool
+	}{
+		{"include with star exclude", []string{"tdd"}, []string{"*"}, true},
+		{"double star counts", []string{"tdd"}, []string{" ** "}, true},
+		{"star among other excludes", []string{"tdd"}, []string{"old-*", "*"}, true},
+		{"star exclude alone", nil, []string{"*"}, false},
+		{"blank include", []string{" "}, []string{"*"}, false},
+		{"narrower exclude", []string{"tdd"}, []string{"t*"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := FilterExcludesAllError(tt.include, tt.exclude); (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateConfigForSync_IncludeWithStarExcludeFailsTheTarget(t *testing.T) {
+	dir := func() string { return filepath.Join(t.TempDir(), "skills") }
+	cfg := &Config{
+		Source: t.TempDir(),
+		Targets: map[string]TargetConfig{
+			"skills": {Skills: &ResourceTargetConfig{Path: dir(), Include: []string{"tdd"}, Exclude: []string{"*"}}},
+			"agents": {Skills: &ResourceTargetConfig{Path: dir()}, Agents: &ResourceTargetConfig{Path: dir(), Include: []string{"tutor"}, Exclude: []string{"*"}}},
+			"off":    {Skills: &ResourceTargetConfig{Path: dir(), Exclude: []string{"*"}}},
+			"skills-off": {Skills: &ResourceTargetConfig{Path: dir(), Enabled: new(bool), Include: []string{"tdd"}, Exclude: []string{"*"}},
+				Agents: &ResourceTargetConfig{Path: dir()}},
+		},
+	}
+	_, invalid, err := ValidateConfigForSync(cfg)
+	if err != nil || len(invalid) != 2 {
+		t.Fatalf("err = %v, invalid = %v; want skills and agents invalid", err, invalid)
+	}
+	if !strings.Contains(invalid["skills"].Error(), `skills: exclude "*" removes everything include selects`) {
+		t.Errorf("skills: %v", invalid["skills"])
+	}
+	if !strings.Contains(invalid["agents"].Error(), `agents: exclude "*" removes everything include selects`) {
+		t.Errorf("agents: %v", invalid["agents"])
+	}
+}
+
+func TestValidateProjectConfigForSync_IncludeWithStarExcludeFailsTheTarget(t *testing.T) {
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{
+		{Name: "claude", Skills: &ResourceTargetConfig{Include: []string{"tdd"}, Exclude: []string{"*"}}},
+		{Name: "cursor"},
+	}}
+	_, invalid, err := ValidateProjectConfigForSync(cfg, t.TempDir())
+	if err != nil || len(invalid) != 1 || !strings.Contains(invalid["claude"].Error(), `skills: exclude "*"`) {
+		t.Fatalf("err = %v, invalid = %v; want only claude invalid", err, invalid)
+	}
+}
+
+func TestValidateConfig_ProjectIncludeWithStarExcludeRejected(t *testing.T) {
+	// A raw config, as the dashboard saves it: projects are not expanded into targets.
+	cfg := &Config{Source: t.TempDir(), Projects: map[string]ManagedProject{
+		"~/work/app": {Agents: &ResourceTargetConfig{Include: []string{"tutor"}, Exclude: []string{"*"}}},
+	}}
+	if _, err := ValidateConfig(cfg); err == nil || !strings.Contains(err.Error(), `projects: ~/work/app: agents: exclude "*"`) {
+		t.Fatalf("ValidateConfig err = %v, want the project's filter rejected", err)
+	}
+	if err := cfg.ValidateProjects(cfg.Projects); err == nil || !strings.Contains(err.Error(), `projects: ~/work/app: agents: exclude "*"`) {
+		t.Fatalf("ValidateProjects err = %v, want the project's filter rejected", err)
+	}
+}
+
+func TestProjectNamingError_IgnoresProjectFilters(t *testing.T) {
+	// A mode change checks naming only; a project's filters do not depend on mode.
+	cfg := &Config{Projects: map[string]ManagedProject{
+		"~/work/app": {Skills: &ResourceTargetConfig{Include: []string{"tdd"}, Exclude: []string{"*"}}},
+	}}
+	if err := cfg.ProjectNamingError(cfg.Projects, "copy"); err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+}

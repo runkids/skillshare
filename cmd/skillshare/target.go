@@ -673,7 +673,7 @@ func targetInfo(name string, args []string) error {
 
 		if filterOpts.Skills.hasUpdates() {
 			s := target.EnsureSkills()
-			skillChanges, fErr := applyFilterUpdates(&s.Include, &s.Exclude, filterOpts.Skills)
+			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
 			}
@@ -700,7 +700,7 @@ func targetInfo(name string, args []string) error {
 			ac := target.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
-			agentChanges, fErr := applyFilterUpdates(&include, &exclude, filterOpts.Agents)
+			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
 			}

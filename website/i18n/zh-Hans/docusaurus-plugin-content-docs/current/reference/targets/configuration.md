@@ -469,7 +469,8 @@ targets:
 规则：
 - 匹配对象是 Target 的扁平化名称（例如 `team__frontend__ui`）
 - 匹配不到任何 skill 的 `include` 模式会被报告出来，因为这样的 target 什么都不会同步，还会删掉之前由正确模式链接的条目。即使 `target_naming: standard` 让 target 目录显示 SKILL.md 的裸名称，filters 用的仍是扁平化名称
-- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告，`doctor` 会把它们全部报告出来
+- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["t*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告，`doctor` 会把它们全部报告出来
+- `include` 列表搭配只由 `*` 组成的 `exclude` 模式（例如 `exclude: ["*"]`）是无效配置，因为永远不会同步任何内容：`sync` 会跳过该 target 并报告错误，`status` 与 `doctor` 也会显示它，`target` 与 `project` 命令、target list TUI 和仪表板都会拒绝保存。没有 `include` 的 `exclude: ["*"]` 仍然可以使用
 - `include` 先被应用
 - `exclude` 在 include 之后应用
 - Pattern 语法使用 Go `filepath.Match`（`*`、`?`、`[...]`）

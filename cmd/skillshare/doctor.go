@@ -697,6 +697,16 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			hasError = true
 			continue
 		}
+		if err := config.FilterExcludesAllError(sc.Include, sc.Exclude); err != nil {
+			row(ui.MarkFail, "skills", "invalid include/exclude config: "+err.Error())
+			result.addError()
+			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
+			hasError = true
+			if agentsExist {
+				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			}
+			continue
+		}
 		if err := target.NamingModeConfigError(mode); err != nil {
 			row(ui.MarkFail, "skills", err.Error()+ui.DimText(" · "+mode))
 			result.addError()

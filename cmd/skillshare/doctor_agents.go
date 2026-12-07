@@ -34,6 +34,13 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 			fmt.Sprintf("Agent target %s: invalid filter: %v", name, filterErr), nil)
 		return
 	}
+	if err := config.FilterExcludesAllError(ac.Include, ac.Exclude); err != nil {
+		row(ui.MarkFail, "agents", "invalid include/exclude config: "+err.Error())
+		result.addError()
+		result.addCheck("agent_target_"+name, checkError,
+			fmt.Sprintf("Agent target %s: invalid include/exclude config: %v", name, err), nil)
+		return
+	}
 	// Symlink mode links the whole folder, so its filters select nothing.
 	if mode != "symlink" {
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))

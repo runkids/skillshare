@@ -180,7 +180,7 @@ skillshare status --json
 
 Target の `warning` は、copy 以外の mode での `prefixed` naming などの設定エラーや、symlink mode のエージェントルーティング制限を示します。対処方法も表示します。
 
-`targets` または `agents.targets` の target には `filter_warnings` が付くことがあります。`sync` がその target について報告する include/exclude の問題で、source のどれにも一致しない include フィルター、または include フィルターが選んだものをすべて除外する exclude フィルターです。テキスト出力では targets 表の下に表示されます。フィルターを無視する symlink mode と、source を完全に読み取れなかった場合は含まれません。
+`targets` または `agents.targets` の target には `filter_warnings` が付くことがあります。`sync` がその target について報告する include/exclude の問題で、source のどれにも一致しない include フィルター、または include フィルターが選んだものをすべて除外する exclude フィルターです。テキスト出力では targets 表の下に表示されます。フィルターを無視する symlink mode と、source を完全に読み取れなかった場合は含まれません。`include` と `*` だけの `exclude` の組み合わせは sync がスキップする無効な設定で、mode にかかわらず `invalid config, sync skips this target: ...` としてここに表示されます。
 
 git status を読み取れない tracked repo は `"status": "unknown"` となり、`message` にエラーが入ります。この場合 `dirty` は false で、意味を持ちません。
 

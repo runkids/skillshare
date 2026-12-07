@@ -85,8 +85,8 @@ func TestRunAgentSync_WarnsAboutFiltersThatSelectNothing(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", RelPath: "tutor.md", AbsPath: filepath.Join(sourceDir, "tutor.md")}}
 	targets := []AgentTarget{
 		{Name: "typo", Path: t.TempDir(), Config: config.ResourceTargetConfig{Include: []string{"tutr"}}},
-		{Name: "excluded", Path: t.TempDir(), Config: config.ResourceTargetConfig{Include: []string{"tutor"}, Exclude: []string{"*"}}},
-		{Name: "linked", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: "symlink", Include: []string{"tutor"}, Exclude: []string{"*"}}},
+		{Name: "excluded", Path: t.TempDir(), Config: config.ResourceTargetConfig{Include: []string{"tutor"}, Exclude: []string{"t*"}}},
+		{Name: "linked", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: "symlink", Include: []string{"tutor"}, Exclude: []string{"t*"}}},
 	}
 
 	results := RunAgentSync(targets, agents, AgentRunOptions{Source: sourceDir, ResolveExtension: noExtension})

@@ -140,7 +140,8 @@ Each target shows sub-items for **skills** and **agents** (when agents are confi
   - `merge` mode: skipped (local skills are expected)
   - `copy` mode: manifest-managed copies are ignored; only local colliding copies are warned
 - Shared skill names: under `standard` or `prefixed` naming, two skills a target syncs share a `name:`. Sync gives them their full path names, but a tool that loads skills by name may load only one, so doctor warns and lists them
-- Include/exclude filters for skills and agents: an invalid glob pattern is an error. An `include` pattern that matches nothing in the source, and an `exclude` that removes everything the `include` selects (such as `include: [tdd]` with `exclude: ["*"]`), are warnings that name the target, because it gets nothing from them. `--json` reports them as `skills_filter_<target>` and `agents_filter_<target>` checks
+- Include/exclude filters for skills and agents: an invalid glob pattern is an error. An `include` pattern that matches nothing in the source, and an `exclude` that removes everything the `include` selects (such as `include: [tdd]` with `exclude: ["t*"]`), are warnings that name the target, because it gets nothing from them. `--json` reports them as `skills_filter_<target>` and `agents_filter_<target>` checks
+- An `include` list with an `exclude` pattern made only of `*`, such as `exclude: ["*"]`, is an error, because sync rejects that target
 - Naming and mode: a target that resolves to `prefixed` outside copy mode is an error, because sync would skip it
 - Info-level per-target compatibility hint when applicable (example target priority: `cursor` → `antigravity` → `copilot` → `opencode`; no hint when these targets are absent)
 

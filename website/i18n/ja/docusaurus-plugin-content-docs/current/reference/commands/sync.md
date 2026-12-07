@@ -376,7 +376,8 @@ targets:
 
 - マッチングは flat target 名（例: `team__frontend__ui`）に対して行われます
 - どの Skill にも一致しない `include` パターンは報告されます。そういう Target は何も同期せず、以前のパターンがリンクしていたものを削除してしまうためです。`target_naming: standard` や `prefixed` で Target ディレクトリが SKILL.md の名前に基づく場合でも、フィルターは flat 名を使います
-- `include` が選んだすべての Skill を除外してしまう `exclude`（`include: [tdd]` と `exclude: ["*"]` の組み合わせなど）も報告されます。その Target には Skill が一つも残らないためです。Agent のフィルターには両方の警告が適用されます
+- `include` が選んだすべての Skill を除外してしまう `exclude`（`include: [tdd]` と `exclude: ["t*"]` の組み合わせなど）も報告されます。その Target には Skill が一つも残らないためです。Agent のフィルターには両方の警告が適用されます
+- `include` と、`*` だけでできた `exclude` パターン（`exclude: ["*"]` など）の組み合わせは、何も sync されないため無効な設定になる。`sync` はその Target をスキップしてエラーを報告し、`status` と `doctor` もそれを表示する。`target` と `project` コマンド、target list の TUI、ダッシュボードはこの設定を保存しない。`include` のない `exclude: ["*"]` は引き続き使える
 - `include` が最初に適用され、その後 `exclude` が適用されます
 - `diff`、`status`、`doctor`、および UI の drift 検出はすべてフィルター済みの期待セットを使用します
 - symlink mode では、フィルターは無視されます
