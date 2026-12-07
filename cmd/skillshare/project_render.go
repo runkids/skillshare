@@ -164,6 +164,9 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	for _, failure := range synced.Failed {
 		ui.Row(ui.MarkFail, failure.Target, failure.Error, ui.RowWidth(failure.Target))
 	}
+	if len(synced.NoAgentsFolder) > 0 {
+		ui.Note(noAgentsFolder(synced.NoAgentsFolder))
+	}
 	for _, extra := range synced.Extras {
 		for _, t := range extra.Targets {
 			if t.Error != "" {

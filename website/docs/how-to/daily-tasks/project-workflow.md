@@ -67,7 +67,7 @@ Agents are single `.md` files; create them directly under `.skillshare/agents/`:
 # Create an agent file
 $EDITOR .skillshare/agents/my-agent.md
 
-# Sync to agent-capable targets (claude, cursor, augment, opencode)
+# Sync to the targets that take agents
 skillshare sync agents
 
 # Commit

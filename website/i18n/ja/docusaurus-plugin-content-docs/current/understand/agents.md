@@ -7,7 +7,7 @@ sidebar_position: 6
 Skill と並んで管理される単一ファイルの `.md` リソース — 同じ sync、audit、ライフサイクルを持ちますが、形は異なります。
 
 :::tip これが重要になるのはどんなとき？
-一部の AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid）は **skills**（`SKILL.md` を含むディレクトリ）と **agents**（単一の `.md` ファイル）を区別しています。あなたの Target がこの agents をサポートしていれば、skillshare は単一の Source から両方を管理できます。
+一部の AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、拡張機能経由の Pi）は **skills**（`SKILL.md` を含むディレクトリ）と **agents**（単一の `.md` ファイル）を区別しています。あなたの Target がこの agents をサポートしていれば、skillshare は単一の Source から両方を管理できます。
 :::
 
 ## Skills と Agents

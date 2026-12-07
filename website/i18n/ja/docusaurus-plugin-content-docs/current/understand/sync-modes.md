@@ -320,7 +320,7 @@ $ skillshare sync
 ```
 
 :::info エージェントも同じモードに従う
-merge、copy、symlink の 3 つのモードすべてが、エージェントの同期にも適用されます。エージェントの孤立ファイル削除、target ごとの include/exclude フィルタリング、モード変換の挙動は Skill とまったく同じです。唯一の違いは、エージェントがディレクトリではなく単一の `.md` ファイルであることです。エージェント対応の target(Claude、Cursor、Augment、OpenCode)は、`agents:` サブキーに対しても同じ `mode` 設定に従います。詳細は [Agents](./agents.md) を参照してください。
+merge、copy、symlink の 3 つのモードすべてが、エージェントの同期にも適用されます。エージェントの孤立ファイル削除、target ごとの include/exclude フィルタリング、モード変換の挙動は Skill とまったく同じです。唯一の違いは、エージェントがディレクトリではなく単一の `.md` ファイルであることです。[エージェントをサポートする target](/docs/understand/agents#supported-targets)は、`agents:` サブキーに対しても同じ `mode` 設定に従います。詳細は [Agents](./agents.md) を参照してください。
 :::
 
 ---

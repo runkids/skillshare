@@ -623,7 +623,7 @@ targets:
 
 ### 警告：`No agents folder: <targets>`
 
-**原因：** 你執行了 `skillshare sync`（或 `skillshare sync agents`），而一個或多個已設定的 Target 沒有定義 Agent 目錄。只有 Claude、Cursor、Augment 和 OpenCode 有內建的 Agent 路徑；其他 Target 會被靜默跳過。
+**原因：** 你執行了 `skillshare sync`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而一個或多個 Target 沒有定義 Agent 目錄。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 有內建的 Agent 路徑；其他 Target 會被跳過。
 
 **解決方法：**
 
@@ -639,6 +639,8 @@ targets:
 ```
 
 然後重新執行 `skillshare sync agents`。
+
+3. 對於以 [`skillshare project`](/docs/reference/commands/project) 註冊的專案，警告表示它的所有工具都沒有 project agents 資料夾，因此它的 agents 無處可去。這些工具的資料夾是內建的，因此 `config.yaml` 無法為它們新增：可以保留該警告，用 `skillshare project edit <name> --target ...` 移除這些工具，或用 `--no-agents` 關閉 agents。
 
 ### `backup is not supported in project mode (except for agents)`
 

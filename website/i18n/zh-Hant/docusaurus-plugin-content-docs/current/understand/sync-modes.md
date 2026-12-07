@@ -319,7 +319,7 @@ $ skillshare sync
 ```
 
 :::info Agents 遵循相同的模式
-所有三種模式（merge、copy、symlink）同樣適用於 agent 同步。Agent 的孤兒清理、依 target 的 include/exclude 過濾，以及 mode 轉換的行為都與 skills 相同 — 唯一的差別是 agents 是單一 `.md` 檔案，而非目錄。支援 agent 的 targets（Claude、Cursor、Augment、OpenCode）在各自的 `agents:` 子欄位中遵循相同的 `mode` 設定。詳情請見 [Agents](./agents.md)。
+所有三種模式（merge、copy、symlink）同樣適用於 agent 同步。Agent 的孤兒清理、依 target 的 include/exclude 過濾，以及 mode 轉換的行為都與 skills 相同 — 唯一的差別是 agents 是單一 `.md` 檔案，而非目錄。[支援 agent 的 targets](/docs/understand/agents#supported-targets)在各自的 `agents:` 子欄位中遵循相同的 `mode` 設定。詳情請見 [Agents](./agents.md)。
 :::
 
 ---

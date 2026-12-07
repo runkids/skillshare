@@ -77,7 +77,7 @@ When any AI CLI is detected, `init` automatically recommends the **universal** t
 :::
 
 :::tip Agents source path
-The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. Agent-capable targets (Claude, Cursor, Augment, OpenCode) pick agents up automatically once you run `skillshare sync`.
+The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync`.
 :::
 
 ## Project Mode

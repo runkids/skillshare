@@ -623,7 +623,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** `skillshare sync` (또는 `skillshare sync agents`)를 실행했는데, 설정된 Target 중 하나 이상이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 Claude, Cursor, Augment, OpenCode뿐이며, 다른 Target은 조용히 건너뜁니다.
+**Cause:** `skillshare sync`, `skillshare sync agents` 또는 `skillshare project add`, `edit`, `sync`를 실행했는데, 하나 이상의 Target이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target뿐이며, 다른 Target은 건너뜁니다.
 
 **Solutions:**
 
@@ -639,6 +639,8 @@ targets:
 ```
 
 그런 다음 `skillshare sync agents`를 다시 실행하세요.
+
+3. [`skillshare project`](/docs/reference/commands/project)로 등록한 프로젝트에서는 경고는 어떤 도구에도 project agents 폴더가 없어 agents가 갈 곳이 없다는 뜻입니다. 이 도구들의 폴더는 내장되어 있어 `config.yaml`로 추가할 수 없습니다. 경고를 그대로 두거나, `skillshare project edit <name> --target ...`로 해당 도구를 제외하거나, `--no-agents`로 agents를 끄세요.
 
 ### `backup is not supported in project mode (except for agents)`
 

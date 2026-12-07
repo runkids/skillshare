@@ -7,7 +7,7 @@ sidebar_position: 6
 skill과 함께 관리되는 단일 파일 `.md` 리소스 — 동일한 sync, 감사, 생명주기를 가지지만 형태가 다릅니다.
 
 :::tip 언제 중요한가요?
-일부 AI CLI(Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid)는 **skill**(`SKILL.md`를 포함하는 디렉터리)과 **agent**(독립적인 `.md` 파일)를 구분합니다. target이 agent를 지원한다면, skillshare는 단일 source of truth로부터 둘 다 관리할 수 있습니다.
+일부 AI CLI(Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, 확장을 통한 Pi)는 **skill**(`SKILL.md`를 포함하는 디렉터리)과 **agent**(독립적인 `.md` 파일)를 구분합니다. target이 agent를 지원한다면, skillshare는 단일 source of truth로부터 둘 다 관리할 수 있습니다.
 :::
 
 ## Skill vs Agent

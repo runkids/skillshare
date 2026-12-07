@@ -66,7 +66,7 @@ Agent 是单一的 `.md` 文件；直接在 `.skillshare/agents/` 下创建它�
 # 创建一个 Agent 文件
 $EDITOR .skillshare/agents/my-agent.md
 
-# 同步到支持 Agent 的 Target（claude、cursor、augment、opencode）
+# 同步到支持 Agent 的 Target
 skillshare sync agents
 
 # 提交

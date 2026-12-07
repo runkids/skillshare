@@ -284,7 +284,7 @@ When active, `sync -v`, `status`, and `doctor` display a `.local active` indicat
 
 ## Agent Files
 
-Agents are a separate resource kind from skills. They live in a sibling source directory and are synced to agent-capable targets (Claude, Cursor, Augment, OpenCode).
+Agents are a separate resource kind from skills. They live in a sibling source directory and are synced to the [targets that take agents](/docs/understand/agents#supported-targets).
 
 ### Agent source directory
 

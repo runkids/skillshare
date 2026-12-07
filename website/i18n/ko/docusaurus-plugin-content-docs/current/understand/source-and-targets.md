@@ -139,15 +139,7 @@ Agent는 skill과 병렬적인 리소스 종류입니다. `skills/` 옆에 자�
 
 동일한 `skillshare init` 실행이 두 디렉터리를 모두 생성합니다. Agent는 (중첩 디렉터리 없이) 단일 `.md` 파일이며 `skillshare sync`를 통해 동기화됩니다 (또는 agent만 대상으로 하려면 `skillshare sync agents`).
 
-**Agent를 지원하는 Target.** 모든 AI CLI가 agent 디렉터리를 노출하는 것은 아닙니다. 지원하는 target은 다음과 같습니다:
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-그 외의 target은 agent sync 시 자동으로 건너뜁니다 (`No agents folder: <targets>` 경고와 함께). skill에 적용되는 것과 동일한 merge / copy / symlink mode가 agent에도 적용됩니다.
+**Agent를 지원하는 Target.** 모든 AI CLI가 agent 디렉터리를 노출하는 것은 아닙니다. [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 지원하는 target이 나열되어 있습니다. 그 외의 target은 agent sync 시 자동으로 건너뜁니다 (`No agents folder: <targets>` 경고와 함께). skill에 적용되는 것과 동일한 merge / copy / symlink mode가 agent에도 적용됩니다.
 
 전체 agent 파일 형식, `.agentignore` 규칙, discovery 시맨틱스는 [Agents](/docs/understand/agents)를 참고하세요.
 

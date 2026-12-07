@@ -29,6 +29,18 @@ type projectResult struct {
 type projectSyncRun struct {
 	ssync.ExecuteResult
 	Extras []syncExtrasJSONEntry
+	// NoAgentsFolder names the tools that get none of the project's agents
+	// while another tool does; text output notes them, as sync agents does.
+	NoAgentsFolder []string
+}
+
+// noProjectAgentsWarning warns when a project syncs agents but none of its
+// tools has a project agents folder, so its agents go nowhere.
+func noProjectAgentsWarning(entry config.ManagedProject) []string {
+	if tools, none := entry.ToolsWithoutAgents(); none {
+		return []string{noAgentsFolder(tools)}
+	}
+	return nil
 }
 
 // syncProject syncs the enabled skills and agents of the project declared
@@ -105,8 +117,14 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun,
 			warnings = append(warnings, "source directory is empty (0 skills)")
 		}
 	}
+	var noAgents []string
 	if agents {
 		discovery.Agents, discovery.AllAgents, discovery.AgentsAvailable = ssync.DiscoverTargetAgents(cfg.EffectiveAgentsSource())
+		if tools, none := entry.ToolsWithoutAgents(); none {
+			warnings = append(warnings, noAgentsFolder(tools))
+		} else {
+			noAgents = tools
+		}
 	}
 
 	extensionsDir := filepath.Join(filepath.Dir(config.ReadOnlyConfigPath()), "extensions")
@@ -118,7 +136,7 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun,
 	executed.Warnings = append(warnings, executed.Warnings...)
 	executed.Warnings = append(executed.Warnings, gitExcludeWarnings(cfg, []string{root}, dryRun)...)
 	executed.Failed = append(failed, executed.Failed...)
-	return &projectSyncRun{ExecuteResult: executed, Extras: extras}, errors.Join(err, extrasErr)
+	return &projectSyncRun{ExecuteResult: executed, Extras: extras, NoAgentsFolder: noAgents}, errors.Join(err, extrasErr)
 }
 
 // syncProjectExtras syncs the extras declared in the project named name. It

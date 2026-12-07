@@ -673,9 +673,8 @@ targets:
 
 ### 警告: `No agents folder: <targets>`
 
-**原因:** `skillshare sync`（または `skillshare sync agents`）を実行したが、設定済みの
-Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
-Claude、Cursor、Augment、OpenCode のみで、他の Target は黙ってスキップされます。
+**原因:** `skillshare sync`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
+[Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target のみで、他の Target はスキップされます。
 
 **解決策:**
 
@@ -692,6 +691,8 @@ targets:
 ```
 
 その後 `skillshare sync agents` を再実行してください。
+
+3. [`skillshare project`](/docs/reference/commands/project) に登録したプロジェクトでは、警告は、どのツールにもプロジェクトの agents フォルダーがなく、agents の配置先がないことを意味します。それらのフォルダーは組み込みのため、`config.yaml` で追加することはできません。警告をそのままにするか、`skillshare project edit <name> --target ...` でそのツールを外すか、`--no-agents` で agents をオフにしてください。
 
 ### `backup is not supported in project mode (except for agents)`
 
