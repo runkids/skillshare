@@ -170,7 +170,15 @@ describe('PluginsPage', () => {
     const selection = await screen.findByRole('combobox', { name: 'resources.col.name' });
     expect(selection).toHaveTextContent('npm:foo');
     fireEvent.click(selection);
-    fireEvent.mouseDown(await screen.findByRole('option', { name: 'bar' }));
+    expect(
+      await screen.findByRole('option', {
+        name: /^npm:foo\s*plugins\.importUseDefaultName$/,
+        selected: true,
+      }),
+    ).toBeInTheDocument();
+    fireEvent.mouseDown(
+      await screen.findByRole('option', { name: /^bar\s*plugins\.importLinkExisting$/ }),
+    );
     expect(selection).toHaveTextContent('bar');
     fireEvent.click(await screen.findByRole('button', { name: 'plugins.importOne' }));
     await waitFor(() =>

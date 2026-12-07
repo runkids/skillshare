@@ -3038,6 +3038,8 @@
   "plugins.add": "Plugin hinzufügen",
   "plugins.import": "Installierte importieren",
   "plugins.importOne": "Importieren",
+  "plugins.importUseDefaultName": "Den Standardnamen verwenden",
+  "plugins.importLinkExisting": "Mit einem vorhandenen Skillshare-Eintrag verknüpfen",
   "plugins.importSelected": "Auswahl importieren ({count})",
   "plugins.preservedKeys": "Beibehaltene native Felder:",
   "plugins.source": "Repository oder Ordner",

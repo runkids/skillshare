@@ -3038,6 +3038,8 @@
   "plugins.add": "Tambah plugin",
   "plugins.import": "Impor yang terpasang",
   "plugins.importOne": "Impor",
+  "plugins.importUseDefaultName": "Gunakan nama bawaan",
+  "plugins.importLinkExisting": "Tautkan ke entri Skillshare yang sudah ada",
   "plugins.importSelected": "Impor yang dipilih ({count})",
   "plugins.preservedKeys": "Kolom native dipertahankan:",
   "plugins.source": "Repositori atau folder",

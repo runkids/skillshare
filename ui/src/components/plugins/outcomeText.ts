@@ -40,6 +40,12 @@ export const keyedText = (
   text: string | undefined,
   args?: Record<string, string>,
 ) => (key ? t(key, args, text) : (text ?? ''));
+const optionMessageKeys = {
+  set: 'plugins.note.optionsSet',
+  unset: 'plugins.note.optionsUnset',
+  setUnset: 'plugins.note.optionsSetUnset',
+};
+
 // A plan or outcome's message, with option keys appended when the message does not already list them.
 export const keyedMessage = (
   t: T,
@@ -53,14 +59,10 @@ export const keyedMessage = (
   const message = m.messageKey
     ? keyedText(t, m.messageKey, m.message, m.messageArgs)
     : outcomeMessage(t, m.message ?? '');
-  if (!m.options || m.messageKey?.startsWith('plugins.note.options')) return message;
+  if (!m.options || Object.values(optionMessageKeys).includes(m.messageKey ?? '')) return message;
   const set = m.options.set?.join(', ') ?? '';
   const unset = m.options.unset?.join(', ') ?? '';
   if (!set && !unset) return message;
-  const key = set
-    ? unset
-      ? 'plugins.note.optionsSetUnset'
-      : 'plugins.note.optionsSet'
-    : 'plugins.note.optionsUnset';
+  const key = optionMessageKeys[set ? (unset ? 'setUnset' : 'set') : 'unset'];
   return [message, t(key, { set, unset })].filter(Boolean).join(' ');
 };

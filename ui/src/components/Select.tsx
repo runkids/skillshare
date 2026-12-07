@@ -307,6 +307,11 @@ export function Select({
     }
   };
   const maxHeight = columns ? '20rem' : '16rem';
+  // Multi-line options can outgrow the estimate used to position the menu.
+  const listHeight =
+    pos && hasDescriptions
+      ? `min(${maxHeight}, max(0px, calc(100dvh - ${(pos.top ?? pos.bottom ?? 0) + 8}px)))`
+      : maxHeight;
   const menuClass = `ss-menu fixed z-[9999] !w-auto ${menu.motion} ${size === 'sm' ? 'text-xs' : 'text-[13px]'}`;
   // At least as wide as the trigger; wider for description options so they
   // wrap nicely. Bounded so long descriptions never stretch the dropdown
@@ -335,7 +340,7 @@ export function Select({
       aria-multiselectable={values ? true : undefined}
       {...(search ? {} : menu.exitProps)}
       className={search ? 'flex min-h-0 flex-col overflow-auto' : `${menuClass} overflow-auto`}
-      style={search ? { maxHeight } : { ...menuStyle, maxHeight }}
+      style={search ? { maxHeight } : { ...menuStyle, maxHeight: listHeight }}
     >
       {shown.map((opt, i) => {
         const isSelected = isOn(opt.value);

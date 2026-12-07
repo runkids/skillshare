@@ -3038,6 +3038,8 @@
   "plugins.add": "افزودن افزونه",
   "plugins.import": "وارد کردن نصب‌شده‌ها",
   "plugins.importOne": "وارد کردن",
+  "plugins.importUseDefaultName": "استفاده از نام پیش‌فرض",
+  "plugins.importLinkExisting": "پیوند به یک ورودی موجود در Skillshare",
   "plugins.importSelected": "وارد کردن موارد انتخاب‌شده ({count})",
   "plugins.preservedKeys": "فیلدهای بومی حفظ‌شده:",
   "plugins.source": "مخزن یا پوشه",

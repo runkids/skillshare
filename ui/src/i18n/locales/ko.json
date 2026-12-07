@@ -3038,6 +3038,8 @@
   "plugins.add": "플러그인 추가",
   "plugins.import": "설치된 항목 가져오기",
   "plugins.importOne": "가져오기",
+  "plugins.importUseDefaultName": "기본 이름 사용",
+  "plugins.importLinkExisting": "기존 Skillshare 항목에 연결",
   "plugins.importSelected": "선택 항목 가져오기 ({count})",
   "plugins.preservedKeys": "유지할 네이티브 필드:",
   "plugins.source": "저장소 또는 폴더",

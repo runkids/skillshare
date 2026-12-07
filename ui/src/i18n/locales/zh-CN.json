@@ -3038,6 +3038,8 @@
   "plugins.add": "添加 plugin",
   "plugins.import": "导入已安装项目",
   "plugins.importOne": "导入",
+  "plugins.importUseDefaultName": "使用默认名称",
+  "plugins.importLinkExisting": "绑定到现有的 Skillshare 配置条目",
   "plugins.importSelected": "导入所选（{count}）",
   "plugins.preservedKeys": "保留原生字段：",
   "plugins.source": "仓库或文件夹",

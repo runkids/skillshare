@@ -3038,6 +3038,8 @@
   "plugins.add": "プラグインを追加",
   "plugins.import": "インストール済みを取り込む",
   "plugins.importOne": "取り込む",
+  "plugins.importUseDefaultName": "デフォルトの名前を使う",
+  "plugins.importLinkExisting": "既存の Skillshare エントリに紐付ける",
   "plugins.importSelected": "選択項目をインポート（{count}）",
   "plugins.preservedKeys": "保持するネイティブ項目：",
   "plugins.source": "リポジトリまたはフォルダー",

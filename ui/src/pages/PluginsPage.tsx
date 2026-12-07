@@ -1041,10 +1041,15 @@ export default function PluginsPage() {
                               .name ?? ''
                           }
                           options={[
-                            { value: '', label: i.id },
+                            {
+                              value: '',
+                              label: i.id,
+                              description: t('plugins.importUseDefaultName'),
+                            },
                             ...importPackageNames(data, h.target).map((name) => ({
                               value: name,
                               label: name,
+                              description: t('plugins.importLinkExisting'),
                             })),
                           ]}
                           onChange={(name) =>
