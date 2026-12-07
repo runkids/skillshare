@@ -767,3 +767,20 @@ func TestHandleUpdateTarget_SettingsEditKeepsWorkingOnInvalidFilter(t *testing.T
 		t.Fatalf("PATCH mode = %d %s, want 200: only filter edits check the filter", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	target := s.cfg.Targets["claude"]
+	sk := target.EnsureSkills()
+	sk.Include, sk.Exclude = []string{"tdd"}, []string{"*"}
+	sk.SetEnabled(false)
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(`{"skills_enabled":true}`)))
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "removes everything include selects") {
+		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
+	}
+}

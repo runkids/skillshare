@@ -556,8 +556,9 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Only a filter edit checks the filters, so other settings stay editable.
-	if body.Include == nil && body.Exclude == nil {
+	// Only a filter edit, or turning skills on (an off target may keep any
+	// filters), checks the filters, so other settings stay editable.
+	if body.Include == nil && body.Exclude == nil && (body.SkillsEnabled == nil || !*body.SkillsEnabled) {
 	} else if filterErr := config.FilterExcludesAllError(target.SkillsConfig().Include, target.SkillsConfig().Exclude); filterErr != nil {
 		writeError(w, http.StatusBadRequest, "skills: "+filterErr.Error())
 		return

@@ -334,3 +334,20 @@ func TestFilter_ProjectTargetRejectsIncludeWithStarExclude(t *testing.T) {
 	edit.AssertFailure(t)
 	edit.AssertAnyOutputContains(t, starExcludeError)
 }
+
+func TestFilter_TurningSkillsOnChecksKeptFilters(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+      enabled: false
+      include: [tdd]
+      exclude: ["*"]
+`)
+	on := sb.RunCLI("target", "claude", "--skills", "true", "-g")
+	on.AssertFailure(t)
+	on.AssertAnyOutputContains(t, starExcludeError)
+}
