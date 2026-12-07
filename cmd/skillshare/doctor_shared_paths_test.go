@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -561,5 +563,38 @@ func TestCheckCrossScopeSkillNames_ProjectModeSkipsWithoutGlobalConfig(t *testin
 	checkCrossScopeSkillNames(&config.Config{}, r, true, t.TempDir(), nil, true)
 	if len(r.checks) != 1 || r.checks[0].Status != checkInfo || !strings.Contains(r.checks[0].Message, "no global config") {
 		t.Fatalf("checks = %+v; want one info skip", r.checks)
+	}
+}
+
+func TestCheckSharedTargetPaths_ProjectWithoutSkillsPrunesTheFolder(t *testing.T) {
+	// An agents-only project's target syncs no skills into .claude/skills; each
+	// sync prunes what mine links there. That is not a duplicate in a picker.
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, ".claude", "skills")
+	path := filepath.Join(dir, "config.yaml")
+	yaml := fmt.Sprintf("source: %q\ntargets:\n  mine:\n    path: %q\nprojects:\n  %q:\n    targets: [claude]\n    agents: {}\n", filepath.Join(dir, "skills"), folder, root)
+	if err := os.WriteFile(path, []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadReadOnlyPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &doctorResult{}
+	checkSharedTargetPaths(cfg, r, false)
+
+	c := r.checks[0]
+	if strings.Contains(c.Message, "duplicate") {
+		t.Errorf("message %q claims duplicates, but app@claude syncs no skills", c.Message)
+	}
+	if !strings.Contains(c.Details[0], "app@claude syncs no skills") {
+		t.Errorf("detail %q does not say app@claude syncs no skills", c.Details[0])
+	}
+	if !strings.Contains(c.Suggestions[0], "skillshare target mine --skills=false") {
+		t.Errorf("suggestion %q does not stop mine, the target whose skills can be turned off", c.Suggestions[0])
 	}
 }

@@ -34,6 +34,9 @@ func folderConflictSuggestion(c config.SkillsFolderConflict, cfg *config.Config,
 	for _, name := range c.Stop {
 		cmds = append(cmds, "`"+skillsOffCommand(name, isProject, cfg.Targets, cfg.Projects)+"`")
 	}
+	if !cfg.Targets[c.Keep].WritesSkills() {
+		return fmt.Sprintf("%s prunes skills from %s on every sync; stop the rest with %s, or drop the tool from %s's project.", c.Keep, c.Path, strings.Join(cmds, ", "), c.Keep)
+	}
 	return fmt.Sprintf("Keep %s syncing skills to %s and stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))
 }
 
@@ -121,11 +124,30 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 
 	details := make([]string, 0, len(collisions))
 	suggestions := make([]string, 0, len(collisions))
+	duplicates := 0
 	for _, c := range collisions {
+		// A project target that syncs no skills only prunes the folder.
+		var none []string
+		for _, name := range c.targets {
+			if !cfg.Targets[name].WritesSkills() {
+				none = append(none, name)
+			}
+		}
+		if len(c.targets)-len(none) >= 2 {
+			duplicates++
+		}
 		detail := fmt.Sprintf("%s ← %s", c.path, strings.Join(c.targets, ", "))
 		suggestion := sharedTargetPathsSuggestion(c.path, c.targets, isProject)
 		if conflict, ok := conflicts[c.path]; ok {
-			detail += " (different settings, so they undo each other on every sync)"
+			if len(none) > 0 {
+				verb := "syncs"
+				if len(none) > 1 {
+					verb = "sync"
+				}
+				detail += fmt.Sprintf(" (%s %s no skills, so each sync prunes what the others link there)", joinAnd(none), verb)
+			} else {
+				detail += " (different settings, so they undo each other on every sync)"
+			}
 			suggestion = folderConflictSuggestion(conflict, cfg, isProject)
 		}
 		ui.Warning("Shared path %s", detail)
@@ -136,6 +158,9 @@ func checkSharedTargetPaths(cfg *config.Config, result *doctorResult, isProject 
 	}
 
 	msg := fmt.Sprintf("%d shared target path(s) — enabled targets writing to the same directory may produce duplicate skills in runtime pickers", len(collisions))
+	if duplicates == 0 {
+		msg = fmt.Sprintf("%d shared target path(s) — targets syncing the same directory undo each other's sync", len(collisions))
+	}
 	result.addCheckWithSuggestions("shared_target_paths", checkWarning, msg, details, suggestions)
 }
 

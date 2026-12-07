@@ -171,7 +171,8 @@ type SkillsFolderConflict struct {
 // settings differ, sorted by path. defaultMode is the global mode a target
 // without its own inherits. Targets with identical settings agree on the
 // folder's contents and are not a conflict. universal is kept when it is in
-// the group, otherwise the alphabetically first target.
+// the group, otherwise the alphabetically first target. A project target that
+// syncs no skills is kept before either.
 func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) []SkillsFolderConflict {
 	byFolder := make(map[string][]string)
 	for name, tc := range targets {
@@ -202,7 +203,11 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 			continue
 		}
 		keep := names[0]
-		if slices.Contains(names, "universal") {
+		if i := slices.IndexFunc(names, func(n string) bool { return !targets[n].WritesSkills() }); i >= 0 {
+			// A project target that syncs no skills cannot have its skills
+			// turned off, so the others are the ones to stop.
+			keep = names[i]
+		} else if slices.Contains(names, "universal") {
 			keep = "universal"
 		}
 		var stop []string

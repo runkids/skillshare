@@ -167,6 +167,8 @@ Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 sk
 
 등록된 프로젝트의 target(`<project>@<tool>`)에는 개별 skill 스위치가 없습니다. 프로젝트의 skills 설정이 모든 target에 적용되기 때문입니다. 이 경우 명령은 해당 도구만 프로젝트에서 빼는 `skillshare project edit <root> --target <나머지 도구>`이며, 그 target이 프로젝트의 유일한 target이면 `skillshare project edit <root> --no-skills`입니다.
 
+skill을 선언하지 않은 프로젝트도 각 도구의 target을 가지며, sync할 때마다 다른 target이 그 폴더에 만든 링크를 prune합니다. 이런 target이 폴더를 공유하면 doctor는 "different settings" 대신 이를 알리고, 프로젝트의 target을 남긴 채 나머지를 멈추도록 제안합니다. 공유 경로가 이 종류뿐이면 메시지는 중복 skill을 경고하지 않습니다.
+
 **`cross_target_discovery`** — 활성화된 target의 런타임이 다른 활성화된 target이 쓰는 디렉터리도 스캔하도록 문서화되어 있을 때 발생합니다. 예를 들어 이전 설정이 남아 있어 `codex`가 여전히 legacy 경로인 `~/.codex/skills`를 가리키는 반면, `universal`은 `~/.agents/skills`에 쓰고 Codex는 이 경로도 읽습니다. 둘 다 활성화하면 Codex가 자신의 콘텐츠에 더해 universal의 콘텐츠까지 보게 됩니다.
 
 ```text

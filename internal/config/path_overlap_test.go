@@ -157,6 +157,18 @@ func TestSkillsFolderConflicts_DifferentFiltersKeepsFirstName(t *testing.T) {
 	}
 }
 
+func TestSkillsFolderConflicts_KeepsTheProjectTargetWithoutSkills(t *testing.T) {
+	// app@claude only prunes the folder, and its skills cannot be turned off.
+	got := SkillsFolderConflicts(map[string]TargetConfig{
+		"amp":        {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
+		"app@claude": {Skills: &ResourceTargetConfig{Path: "/tmp/app/.claude/skills", Exclude: []string{"*"}}, projectRoot: "/tmp/app", noSkills: true},
+	}, "")
+	want := []SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"amp", "app@claude"}, Keep: "app@claude", Stop: []string{"amp"}}}
+	if !slices.EqualFunc(got, want, conflictEqual) {
+		t.Errorf("SkillsFolderConflicts = %+v, want %+v", got, want)
+	}
+}
+
 func TestSkillsFolderConflicts_DifferentTargetNaming(t *testing.T) {
 	got := SkillsFolderConflicts(map[string]TargetConfig{
 		"aflat": {Skills: &ResourceTargetConfig{Path: "/tmp/agents/skills", Mode: "merge", TargetNaming: "flat"}},
