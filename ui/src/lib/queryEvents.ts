@@ -151,6 +151,8 @@ const events = {
     ),
   // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
   pluginTargetsToggled: () => pluginReads(),
+  // Options move only config.yaml and the optionsChanged flag; no source or version, so the update check stands.
+  pluginOptionsSaved: () => pluginReads(),
   // The Tools panel asks the Agents again; checking for updates is the header button's job.
   pluginAgentsRefreshed: () => pluginReads(),
   piExtensionsStale: (target: string) => keys(k.piExtensions(target)),

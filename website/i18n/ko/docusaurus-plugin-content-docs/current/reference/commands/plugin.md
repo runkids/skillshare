@@ -399,6 +399,8 @@ plugins:
 
 Claude Code는 plugin 옵션에 대해 프로젝트와 로컬 설정을 무시하므로 `options:`는 전역 전용입니다. 이를 포함한 프로젝트 config는 거부됩니다. 다른 Agent의 binding은 `options:`를 가질 수 없습니다.
 
+대시보드에서는 Plugins 페이지에서 plugin을 펼치고 Claude Agent의 옵션을 엽니다. 대화 상자에 plugin이 선언한 옵션과 Claude Code의 현재 값이 표시됩니다. 저장하면 config의 `options:`만 바뀌고, 이후 sync가 값을 Claude Code에 씁니다. 관리를 중단한 옵션은 `options:`에서 제거됩니다. `sensitive` 옵션에는 입력란 대신 `/plugin configure` 명령이 표시됩니다.
+
 ### 머신 간에 공유하는 네이티브 ID {#native-ids}
 
 Agent 자체 marketplace에서 설치한 Claude 또는 Codex plugin은 모든 머신에서

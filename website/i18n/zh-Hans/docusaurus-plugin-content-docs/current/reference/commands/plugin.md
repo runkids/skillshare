@@ -544,6 +544,8 @@ plugins:
 
 Claude Code 对 plugin 选项会忽略项目与本机设置，所以 `options:` 只能用于全局：包含它的项目配置会被拒绝。其他 Agent 的 binding 不能带有 `options:`。
 
+在 dashboard 中，于 Plugins 页面展开 plugin，打开其中一个 Claude Agent 的选项。对话框会列出 plugin 声明的选项，以及 Claude Code 目前的值。保存只会改动配置中的 `options:`，之后的 sync 才会把值写进 Claude Code。停止管理的选项会从 `options:` 移除。`sensitive` 选项不提供输入框，而是显示 `/plugin configure` 命令。
+
 ### 跨机器共享的 native ID {#native-ids}
 
 从 Agent 自己的 marketplace 安装的 Claude 或 Codex plugin，在每台机器上都有相同的

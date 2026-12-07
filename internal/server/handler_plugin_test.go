@@ -241,3 +241,15 @@ func TestPluginPreviewPreservesLocalizedError(t *testing.T) {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 }
+
+// Options are Claude Code's: the form refuses another Agent before asking any CLI.
+func TestPluginOptionsRefusesATargetThatIsNotClaude(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	r := httptest.NewRequest(http.MethodGet, "/api/plugins/demo/options?target=codex", nil)
+	r.SetPathValue("name", "demo")
+	w := httptest.NewRecorder()
+	s.handlePluginOptions(w, r)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "Claude Code only") {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+}

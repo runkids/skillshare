@@ -124,7 +124,8 @@ as a `configure` change when only options differ, and removes only options Skill
 wrote. It refuses options the plugin does not declare, wrong types and `sensitive`
 options (set secrets with `/plugin configure`), and needs Claude Code 2.1.285 or later.
 `list`, `check`, `inspect` (`optionsChanged`) and doctor show a difference. Project
-configs and other Agents' bindings cannot carry `options:`.
+configs and other Agents' bindings cannot carry `options:`. The dashboard edits them from an expanded
+plugin; saving changes config only, and sync writes Claude Code.
 
 ## Update and remove
 

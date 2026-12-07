@@ -141,7 +141,7 @@ describe('PluginsPage', () => {
     expect(screen.queryByText('plugins.pending')).not.toBeInTheDocument();
     resolveFull(inventory());
     expect(await screen.findByText('plugins.pending')).toBeInTheDocument();
-    expect(screen.getByText('update')).toBeInTheDocument();
+    expect(screen.getByText('plugins.update')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'plugins.sync' }));
     const dialog = await screen.findByRole('dialog', { name: 'plugins.preview' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'plugins.apply' }));

@@ -177,6 +177,16 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					d.intent[c.Name] = pack
 				}
 			}
+		case "options":
+			if c.Action == "options" {
+				b := pack.Bindings[c.Target]
+				b.Options = nil
+				if len(r.Options) > 0 {
+					b.Options = normalizeOptions(r.Options)
+				}
+				pack.Bindings[c.Target] = b
+				d.intent[c.Name] = pack
+			}
 		case "update":
 			if r.SourceRef != "" && c.Target != "" {
 				b := pack.Bindings[c.Target]
@@ -239,7 +249,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
-		if c.Action == "selection" || c.Target == "" || c.ID == "" && c.Action == "forget" {
+		if c.Action == "selection" || c.Action == "options" || c.Target == "" || c.ID == "" && c.Action == "forget" {
 			outcome.Status = "saved"
 
 			if c.Action == "forget" {

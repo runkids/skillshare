@@ -168,12 +168,15 @@ func ownedOptions(want map[string]any, owned []string, change *OptionsChange) []
 }
 
 type optionSpec struct {
-	Type      string   `json:"type"`
-	Sensitive bool     `json:"sensitive"`
-	Multiple  bool     `json:"multiple"`
-	Options   []string `json:"options"`
-	Min       *float64 `json:"min"`
-	Max       *float64 `json:"max"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Default     any      `json:"default"`
+	Type        string   `json:"type"`
+	Sensitive   bool     `json:"sensitive"`
+	Multiple    bool     `json:"multiple"`
+	Options     []string `json:"options"`
+	Min         *float64 `json:"min"`
+	Max         *float64 `json:"max"`
 }
 
 // optionsVersionError refuses a Claude Code version, as --version prints it, without plugin
@@ -278,6 +281,197 @@ func optionTypeProblem(spec optionSpec, id, key string, v any) error {
 		return problem("plugins.error.optionType", "has a type Skillshare does not set ("+spec.Type+")")
 	}
 	return nil
+}
+
+// optionsScope refuses to set options where Claude Code would not read them: in project
+// mode, or on a target that is not Claude Code.
+func (s *Service) optionsScope(target string) error {
+	if s.ProjectRoot != "" {
+		return agentError{key: "plugins.error.optionsGlobalOnly", message: "Plugin options are set in global mode only, because Claude Code reads them from its user settings."}
+	}
+	if s.agentOf(NormalizeTarget(target)) != "claude" {
+		return fmt.Errorf("plugin options are supported for Claude Code only, not %s", target)
+	}
+	return nil
+}
+
+func optionsNotInstalled(name, target string) error {
+	return agentError{key: "plugins.error.optionsNotInstalled", message: fmt.Sprintf("%s is not installed in %s yet; sync to install it, then set its options.", name, target), args: map[string]string{"name": name, "target": target}}
+}
+
+// normalizeOptions gives a whole number from JSON, a float64, as an integer, so config.yaml
+// reads 8 and not 8.0.
+func normalizeOptions(options map[string]any) map[string]any {
+	out := make(map[string]any, len(options))
+	for key, v := range options {
+		if f, ok := v.(float64); ok && f == math.Trunc(f) && math.Abs(f) <= 1<<53 {
+			v = int64(f)
+		}
+		out[key] = v
+	}
+	return out
+}
+
+// optionsSaveChange is the options action's change: config gets the values once they pass
+// the plugin's own schema, and the next sync writes them to Claude Code.
+func (s *Service) optionsSaveChange(ctx context.Context, r Request, c Change, decl declaration, declared, exists bool, h Host) (Change, error) {
+	if !declared {
+		return c, fmt.Errorf("%s has no %s binding in config", c.Name, c.Target)
+	}
+	if !exists {
+		return c, optionsNotInstalled(c.Name, c.Target)
+	}
+	want := normalizeOptions(r.Options)
+	keys := slices.Sorted(maps.Keys(want))
+	if err := s.checkOptions(ctx, c.Target, c.ID, h.Version, want, keys); err != nil {
+		return c, err
+	}
+	change := &OptionsChange{}
+	for _, key := range keys {
+		if old, ok := decl.Options[key]; !ok || !reflect.DeepEqual(asJSON(old), asJSON(want[key])) {
+			change.Set = append(change.Set, key)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(decl.Options)) {
+		if _, ok := want[key]; !ok {
+			change.Unset = append(change.Unset, key)
+		}
+	}
+	if len(change.Set) == 0 && len(change.Unset) == 0 {
+		c.Action = "noop"
+		return c, nil
+	}
+	c.Action, c.Options = "options", change
+	c.Message, c.MessageKey = "Save options only. Run sync to write them to Claude Code.", "plugins.note.optionsSaved"
+	return c, nil
+}
+
+// OptionField is one option of a Claude plugin as the dashboard edits it. A sensitive
+// option never carries a value.
+type OptionField struct {
+	Key         string   `json:"key"`
+	Type        string   `json:"type"`
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Default     any      `json:"default,omitempty"`
+	Min         *float64 `json:"min,omitempty"`
+	Max         *float64 `json:"max,omitempty"`
+	Choices     []string `json:"choices,omitempty"`
+	Multiple    bool     `json:"multiple,omitempty"`
+	Sensitive   bool     `json:"sensitive,omitempty"`
+	// Declared is the value config.yaml holds, nil when Skillshare leaves the option alone.
+	Declared any `json:"declared"`
+	// Current is the value in Claude Code's user settings, nil when it has none.
+	Current any `json:"current"`
+	// Configured is Claude Code's own answer: it has a value, a sensitive one included.
+	Configured bool `json:"configured"`
+}
+
+// OptionsForm is a Claude binding's options in the order the plugin lists them.
+type OptionsForm struct {
+	ID      string        `json:"id"`
+	Options []OptionField `json:"options"`
+}
+
+// OptionsForm reads a Claude binding's options from Claude Code and config.
+func (s *Service) OptionsForm(ctx context.Context, name, target string) (*OptionsForm, error) {
+	target = NormalizeTarget(target)
+	if !namePattern.MatchString(name) {
+		return nil, fmt.Errorf("invalid package name")
+	}
+	if err := s.optionsScope(target); err != nil {
+		return nil, err
+	}
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	hosts := map[string]Host{}
+	host := func(t string) Host {
+		if h, ok := hosts[t]; ok {
+			return h
+		}
+		hosts[t] = s.sharedHost(ctx, t)
+		return hosts[t]
+	}
+	s.adoptLegacy(d, host, name)
+	decl, declared := d.intent[name].Bindings[target]
+	if !declared {
+		return nil, fmt.Errorf("%s has no %s binding in config", name, target)
+	}
+	h := host(target)
+	if h.Error != "" {
+		return nil, agentError{key: h.ErrorKey, message: h.Error, args: h.ErrorArgs}
+	}
+	id := d.packages[name].Bindings[target].ID
+	if id == "" || !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == id }) {
+		return nil, optionsNotInstalled(name, target)
+	}
+	if err := optionsVersionError(h.Version); err != nil {
+		return nil, err
+	}
+	data, err := s.run(ctx, target, "plugin", "configure", id, "--json")
+	if err != nil {
+		return nil, err
+	}
+	var answer struct {
+		Schema     json.RawMessage `json:"schema"`
+		Configured []string        `json:"configured"`
+	}
+	var specs map[string]optionSpec
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, fmt.Errorf("read the options of %s: %w", id, err)
+	}
+	keys, err := objectKeys(answer.Schema)
+	if err == nil {
+		err = json.Unmarshal(answer.Schema, &specs)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the options of %s: %w", id, err)
+	}
+	read, err := s.readClaudeSettings(target, id)
+	if err != nil {
+		return nil, err
+	}
+	form := &OptionsForm{ID: id, Options: []OptionField{}}
+	for _, key := range keys {
+		spec := specs[key]
+		f := OptionField{Key: key, Type: spec.Type, Title: spec.Title, Description: spec.Description, Default: spec.Default, Min: spec.Min, Max: spec.Max, Choices: spec.Options, Multiple: spec.Multiple, Sensitive: spec.Sensitive, Configured: slices.Contains(answer.Configured, key)}
+		if spec.Sensitive {
+			f.Default = nil
+		} else {
+			if v, ok := decl.Options[key]; ok {
+				f.Declared = asJSON(v)
+			}
+			f.Current = read.options[key]
+		}
+		form.Options = append(form.Options, f)
+	}
+	return form, nil
+}
+
+// objectKeys lists a JSON object's keys in the order it gives them.
+func objectKeys(raw json.RawMessage) ([]string, error) {
+	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return nil, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return nil, fmt.Errorf("schema is not an object")
+	}
+	var keys []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, tok.(string))
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return nil, err
+		}
+	}
+	return keys, nil
 }
 
 // planOptions gives a sync or check change for a Claude plugin what it does to its options:

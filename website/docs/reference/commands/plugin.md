@@ -901,6 +901,8 @@ Removing an option from `options:` removes it from `settings.json` on the next s
 
 Claude Code ignores project and local settings for plugin options, so `options:` is global only: a project config that has it is rejected. Bindings for other Agents cannot carry `options:`.
 
+In the dashboard, expand the plugin on the Plugins page and open the options of one of its Claude Agents. The dialog lists the options the plugin declares, with the value Claude Code has now. Saving changes only `options:` in the config; sync then writes the values to Claude Code. An option you stop managing there is removed from `options:`. A `sensitive` option shows the `/plugin configure` command instead of a field.
+
 ### Native IDs shared across machines {#native-ids}
 
 A Claude or Codex plugin installed from the Agent's own marketplace has the same

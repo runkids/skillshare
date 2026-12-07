@@ -45,6 +45,8 @@ const optionMessageKeys = {
   unset: 'plugins.note.optionsUnset',
   setUnset: 'plugins.note.optionsSetUnset',
 };
+// A save to config.yaml lists no Claude Code settings, so the lists above do not describe it.
+const optionsSavedKey = 'plugins.note.optionsSaved';
 
 // A plan or outcome's message, with option keys appended when the message does not already list them.
 export const keyedMessage = (
@@ -59,7 +61,12 @@ export const keyedMessage = (
   const message = m.messageKey
     ? keyedText(t, m.messageKey, m.message, m.messageArgs)
     : outcomeMessage(t, m.message ?? '');
-  if (!m.options || Object.values(optionMessageKeys).includes(m.messageKey ?? '')) return message;
+  if (
+    !m.options ||
+    m.messageKey === optionsSavedKey ||
+    Object.values(optionMessageKeys).includes(m.messageKey ?? '')
+  )
+    return message;
   const set = m.options.set?.join(', ') ?? '';
   const unset = m.options.unset?.join(', ') ?? '';
   if (!set && !unset) return message;

@@ -502,6 +502,8 @@ plugins:
 
 Claude Code は plugin オプションについてプロジェクトとローカルの設定を無視するため、`options:` はグローバル専用です。これを含むプロジェクト設定は拒否されます。他の Agent の binding は `options:` を持てません。
 
+ダッシュボードでは、Plugins ページで plugin を展開し、Claude の Agent のオプションを開きます。ダイアログには plugin が宣言するオプションと、Claude Code の現在の値が表示されます。保存で変わるのは設定の `options:` だけで、その後の sync が値を Claude Code に書き込みます。管理をやめたオプションは `options:` から削除されます。`sensitive` なオプションには入力欄の代わりに `/plugin configure` コマンドが表示されます。
+
 ### マシン間で共有するネイティブ ID {#native-ids}
 
 Agent 自身の marketplace からインストールした Claude または Codex の plugin は、

@@ -648,3 +648,179 @@ func TestChangingOptionsKeepsTheInstallation(t *testing.T) {
 		}
 	}
 }
+
+func setOptions(t *testing.T, s *Service, options map[string]any) (*Plan, error) {
+	t.Helper()
+	r := Request{Action: "options", Name: "demo", Targets: []string{"claude"}, Options: options}
+	p, err := s.Preview(context.Background(), r)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.Apply(context.Background(), r, p.Revision)
+	return p, err
+}
+
+func TestOptionsActionSavesConfigAndLeavesClaudeToSync(t *testing.T) {
+	s, settings, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	// JSON gives every number as a float64.
+	p, err := setOptions(t, s, map[string]any{"limit": float64(8), "mode": "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Changes) != 1 || p.Changes[0].Action != "options" || !slices.Equal(p.Changes[0].Options.Set, []string{"limit", "mode"}) {
+		t.Fatalf("plan = %+v", p.Changes)
+	}
+	raw, _ := os.ReadFile(s.ConfigPath)
+	if !strings.Contains(string(raw), "limit: 8\n") || !strings.Contains(string(raw), "mode: b\n") {
+		t.Fatalf("config = %s", raw)
+	}
+	if raw, err := os.ReadFile(settings); err == nil && strings.Contains(string(raw), "pluginConfigs") {
+		t.Fatalf("saving options wrote Claude Code's settings: %s", raw)
+	}
+	if p, _, err := syncPlugins(t, s); err != nil || p.Changes[0].Action != "configure" {
+		t.Fatalf("sync = %+v %v", p.Changes, err)
+	}
+	if p, _, err := syncPlugins(t, s); err != nil || p.Changes[0].Action != "noop" {
+		t.Fatalf("second sync = %+v %v", p.Changes, err)
+	}
+}
+
+func TestOptionsActionDropsTheOptionsLeftOut(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "            mode: b\n")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	p, err := setOptions(t, s, map[string]any{})
+	if err != nil || len(p.Changes) != 1 || !slices.Equal(p.Changes[0].Options.Unset, []string{"mode"}) {
+		t.Fatalf("plan = %+v %v", p, err)
+	}
+	if raw, _ := os.ReadFile(s.ConfigPath); strings.Contains(string(raw), "options") {
+		t.Fatalf("config = %s", raw)
+	}
+}
+
+func TestOptionsActionRefusesWhatThePluginCannotTake(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "")
+	if _, err := setOptions(t, s, map[string]any{"mode": "b"}); err == nil {
+		t.Fatal("options of a plugin not installed yet were saved")
+	} else if key, _ := ErrorKey(err); key != "plugins.error.optionsNotInstalled" {
+		t.Fatalf("not installed: %v", err)
+	}
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	for options, want := range map[string]map[string]any{
+		"plugins.error.optionOutOfRange": {"limit": float64(11)},
+		"plugins.error.optionSensitive":  {"token": "secret"},
+	} {
+		_, err := setOptions(t, s, want)
+		if key, _ := ErrorKey(err); key != options {
+			t.Fatalf("%v: err = %v", want, err)
+		}
+	}
+	if raw, _ := os.ReadFile(s.ConfigPath); strings.Contains(string(raw), "options") {
+		t.Fatalf("config = %s", raw)
+	}
+}
+
+func TestOptionsFormListsOptionsInThePluginsOrder(t *testing.T) {
+	s, settings, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "            mode: b\n")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	// The user sets limit in Claude Code; a token value must never come back.
+	data := readSettings(t, settings)
+	for _, entry := range data["pluginConfigs"].(map[string]any) {
+		options := entry.(map[string]any)["options"].(map[string]any)
+		options["limit"], options["token"] = 5, "secret"
+	}
+	raw, _ := json.Marshal(data)
+	if err := os.WriteFile(settings, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	form, err := s.OptionsForm(context.Background(), "demo", "claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := []string{}
+	for _, f := range form.Options {
+		keys = append(keys, f.Key)
+	}
+	if !slices.Equal(keys, []string{"refGuard", "limit", "mode", "token"}) {
+		t.Fatalf("keys = %v", keys)
+	}
+	limit, mode, token := form.Options[1], form.Options[2], form.Options[3]
+	if limit.Declared != nil || limit.Current != float64(5) || mode.Declared != "b" || !token.Sensitive || token.Current != nil {
+		t.Fatalf("form = %+v", form.Options)
+	}
+	s.ProjectRoot = t.TempDir()
+	if _, err := s.OptionsForm(context.Background(), "demo", "claude"); err == nil {
+		t.Fatal("project mode answered a form")
+	} else if key, _ := ErrorKey(err); key != "plugins.error.optionsGlobalOnly" {
+		t.Fatalf("project mode: %v", err)
+	}
+}
+
+func TestOptionsFormNamesTheClaudeCodeItNeeds(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.278 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.OptionsForm(context.Background(), "demo", "claude")
+	if key, _ := ErrorKey(err); key != "plugins.error.optionsClaudeVersion" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOptionsOfANativeBindingAfterAdoption(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	if _, err := s.Run(context.Background(), "", nil, "claude", "plugin", "install", "demo@market"); err != nil {
+		t.Fatal(err)
+	}
+	writeNativeConfig(t, s, "claude: {native: demo@market}")
+	if _, err := s.OptionsForm(context.Background(), "demo", "claude"); err == nil {
+		t.Fatal("a native plugin not adopted yet answered a form")
+	} else if key, _ := ErrorKey(err); key != "plugins.error.optionsNotInstalled" {
+		t.Fatalf("before adoption: %v", err)
+	}
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setOptions(t, s, map[string]any{"mode": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(s.ConfigPath)
+	if !strings.Contains(string(raw), "native: demo@market") || !strings.Contains(string(raw), "mode: b") {
+		t.Fatalf("config = %s", raw)
+	}
+	form, err := s.OptionsForm(context.Background(), "demo", "claude")
+	if err != nil || form.ID != "demo@market" {
+		t.Fatalf("form = %+v %v", form, err)
+	}
+}
+
+// Saving options rewrites the binding in shared config: this machine's own selection stays out of it.
+func TestOptionsActionKeepsAMachineLocalSelectionOutOfConfig(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	writeOptionsConfig(t, s, fixture(t), "")
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"claude"}})
+	applyPluginRequest(t, s, Request{Action: "enable", Name: "demo", Targets: []string{"claude"}, MachineLocal: true})
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setOptions(t, s, map[string]any{"mode": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(s.ConfigPath)
+	if !strings.Contains(string(raw), "sync: false") || !strings.Contains(string(raw), "mode: b") || strings.Contains(string(raw), "machineLocal") {
+		t.Fatalf("config = %s", raw)
+	}
+}

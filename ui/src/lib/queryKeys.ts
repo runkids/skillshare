@@ -147,6 +147,7 @@ export const queryKeys = {
   pluginFiles: (name: string) => ['plugin-files', name] as const,
   pluginFile: (name: string, path: string) => ['plugin-file', name, path] as const,
   pluginDiscover: (...parts: unknown[]) => ['plugin-discover', ...parts] as const,
+  pluginOptions: (name: string, target: string) => ['plugin-options', name, target] as const,
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,

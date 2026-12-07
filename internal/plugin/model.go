@@ -91,6 +91,9 @@ type Request struct {
 	// comes from the Agent's marketplace, unreviewed, so a run that shows no plan
 	// first must ask for it.
 	AcceptNative bool `json:"acceptNative,omitempty"`
+	// Options is every option a Claude binding declares after the options action; a key
+	// left out is no longer Skillshare's.
+	Options map[string]any `json:"options,omitempty"`
 	// replacing names the target whose existing binding a source replacement is about to
 	// remove. Only manageChanges sets it, so a request body cannot.
 	replacing string

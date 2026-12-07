@@ -52,7 +52,7 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 
 func (s *Service) validate(r Request) error {
 	switch r.Action {
-	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable":
+	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable", "options":
 	default:
 		return fmt.Errorf("unknown plugin action %q", r.Action)
 	}
@@ -94,6 +94,20 @@ func (s *Service) validate(r Request) error {
 	}
 	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
 		return fmt.Errorf("accept-native is only valid for sync or update")
+	}
+	if r.Options != nil && r.Action != "options" {
+		return fmt.Errorf("options are only valid for the options action")
+	}
+	if r.Action == "options" {
+		if r.Name == "" || r.All || len(r.Targets) != 1 {
+			return fmt.Errorf("the options action sets one plugin's options on one target")
+		}
+		if err := s.optionsScope(r.Targets[0]); err != nil {
+			return err
+		}
+		if err := validateOptions(r.Name, r.Targets[0], "claude", r.Options); err != nil {
+			return err
+		}
 	}
 	seen := map[string]bool{}
 	targets := s.targets()
@@ -603,6 +617,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 				}
 			}
+			if r.Action == "options" {
+				if _, ok := d.intent[name].Bindings[r.Targets[0]]; !ok {
+					return nil, fmt.Errorf("%s has no %s binding in config", name, r.Targets[0])
+				}
+			}
 			// enable and disable toggle a binding the package has; they never add one (#1170).
 			if r.Action == "enable" || r.Action == "disable" {
 				for _, target := range r.Targets {
@@ -662,6 +681,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						c.Message, c.MessageKey = "Save this machine's selection only; shared config is unchanged. Run sync to install or remove this target here.", "plugins.note.localSelection"
 					case b.MachineLocal:
 						c.Message, c.MessageKey = "Save sync selection and drop this machine's own selection. Run sync to install or remove this managed target.", "plugins.note.selectionClearsLocal"
+					}
+					p.Changes = append(p.Changes, c)
+					continue
+				}
+				if r.Action == "options" {
+					_, exists := find(target, b.ID)
+					c, err := s.optionsSaveChange(ctx, r, Change{Name: name, Target: target, ID: b.ID, Binding: b}, decl, declared, exists, host(target))
+					if err != nil {
+						return nil, err
 					}
 					p.Changes = append(p.Changes, c)
 					continue
