@@ -196,6 +196,26 @@ func opencodeAndClaude(t *testing.T) *config.Config {
 	}
 }
 
+// An OpenCode account skips the same folders, under the same variables.
+func TestCheckCrossTargetDiscovery_OpenCodeAccountEnvOffNote(t *testing.T) {
+	cfg := opencodeAndClaude(t)
+	delete(cfg.Targets, "opencode")
+	cfg.Targets["opencode-work"] = config.TargetConfig{
+		Agent:     "opencode",
+		ConfigDir: "~/.config/opencode-work",
+		Skills:    &config.ResourceTargetConfig{Path: "~/.config/opencode-work/skills"},
+	}
+	t.Setenv("OPENCODE_DISABLE_CLAUDE_CODE_SKILLS", "1")
+	r := &doctorResult{}
+	checkCrossTargetDiscovery(cfg, r, false, []sync.DiscoveredSkill{
+		{FlatName: "claude-only", Targets: []string{"claude"}},
+	})
+
+	if d := strings.Join(r.checks[0].Details, "\n"); !strings.Contains(d, "opencode-work skips ") || !strings.Contains(d, "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set") {
+		t.Errorf("details %q do not say why opencode-work skips .claude/skills", d)
+	}
+}
+
 func TestCheckCrossTargetDiscovery_OpenCodeSameSkillsPasses(t *testing.T) {
 	// OpenCode reads its own folder last and keeps one skill per name, so a
 	// skill synced to both folders loads once.

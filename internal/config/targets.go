@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	_ "embed"
 	"os"
 	"path/filepath"
@@ -563,12 +564,19 @@ func RuntimeScanPaths(name string, isProject bool) []string {
 // account target, config-root scan paths remapped to the account directory
 // while preserving external scan paths (such as Codex's ~/.agents/skills),
 // plus its account primary skills path.
-func TargetScanPaths(name string, target TargetConfig, isProject bool) []string {
-	agent := name
-	isAccount := target.Agent != ""
-	if isAccount {
-		agent = target.Agent
+// ScanAgent returns the name a target's scan rules are kept under: its own
+// name, or for an account target its Agent's, an alias such as oh-my-pi
+// resolved to the Agent's own name.
+func ScanAgent(name string, target TargetConfig) string {
+	if target.Agent == "" {
+		return name
 	}
+	return cmp.Or(CanonicalTargetName(target.Agent), target.Agent)
+}
+
+func TargetScanPaths(name string, target TargetConfig, isProject bool) []string {
+	agent := ScanAgent(name, target)
+	isAccount := target.Agent != ""
 
 	var candidatePaths []string
 	if isProject {

@@ -48,6 +48,28 @@ func TestLeakedSkills_AccountTarget(t *testing.T) {
 	}
 }
 
+// An account naming its Agent by an alias (oh-my-pi for omp) follows the
+// Agent's rule for same-named skills.
+func TestLeakedSkills_AccountAgentAlias(t *testing.T) {
+	discovered := []DiscoveredSkill{
+		{FlatName: "shared"},
+		{FlatName: "claude-only", Targets: []string{"claude"}},
+	}
+	dir := t.TempDir()
+	targets := map[string]config.TargetConfig{
+		"omp-work": {
+			Agent:     "oh-my-pi",
+			ConfigDir: filepath.Join(dir, "omp-work"),
+			Skills:    &config.ResourceTargetConfig{Path: filepath.Join(dir, "omp-work", "skills")},
+		},
+		"claude": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "claude")}},
+	}
+	leaked, known := LeakedSkills("omp-work", "claude", targets, "merge", discovered)
+	if !known || !slices.Equal(leaked, []string{"claude-only"}) {
+		t.Errorf("LeakedSkills = %v, %v; want [claude-only], true", leaked, known)
+	}
+}
+
 func TestLeakedSkills_NoneWhenScannerGetsEverySkill(t *testing.T) {
 	discovered := []DiscoveredSkill{{FlatName: "shared"}}
 	leaked, known := LeakedSkills("opencode", "claude", leakTargets(t, "opencode"), "merge", discovered)
