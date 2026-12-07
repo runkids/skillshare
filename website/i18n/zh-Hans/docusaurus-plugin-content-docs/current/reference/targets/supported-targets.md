@@ -246,6 +246,10 @@ GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --ena
 
 请使用与该工具相同的原生 home 覆盖设置来运行 skillshare。skillshare 配置中显式写出的 skills 路径保持不变；工具专属的配置以及 `DSH_AGENTS_HOME` 这类替代的共享根目录，需要显式指定 target 路径。
 
+## JCode
+
+JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/skills` 和 `.claude/skills`，因此重叠检查按此处理。这些文件夹中有同名 skill 时，JCode 只会加载其中一个。skillshare 不会跟随 JCode 用于沙盒运行的 `JCODE_HOME`。它会把 JCode 自己的文件夹移到 `$JCODE_HOME/skills`，把上面的全局文件夹移到 `$JCODE_HOME/external/.agents/skills`；如果你设置了它，请为 `jcode` target 指定明确的 skills 路径，此时 JCode 的重叠检查结果并不准确。
+
 ## 别名
 
 某些 Target 有替代名称，用于向后兼容或方便使用：

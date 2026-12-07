@@ -199,7 +199,9 @@ opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in t
 
 OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。OMP 只在 `skills.enableClaudeUser` 设置开启时才读 `~/.claude/skills`，默认是关闭的，所以 skillshare 不计入这个文件夹。
 
-`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode` 和 `omp` 还会看每个 target 拿到哪些 skill。
+JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.claude/skills` 和自己的文件夹之间同样只保留一个同名 skill，所以这项检查也适用于它：只在它从 `universal` 的文件夹（在 project 中还有 `claude` 的文件夹）加载了自己文件夹没有的 skill 时才警告。
+
+`shared_target_paths` 只读取已配置的路径。`cross_target_discovery` 也会读内置的 `also_scans` 表，对 `opencode`、`omp`、`claw` 和 `jcode` 还会看每个 target 拿到哪些 skill。
 
 **`cross_scope_skill_names`** —— 当某个项目文件夹为某个工具提供的 skill，与该工具同样会读取的全局文件夹中另一个 skill 同名（文件夹名或 `name:`）时触发，例如 `~/.claude/skills` 与项目的 `.claude/skills`。skillshare 会同时写入两者。工具加载哪一个由工具自己的规则决定，所以编辑其中一份，实际运行的未必是它。在全局模式下，该检查会将[已注册的项目](./project.md)与全局 targets 比较；`doctor -p` 则将项目与全局配置比较，没有全局配置时跳过此检查。同步到两个范围的同一 skill、或内容相同的副本不会被报告。symlink 模式的 targets 会被跳过。[其他账号的 target](../targets/configuration.md#agent-config-dir) 以自己的名称检查：它读取 Agent 读取的文件夹，但用自己 config 目录下的 skills 文件夹取代默认账号的，项目文件夹则与 Agent 相同。
 

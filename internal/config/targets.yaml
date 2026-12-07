@@ -412,6 +412,11 @@ targets:
     skills:
       global: "~/.jcode/skills"
       project: ".jcode/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      - {project: ".claude/skills"}
+    # JCode keys skills by name; a later same-named skill shadows the earlier one.
+    one_skill_per_name: true
   - name: junie
     skills:
       global: "~/.junie/skills"

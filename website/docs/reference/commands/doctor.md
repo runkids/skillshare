@@ -196,7 +196,9 @@ If OpenCode starts with a different environment, for example from a desktop laun
 
 OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project's `.claude/skills` and its own folder, so the same check applies to it: it warns only about skills it loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own. OMP reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default, so skillshare does not count that folder.
 
-`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode` and `omp` the skills each target receives.
+JCode (`jcode`) keeps one skill per name too, across `~/.agents/skills`, a project's `.agents/skills` and `.claude/skills`, and its own folder, so the same check applies: it warns only about skills JCode loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own.
+
+`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
 
 **`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped. An [account target](../targets/configuration.md#agent-config-dir) is checked under its own name: it reads its Agent's folders, with its own config directory's skills folder in place of the default account's, and the same project folders.
 
