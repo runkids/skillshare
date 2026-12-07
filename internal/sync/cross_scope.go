@@ -186,9 +186,7 @@ func readers(tools map[string]bool, global map[string]config.TargetConfig) []rea
 	}
 	for _, name := range slices.Sorted(maps.Keys(global)) {
 		if tc := global[name]; tc.Agent != "" {
-			// Project scan paths are kept under the Agent's own name, not an alias such as oh-my-pi.
-			agent := cmp.Or(config.CanonicalTargetName(tc.Agent), tc.Agent)
-			out = append(out, reader{name, config.TargetScanPaths(name, tc, false), config.RuntimeScanPaths(agent, true)})
+			out = append(out, reader{name, config.TargetScanPaths(name, tc, false), config.RuntimeScanPaths(config.ScanAgent(name, tc), true)})
 		}
 	}
 	return out

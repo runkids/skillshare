@@ -155,7 +155,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, isProje
 	// the runtime may run with another one.
 	var skipped []string
 	for _, scanner := range slices.Sorted(maps.Keys(primaryByName)) {
-		for _, s := range config.ScansTurnedOff(scanner, isProject) {
+		for _, s := range config.ScansTurnedOff(config.ScanAgent(scanner, cfg.Targets[scanner]), isProject) {
 			if _, written := writersByPath[filepath.Clean(s.Path)]; !written {
 				continue
 			}
