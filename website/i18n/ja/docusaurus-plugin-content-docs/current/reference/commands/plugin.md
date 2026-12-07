@@ -30,6 +30,14 @@ skillshare plugin prune --target omp --dry-run
 
 `--target` なしの `add`（またはインタラクティブな選択で何も選ばない場合）は、plugin をどこにもインストールせずに Skillshare で管理します。後から同じ source と `--name` で target を追加するか、dashboard でその plugin の行から選べます。その時点の source がインストールされます。このような plugin は最後の target を外しても管理下に残ります。`--target` なしの `remove NAME` で Skillshare から削除します。
 
+### このマシンだけ {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local` は、選択を共有設定ではなくこのマシンの plugin 状態に保存するため、ほかのマシンは共有設定の選択のままです。このマシンでは `sync plugins`、`update --all`、`check` がこの選択に従い、`list` と `inspect` は target に `enabled on this machine only` または `disabled on this machine only` と表示します。共有設定がすでに選んでいる内容を選んだ場合（たとえば、すでに有効な target への `enable --machine-local`）は、この上書きが解除されます。共有設定も変更する通常の `enable` や `disable` でも同様です。target や package を削除したときも解除されます。
+
 ## コマンド
 
 | コマンド | 動作 |
@@ -61,6 +69,7 @@ skillshare plugin prune --target omp --dry-run
 | `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
 | `--share` | インポートした plugin の[ネイティブ ID と marketplace](#native-ids) を共有設定に記録し、他のマシンが Agent の marketplace からインストールできるようにします（Claude または Codex からの `import`） |
 | `--accept-native` | 共有設定が宣言する[ネイティブ ID](#native-ids) を、Agent 自身の marketplace から `sync` または `update` でインストールすることを許可します。ターミナルやダッシュボードで承認できない場合に必要です |
+| `--machine-local` | `enable` または `disable` を共有設定ではなく、[このマシンだけ](#machine-local)の plugin 状態に保存 |
 | `--all`, `-a` | すべての管理下 plugin を更新（`update` のみ。package 名や `--source-ref` とは併用不可） |
 | `--dry-run`, `-n` | Skillshare または Agent の設定を変更せずにプレビュー |
 | `--source-ref REF` | `discover`、`add`、`update` 用の git ブランチ、タグ、またはコミット。リモート source のみ |
@@ -444,7 +453,7 @@ plugins:
         omp: {imported: true}
 ```
 
-ネイティブ ID、確認済みの commit/digest/version、Pi 登録参照、保留中の操作は `<StateDir>/plugins/<config-path-hash>/state.json`（ローカル形式 version 1）に保存します。StateDir はマシンごとに保持してください。状態は設定ファイルの**絶対パス**で識別されます。プロジェクトや設定を移動・改名すると新しい状態領域になり、以前のインストールは追跡も削除もされません。移動前に旧設定から削除するか、移動先で明示的に管理・インポートしてください。
+ネイティブ ID、確認済みの commit/digest/version、Pi 登録参照、保留中の操作、[このマシン独自の選択](#machine-local)は `<StateDir>/plugins/<config-path-hash>/state.json`（ローカル形式 version 1）に保存します。StateDir はマシンごとに保持してください。状態は設定ファイルの**絶対パス**で識別されます。プロジェクトや設定を移動・改名すると新しい状態領域になり、以前のインストールは追跡も削除もされません。移動前に旧設定から削除するか、移動先で明示的に管理・インポートしてください。
 
 sync、通常の update、検証、失敗、再試行は共有宣言を書き換えません。`update --source-ref` は ref が変わったときだけ宣言を更新します。読み取りはローカルの操作ロックの下で旧形式の証拠を保存し、共有 YAML は変更しません。ロック使用中は保存を次の操作または読み取りに任せます。add、import、選択、remove は必要な宣言変更を保存し、外部変更を検出します。同時の Syncthing 編集はマージできません。
 

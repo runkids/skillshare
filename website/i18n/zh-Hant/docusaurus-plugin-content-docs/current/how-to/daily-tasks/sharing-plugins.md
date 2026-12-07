@@ -73,6 +73,7 @@ skillshare plugin import review@team --from claude --no-tui
 - 在 Claude 或 Codex 內部被停用的 plugin 仍會維持停用；請在該工具中管理原生設定。
 - 從同一個來源新增的 plugin 會合併成一列，顯示其中有幾個在同步。展開它可看到每個 plugin 自己的列；這一列的選單可一次全部更新、暫停或恢復同步，或全部移除。
 - 勾選列最前面的方塊（可跨區塊）就能一起操作。底部的操作列可開始或暫停同步、更新上次檢查找到新版的項目，或全部移除；不適用的 plugin 會被略過。
+- 想讓某個 plugin 只安裝在部分機器上時，在不同的那台機器上開啟它的選單，選擇 **只設定這台機器…**。每個 Agent 會有一個針對這台機器的開關，下方顯示其他機器的狀態；**還原** 會恢復成那個狀態。這項選擇儲存在這台機器的狀態中，而不是共用設定，該列及其 Agent 會顯示 **這台另外設定**。在列裡勾選 Agent 會改變所有機器，並清除這台機器自己的選擇。對應的 CLI 選項是 [`--machine-local`](/docs/reference/commands/plugin#machine-local)。
 
 在 dashboard 中，Plugins 頁面右上角的 **Sync** 方塊會列出下一次同步將為每個 Agent
 安裝或移除的內容。點選其按鈕會開啟預覽；在你確認之前，任何 Agent 都不會有變動。

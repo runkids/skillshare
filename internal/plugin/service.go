@@ -89,6 +89,9 @@ func (s *Service) validate(r Request) error {
 	if r.Share && r.Action != "import" {
 		return fmt.Errorf("share is only valid for import")
 	}
+	if r.MachineLocal && r.Action != "enable" && r.Action != "disable" {
+		return fmt.Errorf("machine-local is only valid for enable or disable")
+	}
 	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
 		return fmt.Errorf("accept-native is only valid for sync or update")
 	}
@@ -622,6 +625,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				decl, declared := d.intent[name].Bindings[target]
+				// Plan with this machine's selection; only intent writes keep the shared one.
+				decl.Sync = b.Sync
 
 				if r.Action == "update" && r.SourceRef != "" {
 					if decl.Source == "" || decl.Imported || isNpmSource(decl.Source) {
@@ -643,7 +648,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					selected := r.Action == "enable"
 					b.Sync = &selected
-					p.Changes = append(p.Changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "selection", Message: "Save sync selection only. Run sync to install or remove this managed target.", MessageKey: "plugins.note.selection"})
+					c := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "selection", Message: "Save sync selection only. Run sync to install or remove this managed target.", MessageKey: "plugins.note.selection"}
+					// What other machines get; choosing that here drops the override instead (#1169).
+					shared := Binding{Sync: d.intent[name].Bindings[target].Sync}.Selected()
+					c.Binding.MachineLocal, c.Binding.SharedSync = false, nil
+					switch {
+					case r.MachineLocal && selected == shared:
+						c.Message, c.MessageKey = "Follow shared config on this machine again; shared config is unchanged. Run sync to install or remove this target here.", "plugins.note.localSelectionCleared"
+					case r.MachineLocal:
+						c.Binding.MachineLocal, c.Binding.SharedSync = true, &shared
+						c.Message, c.MessageKey = "Save this machine's selection only; shared config is unchanged. Run sync to install or remove this target here.", "plugins.note.localSelection"
+					case b.MachineLocal:
+						c.Message, c.MessageKey = "Save sync selection and drop this machine's own selection. Run sync to install or remove this managed target.", "plugins.note.selectionClearsLocal"
+					}
+					p.Changes = append(p.Changes, c)
 					continue
 				}
 				if r.Action == "unimport" && !d.canUnimport(name, target) {

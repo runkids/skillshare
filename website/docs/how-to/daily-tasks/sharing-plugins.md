@@ -102,6 +102,13 @@ sync**, not “enable inside the Agent.”
 - Tick the box at the start of rows, in any section, to act on them together. The bar
   at the bottom turns sync on or pauses it, updates what the last check found, or
   removes them. Each action skips the plugins it does not apply to.
+- To install a plugin on some machines and not others, open its menu on the machine
+  that differs and choose **Set for this machine only…**. Each Agent gets a switch for
+  this machine, with what the other machines get below it; **Restore** sets it back to
+  that. The choice stays in this machine's state, not the shared config, and the row
+  and its Agents show **This machine only**. Ticking an Agent in the row changes every
+  machine and drops this machine's own choice. The CLI equivalent is
+  [`--machine-local`](/docs/reference/commands/plugin#machine-local).
 
 In the dashboard, the **Sync** box at the top right of the Plugins page lists what
 the next sync would install or remove for each Agent. Its button opens a preview;

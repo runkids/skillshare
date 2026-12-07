@@ -1004,6 +1004,44 @@ describe('plugins flow', () => {
     ]);
   });
 
+  it('saves this machine only: one enable and one disable request, with only the changed targets', async () => {
+    const { now } = flow();
+    await act(() =>
+      now().selectLocal('demo', [
+        { target: 'codex', selected: false },
+        { target: 'claude', selected: true },
+        { target: 'pi', selected: false },
+      ]),
+    );
+    expect(vi.mocked(pluginsApi.apply).mock.calls.map(([request]) => request)).toEqual([
+      { action: 'enable', name: 'demo', targets: ['claude'], machineLocal: true },
+      { action: 'disable', name: 'demo', targets: ['codex', 'pi'], machineLocal: true },
+    ]);
+  });
+
+  it("takes this machine's state from the plan, so a plain tick drops the tag at once", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.plugins, {
+      targetDefinitions: [],
+      packages: {
+        demo: {
+          bindings: { codex: { id: 'demo', sync: false, machineLocal: true, sharedSync: true } },
+        },
+      },
+      hosts: [],
+    });
+    const hook = renderHook(() => usePluginsFlow({ t, refresh: vi.fn(), onPreviewed: vi.fn() }), {
+      wrapper: queryWrapper(client),
+    });
+    vi.mocked(pluginsApi.preview).mockResolvedValue(
+      plan('r', { binding: { id: 'demo', sync: true } }),
+    );
+    await act(() => hook.result.current.selectTarget('demo', 'codex', true));
+    expect(
+      client.getQueryData<PluginInventory>(queryKeys.plugins)?.packages.demo?.bindings.codex,
+    ).toMatchObject({ sync: true, machineLocal: undefined, sharedSync: undefined });
+  });
+
   it('does not apply a tick whose preview failed', async () => {
     vi.mocked(pluginsApi.preview).mockRejectedValue(new Error('blocked'));
     const { now, refresh } = flow();

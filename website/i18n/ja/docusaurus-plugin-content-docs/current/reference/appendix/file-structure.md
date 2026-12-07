@@ -57,7 +57,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
 ├── plugins/<config-path-hash>/
-│   ├── state.json
+│   ├── state.json           # このマシン固有の plugin レシート、移行ヒント、選択
 │   └── .operation.lock
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.

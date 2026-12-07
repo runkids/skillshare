@@ -29,6 +29,11 @@ type Binding struct {
 	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
 	// to the layout in use but has not, such as one added while Herdr was closed.
 	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
+	// MachineLocal marks a Sync value this machine's plugin state sets, in place of
+	// the shared declaration's.
+	MachineLocal bool `json:"machineLocal,omitempty" yaml:"-"`
+	// SharedSync is what the shared declaration selects, given only with MachineLocal.
+	SharedSync *bool `json:"sharedSync,omitempty" yaml:"-"`
 	// PiRegistration references a private, content-addressed native entry. Its
 	// digest belongs to the local receipt; native values never enter config or API responses.
 	PiRegistration string   `json:"piRegistration,omitempty" yaml:"pi_registration,omitempty"`
@@ -76,6 +81,9 @@ type Request struct {
 	// Share records an import's native ID in shared config, so a machine without
 	// it installs it from the Agent's own marketplace.
 	Share bool `json:"share,omitempty"`
+	// MachineLocal saves enable or disable in this machine's plugin state instead of
+	// shared config, overriding the shared selection here only.
+	MachineLocal bool `json:"machineLocal,omitempty"`
 	// AcceptNative lets sync and update install a declared native ID. Its content
 	// comes from the Agent's marketplace, unreviewed, so a run that shows no plan
 	// first must ask for it.

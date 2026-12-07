@@ -48,6 +48,8 @@ type localBinding struct {
 	Legacy *receipt `json:"legacy,omitempty"`
 	// LegacySeen survives cleanup so unchanged v1 YAML cannot recreate ownership.
 	LegacySeen bool `json:"legacySeen,omitempty"`
+	// Sync is this machine's selection; it overrides the shared declaration's (#1169).
+	Sync *bool `json:"sync,omitempty"`
 }
 type localState struct {
 	Version  int                                `json:"version"`
@@ -192,10 +194,17 @@ func (s *Service) compose(d *document) {
 					// A local import of another ID gives way to a declared native ID, as a source install does.
 					imported && decl.Native != "" && r.Binding.ID != "" && r.Binding.ID != decl.Native
 				b.ContextChanged = r.Store != s.storeIdentity(target)
-				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 				if local.Pending != nil && local.Pending.Intent == decl.fingerprint() {
 					b.Pending = local.Pending.Action
 				}
+			}
+			b.MachineLocal = local.Sync != nil
+			if b.MachineLocal {
+				shared := b.Selected()
+				b.Sync, b.SharedSync = local.Sync, &shared
+			}
+			if r != nil {
+				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 			}
 			pack.Bindings[target] = b
 		}
@@ -254,8 +263,9 @@ func (d *document) manageRecipe(name, target string) (declaration, bool) {
 	}
 	if decl.Imported || decl.Source == "" {
 		pack := d.intent[name]
-		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry, Sync: decl.Sync}
+		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
 	}
+	decl.Sync = b.Sync
 	// An npm package offers no manage: Pi installs it from npm, and OMP's copy is its own add.
 	return decl, decl.Source != "" && !isNpmSource(decl.Source)
 }
@@ -299,7 +309,7 @@ func (s *Service) saveState(d *document) error {
 	return nil
 }
 func (d *document) putLocal(name, target string, b localBinding) {
-	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen {
+	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen && b.Sync == nil {
 		delete(d.state.Bindings[name], target)
 		if len(d.state.Bindings[name]) == 0 {
 			delete(d.state.Bindings, name)

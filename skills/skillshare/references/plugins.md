@@ -114,6 +114,8 @@ Enable/disable only select targets for synchronization. Deselecting a managed
 binding removes its installation on the next sync, but keeps the definition.
 A target the package has no binding for fails; add it with `plugin add SOURCE --name NAME --target TARGET`.
 This is not native enable/disable. `sync --all` includes plugins only with `--plugins`.
+`--machine-local` saves enable/disable for this machine only, in local state instead
+of config.yaml; choosing the shared value, or a plain enable/disable, drops it.
 
 ## Update and remove
 

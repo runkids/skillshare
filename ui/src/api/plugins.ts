@@ -51,6 +51,8 @@ export interface PluginRequest {
   share?: boolean;
   /** Let sync install a declared native ID, which comes from the Agent's own marketplace. */
   acceptNative?: boolean;
+  /** With enable or disable: save the selection for this machine only, not in shared config. */
+  machineLocal?: boolean;
 }
 /** The Agents whose imports can be shared as a native ID. */
 export const nativeShareTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
@@ -75,6 +77,10 @@ export interface PluginBinding {
   version?: string;
   pending?: string;
   sync?: boolean;
+  /** This machine selects on its own; `sync` is then this machine's value. */
+  machineLocal?: boolean;
+  /** What shared config selects; sent only with `machineLocal`. Otherwise it is `sync !== false`. */
+  sharedSync?: boolean;
   components?: string[];
 }
 export interface NativePlugin {
@@ -142,6 +148,9 @@ export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][num
   if (b.pending) return b.pending === 'install' && exists && !b.piRegistration ? '' : b.pending;
   return !host || host.error || exists ? '' : 'install';
 };
+/** What shared config selects for a binding, which this machine may override. */
+export const sharedSelected = (b: PluginBinding) =>
+  b.machineLocal ? b.sharedSync !== false : b.sync !== false;
 /** Local binding state shown beside the existing target checkbox. */
 export const bindingStatus = (b: PluginBinding, host?: PluginInventory['hosts'][number]) => {
   if (b.contextChanged) return 'plugins.accountChanged';

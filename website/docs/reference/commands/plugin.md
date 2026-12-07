@@ -42,6 +42,20 @@ same source and `--name`, or from the plugin's row in the dashboard; that instal
 uses the source as it is then. Such a plugin stays managed when its last target is
 removed. `remove NAME` without `--target` removes it from Skillshare.
 
+### This machine only {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local` saves the selection in this machine's plugin state instead of
+the shared config, so other machines keep the shared selection. Here, `sync plugins`,
+`update --all` and `check` follow it, and `list` and `inspect` mark the target
+`enabled on this machine only` or `disabled on this machine only`. Choosing what the
+shared config already selects, such as `enable --machine-local` for a target it
+enables, drops the override, and so does a plain `enable` or `disable`, which also
+changes the shared config. Removing the target or package drops it too.
+
 ## Commands
 
 | Command | Behavior |
@@ -87,6 +101,7 @@ CLI that is installed but failing, and every other action still block.
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
 | `--share` | Record the imported plugin's [native ID and marketplace](#native-ids) in shared config, so other machines install it from the Agent's marketplace (`import` from Claude or Codex) |
 | `--accept-native` | Let `sync` or `update` install the [native IDs](#native-ids) shared config declares, from the Agent's own marketplace; needed when no terminal or dashboard review approves them |
+| `--machine-local` | Save `enable` or `disable` for [this machine only](#machine-local), in its plugin state instead of the shared config |
 | `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
@@ -789,7 +804,8 @@ plugins:
 ```
 
 Each machine keeps native IDs, reviewed commits/digests/versions, private Pi
-registration references and pending operations under
+registration references, pending operations and its
+[own selections](#machine-local) under
 `<StateDir>/plugins/<config-path-hash>/state.json` (local format version 1).
 State is keyed by the config's **absolute path**. Moving or renaming a project
 folder or config starts a new state namespace. Previous installs are not

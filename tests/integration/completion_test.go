@@ -229,6 +229,23 @@ func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_PluginMachineLocal_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--accept-native --machine-local",
+		"zsh":        "'--machine-local[Save the selection on this machine only (enable, disable)]'",
+		"fish":       "plugin' -l machine-local -d",
+		"powershell": "'--accept-native', '--machine-local'",
+		"nushell":    "--accept-native\n    --machine-local",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_PluginShareAndAcceptNative_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

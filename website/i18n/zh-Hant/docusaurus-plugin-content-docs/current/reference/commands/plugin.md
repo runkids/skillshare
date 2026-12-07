@@ -34,6 +34,14 @@ target：指定套件沒有綁定的 target 會失敗，並提示新增它的 `p
 
 `add` 不帶 `--target`（或在互動選單中什麼都不選）會把 plugin 交給 Skillshare 管理，但不安裝到任何地方。之後可以用相同的 source 與 `--name` 加上 target，或在 dashboard 中從該 plugin 的列勾選；安裝的是當下的 source 內容。這類 plugin 在最後一個 target 被移除後仍會保留。不帶 `--target` 的 `remove NAME` 會把它從 Skillshare 移除。
 
+### 僅限這台機器 {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local` 會把選擇儲存到這台機器的 plugin 狀態，而不是共用設定，因此其他機器仍沿用共用設定的選擇。在這台機器上，`sync plugins`、`update --all` 和 `check` 都會遵循它，`list` 與 `inspect` 會把該 target 標為 `enabled on this machine only` 或 `disabled on this machine only`。選擇共用設定已經選定的狀態（例如對已啟用的 target 執行 `enable --machine-local`）會清除這項覆寫；不帶該選項的 `enable` 或 `disable` 也會清除，同時還會更改共用設定。移除該 target 或套件同樣會清除它。
+
 ## Commands
 
 | Command | Behavior |
@@ -66,6 +74,7 @@ target：指定套件沒有綁定的 target 會失敗，並提示新增它的 `p
 | `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
 | `--share` | 把匯入 plugin 的[原生 ID 與 marketplace](#native-ids) 記錄到共用設定，讓其他機器從 Agent 的 marketplace 安裝（從 Claude 或 Codex `import`） |
 | `--accept-native` | 允許 `sync` 或 `update` 從 Agent 自己的 marketplace 安裝共用設定宣告的[原生 ID](#native-ids)；當沒有終端機或 dashboard 審核核准時需要 |
+| `--machine-local` | 把 `enable` 或 `disable` 儲存到[僅限這台機器](#machine-local)的 plugin 狀態，而不是共用設定 |
 | `--all`, `-a` | 更新所有受管理的 plugins（僅限 `update`；不可與套件名稱或 `--source-ref` 同時使用） |
 | `--dry-run`, `-n` | 預覽而不變更 Skillshare 或 Agent 設定 |
 | `--source-ref REF` | 用於 `discover`、`add`、`update` 的 Git branch、tag 或 commit；僅限遠端 source |
@@ -478,7 +487,7 @@ plugins:
         omp: {imported: true}
 ```
 
-原生 ID、已檢視的 commit/digest/version、Pi 註冊參照與待處理操作儲存在 `<StateDir>/plugins/<config-path-hash>/state.json`（本機格式 version 1）。StateDir 必須留在各機器本機。狀態以設定檔的**絕對路徑**區分：移動或重新命名專案／設定檔會建立新的狀態空間，不會自動追蹤或清理原有安裝。請先透過原設定位置移除安裝，或在新位置明確管理／匯入。
+原生 ID、已檢視的 commit/digest/version、Pi 註冊參照、待處理操作與[自己的選擇](#machine-local)儲存在 `<StateDir>/plugins/<config-path-hash>/state.json`（本機格式 version 1）。StateDir 必須留在各機器本機。狀態以設定檔的**絕對路徑**區分：移動或重新命名專案／設定檔會建立新的狀態空間，不會自動追蹤或清理原有安裝。請先透過原設定位置移除安裝，或在新位置明確管理／匯入。
 
 sync、一般 update、驗證、失敗與重試不會改寫共用宣告。`update --source-ref` 僅在 ref 改變時更新宣告。讀取會在本機操作鎖下保存舊格式證據，不修改共用 YAML。鎖被其他操作持有時，會將保存延後至該操作或下次讀取。add、import、選擇與 remove 會儲存必要的宣告變更並檢查外部修改；這不會合併同時發生的 Syncthing 編輯。
 

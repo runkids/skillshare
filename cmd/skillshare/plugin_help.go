@@ -38,6 +38,7 @@ func printPluginHelp() {
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block unpacked skills by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i; unpack; update of an unpacked bundle)"},
 			{"--from <target>", "Import from this native client in the selected scope"},
+			{"--machine-local", "Save enable/disable in this machine's state, not shared config;\nit overrides the shared selection here. Choosing what shared\nconfig selects, or enable/disable without it, drops the override"},
 			{"--share", "Record the import's native ID and marketplace in shared config, so\nother machines install it from the Agent's marketplace (import;\nclaude, codex)"},
 			{"--accept-native", "Install native IDs that shared config declares, from the Agent's\nown marketplace, which Skillshare does not review (sync, update)"},
 			{"-a, --all", "Update all managed plugins (update only)"},

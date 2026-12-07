@@ -55,6 +55,8 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.yes = true
 		case "--share":
 			o.request.Share = true
+		case "--machine-local":
+			o.request.MachineLocal = true
 		case "--accept-native":
 			o.request.AcceptNative = true
 		case "--place":
@@ -357,6 +359,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					}
 					if b.ContextChanged {
 						mark, state = ui.MarkWarn, "native account changed; restore its previous settings to resolve local state"
+					}
+					if b.MachineLocal {
+						word := "disabled"
+						if b.Selected() {
+							word = "enabled"
+						}
+						state += " · " + word + " on this machine only"
 					}
 					id := b.ID
 					if id == "" {

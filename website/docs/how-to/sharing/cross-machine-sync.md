@@ -189,6 +189,9 @@ Skillshare stores credentials as `fromEnv` references, never as values. Set thos
 Share the `plugins:` section of the config to share version 2 declarations: sources,
 refs and selected targets. Keep `StateDir` local on every machine. Alternatively,
 use **Plugins → Share** to copy an add command into a separately managed config.
+To keep a plugin off one machine, or install it on only one, choose its targets on
+that machine with [`--machine-local`](/docs/reference/commands/plugin#machine-local)
+or the plugin's **Set for this machine only…** menu; the shared selection stays as it is.
 
 On a new machine, run `skillshare plugin sync` to review and install source-managed
 plugins using local snapshot paths. Review and commit pinning are **per machine**:

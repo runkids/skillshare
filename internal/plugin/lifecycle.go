@@ -149,12 +149,28 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				d.intent[c.Name] = pack
 			}
 		case "enable", "disable":
-			b := pack.Bindings[c.Target]
 			selected := r.Action == "enable"
-			b.Sync = &selected
-			pack.Bindings[c.Target] = b
-			d.intent[c.Name] = pack
+			// A shared selection made here, or a local one that matches it, drops this
+			// machine's own (#1169).
+			local := d.state.Bindings[c.Name][c.Target]
+			local.Sync = nil
+			if c.Binding.MachineLocal {
+				local.Sync = &selected
+			}
+			d.putLocal(c.Name, c.Target, local)
+			if !r.MachineLocal {
+				b := pack.Bindings[c.Target]
+				b.Sync = &selected
+				pack.Bindings[c.Target] = b
+				d.intent[c.Name] = pack
+			}
 		case "remove":
+			for target, local := range d.state.Bindings[c.Name] {
+				if local.Sync != nil && (len(r.Targets) == 0 || target == c.Target) {
+					local.Sync = nil
+					d.putLocal(c.Name, target, local)
+				}
+			}
 			if len(r.Targets) == 0 {
 				delete(d.intent, c.Name)
 			} else {
@@ -347,7 +363,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			intent = local.Applied.Intent
 		}
 		b := c.Binding
-		b.Cleanup, b.ContextChanged, b.RefChanged, b.ImportRetained = false, false, false, false
+		b.Cleanup, b.ContextChanged, b.RefChanged, b.ImportRetained, b.MachineLocal, b.SharedSync = false, false, false, false, false, nil
 		local.Pending = &receipt{Intent: intent, Store: s.storeIdentity(c.Target), Binding: b, Action: c.Action}
 		if c.ompRemoval != nil {
 			local.Pending.OMPRemovalVersion = c.ompRemoval.version
