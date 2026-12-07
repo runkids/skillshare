@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -660,6 +661,9 @@ type fakeAgents struct {
 	failRemove int
 	stuck      bool
 	commands   []string
+	// marketInfo adds fields to a marketplace's entry in the native list, such as
+	// where it was added from.
+	marketInfo map[string]map[string]map[string]any
 }
 
 func (f *fakeAgents) market(bin string) map[string]string {
@@ -717,13 +721,14 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 		case command == "plugin list --json":
 			return json.Marshal(append([]Installed{}, f.installed[bin]...))
 		case command == "plugin marketplace list --json":
-			list := []map[string]string{}
+			list := []map[string]any{}
 			for name, root := range f.market(bin) {
+				entry := map[string]any{"name": name, "installLocation": root}
 				if bin == "codex" {
-					list = append(list, map[string]string{"name": name, "root": root})
-				} else {
-					list = append(list, map[string]string{"name": name, "installLocation": root})
+					entry = map[string]any{"name": name, "root": root}
 				}
+				maps.Copy(entry, f.marketInfo[bin][name])
+				list = append(list, entry)
 			}
 			if bin == "codex" {
 				return json.Marshal(map[string]any{"marketplaces": list})

@@ -19,7 +19,12 @@ type declaration struct {
 	Plugin    string `yaml:"plugin,omitempty" json:"plugin,omitempty"`
 	Entry     string `yaml:"entry,omitempty" json:"entry,omitempty"`
 	Imported  bool   `yaml:"imported,omitempty" json:"imported,omitempty"`
-	Sync      *bool  `yaml:"sync,omitempty" json:"-"`
+	// Native is an imported binding's native ID, shared so that a machine without
+	// it installs it from the Agent's own marketplace. Marketplace is where that
+	// marketplace is added from when the machine does not have it yet.
+	Native      string `yaml:"native,omitempty" json:"native,omitempty"`
+	Marketplace string `yaml:"marketplace,omitempty" json:"marketplace,omitempty"`
+	Sync        *bool  `yaml:"sync,omitempty" json:"-"`
 }
 type packageDeclaration struct {
 	Source    string                 `yaml:"source,omitempty"`
@@ -52,7 +57,7 @@ type localState struct {
 
 func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
 func (b declaration) runtime() Binding {
-	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported}
+	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
 	if piNpm(b) {
 		r.Source = ""
 	} // Pi's npm contract has no snapshot.
@@ -64,6 +69,21 @@ func declareBinding(b Binding) declaration {
 func (s *Service) statePath() string { return filepath.Join(s.managedRoot(), "state.json") }
 func (s *Service) operationLockPath() string {
 	return filepath.Join(s.managedRoot(), ".operation.lock")
+}
+
+// agentConfigDir is the config directory a Claude or Codex target's CLI reads: an
+// account's directory, else the one its environment variable names, else ~/.claude
+// or ~/.codex.
+func (s *Service) agentConfigDir(target string) string {
+	if a, ok := s.account(target); ok {
+		return a.Dir
+	}
+	agent := s.agentOf(target)
+	if dir := os.Getenv(accountEnv[agent]); dir != "" {
+		return dir
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "."+agent)
 }
 
 // storeIdentity prevents an old receipt from removing a plugin in a new account.
@@ -78,16 +98,8 @@ func (s *Service) storeIdentity(target string) string {
 			dir, _ = s.piSettingsPath(target)
 		case "opencode":
 			dir, _ = s.openCodeConfigPath(target)
-		case "claude":
-			dir = os.Getenv(accountEnv[agent])
-			if dir == "" {
-				dir = filepath.Join(home, ".claude")
-			}
-		case "codex":
-			dir = os.Getenv(accountEnv[agent])
-			if dir == "" {
-				dir = filepath.Join(home, ".codex")
-			}
+		case "claude", "codex":
+			dir = s.agentConfigDir(target)
 		case "omp":
 			dir = ompPluginRoot(home, "omp") + "\x00" + ompDefaultCacheRoot()
 		case "cursor", "antigravity":
@@ -176,7 +188,9 @@ func (s *Service) compose(d *document) {
 				imported := r.Binding.Imported || r.Binding.Source == "" && r.Intent == (declaration{Imported: true}).fingerprint()
 				b.Imported = decl.Imported || imported
 				b.ImportRetained = imported && !decl.Imported && r.Intent != decl.fingerprint()
-				b.Cleanup = !imported && r.Intent != decl.fingerprint() && (r.Binding.Source != decl.Source || r.Binding.Plugin != decl.Plugin || r.Binding.Entry != decl.Entry || decl.Imported)
+				b.Cleanup = !imported && r.Intent != decl.fingerprint() && (r.Binding.Source != decl.Source || r.Binding.Plugin != decl.Plugin || r.Binding.Entry != decl.Entry || decl.Imported) ||
+					// A local import of another ID gives way to a declared native ID, as a source install does.
+					imported && decl.Native != "" && r.Binding.ID != "" && r.Binding.ID != decl.Native
 				b.ContextChanged = r.Store != s.storeIdentity(target)
 				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
 				if local.Pending != nil && local.Pending.Intent == decl.fingerprint() {
@@ -487,8 +501,16 @@ func sourceChangeFailure(name, target string, all bool, err error) (Change, erro
 
 // Prepare the replacement before scheduling cleanup, so a failed batch target
 // keeps its existing local installation and cleanup receipt.
-func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name, target string, decl declaration, declared bool, removal Change) ([]Change, error) {
+func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name, target string, decl declaration, declared bool, removal Change, h Host) ([]Change, error) {
 	changes := []Change{removal}
+	if r.Action != "remove" && declared && decl.Native != "" && (decl.Sync == nil || *decl.Sync) {
+		// The native install replaces the previous one; one not yet approved keeps it.
+		c := s.nativeChange(name, target, decl, Binding{Sync: decl.Sync}, h, r)
+		if c.Action != "install" && c.Action != "import" {
+			return []Change{c}, nil
+		}
+		return append(changes, c), nil
+	}
 	if r.Action != "remove" && declared && (decl.Sync == nil || *decl.Sync) && !decl.Imported {
 		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), removal.ompRemoval)
 		if err != nil {

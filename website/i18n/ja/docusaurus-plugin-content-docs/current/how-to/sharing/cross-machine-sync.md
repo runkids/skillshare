@@ -191,6 +191,8 @@ Skillshare は認証情報を `fromEnv` 参照として保存し、値そのも�
 
 native-only 宣言は「このマシンでインポートが必要」と表示され、sync はスキップします。各マシンのネイティブクライアントでインストール後、`skillshare plugin import LOCAL-ID --from TARGET --name NAME` を実行してください。既存のソース宣言へのインポートはローカルの記録だけを作り、他のマシンのソース設定やインストールを変更しません。
 
+Claude または Codex の plugin は、Agent 自身の marketplace にあるものであれば、ネイティブ ID で共有することもできます。`--share` を付けて一度インポートすると、他のマシンは次回の sync でその marketplace からインストールします。Skillshare はその内容をレビューしないため、ターミナルなしの sync は `skillshare plugin sync --accept-native` を待ちます。詳しくは[マシン間で共有するネイティブ ID](/docs/reference/commands/plugin#native-ids)を参照してください。
+
 **最初の v2 編集前に全 writer を更新し、共有 YAML が旧形式のうちに各マシンで `skillshare plugin list` を実行してください。** ローカルの移行情報を保存できます。[プラグインの状態と移行](/docs/reference/commands/plugin#host-state)を参照してください。
 
 `sync` は不足する plugin のインストール、変更された ref の反映、ローカルのクリーンアップの再試行を行います。同じ ref の新リリースには `skillshare plugin check` と `skillshare plugin update` を使ってください。

@@ -226,21 +226,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 				return err
 			}
 			if !registered {
-				// omp keeps one marketplace registry for both scopes and prints no JSON.
-				args := []string{"plugin", "marketplace", "add", path}
-				if agent == "claude" {
-					scope := "user"
-					if s.ProjectRoot != "" {
-						scope = "project"
-					}
-					args = append(args, "--scope", scope)
-				} else if agent == "codex" {
-					args = append(args, "--json")
-				}
-				if err := s.checkApplyIntent(); err != nil {
-					return err
-				}
-				if _, err := s.run(ctx, c.Target, args...); err != nil {
+				if err := s.addMarketplace(ctx, c.Target, path); err != nil {
 					return err
 				}
 			}
@@ -261,6 +247,11 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 		// Removed natively already: only the marketplace Skillshare registered is left.
 		if h := s.host(ctx, c.Target); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
 			return s.removeMarketplace(ctx, c.Target, *b)
+		}
+	}
+	if c.Action == "install" && b.Source == "" && b.Native != "" {
+		if err := s.addNativeMarketplace(ctx, c.Target, c); err != nil {
+			return err
 		}
 	}
 	args, err := s.nativeArgs(c.Target, c.Action, b.ID)
@@ -386,30 +377,9 @@ func (s *Service) marketplaces(ctx context.Context, target string) (map[string]s
 		}
 		return parseOMPMarketplaces(data)
 	}
-	data, err := s.run(ctx, target, "plugin", "marketplace", "list", "--json")
+	entries, err := s.marketplaceList(ctx, target)
 	if err != nil {
 		return nil, err
-	}
-	type entry struct {
-		Name            string `json:"name"`
-		Root            string `json:"root"`
-		InstallLocation string `json:"installLocation"`
-		Source          string `json:"source"`
-	}
-	var entries []entry
-	if agent == "codex" {
-		var envelope struct {
-			Marketplaces json.RawMessage `json:"marketplaces"`
-		}
-		if json.Unmarshal(data, &envelope) != nil || len(envelope.Marketplaces) == 0 {
-			return nil, fmt.Errorf("unrecognized native marketplace list")
-		}
-		err = json.Unmarshal(envelope.Marketplaces, &entries)
-	} else {
-		err = json.Unmarshal(data, &entries)
-	}
-	if err != nil || entries == nil {
-		return nil, fmt.Errorf("unrecognized native marketplace list")
 	}
 	markets := map[string]string{}
 	for _, e := range entries {
@@ -423,6 +393,69 @@ func (s *Service) marketplaces(ctx context.Context, target string) (map[string]s
 		markets[e.Name] = root
 	}
 	return markets, nil
+}
+
+// marketplaceEntry is one marketplace in a Claude or Codex `plugin marketplace list --json`.
+type marketplaceEntry struct {
+	Name            string `json:"name"`
+	Root            string `json:"root"`
+	InstallLocation string `json:"installLocation"`
+	// Claude says where it was added from: github with repo, git or url with url, a
+	// local directory or file, and ref when pinned.
+	Source string `json:"source"`
+	Repo   string `json:"repo"`
+	URL    string `json:"url"`
+	Ref    string `json:"ref"`
+	// Codex nests where it was added from, without the ref.
+	MarketplaceSource struct {
+		SourceType string `json:"sourceType"`
+		Source     string `json:"source"`
+	} `json:"marketplaceSource"`
+}
+
+// marketplaceList reads a Claude or Codex target's marketplace list.
+func (s *Service) marketplaceList(ctx context.Context, target string) ([]marketplaceEntry, error) {
+	data, err := s.run(ctx, target, "plugin", "marketplace", "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+	var entries []marketplaceEntry
+	if s.agentOf(target) == "codex" {
+		var envelope struct {
+			Marketplaces json.RawMessage `json:"marketplaces"`
+		}
+		if json.Unmarshal(data, &envelope) != nil || len(envelope.Marketplaces) == 0 {
+			return nil, fmt.Errorf("unrecognized native marketplace list")
+		}
+		err = json.Unmarshal(envelope.Marketplaces, &entries)
+	} else {
+		err = json.Unmarshal(data, &entries)
+	}
+	if err != nil || entries == nil {
+		return nil, fmt.Errorf("unrecognized native marketplace list")
+	}
+	return entries, nil
+}
+
+// addMarketplace registers a marketplace with target from source, in the scope the
+// service works in. omp keeps one registry for both scopes and prints no JSON.
+func (s *Service) addMarketplace(ctx context.Context, target, source string) error {
+	args := []string{"plugin", "marketplace", "add", source}
+	switch s.agentOf(target) {
+	case "claude":
+		scope := "user"
+		if s.ProjectRoot != "" {
+			scope = "project"
+		}
+		args = append(args, "--scope", scope)
+	case "codex":
+		args = append(args, "--json")
+	}
+	if err := s.checkApplyIntent(); err != nil {
+		return err
+	}
+	_, err := s.run(ctx, target, args...)
+	return err
 }
 
 // pluginEntry is the one plugin in the catalog Skillshare writes next to a snapshot. For Claude,

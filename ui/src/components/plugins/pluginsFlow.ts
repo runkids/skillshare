@@ -97,9 +97,14 @@ export function importPackageNames(inventory: PluginInventory | undefined, targe
     .sort();
 }
 
-export function importRequest(from: string, plugin: string, selected?: string): PluginRequest {
+export function importRequest(
+  from: string,
+  plugin: string,
+  selected?: string,
+  share = false,
+): PluginRequest {
   const name = selected ?? '';
-  return { action: 'import', from, plugin, ...(name ? { name } : {}) };
+  return { action: 'import', from, plugin, ...(name ? { name } : {}), ...(share ? { share } : {}) };
 }
 
 /** What is still to update after the last check: the Agents it found behind that are still bound, still ticked, and can be updated from here, per plugin. */
@@ -635,7 +640,10 @@ export function usePluginsFlow({
   };
 
   // `key` names the control that started this, so only it shows a spinner.
-  const preview = async (request: PluginRequest, key = '') => {
+  const preview = async (asked: PluginRequest, key = '') => {
+    // Nothing here applies before the review, so a sync or update may plan a native install.
+    const request: PluginRequest =
+      asked.action === 'sync' || asked.action === 'update' ? { ...asked, acceptNative: true } : asked;
     setBusy(true);
     setWorking(key);
     setFailure('');

@@ -697,7 +697,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-本機已有匯入記錄，但原生 marketplace 已取消註冊。Skillshare 會略過操作；匯入記錄本身不是經過審查的重裝來源。請在原生客戶端中還原 marketplace，並安裝或更新套件。如果需要重新綁定，請使用宣告的套件名稱匯入本機 ID。也可以移除該 Agent 的綁定，再從原始碼新增。另一台機器若沒有本機記錄，會顯示需要匯入，sync 會略過；請先原生安裝，再使用宣告的套件名稱匯入本機 ID。
+本機已有匯入記錄，但原生 marketplace 已取消註冊。Skillshare 會略過操作；匯入記錄本身不是經過審查的重裝來源。請在原生客戶端中還原 marketplace，並安裝或更新套件。如果需要重新綁定，請使用宣告的套件名稱匯入本機 ID。也可以移除該 Agent 的綁定，再從原始碼新增。另一台機器若沒有本機記錄，會顯示需要匯入，sync 會略過；請先原生安裝，再使用宣告的套件名稱匯入本機 ID。若是 Claude 或 Codex plugin，也可以改為[共用其原生 ID](/docs/reference/commands/plugin#native-ids)，讓 sync 在每台機器上安裝。
 
 ---
 

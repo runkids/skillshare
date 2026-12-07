@@ -85,6 +85,8 @@ CLI that is installed but failing, and every other action still block.
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
+| `--share` | Record the imported plugin's [native ID and marketplace](#native-ids) in shared config, so other machines install it from the Agent's marketplace (`import` from Claude or Codex) |
+| `--accept-native` | Let `sync` or `update` install the [native IDs](#native-ids) shared config declares, from the Agent's own marketplace; needed when no terminal or dashboard review approves them |
 | `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
@@ -729,7 +731,8 @@ never supplies native trust approval flags.
   package in Pi, which it checks against npm. If an
   imported Claude or Codex plugin's native marketplace is gone, sync and update
   skip that target and say so. A new machine requires an explicit local import,
-  even if a marketplace with the same name exists. Restore the marketplace in the Agent, or remove
+  even if a marketplace with the same name exists, unless the binding declares a
+  [native ID](#native-ids). Restore the marketplace in the Agent, or remove
   the target and add the plugin again from its source; Skillshare never moves an
   imported plugin to another source on its own.
 - Skillshare registers one marketplace per managed Claude/Codex plugin, named
@@ -805,7 +808,8 @@ machine can install a newer commit. A ref change also resolves locally. Set
 `source_ref` to a commit SHA to pin all machines to the same revision.
 Local source paths remain user input and must exist on each machine.
 Native-only targets show **Import required on this machine**: install natively,
-then run `plugin import LOCAL-ID --from TARGET --name NAME` on that machine.
+then run `plugin import LOCAL-ID --from TARGET --name NAME` on that machine, or
+declare a [native ID](#native-ids) so sync installs it.
 Repeating that import records the local ID without rewriting identical intent.
 Importing into an existing source-managed target records only a local receipt;
 other machines keep their source recipe and working installation. Reimporting
@@ -847,6 +851,56 @@ for OMP, the new source is downloaded and checked first, so when it can't be rea
 the old installation stays as it was. Shared cache and plugin settings are retained. Foreign links, real directories,
 and competing owners still block replacement. If cleanup or installation fails,
 run sync again to retry the remaining local work.
+
+### Native IDs shared across machines {#native-ids}
+
+A Claude or Codex plugin installed from the Agent's own marketplace has the same
+ID on every machine, such as `name@claude-plugins-official`. A binding can declare
+that ID instead of a source, so a new machine installs it natively:
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native` is the Agent's plugin ID, `NAME@MARKETPLACE`. `marketplace` is optional:
+a GitHub `owner/repo` or a Git URL that sync adds the marketplace from when this
+machine does not have it yet. Without it, a machine missing the marketplace
+blocks with a message naming it. A `native` binding has no source fields. A
+Claude binding works in global and project config; a Codex binding is global
+only, since Codex has no project installation.
+
+Skillshare does not review a plugin installed from the Agent's marketplace. Sync
+therefore installs a declared native ID only when it is approved: the terminal
+wizard and the dashboard's Plugins page approve it when you apply the plan they
+showed, and `--no-tui`, `--json` and `sync --all --plugins` skip it with a note
+until you run `skillshare plugin sync --accept-native`. A machine where the
+plugin is already installed records it without running anything.
+
+To write this declaration, install the plugin in the Agent and import it with
+`--share`:
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+The import reads where the marketplace was added from in the Agent's own list and
+replaces the binding's source with `native` and `marketplace`. A marketplace
+added from a local folder or pinned to a ref is refused, because other machines
+cannot add it the same way. A machine that installed the plugin from the old
+source switches to the native install on its next approved sync: the source
+install is removed, then the native ID is installed. Until then it keeps the
+source install. A machine that imported a different ID under the same package
+name switches the same way, and the review lists the removal of that local
+install before the native install. When the marketplace has to be added first,
+the review names the source it is added from. The dashboard's import dialog has
+the same choice as a checkbox.
 
 A local import remains installed when its shared source recipe changes. To switch
 to the shared source recipe on this machine, run:

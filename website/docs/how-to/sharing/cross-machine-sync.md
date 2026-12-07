@@ -203,6 +203,12 @@ them. Install in the native client, then run
 Importing into an existing source declaration only records a local receipt;
 other machines keep their source recipe and installation.
 
+A Claude or Codex plugin from the Agent's own marketplace can be shared by its
+native ID instead: import it once with `--share`, and every other machine installs
+it from that marketplace on its next sync. Skillshare does not review that content,
+so sync without a terminal waits for `skillshare plugin sync --accept-native`. See
+[native IDs shared across machines](/docs/reference/commands/plugin#native-ids).
+
 Before the first v2 edit, upgrade every writer and run `skillshare plugin list`
 on **each machine while the shared YAML is still legacy** to save its local
 migration hints. See [plugin state and migration](/docs/reference/commands/plugin#host-state).

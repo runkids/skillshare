@@ -191,6 +191,8 @@ Skillshare 把凭据保存为 `fromEnv` 引用，从不保存实际的值。请�
 
 native-only 声明显示**此机器需要导入**，sync 会跳过。请在每台机器的原生客户端中安装后，再运行 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`。导入已有来源声明只保存本机安装记录，其他机器的来源配置与安装保持不变。
 
+来自 Agent 自己 marketplace 的 Claude 或 Codex plugin，也可以改用原生 ID 共享：用 `--share` 导入一次，其他每台机器会在下次 sync 时从该 marketplace 安装。Skillshare 不会审查该内容，因此没有终端的 sync 会等待 `skillshare plugin sync --accept-native`。参见[跨机器共享的原生 ID](/docs/reference/commands/plugin#native-ids)。
+
 **首次 v2 编辑前，请升级所有写入端，并在共享 YAML 仍为旧格式时，于每台机器运行 `skillshare plugin list`。** 这会保存该机器的本地迁移信息。参阅 [plugin 状态与迁移](/docs/reference/commands/plugin#host-state)。
 
 `sync` 会安装缺少的 plugin、协调已更改的 ref，并重试本机清理。对未更改的 ref，使用 `skillshare plugin check` 和 `skillshare plugin update` 检查及更新新版本。

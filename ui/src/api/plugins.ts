@@ -47,10 +47,19 @@ export interface PluginRequest {
   names?: string[];
   targets?: PluginTarget[];
   from?: PluginTarget;
+  /** Record an import's native ID in shared config, so other machines install it natively. */
+  share?: boolean;
+  /** Let sync install a declared native ID, which comes from the Agent's own marketplace. */
+  acceptNative?: boolean;
 }
+/** The Agents whose imports can be shared as a native ID. */
+export const nativeShareTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
+  ['claude', 'codex'].includes(definitions.find((d) => d.target === target)?.agent ?? target);
 export interface PluginBinding {
   refChanged?: boolean;
   imported?: boolean;
+  /** The native ID shared config asks this target to install from the Agent's marketplace. */
+  native?: string;
   importRetained?: boolean;
   cleanup?: boolean;
   contextChanged?: boolean;
@@ -115,7 +124,11 @@ export interface PluginInventory {
  */
 export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][number]) => {
   if (b.contextChanged) return '';
-  if (b.imported && !b.id) return '';
+  if (b.imported && !b.id) {
+    // A declared native ID: sync installs it from the Agent's marketplace, or records one already there.
+    if (!b.native || b.sync === false || !host || host.error || host.status !== 'ready') return '';
+    return host.installed.some((i) => i.id === b.native) ? 'import' : 'install';
+  }
   const exists = host?.installed.some((i) => i.id === b.id);
   // The plugin is gone but the marketplace Skillshare registered for it is still there.
   const leftover =
@@ -133,7 +146,7 @@ export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][num
 export const bindingStatus = (b: PluginBinding, host?: PluginInventory['hosts'][number]) => {
   if (b.contextChanged) return 'plugins.accountChanged';
   if (b.cleanup) return 'plugins.cleanup';
-  if (b.imported && !b.id) return 'plugins.importRequired';
+  if (b.imported && !b.id) return b.native ? 'plugins.nativeRequired' : 'plugins.importRequired';
   if (syncAction(b, host)) return 'plugins.pending';
   if (b.importRetained) return 'plugins.importRetained';
   if (!host) return '';

@@ -139,8 +139,12 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				d.intent[c.Name] = pack
 			}
 		case "import":
-			// Importing an existing declaration records only local evidence.
-			if old, exists := pack.Bindings[c.Target]; !exists {
+			// Importing an existing declaration records only local evidence, unless
+			// the import is shared: then its native ID replaces the declaration.
+			if c.nativeShare != "" {
+				pack.Bindings[c.Target] = declaration{Imported: true, Native: c.nativeShare, Marketplace: c.nativeMarket, Sync: pack.Bindings[c.Target].Sync}
+				d.intent[c.Name] = pack
+			} else if old, exists := pack.Bindings[c.Target]; !exists {
 				pack.Bindings[c.Target] = declaration{Imported: true, Sync: old.Sync}
 				d.intent[c.Name] = pack
 			}

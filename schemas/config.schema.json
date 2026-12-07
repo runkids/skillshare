@@ -291,6 +291,14 @@
                           "imported": {
                             "type": "boolean"
                           },
+                          "native": {
+                            "type": "string",
+                            "description": "Claude or Codex plugin ID (name@marketplace) that sync installs from the Agent's own marketplace instead of a source"
+                          },
+                          "marketplace": {
+                            "type": "string",
+                            "description": "GitHub owner/repo or Git URL to add the native ID's marketplace from when a machine lacks it"
+                          },
                           "sync": {
                             "type": "boolean"
                           }

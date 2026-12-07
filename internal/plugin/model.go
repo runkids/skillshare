@@ -21,8 +21,11 @@ type Binding struct {
 	ImportRetained bool `json:"importRetained,omitempty" yaml:"-"`
 	RefChanged     bool `json:"refChanged,omitempty" yaml:"-"`
 	Imported       bool `json:"imported,omitempty" yaml:"-"`
-	Cleanup        bool `json:"cleanup,omitempty" yaml:"-"`
-	ContextChanged bool `json:"contextChanged,omitempty" yaml:"-"`
+	// Native is the native ID the shared declaration asks this target to install
+	// from the Agent's own marketplace.
+	Native         string `json:"native,omitempty" yaml:"-"`
+	Cleanup        bool   `json:"cleanup,omitempty" yaml:"-"`
+	ContextChanged bool   `json:"contextChanged,omitempty" yaml:"-"`
 	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
 	// to the layout in use but has not, such as one added while Herdr was closed.
 	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
@@ -70,6 +73,13 @@ type Request struct {
 	Targets   []string `json:"targets,omitempty"`
 	From      string   `json:"from,omitempty"`
 	All       bool     `json:"all,omitempty"`
+	// Share records an import's native ID in shared config, so a machine without
+	// it installs it from the Agent's own marketplace.
+	Share bool `json:"share,omitempty"`
+	// AcceptNative lets sync and update install a declared native ID. Its content
+	// comes from the Agent's marketplace, unreviewed, so a run that shows no plan
+	// first must ask for it.
+	AcceptNative bool `json:"acceptNative,omitempty"`
 	// replacing names the target whose existing binding a source replacement is about to
 	// remove. Only manageChanges sets it, so a request body cannot.
 	replacing string
@@ -270,6 +280,10 @@ type Change struct {
 	piRestores     map[string]piRestoreReceipt
 	ompRemoval     *ompRemoval
 	ompRuntimePath string
+	// nativeMarket is where a declared native ID's marketplace is added from.
+	nativeMarket string
+	// nativeShare records an import's native ID in shared config.
+	nativeShare string
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
 	piRecordAfter   bool
 	Failed          bool   `json:"failed,omitempty"`

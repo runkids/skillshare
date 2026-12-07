@@ -19,6 +19,7 @@ import {
 import {
   byPlugin,
   manageableTargets,
+  nativeShareTarget,
   piShareCommand,
   shareAgent,
   pluginShareCommand,
@@ -140,6 +141,8 @@ export default function PluginsPage() {
   const editBundle = params.get('bundle');
   const [importing, setImporting] = useState(false);
   const [importNames, setImportNames] = useState<Record<string, string>>({});
+  // Record each Claude or Codex import's native ID in shared config, so other machines install it natively.
+  const [shareNative, setShareNative] = useState(false);
   // Rows ticked for one batch import, as `${target}:${id}`.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<string[] | null>(null);
@@ -476,11 +479,18 @@ export default function PluginsPage() {
       : importable.filter((i) => !i.filtered).map((i) => `${h.target}:${i.id}`);
     return { h, locked, importable, pickable };
   });
+  const importFor = (target: string, id: string) =>
+    importRequest(
+      target,
+      id,
+      importNames[`${target}:${id}`],
+      shareNative && nativeShareTarget(data?.targetDefinitions, target),
+    );
   // A tick on a row that stopped being pickable since (a refetch filtered it) is not sent.
   const pickedRequests = importHosts.flatMap(({ h, importable, pickable }) =>
     importable
       .filter((i) => picked.has(`${h.target}:${i.id}`) && pickable.includes(`${h.target}:${i.id}`))
-      .map((i) => importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`])),
+      .map((i) => importFor(h.target, i.id)),
   );
   const togglePicks = (keys: string[], on: boolean) =>
     setPicked((prev) => {
@@ -1022,10 +1032,7 @@ export default function PluginsPage() {
                         loading={working === `${h.target}:${i.id}`}
                         disabled={busy || (i.filtered && !i.importable) || locked}
                         onClick={() =>
-                          begin(
-                            importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`]),
-                            `${h.target}:${i.id}`,
-                          )
+                          begin(importFor(h.target, i.id), `${h.target}:${i.id}`)
                         }
                       >
                         {t('plugins.importOne')}
@@ -1042,6 +1049,16 @@ export default function PluginsPage() {
           {failure && (
             <span role="alert" className="mr-auto min-w-0 text-[13px] text-bad">
               {failure}
+            </span>
+          )}
+          {importHosts.some(({ h }) => nativeShareTarget(data?.targetDefinitions, h.target)) && (
+            <span className={failure ? undefined : 'mr-auto'}>
+              <Checkbox
+                label={t('plugins.shareNative')}
+                checked={shareNative}
+                disabled={busy}
+                onChange={setShareNative}
+              />
             </span>
           )}
           <Button variant="ghost" disabled={busy} onClick={() => setImporting(false)}>
