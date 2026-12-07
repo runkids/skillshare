@@ -196,7 +196,7 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 
 `shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`와 `omp`의 경우 각 target이 받는 skill도 확인합니다.
 
-**`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다.
+**`cross_scope_skill_names`** — project 폴더가 어떤 도구에 대해, 그 도구가 읽는 global 폴더의 다른 skill과 같은 이름(폴더 이름 또는 `name:`)의 skill을 제공할 때 발생합니다. 예: `~/.claude/skills`와 project의 `.claude/skills`. skillshare는 둘 다에 씁니다. 어느 쪽을 로드할지는 도구 자체의 규칙에 따르므로, 한쪽 사본을 편집해도 실행되는 것은 그 사본이 아닐 수 있습니다. global 모드에서는 [등록된 project](./project.md)를 global target과 비교합니다. `doctor -p`는 project를 global config와 비교하며, global config가 없으면 이 검사를 건너뜁니다. 두 scope에 모두 sync된 skill이나 동일한 사본은 보고하지 않습니다. symlink mode target은 건너뜁니다. [다른 계정 target](../targets/configuration.md#agent-config-dir)은 자체 이름으로 검사합니다. Agent가 읽는 폴더를 읽되 기본 계정의 skill 폴더 대신 자신의 config 디렉터리의 skill 폴더를 읽고, project 폴더는 Agent와 같습니다.
 
 ```text
 ! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them

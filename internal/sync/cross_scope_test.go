@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -166,5 +167,72 @@ func TestCrossScopeNames_ToolReadsAnotherTargetsProjectFolder(t *testing.T) {
 	want := CrossScopeName{Tool: "opencode", Name: "review", ProjectTarget: "claude", ProjectSkill: "review", GlobalTarget: "opencode", GlobalSkill: "review"}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("got %+v, want [%+v]", got, want)
+	}
+}
+
+// An account target reads its own config directory's skills folder, so a skill
+// synced there clashes with a project skill the Agent also reads.
+func TestCrossScopeNames_AccountTargetReadsItsOwnFolder(t *testing.T) {
+	home, _, project := crossScopeFixture(t)
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	dir := filepath.Join(home, ".claude-work")
+	account := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"claude-work": {Agent: "claude", ConfigDir: dir, Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "skills"), Mode: "merge", TargetNaming: "standard"}},
+	}}
+
+	got := CrossScopeNames(account, project(p))
+
+	want := CrossScopeName{Tool: "claude-work", Name: "review", ProjectTarget: "claude", ProjectSkill: "review", GlobalTarget: "claude-work", GlobalSkill: "review"}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want [%+v]", got, want)
+	}
+}
+
+// A symlink-mode account target is skipped, as a symlink-mode target is, even
+// where it reads another target's folder: codex-work reads universal's.
+func TestCrossScopeNames_SymlinkModeAccountIsSkipped(t *testing.T) {
+	home, _, _ := crossScopeFixture(t)
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	merge := func(path string) *config.ResourceTargetConfig {
+		return &config.ResourceTargetConfig{Path: path, Mode: "merge", TargetNaming: "standard"}
+	}
+	dir := filepath.Join(home, ".codex-work")
+	global := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"universal":  {Skills: merge(filepath.Join(home, ".agents", "skills"))},
+		"codex-work": {Agent: "codex", ConfigDir: dir, Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "skills"), Mode: "symlink"}},
+	}}
+	root := filepath.Join(home, "app")
+	project := ScopedTargets{Skills: []DiscoveredSkill{p}, Root: root, Targets: map[string]config.TargetConfig{
+		"universal": {Skills: merge(filepath.Join(root, ".agents", "skills"))},
+	}}
+
+	for _, c := range CrossScopeNames(global, project) {
+		if c.Tool == "codex-work" {
+			t.Fatalf("symlink-mode account checked: %+v", c)
+		}
+	}
+}
+
+// An account may name its Agent by an alias; it reads what the Agent reads:
+// an oh-my-pi account reads universal's folder and a project's .claude/skills.
+func TestCrossScopeNames_AccountAgentAlias(t *testing.T) {
+	home, _, project := crossScopeFixture(t)
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	dir := filepath.Join(home, ".omp-work")
+	global := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"universal": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, ".agents", "skills"), Mode: "merge", TargetNaming: "standard"}},
+		"omp-work":  {Agent: "oh-my-pi", ConfigDir: dir, Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "skills"), Mode: "merge", TargetNaming: "standard"}},
+	}}
+
+	var tools []string
+	for _, c := range CrossScopeNames(global, project(p)) {
+		tools = append(tools, c.Tool)
+	}
+	if !slices.Contains(tools, "omp-work") {
+		t.Fatalf("tools %v, want omp-work among them", tools)
 	}
 }
