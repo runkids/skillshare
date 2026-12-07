@@ -114,7 +114,7 @@ skillshare project remove shop-web --yes --json
 
 移除不會動到該資料夾在 `mcp.projects` 和 `hooks.projects` 底下的設定，並會逐一提出警告。Dashboard 的 **Projects** 頁會繼續列出該資料夾；在那裡再移除一次即可刪除這些設定，或直接編輯 `config.yaml`。
 
-CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 skills 仍停用，任何 CLI 編輯（包括改名或僅修改 Agent 設定）也會分離其殘留的 skill 路徑，即使先前是在 Dashboard 中停用也一樣。複製回本機及保留存續且啟用的 target 所擁有路徑的規則仍然適用。Dashboard 儲存不會分離 skills。Agent 檔案會原地保留。預覽與結果會列出被移除、複製回來以及被保留的路徑。如果副本留在另一個存續 target 的工具也會讀取的資料夾裡（例如保留 `goose`、移出 `claude` 後的 `.claude/skills`），編輯會警告哪些 target 讀取它：這些工具會繼續載入那些不再跟隨你的 source 的副本。
+CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 skills 仍停用，任何 CLI 編輯（包括改名或僅修改 Agent 設定）也會分離其殘留的 skill 路徑，即使先前是在 Dashboard 中停用也一樣。複製回本機及保留存續且啟用的 target 所擁有路徑的規則仍然適用。Dashboard 儲存不會分離 skills。Agent 檔案會原地保留。預覽與結果會列出被移除、複製回來以及被保留的路徑。如果副本留在另一個存續 target 的工具也會讀取的資料夾裡（例如保留 `goose`、移出 `claude` 後的 `.claude/skills`），編輯及其預覽會警告哪些 target 讀取它：這些工具會繼續載入那些不再跟隨你的 source 的副本。
 
 ## JSON 與失敗處理 {#json-and-failures}
 

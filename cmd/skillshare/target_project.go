@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -227,7 +228,8 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		default:
 			ui.Row(ui.MarkNone, name, "would remove from config", width)
 		}
-		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" {
+		// Targets sharing a folder give the same warning; the real run prints it once.
+		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
 	}

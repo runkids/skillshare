@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -399,7 +400,9 @@ func copiesLeftWarning(targets map[string]config.TargetConfig, target config.Tar
 	left := false
 	switch skillsUnlinkKind(path, sourcePath) {
 	case unlinkFolderLink:
-		left = true
+		// The folder links to the source, which is copied back in its place.
+		entries, _ := os.ReadDir(path)
+		left = slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 	case unlinkSkillLinks:
 		report, err := sync.DetachSkillsTarget(path, sync.DetachOptions{Source: sourcePath, DryRun: true})
 		left = len(sync.ManagedCopies(path)) > 0 || (err == nil && len(report.CopiedBack) > 0)
@@ -466,25 +469,26 @@ func targetRemove(args []string) error {
 	removed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
-		copiesWarning := ""
-		if target.SkillsConfig().IsEnabled() {
-			copiesWarning = copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving)
-		}
 		// Another target writing the same folder (codex and universal) still owns its links.
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "skills off, folder left as is", width)
 		} else if keeper := sync.SkillsFolderKeptBy(cfg.Targets, targetName, leaving, cfg.EffectiveSkillsSource()); keeper != "" {
 			ui.Row(ui.MarkNone, targetName, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
-		} else if done, err := unlinkTarget(target, cfg.EffectiveSkillsSource()); err != nil {
-			ui.Row(ui.MarkFail, targetName, err.Error(), width)
-			continue
-		} else if done != "" {
-			ui.Row(ui.MarkOK, targetName, done, width)
-			if copiesWarning != "" {
-				warnings = append(warnings, copiesWarning)
-			}
 		} else {
-			ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
+			copiesWarning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving)
+			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
+			switch {
+			case err != nil:
+				ui.Row(ui.MarkFail, targetName, err.Error(), width)
+				continue
+			case done != "":
+				ui.Row(ui.MarkOK, targetName, done, width)
+				if copiesWarning != "" {
+					warnings = append(warnings, copiesWarning)
+				}
+			default:
+				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
+			}
 		}
 		// Read the MCP config before it is saved without the target: afterwards its
 		// own name no longer resolves, so the config no longer loads.
@@ -547,7 +551,8 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 		default:
 			ui.Row(ui.MarkNone, targetName, "would remove from config", width)
 		}
-		if warning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving); warning != "" {
+		// Targets sharing a folder give the same warning; the real run prints it once.
+		if warning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving); warning != "" && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
 	}
