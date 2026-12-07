@@ -305,6 +305,11 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
+		if c.reownOptions {
+			// Sync found nothing to write; what it owns is what config still declares.
+			local.Options = ownedOptions(decl.Options, local.Options, nil)
+			d.putLocal(c.Name, c.Target, local)
+		}
 		if c.Action == "noop" {
 			if r.Action == "add" && !c.Binding.Imported && local.Applied != nil && c.Binding.ID == local.Applied.Binding.ID {
 				local.Applied.Intent, local.Applied.Binding.Imported = decl.fingerprint(), c.Binding.Imported

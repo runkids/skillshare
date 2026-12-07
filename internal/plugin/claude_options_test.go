@@ -362,6 +362,86 @@ func TestOptionsOfARemovedBindingAreForgotten(t *testing.T) {
 	}
 }
 
+// setOptionInClaude stands for the user setting an option in Claude Code itself.
+func setOptionInClaude(t *testing.T, settings, id, key, value string) {
+	t.Helper()
+	data, _ := json.Marshal(map[string]any{"pluginConfigs": map[string]any{id: map[string]any{"options": map[string]any{key: value}}}})
+	if err := os.WriteFile(settings, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSyncForgetsOptionsClaudeCodeNoLongerHas(t *testing.T) {
+	s, settings, _ := optionsService(t, "2.1.337 (Claude Code)")
+	root := fixture(t)
+	writeOptionsConfig(t, s, root, "            mode: a\n")
+	p, _, err := syncPlugins(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := p.Changes[0].ID
+	// Claude Code dropped the plugin's options, as a reinstall in Claude Code does.
+	if err := os.WriteFile(settings, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeOptionsConfig(t, s, root, "")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	setOptionInClaude(t, settings, id, "mode", "b")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := pluginOptions(t, settings); got["mode"] != "b" {
+		t.Fatalf("sync removed the user's option: %v", got)
+	}
+}
+
+func TestReinstallForgetsOptionsNoLongerDeclared(t *testing.T) {
+	s, settings, _ := optionsService(t, "2.1.337 (Claude Code)")
+	root := fixture(t)
+	writeOptionsConfig(t, s, root, "            mode: a\n")
+	p, _, err := syncPlugins(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := p.Changes[0].ID
+	// The plugin was removed in Claude Code, which drops its options; sync installs it again.
+	if _, err := s.Run(context.Background(), "", nil, "claude", "plugin", "uninstall", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeOptionsConfig(t, s, root, "")
+	if p, _, err := syncPlugins(t, s); err != nil || p.Changes[0].Action != "install" {
+		t.Fatalf("sync = %+v %v", p, err)
+	}
+	setOptionInClaude(t, settings, id, "mode", "b")
+	if _, _, err := syncPlugins(t, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := pluginOptions(t, settings); got["mode"] != "b" {
+		t.Fatalf("sync removed the user's option: %v", got)
+	}
+}
+
+func TestCheckReportsChangedOptionsOfAnImport(t *testing.T) {
+	s, _, _ := optionsService(t, "2.1.337 (Claude Code)")
+	if _, err := s.Run(context.Background(), "", nil, "claude", "plugin", "install", "demo@market"); err != nil {
+		t.Fatal(err)
+	}
+	applyPluginRequest(t, s, Request{Action: "import", From: "claude", Plugin: "demo@market"})
+	config := "plugins:\n  version: 2\n  packages:\n    demo:\n      bindings:\n        claude:\n          imported: true\n          options:\n            mode: b\n"
+	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "check"})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Options == nil || p.Changes[0].Options.Set["mode"] != "b" {
+		t.Fatalf("check = %+v %v", p, err)
+	}
+}
+
 func TestOptionsAreForGlobalClaudeBindingsOnly(t *testing.T) {
 	codex := "plugins:\n  version: 2\n  packages:\n    demo:\n      source: /src\n      bindings:\n        codex:\n          options:\n            a: 1\n"
 	if err := Validate([]byte(codex), nil); err == nil || !strings.Contains(err.Error(), "Claude Code only") {

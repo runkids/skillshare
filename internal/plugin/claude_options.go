@@ -282,7 +282,7 @@ func optionTypeProblem(spec optionSpec, id, key string, v any) error {
 // an installed plugin whose only difference is its options gets the configure action. An
 // install or update writes them once Claude Code has the release, and checks them then.
 func (s *Service) planOptions(ctx context.Context, r Request, d *document, host func(string) Host, c *Change) {
-	if r.Action != "sync" && r.Action != "check" || c.Target == "" || c.ID == "" || c.Failed || c.Guidance || !c.Binding.Selected() || s.agentOf(c.Target) != "claude" {
+	if r.Action != "sync" && r.Action != "check" || c.Target == "" || c.ID == "" || c.Failed || c.Guidance || c.Binding.Cleanup || !c.Binding.Selected() || s.agentOf(c.Target) != "claude" {
 		return
 	}
 	want := d.intent[c.Name].Bindings[c.Target].Options
@@ -297,15 +297,18 @@ func (s *Service) planOptions(ctx context.Context, r Request, d *document, host 
 	switch c.Action {
 	case "install":
 		// Claude Code gives the plugin's schema once it has the plugin; its version is known now.
-		if len(want) > 0 {
-			if err := optionsVersionError(host(c.Target).Version); err != nil {
-				refuse(err)
-				return
-			}
-			c.Options = &OptionsChange{Set: want}
+		if len(want) == 0 {
+			// A new installation has no options, so none stay Skillshare's.
+			c.reownOptions = true
+			return
 		}
+		if err := optionsVersionError(host(c.Target).Version); err != nil {
+			refuse(err)
+			return
+		}
+		c.Options = &OptionsChange{Set: want}
 		return
-	case "noop", "update", "update-available":
+	case "noop", "update", "update-available", "native-check":
 	default:
 		return
 	}
@@ -325,6 +328,9 @@ func (s *Service) planOptions(ctx context.Context, r Request, d *document, host 
 	}
 	change := diffOptions(want, read.options, owned)
 	if change == nil {
+		// Owned options no longer declared are already gone, as after Claude Code reinstalled
+		// the plugin: they are no longer Skillshare's, and one the user sets later stays.
+		c.reownOptions = true
 		return
 	}
 	if c.Action != "noop" {

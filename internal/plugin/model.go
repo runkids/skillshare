@@ -284,10 +284,13 @@ type Change struct {
 	herdrLayoutView    *herdrLayoutView
 	herdrPlacement     *herdrPlacementChange
 
-	Guidance       bool `json:"guidance,omitempty"`
-	sourceVersion  *string
-	PreservedKeys  []string `json:"preservedKeys,omitempty"`
-	recipe         *declaration
+	Guidance      bool `json:"guidance,omitempty"`
+	sourceVersion *string
+	PreservedKeys []string `json:"preservedKeys,omitempty"`
+	recipe        *declaration
+	// reownOptions: sync found nothing to write, so the options Skillshare owns are
+	// the declared ones; apply records that.
+	reownOptions   bool
 	piRecord       []byte
 	piSettingsHash string
 	piRestores     map[string]piRestoreReceipt
