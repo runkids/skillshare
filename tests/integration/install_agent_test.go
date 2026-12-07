@@ -103,9 +103,9 @@ func TestEnable_KindAgent_ParsesCorrectly(t *testing.T) {
 targets: {}
 `)
 
-	// Create agents source dir
+	// Create an agent to disable; disable rejects a name that matches no agent.
 	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
-	os.MkdirAll(agentsDir, 0755)
+	sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
 
 	// Disable an agent — --kind goes after -g (mode flag)
 	result := sb.RunCLI("disable", "-g", "--kind", "agent", "tutor")

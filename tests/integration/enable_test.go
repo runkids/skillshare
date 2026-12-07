@@ -341,6 +341,22 @@ func TestDisable_NegatedGlob(t *testing.T) {
 	}
 }
 
+func TestDisable_UnknownAgent(t *testing.T) {
+	sb := toggleSandbox(t, nil, map[string]string{"agents/group/critic.md": "# Agent"})
+	ignorePath := filepath.Join(filepath.Dir(sb.SourcePath), "agents", ".agentignore")
+
+	result := sb.RunCLI("disable", "-g", "--kind", "agent", "critic", "typo")
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, `no agent matches "typo"`)
+	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
+		t.Fatalf("expected no .agentignore, stat error: %v", err)
+	}
+
+	// A folder name matches the agents inside it, so it is not rejected.
+	folder := sb.RunCLI("disable", "-g", "--kind", "agent", "group")
+	folder.AssertSuccess(t)
+}
+
 func TestDisable_AgentGlobs(t *testing.T) {
 	sb := toggleSandbox(t, nil, map[string]string{
 		"agents/draft-alpha.md":      "# Agent",

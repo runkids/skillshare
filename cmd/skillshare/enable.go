@@ -115,8 +115,8 @@ func cmdToggleSkill(args []string, enable bool) error {
 				if !strings.HasPrefix(pattern, "!") {
 					patternMatches[pattern] = set.MatchingPaths(pattern)
 				}
-			case !isAgent && len(set.MatchingPaths(pattern)) == 0:
-				return fmt.Errorf("no skill matches %q", pattern)
+			case len(set.MatchingPaths(pattern)) == 0:
+				return fmt.Errorf("no %s matches %q", kind.SingularNoun(), pattern)
 			}
 		}
 		lines = append(lines, argLines[i]...)
