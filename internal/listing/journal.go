@@ -160,3 +160,17 @@ func commit(dir, statePath string, c *Change, data, out []byte, mode os.FileMode
 	pruneBackups(dir, c.File)
 	return true, nil
 }
+
+// Health reports a recovery journal or an ownership record that sync cannot
+// read, either of which stops every global sync from writing listing keys,
+// and how many keys skillshare owns. It changes nothing.
+func Health(statePath string) (owned int, err error) {
+	if _, _, err := readPending(filepath.Dir(statePath)); err != nil {
+		return 0, err
+	}
+	l, err := loadLedger(statePath)
+	if err != nil {
+		return 0, err
+	}
+	return len(l.Entries), nil
+}
