@@ -118,7 +118,8 @@ reported, never overwritten, and stays the limit compared, as the Agent's own va
 `listing_budget` is invalid or two targets set different values for one key. Each write keeps a backup of the replaced value and a journal under
 `listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
 `listing_budget` removes the key on the next `sync`. Project
-targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed.
+targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed; a sync run with the variable and one without
+it each write their directory, and both follow `listing_budget` until it is removed.
 Disabling unused skills is the other fix.
 
 ## Project Targets (`-p`)

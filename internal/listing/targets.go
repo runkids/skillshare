@@ -7,9 +7,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/tokens"
 	"skillshare/internal/utils"
 )
@@ -546,7 +548,7 @@ func Wants(targets map[string]config.TargetConfig, invalid map[string]error) []W
 			continue
 		}
 		_, skip := invalid[name]
-		wants = append(wants, Want{Target: name, File: l.Setting.File, Key: l.Setting.Key, Unit: l.Setting.Unit, Value: l.Budget, Keep: skip})
+		wants = append(wants, Want{Target: name, File: l.Setting.File, Key: l.Setting.Key, Unit: l.Setting.Unit, Value: l.Budget, Keep: skip, FollowsEnv: l.Setting.FollowsEnv})
 	}
 	return wants
 }
@@ -562,4 +564,22 @@ func StatePath() string {
 // sync writes, so a skipped target never loses its key.
 func SyncTargets(targets map[string]config.TargetConfig, invalid map[string]error, dryRun bool) (*Result, error) {
 	return Sync(Wants(targets, invalid), StatePath(), dryRun)
+}
+
+// LogEntry is the "sync listing" operation-log entry of a SyncTargets run that
+// took d, for the CLI and the dashboard alike: nil for a dry run, and when the
+// run wrote nothing and nothing failed. The caller adds its own Args.
+func LogEntry(r *Result, err error, dryRun bool, d time.Duration) *oplog.Entry {
+	if dryRun || (err == nil && (r == nil || !r.Applied)) {
+		return nil
+	}
+	status := "ok"
+	if err != nil {
+		status = "error"
+	}
+	e := oplog.NewEntry("sync listing", status, d)
+	if err != nil {
+		e.Message = err.Error()
+	}
+	return &e
 }

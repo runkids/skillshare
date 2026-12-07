@@ -146,15 +146,11 @@ func printListingWarning(warnings []listing.Warning) {
 func syncListingSettings(cfg *config.Config, invalid map[string]error, dryRun bool) (*listing.Result, error) {
 	start := time.Now()
 	r, err := listing.SyncTargets(cfg.Targets, invalid, dryRun)
-	if !dryRun && (err != nil || (r != nil && r.Applied)) {
-		e := oplog.NewEntry("sync listing", statusFromErr(err), time.Since(start))
+	if e := listing.LogEntry(r, err, dryRun, time.Since(start)); e != nil {
 		if r != nil {
 			e.Args = map[string]any{"changes": len(r.Changes)}
 		}
-		if err != nil {
-			e.Message = err.Error()
-		}
-		if logErr := oplog.Write(config.ConfigPath(), oplog.OpsFile, e); logErr != nil {
+		if logErr := oplog.Write(config.ConfigPath(), oplog.OpsFile, *e); logErr != nil {
 			fmt.Fprintln(os.Stderr, "Warning: could not write the skill listing operation log")
 		}
 	}

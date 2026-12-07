@@ -23,7 +23,8 @@ const (
 
 // Want is one target's wish for an Agent's native listing key. Value nil means
 // the target sets no skills.listing_budget, so a value skillshare wrote before
-// is removed. Keep leaves the key as it is, for a target sync skips because
+// is removed, unless one of the targets it was written for still sets a budget
+// in a file that follows the environment (FollowsEnv). Keep leaves the key as it is, for a target sync skips because
 // its settings are invalid.
 type Want struct {
 	Target string
@@ -32,6 +33,10 @@ type Want struct {
 	Unit   string
 	Value  *float64
 	Keep   bool
+	// FollowsEnv marks a File the Agent's environment variable chose, which
+	// another sync, run without the variable or with another value, sees
+	// elsewhere (see config.ListingSetting).
+	FollowsEnv bool
 }
 
 // Change is what a sync does, or would do, to one native key.
@@ -104,6 +109,9 @@ type group struct {
 	targets         []string
 	values          map[string]float64 // canonical text -> value
 	keep            bool
+	// elsewhere marks a key kept for targets whose file follows the
+	// environment and now names another file (see plan).
+	elsewhere bool
 }
 
 // plan works out the changes for the wants without writing anything. A
@@ -124,6 +132,16 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 			g.values[FormatValue(*w.Value)] = *w.Value
 		}
 	}
+	// A target whose file follows the Agent's environment variable and still
+	// sets a budget keeps the key it wrote in another file, at the budget's
+	// value: a sync from a shell that sets the variable and one from the
+	// dashboard, started without it, would otherwise remove and write it in turn.
+	moved := map[string]Want{}
+	for _, w := range wants {
+		if w.FollowsEnv && w.Value != nil {
+			moved[w.Target+"\x00"+w.Key] = w
+		}
+	}
 	// A key skillshare wrote for a target that is gone is removed as well.
 	for k, r := range l.Entries {
 		if groups[k] == nil {
@@ -142,6 +160,15 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 		rec, owned := l.Entries[k]
 		if g.keep || (len(g.values) == 0 && !owned) {
 			continue
+		}
+		if len(g.values) == 0 {
+			for _, t := range rec.Targets {
+				if w, ok := moved[t+"\x00"+g.key]; ok {
+					g.targets = append(g.targets, t)
+					g.values[FormatValue(*w.Value)] = *w.Value
+					g.unit, g.elsewhere = w.Unit, true
+				}
+			}
 		}
 		data, _, err := readFile(g.file)
 		if err != nil {
@@ -169,6 +196,11 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 				c.Value = v
 			}
 			switch {
+			case !present && g.elsewhere:
+				// Deleted where the variable no longer points: let it go.
+				c.Action = ActionUnchanged
+				c.Message = "already removed"
+				c.release = true
 			case !present:
 				c.Action = ActionAdd
 			case current == c.Value:

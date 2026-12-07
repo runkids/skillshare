@@ -438,3 +438,143 @@ func TestCheckWithoutAPlanComparesWhatTheSettingHolds(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// A plain target follows CLAUDE_CONFIG_DIR, which a terminal may set and the
+// dashboard, started without it, may not. Syncing from both keeps the key in
+// each directory instead of removing it from one and writing the other on
+// every run; removing the budget removes it from both.
+func TestSyncTargetsKeepsTheKeyWhereTheEnvironmentMovedIt(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	def := filepath.Join(home, ".claude", "settings.json")
+	moved := filepath.Join(home, "claude-work", "settings.json")
+	for _, f := range []string{def, moved} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	budget := 0.02
+	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	sync := func(env string) *Result {
+		t.Helper()
+		t.Setenv("CLAUDE_CONFIG_DIR", env)
+		r, err := SyncTargets(targets, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	sync("")
+	sync(filepath.Dir(moved))
+	for _, c := range sync("").Changes {
+		if c.Action != ActionUnchanged {
+			t.Fatalf("a sync without the variable changed %+v", c)
+		}
+	}
+	for _, f := range []string{def, moved} {
+		if v, ok := Current(f, "skillListingBudgetFraction"); !ok || v != budget {
+			t.Fatalf("%s holds %v, %v", f, v, ok)
+		}
+	}
+
+	// A new budget reaches both directories, so the one the variable picks
+	// does not keep the old limit.
+	budget = 0.03
+	sync("")
+	for _, f := range []string{def, moved} {
+		if v, ok := Current(f, "skillListingBudgetFraction"); !ok || v != budget {
+			t.Fatalf("%s holds %v, %v after the budget changed", f, v, ok)
+		}
+	}
+
+	targets["claude"] = config.TargetConfig{}
+	sync("")
+	for _, f := range []string{def, moved} {
+		if v, ok := Current(f, "skillListingBudgetFraction"); ok {
+			t.Fatalf("%s still holds %v after the budget was removed", f, v)
+		}
+	}
+}
+
+// A directory the variable no longer points at whose key was deleted is let
+// go: sync does not write the key back there.
+func TestSyncTargetsLetsGoOfAKeyDeletedWhereTheEnvironmentMovedIt(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	moved := filepath.Join(home, "claude-work", "settings.json")
+	for _, d := range []string{filepath.Join(home, ".claude"), filepath.Dir(moved)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	budget := 0.02
+	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	sync := func(env string) {
+		t.Helper()
+		t.Setenv("CLAUDE_CONFIG_DIR", env)
+		if _, err := SyncTargets(targets, nil, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync(filepath.Dir(moved))
+	if err := os.WriteFile(moved, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sync("")
+	budget = 0.03
+	sync("")
+	if v, ok := Current(moved, "skillListingBudgetFraction"); ok {
+		t.Fatalf("the deleted key was written back: %v", v)
+	}
+}
+
+// An account target's file is its config_dir, not the environment: moving
+// config_dir removes the key from the old directory.
+func TestSyncTargetsRemovesTheKeyFromAnAccountsOldConfigDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	old, next := filepath.Join(home, "work-old"), filepath.Join(home, "work-new")
+	for _, d := range []string{old, next} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	budget := 0.02
+	account := func(dir string) map[string]config.TargetConfig {
+		return map[string]config.TargetConfig{"claude-work": {Agent: "claude", ConfigDir: dir, Skills: &config.ResourceTargetConfig{ListingBudget: &budget}}}
+	}
+	if _, err := SyncTargets(account(old), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncTargets(account(next), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := Current(filepath.Join(old, "settings.json"), "skillListingBudgetFraction"); ok {
+		t.Fatalf("old config_dir still holds %v", v)
+	}
+	if _, ok := Current(filepath.Join(next, "settings.json"), "skillListingBudgetFraction"); !ok {
+		t.Fatal("new config_dir has no key")
+	}
+}
+
+// The CLI and the dashboard log a listing step only when it wrote or failed.
+func TestLogEntryRecordsOnlyAWriteOrAFailure(t *testing.T) {
+	applied := &Result{Applied: true}
+	if e := LogEntry(applied, nil, true, 0); e != nil {
+		t.Fatalf("dry run logged %+v", e)
+	}
+	if e := LogEntry(&Result{}, nil, false, 0); e != nil {
+		t.Fatalf("a sync that wrote nothing logged %+v", e)
+	}
+	if e := LogEntry(applied, nil, false, 0); e == nil || e.Command != "sync listing" || e.Status != "ok" {
+		t.Fatalf("write = %+v", e)
+	}
+	if e := LogEntry(nil, errors.New("cannot read settings.json"), false, 0); e == nil || e.Status != "error" || e.Message != "cannot read settings.json" {
+		t.Fatalf("failure = %+v", e)
+	}
+}
