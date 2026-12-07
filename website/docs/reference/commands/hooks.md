@@ -103,8 +103,11 @@ not one transaction.
 | `--global`, `-g` | Global Skillshare configuration |
 | `--project`, `-p` | Project-local Skillshare configuration |
 
-Use `hooks list --json` to see backup IDs and exact destination paths. A changed
-configuration invalidates the preview; refresh it before saving or syncing. An
+Use `hooks list --json` to see backup IDs and exact destination paths. Each
+`plan.changes` row for a shared settings or hooks file lists, in `commands` by
+event, the commands it writes, so a command found in that file can be traced to
+its entry. A changed configuration invalidates the preview; refresh it before
+saving or syncing. An
 invalid entry does not fail the list: `source.problems` names it with its error
 (and, for an Antigravity hooks group, a `fix` with the rewritten events), and
 `plan` is left out until every problem is fixed or removed.

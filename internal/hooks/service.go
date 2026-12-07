@@ -61,7 +61,7 @@ type Mutation struct {
 	Unmanage bool `json:"unmanage,omitempty"`
 }
 
-// Change deliberately carries no hook contents.
+// Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
 type Change struct {
 	Target string `json:"target"`
 	Path   string `json:"path"`
@@ -74,6 +74,9 @@ type Change struct {
 	InactiveReason string `json:"inactiveReason,omitempty"`
 	// Events names the native events this change writes into a shared hooks file.
 	Events *EventChanges `json:"events,omitempty"`
+	// Commands lists, per native event of a shared hooks file, the commands this
+	// change's registrations run, as written.
+	Commands map[string][]string `json:"commands,omitempty"`
 }
 
 // EventChanges is the event-level detail of a change to a shared hooks file: events

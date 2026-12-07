@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | global 設定 |
 | `--project, -p` | project 設定 |
 
-`hooks list --json` でバックアップ ID と完全な保存先を確認します。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。無効な entry があってもリストは失敗しません。`source.problems` にその entry とエラー（Antigravity の hooks group では書き換えたイベントを含む `fix`）が入り、すべての問題を修正または削除するまで `plan` は含まれません。
+`hooks list --json` でバックアップ ID と完全な保存先を確認します。共有の settings／hooks ファイルに対する `plan.changes` の各行は、その変更が書き込むコマンドをイベントごとに `commands` に持つため、そのファイルで見つけたコマンドから entry をたどれます。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。無効な entry があってもリストは失敗しません。`source.problems` にその entry とエラー（Antigravity の hooks group では書き換えたイベントを含む `fix`）が入り、すべての問題を修正または削除するまで `plan` は含まれません。
 
 ## hook の管理をやめる {#stop-managing-a-hook}
 
