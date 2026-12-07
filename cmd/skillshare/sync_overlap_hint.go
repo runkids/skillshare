@@ -17,12 +17,13 @@ import (
 // share a folder with different settings undo each other's sync, so they get
 // a specific line and the command to keep one; any other overlap keeps the
 // brief line pointing at `doctor`.
-func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, isProject, jsonOutput bool, defaultMode string, discovered []sync.DiscoveredSkill) {
+// projectRoot is "" in global mode.
+func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, projectRoot string, jsonOutput bool, defaultMode string, discovered []sync.DiscoveredSkill) {
 	if jsonOutput {
 		return
 	}
-	conflicts, rest := sync.TargetFolderConflicts(targets, isProject, defaultMode, sync.HarmlessOverlap(targets, defaultMode, discovered))
-	printSyncFolderConflicts(conflicts, rest, isProject, targets, projects)
+	conflicts, rest := sync.TargetFolderConflicts(targets, projectRoot, defaultMode, sync.HarmlessOverlap(targets, defaultMode, discovered))
+	printSyncFolderConflicts(conflicts, rest, projectRoot != "", targets, projects)
 }
 
 // printSyncFolderConflicts renders prepared diagnostics without rediscovering targets.

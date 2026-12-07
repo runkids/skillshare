@@ -267,7 +267,11 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	if diagnostics == nil {
 		diagnostics = targets
 	}
-	conflicts, overlap := TargetFolderConflicts(diagnostics, opts.ProjectMode, globalMode, HarmlessOverlap(diagnostics, globalMode, allSkills))
+	overlapRoot := ""
+	if opts.ProjectMode {
+		overlapRoot = opts.ProjectRoot
+	}
+	conflicts, overlap := TargetFolderConflicts(diagnostics, overlapRoot, globalMode, HarmlessOverlap(diagnostics, globalMode, allSkills))
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
 	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
 }
@@ -276,8 +280,9 @@ func runsKind(kinds []string, kind string) bool {
 	return len(kinds) == 0 || slices.Contains(kinds, kind)
 }
 
-// TargetFolderConflicts reports conflicting skill folders and unexplained overlaps.
-func TargetFolderConflicts(targets map[string]config.TargetConfig, isProject bool, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
+// TargetFolderConflicts reports conflicting skill folders and unexplained
+// overlaps. projectRoot is "" in global mode.
+func TargetFolderConflicts(targets map[string]config.TargetConfig, projectRoot string, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
 	conflicts := config.SkillsFolderConflicts(targets, defaultMode)
 	explained := map[string]bool{}
 	for _, c := range conflicts {
@@ -286,7 +291,7 @@ func TargetFolderConflicts(targets map[string]config.TargetConfig, isProject boo
 		}
 	}
 	rest := 0
-	for _, name := range config.DetectPathOverlap(targets, isProject, harmless) {
+	for _, name := range config.DetectPathOverlap(targets, projectRoot, harmless) {
 		if !explained[name] {
 			rest++
 		}

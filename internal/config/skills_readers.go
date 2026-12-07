@@ -105,12 +105,19 @@ func ToolReadsSkills(name, folder, projectRoot string) bool {
 // paths taken from projectRoot.
 func scansFolder(paths []string, folder, projectRoot string) bool {
 	for _, p := range paths {
-		if projectRoot != "" && !filepath.IsAbs(p) {
-			p = filepath.Join(projectRoot, p)
-		}
-		if filepath.Clean(p) == folder {
+		if ScanPathIn(p, projectRoot) == folder {
 			return true
 		}
 	}
 	return false
+}
+
+// ScanPathIn returns a scan path as a cleaned folder path. A project's scan
+// paths are relative and are taken from projectRoot, which is "" in global
+// mode, so they compare with the absolute paths project targets resolve to.
+func ScanPathIn(p, projectRoot string) string {
+	if projectRoot != "" && !filepath.IsAbs(p) {
+		p = filepath.Join(projectRoot, p)
+	}
+	return filepath.Clean(p)
 }

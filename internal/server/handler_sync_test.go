@@ -567,6 +567,26 @@ func TestHandleSync_ReportsPathOverlapCount(t *testing.T) {
 	}
 }
 
+func TestHandleSync_ProjectReportsPathOverlapCount(t *testing.T) {
+	// cursor's runtime also reads the project's .claude/skills, which claude writes to.
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "cursor"}})
+	addSkill(t, filepath.Join(root, ".skillshare", "skills"), "alpha")
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		PathOverlap int `json:"path_overlap"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if resp.PathOverlap != 2 {
+		t.Errorf("path_overlap = %d, want 2", resp.PathOverlap)
+	}
+}
+
 func TestHandleSync_ReportsFolderConflicts(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "agents-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})
