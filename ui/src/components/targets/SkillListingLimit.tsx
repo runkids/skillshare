@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Lock } from 'lucide-react';
 import { api, type Target, type TargetSkillListing } from '../../api/client';
@@ -7,38 +7,22 @@ import { shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import AgentTile from '../AgentTile';
+import Badge from '../Badge';
 import Button from '../Button';
 import Card from '../Card';
 import { kTokens, listingAmount } from '../context/contextCost';
 import { useToast } from '../Toast';
-import { NAMES } from './FilterSection';
+import { NAMES, TargetLinks } from './FilterSection';
 import { budgetHint, cardUsage, meterWidths } from './listingCard';
 import { checkBudget } from './listingBudget';
 
-const Dot = ({ className = '' }: { className?: string }) => (
-  <span aria-hidden="true" className={`size-[7px] shrink-0 rounded-full bg-current ${className}`} />
+/** A target's tile and bold name, in place of its link in a sentence. */
+const targetName = (n: string) => (
+  <span className="inline-flex items-center gap-1 align-middle">
+    <AgentTile target={n} size="sm" />
+    <b className="font-semibold text-ink">{n}</b>
+  </span>
 );
-
-/** A sentence with its NAMES placeholder replaced by each target's tile and bold name. */
-function TargetNames({ sentence, names }: { sentence: string; names: string[] }) {
-  const t = useT();
-  const [before, after = ''] = sentence.split(NAMES);
-  return (
-    <>
-      {before}
-      {names.map((n, i) => (
-        <Fragment key={n}>
-          {i > 0 && t('instructions.shared.listSep')}
-          <span className="inline-flex items-center gap-1 align-middle">
-            <AgentTile target={n} size="sm" />
-            <b className="font-semibold text-ink">{n}</b>
-          </span>
-        </Fragment>
-      ))}
-      {after}
-    </>
-  );
-}
 
 /** The skill listing limit the Agent applies to this target, how full its listing is, and the listing_budget that sets it. */
 export default function SkillListingLimit({
@@ -53,7 +37,8 @@ export default function SkillListingLimit({
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [text, setText] = useState(l.budget === undefined ? '' : String(l.budget));
-  const [error, setError] = useState('');
+  // Why the last save was refused; a typed value that cannot be saved is reported as it is typed.
+  const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   // A managed project's target is edited in its project, not here.
   const readOnly = !!target.project;
@@ -90,20 +75,20 @@ export default function SkillListingLimit({
         'success',
       );
     } catch (err) {
-      setError((err as Error).message);
+      setSaveError((err as Error).message);
     } finally {
       setSaving(false);
     }
   };
+  const check = checkBudget(text, l);
+  const typedError =
+    text.trim() !== '' && 'error' in check
+      ? t(check.error, { max: check.max === undefined ? '' : formatNumber(check.max, locale) })
+      : '';
+  const error = typedError || saveError;
   const save = () => {
-    const check = checkBudget(text, l);
-    if ('error' in check) {
-      setError(
-        t(check.error, { max: check.max === undefined ? '' : formatNumber(check.max, locale) }),
-      );
-      return;
-    }
-    setError('');
+    if (!('value' in check)) return;
+    setSaveError('');
     void send(check.value);
   };
 
@@ -131,8 +116,7 @@ export default function SkillListingLimit({
   let why: ReactNode = null;
   if (l.budgetState === 'applied') {
     state = (
-      <span className="flex items-center gap-1.5 font-medium text-ok">
-        <Dot />
+      <span className="ss-st ok">
         {t('targetDetail.listing.foot.applied', {
           agent: l.agent,
           value: agentValue || budgetValue,
@@ -153,7 +137,7 @@ export default function SkillListingLimit({
     );
   } else if (l.budgetState === 'conflict') {
     state = (
-      <span className="font-medium text-warn">
+      <span className="ss-st warn wrap">
         {t('targetDetail.listing.foot.conflict', {
           file: (l.settingFile ?? '').split(/[\\/]/).pop() ?? '',
           value: agentValue,
@@ -163,26 +147,24 @@ export default function SkillListingLimit({
     why = t('targetDetail.listing.foot.conflictWhy');
   } else if (l.budgetState === 'disagree') {
     state = (
-      <span className="font-medium text-warn">
-        <TargetNames
+      <div className="ss-st warn wrap">
+        <TargetLinks
           sentence={t('targetDetail.listing.foot.disagree', { names: NAMES })}
           names={sharedNames}
+          renderName={targetName}
         />
-      </span>
+      </div>
     );
     why = t('targetDetail.listing.foot.disagreeWhy');
   } else if (l.budgetState === 'invalid') {
-    state = <span className="font-medium text-warn">{t('targetDetail.listing.foot.invalid')}</span>;
+    state = <span className="ss-st warn wrap">{t('targetDetail.listing.foot.invalid')}</span>;
     why = l.budgetError ?? '';
   } else if (l.budgetState === 'compare') {
     state = <span className="text-ink-2">{t('targetDetail.listing.foot.compare')}</span>;
   } else if (l.agentValue !== undefined) {
     state = (
-      <span className="flex items-center gap-1.5 font-medium text-ink-3">
-        <Dot />
-        <span className="text-ink-2">
-          {t('targetDetail.listing.foot.applied', { agent: l.agent, value: agentValue })}
-        </span>
+      <span className="ss-st off">
+        {t('targetDetail.listing.foot.applied', { agent: l.agent, value: agentValue })}
       </span>
     );
   } else {
@@ -191,13 +173,6 @@ export default function SkillListingLimit({
 
   const meter = usage && meterWidths(usage.listing, usage.limit);
   const over = !!usage && usage.listing > usage.limit;
-  const pill = readOnly
-    ? { tone: 'bg-sunken text-ink-2', label: t('targetDetail.listing.status.readOnly') }
-    : usage && {
-        tone: over ? 'bg-warn-bg text-warn' : 'bg-ok-bg text-ok',
-        label: t(over ? 'targetDetail.listing.status.over' : 'targetDetail.listing.status.within'),
-      };
-
   return (
     <Card padding="none" className="w-full">
       <section aria-labelledby="listing-card-title">
@@ -206,13 +181,21 @@ export default function SkillListingLimit({
             <h3 id="listing-card-title" className="flex-1 text-[15px] font-semibold">
               {t('targetDetail.listing.title')}
             </h3>
-            {pill && (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-[var(--r-tag)] px-2 py-[3px] text-xs font-medium ${pill.tone}`}
-              >
-                {readOnly ? <Lock size={12} aria-hidden="true" /> : <Dot />}
-                {pill.label}
-              </span>
+            {readOnly ? (
+              <Badge>
+                <Lock size={12} aria-hidden="true" />
+                {t('targetDetail.listing.status.readOnly')}
+              </Badge>
+            ) : (
+              usage && (
+                <Badge variant={over ? 'warning' : 'success'} dot>
+                  {t(
+                    over
+                      ? 'targetDetail.listing.status.over'
+                      : 'targetDetail.listing.status.within',
+                  )}
+                </Badge>
+              )
             )}
           </div>
           {usage && meter ? (
@@ -222,18 +205,23 @@ export default function SkillListingLimit({
                   {listingAmount(usage.listing, usage.unit, locale)}
                 </span>
                 <span className="text-sm text-ink-2">
-                  {t('targetDetail.listing.of', { limit: amount(usage.limit, usage.unit) })}
+                  {t(
+                    l.budgetState === 'pending'
+                      ? 'targetDetail.listing.ofAfterSync'
+                      : 'targetDetail.listing.of',
+                    { limit: amount(usage.limit, usage.unit) },
+                  )}
                 </span>
               </div>
-              <div
-                aria-hidden="true"
-                className="flex h-1.5 overflow-hidden rounded-[3px] bg-sunken"
-              >
-                <span className="bg-ink" style={{ width: `${meter.fits}%` }} />
-                {meter.dropped > 0 && (
-                  <span className="bg-warn" style={{ width: `${meter.dropped}%` }} />
-                )}
+              <div className="ss-prog" aria-hidden="true">
+                <i style={{ width: `${meter.fits}%` }} />
+                {meter.dropped > 0 && <i className="warn" style={{ width: `${meter.dropped}%` }} />}
               </div>
+              {usage.from && (
+                <p className="text-[13px] leading-snug text-ink-2">
+                  {t('targetDetail.listing.countsFrom', { agent: usage.agent, name: usage.from })}
+                </p>
+              )}
               {over && (
                 <p className="text-[13px] leading-snug text-ink-2">
                   {t('targetDetail.listing.drops', {
@@ -277,7 +265,7 @@ export default function SkillListingLimit({
                   className="min-w-0 flex-1 bg-transparent tabular-nums outline-none disabled:opacity-50"
                   onChange={(e) => {
                     setText(e.target.value);
-                    setError('');
+                    setSaveError('');
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && save()}
                 />
@@ -285,7 +273,12 @@ export default function SkillListingLimit({
                   {t(`targetDetail.listing.unit.${l.unit}`)}
                 </span>
               </div>
-              <Button variant="primary" onClick={save} loading={saving}>
+              <Button
+                variant="primary"
+                onClick={save}
+                loading={saving}
+                disabled={!('value' in check)}
+              >
                 {t('common.save')}
               </Button>
             </div>
@@ -300,14 +293,15 @@ export default function SkillListingLimit({
                 </span>
               )}
               {l.budget !== undefined && (
-                <button
-                  type="button"
-                  className="shrink-0 cursor-pointer text-link hover:underline disabled:opacity-50"
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="min-h-6 shrink-0 !text-xs"
                   disabled={saving}
                   onClick={() => void send(0)}
                 >
                   {t('targetDetail.listing.clear')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -320,12 +314,13 @@ export default function SkillListingLimit({
           {why && <span className="text-xs leading-normal text-ink-2">{why}</span>}
           {settingLine}
           {sharedNames.length > 0 && l.budgetState !== 'disagree' && (
-            <span className="text-xs leading-normal text-ink-2">
-              <TargetNames
+            <div className="text-xs leading-normal text-ink-2">
+              <TargetLinks
                 sentence={t('targetDetail.listing.foot.sharedWith', { names: NAMES })}
                 names={sharedNames}
+                renderName={targetName}
               />
-            </span>
+            </div>
           )}
           {readOnly && (
             <span className="font-mono text-xs leading-normal text-ink-3">

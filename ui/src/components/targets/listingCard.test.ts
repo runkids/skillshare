@@ -25,7 +25,7 @@ describe('cardUsage', () => {
 
   it('counts the folder of a target sharing the setting when skills are off', () => {
     const got = cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex);
-    expect(got).toMatchObject({ listing: 3100, limit: 3000 });
+    expect(got).toMatchObject({ listing: 3100, limit: 3000, from: 'universal' });
   });
 
   it('is undefined when nothing analyzed reads for the Agent', () => {

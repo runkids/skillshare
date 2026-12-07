@@ -1,20 +1,21 @@
-import type { AnalyzeTarget, TargetSkillListing } from '../../api/client';
+import type { AnalyzeSkillListing, AnalyzeTarget, TargetSkillListing } from '../../api/client';
 
 /**
  * The listing this target's Agent reads, against the card's limit. A target with skills off has no
  * analysis of its own, but its Agent still reads the folder of a target sharing its setting, such as
- * codex reading universal's: that listing counts, against this target's own limit.
+ * codex reading universal's: that listing counts, against this target's own limit, and `from` names
+ * that target.
  */
 export function cardUsage(
   targets: AnalyzeTarget[] | undefined,
   name: string,
   l: Pick<TargetSkillListing, 'agent' | 'limit' | 'limitUnit' | 'sharedWith'>,
-) {
+): (AnalyzeSkillListing & { from?: string }) | undefined {
   const own = targets?.find((x) => x.name === name);
   const source = own ?? targets?.find((x) => l.sharedWith?.includes(x.name));
   const usage = source?.listing_usage?.find((u) => u.agent === l.agent && u.unit === l.limitUnit);
   if (!usage || own) return usage;
-  return { ...usage, limit: l.limit };
+  return { ...usage, limit: l.limit, from: source?.name };
 }
 
 /** Meter segments as percentages of the bar: what fits, then what the Agent drops. */

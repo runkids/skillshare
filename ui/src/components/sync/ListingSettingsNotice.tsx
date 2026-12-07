@@ -31,11 +31,9 @@ export default function ListingSettingsNotice({ settings, error }: Props) {
       )}
       {rows.length > 0 && (
         <section className="flex flex-col gap-3" aria-labelledby="sync-listing-title">
-          <div className="flex items-center gap-2">
-            <h2 id="sync-listing-title" className="text-[15px] font-semibold">
-              {t('sync.listing.title')}
-            </h2>
-            <span className="text-xs text-ink-3">{t('sync.listing.caption')}</span>
+          <div className="ss-sec !mb-0">
+            <h2 id="sync-listing-title">{t('sync.listing.title')}</h2>
+            <span className="text-[13px] text-ink-3">{t('sync.listing.caption')}</span>
           </div>
           <div className="ss-list">
             {rows.map((c) => (
@@ -60,13 +58,7 @@ export default function ListingSettingsNotice({ settings, error }: Props) {
                     `${c.current ?? t('sync.listing.unset')} → ${c.value}`
                   )}
                 </span>
-                <span
-                  className={`inline-flex w-24 shrink-0 items-center gap-1.5 pt-px ${settings?.applied ? 'text-ink-2' : 'text-link'}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-[7px] shrink-0 rounded-full bg-current ${settings?.applied ? 'text-ok' : ''}`}
-                  />
+                <span className={`ss-st ${settings?.applied ? 'ok' : 'off'} w-24 shrink-0 pt-px`}>
                   {t(`sync.listing.${settings?.applied ? 'done' : 'will'}.${c.action}`)}
                 </span>
               </div>

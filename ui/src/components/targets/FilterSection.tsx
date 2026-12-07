@@ -212,15 +212,17 @@ export function Highlight({ text, query }: { text: string; query: string }) {
 // Stands in for the names in a sentence, which are then put back as links.
 export const NAMES = '\u0000';
 
-/** A sentence with its NAMES placeholder replaced by links to those targets, or to `href(name)` when it gives one. */
+/** A sentence with its NAMES placeholder replaced by links to those targets, or to `href(name)` when it gives one, or by `renderName(name)` when given. */
 export function TargetLinks({
   sentence,
   names,
   href,
+  renderName,
 }: {
   sentence: string;
   names: string[];
   href?: (name: string) => string | undefined;
+  renderName?: (name: string) => ReactNode;
 }) {
   const t = useT();
   const [before, after = ''] = sentence.split(NAMES);
@@ -230,12 +232,16 @@ export function TargetLinks({
       {names.map((n, i) => (
         <Fragment key={n}>
           {i > 0 && t('instructions.shared.listSep')}
-          <Link
-            to={href?.(n) ?? `/targets/${encodeURIComponent(n)}`}
-            className="font-semibold underline-offset-2 hover:underline"
-          >
-            {n}
-          </Link>
+          {renderName ? (
+            renderName(n)
+          ) : (
+            <Link
+              to={href?.(n) ?? `/targets/${encodeURIComponent(n)}`}
+              className="font-semibold underline-offset-2 hover:underline"
+            >
+              {n}
+            </Link>
+          )}
         </Fragment>
       ))}
       {after}
