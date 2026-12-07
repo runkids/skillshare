@@ -40,7 +40,7 @@ target：指定 package 没有绑定的 target 会失败，并给出新增它的
 skillshare plugin disable review --target codex --machine-local --no-tui
 ```
 
-`--machine-local` 会把选择保存到这台机器的 plugin 状态，而不是共享配置，因此其他机器仍沿用共享配置的选择。在这台机器上，`sync plugins`、`update --all` 和 `check` 都会遵循它，`list` 与 `inspect` 会把该 target 标为 `enabled on this machine only` 或 `disabled on this machine only`。选择共享配置已经选定的状态（例如对已启用的 target 执行 `enable --machine-local`）会清除这项覆盖；不带该选项的 `enable` 或 `disable` 也会清除，同时还会更改共享配置。移除该 target 或 package 同样会清除它。
+`--machine-local` 会把选择保存到这台机器的 plugin 状态，而不是共享配置，因此其他机器仍沿用共享配置的选择。在这台机器上，`sync plugins`、`update --all` 和 `check` 都会遵循它，`list` 与 `inspect` 会把该 target 标为 `enabled on this machine only` 或 `disabled on this machine only`。选择共享配置已经选定的状态（例如对已启用的 target 执行 `enable --machine-local`）会清除这项覆盖；不带该选项的 `enable` 或 `disable` 也会清除，同时还会更改共享配置。移除该 target 或 package 同样会清除它；其他机器从共享配置中移除时，这台机器会在下次 sync 或其他变更时清除。
 
 ## 命令
 

@@ -110,6 +110,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	if (o.acceptAudit || o.yes) && o.request.Action != "update" {
 		return o, fmt.Errorf("--accept-audit and --yes are only supported for update")
 	}
+	// Bundle commands return before the plugin service validates the request.
+	if o.request.MachineLocal && o.request.Action != "enable" && o.request.Action != "disable" {
+		return o, fmt.Errorf("--machine-local is only supported for enable or disable")
+	}
 	// A Herdr mod's panel goes into the layout in use when the mod can show one.
 	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
 	switch o.request.Action {

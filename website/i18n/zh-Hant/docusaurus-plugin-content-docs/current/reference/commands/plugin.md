@@ -40,7 +40,7 @@ target：指定套件沒有綁定的 target 會失敗，並提示新增它的 `p
 skillshare plugin disable review --target codex --machine-local --no-tui
 ```
 
-`--machine-local` 會把選擇儲存到這台機器的 plugin 狀態，而不是共用設定，因此其他機器仍沿用共用設定的選擇。在這台機器上，`sync plugins`、`update --all` 和 `check` 都會遵循它，`list` 與 `inspect` 會把該 target 標為 `enabled on this machine only` 或 `disabled on this machine only`。選擇共用設定已經選定的狀態（例如對已啟用的 target 執行 `enable --machine-local`）會清除這項覆寫；不帶該選項的 `enable` 或 `disable` 也會清除，同時還會更改共用設定。移除該 target 或套件同樣會清除它。
+`--machine-local` 會把選擇儲存到這台機器的 plugin 狀態，而不是共用設定，因此其他機器仍沿用共用設定的選擇。在這台機器上，`sync plugins`、`update --all` 和 `check` 都會遵循它，`list` 與 `inspect` 會把該 target 標為 `enabled on this machine only` 或 `disabled on this machine only`。選擇共用設定已經選定的狀態（例如對已啟用的 target 執行 `enable --machine-local`）會清除這項覆寫；不帶該選項的 `enable` 或 `disable` 也會清除，同時還會更改共用設定。移除該 target 或套件同樣會清除它；其他機器從共用設定中移除時，這台機器會在下次 sync 或其他變更時清除。
 
 ## Commands
 

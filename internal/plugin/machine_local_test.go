@@ -163,6 +163,21 @@ func TestRemoveDropsTheMachineLocalSelection(t *testing.T) {
 	}
 }
 
+// Another machine removes the target from shared config: the next write here
+// drops this machine's selection, so a later re-add follows shared config.
+func TestSyncDropsTheSelectionOfATargetRemovedFromSharedConfig(t *testing.T) {
+	s, _ := machineLocalDemo(t)
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"claude"}, MachineLocal: true})
+	other := *s
+	other.StateDir = t.TempDir()
+	applyPluginRequest(t, &other, Request{Action: "remove", Name: "demo", Targets: []string{"claude"}})
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	data, _ := os.ReadFile(s.statePath())
+	if strings.Contains(string(data), `"sync"`) {
+		t.Fatalf("override outlived its shared target:\n%s", data)
+	}
+}
+
 // A shared source change while this machine opts out removes the old install
 // and installs nothing in its place.
 func TestMachineLocalDisableBlocksASourceReplacement(t *testing.T) {

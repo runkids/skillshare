@@ -24,7 +24,7 @@ func TestPluginOptions(t *testing.T) {
 	if o, err := parsePluginOptions([]string{"add", "owner/repo", "--no-place"}); err != nil || o.request.HerdrAuto || o.request.HerdrPanel {
 		t.Fatalf("add --no-place: %+v %v", o.request, err)
 	}
-	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}, {"prune"}, {"prune", "--target", "claude"}, {"prune", "demo", "--target", "omp"}, {"prune", "--target", "omp", "--all"}, {"add", "source", "--accept-audit"}, {"check", "--yes"}, {"remove", "demo", "-y"}} {
+	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}, {"prune"}, {"prune", "--target", "claude"}, {"prune", "demo", "--target", "omp"}, {"prune", "--target", "omp", "--all"}, {"add", "source", "--accept-audit"}, {"check", "--yes"}, {"remove", "demo", "-y"}, {"remove", "demo", "--machine-local"}, {"update", "--all", "--machine-local"}} {
 		if _, err := parsePluginOptions(args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}

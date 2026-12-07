@@ -164,9 +164,10 @@ jq '.bindings.demo.cursor.sync' $XDG_STATE_HOME/skillshare/plugins/*/state.json
 
 ```bash
 skillshare sync plugins --machine-local --no-tui -g; echo "exit=$?"
+skillshare plugin remove demo --machine-local --no-tui -g; echo "exit=$?"
 ```
 
-**Expected**: the error says `machine-local is only valid for enable or disable` and the exit code is not 0.
+**Expected**: both fail with `--machine-local is only supported for enable or disable` and a nonzero exit code, before anything changes.
 
 ## Pass Criteria
 

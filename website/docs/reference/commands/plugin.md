@@ -54,7 +54,9 @@ the shared config, so other machines keep the shared selection. Here, `sync plug
 `enabled on this machine only` or `disabled on this machine only`. Choosing what the
 shared config already selects, such as `enable --machine-local` for a target it
 enables, drops the override, and so does a plain `enable` or `disable`, which also
-changes the shared config. Removing the target or package drops it too.
+changes the shared config. Removing the target or package drops it too; when
+another machine removes it from the shared config, this machine drops it on its
+next sync or other change.
 
 ## Commands
 

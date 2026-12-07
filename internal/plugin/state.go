@@ -291,6 +291,17 @@ func (s *Service) saveState(d *document) error {
 	if !bytes.Equal(current, d.stateRaw) {
 		return fmt.Errorf("plugin local state changed; preview again")
 	}
+	// A selection lasts only as long as its shared target: once the target leaves
+	// shared config, by a remove here or on another machine, the next write drops
+	// it, so a later re-add follows shared config (#1169).
+	for name, targets := range d.state.Bindings {
+		for target, local := range targets {
+			if _, declared := d.intent[name].Bindings[target]; local.Sync != nil && !declared {
+				local.Sync = nil
+				d.putLocal(name, target, local)
+			}
+		}
+	}
 	data, err := json.MarshalIndent(d.state, "", "  ")
 	if err != nil {
 		return err

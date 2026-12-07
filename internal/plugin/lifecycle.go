@@ -165,12 +165,6 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				d.intent[c.Name] = pack
 			}
 		case "remove":
-			for target, local := range d.state.Bindings[c.Name] {
-				if local.Sync != nil && (len(r.Targets) == 0 || target == c.Target) {
-					local.Sync = nil
-					d.putLocal(c.Name, target, local)
-				}
-			}
 			if len(r.Targets) == 0 {
 				delete(d.intent, c.Name)
 			} else {
