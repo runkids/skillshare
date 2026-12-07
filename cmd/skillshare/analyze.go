@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/listing"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -42,6 +43,7 @@ type analyzeSkillEntry struct {
 	targetNames []string
 	description string
 	displayName string // see ssync.SkillLabel; empty means Name
+	manualOnly  bool   // disable-model-invocation: true, which some Agents leave out of the listing
 }
 
 // label is the name text output shows; Name stays the identity in JSON.
@@ -68,12 +70,15 @@ type analyzeTargetEntry struct {
 
 type analyzeOutput struct {
 	Targets []analyzeTargetEntry `json:"targets"`
+	// SkillListing names the targets whose listing is over their Agent's own limit.
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
 	// MCP is per MCP target, a list separate from the skill targets above.
 	MCP *mcpToolCostsJSON `json:"mcp,omitempty"`
 }
 
 type analyzeLoadResult struct {
 	targets []analyzeTargetEntry
+	listing []listing.Warning // targets over their Agent's listing limit
 	err     error
 }
 
@@ -341,7 +346,7 @@ func runAnalyze(opts *analyzeOptions) error {
 				return analyzeLoadResult{err: err}
 			}
 			attachUsage(entries, cfg.Targets, "", false)
-			return analyzeLoadResult{targets: entries}
+			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false, nil)}
 		}
 		return runAnalyzeTUI(loadFn, "global", opts.filter)
 	}
@@ -438,7 +443,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		} else if opts.filter != "" {
 			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Targets: entries}
+		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
@@ -473,6 +478,12 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	if violations := checkBudget(entries, budget); len(violations) > 0 {
 		fmt.Println()
 		printBudgetWarning(violations, false)
+	}
+	if opts.filter == "" {
+		if listingWarnings := checkListing(entries, targets, projectRoot != "", nil); len(listingWarnings) > 0 {
+			fmt.Println()
+			printListingWarning(listingWarnings)
+		}
 	}
 
 	if wantMCP {
@@ -545,6 +556,7 @@ func buildAnalyzeEntries(
 				targetNames:       s.Targets,
 				description:       s.Description,
 				displayName:       ssync.SkillLabel(name, target, s),
+				manualOnly:        s.ManualOnly,
 			})
 		}
 

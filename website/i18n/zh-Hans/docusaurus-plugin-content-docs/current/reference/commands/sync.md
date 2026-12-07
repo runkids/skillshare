@@ -764,6 +764,26 @@ context_budget:
 
 一旦 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 统计过每个 skill 被加载的次数，Claude Code、Codex、Pi 和 OMP target，以及它们读取的 `universal` 等 target 就会出现 `Not used in 30 days` 这一行。`sync` 直接沿用该统计结果，自己不读取任何会话日志，因此这一行的新旧程度取决于上次运行 `analyze` 或打开 Context 页面的时间；超过 7 天就不显示。
 
+### Skill 列表上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：估算的 token 数，Copilot 和 Qwen Code 则是字符数。Claude Code 的文档把其上限写作字符预算（窗口未知时为 8,000 个字符）；skillshare 按每个 token 约 4 个字符的估算 token 数比较它，因此中文、日文等非 ASCII 文本的计数可能高于 Claude Code。以上下文窗口比例给出的上限按 200K 窗口比较：警告会注明 Claude Code 的 1%，Codex 的 2% 则按该窗口下得到的 4,000 个 token、以 Codex 自身设置的单位比较。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+这条警告是在 `warn_always_loaded_tokens` 之外额外显示的，`warn_always_loaded_tokens` 对所有 Agent 保持不变。上限在 target 的 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) 生效时取该值，否则取 Agent 自己设置中已有的值，再否则取文档记载的默认值；警告会点名前两种来源。全局 target 的 `listing_budget` 在 `sync` 能写入时才生效：值无效、键中已有在 skillshare 之外设置的值，或 codex 和 universal 等两个 target 为同一个键设置了不同的值时，Agent 保留自己的值，比较也使用该值。全局 target 的上限是 Agent 设置中已有的值时，由于 `sync` 不会改动该值，警告会提示在该设置中调高，而不是通过 `listing_budget`。全局 `sync` 会在 Agent 有自己的设置时，把 `listing_budget` 写入该设置：
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` 在写入之后才比较，因此警告使用 Agent 此后读取的值。`--dry-run` 会打印 `Would set`，不写入任何内容，并与写入后会留下的值比较。在 skillshare 之外设置或修改过的值绝不会被覆盖：`sync` 会警告 `Skill listing limit not written`，说明应在哪里修改，并与 Agent 继续采用的该值比较。无法读取或写入的键会让本次运行失败，每次写入都会以 `sync listing` 记录到 operations 日志中。每次写入前，`sync` 会把被替换的值保存在 state 目录下的 `listing/backups/` 中，并在写入记录完成前保留 `listing/pending.json` 日志，因此被中断的写入会由下一次 `sync` 完成。在一个 `sync` 写入这些键时启动的另一个 `sync` 会报错停止；`sync` 运行期间被修改的键会保持原样，并使本次运行失败，之后可再次运行 `sync`。`--quiet` 会隐藏比较结果，但不会隐藏写入及其警告。项目 sync 只做比较。仪表盘的 Sync 会写入相同的键，并以 `listing_settings` 返回。
+
 ### MCP 工具定义
 
 `skillshare sync mcp` 和 `skillshare sync --all` 在 MCP 步骤之后（即使没有文件改变），还会打印每个 MCP target 的工具定义成本，并在某个 target（或某个 `mcp.projects` 根目录）超过 `warn_mcp_tool_tokens` 时警告。数值来自 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)，因此在 live 检查统计过某个 server 之前不会打印任何内容；尚未统计的 server 会被点名，绝不会算作 0：
@@ -782,7 +802,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。
+JSON 输出（`--json`）无论是否带 `--quiet` 都始终包含 `context_cost`。上次 `analyze` 统计过该 target 的 skill 使用次数时，其中的 always-loaded 警告还会带有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超过其 Agent 列表上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限为窗口比例时的 `fraction` 和 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定义）和 `pool_uncounted`（尚未统计的 MCP 服务器）、`reader` 和 `others`（采用该上限的程序，以及读取同一文件夹的其他程序如何列出 skill）、`overflow`、`setting`、`group`（多个 Agent 共用文件夹时，`target` 所属的被分析 target）、`also`（以同一 Agent 设置写入同一文件夹、由这一次比较代表的其他 target）和 `budget_target`（其 `skills.listing_budget` 决定上限的全局 target：通常是该 target 本身，包括有自己 `config_dir` 的账号 target；项目 target 则是该 Agent 的全局 target；当 Agent 没有 skillshare 写入的设置、上限来自项目 target 自己的 `skills.listing_budget`（它只影响比较）、该 target 的 budget 因 `sync` 拒绝或无法写入而不生效，或全局 target 的上限是 Agent 设置中已有的值时，则不提供）），`context_cost.listing_settings` 列出 `sync` 对各 Agent 原生键做了什么（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 和 `message`），`context_cost.listing_settings_error` 则说明某个键为何无法读取或写入。
 
 ---
 

@@ -427,6 +427,38 @@ targets:
 
 パス、モード、フィルターは、Skill を再びオンにするときのために Config に残ります。設定するには `skillshare target <name> --skills=false` を使います（フォルダー内の source を指すリンクも削除されます）。または `--no-skills` を付けて Target を追加します。[Skill のオン／オフ](/docs/reference/commands/target#skills-off) を参照してください。
 
+#### Skill 一覧の上限 {#skills-listing-budget}
+
+一部の Agent は、Skill の名前と説明を独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` と `analyze` は、各 Target の一覧をその上限と比較します（[sync — Skill 一覧の上限](/docs/reference/commands/sync#skill-listing-limits) を参照）。Agent にそのための設定がある場合、`skills.listing_budget` で上限を引き上げられ、`sync` がその値を Agent 自身の設定に書き込みます。
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | デフォルトの上限 | `listing_budget` の単位 | 書き込み先 |
+|-------|---------------|--------------------------|------------|
+| `claude` | コンテキストウィンドウの 1%（文字数で数える）、各 skill の `description` と `when_to_use` は合わせて 1,536 文字で切り詰め（`skillListingMaxDescChars`）、`disable-model-invocation: true` の skill は一覧に載らない | ウィンドウに対する割合、最大 `1` | `settings.json` の `skillListingBudgetFraction` |
+| `codex` | コンテキストウィンドウの 2%（200K で 4,000 トークン） | トークン数、`10000` までの整数 | `config.toml` の `skills.max_context_tokens` |
+| `universal` | Codex の上限（Codex は `~/.agents/skills` を自分のフォルダーとして読む） | `codex` と同じくトークン数 | Codex の `skills.max_context_tokens` |
+| `copilot` | 同じフォルダーを読む VS Code で 15,000 文字（Copilot CLI には文書化された上限なし）、`disable-model-invocation: true` の skill は一覧に載らない | 文字数、比較のみ | なし |
+| `qwen` | 8,000 文字 | 文字数、比較のみ | なし |
+| `antigravity` | 20,000 トークン、MCP ツール、サブエージェント、ワークフローと共有（数えた MCP ツールを加算） | トークン数、比較のみ | なし |
+
+- ファイルは Agent の Config ディレクトリにあります。`~/.claude` と `~/.codex`、または `CLAUDE_CONFIG_DIR` や `CODEX_HOME` が指すディレクトリです。[別のアカウント](#agent-config-dir)の Target は自身の `config_dir` に書き込みます。環境変数がアカウントのディレクトリを指している場合、通常の Target はデフォルトのディレクトリのままです。
+- 比較には Agent が適用する値を使います。`listing_budget` が設定されていればその値、なければ Agent のファイルにすでにある値、それもなければデフォルトです。グローバル Target の `listing_budget` は、skillshare の外で設定された値があるとそれに譲ります。`sync` はその値を上書きしないためです。`listing_budget` が無効な場合や、codex と universal のように 2 つの target が同じキーに異なる値を設定した場合も、Agent は自身の値を保ちます。グローバルな `sync` はキーを書き込んだ後に比較し、`--dry-run` は書き込む予定の値と比較します。`.claude/settings.json` などプロジェクト内の設定ファイルは読みません。skillshare は Claude Code の文字数の予算を推定トークン数で比較し、`description` だけをデフォルトの上限で数えるため、ASCII 以外のテキストは Claude Code より多く数えられることがあります。
+- グローバルな `sync` は、CLI からでもダッシュボードからでもキーを書き込みます。プロジェクトの Target は比較のみを行い、Agent のユーザー全体の設定を変更することはありません。
+- `sync` が書き込むのは、自分で設定したキーだけです。ファイルの残りはコメントも含めてそのまま残し、書き込んだ内容を state ディレクトリの `listing/state.json` に記録します。他の誰かが設定または変更した値は報告され、そのまま残されます。
+- 各書き込みの前に、`sync` は置き換える値を `listing/backups/`（ファイルごとに最新 20 件）に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。
+- `listing_budget` を削除すると、次の `sync` でキーも再び削除されます。ただし、その後にキーが変更されていた場合は削除されません。`sync` が `config.toml` に追加した `[skills]` テーブルは、空になるとキーと一緒に削除されます。
+- `sync --dry-run` は変更を書き込まずに表示します。読み取れない、または書き込めないキーがあると sync は失敗します。
+- 上限が知られていない Agent の Target では、`listing_budget` は警告付きで無視され、Target は通常どおり Sync されます。
+
 ### `include` / `exclude`（Target フィルター） {#include--exclude-target-filters}
 
 **merge および copy モード** でどの Skill を Sync するかを制御するには、Target 単位のフィルターを

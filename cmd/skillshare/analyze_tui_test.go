@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	xansi "github.com/charmbracelet/x/ansi"
 
+	"skillshare/internal/listing"
 	ssync "skillshare/internal/sync"
 )
 
@@ -177,6 +178,46 @@ func TestAnalyzeTitleLine_ShowsTokensAndTargetTabs(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("title line %q is missing %q", got, want)
 		}
+	}
+}
+
+func TestAnalyzeNoteLine_NamesAListingOverTheAgentsLimit(t *testing.T) {
+	m := analyzeTUIModel{
+		list:      list.New(nil, analyzeSkillDelegate{}, 80, 20),
+		sortBy:    "tokens",
+		termWidth: 200,
+		groups: []analyzeTargetGroup{
+			{entry: analyzeTargetEntry{Skills: []analyzeSkillEntry{{Name: "a", DescriptionTokens: 100}}}, names: []string{"cursor", "claude"}},
+			{entry: analyzeTargetEntry{Skills: nil}, names: []string{"opencode"}},
+		},
+		listing: map[string][]listing.Warning{"claude": {{
+			Target: "claude", Unit: "tokens", Listing: 3000, Limit: 2000,
+			Overflow: "lists every skill by name and drops the descriptions of the least-used skills",
+		}}},
+	}
+	m.switchTarget()
+
+	got := xansi.Strip(m.renderBottom())
+	for _, want := range []string{"claude: listing ~3,000 tokens", "limit of ~2,000 tokens", "drops the descriptions"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("note line %q is missing %q", got, want)
+		}
+	}
+
+	m.groupIdx = 1
+	m.switchTarget()
+	if got := xansi.Strip(m.renderBottom()); strings.Contains(got, "listing") || !strings.Contains(got, "1 token") {
+		t.Errorf("a target under its limit keeps the plain note, got %q", got)
+	}
+
+	// codex and universal share one limit: the warning that stands for both shows once.
+	shared := listing.Warning{Target: "codex", Agent: "codex", Unit: "tokens", Listing: 5000, Limit: 4000, Overflow: "omits skills", Also: []string{"universal"}}
+	m.groups = []analyzeTargetGroup{{entry: analyzeTargetEntry{Skills: []analyzeSkillEntry{{Name: "a", DescriptionTokens: 100}}}, names: []string{"codex", "universal"}}}
+	m.listing = map[string][]listing.Warning{"codex": {shared}, "universal": {shared}}
+	m.groupIdx = 0
+	m.switchTarget()
+	if got := xansi.Strip(m.renderBottom()); !strings.Contains(got, "codex: listing ~5,000 tokens") || strings.Contains(got, "more over the limit") {
+		t.Errorf("shared limit note = %q", got)
 	}
 }
 

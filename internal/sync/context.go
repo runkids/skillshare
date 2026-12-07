@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,9 @@ type skillContext struct {
 	BodyLines   int // line count of body after frontmatter
 	DescTokens  int
 	BodyTokens  int
+	// ManualOnly mirrors disable-model-invocation: true, which keeps an
+	// Agent such as Claude Code from listing the skill.
+	ManualOnly bool
 }
 
 // CalcSkillContext reads a skill's SKILL.md once and returns rune counts for:
@@ -85,6 +89,8 @@ func calcContextFromContent(content []byte) (sc skillContext, yamlErr error) {
 	var fm struct {
 		Name        string `yaml:"name"`
 		Description string `yaml:"description"`
+		// any, so a quoted "true" reads the same as the boolean.
+		DisableModelInvocation any `yaml:"disable-model-invocation"`
 	}
 	yamlErr = yaml.Unmarshal([]byte(fmRaw), &fm)
 
@@ -96,6 +102,7 @@ func calcContextFromContent(content []byte) (sc skillContext, yamlErr error) {
 
 	sc.Name = fm.Name
 	sc.Description = fm.Description
+	sc.ManualOnly = fm.DisableModelInvocation != nil && strings.EqualFold(strings.TrimSpace(fmt.Sprint(fm.DisableModelInvocation)), "true")
 	sc.DescChars = utf8.RuneCountInString(alwaysLoaded)
 	sc.BodyChars = utf8.RuneCountInString(body)
 	sc.BodyLines = countLines(body)

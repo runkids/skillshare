@@ -723,6 +723,26 @@ context_budget:
 
 `Not used in 30 days` 줄은 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage)가 각 skill이 얼마나 자주 로드되었는지 집계한 뒤에 Claude Code, Codex, Pi, OMP target과 이들이 읽는 `universal` 같은 target에 표시됩니다. `sync`는 그 집계를 재사용하고 세션 로그를 직접 읽지 않으므로, 이 줄은 마지막 `analyze` 실행 또는 Context 페이지 방문 시점만큼 최신이며, 그것이 7일보다 오래되었으면 표시되지 않습니다.
 
+### Skill 목록 한도 {#skill-listing-limits}
+
+Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명을 각자의 한도까지만 모델에 보여 주고, 나머지는 알리지 않고 숨깁니다. `sync`는 이러한 target 각각을 해당 Agent가 적용하는 한도와 Agent 자체의 단위로 비교합니다. 단위는 추정 token 수이며, Copilot과 Qwen Code는 문자 수입니다. Claude Code는 한도를 문자 수 예산으로 문서화합니다(윈도우를 모를 때는 8,000자). skillshare는 이를 token당 약 4자인 추정 token 수로 비교하므로, 중국어나 일본어처럼 ASCII가 아닌 텍스트는 Claude Code보다 많게 셀 수 있습니다. 컨텍스트 윈도우에 대한 비율로 주어진 한도는 200K 윈도우를 기준으로 비교합니다. 경고에는 Claude Code의 1%가 표시되고, Codex의 2%는 그 윈도우에서 나오는 4,000 token으로 Codex 자체 설정의 단위로 비교합니다. copilot target의 한도는 같은 폴더를 읽는 VS Code가 적용하는 한도이며, 경고는 이 사실과 Copilot CLI에는 문서화된 한도가 없다는 점을 알려 줍니다. universal target은 Codex가 자신의 폴더로 읽는 `~/.agents/skills`에 쓰므로 Codex의 한도와 비교됩니다. codex target이 같은 폴더에 쓰면 한 번만 비교합니다. Antigravity는 한도를 MCP 도구, 서브에이전트, 워크플로와 공유하므로, 비교에는 마지막 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)가 그 target에 대해 센 MCP 도구 정의를 더하고, 아직 라이브 검사로 세지 않은 서버를 알려 줍니다. 서브에이전트와 워크플로는 세지 않습니다. Claude Code와 VS Code는 `disable-model-invocation: true`인 skill을 목록에 넣지 않으므로 그런 skill은 claude와 copilot target에서 세지 않습니다. Claude Code의 skill별 상한 1,536자는 `description`과 `when_to_use`를 합한 것이며 `skillListingMaxDescChars`로 바꿀 수 있습니다. skillshare는 `description`만 기본 상한으로 셉니다. Agent의 skill별 상한보다 긴 설명은 그 상한까지만 셉니다:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+이 경고는 `warn_always_loaded_tokens` 경고에 더해 표시되며, `warn_always_loaded_tokens`는 모든 Agent에서 동일하게 유지됩니다. 한도는 target의 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget)이 적용되면 그 값, 아니면 Agent 자체 설정에 이미 있는 값, 그것도 없으면 문서화된 기본값입니다. 경고는 이 중 앞의 두 가지를 이름으로 표시합니다. 전역 target의 `listing_budget`은 `sync`가 쓸 수 있을 때 적용됩니다. 값이 유효하지 않거나, 키에 skillshare 밖에서 설정한 값이 있거나, codex와 universal처럼 두 target이 같은 키에 서로 다른 값을 설정하면 Agent는 자체 값을 유지하고 비교에도 그 값을 사용합니다. 전역 target의 한도가 Agent 설정에 이미 있는 값이면 `sync`가 그 값을 바꾸지 않으므로, 경고는 `listing_budget` 대신 그 설정에서 올리라고 안내합니다. 전역 `sync`는 Agent 자체 설정이 있는 경우 그곳에 `listing_budget`을 씁니다:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync`는 쓴 다음에 비교하므로 경고에는 Agent가 그 이후 읽는 값이 쓰입니다. `--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않으며, 썼을 때 남을 값과 비교합니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 주며, Agent가 계속 적용하는 그 값과 비교합니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. 각 쓰기 전에 `sync`는 바꾸는 값을 state 디렉터리 아래 `listing/backups/`에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다.
+
 ### MCP Tool Definitions
 
 `skillshare sync mcp`와 `skillshare sync --all`은 MCP 단계가 끝난 뒤(바뀐 파일이 없어도) 각 MCP target의 도구 정의 비용도 출력하고, target(또는 `mcp.projects` 루트)이 `warn_mcp_tool_tokens`를 넘으면 경고합니다. 집계 값은 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)에서 가져오므로, live 검사로 서버를 집계하기 전에는 아무것도 출력되지 않습니다. 아직 집계되지 않은 서버는 0으로 세지 않고 이름으로 표시합니다:
@@ -741,7 +761,7 @@ token summary와 budget warning을 표시하지 않으려면 `--quiet` 또는 `-
 skillshare sync --quiet
 ```
 
-JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다.
+JSON 출력(`--json`)은 `--quiet` 여부와 무관하게 항상 `context_cost`를 포함합니다. 마지막 `analyze`가 해당 target의 skill 사용 횟수를 집계했다면, always-loaded 경고에는 `unused`(`days`, `unused_skills`, `unused_tokens`)도 포함됩니다. `context_cost.skill_listing`은 Agent의 목록 한도를 넘은 target을 나열하고(`target`, `agent`, `unit`, `listing`, `limit`, `limit_source`(`default`, `listing_budget` 또는 `agent setting`), 윈도우 비율인 경우 `fraction`과 `window`, `shared`와 `pool_tokens`(`listing`에 포함된 MCP 도구 정의), `pool_uncounted`(아직 세지 않은 MCP 서버), `reader`와 `others`(한도를 적용하는 프로그램, 그리고 같은 폴더를 읽는 다른 프로그램이 skill을 나열하는 방식), `overflow`, `setting`, 여러 Agent가 폴더를 공유할 때 `target`이 속한 분석 대상인 `group`, 같은 Agent 설정으로 같은 폴더에 쓰며 이 한 번의 비교가 대신하는 다른 대상인 `also`, 한도를 정하는 `skills.listing_budget`이 있는 전역 대상인 `budget_target`. `budget_target`은 대상 자신(자체 `config_dir`이 있는 계정 대상 포함)이고, 프로젝트 대상이면 Agent의 전역 대상입니다. Agent에 skillshare가 쓰는 설정이 없을 때, 비교만 바꾸는 프로젝트 대상 자체의 `skills.listing_budget`이 한도를 정할 때, `sync`가 거부하거나 쓸 수 없어 대상의 budget이 적용되지 않을 때, 그리고 전역 대상의 한도가 Agent 설정에 이미 있는 값일 때는 없습니다), `context_cost.listing_settings`는 `sync`가 Agent의 native 키에 한 작업을(`changes`와 그 안의 `targets`, `file`, `key`, `action`(`add`, `update`, `remove`, `unchanged` 또는 `conflict`), `value`, `current`, `message`), `context_cost.listing_settings_error`는 키를 읽거나 쓸 수 없었던 이유를 담습니다.
 
 ---
 

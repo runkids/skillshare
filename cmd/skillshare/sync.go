@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	"skillshare/internal/listing"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
 	"skillshare/internal/skillignore"
@@ -498,6 +499,33 @@ func cmdSync(args []string) error {
 		}
 	}
 
+	// Each Agent's own skill listing limit: write the native key that a
+	// target's skills.listing_budget asks for, then compare with the value
+	// the Agent reads from now on, so a budget the sync could not write gives
+	// way to the setting's own value. A dry run compares with its plan.
+	listingResult, listingErr := syncListingSettings(cfg, invalid, dryRun)
+	var listingWarnings []listing.Warning
+	if analyzeErr == nil && (jsonOutput || !quiet) {
+		// The whole configuration, as syncListingSettings reads it, so an
+		// account target skipped for invalid settings still moves the plain
+		// target's setting to the default directory.
+		if dryRun {
+			listingWarnings = checkListing(analyzeEntries, cfg.Targets, false, listingResult)
+		} else {
+			listingWarnings = checkSyncedListing(analyzeEntries, cfg.Targets)
+		}
+	}
+	if !jsonOutput {
+		if !quiet {
+			printListingWarning(listingWarnings)
+		}
+		printListingResult(listingResult, dryRun)
+	}
+	if listingErr != nil && syncErr == nil {
+		// A native key that could not be written fails the run, as an MCP or hooks write does.
+		syncErr = fmt.Errorf("skill listing limit: %w", listingErr)
+	}
+
 	logStats := syncLogStats{
 		Targets:       len(cfg.Targets),
 		FailedTargets: failedSkillTargets(results),
@@ -521,6 +549,7 @@ func cmdSync(args []string) error {
 		if analyzeErr == nil && len(analyzeEntries) > 0 {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
+		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
 		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
 			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {

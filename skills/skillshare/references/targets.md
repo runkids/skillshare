@@ -92,6 +92,35 @@ sync undoes the other", run the `skillshare target <name> --skills=false` it pri
 project target (`<project>@<tool>`) it prints `skillshare project edit <root> --target <other tools>`,
 which drops only that tool, or `--no-skills` when it is the project's only target.
 
+## Skill Listing Limit
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show only part of a long skill listing.
+`sync` and `analyze` warn `Skill listing is over the Agent's limit` with the estimate and what the
+Agent then hides. Raise the limit on the global target the warning names (an account target with
+its own `config_dir` has its own limit), and a global `sync` writes it to the Agent:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # Claude Code: share of the context window (skillListingBudgetFraction)
+  codex:
+    skills:
+      listing_budget: 8000   # Codex: tokens, up to 10000 (skills.max_context_tokens)
+```
+
+The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
+Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
+Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
+Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
+`listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
+reported, never overwritten, and stays the limit compared, as the Agent's own value does when
+`listing_budget` is invalid or two targets set different values for one key. Each write keeps a backup of the replaced value and a journal under
+`listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
+`listing_budget` removes the key on the next `sync`. Project
+targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed.
+Disabling unused skills is the other fix.
+
 ## Project Targets (`-p`)
 
 ```bash

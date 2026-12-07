@@ -364,6 +364,12 @@
                   "type": "boolean",
                   "default": true,
                   "description": "Set to false to stop syncing skills to this target while it keeps managing agents, MCP servers and instructions. Turning it off removes only links into the skills source; path, mode and filters are kept for turning it back on."
+                },
+                "listing_budget": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Skill listing limit in the Agent's own unit, such as Claude Code's skillListingBudgetFraction. In a project it only changes the comparison with the Agent's limit; the Agent's setting is written from the global config.",
+                  "examples": [0.02]
                 }
               },
               "examples": [

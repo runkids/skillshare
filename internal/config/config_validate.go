@@ -67,11 +67,17 @@ func ValidateConfigForSync(cfg *Config) (warnings []string, invalid map[string]e
 	}
 
 	invalid = map[string]error{}
+	var listingWarnings []string
 	for name, target := range cfg.Targets {
 		if problems := validateGlobalTarget(name, target, cfg.Mode, cfg.TargetNaming); len(problems) > 0 {
 			invalid[name] = errors.New(strings.Join(problems, "; "))
 		}
+		if w := ListingBudgetWarning(name, target); w != "" {
+			listingWarnings = append(listingWarnings, w)
+		}
 	}
+	slices.Sort(listingWarnings)
+	warnings = append(warnings, listingWarnings...)
 
 	if len(errs) > 0 {
 		err = errors.New(strings.Join(errs, "; "))
@@ -84,6 +90,9 @@ func ValidateConfigForSync(cfg *Config) (warnings []string, invalid map[string]e
 func validateGlobalTarget(name string, target TargetConfig, globalMode, globalNaming string) []string {
 	var problems []string
 	if err := ValidateTargetInstructions(target.Instructions, false); err != nil {
+		problems = append(problems, err.Error())
+	}
+	if err := ValidateListingBudget(name, target); err != nil {
 		problems = append(problems, err.Error())
 	}
 	if target.Agents != nil && target.Agents.Enabled != nil {
@@ -165,6 +174,10 @@ func ValidateProjectConfigForSync(cfg *ProjectConfig, projectRoot string) (warni
 	for _, entry := range cfg.Targets {
 		entry.defaultTargetNaming = cfg.TargetNaming // a raw config has not been through LoadProject
 		problems[entry.Name] = append(problems[entry.Name], validateProjectTarget(entry, projectRoot, sourcePath, agentsSourcePath)...)
+		sc := entry.SkillsConfig()
+		if w := ListingBudgetWarning(entry.Name, TargetConfig{Skills: &sc}); w != "" {
+			warnings = append(warnings, w)
+		}
 	}
 	invalid = map[string]error{}
 	for name, p := range problems {
@@ -184,6 +197,11 @@ func validateProjectTarget(entry ProjectTargetEntry, projectRoot, sourcePath, ag
 	var problems []string
 	if err := ValidateTargetInstructions(entry.Instructions, true); err != nil {
 		problems = append(problems, err.Error())
+	}
+	if sc := entry.SkillsConfig(); sc.ListingBudget != nil {
+		if err := ValidateListingBudget(entry.Name, TargetConfig{Skills: &sc}); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
 	if entry.Agents != nil && entry.Agents.Enabled != nil {
 		problems = append(problems, errAgentsEnabled)
