@@ -585,6 +585,8 @@ targets:
     skills:
       global: "~/.pi/agent/skills"
       project: ".pi/skills"
+    agents:
+      project: ".pi/agents"
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
     instructions:

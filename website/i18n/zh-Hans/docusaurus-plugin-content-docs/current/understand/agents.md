@@ -112,6 +112,9 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `pi` | — | `.pi/agents` |
+
+Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等扩展才能加载 agent 文件。无论是否安装扩展，Skillshare 都会同步文件。该扩展不会加载不受信任项目中的 agent。
 
 没有 `agents` 条目的 Targets(占大多数)只会接收 Skills。
 

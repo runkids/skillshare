@@ -190,6 +190,15 @@ func TestProjectAgentTargets_NonV1Excluded(t *testing.T) {
 	}
 }
 
+func TestPiProjectAgentTarget(t *testing.T) {
+	if _, ok := DefaultAgentTargets()["pi"]; ok {
+		t.Error("Pi project agent support must not enable a global agent target")
+	}
+	if got, want := ProjectAgentTargets()["pi"].Path, filepath.Join(".pi", "agents"); got != want {
+		t.Errorf("project Pi agent path = %q, want %q", got, want)
+	}
+}
+
 func TestLookupAgentTarget_Alias(t *testing.T) {
 	global, ok := LookupGlobalAgentTarget("factory")
 	if !ok {

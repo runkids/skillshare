@@ -615,8 +615,7 @@ Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的
 在未开启 Developer Mode 的 Windows 上，merge 模式会复制 agent 文件而不是链接它们，并打印
 `! <target>: agents file links need Windows Developer Mode; copying instead`；参见
 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
-只有定义了 `agents` path 的 target 才会收到 agent 同步——目前是 Claude、Cursor、
-OpenCode 和 Augment。完整列表参见
+只有定义了 `agents` path 的 target 才会收到 agent 同步。完整列表参见
 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 
 Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filters

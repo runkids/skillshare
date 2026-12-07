@@ -113,6 +113,9 @@ Only targets with an `agents` path definition receive agent syncs. Currently:
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `pi` | — | `.pi/agents` |
+
+Pi needs an extension such as [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) to load agent files. Skillshare syncs the files without checking whether the extension is installed. The extension skips project agents in untrusted projects.
 
 Targets without an `agents` entry (the majority) only receive skills.
 

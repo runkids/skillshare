@@ -112,6 +112,9 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `pi` | — | `.pi/agents` |
+
+Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等擴充套件才能載入 agent 檔案。無論是否安裝擴充套件，Skillshare 都會同步檔案。此擴充套件不會載入未受信任專案中的 agent。
 
 沒有 `agents` 項目的 targets（佔多數）只會收到 skills。
 
