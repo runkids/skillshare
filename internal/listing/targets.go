@@ -94,36 +94,34 @@ type Warning struct {
 // project's, whose budgets only change the comparison. pools holds, by place,
 // what else fills a shared limit (see Pool).
 func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
-	var applies func(file, key string, budget float64) bool
-	if !project {
-		// Planned as sync plans it, which keeps the key of a target whose
-		// budget it refuses. When no plan can be made, sync fails before it
-		// writes, so a budget applies only where the setting already holds it.
-		applies = holds
-		if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
-			applies = planned.writes
-		}
+	return check(skills, targets, project, pools, Current, budgetApplies(targets, project), false)
+}
+
+// budgetApplies reports whether a global budget applies: planned as sync
+// plans it, which keeps the key of a target whose budget it refuses. When no
+// plan can be made, sync fails before it writes, so a budget applies only
+// where the setting already holds it. A project's budgets always apply.
+func budgetApplies(targets map[string]config.TargetConfig, project bool) func(file, key string, budget float64) bool {
+	if project {
+		return nil
 	}
-	return check(skills, targets, project, pools, Current, applies, false)
+	if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
+		return planned.writes
+	}
+	return holds
 }
 
 // Limits is the limit each target's Agent applies to its skill listing and
-// where it comes from, once the next sync writes the budgets, worked out as
-// CheckPlanned does but for every target with a documented limit and without
-// measuring a listing: Listing is 0. A target that shares the limit is named
-// in Also or Group, as in Check.
+// where it comes from, worked out as Check does but for every target with a
+// documented limit and without measuring a listing: Listing is 0. A budget
+// counts once sync would write it, and the Agent's setting as it is now. A
+// target that shares the limit is named in Also or Group, as in Check.
 func Limits(targets map[string]config.TargetConfig, project bool) []Warning {
 	skills := make(map[string][]Skill, len(targets))
 	for name := range targets {
 		skills[name] = nil
 	}
-	current, applies := Current, holds
-	if project {
-		applies = nil
-	} else if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
-		current, applies = planned.current, planned.writes
-	}
-	return check(skills, targets, project, nil, current, applies, true)
+	return check(skills, targets, project, nil, Current, budgetApplies(targets, project), true)
 }
 
 // CheckPlanned is Check as the Agents will read their settings once a dry

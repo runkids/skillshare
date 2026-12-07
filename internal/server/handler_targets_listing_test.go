@@ -147,3 +147,22 @@ func TestUpdateTarget_SavesAProjectListingBudget(t *testing.T) {
 		t.Fatalf("got %+v", l)
 	}
 }
+
+// A budget the next sync has yet to write is the target's own: a target that
+// shares the setting still shows what the Agent reads now, as analyze does.
+func TestListTargets_APendingSharedBudgetIsNotTheAgentsSettingYet(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	s, _ := newListingSyncServer(t)
+	codex := 3000.0
+	s.cfg.Targets["codex"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "codex"), ListingBudget: &codex}}
+	s.cfg.Targets["universal"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "agents")}}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if l := listTargetListing(t, s, "codex"); l.BudgetState != budgetPending || l.Limit != 3000 {
+		t.Fatalf("codex: %+v", l)
+	}
+	if l := listTargetListing(t, s, "universal"); l.LimitSource != "default" || l.Limit != 4000 {
+		t.Fatalf("universal: %+v", l)
+	}
+}
