@@ -199,6 +199,8 @@ JCode（`jcode`）も `~/.agents/skills`、project の `.agents/skills` と `.cl
 
 `shared_target_paths` は設定済みのパスだけを読みます。`cross_target_discovery` は組み込みの `also_scans` テーブルも読み、`opencode`、`omp`、`claw`、`jcode` については各 target が受け取る skill も確認します。
 
+グローバルモードでは、`cross_target_discovery` は[登録済みプロジェクト](./project.md)の各 Target も、そのツールがそのプロジェクト内で読むフォルダーと照らし合わせて確認します。たとえば `app@goose` は `app@claude` が書き込む `.claude/skills` を読みます。グローバルの `sync` とダッシュボードもこれらの重複を数えます。フォルダーを共有するツールは 1 つの Target になり、その Target はそれぞれのツールが読むものをすべて読みます。名前ごとに 1 つの Skill だけを保持するとみなされるのは、すべてのツールがそうする場合だけです。プロジェクトの Target は単独では削除できないため、提案は上で説明したとおり、そのツールをプロジェクトから外す方法を示します。
+
 **`cross_scope_skill_names`** — プロジェクトのフォルダが、あるツールに対して、そのツールが読むグローバルフォルダ内の別の Skill と同じ名前（フォルダ名または `name:`）の Skill を提供している場合に発生します。例: `~/.claude/skills` とプロジェクトの `.claude/skills`。skillshare は両方に書き込みます。どちらを読み込むかはツール自身のルールで決まるため、片方のコピーを編集しても、実行されるのはそのコピーとは限りません。グローバルモードでは、[登録済みプロジェクト](./project.md)とグローバル target を比較します。`doctor -p` はプロジェクトをグローバル config と比較し、グローバル config がない場合はこのチェックをスキップします。両方のスコープに同期された Skill や、同一内容のコピーは報告されません。symlink モードの target はスキップされます。[別アカウントの target](../targets/configuration.md#agent-config-dir) は自身の名前でチェックされます。Agent と同じフォルダーを読みますが、既定アカウントの Skill フォルダーの代わりに自身の config ディレクトリーの Skill フォルダーを読み、プロジェクトのフォルダーは Agent と同じです。
 
 ```text

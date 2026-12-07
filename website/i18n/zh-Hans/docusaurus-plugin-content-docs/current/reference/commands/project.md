@@ -114,7 +114,7 @@ skillshare project remove shop-web --yes --json
 
 移除不会改动该文件夹在 `mcp.projects` 和 `hooks.projects` 下的设置，并会逐一给出警告。Dashboard 的 **Projects** 页会继续列出该文件夹；在那里再移除一次即可删除这些设置，或直接编辑 `config.yaml`。
 
-CLI edit 会按相同规则分离被移出的 Skill 路径。只要项目的 Skill 仍处于禁用状态，任何 CLI 编辑（包括重命名或仅修改 Agent 设置）也会分离其残留的 Skill 路径，即使此前是在仪表盘中禁用的也一样。复制回本地以及保留存续且启用的 Target 所拥有路径的规则仍然适用。仪表盘保存不会分离 Skill。Agent 文件会原样保留。预览和结果会列出被删除、复制回来以及被保留的路径。
+CLI edit 会按相同规则分离被移出的 Skill 路径。只要项目的 Skill 仍处于禁用状态，任何 CLI 编辑（包括重命名或仅修改 Agent 设置）也会分离其残留的 Skill 路径，即使此前是在仪表盘中禁用的也一样。复制回本地以及保留存续且启用的 Target 所拥有路径的规则仍然适用。仪表盘保存不会分离 Skill。Agent 文件会原样保留。预览和结果会列出被删除、复制回来以及被保留的路径。如果副本留在另一个存续 target 的工具也会读取的文件夹里（例如保留 `goose`、移出 `claude` 后的 `.claude/skills`），编辑会警告哪些 target 读取它：这些工具会继续加载那些不再跟随你的 source 的副本。
 
 ## JSON 与失败处理 {#json-and-failures}
 

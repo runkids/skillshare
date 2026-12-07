@@ -183,6 +183,34 @@ func TestHandleRemoveTarget_CleanupFailureKeepsTarget(t *testing.T) {
 
 // Codex and universal share ~/.agents/skills. Removing one must leave the links
 // the other still syncs there, not turn them into copies it no longer manages.
+func TestHandleRemoveTarget_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	// goose also reads the project's .claude/skills, where removing claude copies the skills back.
+	s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
+	source := filepath.Join(root, ".skillshare", "skills")
+	addSkill(t, source, "alpha")
+	claude := filepath.Join(root, ".claude", "skills")
+	if err := os.MkdirAll(claude, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "alpha"), filepath.Join(claude, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Warnings []string `json:"warnings"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if len(resp.Warnings) != 1 || !strings.Contains(resp.Warnings[0], "goose also reads") {
+		t.Errorf("warnings = %v, want one naming goose", resp.Warnings)
+	}
+}
+
 func TestHandleRemoveTarget_KeepsSkillsAnotherTargetShares(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "agents-skills")
 	s, sourceDir := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})

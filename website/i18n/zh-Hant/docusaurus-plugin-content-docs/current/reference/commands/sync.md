@@ -96,7 +96,7 @@ skillshare sync -p       # 明確指定 project mode
 
 Project config 儲存的是 target 名稱而不是路徑，因此每個 target 都會沿用它的內建預設路徑。當某個工具改變了這個預設路徑——例如 goose 與 openhands 改用 `.agents/skills`——skillshare 先前寫進舊目錄的 skills 會留在原地，該工具就會同時讀取兩個位置，把每個 skill 都列出兩次。
 
-Project sync 會把它們清掉。對於每個沒有明確指定 `path:` 的 target，它會檢查該 target 的 runtime 同樣會掃描的目錄，並在其中沒有任何已設定 target 會寫入的目錄裡，移除由 skillshare 建立的條目。你自己建立的資料夾，以及指向專案外部的 symlinks，都不會被動到。移除某個 target，而另一個 target 也會讀它的資料夾時，同樣會執行這項清理：拿掉 `claude`、保留 `goose`，goose 的 sync 就會移除 skillshare 留在 `.claude/skills` 裡的連結。
+Project sync 會把它們清掉。對於每個沒有明確指定 `path:` 的 target，它會檢查該 target 的 runtime 同樣會掃描的目錄，並在其中沒有任何已設定 target 會寫入的目錄裡，移除由 skillshare 建立的條目。你自己建立的資料夾，以及指向專案外部的 symlinks，都不會被動到。從 `.skillshare/config.yaml` 刪掉某個 target，而另一個 target 也會讀它的資料夾時，同樣會執行這項清理：拿掉 `claude`、保留 `goose`，goose 的 sync 就會移除 skillshare 留在 `.claude/skills` 裡的連結。`target remove` 則會把這些連結換成副本，這項清理不會動副本；它會警告哪些 target 仍會讀取它們。
 
 ```
   Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills

@@ -82,12 +82,11 @@ func DetectPathOverlap(targets map[string]TargetConfig, projectRoot string, harm
 
 	primaryByName := make(map[string]string, len(targets))
 	for name, target := range targets {
-		// A target with skills off neither writes nor counts as a scanner.
-		raw := target.SkillsConfig().Path
-		if raw == "" || !target.SkillsConfig().IsEnabled() {
+		// A target that syncs no skills neither writes nor counts as a scanner.
+		if !target.WritesSkills() {
 			continue
 		}
-		primaryByName[name] = filepath.Clean(ExpandPath(raw))
+		primaryByName[name] = filepath.Clean(ExpandPath(target.SkillsConfig().Path))
 	}
 
 	writersByPath := make(map[string][]string, len(primaryByName))
@@ -106,8 +105,7 @@ func DetectPathOverlap(targets map[string]TargetConfig, projectRoot string, harm
 	}
 
 	for scanner := range primaryByName {
-		for _, p := range TargetScanPaths(scanner, targets[scanner], projectRoot != "") {
-			resolved := ScanPathIn(p, projectRoot)
+		for _, resolved := range TargetScanFolders(scanner, targets[scanner], projectRoot) {
 			if resolved == primaryByName[scanner] {
 				// The scanner's own write path — the shared-primary pass above
 				// already covers anyone else writing there.

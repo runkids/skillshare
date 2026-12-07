@@ -105,9 +105,10 @@ Project sync 会清理它们。对于每个没有显式设置 `path:` 的 Target
 该 Target 的运行时同样会扫描的目录；在其中任何没有已配置 Target 写入的目录里，
 移除 skillshare 创建的条目。你自己建立的文件夹，以及指向 project 之外的 symlink，
 一律不会改动。
-移除某个 Target，而它的目录另一个 Target 也会读取时，同样会执行这项清理：
-去掉 `claude`、保留 `goose`，goose 的 sync 就会移除 skillshare 留在
-`.claude/skills` 里的链接。
+从 `.skillshare/config.yaml` 删掉某个 Target，而它的目录另一个 Target 也会读取时，
+同样会执行这项清理：去掉 `claude`、保留 `goose`，goose 的 sync 就会移除
+skillshare 留在 `.claude/skills` 里的链接。`target remove` 则会把这些链接换成副本，
+这项清理不会动副本；它会警告哪些 Target 仍会读取它们。
 
 ```
   Cleaned 1 leftover skill from .goose/skills: 'goose' also reads that folder; its skills are in .agents/skills

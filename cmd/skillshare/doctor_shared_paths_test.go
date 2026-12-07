@@ -378,6 +378,40 @@ func TestCheckCrossTargetDiscovery_ProjectMode(t *testing.T) {
 	}
 }
 
+func TestCheckCrossTargetDiscovery_RegisteredProjectSuggestsProjectEdit(t *testing.T) {
+	// goose reads the project's .claude/skills; its target cannot be removed
+	// on its own, so the suggestion drops it from the project.
+	root := filepath.Join(t.TempDir(), "app")
+	cfg := loadProjectConfig(t, root, "claude, goose")
+	r := &doctorResult{}
+	checkCrossTargetDiscovery(cfg, r, "", nil)
+
+	if r.warnings != 1 {
+		t.Fatalf("expected 1 warning, got %d (checks=%+v)", r.warnings, r.checks)
+	}
+	if s := r.checks[0].Suggestions[0]; !strings.Contains(s, "skillshare project edit "+root+" --target claude") {
+		t.Errorf("suggestion %q does not drop goose from the project", s)
+	}
+}
+
+func TestCheckCrossTargetDiscovery_RegisteredProjectOpenCodeNamesEnvSwitch(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root := filepath.Join(t.TempDir(), "app")
+	cfg := loadProjectConfig(t, root, "opencode, claude")
+	r := &doctorResult{}
+	checkCrossTargetDiscovery(cfg, r, "", []sync.DiscoveredSkill{
+		{FlatName: "shared"},
+		{FlatName: "claude-only", Targets: []string{"app@claude"}},
+	})
+
+	if r.warnings != 1 {
+		t.Fatalf("expected 1 warning, got %d (checks=%+v)", r.warnings, r.checks)
+	}
+	if s := r.checks[0].Suggestions[0]; !strings.Contains(s, "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1") {
+		t.Errorf("suggestion %q does not say how to stop OpenCode reading the project's .claude/skills", s)
+	}
+}
+
 func TestCheckCrossTargetDiscovery_IgnoresScannerOwnPath(t *testing.T) {
 	// warp and universal share ~/.agents/skills, which is also warp's own
 	// runtime scan path. shared_target_paths already reports that collision —

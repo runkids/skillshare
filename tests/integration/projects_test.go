@@ -70,3 +70,27 @@ func TestProjects_TargetCommandDoesNotSeeProjectTargets(t *testing.T) {
 	}
 	sb.RunCLI("status").AssertAnyOutputContains(t, "app@claude")
 }
+
+func TestProjects_GlobalSyncAndDoctorSeeCrossTargetDiscovery(t *testing.T) {
+	// goose reads the project's .claude/skills, which app@claude writes.
+	sb, _ := projectsSandbox(t, "    targets: [claude, goose]\n    skills: {}\n")
+	defer sb.Cleanup()
+
+	sync := sb.RunCLI("sync", "--all")
+	sync.AssertSuccess(t)
+	sync.AssertAnyOutputContains(t, "share skill folders")
+
+	doctor := sb.RunCLI("doctor", "--json")
+	doctor.AssertAnyOutputContains(t, `"app@goose (`)
+}
+
+func TestProjects_EditWarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	sb, root := projectsSandbox(t, "    targets: [claude, goose]\n    skills: {}\n")
+	defer sb.Cleanup()
+	sb.RunCLI("sync", "--all").AssertSuccess(t)
+
+	// Dropping claude copies its skills back into .claude/skills, which goose reads.
+	result := sb.RunCLI("project", "edit", root, "--target", "goose")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "app@goose also reads ~/work/app/.claude/skills")
+}

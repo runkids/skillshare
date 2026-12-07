@@ -200,6 +200,8 @@ JCode (`jcode`) keeps one skill per name too, across `~/.agents/skills`, a proje
 
 `shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
 
+In global mode, `cross_target_discovery` also checks each [registered project](./project.md)'s targets against the folders their tools read in that project: `app@goose` reads the `.claude/skills` that `app@claude` writes. Global `sync` and the dashboard count these overlaps too. Tools that share a folder are one target; it reads what each of them reads, and counts as keeping one skill per name only when all of them do. Its suggestion drops the tool from the project, as described above, since a project's target cannot be removed on its own.
+
 **`cross_scope_skill_names`** — fires when a project folder gives a tool a skill under the same name (its folder or its `name:`) as a different skill in a global folder that tool also reads, such as `~/.claude/skills` and a project's `.claude/skills`. skillshare writes both. Which one the tool loads is the tool's own rule, so an edit to one copy may not be the one that runs. In global mode the check compares [registered projects](./project.md) with the global targets; `doctor -p` compares the project with the global config and skips the check when there is none. A skill synced to both scopes, or an identical copy, is not reported. Symlink-mode targets are skipped. An [account target](../targets/configuration.md#agent-config-dir) is checked under its own name: it reads its Agent's folders, with its own config directory's skills folder in place of the default account's, and the same project folders.
 
 ```text

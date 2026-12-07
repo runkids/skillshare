@@ -506,3 +506,19 @@ targets: {}
 
 	sb.RunCLI("target", "add", "omo-rel", "--agent", "pi", "--config-dir", filepath.Join(sb.Home, ".omo-rel"), "--cli", "bin/omo").AssertFailure(t)
 }
+
+func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// opencode also reads ~/.claude/skills, where removing claude copies the skills back.
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	result := sb.RunCLI("target", "remove", "claude")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills, where the skills left behind no longer follow your source")
+}

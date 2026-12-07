@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -28,6 +29,25 @@ func SkillsAlsoReadBy(targets map[string]TargetConfig, name, projectRoot string)
 		}
 		if targetReadsSkills(other, otc, folder, projectRoot) {
 			names = append(names, other)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// SkillsFolderReadBy names the configured targets, other than those leaving,
+// whose tool reads folder without syncing its own skills into it, with skills
+// on or off: what stays in folder reaches those tools too. Only built-in tools
+// are known readers. projectRoot is "" in global mode.
+func SkillsFolderReadBy(targets map[string]TargetConfig, folder, projectRoot string, leaving map[string]bool) []string {
+	folder = filepath.Clean(ExpandPath(folder))
+	var names []string
+	for name, tc := range targets {
+		if leaving[name] || (tc.SkillsConfig().IsEnabled() && skillsFolder(tc) == folder) {
+			continue
+		}
+		if targetReadsSkills(name, tc, folder, projectRoot) {
+			names = append(names, name)
 		}
 	}
 	sort.Strings(names)
@@ -89,6 +109,9 @@ func skillsFolder(tc TargetConfig) string {
 // account target reads what its Agent reads, with the paths inside the Agent's
 // config directory moved into its own (TargetScanPaths).
 func targetReadsSkills(name string, tc TargetConfig, folder, projectRoot string) bool {
+	if tc.projectRoot != "" {
+		return slices.Contains(TargetScanFolders(name, tc, projectRoot), folder)
+	}
 	if tc.Agent == "" {
 		return ToolReadsSkills(name, folder, projectRoot)
 	}

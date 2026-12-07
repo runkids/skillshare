@@ -37,25 +37,32 @@ func folderConflictSuggestion(c config.SkillsFolderConflict, cfg *config.Config,
 	return fmt.Sprintf("Keep %s syncing skills to %s and stop the rest with %s.", c.Keep, c.Path, strings.Join(cmds, ", "))
 }
 
-func crossTargetDiscoverySuggestion(scanner string, writers []string, isProject bool) string {
+func crossTargetDiscoverySuggestion(scanner string, writers []string, isProject bool, cfg *config.Config) string {
 	// Point at the scanner first: removing it only affects that runtime, while
 	// removing a writer also hides skills from every other tool reading its path.
-	return fmt.Sprintf("Choose one authoritative route for %s-visible skills; %s already reads the path written by %s, so start by removing the %s target (preview with `%s`). Removing %s instead also affects other tools that read the same path.",
-		scanner, scanner, strings.Join(writers, ", "), scanner, targetRemoveDryRunCommand(isProject), strings.Join(writers, ", "))
+	remove := fmt.Sprintf("removing the %s target (preview with `%s`)", scanner, targetRemoveDryRunCommand(isProject))
+	if cfg.Targets[scanner].ProjectRoot() != "" {
+		// A project's target is not removed on its own.
+		remove = fmt.Sprintf("dropping %s from its project (`%s`)", scanner, skillsOffCommand(scanner, isProject, cfg.Targets, cfg.Projects))
+	}
+	return fmt.Sprintf("Choose one authoritative route for %s-visible skills; %s already reads the path written by %s, so start by %s. Removing %s instead also affects other tools that read the same path.",
+		scanner, scanner, strings.Join(writers, ", "), remove, strings.Join(writers, ", "))
 }
 
 // leakedSkillsSuggestion also names the most specific environment variable
 // that makes the runtime skip every one of paths, when one does. paths are
-// resolved folders; projectRoot is "" in global mode.
-func leakedSkillsSuggestion(scanner, agent string, paths []string, projectRoot string) string {
+// resolved folders; projectRoot is "" in global mode. A target of several
+// tools gets no variable: it would stop only one of them.
+func leakedSkillsSuggestion(scanner string, tc config.TargetConfig, paths []string, projectRoot string) string {
 	s := fmt.Sprintf("These skills are not in %s's folder, but %s also reads other targets' folders. Sync them to %s too", scanner, scanner, scanner)
-	lookup := scanner
-	if agent != "" {
-		lookup = agent
+	tools := config.ScanTools(scanner, tc)
+	if len(tools) != 1 {
+		return s + "."
 	}
+	root := config.TargetScanRoot(tc, projectRoot)
 	disabledBy := make(map[string][]string)
-	for p, vars := range config.AlsoScansDisabledBy(lookup, projectRoot != "") {
-		disabledBy[config.ScanPathIn(p, projectRoot)] = vars
+	for p, vars := range config.AlsoScansDisabledBy(tools[0], root != "") {
+		disabledBy[config.ScanPathIn(p, root)] = vars
 	}
 	for _, v := range disabledBy[paths[0]] {
 		if !slices.ContainsFunc(paths[1:], func(p string) bool { return !slices.Contains(disabledBy[p], v) }) {
@@ -144,12 +151,11 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 	isProject := projectRoot != ""
 	primaryByName := make(map[string]string, len(cfg.Targets))
 	for name, target := range cfg.Targets {
-		raw := target.SkillsConfig().Path
-		// A target with skills off neither writes nor counts as a scanner.
-		if raw == "" || !target.SkillsConfig().IsEnabled() {
+		// A target that syncs no skills neither writes nor counts as a scanner.
+		if !target.WritesSkills() {
 			continue
 		}
-		primaryByName[name] = filepath.Clean(config.ExpandPath(raw))
+		primaryByName[name] = filepath.Clean(config.ExpandPath(target.SkillsConfig().Path))
 	}
 
 	writersByPath := make(map[string][]string)
@@ -161,13 +167,17 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 	// the runtime may run with another one.
 	var skipped []string
 	for _, scanner := range slices.Sorted(maps.Keys(primaryByName)) {
-		for _, s := range config.ScansTurnedOff(config.ScanAgent(scanner, cfg.Targets[scanner]), isProject) {
-			if _, written := writersByPath[config.ScanPathIn(s.Path, projectRoot)]; !written {
-				continue
+		tc := cfg.Targets[scanner]
+		root := config.TargetScanRoot(tc, projectRoot)
+		for _, tool := range config.ScanTools(scanner, tc) {
+			for _, s := range config.ScansTurnedOff(tool, root != "") {
+				if _, written := writersByPath[config.ScanPathIn(s.Path, root)]; !written {
+					continue
+				}
+				note := fmt.Sprintf("%s skips %s: %s is set in this environment", scanner, shortenPath(s.Path), s.EnvVar)
+				ui.Note(note)
+				skipped = append(skipped, note)
 			}
-			note := fmt.Sprintf("%s skips %s: %s is set in this environment", scanner, shortenPath(s.Path), s.EnvVar)
-			ui.Note(note)
-			skipped = append(skipped, note)
 		}
 	}
 
@@ -186,8 +196,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 	overlapsByScanner := make(map[string]*scannerOverlap)
 
 	for scanner := range primaryByName {
-		for _, p := range config.TargetScanPaths(scanner, cfg.Targets[scanner], isProject) {
-			resolved := config.ScanPathIn(p, projectRoot)
+		for _, resolved := range config.TargetScanFolders(scanner, cfg.Targets[scanner], projectRoot) {
 			if resolved == primaryByName[scanner] {
 				// The scanner's own write path — checkSharedTargetPaths covers it.
 				continue
@@ -256,10 +265,10 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 		leaked = slices.Compact(leaked)
 
 		header := fmt.Sprintf("%s will see content from: %s", so.scanner, strings.Join(writers, ", "))
-		suggestion := crossTargetDiscoverySuggestion(so.scanner, writers, isProject)
+		suggestion := crossTargetDiscoverySuggestion(so.scanner, writers, isProject, cfg)
 		if !so.unknown {
 			header = fmt.Sprintf("%s loads %s missing from its own folder, from: %s", so.scanner, plural(len(leaked), "skill"), strings.Join(writers, ", "))
-			suggestion = leakedSkillsSuggestion(so.scanner, cfg.Targets[so.scanner].Agent, paths, projectRoot)
+			suggestion = leakedSkillsSuggestion(so.scanner, cfg.Targets[so.scanner], paths, projectRoot)
 		}
 		ui.Warning("%s", header)
 		for _, p := range so.paths {

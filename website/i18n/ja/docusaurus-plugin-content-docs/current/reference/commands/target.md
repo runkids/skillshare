@@ -95,6 +95,8 @@ skills フォルダーが別のツールのリンク（dotfiles manager）であ
 
 [Skill がオフ](#skills-off) の Target には何も同期されていないため、手順 2 は同様にスキップされ、そのフォルダーはそのまま残ります。
 
+別の Target のツールもそのフォルダーを読む場合（たとえば goose は project の `.claude/skills` を読みます）、そのツールは手順 2 で残った Skill を読み込み続けますが、それらはもう source に追従しません。`target remove` はそれらを読む Target を警告で示します。そのツールに読み込ませたくない場合は削除してください。
+
 ### target list
 
 設定済みのすべての Target を一覧表示します。
