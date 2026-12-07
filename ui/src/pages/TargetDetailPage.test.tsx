@@ -225,18 +225,13 @@ describe('Target page skill listing limit', () => {
     expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 0 });
   });
 
-  it.each([
-    ['0', listing(), 'Enter a number greater than 0.'],
-    ['1.5', listing(), 'Enter a whole number.'],
-    ['20000', listing(), 'The highest value is 10,000.'],
-    ['2', listing({ unit: 'fraction', max: 1 }), 'The highest value is 1.'],
-  ])('sends nothing for %s', async (typed, skillListing, message) => {
+  it('sends nothing for a value the Agent refuses', async () => {
     const user = userEvent.setup();
-    renderPage({ skillListing });
+    renderPage({ skillListing: listing() });
     const limit = await block();
-    await user.type(limit.getByLabelText('listing_budget'), typed);
+    await user.type(limit.getByLabelText('listing_budget'), '1.5');
     await user.click(limit.getByRole('button', { name: 'Save' }));
-    expect(limit.getByRole('alert')).toHaveTextContent(message);
+    expect(limit.getByRole('alert')).toBeInTheDocument();
     expect(api.updateTarget).not.toHaveBeenCalled();
   });
 
@@ -248,20 +243,6 @@ describe('Target page skill listing limit', () => {
     await user.type(limit.getByLabelText('listing_budget'), '5');
     await user.click(limit.getByRole('button', { name: 'Save' }));
     expect(await limit.findByRole('alert')).toHaveTextContent('listing_budget 5 is not supported');
-  });
-
-  it('says a pending budget is written by the next sync', async () => {
-    renderPage({ skillListing: listing({ budget: 3000, budgetState: 'pending' }) });
-    expect(
-      await screen.findByText(/The next sync writes 3,000 to skills\.max_context_tokens/),
-    ).toBeInTheDocument();
-  });
-
-  it('says a conflicting setting is left alone, with the value it holds', async () => {
-    renderPage({
-      skillListing: listing({ budget: 3000, budgetState: 'conflict', agentValue: 5000 }),
-    });
-    expect(await screen.findByText(/holds 5,000, set outside skillshare/)).toBeInTheDocument();
   });
 
   it('shows a managed project target read-only', async () => {

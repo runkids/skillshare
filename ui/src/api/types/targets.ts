@@ -106,8 +106,8 @@ export interface TargetSkillListing {
   /** The highest budget the Agent takes; absent when there is no upper bound. */
   max?: number;
   budget?: number;
-  /** applied: the Agent's setting holds it; pending: the next sync writes it; conflict: the setting holds another value; invalid: sync refuses it; compare: it only changes the comparison. */
-  budgetState?: 'applied' | 'pending' | 'conflict' | 'invalid' | 'compare';
+  /** applied: the Agent's setting holds it; pending: the next sync writes it; conflict: the setting holds another value; invalid: sync refuses it; disagree: a target sharing the setting sets a different budget, so sync writes neither; compare: it only changes the comparison. */
+  budgetState?: 'applied' | 'pending' | 'conflict' | 'invalid' | 'compare' | 'disagree';
   budgetError?: string;
   /** The limit in use, in limitUnit; a fraction is `fraction` of a `window`-token window. */
   limit: number;

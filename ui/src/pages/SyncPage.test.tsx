@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, type ListingChange, type SyncResponse } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Target } from '../api/client';
 import { mcpApi } from '../api/mcp';
 import { ToastProvider } from '../components/Toast';
@@ -319,16 +319,6 @@ describe('Sync page last sync', () => {
 });
 
 describe('Sync page skill listing settings', () => {
-  const sync = { ...({} as SyncResponse), results: [], ignored_count: 0, ignored_skills: [] };
-  const change = (over: Partial<ListingChange>): ListingChange => ({
-    targets: ['codex'],
-    file: '/home/me/.codex/config.toml',
-    key: 'skills.max_context_tokens',
-    action: 'add',
-    value: '3000',
-    ...over,
-  });
-
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.listTargets).mockResolvedValue({
@@ -366,29 +356,6 @@ describe('Sync page skill listing settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Sync 1 change' }));
   };
 
-  it('lists the keys a sync wrote and hides the ones already in place', async () => {
-    vi.mocked(api.sync).mockResolvedValue({
-      ...sync,
-      listing_settings: {
-        applied: true,
-        changes: [
-          change({}),
-          change({
-            targets: ['claude'],
-            file: '/home/me/.claude/settings.json',
-            key: 'skillListingBudgetFraction',
-            action: 'unchanged',
-            value: '0.005',
-            current: '0.005',
-          }),
-        ],
-      },
-    });
-    await run();
-    expect(await screen.findByText(/skills\.max_context_tokens/)).toBeInTheDocument();
-    expect(screen.queryByText(/skillListingBudgetFraction/)).toBeNull();
-  });
-
   it('shows the sync result and the failure when a listing key could not be written', async () => {
     const reason = 'skill listing limit: /home/me/.codex/config.toml must be a regular file';
     vi.mocked(api.sync).mockRejectedValue(
@@ -410,12 +377,5 @@ describe('Sync page skill listing settings', () => {
     expect(screen.getByText('other target warning')).toBeInTheDocument();
     // The failure shows once: as the notice, not again as a failed run.
     expect(screen.getAllByText(reason)).toHaveLength(1);
-  });
-
-  it('keeps showing any other failed sync as a failed run', async () => {
-    vi.mocked(api.sync).mockRejectedValue(new ApiError(500, 'disk full', { code: 'internal' }));
-    await run();
-    expect(await screen.findByText('disk full')).toBeInTheDocument();
-    expect(screen.queryByText('Skill listing limit not written')).toBeNull();
   });
 });

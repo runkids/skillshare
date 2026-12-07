@@ -4,6 +4,8 @@ import {
   ApiError,
   type DiffTarget,
   type ExtraDiffResult,
+  type ListingChange,
+  type ListingSettings,
   type Skill,
   type SyncMatrixEntry,
   type SyncResponse,
@@ -567,6 +569,10 @@ export const otherWarnings = (res: SyncResponse | null | undefined) => {
   const failed = new Set((res?.failed ?? []).map((f) => f.message));
   return (res?.warnings ?? []).filter((w) => !failed.has(w));
 };
+
+/** What a sync does to an Agent's own skill listing key. A key already in place is not news, so it is left out. */
+export const listingRows = (settings?: ListingSettings): ListingChange[] =>
+  (settings?.changes ?? []).filter((c) => ['add', 'update', 'remove'].includes(c.action));
 
 /** A sync whose skills synced but whose skill listing limit could not be written answers 500 with the full result. */
 export function listingFailure(err: unknown): { resources: SyncResponse; error: string } | null {

@@ -575,30 +575,38 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <PageSkeleton />
         )
       ) : !agent && !skillsOn ? (
-        <EmptyState
-          className="!py-16 [&>p]:max-w-md"
-          icon={CirclePause}
-          title={t('targetDetail.skillsOff.title', { name: target.name })}
-          description={
-            <>
-              {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
-              <br />
-              {readFrom
-                ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
-                    name: target.name,
-                    from: readFrom.name,
-                    path: shortenHome(readFrom.path),
-                    count: readFrom.linkedCount,
-                  })
-                : t('targetDetail.skillsOff.generic')}
-            </>
-          }
-          action={
-            <Button variant="secondary" onClick={resume} loading={resuming}>
-              {t('targetDetail.skillsOff.resume')}
-            </Button>
-          }
-        />
+        <>
+          <EmptyState
+            className="!py-16 [&>p]:max-w-md"
+            icon={CirclePause}
+            title={t('targetDetail.skillsOff.title', { name: target.name })}
+            description={
+              <>
+                {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
+                <br />
+                {readFrom
+                  ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
+                      name: target.name,
+                      from: readFrom.name,
+                      path: shortenHome(readFrom.path),
+                      count: readFrom.linkedCount,
+                    })
+                  : t('targetDetail.skillsOff.generic')}
+              </>
+            }
+            action={
+              <Button variant="secondary" onClick={resume} loading={resuming}>
+                {t('targetDetail.skillsOff.resume')}
+              </Button>
+            }
+          />
+          {/* Sync still writes the budget for a target whose skills are off, so it stays reachable here. */}
+          {target.skillListing && (
+            <div className="mx-auto mt-8 w-full max-w-md">
+              <SkillListingLimit target={target} listing={target.skillListing} />
+            </div>
+          )}
+        </>
       ) : (
         <RailLayout
           rail={

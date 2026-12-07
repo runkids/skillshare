@@ -244,9 +244,17 @@ export function TargetLinks({
 }
 
 /** Other targets tied to this folder, as a note so it does not read as a filter pattern. */
-export function TargetRow({ sentence, names }: { sentence: string; names: string[] }) {
+export function TargetRow({
+  sentence,
+  names,
+  warn,
+}: {
+  sentence: string;
+  names: string[];
+  warn?: boolean;
+}) {
   return (
-    <div className="ss-note items-center">
+    <div className={`ss-note items-center${warn ? ' warn' : ''}`}>
       <AgentStack
         targets={names}
         max={5}

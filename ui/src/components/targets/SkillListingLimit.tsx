@@ -7,7 +7,7 @@ import { invalidate } from '../../lib/queryEvents';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
 import SkillListingWarning from '../context/SkillListingWarning';
-import { kTokens } from '../context/contextCost';
+import { kTokens, listingAmount } from '../context/contextCost';
 import { Input } from '../Input';
 import { useToast } from '../Toast';
 import { TargetRow, NAMES } from './FilterSection';
@@ -41,7 +41,7 @@ export default function SkillListingLimit({
     t(
       unit === 'chars' ? 'targetDetail.listing.amount.chars' : 'targetDetail.listing.amount.tokens',
       {
-        count: formatNumber(n, locale),
+        count: listingAmount(n, unit, locale),
       },
     );
   const budgetText = (n: number) => (l.unit === 'fraction' ? String(n) : formatNumber(n, locale));
@@ -50,7 +50,7 @@ export default function SkillListingLimit({
       ? t('targetDetail.listing.amount.fraction', {
           percent: formatNumber(+(l.fraction * 100).toFixed(2), locale),
           window: kTokens(l.window),
-          tokens: formatNumber(l.limit, locale),
+          tokens: listingAmount(l.limit, 'tokens', locale),
         })
       : amount(l.limit, l.limitUnit);
   const setting = l.setting && (
@@ -106,16 +106,21 @@ export default function SkillListingLimit({
         <SkillListingWarning key={w.target} warning={w} />
       ))}
       <p className="text-xs leading-normal text-ink-2">
-        {t('targetDetail.listing.inUse', {
-          limit,
-          source: t(
-            l.limitSource === 'listing_budget'
-              ? 'targetDetail.listing.source.budget'
-              : l.limitSource === 'agent setting'
-                ? 'targetDetail.listing.source.setting'
-                : 'targetDetail.listing.source.default',
-          ),
-        })}
+        {t(
+          l.budgetState === 'pending'
+            ? 'targetDetail.listing.inUsePending'
+            : 'targetDetail.listing.inUse',
+          {
+            limit,
+            source: t(
+              l.limitSource === 'listing_budget'
+                ? 'targetDetail.listing.source.budget'
+                : l.limitSource === 'agent setting'
+                  ? 'targetDetail.listing.source.setting'
+                  : 'targetDetail.listing.source.default',
+            ),
+          },
+        )}
       </p>
       {setting && (
         <p className="flex flex-col gap-0.5 text-xs leading-normal text-ink-2">
@@ -123,7 +128,7 @@ export default function SkillListingLimit({
           {setting}
         </p>
       )}
-      {l.budget !== undefined && l.budgetState && (
+      {l.budget !== undefined && l.budgetState && l.budgetState !== 'disagree' && (
         <div
           className={`ss-note ${l.budgetState === 'conflict' || l.budgetState === 'invalid' ? 'warn' : 'inf'}`}
         >
@@ -141,7 +146,13 @@ export default function SkillListingLimit({
       )}
       {(l.sharedWith?.length ?? 0) > 0 && (
         <TargetRow
-          sentence={t('targetDetail.listing.sharedWith', { names: NAMES })}
+          warn={l.budgetState === 'disagree'}
+          sentence={t(
+            l.budgetState === 'disagree'
+              ? 'targetDetail.listing.disagree'
+              : 'targetDetail.listing.sharedWith',
+            { names: NAMES },
+          )}
           names={l.sharedWith ?? []}
         />
       )}

@@ -10,7 +10,7 @@ export function checkBudget(
   const value = text.trim() === '' ? NaN : Number(text);
   if (!Number.isFinite(value) || value <= 0)
     return { error: 'targetDetail.listing.error.positive' };
-  if (unit !== 'fraction' && !Number.isInteger(value))
+  if (unit !== 'fraction' && !Number.isSafeInteger(value))
     return { error: 'targetDetail.listing.error.whole' };
   if (max !== undefined && value > max) return { error: 'targetDetail.listing.error.max', max };
   return { value };
