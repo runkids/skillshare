@@ -643,7 +643,9 @@ export function usePluginsFlow({
   const preview = async (asked: PluginRequest, key = '') => {
     // Nothing here applies before the review, so a sync or update may plan a native install.
     const request: PluginRequest =
-      asked.action === 'sync' || asked.action === 'update' ? { ...asked, acceptNative: true } : asked;
+      asked.action === 'sync' || asked.action === 'update'
+        ? { ...asked, acceptNative: true }
+        : asked;
     setBusy(true);
     setWorking(key);
     setFailure('');

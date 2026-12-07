@@ -1031,9 +1031,7 @@ export default function PluginsPage() {
                         variant="secondary"
                         loading={working === `${h.target}:${i.id}`}
                         disabled={busy || (i.filtered && !i.importable) || locked}
-                        onClick={() =>
-                          begin(importFor(h.target, i.id), `${h.target}:${i.id}`)
-                        }
+                        onClick={() => begin(importFor(h.target, i.id), `${h.target}:${i.id}`)}
                       >
                         {t('plugins.importOne')}
                       </Button>

@@ -104,7 +104,10 @@ describe('plugins flow', () => {
 
     await act(() => now().apply());
     // The review is the approval a native install needs.
-    expect(pluginsApi.apply).toHaveBeenCalledWith({ action: 'sync', acceptNative: true }, 'reviewed');
+    expect(pluginsApi.apply).toHaveBeenCalledWith(
+      { action: 'sync', acceptNative: true },
+      'reviewed',
+    );
     expect(now().review).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
   });

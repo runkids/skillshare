@@ -146,7 +146,10 @@ describe('PluginsPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'plugins.preview' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'plugins.apply' }));
     await waitFor(() => expect(screen.queryByText('plugins.pending')).not.toBeInTheDocument());
-    expect(pluginsApi.apply).toHaveBeenCalledWith({ action: 'sync', acceptNative: true }, 'ref-review');
+    expect(pluginsApi.apply).toHaveBeenCalledWith(
+      { action: 'sync', acceptNative: true },
+      'ref-review',
+    );
     expect(await screen.findByText('targets.state.synced')).toBeInTheDocument();
   });
   it('imports into the explicitly selected declaration that needs a local binding', async () => {
