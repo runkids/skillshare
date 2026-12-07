@@ -2,17 +2,18 @@ import type { AnalyzeSkillListing, AnalyzeTarget, TargetSkillListing } from '../
 
 /**
  * The listing this target's Agent reads, against the card's limit. A target with skills off has no
- * analysis of its own, but its Agent still reads the folder of a target sharing its setting, such as
- * codex reading universal's: that listing counts, against this target's own limit, and `from` names
- * that target.
+ * analysis of its own, but its Agent still reads the folders in `readsFrom` (the target's
+ * `skillsReadFrom`), such as codex reading universal's: that listing counts, against this target's
+ * own limit.
  */
 export function cardUsage(
   targets: AnalyzeTarget[] | undefined,
   name: string,
-  l: Pick<TargetSkillListing, 'agent' | 'limit' | 'limitUnit' | 'sharedWith'>,
+  l: Pick<TargetSkillListing, 'agent' | 'limit' | 'limitUnit'>,
+  readsFrom: string[] = [],
 ): (AnalyzeSkillListing & { from?: string }) | undefined {
   const own = targets?.find((x) => x.name === name);
-  const source = own ?? targets?.find((x) => l.sharedWith?.includes(x.name));
+  const source = own ?? targets?.find((x) => readsFrom.includes(x.name));
   const usage = source?.listing_usage?.find((u) => u.agent === l.agent && u.unit === l.limitUnit);
   if (!usage || own) return usage;
   return { ...usage, limit: l.limit, from: source?.name };

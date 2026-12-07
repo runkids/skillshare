@@ -10,7 +10,6 @@ const codex = {
   agent: 'codex',
   limit: 3000,
   limitUnit: 'tokens' as const,
-  sharedWith: ['universal'],
 };
 
 describe('cardUsage', () => {
@@ -23,9 +22,17 @@ describe('cardUsage', () => {
     expect(got?.limit).toBe(4000);
   });
 
-  it('counts the folder of a target sharing the setting when skills are off', () => {
-    const got = cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex);
+  it('counts the folder the Agent reads when skills are off', () => {
+    const got = cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex, [
+      'universal',
+    ]);
     expect(got).toMatchObject({ listing: 3100, limit: 3000, from: 'universal' });
+  });
+
+  it('ignores a target it does not read from', () => {
+    expect(
+      cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex),
+    ).toBeUndefined();
   });
 
   it('is undefined when nothing analyzed reads for the Agent', () => {

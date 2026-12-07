@@ -100,9 +100,9 @@ describe('SkillListingLimit', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  it('counts the folder of the target sharing the setting when skills are off', async () => {
+  it('counts the folder the Agent reads when skills are off', async () => {
     vi.mocked(api.analyze).mockResolvedValue(analysis('universal', 2000));
-    renderCard(listing({ sharedWith: ['universal'] }), { skillsEnabled: false });
+    renderCard(listing(), { skillsEnabled: false, skillsReadFrom: ['universal'] });
     expect(
       await screen.findByText('Counts the skills codex reads from universal.'),
     ).toBeInTheDocument();
