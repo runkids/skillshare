@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -849,4 +850,40 @@ func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 		}
 	}
 
+}
+
+// A listing key the sync after a pull cannot read is reported as a warning
+// beside the skills that synced.
+func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	claudeDir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
+	if err := os.Mkdir(filepath.Join(claudeDir, "settings.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	budget := 0.02
+	s.cfg.Targets["claude"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(claudeDir, "skills"), ListingBudget: &budget}}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", "-A")
+	testutil.RunGit(t, src, "commit", "-m", "alpha")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+
+	rr := postPull(s, `{"alwaysSync":true}`)
+	var resp struct {
+		SyncResults []struct{ Target string } `json:"syncResults"`
+		Warnings    []string                  `json:"warnings"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if rr.Code != http.StatusOK || len(resp.SyncResults) == 0 || !slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, "skill listing limit") }) {
+		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
+	}
 }

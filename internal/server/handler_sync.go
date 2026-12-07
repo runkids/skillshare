@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -98,6 +99,16 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	maps.Copy(resp, ignorePayload(out.ignoreStats))
 	maps.Copy(resp, agentIgnorePayload(s.agentsSource(), out.allAgents))
+	if out.listingErr != nil {
+		// The run failed, but its skills synced: the body carries both.
+		resp["error"] = out.listingErr.Error()
+		resp["error_code"] = "internal"
+		resp["listing_error"] = out.listingErr.Error()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(resp)
+		return
+	}
 	writeJSON(w, resp)
 }
 
@@ -113,6 +124,7 @@ type syncOutcome struct {
 	ignoreStats     *skillignore.IgnoreStats
 	allAgents       []resource.DiscoveredResource // nil when agents were not synced
 	listing         *listing.Result               // nil when the sync wrote no native listing key
+	listingErr      error                         // a native listing key could not be read or written: the run failed
 }
 
 // folderConflicts returns the skills folders whose targets undo each other's
@@ -260,9 +272,9 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	// A global skills sync also writes each Agent's native skill listing key,
 	// as the CLI's sync does. Project syncs never change user-wide settings.
 	var listingResult *listing.Result
+	var listingErr error
 	if kind != kindAgent && project == "" && !s.IsProjectMode() {
 		listingStart := time.Now()
-		var listingErr error
 		listingResult, listingErr = listing.SyncTargets(s.cfg.Targets, invalid, dryRun)
 		if listingResult != nil {
 			for _, c := range listingResult.Changes {
@@ -274,13 +286,14 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		if e := listing.LogEntry(listingResult, listingErr, dryRun, time.Since(listingStart)); e != nil {
 			s.writeOpsLog(e.Command, e.Status, listingStart, map[string]any{"scope": "ui"}, e.Message)
 		}
-		// A key that cannot be read or written fails the run, as in the CLI.
+		// A key that cannot be read or written fails the run, as in the CLI,
+		// which still reports what the run synced.
 		if listingErr != nil {
-			return nil, http.StatusInternalServerError, fmt.Errorf("skill listing limit: %w", listingErr)
+			listingErr = fmt.Errorf("skill listing limit: %w", listingErr)
 		}
 	}
 
-	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult}, 0, nil
+	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.
