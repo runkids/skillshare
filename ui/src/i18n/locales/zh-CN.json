@@ -2290,7 +2290,7 @@
   "targetDetail.pending": "未保存",
   "targetDetail.listing.title": "Skill 列表上限",
   "targetDetail.listing.inUse": "当前生效的上限：{limit}，来源为{source}。",
-  "targetDetail.listing.inUsePending": "下次同步写入预算后的上限：{limit}，来自{source}。",
+  "targetDetail.listing.inUsePending": "下次同步写入 listing_budget 后的上限：{limit}，来自{source}。",
   "targetDetail.listing.amount.tokens": "{count} 个 token",
   "targetDetail.listing.amount.chars": "{count} 个字符",
   "targetDetail.listing.amount.fraction": "context window {window} 的 {percent}%，约 {tokens} 个 token",
