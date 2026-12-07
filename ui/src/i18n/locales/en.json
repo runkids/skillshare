@@ -2303,7 +2303,7 @@
   "targetDetail.listing.state.conflict": "{setting} in {file} holds {value}, set outside skillshare. Sync leaves it alone, so listing_budget {budget} does not apply. Change it there, or clear listing_budget.",
   "targetDetail.listing.state.invalid": "Sync refuses this listing_budget: {error}",
   "targetDetail.listing.state.compare": "{budget} only changes the comparison on the Context page. skillshare writes no Agent setting for this target.",
-  "targetDetail.listing.sharedWith": "{names} write the same setting, so their listing_budget must match or stay unset.",
+  "targetDetail.listing.sharedWith": "This setting is also written by {names}, so set the same listing_budget on each, or leave theirs unset.",
   "targetDetail.listing.disagree": "This setting is also written by {names}, with a different listing_budget, so sync writes none of them. Give them all the same listing_budget, or set it on only one.",
   "targetDetail.listing.hint.fraction": "Share of the context window, such as 0.005 for 0.5%. Highest {max}.",
   "targetDetail.listing.hint.tokens": "Estimated tokens, a whole number.",
