@@ -2449,6 +2449,8 @@
   "sync.moreOptions": "更多同步选项",
   "sync.forceOn": "Force 已开启",
   "sync.folderConflict.text": "{names} 同步到同一个文件夹 {path}，但设置不同，每次同步都会互相加回、删掉。",
+  "sync.folderConflict.prunes.one": "{name} 不同步任何 skills 到 {path}，每次同步都会清掉 {names} 链接到那里的 skills。",
+  "sync.folderConflict.prunes.other": "{name} 不同步任何 skills 到 {path}，每次同步都会清掉 {names} 链接到那里的 skills。",
   "sync.folderConflict.stop": "停止同步 {name} 的 Skills",
   "sync.folderConflict.editProject": "编辑 {name} 所属的项目",
   "sync.folderConflict.keeps": "{name} · 持续写入",

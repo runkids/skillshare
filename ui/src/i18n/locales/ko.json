@@ -2449,6 +2449,8 @@
   "sync.moreOptions": "동기화 옵션 더 보기",
   "sync.forceOn": "Force 켜짐",
   "sync.folderConflict.text": "{names}이(가) 같은 폴더 {path}에 서로 다른 설정으로 Skills를 동기화해서, 동기화할 때마다 서로의 결과를 되돌립니다.",
+  "sync.folderConflict.prunes.one": "{name}은(는) {path}에 Skills를 동기화하지 않아서, 동기화할 때마다 {names}이(가) 그곳에 만든 링크를 prune합니다.",
+  "sync.folderConflict.prunes.other": "{name}은(는) {path}에 Skills를 동기화하지 않아서, 동기화할 때마다 {names}이(가) 그곳에 만든 링크를 prune합니다.",
   "sync.folderConflict.stop": "{name}의 Skills 동기화 중지",
   "sync.folderConflict.editProject": "{name}의 프로젝트 편집",
   "sync.folderConflict.keeps": "{name} · 계속 기록",

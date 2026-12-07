@@ -2449,6 +2449,8 @@
   "sync.moreOptions": "Weitere Sync-Optionen",
   "sync.forceOn": "Force ist an",
   "sync.folderConflict.text": "{names} synchronisieren Skills mit unterschiedlichen Einstellungen in denselben Ordner {path}, sodass jede Synchronisierung die andere rückgängig macht.",
+  "sync.folderConflict.prunes.one": "{name} synchronisiert keine Skills nach {path}, daher entfernt jede Synchronisierung, was {names} dort verlinkt.",
+  "sync.folderConflict.prunes.other": "{name} synchronisiert keine Skills nach {path}, daher entfernt jede Synchronisierung, was {names} dort verlinken.",
   "sync.folderConflict.stop": "Skills für {name} nicht mehr synchronisieren",
   "sync.folderConflict.editProject": "Projekt von {name} bearbeiten",
   "sync.folderConflict.keeps": "{name} · schreibt weiter",

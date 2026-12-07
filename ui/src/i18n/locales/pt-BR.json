@@ -2449,6 +2449,8 @@
   "sync.moreOptions": "Mais opções de sincronização",
   "sync.forceOn": "Force ativado",
   "sync.folderConflict.text": "{names} sincronizam skills na mesma pasta {path} com configurações diferentes, então cada sincronização desfaz a outra.",
+  "sync.folderConflict.prunes.one": "{name} não sincroniza skills em {path}, então cada sincronização remove o que {names} vincula ali.",
+  "sync.folderConflict.prunes.other": "{name} não sincroniza skills em {path}, então cada sincronização remove o que {names} vinculam ali.",
   "sync.folderConflict.stop": "Parar de sincronizar skills com {name}",
   "sync.folderConflict.editProject": "Editar o projeto de {name}",
   "sync.folderConflict.keeps": "{name} · continua gravando",

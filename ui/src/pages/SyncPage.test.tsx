@@ -173,10 +173,7 @@ describe('Sync page folder conflicts', () => {
 
   it('says a kept project target that declares no skills only prunes', async () => {
     vi.mocked(api.listTargets).mockResolvedValue({
-      targets: [
-        target('app@claude', { exclude: ['*'], project: '/home/me/app' }),
-        target('mine'),
-      ],
+      targets: [target('app@claude', { exclude: ['*'], project: '/home/me/app' }), target('mine')],
       sourceSkillCount: 3,
     });
     vi.mocked(api.diff).mockResolvedValue({
@@ -202,6 +199,11 @@ describe('Sync page folder conflicts', () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
+    expect(
+      await screen.findByText(
+        /app@claude syncs no skills to .*app\/\.claude\/skills, so each sync prunes what mine links there\./,
+      ),
+    ).toBeInTheDocument();
     const columns = await screen.findAllByRole('columnheader');
     expect(columns[0]).toHaveTextContent('app@claude · syncs no skills, prunes');
   });

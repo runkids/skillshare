@@ -2449,6 +2449,8 @@
   "sync.moreOptions": "More sync options",
   "sync.forceOn": "Force is on",
   "sync.folderConflict.text": "{names} sync skills to the same folder {path} with different settings, so each sync undoes the other.",
+  "sync.folderConflict.prunes.one": "{name} syncs no skills to {path}, so each sync prunes what {names} links there.",
+  "sync.folderConflict.prunes.other": "{name} syncs no skills to {path}, so each sync prunes what {names} link there.",
   "sync.folderConflict.stop": "Stop syncing skills for {name}",
   "sync.folderConflict.editProject": "Edit {name}'s project",
   "sync.folderConflict.keeps": "{name} · keeps writing",
