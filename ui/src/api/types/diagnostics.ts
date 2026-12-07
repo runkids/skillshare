@@ -114,6 +114,8 @@ export interface AnalyzeTarget {
   usage?: AnalyzeTargetUsage;
   /** Each Agent reading this target's folder whose listing is over its own limit, so it hides some descriptions. */
   skill_listing?: AnalyzeSkillListing[];
+  /** Each Agent reading this target's folder, with its listing against its limit, over or not. */
+  listing_usage?: AnalyzeSkillListing[];
 }
 
 /** A target whose skill listing (names and descriptions) is over its Agent's limit. */

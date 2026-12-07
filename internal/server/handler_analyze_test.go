@@ -132,3 +132,27 @@ func TestComputeContextCost_NamesUnusedSkillsFromTheLastAnalyze(t *testing.T) {
 		t.Fatalf("no unused summary after analyze: %s", after)
 	}
 }
+
+// A listing within its limit is not a warning, but the target page still
+// shows how much of the limit it uses.
+func TestHandleAnalyze_ReportsListingUsageWithinTheLimit(t *testing.T) {
+	s, _ := newListingSyncServer(t)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, tgt := range resp.Targets {
+		if tgt.Name != "claude" {
+			continue
+		}
+		if len(tgt.SkillListing) != 0 || len(tgt.ListingUsage) != 1 || tgt.ListingUsage[0].Limit == 0 || tgt.ListingUsage[0].Listing > tgt.ListingUsage[0].Limit {
+			t.Fatalf("skill_listing %+v, listing_usage %+v", tgt.SkillListing, tgt.ListingUsage)
+		}
+		return
+	}
+	t.Fatalf("no claude in %s", rr.Body.String())
+}

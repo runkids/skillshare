@@ -111,6 +111,12 @@ func budgetApplies(targets map[string]config.TargetConfig, project bool) func(fi
 	return holds
 }
 
+// Usage reports each Agent's listing against its limit as Check works it
+// out, whether or not the listing is over it.
+func Usage(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
+	return check(skills, targets, project, pools, Current, budgetApplies(targets, project), true)
+}
+
 // Limits is the limit each target's Agent applies to its skill listing and
 // where it comes from, worked out as Check does but for every target with a
 // documented limit and without measuring a listing: Listing is 0. A budget
