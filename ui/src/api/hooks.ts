@@ -72,8 +72,10 @@ export interface HookChange {
   message?: string;
   inactiveReason?: string;
   events?: HookEventChanges;
+  /** Commands per native event: those the change writes, or, for an entry leaving the file, those it removes. */
+  commands?: Record<string, string[]>;
 }
-/** `fingerprint` covers the hook content the plan proposes, which `changes` (no contents) cannot show: equal shape, different command, different fingerprint. */
+/** `fingerprint` covers the hook content the plan proposes, which `changes` cannot show in full: equal shape, different command, different fingerprint. */
 /** `warnings`: advisory only, such as event names an Agent does not document; they never block. */
 export interface HookPlan {
   revision: string;

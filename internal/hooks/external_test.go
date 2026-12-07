@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -372,5 +373,23 @@ func TestExternal_ProjectAddAndMatch(t *testing.T) {
 	must(t, err)
 	if len(inv.Unmanaged) != 0 || len(inv.Source.External) != 1 {
 		t.Fatalf("unmanaged %+v, rules %+v", inv.Unmanaged, inv.Source.External)
+	}
+}
+
+func TestHookHandlersWalksAnAntigravityBlockInEventOrder(t *testing.T) {
+	block := map[string]any{}
+	var want []string
+	for _, event := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		block[event] = []any{map[string]any{"type": "command", "command": "echo " + event}}
+		want = append(want, "echo "+event)
+	}
+	for range 5 {
+		var got []string
+		for _, h := range hookHandlers(block) {
+			got = append(got, handlerCommands(h)...)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("commands = %v, want %v", got, want)
+		}
 	}
 }

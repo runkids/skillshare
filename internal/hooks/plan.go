@@ -457,26 +457,14 @@ func (pl *planner) event(target, path, root, entry, event, kind string) {
 }
 
 // command records the commands one registration of a change runs.
-func (pl *planner) command(agent, target, path, root, entry, event string, element any) {
-	elements := []any{element}
-	if block, ok := element.(map[string]any); ok && agent == "antigravity" {
-		// A block maps its events to handlers; walk them in event order so the
-		// commands, and the plan's fingerprint, do not depend on map order.
-		elements = nil
-		for _, e := range sortedKeys(block) {
-			list, _ := block[e].([]any)
-			elements = append(elements, list...)
-		}
-	}
+func (pl *planner) command(target, path, root, entry, event string, element any) {
 	key := changeKey(target, path, root, entry)
-	for _, item := range elements {
-		for _, h := range hookHandlers(item) {
-			if commands := handlerCommands(h); len(commands) > 0 {
-				if pl.commands[key] == nil {
-					pl.commands[key] = map[string][]string{}
-				}
-				pl.commands[key][event] = append(pl.commands[key][event], commands...)
+	for _, h := range hookHandlers(element) {
+		if commands := handlerCommands(h); len(commands) > 0 {
+			if pl.commands[key] == nil {
+				pl.commands[key] = map[string][]string{}
 			}
+			pl.commands[key][event] = append(pl.commands[key][event], commands...)
 		}
 	}
 }
@@ -924,7 +912,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 	for _, w := range want {
 		key := elementKey(owner, w.root, path, w.event, w.entry, w.ordinal)
 		wanted[key] = true
-		pl.command(agent, target, path, w.root, w.entry, w.event, w.value)
+		pl.command(target, path, w.root, w.entry, w.event, w.value)
 		wantHash := elementHash(w.value)
 		next := record{Owner: owner, Target: target, Path: path, Root: w.root, Entry: w.entry, Event: w.event, Ordinal: w.ordinal, Hash: wantHash}
 		items := doc.events[w.event]
@@ -1048,7 +1036,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			if len(wantEvents[r.Root+"\x00"+r.Entry]) == 0 {
 				// Only an entry leaving the file reports what it takes out; one that
 				// stays reports only what it writes.
-				pl.command(agent, target, path, r.Root, r.Entry, r.Event, doc.events[r.Event][i])
+				pl.command(target, path, r.Root, r.Entry, r.Event, doc.events[r.Event][i])
 			}
 			f.ops = append(f.ops, elementOp{Key: key, Event: r.Event, Index: i, Before: doc.events[r.Event][i]})
 			delete(p.state.Records, key)

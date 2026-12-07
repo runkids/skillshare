@@ -308,7 +308,8 @@ func (r externalRules) command(command string) bool {
 }
 
 // hookHandlers lists the handlers in an element: the element itself, the hooks of a
-// matcher group, or those under each event of an Antigravity block.
+// matcher group, or those under each event of an Antigravity block, in event order
+// so the commands listed for it do not depend on map order.
 func hookHandlers(item any) []map[string]any {
 	obj, ok := item.(map[string]any)
 	if !ok {
@@ -329,8 +330,8 @@ func hookHandlers(item any) []map[string]any {
 		}
 	}
 	var out []map[string]any
-	for _, value := range obj {
-		list, ok := value.([]any)
+	for _, key := range sortedKeys(obj) {
+		list, ok := obj[key].([]any)
 		if !ok {
 			continue
 		}

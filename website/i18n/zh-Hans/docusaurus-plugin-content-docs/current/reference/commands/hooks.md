@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | 使用 global 配置 |
 | `--project, -p` | 使用 project 配置 |
 
-`hooks list --json` 显示备份 ID 和完整目标路径。共享 settings／hooks 文件的每个 `plan.changes` 条目会在 `commands` 中按事件列出该变更写入的命令，因此在该文件中看到的命令可以追溯到所属 entry。配置变化后，旧预览失效；保存或同步前需要重新预览。无效的 entry 不会让列表失败：`source.problems` 会列出它和错误信息（Antigravity 的 hooks group 还会附上含改写后事件的 `fix`），在所有问题修正或移除之前不会提供 `plan`。
+`hooks list --json` 显示备份 ID 和完整目标路径。共享 settings／hooks 文件的每个 `plan.changes` 条目会在 `commands` 中按事件列出该变更写入的命令（若 entry 离开该文件，则是它移除的命令），因此在该文件中看到的命令可以追溯到所属 entry。配置变化后，旧预览失效；保存或同步前需要重新预览。无效的 entry 不会让列表失败：`source.problems` 会列出它和错误信息（Antigravity 的 hooks group 还会附上含改写后事件的 `fix`），在所有问题修正或移除之前不会提供 `plan`。
 
 ## 停止管理某个 hook {#stop-managing-a-hook}
 
@@ -300,7 +300,7 @@ plan 保留实际的 `add`、`update`、`remove` 或 `unchanged` 操作，并通
 
 global 配置的 `hooks.projects` 将绝对项目路径映射到相同 Entry 格式的 `entries`，可在“项目 → Hooks”管理；在那里按 **停止管理这里的 hook** 会把该路径从 `hooks.projects` 移除，下次同步时会删除 Skillshare 写在其下的 hook。已有 `.skillshare/config.yaml` 的项目须使用 project scope；单个项目同步只处理该项目。
 
-同步保留无关配置和非 Skillshare 管理的 hooks。内容相同不代表所有权。自有输出若被外部修改，停用、移除及恢复也会报告冲突。明确替换只作用于指定的 entry，只要还有其他 entry 冲突，同步就会被阻止。多个 hook 冲突时请一次列出全部名称：`skillshare hooks sync NAME1 NAME2 --replace`。在 dashboard 的同步预览中，冲突行的 **Take over native hooks** 会加入该 hook，**Take over the conflicting native hooks** 会加入所有可接管的冲突，一次同步就一并接管。预览列出完整动作和路径。共享文件的每一行 plan 会列出该 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也包含相同信息。`update` 表示该 entry 在文件中仍有注册，`remove` 表示完全离开该文件。编辑会保留文件原有格式（紧凑或缩进）；Skillshare 添加的 `hooks` key 在最后一个 hook 移除时一并移除。Skillshare 创建的文件若已没有其他内容就会删除，连同它创建且已清空的文件夹；预览会把这显示为删除文件。原本就存在的文件和文件夹，以及你添加的任何内容都会保留。
+同步保留无关配置和非 Skillshare 管理的 hooks。内容相同不代表所有权。自有输出若被外部修改，停用、移除及恢复也会报告冲突。明确替换只作用于指定的 entry，只要还有其他 entry 冲突，同步就会被阻止。多个 hook 冲突时请一次列出全部名称：`skillshare hooks sync NAME1 NAME2 --replace`。在 dashboard 的同步预览中，冲突行的 **Take over native hooks** 会加入该 hook，**Take over the conflicting native hooks** 会加入所有可接管的冲突，一次同步就一并接管。预览列出完整动作和路径。共享文件的每一行 plan 会列出该 entry 新增（`+`）、更新（`~`）、移除（`−`）的 event，JSON plan 的 `events` 也包含相同信息。JSON plan 的 `commands` 列出每个 event 背后的 command：entry 写入的 command，若 entry 离开该文件，则是它移除的 command。`update` 表示该 entry 在文件中仍有注册，`remove` 表示完全离开该文件。编辑会保留文件原有格式（紧凑或缩进）；Skillshare 添加的 `hooks` key 在最后一个 hook 移除时一并移除。Skillshare 创建的文件若已没有其他内容就会删除，连同它创建且已清空的文件夹；预览会把这显示为删除文件。原本就存在的文件和文件夹，以及你添加的任何内容都会保留。
 
 备份恢复原生输出并保留后续无关改动，不改写来源定义。使用“设置 → 备份 → Hooks”或 `hooks restore` 先预览再恢复。
 

@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | global 設定 |
 | `--project, -p` | project 設定 |
 
-`hooks list --json` でバックアップ ID と完全な保存先を確認します。共有の settings／hooks ファイルに対する `plan.changes` の各行は、その変更が書き込むコマンドをイベントごとに `commands` に持つため、そのファイルで見つけたコマンドから entry をたどれます。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。無効な entry があってもリストは失敗しません。`source.problems` にその entry とエラー（Antigravity の hooks group では書き換えたイベントを含む `fix`）が入り、すべての問題を修正または削除するまで `plan` は含まれません。
+`hooks list --json` でバックアップ ID と完全な保存先を確認します。共有の settings／hooks ファイルに対する `plan.changes` の各行は、その変更が書き込むコマンド（ファイルから外れる entry では取り除くコマンド）をイベントごとに `commands` に持つため、そのファイルで見つけたコマンドから entry をたどれます。設定が変わると古いプレビューは無効になるため、保存／同期前に更新してください。無効な entry があってもリストは失敗しません。`source.problems` にその entry とエラー（Antigravity の hooks group では書き換えたイベントを含む `fix`）が入り、すべての問題を修正または削除するまで `plan` は含まれません。
 
 ## hook の管理をやめる {#stop-managing-a-hook}
 
@@ -308,7 +308,7 @@ plan は実際の `add`、`update`、`remove`、`unchanged` を維持し、実�
 
 global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Entry 形式の `entries` に対応づけます。**Projects → Hooks** で管理できます。そこで **ここでの hook の管理をやめる** を選ぶとルートが `hooks.projects` から外れ、次の同期で Skillshare がその下に書いた hook が削除されます。独自の `.skillshare/config.yaml` があるプロジェクトは project scope で管理します。プロジェクト同期はそのルートだけを適用します。
 
-無関係な設定と所有していない hooks は保持します。内容の一致だけでは所有を判断しません。所有出力が外部編集されると、無効化、削除、復元も競合になります。明示的な置換は指定した entry のみが対象で、ほかの entry に競合が残る間は同期がブロックされます。複数の hook が競合する場合は、すべての名前を指定します：`skillshare hooks sync NAME1 NAME2 --replace`。dashboard の同期プレビューでは、競合している行の **Take over native hooks** でその hook を、**Take over the conflicting native hooks** で引き継げる競合をすべて追加でき、1 回の同期でまとめて引き継ぎます。共有ファイルでは、plan の各行に entry が追加（`+`）、更新（`~`）、削除（`−`）する event を表示し、JSON plan の `events` にも含まれます。`update` は entry がそのファイルに登録を残すこと、`remove` はファイルから完全に外れることを意味します。編集はファイルの書式（コンパクトまたはインデント）を保ち、Skillshare が追加した `hooks` キーは最後の hook が外れると削除します。Skillshare が作成したファイルは、ほかに何も残っていなければ、作成して空になったフォルダーとともに削除し、プレビューではファイルの削除として表示します。以前からあったファイルやフォルダー、あなたが追加した内容は残ります。
+無関係な設定と所有していない hooks は保持します。内容の一致だけでは所有を判断しません。所有出力が外部編集されると、無効化、削除、復元も競合になります。明示的な置換は指定した entry のみが対象で、ほかの entry に競合が残る間は同期がブロックされます。複数の hook が競合する場合は、すべての名前を指定します：`skillshare hooks sync NAME1 NAME2 --replace`。dashboard の同期プレビューでは、競合している行の **Take over native hooks** でその hook を、**Take over the conflicting native hooks** で引き継げる競合をすべて追加でき、1 回の同期でまとめて引き継ぎます。共有ファイルでは、plan の各行に entry が追加（`+`）、更新（`~`）、削除（`−`）する event を表示し、JSON plan の `events` にも含まれます。JSON plan の `commands` は各 event の背後にある command で、entry が書き込むもの、ファイルから外れる entry の場合は取り除くものです。`update` は entry がそのファイルに登録を残すこと、`remove` はファイルから完全に外れることを意味します。編集はファイルの書式（コンパクトまたはインデント）を保ち、Skillshare が追加した `hooks` キーは最後の hook が外れると削除します。Skillshare が作成したファイルは、ほかに何も残っていなければ、作成して空になったフォルダーとともに削除し、プレビューではファイルの削除として表示します。以前からあったファイルやフォルダー、あなたが追加した内容は残ります。
 
 バックアップは後から加わった無関係な変更を保持してネイティブ出力を復元し、ソース定義は変更しません。**Settings → Backups → Hooks** または `hooks restore` でプレビューして復元します。
 

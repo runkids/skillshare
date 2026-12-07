@@ -105,10 +105,10 @@ not one transaction.
 
 Use `hooks list --json` to see backup IDs and exact destination paths. Each
 `plan.changes` row for a shared settings or hooks file lists, in `commands` by
-event, the commands it writes, so a command found in that file can be traced to
-its entry. A changed configuration invalidates the preview; refresh it before
-saving or syncing. An
-invalid entry does not fail the list: `source.problems` names it with its error
+event, the commands it writes (or, for an entry leaving the file, takes out), so
+a command found in that file can be traced to its entry. A changed configuration
+invalidates the preview; refresh it before saving or syncing. An invalid entry
+does not fail the list: `source.problems` names it with its error
 (and, for an Antigravity hooks group, a `fix` with the rewritten events), and
 `plan` is left out until every problem is fixed or removed.
 
@@ -554,7 +554,9 @@ preview, **Take over native hooks** on a conflicting row adds that hook and
 **Take over the conflicting native hooks** adds every conflict that can be taken
 over, so one sync takes them over together. For a shared file, each
 plan line lists the events the entry adds (`+`), updates (`~`) and removes (`−`),
-also available as `events` in JSON plans. `update` means the entry keeps
+also available as `events` in JSON plans. Their `commands` gives the commands
+behind each event: those the entry writes, or, for an entry that leaves the file,
+those it takes out. `update` means the entry keeps
 registrations in that file; `remove` means it leaves the file entirely. Edits keep
 the file's style, compact or indented, and a `hooks` key Skillshare added is
 removed again when its last hook leaves. A file Skillshare created is deleted
