@@ -168,6 +168,8 @@ Doctor 会在三类重复 skill 风险到达运行时选择器之前将其标记
 
 已注册项目的 target（`<project>@<tool>`）没有单独的 skills 开关，因为项目的 skills 设置作用于它的所有 target。此时命令只会把该工具从项目中移除：`skillshare project edit <root> --target <其余工具>`；如果它是项目唯一的 target，则为 `skillshare project edit <root> --no-skills`。
 
+未声明 skills 的项目仍为每个工具保留一个 target，每次 sync 都会 prune 其他 target 链接到该文件夹的 skills。这类 target 共享文件夹时，doctor 会改为说明这一点（而不是“different settings”），保留项目的 target，并建议停止其他 target；若共享路径只有这一类，消息不再警告重复 skills。
+
 **`cross_target_discovery`** —— 当某个已启用 target 的运行时文档说明它也会扫描
 另一个已启用 target 写入的目录时触发。例如，沿用旧设置的配置仍让 `codex` 指向旧版的
 `~/.codex/skills`，而 `universal` 写入 `~/.agents/skills` —— Codex 同样会读取这个目录。

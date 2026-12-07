@@ -170,7 +170,7 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | DELETE | `/api/skills/{name}` | 卸载一个 skill |
 | GET | `/api/targets` | 列出 targets 及其状态、include/exclude filter，每个 target 的预期计数，以及 `skillListing`：每个 target 的 Agent 所采用的 skill 列表上限、它的来源，以及该 target 的 `listing_budget` 的状态 |
 | POST | `/api/targets` | 添加一个 target |
-| DELETE | `/api/targets/{name}` | 移除一个 target |
+| DELETE | `/api/targets/{name}` | 移除一个 target。`warnings` 会列出仍指名它的 MCP 与 hooks 设置；同步过的 skill 副本留在其文件夹时，也会列出仍读取该文件夹的 target |
 | PATCH | `/api/targets/{name}` | 更新 target 的设置和 filter；`listing_budget` 设置 `skills.listing_budget`，`0` 表示清除 |
 | POST | `/api/targets/exclude` | 把 skill 加入一个或多个 target 的 `exclude` 列表，或从中移除（`targets`、`names`、`exclude`）。每个名称会以字面 pattern 写入，也只会移除这些条目；打开时还会加入 `include` 列表中没有的名称。写入同一个 skills 文件夹的 target 会一起写入。`kept` 按 target 统计指定的 skill 中仍被 pattern 排除的数量。symlink 模式的 target、skill 已关闭的 target 和 project target 会被拒绝 |
 | POST | `/api/sync` | 运行 sync（支持 `dryRun`、`force`、`kind`，以及 `project`：一个已声明的项目根目录，用于将 sync 限定在该项目的 targets）。除非设置了 `dryRun`，否则会先备份 targets。无法读取或写入的 skill 列表键会返回 500，响应体中包含 sync 的结果和 `listing_error` |

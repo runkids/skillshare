@@ -167,6 +167,8 @@ Doctor は、ランタイムのピッカーに到達する前に、Skill 重複�
 
 登録済みプロジェクトの Target（`<project>@<tool>`）には個別の Skill スイッチがありません。プロジェクトの skills 設定がすべての Target に適用されるためです。その場合のコマンドは、そのツールだけをプロジェクトから外す `skillshare project edit <root> --target <残りのツール>` か、それがプロジェクト唯一の Target なら `skillshare project edit <root> --no-skills` です。
 
+Skill を宣言していないプロジェクトにも各ツールの Target があり、sync のたびに他の Target がそのフォルダーに張ったリンクを prune します。そうした Target がフォルダーを共有すると、doctor は「different settings」の代わりにそのことを示し、プロジェクトの Target を残して他を止めるよう提案します。共有パスがこの種類だけなら、メッセージは重複 Skill を警告しません。
+
 **`cross_target_discovery`** — ある有効な Target のランタイムが、別の有効な Target が書き込むディレクトリもスキャンすると文書化されている場合に発生します。例えば、以前のセットアップから残った設定では `codex` がレガシーな `~/.codex/skills` を指したままになっている一方、`universal` は `~/.agents/skills` に書き込みます — このディレクトリは Codex も読み込みます。両方を有効にすると、Codex は自身のコンテンツに加えて universal のコンテンツも見ることになります。
 
 ```text

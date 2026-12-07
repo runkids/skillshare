@@ -172,7 +172,7 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | GET | `/api/targets` | List targets with status, include/exclude filters, per-target expected counts, and `skillListing`: the skill listing limit each target's Agent applies, where it comes from and where the target's `listing_budget` stands |
 | POST | `/api/targets` | Add a target |
 | PATCH | `/api/targets/{name}` | Update a target's settings and filters; `listing_budget` sets `skills.listing_budget` and `0` clears it |
-| DELETE | `/api/targets/{name}` | Remove a target |
+| DELETE | `/api/targets/{name}` | Remove a target. `warnings` names the MCP and hook settings that still name it, and the targets whose tools still read its folder when copies of synced skills stay there |
 | POST | `/api/targets/exclude` | Add skills to, or take them off, the `exclude` list of one or more targets (`targets`, `names`, `exclude`). Each name is written as a literal pattern and only those entries are removed; turning on also adds the names an `include` list misses. Targets that write the same skills folder are written together. `kept` counts, per target, the named skills a pattern still keeps out. Symlink-mode targets, targets with skills off and project targets are refused |
 | POST | `/api/sync` | Run sync (supports `dryRun`, `force`, `kind`, and `project`, a declared project root that limits the sync to that project's targets). Backs up targets first unless `dryRun` is set. A skill listing key that cannot be read or written answers 500, with the sync's results and `listing_error` in the body |
 | POST | `/api/git/commit` | Create a local git commit from the source repo without pushing |

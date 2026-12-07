@@ -522,3 +522,21 @@ func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills, where the skills left behind no longer follow your source")
 }
+
+func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	result := sb.RunCLI("target", "remove", "claude", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills")
+	if _, err := os.Lstat(filepath.Join(claude, "alpha")); err != nil {
+		t.Fatalf("dry run changed the folder: %v", err)
+	}
+}

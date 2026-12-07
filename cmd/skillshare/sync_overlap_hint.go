@@ -29,7 +29,15 @@ func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[s
 // printSyncFolderConflicts renders prepared diagnostics without rediscovering targets.
 func printSyncFolderConflicts(conflicts []config.SkillsFolderConflict, rest int, isProject bool, targets map[string]config.TargetConfig, projects map[string]config.ManagedProject) {
 	for _, c := range conflicts {
-		ui.Warning("%s sync skills to %s with different settings, so each sync undoes the other", joinAnd(c.Targets), shortenPath(c.Path))
+		if c.KeepWritesNoSkills {
+			verb := "links"
+			if len(c.Stop) > 1 {
+				verb = "link"
+			}
+			ui.Warning("%s syncs no skills to %s, so each sync prunes what %s %s there", c.Keep, shortenPath(c.Path), joinAnd(c.Stop), verb)
+		} else {
+			ui.Warning("%s sync skills to %s with different settings, so each sync undoes the other", joinAnd(c.Targets), shortenPath(c.Path))
+		}
 		for _, name := range c.Stop {
 			fmt.Println(ui.DimText("  keep one: " + skillsOffCommand(name, isProject, targets, projects)))
 		}
