@@ -209,6 +209,9 @@ func plan(wants []Want, l ledger) ([]Change, error) {
 // so a sync that stops halfway is finished by the next one.
 func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 	dir := filepath.Dir(statePath)
+	if nothingToSync(wants, dir, statePath) {
+		return &Result{}, nil
+	}
 	if !dryRun {
 		lock, err := lockWrites(dir)
 		if err != nil {
@@ -276,6 +279,23 @@ func Sync(wants []Want, statePath string, dryRun bool) (*Result, error) {
 		result.Applied = true
 	}
 	return result, errors.Join(errs...)
+}
+
+// nothingToSync reports that no target sets a budget, skillshare owns no key
+// and no journal is pending, so a sync without budgets neither creates the
+// state directory nor takes the lock another sync may hold. A record it cannot
+// read is left to the full sync, which reports it.
+func nothingToSync(wants []Want, dir, statePath string) bool {
+	for _, w := range wants {
+		if w.Value != nil {
+			return false
+		}
+	}
+	if _, err := os.Lstat(pendingPath(dir)); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	l, err := loadLedger(statePath)
+	return err == nil && len(l.Entries) == 0
 }
 
 // loadState reads the ownership record. A journal whose write reached the file

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -70,7 +71,9 @@ func listingLimitText(w listing.Warning) string {
 		limit += " in " + w.Reader
 	}
 	if w.Fraction > 0 {
-		limit += fmt.Sprintf(" (%g%% of a %dK window)", w.Fraction*100, w.Window/1000)
+		// Rounded, so a budget such as 0.07 prints as 7%, not 7.000000000000001%.
+		pct := math.Round(w.Fraction*1e6) / 1e4
+		limit += fmt.Sprintf(" (%s%% of a %dK window)", listing.FormatValue(pct), w.Window/1000)
 	}
 	switch w.LimitSource {
 	case listing.LimitBudget:

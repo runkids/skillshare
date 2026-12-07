@@ -115,3 +115,10 @@ func TestPrintListingWarningNamesWhatElseFillsTheLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestListingLimitTextPrintsAPlainPercentage(t *testing.T) {
+	got := listingLimitText(listing.Warning{Unit: "tokens", Limit: 14000, Fraction: 0.07, Window: 200000})
+	if !strings.Contains(got, "(7% of a 200K window)") {
+		t.Fatalf("listingLimitText = %q", got)
+	}
+}

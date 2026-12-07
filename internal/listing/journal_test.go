@@ -61,6 +61,57 @@ func TestSyncWaitsForNoOtherWriter(t *testing.T) {
 	}
 }
 
+func TestSyncWithoutBudgetsTakesNoLock(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	state := filepath.Join(stateDir, "state.json")
+	wants := []Want{{Target: "claude", File: filepath.Join(dir, "settings.json"), Key: "skillListingBudgetFraction", Unit: "fraction"}}
+	if r, err := Sync(wants, state, false); err != nil || len(r.Changes) != 0 {
+		t.Fatalf("Sync = %+v, %v", r, err)
+	}
+	if _, err := os.Stat(stateDir); !os.IsNotExist(err) {
+		t.Fatalf("state directory created without a budget: %v", err)
+	}
+
+	// A sync running at the same time does not fail it either.
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other := flock.New(filepath.Join(stateDir, "operation.lock"))
+	if ok, err := other.TryLock(); err != nil || !ok {
+		t.Fatalf("lock: %v %v", ok, err)
+	}
+	defer other.Unlock()
+	if _, err := Sync(wants, state, false); err != nil {
+		t.Fatalf("Sync while another holds the lock: %v", err)
+	}
+}
+
+// Once a removed budget's key is gone, the empty ownership record left behind
+// does not bring the lock back.
+func TestSyncAfterARemovedBudgetTakesNoLock(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	state := filepath.Join(stateDir, "state.json")
+	settings := filepath.Join(dir, "settings.json")
+	want := Want{Target: "claude", File: settings, Key: "skillListingBudgetFraction", Unit: "fraction", Value: value(0.02)}
+	if _, err := Sync([]Want{want}, state, false); err != nil {
+		t.Fatal(err)
+	}
+	want.Value = nil
+	if r, err := Sync([]Want{want}, state, false); err != nil || r.Changes[0].Action != ActionRemove {
+		t.Fatalf("remove = %+v, %v", r, err)
+	}
+	other := flock.New(filepath.Join(stateDir, "operation.lock"))
+	if ok, err := other.TryLock(); err != nil || !ok {
+		t.Fatalf("lock: %v %v", ok, err)
+	}
+	defer other.Unlock()
+	if _, err := Sync([]Want{want}, state, false); err != nil {
+		t.Fatalf("Sync while another holds the lock: %v", err)
+	}
+}
+
 func TestApplyLeavesAValueSetSinceThePlan(t *testing.T) {
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
