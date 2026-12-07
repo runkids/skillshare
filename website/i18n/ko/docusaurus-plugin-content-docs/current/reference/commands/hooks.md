@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | global 설정 |
 | `--project, -p` | project 설정 |
 
-`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 공유 settings／hooks 파일에 대한 `plan.changes` 각 행은 `commands`에 이벤트별로 그 변경이 쓰는 명령을 담으므로, 그 파일에서 본 명령이 어느 entry의 것인지 찾을 수 있습니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
+`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 공유 settings／hooks 파일에 대한 `plan.changes` 각 행은 `commands`에 이벤트별로 그 변경이 쓰는 명령(파일에서 빠지는 entry라면 제거하는 명령)을 담으므로, 그 파일에서 본 명령이 어느 entry의 것인지 찾을 수 있습니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
 
 ## hook 관리 중단 {#stop-managing-a-hook}
 
@@ -304,7 +304,7 @@ plan은 실제 `add`, `update`, `remove`, `unchanged` 동작을 유지하고 실
 
 global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 형식의 `entries`에 연결합니다. **Projects → Hooks**에서 관리합니다. 거기서 **여기서 hook 관리 중지**를 누르면 루트가 `hooks.projects`에서 빠지고, 다음 동기화 때 Skillshare가 그 아래에 쓴 hook이 지워집니다. 자체 `.skillshare/config.yaml`이 있는 프로젝트는 project scope로 관리하고, 프로젝트 동기화는 해당 루트만 적용합니다.
 
-관련 없는 설정과 소유하지 않은 hooks는 유지합니다. 내용이 같다고 소유권을 부여하지 않습니다. 소유 출력이 외부에서 편집되면 비활성화, 제거, 복원도 충돌로 보고합니다. 명시적 교체는 지정한 entry에만 적용되며, 다른 entry에 충돌이 남아 있으면 동기화가 차단됩니다. 여러 hook이 충돌하면 모든 이름을 지정하세요: `skillshare hooks sync NAME1 NAME2 --replace`. dashboard의 동기화 미리보기에서는 충돌한 행의 **Take over native hooks**로 그 hook을, **Take over the conflicting native hooks**로 인수할 수 있는 충돌 전체를 추가할 수 있으며, 한 번의 동기화로 함께 인수합니다. 공유 파일의 plan 각 행에는 entry가 추가(`+`), 업데이트(`~`), 제거(`−`)하는 event가 표시되며 JSON plan의 `events`에도 포함됩니다. `update`는 entry가 그 파일에 등록을 남긴다는 뜻이고, `remove`는 파일에서 완전히 빠진다는 뜻입니다. 편집은 파일의 형식(압축 또는 들여쓰기)을 유지하며, Skillshare가 추가한 `hooks` 키는 마지막 hook이 빠질 때 함께 제거합니다. Skillshare가 만든 파일은 다른 내용이 남지 않으면 삭제하며, 만들었다가 비게 된 폴더도 함께 삭제합니다. 미리보기에는 파일 삭제로 표시됩니다. 원래 있던 파일과 폴더, 그리고 사용자가 추가한 내용은 유지됩니다.
+관련 없는 설정과 소유하지 않은 hooks는 유지합니다. 내용이 같다고 소유권을 부여하지 않습니다. 소유 출력이 외부에서 편집되면 비활성화, 제거, 복원도 충돌로 보고합니다. 명시적 교체는 지정한 entry에만 적용되며, 다른 entry에 충돌이 남아 있으면 동기화가 차단됩니다. 여러 hook이 충돌하면 모든 이름을 지정하세요: `skillshare hooks sync NAME1 NAME2 --replace`. dashboard의 동기화 미리보기에서는 충돌한 행의 **Take over native hooks**로 그 hook을, **Take over the conflicting native hooks**로 인수할 수 있는 충돌 전체를 추가할 수 있으며, 한 번의 동기화로 함께 인수합니다. 공유 파일의 plan 각 행에는 entry가 추가(`+`), 업데이트(`~`), 제거(`−`)하는 event가 표시되며 JSON plan의 `events`에도 포함됩니다. JSON plan의 `commands`는 각 event 뒤의 command로, entry가 쓰는 것이며 파일에서 빠지는 entry라면 제거하는 것입니다. `update`는 entry가 그 파일에 등록을 남긴다는 뜻이고, `remove`는 파일에서 완전히 빠진다는 뜻입니다. 편집은 파일의 형식(압축 또는 들여쓰기)을 유지하며, Skillshare가 추가한 `hooks` 키는 마지막 hook이 빠질 때 함께 제거합니다. Skillshare가 만든 파일은 다른 내용이 남지 않으면 삭제하며, 만들었다가 비게 된 폴더도 함께 삭제합니다. 미리보기에는 파일 삭제로 표시됩니다. 원래 있던 파일과 폴더, 그리고 사용자가 추가한 내용은 유지됩니다.
 
 백업은 이후의 관련 없는 변경을 유지하며 네이티브 출력을 복원하고 소스 정의는 바꾸지 않습니다. **Settings → Backups → Hooks** 또는 `hooks restore`로 미리 보고 복원하세요.
 
