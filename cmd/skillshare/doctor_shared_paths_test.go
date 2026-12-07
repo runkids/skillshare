@@ -245,6 +245,29 @@ func TestCheckCrossTargetDiscovery_OpenCodeNamesLeakedSkills(t *testing.T) {
 	}
 }
 
+func TestCheckCrossTargetDiscovery_ProjectOpenCodeNamesEnvSwitch(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root := t.TempDir()
+	targets, err := config.ResolveProjectTargets(root, &config.ProjectConfig{
+		Targets: []config.ProjectTargetEntry{{Name: "opencode"}, {Name: "claude"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &doctorResult{}
+	checkCrossTargetDiscovery(&config.Config{Source: t.TempDir(), Targets: targets}, r, root, []sync.DiscoveredSkill{
+		{FlatName: "shared"},
+		{FlatName: "claude-only", Targets: []string{"claude"}},
+	})
+
+	if r.warnings != 1 {
+		t.Fatalf("expected 1 warning, got %d (checks=%+v)", r.warnings, r.checks)
+	}
+	if s := r.checks[0].Suggestions[0]; !strings.Contains(s, "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1") {
+		t.Errorf("suggestion %q does not say how to stop OpenCode reading the project's .claude/skills", s)
+	}
+}
+
 func TestCheckCrossTargetDiscovery_OpenCodeAccountNamesLeakedSkills(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)

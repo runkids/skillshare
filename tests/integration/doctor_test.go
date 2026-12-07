@@ -813,6 +813,32 @@ func TestDoctor_JSON_ProjectMode(t *testing.T) {
 	}
 }
 
+func TestDoctor_ProjectMode_CrossTargetDiscovery(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	// cursor's runtime also reads the project's .claude/skills, which claude writes to.
+	projectRoot := sb.SetupProjectDir("claude", "cursor")
+	sb.CreateProjectSkill(projectRoot, "project-skill", map[string]string{"SKILL.md": "---\nname: project-skill\n---\n# Project Skill"})
+
+	synced := sb.RunCLIInDir(projectRoot, "sync", "-p")
+	synced.AssertSuccess(t)
+	synced.AssertOutputContains(t, "2 targets share skill folders")
+
+	result := sb.RunCLIInDir(projectRoot, "doctor", "-p", "--json")
+	result.AssertSuccess(t)
+	for _, check := range parseDoctorJSON(t, result.Stdout).Checks {
+		if check.Name != "cross_target_discovery" {
+			continue
+		}
+		if check.Status != "warning" || len(check.Details) == 0 || !strings.Contains(check.Details[0], "cursor") {
+			t.Fatalf("cross_target_discovery = %+v, want a warning naming cursor", check)
+		}
+		return
+	}
+	t.Fatal("missing cross_target_discovery check")
+}
+
 func TestDoctor_JSON_HasBackupTrash(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

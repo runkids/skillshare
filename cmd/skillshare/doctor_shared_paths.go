@@ -45,14 +45,18 @@ func crossTargetDiscoverySuggestion(scanner string, writers []string, isProject 
 }
 
 // leakedSkillsSuggestion also names the most specific environment variable
-// that makes the runtime skip every one of paths, when one does.
-func leakedSkillsSuggestion(scanner, agent string, paths []string, isProject bool) string {
+// that makes the runtime skip every one of paths, when one does. paths are
+// resolved folders; projectRoot is "" in global mode.
+func leakedSkillsSuggestion(scanner, agent string, paths []string, projectRoot string) string {
 	s := fmt.Sprintf("These skills are not in %s's folder, but %s also reads other targets' folders. Sync them to %s too", scanner, scanner, scanner)
 	lookup := scanner
 	if agent != "" {
 		lookup = agent
 	}
-	disabledBy := config.AlsoScansDisabledBy(lookup, isProject)
+	disabledBy := make(map[string][]string)
+	for p, vars := range config.AlsoScansDisabledBy(lookup, projectRoot != "") {
+		disabledBy[config.ScanPathIn(p, projectRoot)] = vars
+	}
 	for _, v := range disabledBy[paths[0]] {
 		if !slices.ContainsFunc(paths[1:], func(p string) bool { return !slices.Contains(disabledBy[p], v) }) {
 			s += ", or where " + scanner + " runs, set " + v + "=1"
@@ -255,7 +259,7 @@ func checkCrossTargetDiscovery(cfg *config.Config, result *doctorResult, project
 		suggestion := crossTargetDiscoverySuggestion(so.scanner, writers, isProject)
 		if !so.unknown {
 			header = fmt.Sprintf("%s loads %s missing from its own folder, from: %s", so.scanner, plural(len(leaked), "skill"), strings.Join(writers, ", "))
-			suggestion = leakedSkillsSuggestion(so.scanner, cfg.Targets[so.scanner].Agent, paths, isProject)
+			suggestion = leakedSkillsSuggestion(so.scanner, cfg.Targets[so.scanner].Agent, paths, projectRoot)
 		}
 		ui.Warning("%s", header)
 		for _, p := range so.paths {
