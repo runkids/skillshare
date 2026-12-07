@@ -112,6 +112,9 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `pi` | — | `.pi/agents` |
+
+Pi에서 agent 파일을 읽으려면 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 같은 확장이 필요합니다. Skillshare는 확장 설치 여부와 관계없이 파일을 동기화합니다. 이 확장은 신뢰하지 않는 프로젝트의 agent를 읽지 않습니다.
 
 `agents` 항목이 없는 target(대다수)은 skill만 받습니다.
 
