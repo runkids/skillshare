@@ -175,7 +175,8 @@ func TestPrintSyncFolderConflicts_KeptProjectTargetWithoutSkillsPrunes(t *testin
 	targets := map[string]config.TargetConfig{
 		"mine": {Skills: &config.ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
 	}
-	conflicts := []config.SkillsFolderConflict{{Path: "/tmp/app/.claude/skills", Targets: []string{"app@claude", "mine"}, Keep: "app@claude", Stop: []string{"mine"}, KeepWritesNoSkills: true}}
+	// Real conflict paths are native; only the target config is written with slashes.
+	conflicts := []config.SkillsFolderConflict{{Path: filepath.FromSlash("/tmp/app/.claude/skills"), Targets: []string{"app@claude", "mine"}, Keep: "app@claude", Stop: []string{"mine"}, KeepWritesNoSkills: true}}
 	out := captureStdout(t, func() { printSyncFolderConflicts(conflicts, 0, false, targets, nil) })
 
 	want := "app@claude syncs no skills to " + filepath.FromSlash("/tmp/app/.claude/skills") + ", so each sync prunes what mine links there"
