@@ -107,8 +107,9 @@ func scrollLines(text string, offset, height int) (string, string) {
 // symbols of the same width (ESC shows as ␛), so a skill under review
 // cannot move the cursor or send escape sequences to the terminal.
 // Newlines and tabs are kept. The zero-width and bidirectional characters
-// the audit flags are named, e.g. <U+202E>, so they cannot hide or reorder
-// the text around them.
+// the audit looks for are named, e.g. <U+202E>, so they cannot hide or reorder
+// the text around them. A joiner inside an emoji is named too, though the
+// audit does not report it.
 func printableText(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ReplaceAll(s, "\r\n", "\n") {

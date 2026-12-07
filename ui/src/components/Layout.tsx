@@ -41,6 +41,7 @@ import { useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import {
   useDiffQuery,
+  useExtrasDiffQuery,
   useHooksQuery,
   useMcpQuery,
   useOverviewQuery,
@@ -333,12 +334,7 @@ const live = { refetchInterval: 15_000, refetchOnWindowFocus: true } as const;
 function useNavCounts(isProjectMode: boolean): Record<string, number> {
   const targets = useSyncedTargetsQuery(live);
   const diff = useDiffQuery(live);
-  const extras = useQuery({
-    queryKey: queryKeys.extrasDiff(),
-    queryFn: () => api.diffExtras(),
-    staleTime: staleTimes.extras,
-    ...live,
-  });
+  const extras = useExtrasDiffQuery(live);
   const mcp = useMcpQuery({ staleTime: staleTimes.extras, ...live });
   const hooks = useHooksQuery({ staleTime: staleTimes.extras, ...live });
   const git = useQuery({

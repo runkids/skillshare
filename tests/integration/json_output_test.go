@@ -735,6 +735,34 @@ func TestUninstall_Project_JSON_PureOnFirstRun(t *testing.T) {
 	assertPureJSON(t, strings.TrimSpace(result.Stdout))
 }
 
+// These -p commands initialize the project on their first run too; under
+// --json the banner stays off stdout, like uninstall above.
+func TestProject_JSON_PureOnFirstRun(t *testing.T) {
+	for _, args := range [][]string{
+		{"status", "-p", "--json"},
+		{"list", "-p", "--json"},
+		{"diff", "-p", "--json"},
+		{"diff", "agents", "-p", "--json"},
+		{"target", "list", "-p", "--json"},
+		{"sync", "-p", "--json"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Join(sb.Root, "fresh")
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			result := sb.RunCLIInDir(root, args...)
+			result.AssertSuccess(t)
+			if out := strings.TrimSpace(result.Stdout); !json.Valid([]byte(out)) {
+				t.Fatalf("stdout is not pure JSON:\n%s", out)
+			}
+		})
+	}
+}
+
 func TestUninstall_Project_JSON_FailureReportsError(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a directory the test user cannot write")

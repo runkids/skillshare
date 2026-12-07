@@ -59,12 +59,25 @@ export const targetsApi = {
       agent_exclude?: string[];
       agent_extension?: string;
       skills_enabled?: boolean;
+      /** In the Agent's own unit; 0 clears it. */
+      listing_budget?: number;
     },
   ) =>
     http.patch<{ success: boolean; detach?: SkillsDetach }>(
       `/targets/${encodeURIComponent(name)}`,
       opts,
     ),
+  /**
+   * Adds skills to the exclude list of each target, or takes them off it (turning on also adds
+   * them to an include list that misses them). `kept` counts, per target, the named skills
+   * another rule still keeps out.
+   */
+  setTargetExclude: (targets: string[], names: string[], exclude: boolean) =>
+    http.post<{ success: boolean; kept?: Record<string, number> }>('/targets/exclude', {
+      targets,
+      names,
+      exclude,
+    }),
   /** What turning skills off would remove and keep, without writing anything. */
   skillsOffPreview: (name: string) =>
     http.get<SkillsOffPreview>(`/targets/${encodeURIComponent(name)}/skills-off-preview`),

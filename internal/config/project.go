@@ -292,6 +292,7 @@ func ProjectDir(projectRoot string) string {
 // ProjectConfig holds project-level config (<project-dir>/config.yaml).
 type ProjectConfig struct {
 	Plugins       yaml.Node            `yaml:"plugins,omitempty"`
+	Bundles       yaml.Node            `yaml:"bundles,omitempty"`
 	Hooks         yaml.Node            `yaml:"hooks,omitempty"`
 	MCP           *MCPConfig           `yaml:"mcp,omitempty"`
 	Sources       ProjectSources       `yaml:"sources,omitempty"`
@@ -569,12 +570,13 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
 			Skills: &ResourceTargetConfig{
-				Path:         absPath,
-				Mode:         sc.Mode,
-				TargetNaming: sc.TargetNaming,
-				Include:      append([]string(nil), sc.Include...),
-				Exclude:      append([]string(nil), sc.Exclude...),
-				Enabled:      sc.Enabled,
+				Path:          absPath,
+				Mode:          sc.Mode,
+				TargetNaming:  sc.TargetNaming,
+				Include:       append([]string(nil), sc.Include...),
+				Exclude:       append([]string(nil), sc.Exclude...),
+				Enabled:       sc.Enabled,
+				ListingBudget: sc.ListingBudget,
 			},
 		}
 		if entry.Instructions != nil {

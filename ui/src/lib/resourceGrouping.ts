@@ -117,6 +117,9 @@ export function repoOf(s: Skill): string | undefined {
   return s.isInRepo ? folderOf(s) : undefined;
 }
 
+/** An unpacked plugin owns its skills: its next update would install one again, so deselect it from the plugin instead. */
+export const canUninstall = (s: Skill) => !s.bundle;
+
 export function sourceLinkOf(s: Skill): SourceLink | undefined {
   return s.kind === 'skill' && s.linkName && s.linkTarget
     ? { name: s.linkName, target: s.linkTarget }
@@ -147,8 +150,13 @@ export function sourceName(s: Skill): string {
 export interface Group {
   key: string;
   source: SourceType;
+  /** A tracked repo's folder. */
   repo?: string;
+  /** The repository loose installs came from (`github.com/o/r`), one group per repository. */
+  upstream?: string;
   link?: SourceLink;
+  /** The unpacked plugin these skills come from; each one is its own group. */
+  bundle?: string;
   items: Skill[];
 }
 
@@ -156,10 +164,19 @@ export function groupBySource(items: Skill[], links: SourceLink[] = []): Group[]
   const groups = new Map<string, Group>();
   for (const s of items) {
     const source = resolveSource(s.type, s.isInRepo);
-    const link = sourceLinkOf(s);
-    const repo = repoOf(s);
-    const key = link ? `link:${link.name}` : (repo ?? source);
-    if (!groups.has(key)) groups.set(key, { key, source, repo, link, items: [] });
+    const bundle = s.bundle;
+    const link = bundle ? undefined : sourceLinkOf(s);
+    const repo = bundle ? undefined : repoOf(s);
+    const upstream =
+      !bundle && !link && !repo && (source === 'github' || source === 'remote')
+        ? s.repoKey
+        : undefined;
+    const key = bundle
+      ? `bundle:${bundle}`
+      : link
+        ? `link:${link.name}`
+        : (repo ?? (upstream ? `up:${upstream}` : source));
+    if (!groups.has(key)) groups.set(key, { key, source, repo, upstream, link, bundle, items: [] });
     groups.get(key)!.items.push(s);
   }
   for (const link of links) {
@@ -168,10 +185,9 @@ export function groupBySource(items: Skill[], links: SourceLink[] = []): Group[]
     if (group) group.link = link;
     else groups.set(key, { key, source: 'local', link, items: [] });
   }
-  return [...groups.values()].sort(
-    (a, b) =>
-      SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source) || a.key.localeCompare(b.key),
-  );
+  // Plugins come first, before the other sources.
+  const rank = (g: Group) => (g.bundle ? -1 : SOURCE_ORDER.indexOf(g.source));
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key));
 }
 
 /* -- Folder groups -------------------------------- */

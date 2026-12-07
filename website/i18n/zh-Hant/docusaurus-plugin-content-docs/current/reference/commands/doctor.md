@@ -204,11 +204,33 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 解決方式：為每一對中的其中一個重新命名（其資料夾名稱與 SKILL.md 中的 `name:`），或用 include/exclude 篩選器讓其中一個不進入該資料夾。
 
+**`project_git_exclude`**——在 global 模式下，當某個[已註冊的專案](./project.md)開啟了 [`git_exclude`](./project.md#git-exclude) 時執行。它會對不在 Git 工作樹內的專案資料夾提出警告，也會對儲存庫已經追蹤、`info/exclude` 無法隱藏的放入路徑提出警告。沒有這樣的專案時，此檢查不會執行。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解決方式：如果該檔案不應 commit，就停止追蹤它（`git rm --cached`）；如果要保留，就接受它的變更會顯示在 `git status` 中。
+
 ### Version
 
 - CLI 版本
 - skillshare skill 版本；有較新的 skill 發布時會提出警告（`skillshare upgrade --skill`），被 `.skillignore` 停用時也會提出警告（`skillshare enable skillshare`）
 - 檢查是否有可用更新
+
+### 重複安裝 {#duplicate-installs}
+
+當同一個 skill 從相同的儲存庫與路徑被安裝多次（不論分支）時提出警告，例如一次安裝在頂層，一次安裝到群組資料夾中。每個副本都有自己的資料夾與名稱，因此所有副本都會同步到每個 target，而針對某個副本名稱寫下的 target exclude 對其他副本不會生效。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+建議執行的 `skillshare disable` 會保留每個 skill 的第一個副本；若有位於資料夾內的副本，則保留該副本。已停用的副本、tracked 儲存庫與本機 skill 不計入，因此每個 skill 只剩一個已啟用的副本後警告就會消失。dashboard 的 Skills 頁面也能依 skill 做同樣的選擇，並可先比較各副本的檔案。
 
 ### Skill Integrity
 
@@ -266,6 +288,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 - Skill 層級的 `targets:` 欄位驗證（對未知的 target 名稱發出警告）
 - 上次備份時間戳（global mode）
 - Trash 狀態（項目數量、總大小、最舊項目的存放時間）
+- Skill 清單上限（global mode）：state 目錄下的 `listing/pending.json` 日誌或 `listing/state.json` 記錄無法讀取時會回報錯誤，在修復之前，每次 global `sync` 都無法寫入 Agent 的[清單鍵](./sync.md#skill-listing-limits)；否則在 skillshare 寫入過鍵時，顯示寫入了多少個鍵
 - Targets 中損壞的 symlinks。若 source 連結的目標無法使用（例如未掛載的硬碟），其背後的 target 連結會另外以警告回報：`N links behind an unavailable source link, kept until it is back`，且不會建議 prune：`sync` 是刻意保留它們的，而 `doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而非 `error`。
 
 :::note Project Mode

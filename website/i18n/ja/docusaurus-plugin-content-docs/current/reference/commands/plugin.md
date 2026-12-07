@@ -59,6 +59,8 @@ skillshare plugin prune --target omp --dry-run
 | `--plugin NAME` | source のマーケットプレイスから 1 つの plugin を選択 |
 | `--name NAME` | 追加またはインポート時の論理的な package 名 |
 | `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
+| `--share` | インポートした plugin の[ネイティブ ID と marketplace](#native-ids) を共有設定に記録し、他のマシンが Agent の marketplace からインストールできるようにします（Claude または Codex からの `import`） |
+| `--accept-native` | 共有設定が宣言する[ネイティブ ID](#native-ids) を、Agent 自身の marketplace から `sync` または `update` でインストールすることを許可します。ターミナルやダッシュボードで承認できない場合に必要です |
 | `--all`, `-a` | すべての管理下 plugin を更新（`update` のみ。package 名や `--source-ref` とは併用不可） |
 | `--dry-run`, `-n` | Skillshare または Agent の設定を変更せずにプレビュー |
 | `--source-ref REF` | `discover`、`add`、`update` 用の git ブランチ、タグ、またはコミット。リモート source のみ |
@@ -410,7 +412,7 @@ Copilot と Antigravity CLI のインストールは、reviewed されたロー�
 - Codex のネイティブな project インストールは、このアダプタでは提供されません。global の Codex インストールに対する sync 選択は引き続き機能します。
 - Codex には update コマンドがないため、update は更新後のスナップショットからプラグインを再度 add します。add は常にプラグインを有効にするため、Codex で無効化されたプラグインはスキップされます。Import した Codex プラグインは `codex plugin marketplace upgrade NAME` で更新されます。これは Codex がその marketplace からインストールしたすべてのプラグインを再インストールするもので、Codex も起動時に同じことを行います。
 - update は失敗した Target とその理由を報告し、正常な Target の処理を続けます。意図的なスキップは後の sync まで保留されます。ドライランは全プランを表示し、失敗時は 0 以外で終了します。分離された失敗には JSON で `failed: true` が付きます。
-- インポートされた plugin は元のマーケットプレイス identity を保持します。`check` は、source のないインポート済み plugin についてリリースの有無を推測できません。ただし Pi の npm パッケージは npm で確認します。インポートした Claude または Codex の plugin のネイティブ marketplace がなくなった場合、sync と update はその Target をスキップして理由を示します。新しいマシンでは、同名の marketplace があっても明示的なローカル import が必要です。Agent で marketplace を復元するか、その Target を削除して source から plugin を追加し直してください。Skillshare がインポート済み plugin を勝手に別の source へ移すことはありません。
+- インポートされた plugin は元のマーケットプレイス identity を保持します。`check` は、source のないインポート済み plugin についてリリースの有無を推測できません。ただし Pi の npm パッケージは npm で確認します。インポートした Claude または Codex の plugin のネイティブ marketplace がなくなった場合、sync と update はその Target をスキップして理由を示します。新しいマシンでは、同名の marketplace があっても明示的なローカル import が必要です。ただし binding が [native ID](#native-ids) を宣言している場合は不要です。Agent で marketplace を復元するか、その Target を削除して source から plugin を追加し直してください。Skillshare がインポート済み plugin を勝手に別の source へ移すことはありません。
 - Skillshare は管理下の Claude/Codex plugin ごとに marketplace を 1 つ登録し、`skillshare-<plugin>-<hash>` と名付けます（以前のインストールは `skillshare-<hash>` のまま）。plugin を削除または除外すると、plugin がすでになくてもその marketplace も削除し、失敗したクリーンアップは次回の sync で再試行します。marketplace がなくなっていた場合、update で再登録します。別のパスにある同名の登録とインポート済み plugin の marketplace には触れません。スナップショットとネイティブキャッシュは保持されます。
 - これらの登録は、user 設定でも project 設定でも、このマシンの Skillshare 状態ディレクトリを指します。Git や dotfile マネージャーで Agent の設定を共有すると、ほかのマシンには存在しないパスが持ち込まれます。各マシンで source から plugin を追加してください。
 - Claude は、skills ディレクトリ内で plugin manifest を持つ skill フォルダも `<name>@skills-dir` という plugin として読み込み、同じ名前の plugin は 1 つしか読み込みません。同名の Claude plugin を追加するとプレビューでそのことを伝えます。名前を変えるかどちらかを削除するまで、Claude は plugin を読み込み、skill フォルダはスキップします。
@@ -448,7 +450,7 @@ sync、通常の update、検証、失敗、再試行は共有宣言を書き換
 
 ソースの確認と commit の固定は**マシンごと**です。ブランチ ref はそのマシンでのインストール・更新時に解決されるため、非対話 sync が別のマシンで確認したものより新しい commit をインストールすることがあります。ref の変更も各マシンで解決します。全マシンで同じ版を使うには `source_ref` に commit SHA を指定してください。ローカルのソースパスも各マシンに必要です。
 
-native-only ターゲットは「このマシンでインポートが必要」と表示され、sync はスキップします。ネイティブクライアントでインストール後、`plugin import LOCAL-ID --from TARGET --name NAME` を実行してください。同じインポートを繰り返しても、共有宣言が同じなら YAML は書き換えません。既存のソース宣言へのローカル import はローカル記録だけを作り、他のマシンのソースやインストールを変えません。確認済みソースの同じ ID を再 import してもソースは保持されます。Pi の明示的な `add npm:PACKAGE` はインストール手順を共有し、Pi がスクリプトを実行します。npm import は native-only 宣言を作ります。
+native-only ターゲットは「このマシンでインポートが必要」と表示され、sync はスキップします。ネイティブクライアントでインストール後、`plugin import LOCAL-ID --from TARGET --name NAME` を実行するか、[native ID](#native-ids) を宣言して sync にインストールさせてください。同じインポートを繰り返しても、共有宣言が同じなら YAML は書き換えません。既存のソース宣言へのローカル import はローカル記録だけを作り、他のマシンのソースやインストールを変えません。確認済みソースの同じ ID を再 import してもソースは保持されます。Pi の明示的な `add npm:PACKAGE` はインストール手順を共有し、Pi がスクリプトを実行します。npm import は native-only 宣言を作ります。
 
 `import` はリモートソースを取得しません。手書きのリモートソース設定に `plugin:` がない場合は、インポート前にネイティブパッケージ名を `plugin:` に指定してください。これによりオフラインで同一性を確認できます。`plugin add` で作成した設定には、この名前がすでに記録されています。ローカルディレクトリの設定はローカルで検出できます。
 
@@ -459,6 +461,51 @@ native-only ターゲットは「このマシンでインポートが必要」�
 同じインポートを繰り返しても共有の意図は書き換えません。クリーンアップが失敗すると再試行できるローカル記録が残り、次の sync で再試行します。古いバイナリはバージョン付きの宣言フィールドを認識しないため v2 を書き込めません。
 
 共有するソース管理対象のソースが変わった場合、`plugin sync NAME`（または `plugin update NAME`）は古いインストールの cleanup と置換をまとめて確認します。OMP の runtime link を解放予定として扱うのは、同じ計画がそのリンクの所有権を検証できた場合だけです。cleanup 後に置換をインストールします。OMP では新しいソースを先にダウンロードして確認するため、ソースを読めない場合は古いインストールがそのまま残ります。共有 cache とプラグイン設定は保持します。他の所有者のリンク、実ディレクトリ、所有権の競合は引き続き置換をブロックします。cleanup やインストールが失敗した場合は、sync を再実行して残りのローカル操作を再試行してください。
+
+### マシン間で共有するネイティブ ID {#native-ids}
+
+Agent 自身の marketplace からインストールした Claude または Codex の plugin は、
+どのマシンでも同じ ID（例: `name@claude-plugins-official`）を持ちます。binding にソースの代わりにこの ID を
+宣言すると、新しいマシンはネイティブにインストールします。
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native` は Agent の plugin ID で、`NAME@MARKETPLACE` の形式です。`marketplace` は省略可能で、
+GitHub の `owner/repo` または Git URL を指定します。このマシンにまだ marketplace がない場合、sync は
+そこから marketplace を追加します。省略すると、marketplace がないマシンでは、その名前を示すメッセージとともに
+ブロックされます。`native` binding にソース関連のフィールドはありません。Claude の binding は
+global と project の両方の設定で使えます。Codex にはプロジェクト単位のインストールがないため、
+Codex の binding は global 専用です。
+
+Skillshare は、Agent の marketplace からインストールされた plugin をレビューしません。そのため sync は、
+承認された場合にのみ宣言済みのネイティブ ID をインストールします。ターミナルのウィザードと
+ダッシュボードの Plugins ページでは、表示されたプランを適用することで承認したことになります。
+`--no-tui`、`--json`、`sync --all --plugins` ではメモを残してスキップされ、
+`skillshare plugin sync --accept-native` を実行するまでインストールされません。plugin がすでに
+インストールされているマシンでは、何も実行せずに記録だけを行います。
+
+この宣言を書き込むには、Agent に plugin をインストールしてから `--share` を付けてインポートします。
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+インポートは、Agent 自身の一覧から marketplace の追加元を読み取り、binding のソースを
+`native` と `marketplace` に置き換えます。ローカルフォルダから追加された marketplace や ref に
+固定された marketplace は、他のマシンが同じ方法で追加できないため拒否されます。以前のソースから
+plugin をインストールしたマシンは、次に承認された sync でネイティブインストールに切り替わります。
+ソースのインストールを削除してから、ネイティブ ID をインストールします。それまでは
+ソースのインストールが維持されます。同じパッケージ名で別の ID をインポートしたマシンも同じように切り替わり、プランにはネイティブインストールの前に、そのローカルインストールの削除が表示されます。marketplace を先に追加する必要がある場合、プランには追加元のソースが表示されます。ダッシュボードのインポートダイアログにも、同じ選択肢が
+チェックボックスとして用意されています。
 
 共有ソースの設定が変わってもローカルのインポートは保持します。このマシンを共有ソースへ切り替えるには、次を実行してください。
 

@@ -208,11 +208,33 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 解决方法：为每一对中的一个重命名（其文件夹名以及 SKILL.md 中的 `name:`），或用 include/exclude 过滤器让其中一个不进入该文件夹。
 
+**`project_git_exclude`** —— 在全局模式下，当某个[已注册的项目](./project.md)开启了 [`git_exclude`](./project.md#git-exclude) 时运行。它会对不在 Git 工作树内的项目文件夹发出警告，也会对仓库已经跟踪、`info/exclude` 无法隐藏的放入路径发出警告。没有这样的项目时，该检查不会运行。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解决方法：如果该文件不应提交，就停止跟踪它（`git rm --cached`）；如果要保留，就接受它的更改会显示在 `git status` 中。
+
 ### Version
 
 - CLI 版本
 - skillshare skill 版本；有较新的 skill 发布时会给出警告（`skillshare upgrade --skill`），被 `.skillignore` 禁用时也会给出警告（`skillshare enable skillshare`）
 - 检查是否有可用更新
+
+### 重复安装 {#duplicate-installs}
+
+当同一个 skill 从相同的仓库和路径被安装多次（不论分支）时给出警告，例如一次安装在顶层，一次安装到分组文件夹中。每个副本都有自己的文件夹和名称，因此所有副本都会同步到每个 target，而针对某个副本名称写下的 target exclude 对其他副本不生效。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+建议执行的 `skillshare disable` 会保留每个 skill 的第一个副本；若有位于文件夹内的副本，则保留该副本。已禁用的副本、tracked 仓库和本地 skill 不计入，因此每个 skill 只剩一个已启用的副本后警告就会消失。dashboard 的 Skills 页面也能按 skill 做同样的选择，并可先比较各副本的文件。
 
 ### Skill Integrity
 
@@ -270,6 +292,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 - Skill 级别的 `targets:` 字段验证（对未知 target 名称发出警告）
 - 最近一次备份的时间戳（global mode）
 - Trash 状态（条目数量、总大小、最旧条目的存续时间）
+- Skill 列表上限（global mode）：state 目录下的 `listing/pending.json` 日志或 `listing/state.json` 记录无法读取时报错，在修复之前，每次 global `sync` 都无法写入 Agent 的[列表键](./sync.md#skill-listing-limits)；否则在 skillshare 写入过键时，显示写入了多少个键
 - targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。
 
 :::note Project Mode

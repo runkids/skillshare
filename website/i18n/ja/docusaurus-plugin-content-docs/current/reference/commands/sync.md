@@ -197,6 +197,8 @@ flowchart TD
     S2 --> SYMLINK --> S3
 ```
 
+[project](./project.md) の [`git_exclude`](./project.md#git-exclude) がオンの場合、sync がそのフォルダーに配置したものは、その checkout の `.git/info/exclude` にも記載されます。dry run ではこのファイルに触れません。
+
 ### target が失敗した場合 {#when-a-target-fails}
 
 sync はすべての target を実行し、1 つの target が失敗しても他の target は止まりません。target が失敗するのは、sync 中にエラーが起きたとき、またはその target 自身の設定が不正なとき（例：skills path がフォルダではなくファイル、`mode` が不明）です。設定が不正な target は、その実行では skills と agents の両方がスキップされます。失敗した target はそれぞれ報告され（テキスト出力では `✗ <target>  invalid config: …`、`--json` では該当する `details` エントリの `error`）、他の target の sync が終わった後にコマンドは非ゼロで終了します。
@@ -598,7 +600,7 @@ skillshare sync --all             # skills + agents + extras + MCP + hooks を s
 extras sync にエラーがある場合、`--json` はゼロ以外の終了コードを返します。`sync --all` も、`--json` の有無にかかわらず、extras の target が失敗するとゼロ以外の終了コードで終了します。ソースディレクトリが存在しない extra は作成されず、ヒントを表示してスキップされます。単一ファイルの Extras では、`--dry-run` が置き換え前にバックアップされる編集内容も示します。
 
 :::info 両方の mode をサポート
-`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。
+`sync extras` は global mode と project mode の両方で動作します。skills、agents、extras、MCP、hooks をまとめて sync するには `sync --all` を、extras のみを sync するには `sync extras` を使用してください。project mode では、extras の source は `.skillshare/extras/<name>/` です。global mode では、[`projects:`](/docs/reference/targets/configuration#projects) エントリー内で宣言された extras も sync され、名前は `<project>@<extra>` になります。
 :::
 
 ### 設定
@@ -718,6 +720,26 @@ context_budget:
 
 `Not used in 30 days` の行は、[`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) が各 skill のロード回数を数えた後、Claude Code、Codex、Pi、OMP の target と、それらが読む `universal` などの target に表示されます。`sync` はその回数を再利用し、自分ではセッションログを読み取りません。そのため、この行の新しさは、最後に `analyze` を実行したとき、または Context ページを開いたときのものになります。それが 7 日より前の場合、この行は表示されません。
 
+### Skill 一覧の上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code、Antigravity は、skill の名前と説明を各 Agent 独自の上限までしかモデルに示さず、残りは知らせずに隠します。`sync` はこれらの target それぞれを、その Agent が適用する上限と Agent 自身の単位で比較します。単位は推定トークン数で、Copilot と Qwen Code では文字数です。Claude Code は上限を文字数の予算として文書化しています（ウィンドウが不明な場合は 8,000 文字）。skillshare はこれを 1 トークン約 4 文字の推定トークン数で比較するため、中国語や日本語など ASCII 以外のテキストは Claude Code より多く数えられることがあります。コンテキストウィンドウに対する割合で指定された上限は 200K のウィンドウで比較されます。警告には Claude Code の 1% が示され、Codex の 2% はそこから得られる 4,000 トークンとして、Codex 自身の設定の単位で比較されます。copilot target の上限は、同じフォルダーを読む VS Code が適用するものです。警告はそのことと、Copilot CLI には文書化された上限がないことを示します。universal target は Codex が自分のフォルダーとして読む `~/.agents/skills` に書き込むため、Codex の上限と比較されます。codex target が同じフォルダーに書き込む場合、比較は 1 回だけです。Antigravity は上限を MCP ツール、サブエージェント、ワークフローと共有するため、比較には最後の [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) がその target について数えた MCP ツール定義を加え、まだライブチェックで数えられていないサーバーを示します。サブエージェントとワークフローは数えません。Claude Code と VS Code は `disable-model-invocation: true` の skill を一覧に載せないため、そうした skill は claude と copilot の target では数えません。Claude Code の skill ごとの上限 1,536 文字は `description` と `when_to_use` を合わせたもので、`skillListingMaxDescChars` で変更できます。skillshare は `description` だけをデフォルトの上限で数えます。Agent の skill ごとの上限より長い説明は、その上限までしか数えられません:
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+この警告は `warn_always_loaded_tokens` の警告に加えて表示され、`warn_always_loaded_tokens` はどの Agent でも同じままです。上限は、target の [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) が適用される場合はその値、なければ Agent 自身の設定にすでにある値、それもなければドキュメントに記載されたデフォルトです。このうち警告に名前が示されるのは前の 2 つです。グローバル target の `listing_budget` は、`sync` が書き込めるときに適用されます。値が無効な場合、キーに skillshare の外で設定された値がある場合、または codex と universal のように 2 つの target が同じキーに異なる値を設定した場合は、Agent が自身の値を保ち、比較にはその値を使います。グローバル target の上限が Agent の設定にすでにある値の場合、`sync` はその値を変更しないため、警告は `listing_budget` ではなくその設定で上げるよう示します。グローバルな `sync` は、Agent 自身の設定がある場合、そこに `listing_budget` を書き込みます:
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` は書き込んだ後に比較するため、警告には Agent がそれ以降読む値が使われます。`--dry-run` は `Would set` と表示し、何も書き込まず、書き込んだ場合に残る値と比較します。skillshare の外で設定または変更された値は決して上書きされません。`sync` は `Skill listing limit not written` と警告し、どこで変更できるかを示し、Agent が引き続き適用するその値と比較します。読み取りまたは書き込みできないキーがあると実行は失敗し、各書き込みは operations ログに `sync listing` として記録されます。各書き込みの前に、`sync` は置き換える値を state ディレクトリの `listing/backups/` に保存し、書き込みが記録されるまで `listing/pending.json` ジャーナルを残すため、中断された書き込みは次の `sync` が完了させます。これらのキーの書き込み中に別の `sync` を始めると、エラーで停止します。`sync` の実行中にキーが変更された場合、その値はそのまま残され、実行は失敗するため、もう一度 `sync` を実行できます。`--quiet` は比較を隠しますが、書き込みとその警告は隠しません。プロジェクトの sync は比較のみを行います。ダッシュボードの Sync も同じキーを書き込み、`listing_settings` として返します。書き込みが失敗した場合、500 レスポンスにも、その実行で同期された内容が `listing_error` とともに含まれます。
+
 ### MCP ツール定義
 
 `skillshare sync mcp` と `skillshare sync --all` は、MCP のステップの後に（ファイルが変わらなかった場合も）、各 MCP Target のツール定義のコストも表示し、Target（または `mcp.projects` ルート）が `warn_mcp_tool_tokens` を超えると警告します。数は [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) から取得するため、ライブチェックがサーバーを一度も数えていない間は何も表示されません。まだ数えていないサーバーは名前が表示され、0 として数えられることはありません:
@@ -736,7 +758,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。
+JSON 出力（`--json`）には、`--quiet` に関わらず常に `context_cost` が含まれます。直近の `analyze` がその target の skill 使用回数を数えている場合、always-loaded の警告には `unused`（`days`、`unused_skills`、`unused_tokens`）も含まれます。`context_cost.skill_listing` には、Agent の一覧上限を超えた target が含まれます（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` または `agent setting`）、ウィンドウに対する割合の場合は `fraction` と `window`、`shared` と `pool_tokens`（`listing` に含まれる MCP ツール定義）と `pool_uncounted`（まだ数えられていない MCP サーバー）、`reader` と `others`（その上限を適用するプログラムと、同じフォルダーを読む他のプログラムでの一覧の扱い）、`overflow`、`setting`、フォルダーを複数の Agent が共有するときに `target` が属する解析対象を示す `group`、同じ Agent の設定で同じフォルダーに書き込み、この 1 回の比較が代表する他のターゲットを示す `also`、上限を決める `skills.listing_budget` を持つグローバルターゲットを示す `budget_target`。`budget_target` は通常そのターゲット自身（独自の `config_dir` を持つアカウントターゲットを含む）で、プロジェクトのターゲットでは Agent のグローバルターゲットです。Agent に skillshare が書き込む設定がないとき、比較だけを変えるプロジェクトのターゲット自身の `skills.listing_budget` が上限を決めるとき、ターゲットの budget を `sync` が拒否するか書き込めないため適用されないとき、およびグローバルターゲットの上限が Agent の設定にすでにある値のときは含まれません）。`context_cost.listing_settings` には `sync` が Agent のネイティブキーに対して行ったこと（`changes` とその `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` または `conflict`）、`value`、`current`、`message`）が、`context_cost.listing_settings_error` にはキーを読み取りまたは書き込みできなかった理由が含まれます。
 
 ---
 

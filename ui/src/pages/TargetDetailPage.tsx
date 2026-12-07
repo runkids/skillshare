@@ -32,6 +32,7 @@ import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import { RailLayout } from '../components/StatusRail';
 import RemoveTargetDialog from '../components/targets/RemoveTargetDialog';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
+import SkillListingLimit from '../components/targets/SkillListingLimit';
 import TargetMCP from '../components/targets/TargetMCP';
 import TargetHooks from '../components/targets/TargetHooks';
 import TargetOmpExtensions from '../components/targets/TargetOmpExtensions';
@@ -574,30 +575,39 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <PageSkeleton />
         )
       ) : !agent && !skillsOn ? (
-        <EmptyState
-          className="!py-16 [&>p]:max-w-md"
-          icon={CirclePause}
-          title={t('targetDetail.skillsOff.title', { name: target.name })}
-          description={
-            <>
-              {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
-              <br />
-              {readFrom
-                ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
-                    name: target.name,
-                    from: readFrom.name,
-                    path: shortenHome(readFrom.path),
-                    count: readFrom.linkedCount,
-                  })
-                : t('targetDetail.skillsOff.generic')}
-            </>
+        <RailLayout
+          rail={
+            // Sync still writes the budget for a target whose skills are off, so it stays reachable here.
+            target.skillListing && (
+              <SkillListingLimit target={target} listing={target.skillListing} />
+            )
           }
-          action={
-            <Button variant="secondary" onClick={resume} loading={resuming}>
-              {t('targetDetail.skillsOff.resume')}
-            </Button>
-          }
-        />
+        >
+          <EmptyState
+            className="!py-16 [&>p]:max-w-md"
+            icon={CirclePause}
+            title={t('targetDetail.skillsOff.title', { name: target.name })}
+            description={
+              <>
+                {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
+                <br />
+                {readFrom
+                  ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
+                      name: target.name,
+                      from: readFrom.name,
+                      path: shortenHome(readFrom.path),
+                      count: readFrom.linkedCount,
+                    })
+                  : t('targetDetail.skillsOff.generic')}
+              </>
+            }
+            action={
+              <Button variant="secondary" onClick={resume} loading={resuming}>
+                {t('targetDetail.skillsOff.resume')}
+              </Button>
+            }
+          />
+        </RailLayout>
       ) : (
         <RailLayout
           rail={
@@ -751,6 +761,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                     </span>
                   )}
                 </div>
+              )}
+
+              {!agent && target.skillListing && (
+                <SkillListingLimit target={target} listing={target.skillListing} />
               )}
 
               {local > 0 && (

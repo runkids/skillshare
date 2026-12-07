@@ -176,7 +176,7 @@ func TestProjectReplacementParity(t *testing.T) {
 			if err := json.Unmarshal(listed.Body.Bytes(), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if len(envelope) != 5 || envelope["projects"] == nil || envelope["convertible"] == nil || envelope["tools"] == nil || string(envelope["storage"]) != `"shared"` {
+			if len(envelope) != 6 || envelope["projects"] == nil || envelope["convertible"] == nil || envelope["tools"] == nil || string(envelope["storage"]) != `"shared"` || string(envelope["gitExclude"]) != "false" {
 				t.Fatalf("list envelope: %s", listed.Body)
 			}
 			var paths map[string]string
@@ -456,5 +456,69 @@ func TestScanProjects_RejectsBadRequests(t *testing.T) {
 		if rr := projectRequest(t, s, http.MethodPost, "/api/projects/scan", body); rr.Code != http.StatusBadRequest {
 			t.Errorf("%s: got %d %s", name, rr.Code, rr.Body)
 		}
+	}
+}
+
+// The dashboard does not edit a project's extras, so saving its other
+// settings keeps them.
+func TestSaveProject_KeepsExtras(t *testing.T) {
+	s, src := newTestServer(t)
+	root := filepath.Join(filepath.Dir(src), "app")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	raw := "source: " + src + "\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n"
+	if err := os.WriteFile(s.configPath(), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"create":false,"root":"` + root + `","targets":["codex"],"skills":{"mode":"merge","include":[],"exclude":[]},"gitExclude":null}`
+	if rr := projectRequest(t, s, http.MethodPut, "/api/projects", body); rr.Code != http.StatusOK {
+		t.Fatalf("save project: %d %s", rr.Code, rr.Body)
+	}
+	var out struct {
+		Projects []projects.Item `json:"projects"`
+	}
+	json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &out)
+	if len(out.Projects) != 1 || len(out.Projects[0].Extras) != 1 || out.Projects[0].Extras[0].Name != "instructions" {
+		t.Fatalf("extras after a save = %+v, want instructions kept", out.Projects)
+	}
+}
+
+// The dashboard sends back the gitExclude it listed, so an edit keeps it.
+func TestSaveProject_KeepsGitExclude(t *testing.T) {
+	s, src := newTestServer(t)
+	root := filepath.Join(filepath.Dir(src), "app")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	save := func(create, exclude string) {
+		t.Helper()
+		body := `{"create":` + create + `,"root":"` + root + `","targets":["claude"],"skills":{"mode":"merge","include":[],"exclude":[]},"gitExclude":` + exclude + `}`
+		if rr := projectRequest(t, s, http.MethodPut, "/api/projects", body); rr.Code != http.StatusOK {
+			t.Fatalf("save project: %d %s", rr.Code, rr.Body)
+		}
+	}
+	listed := func() projects.Item {
+		t.Helper()
+		var out struct {
+			Projects []projects.Item `json:"projects"`
+		}
+		json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &out)
+		if len(out.Projects) != 1 {
+			t.Fatalf("projects %+v", out.Projects)
+		}
+		return out.Projects[0]
+	}
+	save("true", "true")
+	if got := listed(); got.GitExclude == nil || !*got.GitExclude || !got.GitExcludeOn {
+		t.Fatalf("gitExclude = %v, on = %v, want true", got.GitExclude, got.GitExcludeOn)
+	}
+	save("false", "true")
+	if got := listed(); got.GitExclude == nil || !*got.GitExclude {
+		t.Fatalf("after an edit gitExclude = %v, want true", got.GitExclude)
+	}
+	save("false", "null")
+	if got := listed(); got.GitExclude != nil || got.GitExcludeOn {
+		t.Fatalf("gitExclude set = %v, on = %v, want unset and off (projects_git_exclude)", got.GitExclude != nil, got.GitExcludeOn)
 	}
 }

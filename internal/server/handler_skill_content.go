@@ -69,6 +69,14 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if resolvedKind == "skill" {
+		// A plugin's skill changes from Plugins: an edited skill no longer updates
+		// with its plugin.
+		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
+			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+				writeError(w, http.StatusConflict, bErr.Error())
+				return
+			}
+		}
 		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
 	} else {
 		err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
@@ -145,6 +153,10 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusNotFound, "resource not found: "+name)
 		return
 	}
+	if bErr := install.BundleSkillError(name, m.Entry); bErr != nil {
+		writeError(w, http.StatusBadRequest, bErr.Error())
+		return
+	}
 	entry := m.Entry
 	if entry == nil {
 		entry = &install.MetadataEntry{}
@@ -191,7 +203,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
 			e := m.Store.Get(key)
-			if e == nil || e.RepoURL != oldRepoURL {
+			if e == nil || e.Bundle != "" || e.RepoURL != oldRepoURL {
 				continue
 			}
 			e.RepoURL = newRepoURL
@@ -249,10 +261,7 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				if d.FlatName != name && filepath.Base(d.SourcePath) != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				return &metadataLookup{
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
@@ -306,11 +315,7 @@ func (s *Server) resolveEditableSkillPath(source, agentsSource, name, kind strin
 	if kind != "agent" && source != "" {
 		discovered, err := sync.DiscoverSourceSkillsAll(source, s.skillsWalk())
 		if err == nil {
-			for _, d := range discovered {
-				baseName := filepath.Base(d.SourcePath)
-				if d.FlatName != name && baseName != name {
-					continue
-				}
+			if d := findDiscovered(discovered, name); d != nil {
 				skillMd := filepath.Join(d.SourcePath, "SKILL.md")
 				if !withinDir(skillMd, d.SourcePath) {
 					return "", "", fmt.Errorf("invalid skill path")

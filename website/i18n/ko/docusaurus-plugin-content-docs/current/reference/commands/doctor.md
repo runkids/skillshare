@@ -204,11 +204,33 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 
 해결 방법: 각 쌍 중 하나의 이름(폴더 이름과 SKILL.md의 `name:`)을 바꾸거나, include/exclude 필터로 하나를 해당 폴더에서 제외하세요.
 
+**`project_git_exclude`** — global 모드에서 [등록된 project](./project.md)의 [`git_exclude`](./project.md#git-exclude)가 켜져 있을 때 실행됩니다. Git 작업 트리 밖에 있는 project 폴더와, 저장소가 이미 추적하고 있어 `info/exclude`로 숨길 수 없는 배치 경로에 대해 경고합니다. 해당하는 project가 없으면 이 검사는 실행되지 않습니다.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+해결 방법: 커밋하지 않을 파일이면 추적을 중단하고(`git rm --cached`), 유지하려면 변경 사항이 `git status`에 표시되는 것을 감수하세요.
+
 ### Version
 
 - CLI 버전
 - skillshare skill 버전 (더 새로운 skill이 공개되면 경고, `skillshare upgrade --skill`; `.skillignore`가 비활성화한 경우에도 경고, `skillshare enable skillshare`)
 - 사용 가능한 업데이트 확인
+
+### 중복 설치 {#duplicate-installs}
+
+branch와 관계없이 같은 repository와 경로에서 하나의 skill이 두 번 이상 설치되어 있으면 경고합니다. 예를 들어 최상위에 한 번, 그룹 폴더 안에 한 번 설치된 경우입니다. 각 복사본은 자체 폴더와 이름을 가지므로 모든 복사본이 모든 target에 동기화되며, 한 복사본의 이름으로 작성한 target exclude는 다른 복사본에는 적용되지 않습니다.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+제안되는 `skillshare disable`은 각 skill의 첫 번째 복사본을 남기며, 폴더 안에 있는 복사본이 있으면 그것을 남깁니다. 비활성화된 복사본, tracked repository, 로컬 skill은 세지 않으므로 각 skill의 복사본이 하나만 활성화되어 있으면 경고가 사라집니다. 대시보드의 Skills 페이지에서도 skill마다 같은 선택을 할 수 있으며, 먼저 복사본의 파일을 비교할 수 있습니다.
 
 ### Skill Integrity
 
@@ -266,6 +288,7 @@ plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌
 - Skill 수준 `targets:` 필드 검증 (알 수 없는 target 이름에 대해 경고)
 - 마지막 backup 타임스탬프 (global mode)
 - Trash 상태 (항목 수, 총 용량, 가장 오래된 항목의 경과 시간)
+- Skill 목록 한도(global mode): state 디렉터리의 `listing/pending.json` 저널이나 `listing/state.json` 기록을 읽을 수 없으면 오류이며, 복구할 때까지 모든 global `sync`가 Agent의 [목록 키](./sync.md#skill-listing-limits)를 쓰지 못합니다. 그렇지 않으면 skillshare가 키를 썼을 때 그 개수를 표시합니다
 - target 내 깨진 symlink. 대상을 사용할 수 없는 source 링크(마운트되지 않은 드라이브) 뒤의 target 링크는 prune 제안 없이 `N links behind an unavailable source link, kept until it is back`이라는 warning으로 따로 보고됩니다. `sync`는 이를 의도적으로 유지하며, `doctor --json`에서 `broken_symlinks` 검사는 `error` 대신 `warning`입니다.
 
 :::note Project Mode

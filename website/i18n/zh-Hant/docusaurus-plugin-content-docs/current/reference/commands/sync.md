@@ -197,6 +197,8 @@ flowchart TD
     S2 --> SYMLINK --> S3
 ```
 
+開啟了 [`git_exclude`](./project.md#git-exclude) 的[專案](./project.md)，sync 放入其中的內容還會列入它所在 checkout 的 `.git/info/exclude`。dry run 不會更動該檔案。
+
 ### target 失敗時 {#when-a-target-fails}
 
 sync 會執行每個 target，一個 target 失敗不會中斷其他 target。target 在同步出錯時失敗，或在自身設定無效時失敗，例如 skills path 是檔案而不是資料夾，或 `mode` 無法辨識。設定無效的 target 在該次執行中會略過 skills 與 agents。每個失敗的 target 都會被回報（文字輸出為 `✗ <target>  invalid config: …`，`--json` 中為對應 `details` 項目的 `error`），並在其他 target 同步完成後以非零狀態結束。
@@ -598,7 +600,7 @@ skillshare sync --all             # 同步 skills + agents + extras + MCP + hook
 extras sync 發生錯誤時，`--json` 會以非零狀態結束。無論是否使用 `--json`，只要有 extras target 失敗，`sync --all` 也會以非零狀態結束。source 目錄不存在的 extra 會被略過並顯示提示，而不會被建立。對單一檔案 extra，`--dry-run` 也會指出哪些修改將在取代前備份。
 
 :::info 兩種 mode 都支援
-`sync extras` 在 global 與 project mode 中都能運作。用 `sync --all` 一起同步 skills、agents、extras 與 MCP + hooks，或用 `sync extras` 只同步 extras。在 project mode 中，extras source 為 `.skillshare/extras/<name>/`。
+`sync extras` 在 global 與 project mode 中都能運作。用 `sync --all` 一起同步 skills、agents、extras 與 MCP + hooks，或用 `sync extras` 只同步 extras。在 project mode 中，extras source 為 `.skillshare/extras/<name>/`。在 global mode 中，[`projects:`](/docs/reference/targets/configuration#projects) 項目內宣告的 extras 也會同步，名稱為 `<project>@<extra>`。
 :::
 
 ### 設定
@@ -718,6 +720,26 @@ context_budget:
 
 對 Claude Code、Codex、Pi 與 OMP 的 target，以及它們讀取的 `universal` 等 target，在 [`skillshare analyze`](/docs/reference/commands/analyze#skill-usage) 計算過每個 skill 被載入的次數之後，就會出現 `Not used in 30 days` 這一行。`sync` 直接沿用那份計數，自己不讀取任何 session 記錄，所以這一行的新舊程度取決於上一次執行 `analyze` 或開啟 Context 頁面的時間；超過 7 天就不顯示。
 
+### Skill 清單上限 {#skill-listing-limits}
+
+Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限以內的 skill 名稱與描述呈現給模型，其餘的會被隱藏，而且不會告訴你。`sync` 會把每個這類 target 與其 Agent 實際採用的上限比較，單位用該 Agent 自己的單位：估算的 token 數，Copilot 與 Qwen Code 則是字元數。Claude Code 的文件把其上限寫作字元預算（視窗未知時為 8,000 個字元）；skillshare 以每個 token 約 4 個字元的估算 token 數比較它，因此中文、日文等非 ASCII 文字的計數可能高於 Claude Code。以 context 視窗比例指定的上限會以 200K 視窗比較：警告會註明 Claude Code 的 1%，Codex 的 2% 則以該視窗下得到的 4,000 個 token、用 Codex 自身設定的單位比較。copilot target 的上限是 VS Code 採用的上限，因為 VS Code 讀取同一資料夾；警告會說明這一點，並指出 Copilot CLI 沒有文件化的上限。universal target 寫入 Codex 當作自己資料夾讀取的 `~/.agents/skills`，因此與 Codex 的上限比較；codex target 寫入同一資料夾時只比較一次。Antigravity 與 MCP 工具、子代理和工作流程共用上限，因此比較時會加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 為該 target 統計的 MCP 工具定義，並列出尚未經即時檢查統計的伺服器。子代理和工作流程不計入。Claude Code 與 VS Code 不會把 `disable-model-invocation: true` 的 skill 列入清單，因此這類 skill 在 claude 與 copilot target 中不計入。Claude Code 單一 skill 的 1,536 個字元上限針對 `description` 與 `when_to_use` 的合計，可用 `skillListingMaxDescChars` 修改；skillshare 只以預設上限計算 `description`。超過 Agent 單一 skill 上限的描述只計到該上限為止：
+
+```
+! Skill listing is over the Agent's limit on 1 target
+   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
+                lists every skill by name and drops the descriptions of the least-used skills
+   Skills from other sources, such as plugins, count toward the same limit.
+   Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
+```
+
+這則警告是在 `warn_always_loaded_tokens` 之外額外顯示的，`warn_always_loaded_tokens` 對所有 Agent 維持不變。上限在 target 的 [`skills.listing_budget`](/docs/reference/targets/configuration#skills-listing-budget) 生效時取該值，否則取 Agent 自己設定中已有的值，再否則取文件記載的預設值；警告會點名前兩種來源。全域 target 的 `listing_budget` 在 `sync` 能寫入時才生效：值無效、鍵中已有在 skillshare 之外設定的值，或 codex 與 universal 等兩個 target 為同一個鍵設定了不同的值時，Agent 保留自己的值，比較也使用該值。全域 target 的上限是 Agent 設定中已有的值時，由於 `sync` 不會更動該值，警告會提示在該設定中調高，而不是透過 `listing_budget`。全域 `sync` 會在 Agent 有自己的設定時，把 `listing_budget` 寫入該設定：
+
+```
+✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
+```
+
+`sync` 在寫入之後才比較，因此警告使用 Agent 此後讀取的值。`--dry-run` 會印出 `Would set`，不寫入任何內容，並與寫入後會留下的值比較。在 skillshare 之外設定或變更過的值絕不會被覆寫：`sync` 會警告 `Skill listing limit not written`，說明該在哪裡修改，並與 Agent 繼續採用的該值比較。無法讀取或寫入的鍵會讓這次執行失敗，每次寫入都會以 `sync listing` 記錄在 operations 記錄檔中。每次寫入前，`sync` 會把被取代的值保存在 state 目錄下的 `listing/backups/`，並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。在一個 `sync` 寫入這些鍵時啟動的另一個 `sync` 會報錯停止；`sync` 執行期間被變更的鍵會維持原樣，並使這次執行失敗，之後可再次執行 `sync`。`--quiet` 會隱藏比較結果，但不會隱藏寫入及其警告。專案 sync 只做比較。dashboard 的 Sync 會寫入相同的鍵，並以 `listing_settings` 回傳；寫入失敗時，其 500 回應中仍會帶有該次執行已同步的內容，以及 `listing_error`。
+
 ### MCP 工具定義
 
 `skillshare sync mcp` 與 `skillshare sync --all` 在 MCP 步驟之後（即使沒有檔案改變），也會印出每個 MCP target 的工具定義成本，並在某個 target（或某個 `mcp.projects` 根目錄）超過 `warn_mcp_tool_tokens` 時發出警告。數字來自 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens)，所以在即時檢查計算過某個 server 之前不會印出任何內容；尚未計算的 server 會被點名，絕不當成 0：
@@ -736,7 +758,7 @@ MCP tool definitions (upper bound)  claude ~6.8K · codex ~5.7K
 skillshare sync --quiet
 ```
 
-JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。
+JSON 輸出（`--json`）不論是否加 `--quiet`，都一律包含 `context_cost`。上次 `analyze` 統計過該 target 的 skill 使用次數時，其中的 always-loaded 警告還會帶有 `unused`（`days`、`unused_skills`、`unused_tokens`）。`context_cost.skill_listing` 列出超過其 Agent 清單上限的 target（`target`、`agent`、`unit`、`listing`、`limit`、`limit_source`（`default`、`listing_budget` 或 `agent setting`）、上限為視窗比例時的 `fraction` 與 `window`、`shared` 以及 `pool_tokens`（`listing` 中包含的 MCP 工具定義）與 `pool_uncounted`（尚未統計的 MCP 伺服器）、`reader` 與 `others`（採用該上限的程式，以及讀取同一資料夾的其他程式如何列出 skill）、`overflow`、`setting`、`group`（多個 Agent 共用資料夾時，`target` 所屬的被分析 target）、`also`（以同一 Agent 設定寫入同一資料夾、由這一次比較代表的其他 target）與 `budget_target`（其 `skills.listing_budget` 決定上限的全域 target：通常是該 target 本身，包括有自己 `config_dir` 的帳號 target；專案 target 則是該 Agent 的全域 target；當 Agent 沒有 skillshare 寫入的設定、上限來自專案 target 自己的 `skills.listing_budget`（它只影響比較）、該 target 的 budget 因 `sync` 拒絕或無法寫入而不生效，或全域 target 的上限是 Agent 設定中已有的值時，則不提供）），`context_cost.listing_settings` 列出 `sync` 對各 Agent 原生鍵做了什麼（`changes`，其中包含 `targets`、`file`、`key`、`action`（`add`、`update`、`remove`、`unchanged` 或 `conflict`）、`value`、`current` 與 `message`），`context_cost.listing_settings_error` 則說明某個鍵為何無法讀取或寫入。
 
 ---
 

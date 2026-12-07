@@ -59,6 +59,8 @@ skillshare plugin prune --target omp --dry-run
 | `--plugin NAME` | source marketplace에서 plugin 하나를 선택 |
 | `--name NAME` | 추가하거나 import할 때의 논리적 패키지 이름 |
 | `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
+| `--share` | import한 plugin의 [네이티브 ID와 marketplace](#native-ids)를 공유 config에 기록하여 다른 머신이 Agent의 marketplace에서 설치하도록 합니다(Claude 또는 Codex에서 `import`) |
+| `--accept-native` | 공유 config가 선언한 [네이티브 ID](#native-ids)를 `sync` 또는 `update`가 Agent 자체 marketplace에서 설치하도록 허용합니다. 터미널이나 대시보드에서 승인할 수 없을 때 필요합니다 |
 | `--all`, `-a` | 관리되는 모든 plugin 업데이트(`update` 전용, 패키지 이름이나 `--source-ref`와 함께 사용할 수 없음) |
 | `--dry-run`, `-n` | Skillshare나 Agent 설정을 변경하지 않고 미리보기 |
 | `--source-ref REF` | `discover`, `add`, `update`를 위한 Git 브랜치, 태그, 또는 커밋. 원격 source에만 해당 |
@@ -307,7 +309,7 @@ Copilot과 Antigravity CLI 설치는 검토된 로컬 스냅샷을 사용합니�
 - Codex의 네이티브 project 설치는 이 adapter에서 제공되지 않습니다. global Codex 설치에 대해서는 sync 선택이 여전히 동작합니다.
 - Codex에는 update 명령이 없으므로, 업데이트는 갱신된 스냅샷에서 플러그인을 다시 add합니다. add는 항상 플러그인을 활성화하므로 Codex에서 비활성화된 플러그인은 건너뜁니다. Import한 Codex 플러그인은 `codex plugin marketplace upgrade NAME`으로 업데이트되며, 이는 Codex가 해당 마켓플레이스에서 설치한 모든 플러그인을 다시 설치합니다. Codex도 시작할 때 같은 작업을 합니다.
 - 업데이트는 실패한 Target과 이유를 보고하고 정상 Target은 계속 처리합니다. 의도적으로 건너뛴 항목은 이후 sync까지 보류됩니다. 드라이런은 전체 계획을 출력하며 실패 시 0이 아닌 코드로 종료합니다. 분리된 실패에는 JSON으로 `failed: true`가 표시됩니다.
-- import된 plugin은 원래의 marketplace identity를 유지합니다. `check`는 source가 없는 import된 plugin에 대해 release 가능 여부를 추론할 수 없습니다. 단, Pi의 npm 패키지는 npm에서 확인합니다. import한 Claude 또는 Codex plugin의 네이티브 marketplace가 사라지면 sync와 update는 해당 Target을 건너뛰고 이유를 알려 줍니다. 새 머신은 같은 이름의 marketplace가 있어도 명시적인 로컬 가져오기가 필요합니다. Agent에서 marketplace를 복원하거나, 해당 Target을 제거한 뒤 source에서 plugin을 다시 추가하세요. Skillshare는 import된 plugin을 임의로 다른 source로 옮기지 않습니다.
+- import된 plugin은 원래의 marketplace identity를 유지합니다. `check`는 source가 없는 import된 plugin에 대해 release 가능 여부를 추론할 수 없습니다. 단, Pi의 npm 패키지는 npm에서 확인합니다. import한 Claude 또는 Codex plugin의 네이티브 marketplace가 사라지면 sync와 update는 해당 Target을 건너뛰고 이유를 알려 줍니다. 새 머신은 같은 이름의 marketplace가 있어도 명시적인 로컬 가져오기가 필요합니다. 단, binding이 [native ID](#native-ids)를 선언한 경우는 예외입니다. Agent에서 marketplace를 복원하거나, 해당 Target을 제거한 뒤 source에서 plugin을 다시 추가하세요. Skillshare는 import된 plugin을 임의로 다른 source로 옮기지 않습니다.
 - Skillshare는 관리하는 Claude/Codex plugin마다 marketplace를 하나 등록하고 `skillshare-<plugin>-<hash>`로 이름을 붙입니다(이전 설치는 `skillshare-<hash>`를 유지). plugin을 제거하거나 제외하면 plugin이 이미 없더라도 그 marketplace도 제거하며, 실패한 정리는 다음 sync에서 다시 시도합니다. marketplace가 사라졌다면 update가 다시 등록합니다. 다른 경로에 있는 같은 이름의 등록과 import된 plugin의 marketplace는 건드리지 않습니다. 스냅샷과 네이티브 캐시는 유지됩니다.
 - 이 등록은 user 설정이든 project 설정이든 이 머신의 Skillshare 상태 디렉터리를 가리킵니다. Git이나 dotfile 관리 도구로 Agent 설정을 공유하면 다른 머신에는 없는 경로가 함께 옮겨집니다. 각 머신에서 source로부터 plugin을 추가하세요.
 - Claude는 skills 디렉터리에서 plugin manifest가 있는 skill 폴더도 `<name>@skills-dir`라는 plugin으로 읽으며, 같은 이름의 plugin은 하나만 불러옵니다. 같은 이름의 Claude plugin을 추가하면 미리보기에서 이를 알려 줍니다. 둘 중 하나의 이름을 바꾸거나 제거할 때까지 Claude는 plugin을 불러오고 skill 폴더는 건너뜁니다.
@@ -345,7 +347,7 @@ sync, 일반 update, 검증, 실패와 재시도는 공유 선언을 바꾸지 �
 
 소스 검토와 commit 고정은 **기기별**입니다. 브랜치 ref는 해당 기기의 설치·업데이트 시점에 해석되므로 비대화형 sync가 다른 기기에서 검토한 것보다 새로운 commit을 설치할 수 있습니다. ref 변경도 기기별로 해석합니다. 모든 기기에서 같은 버전을 쓰려면 `source_ref`에 commit SHA를 지정하세요. 로컬 소스 경로도 각 기기에 있어야 합니다.
 
-native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되며 sync가 건너뜁니다. 네이티브 클라이언트에서 설치한 뒤 `plugin import LOCAL-ID --from TARGET --name NAME`을 실행하세요. 기존 소스 선언으로 가져오면 로컬 기록만 만들고 다른 기기의 소스나 설치를 바꾸지 않습니다. 검토한 소스의 동일 ID를 다시 가져와도 소스를 유지합니다. 명시적인 Pi `add npm:PACKAGE`는 설치 방법을 공유하고 Pi가 스크립트를 실행합니다. npm import는 native-only 선언을 만듭니다.
+native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되며 sync가 건너뜁니다. 네이티브 클라이언트에서 설치한 뒤 `plugin import LOCAL-ID --from TARGET --name NAME`을 실행하거나, [native ID](#native-ids)를 선언해 sync가 설치하게 하세요. 기존 소스 선언으로 가져오면 로컬 기록만 만들고 다른 기기의 소스나 설치를 바꾸지 않습니다. 검토한 소스의 동일 ID를 다시 가져와도 소스를 유지합니다. 명시적인 Pi `add npm:PACKAGE`는 설치 방법을 공유하고 Pi가 스크립트를 실행합니다. npm import는 native-only 선언을 만듭니다.
 
 가져오기는 원격 소스를 다운로드하지 않습니다. 직접 작성한 원격 소스 설정에 `plugin:`이 없다면 가져오기 전에 네이티브 패키지 이름을 `plugin:`에 지정하세요. 그러면 오프라인으로 패키지의 일치 여부를 확인할 수 있습니다. `plugin add`로 만든 설정에는 이 이름이 이미 기록되어 있습니다. 로컬 디렉터리 설정은 로컬에서 탐색할 수 있습니다.
 
@@ -356,6 +358,48 @@ native-only 대상은 이 기기에서 가져오기가 필요하다고 표시되
 가져오기를 반복해도 공유 의도를 다시 쓰지 않습니다. 정리가 실패하면 다음 sync에서 재시도할 로컬 기록을 유지합니다. 이전 바이너리는 버전이 지정된 선언 필드를 알지 못하므로 v2를 쓸 수 없습니다.
 
 공유된 소스 관리 대상의 소스가 바뀌면 `plugin sync NAME`(또는 `plugin update NAME`)이 이전 설치 정리와 교체를 함께 검토합니다. OMP runtime link는 같은 계획에서 이전 설치가 정확히 그 링크를 소유함을 검증한 경우에만 해제 예정으로 취급합니다. 정리를 마친 뒤 교체본을 설치합니다. OMP는 새 소스를 먼저 다운로드하고 확인하므로, 소스를 읽을 수 없으면 이전 설치는 그대로 남습니다. 공유 cache와 플러그인 설정은 유지합니다. 다른 소유자의 링크, 실제 디렉터리, 소유권 충돌은 계속 교체를 차단합니다. 정리나 설치가 실패하면 sync를 다시 실행해 남은 로컬 작업을 재시도하세요.
+
+### 머신 간에 공유하는 네이티브 ID {#native-ids}
+
+Agent 자체 marketplace에서 설치한 Claude 또는 Codex plugin은 모든 머신에서
+같은 ID(예: `name@claude-plugins-official`)를 가집니다. binding에 소스 대신 이 ID를 선언하면
+새 머신이 네이티브로 설치합니다.
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    review:
+      bindings:
+        claude:
+          native: review@claude-plugins-official
+          marketplace: anthropics/claude-plugins-official
+```
+
+`native`는 Agent의 plugin ID이며 `NAME@MARKETPLACE` 형식입니다. `marketplace`는 선택 사항으로,
+GitHub `owner/repo` 또는 Git URL입니다. 이 머신에 marketplace가 아직 없으면 sync가 여기서
+marketplace를 추가합니다. 생략하면 marketplace가 없는 머신은 해당 이름을 알려 주는 메시지와 함께
+차단됩니다. `native` binding에는 소스 필드가 없습니다. Claude binding은 global과 project config
+모두에서 동작하고, Codex에는 프로젝트 설치가 없으므로 Codex binding은 global 전용입니다.
+
+Skillshare는 Agent의 marketplace에서 설치한 plugin을 검토하지 않습니다. 그래서 sync는
+승인된 경우에만 선언된 네이티브 ID를 설치합니다. 터미널 wizard와 대시보드의 Plugins 페이지는
+보여 준 계획을 적용할 때 이를 승인한 것으로 봅니다. `--no-tui`, `--json`, `sync --all --plugins`는
+안내를 남기고 건너뛰며, `skillshare plugin sync --accept-native`를 실행할 때까지 설치하지 않습니다.
+plugin이 이미 설치된 머신은 아무것도 실행하지 않고 기록만 합니다.
+
+이 선언을 작성하려면 Agent에 plugin을 설치한 다음 `--share`로 import하세요.
+
+```bash
+skillshare plugin import review@claude-plugins-official --from claude --name review --share --no-tui
+```
+
+import는 Agent 자체 목록에서 marketplace를 추가한 위치를 읽어 binding의 소스를
+`native`와 `marketplace`로 바꿉니다. 로컬 폴더에서 추가했거나 ref에 고정된 marketplace는
+다른 머신이 같은 방식으로 추가할 수 없으므로 거부됩니다. 이전 소스에서 plugin을 설치한 머신은
+다음 승인된 sync에서 네이티브 설치로 전환됩니다. 소스 설치를 제거한 뒤 네이티브 ID를 설치합니다.
+그때까지는 소스 설치를 유지합니다. 같은 패키지 이름으로 다른 ID를 import한 머신도 같은 방식으로 전환되며, 계획에는 네이티브 설치보다 먼저 그 로컬 설치의 제거가 표시됩니다. marketplace를 먼저 추가해야 하면 계획에 추가할 소스가 표시됩니다. 대시보드의 import 대화상자에도 같은 선택이
+체크박스로 있습니다.
 
 공유 소스 설정이 바뀌어도 로컬 가져오기는 유지합니다. 이 기기를 공유 소스로 전환하려면 다음을 실행하세요.
 

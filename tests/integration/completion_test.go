@@ -212,6 +212,40 @@ func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--force -f --accept-audit --yes -y --skip-audit",
+		"zsh":        "'--accept-audit[Accept audit findings (unpack, update)]'",
+		"fish":       "plugin' -l yes -s y",
+		"powershell": "'-f', '--accept-audit', '--yes', '-y'",
+		"nushell":    "--accept-audit\n    --yes(-y)",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
+func TestCompletion_PluginShareAndAcceptNative_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--skip-audit --share --accept-native",
+		"zsh":        "'--accept-native[Install declared native IDs (sync, update)]'",
+		"fish":       "plugin' -l share -d",
+		"powershell": "'--skip-audit', '--share', '--accept-native'",
+		"nushell":    "--share\n    --accept-native",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_AuditRespectAccepted_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -617,7 +651,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -749,6 +783,23 @@ func TestCompletion_UpdateMerge_AllShells(t *testing.T) {
 		"fish":       "using_command update' -l merge",
 		"powershell": "'--force', '-f', '--merge'",
 		"nushell":    "--merge                  # Merge upstream changes into local edits",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
+func TestCompletion_ExtrasRemovePrune_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `extras_remove_flags="--force -f --prune --help -h"`,
+		"zsh":        "'--prune[Project extras: also take delivered files out]'",
+		"fish":       "using_subcommand extras remove' -l prune",
+		"powershell": "'--add-target', '--remove-target', '--prune'",
+		"nushell":    "# With --remove-target, or remove of a project extra: delete managed files",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

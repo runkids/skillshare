@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type Target } from '../api/client';
+import { api, type Target, type TargetSkillListing } from '../api/client';
 import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
 import TargetDetailPage from './TargetDetailPage';
@@ -19,6 +19,7 @@ vi.mock('../api/client', async (load) => ({
     listTargetFiles: vi.fn(offline),
     listExtraExtensions: vi.fn(offline),
     updateTarget: vi.fn(),
+    analyze: vi.fn(() => Promise.resolve({ targets: [] })),
   },
 }));
 vi.mock('../api/mcp', async (load) => ({
@@ -183,5 +184,70 @@ describe('Target page naming', () => {
     await user.click(await screen.findByRole('button', { name: 'Use merge like universal' }));
 
     expect(screen.getByRole('button', { name: 'flat' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Target page skill listing limit', () => {
+  const listing = (over: Partial<TargetSkillListing> = {}): TargetSkillListing => ({
+    agent: 'codex',
+    unit: 'tokens',
+    max: 10000,
+    limit: 8000,
+    limitUnit: 'tokens',
+    limitSource: 'default',
+    setting: 'skills.max_context_tokens',
+    settingFile: '/home/me/.codex/config.toml',
+    ...over,
+  });
+  const block = async () => within(await screen.findByRole('region', { name: 'Skill listing' }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.previewSyncMatrix).mockResolvedValue({ entries: [] });
+    vi.mocked(api.analyze).mockResolvedValue({ targets: [] });
+    vi.mocked(api.updateTarget).mockResolvedValue({ success: true });
+  });
+
+  it('saves the typed budget in the Agent unit', async () => {
+    const user = userEvent.setup();
+    renderPage({ skillListing: listing() });
+    const limit = await block();
+    await user.type(limit.getByLabelText('Limit'), '3000');
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 3000 });
+  });
+
+  it('clears the budget by sending 0', async () => {
+    const user = userEvent.setup();
+    renderPage({ skillListing: listing({ budget: 3000, budgetState: 'applied' }) });
+    await user.click((await block()).getByRole('button', { name: "Use the Agent's default" }));
+    expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 0 });
+  });
+
+  it('sends nothing for a value the Agent refuses', async () => {
+    const user = userEvent.setup();
+    renderPage({ skillListing: listing() });
+    const limit = await block();
+    await user.type(limit.getByLabelText('Limit'), '1.5');
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(limit.getByRole('alert')).toBeInTheDocument();
+    expect(api.updateTarget).not.toHaveBeenCalled();
+  });
+
+  it('shows the server reason when the save is refused', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateTarget).mockRejectedValue(new Error('listing_budget 5 is not supported'));
+    renderPage({ skillListing: listing() });
+    const limit = await block();
+    await user.type(limit.getByLabelText('Limit'), '5');
+    await user.click(limit.getByRole('button', { name: 'Save' }));
+    expect(await limit.findByRole('alert')).toHaveTextContent('listing_budget 5 is not supported');
+  });
+
+  it('shows a managed project target read-only', async () => {
+    renderPage({ project: '/work/app', skillListing: listing() });
+    const limit = await block();
+    expect(limit.queryByLabelText('Limit')).toBeNull();
+    expect(limit.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

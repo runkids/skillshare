@@ -57,6 +57,11 @@ func cmdExtrasRemoveTarget(args []string) error {
 	if rmPath == "" {
 		return fmt.Errorf("--remove-target requires a path argument")
 	}
+	if project, extra, ok, err := parseProjectExtra(mode, name); err != nil {
+		return err
+	} else if ok {
+		return extrasRemoveTargetProjectExtra(project, extra, rmPath, prune, start)
+	}
 
 	var extras []config.ExtraConfig
 	var configPath string
@@ -140,7 +145,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 		var managedFiles map[string]bool
 		if extras[idx].File == "" && targetMode == "copy" {
 			var managedErr error
-			managedFiles, managedErr = managedExtraTargetFiles(target, sourceDir, extensionsDir)
+			managedFiles, managedErr = sync.ManagedExtraTargetFiles(target, sourceDir, extensionsDir)
 			if managedErr != nil {
 				return managedErr
 			}
@@ -186,39 +191,10 @@ func cmdExtrasRemoveTarget(args []string) error {
 	return nil
 }
 
-func managedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, extensionsDir string) (map[string]bool, error) {
-	files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", target)
-	if err != nil {
-		return nil, err
-	}
-
-	outputExt := ""
-	if target.Extension != "" {
-		spec, err := resolveExtension(target.Extension, extensionsDir)
-		if err != nil {
-			return nil, err
-		}
-		if spec != nil {
-			outputExt = spec.OutputExt
-		}
-	}
-
-	seen := make(map[string]bool)
-	managed := make(map[string]bool)
-	for _, rel := range files {
-		tgtRel, ok := sync.FlattenRel(rel, target.Flatten, seen)
-		if !ok {
-			continue
-		}
-		managed[sync.ApplyOutputExt(tgtRel, outputExt)] = true
-	}
-	return managed, nil
-}
-
 func printExtrasRemoveTargetHelp() {
 	printHelp("skillshare extras <name> --remove-target <path> [--prune]", "Remove one target from an existing extra. By default only the config entry is\nremoved; synced files are left on disk. Use --prune to also delete the\nskillshare-managed files under that target.",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--remove-target <path>", "Target directory to remove (required)"},
+			{"--remove-target <path>", "Target directory to remove (required; relative to the project folder for a project extra)"},
 			{"--prune", "Also delete skillshare-managed files under that target"},
 			{"-p, --project", "Use project mode (.skillshare/)"},
 			{"-g, --global", "Use global mode (~/.config/skillshare/)"},

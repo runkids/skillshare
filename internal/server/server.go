@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/install"
 	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
@@ -172,6 +174,14 @@ func (s *Server) skillEntry(relPath string) *install.MetadataEntry {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return copyMetadataEntry(s.skillsStore.GetByPath(relPath))
+}
+
+// skillEntryExact is skillEntry without the basename fallback, which would give
+// a nested skill the entry of a top-level skill of the same name.
+func (s *Server) skillEntryExact(relPath string) *install.MetadataEntry {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return copyMetadataEntry(s.skillsStore.GetExact(relPath))
 }
 
 // discoveredSkillEntry returns a copy of the metadata entry for a discovered
@@ -334,7 +344,50 @@ func (s *Server) saveAndReloadConfig() error {
 	if err := s.reloadConfig(); err != nil {
 		return fmt.Errorf("failed to reload config: %w", err)
 	}
+	s.reconcileGitExclude(false)
 	return nil
+}
+
+// reconcileGitExclude rewrites the git exclude block of each project with
+// git_exclude on, since a handler may have written into its folder, such as an
+// instructions location; with all, it also clears the blocks of projects with
+// it off, for an edit that may have turned it off. It reads the config just
+// reloaded from disk, which may hold projects the CLI added while the server
+// ran. Callers must hold s.mu.
+func (s *Server) reconcileGitExclude(all bool) {
+	if s.IsProjectMode() {
+		return
+	}
+	var roots []string
+	for root := range s.cfg.Projects {
+		if all || s.cfg.ProjectGitExclude(root) {
+			roots = append(roots, root)
+		}
+	}
+	if len(roots) == 0 {
+		return
+	}
+	for _, w := range gitexclude.Warnings(s.cfg, roots) {
+		log.Printf("warning: %s", w)
+	}
+}
+
+// clearRemovedGitExclude deletes the git exclude block of each root in before
+// that the reloaded config no longer declares, as project remove does. Reconcile
+// visits only declared projects, so nothing else would clear it. Callers must
+// hold s.mu.
+func (s *Server) clearRemovedGitExclude(before []string) {
+	if s.IsProjectMode() {
+		return
+	}
+	for _, root := range before {
+		if _, ok := s.cfg.ProjectKey(root); ok {
+			continue
+		}
+		if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+			log.Printf("warning: git exclude for %s not cleared: %v", root, err)
+		}
+	}
 }
 
 // reloadConfig reloads the config for the current mode
@@ -507,7 +560,6 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/resources/{name}/disable", s.handleDisableSkill)
 	s.mux.HandleFunc("POST /api/resources/{name}/enable", s.handleEnableSkill)
 	s.mux.HandleFunc("DELETE /api/resources/{name}", s.handleUninstallSkill)
-	s.mux.HandleFunc("POST /api/resources/batch/targets", s.handleBatchSetTargets)
 	s.mux.HandleFunc("POST /api/resources/batch/toggle", s.handleBatchToggleSkills)
 	s.mux.HandleFunc("POST /api/resources/batch/move", s.handleBatchMove)
 	s.mux.HandleFunc("PATCH /api/resources/{name}/targets", s.handleSetSkillTargets)
@@ -515,6 +567,7 @@ func (s *Server) registerRoutes() {
 	// Targets
 	s.mux.HandleFunc("GET /api/targets", s.handleListTargets)
 	s.mux.HandleFunc("POST /api/targets", s.handleAddTarget)
+	s.mux.HandleFunc("POST /api/targets/exclude", s.handleTargetExclude)
 	s.mux.HandleFunc("PATCH /api/targets/{name}", s.handleUpdateTarget)
 	s.mux.HandleFunc("DELETE /api/targets/{name}", s.handleRemoveTarget)
 	s.mux.HandleFunc("GET /api/targets/{name}/skills-off-preview", s.handleSkillsOffPreview)
@@ -653,6 +706,13 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/plugins/check/stream", s.requireLocalPlugin(s.handlePluginCheckStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stream", s.requireLocalPlugin(s.handlePluginUpdateStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stop", s.requireLocalPlugin(s.handlePluginUpdateStop))
+	s.mux.HandleFunc("GET /api/bundles", s.requireLocalPlugin(s.handleBundleList))
+	s.mux.HandleFunc("GET /api/bundles/check", s.requireLocalPlugin(s.handleBundleCheck))
+	s.mux.HandleFunc("POST /api/bundles/discover", s.requireLocalPlugin(s.handleBundleDiscover))
+	s.mux.HandleFunc("POST /api/bundles/preview", s.requireLocalPlugin(s.handleBundlePreview))
+	s.mux.HandleFunc("POST /api/bundles/apply", s.requireLocalPlugin(s.handleBundleApply))
+	s.mux.HandleFunc("POST /api/bundles/{name}/update", s.requireLocalPlugin(s.handleBundleUpdate))
+	s.mux.HandleFunc("POST /api/bundles/{name}/remove", s.requireLocalPlugin(s.handleBundleRemove))
 	s.mux.HandleFunc("GET /api/mcp", s.requireLocalMCP(s.handleMCPList))
 	s.mux.HandleFunc("POST /api/mcp", s.requireLocalMCP(s.handleMCPConfigure))
 	s.mux.HandleFunc("GET /api/mcp/check", withLongWriteDeadline(s.requireLocalMCP(s.handleMCPCheck)))

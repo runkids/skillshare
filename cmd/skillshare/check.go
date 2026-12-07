@@ -650,6 +650,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
+	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
@@ -660,7 +661,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 				continue
 			}
 			if len(groupMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 				continue
 			}
 			if !opts.json {
@@ -675,9 +676,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			continue
 		}
 
+		// A bundle skill is checked with its unpacked plugin.
+		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+			resolveWarnings = append(resolveWarnings, bErr.Error())
+			continue
+		}
+
 		match, err := resolveByBasename(sourceDir, name, walks...)
 		if err != nil {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+			resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("check", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 			continue
 		}
 		if !seen[match.name] {

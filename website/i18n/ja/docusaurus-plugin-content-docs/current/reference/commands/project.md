@@ -4,7 +4,7 @@ sidebar_position: 21
 
 # project
 
-global config が Skill と Agent を同期する project フォルダーを、各フォルダーに `.skillshare/` を作らずに管理します。project は、このマシンだけに保存する場合を除き `config.yaml` に保存されます。
+global config が Skill、Agent、extras を同期する project フォルダーを、各フォルダーに `.skillshare/` を作らずに管理します。project は、このマシンだけに保存する場合を除き `config.yaml` に保存されます。
 
 `project` は project 内で実行した場合でも、常に global config を使います。これはリポジトリ自身の設定を選ぶ `-p` / `--project` とは異なり、このコマンドでは `-p` / `--project` は拒否されます。チームメイトにもリポジトリと一緒にセットアップを渡したい場合は、[project mode](/docs/understand/project-skills) を使ってください。
 
@@ -37,10 +37,11 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--skills-naming NAMING` | add, edit | `flat`、`standard`、`prefixed` のいずれか。空の値で継承に戻します |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 繰り返して複数の glob パターンを指定します。対応するリストを置き換え、空の値で解除します |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 用で、置き換えの扱いは同じです。フィルタには merge または copy モードが必要です |
+| `--git-exclude`, `--no-git-exclude` | add, edit | sync がフォルダーに配置したものを Git の `info/exclude` に載せる、または載せるのをやめます。どちらも指定しない場合は [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) に従います。[sync したファイルを git status に出さない](#git-exclude)を参照してください |
 | `--scan DIR` | add | ルート内のこのフォルダー以下にある各 Git checkout も同じ設定で追加します。複数のフォルダーは繰り返し指定します。[ワークスペース内の checkout](#scan) を参照してください |
 | `--machine-local` | add | `config.yaml` ではなく、このマシンだけに保存します |
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations) が `machine-local` でも `config.yaml` に保存します。remove: このマシンが上書きしている project の `config.yaml` 側のコピーも削除します |
-| `--sync` | add, edit | 保存してから、この project の Skill と Agent を sync します。force はオフです |
+| `--sync` | add, edit | 保存してから、この project の Skill、Agent、extras を sync します。force はオフです |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 書き込みや確認なしでプレビューします |
 | `--yes` | remove, share | 確認をスキップします。プレビュー以外で JSON 出力と一緒に削除するときは必須です。share は、`config.yaml` に同じ project の異なる設定があるときだけ確認します |
 | `--json` | all | 構造化出力。プロセスの終了コードも確認してください |
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 
 削除では、project を外す前に Skill を切り離します。フォルダー全体のリンクは削除され、merge モードのリンクは Source の内容が存在する限りローカルコピーになり、copy モードのファイルは残してマニフェストだけを削除します。存続している有効な Target がまだ所有するパスは残されます。
 
+削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
+
 削除しても、そのフォルダーの `mcp.projects` と `hooks.projects` のエントリーは残り、それぞれについて警告が表示されます。ダッシュボードの **Projects** ページにはフォルダーが表示されたままです。そこでもう一度削除するとこれらのエントリーも消えます。`config.yaml` を直接編集してもかまいません。
 
 CLI の edit は、外された Skill のパスも同じルールで切り離します。project の Skill が無効のままなら、名前変更や Agent 設定だけの編集を含む、どの CLI edit でも残っている Skill のパスを切り離します。ダッシュボードで以前に無効化した場合も同じで、コピーバックと存続している有効な Target によるパス所有のルールは引き続き適用されます。ダッシュボードでの保存は Skill を切り離しません。Agent のファイルはそのまま残ります。プレビューと結果には、削除・コピーバック・保持されたパスが列挙されます。
@@ -124,13 +127,13 @@ CLI の edit は、外された Skill のパスも同じルールで切り離し
 
 `--scan` を付けると、`project` はルートになり、add はフォルダーごとに 1 件の `scan` 配列も返します: `root`、`path`（ルートからの相対パス。ルート自体は `.`）、`name`、`result`（`added`、`kept`、`skipped`）、スキップしたフォルダーでは `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken`、`bad-name`）と `reason`。`--sync` を付けると、各要素にその project の `sync` と、あれば `error` も含まれます。
 
-project オブジェクトには `root`（保存された表記）、`path`（展開済みのパス）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` または `local`）、`originPath`（所有ファイル）、`sharedCopy`（`config.yaml` にも宣言されているローカルの project）が含まれます。省略または無効化されたリソースは `null` です。有効なリソースはその設定を公開します。テキスト形式の `project list` と `project show` はオン/オフの状態を表示します。sync の結果には `results`、`failed`、`warnings`、および検出・フィルタの診断情報が含まれます。
+project オブジェクトには `root`（保存された表記）、`path`（展開済みのパス）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` または `local`）、`originPath`（所有ファイル）、`sharedCopy`（`config.yaml` にも宣言されているローカルの project）、`gitExclude`（その project 自身の [`git_exclude`](#git-exclude)。`projects_git_exclude` に従う場合は `null`）、`gitExcludeOn`（実際に有効な値）、`extras`（その project の [extras](/docs/reference/targets/configuration#projects)。それぞれ `name`、`file`、`source`、`targets` を絶対パスで持ちます）が含まれます。省略または無効化されたリソースは `null` です。有効なリソースはその設定を公開します。テキスト形式の `project list` と `project show` はオン/オフの状態と origin を表示し、`project show` は Git exclude の設定も表示します。project が既定値に従う場合は `(projects_git_exclude)` と付きます。また、project の extra ごとに、書き込み先を示す `Extra` 行を 1 行表示します。sync の結果には `results`、`failed`、`warnings`、`extras`（project の extra ごとに 1 件。形式は [`sync extras --json`](/docs/reference/commands/sync#sync-extras) と同じ）、および検出・フィルタの診断情報が含まれます。source のフォルダーが見つからない project の extra は warning を追加します。
 
 Target が失敗すると、sync は完了した Target を報告しつつ終了コード 1 で終了します。sync のプレビューは競合を `failed` に報告して終了コード 0 で終了しますが、不正な入力は引き続き失敗します。add/edit の保存に成功して sync が失敗した場合、登録は保存されたままです。Target を修正してから `project sync` で再試行してください。見つからない project フォルダーも edit はできますが、sync はできません。
 
 edit と削除はトランザクションではありません。後続の切り離しや保存が失敗すると、それ以前のファイルシステムの変更が残ることがあります。JSON の結果には、完了した `detach`、`registration`（`kept`、`updated`、`removed`）、`error` が報告されます。edit の保存に失敗した場合は `applied: false` となり、永続化された project を記述します。保存に成功した後に sync が失敗した場合は `applied: true` のままです。再試行の前にこれらのフィールドを確認してください。変更が行われる前の失敗はエラーペイロードを使います。すべての project コマンドは起動時の移行、クリーンアップ、バージョン確認を省略します。
 
-このコマンドは Skill と Agent のみを管理します。MCP の project 設定と hooks はそれぞれ専用のコマンドを使います。Target の変換や、project 自身の設定の編集は行いません。
+このコマンドは project の Skill、Agent、[extras](/docs/reference/targets/configuration#projects) を宣言として管理します。個々の extra を編集するには [`skillshare extras <project>@<extra>`](./extras.md#project-extras) を使います。MCP の project 設定と hooks はそれぞれ専用のコマンドを使います。Target の変換や、project 自身の設定の編集は行いません。
 
 ## project の保存先 {#local-registrations}
 
@@ -155,6 +158,23 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 保存先は `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`、未指定なら Unix では `~/.local/state/skillshare/projects`、Windows では `%LOCALAPPDATA%\skillshare\state\projects` です。状態ディレクトリはローカルに保ってください。識別子は解決済み設定ファイルの保存先に基づき、設定シンボリックリンクの別名は状態を共有します。保存先の移動は新しい登録領域になります。読み取りはファイルを作成せず、不正な内容やバージョンは拒否します。
 
 ダッシュボードの **Convert** は、通常の Target を `config.yaml` の `projects` 宣言に 1 回の書き込みで置き換えます。すでに宣言済み、ローカルで上書き済み、またはこのマシンで隠されているルートは変換できません。生の設定エディターは、提出された YAML とこのマシンの project の統合結果を、書き込み前に検証します。
+
+## sync したファイルを git status に出さない {#git-exclude}
+
+sync が project の checkout に書き込む Skill、Agent、extras は、`git status` に新しいファイルとして表示されます。このマシンだけで非表示にするには、その project の `git_exclude` を有効にします。すべての project に適用するには [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) を有効にします:
+
+```bash
+skillshare project edit shop-web --git-exclude --sync
+```
+
+以後の sync ごとに、フォルダーに配置したパスが checkout の `.git/info/exclude` に記載されます。このファイルは Git が `.gitignore` と同じように読みますが、コミットされることはありません。リポジトリの内容は変わらないため、チームメンバーには影響しません。
+
+- **sync が配置したものだけ。** 一覧に入るのは、sync が project のツールフォルダーに置いた Skill と Agent のエントリー、コピーの manifest、フォルダー内に書き込まれた extras のファイル（transform extension が生成するファイルを含む。extras のステータスと同じく、生成ファイルの名前にあるファイルが対象になります）です。各行は 1 つのパスに固定されるため、同じフォルダーに自分で作成した Skill は引き続き `git status` に表示されます。
+- **project ごとに 1 ブロック。** 行は `# BEGIN SKILLSHARE PROJECT <folder>` と `# END SKILLSHARE PROJECT <folder>` の間に入ります。sync のたびにブロックが書き直されるため、外した Target や Skill の行は残りません。ブロックの外の行はあなたのもので、そのまま残ります。
+- **変更は保存時に反映されます。** `project add`、`project edit`、ダッシュボードの保存はブロックをその場で書き直すため、設定をオフにするとブロックが消えます。フォルダーに書き込んで設定を保存するダッシュボードの変更も同様です（例: そこに追加した instructions location）。`project remove` はブロックを削除します。
+- **追跡中のファイルは載せません。** リポジトリがすでに追跡している配置先のパスは、`info/exclude` では隠せないため記載しません。`skillshare doctor` は、そのようなパスごとに、また Git 作業ツリーの外にある project フォルダーについて警告します。
+- **worktree とサブフォルダー。** リンクされた worktree はメインの checkout の `info/exclude` を共有します。リポジトリのサブフォルダーにある project では、行はリポジトリの最上位を基準に固定されます。
+- **対象外:** extra がその場で編集するファイル（`import`、`prepend`、`append` モード）、フォルダー内に書き込まれた MCP と hook のファイル、登録済みの project ではないフォルダーに配置された extras、dry run の間のすべて。
 
 ## project の同時書き込み {#concurrency}
 

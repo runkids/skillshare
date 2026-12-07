@@ -204,11 +204,33 @@ OMP（`omp`）も `~/.agents/skills`、project の `.claude/skills`、自分の�
 
 解決方法: 各ペアの片方の名前（フォルダ名と SKILL.md の `name:`）を変更するか、include/exclude フィルターで片方をそのフォルダから外してください。
 
+**`project_git_exclude`** — グローバルモードで、[登録済みプロジェクト](./project.md)の [`git_exclude`](./project.md#git-exclude) がオンのときに実行されます。Git 作業ツリーの外にある project フォルダーと、リポジトリがすでに追跡していて `info/exclude` では隠せない配置先のパスについて警告します。該当する project がなければ、このチェックは実行されません。
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+解決方法: そのファイルをコミットしないなら追跡をやめ（`git rm --cached`）、残すなら変更が `git status` に表示されることを受け入れてください。
+
 ### バージョン
 
 - CLI のバージョン
 - skillshare skill のバージョン（新しい skill が公開されていれば警告。`skillshare upgrade --skill`。`.skillignore` で無効になっている場合も警告。`skillshare enable skillshare`）
 - 利用可能な更新のチェック
+
+### 重複インストール {#duplicate-installs}
+
+同じ repository とパスから（branch を問わず）同じ skill が複数回インストールされている場合に警告します。たとえば、トップレベルに一つ、グループフォルダ内に一つ、というケースです。各コピーは別々のフォルダと名前を持つため、すべてのコピーがすべての target に同期され、あるコピーの名前に対して書いた target の exclude は他のコピーには効きません。
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+提案される `skillshare disable` は、各 skill の最初のコピーを残します。フォルダ内のコピーがある場合は、そのコピーを残します。無効化済みのコピー、tracked repository、ローカル skill は数えないため、各 skill のコピーが一つだけ有効な状態になれば警告は消えます。ダッシュボードの Skills ページでも skill ごとに同じ選択ができ、先にコピー間のファイルを比較できます。
 
 ### Skill の整合性
 
@@ -266,6 +288,7 @@ plugin sync をプレビューします。ローカルインストールがな�
 - Skill レベルの `targets:` フィールド検証（未知の Target 名について警告）
 - 最後のバックアップのタイムスタンプ（グローバルモード）
 - Trash の状態（アイテム数、合計サイズ、最も古いアイテムの経過日数）
+- Skill 一覧の上限（グローバルモード）：state ディレクトリの `listing/pending.json` ジャーナルまたは `listing/state.json` レコードが読み取れない場合はエラーになり、修復するまで、すべてのグローバル `sync` が Agent の[一覧キー](./sync.md#skill-listing-limits)を書き込めなくなります。それ以外の場合は、skillshare がキーを書き込んだときに、その数を表示します
 - Target 内の壊れたシンボリックリンク。リンク先が利用できない source リンク（マウントされていないドライブ）の背後にある Target リンクは、警告 `N links behind an unavailable source link, kept until it is back` として別に報告され、prune の提案はありません。`sync` は意図的にそれらを保持し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。
 
 :::note Project mode

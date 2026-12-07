@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, Ellipsis, Loader2, Package } from 'lucide-react';
 import {
@@ -58,6 +58,8 @@ interface Props {
   /** Packages ticked for the selection bar; without `onTick` the rows have no boxes. */
   ticked?: Set<string>;
   onTick?: (names: string[], on: boolean) => void;
+  /** Rows after the plugins, in the same card: the unpacked plugins. */
+  children?: ReactNode;
 }
 
 /**
@@ -74,6 +76,7 @@ export default function PluginList(props: Props) {
           <Row key={members[0]} name={members[0]} {...props} />
         ),
       )}
+      {props.children}
     </div>
   );
 }
@@ -474,7 +477,7 @@ function Row({
                 <Toggle
                   target={target}
                   label={pluginTargets[target]?.label ?? target}
-                  title={b.id}
+                  title={b.id || b.native}
                   on={on}
                   applying={working === `${name}:${target}`}
                   disabled={busy || !!b.cleanup || !!b.contextChanged}

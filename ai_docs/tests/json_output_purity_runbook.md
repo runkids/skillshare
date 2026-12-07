@@ -8,6 +8,7 @@ Validates that `--json` mode outputs pure JSON to stdout (no UI noise) and that 
 - `ss sync --json` / `ss sync --all --json`
 - `ss install --json` (local path)
 - `ss uninstall --json` (success + error paths), `ss uninstall -p --json`, `ss uninstall agents --json`
+- First run in a fresh folder: `status`, `list`, `diff`, `diff agents`, `target list`, `sync` with `-p --json`
 - `ss diff --json`
 - `ss collect --json`
 - `ss update --json --dry-run`
@@ -317,9 +318,29 @@ Expected:
 - ERROR_FIELD=OK
 - PURE_JSON=OK
 
+### Step 19: other -p --json commands output pure JSON on a fresh project
+
+Like Step 17, the first run initializes the project; its banner must stay off stdout.
+
+```bash
+for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --json"; do
+  rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
+  ss $cmd 2>/dev/null | jq -e . >/dev/null && echo "PURE_JSON=OK $cmd" || echo "PURE_JSON=FAIL $cmd"
+done
+```
+
+Expected:
+- exit_code: 0
+- PURE_JSON=OK status -p --json
+- PURE_JSON=OK list -p --json
+- PURE_JSON=OK diff -p --json
+- PURE_JSON=OK diff agents -p --json
+- PURE_JSON=OK target list -p --json
+- PURE_JSON=OK sync -p --json
+
 ## Pass Criteria
 
-- All 18 steps PASS
+- All 19 steps PASS
 - All `--json` outputs start with `{` or `[` (pure JSON)
 - Error paths return JSON error envelope with non-zero exit code
 - Non-JSON commands still produce human-readable output

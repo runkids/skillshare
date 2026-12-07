@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/listing"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -233,11 +234,13 @@ func cmdDoctorGlobal(jsonMode bool) error {
 	}
 
 	runDoctorChecks(cfg, result, false)
-	checkExtras(cfg.Extras, result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
+	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)
+	checkProjectGitExclude(cfg, result)
 	ui.Section("Storage")
 	checkBackupStatus(result, false, backup.BackupDir())
 	checkTrashStatus(result, trash.TrashDir())
+	checkSkillListingState(result, listing.StatePath())
 	checkVersionDoctor(cfg, result, false, skillCh)
 
 	if jsonMode {
@@ -337,6 +340,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
 	checkSkillsValidity(cfg.EffectiveSkillsSource(), walk, result, discovered, stats)
+	checkDuplicateInstalls(cfg.EffectiveSkillsSource(), discovered, isProject, result)
 	checkSkillIntegrity(result, discovered, walk.Follow)
 	projectRoot := ""
 	if len(projectRoots) > 0 {
@@ -1596,6 +1600,22 @@ func checkBackupStatus(result *doctorResult, isProject bool, backupDir string) {
 	} else {
 		ui.Row(ui.MarkNone, "Backups", "none found", doctorWidth)
 		result.addCheck("backup", checkPass, "Backups: none found", nil)
+	}
+}
+
+// checkSkillListingState reports a skill listing record or recovery journal
+// that sync cannot read, which stops every global sync from writing the
+// Agents' listing keys until it is repaired.
+func checkSkillListingState(result *doctorResult, statePath string) {
+	owned, err := listing.Health(statePath)
+	switch {
+	case err != nil:
+		ui.Row(ui.MarkFail, "Listing", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("skill_listing", checkError, "Skill listing limits: "+err.Error(), nil)
+	case owned > 0:
+		ui.Row(ui.MarkNone, "Listing", plural(owned, "key")+" written", doctorWidth)
+		result.addCheck("skill_listing", checkPass, fmt.Sprintf("Skill listing limits: %d key(s) written", owned), nil)
 	}
 }
 

@@ -26,6 +26,12 @@ skillshare disable my-skill -p      # Project mode
 
 A skill name refers to every skill in a folder of that name, so `enable inner` affects both `group/inner` and `other/inner`. An exact path such as `group/inner`, or a flat name such as `group__inner`, refers to that skill alone. For each skill a name refers to, `enable` also removes the line for its path (the line the list TUI and dashboard write), so `enable inner` removes `group/inner` too; each `✓` row shows the line that was written or removed. `disable` writes the name as typed when that line matches the skill; a flat name, which no line can match, writes the skill's path instead.
 
+A name that is also a top-level skill's path refers to that skill alone. A line without `/` matches its name at any depth, so when another skill sits in a folder of that name, such as `tdd` beside `matt-pocock/tdd`, `disable tdd` writes `/tdd`, which matches only the top level. `enable tdd` removes either line.
+
+If a skill or agent name or path contains no glob characters and matches nothing, `disable` exits with status 1 before writing any rules. This also applies to names and paths prefixed with `!`.
+
+Globs for skills and agents (`--kind agent`) are saved even when they match nothing, so they can apply to future installs. Only plain globs show a match count, with a `!` marker for zero matches. `disable --dry-run` lists the paths those globs match without writing the rules. A rule that starts with `!` re-includes matching resources.
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -70,7 +76,7 @@ Next
 
 # Disable by glob pattern
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -112,7 +118,7 @@ $ skillshare enable draft-one
 
 When several are blocked, each gets its own `✗` row. Changes that did take effect are kept and shown with `✓`, and the operation log records the run as `partial`. A line `disable` wrote that a `!` rule overrides for every skill it names is removed again, so the ignore file is left as it was.
 
-A glob argument such as `"draft-*"` names no single skill, so it is written or removed without this check.
+A glob is written or removed as a single line. The match count is for that rule alone. Other rules can affect whether a matching skill ends up disabled.
 
 ## Disable a Whole Folder
 
@@ -121,7 +127,7 @@ A glob argument such as `"draft-*"` names no single skill, so it is written or r
 ```bash
 # Disable every skill under frontend/ (any depth)
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

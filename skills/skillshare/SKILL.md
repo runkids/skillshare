@@ -169,7 +169,9 @@ skillshare project remove app --dry-run --json
 `project` always uses the global config, including inside a repo; it does not accept
 `-p`. New projects are saved in `config.yaml`, or on this machine only with
 `--machine-local` or `projects_storage: machine-local` (`--shared` overrides the setting);
-`localize` and `share` move one between the two. Removing a local copy of a `config.yaml`
+`localize` and `share` move one between the two. `--git-exclude` lists what sync
+delivers into the checkout's `.git/info/exclude` (default: `projects_git_exclude`). A project
+entry's `extras` list syncs extras into that folder (edit with `extras <project>@<extra> -g`; see references/extras.md). Removing a local copy of a `config.yaml`
 project keeps `config.yaml`'s version unless `--shared` is given. Edit filters replace lists. Removal detaches skills and keeps agent files;
 JSON removal requires `--yes` unless previewing. `--scan DIR` also adds each Git checkout
 below DIR with the same settings and only adds; rerun it after a new clone or worktree.

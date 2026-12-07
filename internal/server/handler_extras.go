@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -22,14 +23,7 @@ import (
 // current mode's extensions dir; a path (contains a separator or starts with
 // ".") is used directly. An empty value yields (nil, nil) — no transform.
 func (s *Server) resolveExtensionSpec(ext string) (*syncpkg.ExtensionSpec, error) {
-	if ext == "" {
-		return nil, nil
-	}
-	execPath := filepath.Join(s.extensionsDir(), ext)
-	if strings.ContainsAny(ext, "/\\") || strings.HasPrefix(ext, ".") {
-		execPath = config.ExpandPath(ext)
-	}
-	return syncpkg.LoadExtensionSpec(execPath, ext)
+	return syncpkg.ResolveExtensionSpec(ext, s.extensionsDir())
 }
 
 // extrasListEntry is the JSON response shape for a single extra.
@@ -41,11 +35,17 @@ type extrasListEntry struct {
 	FileCount    int                `json:"file_count"`
 	SourceExists bool               `json:"source_exists"`
 	Targets      []extrasTargetInfo `json:"targets"`
+	// Project names the project that declares the extra. Its name is
+	// <project>@<extra> and its target paths are absolute.
+	Project string `json:"project,omitempty"`
 }
 
 // extrasTargetInfo is the per-target sync status inside an extra entry.
 type extrasTargetInfo struct {
-	Path      string   `json:"path"`
+	Path string `json:"path"`
+	// RelPath is Path relative to the project folder ("." for the folder
+	// itself) for an extra declared in a project.
+	RelPath   string   `json:"rel_path,omitempty"`
 	Mode      string   `json:"mode"`
 	Flatten   bool     `json:"flatten"`
 	Extension string   `json:"extension,omitempty"`
@@ -73,6 +73,15 @@ func (s *Server) extrasConfig() []config.ExtraConfig {
 	return s.cfg.Extras
 }
 
+// syncedExtras returns the extras sync covers in the current mode: in global
+// mode also those declared inside projects, named <project>@<extra>.
+func (s *Server) syncedExtras() []config.ExtraConfig {
+	if s.IsProjectMode() {
+		return s.projectCfg.Extras
+	}
+	return s.cfg.EffectiveExtras()
+}
+
 func resolveExtrasTargetPath(projectRoot, path string) string {
 	resolved := config.ExpandPath(path)
 	if projectRoot != "" && !filepath.IsAbs(resolved) {
@@ -85,8 +94,9 @@ func resolveExtrasTargetPath(projectRoot, path string) string {
 func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
-	extras := s.extrasConfig()
+	extras := s.syncedExtras()
 	projectRoot := s.projectRoot
+	folders := s.projectFolders()
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
 	// rawExtrasSource is the user's explicit configuration value (either the
@@ -125,6 +135,11 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 			SourceDir:  sourceDir,
 			SourceType: config.ResolveExtrasSourceType(extra, resolvedExtrasSource),
 		}
+		projectFolder := ""
+		if project, _, ok := config.SplitProjectTarget(extra.Name); ok && !isProjectMode {
+			entry.Project = project
+			projectFolder = folders[project]
+		}
 
 		files, err := syncpkg.DiscoverExtraSource(sourceDir, extra.File)
 		if err != nil {
@@ -147,6 +162,9 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 				As:        t.As,
 				Include:   t.Include,
 				Exclude:   t.Exclude,
+			}
+			if projectFolder != "" {
+				ti.RelPath = relToFolder(projectFolder, t.Path)
 			}
 			// A missing source leaves targetFiles empty; entry.SourceExists reports it.
 			targetFiles, _, _ := syncpkg.DiscoverExtraTargetFiles(sourceDir, extra.File, t)
@@ -240,7 +258,7 @@ type extrasDiffEntry struct {
 func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
-	extras := s.extrasConfig()
+	extras := s.syncedExtras()
 	projectRoot := s.projectRoot
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
@@ -422,6 +440,11 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 		return nil
 	case syncpkg.ExtraLinkMissing:
 		return []extrasDiffItem{{Action: "create", File: name, Reason: "missing in target"}}
+	case syncpkg.ExtraLinkNotLink:
+		if own, _ := syncpkg.OwnExtraFiles(targetDir, sourceDir, 1); len(own) > 0 {
+			return []extrasDiffItem{{Action: "update", File: name, Reason: syncpkg.ExtraFolderHoldsOwnFiles}}
+		}
+		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	default:
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
@@ -439,23 +462,28 @@ func filesEqual(a, b string) bool {
 	return bytes.Equal(left, right)
 }
 
+// extraCreateBody is the request body of POST /api/extras. A name of the form
+// <project>@<extra> creates an extra declared inside that project; its target
+// paths are relative to the project folder.
+type extraCreateBody struct {
+	Name    string `json:"name"`
+	Source  string `json:"source,omitempty"`
+	Folder  string `json:"folder,omitempty"` // a folder in the extras directory, shared by several single-file extras
+	File    string `json:"file,omitempty"`   // single-file extra: the file in the source dir
+	Targets []struct {
+		Path      string `json:"path"`
+		Mode      string `json:"mode"`
+		Flatten   bool   `json:"flatten"`
+		Extension string `json:"extension,omitempty"`
+		As        string `json:"as,omitempty"` // single-file extra: target filename
+	} `json:"targets"`
+}
+
 // handleExtrasCreate — POST /api/extras
 func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
-	var body struct {
-		Name    string `json:"name"`
-		Source  string `json:"source,omitempty"`
-		Folder  string `json:"folder,omitempty"` // a folder in the extras directory, shared by several single-file extras
-		File    string `json:"file,omitempty"`   // single-file extra: the file in the source dir
-		Targets []struct {
-			Path      string `json:"path"`
-			Mode      string `json:"mode"`
-			Flatten   bool   `json:"flatten"`
-			Extension string `json:"extension,omitempty"`
-			As        string `json:"as,omitempty"` // single-file extra: target filename
-		} `json:"targets"`
-	}
+	var body extraCreateBody
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body")
@@ -463,6 +491,10 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, _, ok := config.SplitProjectTarget(body.Name); ok {
+		s.createProjectExtra(w, r, start, body)
+		return
+	}
 	if err := config.ValidateExtraName(body.Name); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -608,9 +640,12 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
 	var body struct {
-		Name   string `json:"name"`
-		DryRun bool   `json:"dry_run"`
-		Force  bool   `json:"force"`
+		Name string `json:"name"`
+		// Project limits the sync to the extras declared in that project,
+		// given as its config key.
+		Project string `json:"project"`
+		DryRun  bool   `json:"dry_run"`
+		Force   bool   `json:"force"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); errors.Is(err, errBodyTooLarge) {
 		return
@@ -633,7 +668,19 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	results := s.syncExtras(body.Name, body.DryRun, body.Force)
+	match := func(name string) bool { return body.Name == "" || name == body.Name }
+	if body.Project != "" && !s.IsProjectMode() {
+		root, err := lookupProjectRoot(s.cfg.Projects, body.Project)
+		if err != nil {
+			s.mu.RUnlock()
+			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
+			return
+		}
+		prefix := config.ProjectTargetName(s.cfg.Projects[root].ProjectName(root), "")
+		byName := match
+		match = func(name string) bool { return strings.HasPrefix(name, prefix) && byName(name) }
+	}
+	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
 	s.mu.RUnlock()
 
 	if body.Name != "" && len(results) == 0 {
@@ -642,13 +689,18 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status, errCount := extrasSyncStatus(results)
+	project := body.Project
+	if p, _, ok := config.SplitProjectTarget(body.Name); ok && project == "" {
+		project = p
+	}
 	s.writeOpsLog("extras-sync", status, start, map[string]any{
-		"name":   body.Name,
-		"dryRun": body.DryRun,
-		"force":  body.Force,
-		"count":  len(results),
-		"errors": errCount,
-		"scope":  "ui",
+		"name":    body.Name,
+		"project": project,
+		"dryRun":  body.DryRun,
+		"force":   body.Force,
+		"count":   len(results),
+		"errors":  errCount,
+		"scope":   "ui",
 	}, "")
 
 	writeJSON(w, map[string]any{"extras": results})
@@ -689,6 +741,11 @@ func extrasSyncStatus(results []extraSyncResult) (string, int) {
 // syncExtras syncs every extra (or only the one named) into its targets.
 // Per-target failures are reported in the results. Callers must hold s.mu.
 func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
+	return s.syncExtrasMatching(func(n string) bool { return name == "" || n == name }, dryRun, force)
+}
+
+// syncExtrasMatching syncs the extras whose name match accepts.
+func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
 	projectRoot := s.projectRoot
 	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
@@ -704,7 +761,9 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 		ResolvePath:      func(path string) string { return resolveExtrasTargetPath(projectRoot, path) },
 		ResolveExtension: s.resolveExtensionSpec,
 	}
-	for _, extra := range s.extrasConfig() {
+	// Global sync also covers the extras declared inside projects.
+	extras := s.syncedExtras()
+	for _, extra := range extras {
 		if extra.Name == config.AgentsExtraName {
 			opts.AgentTargetPaths = s.extrasAgentTargetPaths()
 			break
@@ -713,8 +772,8 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 	results := make([]extraSyncResult, 0)
 
-	for _, extra := range s.extrasConfig() {
-		if name != "" && extra.Name != name {
+	for _, extra := range extras {
+		if !match(extra.Name) {
 			continue
 		}
 		var sourceDir string
@@ -766,8 +825,34 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 		results = append(results, result)
 	}
+	if !dryRun && !s.IsProjectMode() {
+		// A failure shows on the extras that deliver into that project.
+		for _, r := range gitexclude.Reconcile(s.cfg, nil) {
+			w := r.Warning()
+			for i := range results {
+				if w != "" && extraDeliversInto(s.cfg, results[i].Name, config.ExpandPath(r.Root)) {
+					results[i].Warnings = append(results[i].Warnings, w)
+				}
+			}
+		}
+	}
 
 	return results
+}
+
+// extraDeliversInto reports whether the extra named name has a target in root.
+func extraDeliversInto(cfg *config.Config, name, root string) bool {
+	for _, extra := range cfg.EffectiveExtras() {
+		if extra.Name != name {
+			continue
+		}
+		for _, t := range extra.Targets {
+			if path := filepath.Clean(config.ExpandPath(t.Path)); utils.PathsEqual(path, root) || utils.PathHasPrefix(path, root+string(filepath.Separator)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // extrasAgentTargetPaths returns the agents sync target paths for
@@ -783,17 +868,19 @@ func (s *Server) extrasAgentTargetPaths() map[string]bool {
 	return syncpkg.AgentTargetPaths(s.agentsSource(), paths)
 }
 
+type extraModeBody struct {
+	Target    string  `json:"target"`
+	Mode      string  `json:"mode"`
+	Flatten   *bool   `json:"flatten,omitempty"`
+	Extension *string `json:"extension,omitempty"`
+}
+
 // handleExtrasMode — PATCH /api/extras/{name}/mode
 func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name := r.PathValue("name")
 
-	var body struct {
-		Target    string  `json:"target"`
-		Mode      string  `json:"mode"`
-		Flatten   *bool   `json:"flatten,omitempty"`
-		Extension *string `json:"extension,omitempty"`
-	}
+	var body extraModeBody
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body")
@@ -807,6 +894,10 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := config.ValidateExtraMode(body.Mode); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		s.modeProjectExtra(w, r, start, name, body)
 		return
 	}
 
@@ -823,49 +914,9 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 		}
 		for j, t := range extra.Targets {
 			if t.Path == body.Target {
-				// Determine effective mode, flatten, and extension after this change
-				newMode := body.Mode
-				if newMode == "" {
-					newMode = t.Mode
-				}
-				newFlatten := t.Flatten
-				if body.Flatten != nil {
-					newFlatten = *body.Flatten
-				}
-				newExtension := t.Extension
-				if body.Extension != nil {
-					newExtension = *body.Extension
-				}
-
-				// An extension transform implies copy mode. Reject only a mode
-				// explicitly requested in this call that conflicts; otherwise
-				// force copy, overriding any prior mode on the target. Filters
-				// are not dropped here: symlink with filters fails validation.
-				if newExtension != "" && body.Mode != "" && body.Mode != "copy" {
-					writeError(w, http.StatusBadRequest, "extension requires copy mode, but mode "+body.Mode+" was set on the target")
-					return
-				}
-				newMode = config.ExtraTargetConfig{Mode: newMode, Extension: newExtension}.EffectiveMode()
-
-				// Validate the combination
-				if err := config.ValidateExtraFlatten(newFlatten, newMode); err != nil {
+				if err := changeExtraTarget(extra, &extras[i].Targets[j], body.Mode, body.Flatten, body.Extension); err != nil {
 					writeError(w, http.StatusBadRequest, err.Error())
 					return
-				}
-				if extra.File != "" || config.ManagedExtraMode(newMode) || len(t.Include) > 0 || len(t.Exclude) > 0 {
-					changed := config.ExtraTargetConfig{Path: t.Path, Mode: newMode, Flatten: newFlatten, Extension: newExtension, As: t.As, Include: t.Include, Exclude: t.Exclude}
-					if err := config.ValidateExtraConfig(config.ExtraConfig{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{changed}}); err != nil {
-						writeError(w, http.StatusBadRequest, err.Error())
-						return
-					}
-				}
-
-				extras[i].Targets[j].Mode = newMode
-				if body.Flatten != nil {
-					extras[i].Targets[j].Flatten = *body.Flatten
-				}
-				if body.Extension != nil {
-					extras[i].Targets[j].Extension = *body.Extension
 				}
 
 				found = true
@@ -898,10 +949,61 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"success": true, "name": name, "target": body.Target, "mode": body.Mode})
 }
 
+// changeExtraTarget applies a mode, flatten or extension change to t, a target
+// of extra, after checking the combination. An empty mode keeps the current one.
+func changeExtraTarget(extra config.ExtraConfig, t *config.ExtraTargetConfig, mode string, flatten *bool, extension *string) error {
+	// Determine effective mode, flatten, and extension after this change
+	newMode := mode
+	if newMode == "" {
+		newMode = t.Mode
+	}
+	newFlatten := t.Flatten
+	if flatten != nil {
+		newFlatten = *flatten
+	}
+	newExtension := t.Extension
+	if extension != nil {
+		newExtension = *extension
+	}
+
+	// An extension transform implies copy mode. Reject only a mode
+	// explicitly requested in this call that conflicts; otherwise
+	// force copy, overriding any prior mode on the target. Filters
+	// are not dropped here: symlink with filters fails validation.
+	if newExtension != "" && mode != "" && mode != "copy" {
+		return errors.New("extension requires copy mode, but mode " + mode + " was set on the target")
+	}
+	newMode = config.ExtraTargetConfig{Mode: newMode, Extension: newExtension}.EffectiveMode()
+
+	// Validate the combination
+	if err := config.ValidateExtraFlatten(newFlatten, newMode); err != nil {
+		return err
+	}
+	if extra.File != "" || config.ManagedExtraMode(newMode) || len(t.Include) > 0 || len(t.Exclude) > 0 {
+		changed := config.ExtraTargetConfig{Path: t.Path, Mode: newMode, Flatten: newFlatten, Extension: newExtension, As: t.As, Include: t.Include, Exclude: t.Exclude}
+		if err := config.ValidateExtraConfig(config.ExtraConfig{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{changed}}); err != nil {
+			return err
+		}
+	}
+
+	t.Mode = newMode
+	if flatten != nil {
+		t.Flatten = *flatten
+	}
+	if extension != nil {
+		t.Extension = *extension
+	}
+	return nil
+}
+
 // handleExtrasDelete — DELETE /api/extras/{name}
 func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name := r.PathValue("name")
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		s.deleteProjectExtra(w, r, start, name)
+		return
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -990,6 +1092,10 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		s.addTargetProjectExtra(w, r, start, name, body.Path, body.Mode, body.As, body.Flatten)
+		return
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1075,6 +1181,10 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}
 	if body.Path == "" {
 		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	if _, _, ok := config.SplitProjectTarget(name); ok {
+		s.removeTargetProjectExtra(w, r, start, name, body.Path)
 		return
 	}
 

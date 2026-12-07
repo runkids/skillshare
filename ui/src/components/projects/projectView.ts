@@ -1,8 +1,9 @@
-import type { Project, ProjectList, Target } from '../../api/client';
+import type { ExtraDiffResult, Project, ProjectList, Target } from '../../api/client';
 import type { mcpApi } from '../../api/mcp';
 import type { HookInventory } from '../../api/hooks';
 import { scopeChanges, writes as hookWrites } from '../hooks/hooksView';
 import { projectOf, writes } from '../mcp/mcpView';
+import { countChanges, extraGroups } from '../sync/syncView';
 import { targetHealth } from '../targets/targetView';
 
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
@@ -10,7 +11,7 @@ type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
 /** A project as the pages show it. `declared` is false for a folder that only mcp.projects names. */
 export type ProjectRow = Project & { declared: boolean };
 
-export const projectUrl = (path: string, tab?: 'agents' | 'mcp' | 'hooks') =>
+export const projectUrl = (path: string, tab?: 'agents' | 'extras' | 'mcp' | 'hooks') =>
   `/projects/${encodeURIComponent(path)}${tab ? `?tab=${tab}` : ''}`;
 
 export const baseName = (path: string) =>
@@ -94,12 +95,17 @@ export function syncBoxState(state: ProjectState): { tone: 'ok' | 'warn' | 'plai
   }
 }
 
-/** Where a project stands across its targets, its MCP files and its hooks. */
+/** A project's extras are named <project>@<extra>. */
+export const projectExtrasDiff = (project: ProjectRow, extras: ExtraDiffResult[] | undefined) =>
+  (extras ?? []).filter((d) => d.name.startsWith(`${project.name}@`));
+
+/** Where a project stands across its targets, its MCP files, its hooks and its extras. */
 export function projectHealth(
   project: ProjectRow,
   targets: Target[],
   mcp: MCPList | undefined,
   hooks?: HookInventory,
+  extras?: ExtraDiffResult[],
 ): { state: ProjectState; count: number } {
   if (project.missing) return { state: 'missing', count: 0 };
   const mine = targets.filter((tg) => tg.project === project.path).map(targetHealth);
@@ -118,13 +124,15 @@ export function projectHealth(
   const pending =
     mine.reduce((n, h) => n + h.pending, 0) +
     changes.filter(writes).length +
-    hookChanges.filter(hookWrites).length;
+    hookChanges.filter(hookWrites).length +
+    countChanges(extraGroups(projectExtrasDiff(project, extras), false));
   if (pending > 0) return { state: 'pending', count: pending };
   return {
     state:
       mine.length > 0 ||
       mcp?.source.projects?.[project.path] ||
-      hooks?.source.projects?.[project.path]
+      hooks?.source.projects?.[project.path] ||
+      project.extras?.length
         ? 'synced'
         : 'idle',
     count: 0,

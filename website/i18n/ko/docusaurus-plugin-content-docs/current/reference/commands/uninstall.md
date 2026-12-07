@@ -174,6 +174,18 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
 ```
 
+## 플러그인 번들 skill
+
+unpack한 플러그인 번들이 소유한 skill은 그 번들이 `bundles:`에 남아 있는 동안 uninstall할 수 없습니다. 다음 `skillshare plugin update`가 다시 설치하기 때문입니다. `--force`로도 우회할 수 없으며, 명령은 다음과 같이 실패합니다.
+
+```text
+skill "alpha" comes from unpacked plugin bundle "own-probe" and cannot be uninstalled; deselect it from the bundle with: skillshare plugin unpack <source> --name own-probe --skills <the skills to keep>
+```
+
+대시보드에서는 이런 skill의 Uninstall이 숨겨집니다. 대신 Plugins 페이지의 플러그인 메뉴에서 "Choose skills and MCP servers…"를 고르세요. API는 `bundle_skill` 코드로 거부합니다.
+
+여러 이름, glob, `--group`, `--all`을 지정하면 번들의 skill은 경고와 함께 건너뛰고(`--json`에서는 `failed`에 담깁니다) 나머지를 uninstall합니다. `plugin remove`로 번들을 제거한 skill은 일반 skill이므로 uninstall할 수 있습니다.
+
 ## Tracked Repositories
 
 기존 checkout(Git checkout을 가리키는 링크 포함)의 경우:

@@ -608,6 +608,14 @@
     "note": "Read MCP backup records"
   },
   {
+    "file": "internal/listing/journal.go",
+    "function": "pruneBackups",
+    "callee": "os.ReadDir",
+    "root": "backupDir(dir)",
+    "reason": "backup",
+    "note": "Prune skill listing setting backups"
+  },
+  {
     "file": "internal/mcp/backups.go",
     "function": "(*Service).pruneBackups",
     "callee": "os.ReadDir",
@@ -800,6 +808,14 @@
     "note": "Read individual skill contents after resolving a followed root"
   },
   {
+    "file": "internal/sync/project_deliveries.go",
+    "function": "deliveredIn",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "target",
+    "note": "List a project target's links into the source so git_exclude can name them"
+  },
+  {
     "file": "internal/sync/detach_target.go",
     "function": "unlinkMergeSymlinks",
     "callee": "os.ReadDir",
@@ -958,6 +974,14 @@
     "root": "sourcePath",
     "reason": "extras",
     "note": "Discover extra source files"
+  },
+  {
+    "file": "internal/sync/extras.go",
+    "function": "OwnExtraFiles",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "extras",
+    "note": "Find files in a symlink-mode extra target that sync did not place"
   },
   {
     "file": "internal/sync/extras.go",
@@ -1142,5 +1166,37 @@
     "root": "\".\"",
     "reason": "hooks",
     "note": "Read native package files without following symlinks; dependencies excluded"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "copySkillDir",
+    "callee": "filepath.WalkDir",
+    "root": "src",
+    "reason": "clone",
+    "note": "Copy one plugin skill from the checkout into a temporary staging folder"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "discoverPlugins",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"plugins\")",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Agent Plugins checkout or local plugin directory, outside the skills source"
+  },
+  {
+    "file": "internal/bundle/spec.go",
+    "function": "inspectPluginDir",
+    "callee": "os.ReadDir",
+    "root": "skillsDir",
+    "reason": "clone",
+    "note": "The skills/ folder of a plugin in the checkout"
   }
 ]

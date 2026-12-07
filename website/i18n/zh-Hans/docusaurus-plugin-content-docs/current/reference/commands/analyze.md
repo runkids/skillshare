@@ -344,6 +344,8 @@ skillshare analyze -p --json           # JSON 输出
 
 当配置了 `context_budget` 阈值时，如果任何 target 超出预算（MCP 工具定义看 `warn_mcp_tool_tokens`），`analyze` 会显示一条警告。配置细节参见 [sync — Context Cost](/docs/reference/commands/sync#context-cost)。
 
+不带 `--filter` 时，文本输出（`--no-tui`，或没有终端时）也会像 [`sync` 一样](/docs/reference/commands/sync#skill-listing-limits)，在某个 target 的 skill 列表超过其 Agent 自身上限时发出警告，`--json` 则在 `skill_listing` 中列出这些 target。`analyze` 只做比较，绝不写入 Agent 的设置。TUI 会在按键列表上方的提示行中，为当前打开的 target 显示这条警告，仪表盘的 **Context** 页面则把它显示在该 target 的合计上方。
+
 ## 另请参阅
 
 - [list](/docs/reference/commands/list) —— 查看已安装的 skills

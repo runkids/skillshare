@@ -245,7 +245,7 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 **공격 시나리오:** skill 파일이 눈에는 정상적으로 보이지만, AI에게만 보이는 악성 지침을 만드는 zero-width 유니코드 문자를 포함하고 있습니다. 또는 긴 base64 인코딩 문자열이 데이터를 유출하는 셸 스크립트로 디코딩됩니다.
 
 **audit이 탐지하는 것:**
-- Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)는 제외
+- Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)와 앞뒤 문자가 모두 Unicode Emoji 속성을 가진(일반 문자로 취급하는 `#`, `*`, 숫자 0–9, ©, ®는 제외) zero-width joiner(가족이나 피부색을 지정한 사람 같은 이모지를 조합할 때 쓰임. 그 조합이 Unicode 이모지 시퀀스 목록에 있는지는 확인하지 않음)는 제외
 - 셸 실행으로 파이프되는 Base64 decode (`base64 -d | bash`)
 - 긴 base64 인코딩 문자열 (100자 이상)
 - 연속된 hex/유니코드 이스케이프 시퀀스
@@ -317,9 +317,9 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 | Shell chaining detected | INFO | 1 |
 | **합계** | | **49** |
 
-**위험 점수: 49** → 레이블: **medium**
+**위험 점수: 49** → 레이블: **critical**
 
-CRITICAL 발견이 있더라도, 점수는 전체 위험을 반영합니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
+점수만으로는 `medium`이지만, CRITICAL 발견이 위험 하한선을 `critical`로 정하므로 레이블은 `critical`입니다. 점수는 여전히 전체 위험을 나타냅니다. `--threshold` 플래그와 `audit.block_threshold` 설정은 점수와 독립적으로 차단 동작을 제어합니다.
 
 즉, 차단 결정은 **심각도 임계값 기반**이고, 전체 위험은 분류 목적을 위한 **점수/레이블 기반**입니다.
 

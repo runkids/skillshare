@@ -30,6 +30,8 @@ import SourceHint from './SourceHint';
 import { pluginErrorMessage } from './pluginError';
 import PluginDocsLink from './PluginDocsLink';
 import Button from '../Button';
+import BundleAddDialog from './BundleAddDialog';
+import SegmentedControl from '../SegmentedControl';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
@@ -51,6 +53,8 @@ interface Props {
   bound?: Partial<Record<PluginTarget, PluginBinding>>;
   /** What was recorded when the plugin was added, for a plugin that has no Agent yet. */
   recorded?: Pick<PluginPackage, 'sourceRef' | 'entry' | 'plugin'>;
+  /** The page's packages, for the note that a plugin is also installed as one. */
+  packages?: Record<string, PluginPackage>;
 }
 
 // What pi.dev offers to copy, `pi install npm:<package>` or the page's own address, is an npm source.
@@ -91,6 +95,7 @@ export default function PluginAddDialog({
   definitions = [],
   bound,
   recorded,
+  packages,
 }: Props) {
   const t = useT();
   const { isProjectMode } = useAppContext();
@@ -112,6 +117,8 @@ export default function PluginAddDialog({
   const [targets, setTargets] = useState<PluginTarget[]>([]);
   const [busy, setBusy] = useState(extending);
   const [error, setError] = useState('');
+  // The other way to add a plugin's source: its skills and MCP servers as ordinary ones.
+  const [bundleMode, setBundleMode] = useState(false);
   const id = useId();
   const sourceHelpId = `${id}-source-help`;
   const launcherHelpId = `${id}-launcher-help`;
@@ -256,6 +263,30 @@ export default function PluginAddDialog({
       setBusy(false);
     }
   };
+  const reset = () => {
+    setDiscovery(null);
+    setNpmSource('');
+    setError('');
+    setEntry('');
+    setEntryOpen(false);
+    setBlockedOpen(false);
+    setBundleMode(false);
+  };
+  if (bundleMode && discovery)
+    return (
+      <BundleAddDialog
+        source={source.trim()}
+        sourceRef={sourceRef.trim()}
+        plugin={name}
+        packages={packages}
+        definitions={definitions}
+        onPlugin={() => setBundleMode(false)}
+        onBack={reset}
+        onClose={onClose}
+      />
+    );
+  // Only a source Skillshare can read as an Agent Plugin offers the second way.
+  const canBundle = !!discovery && !extending && !canBatchMods && !herdrOnly && !launcherMode;
   return (
     <DialogShell
       open
@@ -291,6 +322,18 @@ export default function PluginAddDialog({
         onClose={onClose}
         closeDisabled={busy}
       />
+      {canBundle && (
+        <div className="shrink-0 border-b border-line px-[22px] pt-1 pb-3.5">
+          <SegmentedControl<'plugin' | 'bundle'>
+            value="plugin"
+            onChange={(value) => value === 'bundle' && setBundleMode(true)}
+            options={[
+              { value: 'plugin', label: t('bundle.add.tabPlugin') },
+              { value: 'bundle', label: t('bundle.add.tabBundle'), disabled: busy },
+            ]}
+          />
+        </div>
+      )}
       <div className={`db overflow-y-auto ${discovery || npmSource ? 'gap-[22px]' : 'gap-3.5'}`}>
         {!discovery && extending && busy ? (
           <div className="flex flex-col gap-1.5">
@@ -795,19 +838,7 @@ export default function PluginAddDialog({
       </div>
       <div className="df !bg-transparent">
         {(discovery || npmSource) && !extending && (
-          <Button
-            variant="ghost"
-            className="mr-auto"
-            disabled={busy}
-            onClick={() => {
-              setDiscovery(null);
-              setNpmSource('');
-              setError('');
-              setEntry('');
-              setEntryOpen(false);
-              setBlockedOpen(false);
-            }}
-          >
+          <Button variant="ghost" className="mr-auto" disabled={busy} onClick={reset}>
             {t('common.back')}
           </Button>
         )}

@@ -276,6 +276,10 @@ Next
 
 在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。项目模式仅提示 `skillshare install -p`，不支持只移除声明。
 
+## 解包插件的 Skills
+
+解包插件（列在 `bundles:` 下）加入的 Skill 随插件一起更新，使用 `skillshare plugin update <name>`。`skillshare update` 与 `skillshare check` 不会处理它：`--all` 与 `--group` 会跳过它，指定它或插件的名称会失败，并提示改用 `plugin update`（或 `plugin check`）命令。与插件同名的 Skill、分组或追踪仓库会优先解析。dashboard 也不能保存它的 SKILL.md：编辑过的 Skill 不再随插件更新。
+
 ## 安装新增的 Skills（`--discover`） {#discover}
 
 `update` 只会更新你已有的 skills。加上 `--discover` 后，它也会安装自你上次安装或更新后才加入来源仓库的 skills：

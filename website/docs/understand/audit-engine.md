@@ -245,7 +245,7 @@ In `.py` files, a CRITICAL credential match on a line that holds only a comment,
 **Attack scenario:** A skill file looks normal to the eye, but contains zero-width Unicode characters that spell out malicious instructions only visible to the AI. Or a long base64-encoded string decodes to a shell script that exfiltrates data.
 
 **What the audit detects:**
-- Zero-width Unicode characters (U+200B, U+200C, U+200D, U+2060, U+FEFF), except a byte order mark at the very start of a file (Windows editors write one)
+- Zero-width Unicode characters (U+200B, U+200C, U+200D, U+2060, U+FEFF), except a byte order mark at the very start of a file (Windows editors write one) and a zero-width joiner whose neighbours both have the Unicode Emoji property (other than `#`, `*`, the digits 0–9, © and ®, which count as ordinary text), which is how emoji such as a family or a person with a skin tone are built (the pair is not checked against Unicode's list of emoji sequences)
 - Base64 decode piped to shell execution (`base64 -d | bash`)
 - Long base64-encoded strings (100+ characters)
 - Consecutive hex/unicode escape sequences
@@ -317,9 +317,9 @@ A skill with the following findings:
 | Shell chaining detected | INFO | 1 |
 | **Total** | | **49** |
 
-**Risk score: 49** → Label: **medium**
+**Risk score: 49** → Label: **critical**
 
-Even though a CRITICAL finding is present, the score reflects the aggregate risk. The `--threshold` flag and `audit.block_threshold` config control blocking behavior independently from the score.
+The score alone maps to `medium`, but the CRITICAL finding sets the floor at `critical`, so the label is `critical`. The score still reports the aggregate risk. The `--threshold` flag and `audit.block_threshold` config control blocking behavior independently from the score.
 
 In other words, block decisions are **severity-threshold based**, while aggregate risk is **score/label based** for triage context.
 

@@ -117,6 +117,11 @@
       "default": "shared",
       "description": "Where skillshare project add and the dashboard save a new project. shared writes it under projects in this file, so every machine that uses this config gets it. machine-local keeps it in this machine's project registry instead. project add --shared or --machine-local overrides it for one project."
     },
+    "projects_git_exclude": {
+      "type": "boolean",
+      "default": false,
+      "description": "Default git_exclude for projects: list the files sync delivers into each project folder in its Git info/exclude."
+    },
     "projects": {
       "type": "object",
       "description": "Project folders to sync skills and agents into from this global config. Keys are absolute paths or start with ~. Each target's project path is used (for example .claude/skills), so the folder needs no .skillshare/. MCP servers for the same folder go under mcp.projects.",
@@ -189,6 +194,39 @@
       "uniqueItems": true,
       "examples": [["git.company.com"]]
     },
+    "bundles": {
+      "type": "array",
+      "description": "Unpacked Agent Plugins selections synced as ordinary skills and MCP servers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source"],
+        "properties": {
+          "name": { "type": "string" },
+          "source": { "type": "string" },
+          "source_ref": { "type": "string" },
+          "plugin": { "type": "string" },
+          "into": { "type": "string" },
+          "skills": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include": { "type": "array", "items": { "type": "string" } },
+              "exclude": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "mcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include": { "type": "array", "items": { "type": "string" } },
+              "exclude": { "type": "array", "items": { "type": "string" } },
+              "targets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
     "plugins": {
       "type": "object",
       "description": "Shared plugin declarations written by the CLI and dashboard; edit with those rather than by hand, while native receipts and pending operations remain in machine-local state.",
@@ -252,6 +290,14 @@
                           },
                           "imported": {
                             "type": "boolean"
+                          },
+                          "native": {
+                            "type": "string",
+                            "description": "Claude or Codex plugin ID (name@marketplace) that sync installs from the Agent's own marketplace instead of a source"
+                          },
+                          "marketplace": {
+                            "type": "string",
+                            "description": "GitHub owner/repo or Git URL to add the native ID's marketplace from when a machine lacks it"
                           },
                           "sync": {
                             "type": "boolean"
@@ -321,6 +367,16 @@
             "include": { "type": "array", "items": { "type": "string" } },
             "exclude": { "type": "array", "items": { "type": "string" } }
           }
+        },
+        "git_exclude": {
+          "type": "boolean",
+          "description": "List the files sync delivers into this folder in its Git info/exclude, so they stay out of git status. A path the repository tracks is left out. Defaults to projects_git_exclude."
+        },
+        "extras": {
+          "type": "array",
+          "description": "Extras that belong to this project, with the fields of a top-level extra. source defaults to projects/<project name> under the extras source, and a relative source resolves against the extras source. targets default to the project folder, and a relative path resolves against it. They sync as <project name>@<extra name>, follow the project to the machine-local file, and project remove takes them out of the folder.",
+          "items": { "$ref": "#/$defs/projectExtraConfig" },
+          "examples": [[{ "name": "instructions", "file": "AGENTS.md" }, { "name": "rules", "source": "team-rules", "targets": [{ "path": ".claude/rules" }] }]]
         },
         "agents": {
           "type": "object",
@@ -412,11 +468,18 @@
               "type": "boolean",
               "default": true,
               "description": "Set to false to stop syncing skills to this target while it keeps managing agents, MCP servers and instructions. Turning it off removes only links into the skills source; path, mode and filters are kept for turning it back on."
+            },
+            "listing_budget": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Skill listing limit in the Agent's own unit: Claude Code's skillListingBudgetFraction (share of the context window, at most 1) or Codex's skills.max_context_tokens (tokens, at most 10000; also on the universal target, whose folder Codex reads). A global sync writes it to the Agent's configuration (following CLAUDE_CONFIG_DIR and CODEX_HOME; a sync run with the variable and one without each write their directory, and both follow this value) and removes it from each when the value is removed. For Copilot and Qwen Code (characters) and Antigravity (tokens) it only changes the comparison; for other Agents it is ignored with a warning.",
+              "examples": [0.02, 8000]
             }
           },
           "examples": [
             { "mode": "merge" },
             { "enabled": false },
+            { "listing_budget": 0.02 },
             { "path": "~/.custom-ide/skills", "mode": "symlink" },
             { "mode": "merge", "include": ["team-*"], "exclude": ["wip-*"] }
           ]
@@ -575,6 +638,42 @@
         "targets": {
           "type": "array",
           "description": "Target directories to sync this extra resource to.",
+          "items": {
+            "$ref": "#/$defs/extraTargetConfig"
+          }
+        }
+      }
+    },
+    "projectExtraConfig": {
+      "type": "object",
+      "description": "An extra declared inside a project entry.",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the extra inside the project. It syncs as <project name>@<name>."
+        },
+        "source": {
+          "type": "string",
+          "description": "Source directory. Defaults to projects/<project name> under the extras source; a relative path resolves against the extras source. Supports ~ for home directory.",
+          "examples": [
+            "team-rules"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "description": "Sync one file instead of the whole source directory: a plain filename inside the extra's source directory. Each target receives <path>/<as or file>.",
+          "pattern": "^[^/\\\\]+$",
+          "examples": [
+            "AGENTS.md"
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "description": "Target directories. Defaults to the project folder; a relative path resolves against it and cannot leave it. A directory extra cannot use symlink mode on the folder itself.",
           "items": {
             "$ref": "#/$defs/extraTargetConfig"
           }

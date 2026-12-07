@@ -249,7 +249,7 @@ Writes to a skill behind the link land in the real checkout: editing content in 
 
 This also applies when `SKILL.md` is at the linked folder’s root, where `uninstall` is refused. Use the dashboard **Unlink** action or `skillshare unlink _dev-skills` to remove the link without changing its target.
 
-When dashboard target assignment writes frontmatter, it also uses this boundary: a nested `SKILL.md` link is refused without changing its target. Batch assignment reports the refusal for that skill and continues with regular skills.
+When the dashboard's **Remove the targets limit** writes frontmatter, it also uses this boundary: a nested `SKILL.md` link is refused without changing its target, and the other skills are still updated.
 
 Replacing a skill behind a followed link keeps the old skill until the replacement succeeds; a copy failure restores it. Links in incoming staged content are copied as real files or directories, and dangling links are skipped.
 
@@ -429,6 +429,38 @@ targets:
 ```
 
 The path, mode and filters stay in the config for when you turn skills back on. Set it with `skillshare target <name> --skills=false`, which also removes the folder's links into the source, or add the target with `--no-skills`. See [Skills on or off](/docs/reference/commands/target#skills-off).
+
+#### Skill listing limit {#skills-listing-budget}
+
+Some Agents show the model the names and descriptions of their skills only up to a limit of their own, and hide the rest without telling you. `sync` and `analyze` compare each target's listing with that limit (see [sync — Skill Listing Limits](/docs/reference/commands/sync#skill-listing-limits)). `skills.listing_budget` raises the limit where the Agent has a setting for it, and `sync` writes the value into the Agent's own configuration:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # 2% of the context window
+  codex:
+    skills:
+      listing_budget: 8000   # tokens
+```
+
+| Agent | Default limit | Unit of `listing_budget` | Written to |
+|-------|---------------|--------------------------|------------|
+| `claude` | 1% of the context window, counted in characters, the `description` and `when_to_use` of each skill cut at 1,536 characters together (`skillListingMaxDescChars`); skills with `disable-model-invocation: true` are not listed | Share of the window, at most `1` | `skillListingBudgetFraction` in `settings.json` |
+| `codex` | 2% of the context window (4,000 tokens at 200K) | Tokens, a whole number up to `10000` | `skills.max_context_tokens` in `config.toml` |
+| `universal` | Codex's, since Codex reads `~/.agents/skills` as its own folder | Tokens, as for `codex` | Codex's `skills.max_context_tokens` |
+| `copilot` | 15,000 characters in VS Code, which reads the same folder (Copilot CLI documents no limit); skills with `disable-model-invocation: true` are not listed | Characters, compared only | Nothing |
+| `qwen` | 8,000 characters | Characters, compared only | Nothing |
+| `antigravity` | 20,000 tokens, shared with MCP tools, subagents and workflows (counted MCP tools are added) | Tokens, compared only | Nothing |
+
+- The file is in the Agent's config directory: `~/.claude` and `~/.codex`, or the directory `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points at. A target of [another account](#agent-config-dir) writes into its own `config_dir`, and when the variable points at an account's directory, the plain target keeps the default one. When `sync` runs both with and without the variable, as from a shell that sets it and from the dashboard, the key is written in each directory, and both follow `listing_budget` until it is removed; a directory whose key was deleted is left alone.
+- The comparison uses the value the Agent applies: `listing_budget` when it is set, else the value already in the Agent's file, else the default. A global target's `listing_budget` gives way to a value set outside skillshare, which `sync` leaves in place, and the Agent keeps its own value too when the `listing_budget` is invalid or two targets, such as codex and universal, set different values for the same key. A global `sync` compares after it writes the key, and `--dry-run` with the value it would write. Settings files inside a project, such as `.claude/settings.json`, are not read. skillshare compares Claude Code's character budget in estimated tokens and counts `description` alone at the default cap, so text outside ASCII may count higher than in Claude Code.
+- A global `sync`, from the CLI or the dashboard, writes the key. A project target compares only and never changes the Agent's user-wide configuration.
+- `sync` writes only a key it set itself. It keeps the rest of the file, comments included, and records what it wrote in `listing/state.json` under the state directory. A value someone else set or changed is reported and left in place.
+- Before each write, `sync` keeps the value it replaces in `listing/backups/` (the newest 20 per file) and a `listing/pending.json` journal until the write is recorded, so the next `sync` finishes one that was interrupted. A second `sync` that starts while one writes these keys stops with an error, and a key changed while `sync` runs is left in place and fails the run, so `sync` can be run again.
+- When you remove `listing_budget`, the next `sync` removes the key again from every directory it was written to, unless it was changed since. A `[skills]` table that `sync` added to `config.toml` goes with it once it is empty.
+- `sync --dry-run` shows the change without writing it. A key that cannot be read or written fails the sync.
+- On a target whose Agent has no known limit, `listing_budget` is ignored with a warning, and the target syncs as usual.
 
 ### `include` / `exclude` (target filters) {#include--exclude-target-filters}
 
@@ -660,6 +692,13 @@ projects:
       mode: <mode>
       include: [<glob>, ...]
       exclude: [<glob>, ...]
+    git_exclude: <bool>      # optional, defaults to projects_git_exclude
+    extras:                  # optional, extras that belong to this project
+      - name: <name>
+        file: <file>         # optional, as in a top-level extra
+        source: <dir>        # optional, defaults to projects/<name> under the extras source
+        targets:             # optional, defaults to the folder
+          - path: <dir>      # relative to the folder, or absolute
 ```
 
 **Example:**
@@ -674,6 +713,9 @@ projects:
   ~/work/api-server:
     targets: [claude]
     skills: {}
+    extras:
+      - name: instructions
+        file: AGENTS.md      # from extras/projects/api-server/AGENTS.md
 ```
 
 Each entry in `targets` is a [supported target](./supported-targets.md) name. Skillshare writes to that tool's project paths inside the folder, for example `.claude/skills` and `.claude/agents` for `claude`. There is no `path` to set.
@@ -684,6 +726,8 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.
+- **`git_exclude: true`** lists what sync delivers into the folder in the checkout's `.git/info/exclude`, so it stays out of `git status` on this machine. `false` turns it off for one project when [`projects_git_exclude`](#projects-git-exclude) is on. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
+- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project moves the default `source` with the name, so set `source` to keep one folder. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
 
 MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. A server set to `global: false` loads only in the folders that list it under `use`; see [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
 
@@ -701,6 +745,16 @@ projects_storage: machine-local
 ```
 
 Use `machine-local` when the folders you add rarely exist on your other machines. `skillshare project add --shared` or `--machine-local` overrides the setting for one project, and the dashboard's **Add project** dialog starts from it. Existing projects stay where they are; move one with `skillshare project share` or `skillshare project localize`. See [where projects are saved](/docs/reference/commands/project#local-registrations).
+
+### `projects_git_exclude` {#projects-git-exclude}
+
+The default for each project's `git_exclude`. When `true`, sync lists what it delivers into every project checkout in that checkout's `.git/info/exclude`. Default `false`.
+
+```yaml
+projects_git_exclude: true
+```
+
+A project's own `git_exclude`, or `skillshare project edit --git-exclude` / `--no-git-exclude`, overrides it. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
 
 ### `extras` {#extras}
 

@@ -70,6 +70,10 @@ func cmdExtrasMode(args []string) error {
 	if name == "" {
 		return fmt.Errorf("extras name is required: skillshare extras <name> --mode <mode> [--target <path>]")
 	}
+	project, projectExtra, isProjectExtra, err := parseProjectExtra(mode, name)
+	if err != nil {
+		return err
+	}
 	if syncMode == "" && !flattenSet && !filters.hasUpdates() {
 		return fmt.Errorf("--mode, --flatten/--no-flatten, or an include/exclude flag is required")
 	}
@@ -78,6 +82,10 @@ func cmdExtrasMode(args []string) error {
 		if err := config.ValidateExtraMode(syncMode); err != nil {
 			return err
 		}
+	}
+
+	if isProjectExtra {
+		return extrasModeProjectExtra(project, projectExtra, targetPath, syncMode, flattenSet, flattenVal, filters, start)
 	}
 
 	// Load config to resolve target when --target is omitted
@@ -276,7 +284,7 @@ func applyExtraTarget(extras []config.ExtraConfig, name, targetPath string, appl
 func printExtrasModeHelp() {
 	printHelp("skillshare extras <name> --mode <mode> [--target <path>]", "Change the sync mode, flatten setting, or file filters of an extra's target.\nFilters use .gitignore patterns on paths inside the source: draft* matches\nat any depth, images/ covers a folder. Files that stop matching are pruned\non the next sync in merge mode; copy mode leaves them in place.",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name", "Extra name (e.g., rules, commands)"},
+			{"name", "Extra name (e.g., rules, commands), or <project>@<name> for an extra of a project"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--mode <mode>", "New sync mode: merge, copy, or symlink"},
@@ -286,7 +294,7 @@ func printExtrasModeHelp() {
 			{"--add-exclude <pattern>", "Skip files matching this pattern (repeatable)"},
 			{"--remove-include <pattern>", "Remove an include pattern"},
 			{"--remove-exclude <pattern>", "Remove an exclude pattern"},
-			{"--target <path>", "Target directory path (optional if extra has only one target)"},
+			{"--target <path>", "Target directory path (optional if extra has only one target; relative to the project folder for a project extra)"},
 			{"-p, --project", "Use project mode (.skillshare/)"},
 			{"-g, --global", "Use global mode (~/.config/skillshare/)"},
 		}},

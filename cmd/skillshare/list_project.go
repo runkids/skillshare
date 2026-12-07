@@ -11,7 +11,7 @@ import (
 )
 
 func cmdListProject(root string, opts listOptions, kind resourceKindFilter) error {
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigQuiet(root, opts.JSON); err != nil {
 		return err
 	}
 

@@ -106,6 +106,15 @@ func cmdExtrasInit(args []string) error {
 	if name == "" {
 		return fmt.Errorf("extras name is required: skillshare extras init <name> --target <path>")
 	}
+	if project, extra, ok, err := parseProjectExtra(mode, name); err != nil {
+		return err
+	} else if ok {
+		// A project extra delivers into its folder when it names no target.
+		if len(targets) == 0 && (syncMode != "" || as != "" || flatten || len(include) > 0 || len(exclude) > 0) {
+			targets = []string{"."}
+		}
+		return initProjectExtra(project, extra, targets, syncMode, sourceOverride, file, as, include, exclude, flatten, force, start)
+	}
 	if len(targets) == 0 {
 		return fmt.Errorf("at least one --target is required")
 	}
@@ -126,6 +135,18 @@ func cmdExtrasInit(args []string) error {
 		return extrasInitProject(cwd, opts, start)
 	}
 	return extrasInitGlobal(opts, start)
+}
+
+func initProjectExtra(project, name string, targets []string, syncMode, source, file, as string, include, exclude []string, flatten, force bool, start time.Time) error {
+	initTargets := make([]extrasInitTarget, 0, len(targets))
+	for _, t := range targets {
+		initTargets = append(initTargets, extrasInitTarget{path: t, mode: syncMode, flatten: flatten, as: as, include: include, exclude: exclude})
+	}
+	opts := extrasInitOptions{name: name, source: source, file: file, targets: initTargets, force: force}
+	if err := validateExtrasInit(opts); err != nil {
+		return err
+	}
+	return extrasInitProjectExtra(project, opts, start)
 }
 
 // extrasInitOptions describes the extra that init creates. A non-empty file
@@ -203,10 +224,8 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return err
 	}
 	cfg.Extras = append(cfg.Extras, extra)
-	if o.file != "" {
-		if err := cfg.ValidateExtras(o.name); err != nil {
-			return err
-		}
+	if err := cfg.ValidateExtras(o.name); err != nil {
+		return err
 	}
 
 	// Create source directory
@@ -338,11 +357,11 @@ func removeExtraByName(extras []config.ExtraConfig, name string) []config.ExtraC
 func printExtrasInitHelp() {
 	printHelp("skillshare extras init <name> [options]", "Create a new extra resource type: a folder of files, or one file (--file).",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name", "Name for the extra (e.g., rules, commands, prompts)"},
+			{"name", "Name for the extra (e.g., rules, commands, prompts), or <project>@<name> for an extra of a project"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--target <path>", "Target directory (repeatable)"},
-			{"--source <path>", "Custom source directory (overrides extras_source and default;\nrelative to the project root in project mode)"},
+			{"--target <path>", "Target directory (repeatable; for a project extra, relative to the project folder, default: the folder)"},
+			{"--source <path>", "Custom source directory (overrides extras_source and default;\nrelative to the project root in project mode, to the extras source for a project extra)"},
 			{"--file <filename>", "Sync only this file from the source directory (single-file extra)"},
 			{"--as <filename>", "Target filename for every --target (requires --file; default: the --file name)"},
 			{"--mode <mode>", "Sync mode: merge (default), copy, symlink; import, prepend or append for single-file extras"},
@@ -364,6 +383,7 @@ func printExtrasInitHelp() {
 			helpRow{"skillshare extras init prompts --target .claude/prompts -p", ""},
 			helpRow{"skillshare extras init review -p --source .skillshare/extras/prompts \\", ""},
 			helpRow{"  --file review.md --target .claude/commands", ""},
+			helpRow{"skillshare extras init app@rules --target .claude/rules -g", ""},
 			helpRow{"skillshare extras init pi-prompt --source ~/dotfiles/prompts --file system.md \\", ""},
 			helpRow{"  --target ~/.pi/agent --as APPEND_SYSTEM.md", ""},
 		),

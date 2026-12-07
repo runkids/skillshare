@@ -43,7 +43,13 @@ import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
 import { useRepoUpdate } from '../hooks/useRepoUpdate';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
-import { useHooksQuery, useMcpQuery, useOverviewQuery } from '../hooks/useSharedQueries';
+import {
+  useHooksQuery,
+  useMcpQuery,
+  useOverviewQuery,
+  useSkillsQuery,
+} from '../hooks/useSharedQueries';
+import { skillLabel } from '../lib/duplicates';
 import { invalidate } from '../lib/queryEvents';
 import { formatVersion } from '../lib/format';
 import MemoryOverview from '../components/memory/MemoryOverview';
@@ -472,6 +478,8 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
     staleTime: staleTimes.audit,
   });
 
+  const duplicates = useSkillsQuery().data?.duplicates ?? [];
+
   const runCheck = async () => {
     setChecking(true);
     try {
@@ -598,6 +606,19 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
       sub: '',
       action: t('dashboard.attention.review'),
       to: '/audit',
+    });
+  }
+  if (duplicates.length > 0) {
+    rows.push({
+      key: 'duplicates',
+      kind: 'warn',
+      icon: TriangleAlert,
+      title: t(plural('dashboard.attention.duplicates', duplicates.length), {
+        count: duplicates.length,
+      }),
+      sub: duplicates.map(skillLabel).join(', '),
+      action: t('dashboard.attention.resolve'),
+      to: '/skills?dedupe=1',
     });
   }
   targets.forEach((tgt, i) => {

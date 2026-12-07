@@ -92,7 +92,7 @@ func PrepareProjectLayers(path string, cfg *Config, edit func(*ProjectLayers) er
 	state, err := decodeLocalProjects(o.raw)
 	var oldLocal []byte
 	if err == nil {
-		oldLocal, err = yaml.Marshal(state)
+		oldLocal, err = encodeLocalProjects(state)
 	}
 	if err != nil {
 		c.Err = err
@@ -120,7 +120,7 @@ func PrepareProjectLayers(path string, cfg *Config, edit func(*ProjectLayers) er
 		}
 	}
 	state = localProjects{Version: 1, Projects: layers.Local, Excluded: slices.Sorted(slices.Values(layers.Excluded))}
-	localBytes, err := yaml.Marshal(state)
+	localBytes, err := encodeLocalProjects(state)
 	if err == nil {
 		// Normalize the effective view exactly as a subsequent read will see it.
 		state, err = decodeLocalProjects(localBytes)
@@ -182,6 +182,15 @@ func PrepareProjectLayers(path string, cfg *Config, edit func(*ProjectLayers) er
 		c.then = local
 	}
 	return c, nil
+}
+
+// encodeLocalProjects returns nil for a registry with no project and no
+// exclusion. Write then deletes the file, which reads back as an empty registry.
+func encodeLocalProjects(state localProjects) ([]byte, error) {
+	if len(state.Projects) == 0 && len(state.Excluded) == 0 {
+		return nil, nil
+	}
+	return yaml.Marshal(state)
 }
 
 // projectSnapshot returns a private copy of cfg's overlay, loading it when cfg
@@ -285,7 +294,9 @@ func (c *Config) SharedProjectRoots() []string {
 // SameManagedProject compares declarations while treating omitted and empty lists equally.
 func SameManagedProject(a, b ManagedProject) bool {
 	return a.Name == b.Name && slices.Equal(a.Targets, b.Targets) &&
-		sameManagedProjectResource(a.Skills, b.Skills) && sameManagedProjectResource(a.Agents, b.Agents)
+		sameManagedProjectResource(a.Skills, b.Skills) && sameManagedProjectResource(a.Agents, b.Agents) &&
+		reflect.DeepEqual(a.GitExclude, b.GitExclude) &&
+		(len(a.Extras) == 0 && len(b.Extras) == 0 || reflect.DeepEqual(a.Extras, b.Extras))
 }
 
 func sameManagedProjectResource(a, b *ResourceTargetConfig) bool {

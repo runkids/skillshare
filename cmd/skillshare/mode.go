@@ -117,6 +117,14 @@ func ensureProjectConfig(root string) error {
 	return performProjectInit(root, projectInitOptions{})
 }
 
+// ensureProjectConfigQuiet is ensureProjectConfig for a command that prints
+// JSON: the first run's init banner and summary stay off stdout.
+func ensureProjectConfigQuiet(root string, jsonOutput bool) error {
+	setupUI := newJSONUISuppressor(jsonOutput)
+	defer setupUI.Flush()
+	return ensureProjectConfig(root)
+}
+
 // projectDirHasContent reports whether the project directory holds authored
 // skills or agents that a regenerated config would no longer describe.
 func projectDirHasContent(dir string) bool {

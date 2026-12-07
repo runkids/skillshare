@@ -70,6 +70,8 @@ export extern "skillshare project" [
     --no-skills
     --agents
     --no-agents
+    --git-exclude
+    --no-git-exclude
     --skills-mode: string@"nu-complete skillshare sync-mode"
     --agents-mode: string@"nu-complete skillshare sync-mode"
     --skills-naming: string@"nu-complete skillshare project-naming"
@@ -90,7 +92,7 @@ export extern "skillshare project" [
 # End project command
 
 def "nu-complete skillshare plugin" [] {
-    [add discover import unimport list inspect sync check update enable disable remove prune]
+    [add discover import unimport list inspect sync check update enable disable remove prune unpack]
 }
 
 def "nu-complete skillshare mcp" [] {
@@ -191,6 +193,22 @@ export extern "skillshare plugin" [
     --no-place
     --revision: string
     --all(-a)
+    --into: string
+    --skills: string
+    --exclude-skills: string
+    --all-skills
+    --no-skills
+    --mcp: string
+    --exclude-mcp: string
+    --all-mcp
+    --no-mcp
+    --force(-f)
+    --accept-audit
+    --yes(-y)
+    --skip-audit
+    --share
+    --accept-native
+    --audit-threshold: string
     --dry-run(-n)
     --json
     --no-tui
@@ -470,6 +488,7 @@ export extern "skillshare sync" [
     --force(-f)              # Force sync
     --json                   # JSON output
     --quiet(-q)              # Suppress token summary
+    --replace-entry: string  # mcp: back up and overwrite an unmanaged Agent entry (target:server)
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help
@@ -787,7 +806,7 @@ export extern "skillshare extras" [
     --remove-exclude: string # Remove an exclude pattern
     --add-target: string     # Add a target
     --remove-target: string  # Detach a target
-    --prune                  # With --remove-target: delete managed files
+    --prune                  # With --remove-target, or remove of a project extra: delete managed files
     --from: string           # collect: target directory
     --dry-run                # collect: preview changes
     --force(-f)              # Overwrite existing

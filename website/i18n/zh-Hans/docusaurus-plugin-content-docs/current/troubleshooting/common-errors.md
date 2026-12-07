@@ -502,7 +502,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**原因：** 该 Skill 中含有不可见的 Unicode 字符，可能是复制粘贴产生的残留，也可能是刻意混淆。
+**原因：** 该 Skill 中含有不可见的 Unicode 字符，可能是复制粘贴产生的残留，也可能是刻意混淆。两个表情符号之间的零宽连接符（用于组合家庭等表情符号）不会被报告（参见[Audit Engine](/docs/understand/audit-engine)）。
 
 **解决方式：** 用能显示隐藏字符的编辑器打开文件并移除它们，或者如果信任该来源，可以强制安装。
 
@@ -697,7 +697,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。
+本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
 
 ---
 

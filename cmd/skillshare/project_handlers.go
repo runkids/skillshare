@@ -285,6 +285,9 @@ func patchProject(entry config.ManagedProject, o projectOptions) (config.Managed
 			return entry, err
 		}
 	}
+	if on, set := o.toggles["--git-exclude"], o.toggles["--no-git-exclude"]; on || set {
+		entry.GitExclude = &on
+	}
 	for _, kind := range []string{"skills", "agents"} {
 		slot := &entry.Skills
 		if kind == "agents" {
@@ -347,7 +350,7 @@ func patchProject(entry config.ManagedProject, o projectOptions) (config.Managed
 	return entry, nil
 }
 
-func projectSyncError(synced *ssync.ExecuteResult, err error, preview bool) error {
+func projectSyncError(synced *projectSyncRun, err error, preview bool) error {
 	if err != nil || synced == nil || len(synced.Failed) == 0 {
 		return err
 	}
@@ -358,10 +361,15 @@ func projectSyncError(synced *ssync.ExecuteResult, err error, preview bool) erro
 }
 
 // Count each target once, even when both its skills and agents fail, just as
-// skillshare sync and the dashboard do.
+// skillshare sync and the dashboard do, and each target of the project's
+// extras.
 func projectSyncStatus(result projectResult, err error) string {
-	if result.Sync != nil && result.Item != nil && result.Expanded != nil {
-		total := 0
+	if result.Sync == nil {
+		return statusFromErr(err)
+	}
+	total := 0
+	failed := map[string]bool{}
+	if result.Item != nil && result.Expanded != nil {
 		skills := result.Item.Skills != nil && !result.Item.Skills.Disabled
 		for _, group := range result.Item.Groups {
 			target, ok := result.Expanded.Targets[group.Target]
@@ -369,13 +377,20 @@ func projectSyncStatus(result projectResult, err error) string {
 				total++
 			}
 		}
-		failed := map[string]bool{}
 		for _, failure := range result.Sync.Failed {
 			failed[failure.Target] = true
 		}
-		if len(failed) > 0 && len(failed) < total {
-			return "partial"
+	}
+	for _, extra := range result.Sync.Extras {
+		for _, t := range extra.Targets {
+			total++
+			if t.Error != "" {
+				failed[extra.Name+"\x00"+t.Path] = true
+			}
 		}
+	}
+	if len(failed) > 0 && len(failed) < total {
+		return "partial"
 	}
 	return statusFromErr(err)
 }

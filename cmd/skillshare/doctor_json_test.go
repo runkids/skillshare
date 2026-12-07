@@ -25,6 +25,20 @@ func TestCheckBackupStatus_LockOnly(t *testing.T) {
 	}
 }
 
+// A recovery journal sync cannot read stops every global sync from writing
+// listing keys, so doctor reports it as an error.
+func TestCheckSkillListingState_ReportsAnUnreadableJournal(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "pending.json"), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	result := &doctorResult{}
+	captureStdout(t, func() { checkSkillListingState(result, filepath.Join(root, "state.json")) })
+	if result.errors != 1 || len(result.checks) != 1 || result.checks[0].Name != "skill_listing" || result.checks[0].Status != checkError {
+		t.Fatalf("unexpected checks: %+v", result.checks)
+	}
+}
+
 func TestFetchDoctorUpdateResultDevModeSimulatesUpdate(t *testing.T) {
 	oldVersion := version
 	version = "dev"

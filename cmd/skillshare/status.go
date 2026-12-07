@@ -26,14 +26,16 @@ import (
 
 // statusJSONOutput is the JSON representation for status --json output.
 type statusJSONOutput struct {
-	Source       statusJSONSource   `json:"source"`
-	SkillCount   int                `json:"skill_count"`
-	VariantCount int                `json:"variant_count"`
-	TrackedRepos []statusJSONRepo   `json:"tracked_repos"`
-	Targets      []statusJSONTarget `json:"targets"`
-	Agents       *statusJSONAgents  `json:"agents,omitempty"`
-	Audit        statusJSONAudit    `json:"audit"`
-	Version      string             `json:"version"`
+	Source       statusJSONSource `json:"source"`
+	SkillCount   int              `json:"skill_count"`
+	VariantCount int              `json:"variant_count"`
+	// DuplicateCount is how many skills are installed more than once from the same repo path.
+	DuplicateCount int                `json:"duplicate_count"`
+	TrackedRepos   []statusJSONRepo   `json:"tracked_repos"`
+	Targets        []statusJSONTarget `json:"targets"`
+	Agents         *statusJSONAgents  `json:"agents,omitempty"`
+	Audit          statusJSONAudit    `json:"audit"`
+	Version        string             `json:"version"`
 }
 
 type statusJSONSource struct {
@@ -132,14 +134,15 @@ func cmdStatus(args []string) error {
 		printSkippedSourceLinkWarnings(walk, false)
 
 		counts := sync.CountSkills(discovered)
-		printSourceStatus(cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource(), utils.FoldHomePath, counts.Skills, countSourceAgents(cfg.EffectiveAgentsSource()), stats, counts.Variants)
+		printSourceStatus(cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource(), utils.FoldHomePath, counts.Skills, countSourceAgents(cfg.EffectiveAgentsSource()), stats, counts.Variants,
+			findDuplicates(cfg.EffectiveSkillsSource(), discovered))
 		printTrackedReposStatus(cfg.EffectiveSkillsSource(), discovered, trackedRepos)
 		if err := printTargetsStatus(cfg, discovered); err != nil {
 			return err
 		}
 
-		if len(cfg.Extras) > 0 {
-			printExtrasStatus(cfg.Extras, func(extra config.ExtraConfig) string {
+		if extras := cfg.EffectiveExtras(); len(extras) > 0 {
+			printExtrasStatus(extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 			})
 		}
@@ -165,6 +168,7 @@ func cmdStatus(args []string) error {
 	}
 	counts := sync.CountSkills(discovered)
 	output.SkillCount, output.VariantCount = counts.Skills, counts.Variants
+	output.DuplicateCount = len(findDuplicates(cfg.EffectiveSkillsSource(), discovered))
 	output.TrackedRepos = buildTrackedRepoJSON(cfg.EffectiveSkillsSource(), false, trackedRepos, discovered, walk)
 	warningSkills := variantWarningSkills(cfg.EffectiveSkillsSource(), cfg.Targets, cfg.Mode, walk, discovered)
 

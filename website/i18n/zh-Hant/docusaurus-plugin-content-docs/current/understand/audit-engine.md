@@ -245,7 +245,7 @@ Output suppression 依命中的證據分級，不取決於 Markdown 上下文：
 **攻擊情境：** 一個 skill 檔案外觀看起來很正常，但其中含有零寬度 Unicode 字元，拼出只有 AI 看得見的惡意指令。或是一長串 base64 編碼字串解碼後是外洩資料的 shell 腳本。
 
 **Audit 偵測的內容：**
-- 零寬度 Unicode 字元（U+200B、U+200C、U+200D、U+2060、U+FEFF）；檔案開頭的位元組順序標記（Windows 編輯器會寫入 BOM）除外
+- 零寬度 Unicode 字元（U+200B、U+200C、U+200D、U+2060、U+FEFF）；檔案開頭的位元組順序標記（Windows 編輯器會寫入 BOM）以及前後字元都具有 Unicode Emoji 屬性（視為一般文字的 `#`、`*`、數字 0–9、©、® 除外）的零寬度連接字元（用於組合表情符號，例如家庭或帶膚色的人物；不檢查該組合是否在 Unicode 的表情符號序列清單中）除外
 - Base64 解碼後導向 shell 執行（`base64 -d | bash`）
 - 長 base64 編碼字串（100 個字元以上）
 - 連續的十六進位／unicode 逸出序列
@@ -317,9 +317,9 @@ Output suppression 依命中的證據分級，不取決於 Markdown 上下文：
 | 偵測到 shell 串接 | INFO | 1 |
 | **總計** | | **49** |
 
-**風險評分：49** → 標籤：**medium**
+**風險評分：49** → 標籤：**critical**
 
-即使存在一筆 CRITICAL 發現，分數仍反映的是整體風險。`--threshold` flag 與 `audit.block_threshold` 設定會獨立於分數之外，控制封鎖行為。
+單看分數對應的是 `medium`，但 CRITICAL 發現將風險底線設為 `critical`，因此標籤為 `critical`。分數仍反映整體風險。`--threshold` flag 與 `audit.block_threshold` 設定會獨立於分數之外，控制封鎖行為。
 
 換句話說，封鎖決策是**以嚴重程度門檻為基礎**，而整體風險則是為了分流情境**以分數／標籤為基礎**。
 

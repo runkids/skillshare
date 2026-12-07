@@ -41,87 +41,41 @@ func addSkillNested(t *testing.T, sourceDir, relPath string) {
 	os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# "+name), 0644)
 }
 
-// --- Batch endpoint tests ---
-
-func TestHandleBatchSetTargets_SetSingleTarget(t *testing.T) {
-	s, src := newTestServer(t)
-	addSkillNested(t, src, "frontend/skill-a")
-	addSkillNested(t, src, "frontend/skill-b")
-
-	body := `{"folder":"frontend","target":"claude"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp batchSetTargetsResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if resp.Updated != 2 {
-		t.Errorf("expected updated=2, got %d", resp.Updated)
-	}
-	if resp.Skipped != 0 {
-		t.Errorf("expected skipped=0, got %d", resp.Skipped)
-	}
-	if len(resp.Errors) != 0 {
-		t.Errorf("expected no errors, got %v", resp.Errors)
-	}
-
-	// Verify SKILL.md was modified for both skills
-	for _, name := range []string{"frontend/skill-a", "frontend/skill-b"} {
-		skillMD := filepath.Join(src, filepath.FromSlash(name), "SKILL.md")
-		targets := utils.ParseFrontmatterList(skillMD, "targets")
-		if len(targets) != 1 || targets[0] != "claude" {
-			t.Errorf("skill %s: expected targets=[claude], got %v", name, targets)
-		}
-	}
-}
-
 // A target edit rewrites SKILL.md. The skill's recorded hashes must follow
 // that edit, so skillshare's own change is not reported as modified, but must
 // not absorb an edit the user made before, or update would overwrite it.
 func TestSetTargets_KeepsLocalChangeStateOfRemoteSkill(t *testing.T) {
-	for _, endpoint := range []string{"folder", "skill"} {
-		for _, edited := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/edited=%t", endpoint, edited), func(t *testing.T) {
-				s, src := newTestServer(t)
-				addSkillNested(t, src, "frontend/skill-a")
-				dir := filepath.Join(src, "frontend", "skill-a")
-				hashes, err := install.ComputeFileHashes(dir)
-				if err != nil {
+	for _, edited := range []bool{false, true} {
+		t.Run(fmt.Sprintf("edited=%t", edited), func(t *testing.T) {
+			s, src := newTestServer(t)
+			addSkillNested(t, src, "frontend/skill-a")
+			dir := filepath.Join(src, "frontend", "skill-a")
+			hashes, err := install.ComputeFileHashes(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.skillsStore = install.NewMetadataStore()
+			s.skillsStore.Set("frontend/skill-a", &install.MetadataEntry{Source: "org/repo/skill-a", RepoURL: "https://github.com/org/repo.git", FileHashes: hashes})
+			if err := s.skillsStore.Save(src); err != nil {
+				t.Fatal(err)
+			}
+			if edited {
+				if err := os.WriteFile(filepath.Join(dir, "notes.md"), []byte("mine\n"), 0644); err != nil {
 					t.Fatal(err)
 				}
-				s.skillsStore = install.NewMetadataStore()
-				s.skillsStore.Set("frontend/skill-a", &install.MetadataEntry{Source: "org/repo/skill-a", RepoURL: "https://github.com/org/repo.git", FileHashes: hashes})
-				if err := s.skillsStore.Save(src); err != nil {
-					t.Fatal(err)
-				}
-				if edited {
-					if err := os.WriteFile(filepath.Join(dir, "notes.md"), []byte("mine\n"), 0644); err != nil {
-						t.Fatal(err)
-					}
-				}
+			}
 
-				rr := httptest.NewRecorder()
-				if endpoint == "folder" {
-					s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(`{"folder":"frontend","target":"claude"}`)))
-				} else {
-					req := httptest.NewRequest(http.MethodPatch, "/api/resources/skill-a/targets", bytes.NewBufferString(`{"target":"claude"}`))
-					req.SetPathValue("name", "skill-a")
-					s.handleSetSkillTargets(rr, req)
-				}
-				if rr.Code != http.StatusOK {
-					t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-				}
-				if got := s.skillsStore.GetByPath("frontend/skill-a").LocallyModified(dir); got != edited {
-					t.Errorf("LocallyModified = %t, want %t", got, edited)
-				}
-			})
-		}
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPatch, "/api/resources/skill-a/targets", bytes.NewBufferString(`{"target":"claude"}`))
+			req.SetPathValue("name", "skill-a")
+			s.handleSetSkillTargets(rr, req)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if got := s.skillsStore.GetByPath("frontend/skill-a").LocallyModified(dir); got != edited {
+				t.Errorf("LocallyModified = %t, want %t", got, edited)
+			}
+		})
 	}
 }
 
@@ -163,136 +117,6 @@ func TestHandleSetSkillTargets_KeepsLocalChangeStateOfRemoteAgent(t *testing.T) 
 				t.Errorf("AgentLocallyModified = %t, want %t", got, edited)
 			}
 		})
-	}
-}
-
-func TestHandleBatchSetTargets_RemoveTargets(t *testing.T) {
-	s, src := newTestServer(t)
-	addSkillWithTargets(t, src, "skill-a", []string{"claude", "cursor"})
-	addSkillWithTargets(t, src, "skill-b", []string{"claude"})
-
-	// Set target="" to remove targets (root-level folder)
-	body := `{"folder":"","target":""}`
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp batchSetTargetsResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if resp.Updated != 2 {
-		t.Errorf("expected updated=2, got %d", resp.Updated)
-	}
-
-	// Verify targets were removed
-	for _, name := range []string{"skill-a", "skill-b"} {
-		skillMD := filepath.Join(src, name, "SKILL.md")
-		targets := utils.ParseFrontmatterList(skillMD, "targets")
-		if len(targets) != 0 {
-			t.Errorf("skill %s: expected no targets after removal, got %v", name, targets)
-		}
-	}
-}
-
-func TestHandleBatchSetTargets_PathTraversal(t *testing.T) {
-	s, _ := newTestServer(t)
-
-	body := `{"folder":"../../../etc","target":"claude"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for path traversal, got %d: %s", rr.Code, rr.Body.String())
-	}
-}
-
-func TestHandleBatchSetTargets_EmptyFolder_RootOnly(t *testing.T) {
-	s, src := newTestServer(t)
-	// Root-level skills
-	addSkill(t, src, "root-skill-a")
-	addSkill(t, src, "root-skill-b")
-	// Nested skill — should NOT be touched
-	addSkillNested(t, src, "nested-folder/deep-skill")
-
-	body := `{"folder":"","target":"cursor"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp batchSetTargetsResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if resp.Updated != 2 {
-		t.Errorf("expected updated=2 (root only), got %d", resp.Updated)
-	}
-
-	// Nested skill must remain untouched
-	nestedMD := filepath.Join(src, "nested-folder", "deep-skill", "SKILL.md")
-	targets := utils.ParseFrontmatterList(nestedMD, "targets")
-	if len(targets) != 0 {
-		t.Errorf("nested skill should not be modified, but got targets %v", targets)
-	}
-}
-
-func TestMatchesFolder(t *testing.T) {
-	tests := []struct {
-		relPath string
-		folder  string
-		want    bool
-	}{
-		// Wildcard matches everything
-		{"skill-a", "*", true},
-		{"frontend/skill-a", "*", true},
-		// Empty folder = root-level only
-		{"skill-a", "", true},
-		{"frontend/skill-a", "", false},
-		// Exact folder match
-		{"frontend/skill-a", "frontend", true},
-		{"frontend/sub/skill-a", "frontend", true},
-		{"backend/skill-a", "frontend", false},
-		// No trailing slash confusion
-		{"frontend/skill-a", "frontend/", false}, // trailing slash should not match
-	}
-	for _, tt := range tests {
-		got := matchesFolder(tt.relPath, tt.folder)
-		if got != tt.want {
-			t.Errorf("matchesFolder(%q, %q) = %v, want %v", tt.relPath, tt.folder, got, tt.want)
-		}
-	}
-}
-
-func TestHandleBatchSetTargets_FolderTrailingSlash(t *testing.T) {
-	s, src := newTestServer(t)
-	addSkillNested(t, src, "frontend/skill-a")
-	addSkillNested(t, src, "frontend/skill-b")
-
-	// Trailing slash should still match (server cleans the input)
-	body := `{"folder":"frontend/","target":"claude"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp batchSetTargetsResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if resp.Updated != 2 {
-		t.Errorf("expected updated=2 (trailing slash cleaned), got %d", resp.Updated)
 	}
 }
 
@@ -433,32 +257,6 @@ func TestHandleSetSkillTargets_TrackedRepoSkill_EmptyTargetMeansAll(t *testing.T
 	}
 }
 
-func TestHandleBatchSetTargets_TrackedRepoSkills(t *testing.T) {
-	s, src := newTestServer(t)
-	repoDir := addTrackedRepoSkill(t, src)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(`{"folder":"_caveman","target":"claude"}`))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-
-	var resp batchSetTargetsResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if resp.Updated != 1 || resp.Skipped != 0 {
-		t.Errorf("expected updated=1 skipped=0, got updated=%d skipped=%d", resp.Updated, resp.Skipped)
-	}
-	if got := effectiveTargets(t, src, trackedSkillRel); len(got) != 1 || got[0] != "claude" {
-		t.Errorf("expected effective targets [claude], got %v", got)
-	}
-	if out := runGit(t, repoDir, "status", "--porcelain"); len(out) != 0 {
-		t.Errorf("expected clean tracked repo, got:\n%s", out)
-	}
-}
-
 func TestHandleUninstallRepo_RemovesTargetOverrides(t *testing.T) {
 	s, src := newTestServer(t)
 	addTrackedRepoSkill(t, src)
@@ -503,7 +301,7 @@ func TestHandleBatchUninstall_RemovesTargetOverrides(t *testing.T) {
 	}
 }
 
-func TestHandleBatchSetTargets_SaveFailureReported(t *testing.T) {
+func TestHandleSetSkillTargets_TrackedRepoSaveFailureReported(t *testing.T) {
 	s, src := newTestServer(t)
 	addTrackedRepoSkill(t, src)
 	// A directory at the metadata path makes the atomic rename in Save fail.
@@ -511,9 +309,10 @@ func TestHandleBatchSetTargets_SaveFailureReported(t *testing.T) {
 		t.Fatalf("block metadata file: %v", err)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", bytes.NewBufferString(`{"folder":"_caveman","target":"claude"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/cavecrew/targets", bytes.NewBufferString(`{"target":"claude"}`))
+	req.SetPathValue("name", "cavecrew")
 	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
+	s.handleSetSkillTargets(rr, req)
 
 	if rr.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
@@ -540,7 +339,7 @@ func TestPatchTargetsPreservesCRLFHeader(t *testing.T) {
 
 // Writer preservation is tested in utils. Here the contract is what the dashboard sees.
 func TestTargetEndpointsReportFrontmatterRefusal(t *testing.T) {
-	for _, endpoint := range []string{"skill", "agent", "batch", "mixed batch"} {
+	for _, endpoint := range []string{"skill", "agent"} {
 		t.Run(endpoint, func(t *testing.T) {
 			s, src := newTestServer(t)
 			name := "skill-a"
@@ -558,33 +357,6 @@ func TestTargetEndpointsReportFrontmatterRefusal(t *testing.T) {
 				t.Fatal(err)
 			}
 			rr := httptest.NewRecorder()
-			if strings.HasSuffix(endpoint, "batch") {
-				wantUpdated, wantStatus := "0", "error"
-				if endpoint == "mixed batch" {
-					addSkillWithTargets(t, src, "editable", nil)
-					wantUpdated, wantStatus = "1", "partial"
-				}
-				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", strings.NewReader(`{"folder":"","target":"claude"}`)))
-				var wire map[string]json.RawMessage
-				if err := json.Unmarshal(rr.Body.Bytes(), &wire); err != nil {
-					t.Fatalf("batch response is not JSON: %v: %s", err, rr.Body.String())
-				}
-				var messages []string
-				if err := json.Unmarshal(wire["errors"], &messages); err != nil || rr.Code != http.StatusOK || string(wire["updated"]) != wantUpdated || len(messages) != 1 || !strings.HasPrefix(messages[0], name+": ") || !strings.Contains(messages[0], "edit targets in the file") {
-					t.Fatalf("batch response: %d %s", rr.Code, rr.Body.String())
-				}
-				var details []struct {
-					Name string
-					Code string `json:"error_code"`
-				}
-				if err := json.Unmarshal(wire["error_details"], &details); err != nil || len(details) != 1 || details[0].Name != name || details[0].Code != "target_frontmatter" {
-					t.Fatalf("missing named refusal: %s", rr.Body.String())
-				}
-				if got := latestOpsEntry(t, s).Status; got != wantStatus {
-					t.Fatalf("oplog status %q, want %q", got, wantStatus)
-				}
-				return
-			}
 			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/"+name+"/targets", strings.NewReader(`{"target":"claude"}`)))
 			var res map[string]any
 			if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil || rr.Code != http.StatusUnprocessableEntity || res["error_code"] != "target_frontmatter" || !strings.Contains(fmt.Sprint(res["error"]), "edit targets in the file") {
@@ -602,20 +374,23 @@ func TestTargetWriteIOFailureIsServerError(t *testing.T) {
 	}
 }
 
-// A successful no-op is neither an update nor a skipped (disabled) skill.
-func TestBatchTargetsDoesNotCountOrReplaceUnchangedFile(t *testing.T) {
+// A plugin's skill takes its targets from the plugin: a target written into its
+// SKILL.md would make the plugin's next update put the file back.
+func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
 	s, src := newTestServer(t)
-	addSkillNested(t, src, "plain/readme")
-	path := filepath.Join(src, "plain", "readme", "SKILL.md")
-	before, err := os.Stat(path)
-	if err != nil {
+	addSkill(t, src, "owned")
+	s.skillsStore.Set("owned", &install.MetadataEntry{Source: "/plugins/demo/skills/owned", Bundle: "demo"})
+	if err := s.skillsStore.Save(src); err != nil {
 		t.Fatal(err)
 	}
+	before, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/owned/targets", bytes.NewBufferString(`{"target":"claude"}`))
 	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/resources/batch/targets", strings.NewReader(`{"folder":"plain","target":""}`)))
-	after, err := os.Stat(path)
-	var wire struct{ Updated, Skipped, Unchanged int }
-	if err != nil || !os.SameFile(before, after) || json.Unmarshal(rr.Body.Bytes(), &wire) != nil || wire.Updated != 0 || wire.Unchanged != 1 || wire.Skipped != 0 {
-		t.Fatalf("no-op replaced or counted: %s, stat: %v", rr.Body.String(), err)
+	s.handler.ServeHTTP(rr, req)
+
+	after, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
+	if rr.Code != http.StatusConflict || string(after) != string(before) {
+		t.Fatalf("got %d %s, SKILL.md changed: %v; want 409 and no change", rr.Code, rr.Body.String(), string(after) != string(before))
 	}
 }

@@ -270,7 +270,7 @@ func cmdUpdate(args []string) error {
 				skillDir := filepath.Dir(path)
 				rel, _ := filepath.Rel(walkRoot, skillDir)
 				if rel != "." && !seen[rel] {
-					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" {
+					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
 						seen[rel] = true
 						targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
 					}
@@ -296,6 +296,7 @@ func cmdUpdate(args []string) error {
 	} else {
 		// Load store once for name resolution
 		nameStore, _ := install.LoadMetadata(sourcePath)
+		bundleNames := configuredBundleNames("", &resolveWarnings)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			// Glob pattern matching (e.g. "core-*", "_team-?")
@@ -326,7 +327,7 @@ func cmdUpdate(args []string) error {
 					continue
 				}
 				if len(groupMatches) == 0 {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no updatable skills in group", name))
+					resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: no updatable skills in group", name), bundleNames))
 					continue
 				}
 				ui.Note(fmt.Sprintf("'%s' is a group — expanding to %s", name, plural(len(groupMatches), "updatable skill")))
@@ -339,9 +340,14 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
+			if bErr := install.BundleSkillError(name, nameStore.GetByPath(name)); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
+
 			match, err := resolveByBasename(sourcePath, name, walk)
 			if err != nil {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, err))
+				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
 				continue
 			}
 			if !seen[match.name] {

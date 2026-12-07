@@ -92,6 +92,36 @@ sync undoes the other", run the `skillshare target <name> --skills=false` it pri
 project target (`<project>@<tool>`) it prints `skillshare project edit <root> --target <other tools>`,
 which drops only that tool, or `--no-skills` when it is the project's only target.
 
+## Skill Listing Limit
+
+Claude Code, Codex, Copilot, Qwen Code and Antigravity show only part of a long skill listing.
+`sync` and `analyze` warn `Skill listing is over the Agent's limit` with the estimate and what the
+Agent then hides. Raise the limit on the global target the warning names (an account target with
+its own `config_dir` has its own limit), and a global `sync` writes it to the Agent:
+
+```yaml
+targets:
+  claude:
+    skills:
+      listing_budget: 0.02   # Claude Code: share of the context window (skillListingBudgetFraction)
+  codex:
+    skills:
+      listing_budget: 8000   # Codex: tokens, up to 10000 (skills.max_context_tokens)
+```
+
+The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
+Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
+Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
+Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
+`listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is
+reported, never overwritten, and stays the limit compared, as the Agent's own value does when
+`listing_budget` is invalid or two targets set different values for one key. Each write keeps a backup of the replaced value and a journal under
+`listing/` in the state directory, so the next `sync` finishes an interrupted one. Removing
+`listing_budget` removes the key on the next `sync`. Project
+targets compare only. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are followed; a sync run with the variable and one without
+it each write their directory, and both follow `listing_budget` until it is removed.
+Disabling unused skills is the other fix.
+
 ## Project Targets (`-p`)
 
 ```bash
@@ -161,7 +191,21 @@ multiple patterns, use an empty value to clear. `--skills` / `--no-skills` and
 when it is omitted from the project. Enabling an existing resource keeps its settings.
 `--skills-mode` / `--agents-mode` accept merge, symlink or copy; an empty value inherits.
 `--skills-naming` accepts flat, standard or prefixed; empty inherits. There is no agents
-naming flag, and agents filters with symlink mode are rejected.
+naming flag, and agents filters with symlink mode are rejected. `--git-exclude` /
+`--no-git-exclude` set `git_exclude` (default: `projects_git_exclude`): each sync rewrites a
+`# BEGIN/END SKILLSHARE PROJECT <root>` block in the checkout's `info/exclude` listing what it
+delivered there (transform-extension outputs included); add/edit and dashboard saves rewrite
+it at once, `project remove` drops it; tracked paths are left out and `doctor` warns.
+
+A `projects:` entry can list `extras` with the fields of a top-level extra. `source` defaults
+to `projects/<name>` under the extras source (relative resolves against it); `targets` default
+to the folder (relative paths resolve against it and cannot leave it). They sync with
+`sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
+folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
+`project remove` restores their targets. Renaming the project moves the default source. A
+top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
+`skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
+relative to the folder; `remove --prune` clears what they delivered).
 
 `--dry-run` / `-n` previews add/edit/sync/remove/localize/share without writes or prompts. `--sync`
 on add/edit saves first and syncs only that project, without force. On sync failure,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +19,7 @@ import {
 import {
   byPlugin,
   manageableTargets,
+  nativeShareTarget,
   piShareCommand,
   shareAgent,
   pluginShareCommand,
@@ -42,10 +43,14 @@ import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu
 import { Select } from '../components/Select';
 import Spinner from '../components/Spinner';
 import { RailLayout, SyncBox } from '../components/StatusRail';
+import { useBundles } from '../components/bundles/useBundles';
+import { updateAvailable as bundleUpdateAvailable } from '../components/bundles/bundleView';
+import BundleAddDialog from '../components/plugins/BundleAddDialog';
 import PluginAddDialog from '../components/plugins/PluginAddDialog';
 import PluginFilesDialog from '../components/plugins/PluginFilesDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
+import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
 import PluginAgents from '../components/plugins/PluginAgents';
 import CheckProgress from '../components/plugins/CheckProgress';
 import DrawnCheck from '../components/DrawnCheck';
@@ -110,6 +115,8 @@ export default function PluginsPage() {
       return pluginsApi.hosts((h) => setAnswered((prev) => ({ ...prev, [h.target]: h })), signal);
     },
   });
+  // Unpacked plugins list with the native ones; their update check runs with the page.
+  const { bundles, checks: bundleChecks, recheck: recheckBundles } = useBundles();
   const hostsReady = !!full.data;
   const hostsSlow = useSlow(!hostsReady, 10000);
   const base = full.data ?? quick.data;
@@ -130,8 +137,12 @@ export default function PluginsPage() {
     setAdding({ targets: target ? [target] : [] });
     setParams({}, { replace: true });
   }, [params, setParams]);
+  // Another page links here with ?bundle=<name> to change the skills and MCP servers an unpacked plugin added.
+  const editBundle = params.get('bundle');
   const [importing, setImporting] = useState(false);
   const [importNames, setImportNames] = useState<Record<string, string>>({});
+  // Record each Claude or Codex import's native ID in shared config, so other machines install it natively.
+  const [shareNative, setShareNative] = useState(false);
   // Rows ticked for one batch import, as `${target}:${id}`.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<string[] | null>(null);
@@ -247,7 +258,11 @@ export default function PluginsPage() {
     .sort((a, b) => Number(a.pi) - Number(b.pi));
   const pending = todo.length;
   const updatable = pendingUpdates.length;
-  const showCurrent = allCurrent && updatable === 0;
+  // "All current" counts the unpacked plugins too, whose check runs beside the native one.
+  const showCurrent =
+    allCurrent &&
+    updatable === 0 &&
+    !bundles.some((b) => bundleUpdateAvailable(bundleChecks.get(b.bundle.name)));
   const actionTone = (action: string) =>
     action === 'blocked' ? 'bad' : action === 'noop' ? '' : action === 'skip' ? 'warn' : 'inf';
   // Not every Agent can be updated from here, and a deselected one has nothing installed; the preview names the ones that are.
@@ -423,7 +438,7 @@ export default function PluginsPage() {
         {t('resources.select.group', { name })}
       </button>
     );
-  const list = (shown: string[], kind?: 'pi' | 'herdr') =>
+  const list = (shown: string[], kind?: 'pi' | 'herdr', after?: ReactNode) =>
     data && (
       <PluginList
         inventory={data}
@@ -447,7 +462,9 @@ export default function PluginsPage() {
             recorded: data.packages[name],
           })
         }
-      />
+      >
+        {after}
+      </PluginList>
     );
   const importHosts = (data?.hosts ?? []).map((h) => {
     const locked = !pluginTargets[h.target]?.operations.includes('import');
@@ -462,11 +479,18 @@ export default function PluginsPage() {
       : importable.filter((i) => !i.filtered).map((i) => `${h.target}:${i.id}`);
     return { h, locked, importable, pickable };
   });
+  const importFor = (target: string, id: string) =>
+    importRequest(
+      target,
+      id,
+      importNames[`${target}:${id}`],
+      shareNative && nativeShareTarget(data?.targetDefinitions, target),
+    );
   // A tick on a row that stopped being pickable since (a refetch filtered it) is not sent.
   const pickedRequests = importHosts.flatMap(({ h, importable, pickable }) =>
     importable
       .filter((i) => picked.has(`${h.target}:${i.id}`) && pickable.includes(`${h.target}:${i.id}`))
-      .map((i) => importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`])),
+      .map((i) => importFor(h.target, i.id)),
   );
   const togglePicks = (keys: string[], on: boolean) =>
     setPicked((prev) => {
@@ -625,7 +649,7 @@ export default function PluginsPage() {
                 {t('plugins.share')}
               </Button>
             )}
-            {packages.length > 0 &&
+            {(packages.length > 0 || bundles.length > 0) &&
               (checking ? (
                 <CheckProgress progress={checkProgress} label={agentLabel} />
               ) : (
@@ -641,6 +665,7 @@ export default function PluginsPage() {
                   }
                   onClick={() => {
                     setAllCurrent(false);
+                    void recheckBundles();
                     if (updatable > 0) setUpdating(true);
                     else
                       void check().then((found) => {
@@ -682,14 +707,14 @@ export default function PluginsPage() {
         <RailLayout rail={rail}>
           {/* Room below the last row for the selection bar, which floats over the page's foot. */}
           <div className={`flex flex-col gap-7 ${ticked.length > 0 ? 'pb-12' : ''}`}>
-            {(packages.length === 0 || plugins.length > 0) && (
+            {(packages.length === 0 || plugins.length > 0 || bundles.length > 0) && (
               <section aria-labelledby="plugins-managed-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-managed-title">{t('plugins.managedTitle')}</h2>
-                  <span className="ss-cnt">{plugins.length}</span>
+                  <span className="ss-cnt">{plugins.length + bundles.length}</span>
                   {plugins.length > 0 && selectAll(plugins, t('plugins.managedTitle'))}
                 </div>
-                {packages.length === 0 ? (
+                {packages.length === 0 && bundles.length === 0 ? (
                   <EmptyState
                     icon={Package}
                     title={t('plugins.empty')}
@@ -697,7 +722,18 @@ export default function PluginsPage() {
                     action={addActions}
                   />
                 ) : (
-                  list(plugins)
+                  // One card: the native rows, then one row per unpacked plugin.
+                  list(
+                    plugins,
+                    undefined,
+                    bundles.length > 0 && (
+                      <div className={plugins.length > 0 ? '[border-top:var(--sep)]' : ''}>
+                        {bundles.map((item) => (
+                          <UnpackedPluginRow key={item.bundle.name} item={item} />
+                        ))}
+                      </div>
+                    ),
+                  )
                 )}
               </section>
             )}
@@ -866,8 +902,27 @@ export default function PluginsPage() {
           definitions={data?.targetDefinitions}
           bound={adding.bound}
           recorded={adding.recorded}
+          packages={data?.packages}
           onClose={() => setAdding(null)}
           onPreview={preview}
+        />
+      )}
+
+      {editBundle && (
+        <BundleAddDialog
+          edit={editBundle}
+          packages={data?.packages}
+          definitions={data?.targetDefinitions}
+          onClose={() =>
+            setParams(
+              (old) => {
+                const next = new URLSearchParams(old);
+                next.delete('bundle');
+                return next;
+              },
+              { replace: true },
+            )
+          }
         />
       )}
 
@@ -976,12 +1031,7 @@ export default function PluginsPage() {
                         variant="secondary"
                         loading={working === `${h.target}:${i.id}`}
                         disabled={busy || (i.filtered && !i.importable) || locked}
-                        onClick={() =>
-                          begin(
-                            importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`]),
-                            `${h.target}:${i.id}`,
-                          )
-                        }
+                        onClick={() => begin(importFor(h.target, i.id), `${h.target}:${i.id}`)}
                       >
                         {t('plugins.importOne')}
                       </Button>
@@ -997,6 +1047,16 @@ export default function PluginsPage() {
           {failure && (
             <span role="alert" className="mr-auto min-w-0 text-[13px] text-bad">
               {failure}
+            </span>
+          )}
+          {importHosts.some(({ h }) => nativeShareTarget(data?.targetDefinitions, h.target)) && (
+            <span className={failure ? undefined : 'mr-auto'}>
+              <Checkbox
+                label={t('plugins.shareNative')}
+                checked={shareNative}
+                disabled={busy}
+                onChange={setShareNative}
+              />
             </span>
           )}
           <Button variant="ghost" disabled={busy} onClick={() => setImporting(false)}>

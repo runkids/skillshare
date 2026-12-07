@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Target } from '../api/client';
 import { mcpApi } from '../api/mcp';
 import { ToastProvider } from '../components/Toast';
@@ -315,5 +315,67 @@ describe('Sync page last sync', () => {
     await waitFor(() => expect(api.getSyncMatrix).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: 'Discard all' })).toBeNull();
+  });
+});
+
+describe('Sync page skill listing settings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('codex')],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [{ target: 'codex', items: [{ skill: 'fresh', action: 'link', reason: 'new' }] }],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    vi.mocked(api.diffExtras).mockResolvedValue({ extras: [] });
+    vi.mocked(api.listLog).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+    } as never);
+  });
+
+  const run = async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Sync 1 change' }));
+  };
+
+  it('shows the sync result and the failure when a listing key could not be written', async () => {
+    const reason = 'skill listing limit: /home/me/.codex/config.toml must be a regular file';
+    vi.mocked(api.sync).mockRejectedValue(
+      new ApiError(500, reason, {
+        code: 'internal',
+        data: {
+          error: reason,
+          listing_error: reason,
+          results: [{ target: 'codex', status: 'merged' }],
+          warnings: ['other target warning'],
+        },
+      }),
+    );
+    await run();
+    // The toast says it too, so the notice is the one that carries the reason.
+    expect((await screen.findAllByText('Skill listing limit not written')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText('other target warning')).toBeInTheDocument();
+    // The failure shows once: as the notice, not again as a failed run.
+    expect(screen.getAllByText(reason)).toHaveLength(1);
   });
 });

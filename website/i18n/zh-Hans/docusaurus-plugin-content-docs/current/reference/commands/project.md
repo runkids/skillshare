@@ -4,7 +4,7 @@ sidebar_position: 21
 
 # project
 
-管理 global 配置会同步 skills 与 agents 的项目文件夹，无需在每个文件夹创建 `.skillshare/`。除非选择只保存在本机，项目都保存在 `config.yaml` 中。
+管理 global 配置会同步 skills、agents 与 extras 的项目文件夹，无需在每个文件夹创建 `.skillshare/`。除非选择只保存在本机，项目都保存在 `config.yaml` 中。
 
 `project` 始终使用全局配置，即使在项目内部运行也是如此。这与 `-p` / `--project` 不同：后者选择仓库自己的配置，并且会被本命令拒绝。如果队友应当随仓库一起拿到这套设置，请使用 [project mode](/docs/understand/project-skills)。
 
@@ -37,10 +37,11 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值表示继承 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重复使用以指定多个 glob 模式；替换对应的列表；空值会清空列表 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 使用相同的替换规则；过滤器需要 merge 或 copy 模式 |
+| `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放进文件夹的内容列入 Git 的 `info/exclude`，或停止列入；两者都不指定时，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 决定。参见[让同步的文件不出现在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 同时添加根路径中此文件夹下的每个 Git checkout，设置相同；可重复指定多个文件夹。参见[工作区中的 checkout](#scan) |
 | `--machine-local` | add | 只保存在本机，不写入 `config.yaml` |
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 为 `machine-local`，也保存到 `config.yaml`。remove：同时移除本机所覆盖项目在 `config.yaml` 中的副本 |
-| `--sync` | add, edit | 保存后同步该项目的 Skill 和 Agent；不启用 force |
+| `--sync` | add, edit | 保存后同步该项目的 Skill、Agent 和 extras；不启用 force |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 预览，不写入也不提示确认 |
 | `--yes` | remove, share | 跳过确认；非预览状态下以 JSON 输出移除时必须提供。share 只在 `config.yaml` 中已有该项目的不同设置时才会询问 |
 | `--json` | all | 结构化输出；同时也请检查进程退出码 |
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 
 移除时会先分离 Skill，再删除项目。整个文件夹的链接会被删除；merge 模式的链接在 Source 内容仍存在时会变成本地副本；copy 模式的文件会保留，只删除其 manifest。仍被某个存续且启用的 Target 拥有的路径会被保留。
 
+移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
+
 移除不会改动该文件夹在 `mcp.projects` 和 `hooks.projects` 下的设置，并会逐一给出警告。Dashboard 的 **Projects** 页会继续列出该文件夹；在那里再移除一次即可删除这些设置，或直接编辑 `config.yaml`。
 
 CLI edit 会按相同规则分离被移出的 Skill 路径。只要项目的 Skill 仍处于禁用状态，任何 CLI 编辑（包括重命名或仅修改 Agent 设置）也会分离其残留的 Skill 路径，即使此前是在仪表盘中禁用的也一样。复制回本地以及保留存续且启用的 Target 所拥有路径的规则仍然适用。仪表盘保存不会分离 Skill。Agent 文件会原样保留。预览和结果会列出被删除、复制回来以及被保留的路径。
@@ -124,13 +127,13 @@ CLI edit 会按相同规则分离被移出的 Skill 路径。只要项目的 Ski
 
 使用 `--scan` 时，`project` 是根路径，add 还会返回 `scan` 数组，每个文件夹一项：`root`、`path`（相对于根路径；根路径本身为 `.`）、`name`、`result`（`added`、`kept` 或 `skipped`），跳过的文件夹另有 `skip`（`different`、`storage`、`removed`、`own-config`、`name-taken` 或 `bad-name`）和 `reason`。加上 `--sync` 时，每项还包含该项目的 `sync` 和 `error`（如有）。
 
-项目对象包含 `root`（保存时的写法）、`path`（展开后的路径）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所属文件）和 `sharedCopy`（`config.yaml` 中也声明了的本机项目）。省略或禁用的资源为 `null`。启用的资源会给出其设置。文本格式的 `project list` 和 `project show` 会报告开/关状态。sync 结果包含 `results`、`failed`、`warnings`，以及发现与过滤的诊断信息。
+项目对象包含 `root`（保存时的写法）、`path`（展开后的路径）、`name`、`targets`、`skills`、`agents`、`groups`、`missing`、`hasOwnConfig`、`origin`（`shared` 或 `local`）、`originPath`（所属文件）、`sharedCopy`（`config.yaml` 中也声明了的本机项目）、`gitExclude`（项目自身的 [`git_exclude`](#git-exclude)，跟随 `projects_git_exclude` 时为 `null`）、`gitExcludeOn`（实际生效的值）和 `extras`（项目的 [extras](/docs/reference/targets/configuration#projects)，各含绝对路径形式的 `name`、`file`、`source` 和 `targets`）。省略或禁用的资源为 `null`。启用的资源会给出其设置。文本格式的 `project list` 和 `project show` 会报告开/关状态和 origin，`project show` 还会报告 Git exclude 设置，项目跟随默认值时标注为 `(projects_git_exclude)`，并为每个项目 extra 报告一行 `Extra`，说明它写入的位置。sync 结果包含 `results`、`failed`、`warnings`、`extras`（每个项目 extra 一项，格式与 [`sync extras --json`](/docs/reference/commands/sync#sync-extras) 相同），以及发现与过滤的诊断信息。source 文件夹缺失的项目 extra 会增加一条 warning。
 
 某个 Target 失败时，sync 会在报告已完成的 Target 的同时以退出码 1 结束。sync 预览会在 `failed` 中报告冲突并以退出码 0 结束；无效输入仍然会失败。如果 add/edit 保存成功但其 sync 失败，注册会保持已保存状态；修复 Target 后用 `project sync` 重试。缺失的项目文件夹仍然可以 edit，但无法 sync。
 
 edit 和移除不是事务性的：之后的分离或保存失败可能会留下先前已完成的文件系统变更。JSON 结果会报告已完成的 `detach`、`registration`（`kept`、`updated` 或 `removed`）以及 `error`。edit 保存失败时为 `applied: false`，并描述已持久化的项目；保存成功但随后 sync 失败时仍为 `applied: true`。重试前请检查这些字段。在任何变更发生前的失败使用错误 payload。所有 project 命令都会跳过启动迁移、清理与版本检查。
 
-本命令只管理 Skill 和 Agent。MCP 项目设置和 hooks 使用各自的命令；它不会转换 Target，也不会编辑项目自己的配置。
+本命令管理项目的 Skill、Agent 和 [extras](/docs/reference/targets/configuration#projects) 的声明；要编辑某个 extra，请使用 [`skillshare extras <project>@<extra>`](./extras.md#project-extras)。MCP 项目设置和 hooks 使用各自的命令；它不会转换 Target，也不会编辑项目自己的配置。
 
 ## 项目的保存位置 {#local-registrations}
 
@@ -155,6 +158,23 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 存储位置为 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定时，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。请保持状态目录为本机位置。标识由解析后的配置文件目标决定；配置符号链接别名共享状态，移动目标会使用新注册。读取不创建文件，无效版本或内容会拒绝加载。
 
 仪表板的 **Convert** 操作会在一次写入中，把普通 target 替换为 `config.yaml` 中的 `projects` 声明。已经声明、被本机覆盖或在本机被隐藏的根目录无法转换。原始配置编辑器会在写入前，把提交的 YAML 与本机项目合并后再验证。
+
+## 让同步的文件不出现在 git status 中 {#git-exclude}
+
+sync 写入项目 checkout 的 skills、agents 和 extras 会在 `git status` 中显示为新文件。若只想在本机隐藏它们，请为该项目开启 `git_exclude`；要对所有项目生效，则开启 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)：
+
+```bash
+skillshare project edit shop-web --git-exclude --sync
+```
+
+之后每次 sync 都会把它放进该文件夹的路径列入 checkout 的 `.git/info/exclude`。Git 会像读取 `.gitignore` 一样读取这个文件，但它不会被提交。仓库中的内容不会改变，因此不影响团队成员。
+
+- **只包含 sync 放入的内容。** 列表中有 sync 放在项目工具文件夹里的 skill 和 agent 条目、copy manifest，以及写在该文件夹内的 extras 文件，包括 transform extension 生成的文件（与 extras 状态一样，位于生成文件名称处的文件即计入）。每一行都固定指向一个路径，所以你在同一文件夹中自己创建的 skill 仍会显示在 `git status` 中。
+- **每个项目一个块。** 这些行位于 `# BEGIN SKILLSHARE PROJECT <folder>` 和 `# END SKILLSHARE PROJECT <folder>` 之间。每次 sync 都会重写该块，所以移除的 target 或 skill 不会留下行。块之外的行属于你，保持不变。
+- **更改在保存时生效。** `project add`、`project edit` 和仪表板的保存会立即重写该块，所以关闭该设置会移除它。向该文件夹写入并保存配置的仪表板更改也一样，例如在其中添加的 instructions location。`project remove` 会删除它。
+- **已跟踪的文件不列入。** 仓库已经跟踪的放入路径不会列出，因为 `info/exclude` 无法隐藏它们。`skillshare doctor` 会对每一个这样的路径发出警告，也会对不在 Git 工作树内的项目文件夹发出警告。
+- **worktree 与子文件夹。** 链接的 worktree 共用主 checkout 的 `info/exclude`；位于仓库子文件夹中的项目，其各行以仓库顶层为基准固定。
+- **不会处理：** extra 就地编辑的文件（`import`、`prepend`、`append` 模式）、写入该文件夹的 MCP 和 hook 文件、放入非已注册项目文件夹的 extras，以及 dry run 期间的一切。
 
 ## 并发写入项目 {#concurrency}
 

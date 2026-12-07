@@ -128,7 +128,7 @@ source 파일이 아직 없으면 source 줄 끝에 `(not found)`가 붙고, 마
 
 ### `extras list`
 
-구성된 모든 extra와 동기화 상태를 나열합니다. 기본적으로 interactive TUI를 실행합니다.
+구성된 모든 extra와 동기화 상태를 나열합니다. 기본적으로 interactive TUI를 실행합니다. global mode에서는 프로젝트가 [`projects`](/docs/reference/targets/configuration#projects)에 선언한 extra도 목록에 포함되며 `<project>@<extra>`라는 이름으로 표시됩니다. TUI에서는 이들도 다른 extra와 똑같이 편집할 수 있습니다. `e`로 target의 모드나 flatten 설정을 바꾸고, `d`로 extra를 제거하면서 그 extra가 배치한 파일을 프로젝트 폴더에서 꺼냅니다. [프로젝트의 extra](#project-extras)를 참고하세요.
 
 ```bash
 skillshare extras list [--json] [--no-tui] [-p|-g]
@@ -138,7 +138,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 
 | Flag | 설명 |
 |------|-------------|
-| `--json` | JSON 출력 (`source_type`: `per-extra` / `extras_source` / `default` 포함, 설정된 경우 target별 `extension` 필드 포함) |
+| `--json` | JSON 출력 (`source_type`: `per-extra` / `extras_source` / `default` 포함, 설정된 경우 target별 `extension` 필드, 프로젝트가 선언한 extra의 `project` 포함) |
 | `--no-tui` | interactive TUI 비활성화, 일반 텍스트 출력 사용 |
 | `--project, -p` | 프로젝트 모드 extras 사용 (`.skillshare/`) |
 | `--global, -g` | 전역 extras 사용 (`~/.config/skillshare/`) |
@@ -167,7 +167,7 @@ codex-agents  ~/.config/skillshare/agents · 3 files
 
 [single-file extra](#single-file-extras)의 경우 source와 각 target은 디렉터리 대신 파일의 전체 경로를 표시합니다.
 
-동기화된 행은 아이콘, 경로, mode만 표시합니다. 동기화되지 않은 행은 상태 단어(`drift`, `modified`, `not synced`, `no source`)를 추가로 표시합니다. transform extension이 있는 target은 동기화 mode 대신 `extension: <name>`으로 표시됩니다 (실제 mode는 항상 `copy`).
+동기화된 행은 아이콘, 경로, mode만 표시합니다. 동기화되지 않은 행은 상태 단어(`drift`, `modified`, `not synced`, `no source`, 또는 `--force`로도 대체되지 않는 `symlink` target 폴더에 대한 `holds files skillshare did not place`. 이 경우 목록이 그 파일들을 옮기라고 안내합니다)를 추가로 표시합니다. transform extension이 있는 target은 동기화 mode 대신 `extension: <name>`으로 표시됩니다 (실제 mode는 항상 `copy`).
 
 ### `extras source`
 
@@ -227,6 +227,8 @@ skillshare extras <name> --help
 | `--project, -p` | 프로젝트 모드 extras 사용 (`.skillshare/`) |
 | `--global, -g` | 전역 extras 사용 (`~/.config/skillshare/`) |
 
+여기 있는 모든 명령은 [프로젝트의 extra](#project-extras)를 가리키는 `<project>@<extra>`도 받습니다. 이때 target 경로는 프로젝트 폴더 기준 상대 경로입니다.
+
 **Examples:**
 
 ```bash
@@ -264,9 +266,12 @@ config에서 extra를 제거합니다.
 
 ```bash
 skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
 source 파일은 유지됩니다. 디렉터리 extra는 동기화된 target을 그대로 둡니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
+
+`--prune`은 [프로젝트의 extra](#project-extras)에만 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
 
 ### `extras collect`
 
@@ -301,6 +306,31 @@ skillshare extras collect rules --force
 
 ---
 
+## 프로젝트의 extra {#project-extras}
+
+[`projects`](/docs/reference/targets/configuration#projects) 항목 안에 선언된 extra는 위의 모든 명령과 대시보드에서 `<project>@<extra>`로 지정합니다. `<project>`는 프로젝트 이름입니다. 이런 extra는 global config에서 관리합니다. `-p`를 쓰거나 `.skillshare/`가 있는 폴더 안에서 `<project>@<extra>` 이름을 쓰면 실패하며 `-g`를 쓰라고 안내합니다. 없는 프로젝트는 `project not found`로 실패합니다.
+
+```bash
+# A directory extra: its target is relative to the project folder
+skillshare extras init app@rules --target .claude/rules
+
+# A single-file extra with no --target delivers to the project folder
+skillshare extras init app@instructions --file AGENTS.md
+
+skillshare extras app@rules --add-target docs/rules
+skillshare extras app@rules --mode copy --target .claude/rules
+skillshare extras app@rules --remove-target docs/rules --prune
+skillshare extras collect app@rules
+skillshare extras remove app@rules --prune
+```
+
+- **저장 위치.** 편집 내용은 그 프로젝트를 선언한 곳에 저장됩니다. `config.yaml`이거나, 이 기기에만 둔 프로젝트라면 이 기기의 registry입니다. 결과는 일반적인 프로젝트 편집처럼 검증되며, 다른 extra에 적용되는 파일 소유권 검사도 거칩니다.
+- **Target 경로**는 프로젝트 폴더 기준 상대 경로이고, `.`은 폴더 자체입니다. 폴더 안의 절대 경로는 상대 경로로 저장됩니다. `../x`처럼 폴더 밖으로 나가는 경로는 폴더를 알려 주며 거부됩니다. 기존 target은 두 형식 중 어느 쪽으로든 지정할 수 있습니다.
+- **Source.** `--source` 없이 만든 디렉터리 extra는 extras source 아래 `source: projects/<project>/<extra>`를 받으므로, 디렉터리 extra 두 개가 프로젝트 폴더 전체를 공유하는 일은 없습니다. single-file extra는 프로젝트의 기본 폴더 `projects/<project>`를 그대로 씁니다. 상대 경로 `--source`는 extras source 기준으로 해석됩니다.
+- **마지막 target은 남습니다.** `targets`가 없는 extra는 폴더에 배치되므로 `--remove-target`은 마지막 target을 거부합니다. 대신 extra를 제거하세요. 디렉터리 extra는 폴더 자체에 `symlink` 모드를 쓸 수 없습니다.
+- `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 파일을 지웁니다. 이 옵션이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
+- 대시보드에서는 프로젝트의 extra를 그 프로젝트 페이지의 **Extras** 탭에서 편집합니다. **Add extra**, **Edit target**, **Edit extra**(이름 변경만 하며 디스크에서는 아무것도 옮기지 않음), **Remove**를 쓸 수 있고, Remove는 배치된 파일을 프로젝트 폴더에서 꺼낼지 묻습니다. **Extras** 페이지는 이들을 나열하고 그 탭으로 연결합니다.
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -314,7 +344,7 @@ Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
-mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다.
+mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
 
 ---
 

@@ -112,11 +112,14 @@ type ResourceTargetConfig struct {
 	// Enabled set to false stops syncing skills to the target (skills only).
 	// The other fields are kept so switching it back restores them.
 	Enabled *bool `yaml:"enabled,omitempty"`
+	// ListingBudget is the skill listing limit in the Agent's own unit, such as
+	// Claude Code's skillListingBudgetFraction (skills only; see SkillListing).
+	ListingBudget *float64 `yaml:"listing_budget,omitempty"`
 }
 
 // IsEmpty reports whether all fields are zero-valued.
 func (r ResourceTargetConfig) IsEmpty() bool {
-	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil
+	return r.Path == "" && r.Mode == "" && r.TargetNaming == "" && len(r.Include) == 0 && len(r.Exclude) == 0 && r.Extension == "" && r.Enabled == nil && r.ListingBudget == nil
 }
 
 // IsEnabled reports whether the resource is synced; an unset Enabled means true.
@@ -376,7 +379,7 @@ type ExtraConfig struct {
 	// File makes this a single-file extra: a plain filename inside the
 	// resolved source directory, synced to <target path>/<as or file>.
 	File    string              `yaml:"file,omitempty"`
-	Targets []ExtraTargetConfig `yaml:"targets"`
+	Targets []ExtraTargetConfig `yaml:"targets,omitempty"`
 }
 
 // GlobalSources overrides default source directories for global resources.
@@ -399,6 +402,7 @@ type Config struct {
 	// Ordinary Load removes this section through migrateSkillsToRegistry first.
 	legacySkills yaml.Node     `yaml:"-"`
 	Plugins      yaml.Node     `yaml:"plugins,omitempty"`
+	Bundles      yaml.Node     `yaml:"bundles,omitempty"`
 	Hooks        yaml.Node     `yaml:"hooks,omitempty"`
 	MCP          *MCPConfig    `yaml:"mcp,omitempty"`
 	Source       string        `yaml:"source,omitempty"`
@@ -419,23 +423,28 @@ type Config struct {
 	// Projects are project folders synced from this config, keyed by root as written.
 	Projects       map[string]ManagedProject `yaml:"projects,omitempty"`
 	projectOverlay *projectOverlay
-	Extras         []ExtraConfig       `yaml:"extras,omitempty"`
-	Ignore         []string            `yaml:"ignore,omitempty"`
-	Audit          AuditConfig         `yaml:"audit,omitempty"`
-	Hub            HubConfig           `yaml:"hub,omitempty"`
-	Log            LogConfig           `yaml:"log,omitempty"`
-	Backup         BackupConfig        `yaml:"backup,omitempty"`
-	Updates        UpdatesConfig       `yaml:"updates,omitempty"`
-	ContextBudget  ContextBudgetConfig `yaml:"context_budget,omitempty"`
-	TUI            *bool               `yaml:"tui,omitempty"` // nil = default true
-	GitLabHosts    []string            `yaml:"gitlab_hosts,omitempty"`
-	AzureHosts     []string            `yaml:"azure_hosts,omitempty"`
-	CNBHosts       []string            `yaml:"cnb_hosts,omitempty"`
-	GiteaHosts     []string            `yaml:"gitea_hosts,omitempty"`
+	// projectExtras are the extras of existing project folders, resolved by
+	// expandProjects. Save never writes them; EffectiveExtras adds them.
+	projectExtras []ExtraConfig
+	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
+	Ignore        []string            `yaml:"ignore,omitempty"`
+	Audit         AuditConfig         `yaml:"audit,omitempty"`
+	Hub           HubConfig           `yaml:"hub,omitempty"`
+	Log           LogConfig           `yaml:"log,omitempty"`
+	Backup        BackupConfig        `yaml:"backup,omitempty"`
+	Updates       UpdatesConfig       `yaml:"updates,omitempty"`
+	ContextBudget ContextBudgetConfig `yaml:"context_budget,omitempty"`
+	TUI           *bool               `yaml:"tui,omitempty"` // nil = default true
+	GitLabHosts   []string            `yaml:"gitlab_hosts,omitempty"`
+	AzureHosts    []string            `yaml:"azure_hosts,omitempty"`
+	CNBHosts      []string            `yaml:"cnb_hosts,omitempty"`
+	GiteaHosts    []string            `yaml:"gitea_hosts,omitempty"`
 
 	// ProjectsStorage is where a new project is saved: "shared" (config.yaml,
 	// the default) or "machine-local" (this machine's project registry).
 	ProjectsStorage string `yaml:"projects_storage,omitempty"`
+	// ProjectsGitExclude is the git_exclude of a project that does not set it.
+	ProjectsGitExclude bool `yaml:"projects_git_exclude,omitempty"`
 
 	// PreserveTildeOnSave folds $HOME prefixes back to ~ when serializing the
 	// config to YAML. Useful when the config is shared via dotfiles across

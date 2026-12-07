@@ -345,7 +345,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 		case "ssrf-metadata-0":
 			rules[i].matchKind = rules[i].ID
 			rules[i].requestRegex = requestRegex
-		case "ssrf-internal-0", "unsafe-deserialization-yaml", "unsafe-deserialization-torch", "unsafe-deserialization-php":
+		case "ssrf-internal-0", "unsafe-deserialization-yaml", "unsafe-deserialization-torch", "unsafe-deserialization-php", "hidden-unicode-0":
 			rules[i].matchKind = rules[i].ID
 		}
 	}

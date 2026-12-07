@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,6 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/config"
+	"skillshare/internal/gitexclude"
 	"skillshare/internal/projectdir"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
@@ -32,6 +34,10 @@ type PutOptions struct {
 	DryRun  bool
 	Detach  bool
 	Storage string
+	// Before runs once the candidate has validated and before anything is
+	// detached or written, with the config as it is and as it would become. An
+	// error stops the write.
+	Before func(before, after *config.Config) error
 }
 
 // RemoveOptions requests a detach and candidate preview when DryRun is set.
@@ -77,7 +83,7 @@ func resource(rc *config.ResourceTargetConfig) *Resource {
 func item(root string, p config.ManagedProject) Item {
 	abs := config.ExpandPath(root)
 	_, own := projectdir.Find(abs)
-	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), Groups: []Group{}, HasOwnConfig: own}
+	v := Item{Root: root, Path: abs, Name: p.ProjectName(root), CustomName: p.Name, Targets: append([]string{}, p.Targets...), Skills: resource(p.Skills), Agents: resource(p.Agents), GitExclude: p.GitExclude, Groups: []Group{}, Extras: []Extra{}, HasOwnConfig: own}
 	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 		v.Missing = true
 	}
@@ -188,6 +194,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
+	if opts.Before != nil {
+		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
+			return result, err
+		}
+	}
 	if opts.Detach {
 		report, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
 		result.Detach = &report
@@ -197,6 +208,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	}
 	if err := commit(c, opts.DryRun, &result, "updated"); err != nil {
 		return result, err
+	}
+	if !opts.DryRun {
+		// A changed git_exclude, or a changed set of targets, applies to the
+		// checkout's info/exclude now, not at the next sync.
+		result.Warnings = append(result.Warnings, gitexclude.Warnings(c.Save.Expanded, []string{root})...)
 	}
 	v := resultItem(c.Save.Expanded, root)
 	result.Item = &v
@@ -293,6 +309,83 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
+// clearDepartingExtras takes out what the extras of the project named name
+// put in its folder, for each one the remaining declaration no longer has, as
+// extras remove-target --prune does: a single file goes back to how it was, a
+// directory loses the files sync placed. It runs before the config is
+// written, so a failure leaves the project declared. What another remaining
+// extra still delivers to the same place stays. A dry run lists each target
+// that exists.
+func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
+	remaining := after.EffectiveExtras()
+	kept := map[string]bool{}
+	for _, extra := range remaining {
+		kept[extra.Name] = true
+	}
+	var departed []config.ExtraConfig
+	for _, extra := range before.EffectiveExtras() {
+		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) && !kept[extra.Name] {
+			departed = append(departed, extra)
+		}
+	}
+	return clearDepartingDeliveries(departed, remaining, dryRun, report)
+}
+
+// clearExtraDelivery takes out what one target of an extra put in its folder
+// and adds it to report, returning each failure. A dry run only lists the
+// targets that exist.
+func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, dryRun bool, report *DetachReport) []string {
+	if dryRun {
+		path := target.Path
+		if extra.File != "" {
+			path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
+		}
+		if _, err := os.Lstat(path); err == nil {
+			report.Removed = append(report.Removed, path)
+		}
+		return nil
+	}
+	mode := target.Mode
+	if target.Extension != "" {
+		// An extension implies copy mode, as sync resolves it.
+		var err error
+		if mode, err = ssync.ResolveExtensionMode(mode); err != nil {
+			return []string{fmt.Sprintf("%s: %v", target.Path, err)}
+		}
+	}
+	var managed map[string]bool
+	if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
+		extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
+		files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
+		if err != nil {
+			return []string{err.Error()}
+		}
+		managed = files
+	}
+	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
+	switch {
+	case retained:
+		report.Retained = append(report.Retained, target.Path)
+	case pruned > 0 && extra.File != "":
+		report.Removed = append(report.Removed, filepath.Join(target.Path, cmp.Or(target.As, extra.File)))
+	case pruned > 0:
+		report.Removed = append(report.Removed, target.Path)
+	}
+	return errs
+}
+
+// clearGitExclude drops the removed project's lines from its checkout's
+// info/exclude, or rewrites them from the declaration that remains.
+func clearGitExclude(after *config.Config, root string, remains bool) []string {
+	if remains {
+		return gitexclude.Warnings(after, []string{root})
+	}
+	if err := gitexclude.Clear(config.ExpandPath(root)); err != nil {
+		return []string{fmt.Sprintf("git exclude for %s not cleared: %v", root, err)}
+	}
+	return nil
+}
+
 // Remove validates before detaching skills, then persists the registration change.
 // Agents stay in place; a failure preserves the completed detach report.
 func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
@@ -327,6 +420,9 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err != nil {
 		return result, err
 	}
+	if err := clearDepartingExtras(cfg, c.Save.Expanded, v.Name, opts.DryRun, &report); err != nil {
+		return result, err
+	}
 	if !opts.DryRun {
 		if err := c.Save.Write(); err != nil {
 			return result, fmt.Errorf("%w: %w", ErrSave, err)
@@ -340,6 +436,9 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 		result.Remaining = &remaining
 	} else {
 		result.Warnings = leftoverWarnings(cfg, root)
+	}
+	if !opts.DryRun {
+		result.Warnings = append(result.Warnings, clearGitExclude(c.Save.Expanded, root, keepShared)...)
 	}
 	return result, nil
 }

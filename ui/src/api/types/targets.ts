@@ -21,13 +21,22 @@ export interface Project {
   targets: string[];
   skills: ProjectResource | null;
   agents: ProjectResource | null;
+  /** The project's own git_exclude; null takes projects_git_exclude. Saving sends it back unchanged. */
+  gitExclude?: boolean | null;
+  /** The git exclude setting in effect: gitExclude, or projects_git_exclude when that is null. */
+  gitExcludeOn?: boolean;
   /** Tools that share a skills folder are one group, written once */
   groups: { target: string; tools: string[]; skillsPath: string; agentsPath: string }[];
+  /** Extras declared in the project's config entry, with absolute paths. The Extras tab of the project's page edits them; a project save keeps them. */
+  extras?: { name: string; file?: string; source: string; targets: string[] }[];
   missing: boolean;
   hasOwnConfig: boolean;
 }
 
-export type ProjectInput = Pick<Project, 'root' | 'targets' | 'skills' | 'agents'> & {
+export type ProjectInput = Pick<
+  Project,
+  'root' | 'targets' | 'skills' | 'agents' | 'gitExclude'
+> & {
   name?: string;
   create?: boolean;
   /** Where a new project is saved; used only with `create`. */ storage?: ProjectStorage;
@@ -85,6 +94,33 @@ export interface ProjectList {
   storage?: ProjectStorage;
   /** The file each layer is saved in */
   storagePaths?: Record<ProjectStorage, string>;
+  /** projects_git_exclude: the git exclude setting of a project that sets none */
+  gitExclude?: boolean;
+}
+
+/** The skill listing limit a target's Agent applies, and the skills.listing_budget that can set it. */
+export interface TargetSkillListing {
+  agent: string;
+  /** listing_budget's unit: a share of the context window, estimated tokens or characters. */
+  unit: 'fraction' | 'tokens' | 'chars';
+  /** The highest budget the Agent takes; absent when there is no upper bound. */
+  max?: number;
+  budget?: number;
+  /** applied: the Agent's setting holds it; pending: the next sync writes it; conflict: the setting holds another value; invalid: sync refuses it; disagree: a target sharing the setting sets a different budget, so sync writes neither; compare: it only changes the comparison. */
+  budgetState?: 'applied' | 'pending' | 'conflict' | 'invalid' | 'compare' | 'disagree';
+  budgetError?: string;
+  /** The limit in use, in limitUnit; a fraction is `fraction` of a `window`-token window. */
+  limit: number;
+  limitUnit: 'tokens' | 'chars';
+  fraction?: number;
+  window?: number;
+  limitSource: 'default' | 'listing_budget' | 'agent setting';
+  /** The Agent's own key a global sync writes the budget to, its file, and the value it holds now. */
+  setting?: string;
+  settingFile?: string;
+  agentValue?: number;
+  /** Other targets whose budget writes the same setting. */
+  sharedWith?: string[];
 }
 
 export interface Target {
@@ -127,6 +163,8 @@ export interface Target {
   skillsAlsoReadBy?: string[];
   /** Other targets with skills on that write to this target's skills folder. */
   skillsSharedWith?: string[];
+  /** Absent when the Agent documents no skill listing limit. */
+  skillListing?: TargetSkillListing | null;
 }
 
 export interface SkillsDetach {

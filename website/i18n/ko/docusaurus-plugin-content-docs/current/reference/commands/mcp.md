@@ -704,7 +704,7 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
   MCP 페이지와 같이 동작합니다.
 - 탭의 Sync 박스에 있는 **Sync MCP**는 전체 MCP 계획을 작성하며, 그 변경 사항 중
   몇 개가 이 프로젝트 밖에 있는지 알려줍니다. 프로젝트 페이지 상단의 **Sync project**는
-  이 프로젝트의 skill, agent, MCP만 작성합니다.
+  이 프로젝트의 skill, agent, extras, MCP만 작성합니다.
 - MCP 페이지 하단의 **기본값**은 `mcp.targets`를 편집합니다.
 - 프로젝트 자체의 Agent 파일에 Skillshare가 관리하지 않는 서버가 있으면, 탭은 목록 위에
   **Import**와 함께 이를 알려줍니다. [아래](#unmanaged-servers) 참고.

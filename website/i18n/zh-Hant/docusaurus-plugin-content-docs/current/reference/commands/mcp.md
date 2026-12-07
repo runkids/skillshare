@@ -659,7 +659,7 @@ root 關閉這個 server、移除它，或把它改回 global，都會在同一�
   以及檔案已在 project 裡的其他 Agent，附上檔名和 **Copy path**。**View file**、**Open folder** 和 **Open in editor** 與 MCP 頁面相同。
 - 分頁 Sync 框中的 **Sync MCP** 會寫入整份 MCP 計畫，並說明其中有多少變更不屬於
   這個 project。專案頁面頂端的 **Sync project** 只會寫入這個 project 的 skills、
-  agents 與 MCP。
+  agents、extras 與 MCP。
 - **預設值** 位於 MCP 頁面底部，用來編輯 `mcp.targets`。
 - 當 project 自己的 Agent 檔案中有 Skillshare 未管理的 servers 時，分頁會在清單上方
   說明，並附上 **Import**。參見[下方說明](#unmanaged-servers)。

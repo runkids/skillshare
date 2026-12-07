@@ -491,7 +491,7 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 	if len(e.Targets) == 0 {
 		b.WriteString(theme.Dim().Render("  No targets configured") + "\n")
 	} else {
-		hasDrift := false
+		hasDrift, holdsOwn := false, false
 		for _, t := range e.Targets {
 			var icon string
 			var style lipgloss.Style
@@ -507,6 +507,10 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 				icon = "✗"
 				style = theme.Danger()
 				hasDrift = true
+			case sync.ExtraFolderHoldsOwnFiles:
+				icon = "△"
+				style = theme.Warning()
+				holdsOwn = true
 			default:
 				icon = "-"
 				style = theme.Dim()
@@ -526,6 +530,12 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 		}
 		if hasDrift {
 			b.WriteString("\n" + theme.Warning().Render("hint:") + " press s to sync, or use --force to overwrite conflicts\n")
+		}
+		if holdsOwn {
+			b.WriteString("\n" + theme.Warning().Render("hint:") + " move your files out of the folder, then sync; --force does not replace them\n")
+		}
+		if e.Project != "" {
+			b.WriteString("\n" + theme.Dim().Render("Declared by project "+e.Project+"; changes are saved in its entry") + "\n")
 		}
 	}
 
@@ -623,7 +633,7 @@ func (m *extrasListTUIModel) reloadExtras() {
 		cfg, err := config.Load()
 		if err == nil {
 			m.cfg = cfg
-			extras = cfg.Extras
+			extras = cfg.EffectiveExtras()
 		}
 	}
 
@@ -697,6 +707,9 @@ func (m extrasListTUIModel) confirmText() (question, what string, danger bool) {
 	}
 	switch m.confirmAction {
 	case "remove":
+		if entry.Project != "" {
+			return "Remove extra " + m.confirmExtra + "?", "Takes its files out of the project folder", true
+		}
 		if entry.File != "" {
 			return "Remove extra " + m.confirmExtra + "?", "Its target files are restored to what was there before", true
 		}
@@ -921,7 +934,15 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 		_, extra := findExtraByName(extras, name)
 		return config.ValidateExtraConfig(extra)
 	}
-	if m.projCfg != nil {
+	if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+		err := setProjectExtraTarget(project, extra, targetPath, func(e config.ExtraConfig, t *config.ExtraTargetConfig) error {
+			t.Mode = newMode
+			return config.ValidateExtraConfig(config.ExtraConfig{Name: e.Name, File: e.File, Targets: []config.ExtraTargetConfig{*t}})
+		})
+		if err != nil {
+			return "", err
+		}
+	} else if m.projCfg != nil {
 		projCfg, err := config.LoadProject(m.cwd)
 		if err != nil {
 			return "", err
@@ -975,6 +996,14 @@ func (m extrasListTUIModel) doRemove(name string) (string, error) {
 	var sourceDir string
 	var err error
 
+	// A project extra goes through the code `extras remove --prune` uses, as the dashboard does.
+	if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+		if _, err := removeProjectExtra(project, extra, true); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("✓ Removed %q", name), nil
+	}
+
 	// Load fresh config to avoid mutating the TUI model's copy in a background goroutine.
 	if m.projCfg != nil {
 		projCfg, loadErr := config.LoadProject(m.cwd)
@@ -1002,7 +1031,7 @@ func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*c
 	if m.projCfg != nil {
 		extras = m.projCfg.Extras
 	} else {
-		extras = m.cfg.Extras
+		extras = m.cfg.EffectiveExtras()
 	}
 
 	var extra *config.ExtraConfig
@@ -1106,7 +1135,15 @@ func (m extrasListTUIModel) doFlattenToggle(name string, t extrasTargetInfo) tea
 			return extrasActionDoneMsg{msg: "", err: err}
 		}
 
-		if m.projCfg != nil {
+		if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+			err := setProjectExtraTarget(project, extra, targetPath, func(_ config.ExtraConfig, et *config.ExtraTargetConfig) error {
+				et.Flatten = newFlatten
+				return nil
+			})
+			if err != nil {
+				return extrasActionDoneMsg{err: err}
+			}
+		} else if m.projCfg != nil {
 			projCfg, loadErr := config.LoadProject(m.cwd)
 			if loadErr != nil {
 				return extrasActionDoneMsg{err: loadErr}

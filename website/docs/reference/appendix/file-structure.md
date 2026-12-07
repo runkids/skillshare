@@ -63,6 +63,11 @@ Directory layout and file locations for skillshare.
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── listing/
+│   ├── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
+│   ├── operation.lock       # Lets one sync write these keys at a time
+│   ├── pending.json         # Journal of a write not recorded yet (finished by the next sync)
+│   └── backups/             # Values each write replaced (newest 20 per file)
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
 │   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
@@ -173,7 +178,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
 | `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
-| `target_overrides` | Targets set from the dashboard for skills inside a tracked repo, so the repo's `SKILL.md` stays untouched |
+| `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
 | `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 
 ---

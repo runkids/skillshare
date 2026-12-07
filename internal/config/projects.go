@@ -26,6 +26,87 @@ type ManagedProject struct {
 	// Skills and Agents turn that resource on when present; an empty value syncs all.
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`
+	// GitExclude lists what sync delivers into the folder in its Git
+	// info/exclude. nil takes projects_git_exclude.
+	GitExclude *bool `yaml:"git_exclude,omitempty"`
+	// Extras sync into the folder like top-level extras. source defaults to
+	// projects/<name> under the extras source and a relative one resolves
+	// against it; targets default to the folder, and a relative path resolves
+	// against it.
+	Extras []ExtraConfig `yaml:"extras,omitempty"`
+}
+
+// ProjectGitExclude reports whether sync keeps the project declared under root
+// out of its checkout's git status.
+func (c *Config) ProjectGitExclude(root string) bool {
+	if p, ok := c.Projects[root]; ok && p.GitExclude != nil {
+		return *p.GitExclude
+	}
+	return c.ProjectsGitExclude
+}
+
+// EffectiveExtras returns the extras sync works on: the top-level ones, then
+// those of each existing project folder, named <project>@<extra>, with their
+// source and target paths absolute. Commands that edit extras use c.Extras.
+func (c *Config) EffectiveExtras() []ExtraConfig {
+	return append(slices.Clone(c.Extras), c.projectExtras...)
+}
+
+// ProjectExtras returns the extras of project p, declared under root, as
+// EffectiveExtras lists them, whether or not its folder exists.
+func (c *Config) ProjectExtras(root string, p ManagedProject) ([]ExtraConfig, error) {
+	return c.resolveProjectExtras(root, expandPath(root), p.ProjectName(root), p.Extras)
+}
+
+// resolveProjectExtras checks the extras of the project named name, whose
+// folder is abs, and returns them ready to sync.
+func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConfig) ([]ExtraConfig, error) {
+	var out []ExtraConfig
+	for i, extra := range extras {
+		if err := ValidateExtraName(extra.Name); err != nil {
+			return nil, fmt.Errorf("projects: %s: extras: %w", root, err)
+		}
+		if err := ValidateExtraNameUnique(extra.Name, extras[:i]); err != nil {
+			return nil, fmt.Errorf("projects: %s: extras: %w", root, err)
+		}
+		if err := ValidateExtraConfig(extra); err != nil {
+			return nil, fmt.Errorf("projects: %s: extras: %w", root, err)
+		}
+		resolved := extra
+		resolved.Name = ProjectTargetName(name, extra.Name)
+		switch source := expandPath(extra.Source); {
+		case source == "":
+			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), "projects", name)
+		case filepath.IsAbs(source):
+			resolved.Source = source
+		default:
+			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), source)
+		}
+		resolved.Targets = nil
+		if len(extra.Targets) == 0 {
+			resolved.Targets = []ExtraTargetConfig{{Path: abs}}
+		}
+		for _, target := range extra.Targets {
+			path := expandPath(target.Path)
+			if !filepath.IsAbs(path) {
+				if !filepath.IsLocal(path) && filepath.Clean(path) != "." {
+					return nil, fmt.Errorf("projects: %s: extra %q target %s must stay inside the project folder", root, extra.Name, target.Path)
+				}
+				path = filepath.Join(abs, path)
+			}
+			// A directory extra in symlink mode replaces its target with a
+			// link, which here would be the project folder itself.
+			if extra.File == "" && target.Mode == "symlink" && filepath.Clean(path) == filepath.Clean(abs) {
+				return nil, fmt.Errorf("projects: %s: directory extra %q cannot use symlink mode on the project folder", root, extra.Name)
+			}
+			target.Path = path
+			target.Include = slices.Clone(target.Include)
+			target.Exclude = slices.Clone(target.Exclude)
+			resolved.Targets = append(resolved.Targets, target)
+		}
+		out = append(out, resolved)
+	}
+	return out, nil
 }
 
 // ProjectTargetName returns the target name of one tool in a project.
@@ -115,6 +196,7 @@ func (c *Config) MissingProjects() []string {
 // expandProjects adds each project's targets to c.Targets, where sync, status, diff and
 // doctor find them like any other. Save leaves them out again.
 func (c *Config) expandProjects() error {
+	c.projectExtras = nil
 	names := map[string]string{}
 	originsByName := map[string]map[string]bool{}
 	if c.projectOverlay != nil {
@@ -153,9 +235,14 @@ func (c *Config) expandProjects() error {
 		if err != nil {
 			return fmt.Errorf("projects: %s: %w", root, err)
 		}
+		extras, err := c.resolveProjectExtras(root, abs, name, project.Extras)
+		if err != nil {
+			return err
+		}
 		if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 			continue
 		}
+		c.projectExtras = append(c.projectExtras, extras...)
 		if project.Skills == nil && project.Agents == nil {
 			continue
 		}
@@ -172,6 +259,9 @@ func (c *Config) expandProjects() error {
 				skills = *project.Skills
 			}
 			skills.Path = group.SkillsPath
+			// One project's tools differ in their listing unit, and the Agent's
+			// user-wide setting decides the limit, so a project sets none.
+			skills.ListingBudget = nil
 			target := TargetConfig{Skills: &skills, projectRoot: abs, defaultTargetNaming: c.TargetNaming}
 			if len(group.Tools) > 1 {
 				for _, tool := range group.Tools {
@@ -189,6 +279,7 @@ func (c *Config) expandProjects() error {
 			c.Targets[ProjectTargetName(name, group.Target())] = target
 		}
 	}
+	slices.SortFunc(c.projectExtras, func(a, b ExtraConfig) int { return strings.Compare(a.Name, b.Name) })
 	return nil
 }
 

@@ -228,6 +228,8 @@ skillshare update --all -p          # All project remote/tracked skills
 skillshare update _repo --force -p  # Discard local changes
 ```
 
+**Unpacked plugin skills** (`bundles:`) update with their plugin: `skillshare plugin update <name>`. `update` and `check` skip them in `--all`/`--group` and refuse them by name, pointing at `plugin update` or `plugin check`. In the dashboard they are managed from the Plugins page, and their SKILL.md is not editable.
+
 ### Flags
 
 | Flag | Description |
@@ -294,6 +296,8 @@ skillshare uninstall my-skill --json
 # Unresolved inputs and reasons also appear in "failed", including dry runs.
 ```
 
+**Plugin bundle skills:** a skill that an unpacked plugin bundle under `bundles:` owns is refused, `--force` included (code `bundle_skill` in `--json`); groups and batches skip it. Deselect it from the bundle instead: `skillshare plugin unpack <source> --name <bundle> --skills <the skills to keep>`, or **Choose skills and MCP servers…** on the dashboard's Plugins page.
+
 **Tracked repo names:** `uninstall org/team` accepts the shorthand for `org/_team` installed with `--into org`. An existing skill or folder at the typed path wins; use `org/_team` to explicitly remove the repo. Ambiguous short names require the full path.
 
 `uninstall --json` includes an optional `record_only` subset of `removed` for declarations removed without a checkout; these names have no trash undo. The field is omitted for an empty subset. In dry runs both arrays describe planned actions. CLI uninstall log entries also include the `record_only` subset; JSON previews carry `dry_run: true` in the log.
@@ -342,7 +346,7 @@ Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].c
 `skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
-`name_collision`, `ambiguous_record`. A folder holding a tracked repo is refused as a whole before anything is renamed.
+`name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.
 The exit code is non-zero when `failed` is not empty.
 
 **After move:** `skillshare sync`. Move does not sync, so old target links dangle until then.

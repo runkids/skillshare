@@ -25,6 +25,12 @@ skillshare disable my-skill -p      # Project mode
 
 skill 名稱指向所有位於同名資料夾中的 skill，因此 `enable inner` 會同時作用於 `group/inner` 和 `other/inner`。像 `group/inner` 這樣的完整路徑，或像 `group__inner` 這樣的 flat name，只指向該 skill。對名稱指向的每個 skill，`enable` 也會移除其路徑那一行（list TUI 和 dashboard 寫入的行），因此 `enable inner` 也會移除 `group/inner`；每個 `✓` 列會顯示實際寫入或移除的那一行。若輸入的名稱作為一行能比對到該 skill，`disable` 會照輸入寫入；flat name 無法被任何一行比對到，因此會改為寫入該 skill 的路徑。
 
+若某個名稱同時是頂層 skill 的路徑，則只指向該 skill。不含 `/` 的一行會在任意深度比對該名稱，因此當同名資料夾中還有另一個 skill 時（例如 `tdd` 與 `matt-pocock/tdd` 並存），`disable tdd` 會寫入 `/tdd`，它只會比對到頂層。`enable tdd` 會移除這兩行。
+
+如果不含萬用字元的 skill 或 agent 名稱或路徑沒有符合的項目，`disable` 會在寫入任何規則前以狀態碼 1 結束。以 `!` 開頭的名稱或路徑也會做同樣的檢查。
+
+skill 和 agent（`--kind agent`）的 glob 即使目前沒有符合的項目也會儲存，可套用到日後安裝的資源。只有不以 `!` 開頭的 glob 才會顯示符合的數量，零筆時以 `!` 提醒。`disable --dry-run` 會列出這些 glob 符合的路徑，不寫入規則。以 `!` 開頭的規則會重新納入符合的資源。
+
 ```mermaid
 flowchart LR
     DIS["skillshare disable my-skill"]
@@ -69,7 +75,7 @@ Next
 
 # 依 glob pattern 停用
 $ skillshare disable "experimental-*"
-✓ experimental-*  added to .skillignore
+! experimental-*  added to .skillignore (0 skills matched)
 
 Next
   skillshare sync  apply the change
@@ -111,7 +117,7 @@ $ skillshare enable draft-one
 
 若有多個被擋下，每個都會有自己的 `✗` 列。已生效的變更會保留並以 `✓` 顯示，操作紀錄會把這次執行記為 `partial`。如果 `disable` 寫入的那一行，對它指定的每個 skill 都被 `!` 規則推翻，這一行會被移除，ignore 檔維持原樣。
 
-像 `"draft-*"` 這樣的 glob 參數不對應單一 skill，因此會直接寫入或移除，不做這項檢查。
+glob 會以單獨一行寫入或移除。顯示的數量只計算這條規則符合的項目，其他規則仍會影響符合的 skill 最後是否停用。
 
 ## Disable a Whole Folder
 
@@ -120,7 +126,7 @@ $ skillshare enable draft-one
 ```bash
 # 停用 frontend/ 底下所有深度的 skill
 $ skillshare disable "frontend/**"
-✓ frontend/**  added to .skillignore
+✓ frontend/**  added to .skillignore (3 skills matched)
 
 Next
   skillshare sync  apply the change

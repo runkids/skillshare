@@ -541,7 +541,7 @@ skillshare install <source> --force
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
-Unicode 文字が含まれている。
+Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
 
 **解決策:** 隠し文字を表示できるエディタでファイルを開いて削除するか、Source を信頼する場合は
 強制インストールしてください。
@@ -761,7 +761,7 @@ skillshare install <repo> --kind agent --all --force
 
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
-このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。
+このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
 
 ---
 

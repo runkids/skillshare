@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/check"
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
@@ -277,5 +279,91 @@ func TestCompactBlockedUpdateMessage_ShowsScanFailure(t *testing.T) {
 	msg := "audit scan failed: load rules: bad regex\n\nFix the cause or use --skip-audit to bypass scanning"
 	if got := compactBlockedUpdateMessage(msg); got != "audit scan failed: load rules: bad regex" {
 		t.Fatalf("compactBlockedUpdateMessage() = %q", got)
+	}
+}
+
+// markBundleSkill records name as owned by the unpacked plugin bundle "demo".
+func markBundleSkill(t *testing.T, sourceDir, name string) {
+	t.Helper()
+	store, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Get(name).Bundle = "demo"
+	if err := store.Save(sourceDir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantBundleRefusal(t *testing.T, output string, err error) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), `unpacked plugin "demo"`) || !strings.Contains(err.Error(), "skillshare plugin update demo") {
+		t.Fatalf("err = %v, want a refusal naming bundle demo\n%s", err, output)
+	}
+}
+
+func TestUpdate_RefusesABundleSkillByName(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%v", project), func(t *testing.T) {
+			f := newDiscoverFixture(t, project, []string{"a"}, "")
+			markBundleSkill(t, f.source, "a")
+
+			output, err := f.update(t, "a")
+
+			// Like a name that is not found, the refusal is a warning; with
+			// nothing left to update the command fails.
+			if err == nil || !strings.Contains(output, `unpacked plugin "demo"`) || !strings.Contains(output, "skillshare plugin update demo") {
+				t.Fatalf("err = %v, want a failed update that names bundle demo\n%s", err, output)
+			}
+		})
+	}
+}
+
+func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "org/solo")
+	setupUpdatableSkill(t, src, "org/bundled")
+	markBundleSkill(t, src, "org/bundled")
+
+	matches, err := resolveGroupUpdatable("org", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/solo" {
+		t.Fatalf("matches = %+v, want only org/solo", matches)
+	}
+}
+
+func TestResolveInstallSource_RefusesABundleSkill(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	markBundleSkill(t, f.source, "a")
+
+	_, _, err := resolveInstallSource("a", install.InstallOptions{Update: true}, &config.Config{Source: f.source})
+
+	wantBundleRefusal(t, "", err)
+}
+
+// A nested bundle skill name also parses as a GitHub owner/repo shorthand.
+func TestResolveInstallSource_RefusesANestedBundleSkill(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "org/solo")
+	markBundleSkill(t, src, "org/solo")
+
+	_, _, err := resolveInstallSource("org/solo", install.InstallOptions{Update: true}, &config.Config{Source: src})
+
+	wantBundleRefusal(t, "", err)
+}
+
+// check <bundle-skill> names the bundle instead of saying the skill is not found.
+func TestCheckFiltered_NamesTheBundleOfABundleSkill(t *testing.T) {
+	src := t.TempDir()
+	setupUpdatableSkill(t, src, "a")
+	markBundleSkill(t, src, "a")
+
+	var err error
+	out := captureStdoutStderr(t, func() { err = runCheckFiltered(src, "", &checkOptions{names: []string{"a"}}) })
+
+	if !strings.Contains(out, "skillshare plugin check demo") {
+		t.Fatalf("err = %v, want a pointer to plugin check demo\n%s", err, out)
 	}
 }

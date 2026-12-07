@@ -111,13 +111,34 @@ func (s *Set) Named(name string) []Item {
 	return s.byBase[name]
 }
 
+// MatchingPaths returns the sorted resource paths matched by a single ignore rule.
+func (s *Set) MatchingPaths(rule string) []string {
+	if pattern, negated := strings.CutPrefix(rule, "!"); negated {
+		rule = pattern
+		if strings.HasPrefix(rule, "!") || strings.HasPrefix(rule, "#") {
+			rule = "\\" + rule
+		}
+	}
+	matcher := skillignore.Compile([]string{rule})
+	var paths []string
+	for rel := range s.byRelPath {
+		if matcher.Match(rel, !s.src.Agent) {
+			paths = append(paths, rel)
+		}
+	}
+	slices.Sort(paths)
+	return paths
+}
+
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
 // for arg, and the items arg names. A glob names no item and is written as
 // typed. A name is written as typed when that line matches the items it names;
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
-// Enable also removes each item's relPath line, which the TUI and dashboard write.
+// Enable also removes each item's relPath line, which the TUI and dashboard
+// write, in both forms: `move` keeps the "/" of a line it renames, so a
+// top-level item disabled as "/tdd" and then moved is disabled as "/new/tdd".
 func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
@@ -136,6 +157,18 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 			lines = append(lines, it.RelPath)
 		}
 	}
+	for i, l := range lines {
+		if _, ok := s.byRelPath[l]; ok && !enable {
+			lines[i] = s.line(l)
+		}
+	}
+	if enable {
+		for _, it := range items {
+			if !slices.Contains(lines, "/"+it.RelPath) {
+				lines = append(lines, "/"+it.RelPath)
+			}
+		}
+	}
 	return lines, items
 }
 
@@ -143,18 +176,34 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 // writes (disable) or removes (enable), as the list TUI and the dashboard do.
 // Enable also removes each item's folder or file name line, which
 // `disable <name>` writes, unless that line also matches the path of a skill
-// or agent not in relPaths.
+// or agent not in relPaths, and each item's anchored "/relPath" line.
 func (s *Set) ItemLines(relPaths []string, enable bool) []string {
-	lines := slices.Clone(relPaths)
 	if !enable {
+		lines := make([]string, len(relPaths))
+		for i, relPath := range relPaths {
+			lines[i] = s.line(relPath)
+		}
 		return lines
 	}
+	lines := slices.Clone(relPaths)
 	for _, relPath := range relPaths {
+		lines = append(lines, "/"+relPath)
 		if base := path.Base(relPath); !slices.Contains(lines, base) && !s.nameMatchesOthers(base, relPaths) {
 			lines = append(lines, base)
 		}
 	}
 	return lines
+}
+
+// line returns the ignore line that disables the item at relPath alone. A line
+// without "/" matches that name at any depth, so a top-level item whose name is
+// also a folder in another item's path, such as one skill installed both at the
+// top level and into a group, gets a leading "/".
+func (s *Set) line(relPath string) string {
+	if !strings.Contains(relPath, "/") && s.nameMatchesOthers(relPath, []string{relPath}) {
+		return "/" + relPath
+	}
+	return relPath
 }
 
 // nameMatchesOthers reports whether a line of name matches the path of an
@@ -168,9 +217,9 @@ func (s *Set) nameMatchesOthers(name string, relPaths []string) bool {
 	return false
 }
 
-// lineNames reports whether line, as a plain name or path, names it.
+// lineNames reports whether line, as a plain name, path or anchored path, names it.
 func lineNames(it Item, line string) bool {
-	return it.RelPath == line || path.Base(it.RelPath) == line
+	return it.RelPath == line || "/"+it.RelPath == line || path.Base(it.RelPath) == line
 }
 
 // Outcome is what a toggle did for one item.

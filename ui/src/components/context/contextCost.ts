@@ -1,5 +1,7 @@
 import type { MCPToolCostGroup, MCPToolCostServer } from '../../api/mcpCheck';
 import type { AnalyzeSkill } from '../../api/types/diagnostics';
+import { formatNumber } from '../../i18n';
+import type { Locale } from '../../i18n/locales';
 import { shortenHome } from '../../lib/paths';
 import { targetLabel } from '../mcp/mcpView';
 
@@ -10,6 +12,10 @@ export const kTokens = (n: number) =>
     : n >= 10000
       ? `${Math.round(n / 1000)}k`
       : `${(n / 1000).toFixed(1)}k`;
+
+/** A skill listing size in the Agent's unit: tokens collapse like kTokens, characters stay exact. */
+export const listingAmount = (n: number, unit: string, locale: Locale) =>
+  unit === 'chars' ? formatNumber(n, locale) : kTokens(n);
 
 /** A group is one MCP target in one place: `root@target` for an mcp.projects root, the target alone for the global list. */
 export const groupKey = (g: Pick<MCPToolCostGroup, 'root' | 'target'>) =>

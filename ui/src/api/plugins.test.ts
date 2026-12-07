@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type PluginBinding,
   bindingStatus,
+  nativeShareTarget,
   bindingVersion,
   manageableTargets,
   ompNpmSource,
@@ -175,6 +176,32 @@ describe('host-local bindings', () => {
     expect(syncAction(binding, host)).toBe('');
     expect(bindingStatus(binding, host)).toBe('plugins.importRequired');
     expect(bindingStatus(binding)).toBe('plugins.importRequired');
+  });
+  it('lets sync install a declared native ID, or record one already installed', () => {
+    const binding = { id: '', imported: true, native: 'demo@market' };
+    expect(syncAction(binding, host)).toBe('install');
+    expect(
+      syncAction(binding, {
+        ...host,
+        installed: [{ id: 'demo@market', enabled: true }],
+      }),
+    ).toBe('import');
+    expect(syncAction({ ...binding, sync: false }, host)).toBe('');
+    expect(syncAction(binding)).toBe('');
+  });
+  it('says a declared native ID needs installing, not importing', () => {
+    expect(bindingStatus({ id: '', imported: true, native: 'demo@market' })).toBe(
+      'plugins.nativeRequired',
+    );
+  });
+  it('shares native IDs only for Claude and Codex, accounts included', () => {
+    const defs = [
+      { target: 'work', label: 'Work', project: false, operations: [], agent: 'claude' },
+      { target: 'pi', label: 'Pi', project: true, operations: [] },
+    ];
+    expect(nativeShareTarget(defs, 'work')).toBe(true);
+    expect(nativeShareTarget(defs, 'codex')).toBe(true);
+    expect(nativeShareTarget(defs, 'pi')).toBe(false);
   });
   it('shows cleanup even if the shared target was removed', () => {
     const binding = { id: 'demo@old', cleanup: true };

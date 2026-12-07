@@ -539,7 +539,7 @@ skillshare install <source> --force
 
 ### `audit HIGH: Hidden zero-width Unicode characters detected`
 
-**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation.
+**Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
 **Solution:** Open the file in an editor that shows hidden characters and remove them, or force install if you trust the source.
 
@@ -741,7 +741,7 @@ skillshare install <repo> --kind agent --all --force
 1. Restore the marketplace and install or update the plugin in the native client. Import its local ID into the declared package if it needs rebinding.
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
-A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name.
+A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
 
 ---
 

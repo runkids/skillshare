@@ -344,6 +344,8 @@ Web UI도 검색이나 필터가 활성화되면 동적 토큰 요약 바를 표
 
 `context_budget` 임계값이 설정되어 있으면, `analyze`는 target이 예산을 초과할 경우(MCP 도구 정의는 `warn_mcp_tool_tokens`) 경고를 표시합니다. 설정 세부 정보는 [sync — Context Cost](/docs/reference/commands/sync#context-cost)를 참고하세요.
 
+`--filter`가 없으면 텍스트 출력(`--no-tui` 또는 터미널이 없는 경우)도 [`sync`와 마찬가지로](/docs/reference/commands/sync#skill-listing-limits) target의 skill 목록이 해당 Agent 자체 한도를 넘을 때 경고하며, `--json`은 그런 target을 `skill_listing`에 나열합니다. `analyze`는 비교만 하며 Agent의 설정을 쓰지 않습니다. TUI는 열려 있는 target에 대해 키 목록 위의 안내 줄에, 대시보드의 **Context** 페이지는 그 target의 합계 위에 이 경고를 표시합니다.
+
 ## See Also
 
 - [list](/docs/reference/commands/list) — 설치된 skill 확인

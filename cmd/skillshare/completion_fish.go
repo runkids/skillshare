@@ -32,6 +32,8 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-agents
+complete -c skillshare -n '__fish_skillshare_using_command project' -l git-exclude
+complete -c skillshare -n '__fish_skillshare_using_command project' -l no-git-exclude
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-mode -r -a 'merge symlink copy'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-mode -r -a 'merge symlink copy'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-naming -r -a 'flat standard prefixed'
@@ -65,7 +67,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a list -d 'List insta
 complete -c skillshare -n __fish_skillshare_no_subcommand -a search -d 'Search or browse GitHub for skills'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a sync -d 'Sync skills/agents/extras/MCP to targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a plugin -d 'Manage complete native plugins'
-complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune unpack'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l from -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l plugin -r
@@ -76,6 +78,22 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d '
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place -d 'Install a Herdr mod without changing the layout'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l revision -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all -s a -d 'Update all managed plugins (update only)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l into -r -d 'Subdirectory under skills source (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skills -r -d 'Skills include list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l exclude-skills -r -d 'Skills exclude list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-skills -d 'Keep all skills (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-skills -d 'Keep no skills (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l mcp -r -d 'MCP servers include list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l exclude-mcp -r -d 'MCP servers exclude list (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-mcp -d 'Keep all portable MCP servers (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-mcp -d 'Keep no MCP servers (unpack)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l force -s f -d 'Overwrite collisions or local edits'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-audit -d 'Accept audit findings (unpack, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l yes -s y -d 'Confirm MCP servers that run something else (unpack, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skip-audit -d 'Skip security audit'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l share -d 'Share the native ID in config (import)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-native -d 'Install declared native IDs (sync, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l audit-threshold -r -d 'Override audit block threshold'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l json
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-tui
@@ -241,6 +259,7 @@ complete -c skillshare -n '__fish_skillshare_using_command sync' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l force -s f -d 'Force sync'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l quiet -s q -d 'Suppress token summary'
+complete -c skillshare -n '__fish_skillshare_using_command sync' -l replace-entry -r -d 'mcp: back up and overwrite an unmanaged Agent entry (target:server)'
 complete -c skillshare -n '__fish_skillshare_using_command sync' -l help -s h -d 'Show help'
 
 # status
@@ -491,6 +510,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l no
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l force -s f -d 'Skip confirmation'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l prune -d 'Project extras: also take delivered files out'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l from -r -F -d 'Target directory to collect from'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l dry-run -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l force -s f -d 'Overwrite existing files'

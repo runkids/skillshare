@@ -101,11 +101,11 @@ func TestItemLines(t *testing.T) {
 		enable   bool
 		want     []string
 	}{
-		{[]string{"solo/one"}, true, []string{"solo/one", "one"}},
+		{[]string{"solo/one"}, true, []string{"solo/one", "/solo/one", "one"}},
 		{[]string{"solo/one"}, false, []string{"solo/one"}},
-		{[]string{"a/dup"}, true, []string{"a/dup"}}, // "dup" also disables b/dup
-		{[]string{"a/dup", "b/dup"}, true, []string{"a/dup", "b/dup", "dup"}},
-		{[]string{"top"}, true, []string{"top"}},
+		{[]string{"a/dup"}, true, []string{"a/dup", "/a/dup"}}, // "dup" also disables b/dup
+		{[]string{"a/dup", "b/dup"}, true, []string{"a/dup", "b/dup", "/a/dup", "dup", "/b/dup"}},
+		{[]string{"top"}, true, []string{"top", "/top"}},
 	} {
 		if got := set.ItemLines(tc.relPaths, tc.enable); !slices.Equal(got, tc.want) {
 			t.Errorf("ItemLines(%q, %v) = %v, want %v", tc.relPaths, tc.enable, got, tc.want)
@@ -135,15 +135,15 @@ func TestLines(t *testing.T) {
 		want   []string
 	}{
 		{"glob is written as typed", false, "draft-*", false, []string{"draft-*"}},
-		{"folder name that matches is written as typed", false, "react-ui", false, []string{"react-ui"}},
+		{"top-level name another skill nests is anchored", false, "react-ui", false, []string{"/react-ui"}},
 		{"skill flat name writes the relPath", false, "archive__old", false, []string{"archive/old"}},
-		{"enable removes the relPath line of every skill a folder name names", false, "inner", true, []string{"inner", "group/inner", "other/inner"}},
-		{"exact relPath names that skill alone", false, "react-ui", true, []string{"react-ui"}},
+		{"enable removes the relPath line of every skill a folder name names", false, "inner", true, []string{"inner", "group/inner", "other/inner", "/group/inner", "/other/inner"}},
+		{"exact relPath names that skill alone", false, "react-ui", true, []string{"react-ui", "/react-ui"}},
 		{"agent without .md gets .md", true, "reviewer", false, []string{"reviewer.md"}},
 		{"nested agent without .md gets .md", true, "team/helper", false, []string{"team/helper.md"}},
 		{"agent frontmatter name writes the relPath", true, "critic", false, []string{"rev.md"}},
 		{"agent flat name writes the relPath", true, "sub__reviewer2.md", false, []string{"sub/reviewer2.md"}},
-		{"nested agent file name with .md names it", true, "reviewer2.md", true, []string{"reviewer2.md", "sub/reviewer2.md"}},
+		{"nested agent file name with .md names it", true, "reviewer2.md", true, []string{"reviewer2.md", "sub/reviewer2.md", "/sub/reviewer2.md"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := skills
@@ -154,5 +154,79 @@ func TestLines(t *testing.T) {
 				t.Errorf("Lines(%q) = %v, want %v", tc.arg, got, tc.want)
 			}
 		})
+	}
+}
+
+// A bare "tdd" line matches a folder of that name at any depth, so disabling
+// the top-level copy of a skill installed twice would disable the other copy too.
+func TestLines_TopLevelNameSharedWithNestedSkillIsAnchored(t *testing.T) {
+	src := source(t, false, map[string]string{"tdd/SKILL.md": "# t", "matt-pocock/tdd/SKILL.md": "# t"})
+	got := lines(t, src, "tdd", false)
+	if !slices.Equal(got, []string{"/tdd"}) {
+		t.Fatalf("Lines = %q, want [/tdd]", got)
+	}
+	if _, err := src.Apply(false, got, []string{"tdd"}); err != nil {
+		t.Fatal(err)
+	}
+	assertDisabled(t, src, map[string]bool{"tdd": true, "matt-pocock/tdd": false})
+}
+
+func TestItemLines_TopLevelNameSharedWithNestedSkillIsAnchored(t *testing.T) {
+	src := source(t, false, map[string]string{"tdd/SKILL.md": "# t", "matt-pocock/tdd/SKILL.md": "# t"})
+	set, err := src.Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.Apply(false, set.ItemLines([]string{"tdd"}, false), []string{"tdd"}); err != nil {
+		t.Fatal(err)
+	}
+	assertDisabled(t, src, map[string]bool{"tdd": true, "matt-pocock/tdd": false})
+
+	res, err := src.Apply(true, set.ItemLines([]string{"tdd"}, true), []string{"tdd"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Items[0].Blocked != "" || !slices.Equal(res.Items[0].Lines, []string{"/tdd"}) {
+		t.Errorf("enable outcome = %+v, want /tdd removed", res.Items[0])
+	}
+	assertDisabled(t, src, map[string]bool{"tdd": false, "matt-pocock/tdd": false})
+}
+
+// Moving a top-level skill disabled with "/tdd" into a folder keeps the anchor,
+// so enabling it must remove "/new/tdd" as well as "new/tdd".
+func TestEnable_RemovesAnchoredLineOfNestedItem(t *testing.T) {
+	for name, enableLines := range map[string]func(*Set) []string{
+		"cli":       func(set *Set) []string { got, _ := set.Lines("new/tdd", true); return got },
+		"dashboard": func(set *Set) []string { return set.ItemLines([]string{"new/tdd"}, true) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := source(t, false, map[string]string{
+				"new/tdd/SKILL.md":         "# t",
+				"matt-pocock/tdd/SKILL.md": "# t",
+				".skillignore":             "/new/tdd\n",
+			})
+			assertDisabled(t, src, map[string]bool{"new/tdd": true, "matt-pocock/tdd": false})
+			set, err := src.Discover()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := src.Apply(true, enableLines(set), []string{"new/tdd"}); err != nil {
+				t.Fatal(err)
+			}
+			assertDisabled(t, src, map[string]bool{"new/tdd": false, "matt-pocock/tdd": false})
+		})
+	}
+}
+
+func assertDisabled(t *testing.T, src Source, want map[string]bool) {
+	t.Helper()
+	set, err := src.Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, disabled := range want {
+		if got := set.byRelPath[rel].Disabled; got != disabled {
+			t.Errorf("%s disabled = %v, want %v", rel, got, disabled)
+		}
 	}
 }

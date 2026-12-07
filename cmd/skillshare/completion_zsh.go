@@ -164,7 +164,7 @@ _skillshare() {
                     ;;
                 plugin)
                     _arguments \
-                        '1:command:(add discover import unimport list inspect sync check update enable disable remove prune)' \
+                        '1:command:(add discover import unimport list inspect sync check update enable disable remove prune unpack)' \
                         '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app)' \
                         '--from[Import target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp)' \
                         '--plugin[Source plugin]:name:' \
@@ -176,6 +176,24 @@ _skillshare() {
                         '--revision[Preview revision]:revision:' \
                         '--all[Update all managed plugins (update only)]' \
                         '-a[Update all managed plugins (update only)]' \
+                        '--into[Subdirectory under skills source (unpack)]:dir:' \
+                        '--skills[Comma-separated skills include list (unpack)]:skills:' \
+                        '--exclude-skills[Comma-separated skills exclude list (unpack)]:skills:' \
+                        '--all-skills[Keep all skills (unpack)]' \
+                        '--no-skills[Keep no skills (unpack)]' \
+                        '--mcp[Comma-separated MCP include list (unpack)]:servers:' \
+                        '--exclude-mcp[Comma-separated MCP exclude list (unpack)]:servers:' \
+                        '--all-mcp[Keep all portable MCP servers (unpack)]' \
+                        '--no-mcp[Keep no MCP servers (unpack)]' \
+                        '--force[Overwrite collisions or local edits]' \
+                        '-f[Overwrite collisions or local edits]' \
+                        '--accept-audit[Accept audit findings (unpack, update)]' \
+                        '--yes[Confirm MCP servers that run something else (unpack, update)]' \
+                        '-y[Confirm MCP servers that run something else (unpack, update)]' \
+                        '--skip-audit[Skip security audit]' \
+                        '--share[Share the native ID in config (import)]' \
+                        '--accept-native[Install declared native IDs (sync, update)]' \
+                        '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--json[JSON output]' \
@@ -292,6 +310,7 @@ _skillshare() {
                         '--json[JSON output]' \
                         '--quiet[Suppress token summary]' \
                         '-q[Suppress token summary]' \
+                        '*--replace-entry[mcp: back up and overwrite an unmanaged Agent entry (target:server)]:entry:' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'
@@ -427,6 +446,8 @@ _skillshare() {
                         '--no-skills[Disable skills]' \
                         '--agents[Enable agents]' \
                         '--no-agents[Disable agents]' \
+                        '--git-exclude[List delivered files in Git info/exclude]' \
+                        '--no-git-exclude[Stop listing delivered files in Git info/exclude]' \
                         '--skills-mode[Set skills mode]:mode:(merge symlink copy)' \
                         '--agents-mode[Set agents mode]:mode:(merge symlink copy)' \
                         '--skills-naming[Set skills naming]:naming:(flat standard prefixed)' \
@@ -763,6 +784,7 @@ _skillshare() {
                                 extras_sub_flags=(
                                     '--force[Skip confirmation]'
                                     '-f[Skip confirmation]'
+                                    '--prune[Project extras: also take delivered files out]'
                                 )
                                 ;;
                             collect)

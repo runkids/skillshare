@@ -205,11 +205,33 @@ OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project'
 
 Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md), or keep one of them out of that folder with include/exclude filters.
 
+**`project_git_exclude`** — runs in global mode when a [registered project](./project.md) has [`git_exclude`](./project.md#git-exclude) on. It warns about a project folder that is not inside a Git work tree, and about a delivered path the repository already tracks, which `info/exclude` cannot hide. Without such a project the check does not run.
+
+```text
+! Git exclude: ~/work/shop-web: the repository tracks AGENTS.md, so git status still shows changes to it
+```
+
+Resolution: stop tracking the file (`git rm --cached`) if it should not be committed, or keep it and accept that its changes show in `git status`.
+
 ### Version
 
 - CLI version
 - skillshare skill version, with a warning when a newer skill is published (`skillshare upgrade --skill`) or when `.skillignore` disables it (`skillshare enable skillshare`)
 - Checks for available updates
+
+### Duplicate Installs
+
+Warns when one skill is installed more than once from the same repository and path, from any branch, for example once at the top level and once into a group folder. Each copy has its own folder and name, so every copy syncs to every target, and a target exclude written for one copy's name misses the others.
+
+```text
+! Duplicates   3 skills are installed twice from the same repo and path
+               skills/grill-me     matt-pocock/grill-me, grill-me
+               skills/tdd          matt-pocock/tdd, tdd
+               skills/write-a-prd  matt-pocock/write-a-prd, write-a-prd
+               from github.com/mattpocock/skills; every copy syncs to every target
+```
+
+The suggested `skillshare disable` keeps the first copy of each skill, one inside a folder when there is one. Disabled copies, tracked repositories and local skills are not counted, so the warning clears once one copy of each is left enabled. The dashboard's Skills page offers the same choice per skill and can compare the copies' files first.
 
 ### Skill Integrity
 
@@ -272,6 +294,7 @@ in `skillshare plugin check`. Shows `info` when no package is configured.
 - Skill-level `targets:` field validation (warns on unknown target names)
 - Last backup timestamp (global mode)
 - Trash status (item count, total size, oldest item age)
+- Skill listing limits (global mode): an error when the `listing/pending.json` journal or the `listing/state.json` record under the state directory cannot be read, which stops every global `sync` from writing the Agents' [listing keys](./sync.md#skill-listing-limits) until it is repaired; otherwise how many keys skillshare wrote, when it wrote any
 - Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`.
 
 :::note Project Mode

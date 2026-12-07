@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
 import {
+  canUninstall,
   groupByFolder,
   groupBySource,
   limitGroups,
@@ -52,6 +53,21 @@ describe('groupBySource', () => {
     ]);
   });
 
+  it('gives each unpacked plugin its own group, ahead of the other sources', () => {
+    const groups = groupBySource([
+      skill('solo'),
+      skill('aws-cdk', { bundle: 'aws-core', type: 'github' }),
+      skill('aws-s3', { bundle: 'aws-core', type: 'github' }),
+      skill('gh-skill', { type: 'github' }),
+    ]);
+
+    expect(groups.map((g) => [g.key, g.bundle, g.items.length])).toEqual([
+      ['bundle:aws-core', 'aws-core', 2],
+      ['github', undefined, 1],
+      ['local', undefined, 1],
+    ]);
+  });
+
   it('groups a repo installed with --into under its full repo path', () => {
     const repo = { isInRepo: true, type: 'tracked', repoPath: 'org/_repo' };
     const groups = groupBySource([
@@ -60,6 +76,24 @@ describe('groupBySource', () => {
     ]);
 
     expect(groups.map((g) => [g.key, g.items.length])).toEqual([['org/_repo', 2]]);
+  });
+
+  it('splits skills installed from GitHub by repository, keeping a copy in a folder with its repo (#1201)', () => {
+    const from = (repoKey: string) => ({ type: 'github', repoKey });
+    const groups = groupBySource([
+      skill('tdd', from('github.com/mattpocock/skills')),
+      skill('matt-pocock/tdd', from('github.com/mattpocock/skills')),
+      skill('react', from('github.com/vercel-labs/agent-skills')),
+      skill('loose', { type: 'github' }),
+      skill('solo'),
+    ]);
+
+    expect(groups.map((g) => [g.key, g.upstream, g.items.length])).toEqual([
+      ['github', undefined, 1],
+      ['up:github.com/mattpocock/skills', 'github.com/mattpocock/skills', 2],
+      ['up:github.com/vercel-labs/agent-skills', 'github.com/vercel-labs/agent-skills', 1],
+      ['local', undefined, 1],
+    ]);
   });
 });
 
@@ -153,5 +187,12 @@ describe('nestSkills', () => {
       'portrait',
       'visual-pack-extra',
     ]);
+  });
+});
+
+describe('canUninstall', () => {
+  it('refuses a skill an unpacked plugin owns', () => {
+    expect(canUninstall({ ...skill('aws-cdk'), bundle: 'aws-core' })).toBe(false);
+    expect(canUninstall(skill('plain'))).toBe(true);
   });
 });

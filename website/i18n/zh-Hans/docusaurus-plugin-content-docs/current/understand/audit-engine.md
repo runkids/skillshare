@@ -245,7 +245,7 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 **攻击场景：** 一个 skill 文件表面上看起来正常，但包含拼出恶意指令、仅对 AI 可见的零宽 Unicode 字符。或者一长串 base64 编码字符串解码后是一个渗出数据的 shell 脚本。
 
 **audit 检测的内容：**
-- 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）除外
+- 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）以及前后字符都具有 Unicode Emoji 属性（视为普通文本的 `#`、`*`、数字 0–9、©、® 除外）的零宽连接符（用于组合表情符号，例如家庭或带肤色的人物；不检查该组合是否在 Unicode 的表情符号序列列表中）除外
 - 通过管道传给 shell 执行的 Base64 解码（`base64 -d | bash`）
 - 较长的 base64 编码字符串（100 个以上字符）
 - 连续的十六进制/Unicode 转义序列
@@ -317,9 +317,9 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 | 检测到 shell 链式命令 | INFO | 1 |
 | **合计** | | **49** |
 
-**风险评分：49** → 标签：**medium**
+**风险评分：49** → 标签：**critical**
 
-即使存在一条 CRITICAL 发现结果，评分反映的是综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
+仅看评分对应的是 `medium`，但 CRITICAL 发现结果将风险下限设为 `critical`，因此标签为 `critical`。评分仍然反映综合风险。`--threshold` 参数和 `audit.block_threshold` 配置独立于评分控制阻止行为。
 
 换句话说，阻止决策是**基于严重级别阈值**的，而综合风险是**基于评分/标签**的，用于分诊上下文。
 

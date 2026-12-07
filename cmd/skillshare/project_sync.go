@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -19,14 +21,22 @@ import (
 // projectResult is a project operation and the sync it ran, if any.
 type projectResult struct {
 	projects.Result
-	Sync *ssync.ExecuteResult
+	Sync *projectSyncRun
+}
+
+// projectSyncRun is one project's sync: its targets, then the extras it
+// declares.
+type projectSyncRun struct {
+	ssync.ExecuteResult
+	Extras []syncExtrasJSONEntry
 }
 
 // syncProject syncs the enabled skills and agents of the project declared
-// under root in cfg, which may be an unsaved candidate. It prepares the run as
-// `skillshare sync` does and executes it with the target engine the dashboard
-// uses, so only this project's targets change. A nil result means nothing ran.
-func syncProject(cfg *config.Config, root string, dryRun bool) (*ssync.ExecuteResult, error) {
+// under root in cfg, which may be an unsaved candidate, and the extras it
+// declares. It prepares the run as `skillshare sync` does and executes it with
+// the target engine the dashboard uses, so only this project's targets change.
+// A nil result means nothing ran.
+func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun, error) {
 	entry, ok := cfg.Projects[root]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", projects.ErrNotFound, root)
@@ -44,10 +54,6 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*ssync.ExecuteRe
 	if agents {
 		kinds = append(kinds, "agent")
 	}
-	if len(kinds) == 0 {
-		return &ssync.ExecuteResult{}, nil
-	}
-
 	name := entry.ProjectName(root)
 	targets := map[string]config.TargetConfig{}
 	for target, tc := range cfg.Targets {
@@ -70,6 +76,13 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*ssync.ExecuteRe
 			warnings = append(warnings, msg)
 			failed = append(failed, ssync.TargetFailure{Target: target, Part: "config", Error: err.Error(), Message: msg})
 		}
+	}
+	extras, extrasWarnings, extrasErr := syncProjectExtras(cfg, name, dryRun)
+	warnings = append(warnings, extrasWarnings...)
+	if len(kinds) == 0 {
+		run := &projectSyncRun{Extras: extras}
+		run.Warnings = append(warnings, gitExcludeWarnings(cfg, []string{root}, dryRun)...)
+		return run, extrasErr
 	}
 	if !dryRun {
 		warnings = append(warnings, ssync.BackupTargets(targets, skills, agents, ssync.BackupTargetsOptions{Dir: backup.BackupDir(), Retention: backup.RetentionConfig(cfg), BuiltinAgentTargets: config.DefaultAgentTargets(), SkillsSource: cfg.EffectiveSkillsSource(), AgentsSource: cfg.EffectiveAgentsSource()})...)
@@ -103,8 +116,35 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*ssync.ExecuteRe
 		ResolveExtension: func(ext string) (*ssync.ExtensionSpec, error) { return resolveExtension(ext, extensionsDir) },
 	})
 	executed.Warnings = append(warnings, executed.Warnings...)
+	executed.Warnings = append(executed.Warnings, gitExcludeWarnings(cfg, []string{root}, dryRun)...)
 	executed.Failed = append(failed, executed.Failed...)
-	return &executed, err
+	return &projectSyncRun{ExecuteResult: executed, Extras: extras}, errors.Join(err, extrasErr)
+}
+
+// syncProjectExtras syncs the extras declared in the project named name. It
+// warns about each one whose source folder is missing.
+func syncProjectExtras(cfg *config.Config, name string, dryRun bool) ([]syncExtrasJSONEntry, []string, error) {
+	prefix := config.ProjectTargetName(name, "")
+	var extras []config.ExtraConfig
+	for _, extra := range cfg.EffectiveExtras() {
+		if strings.HasPrefix(extra.Name, prefix) {
+			extras = append(extras, extra)
+		}
+	}
+	if len(extras) == 0 {
+		return nil, nil, nil
+	}
+	source := func(e config.ExtraConfig) string {
+		return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	}
+	var warnings []string
+	for _, extra := range extras {
+		if _, err := os.Stat(source(extra)); err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s: source %s does not exist", extra.Name, source(extra)))
+		}
+	}
+	entries, err := runExtrasSyncEntries(extras, source, dryRun, false, "", nil)
+	return entries, warnings, err
 }
 
 // adoptMovedGlobalSkills keeps the install record of a skill moved by hand;

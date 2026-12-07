@@ -62,6 +62,11 @@ skillshare 的目錄配置與檔案位置。
 ├── logs/                    # 操作記錄（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
+├── listing/
+│   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
+│   ├── operation.lock       # 確保同一時間只有一個 sync 寫入這些鍵
+│   ├── pending.json         # 尚未記錄的寫入日誌（由下一次 sync 完成）
+│   └── backups/             # 每次寫入取代的值（每個檔案保留最新 20 個）
 ├── mcp/                     # MCP sync 狀態（自動管理）
 │   ├── state.json           # Skillshare 擁有哪些原生項目
 │   ├── tool-pins.json       # mcp check --live 記錄的工具定義雜湊
@@ -172,7 +177,7 @@ ignore:
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
-| `target_overrides` | 在 dashboard 為 tracked repo 內的 skill 設定的 targets，讓該 repo 的 `SKILL.md` 保持不變 |
+| `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
 ---
