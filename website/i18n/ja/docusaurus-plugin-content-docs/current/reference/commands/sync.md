@@ -180,6 +180,27 @@ skillshare sync --json
 
 `warnings` は、第1階層の source リンクがたどられなかった場合（[`follow_source_links`](../targets/configuration.md#follow_source_links) を参照）と、`standard` または `prefixed` の target が sync する 2 つの skill が同じ名前の場合に表示されます。source の最上位にある skill を除き、同じ名前の skill はフルパス名で sync され、警告にそれらが記載されます。リンク先が利用できなかったために target のエントリを保持した実行は、そこにその旨が記載されます。その場合、`pruned` は設計上 `0` になります。
 
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリなどです。
+
+`sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
+
 ### 実行内容
 
 ```mermaid

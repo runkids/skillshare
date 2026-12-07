@@ -323,7 +323,7 @@ Expected:
 Like Step 17, the first run initializes the project; its banner must stay off stdout.
 
 ```bash
-for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --json"; do
+for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --json" "sync agents -p --json"; do
   rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
   ss $cmd 2>/dev/null | jq -e . >/dev/null && echo "PURE_JSON=OK $cmd" || echo "PURE_JSON=FAIL $cmd"
 done
@@ -337,6 +337,7 @@ Expected:
 - PURE_JSON=OK diff agents -p --json
 - PURE_JSON=OK target list -p --json
 - PURE_JSON=OK sync -p --json
+- PURE_JSON=OK sync agents -p --json
 
 ## Pass Criteria
 

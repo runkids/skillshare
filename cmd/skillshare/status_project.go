@@ -42,7 +42,7 @@ func cmdStatusProject(root string) error {
 	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants,
 		findDuplicates(runtime.sourcePath, discovered))
 	printTrackedReposStatus(runtime.sourcePath, discovered, trackedRepos)
-	if err := printProjectTargetsStatus(runtime, discovered); err != nil {
+	if err := printProjectTargetsStatus(runtime, discovered, discoverErr == nil && !walk.Follow.Incomplete()); err != nil {
 		return err
 	}
 
@@ -72,7 +72,8 @@ func cmdStatusProjectJSON(root string) error {
 		Version: version,
 	}
 
-	discovered, stats, _ := sync.DiscoverSourceSkillsWithStats(runtime.sourcePath, walk)
+	discovered, stats, discoverErr := sync.DiscoverSourceSkillsWithStats(runtime.sourcePath, walk)
+	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
 	trackedRepos := extractTrackedRepos(runtime.sourcePath, walk)
 
 	printSkippedSourceLinkWarnings(walk, true)
@@ -107,8 +108,9 @@ func cmdStatusProjectJSON(root string) error {
 			Include:     sc.Include,
 			Exclude:     sc.Exclude,
 
-			SkillsEnabled: sc.IsEnabled(),
-			Warning:       skillTargetWarning(target, mode, warningSkills),
+			SkillsEnabled:  sc.IsEnabled(),
+			Warning:        skillTargetWarning(target, mode, warningSkills),
+			FilterWarnings: skillFilterWarnings(sc, mode, discovered, sourceComplete),
 		})
 	}
 
@@ -142,7 +144,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 		return result
 	}
 
-	agents, _ := resource.AgentKind{}.Discover(rt.agentsSourcePath)
+	agents, discoverErr := resource.AgentKind{}.Discover(rt.agentsSourcePath)
 	result.Count = len(agents)
 
 	builtinAgents := config.ProjectAgentTargets()
@@ -164,6 +166,8 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 			Expected: len(expected),
 			Linked:   linked,
 			Drift:    linked != len(expected) && len(expected) > 0,
+
+			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
 		})
 	}
 
@@ -185,13 +189,18 @@ func resolveProjectAgentTargetPath(entry config.ProjectTargetEntry, builtinAgent
 	return ""
 }
 
-func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.DiscoveredSkill) error {
+// printProjectTargetsStatus prints each project target; sourceComplete is as
+// for printTargetsStatus.
+func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.DiscoveredSkill, sourceComplete bool) error {
 	warningSkills := variantWarningSkills(runtime.sourcePath, runtime.targets, "merge", runtime.skillsWalk(), discovered)
 	builtinAgents := config.ProjectAgentTargets()
 	agentsExist := dirExists(runtime.agentsSourcePath)
 	var agents []resource.DiscoveredResource
+	agentsRead := false
 	if agentsExist {
-		agents, _ = (resource.AgentKind{}).Discover(runtime.agentsSourcePath)
+		var err error
+		agents, err = (resource.AgentKind{}).Discover(runtime.agentsSourcePath)
+		agentsRead = err == nil
 	}
 
 	var rows []statusTarget
@@ -226,6 +235,9 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, entry.Name+": include/exclude ignored in symlink mode")
 		}
+		for _, w := range skillFilterWarnings(sc, mode, discovered, sourceComplete) {
+			warnings = append(warnings, entry.Name+": "+w)
+		}
 
 		row := statusTarget{name: entry.Name, path: projectStatusPath(runtime.root, sc.Path), skills: skillsCell(res, sc.Path, mode, expected)}
 		if sc.IsEnabled() {
@@ -241,6 +253,9 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 				preserved := 0
 				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
+				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
+					warnings = append(warnings, entry.Name+": agents "+w)
+				}
 			}
 		}
 		rows = append(rows, row)

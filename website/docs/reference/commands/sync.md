@@ -196,6 +196,27 @@ The `ignored_count` and `ignored_skills` fields show skills excluded by `.skilli
 
 `warnings` appears when a first-level source link was not followed (see [`follow_source_links`](../targets/configuration.md#follow_source_links)), or when two skills a `standard` or `prefixed` target syncs share a name: all but a skill at the top of the source sync under their full path names, and the warning names them. A run that kept target entries because the link's target was unavailable says so there; `pruned` is `0` in that case by design.
 
+Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, or an entry that could not be pruned.
+
+`sync agents --json` prints one row per agent target, in the same shape as a `details` entry, with `error` set when that target failed. A run that stops before syncing any target, for example because the agents source cannot be read, sets the top-level `error`. `sync --all --json` adds the same rows as `agents`:
+
+```json
+{
+  "agents": [
+    {
+      "name": "claude",
+      "mode": "merge",
+      "linked": 0,
+      "local": 0,
+      "updated": 0,
+      "pruned": 0,
+      "warnings": ["claude: agents include filter \"tutr\" matches no agent in the source, so it adds nothing to this target"]
+    }
+  ],
+  "duration": "1ms"
+}
+```
+
 ### What Happens
 
 ```mermaid

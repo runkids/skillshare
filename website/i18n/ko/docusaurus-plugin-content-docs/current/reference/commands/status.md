@@ -180,6 +180,8 @@ skillshare status --json
 
 Target의 `warning` 문자열은 copy 이외의 mode에서 `prefixed` naming을 사용하는 등의 설정 오류나 symlink mode의 에이전트 라우팅 제한을 나타냅니다. 해결 방법도 설명합니다.
 
+`targets` 또는 `agents.targets`의 target에는 `filter_warnings`가 있을 수 있습니다. `sync`가 그 target에 대해 보고하는 include/exclude 문제로, source의 어떤 항목과도 일치하지 않는 include 필터, 또는 include 필터가 선택한 항목을 모두 제외하는 exclude 필터입니다. 텍스트 출력에서는 targets 표 아래에 표시됩니다. 필터를 무시하는 symlink mode와 source를 완전히 읽지 못한 경우에는 포함되지 않습니다.
+
 git status를 읽을 수 없는 tracked repo는 `"status": "unknown"`이 되고 `message`에 오류가 담깁니다. 이때 `dirty`는 false이며 의미가 없습니다.
 
 `source.skillignore` 필드는 `.skillignore` 또는 `.skillignore.local` file이 하나 이상 존재할 때만 나타납니다. 없을 경우: `"skillignore": { "active": false }`. `files` 배열은 존재하는 경우 `.skillignore.local` 경로를 포함합니다. text mode에서는 `.skillignore.local`이 적용 중이면 `.skillignore` 줄에 `(.local active)`가 표시됩니다.
