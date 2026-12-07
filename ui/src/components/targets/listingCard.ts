@@ -10,10 +10,10 @@ export function cardUsage(
   targets: AnalyzeTarget[] | undefined,
   name: string,
   l: Pick<TargetSkillListing, 'agent' | 'limit' | 'limitUnit'>,
-  readsFrom: string[] = [],
+  readsFrom?: string[],
 ): (AnalyzeSkillListing & { from?: string }) | undefined {
   const own = targets?.find((x) => x.name === name);
-  const source = own ?? targets?.find((x) => readsFrom.includes(x.name));
+  const source = own ?? targets?.find((x) => readsFrom?.includes(x.name));
   const usage = source?.listing_usage?.find((u) => u.agent === l.agent && u.unit === l.limitUnit);
   if (!usage || own) return usage;
   return { ...usage, limit: l.limit, from: source?.name };

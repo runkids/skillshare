@@ -2317,6 +2317,7 @@
   "targetDetail.listing.foot.compare": "只改變 Context 頁面的比較。skillshare 在這裡不寫入任何 Agent 設定。",
   "targetDetail.listing.foot.default": "正在使用 Agent 的預設值",
   "targetDetail.listing.foot.fixed": "由 {agent} 決定。skillshare 在這裡不寫入任何 Agent 設定。",
+  "targetDetail.listing.foot.project": "專案的 sync 不會寫入 Agent 設定。請在 global 模式下設定這個上限。",
   "targetDetail.listing.foot.sharedWith": "{names} 也會寫入，且上限相同",
   "targetDetail.listing.hint.fraction": "佔 context window 的比例，例如 0.005 代表 0.5%。上限為 {max}。",
   "targetDetail.listing.error.positive": "請輸入大於 0 的數字。",

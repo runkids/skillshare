@@ -2317,6 +2317,7 @@
   "targetDetail.listing.foot.compare": "Só altera a comparação da página Context. O skillshare não grava nenhuma configuração do Agent aqui.",
   "targetDetail.listing.foot.default": "O padrão do Agent está em uso",
   "targetDetail.listing.foot.fixed": "Definido por {agent}. O skillshare não grava aqui nenhuma configuração do Agent para ele.",
+  "targetDetail.listing.foot.project": "O sync de um projeto não grava nenhuma configuração do Agent. Defina este limite no modo global.",
   "targetDetail.listing.foot.sharedWith": "Também gravado por {names}, com o mesmo limite",
   "targetDetail.listing.hint.fraction": "Fração da context window, por exemplo 0.005 para 0,5%. Máximo {max}.",
   "targetDetail.listing.error.positive": "Informe um número maior que 0.",

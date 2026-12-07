@@ -108,6 +108,17 @@ export default function SkillListingLimit({
         },
   );
   const sharedNames = l.sharedWith ?? [];
+  const clearButton = l.budget !== undefined && (
+    <Button
+      variant="link"
+      size="sm"
+      className="min-h-6 shrink-0 !text-xs"
+      disabled={saving}
+      onClick={() => void send(0)}
+    >
+      {t('targetDetail.listing.clear')}
+    </Button>
+  );
 
   // The footer: what the Agent reads, or why the budget is not applied.
   const agentValue = l.agentValue === undefined ? '' : budgetText(l.agentValue);
@@ -164,8 +175,13 @@ export default function SkillListingLimit({
   } else if (l.budgetState === 'compare') {
     state = <span className="text-ink-2">{t('targetDetail.listing.foot.compare')}</span>;
   } else if (!readOnly && !editable) {
+    // An Agent with a setting lands here only in project mode, whose sync writes none.
     state = (
-      <span className="text-ink-2">{t('targetDetail.listing.foot.fixed', { agent: l.agent })}</span>
+      <span className="text-ink-2">
+        {l.setting
+          ? t('targetDetail.listing.foot.project')
+          : t('targetDetail.listing.foot.fixed', { agent: l.agent })}
+      </span>
     );
   } else if (l.agentValue !== undefined) {
     state = (
@@ -253,15 +269,7 @@ export default function SkillListingLimit({
         {!readOnly && !editable && l.budget !== undefined && (
           <div className="flex items-center gap-2 px-4 py-3 text-xs [border-top:var(--sep)]">
             <span className="flex-1 font-mono text-ink-2">listing_budget: {budgetValue}</span>
-            <Button
-              variant="link"
-              size="sm"
-              className="min-h-6 shrink-0 !text-xs"
-              disabled={saving}
-              onClick={() => void send(0)}
-            >
-              {t('targetDetail.listing.clear')}
-            </Button>
+            {clearButton}
           </div>
         )}
 
@@ -313,17 +321,7 @@ export default function SkillListingLimit({
                   {hintText}
                 </span>
               )}
-              {l.budget !== undefined && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="min-h-6 shrink-0 !text-xs"
-                  disabled={saving}
-                  onClick={() => void send(0)}
-                >
-                  {t('targetDetail.listing.clear')}
-                </Button>
-              )}
+              {clearButton}
             </div>
           </div>
         )}

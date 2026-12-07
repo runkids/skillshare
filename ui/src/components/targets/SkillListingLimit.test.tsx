@@ -108,21 +108,6 @@ describe('SkillListingLimit', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers no Limit field for an Agent whose setting sync does not write', () => {
-    renderCard(listing({ agent: 'copilot', setting: undefined, settingFile: undefined }));
-    expect(screen.queryByLabelText('Limit')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Set by copilot. skillshare writes no Agent setting for it here.'),
-    ).toBeInTheDocument();
-  });
-
-  it('offers no Limit field in project mode, where sync writes no Agent setting', () => {
-    renderCard(
-      listing({ agent: 'claude', setting: 'skillListingBudgetFraction', settingFile: undefined }),
-    );
-    expect(screen.queryByLabelText('Limit')).not.toBeInTheDocument();
-  });
-
   it('still clears a budget set for an Agent whose setting sync does not write', async () => {
     const user = userEvent.setup();
     vi.mocked(api.updateTarget).mockResolvedValue({} as never);

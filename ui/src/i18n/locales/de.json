@@ -2317,6 +2317,7 @@
   "targetDetail.listing.foot.compare": "Ändert nur den Vergleich auf der Context-Seite. skillshare schreibt hier keine Agent-Einstellung.",
   "targetDetail.listing.foot.default": "Der Standard des Agents ist aktiv",
   "targetDetail.listing.foot.fixed": "Von {agent} festgelegt. skillshare schreibt hier keine Agent-Einstellung dafür.",
+  "targetDetail.listing.foot.project": "Der Sync eines Projekts schreibt keine Agent-Einstellung. Lege dieses Limit im globalen Modus fest.",
   "targetDetail.listing.foot.sharedWith": "Wird auch von {names} geschrieben, mit demselben Limit",
   "targetDetail.listing.hint.fraction": "Anteil des Context Windows, z. B. 0.005 für 0,5 %. Höchstwert {max}.",
   "targetDetail.listing.error.positive": "Gib eine Zahl größer als 0 ein.",

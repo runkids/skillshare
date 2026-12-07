@@ -2317,6 +2317,7 @@
   "targetDetail.listing.foot.compare": "Context 페이지의 비교에만 영향을 줍니다. 여기서는 skillshare가 Agent 설정을 기록하지 않습니다.",
   "targetDetail.listing.foot.default": "Agent 기본값을 사용 중입니다",
   "targetDetail.listing.foot.fixed": "{agent}에서 정한 한도입니다. 여기서는 skillshare가 Agent 설정을 쓰지 않습니다.",
+  "targetDetail.listing.foot.project": "프로젝트의 sync는 Agent 설정을 쓰지 않습니다. 이 한도는 global 모드에서 설정하세요.",
   "targetDetail.listing.foot.sharedWith": "{names}도 같은 한도로 기록합니다",
   "targetDetail.listing.hint.fraction": "context window에 대한 비율입니다. 예: 0.005는 0.5%. 최댓값은 {max}입니다.",
   "targetDetail.listing.error.positive": "0보다 큰 숫자를 입력하세요.",

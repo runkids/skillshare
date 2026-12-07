@@ -2317,6 +2317,7 @@
   "targetDetail.listing.foot.compare": "فقط مقایسهٔ صفحهٔ Context را تغییر می‌دهد. skillshare اینجا هیچ تنظیمی از Agent نمی‌نویسد.",
   "targetDetail.listing.foot.default": "مقدار پیش‌فرض Agent در حال استفاده است",
   "targetDetail.listing.foot.fixed": "توسط {agent} تعیین می‌شود. skillshare اینجا هیچ تنظیم Agent برای آن نمی‌نویسد.",
+  "targetDetail.listing.foot.project": "sync یک پروژه هیچ تنظیم Agent نمی‌نویسد. این محدودیت را در حالت global تعیین کنید.",
   "targetDetail.listing.foot.sharedWith": "{names} نیز آن را با همین محدودیت می‌نویسند",
   "targetDetail.listing.hint.fraction": "سهم از context window، مثلاً 0.005 برای ۰٫۵٪. بیشینه {max}.",
   "targetDetail.listing.error.positive": "عددی بزرگ‌تر از 0 وارد کنید.",
