@@ -575,7 +575,14 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <PageSkeleton />
         )
       ) : !agent && !skillsOn ? (
-        <>
+        <RailLayout
+          rail={
+            // Sync still writes the budget for a target whose skills are off, so it stays reachable here.
+            target.skillListing && (
+              <SkillListingLimit target={target} listing={target.skillListing} />
+            )
+          }
+        >
           <EmptyState
             className="!py-16 [&>p]:max-w-md"
             icon={CirclePause}
@@ -600,13 +607,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
               </Button>
             }
           />
-          {/* Sync still writes the budget for a target whose skills are off, so it stays reachable here. */}
-          {target.skillListing && (
-            <div className="mx-auto mt-8 w-full max-w-md">
-              <SkillListingLimit target={target} listing={target.skillListing} />
-            </div>
-          )}
-        </>
+        </RailLayout>
       ) : (
         <RailLayout
           rail={

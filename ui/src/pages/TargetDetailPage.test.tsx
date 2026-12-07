@@ -199,8 +199,7 @@ describe('Target page skill listing limit', () => {
     settingFile: '/home/me/.codex/config.toml',
     ...over,
   });
-  const block = async () =>
-    within(await screen.findByRole('region', { name: 'Skill listing limit' }));
+  const block = async () => within(await screen.findByRole('region', { name: 'Skill listing' }));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -213,7 +212,7 @@ describe('Target page skill listing limit', () => {
     const user = userEvent.setup();
     renderPage({ skillListing: listing() });
     const limit = await block();
-    await user.type(limit.getByLabelText('listing_budget'), '3000');
+    await user.type(limit.getByLabelText('Limit'), '3000');
     await user.click(limit.getByRole('button', { name: 'Save' }));
     expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 3000 });
   });
@@ -221,7 +220,7 @@ describe('Target page skill listing limit', () => {
   it('clears the budget by sending 0', async () => {
     const user = userEvent.setup();
     renderPage({ skillListing: listing({ budget: 3000, budgetState: 'applied' }) });
-    await user.click((await block()).getByRole('button', { name: 'Clear' }));
+    await user.click((await block()).getByRole('button', { name: "Use the Agent's default" }));
     expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 0 });
   });
 
@@ -229,7 +228,7 @@ describe('Target page skill listing limit', () => {
     const user = userEvent.setup();
     renderPage({ skillListing: listing() });
     const limit = await block();
-    await user.type(limit.getByLabelText('listing_budget'), '1.5');
+    await user.type(limit.getByLabelText('Limit'), '1.5');
     await user.click(limit.getByRole('button', { name: 'Save' }));
     expect(limit.getByRole('alert')).toBeInTheDocument();
     expect(api.updateTarget).not.toHaveBeenCalled();
@@ -240,7 +239,7 @@ describe('Target page skill listing limit', () => {
     vi.mocked(api.updateTarget).mockRejectedValue(new Error('listing_budget 5 is not supported'));
     renderPage({ skillListing: listing() });
     const limit = await block();
-    await user.type(limit.getByLabelText('listing_budget'), '5');
+    await user.type(limit.getByLabelText('Limit'), '5');
     await user.click(limit.getByRole('button', { name: 'Save' }));
     expect(await limit.findByRole('alert')).toHaveTextContent('listing_budget 5 is not supported');
   });
@@ -248,7 +247,7 @@ describe('Target page skill listing limit', () => {
   it('shows a managed project target read-only', async () => {
     renderPage({ project: '/work/app', skillListing: listing() });
     const limit = await block();
-    expect(limit.queryByLabelText('listing_budget')).toBeNull();
+    expect(limit.queryByLabelText('Limit')).toBeNull();
     expect(limit.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

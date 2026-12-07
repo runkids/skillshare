@@ -1,4 +1,4 @@
-import { AlertCircle, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import type { ListingSettings } from '../../api/client';
 import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
@@ -23,46 +23,55 @@ export default function ListingSettingsNotice({ settings, error }: Props) {
         <div className="ss-note bad" role="alert">
           <AlertCircle size={16} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <b>{t('sync.listing.failed')}</b>
+            <b>{t('sync.listing.failedTitle')}</b>
+            <span>{t('sync.listing.failedWhy')}</span>
             <SyncError error={error} />
           </div>
         </div>
       )}
       {rows.length > 0 && (
-        <section className="ss-list" aria-labelledby="sync-listing-title">
-          <div className="ss-gh">
-            <SlidersHorizontal size={16} className="text-ink-2" />
-            <h2 id="sync-listing-title" className="flex-1 font-semibold">
-              {t(settings?.applied ? 'sync.listing.written' : 'sync.listing.planned')}
+        <section className="flex flex-col gap-3" aria-labelledby="sync-listing-title">
+          <div className="flex items-center gap-2">
+            <h2 id="sync-listing-title" className="text-[15px] font-semibold">
+              {t('sync.listing.title')}
             </h2>
+            <span className="text-xs text-ink-3">{t('sync.listing.caption')}</span>
           </div>
-          {rows.map((c) => (
-            <div key={`${c.file}/${c.key}`} className="ss-r text-[13px]">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                  {c.targets.map((name) => (
-                    <span key={name} className="inline-flex items-center gap-1.5">
-                      <AgentTile target={name} size="sm" />
-                      {name}
-                    </span>
-                  ))}
-                  <span className="ss-tag">{c.action}</span>
+          <div className="ss-list">
+            {rows.map((c) => (
+              <div key={`${c.file}/${c.key}`} className="ss-r !items-start text-[13px]">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                    {c.targets.map((name) => (
+                      <span key={name} className="inline-flex items-center gap-1.5">
+                        <AgentTile target={name} size="sm" />
+                        {name}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="break-all font-mono text-xs text-ink-3">
+                    {c.key} · {shortenHome(c.file)}
+                  </span>
+                </div>
+                <span className="shrink-0 pt-px font-mono text-[13px]">
+                  {c.action === 'remove' ? (
+                    <span className="line-through">{c.current}</span>
+                  ) : (
+                    `${c.current ?? t('sync.listing.unset')} → ${c.value}`
+                  )}
                 </span>
-                <span className="break-all font-mono text-[12px] text-ink-2">
-                  {c.key} · {shortenHome(c.file)}
+                <span
+                  className={`inline-flex w-24 shrink-0 items-center gap-1.5 pt-px ${settings?.applied ? 'text-ink-2' : 'text-link'}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-[7px] shrink-0 rounded-full bg-current ${settings?.applied ? 'text-ok' : ''}`}
+                  />
+                  {t(`sync.listing.${settings?.applied ? 'done' : 'will'}.${c.action}`)}
                 </span>
               </div>
-              <span
-                className={`shrink-0 font-mono text-[12.5px] ${c.action === 'remove' ? 'line-through' : ''}`}
-              >
-                {c.action === 'remove'
-                  ? c.current
-                  : c.current
-                    ? `${c.current} → ${c.value}`
-                    : c.value}
-              </span>
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
     </>
