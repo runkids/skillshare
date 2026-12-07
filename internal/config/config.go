@@ -180,6 +180,8 @@ type TargetConfig struct {
 	derivedSkills, derivedAgents string `yaml:"-"`
 	// projectRoot marks a target expanded from projects; see expandProjects.
 	projectRoot string `yaml:"-"`
+	// noSkills marks the target of a project that declares no skills.
+	noSkills bool `yaml:"-"`
 }
 
 // TargetInstructionsConfig is a user-set instruction file of a target. Path is

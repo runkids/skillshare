@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -108,6 +109,9 @@ func skillsFolder(tc TargetConfig) string {
 // account target reads what its Agent reads, with the paths inside the Agent's
 // config directory moved into its own (TargetScanPaths).
 func targetReadsSkills(name string, tc TargetConfig, folder, projectRoot string) bool {
+	if tc.projectRoot != "" {
+		return slices.Contains(TargetScanFolders(name, tc, projectRoot), folder)
+	}
 	if tc.Agent == "" {
 		return ToolReadsSkills(name, folder, projectRoot)
 	}

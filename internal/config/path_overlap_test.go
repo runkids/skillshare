@@ -3,6 +3,7 @@ package config
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -247,5 +248,72 @@ func TestSkillsSharedWith(t *testing.T) {
 	}
 	if got := SkillsSharedWith(targets, "claude"); got != nil {
 		t.Errorf("SkillsSharedWith(claude) = %v, want nil", got)
+	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectMatchesProjectMode(t *testing.T) {
+	// A project in the global config overlaps as its tools do in project mode.
+	overlapped := false
+	for _, tools := range [][]string{{"claude", "goose"}, {"claude", "opencode"}, {"claude", "omp"}, {"claude", "jcode"}, {"claude", "cursor"}, {"claude", "gemini"}} {
+		t.Run(strings.Join(tools, "+"), func(t *testing.T) {
+			cfg, root, err := loadWithProjects(t, "  $ROOT/app:\n    targets: ["+strings.Join(tools, ", ")+"]\n    skills: {}\n", "app")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, name := range DetectPathOverlap(cfg.Targets, "", nil) {
+				_, tool, _ := SplitProjectTarget(name)
+				got = append(got, tool)
+			}
+			var entries []ProjectTargetEntry
+			for _, tool := range tools {
+				entries = append(entries, ProjectTargetEntry{Name: tool})
+			}
+			projectRoot := filepath.Join(root, "app")
+			targets, err := ResolveProjectTargets(projectRoot, &ProjectConfig{Targets: entries})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := DetectPathOverlap(targets, projectRoot, nil)
+			slices.Sort(got)
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("registered project overlaps %v, project mode %v", got, want)
+			}
+			overlapped = overlapped || len(want) > 0
+		})
+	}
+	if !overlapped {
+		t.Error("no case overlapped, so the comparison proves nothing")
+	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectGroupReadsAsEachTool(t *testing.T) {
+	// codex and goose share .agents/skills as one target; goose also reads .claude/skills.
+	cfg, _, err := loadWithProjects(t, "  $ROOT/app:\n    targets: [claude, codex, goose]\n    skills: {}\n", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := DetectPathOverlap(cfg.Targets, "", nil); len(got) != 2 || !slices.Contains(got, "app@claude") {
+		t.Errorf("DetectPathOverlap = %v, want app@claude and the .agents/skills target", got)
+	}
+}
+
+func TestDetectPathOverlap_RegisteredProjectsStayApart(t *testing.T) {
+	cases := map[string]string{
+		"two projects": "  $ROOT/one:\n    targets: [claude]\n    skills: {}\n  $ROOT/two:\n    targets: [goose]\n    skills: {}\n",
+		// Without skills, the project's targets sync none, so no folder holds any.
+		"agents only": "  $ROOT/one:\n    targets: [claude, goose]\n    agents: {}\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg, _, err := loadWithProjects(t, body, "one", "two")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := DetectPathOverlap(cfg.Targets, "", nil); len(got) != 0 {
+				t.Errorf("DetectPathOverlap = %v, want none", got)
+			}
+		})
 	}
 }

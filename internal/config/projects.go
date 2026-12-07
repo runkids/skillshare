@@ -262,7 +262,7 @@ func (c *Config) expandProjects() error {
 			// One project's tools differ in their listing unit, and the Agent's
 			// user-wide setting decides the limit, so a project sets none.
 			skills.ListingBudget = nil
-			target := TargetConfig{Skills: &skills, projectRoot: abs, defaultTargetNaming: c.TargetNaming}
+			target := TargetConfig{Skills: &skills, projectRoot: abs, noSkills: project.Skills == nil, defaultTargetNaming: c.TargetNaming}
 			if len(group.Tools) > 1 {
 				for _, tool := range group.Tools {
 					target.sharedSkillTargets = append(target.sharedSkillTargets, SkillTargetIdentity{Name: ProjectTargetName(name, tool)})

@@ -20,7 +20,7 @@ import (
 // filter is invalid, or nothing was discovered); every skill in writer's folder
 // may then reach scanner.
 func LeakedSkills(scanner, writer string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) (leaked []string, known bool) {
-	if !config.LoadsOneSkillPerName(config.ScanAgent(scanner, targets[scanner])) || discovered == nil {
+	if !config.TargetLoadsOneSkillPerName(scanner, targets[scanner]) || discovered == nil {
 		return nil, false
 	}
 	// A symlink-mode folder is the source itself, .skillignore'd skills that

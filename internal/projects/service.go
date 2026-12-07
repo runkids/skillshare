@@ -200,8 +200,9 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 		}
 	}
 	if opts.Detach {
-		report, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
+		report, warnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
 		result.Detach = &report
+		result.Warnings = append(result.Warnings, warnings...)
 		if err != nil {
 			return result, err
 		}
@@ -245,8 +246,11 @@ func layerEntries(path string, cfg *config.Config, entries map[string]config.Man
 
 // detachDeparting compares paths, rather than target names, so renamed and
 // shared destinations stay owned. Effective candidates include alias changes.
-func (s *Service) detachDeparting(before, after *config.Config, affected []string, dryRun bool) (DetachReport, error) {
+// Its warnings name the targets that stay and read a folder where copies of
+// synced skills are left.
+func (s *Service) detachDeparting(before, after *config.Config, affected []string, dryRun bool) (DetachReport, []string, error) {
 	report := DetachReport{}
+	var warnings []string
 	survivors := enabledSkillTargets(after)
 	seen := []string{}
 	departing := map[string]string{}
@@ -254,7 +258,7 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 		project := before.Projects[root]
 		groups, err := project.ToolGroups(root)
 		if err != nil {
-			return report, fmt.Errorf("%w: %w", ErrDetach, err)
+			return report, warnings, fmt.Errorf("%w: %w", ErrDetach, err)
 		}
 		// Declared groups retain their paths even when both resources are off.
 		for _, group := range groups {
@@ -275,15 +279,21 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 			report.Retained = append(report.Retained, path)
 			continue
 		}
+		kept := ssync.ManagedCopies(path)
 		detached, err := s.DetachSkillsTarget(path, ssync.DetachOptions{Source: before.EffectiveSkillsSource(), DryRun: dryRun})
 		report.Removed = append(report.Removed, detached.Removed...)
 		report.CopiedBack = append(report.CopiedBack, detached.CopiedBack...)
 		report.Retained = append(report.Retained, detached.Retained...)
 		if err != nil {
-			return report, fmt.Errorf("%w: %s: %w", ErrDetach, name, err)
+			return report, warnings, fmt.Errorf("%w: %s: %w", ErrDetach, name, err)
+		}
+		if !dryRun && (len(kept) > 0 || len(detached.CopiedBack) > 0) {
+			if readers := config.SkillsFolderReadBy(after.Targets, path, "", nil); len(readers) > 0 {
+				warnings = append(warnings, ssync.CopiesAlsoReadWarning(path, readers))
+			}
 		}
 	}
-	return report, nil
+	return report, warnings, nil
 }
 
 func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
@@ -415,7 +425,7 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
-	report, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
+	report, detachWarnings, err := s.detachDeparting(cfg, c.Save.Expanded, c.Affected, opts.DryRun)
 	result.Detach = &report
 	if err != nil {
 		return result, err
@@ -437,6 +447,7 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	} else {
 		result.Warnings = leftoverWarnings(cfg, root)
 	}
+	result.Warnings = append(result.Warnings, detachWarnings...)
 	if !opts.DryRun {
 		result.Warnings = append(result.Warnings, clearGitExclude(c.Save.Expanded, root, keepShared)...)
 	}
