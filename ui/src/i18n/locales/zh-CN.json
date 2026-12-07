@@ -2316,6 +2316,7 @@
   "targetDetail.listing.foot.invalid": "未应用：同步拒绝了这个值",
   "targetDetail.listing.foot.compare": "只改变 Context 页面的对比。skillshare 在这里不写入任何 Agent 设置。",
   "targetDetail.listing.foot.default": "正在使用 Agent 的默认值",
+  "targetDetail.listing.foot.fixed": "由 {agent} 决定。skillshare 在这里不写入任何 Agent 设置。",
   "targetDetail.listing.foot.sharedWith": "{names} 也会写入，且上限相同",
   "targetDetail.listing.hint.fraction": "占 context window 的比例，例如 0.005 表示 0.5%。上限为 {max}。",
   "targetDetail.listing.error.positive": "请输入大于 0 的数字。",

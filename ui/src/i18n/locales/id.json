@@ -2316,6 +2316,7 @@
   "targetDetail.listing.foot.invalid": "Tidak diterapkan: sinkronisasi menolak nilai ini",
   "targetDetail.listing.foot.compare": "Hanya mengubah perbandingan di halaman Context. skillshare tidak menulis pengaturan Agent di sini.",
   "targetDetail.listing.foot.default": "Bawaan Agent sedang dipakai",
+  "targetDetail.listing.foot.fixed": "Ditetapkan oleh {agent}. skillshare tidak menulis pengaturan Agent untuknya di sini.",
   "targetDetail.listing.foot.sharedWith": "Juga ditulis oleh {names}, dengan batas yang sama",
   "targetDetail.listing.hint.fraction": "Bagian dari context window, misalnya 0.005 untuk 0,5%. Maksimum {max}.",
   "targetDetail.listing.error.positive": "Masukkan angka lebih besar dari 0.",

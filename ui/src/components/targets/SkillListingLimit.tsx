@@ -42,6 +42,8 @@ export default function SkillListingLimit({
   const [saving, setSaving] = useState(false);
   // A managed project's target is edited in its project, not here.
   const readOnly = !!target.project;
+  // Only an Agent whose setting a sync writes (Claude Code, Codex) takes a limit from here.
+  const editable = !readOnly && !!l.settingFile;
   const analyze = useQuery({
     queryKey: queryKeys.analyze,
     queryFn: () => api.analyze(),
@@ -161,6 +163,10 @@ export default function SkillListingLimit({
     why = l.budgetError ?? '';
   } else if (l.budgetState === 'compare') {
     state = <span className="text-ink-2">{t('targetDetail.listing.foot.compare')}</span>;
+  } else if (!readOnly && !editable) {
+    state = (
+      <span className="text-ink-2">{t('targetDetail.listing.foot.fixed', { agent: l.agent })}</span>
+    );
   } else if (l.agentValue !== undefined) {
     state = (
       <span className="ss-st off">
@@ -244,7 +250,22 @@ export default function SkillListingLimit({
           )}
         </div>
 
-        {!readOnly && (
+        {!readOnly && !editable && l.budget !== undefined && (
+          <div className="flex items-center gap-2 px-4 py-3 text-xs [border-top:var(--sep)]">
+            <span className="flex-1 font-mono text-ink-2">listing_budget: {budgetValue}</span>
+            <Button
+              variant="link"
+              size="sm"
+              className="min-h-6 shrink-0 !text-xs"
+              disabled={saving}
+              onClick={() => void send(0)}
+            >
+              {t('targetDetail.listing.clear')}
+            </Button>
+          </div>
+        )}
+
+        {editable && (
           <div className="flex flex-col gap-2 px-4 py-3.5 [border-top:var(--sep)]">
             <label htmlFor="listing-budget" className="text-[13px] font-semibold">
               {t('targetDetail.listing.field')}

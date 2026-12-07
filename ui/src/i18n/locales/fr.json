@@ -2316,6 +2316,7 @@
   "targetDetail.listing.foot.invalid": "Non appliqué : la synchronisation refuse cette valeur",
   "targetDetail.listing.foot.compare": "Ne modifie que la comparaison de la page Context. skillshare n'écrit aucun réglage d'Agent ici.",
   "targetDetail.listing.foot.default": "La valeur par défaut de l'Agent est utilisée",
+  "targetDetail.listing.foot.fixed": "Fixée par {agent}. skillshare n'écrit ici aucun réglage d'Agent pour elle.",
   "targetDetail.listing.foot.sharedWith": "Aussi écrit par {names}, avec la même limite",
   "targetDetail.listing.hint.fraction": "Part de la context window, par exemple 0.005 pour 0,5 %. Maximum : {max}.",
   "targetDetail.listing.error.positive": "Saisissez un nombre supérieur à 0.",

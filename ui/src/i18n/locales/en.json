@@ -2316,6 +2316,7 @@
   "targetDetail.listing.foot.invalid": "Not applied: sync refuses this value",
   "targetDetail.listing.foot.compare": "Only changes the Context page comparison. skillshare writes no Agent setting here.",
   "targetDetail.listing.foot.default": "The Agent's default is in use",
+  "targetDetail.listing.foot.fixed": "Set by {agent}. skillshare writes no Agent setting for it here.",
   "targetDetail.listing.foot.sharedWith": "Also written by {names}, with the same limit",
   "targetDetail.listing.hint.fraction": "Share of the context window, such as 0.005 for 0.5%. Highest {max}.",
   "targetDetail.listing.error.positive": "Enter a number greater than 0.",

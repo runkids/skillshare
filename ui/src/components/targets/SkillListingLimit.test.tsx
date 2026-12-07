@@ -107,4 +107,22 @@ describe('SkillListingLimit', () => {
       await screen.findByText('Counts the skills codex reads from universal.'),
     ).toBeInTheDocument();
   });
+
+  it('offers no Limit field for an Agent whose setting sync does not write', () => {
+    renderCard(listing({ agent: 'copilot', setting: undefined, settingFile: undefined }));
+    expect(screen.queryByLabelText('Limit')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Set by copilot. skillshare writes no Agent setting for it here.'),
+    ).toBeInTheDocument();
+  });
+
+  it('still clears a budget set for an Agent whose setting sync does not write', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateTarget).mockResolvedValue({} as never);
+    renderCard(
+      listing({ setting: undefined, settingFile: undefined, budget: 5000, budgetState: 'compare' }),
+    );
+    await user.click(screen.getByRole('button', { name: "Use the Agent's default" }));
+    expect(api.updateTarget).toHaveBeenCalledWith('codex', { listing_budget: 0 });
+  });
 });

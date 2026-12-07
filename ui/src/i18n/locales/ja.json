@@ -2316,6 +2316,7 @@
   "targetDetail.listing.foot.invalid": "未適用: 同期がこの値を拒否しました",
   "targetDetail.listing.foot.compare": "Context ページの比較だけを変更します。ここでは skillshare は Agent の設定を書き込みません。",
   "targetDetail.listing.foot.default": "Agent の既定値を使用中です",
+  "targetDetail.listing.foot.fixed": "{agent} が決める上限です。ここでは skillshare は Agent の設定を書き込みません。",
   "targetDetail.listing.foot.sharedWith": "{names} も同じ上限で書き込みます",
   "targetDetail.listing.hint.fraction": "context window に対する割合です。例: 0.005 は 0.5%。上限は {max} です。",
   "targetDetail.listing.error.positive": "0 より大きい数値を入力してください。",
