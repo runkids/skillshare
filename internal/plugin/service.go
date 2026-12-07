@@ -653,7 +653,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
 					continue
 				}
-				if b.ID == "" && declared && decl.Native != "" && b.Selected() && (r.Action == "sync" || r.Action == "update" || r.Action == "check") {
+				// A native install that failed after its receipt was saved is planned again from
+				// the declaration, so it still needs approval and still adds the marketplace.
+				nativePending := b.Pending == "install" && b.ID == decl.Native
+				if (b.ID == "" || nativePending) && declared && decl.Native != "" && b.Selected() && (r.Action == "sync" || r.Action == "update" || r.Action == "check") {
 					appendChange(s.nativeChange(name, target, decl, b, host(target), r))
 					continue
 				}

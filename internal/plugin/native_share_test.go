@@ -141,6 +141,42 @@ func TestNativeDeclarationReplacesAnotherLocalImport(t *testing.T) {
 	}
 }
 
+// A failed approved install is retried from the same declaration: the pending receipt
+// still adds the declared marketplace, and still needs approval.
+func TestNativeDeclarationRetriesAFailedInstall(t *testing.T) {
+	agents := &fakeAgents{}
+	s := agents.service(t)
+	run, failed := s.Run, false
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if !failed && strings.Join(args, " ") == "plugin marketplace add anthropics/claude-plugins-official --scope user" {
+			failed = true
+			return nil, agentError{key: "plugins.error.commandFailed", message: "network down"}
+		}
+		return run(ctx, dir, env, bin, args...)
+	}
+	writeNativeConfig(t, s, "claude: {native: "+officialID+", marketplace: anthropics/claude-plugins-official}")
+	p, err := s.Preview(context.Background(), Request{Action: "sync", AcceptNative: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(context.Background(), Request{Action: "sync", AcceptNative: true}, p.Revision); err == nil {
+		t.Fatal("first install did not fail")
+	}
+
+	if c := previewChange(t, s, Request{Action: "sync"}); c.Action != "skip" || c.MessageKey != "plugins.note.nativeApproval" {
+		t.Fatalf("unapproved retry: %+v", c)
+	}
+	agents.commands = nil
+	applyPluginRequest(t, s, Request{Action: "sync", AcceptNative: true})
+	want := []string{"claude plugin marketplace add anthropics/claude-plugins-official --scope user", "claude plugin install " + officialID + " --scope user --json"}
+	if !slices.Equal(agents.commands, want) {
+		t.Fatalf("retry commands %q, want %q", agents.commands, want)
+	}
+	if c := previewChange(t, s, Request{Action: "sync"}); c.Action != "noop" {
+		t.Fatalf("retried install is not settled: %+v", c)
+	}
+}
+
 // An approved update installs a declared native ID this machine lacks, as sync does.
 func TestNativeDeclarationInstallsOnAnApprovedUpdate(t *testing.T) {
 	agents := &fakeAgents{}
