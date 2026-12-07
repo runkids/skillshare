@@ -330,6 +330,7 @@ func assertStringSlice(t *testing.T, label string, got, want []string) {
 func TestCopiesLeftWarning_FolderLinkToEmptySourceLeavesNothing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	source := filepath.Join(home, "source")
 	claude := filepath.Join(home, ".claude", "skills")
 	if err := os.MkdirAll(source, 0o755); err != nil {
