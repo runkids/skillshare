@@ -51,6 +51,9 @@ type targetItem struct {
 	// SkillsSharedWith names the other targets with skills on that write to this
 	// target's skills folder, so the page can warn when their settings differ.
 	SkillsSharedWith []string `json:"skillsSharedWith,omitempty"`
+	// SkillListing is the skill listing limit the target's Agent applies,
+	// for an Agent that documents one.
+	SkillListing *targetSkillListing `json:"skillListing,omitempty"`
 }
 
 var detachSkillsTarget = ssync.DetachSkillsTarget
@@ -196,6 +199,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 
 		items = append(items, item)
 	}
+	attachSkillListing(items, targets, isProjectMode)
 
 	// Count source skills for drift detection
 	counts := ssync.SkillCounts{}
@@ -438,6 +442,7 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 		AgentExclude   *[]string `json:"agent_exclude"`
 		AgentExtension *string   `json:"agent_extension"` // "" = clear
 		SkillsEnabled  *bool     `json:"skills_enabled"`
+		ListingBudget  *float64  `json:"listing_budget"` // 0 = clear
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -536,6 +541,20 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	if body.SkillsEnabled != nil {
 		target.Skills.SetEnabled(*body.SkillsEnabled)
 	}
+	if body.ListingBudget != nil {
+		if _, ok := config.TargetSkillListing(name, target); !ok {
+			writeError(w, http.StatusBadRequest, name+" has no skill listing limit to set")
+			return
+		}
+		target.Skills.ListingBudget = nil
+		if v := *body.ListingBudget; v != 0 {
+			target.Skills.ListingBudget = &v
+		}
+		if err := config.ValidateListingBudget(name, target); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 
 	s.cfg.Targets[name] = target
 
@@ -568,6 +587,9 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 				if body.AgentExclude != nil {
 					s.projectCfg.Targets[i].EnsureAgents().Exclude = *body.AgentExclude
 				}
+				if body.ListingBudget != nil {
+					sk.ListingBudget = target.Skills.ListingBudget
+				}
 				if body.AgentExtension != nil {
 					ag := s.projectCfg.Targets[i].EnsureAgents()
 					if *body.AgentExtension != "" {
@@ -598,7 +620,7 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hasFilter := body.Include != nil || body.Exclude != nil || body.AgentInclude != nil || body.AgentExclude != nil
-	hasSetting := body.Mode != nil || body.TargetNaming != nil || body.AgentMode != nil || body.AgentExtension != nil || body.SkillsEnabled != nil
+	hasSetting := body.Mode != nil || body.TargetNaming != nil || body.AgentMode != nil || body.AgentExtension != nil || body.SkillsEnabled != nil || body.ListingBudget != nil
 	action := "filter"
 	if hasSetting && hasFilter {
 		action = "settings+filter"
@@ -612,6 +634,9 @@ func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.SkillsEnabled != nil {
 		logArgs["skills_enabled"] = *body.SkillsEnabled
+	}
+	if body.ListingBudget != nil {
+		logArgs["listing_budget"] = *body.ListingBudget
 	}
 	if detach != nil {
 		logArgs["removed"] = len(detach.Removed)

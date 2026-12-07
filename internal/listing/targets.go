@@ -94,17 +94,42 @@ type Warning struct {
 // project's, whose budgets only change the comparison. pools holds, by place,
 // what else fills a shared limit (see Pool).
 func Check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) []Warning {
-	var applies func(file, key string, budget float64) bool
-	if !project {
-		// Planned as sync plans it, which keeps the key of a target whose
-		// budget it refuses. When no plan can be made, sync fails before it
-		// writes, so a budget applies only where the setting already holds it.
-		applies = holds
-		if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
-			applies = planned.writes
-		}
+	return check(skills, targets, project, pools, Current, budgetApplies(targets, project), false)
+}
+
+// budgetApplies reports whether a global budget applies: planned as sync
+// plans it, which keeps the key of a target whose budget it refuses. When no
+// plan can be made, sync fails before it writes, so a budget applies only
+// where the setting already holds it. A project's budgets always apply.
+func budgetApplies(targets map[string]config.TargetConfig, project bool) func(file, key string, budget float64) bool {
+	if project {
+		return nil
 	}
-	return check(skills, targets, project, pools, Current, applies)
+	if planned, err := Sync(Wants(targets, invalidBudgets(targets)), StatePath(), true); err == nil {
+		return planned.writes
+	}
+	return holds
+}
+
+// Usage reports each Agent's listing against its limit as Check works it
+// out, whether or not the listing is over it, along with Check's warnings,
+// so the sync plan both need is worked out once.
+func Usage(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool) (all, over []Warning) {
+	applies := budgetApplies(targets, project)
+	return check(skills, targets, project, pools, Current, applies, true), check(skills, targets, project, pools, Current, applies, false)
+}
+
+// Limits is the limit each target's Agent applies to its skill listing and
+// where it comes from, worked out as Check does but for every target with a
+// documented limit and without measuring a listing: Listing is 0. A budget
+// counts once sync would write it, and the Agent's setting as it is now. A
+// target that shares the limit is named in Also or Group, as in Check.
+func Limits(targets map[string]config.TargetConfig, project bool) []Warning {
+	skills := make(map[string][]Skill, len(targets))
+	for name := range targets {
+		skills[name] = nil
+	}
+	return check(skills, targets, project, nil, Current, budgetApplies(targets, project), true)
 }
 
 // CheckPlanned is Check as the Agents will read their settings once a dry
@@ -115,14 +140,14 @@ func CheckPlanned(skills map[string][]Skill, targets map[string]config.TargetCon
 	if planned == nil {
 		return Check(skills, targets, project, pools)
 	}
-	return check(skills, targets, project, pools, planned.current, planned.writes)
+	return check(skills, targets, project, pools, planned.current, planned.writes, false)
 }
 
 // CheckSynced is Check after a global sync ran: it reads the settings as the
 // sync left them, so a budget applies only where the Agent's setting holds
 // it, whether the sync wrote it, met a conflict or stopped.
 func CheckSynced(skills map[string][]Skill, targets map[string]config.TargetConfig, pools map[PoolKey]Pool) []Warning {
-	return check(skills, targets, false, pools, Current, holds)
+	return check(skills, targets, false, pools, Current, holds, false)
 }
 
 // invalidBudgets lists the global targets whose skills.listing_budget sync
@@ -201,7 +226,9 @@ func preferred(a, b candidate) bool {
 // check compares with the settings current reads. applies reports whether a
 // global target's budget is what its Agent's setting holds; nil applies every
 // budget, and a project's budget always applies, since it is only compared.
-func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool) []Warning {
+// check reports the groups over their limit, or with all every group, each
+// with the strictest of its limits.
+func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool, all bool) []Warning {
 	r := newResolver(targets)
 	names := make([]string, 0, len(skills))
 	for name := range skills {
@@ -259,7 +286,7 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			}
 			cw, over := compare(l, skills[cand.name], poolFor(pools, cand.m.name, root), current)
 			cw.budgetBlocked = blocked
-			if over && (!found || cw.Limit < w.Limit) {
+			if (over || all) && (!found || cw.Limit < w.Limit) {
 				w, c, found = cw, cand, true
 			}
 		}
@@ -399,9 +426,6 @@ func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, 
 	if shared {
 		used += pool.Tokens
 	}
-	if limit <= 0 || float64(used) <= limit {
-		return Warning{}, false
-	}
 	w := Warning{
 		Agent:       l.Agent,
 		Unit:        unit,
@@ -422,7 +446,7 @@ func compare(l config.SkillListing, list []Skill, pool Pool, current func(file, 
 	if l.Setting != nil {
 		w.Setting = l.Setting.Key
 	}
-	return w, true
+	return w, limit > 0 && float64(used) > limit
 }
 
 // resolver resolves targets' listing limits against the whole configuration.

@@ -82,6 +82,17 @@ func TestHandleSync_FailsWhenTheListingSettingCannotBeRead(t *testing.T) {
 	if rr.Code != http.StatusInternalServerError || !strings.Contains(rr.Body.String(), "skill listing limit") {
 		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
 	}
+	// The skills synced before the key failed, and the body says so.
+	var resp struct {
+		Results      []struct{ Target string } `json:"results"`
+		ListingError string                    `json:"listing_error"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 1 || resp.Results[0].Target != "claude" || !strings.Contains(resp.ListingError, "skill listing limit") {
+		t.Fatalf("got %s", rr.Body.String())
+	}
 }
 
 // The Context page reads the listing warning from analyze: only the target

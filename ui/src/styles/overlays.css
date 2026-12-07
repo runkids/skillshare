@@ -314,6 +314,9 @@
     border-radius: 99px;
     transition: width 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
   }
+  .ss-prog i.warn {
+    background: var(--warn);
+  }
   :root[data-theme='playful'] .ss-prog {
     height: 12px;
     background: var(--surface);
@@ -322,5 +325,8 @@
   :root[data-theme='playful'] .ss-prog i {
     border-radius: 0;
     background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, transparent 5px 8px);
+  }
+  :root[data-theme='playful'] .ss-prog i.warn {
+    background: repeating-linear-gradient(-45deg, var(--warn) 0 5px, transparent 5px 8px);
   }
 }

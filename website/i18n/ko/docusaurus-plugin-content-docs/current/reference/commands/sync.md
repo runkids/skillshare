@@ -741,7 +741,7 @@ Claude Code, Codex, Copilot, Qwen Code, Antigravity는 skill의 이름과 설명
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`sync`는 쓴 다음에 비교하므로 경고에는 Agent가 그 이후 읽는 값이 쓰입니다. `--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않으며, 썼을 때 남을 값과 비교합니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 주며, Agent가 계속 적용하는 그 값과 비교합니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. 각 쓰기 전에 `sync`는 바꾸는 값을 state 디렉터리 아래 `listing/backups/`에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다.
+`sync`는 쓴 다음에 비교하므로 경고에는 Agent가 그 이후 읽는 값이 쓰입니다. `--dry-run`은 `Would set`을 출력하고 아무것도 쓰지 않으며, 썼을 때 남을 값과 비교합니다. skillshare 밖에서 설정되거나 변경된 값은 절대 덮어쓰지 않습니다. `sync`는 `Skill listing limit not written`이라고 경고하고 어디에서 변경해야 하는지 알려 주며, Agent가 계속 적용하는 그 값과 비교합니다. 읽거나 쓸 수 없는 키가 있으면 실행이 실패하며, 각 쓰기는 operations 로그에 `sync listing`으로 기록됩니다. 각 쓰기 전에 `sync`는 바꾸는 값을 state 디렉터리 아래 `listing/backups/`에 보관하고, 쓰기가 기록될 때까지 `listing/pending.json` 저널을 남기므로 중단된 쓰기는 다음 `sync`가 마무리합니다. 이 키를 쓰는 동안 다른 `sync`를 시작하면 오류로 중단됩니다. `sync` 실행 중에 키가 바뀌면 그 값은 그대로 두고 실행이 실패하므로 `sync`를 다시 실행할 수 있습니다. `--quiet`는 비교 결과를 숨기지만 쓰기와 그 경고는 숨기지 않습니다. 프로젝트 sync는 비교만 합니다. 대시보드의 Sync도 같은 키를 쓰고 이를 `listing_settings`로 반환합니다. 실패하면 500 응답에도 그 실행에서 동기화된 내용이 `listing_error`와 함께 담깁니다.
 
 ### MCP Tool Definitions
 

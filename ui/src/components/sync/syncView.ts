@@ -1,8 +1,11 @@
 import { targetWarning } from '../targets/targetView';
 import {
   api,
+  ApiError,
   type DiffTarget,
   type ExtraDiffResult,
+  type ListingChange,
+  type ListingSettings,
   type Skill,
   type SyncMatrixEntry,
   type SyncResponse,
@@ -567,6 +570,19 @@ export const otherWarnings = (res: SyncResponse | null | undefined) => {
   return (res?.warnings ?? []).filter((w) => !failed.has(w));
 };
 
+/** What a sync does to an Agent's own skill listing key. A key already in place is not news, so it is left out. */
+export const listingRows = (settings?: ListingSettings): ListingChange[] =>
+  (settings?.changes ?? []).filter((c) => ['add', 'update', 'remove'].includes(c.action));
+
+/** A sync whose skills synced but whose skill listing limit could not be written answers 500 with the full result. */
+export function listingFailure(err: unknown): { resources: SyncResponse; error: string } | null {
+  if (!(err instanceof ApiError)) return null;
+  const data = err.data as (Partial<SyncResponse> & { listing_error?: unknown }) | undefined;
+  return typeof data?.listing_error === 'string' && Array.isArray(data.results)
+    ? { resources: data as SyncResponse, error: data.listing_error }
+    : null;
+}
+
 /**
  * Writes each included part in order. MCP is checked before anything is written and again right before it applies.
  * A failed target does not stop the run: it is returned in `failures`, like `skillshare sync --all` reports it.
@@ -601,12 +617,21 @@ export async function runSync(run: SyncRun) {
   if (reviewed) await recheck();
   if (reviewedHooks) await recheckHooks();
   let resources: SyncResponse | undefined;
+  let listingError = '';
   if (run.resources) {
-    resources = await api.sync({
-      force: run.force,
-      ...(run.resources !== 'both' && { kind: run.resources }),
-      ...(run.project && { project: run.project.root }),
-    });
+    try {
+      resources = await api.sync({
+        force: run.force,
+        ...(run.resources !== 'both' && { kind: run.resources }),
+        ...(run.project && { project: run.project.root }),
+      });
+    } catch (err) {
+      // The skills synced; only the Agent's listing setting was not written, so the rest of the run goes ahead.
+      const failed = listingFailure(err);
+      if (!failed) throw err;
+      resources = failed.resources;
+      listingError = failed.error;
+    }
   }
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
     ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
@@ -631,7 +656,7 @@ export async function runSync(run: SyncRun) {
     if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
     else await hooksApi.configure({}, await recheckHooks(), true);
   }
-  return { resources, failures };
+  return { resources, failures, ...(listingError && { listingError }) };
 }
 
 /** Each independent remedy needed for the skipped skills. */

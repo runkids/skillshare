@@ -80,6 +80,7 @@ const CATEGORY: Record<string, DoctorCategory> = {
   sync_drift: 'targets',
   broken_symlinks: 'targets',
   shared_target_paths: 'targets',
+  skill_listing: 'targets',
   cross_target_discovery: 'targets',
   variant_routing: 'targets',
   extras: 'extensions',

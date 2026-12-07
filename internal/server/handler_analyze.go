@@ -44,6 +44,8 @@ type analyzeTargetResponse struct {
 	// SkillListing names each Agent reading this target's folder whose listing
 	// is over its own limit, so it hides some descriptions.
 	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
+	// ListingUsage is each Agent's listing against its limit, over or not.
+	ListingUsage []listing.Warning `json:"listing_usage,omitempty"`
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -160,18 +162,27 @@ func attachListing(entries []analyzeTargetResponse, targets map[string]config.Ta
 		skills[e.Name] = list
 		index[e.Name] = i
 	}
-	for _, w := range listing.Check(skills, targets, project, pools) {
-		group := w.Target
-		if w.Group != "" {
-			group = w.Group
-		}
-		// A target that shares the limit shows it too.
-		for _, name := range append([]string{group}, w.Also...) {
-			if i, ok := index[name]; ok {
-				entries[i].SkillListing = append(entries[i].SkillListing, w)
+	// A target that shares the limit shows it too.
+	each := func(warnings []listing.Warning, add func(e *analyzeTargetResponse, w listing.Warning)) {
+		for _, w := range warnings {
+			group := w.Target
+			if w.Group != "" {
+				group = w.Group
+			}
+			for _, name := range append([]string{group}, w.Also...) {
+				if i, ok := index[name]; ok {
+					add(&entries[i], w)
+				}
 			}
 		}
 	}
+	all, over := listing.Usage(skills, targets, project, pools)
+	each(over, func(e *analyzeTargetResponse, w listing.Warning) {
+		e.SkillListing = append(e.SkillListing, w)
+	})
+	each(all, func(e *analyzeTargetResponse, w listing.Warning) {
+		e.ListingUsage = append(e.ListingUsage, w)
+	})
 }
 
 // targetUsage is a target's usage summary, or nil when it has no usage data.

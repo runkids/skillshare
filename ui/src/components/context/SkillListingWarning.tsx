@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import type { AnalyzeSkillListing } from '../../api/client';
-import { formatNumber, plural, useI18n, useT } from '../../i18n';
-import { kTokens } from './contextCost';
+import { plural, useI18n, useT } from '../../i18n';
+import { listingAmount } from './contextCost';
 
 /** What clears the warning: the global target that sets the limit, or a project's own budget. */
 function nextStep(warning: AnalyzeSkillListing, t: ReturnType<typeof useT>): string {
@@ -19,7 +19,7 @@ export default function SkillListingWarning({ warning }: { warning: AnalyzeSkill
   const t = useT();
   const { locale } = useI18n();
   const chars = warning.unit === 'chars';
-  const amount = (n: number) => (chars ? formatNumber(n, locale) : kTokens(n));
+  const amount = (n: number) => listingAmount(n, warning.unit, locale);
   const uncounted = warning.pool_uncounted ?? 0;
   // What else fills the limit, whose limit it is, and what to change.
   const notes = [

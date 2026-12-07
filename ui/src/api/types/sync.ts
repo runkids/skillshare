@@ -81,6 +81,25 @@ export interface SyncResponse extends IgnoreSources {
   /** Targets whose skills path overlaps another's in a way folder_conflicts doesn't explain. */
   path_overlap?: number;
   context_cost?: ContextCost;
+  /** Agent settings that hold skill listing limits, when the sync planned or made changes to them. */
+  listing_settings?: ListingSettings;
+}
+
+/** The native keys a sync writes skill listing limits to. */
+export interface ListingSettings {
+  changes: ListingChange[];
+  /** False for a dry run, and for a run that failed before writing. */
+  applied: boolean;
+}
+
+export interface ListingChange {
+  targets: string[];
+  file: string;
+  key: string;
+  /** conflict is also reported in `warnings`. */
+  action: 'add' | 'update' | 'remove' | 'unchanged' | 'conflict';
+  value?: string;
+  current?: string;
 }
 
 /** A target whose include filter selects no skill. */

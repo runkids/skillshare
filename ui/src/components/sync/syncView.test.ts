@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type DiffTarget, type Target } from '../../api/client';
+import { api, ApiError, type DiffTarget, type ListingChange, type Target } from '../../api/client';
 import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import {
@@ -12,6 +12,8 @@ import {
   groupInSync,
   HOOKS_CHANGED,
   hooksGroups,
+  listingFailure,
+  listingRows,
   MCP_CHANGED,
   mcpGroups,
   otherWarnings,
@@ -936,5 +938,44 @@ describe('receivesSkill', () => {
     expect(
       receivesSkill({ skill: 'pdf', target: 'copilot', status: 'na', reason, reasonCode }),
     ).toBe(expected);
+  });
+});
+
+describe('listingRows', () => {
+  const change = (action: ListingChange['action']): ListingChange => ({
+    targets: ['codex'],
+    file: '/home/me/.codex/config.toml',
+    key: 'skills.max_context_tokens',
+    action,
+    value: '3000',
+  });
+
+  it('keeps the keys a sync changes and drops the ones already in place', () => {
+    const rows = listingRows({
+      applied: true,
+      changes: [change('add'), change('update'), change('remove'), change('unchanged')],
+    });
+    expect(rows.map((r) => r.action)).toEqual(['add', 'update', 'remove']);
+  });
+
+  it('has no rows without settings', () => {
+    expect(listingRows(undefined)).toEqual([]);
+  });
+});
+
+describe('listingFailure', () => {
+  const failure = (data: unknown) => new ApiError(500, 'x', { code: 'internal', data });
+
+  it('returns the full result and the reason of a sync whose listing key was not written', () => {
+    const data = { listing_error: 'not a regular file', results: [{ target: 'codex' }] };
+    expect(listingFailure(failure(data))).toEqual({ resources: data, error: 'not a regular file' });
+  });
+
+  it.each([
+    ['another failed sync', failure(undefined)],
+    ['no results to show', failure({ listing_error: 'x' })],
+    ['a plain error', new Error('disk full')],
+  ])('is null for %s', (_, err) => {
+    expect(listingFailure(err)).toBeNull();
   });
 });

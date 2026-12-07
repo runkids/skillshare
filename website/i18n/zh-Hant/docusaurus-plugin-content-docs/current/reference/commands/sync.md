@@ -738,7 +738,7 @@ Claude Code、Codex、Copilot、Qwen Code 與 Antigravity 只會把各自上限�
 ✓ Set skillListingBudgetFraction in /home/me/.claude/settings.json = 0.02 (claude)
 ```
 
-`sync` 在寫入之後才比較，因此警告使用 Agent 此後讀取的值。`--dry-run` 會印出 `Would set`，不寫入任何內容，並與寫入後會留下的值比較。在 skillshare 之外設定或變更過的值絕不會被覆寫：`sync` 會警告 `Skill listing limit not written`，說明該在哪裡修改，並與 Agent 繼續採用的該值比較。無法讀取或寫入的鍵會讓這次執行失敗，每次寫入都會以 `sync listing` 記錄在 operations 記錄檔中。每次寫入前，`sync` 會把被取代的值保存在 state 目錄下的 `listing/backups/`，並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。在一個 `sync` 寫入這些鍵時啟動的另一個 `sync` 會報錯停止；`sync` 執行期間被變更的鍵會維持原樣，並使這次執行失敗，之後可再次執行 `sync`。`--quiet` 會隱藏比較結果，但不會隱藏寫入及其警告。專案 sync 只做比較。dashboard 的 Sync 會寫入相同的鍵，並以 `listing_settings` 回傳。
+`sync` 在寫入之後才比較，因此警告使用 Agent 此後讀取的值。`--dry-run` 會印出 `Would set`，不寫入任何內容，並與寫入後會留下的值比較。在 skillshare 之外設定或變更過的值絕不會被覆寫：`sync` 會警告 `Skill listing limit not written`，說明該在哪裡修改，並與 Agent 繼續採用的該值比較。無法讀取或寫入的鍵會讓這次執行失敗，每次寫入都會以 `sync listing` 記錄在 operations 記錄檔中。每次寫入前，`sync` 會把被取代的值保存在 state 目錄下的 `listing/backups/`，並在寫入記錄完成前保留 `listing/pending.json` 日誌，因此中斷的寫入會由下一次 `sync` 完成。在一個 `sync` 寫入這些鍵時啟動的另一個 `sync` 會報錯停止；`sync` 執行期間被變更的鍵會維持原樣，並使這次執行失敗，之後可再次執行 `sync`。`--quiet` 會隱藏比較結果，但不會隱藏寫入及其警告。專案 sync 只做比較。dashboard 的 Sync 會寫入相同的鍵，並以 `listing_settings` 回傳；寫入失敗時，其 500 回應中仍會帶有該次執行已同步的內容，以及 `listing_error`。
 
 ### MCP 工具定義
 

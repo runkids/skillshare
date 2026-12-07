@@ -288,6 +288,7 @@ plugin sync をプレビューします。ローカルインストールがな�
 - Skill レベルの `targets:` フィールド検証（未知の Target 名について警告）
 - 最後のバックアップのタイムスタンプ（グローバルモード）
 - Trash の状態（アイテム数、合計サイズ、最も古いアイテムの経過日数）
+- Skill 一覧の上限（グローバルモード）：state ディレクトリの `listing/pending.json` ジャーナルまたは `listing/state.json` レコードが読み取れない場合はエラーになり、修復するまで、すべてのグローバル `sync` が Agent の[一覧キー](./sync.md#skill-listing-limits)を書き込めなくなります。それ以外の場合は、skillshare がキーを書き込んだときに、その数を表示します
 - Target 内の壊れたシンボリックリンク。リンク先が利用できない source リンク（マウントされていないドライブ）の背後にある Target リンクは、警告 `N links behind an unavailable source link, kept until it is back` として別に報告され、prune の提案はありません。`sync` は意図的にそれらを保持し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。
 
 :::note Project mode
