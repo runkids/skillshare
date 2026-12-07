@@ -168,3 +168,22 @@ func TestCrossScopeNames_ToolReadsAnotherTargetsProjectFolder(t *testing.T) {
 		t.Fatalf("got %+v, want [%+v]", got, want)
 	}
 }
+
+// An account target reads its own config directory's skills folder, so a skill
+// synced there clashes with a project skill the Agent also reads.
+func TestCrossScopeNames_AccountTargetReadsItsOwnFolder(t *testing.T) {
+	home, _, project := crossScopeFixture(t)
+	g := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "global")
+	p := writeSkillBody(t, createTempSkill(t, t.TempDir(), "review", "review"), "review", "project")
+	dir := filepath.Join(home, ".claude-work")
+	account := ScopedTargets{Skills: []DiscoveredSkill{g}, Targets: map[string]config.TargetConfig{
+		"claude-work": {Agent: "claude", ConfigDir: dir, Skills: &config.ResourceTargetConfig{Path: filepath.Join(dir, "skills"), Mode: "merge", TargetNaming: "standard"}},
+	}}
+
+	got := CrossScopeNames(account, project(p))
+
+	want := CrossScopeName{Tool: "claude-work", Name: "review", ProjectTarget: "claude", ProjectSkill: "review", GlobalTarget: "claude-work", GlobalSkill: "review"}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want [%+v]", got, want)
+	}
+}

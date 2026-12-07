@@ -196,7 +196,7 @@ OMP（`omp`）在 `~/.agents/skills`、project 的 `.claude/skills` 和自己的
 
 `shared_target_paths` 只讀取已設定的路徑。`cross_target_discovery` 也會讀內建的 `also_scans` 表，對 `opencode` 和 `omp` 還會看每個 target 拿到哪些 skill。
 
-**`cross_scope_skill_names`**——當某個專案資料夾為某個工具提供的 skill，與該工具同樣會讀取的全域資料夾中另一個 skill 同名（資料夾名稱或 `name:`）時觸發，例如 `~/.claude/skills` 與專案的 `.claude/skills`。skillshare 會同時寫入兩者。工具載入哪一個由工具自己的規則決定，所以編輯其中一份，實際執行的不一定是它。在 global 模式下，此檢查會將[已註冊的專案](./project.md)與 global targets 比較；`doctor -p` 則將專案與 global config 比較，沒有 global config 時會略過此檢查。同步到兩個範圍的同一個 skill、或內容相同的副本不會被回報。symlink 模式的 targets 會被略過。
+**`cross_scope_skill_names`**——當某個專案資料夾為某個工具提供的 skill，與該工具同樣會讀取的全域資料夾中另一個 skill 同名（資料夾名稱或 `name:`）時觸發，例如 `~/.claude/skills` 與專案的 `.claude/skills`。skillshare 會同時寫入兩者。工具載入哪一個由工具自己的規則決定，所以編輯其中一份，實際執行的不一定是它。在 global 模式下，此檢查會將[已註冊的專案](./project.md)與 global targets 比較；`doctor -p` 則將專案與 global config 比較，沒有 global config 時會略過此檢查。同步到兩個範圍的同一個 skill、或內容相同的副本不會被回報。symlink 模式的 targets 會被略過。[其他帳號的 target](/docs/reference/targets/configuration#agent-config-dir) 以自己的名稱檢查：它讀取 Agent 讀取的資料夾，但用自己 config 目錄下的 skills 資料夾取代預設帳號的，專案資料夾則與 Agent 相同。
 
 ```text
 ! app@claude: project skill team/review and global skill review (claude) share the name review; claude reads both folders and may load only one of them
