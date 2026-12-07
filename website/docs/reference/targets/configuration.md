@@ -479,6 +479,7 @@ targets:
 Rules:
 - Matching is against target flat names (for example `team__frontend__ui`)
 - An `include` pattern that matches no skill is reported, because such a target syncs nothing and drops what a previous pattern linked. Filters keep using flat names even when `target_naming: standard` shows the bare `SKILL.md` name in the target
+- An `exclude` that removes every skill the `include` selects, such as `include: [tdd]` with `exclude: ["*"]`, is reported too, because the target gets no skills. Agent filters get both warnings, and `doctor` reports all of them
 - `include` is applied first
 - `exclude` is applied after include
 - Pattern syntax uses Go `filepath.Match` (`*`, `?`, `[...]`)

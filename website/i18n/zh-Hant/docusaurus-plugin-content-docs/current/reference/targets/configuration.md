@@ -469,6 +469,7 @@ targets:
 規則：
 - 比對的對象是 Target 的 flat 名稱（例如 `team__frontend__ui`）
 - 比對不到任何 skill 的 `include` 模式會被回報，因為這樣的 target 不會同步任何東西，還會移除先前由正確模式連結的條目。即使 `target_naming: standard` 讓 target 目錄顯示 SKILL.md 的裸名稱，filters 用的仍是 flat 名稱
+- 把 `include` 選中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["*"]`）也會被回報，因為該 target 得不到任何 skill。agent filters 會同時得到這兩種警告，`doctor` 會把它們全部回報出來
 - `include` 會先套用
 - `exclude` 會在 include 之後套用
 - 樣式語法使用 Go 的 `filepath.Match`（`*`、`?`、`[...]`）

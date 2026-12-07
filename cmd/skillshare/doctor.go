@@ -348,7 +348,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
-	targetCache := checkTargets(cfg, result, isProject)
+	// A failed or partial discovery would call every include filter unmatched.
+	sourceComplete := discoverErr == nil && !walk.Follow.Incomplete()
+	targetCache := checkTargets(cfg, result, isProject, discovered, sourceComplete)
 	printSymlinkCompatHint(cfg.Targets, cfg.Mode, isProject)
 	checkSharedTargetPaths(cfg, result, isProject)
 	checkCrossTargetDiscovery(cfg, result, isProject, discovered)
@@ -639,7 +641,9 @@ type cachedTargetStatus struct {
 	needsSync   bool
 }
 
-func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[string]cachedTargetStatus {
+// checkTargets checks each target. With sourceComplete, skills is the whole
+// source, and include/exclude filters that select nothing from it are reported.
+func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skills []sync.DiscoveredSkill, sourceComplete bool) map[string]cachedTargetStatus {
 	ui.Section("Targets")
 	cache := make(map[string]cachedTargetStatus)
 
@@ -706,6 +710,8 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool) map[
 		if mode == "symlink" && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			row(ui.MarkWarn, "skills", "include/exclude ignored in symlink mode")
 			result.addWarning()
+		} else if sourceComplete {
+			addFilterWarnings(result, row, "skills", name, sync.SkillFilterWarnings(skills, sc.Include, sc.Exclude))
 		}
 
 		targetIssues := checkTargetIssues(target, cfg.EffectiveSkillsSource(), mode)

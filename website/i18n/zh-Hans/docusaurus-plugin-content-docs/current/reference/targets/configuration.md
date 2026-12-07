@@ -469,6 +469,7 @@ targets:
 规则：
 - 匹配对象是 Target 的扁平化名称（例如 `team__frontend__ui`）
 - 匹配不到任何 skill 的 `include` 模式会被报告出来，因为这样的 target 什么都不会同步，还会删掉之前由正确模式链接的条目。即使 `target_naming: standard` 让 target 目录显示 SKILL.md 的裸名称，filters 用的仍是扁平化名称
+- 把 `include` 选中的 skill 全部排除的 `exclude`（例如 `include: [tdd]` 搭配 `exclude: ["*"]`）也会被报告，因为该 target 得不到任何 skill。agent filters 会同时得到这两种警告，`doctor` 会把它们全部报告出来
 - `include` 先被应用
 - `exclude` 在 include 之后应用
 - Pattern 语法使用 Go `filepath.Match`（`*`、`?`、`[...]`）

@@ -477,6 +477,7 @@ targets:
 ルール:
 - マッチングは Target のフラット名に対して行われる（例: `team__frontend__ui`）
 - どの Skill にも一致しない `include` パターンは報告される。そういう Target は何も同期せず、以前のパターンがリンクしていたものを削除してしまうため。`target_naming: standard` で Target ディレクトリに SKILL.md の名前だけが表示されても、フィルターは flat 名を使う
+- `include` が選んだすべての Skill を除外してしまう `exclude`（`include: [tdd]` と `exclude: ["*"]` の組み合わせなど）も報告される。その Target には Skill が一つも残らないため。Agent のフィルターには両方の警告が適用され、`doctor` はそのすべてを報告する
 - `include` が先に適用される
 - `exclude` は include の後に適用される
 - パターン構文は Go の `filepath.Match`（`*`、`?`、`[...]`）を使用

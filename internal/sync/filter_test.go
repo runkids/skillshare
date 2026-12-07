@@ -278,3 +278,46 @@ func TestLiteralPattern_MatchesOnlyTheName(t *testing.T) {
 		t.Error("star* as a literal excluded starfish")
 	}
 }
+
+func TestExcludesEveryInclude(t *testing.T) {
+	names := []string{"handoff", "tdd", "alpha"}
+	cases := []struct {
+		name             string
+		include, exclude []string
+		want             bool
+	}{
+		{"exclude star removes every included skill", []string{"handoff", "tdd"}, []string{"*"}, true},
+		{"exclude names every included skill", []string{"handoff", "tdd"}, []string{"handoff", "t*"}, true},
+		{"an unmatched include does not hide the excluded match", []string{"handoff", "typo"}, []string{"handoff"}, true},
+		{"one included skill survives", []string{"handoff", "tdd"}, []string{"handoff"}, false},
+		{"include selects nothing", []string{"typo"}, []string{"*"}, false},
+		{"no include", nil, []string{"*"}, false},
+		{"no exclude", []string{"tdd"}, nil, false},
+		{"invalid pattern", []string{"["}, []string{"*"}, false},
+	}
+	for _, tc := range cases {
+		if got := excludesEveryInclude(names, tc.include, tc.exclude); got != tc.want {
+			t.Errorf("%s: excludesEveryInclude(%q, %q) = %v, want %v", tc.name, tc.include, tc.exclude, got, tc.want)
+		}
+	}
+}
+
+func TestAgentFilterWarnings(t *testing.T) {
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md"}, {FlatName: "team__reviewer.md"}}
+	cases := []struct {
+		name             string
+		include, exclude []string
+		want             []string
+	}{
+		{"patterns match names without .md", []string{"tutor", "team__*"}, nil, nil},
+		{"unmatched include", []string{"tutor", "typo"}, nil, []string{`include filter "typo" matches no agent in the source, so it adds nothing to this target`}},
+		{"exclude removes every included agent", []string{"tutor"}, []string{"*"}, []string{"exclude filter removes every agent the include filter selects, so this target gets no agents"}},
+		{"only the unmatched warning when include selects nothing", []string{"typo"}, []string{"*"}, []string{`include filter "typo" matches no agent in the source, so it adds nothing to this target`}},
+		{"no include", nil, []string{"*"}, nil},
+	}
+	for _, tc := range cases {
+		if got := AgentFilterWarnings(agents, tc.include, tc.exclude); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: AgentFilterWarnings() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

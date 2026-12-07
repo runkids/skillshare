@@ -474,6 +474,7 @@ targets:
 Rules:
 - 매칭 대상은 Target의 flat 이름입니다 (예: `team__frontend__ui`)
 - 어떤 skill에도 일치하지 않는 `include` 패턴은 보고됩니다. 그런 target은 아무것도 동기화하지 못하고 이전 패턴이 링크한 항목을 제거하기 때문입니다. `target_naming: standard`로 Target 폴더에 SKILL.md 이름만 표시되어도 filter는 flat 이름을 기준으로 합니다
+- `include`가 고른 skill을 모두 제거하는 `exclude`(예: `include: [tdd]`와 `exclude: ["*"]`)도 보고됩니다. 그런 target은 skill을 하나도 받지 못하기 때문입니다. Agent filter에는 두 경고가 모두 적용되며, `doctor`가 이를 모두 보고합니다
 - `include`가 먼저 적용됨
 - `include` 이후에 `exclude`가 적용됨
 - 패턴 문법은 Go의 `filepath.Match` (`*`, `?`, `[...]`)를 사용

@@ -263,7 +263,7 @@ targets:
 
 **Pattern syntax:** `filepath.Match` globs — `*` matches any non-separator chars, `?` matches single char.
 
-**Precedence:** Include filters apply first (whitelist), then exclude filters remove from that set. No filters = all matching resources. Agent filters require a target with an agents path, and they are ignored in `symlink` mode.
+**Precedence:** Include filters apply first (whitelist), then exclude filters remove from that set. No filters = all matching resources. Agent filters require a target with an agents path, and they are ignored in `symlink` mode. `sync` and `doctor` warn when an include pattern matches nothing, or when exclude removes everything include selected (for example `include: [tdd]` with `exclude: ["*"]`), since that target then receives nothing.
 
 ## Skill-Level Targets
 

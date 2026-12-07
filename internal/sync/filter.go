@@ -130,6 +130,85 @@ func shouldSyncFlatName(name string, includePatterns, excludePatterns []string) 
 	return true
 }
 
+// skillsExcludedWarning is the sync and doctor warning for a target whose
+// exclude removes every skill its include selects.
+const skillsExcludedWarning = "exclude filter removes every skill the include filter selects, so this target gets no skills"
+
+// excludesEveryInclude reports whether include selects at least one of names
+// and exclude then removes every name it selected, so the target gets none of
+// them although its include patterns match (#1242). Only include and exclude
+// count: a target emptied by a skill's own targets field or by naming checks is
+// not blamed on exclude. Invalid patterns report false; FilterSkills reports them.
+func excludesEveryInclude(names, include, exclude []string) bool {
+	includePatterns, excludePatterns, err := normalizedFilterPatterns(include, exclude)
+	if err != nil || len(includePatterns) == 0 || len(excludePatterns) == 0 {
+		return false
+	}
+	selected := false
+	for _, name := range names {
+		if !matchesAnyPattern(name, includePatterns) {
+			continue
+		}
+		if !matchesAnyPattern(name, excludePatterns) {
+			return false
+		}
+		selected = true
+	}
+	return selected
+}
+
+// skillsExcludeEveryInclude is excludesEveryInclude over skills' flat names,
+// which FilterSkills matches.
+func skillsExcludeEveryInclude(skills []DiscoveredSkill, include, exclude []string) bool {
+	if len(include) == 0 || len(exclude) == 0 {
+		return false
+	}
+	names := make([]string, len(skills))
+	for i, skill := range skills {
+		names[i] = skill.FlatName
+	}
+	return excludesEveryInclude(names, include, exclude)
+}
+
+// SkillFilterWarnings reports each include pattern that selects no skill, and
+// an exclude that removes every skill the include selects, without the target
+// name. Sync reports the same two through UnmatchedIncludes and Warnings.
+func SkillFilterWarnings(skills []DiscoveredSkill, include, exclude []string) []string {
+	var warnings []string
+	for _, unmatched := range FindUnmatchedIncludes(include, skills) {
+		warnings = append(warnings, unmatched.Warning())
+	}
+	if skillsExcludeEveryInclude(skills, include, exclude) {
+		warnings = append(warnings, skillsExcludedWarning)
+	}
+	return warnings
+}
+
+// AgentFilterWarnings reports each include pattern that selects no agent, and
+// an exclude that removes every agent the include selects. Patterns match the
+// name without .md, as in FilterAgents. Invalid patterns yield nothing;
+// FilterAgents reports them.
+func AgentFilterWarnings(agents []resource.DiscoveredResource, include, exclude []string) []string {
+	includePatterns, _, err := normalizedFilterPatterns(include, exclude)
+	if err != nil || len(includePatterns) == 0 {
+		return nil
+	}
+	names := make([]string, len(agents))
+	for i, agent := range agents {
+		names[i] = strings.TrimSuffix(agent.FlatName, ".md")
+	}
+	var warnings []string
+	for _, pattern := range includePatterns {
+		if !slices.ContainsFunc(names, func(name string) bool { matched, _ := filepath.Match(pattern, name); return matched }) {
+			warnings = append(warnings, fmt.Sprintf("include filter %q matches no agent in the source, so it adds nothing to this target", pattern))
+		}
+	}
+	if excludesEveryInclude(names, include, exclude) {
+		warnings = append(warnings, "exclude filter removes every agent the include filter selects, so this target gets no agents")
+	}
+	return warnings
+}
+
 // UnmatchedInclude is an include pattern that selects no discovered skill,
 // together with the source-path names a bare pattern most likely meant.
 type UnmatchedInclude struct {

@@ -92,6 +92,12 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		res.Err = fmt.Errorf("invalid agent filter: %w", err)
 		return res
 	}
+	// Symlink mode links the whole folder, so its filters select nothing.
+	if mode != "symlink" {
+		for _, w := range AgentFilterWarnings(agents, t.Config.Include, t.Config.Exclude) {
+			res.Warnings = append(res.Warnings, t.Name+": agents "+w)
+		}
+	}
 	filtered = FilterAgentsByTarget(filtered, t.Name)
 
 	spec, err := opts.ResolveExtension(t.Config.Extension)
