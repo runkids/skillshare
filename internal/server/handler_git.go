@@ -851,7 +851,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 				resp.Warnings = append(resp.Warnings, fmt.Sprintf("Skill path overlap across %d target(s) — see Health Check for details", out.pathOverlap))
 			}
 			if out.listingErr != nil {
-				resp.Warnings = append(resp.Warnings, "sync after pull failed: "+out.listingErr.Error())
+				resp.Warnings = append(resp.Warnings, out.listingErr.Error())
 			}
 		}
 		if scope == "root" {

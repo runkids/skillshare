@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"skillshare/internal/config"
 	"strings"
 	"testing"
 )
@@ -85,5 +86,64 @@ func TestUpdateTarget_RejectsAListingBudgetOutOfRange(t *testing.T) {
 	}
 	if b := s.cfg.Targets["claude"].Skills.ListingBudget; b == nil || *b != 0.02 {
 		t.Fatalf("budget changed to %v", b)
+	}
+}
+
+// codex and universal write one Codex setting: different budgets on both are
+// a disagreement sync writes neither of, not a value set outside skillshare.
+func TestListTargets_SkillListingBudgetsDisagreeOnASharedSetting(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	s, _ := newListingSyncServer(t)
+	codex, universal := 8000.0, 6000.0
+	s.cfg.Targets["codex"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "codex"), ListingBudget: &codex}}
+	s.cfg.Targets["universal"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "agents"), ListingBudget: &universal}}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"codex", "universal"} {
+		if l := listTargetListing(t, s, name); l.BudgetState != budgetDisagree {
+			t.Fatalf("%s: got %+v", name, l)
+		}
+	}
+}
+
+func TestUpdateTarget_RejectsAListingBudgetForAnAgentWithoutALimit(t *testing.T) {
+	s, _ := newListingSyncServer(t)
+	s.cfg.Targets["cursor"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "cursor")}}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/cursor", strings.NewReader(`{"listing_budget":3}`)))
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+	}
+	if s.cfg.Targets["cursor"].Skills.ListingBudget != nil {
+		t.Fatal("budget saved for an Agent without a limit")
+	}
+}
+
+// In a project the budget is saved in the project's config and only changes
+// the comparison.
+func TestUpdateTarget_SavesAProjectListingBudget(t *testing.T) {
+	s, _ := newListingSyncServer(t)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".skillshare", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pcfg := &config.ProjectConfig{Targets: []config.ProjectTargetEntry{{Name: "claude"}}}
+	if err := pcfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s = NewProject(s.cfg, pcfg, root, "127.0.0.1:0", "", "")
+	if rr := patchTarget(t, s, `{"listing_budget":0.01}`); rr.Code != http.StatusOK {
+		t.Fatalf("set: %d %s", rr.Code, rr.Body.String())
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if err != nil || !strings.Contains(string(data), "listing_budget: 0.01") {
+		t.Fatalf("project config = %s, %v", data, err)
+	}
+	if l := listTargetListing(t, s, "claude"); l.BudgetState != budgetCompare || l.LimitSource != "listing_budget" {
+		t.Fatalf("got %+v", l)
 	}
 }

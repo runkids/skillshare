@@ -13,6 +13,7 @@ const (
 	budgetApplied  = "applied"  // the Agent's setting holds it
 	budgetPending  = "pending"  // the next sync writes it
 	budgetConflict = "conflict" // sync will not write it: the setting holds another value
+	budgetDisagree = "disagree" // sync will not write it: a target in SharedWith sets another budget
 	budgetInvalid  = "invalid"  // sync refuses it
 	budgetCompare  = "compare"  // it only changes the comparison: no setting, or a project's target
 )
@@ -87,6 +88,7 @@ func attachSkillListing(items []targetItem, targets map[string]config.TargetConf
 				own = &wants[j]
 			}
 		}
+		disagree := false
 		if own != nil {
 			out.SettingFile = own.File
 			if v, ok := listing.Current(own.File, own.Key); ok {
@@ -95,6 +97,7 @@ func attachSkillListing(items []targetItem, targets map[string]config.TargetConf
 			for _, o := range wants {
 				if o.Target != name && o.Key == own.Key && filepath.Clean(o.File) == filepath.Clean(own.File) {
 					out.SharedWith = append(out.SharedWith, o.Target)
+					disagree = disagree || l.Budget != nil && o.Value != nil && listing.FormatValue(*o.Value) != listing.FormatValue(*l.Budget)
 				}
 			}
 			slices.Sort(out.SharedWith)
@@ -105,6 +108,8 @@ func attachSkillListing(items []targetItem, targets map[string]config.TargetConf
 				out.BudgetState, out.BudgetError = budgetInvalid, err.Error()
 			case own == nil:
 				out.BudgetState = budgetCompare
+			case disagree:
+				out.BudgetState = budgetDisagree
 			case w.LimitSource != listing.LimitBudget:
 				out.BudgetState = budgetConflict
 			case out.AgentValue != nil && listing.FormatValue(*out.AgentValue) == listing.FormatValue(*l.Budget):

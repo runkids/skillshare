@@ -220,8 +220,8 @@ func preferred(a, b candidate) bool {
 // check compares with the settings current reads. applies reports whether a
 // global target's budget is what its Agent's setting holds; nil applies every
 // budget, and a project's budget always applies, since it is only compared.
-// check reports the groups over their limit, or with all every group, the
-// strictest of its limits first among those over it.
+// check reports the groups over their limit, or with all every group, each
+// with the strictest of its limits.
 func check(skills map[string][]Skill, targets map[string]config.TargetConfig, project bool, pools map[PoolKey]Pool, current func(file, key string) (float64, bool), applies func(file, key string, budget float64) bool, all bool) []Warning {
 	r := newResolver(targets)
 	names := make([]string, 0, len(skills))
@@ -264,7 +264,7 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 		// is missed.
 		var w Warning
 		var c candidate
-		found, wOver := false, false
+		found := false
 		for _, cand := range cands {
 			root := targets[cand.name].ProjectRoot()
 			l := cand.l
@@ -280,8 +280,8 @@ func check(skills map[string][]Skill, targets map[string]config.TargetConfig, pr
 			}
 			cw, over := compare(l, skills[cand.name], poolFor(pools, cand.m.name, root), current)
 			cw.budgetBlocked = blocked
-			if (over || all) && (!found || over && !wOver || over == wOver && cw.Limit < w.Limit) {
-				w, c, found, wOver = cw, cand, true, over
+			if (over || all) && (!found || cw.Limit < w.Limit) {
+				w, c, found = cw, cand, true
 			}
 		}
 		if !found {
