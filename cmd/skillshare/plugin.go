@@ -55,6 +55,8 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.yes = true
 		case "--share":
 			o.request.Share = true
+		case "--machine-local":
+			o.request.MachineLocal = true
 		case "--accept-native":
 			o.request.AcceptNative = true
 		case "--place":
@@ -107,6 +109,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	}
 	if (o.acceptAudit || o.yes) && o.request.Action != "update" {
 		return o, fmt.Errorf("--accept-audit and --yes are only supported for update")
+	}
+	// Bundle commands return before the plugin service validates the request.
+	if o.request.MachineLocal && o.request.Action != "enable" && o.request.Action != "disable" {
+		return o, fmt.Errorf("--machine-local is only supported for enable or disable")
 	}
 	// A Herdr mod's panel goes into the layout in use when the mod can show one.
 	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
@@ -357,6 +363,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					}
 					if b.ContextChanged {
 						mark, state = ui.MarkWarn, "native account changed; restore its previous settings to resolve local state"
+					}
+					if b.MachineLocal {
+						word := "disabled"
+						if b.Selected() {
+							word = "enabled"
+						}
+						state += " · " + word + " on this machine only"
 					}
 					id := b.ID
 					if id == "" {

@@ -685,43 +685,46 @@ export function usePluginsFlow({
     }
   };
   /**
-   * A tick on a row is its own preview and apply, with no review in between. Several names, from a
-   * group, go as one request; without a target every Agent of each package turns on or off.
+   * Each request is its own preview and apply, one after another, with no review in between. A tick on a
+   * row is one request; several names, from a group, go as one; without a target every Agent of each
+   * package turns on or off. Resolves to whether every request saved.
    */
-  const setSync = async (
-    names: string[],
-    target: PluginTarget | undefined,
-    selected: boolean,
-    key: string,
-  ): Promise<boolean> => {
+  const saveSelections = async (requests: PluginRequest[], key: string): Promise<boolean> => {
     setBusy(true);
     setWorking(key);
     setFailure('');
     setResult(null);
     try {
-      const request: PluginRequest = {
-        action: selected ? 'enable' : 'disable',
-        ...(names.length === 1 ? { name: names[0] } : { names }),
-        ...(target && { targets: [target] }),
-      };
-      const plan = await pluginsApi.preview(request);
-      const response = await pluginsApi.apply(request, plan.revision);
-      if (response.failure) setFailure(failureText(t, response));
-      else {
+      for (const request of requests) {
+        const plan = await pluginsApi.preview(request);
+        const response = await pluginsApi.apply(request, plan.revision);
+        if (response.failure) {
+          setFailure(failureText(t, response));
+          return false;
+        }
         // Show the tick at once. The refetch below asks every Agent's CLI and takes seconds, and until
         // it answers the row would show the old state again.
         // Only what the plan saved: a skipped Agent, as when Herdr app's home is absent, keeps its state.
+        // The plan's binding says whether this machine now has its own selection, so a tag shows or goes at once.
         const saved = plan.changes.filter((c) => c.action === 'selection');
         const tick = (inv?: PluginInventory) => {
           if (!inv) return inv;
           const packages = { ...inv.packages };
-          for (const { name, target: at } of saved) {
+          for (const { name, target: at, binding: now } of saved) {
             const pkg = packages[name];
             const binding = pkg?.bindings[at];
             if (!pkg || !binding) continue;
             packages[name] = {
               ...pkg,
-              bindings: { ...pkg.bindings, [at]: { ...binding, sync: selected } },
+              bindings: {
+                ...pkg.bindings,
+                [at]: {
+                  ...binding,
+                  sync: now?.sync ?? request.action === 'enable',
+                  machineLocal: now?.machineLocal,
+                  sharedSync: now?.sharedSync,
+                },
+              },
             };
           }
           return { ...inv, packages };
@@ -729,22 +732,53 @@ export function usePluginsFlow({
         cache.setQueryData<PluginInventory>(queryKeys.plugins, tick);
         cache.setQueryData<PluginInventory>(queryKeys.pluginPackages, tick);
       }
-      // Not refresh(): that reruns the update check, which asks every Agent again for nothing.
-      void invalidate(cache, 'pluginTargetsToggled');
-      return !response.failure;
+      return true;
     } catch (e) {
       setFailure((e as Error).message);
       return false;
     } finally {
+      // Not refresh(): that reruns the update check, which asks every Agent again for nothing.
+      void invalidate(cache, 'pluginTargetsToggled');
       setBusy(false);
       setWorking('');
     }
   };
+  const setSync = (
+    names: string[],
+    target: PluginTarget | undefined,
+    selected: boolean,
+    key: string,
+  ) =>
+    saveSelections(
+      [
+        {
+          action: selected ? 'enable' : 'disable',
+          ...(names.length === 1 ? { name: names[0] } : { names }),
+          ...(target && { targets: [target] }),
+        },
+      ],
+      key,
+    );
   const selectTarget = (name: string, target: PluginTarget, selected: boolean) =>
     setSync([name], target, selected, `${name}:${target}`);
   /** Turns every Agent of these packages on or off; `key` is the group's spinner. Resolves to whether it saved. */
   const selectMany = (names: string[], selected: boolean, key: string) =>
     setSync(names, undefined, selected, key);
+  /**
+   * Saves what this machine selects, apart from shared config. A target whose pick equals the shared
+   * value is sent too: that is how the server drops this machine's own selection.
+   */
+  const selectLocal = (name: string, picks: { target: PluginTarget; selected: boolean }[]) => {
+    const requests = (['enable', 'disable'] as const)
+      .map((action) => ({
+        action,
+        name,
+        targets: picks.filter((p) => p.selected === (action === 'enable')).map((p) => p.target),
+        machineLocal: true,
+      }))
+      .filter((r) => r.targets.length > 0);
+    return saveSelections(requests, name);
+  };
 
   /**
    * Each import is its own preview and apply, as a tick is: every write moves the revision, so a batch has
@@ -797,6 +831,7 @@ export function usePluginsFlow({
     apply,
     selectTarget,
     selectMany,
+    selectLocal,
     check,
     updateMany,
     importMany,

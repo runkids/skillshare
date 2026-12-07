@@ -208,6 +208,7 @@ export extern "skillshare plugin" [
     --skip-audit
     --share
     --accept-native
+    --machine-local
     --audit-threshold: string
     --dry-run(-n)
     --json

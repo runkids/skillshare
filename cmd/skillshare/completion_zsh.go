@@ -193,6 +193,7 @@ _skillshare() {
                         '--skip-audit[Skip security audit]' \
                         '--share[Share the native ID in config (import)]' \
                         '--accept-native[Install declared native IDs (sync, update)]' \
+                        '--machine-local[Save the selection on this machine only (enable, disable)]' \
                         '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \

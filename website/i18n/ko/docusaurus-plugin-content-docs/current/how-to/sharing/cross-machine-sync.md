@@ -186,6 +186,7 @@ Skillshare는 자격 증명을 값이 아닌 `fromEnv` 참조로 저장합니다
 ### Plugins {#plugins}
 
 공유 설정의 `plugins:` 섹션에 version 2 소스, ref, 대상 선택을 저장할 수 있습니다. StateDir는 기기마다 따로 유지하세요. 설정을 별도로 관리한다면 **Plugins → Share**에서 add 명령을 복사할 수 있습니다.
+한 컴퓨터에서만 plugin을 빼거나 한 컴퓨터에만 설치하려면, 해당 컴퓨터에서 [`--machine-local`](/docs/reference/commands/plugin#machine-local) 또는 plugin의 **이 컴퓨터만 설정…** 메뉴로 대상을 선택하세요. 공유 선택은 그대로 유지됩니다.
 
 새 기기에서 `skillshare plugin sync`로 소스를 검토하고 로컬 snapshot 경로에 설치하세요. 검토와 commit 고정은 기기별입니다. 브랜치 ref는 설치나 업데이트 시 해석되므로 비대화형 sync가 다른 기기에서 검토한 것보다 새 commit을 사용할 수 있습니다. 같은 버전이 필요하면 `source_ref`에 commit SHA를 지정하세요. 로컬 소스 경로는 각 기기에 존재해야 합니다.
 

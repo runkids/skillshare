@@ -30,6 +30,14 @@ skillshare plugin prune --target omp --dry-run
 
 `--target` 없이 `add`하면(또는 대화형 선택에서 아무것도 고르지 않으면) plugin을 어디에도 설치하지 않고 Skillshare에서 관리합니다. 나중에 같은 source와 `--name`으로 target을 추가하거나 dashboard에서 해당 plugin의 행에서 선택할 수 있으며, 그때의 source가 설치됩니다. 이런 plugin은 마지막 target을 제거해도 관리 대상으로 남습니다. `--target` 없는 `remove NAME`은 Skillshare에서 제거합니다.
 
+### 이 컴퓨터만 {#machine-local}
+
+```bash
+skillshare plugin disable review --target codex --machine-local --no-tui
+```
+
+`--machine-local`은 선택을 공유 config 대신 이 머신의 plugin 상태에 저장하므로 다른 머신은 공유 선택을 그대로 유지합니다. 이 머신에서는 `sync plugins`, `update --all`, `check`가 이 선택을 따르고, `list`와 `inspect`는 target에 `enabled on this machine only` 또는 `disabled on this machine only`로 표시합니다. 공유 config가 이미 선택한 값을 고르면(예: 이미 활성화된 target에 `enable --machine-local`) 이 재정의가 해제되며, 공유 config도 함께 바꾸는 일반 `enable`이나 `disable`도 마찬가지입니다. target이나 패키지를 제거해도 해제됩니다. 다른 머신이 공유 config에서 제거한 경우에는 이 머신의 다음 sync나 다른 변경 때 해제됩니다.
+
 ## 명령
 
 | Command | 동작 |
@@ -61,6 +69,7 @@ skillshare plugin prune --target omp --dry-run
 | `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
 | `--share` | import한 plugin의 [네이티브 ID와 marketplace](#native-ids)를 공유 config에 기록하여 다른 머신이 Agent의 marketplace에서 설치하도록 합니다(Claude 또는 Codex에서 `import`) |
 | `--accept-native` | 공유 config가 선언한 [네이티브 ID](#native-ids)를 `sync` 또는 `update`가 Agent 자체 marketplace에서 설치하도록 허용합니다. 터미널이나 대시보드에서 승인할 수 없을 때 필요합니다 |
+| `--machine-local` | `enable` 또는 `disable`을 공유 config 대신 [이 컴퓨터만](#machine-local)을 위해 plugin 상태에 저장 |
 | `--all`, `-a` | 관리되는 모든 plugin 업데이트(`update` 전용, 패키지 이름이나 `--source-ref`와 함께 사용할 수 없음) |
 | `--dry-run`, `-n` | Skillshare나 Agent 설정을 변경하지 않고 미리보기 |
 | `--source-ref REF` | `discover`, `add`, `update`를 위한 Git 브랜치, 태그, 또는 커밋. 원격 source에만 해당 |
@@ -341,7 +350,7 @@ plugins:
         omp: {imported: true}
 ```
 
-네이티브 ID, 검토한 commit/digest/version, Pi 등록 참조와 대기 작업은 `<StateDir>/plugins/<config-path-hash>/state.json`(로컬 형식 version 1)에 저장합니다. StateDir는 기기마다 따로 유지하세요. 상태는 설정 파일의 **절대 경로**로 구분됩니다. 프로젝트나 설정을 이동하거나 이름을 바꾸면 새 상태 영역이 생기며 이전 설치는 추적하거나 정리하지 않습니다. 이동 전에 이전 설정으로 제거하거나 새 위치에서 명시적으로 관리·가져오세요.
+네이티브 ID, 검토한 commit/digest/version, Pi 등록 참조, 대기 작업, [이 컴퓨터만의 선택](#machine-local)은 `<StateDir>/plugins/<config-path-hash>/state.json`(로컬 형식 version 1)에 저장합니다. StateDir는 기기마다 따로 유지하세요. 상태는 설정 파일의 **절대 경로**로 구분됩니다. 프로젝트나 설정을 이동하거나 이름을 바꾸면 새 상태 영역이 생기며 이전 설치는 추적하거나 정리하지 않습니다. 이동 전에 이전 설정으로 제거하거나 새 위치에서 명시적으로 관리·가져오세요.
 
 sync, 일반 update, 검증, 실패와 재시도는 공유 선언을 바꾸지 않습니다. `update --source-ref`는 ref가 달라질 때만 선언을 변경합니다. 읽기는 로컬 작업 잠금 아래 레거시 증거를 저장하며 공유 YAML은 바꾸지 않습니다. 다른 작업이 잠금을 보유하면 해당 작업이나 다음 읽기에 저장을 맡깁니다. add, import, 선택, remove는 필요한 선언 변경을 저장하고 외부 변경을 감지합니다. 동시 Syncthing 편집을 병합하지는 않습니다.
 

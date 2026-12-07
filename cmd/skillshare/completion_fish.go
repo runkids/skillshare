@@ -93,6 +93,7 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l yes -s y -
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l share -d 'Share the native ID in config (import)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-native -d 'Install declared native IDs (sync, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l machine-local -d 'Save the selection on this machine only (enable, disable)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l audit-threshold -r -d 'Override audit block threshold'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l json

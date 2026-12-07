@@ -186,6 +186,7 @@ Skillshare 把凭据保存为 `fromEnv` 引用，从不保存实际的值。请�
 ### Plugins {#plugins}
 
 共享配置的 `plugins:` 区段可保存 version 2 的来源、ref 与目标选择。StateDir 应保留在每台机器上。如果单独管理各机器的配置，也可从 **Plugins → Share** 复制 add 命令。
+若要让某个 plugin 不在某台机器上安装，或只安装在一台机器上，请在那台机器上用 [`--machine-local`](/docs/reference/commands/plugin#machine-local) 或该 plugin 的 **只设置这台机器…** 菜单选择目标；共享的选择保持不变。
 
 在新机器上运行 `skillshare plugin sync`，检查来源并使用本机 snapshot 路径安装。检查与 commit 固定是各机器独立的；分支 ref 在安装或更新时解析，非交互 sync 可能安装比另一台机器检查时更新的 commit。若需要相同版本，请将 `source_ref` 设为 commit SHA。本地来源路径必须在每台机器上存在。
 

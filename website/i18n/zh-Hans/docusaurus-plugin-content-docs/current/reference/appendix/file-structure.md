@@ -57,7 +57,7 @@ skillshare 的目录布局与文件位置。
 │   ├── <config-identity>.yaml # 本机项目注册表
 │   └── <config-identity>.lock # 串行化项目修改
 ├── plugins/<config-path-hash>/
-│   ├── state.json
+│   ├── state.json           # 本机 plugin 回执、迁移提示与选择
 │   └── .operation.lock
 ├── logs/                    # 操作日志（JSONL）
 │   ├── operations.log       # install、sync、update 等

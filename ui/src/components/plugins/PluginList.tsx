@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown, Ellipsis, Loader2, Package } from 'lucide-react';
+import { Check, ChevronDown, Ellipsis, HardDrive, Loader2, Package } from 'lucide-react';
 import {
   bindingStatus,
   bindingVersion,
@@ -33,6 +33,17 @@ import PiPackageIcon from '../PiPackageIcon';
 import { queryKeys } from '../../lib/queryKeys';
 
 const STACK = 6;
+
+/** Marks a selection this machine has on its own, which other machines do not share. */
+export function LocalTag() {
+  const t = useT();
+  return (
+    <span className="ss-tag shrink-0" title={t('plugins.local.tagHint')}>
+      <HardDrive size={11} aria-hidden="true" />
+      {t('plugins.local.tag')}
+    </span>
+  );
+}
 
 interface Props {
   inventory: PluginInventory;
@@ -291,6 +302,7 @@ function Row({
   const { recipe, source, entry, found, candidate, logo } = useSourceCandidate(inventory, name);
   const meta = parts.join(', ');
   const rowBusy = working === name;
+  const hasLocal = bindings.some(([, b]) => b.machineLocal);
   if (bindings.length === 0) {
     const known = pack.version ?? candidate?.version;
     if (known) versions.push(known);
@@ -400,6 +412,7 @@ function Row({
                 ) === 'plugins.importRetained',
             ) && <span className="ss-tag">{t('plugins.importRetained')}</span>}
             {bindings.length === 0 && <span className="ss-tag">{t('plugins.noAgentsYet')}</span>}
+            {hasLocal && <LocalTag />}
             {onlyTag && <span className="ss-tag">{t(onlyTag)}</span>}
           </span>
           {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
@@ -483,6 +496,7 @@ function Row({
                   disabled={busy || !!b.cleanup || !!b.contextChanged}
                   onClick={() => onToggle(name, target, !on)}
                 />
+                {b.machineLocal && <LocalTag />}
                 {state && <span className={`ss-tag ${todo ? 'warn' : ''}`}>{t(state)}</span>}
               </span>
             );
@@ -529,6 +543,7 @@ function Row({
               }
             />
           ))}
+          {hasLocal && <span className="w-full text-xs text-ink-3">{t('plugins.local.note')}</span>}
           {found.isFetching && (
             <span className="flex items-center gap-2 text-[13px] text-ink-3">
               <Spinner size="sm" />

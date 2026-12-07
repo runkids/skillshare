@@ -186,6 +186,7 @@ Skillshare は認証情報を `fromEnv` 参照として保存し、値そのも�
 ### Plugins {#plugins}
 
 共有設定の `plugins:` セクションに version 2 のソース、ref、ターゲット選択を保存できます。StateDir は各マシンに保持してください。設定を別々に管理する場合は、**Plugins → Share** から add コマンドをコピーできます。
+特定のマシンだけで plugin を外す、または 1 台だけにインストールするには、そのマシンで [`--machine-local`](/docs/reference/commands/plugin#machine-local) か plugin の **このマシンだけ設定…** メニューを使ってターゲットを選びます。共有の選択はそのまま残ります。
 
 新しいマシンでは `skillshare plugin sync` でソースを確認し、ローカルの snapshot パスにインストールします。確認と commit 固定はマシンごとです。ブランチ ref はインストールや更新時に解決され、非対話 sync が別のマシンで確認した版より新しい commit を使う場合があります。同じ版が必要なら `source_ref` に commit SHA を指定してください。ローカルソースのパスは各マシンに存在する必要があります。
 

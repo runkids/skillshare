@@ -58,7 +58,7 @@ Directory layout and file locations for skillshare.
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
 ├── plugins/<config-path-hash>/
-│   ├── state.json           # Machine-local plugin receipts and migration hints
+│   ├── state.json           # Machine-local plugin receipts, migration hints and selections
 │   └── .operation.lock      # Serializes plugin mutations for this config
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.

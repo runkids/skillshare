@@ -6,6 +6,7 @@ import {
   CircleArrowUp,
   Download,
   FolderOpen,
+  HardDrive,
   Package,
   PanelRight,
   Pause,
@@ -48,6 +49,7 @@ import { updateAvailable as bundleUpdateAvailable } from '../components/bundles/
 import BundleAddDialog from '../components/plugins/BundleAddDialog';
 import PluginAddDialog from '../components/plugins/PluginAddDialog';
 import PluginFilesDialog from '../components/plugins/PluginFilesDialog';
+import PluginLocalDialog from '../components/plugins/PluginLocalDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
@@ -146,6 +148,7 @@ export default function PluginsPage() {
   // Rows ticked for one batch import, as `${target}:${id}`.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<string[] | null>(null);
+  const [localFor, setLocalFor] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState<{ name: string; source?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   // Packages ticked for the selection bar, across every section.
@@ -177,6 +180,7 @@ export default function PluginsPage() {
     apply,
     selectTarget,
     selectMany,
+    selectLocal,
     check,
     updateMany,
     importMany,
@@ -351,6 +355,17 @@ export default function PluginsPage() {
                 label: t('plugins.share'),
                 icon: <Share2 size={14} />,
                 onSelect: () => setSharing([name]),
+              },
+            ]
+          : []),
+        // A package with no Agent yet has no selection to set.
+        ...(Object.keys(bindings).length > 0
+          ? [
+              {
+                key: 'local',
+                label: t('plugins.local.menu'),
+                icon: <HardDrive size={14} />,
+                onSelect: () => setLocalFor(name),
               },
             ]
           : []),
@@ -864,6 +879,16 @@ export default function PluginsPage() {
 
       {sharing && (
         <PluginShareDialog plugins={shareable} initial={sharing} onClose={() => setSharing(null)} />
+      )}
+      {localFor && data?.packages[localFor] && (
+        <PluginLocalDialog
+          inventory={data}
+          name={localFor}
+          busy={busy}
+          failure={failure}
+          onSave={(picks) => selectLocal(localFor, picks)}
+          onClose={() => setLocalFor(null)}
+        />
       )}
       {browsing && (
         <PluginFilesDialog
