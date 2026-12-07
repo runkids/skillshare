@@ -91,6 +91,8 @@ When `sync` warns that two targets "sync skills to <folder> with different setti
 sync undoes the other", run the `skillshare target <name> --skills=false` it prints. For a
 project target (`<project>@<tool>`) it prints `skillshare project edit <root> --target <other tools>`,
 which drops only that tool, or `--no-skills` when it is the project's only target.
+When the kept target "syncs no skills" (a project that declares none), it only prunes the
+folder; stop the other targets with the printed command.
 
 ## Skill Listing Limit
 
