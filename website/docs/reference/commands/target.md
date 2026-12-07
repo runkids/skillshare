@@ -96,7 +96,7 @@ If the skills folder is another tool's link (a dotfiles manager), the link stays
 
 A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its folder is left as is.
 
-If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them; delete them if those tools should not load them.
+If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 
 ### target list
 

@@ -167,6 +167,8 @@ Doctor 會在三類重複 skill 風險到達 runtime picker 之前先標示出�
 
 已登錄專案的 target（`<project>@<tool>`）沒有單獨的 skills 開關，因為專案的 skills 設定作用於它的所有 target。此時指令只會把該工具從專案中移除：`skillshare project edit <root> --target <其餘工具>`；若它是專案唯一的 target，則為 `skillshare project edit <root> --no-skills`。
 
+未宣告 skills 的專案仍為每個工具保留一個 target，每次 sync 都會 prune 其他 target 連結到該資料夾的 skills。這類 target 共用資料夾時，doctor 會改為說明這點（而不是「different settings」），保留專案的 target，並建議停止其他 target；若共用路徑只有這一類，訊息不再警告重複的 skills。
+
 **`cross_target_discovery`**——當某個已啟用 target 的 runtime 文件說明它也會掃描另一個已啟用 target 寫入的目錄時觸發。例如，從舊設定沿用下來的 config 仍將 `codex` 指向舊的 `~/.codex/skills`，而 `universal` 則寫入 `~/.agents/skills`——這個目錄 Codex 同樣會讀取。兩者都啟用時，Codex 就會在自己的內容之外，額外看到 universal 的內容。
 
 ```text

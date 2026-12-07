@@ -170,7 +170,7 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | DELETE | `/api/skills/{name}` | Skill をアンインストール |
 | GET | `/api/targets` | ステータス、include/exclude フィルタ、Target ごとの想定件数、`skillListing`（各 Target の Agent が適用する Skill 一覧の上限、その出どころ、Target の `listing_budget` の状態）付きで Target を一覧 |
 | POST | `/api/targets` | Target を追加 |
-| DELETE | `/api/targets/{name}` | Target を削除 |
+| DELETE | `/api/targets/{name}` | Target を削除。`warnings` には、その Target を名指ししたままの MCP と hooks の設定と、同期した Skill のコピーがフォルダーに残る場合にそのフォルダーを読み続ける Target が入ります |
 | PATCH | `/api/targets/{name}` | Target の設定とフィルターを更新。`listing_budget` は `skills.listing_budget` を設定し、`0` で解除 |
 | POST | `/api/targets/exclude` | スキルを 1 つ以上の target の `exclude` リストに追加する、またはそこから外す（`targets`、`names`、`exclude`）。各名前はリテラルのパターンとして書き込まれ、削除されるのもそのエントリだけ。オンにすると、`include` リストに含まれていない名前も追加される。同じスキルフォルダーに書き込む target はまとめて書き込まれる。`kept` は、名前を指定したスキルのうちパターンがまだ除外しているものの数を target ごとに数える。symlink モードの target、スキルがオフの target、project の target は拒否される |
 | POST | `/api/sync` | sync を実行（`dryRun`、`force`、`kind`、`project` に対応。`project` は宣言済みの project ルートで、sync をその project の Target に限定する）。`dryRun` が指定されていない限り、まず Target をバックアップする。読み取りまたは書き込みできない Skill 一覧キーがあると 500 を返し、本文に sync の結果と `listing_error` が含まれる |

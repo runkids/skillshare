@@ -94,3 +94,13 @@ func TestProjects_EditWarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "app@goose also reads ~/work/app/.claude/skills")
 }
+
+func TestProjects_EditDryRunPreviewsTheCopiesWarning(t *testing.T) {
+	sb, root := projectsSandbox(t, "    targets: [claude, goose]\n    skills: {}\n")
+	defer sb.Cleanup()
+	sb.RunCLI("sync", "--all").AssertSuccess(t)
+
+	result := sb.RunCLI("project", "edit", root, "--target", "goose", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "app@goose also reads ~/work/app/.claude/skills")
+}

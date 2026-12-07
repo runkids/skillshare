@@ -170,6 +170,21 @@ func TestPrintSyncOverlapHint_NamesConflictAndFix(t *testing.T) {
 	}
 }
 
+func TestPrintSyncFolderConflicts_KeptProjectTargetWithoutSkillsPrunes(t *testing.T) {
+	keepPathsUnfolded(t)
+	targets := map[string]config.TargetConfig{
+		"mine": {Skills: &config.ResourceTargetConfig{Path: "/tmp/app/.claude/skills"}},
+	}
+	// Real conflict paths are native; only the target config is written with slashes.
+	conflicts := []config.SkillsFolderConflict{{Path: filepath.FromSlash("/tmp/app/.claude/skills"), Targets: []string{"app@claude", "mine"}, Keep: "app@claude", Stop: []string{"mine"}, KeepWritesNoSkills: true}}
+	out := captureStdout(t, func() { printSyncFolderConflicts(conflicts, 0, false, targets, nil) })
+
+	want := "app@claude syncs no skills to " + filepath.FromSlash("/tmp/app/.claude/skills") + ", so each sync prunes what mine links there"
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q:\n%s", want, out)
+	}
+}
+
 func TestPrintSyncOverlapHint_SameSettingsKeepsGenericLine(t *testing.T) {
 	targets := map[string]config.TargetConfig{
 		"universal": {Skills: &config.ResourceTargetConfig{Path: "/tmp/agents/skills"}},

@@ -159,19 +159,22 @@ func SkillsPathKeptBy(targets map[string]TargetConfig, name string, leaving map[
 
 // SkillsFolderConflict is a skills folder that two or more targets with skills
 // on sync into with different settings, so each sync undoes the others'
-// links. Keep is the target to leave on; Stop the rest.
+// links. Keep is the target to leave on; Stop the rest. KeepWritesNoSkills
+// marks a Keep from a project that declares no skills: it only prunes.
 type SkillsFolderConflict struct {
-	Path    string   `json:"path"`
-	Targets []string `json:"targets"`
-	Keep    string   `json:"keep"`
-	Stop    []string `json:"stop"`
+	Path               string   `json:"path"`
+	Targets            []string `json:"targets"`
+	Keep               string   `json:"keep"`
+	Stop               []string `json:"stop"`
+	KeepWritesNoSkills bool     `json:"keep_writes_no_skills,omitempty"`
 }
 
 // SkillsFolderConflicts returns the shared skills folders whose targets'
 // settings differ, sorted by path. defaultMode is the global mode a target
 // without its own inherits. Targets with identical settings agree on the
 // folder's contents and are not a conflict. universal is kept when it is in
-// the group, otherwise the alphabetically first target.
+// the group, otherwise the alphabetically first target. A project target that
+// syncs no skills is kept before either.
 func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) []SkillsFolderConflict {
 	byFolder := make(map[string][]string)
 	for name, tc := range targets {
@@ -202,7 +205,11 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 			continue
 		}
 		keep := names[0]
-		if slices.Contains(names, "universal") {
+		if i := slices.IndexFunc(names, func(n string) bool { return !targets[n].WritesSkills() }); i >= 0 {
+			// A project target that syncs no skills cannot have its skills
+			// turned off, so the others are the ones to stop.
+			keep = names[i]
+		} else if slices.Contains(names, "universal") {
 			keep = "universal"
 		}
 		var stop []string
@@ -211,7 +218,7 @@ func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) 
 				stop = append(stop, n)
 			}
 		}
-		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop})
+		out = append(out, SkillsFolderConflict{Path: folder, Targets: names, Keep: keep, Stop: stop, KeepWritesNoSkills: !targets[keep].WritesSkills()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
+	"skillshare/internal/config"
 	ssync "skillshare/internal/sync"
 )
 
@@ -321,5 +324,37 @@ func assertStringSlice(t *testing.T, label string, got, want []string) {
 		if got[i] != want[i] {
 			t.Errorf("%s[%d]: got %q, want %q", label, i, got[i], want[i])
 		}
+	}
+}
+
+func TestCopiesLeftWarning_FolderLinkToEmptySourceLeavesNothing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	source := filepath.Join(home, "source")
+	claude := filepath.Join(home, ".claude", "skills")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(claude), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, claude); err != nil {
+		t.Fatal(err)
+	}
+	targets := map[string]config.TargetConfig{
+		"claude":   {Skills: &config.ResourceTargetConfig{Path: claude}},
+		"opencode": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, ".config", "opencode", "skills")}},
+	}
+	leaving := map[string]bool{"claude": true}
+
+	if got := copiesLeftWarning(targets, targets["claude"], source, "", leaving); got != "" {
+		t.Errorf("empty source: got %q, want no warning", got)
+	}
+	if err := os.MkdirAll(filepath.Join(source, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := copiesLeftWarning(targets, targets["claude"], source, "", leaving); got == "" {
+		t.Error("source with a skill: want the warning naming opencode")
 	}
 }

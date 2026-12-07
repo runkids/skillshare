@@ -66,7 +66,11 @@ func TargetLoadsOneSkillPerName(name string, tc TargetConfig) bool {
 
 // WritesSkills reports whether sync puts skills in the target's folder: skills
 // are on, and it is not the target of a project that declares no skills, which
-// excludes every skill.
+// excludes every skill. Such a target still syncs its folder, pruning what it
+// manages there, so the checks of what sync does to a folder (shared paths,
+// folder conflicts, who keeps a folder) count it. DetectPathOverlap and
+// cross_target_discovery leave it out, as writer and as scanner, as they do a
+// target with skills off.
 func (tc TargetConfig) WritesSkills() bool {
 	return tc.SkillsConfig().Path != "" && tc.SkillsConfig().IsEnabled() && !tc.noSkills
 }

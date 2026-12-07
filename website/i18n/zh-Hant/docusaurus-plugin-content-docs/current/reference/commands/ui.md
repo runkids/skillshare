@@ -170,7 +170,7 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | DELETE | `/api/skills/{name}` | 解除安裝一個 skill |
 | GET | `/api/targets` | 列出 targets 及其狀態、include/exclude 篩選條件，每個 target 的預期數量，以及 `skillListing`：每個 target 的 Agent 所採用的 skill 清單上限、它的來源，以及該 target 的 `listing_budget` 的狀態 |
 | POST | `/api/targets` | 新增一個 target |
-| DELETE | `/api/targets/{name}` | 移除一個 target |
+| DELETE | `/api/targets/{name}` | 移除一個 target。`warnings` 會列出仍指名它的 MCP 與 hooks 設定；同步過的 skill 副本留在其資料夾時，也會列出仍讀取該資料夾的 target |
 | PATCH | `/api/targets/{name}` | 更新 target 的設定與篩選條件；`listing_budget` 會設定 `skills.listing_budget`，`0` 表示清除 |
 | POST | `/api/targets/exclude` | 把 skill 加入一個或多個 target 的 `exclude` 清單，或從中移除（`targets`、`names`、`exclude`）。每個名稱會以字面 pattern 寫入，也只會移除這些項目；開啟時還會加入 `include` 清單中沒有的名稱。寫入同一個 skills 資料夾的 target 會一起寫入。`kept` 依 target 統計指定的 skill 中仍被 pattern 排除的數量。symlink 模式的 target、skill 已關閉的 target 與 project target 會被拒絕 |
 | POST | `/api/sync` | 執行同步（支援 `dryRun`、`force`、`kind`，以及 `project`：一個已宣告的 project 根目錄，會把同步範圍限定在該 project 的 targets）。除非設定 `dryRun`，否則會先備份 targets。無法讀取或寫入的 skill 清單鍵會回應 500，內文包含同步的結果與 `listing_error` |

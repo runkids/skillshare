@@ -249,6 +249,14 @@
   },
   {
     "file": "cmd/skillshare/target.go",
+    "function": "copiesLeftWarning",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
+  },
+  {
+    "file": "cmd/skillshare/target.go",
     "function": "unlinkMergeMode",
     "callee": "os.ReadDir",
     "root": "targetPath",

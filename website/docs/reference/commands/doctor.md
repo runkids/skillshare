@@ -168,6 +168,8 @@ When the targets sharing a path have different `include` or `exclude` filters, `
 
 A target from a registered project (`<project>@<tool>`) has no skills switch of its own, because a project's skills setting covers all its targets. For one, the command drops only that tool from the project, `skillshare project edit <root> --target <other tools>`, or turns skills off with `skillshare project edit <root> --no-skills` when it is the project's only target.
 
+A project that declares no skills still has a target for each of its tools, and every sync prunes the skills other targets link into that folder. When it shares a folder, doctor says so instead of "different settings", keeps the project's target, and suggests stopping the others; the message no longer warns of duplicate skills when that is the only kind of shared path.
+
 **`cross_target_discovery`** — fires when an enabled target's runtime is documented to also scan a directory another enabled target writes to. For example, a config left over from an older setup still points `codex` at the legacy `~/.codex/skills`, while `universal` writes to `~/.agents/skills` — which Codex also reads. Enabling both makes Codex see universal's content on top of its own.
 
 ```text
