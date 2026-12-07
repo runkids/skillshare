@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | global 설정 |
 | `--project, -p` | project 설정 |
 
-`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
+`hooks list --json`으로 백업 ID와 전체 대상 경로를 확인합니다. 공유 settings／hooks 파일에 대한 `plan.changes` 각 행은 `commands`에 이벤트별로 그 변경이 쓰는 명령을 담으므로, 그 파일에서 본 명령이 어느 entry의 것인지 찾을 수 있습니다. 설정이 바뀌면 이전 미리보기가 무효가 되므로 저장／동기화 전 새로 확인하세요. 무효한 entry가 있어도 목록은 실패하지 않습니다. `source.problems`에 그 entry와 오류(Antigravity hooks group이면 다시 쓴 이벤트를 담은 `fix`)가 들어가며, 모든 문제를 고치거나 지울 때까지 `plan`은 빠집니다.
 
 ## hook 관리 중단 {#stop-managing-a-hook}
 

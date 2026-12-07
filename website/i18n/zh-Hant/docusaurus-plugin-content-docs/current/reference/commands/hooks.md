@@ -57,7 +57,7 @@ skillshare hooks external remove --file 'moshi-hooks*'
 | `--global, -g` | 使用 global 設定 |
 | `--project, -p` | 使用 project 設定 |
 
-`hooks list --json` 顯示備份 ID 與完整目的地路徑。設定變動後，舊預覽失效；儲存或同步前須重新預覽。無效的 entry 不會讓列表失敗：`source.problems` 會列出它與錯誤訊息（Antigravity 的 hooks group 還會附上含改寫後事件的 `fix`），在所有問題修正或移除之前不會提供 `plan`。
+`hooks list --json` 顯示備份 ID 與完整目的地路徑。共用 settings／hooks 檔案的每個 `plan.changes` 條目會在 `commands` 中依事件列出該變更寫入的命令，因此在該檔案中看到的命令可以追溯到所屬 entry。設定變動後，舊預覽失效；儲存或同步前須重新預覽。無效的 entry 不會讓列表失敗：`source.problems` 會列出它與錯誤訊息（Antigravity 的 hooks group 還會附上含改寫後事件的 `fix`），在所有問題修正或移除之前不會提供 `plan`。
 
 ## 停止管理某個 hook {#stop-managing-a-hook}
 

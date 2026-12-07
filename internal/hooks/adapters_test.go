@@ -3,6 +3,7 @@ package hooks
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -160,6 +161,45 @@ func TestParseEntry_YAMLBlockScalarKeepsFinalNewline(t *testing.T) {
 	if got := e.Bindings["pi"].Code; got != "export default function () {}\n" {
 		t.Fatalf("code = %q", got)
 	}
+}
+
+func TestChangesNameTheCommandsTheyWrite(t *testing.T) {
+	e := newEnv(t)
+	const command = "kata agent-hook attention-native claude start"
+	doc := `{"bindings":{"claude":{"events":{"PreToolUse":[{"hooks":[{"type":"command","command":"` + command + `"}]}]}},"pi":` + adapterEntry["pi"] + `,"antigravity":` + adapterEntry["antigravity"] + `}}`
+	want := map[string]map[string][]string{
+		"claude":      {"PreToolUse": {command}},
+		"antigravity": {"kata": {"echo agy", "echo stop"}},
+		"pi":          nil,
+	}
+	check := func(stage, action string, changes []Change) {
+		t.Helper()
+		if len(changes) != len(want) {
+			t.Fatalf("%s: %+v", stage, changes)
+		}
+		for _, c := range changes {
+			if c.Action != action || !reflect.DeepEqual(c.Commands, want[c.Target]) {
+				t.Fatalf("%s %s: action %s, commands %v", stage, c.Target, c.Action, c.Commands)
+			}
+		}
+	}
+	p, err := e.service.PreviewMutation(Mutation{Name: "kata", Entry: entry(t, doc)})
+	must(t, err)
+	check("add", "add", p.Changes)
+	save(t, e.service, Mutation{Name: "kata", Entry: entry(t, doc)})
+	inv, err := e.service.List()
+	must(t, err)
+	check("list", "unchanged", inv.Plan.Changes)
+	for _, c := range inv.Plan.Changes {
+		data, err := json.Marshal(c)
+		must(t, err)
+		if has := strings.Contains(string(data), `"commands":`); has != (want[c.Target] != nil) {
+			t.Fatalf("list --json %s: %s", c.Target, data)
+		}
+	}
+	p, err = e.service.PreviewMutation(Mutation{Name: "kata", Remove: true})
+	must(t, err)
+	check("remove", "remove", p.Changes)
 }
 
 func TestCopilotFileChangesNameTheirEvents(t *testing.T) {
