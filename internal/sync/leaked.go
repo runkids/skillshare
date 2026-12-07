@@ -22,7 +22,8 @@ import (
 func LeakedSkills(scanner, writer string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) (leaked []string, known bool) {
 	scannerAgent := scanner
 	if a := targets[scanner].Agent; a != "" {
-		scannerAgent = a
+		// An account may name its Agent by an alias, such as oh-my-pi.
+		scannerAgent = cmp.Or(config.CanonicalTargetName(a), a)
 	}
 	if !config.LoadsOneSkillPerName(scannerAgent) || discovered == nil {
 		return nil, false

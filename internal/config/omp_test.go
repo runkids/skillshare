@@ -131,6 +131,9 @@ func TestOMPAccountSkillsPathsWithOverride(t *testing.T) {
 						if got := TargetScanPaths("omp-work", target, false); !reflect.DeepEqual(got, wantScans) {
 							t.Fatalf("account scans = %v; want %v", got, wantScans)
 						}
+						if got, plain := TargetScanPaths("omp-work", target, true), TargetScanPaths("omp-work", TargetConfig{Agent: "omp", ConfigDir: target.ConfigDir, Skills: target.Skills}, true); !reflect.DeepEqual(got, plain) {
+							t.Fatalf("project scans = %v; want %v, as for omp", got, plain)
+						}
 					}
 					instructions, ok := TargetInstructions("omp-work", target, false)
 					if !ok || instructions.Path != filepath.Join(accountDir, "AGENTS.md") {
