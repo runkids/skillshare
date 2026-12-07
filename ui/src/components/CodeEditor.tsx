@@ -19,6 +19,8 @@ const chrome = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { backgroundColor: 'inherit', fontFamily: 'var(--fm)', lineHeight: '1.65' },
   '.cm-content': { padding: '10px 0', caretColor: 'var(--ink)' },
+  // CodeMirror draws its own cursor, black unless the theme is marked dark, so follow the ink colour instead.
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--ink)' },
   '.cm-gutters': {
     backgroundColor: 'inherit',
     border: 'none',
