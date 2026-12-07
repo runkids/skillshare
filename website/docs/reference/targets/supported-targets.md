@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 82 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 83 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **82 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **83 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -41,6 +41,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -134,6 +135,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -253,6 +255,10 @@ The paths above show defaults. For built-in global paths, skillshare also honors
 GitLab Duo's user-level skills are experimental and require `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`. It also reads the shared `~/.agents/skills` directory when global skills are enabled. Syncing files alone does not enable discovery. See [GitLab's Agent Skills documentation](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/).
 
 Run skillshare with the same native home overrides as the tool. An explicit skills path in your skillshare configuration remains unchanged; tool-specific configuration and alternative shared roots such as `DSH_AGENTS_HOME` require an explicit target path.
+
+## CUGA
+
+CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.toml`, and only while `[skills] root` keeps its default `cuga`. Syncing files alone does not enable discovery. See [CUGA's configuration guide](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills).
 
 ## JCode
 

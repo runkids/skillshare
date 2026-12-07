@@ -68,6 +68,12 @@ Duo must enable experimental global discovery with
 `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`.
 Both tools also read the default shared `~/.agents/skills` directory.
 
+## CUGA Agent
+
+`cuga` is a project target only: `.cuga/skills`. CUGA reads it only with
+`[skills] enabled = true` in its `settings.toml` and while `[skills] root` keeps
+its default `cuga`.
+
 ## Skills Off
 
 For a tool that already reads another target's folder (Pi and OMP also read `~/.agents/skills`

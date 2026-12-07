@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **82 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **83 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -41,6 +41,7 @@ skillshare は、共有の Universal target を含む **82 の組み込み targe
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -134,6 +135,7 @@ skillshare は、共有の Universal target を含む **82 の組み込み targe
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -254,6 +256,10 @@ extension は次回の OMP 起動時に実行される可能性があります�
 GitLab Duo のユーザーレベルの Skill は実験的機能で、`glab duo cli --enable-global-skills true` または `GITLAB_ENABLE_GLOBAL_SKILLS=true` が必要です。global の Skill が有効な場合は、共有の `~/.agents/skills` ディレクトリも読み込みます。ファイルを同期するだけでは検出は有効になりません。[GitLab の Agent Skills のドキュメント](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/)を参照してください。
 
 skillshare は、ツールと同じネイティブのホームの上書きを付けて実行してください。skillshare の設定に明示的に書いた Skill のパスは変わりません。ツール固有の設定や、`DSH_AGENTS_HOME` などの別の共有ルートには、明示的な target パスが必要です。
+
+## CUGA
+
+CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] enabled = true` を設定し、`[skills] root` が既定値の `cuga` のままの場合だけです。ファイルを同期するだけでは検出は有効になりません。[CUGA の設定ガイド](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)を参照してください。
 
 ## JCode
 

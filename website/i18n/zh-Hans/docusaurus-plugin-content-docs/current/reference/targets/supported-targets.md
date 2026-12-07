@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **82 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **83 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -40,6 +40,7 @@ skillshare 提供 **82 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-copilot">Copilot</a>
   <a className="target-badge" href="#target-cortex">Cortex</a>
   <a className="target-badge" href="#target-crush">Crush</a>
+  <a className="target-badge" href="#target-cuga">CUGA</a>
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
@@ -133,6 +134,7 @@ skillshare 提供 **82 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-cortex"><td>cortex</td><td><code>&#126;/.snowflake/cortex/skills</code></td><td><code>.cortex/skills</code></td></tr>
 <tr id="target-copilot"><td>copilot</td><td><code>&#126;/.copilot/skills</code></td><td><code>.github/skills</code></td></tr>
 <tr id="target-crush"><td>crush</td><td><code>&#126;/.config/crush/skills</code></td><td><code>.crush/skills</code></td></tr>
+<tr id="target-cuga"><td>cuga</td><td>—</td><td><code>.cuga/skills</code></td></tr>
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
@@ -245,6 +247,10 @@ OMP 没有项目信任提示。同步 hooks 前请先审查代码：写入的 ex
 GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --enable-global-skills true` 或 `GITLAB_ENABLE_GLOBAL_SKILLS=true`。启用全局 skill 后，它也会读取共享的 `~/.agents/skills` 目录。仅同步文件并不会启用发现。参见 [GitLab 的 Agent Skills 文档](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/)。
 
 请使用与该工具相同的原生 home 覆盖设置来运行 skillshare。skillshare 配置中显式写出的 skills 路径保持不变；工具专属的配置以及 `DSH_AGENTS_HOME` 这类替代的共享根目录，需要显式指定 target 路径。
+
+## CUGA
+
+只有在 `settings.toml` 中设置 `[skills] enabled = true`，且 `[skills] root` 保持默认值 `cuga` 时，CUGA 才会读取 `.cuga/skills`。仅同步文件并不会启用发现。参见 [CUGA 的配置指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
 
 ## JCode
 

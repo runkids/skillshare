@@ -16,7 +16,7 @@ flowchart LR
     TGT_CURSOR["cursor &nbsp; ~/.cursor/skills"]
     TGT_CODEX["codex &nbsp; ~/.agents/skills"]
     TGT_GEMINI["gemini &nbsp; ~/.gemini/skills"]
-    TGT_MORE["... &nbsp; 82 supported"]
+    TGT_MORE["... &nbsp; 83 supported"]
 
     SRC -->|sync| TGT_CLAUDE
     SRC -->|sync| TGT_CURSOR
@@ -37,7 +37,7 @@ flowchart LR
 
 | Topic | Description |
 |-------|-------------|
-| [Supported Targets](./supported-targets.md) | Complete list of 82 supported AI CLIs |
+| [Supported Targets](./supported-targets.md) | Complete list of 83 supported AI CLIs |
 | [Adding Custom Targets](./adding-custom-targets.md) | Add any tool with a skills directory |
 | [Configuration](./configuration.md) | Config file reference |
 

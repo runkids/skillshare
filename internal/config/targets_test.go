@@ -381,6 +381,17 @@ func TestReplitIsProjectOnly(t *testing.T) {
 	}
 }
 
+// CUGA reads the project .cuga/skills by default and calls ~/.config/cuga/skills
+// a legacy path it reads only when configured, so there is no global default.
+func TestCugaIsProjectOnly(t *testing.T) {
+	if _, ok := DefaultTargets()["cuga"]; ok {
+		t.Error("cuga has no default global skills path, want no default")
+	}
+	if got := filepath.ToSlash(ProjectTargets()["cuga"].Path); got != ".cuga/skills" {
+		t.Errorf("cuga project path = %q, want .cuga/skills", got)
+	}
+}
+
 func TestProjectTargetDotDirs_IncludesAlsoScans(t *testing.T) {
 	dirs := ProjectTargetDotDirs()
 

@@ -244,6 +244,14 @@ targets:
       - {global: "~/.agents/skills", project: ".agents/skills"}
       - {global: "~/.claude/skills", project: ".claude/skills"}
       - {project: ".cursor/skills"}
+  # Project-only: CUGA's default root is .cuga/skills; its docs call ~/.config/cuga/skills
+  # the legacy global path, read only with root = "global_cuga".
+  # Source: get_skill_root in src/cuga/backend/skills/loader.py and "Agent skills" in docs/readme/configuration-guide.md
+  # https://github.com/cuga-project/cuga-agent/blob/61dc78f53593ff0af2faf4a0a090b43c785b332a/src/cuga/backend/skills/loader.py#L17-L91
+  # https://github.com/cuga-project/cuga-agent/blob/61dc78f53593ff0af2faf4a0a090b43c785b332a/docs/readme/configuration-guide.md#L246-L261
+  - name: cuga
+    skills:
+      project: ".cuga/skills"
   - name: cursor
     skills:
       global: "~/.cursor/skills"
