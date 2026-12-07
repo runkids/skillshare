@@ -508,6 +508,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l no
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l force -s f -d 'Skip confirmation'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l prune -d 'Project extras: also take delivered files out'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l from -r -F -d 'Target directory to collect from'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l dry-run -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l force -s f -d 'Overwrite existing files'

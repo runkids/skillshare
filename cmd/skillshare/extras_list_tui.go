@@ -296,18 +296,12 @@ func (m extrasListTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.wantsNew = true
 			return m, tea.Quit
 		case "d":
-			if m.projectDeclared() {
-				return m, nil
-			}
 			return m.enterExtrasConfirm("remove")
 		case "s":
 			return m.enterTargetMenu("sync")
 		case "c":
 			return m.enterTargetMenu("collect")
 		case "e":
-			if m.projectDeclared() {
-				return m, nil
-			}
 			if item, ok := m.list.SelectedItem().(extraTUIItem); ok {
 				if len(item.entry.Targets) == 0 {
 					m.lastActionMsg = "✗ No targets configured"
@@ -541,7 +535,7 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 			b.WriteString("\n" + theme.Warning().Render("hint:") + " move your files out of the folder, then sync; --force does not replace them\n")
 		}
 		if e.Project != "" {
-			b.WriteString("\n" + theme.Dim().Render("Declared by project "+e.Project+" in config.yaml; edit it there") + "\n")
+			b.WriteString("\n" + theme.Dim().Render("Declared by project "+e.Project+"; changes are saved in its entry") + "\n")
 		}
 	}
 
@@ -713,6 +707,9 @@ func (m extrasListTUIModel) confirmText() (question, what string, danger bool) {
 	}
 	switch m.confirmAction {
 	case "remove":
+		if entry.Project != "" {
+			return "Remove extra " + m.confirmExtra + "?", "Takes its files out of the project folder", true
+		}
 		if entry.File != "" {
 			return "Remove extra " + m.confirmExtra + "?", "Its target files are restored to what was there before", true
 		}
@@ -937,7 +934,15 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 		_, extra := findExtraByName(extras, name)
 		return config.ValidateExtraConfig(extra)
 	}
-	if m.projCfg != nil {
+	if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+		err := setProjectExtraTarget(project, extra, targetPath, func(e config.ExtraConfig, t *config.ExtraTargetConfig) error {
+			t.Mode = newMode
+			return config.ValidateExtraConfig(config.ExtraConfig{Name: e.Name, File: e.File, Targets: []config.ExtraTargetConfig{*t}})
+		})
+		if err != nil {
+			return "", err
+		}
+	} else if m.projCfg != nil {
 		projCfg, err := config.LoadProject(m.cwd)
 		if err != nil {
 			return "", err
@@ -991,6 +996,14 @@ func (m extrasListTUIModel) doRemove(name string) (string, error) {
 	var sourceDir string
 	var err error
 
+	// A project extra goes through the code `extras remove --prune` uses, as the dashboard does.
+	if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+		if _, err := removeProjectExtra(project, extra, true); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("✓ Removed %q", name), nil
+	}
+
 	// Load fresh config to avoid mutating the TUI model's copy in a background goroutine.
 	if m.projCfg != nil {
 		projCfg, loadErr := config.LoadProject(m.cwd)
@@ -1010,17 +1023,6 @@ func (m extrasListTUIModel) doRemove(name string) (string, error) {
 	}
 	cleanEmptyExtrasDirQuiet(sourceDir)
 	return fmt.Sprintf("✓ Removed %q", name), nil
-}
-
-// projectDeclared reports, and says in the status line, that the selected
-// extra comes from a project entry, which the list does not edit.
-func (m *extrasListTUIModel) projectDeclared() bool {
-	item, ok := m.list.SelectedItem().(extraTUIItem)
-	if !ok || item.entry.Project == "" {
-		return false
-	}
-	m.lastActionMsg = "✗ " + item.entry.Name + " is declared by project " + item.entry.Project + "; edit it in config.yaml"
-	return true
 }
 
 // resolveExtraWithTargets finds the extra config by name and filters targets.
@@ -1133,7 +1135,15 @@ func (m extrasListTUIModel) doFlattenToggle(name string, t extrasTargetInfo) tea
 			return extrasActionDoneMsg{msg: "", err: err}
 		}
 
-		if m.projCfg != nil {
+		if project, extra, ok := config.SplitProjectTarget(name); ok && m.projCfg == nil {
+			err := setProjectExtraTarget(project, extra, targetPath, func(_ config.ExtraConfig, et *config.ExtraTargetConfig) error {
+				et.Flatten = newFlatten
+				return nil
+			})
+			if err != nil {
+				return extrasActionDoneMsg{err: err}
+			}
+		} else if m.projCfg != nil {
 			projCfg, loadErr := config.LoadProject(m.cwd)
 			if loadErr != nil {
 				return extrasActionDoneMsg{err: loadErr}

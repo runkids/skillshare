@@ -27,7 +27,7 @@ export interface Project {
   gitExcludeOn?: boolean;
   /** Tools that share a skills folder are one group, written once */
   groups: { target: string; tools: string[]; skillsPath: string; agentsPath: string }[];
-  /** Extras declared in the project's config entry, with absolute paths. The dashboard does not edit them; a save keeps them. */
+  /** Extras declared in the project's config entry, with absolute paths. The Extras tab of the project's page edits them; a project save keeps them. */
   extras?: { name: string; file?: string; source: string; targets: string[] }[];
   missing: boolean;
   hasOwnConfig: boolean;
