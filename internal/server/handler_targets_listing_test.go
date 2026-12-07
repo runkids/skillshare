@@ -167,14 +167,35 @@ func TestListTargets_APendingSharedBudgetIsNotTheAgentsSettingYet(t *testing.T) 
 	}
 }
 
-// Two Agents reading one folder each keep their own limit: antigravity's in
-// tokens, copilot's in characters.
-func TestListTargets_AgentsSharingAFolderKeepTheirOwnLimits(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "skills")
-	s, _ := newTestServerWithTargets(t, map[string]string{"antigravity": dir, "copilot": dir})
-	for name, unit := range map[string]string{"antigravity": "tokens", "copilot": "chars"} {
-		if l := listTargetListing(t, s, name); l == nil || l.Agent != name || l.LimitUnit != unit {
-			t.Errorf("%s: %+v", name, l)
+// A managed project's tools that share one skills folder are one target, read
+// by several Agents; its limit is the one of the Agent it names.
+func TestAttachSkillListing_ASharedProjectFolderKeepsItsAgentsLimit(t *testing.T) {
+	_, sourceDir := newTestServerWithTargets(t, nil)
+	root := t.TempDir()
+	data := "source: " + sourceDir + "\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [antigravity, codex]\n    skills: {}\n"
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []targetItem
+	for name := range cfg.Targets {
+		items = append(items, targetItem{Name: name})
+	}
+	attachSkillListing(items, cfg.Targets, false)
+	limits := map[string]int{"antigravity": 20000, "codex": 4000}
+	found := 0
+	for _, it := range items {
+		if l := it.SkillListing; l != nil {
+			found++
+			if l.Limit != limits[l.Agent] {
+				t.Errorf("%s: agent %s with limit %v", it.Name, l.Agent, l.Limit)
+			}
 		}
+	}
+	if found == 0 {
+		t.Fatalf("no target with a listing limit in %+v", items)
 	}
 }
