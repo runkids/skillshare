@@ -11,11 +11,17 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ## [0.38.1] - 2026-12-08
 
-
 ### New Features
 
-* **ui:** pick plugins to import one Agent at a time ([7e6c693](https://github.com/runkids/skillshare/commit/7e6c6934c1764146fab6067dbecbc4893f0a27e1))
-* **ui:** rework the target page's right column ([#1268](https://github.com/runkids/skillshare/issues/1268)) ([6fa63c2](https://github.com/runkids/skillshare/commit/6fa63c2fc176ffa609c7c7e0ba74417789cd5908))
+#### Dashboard
+
+- **Edit a target's filters in a dialog** — the filter card on a target's page packed include and exclude editing into the narrow right column. It now sums up the rules and how many skills sync, and **Edit filters** (**Set filters** when there are none) opens a dialog with the rules beside the rows they let through. A switch on each row excludes it or adds it back, typing suggests names and a pattern, and three or more rules that share a start can merge into one pattern when that changes no row. A pattern skillshare cannot read is refused in the field instead of breaking the preview. Changes show on the page at once: **Cancel** puts back the rules the dialog opened with, and the page's **Save** writes them. Project pages use the same dialog. See [Web dashboard](https://skillshare.runkids.cc/docs/reference/commands/ui). Refs: #1268.
+- **Target options explain themselves on hover** — on a target's page, mode and naming share one card, and each option shows its description in a tooltip instead of a paragraph under it; **prefixed** says why it needs copy mode. The skill listing limit keeps its setting name behind an icon. Refs: #1268.
+- **Pick plugins to import one Agent at a time** — the Plugins page's import dialog listed every Agent's plugins in one long scroll, so the Agent with something to import was easy to miss. It now lists the Agents on the left with how many of their plugins are picked, and the chosen Agent's plugins on the right, like the hooks and MCP import dialogs. It opens on the first Agent with something to import, picks stay as you switch Agents, and an Agent whose plugins could not be read is marked in the list.
+
+### Bug Fixes
+
+- **No solid strip across the filter card under Glass: Everywhere** — the filter card's sticky title painted a solid band over the frosted card. The new summary card has no sticky title. Refs: #1268.
 
 ## [0.38.0] - 2026-12-08
 
