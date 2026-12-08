@@ -38,7 +38,7 @@ flowchart TD
 | 플래그 | 설명 |
 |------|------|
 | `-m, --message <msg>` | 커밋 메시지 (기본값: "Update skills") |
-| `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기 |
+| `--dry-run, -n` | 저장소를 변경하지 않고 미리보기. 공유 파일 이름을 머신 로컬 상태에 기록할 수 있음 |
 
 ## Git Root Scope {#git-root-scope}
 

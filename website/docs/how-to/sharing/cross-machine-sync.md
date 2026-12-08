@@ -204,7 +204,7 @@ The file is not applied at all when it is missing or unreadable, is not valid YA
 - It is pattern matching, as above.
 - It runs only on a machine whose `config.yaml` has `shared.path`. A machine without one pushes the file unchecked.
 - In history it looks for `config.shared.yaml` and each name inside the Git root that `shared.path`, or the file it linked to, had whenever skillshare read `config.yaml` on this machine. A file committed under a name no pointer on this machine ever used is not found.
-- Those earlier names are kept as absolute paths in skillshare's state directory, so after you move the repository, `push` no longer looks for them.
+- Those earlier names are kept as absolute paths in skillshare's state directory, so after you move the repository, `push` no longer looks for them. A name is kept only if that state directory was writable when skillshare read `config.yaml`.
 - A shared file outside the Git root is not published by skillshare, so `push` does not check it; whatever carries it decides what leaves the machine.
 - `push --dry-run` checks only the working-tree file, not the commits.
 - The history check runs after `push` has committed your changes and merged any `--pull`, so a refused push leaves that commit in local history, unsent.

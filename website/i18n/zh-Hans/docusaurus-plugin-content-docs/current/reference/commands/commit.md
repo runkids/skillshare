@@ -38,7 +38,7 @@ flowchart TD
 | 标志 | 描述 |
 |------|-------------|
 | `-m, --message <msg>` | Commit 消息（默认："Update skills"） |
-| `--dry-run, -n` | 预览而不做任何更改 |
+| `--dry-run, -n` | 预览而不更改仓库；可能会在本机状态中记录共享文件的名称 |
 
 ## Git Root 作用域 {#git-root-scope}
 

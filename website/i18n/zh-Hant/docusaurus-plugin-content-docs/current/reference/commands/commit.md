@@ -38,7 +38,7 @@ flowchart TD
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit 訊息（預設："Update skills"） |
-| `--dry-run, -n` | 預覽而不做任何變更 |
+| `--dry-run, -n` | 預覽而不變更儲存庫；可能會在本機狀態中記錄共享檔案的名稱 |
 
 ## Git Root Scope {#git-root-scope}
 

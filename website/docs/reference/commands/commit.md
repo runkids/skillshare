@@ -39,7 +39,7 @@ flowchart TD
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit message (default: "Update skills") |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without changing the repository; may record the shared file's name in machine-local state |
 
 ## Git Root Scope {#git-root-scope}
 

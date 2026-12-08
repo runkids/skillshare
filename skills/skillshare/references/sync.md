@@ -165,7 +165,8 @@ merge, it checks the file again and the commits about to be sent under
 and under each earlier in-root name `shared.path` or its link target had on
 this machine, and any symlink version, for secret patterns only, so
 ordinary YAML that later reuses an old name does not block. Earlier names are
-kept as absolute paths, so moving the repository forgets them. `--dry-run`
+kept as absolute paths, so moving the repository forgets them, and only when
+the state directory was writable as `config.yaml` was read. `--dry-run`
 checks only the working-tree file. A later fix does not remove the earlier
 version from history, so `push` refuses, listing each commit, file and reason
 (a secret's rule and line, never the value) with the `git rebase -i` command that rewrites them; its
