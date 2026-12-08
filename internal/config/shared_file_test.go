@@ -58,9 +58,10 @@ func TestSharedFileUnavailable(t *testing.T) {
 
 func TestSharedFilePrecedenceAndPortability(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("HOME", dir)
+	setHome(t, dir)
 	shared := filepath.Join(dir, "team.yaml")
-	raw := "version: 1\nextras:\n  - name: local\n    targets: []\n  - name: skipMe\n    targets: []\n  - name: apply\n    source: /outside-home/rules\n    targets:\n      - path: ./destination\n        extension: ./convert\n"
+	source := filepath.ToSlash(filepath.Join(t.TempDir(), "rules"))
+	raw := fmt.Sprintf("version: 1\nextras:\n  - name: local\n    targets: []\n  - name: skipMe\n    targets: []\n  - name: apply\n    source: %q\n    targets:\n      - path: ./destination\n        extension: ./convert\n", source)
 	if err := os.WriteFile(shared, []byte(raw), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestSharedFilePrecedenceAndPortability(t *testing.T) {
 		if tc.applied > 0 && cfg.TopLevelExtras()[len(cfg.TopLevelExtras())-1].Targets[0].Extension != filepath.Join(dir, "convert") {
 			t.Fatalf("extension path: %+v", cfg.TopLevelExtras())
 		}
-		if tc.applied > 0 && len(status.Warnings) == 0 {
+		if tc.applied > 0 && !slices.Contains(status.Warnings, "not portable: "+source) {
 			t.Fatalf("missing warning: %+v", status)
 		}
 	}
@@ -88,7 +89,7 @@ func TestSharedFilePrecedenceAndPortability(t *testing.T) {
 
 func TestSharedFileRejectsUnresolvableHomePath(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("HOME", "")
+	setHome(t, "")
 	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte("version: 1\nextras:\n  - name: rules\n    source: ~/rules\n    targets: []\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestSharedFileRandomizedSaveIsolation(t *testing.T) {
 	for iteration := 0; iteration < 32; iteration++ {
 		t.Run(fmt.Sprint(iteration), func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("HOME", dir)
+			setHome(t, dir)
 			t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 			sharedText := "version: 1\nextras:\n"
@@ -232,7 +233,7 @@ func TestSharedFileAbsentKeepsBaseSaveBytes(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	t.Setenv("SKILLSHARE_CONFIG", path)
-	t.Setenv("HOME", dir)
+	setHome(t, dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	raw := []byte("targets: {}\n")
 	if err := os.WriteFile(path, raw, 0644); err != nil {
@@ -305,10 +306,10 @@ func TestSharedFileValidationRulesAndConfigRepair(t *testing.T) {
 
 func TestSharedFileCloneFoldsPathWithoutMutatingOriginal(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	cfg := &Config{Shared: &SharedFileConfig{Path: filepath.Join(home, "team.yaml")}}
 	clone := cfg.cloneForSave()
-	if clone.Shared.Path != "~/team.yaml" || cfg.Shared.Path != filepath.Join(home, "team.yaml") {
+	if clone.Shared.Path != "~"+string(filepath.Separator)+"team.yaml" || cfg.Shared.Path != filepath.Join(home, "team.yaml") {
 		t.Fatalf("clone=%q original=%q", clone.Shared.Path, cfg.Shared.Path)
 	}
 }
