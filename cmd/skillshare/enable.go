@@ -137,11 +137,6 @@ func cmdToggleSkill(args []string, enable bool) error {
 		done, unchanged = "removed from "+ignoreLabel, "not disabled"
 	}
 
-	if dryRun && jsonMode {
-		jsonUI.Flush()
-		return writeJSON(buildToggleDryRunDocument(toggleArgs, enable, ignorePath))
-	}
-
 	// A preview works out the same result without writing, and reads the same.
 	var res toggle.Result
 	if dryRun {
@@ -156,6 +151,10 @@ func cmdToggleSkill(args []string, enable bool) error {
 	attachToggleResults(toggleArgs, res)
 
 	owners, applied := claimToggleWrites(toggleArgs, res.Changed)
+	if dryRun && jsonMode {
+		jsonUI.Flush()
+		return writeJSON(buildToggleDryRunDocument(toggleArgs, enable, ignorePath))
+	}
 	var rows []row
 	printRows := func() {
 		labels := make([]string, len(rows))

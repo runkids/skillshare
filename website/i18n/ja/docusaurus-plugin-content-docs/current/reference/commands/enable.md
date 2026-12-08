@@ -113,7 +113,7 @@ skillshare disable "draft-*" --json
 }
 ```
 
-`--dry-run` は何も書き込みません。各結果は `"success": true` になり、summary は 0 のままです。glob の場合は、一致するパスを `matches` に一覧表示します（テキストのプレビューと同じ一覧です）。
+`--dry-run` は何も書き込まず、実行時と同じ結果と summary を返します。別のルールに阻まれる引数も失敗として報告しますが、終了ステータスは 0 です。glob の場合は、一致するパスを `matches` に一覧表示します（テキストのプレビューと同じ一覧です）。
 
 ```bash
 skillshare disable "draft-*" --dry-run --json
@@ -124,7 +124,7 @@ skillshare disable "draft-*" --dry-run --json
   "results": [
     {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
   ],
-  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
   "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
   "dry_run": true
 }

@@ -113,7 +113,7 @@ skillshare disable "draft-*" --json
 }
 ```
 
-`--dry-run` 不写入任何内容：每个结果都是 `"success": true`，summary 保持为 0；glob 会在 `matches` 中列出会匹配的路径（与文本预览相同）。
+`--dry-run` 不写入任何内容，报告与实际运行相同的结果和 summary，包括会被其他规则阻挡的参数，但退出状态仍为 0。glob 会在 `matches` 中列出会匹配的路径（与文本预览相同）。
 
 ```bash
 skillshare disable "draft-*" --dry-run --json
@@ -124,7 +124,7 @@ skillshare disable "draft-*" --dry-run --json
   "results": [
     {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
   ],
-  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
   "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
   "dry_run": true
 }

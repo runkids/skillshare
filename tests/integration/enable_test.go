@@ -696,8 +696,30 @@ func TestDisable_JSON_DryRun(t *testing.T) {
 	if want := []string{"alpha", "group/beta"}; !slices.Equal(r.Matches, want) {
 		t.Errorf("matches = %v, want %v", r.Matches, want)
 	}
+	if doc.Summary.Updated != 1 {
+		t.Errorf("summary = %+v, want the glob counted as updated", doc.Summary)
+	}
 	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
 		t.Errorf("dry-run left a .skillignore, stat error: %v", err)
+	}
+}
+
+// The --json preview reports a skill another rule keeps disabled as the run
+// would, and still exits 0.
+func TestEnable_JSON_DryRunReportsBlockedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"gamma"}, map[string]string{"skills/.skillignore.local": "gamma\n"})
+
+	result := sb.RunCLI("enable", "-g", "gamma", "--dry-run", "--json")
+	result.AssertSuccess(t)
+	doc := decodeToggleJSON(t, result)
+	if len(doc.Results) != 1 {
+		t.Fatalf("results = %+v, want one", doc.Results)
+	}
+	if r := doc.Results[0]; r.Success || !r.Disabled || !strings.Contains(r.Error, "still disabled") {
+		t.Errorf("result = %+v, want gamma failed and still disabled", r)
+	}
+	if doc.Summary.Failed != 1 {
+		t.Errorf("summary = %+v, want one failed", doc.Summary)
 	}
 }
 
