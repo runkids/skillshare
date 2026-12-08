@@ -615,7 +615,6 @@
   "extras.edit.files": "파일",
   "extras.edit.saveAndSync": "저장 후 동기화",
   "extras.edit.saved": "\"{name}\" 저장됨",
-  "extras.edit.savedNotSynced": "\"{name}\"을(를) 저장했지만 공유 설정을 쓸 수 없는 동안에는 동기화되지 않습니다. 이유는 Git 동기화 페이지에서 볼 수 있습니다.",
   "extras.edit.pruneFailed": "이전 위치를 정리하지 못했습니다: {error}",
   "extras.edit.moveNote": "저장하면 이 대상을 옮깁니다. skillshare가 {from}에 둔 항목을 제거한 뒤 {to}로 동기화합니다. 두 폴더의 다른 파일은 건드리지 않습니다.",
   "extras.edit.moveCopyNote": "저장하면 {to}로 동기화합니다. 이전에 {from}에 복사한 파일은 직접 삭제할 때까지 남아 있습니다.",

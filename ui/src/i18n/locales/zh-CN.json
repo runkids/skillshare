@@ -608,7 +608,6 @@
   "extras.edit.files": "文件",
   "extras.edit.saveAndSync": "保存并同步",
   "extras.edit.saved": "已保存“{name}”",
-  "extras.edit.savedNotSynced": "已保存“{name}”，但共享设置无法使用期间不会同步。原因见 Git 同步页面。",
   "extras.edit.pruneFailed": "无法清理旧位置：{error}",
   "extras.edit.moveNote": "保存时会移动这个目标：skillshare 先移除它放在 {from} 的文件，再同步到 {to}。两个文件夹中的其他文件都不会被改动。",
   "extras.edit.moveCopyNote": "保存后会同步到 {to}。之前复制到 {from} 的文件会保留在原处，直到你自行删除。",

@@ -607,7 +607,6 @@
   "extras.edit.files": "Archivos",
   "extras.edit.saveAndSync": "Guardar y sincronizar",
   "extras.edit.saved": "\"{name}\" guardado",
-  "extras.edit.savedNotSynced": "\"{name}\" guardado, pero no se sincroniza mientras la configuración compartida no se pueda usar. La página Sincronización Git muestra el motivo.",
   "extras.edit.pruneFailed": "No se pudo limpiar la ubicación anterior: {error}",
   "extras.edit.moveNote": "Al guardar se mueve este destino: skillshare quita lo que puso en {from} y luego sincroniza en {to}. Los demás archivos de ambas carpetas no se tocan.",
   "extras.edit.moveCopyNote": "Al guardar se sincroniza en {to}. Los archivos copiados antes en {from} se quedan ahí hasta que los borres.",

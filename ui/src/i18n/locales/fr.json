@@ -608,7 +608,6 @@
   "extras.edit.files": "Fichiers",
   "extras.edit.saveAndSync": "Enregistrer et synchroniser",
   "extras.edit.saved": "« {name} » enregistré",
-  "extras.edit.savedNotSynced": "« {name} » enregistré, mais pas synchronisé tant que les paramètres partagés sont inutilisables. La page Synchro Git indique pourquoi.",
   "extras.edit.pruneFailed": "Impossible de nettoyer l’ancien emplacement : {error}",
   "extras.edit.moveNote": "L’enregistrement déplace cette cible : skillshare retire ce qu’il a placé dans {from}, puis synchronise vers {to}. Les autres fichiers des deux dossiers ne sont pas touchés.",
   "extras.edit.moveCopyNote": "L’enregistrement synchronise vers {to}. Les fichiers copiés auparavant dans {from} y restent jusqu’à ce que vous les supprimiez.",

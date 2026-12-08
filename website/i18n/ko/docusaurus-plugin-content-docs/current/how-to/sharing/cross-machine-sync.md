@@ -186,13 +186,13 @@ shared:
 
 이 머신에 이미 배치된 extra를 skillshare는 아직 분리하지 않습니다. 나중에 건너뛰거나, 공유 파일에서 제거하거나, `config.yaml`에서 재정의해도 그 extra가 배치한 링크, 복사본, 앞이나 뒤에 추가한 블록은 도구 폴더에 남습니다(로컬 항목이 덮어쓰는 곳은 제외). `sync extras`(`--force` 여부와 관계없이)와 `extras remove`는 더 이상 그 extra를 보지 못하므로, 해당 파일이나 블록은 직접 삭제하세요.
 
-**편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타나지만, skillshare는 이를 `config.yaml`에 쓰지 않으며 공유 파일에도 쓰지 않습니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업(`extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 대시보드의 Extras와 공유 지침)은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. 공유 파일을 편집해 push하거나, 항목을 `config.yaml`에 복사해 한 머신에서만 덮어쓰세요.
+**편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타나지만, skillshare는 이를 `config.yaml`에 쓰지 않으며 공유 파일에도 쓰지 않습니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. `extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 그리고 대시보드에서 항목을 편집하는 작업이 해당합니다. 공유 AGENTS.md라면 target 연결과 복원, 다른 위치 추가와 제거, 모드 변경, 그 파일로의 **Convert…**가 여기에 속합니다. 공유 AGENTS.md의 내용 저장과 `modified` 상태인 target이나 위치의 해결(반영 또는 덮어쓰기, 블록 버전 포함)은 항목을 바꾸지 않으므로 대시보드에서 계속할 수 있습니다. 공유 파일을 편집해 push하거나, 항목을 `config.yaml`에 복사해 한 머신에서만 덮어쓰세요.
 
 ### 공유 파일을 쓸 수 없을 때 {#shared-file-unusable}
 
 파일이 없거나 읽을 수 없음, 올바른 YAML이 아님(앵커, 별칭, 중복 키 포함), `version`이 `1`이 아님, 더 새로운 skillshare만 읽는 섹션이 있음, `config.yaml`에만 있어야 하는 키(`targets`, `sources`, `projects`, `shared`, `git_root` 등)가 있음, 알 수 없는 키나 잘못된 extra가 있음, 비밀 값처럼 보이는 내용이 있음 중 하나라면 파일은 전혀 적용되지 않습니다. 이때:
 
-- 공유 extra는 병합되지 않고 어떤 extra도 sync되지 않습니다. `sync extras`는 아무것도 배치하기 전에 원인과 함께 중단합니다(`config.yaml`의 extra 포함). `sync --all`은 나머지를 sync하고 원인을 보고한 뒤 0이 아닌 코드로 끝납니다. dashboard에서 extra의 대상이나 소스를 편집하면 저장되지만, 파일을 고치기 전까지는 아무것도 옮기거나 sync하지 않습니다.
+- 공유 extra는 병합되지 않고 어떤 extra도 sync되지 않습니다. `sync extras`는 아무것도 배치하기 전에 원인과 함께 중단합니다(`config.yaml`의 extra 포함). `sync --all`은 나머지를 sync하고 원인을 보고한 뒤 0이 아닌 코드로 끝납니다. dashboard에서 `config.yaml`에 있는 extra의 대상이나 소스를 편집하면 계속 저장되고 그 extra는 sync됩니다.
 - `status`, `doctor`, 대시보드의 **Git Sync**와 **Config** 페이지는 원인과 위치(줄, 키, extra, audit 규칙)를 보여 주며 값은 절대 보여 주지 않습니다.
 - `pull`은 fetch와 병합을 마친 뒤 0이 아닌 코드로 끝납니다. 파일을 게시한 머신에서 고쳐 push하면 다음 `pull`에서 적용됩니다.
 

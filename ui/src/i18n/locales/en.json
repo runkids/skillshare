@@ -726,7 +726,6 @@
   "extras.edit.files": "Files",
   "extras.edit.saveAndSync": "Save and sync",
   "extras.edit.saved": "\"{name}\" saved",
-  "extras.edit.savedNotSynced": "\"{name}\" saved, but not synced while the shared settings cannot be used. The Git Sync page shows why.",
   "extras.edit.pruneFailed": "Could not clean up the old location: {error}",
   "extras.edit.moveNote": "Saving moves this target: skillshare removes what it put in {from}, then syncs to {to}. Other files in either folder are not touched.",
   "extras.edit.moveCopyNote": "Saving syncs this target to {to}. Files copied to {from} before stay there until you delete them.",

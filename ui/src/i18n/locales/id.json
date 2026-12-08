@@ -607,7 +607,6 @@
   "extras.edit.files": "File",
   "extras.edit.saveAndSync": "Simpan dan sinkronkan",
   "extras.edit.saved": "\"{name}\" disimpan",
-  "extras.edit.savedNotSynced": "\"{name}\" disimpan, tetapi tidak disinkronkan selama pengaturan bersama tidak dapat digunakan. Halaman Sinkronisasi Git menunjukkan alasannya.",
   "extras.edit.pruneFailed": "Tidak dapat membersihkan lokasi lama: {error}",
   "extras.edit.moveNote": "Menyimpan akan memindahkan target ini: skillshare menghapus yang ditaruhnya di {from}, lalu menyinkronkan ke {to}. File lain di kedua folder tidak disentuh.",
   "extras.edit.moveCopyNote": "Menyimpan akan menyinkronkan ke {to}. File yang sebelumnya disalin ke {from} tetap di sana sampai Anda menghapusnya.",

@@ -63,9 +63,6 @@ export interface ExtraEditResult {
   success: boolean;
   extras?: ExtrasSyncResult[];
   prune_errors?: string[];
-  /** `shared_unavailable`: saved, but nothing moved or synced while the shared settings file is unusable. */
-  error_code?: string;
-  warning?: string;
 }
 
 export interface ExtensionInfo {

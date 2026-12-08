@@ -608,7 +608,6 @@
   "extras.edit.files": "Dateien",
   "extras.edit.saveAndSync": "Speichern und synchronisieren",
   "extras.edit.saved": "„{name}“ gespeichert",
-  "extras.edit.savedNotSynced": "„{name}“ gespeichert, aber nicht synchronisiert, solange die gemeinsamen Einstellungen nicht nutzbar sind. Die Seite Git-Sync zeigt den Grund.",
   "extras.edit.pruneFailed": "Der alte Ort konnte nicht aufgeräumt werden: {error}",
   "extras.edit.moveNote": "Beim Speichern wird dieses Ziel verschoben: skillshare entfernt, was es in {from} abgelegt hat, und synchronisiert dann nach {to}. Andere Dateien in beiden Ordnern bleiben unberührt.",
   "extras.edit.moveCopyNote": "Beim Speichern wird nach {to} synchronisiert. Dateien, die zuvor nach {from} kopiert wurden, bleiben dort, bis du sie löschst.",

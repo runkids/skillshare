@@ -608,7 +608,6 @@
   "extras.edit.files": "Arquivos",
   "extras.edit.saveAndSync": "Salvar e sincronizar",
   "extras.edit.saved": "\"{name}\" salvo",
-  "extras.edit.savedNotSynced": "\"{name}\" salvo, mas não sincronizado enquanto as configurações compartilhadas não puderem ser usadas. A página Sincronização Git mostra o motivo.",
   "extras.edit.pruneFailed": "Não foi possível limpar o local antigo: {error}",
   "extras.edit.moveNote": "Salvar move este destino: o skillshare remove o que colocou em {from} e depois sincroniza para {to}. Os outros arquivos das duas pastas não são alterados.",
   "extras.edit.moveCopyNote": "Salvar sincroniza para {to}. Os arquivos copiados antes para {from} ficam lá até você apagá-los.",

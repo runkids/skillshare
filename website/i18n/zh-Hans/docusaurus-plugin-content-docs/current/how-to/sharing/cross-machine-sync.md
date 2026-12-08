@@ -186,13 +186,13 @@ shared:
 
 skillshare 目前还不会解除本机已放置的 extra：之后跳过它、从共享文件中删除它，或在 `config.yaml` 中覆盖它时，它放置的链接、副本以及前置或追加的区块仍留在工具文件夹中，本地条目覆写的位置除外。`sync extras`（无论是否带 `--force`）和 `extras remove` 都不再看到它，请手动删除这些文件或区块。
 
-**编辑。** 共享 extra 和其他 extra 一样会 sync、出现在列表和 `status` 中，但 skillshare 从不把它们写入 `config.yaml`，也从不写共享文件。修改在本机生效的共享 extra（`extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，或仪表盘的 Extras 与共享指令）会以 `shared_owned` 停止且不做任何更改。请编辑共享文件并 push，或把条目复制到 `config.yaml` 以在单台机器上覆盖。
+**编辑。** 共享 extra 和其他 extra 一样会 sync、出现在列表和 `status` 中，但 skillshare 从不把它们写入 `config.yaml`，也从不写共享文件。修改在本机生效的共享 extra 会以 `shared_owned` 停止且不做任何更改，包括 `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，以及在仪表盘中编辑其条目。对共享 AGENTS.md 来说，这指连接或恢复 target、添加或移除其他位置、更改模式，以及 **Convert…** 到它。仪表盘仍可保存共享 AGENTS.md 的内容，并处理 `modified` 的 target 或位置（收进或覆盖，含区块版本），因为两者都不改动条目。请编辑共享文件并 push，或把条目复制到 `config.yaml` 以在单台机器上覆盖。
 
 ### 共享文件无法使用时 {#shared-file-unusable}
 
 当文件不存在或不可读、不是有效的 YAML（锚点、别名和重复键都算）、`version` 不是 `1`、含有只有更新版本 skillshare 才读取的部分、含有只应放在 `config.yaml` 的键（`targets`、`sources`、`projects`、`shared`、`git_root` 等）、含有未知键或无效 extra，或看起来含有密钥时，整个文件都不会应用。此时：
 
-- 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。在 dashboard 中修改 extra 的目标或来源会被保存，但在文件修复之前不会移动或 sync 任何内容。
+- 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。在 dashboard 中修改 `config.yaml` 里某个 extra 的目标或来源，仍会保存并 sync 该 extra。
 - `status`、`doctor` 以及仪表盘的 **Git Sync** 和 **Config** 页面会给出原因和位置（行、键、extra 或 audit 规则），绝不显示值。
 - `pull` 仍会 fetch 并合并，然后以非零状态退出。在发布该文件的机器上修好并 push，下一次 `pull` 就会应用。
 
