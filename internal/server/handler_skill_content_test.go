@@ -384,7 +384,6 @@ func TestHandlePatchSkillSource_UpdatesRemoteAndMetadata(t *testing.T) {
 	if out := runGit(t, repoDir, "remote", "get-url", "origin"); strings.TrimSpace(string(out)) != "https://github.com/new/repo.git" {
 		t.Fatalf("refusal changed remote: %s", out)
 	}
-
 }
 
 // TestFindRepoRoot_ExcludesSourceRoot guards the origin-hijack regression: when

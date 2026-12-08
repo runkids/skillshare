@@ -134,7 +134,6 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 		key := remoteKey{s.Entry.RepoURL, s.Entry.Branch}
 		if archive {
 			key.url, _, _ = strings.Cut(s.Entry.Source, "#")
-			key.branch = ""
 		}
 		i, ok := index[key]
 		if !ok {

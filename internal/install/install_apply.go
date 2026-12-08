@@ -290,9 +290,6 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
-	if discovery.Source.Type == SourceTypeArchive {
-		return nil, fmt.Errorf("ZIP sources support skills only")
-	}
 	result := &InstallResult{
 		SkillName: agent.Name,
 		Source:    discoveredAgentSource(discovery.Source, agent),
@@ -766,25 +763,23 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, sourceDir, fullSource, fullSubdir string, follow ...*sourcewalk.Follow) error {
 	source := &Source{
-		Type:          discovery.Source.Type,
-		Raw:           fullSource,
-		CloneURL:      discovery.Source.CloneURL,
-		Subdir:        fullSubdir,
-		Name:          skill.Name,
-		Branch:        discovery.Source.Branch,
-		Commit:        discovery.Source.Commit,
-		ArchiveSHA256: discovery.Source.ArchiveSHA256,
-		Locked:        discovery.Source.Locked,
+		Type:     discovery.Source.Type,
+		Raw:      fullSource,
+		CloneURL: discovery.Source.CloneURL,
+		Subdir:   fullSubdir,
+		Name:     skill.Name,
+		Branch:   discovery.Source.Branch,
+		Commit:   discovery.Source.Commit,
+		Locked:   discovery.Source.Locked,
 	}
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
+	meta.ArchiveSHA256 = discovery.Source.ArchiveSHA256
 	sourceRoot := discoverySourceRoot(discovery)
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
-	} else if discovery.Source.Type != SourceTypeArchive {
-		if hash, err := getGitCommit(sourceRoot); err == nil {
-			meta.Version = hash
-		}
+	} else if hash, err := getGitCommit(sourceRoot); err == nil && discovery.Source.Type != SourceTypeArchive {
+		meta.Version = hash
 	}
 	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
 		meta.TreeHash = getSubdirTreeHash(sourceRoot, fullSubdir)

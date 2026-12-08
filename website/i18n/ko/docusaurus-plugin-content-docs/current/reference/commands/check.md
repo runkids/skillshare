@@ -16,10 +16,6 @@ skillshare check --json               # Machine-readable output
 skillshare check my-skill --diff      # Show what you changed in a skill since install
 ```
 
-### HTTPS ZIP 확인
-
-같은 URL(쿼리 포함)을 공유하는 Skill은 한 번만 다운로드하여 SHA256을 비교합니다. 같으면 `up_to_date`, 변경되면 `update_available`, 다운로드 실패 시 `error`입니다. 원격 확인 성공 후 로컬 수정은 `modified`로 표시합니다. 압축을 해제하거나 설치 상태를 쓰지 않으며 기존 `--json`, `--exit-code` 규칙을 따릅니다. 과거 ZIP 내용의 차이와 아카이브 잠금 고정은 지원하지 않습니다. `check <name> --diff`는 기록된 해시로 수정·추가·삭제 파일을 나열합니다.
-
 ## 언제 사용하나요
 
 ### 업데이트 전에
@@ -59,6 +55,7 @@ result=$(skillshare check --json)
 6. **로컬 skill** — 설치 메타데이터가 없는 skill을 "local source"로 표시(비교할 대상 없음)
 7. **skill 수준 `targets` 검증** — SKILL.md의 `targets` frontmatter 필드에 있는 알 수 없는 target 이름에 대해 경고
 8. **upstream에 새로 추가된 skill** — 마지막으로 설치하거나 업데이트한 뒤 소스 저장소에 추가된 skill을 나열합니다([upstream에 새로 추가된 Skill](#new-skills-upstream) 참고)
+9. **HTTPS ZIP skill** — 기록된 URL마다 한 번만 다운로드하여 바이트의 SHA256을 비교합니다. `check <name> --diff`는 줄 단위 차이 없이 변경된 파일을 나열합니다
 
 `update`와 달리 `check`는 어떤 파일도 수정하지 않습니다.
 

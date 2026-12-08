@@ -193,12 +193,8 @@ func extractArchive(file, root string, expandedLimit int64, entryLimit int) erro
 		}
 		name = path.Clean(name)
 		mode := f.Mode()
-		if name == "." {
-			if !mode.IsDir() {
-				return fmt.Errorf("ZIP root must be a directory")
-			}
-		} else if err := archiveRelativePath(name); err != nil {
-			return err
+		if name == "." && !mode.IsDir() {
+			return fmt.Errorf("ZIP root must be a directory")
 		}
 		if !mode.IsRegular() && !mode.IsDir() {
 			return fmt.Errorf("ZIP contains special file %q", f.Name)
@@ -247,9 +243,6 @@ func extractArchive(file, root string, expandedLimit int64, entryLimit int) erro
 // DiscoverArchive prepares an owned tree, then uses local discovery's naming,
 // ignore and nested-skill rules. ZIP sources expose skills only.
 func DiscoverArchive(source *Source, progress ProgressCallback) (*DiscoveryResult, error) {
-	if source.Branch != "" || source.Commit != "" {
-		return nil, fmt.Errorf("ZIP sources do not support Git refs")
-	}
 	file, digest, err := downloadArchive(source.Raw, progress)
 	if err != nil {
 		return nil, err
@@ -269,8 +262,6 @@ func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryR
 	local := &Source{Type: SourceTypeLocalPath, Path: root, Name: source.Name}
 	if source.Subdir != "" {
 		local.Path = filepath.Join(root, filepath.FromSlash(source.Subdir))
-	}
-	if source.Subdir != "" {
 		if _, err := os.Stat(filepath.Join(local.Path, "SKILL.md")); err != nil {
 			return nil, fmt.Errorf("archive member %q has no SKILL.md", source.Subdir)
 		}
@@ -285,17 +276,11 @@ func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryR
 }
 
 func installArchive(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
-	if opts.Track || opts.Branch != "" || source.Branch != "" || source.Commit != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
-		return nil, fmt.Errorf("ZIP sources support skills only, without Git tracking or refs")
-	}
 	file, digest, err := downloadArchive(source.Raw, opts.OnProgress)
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(filepath.Dir(file))
-	if archiveUnchanged(opts, destPath, source.Raw, digest) {
-		return &InstallResult{SkillName: filepath.Base(destPath), SkillPath: destPath, Source: source.Raw, Action: "up-to-date"}, nil
-	}
 	discovery, err := discoverDownloadedArchive(source, file, digest)
 	if err != nil {
 		return nil, err
@@ -311,7 +296,7 @@ func installArchive(source *Source, destPath string, opts InstallOptions) (*Inst
 	return InstallFromDiscovery(discovery, discovery.Skills[0], destPath, opts)
 }
 
-// archiveUnchanged is shared by direct updates and discovery-based --update.
+// archiveUnchanged lets an update of identical bytes leave the install untouched.
 func archiveUnchanged(opts InstallOptions, dest, raw, digest string) bool {
 	if !opts.Update || opts.Reinstall {
 		return false

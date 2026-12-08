@@ -59,16 +59,17 @@ type MetadataEntry struct {
 	Into    string `json:"into,omitempty"`
 
 	// Meta fields
-	InstalledAt   time.Time         `json:"installed_at,omitzero"`
-	ArchiveSHA256 string            `json:"archive_sha256,omitempty"`
-	RepoURL       string            `json:"repo_url,omitempty"`
-	Subdir        string            `json:"subdir,omitempty"`
-	Version       string            `json:"version,omitempty"`
-	TreeHash      string            `json:"tree_hash,omitempty"`
-	Commit        string            `json:"commit,omitempty"` // full SHA; the lockfile records it
-	FileHashes    map[string]string `json:"file_hashes,omitempty"`
-	Layout        string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
-	Bundle        string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
+	InstalledAt time.Time         `json:"installed_at,omitzero"`
+	RepoURL     string            `json:"repo_url,omitempty"`
+	Subdir      string            `json:"subdir,omitempty"`
+	Version     string            `json:"version,omitempty"`
+	TreeHash    string            `json:"tree_hash,omitempty"`
+	Commit      string            `json:"commit,omitempty"` // full SHA; the lockfile records it
+	FileHashes  map[string]string `json:"file_hashes,omitempty"`
+	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
+	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
+	// ArchiveSHA256 is the SHA256 of a ZIP source's downloaded bytes.
+	ArchiveSHA256 string `json:"archive_sha256,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -577,21 +578,21 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	}
 
 	entry := &MetadataEntry{
-		Source:        meta.Source,
-		Kind:          meta.Kind,
-		Type:          meta.Type,
-		Group:         group,
-		InstalledAt:   meta.InstalledAt,
-		RepoURL:       meta.RepoURL,
-		ArchiveSHA256: meta.ArchiveSHA256,
-		Subdir:        meta.Subdir,
-		Version:       meta.Version,
-		TreeHash:      meta.TreeHash,
-		FileHashes:    meta.FileHashes,
-		Layout:        meta.Layout,
-		Branch:        meta.Branch,
-		Commit:        meta.Commit,
+		Source:      meta.Source,
+		Kind:        meta.Kind,
+		Type:        meta.Type,
+		Group:       group,
+		InstalledAt: meta.InstalledAt,
+		RepoURL:     meta.RepoURL,
+		Subdir:      meta.Subdir,
+		Version:     meta.Version,
+		TreeHash:    meta.TreeHash,
+		FileHashes:  meta.FileHashes,
+		Layout:      meta.Layout,
+		Branch:      meta.Branch,
+		Commit:      meta.Commit,
 	}
+	entry.ArchiveSHA256 = meta.ArchiveSHA256
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
 		return nil
 	}

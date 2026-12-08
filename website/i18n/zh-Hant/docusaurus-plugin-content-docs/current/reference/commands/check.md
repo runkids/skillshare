@@ -16,10 +16,6 @@ skillshare check --json               # 機器可讀輸出
 skillshare check my-skill --diff      # 顯示安裝後你對 skill 所做的修改
 ```
 
-### HTTPS ZIP 檢查
-
-共用同一 URL（含查詢參數）的技能只下載並計算一次 SHA256。相同為 `up_to_date`，改變為 `update_available`，下載失敗為 `error`。遠端檢查成功後，本機編輯的技能顯示 `modified`。檢查不解壓縮、不寫入安裝狀態，沿用 `--json` 和 `--exit-code` 規則。不支援歷史 ZIP 內容差異或封存鎖定；`check <name> --diff` 使用記錄的雜湊列出修改、新增和刪除的檔案。
-
 ## 使用時機
 
 ### 更新前
@@ -59,6 +55,7 @@ result=$(skillshare check --json)
 6. **本機 skills** — 將沒有安裝 metadata 的 skill 標記為「local source」（沒有可比對的對象）
 7. **Skill 層級的 `targets` 驗證** — 對 SKILL.md `targets` frontmatter 欄位中未知的 target 名稱發出警告
 8. **上游新增的 skills** — 列出自你上次安裝或更新後才加進來源儲存庫的 skills（參見[上游新增的 Skills](#new-skills-upstream)）
+9. **HTTPS ZIP skills** — 每個記錄的 URL 只下載一次並比對其位元組的 SHA256；`check <name> --diff` 列出變更的檔案，不含逐行差異
 
 與 `update` 不同，`check` 絕不會修改任何檔案。
 

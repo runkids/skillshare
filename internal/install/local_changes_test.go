@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -209,24 +210,14 @@ func TestLocalChanges_ArchiveListsHashesWithoutFetching(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// No digest: identity comes from the type, and the unreachable URL proves nothing is fetched.
 	entry := &MetadataEntry{Source: "https://127.0.0.1:1/missing.zip", Type: "archive-subdir", FileHashes: hashes}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("edited"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(filepath.Join(dir, "removed.md")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "added.md"), []byte("new"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	_ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("edited"), 0600)
+	_ = os.Remove(filepath.Join(dir, "removed.md"))
+	_ = os.WriteFile(filepath.Join(dir, "added.md"), []byte("new"), 0600)
 	changes, err := LocalChanges(entry, ParseOptions{}, dir)
-	if !entry.LocallyModified(dir) {
-		t.Fatal("digest-free ZIP edits not protected")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(changes) != 3 || changes[0] != (FileChange{Path: "SKILL.md", Status: "modified"}) || changes[1] != (FileChange{Path: "added.md", Status: "added"}) || changes[2] != (FileChange{Path: "removed.md", Status: "deleted"}) {
-		t.Fatalf("hash-only archive changes = %+v", changes)
+	want := []FileChange{{Path: "SKILL.md", Status: "modified"}, {Path: "added.md", Status: "added"}, {Path: "removed.md", Status: "deleted"}}
+	if err != nil || !slices.Equal(changes, want) || !entry.LocallyModified(dir) {
+		t.Fatalf("hash-only archive changes = %+v %v", changes, err)
 	}
 }

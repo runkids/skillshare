@@ -56,28 +56,12 @@ skillshare install
 ### HTTPS ZIP Archives
 
 ```bash
-skillshare install https://host/brief.zip -g
-skillshare install 'https://host/pack.zip?download=1' -s brief --into legal -g
-skillshare install 'https://host/pack.zip#skill=legal%2Fbrief' --name custom -p
+skillshare install 'https://host/pack.zip?download=1' -s brief --into legal
 ```
 
-ZIPs use the existing skill discovery, selection and security audit. Root-level,
-wrapped and multi-skill archives work. Downloads require HTTPS, including redirects,
-and are limited to 100 MiB; extraction allows at most 10,000 entries and 250 MiB
-in total. Traversal, absolute paths, backslashes, symlinks, special files and `.git`
-entries at any depth (case-insensitive) are rejected; `.gitignore` remains supported.
-A default name taken from the URL is normalized for config reinstalls (for example,
-`brief-1.0.0` becomes `brief-1-0-0`); member paths stay unchanged. The URL's path must
-end in `.zip`; redirect-only or extensionless URLs are treated as Git sources.
-ZIP sources support skills; Git tracking and branch/ref options are unavailable.
+The URL's path must end in `.zip`. ZIPs go through the usual skill discovery, selection (`-s`, `--name`, `--into`) and security audit. Downloads are limited to 100 MiB and extraction to 250 MiB and 10,000 entries; archives with unsafe paths, links or `.git` entries are rejected. A default name taken from the URL becomes a valid skill name (`brief-1.0.0` becomes `brief-1-0-0`).
 
-Metadata records the original URL, the downloaded bytes' SHA256 and the selected
-member as `#skill=<escaped-relative-path>` (`.` selects the archive root). Query
-parameters are preserved, so treat URLs with private query parameters as private
-configuration. Project declarations can reinstall the same selection on another machine.
-[`check`](./check.md) compares bytes at that URL, and [`update`](./update.md) replaces
-changed archives after auditing. A version appearing at a new filename requires
-installing its new URL. Tar archives and archive lock pins are unsupported.
+Metadata keeps the URL with its query, the selected member as `#skill=<path>` and the SHA256 of the downloaded bytes, which [`check`](./check.md) and [`update`](./update.md) compare. Treat a URL with private query parameters as private configuration. ZIP sources install skills only, without Git tracking or refs; a version published under a new filename is installed from its new URL.
 
 ### GitHub Shorthand
 

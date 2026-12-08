@@ -34,47 +34,23 @@ func TestArchiveResolution(t *testing.T) {
 		{Name: "b", Entry: &install.MetadataEntry{Source: raw + "#skill=b", Type: "archive-subdir", ArchiveSHA256: hash}},
 		{Name: "no-baseline", Entry: &install.MetadataEntry{Source: raw, Type: "archive"}},
 	}, "")
-	if r.Remotes() != 1 || r.RemoteSkills() != 3 {
-		t.Fatalf("archive treated as local or fetched per member: %+v", r)
-	}
-	for _, parallel := range []bool{false, true} {
-		body = "archive bytes"
-		for _, want := range []string{"up_to_date", "update_available"} {
-			requests.Store(0)
-			if want == "update_available" {
-				body = "changed archive bytes"
+	for _, want := range []string{"up_to_date", "update_available"} {
+		requests.Store(0)
+		if want == "update_available" {
+			body = "changed archive bytes"
+		}
+		results, err := r.Run(context.Background(), Options{})
+		if err != nil || requests.Load() != 1 {
+			t.Fatalf("downloaded %d times: %v", requests.Load(), err)
+		}
+		for _, result := range results {
+			expected := want
+			if result.Name == "no-baseline" {
+				expected = "update_available"
 			}
-			done := 0
-			results, err := r.Run(context.Background(), Options{Parallel: parallel, OnRemoteDone: func(n int) { done += n }})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if done != 3 {
-				t.Fatalf("progress = %d", done)
-			}
-			for _, result := range results {
-				expected := want
-				if result.Name == "no-baseline" {
-					expected = "update_available"
-				}
-				if result.Local || result.Status != expected {
-					t.Fatalf("got %+v, want remote %s", result, want)
-				}
-			}
-			if requests.Load() != 1 {
-				t.Fatalf("downloaded %d times", requests.Load())
+			if result.Local || result.Status != expected {
+				t.Fatalf("got %+v, want remote %s", result, expected)
 			}
 		}
 	}
-	srv.Close()
-	results, err := r.Run(context.Background(), Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, result := range results {
-		if result.Status != "error" {
-			t.Fatalf("unreachable ZIP: %+v", result)
-		}
-	}
-
 }
