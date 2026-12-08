@@ -155,9 +155,9 @@ skillshare init -p --visible
 
 ### Config が見つからない場合
 
-skillshare プロジェクトがないディレクトリで `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（target の詳細表示）、`sync --dry-run` を project モードで実行すると、`skillshare init -p` を実行するように案内し、ディレクトリには何も書き込みません。`--json` を指定すると、`error` フィールドを持つ JSON オブジェクトを返します。`config.yaml` も Skill や Agent もなく、ログや空のフォルダだけが残ったプロジェクトディレクトリも同じ扱いです。
+skillshare プロジェクトがないディレクトリで `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（target の詳細表示）、`sync --dry-run`（`sync mcp --dry-run` や `hooks sync --dry-run` など、種類ごとの実行も含む）を project モードで実行すると、`skillshare init -p` を実行するように案内し、ディレクトリには何も書き込みません。`--json` を指定すると、`error` フィールドを持つ JSON オブジェクトを返します。`config.yaml` も Skill や Agent もなく、ログや空のフォルダだけが残ったプロジェクトディレクトリも同じ扱いです。
 
-`install`、`sync`、`update`、`uninstall`、`target add`、`target remove` などの書き込みコマンドは、引き続きプロジェクトを自動で初期化します。`--config local` で作成した[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)にはすでにプロジェクトディレクトリがあるため、最初の読み取り時にも gitignore された `config.yaml` を再生成できます。
+`install`、`sync`、`update`、`uninstall`、`target add`、`target remove` などの書き込みコマンドは、引き続きプロジェクトを自動で初期化します。`--config local` で作成した[共有 skill リポジトリ](/docs/how-to/recipes/centralized-skills-repo)では、`.skillshare/.gitignore` に `config.yaml` が記載されているため、読み取り専用のコマンドを含むどのコマンドでも `config.yaml` を再生成します。
 
 プロジェクトディレクトリに skill や agent があり、gitignore されていない `config.yaml` が見つからない場合は、バージョン管理からファイルを復元するか、`skillshare init -p` を明示的に実行して新しい config を作成してください。
 

@@ -28,6 +28,7 @@ func TestProject_ReadOnlyCommandsRequireInit(t *testing.T) {
 		{"diff", "agents"},
 		{"target", "list"},
 		{"target", "claude"},
+		{"target", "claude", "--skills=false", "--dry-run"},
 		{"sync", "--dry-run"},
 		{"sync", "-n", "agents"},
 		{"sync", "skills", "--dry-run"},
