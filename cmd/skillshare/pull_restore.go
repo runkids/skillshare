@@ -75,11 +75,29 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.Co
 		for _, failure := range result.Failures {
 			ui.StepFail(failure.Name, firstWarningLine(failure.Err.Error()))
 		}
-		if len(result.Failures) > 0 {
-			ui.Next("skillshare install -g", "retry the failed ones")
-		}
 	}
 	return result, errors.Join(err, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures))
+}
+
+// installRetryHint is the Next pair that retries failed restores, empty when
+// none failed.
+func installRetryHint(res install.ConfigInstallResult) []string {
+	if len(res.Failures) == 0 {
+		return nil
+	}
+	return []string{"skillshare install -g", "retry the failed ones"}
+}
+
+// syncAfterRestore syncs the pulled scope, then prints the install retry hint
+// so it closes the output instead of sitting above the sync rows. A caller that
+// prints its own retry block when the sync fails passes ownRetry and folds the
+// install hint into that block.
+func syncAfterRestore(cfg *config.Config, restored install.ConfigInstallResult, ownRetry bool) error {
+	err := syncPulledScope(cfg)
+	if err == nil || !ownRetry {
+		ui.Next(installRetryHint(restored)...)
+	}
+	return err
 }
 
 func addRestoreLog(e *oplog.Entry, res install.ConfigInstallResult) {
