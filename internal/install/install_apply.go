@@ -18,6 +18,13 @@ import (
 // config, so ParseSource must split it back into the same repository and
 // subdirectory (#859).
 func buildDiscoverySkillSource(source *Source, skillPath string) string {
+	if source.Type == SourceTypeArchive {
+		member := source.Subdir
+		if skillPath != "." {
+			member = path.Join(member, skillPath)
+		}
+		return archiveSkillSource(source, member)
+	}
 	if skillPath == "." {
 		return source.Raw
 	}
@@ -283,6 +290,9 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
+	if discovery.Source.Type == SourceTypeArchive {
+		return nil, fmt.Errorf("ZIP sources support skills only")
+	}
 	result := &InstallResult{
 		SkillName: agent.Name,
 		Source:    discoveredAgentSource(discovery.Source, agent),
@@ -406,6 +416,9 @@ func skillsRootFor(destPath string, opts InstallOptions) string {
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	opts.ParseOptions.CNBHosts, opts.ParseOptions.GiteaHosts = source.CNBHosts, source.GiteaHosts
 	opts.SourceDir = skillsRootFor(destPath, opts)
+	if source.Type == SourceTypeArchive {
+		return installArchive(source, destPath, opts)
+	}
 
 	result := &InstallResult{
 		SkillName: source.Name,
@@ -592,7 +605,11 @@ func discoveredSkillSourceParts(discovery *DiscoveryResult, skill SkillInfo) (st
 	// For whole-repo discovery, skill.Path is relative to repo root.
 	if skill.Path == "." {
 		// Root skill of a subdir discovery.
-		return buildDiscoverySkillSource(discovery.Source, skill.Path), discovery.Source.Subdir
+		subdir := discovery.Source.Subdir
+		if discovery.Source.Type == SourceTypeArchive && subdir == "" {
+			subdir = "."
+		}
+		return buildDiscoverySkillSource(discovery.Source, skill.Path), subdir
 	}
 	if discovery.Source.HasSubdir() {
 		// Nested skill within subdir discovery.
@@ -613,6 +630,16 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		Source:    fullSource,
 	}
 
+	// Validate ZIP-only options at the shared application boundary too.
+	if discovery.Source.Type == SourceTypeArchive {
+		if opts.Track || opts.Branch != "" || discovery.Source.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
+			return nil, fmt.Errorf("ZIP sources support skills only, without Git tracking or refs")
+		}
+		if archiveUnchanged(opts, destPath, fullSource, discovery.Source.ArchiveSHA256) {
+			result.SkillPath, result.Action = destPath, "skipped"
+			return result, nil
+		}
+	}
 	// Check if destination exists
 	stage := false
 	if _, err := os.Stat(destPath); err == nil {
@@ -678,7 +705,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	// is the boundary, so sibling files in that subdir are legitimate skill
 	// content and must still be copied.
 	excludes := descendantSkillPaths(discovery, skill)
-	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && !discovery.Source.HasSubdir()
+	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && (!discovery.Source.HasSubdir() || discovery.Source.Type == SourceTypeArchive && discovery.Source.Subdir == ".")
 
 	boundary := ""
 	if discovery.Source != nil && discovery.Source.IsGit() {
@@ -736,24 +763,27 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, sourceDir, fullSource, fullSubdir string, follow ...*sourcewalk.Follow) error {
 	source := &Source{
-		Type:     discovery.Source.Type,
-		Raw:      fullSource,
-		CloneURL: discovery.Source.CloneURL,
-		Subdir:   fullSubdir,
-		Name:     skill.Name,
-		Branch:   discovery.Source.Branch,
-		Commit:   discovery.Source.Commit,
-		Locked:   discovery.Source.Locked,
+		Type:          discovery.Source.Type,
+		Raw:           fullSource,
+		CloneURL:      discovery.Source.CloneURL,
+		Subdir:        fullSubdir,
+		Name:          skill.Name,
+		Branch:        discovery.Source.Branch,
+		Commit:        discovery.Source.Commit,
+		ArchiveSHA256: discovery.Source.ArchiveSHA256,
+		Locked:        discovery.Source.Locked,
 	}
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
-	} else if hash, err := getGitCommit(sourceRoot); err == nil {
-		meta.Version = hash
+	} else if discovery.Source.Type != SourceTypeArchive {
+		if hash, err := getGitCommit(sourceRoot); err == nil {
+			meta.Version = hash
+		}
 	}
-	if fullSubdir != "" {
+	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
 		meta.TreeHash = getSubdirTreeHash(sourceRoot, fullSubdir)
 	}
 	if hashes, hashErr := ComputeFileHashes(destPath, follow...); hashErr == nil {
