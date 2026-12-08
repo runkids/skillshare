@@ -201,7 +201,6 @@ The file is not applied at all when it is missing or unreadable, is not valid YA
 
 **Before publishing.** `commit` and `push`, in the CLI and the dashboard, run the same check on the file and stage nothing if it is unusable or looks like it holds a secret. Right before uploading, after any `--pull` merge, `push` checks the file again and every version of it in the commits it is about to send, because a secret removed by a later commit stays in history; versions under an earlier name, and versions stored as a symlink, get only the secret check. The refusal names the commits and reasons, with a secret's rule and line but never the value, and gives the `git rebase -i` command that rewrites them; see [`push`](/docs/reference/commands/push). The check has limits:
 
-- It is pattern matching, as above.
 - It runs only on a machine whose `config.yaml` has `shared.path`. A machine without one pushes the file unchecked.
 - In history it looks for `config.shared.yaml` and each name inside the Git root that `shared.path`, or the file it linked to, had whenever skillshare read `config.yaml` on this machine. A file committed under a name no pointer on this machine ever used is not found.
 - Those earlier names are kept as absolute paths in skillshare's state directory, so after you move the repository, `push` no longer looks for them. A name is kept only if that state directory was writable when skillshare read `config.yaml`.

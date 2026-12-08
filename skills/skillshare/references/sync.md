@@ -160,18 +160,11 @@ removal does not erase earlier contents. Removal-only commits remain pushable.
 
 When the shared file is inside the Git root, `push` checks it as `commit` does
 before staging. Right before uploading, after its own commit and any `--pull`
-merge, it checks the file again and the commits about to be sent under
-`config.shared.yaml` and the current `shared.path` (and its link target) fully,
-and under each earlier in-root name `shared.path` or its link target had on
-this machine, and any symlink version, for secret patterns only, so
-ordinary YAML that later reuses an old name does not block. Earlier names are
-kept as absolute paths, so moving the repository forgets them, and only when
-the state directory was writable as `config.yaml` was read. `--dry-run`
-checks only the working-tree file. A later fix does not remove the earlier
-version from history, so `push` refuses, listing each commit, file and reason
-(a secret's rule and line, never the value) with the `git rebase -i` command that rewrites them; its
-own commit stays local. The secret check is pattern matching; all checks run
-only on a machine whose `config.yaml` has `shared.path`.
+merge, it checks it again with each outgoing version under `config.shared.yaml`,
+`shared.path` and its link target (fully), and under earlier in-root names this
+machine recorded for them (secret patterns only). It refuses with each commit,
+file and reason, never the value, and the `git rebase -i` command; its own commit
+stays local. `--dry-run` checks only the working-tree file.
 
 **Project mode:** Use `git push` directly on the project repo.
 
