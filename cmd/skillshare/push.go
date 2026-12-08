@@ -377,14 +377,14 @@ func cmdPush(args []string) (err error) {
 	if restoreErr != nil {
 		restoreErr = fmt.Errorf("pushed, but installing recorded skills failed: %w", restoreErr)
 	}
-	if err := syncPulledScope(cfg); err != nil {
+	if err := syncAfterRestore(cfg, restoreResult, true); err != nil {
 		fmt.Println()
 		ui.Row(ui.MarkWarn, "Sync", "remote updated, but syncing targets failed", width)
 		var retry []string
 		for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
 			retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
 		}
-		ui.Next(retry...)
+		ui.Next(append(retry, installRetryHint(restoreResult)...)...)
 		return errors.Join(restoreErr, fmt.Errorf("pushed, but target sync failed: %w", err))
 	}
 	return restoreErr

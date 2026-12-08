@@ -119,7 +119,7 @@ func pullFromRemote(cfg *config.Config, dryRun, force, noInstall bool) (install.
 	if !noInstall {
 		result, restoreErr = restorePulledSkills(cfg, false, width)
 	}
-	return result, errors.Join(restoreErr, syncPulledScope(cfg))
+	return result, errors.Join(restoreErr, syncAfterRestore(cfg, result, false))
 }
 
 // integrateRemote brings the remote's history into source. First pull (no
