@@ -14,10 +14,6 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	if kind == kindAgents {
 		return diffProjectAgents(root, targetName, opts, start)
 	}
-	if err := ensureProjectConfigQuiet(root, opts.jsonOutput); err != nil {
-		return err
-	}
-
 	runtime, err := loadProjectRuntime(root)
 	if err != nil {
 		return err

@@ -155,9 +155,11 @@ global config 디렉터리도 `skillshare`라고 불립니다 (`~/.config/skills
 
 ### 누락된 Config
 
-프로젝트 명령은 아직 프로젝트가 없을 때 자동으로 프로젝트를 초기화하며, `--config local`을 사용하는 [공유 skill repo](/docs/how-to/recipes/centralized-skills-repo)도 gitignore된 `config.yaml`을 같은 방식으로 재생성합니다.
+skillshare 프로젝트가 없는 디렉터리에서 project 모드로 `status`, `list`, `diff`, `diff agents`, `target list`, `target <name>`(target 상세 보기), `sync --dry-run`을 실행하면 `skillshare init -p`를 실행하라는 안내가 표시되며 디렉터리는 변경되지 않습니다. `--json`을 지정하면 `error` 필드가 있는 JSON 객체를 반환합니다.
 
-한 가지 경우에는 예외입니다: 프로젝트 디렉터리에 이미 skill이나 agent가 있는데 `config.yaml`이 누락된 경우, 재초기화하면 빈 config를 작성하여 구성된 모든 target을 잃게 됩니다. 이런 명령은 대신 문제를 보고하므로, 버전 관리에서 `config.yaml`을 복원하거나 의도적으로 `skillshare init -p`를 실행할 수 있습니다.
+`install`, `sync`, `update`, `uninstall`, `target add`, `target remove` 같은 쓰기 명령은 여전히 프로젝트를 자동으로 초기화합니다. `--config local`로 만든 [공유 skill repo](/docs/how-to/recipes/centralized-skills-repo)는 프로젝트 디렉터리가 이미 있으므로 첫 읽기에서도 gitignore된 `config.yaml`을 다시 생성할 수 있습니다.
+
+프로젝트 디렉터리에 skill이나 agent가 있고 gitignore되지 않은 `config.yaml`이 누락되었다면 버전 관리에서 파일을 복원하거나, `skillshare init -p`를 직접 실행해 새 config를 만드세요.
 
 ---
 

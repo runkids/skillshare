@@ -151,6 +151,11 @@ func cmdSync(args []string) error {
 	kind, rest := parseKindArg(rest)
 
 	dryRun, force, jsonOutput, quiet := parseSyncFlags(rest)
+	if mode == modeProject && dryRun {
+		if err := requireProjectConfig(cwd, jsonOutput); err != nil {
+			return err
+		}
+	}
 
 	var mcpResult *mcp.Result
 	var mcpService *mcp.Service

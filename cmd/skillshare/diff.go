@@ -110,6 +110,9 @@ func cmdDiff(args []string) error {
 
 	var cmdErr error
 	if mode == modeProject {
+		if err := requireProjectConfig(cwd, opts.jsonOutput); err != nil {
+			return err
+		}
 		cmdErr = cmdDiffProject(cwd, targetName, kind, opts, start)
 	} else {
 		cmdErr = cmdDiffGlobal(targetName, kind, opts, start)
