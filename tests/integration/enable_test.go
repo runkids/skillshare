@@ -466,6 +466,36 @@ func TestToggle_UnchangedSkillPrintsOneRow(t *testing.T) {
 	}
 }
 
+// A preview lists each line once, as the run it previews writes it once.
+func TestToggle_DryRunListsEachLineOnce(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha"}, nil)
+
+	result := sb.RunCLI("disable", "-g", "alpha", "alpha", "--dry-run")
+	result.AssertSuccess(t)
+	if n := strings.Count(result.Stdout, "would be added"); n != 1 {
+		t.Errorf("preview listed %d lines, want 1:\n%s", n, result.Stdout)
+	}
+}
+
+// A preview of a change already in place says so, as the run would.
+func TestToggle_DryRunReportsUnchangedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha", "beta"}, nil)
+	sb.RunCLI("disable", "-g", "alpha").AssertSuccess(t)
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"disable", "-g", "alpha", "--dry-run"}, "already disabled"},
+		{[]string{"enable", "-g", "beta", "--dry-run"}, "not disabled"},
+	} {
+		result := sb.RunCLI(tc.args...)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, tc.want)
+		result.AssertOutputNotContains(t, "would be")
+	}
+}
+
 // A skill another rule keeps in place is one failure, however many arguments
 // name it.
 func TestEnable_BlockedSkillNamedTwiceFailsOnce(t *testing.T) {

@@ -189,7 +189,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# The preview lists every line, including the path lines enable removes
+# The preview lists each line enable would remove, path lines included,
+# and says "not disabled" when there is none
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore

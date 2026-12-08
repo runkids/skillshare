@@ -180,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# 预览会列出每一行，包括 enable 会移除的路径行
+# 预览会列出 enable 将移除的每一行（包括路径行），
+# 没有可移除的行时显示 "not disabled"
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore

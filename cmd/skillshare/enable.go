@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/toggle"
 	"skillshare/internal/ui"
 )
@@ -132,6 +133,11 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return row{mark, line, value}
 	}
 
+	done, unchanged := "added to "+ignoreLabel, "already disabled"
+	if enable {
+		done, unchanged = "removed from "+ignoreLabel, "not disabled"
+	}
+
 	if dryRun {
 		if jsonMode {
 			jsonUI.Flush()
@@ -145,14 +151,32 @@ func cmdToggleSkill(args []string, enable bool) error {
 		if enable {
 			value = "would be removed from " + shortenPath(ignorePath)
 		}
+		// List what the run would write: each line once, and a line already in
+		// place, or not there to remove, as the run reports it.
+		listed := map[row]bool{}
+		list := func(r row) bool {
+			if listed[r] {
+				return false
+			}
+			listed[r] = true
+			ui.Row(r.mark, r.label, r.value, width)
+			return true
+		}
 		for i := range toggleArgs {
 			a := &toggleArgs[i]
+			changes := false
 			for _, line := range a.lines {
-				r := resultRow(a, ui.MarkNone, line, value)
-				ui.Row(r.mark, r.label, r.value, width)
+				if skillignore.HasPattern(ignorePath, line) == enable {
+					changes = true
+					if list(resultRow(a, ui.MarkNone, line, value)) {
+						for _, rel := range a.matches {
+							ui.Row(ui.MarkNone, rel, "matches "+line, width)
+						}
+					}
+				}
 			}
-			for _, rel := range a.matches {
-				ui.Row(ui.MarkNone, rel, "matches "+a.lines[0], width)
+			if !changes {
+				list(resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
 			}
 		}
 		fmt.Println()
@@ -166,10 +190,6 @@ func cmdToggleSkill(args []string, enable bool) error {
 	}
 	attachToggleResults(toggleArgs, res)
 
-	done, unchanged := "added to "+ignoreLabel, "already disabled"
-	if enable {
-		done, unchanged = "removed from "+ignoreLabel, "not disabled"
-	}
 	owners, applied := claimToggleWrites(toggleArgs, res.Changed)
 	var rows []row
 	var failed []row

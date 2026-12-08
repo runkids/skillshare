@@ -180,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# プレビューには、enable が削除するパスの行も含めてすべての行が表示されます
+# プレビューには、enable が削除する行がパスの行も含めて表示され、
+# 削除する行がなければ "not disabled" と表示されます
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
