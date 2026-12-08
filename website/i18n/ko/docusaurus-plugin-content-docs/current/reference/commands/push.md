@@ -11,7 +11,7 @@ push하지 않고 로컬 체크포인트만 원한다면 [`commit`](./commit.md)
 ```bash
 skillshare push                  # 자동 생성된 메시지
 skillshare push -m "Add pdf"     # 커스텀 메시지
-skillshare push --pull           # remote 변경 사항 병합 후 push, 그다음 sync
+skillshare push --pull           # remote 변경 사항 병합 후 push, 누락된 기록된 skill 설치, 그다음 sync
 skillshare push --dry-run        # 미리보기
 ```
 

@@ -11,7 +11,7 @@ Commit 並將 source 推送到 git remote。
 ```bash
 skillshare push                  # Auto-generated message
 skillshare push -m "Add pdf"     # Custom message
-skillshare push --pull           # Merge remote changes, push, then sync
+skillshare push --pull           # Merge remote changes, push, install missing recorded skills, then sync
 skillshare push --dry-run        # Preview
 ```
 

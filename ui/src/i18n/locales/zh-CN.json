@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull 并合并",
   "gitSync.actions.commitPull": "Commit 并 Pull",
   "gitSync.actions.syncBoth": "双向同步",
-  "gitSync.syncBoth.preview": "将提交本地更改，拉取并合并远程更改，同步目标，然后推送。",
   "gitSync.syncBoth.title": "要双向同步吗？",
   "gitSync.syncBoth.intro": "将执行：",
   "gitSync.syncBoth.step.commit.one": "提交 {count} 个已更改的文件",

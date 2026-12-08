@@ -11,7 +11,7 @@ sidebar_position: 1
 ```bash
 skillshare push                  # 自动生成消息
 skillshare push -m "Add pdf"     # 自定义消息
-skillshare push --pull           # 合并 remote 的更改并推送，然后 sync
+skillshare push --pull           # 合并 remote 的更改并推送，安装缺失的已记录 skills，然后 sync
 skillshare push --dry-run        # 预览
 ```
 

@@ -103,7 +103,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | [trash](./trash.md) | trash 内のアンインストール済み Skill を管理 |
 | [commit](./commit.md) | push せずにローカルの git commit を作成 |
 | [push](./push.md) | commit して git remote に push |
-| [pull](./pull.md) | git remote から pull して sync |
+| [pull](./pull.md) | git remote から pull し、不足している記録済み Skill をインストールして sync |
 
 ## セキュリティ & ユーティリティ
 
