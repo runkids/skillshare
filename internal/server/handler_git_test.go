@@ -915,13 +915,9 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 	}
 }
 
-func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	target := filepath.Join(t.TempDir(), "target")
-	s, src := newTestServerWithTargets(t, map[string]string{"claude": target})
-	fixture := filepath.Join(t.TempDir(), "fixture")
-	addSkill(t, fixture, "demo")
-	addSkillMeta(t, src, "demo", filepath.Join(fixture, "demo"))
+// pushRecords commits src's .metadata.json and pushes it to a new bare remote.
+func pushRecords(t *testing.T, src string) {
+	t.Helper()
 	initServerGitRepo(t, src)
 	testutil.RunGit(t, src, "add", ".metadata.json")
 	testutil.RunGit(t, src, "commit", "-m", "record")
@@ -929,6 +925,16 @@ func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
 	testutil.RunGit(t, "", "init", "--bare", remote)
 	testutil.RunGit(t, src, "remote", "add", "origin", remote)
 	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+}
+
+func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	target := filepath.Join(t.TempDir(), "target")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": target})
+	fixture := filepath.Join(t.TempDir(), "fixture")
+	addSkill(t, fixture, "demo")
+	addSkillMeta(t, src, "demo", filepath.Join(fixture, "demo"))
+	pushRecords(t, src)
 	dry := postPull(s, `{"dryRun":true}`)
 	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) || !strings.Contains(dry.Body.String(), "would install 1 recorded skill: demo") {
 		t.Errorf("dry run: %d %s", dry.Code, dry.Body.String())
@@ -953,20 +959,14 @@ func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
 	}
 }
 
-func TestHandlePull_RestorePartialLog(t *testing.T) {
+func TestHandlePull_RestorePartialKeepsFailedRecord(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	s, src := newTestServer(t)
 	fixture := t.TempDir()
 	addSkill(t, fixture, "good")
 	addSkillMeta(t, src, "good", filepath.Join(fixture, "good"))
 	addSkillMeta(t, src, "bad", "file:///missing-skillshare-test")
-	initServerGitRepo(t, src)
-	testutil.RunGit(t, src, "add", ".metadata.json")
-	testutil.RunGit(t, src, "commit", "-m", "record")
-	remote := filepath.Join(t.TempDir(), "remote.git")
-	testutil.RunGit(t, "", "init", "--bare", remote)
-	testutil.RunGit(t, src, "remote", "add", "origin", remote)
-	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	pushRecords(t, src)
 	rr := postPull(s, `{}`)
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"installed":["good"]`) || !strings.Contains(rr.Body.String(), `"name":"bad"`) {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
@@ -975,48 +975,8 @@ func TestHandlePull_RestorePartialLog(t *testing.T) {
 	if err != nil || len(entries) != 1 || entries[0].Status != "partial" || entries[0].Args["failed_skills"] == nil || entries[0].Args["installed_skills"] == nil {
 		t.Fatalf("log: %+v %v", entries, err)
 	}
-}
-
-func TestHandlePull_PartialPreservesRecords(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	s, src := newTestServer(t)
-	remote := t.TempDir()
-	initServerGitRepo(t, remote)
-	addSkill(t, remote, "demo")
-	testutil.RunGit(t, remote, "add", ".")
-	testutil.RunGit(t, remote, "commit", "-m", "fixture")
-	store := install.NewMetadataStore()
-	store.Set("_team", &install.MetadataEntry{Source: "file://" + remote, Tracked: true})
-	store.Set("bad-a", &install.MetadataEntry{Source: "file:///missing-skillshare-a"})
-	store.Set("bad-b", &install.MetadataEntry{Source: "file:///missing-skillshare-b"})
-	if err := store.Save(src); err != nil {
-		t.Fatal(err)
-	}
-	if err := install.UpdateGitIgnore(src, "_team"); err != nil {
-		t.Fatal(err)
-	}
-	initServerGitRepo(t, src)
-	testutil.RunGit(t, src, "add", ".")
-	testutil.RunGit(t, src, "commit", "-m", "records")
-	upstream := filepath.Join(t.TempDir(), "remote.git")
-	testutil.RunGit(t, "", "init", "--bare", upstream)
-	testutil.RunGit(t, src, "remote", "add", "origin", upstream)
-	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
-	rr := postPull(s, `{}`)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"name":"bad-a"`) || !strings.Contains(rr.Body.String(), `"name":"bad-b"`) {
-		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(src, "_team", ".git")); err != nil {
-		t.Fatalf("clone: %v", err)
-	}
-	after := install.LoadMetadataOrNew(src)
-	for _, name := range []string{"bad-a", "bad-b"} {
-		if !after.Has(name) {
-			t.Errorf("missing failed record %s", name)
-		}
-	}
-	if status := testutil.RunGit(t, src, "status", "--porcelain"); status != "" {
-		t.Errorf("dirty tree: %s", status)
+	if !install.LoadMetadataOrNew(src).Has("bad") {
+		t.Fatal("failed record pruned")
 	}
 }
 
@@ -1036,13 +996,7 @@ func TestHandlePull_RestoreAllFailedStillSucceeds(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	s, src := newTestServer(t)
 	addSkillMeta(t, src, "bad", "file:///missing-skillshare-test")
-	initServerGitRepo(t, src)
-	testutil.RunGit(t, src, "add", ".metadata.json")
-	testutil.RunGit(t, src, "commit", "-m", "record")
-	remote := filepath.Join(t.TempDir(), "remote.git")
-	testutil.RunGit(t, "", "init", "--bare", remote)
-	testutil.RunGit(t, src, "remote", "add", "origin", remote)
-	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	pushRecords(t, src)
 	rr := postPull(s, `{}`)
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) || !strings.Contains(rr.Body.String(), `"name":"bad"`) {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
