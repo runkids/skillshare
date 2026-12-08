@@ -681,6 +681,8 @@ type pullResponse struct {
 	Warnings    []string           `json:"warnings,omitempty"`
 	Unmatched   []unmatchedInclude `json:"unmatched,omitempty"`
 	SharedNames []sharedName       `json:"shared_names,omitempty"`
+	// WouldInstall names the missing records a dry run would install.
+	WouldInstall []string `json:"wouldInstall,omitempty"`
 }
 
 // handlePull pulls changes and syncs to targets

@@ -50,6 +50,14 @@ const chownCommand = (path: string) =>
   `sudo chown -R "$(id -un)" '${path.replaceAll("'", `'\\''`)}'`;
 type Setup = { kind: 'init' | 'scope' | 'remote'; scope: string };
 
+// The localized Sync both ways preview, then the missing records it would install.
+function syncBothPreview(t: ReturnType<typeof useT>, names: string[] = []) {
+  const preview = t('gitSync.syncBoth.preview');
+  if (!names.length) return preview;
+  const count = names.length;
+  return `${preview} ${t(plural('gitSync.syncBoth.wouldInstall', count), { count, names: names.join(', ') })}`;
+}
+
 export default function GitSyncPage() {
   const t = useT();
   const { isProjectMode } = useAppContext();
@@ -194,7 +202,7 @@ export default function GitSyncPage() {
   const syncBoth = () =>
     run('syncBoth', async () => {
       const pullAndSync = (dryRun = false) => api.pull({ force: false, dryRun, alwaysSync: true });
-      if (dryRun) return setNote((await pullAndSync(true)).message ?? '');
+      if (dryRun) return setNote(syncBothPreview(t, (await pullAndSync(true)).wouldInstall));
       if (status?.isDirty) {
         await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
         setMessage('');

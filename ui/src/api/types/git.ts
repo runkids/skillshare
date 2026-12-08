@@ -60,6 +60,8 @@ export interface PullResponse {
   shared_names?: SharedName[];
   /** Skill records the pull named that were missing here; absent when none installed or failed. */
   restore?: PullRestore;
+  /** Missing records a dry run would install; absent when none. */
+  wouldInstall?: string[];
 }
 
 export interface PullRestore {
