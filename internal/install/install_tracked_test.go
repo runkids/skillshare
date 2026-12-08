@@ -731,3 +731,24 @@ func TestInstallTrackedRepo_KeepsDestinationClaimedByAnotherInstaller(t *testing
 		t.Fatalf("the other installer's checkout must survive: %v", statErr)
 	}
 }
+
+func TestInstallTrackedRepo_AlreadyIgnoredByWildcard(t *testing.T) {
+	remoteURL := makeRemote(t, "")
+	sourceDir := t.TempDir()
+	mustRunGit(t, sourceDir, "init")
+	mustRunGit(t, sourceDir, "config", "user.email", "test@test.com")
+	mustRunGit(t, sourceDir, "config", "user.name", "Test")
+	ignore := filepath.Join(sourceDir, ".gitignore")
+	if err := os.WriteFile(ignore, []byte("_*/\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	mustRunGit(t, sourceDir, "add", ".gitignore")
+	mustRunGit(t, sourceDir, "commit", "-m", "ignore checkouts")
+	source := &Source{Type: SourceTypeGitHTTPS, Raw: remoteURL, CloneURL: remoteURL}
+	if _, err := InstallTrackedRepo(source, sourceDir, InstallOptions{Name: "team", SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(ignore); err != nil || string(data) != "_*/\n" {
+		t.Fatalf("wildcard-ignored install changed .gitignore: %q (%v)", data, err)
+	}
+}

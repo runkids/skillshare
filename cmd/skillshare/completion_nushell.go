@@ -21,7 +21,7 @@ def "nu-complete skillshare commands" [] {
         { value: "backup", description: "Create backup of targets" }
         { value: "restore", description: "Restore target from backup" }
         { value: "collect", description: "Collect local skills/agents from targets" }
-        { value: "pull", description: "Pull from git remote and sync" }
+        { value: "pull", description: "Pull, install missing recorded skills, and sync Targets" }
         { value: "push", description: "Commit and push source to git remote" }
         { value: "commit", description: "Create local git commit without pushing" }
         { value: "doctor", description: "Check environment and diagnose issues" }
@@ -577,7 +577,7 @@ export extern "skillshare pull" [
 # Push
 export extern "skillshare push" [
     --dry-run(-n)            # Preview changes
-    --pull                   # Merge remote changes before pushing, then sync
+    --pull                   # Merge remote changes, push, install missing recorded skills, then sync
     --message(-m): string    # Commit message
     --help(-h)               # Show help
 ]

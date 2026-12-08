@@ -99,3 +99,10 @@ func addRestoreLog(e *oplog.Entry, res install.ConfigInstallResult) {
 		}
 	}
 }
+
+func loadPullPushConfig(dryRun bool) (*config.Config, error) {
+	if dryRun {
+		return config.LoadReadOnly()
+	}
+	return config.Load()
+}

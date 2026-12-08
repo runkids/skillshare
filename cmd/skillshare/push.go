@@ -226,7 +226,7 @@ func cmdPush(args []string) (err error) {
 	opts := parsePushArgs(args)
 	var restoreResult install.ConfigInstallResult
 
-	cfg, err := config.Load()
+	cfg, err := loadPullPushConfig(opts.dryRun)
 	if err != nil {
 		return fmt.Errorf("config not found: run 'skillshare init' first")
 	}

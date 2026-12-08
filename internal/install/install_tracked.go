@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/gitenv"
 	"skillshare/internal/sourcefs"
 )
 
@@ -291,7 +292,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if opts.Into != "" {
 		gitignoreEntry = filepath.Join(opts.Into, trackedName)
 	}
-	if err := UpdateGitIgnore(sourceDir, gitignoreEntry); err != nil {
+	if err := updateTrackedGitIgnore(sourceDir, gitignoreEntry); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to update .gitignore: %v", err))
 	}
 
@@ -648,6 +649,16 @@ func shouldFallbackTrackedClone(err error) bool {
 		}
 	}
 	return false
+}
+
+// updateTrackedGitIgnore preserves existing Git ignore rules before adding protection.
+func updateTrackedGitIgnore(dir, entry string) error {
+	cmd := gitenv.Command("check-ignore", "-q", "--", entry)
+	cmd.Dir = dir
+	if cmd.Run() == nil {
+		return nil
+	}
+	return UpdateGitIgnore(dir, entry)
 }
 
 // GetUpdatableSkills returns skill names that have metadata with a remote source.

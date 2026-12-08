@@ -728,12 +728,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.DryRun {
-		s.writeOpsLog("pull", "ok", start, map[string]any{
-			"summary": "dry run",
-			"dry_run": true,
-			"scope":   "ui",
-		}, "")
-		writeJSON(w, pullResponse{Success: true, DryRun: true, Message: "dry run: would pull and sync"})
+		s.previewPull(w)
 		return
 	}
 
@@ -871,7 +866,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	} else if len(restored.FailedSkills) > 0 {
 		status = "partial"
 		if len(restored.InstalledSkills)+restored.Skipped == 0 {
-			status = "error"
+			status, message = "error", strings.Join(restored.FailedSkills, ", ")
 		}
 	}
 	s.writeOpsLog("pull", status, start, map[string]any{

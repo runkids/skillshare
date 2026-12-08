@@ -36,7 +36,7 @@ func cmdPull(args []string) error {
 		}
 	}
 
-	cfg, err := config.Load()
+	cfg, err := loadPullPushConfig(dryRun)
 	if err != nil {
 		return err
 	}
