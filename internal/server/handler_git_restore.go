@@ -40,8 +40,16 @@ func (s *Server) restorePulled() (*pullRestore, install.ConfigInstallResult, err
 	return response, result, err
 }
 
-func (s *Server) previewPull(w http.ResponseWriter) {
+// previewPull answers a dry-run pull. bothWays is Sync both ways, which also
+// commits a dirty tree first and pushes after.
+func (s *Server) previewPull(w http.ResponseWriter, bothWays, dirty bool) {
 	message := "dry run: would pull and sync"
+	if bothWays {
+		message = "dry run: would pull and merge, sync targets, then push"
+		if dirty {
+			message = "dry run: would commit local changes, pull and merge, sync targets, then push"
+		}
+	}
 	if !s.IsProjectMode() && config.ScopeHoldsSkills(s.cfg.GitRoot) {
 		store, _, err := install.ReadMetadata(s.skillsSource())
 		if err != nil {

@@ -78,7 +78,7 @@ Manifest 會與你實際的 skill 收藏保持同步：
 
 在 project mode 中，更新的是 `config.yaml` 與 `skills.lock.json`。在 global mode 中，更新的是 `.metadata.json`。你永遠不需要手動編輯 manifest（雖然你也可以這麼做）。
 
-Global 的追蹤宣告及其稽核接受紀錄會在 checkout 不存在時保留，手動刪除 checkout 也不會移除它們。若要還原，請在來源可存取且目的路徑空閒時執行 `skillshare install`；先移走佔用路徑的資料夾。如果透過 `unlink` 騰出路徑，也會移除對應的 global 追蹤紀錄。
+Global 的追蹤宣告及其稽核接受紀錄會在 checkout 不存在時保留，手動刪除 checkout 也不會移除它們。若要還原，請在來源可存取且目的路徑空閒時執行 `skillshare install`；先移走佔用路徑的資料夾。[`skillshare pull`](/docs/reference/commands/pull#installing-recorded-skills) 在合併後也會這樣做，因此在第二台機器上，另一台機器記錄的 checkout 會隨 pull 一起到達。如果透過 `unlink` 騰出路徑，也會移除對應的 global 追蹤紀錄。
 
 若要直接移除宣告，請執行 `skillshare uninstall _team-skills -g`（或記錄的完整路徑，如 `devops/_team-skills`）。不需要 checkout，也不需要來源可存取。只要它仍是沒有 checkout 的追蹤宣告，就只移除紀錄及其稽核接受紀錄：該路徑的一般資料夾或指向非 checkout 的連結及其目標不受影響，`.gitignore` 不變，也不會移到垃圾桶，因此無法透過 `trash restore` 復原。路徑被佔用時，請使用含 `_` 的標準名稱；簡寫可能選中既有的 skill 或資料夾。
 
