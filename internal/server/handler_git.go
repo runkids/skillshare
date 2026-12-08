@@ -722,13 +722,15 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return
 	}
-	if dirty {
+	// Sync both ways (alwaysSync) commits local changes before it pulls, so its
+	// preview runs on a dirty tree.
+	if dirty && !(body.DryRun && body.AlwaysSync) {
 		writeError(w, http.StatusBadRequest, "working tree has uncommitted changes — commit or stash before pulling")
 		return
 	}
 
 	if body.DryRun {
-		s.previewPull(w)
+		s.previewPull(w, body.AlwaysSync, dirty)
 		return
 	}
 

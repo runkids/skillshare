@@ -958,6 +958,23 @@ func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
 	}
 }
 
+// Sync both ways commits local changes first, so its preview must not refuse a
+// dirty tree the way a plain pull's does.
+func TestHandlePull_SyncBothWaysPreviewsDirtyTree(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, src := newTestServer(t)
+	addSkillMeta(t, src, "demo", "file:///missing-skillshare-test")
+	pushRecords(t, src)
+	addSkill(t, src, "local")
+	if rr := postPull(s, `{"dryRun":true}`); rr.Code != 400 {
+		t.Errorf("plain pull preview on a dirty tree: %d %s", rr.Code, rr.Body.String())
+	}
+	rr := postPull(s, `{"dryRun":true,"alwaysSync":true}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "would commit local changes") || !strings.Contains(rr.Body.String(), "then push") || !strings.Contains(rr.Body.String(), "would install 1 recorded skill: demo") {
+		t.Fatalf("sync both ways preview: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandlePull_RestorePartialKeepsFailedRecord(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	s, src := newTestServer(t)

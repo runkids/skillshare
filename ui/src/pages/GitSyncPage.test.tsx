@@ -242,7 +242,8 @@ describe('updates from another computer', () => {
 
   it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    const message = 'dry run: would pull and sync; would install 1 recorded skill: team';
+    const message =
+      'dry run: would commit local changes, pull and merge, sync targets, then push; would install 1 recorded skill: team';
     vi.mocked(api.pull).mockResolvedValueOnce({
       success: true,
       dryRun: true,
