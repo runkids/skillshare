@@ -51,7 +51,7 @@ func (s *Server) sharedLocations(extra config.ExtraConfig, tools []sharedInstruc
 // stored as path (compared after expanding ~ or, in project mode, joining the
 // project root), or -1. Callers must hold s.mu.
 func (s *Server) findLocation(name, path string) (int, int) {
-	for i, extra := range *s.sharedExtras() {
+	for i, extra := range s.instructionReadExtras() {
 		if extra.Name != name || extra.File == "" {
 			continue
 		}
@@ -304,5 +304,5 @@ func (s *Server) handleSharedInstructionsLocationRestorePreview(w http.ResponseW
 	if !ok {
 		return
 	}
-	writeJSON(w, restorePreview(instructions.ExtraFile((*s.sharedExtras())[i], j, s.instructionsResolver())))
+	writeJSON(w, restorePreview(instructions.ExtraFile(s.instructionReadExtras()[i], j, s.instructionsResolver())))
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,4 +62,42 @@ func TestExtrasListTUI_RefusesSharedOwned(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(dir, "source", "rule.md")); err != nil || string(data) != "rule" {
 		t.Fatalf("collected: %q %v", data, err)
 	}
+}
+
+func TestExtrasListTUI_RefreshesBeforeSyncAndCollect(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+	cfgPath := filepath.Join(dir, "config.yaml")
+	base := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: team.yaml}\n"
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte("version: 1\nextras:\n  - name: rules\n    targets: [{path: ./target}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte(base), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := extrasListTUIModel{cfg: cfg, sourceFunc: func(config.ExtraConfig) string { return filepath.Join(dir, "source") }}
+	if err := os.WriteFile(cfgPath, []byte("source: "+filepath.Join(dir, "skills")+"\ntargets: {}\nshared: {path: team.yaml, skip: {extras: [rules]}}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, run := range map[string]func(string, string) (string, error){"sync": m.doSync, "collect": m.doCollect} {
+		if _, err := run("rules", ""); err == nil || !strings.Contains(err.Error(), "not found") {
+			t.Errorf("%s: expected missing extra, got %v", name, err)
+		}
+	}
+	if err := os.WriteFile(cfgPath, []byte("source: "+filepath.Join(dir, "skills")+"\ntargets: {}\nshared: {path: missing.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, run := range map[string]func(string, string) (string, error){"sync": m.doSync, "collect": m.doCollect} {
+		_, err := run("rules", "")
+		var unavailable *config.SharedFileUnavailable
+		if !errors.As(err, &unavailable) {
+			t.Errorf("%s: expected shared file error, got %v", name, err)
+		}
+	}
+
 }

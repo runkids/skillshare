@@ -470,3 +470,23 @@ func TestMemoryGuidance_RefusesModeSwitchForTargetReadingSeveralBlocks(t *testin
 		t.Errorf("plan: %d %+v", rr.Code, plan)
 	}
 }
+
+func TestMemoryGuidance_SharedExtraChangeInvalidatesPlan(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	writeHome(t, home, ".codex/AGENTS.md", "own\n")
+	loadSharedReadFixture(t, s, "  - name: rules\n    targets: [{path: ./rules}]\n")
+	plan := planGuidanceFor(t, s, `["codex"]`)
+	path := filepath.Join(filepath.Dir(s.configPath()), "team.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nextras:\n  - name: rules\n    targets: [{path: ./changed}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.cfg = cfg
+	rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/apply", `{"targets":["codex"],"token":"`+plan.Token+`"}`)
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("shared extra changed: %d %s", rr.Code, rr.Body)
+	}
+}

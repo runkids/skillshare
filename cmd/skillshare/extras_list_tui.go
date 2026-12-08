@@ -1075,6 +1075,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		if err := cfg.SharedFileErr(); err != nil {
 			return "", err
 		}
+		m.cfg = cfg
 	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
 	if err != nil {
@@ -1116,6 +1117,16 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
+	if m.projCfg == nil {
+		cfg, err := config.Load()
+		if err != nil {
+			return "", err
+		}
+		if err := cfg.SharedFileErr(); err != nil {
+			return "", err
+		}
+		m.cfg = cfg
+	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
 	if err != nil {
 		return "", err
