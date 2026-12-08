@@ -184,6 +184,8 @@ shared:
     extras: [rules]
 ```
 
+skillshare 目前還不會解除本機已放置的 extra：之後略過它、從共享檔案中移除它，或在 `config.yaml` 中覆寫它時，它放置的連結、副本以及前置或附加的區塊仍留在工具資料夾中，本機項目覆寫的位置除外。`sync extras`（無論是否加 `--force`）和 `extras remove` 都不再看到它，請手動刪除這些檔案或區塊。
+
 **編輯。** 共享 extra 與其他 extra 一樣會 sync、出現在清單與 `status` 中，但 skillshare 從不把它們寫入 `config.yaml`，也從不寫入共享檔案。修改在本機生效的共享 extra（`extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，或儀表板的 Extras 與共享指示）會以 `shared_owned` 停止且不做任何變更。請編輯共享檔案並 push，或把項目複製到 `config.yaml` 以在單台機器上覆寫。
 
 ### 共享檔案無法使用時 {#shared-file-unusable}

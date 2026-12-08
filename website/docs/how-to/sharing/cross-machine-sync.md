@@ -185,6 +185,8 @@ shared:
     extras: [rules]
 ```
 
+Skillshare does not yet detach an extra this machine already placed: when it is later skipped, removed from the shared file, or overridden in `config.yaml`, the links, copies and prepended or appended blocks it placed stay in the tool folders, except where the local entry writes over them. `sync extras` (with or without `--force`) and `extras remove` no longer see it, so delete those files or blocks by hand.
+
 **Editing.** Shared extras sync, list and show in `status` like any other, but skillshare never writes them to `config.yaml` and never writes the shared file. Changing one that applies on this machine (`extras init`, `remove`, `add-target`, `remove-target`, `mode`, the `extras list` TUI, or the dashboard's Extras and shared instructions) stops with `shared_owned` and changes nothing. Edit the shared file and push it, or copy the entry into `config.yaml` to override it on one machine.
 
 ### When the shared file cannot be used {#shared-file-unusable}

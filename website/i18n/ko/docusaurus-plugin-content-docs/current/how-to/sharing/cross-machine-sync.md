@@ -184,6 +184,8 @@ shared:
     extras: [rules]
 ```
 
+이 머신에 이미 배치된 extra를 skillshare는 아직 분리하지 않습니다. 나중에 건너뛰거나, 공유 파일에서 제거하거나, `config.yaml`에서 재정의해도 그 extra가 배치한 링크, 복사본, 앞이나 뒤에 추가한 블록은 도구 폴더에 남습니다(로컬 항목이 덮어쓰는 곳은 제외). `sync extras`(`--force` 여부와 관계없이)와 `extras remove`는 더 이상 그 extra를 보지 못하므로, 해당 파일이나 블록은 직접 삭제하세요.
+
 **편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타나지만, skillshare는 이를 `config.yaml`에 쓰지 않으며 공유 파일에도 쓰지 않습니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업(`extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 대시보드의 Extras와 공유 지침)은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. 공유 파일을 편집해 push하거나, 항목을 `config.yaml`에 복사해 한 머신에서만 덮어쓰세요.
 
 ### 공유 파일을 쓸 수 없을 때 {#shared-file-unusable}

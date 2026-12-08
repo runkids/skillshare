@@ -184,6 +184,8 @@ shared:
     extras: [rules]
 ```
 
+このマシンですでに配置した extra を skillshare はまだ切り離しません。あとでスキップしたり、共有ファイルから削除したり、`config.yaml` で上書きしたりしても、それが配置したリンク、コピー、先頭または末尾に追加したブロックはツールのフォルダーに残ります（ローカルのエントリーが上書きする場所を除く）。`sync extras`（`--force` の有無を問わず）も `extras remove` もその extra を認識しなくなるため、それらのファイルやブロックは手動で削除してください。
+
 **編集。** 共有 extra は他の extra と同じく sync、一覧表示、`status` に現れますが、skillshare は `config.yaml` にも共有ファイルにも書き込みません。このマシンで適用中の共有 extra を変更する操作（`extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` の TUI、ダッシュボードの Extras と共有指示）は `shared_owned` で停止し、何も変更しません。共有ファイルを編集して push するか、エントリーを `config.yaml` にコピーしてそのマシンだけ上書きしてください。
 
 ### 共有ファイルを使えないとき {#shared-file-unusable}

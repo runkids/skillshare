@@ -11,6 +11,7 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - Removing a shared extra stops with `shared_owned` and leaves `config.yaml` unchanged.
 - A shared file holding a token-shaped value: `pull` fetches and exits non-zero, `status` and `sync extras` name the reason, and no output prints the value.
 - A repaired file pushed from the other machine is applied by the next `pull`.
+- Not covered: detaching an extra already placed and then skipped, removed from the shared file, or overridden in `config.yaml`. Its old links, copies and blocks stay in the tool folders until removed by hand; detach lands in the next part of the series (#823 slice 2, part 3).
 
 ## Environment
 
