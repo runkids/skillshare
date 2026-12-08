@@ -29,6 +29,9 @@ type Binding struct {
 	// HerdrPanelMissing marks an installed Herdr mod whose panel Skillshare can add
 	// to the layout in use but has not, such as one added while Herdr was closed.
 	HerdrPanelMissing bool `json:"herdrPanelMissing,omitempty" yaml:"-"`
+	// OptionsChanged marks a Claude plugin whose options in Claude Code's user settings are not
+	// what config declares; sync sets them.
+	OptionsChanged bool `json:"optionsChanged,omitempty" yaml:"-"`
 	// MachineLocal marks a Sync value this machine's plugin state sets, in place of
 	// the shared declaration's.
 	MachineLocal bool `json:"machineLocal,omitempty" yaml:"-"`
@@ -88,6 +91,9 @@ type Request struct {
 	// comes from the Agent's marketplace, unreviewed, so a run that shows no plan
 	// first must ask for it.
 	AcceptNative bool `json:"acceptNative,omitempty"`
+	// Options is every option a Claude binding declares after the options action; a key
+	// left out is no longer Skillshare's.
+	Options map[string]any `json:"options,omitempty"`
 	// replacing names the target whose existing binding a source replacement is about to
 	// remove. Only manageChanges sets it, so a request body cannot.
 	replacing string
@@ -279,10 +285,13 @@ type Change struct {
 	herdrLayoutView    *herdrLayoutView
 	herdrPlacement     *herdrPlacementChange
 
-	Guidance       bool `json:"guidance,omitempty"`
-	sourceVersion  *string
-	PreservedKeys  []string `json:"preservedKeys,omitempty"`
-	recipe         *declaration
+	Guidance      bool `json:"guidance,omitempty"`
+	sourceVersion *string
+	PreservedKeys []string `json:"preservedKeys,omitempty"`
+	recipe        *declaration
+	// reownOptions: sync found nothing to write, so the options Skillshare owns are
+	// the declared ones; apply records that.
+	reownOptions   bool
 	piRecord       []byte
 	piSettingsHash string
 	piRestores     map[string]piRestoreReceipt
@@ -307,6 +316,8 @@ type Change struct {
 	MessageArgs map[string]string `json:"messageArgs,omitempty"`
 	Binding     Binding           `json:"binding"`
 	Components  []string          `json:"components,omitempty"`
+	// Options is what a sync changes in a Claude plugin's options.
+	Options *OptionsChange `json:"options,omitempty"`
 	// Logo is the package logo for a change with no Agent, as a data: URI.
 	Logo string `json:"logo,omitempty"`
 }

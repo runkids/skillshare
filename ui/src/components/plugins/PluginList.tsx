@@ -19,6 +19,7 @@ import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import AgentTile from '../AgentTile';
 import { Checkbox } from '../Checkbox';
+import Button from '../Button';
 import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { agentReasons } from './agentReasons';
@@ -31,6 +32,7 @@ import { shortenPath } from '../../lib/paths';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
 import PiPackageIcon from '../PiPackageIcon';
 import { queryKeys } from '../../lib/queryKeys';
+import { OPTIONS_CLAUDE_VERSION, olderThan } from './pluginOptions';
 
 const STACK = 6;
 
@@ -69,6 +71,8 @@ interface Props {
   /** Packages ticked for the selection bar; without `onTick` the rows have no boxes. */
   ticked?: Set<string>;
   onTick?: (names: string[], on: boolean) => void;
+  /** Opens the options dialog of a plugin on one Claude Code Agent; without it the fold has no options. */
+  onOptions?: (name: string, target: PluginTarget) => void;
   /** Rows after the plugins, in the same card: the unpacked plugins. */
   children?: ReactNode;
 }
@@ -271,6 +275,7 @@ function Row({
   onMenu,
   onAdd,
   onBlocked,
+  onOptions,
   ticked,
   onTick,
 }: Props & { name: string; nested?: boolean }) {
@@ -302,6 +307,12 @@ function Row({
   const { recipe, source, entry, found, candidate, logo } = useSourceCandidate(inventory, name);
   const meta = parts.join(', ');
   const rowBusy = working === name;
+  // The selected Claude Code Agents, accounts included: they are the ones that can hold options.
+  const optionBindings = bindings.filter(
+    ([target, b]) =>
+      b.sync !== false &&
+      (inventory.targetDefinitions?.find((d) => d.target === target)?.agent ?? target) === 'claude',
+  );
   const hasLocal = bindings.some(([, b]) => b.machineLocal);
   if (bindings.length === 0) {
     const known = pack.version ?? candidate?.version;
@@ -564,9 +575,91 @@ function Row({
               {t('plugins.moreBlocked', { count: blocked })}
             </button>
           )}
+          {/* Claude Code reads plugin options from its user settings, which a project does not own. */}
+          {!isProjectMode && onOptions && optionBindings.length > 0 && (
+            <div className="w-full border-t border-line-soft pt-3">
+              <div className="text-xs font-semibold text-ink-2">{t('plugins.options.title')}</div>
+              {optionBindings.map(([target, b]) => (
+                <OptionsLine
+                  key={target}
+                  target={target}
+                  label={pluginTargets[target]?.label ?? target}
+                  binding={b}
+                  host={inventory.hosts.find((h) => h.target === target)}
+                  disabled={busy}
+                  onOpen={() => onOptions(name, target)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </Reveal>
     </>
+  );
+}
+
+/** One Claude Code Agent's options: what stops them from being set, or that a sync is waiting for them. */
+function OptionsLine({
+  target,
+  label,
+  binding,
+  host,
+  disabled,
+  onOpen,
+}: {
+  target: PluginTarget;
+  label: string;
+  binding: PluginBinding;
+  host?: PluginInventory['hosts'][number];
+  disabled: boolean;
+  onOpen: () => void;
+}) {
+  const t = useT();
+  const answered = !!host && !host.error;
+  const tooOld = answered && olderThan(host.version, OPTIONS_CLAUDE_VERSION);
+  // A native ID counts once sync has recorded it, as the server reads options only then.
+  const missing =
+    answered && !tooOld && !(binding.id && host.installed.some((i) => i.id === binding.id));
+  let status: ReactNode = null;
+  if (tooOld)
+    status = (
+      <span className="text-warn">
+        {t('plugins.options.needVersion', { least: OPTIONS_CLAUDE_VERSION })}
+      </span>
+    );
+  else if (missing)
+    status = <span className="text-ink-3">{t('plugins.options.notInstalled')}</span>;
+  else if (answered && binding.optionsChanged)
+    status = (
+      <span className="flex items-center gap-1.5 text-link">
+        <span className="size-1.5 rounded-full bg-link" aria-hidden="true" />
+        {t('plugins.options.pending')}
+      </span>
+    );
+  const help = tooOld
+    ? t('plugins.options.helpUpdate', { least: OPTIONS_CLAUDE_VERSION })
+    : missing
+      ? t('plugins.options.helpNotInstalled')
+      : '';
+  return (
+    <div className="border-b border-line-soft py-1.5 text-xs last:border-b-0">
+      <div className="flex items-center gap-2">
+        <AgentIcon target={target} size={16} />
+        <span className="font-medium">{label}</span>
+        {status}
+        <Button
+          variant="secondary"
+          size="sm"
+          className="ml-auto"
+          disabled={disabled || !answered || tooOld || missing}
+          aria-label={`${t('plugins.configureOptions')} ${label}`}
+          onClick={onOpen}
+        >
+          {t('plugins.configureOptions')}
+        </Button>
+      </div>
+      {help && <p className="mt-1 pl-6 text-ink-3">{help}</p>}
+    </div>
   );
 }
 

@@ -122,6 +122,21 @@ func (s *Server) handlePluginHostsStream(w http.ResponseWriter, r *http.Request)
 	send("done", map[string]any{"inventory": s.listedInventory(inventory)})
 }
 
+// handlePluginOptions answers a Claude binding's options for the dashboard to edit. It asks
+// Claude Code, so it reads without holding s.mu.
+func (s *Server) handlePluginOptions(w http.ResponseWriter, r *http.Request) {
+	form, err := s.pluginServiceSnapshot().OptionsForm(r.Context(), r.PathValue("name"), r.URL.Query().Get("target"))
+	if err != nil {
+		if key, args := plugin.ErrorKey(err); key != "" {
+			writeCodedError(w, 400, key, err.Error(), args)
+			return
+		}
+		writeError(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, form)
+}
+
 func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
 	// Name is set for a plugin already managed here, whose snapshot can answer instead of the network.
 	var body struct {

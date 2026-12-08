@@ -129,3 +129,65 @@ it('hands the group menu every package in the group', () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'mcp.moreActions' })[0]);
   expect(onGroupMenu).toHaveBeenCalledWith(expect.anything(), ['company-a', 'company-b']);
 });
+const claude = (version: string, optionsChanged = false) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PluginList
+        inventory={{
+          targetDefinitions: [
+            { target: 'claude', label: 'Claude Code', project: true, operations: ['add'] },
+            {
+              target: 'claude-work',
+              label: 'Claude work',
+              project: false,
+              operations: ['add'],
+              agent: 'claude',
+            },
+            { target: 'codex', label: 'Codex', project: true, operations: ['add'] },
+          ],
+          packages: {
+            demo: {
+              bindings: {
+                claude: { id: 'demo@m', optionsChanged },
+                'claude-work': { id: 'demo@m', sync: false },
+                codex: { id: 'demo' },
+              },
+            },
+          },
+          hosts: [
+            {
+              target: 'claude',
+              version,
+              status: 'ready',
+              installed: [{ id: 'demo@m', enabled: true }],
+            },
+          ],
+        }}
+        names={['demo']}
+        busy={false}
+        working=""
+        onToggle={vi.fn()}
+        onMenu={vi.fn()}
+        onGroupMenu={vi.fn()}
+        onAdd={vi.fn()}
+        onBlocked={vi.fn()}
+        onOptions={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'mcp.chooseAgents' }));
+};
+it('lists options only for the selected Claude Code Agents', () => {
+  claude('2.1.300');
+  expect(screen.getAllByRole('button', { name: /^plugins.configureOptions/ })).toHaveLength(1);
+  expect(
+    screen.getByRole('button', { name: 'plugins.configureOptions Claude Code' }),
+  ).toBeEnabled();
+});
+it('does not offer options to a Claude Code older than the one that reads them', () => {
+  claude('2.1.200');
+  expect(
+    screen.getByRole('button', { name: 'plugins.configureOptions Claude Code' }),
+  ).toBeDisabled();
+  expect(screen.getByText('plugins.options.needVersion')).toBeInTheDocument();
+});

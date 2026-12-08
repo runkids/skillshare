@@ -503,7 +503,9 @@ export function usePluginsFlow({
       Object.values(result.data?.answers ?? {}).some(
         ({ plan, error }) => !!error || plan?.blocked,
       ) ||
-      changes.some((c) => c.action === 'blocked' || (unverified(c) && !imported(c)));
+      changes.some(
+        (c) => c.action === 'blocked' || c.failed || c.options || (unverified(c) && !imported(c)),
+      );
     if (review) return 'review';
     return changes.some(imported) ? 'imported' : 'current';
   };

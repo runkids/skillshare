@@ -301,6 +301,21 @@
                           },
                           "sync": {
                             "type": "boolean"
+                          },
+                          "options": {
+                            "type": "object",
+                            "description": "Claude Code plugin options that sync writes to Claude Code's user settings (global config only)",
+                            "propertyNames": {
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                            },
+                            "additionalProperties": {
+                              "oneOf": [
+                                { "type": "boolean" },
+                                { "type": "number" },
+                                { "type": "string" },
+                                { "type": "array", "items": { "type": "string" } }
+                              ]
+                            }
                           }
                         }
                       }

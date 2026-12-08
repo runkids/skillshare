@@ -10,6 +10,7 @@ const statusKeys: Record<string, string> = {
   removed: 'plugins.outcome.removed',
   excluded: 'plugins.outcome.excluded',
   imported: 'plugins.outcome.imported',
+  configured: 'plugins.outcome.configured',
   failed: 'plugins.outcome.failed',
 };
 
@@ -39,11 +40,36 @@ export const keyedText = (
   text: string | undefined,
   args?: Record<string, string>,
 ) => (key ? t(key, args, text) : (text ?? ''));
-// An outcome's message: keyed as above, else one of the fixed sentences older outcomes carry.
+const optionMessageKeys = {
+  set: 'plugins.note.optionsSet',
+  unset: 'plugins.note.optionsUnset',
+  setUnset: 'plugins.note.optionsSetUnset',
+};
+// A save to config.yaml lists no Claude Code settings, so the lists above do not describe it.
+const optionsSavedKey = 'plugins.note.optionsSaved';
+
+// A plan or outcome's message, with option keys appended when the message does not already list them.
 export const keyedMessage = (
   t: T,
-  m: { message?: string; messageKey?: string; messageArgs?: Record<string, string> },
-) =>
-  m.messageKey
+  m: {
+    message?: string;
+    messageKey?: string;
+    messageArgs?: Record<string, string>;
+    options?: { set?: string[]; unset?: string[] };
+  },
+) => {
+  const message = m.messageKey
     ? keyedText(t, m.messageKey, m.message, m.messageArgs)
     : outcomeMessage(t, m.message ?? '');
+  if (
+    !m.options ||
+    m.messageKey === optionsSavedKey ||
+    Object.values(optionMessageKeys).includes(m.messageKey ?? '')
+  )
+    return message;
+  const set = m.options.set?.join(', ') ?? '';
+  const unset = m.options.unset?.join(', ') ?? '';
+  if (!set && !unset) return message;
+  const key = optionMessageKeys[set ? (unset ? 'setUnset' : 'set') : 'unset'];
+  return [message, t(key, { set, unset })].filter(Boolean).join(' ');
+};

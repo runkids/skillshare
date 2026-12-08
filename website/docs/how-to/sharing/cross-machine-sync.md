@@ -193,6 +193,8 @@ To keep a plugin off one machine, or install it on only one, choose its targets 
 that machine with [`--machine-local`](/docs/reference/commands/plugin#machine-local)
 or the plugin's **Set for this machine only…** menu; the shared selection stays as it is.
 
+A Claude plugin's settings can be shared the same way with [`options:`](/docs/reference/commands/plugin#claude-options) on its binding; each machine's sync writes them to its own Claude Code settings.
+
 On a new machine, run `skillshare plugin sync` to review and install source-managed
 plugins using local snapshot paths. Review and commit pinning are **per machine**:
 a shared branch ref is resolved when that machine installs or updates it. A

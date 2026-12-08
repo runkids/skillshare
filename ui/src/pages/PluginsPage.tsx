@@ -50,6 +50,7 @@ import BundleAddDialog from '../components/plugins/BundleAddDialog';
 import PluginAddDialog from '../components/plugins/PluginAddDialog';
 import PluginFilesDialog from '../components/plugins/PluginFilesDialog';
 import PluginLocalDialog from '../components/plugins/PluginLocalDialog';
+import PluginOptionsDialog from '../components/plugins/PluginOptionsDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
@@ -149,6 +150,7 @@ export default function PluginsPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<string[] | null>(null);
   const [localFor, setLocalFor] = useState<string | null>(null);
+  const [optionsFor, setOptionsFor] = useState<{ name: string; target: string } | null>(null);
   const [browsing, setBrowsing] = useState<{ name: string; source?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   // Packages ticked for the selection bar, across every section.
@@ -230,6 +232,8 @@ export default function PluginsPage() {
           uninstall: 'plugins.remove',
           forget: 'plugins.remove',
           selection: 'common.save',
+          configure: 'plugins.configureOptions',
+          options: 'plugins.configureOptions',
           record: 'plugins.record',
           blocked: 'plugins.blocked',
         } as Record<string, string>
@@ -469,6 +473,7 @@ export default function PluginsPage() {
         ticked={selected}
         onTick={select}
         onAdd={begin}
+        onOptions={(name, target) => setOptionsFor({ name, target })}
         onBlocked={(name, source) =>
           setAdding({
             name,
@@ -551,7 +556,7 @@ export default function PluginsPage() {
                     name={x.name}
                     targets={x.targets}
                     label={agentLabel}
-                    right={<span className="ss-tag inf">{x.word}</span>}
+                    right={<span className="ss-tag inf">{actionText(x.word)}</span>}
                   />
                 ))}
               </div>
@@ -880,6 +885,19 @@ export default function PluginsPage() {
       {sharing && (
         <PluginShareDialog plugins={shareable} initial={sharing} onClose={() => setSharing(null)} />
       )}
+      {optionsFor && (
+        <PluginOptionsDialog
+          name={optionsFor.name}
+          target={optionsFor.target}
+          label={agentLabel(optionsFor.target)}
+          version={
+            /\d+\.\d+\.\d+/.exec(
+              data?.hosts.find((h) => h.target === optionsFor.target)?.version ?? '',
+            )?.[0]
+          }
+          onClose={() => setOptionsFor(null)}
+        />
+      )}
       {localFor && data?.packages[localFor] && (
         <PluginLocalDialog
           inventory={data}
@@ -1040,10 +1058,15 @@ export default function PluginsPage() {
                               .name ?? ''
                           }
                           options={[
-                            { value: '', label: i.id },
+                            {
+                              value: '',
+                              label: i.id,
+                              description: t('plugins.importUseDefaultName'),
+                            },
                             ...importPackageNames(data, h.target).map((name) => ({
                               value: name,
                               label: name,
+                              description: t('plugins.importLinkExisting'),
                             })),
                           ]}
                           onChange={(name) =>
@@ -1153,9 +1176,11 @@ export default function PluginsPage() {
                         {c.action === 'record' ? (
                           <span className="text-xs text-ink-3">{t('plugins.recordHelp')}</span>
                         ) : (
-                          (c.message || c.components?.length) && (
+                          (c.message || c.options || c.components?.length) && (
                             <span className="text-xs text-ink-3">
-                              {c.message ? keyedMessage(t, c) : c.components!.join(' · ')}
+                              {c.message || c.options
+                                ? keyedMessage(t, c)
+                                : c.components!.join(' · ')}
                             </span>
                           )
                         )}

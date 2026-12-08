@@ -311,6 +311,7 @@ func (s *Service) Packages() (*Inventory, error) {
 		return nil, err
 	}
 	s.markMissingHerdrPanels(cfg)
+	s.markChangedOptions(cfg)
 	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.packages, Hosts: []Host{}}, nil
 }
 
@@ -356,6 +357,7 @@ func (s *Service) InventoryEach(ctx context.Context, answered func(Host)) (*Inve
 		return Host{Error: "inventory unavailable"}
 	})
 	s.markMissingHerdrPanels(d)
+	s.markChangedOptions(d)
 	result.Packages = d.packages
 	return result, nil
 }

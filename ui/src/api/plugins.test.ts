@@ -167,6 +167,10 @@ describe('syncAction', () => {
   it("never claims an imported plugin's marketplace", () => {
     expect(syncAction({ id: 'demo@team', sync: false }, host(['team']))).toBe('');
   });
+  it('configures an installed Claude plugin whose options differ', () => {
+    const claude = { ...host(), installed: [{ id: 'demo@team', enabled: true }] };
+    expect(syncAction({ id: 'demo@team', optionsChanged: true }, claude)).toBe('configure');
+  });
 });
 
 describe('host-local bindings', () => {

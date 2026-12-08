@@ -581,6 +581,39 @@ native-only 目标显示“此机器需要导入”，sync 会跳过。请先在
 
 共享的来源管理目标更换来源后，`plugin sync NAME`（或 `plugin update NAME`）会一起检查旧安装清理和替换。对于 OMP，只有同一计划验证旧安装拥有该确切运行时链接后，才会将链接视为即将释放。先完成清理再安装替换版本；对于 OMP，会先下载并检查新来源，无法读取时旧安装保持原样。保留共享缓存和插件设置。其他安装的链接、真实目录和所有权冲突仍会阻止替换。清理或安装失败时，请重新运行 sync，重试剩余的本机操作。
 
+### Claude Code plugin 选项 {#claude-options}
+
+Claude Code plugin 可以声明自己的设置（即它的 `userConfig`）。全局配置中的 Claude binding，无论是软件包 binding 还是 Claude [账号](#accounts)，都可以用 `options:` 来设置它们：
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    kata-cc:
+      source: https://github.com/Dangerboi/kata-plugin.git
+      plugin: kata-cc
+      bindings:
+        claude:
+          options:
+            refGuard: false
+```
+
+值可以是布尔值、数字、单行字符串，或者对 plugin 标记为 `multiple` 的选项使用字符串列表。名称由字母、数字和 `_` 组成，且不能以数字开头。
+
+`plugin sync` 会把这些值写入 Claude 配置目录（`CLAUDE_CONFIG_DIR`、账号的目录，否则为 `~/.claude`）里的 `settings.json`，位置是 `pluginConfigs["NAME@MARKETPLACE"].options`，Claude Code 从这里读取。写入发生在安装 plugin 之后。对于已经安装的 plugin，如果只有选项发生变化，计划中会显示为 `configure` 变更。更改选项不会重新安装 plugin。`plugin check`、`plugin list`、`plugin inspect`（`--json` 中为 `optionsChanged`）、dashboard 和 [`doctor`](./doctor.md#plugins) 会显示这一差异，但不会写入任何内容。
+
+写入之前，Skillshare 会用 `claude plugin configure ID --json` 读取 plugin 的 schema，这需要 Claude Code 2.1.285 或更高版本，并会拒绝：
+
+- plugin 没有声明的选项，
+- 类型错误、超出选项可选值范围，或超出 `min` 与 `max` 范围的值，
+- `sensitive` 选项。请在 Claude Code 中用 `/plugin configure` 设置机密信息，它们不应放在共享配置里。
+
+从 `options:` 中删除某个选项后，下次 sync 会把它从 `settings.json` 中删除，但仅限 Skillshare 写入的选项。你在 Claude Code 中设置的选项不受影响。卸载 plugin 时，它的选项也会一并删除，因为 Claude Code 会丢弃它们。
+
+Claude Code 对 plugin 选项会忽略项目与本机设置，所以 `options:` 只能用于全局：包含它的项目配置会被拒绝。其他 Agent 的 binding 不能带有 `options:`。
+
+在 dashboard 中，于 Plugins 页面展开 plugin，打开其中一个 Claude Agent 的选项。对话框会列出 plugin 声明的选项，以及 Claude Code 目前的值。保存只会改动配置中的 `options:`，之后的 sync 才会把值写进 Claude Code。停止管理的选项会从 `options:` 移除。`sensitive` 选项不提供输入框，而是显示 `/plugin configure` 命令。
+
 ### 跨机器共享的 native ID {#native-ids}
 
 从 Agent 自己的 marketplace 安装的 Claude 或 Codex plugin，在每台机器上都有相同的

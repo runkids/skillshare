@@ -293,7 +293,7 @@ may require fetching the source to construct the preview. Blocked bindings,
 skipped bindings (including **Import required on this machine**), and pending
 installation or cleanup are warnings. Legacy reads save local migration hints
 without changing shared YAML. Checking an unchanged source for new releases stays
-in `skillshare plugin check`. Shows `info` when no package is configured.
+in `skillshare plugin check`. A Claude plugin whose [declared options](./plugin.md#claude-options) differ from Claude Code's settings is a warning, shown as `configure`. Shows `info` when no package is configured.
 
 ### Other
 

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"skillshare/internal/utils"
 )
 
 // keepBackups bounds the backups kept per native file; every write adds one.
@@ -476,6 +478,15 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	}
 	if err := p.source.checkUnchanged(); err != nil {
 		return result, err
+	}
+	for _, f := range p.files {
+		if inScope(f.root) && f.agent == "claude" && f.kind == kindJSON && f.changed() {
+			unlock, err := utils.LockClaudeSettings(f.path)
+			if err != nil {
+				return result, err
+			}
+			defer unlock()
+		}
 	}
 	state, stateBytes, err := s.loadLedger()
 	if err != nil {

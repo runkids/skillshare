@@ -25,6 +25,9 @@ type declaration struct {
 	Native      string `yaml:"native,omitempty" json:"native,omitempty"`
 	Marketplace string `yaml:"marketplace,omitempty" json:"marketplace,omitempty"`
 	Sync        *bool  `yaml:"sync,omitempty" json:"-"`
+	// Options are a Claude plugin's userConfig values, kept in the user settings file.
+	// Sync sets them on an installed plugin; they never change what is installed.
+	Options map[string]any `yaml:"options,omitempty" json:"-"`
 }
 type packageDeclaration struct {
 	Source    string                 `yaml:"source,omitempty"`
@@ -50,6 +53,9 @@ type localBinding struct {
 	LegacySeen bool `json:"legacySeen,omitempty"`
 	// Sync is this machine's selection; it overrides the shared declaration's (#1169).
 	Sync *bool `json:"sync,omitempty"`
+	// Options names the plugin options Skillshare wrote into the Agent's settings, the
+	// only ones it removes when they leave the declaration.
+	Options []string `json:"options,omitempty"`
 }
 type localState struct {
 	Version  int                                `json:"version"`
@@ -57,7 +63,11 @@ type localState struct {
 	Versions map[string]packageVersion          `json:"versions,omitempty"`
 }
 
-func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
+func (b declaration) fingerprint() string {
+	b.Sync, b.Options = nil, nil
+	raw, _ := json.Marshal(b)
+	return hash(raw)
+}
 func (b declaration) runtime() Binding {
 	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
 	if piNpm(b) {
@@ -293,11 +303,12 @@ func (s *Service) saveState(d *document) error {
 	}
 	// A selection lasts only as long as its shared target: once the target leaves
 	// shared config, by a remove here or on another machine, the next write drops
-	// it, so a later re-add follows shared config (#1169).
+	// it, so a later re-add follows shared config (#1169). The options Skillshare
+	// set go with it, so a later re-add does not remove values the user set since.
 	for name, targets := range d.state.Bindings {
 		for target, local := range targets {
-			if _, declared := d.intent[name].Bindings[target]; local.Sync != nil && !declared {
-				local.Sync = nil
+			if _, declared := d.intent[name].Bindings[target]; (local.Sync != nil || local.Options != nil) && !declared {
+				local.Sync, local.Options = nil, nil
 				d.putLocal(name, target, local)
 			}
 		}
@@ -320,7 +331,7 @@ func (s *Service) saveState(d *document) error {
 	return nil
 }
 func (d *document) putLocal(name, target string, b localBinding) {
-	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen && b.Sync == nil {
+	if b.Applied == nil && b.Pending == nil && len(b.HerdrLayouts) == 0 && b.Legacy == nil && !b.LegacySeen && b.Sync == nil && len(b.Options) == 0 {
 		delete(d.state.Bindings[name], target)
 		if len(d.state.Bindings[name]) == 0 {
 			delete(d.state.Bindings, name)

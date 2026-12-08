@@ -287,7 +287,7 @@ extras가 구성된 경우 다음을 검증합니다:
 
 ### Plugins
 
-plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌면 소스 가져오기가 필요할 수 있습니다. 차단, 건너뜀(로컬 가져오기 필요 포함), 미완료 설치나 정리는 경고입니다. 레거시 읽기는 로컬 이관 증거를 저장하지만 공유 YAML은 바꾸지 않습니다. 새 릴리스 확인에는 `skillshare plugin check`를 사용하세요. 패키지가 없으면 `info`입니다.
+plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌면 소스 가져오기가 필요할 수 있습니다. 차단, 건너뜀(로컬 가져오기 필요 포함), 미완료 설치나 정리는 경고입니다. 레거시 읽기는 로컬 이관 증거를 저장하지만 공유 YAML은 바꾸지 않습니다. 새 릴리스 확인에는 `skillshare plugin check`를 사용하세요. [선언된 옵션](./plugin.md#claude-options)이 Claude Code의 설정과 다른 Claude plugin은 경고이며 `configure`로 표시됩니다. 패키지가 없으면 `info`입니다.
 
 ### 기타
 

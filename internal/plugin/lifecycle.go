@@ -102,12 +102,13 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		return nil, err
 	}
 	// Reuse the inventory already observed by this apply's fresh Preview.
-	s.adoptLegacy(d, func(target string) Host {
+	hostOf := func(target string) Host {
 		if h, ok := p.hosts[target]; ok {
 			return h
 		}
 		return s.host(ctx, target)
-	})
+	}
+	s.adoptLegacy(d, hostOf)
 	before, _ := yaml.Marshal(d.intent)
 	for _, c := range p.Changes {
 		if c.Action == "skip" || c.Action == "blocked" {
@@ -121,7 +122,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 		case "add":
 			decl := declarationForAdd(r, c)
 			if old, exists := pack.Bindings[c.Target]; exists {
-				decl.Sync = old.Sync
+				decl.Sync, decl.Options = old.Sync, old.Options
 			}
 			if c.Target == "" || pack.Source == "" {
 				pack.Source, pack.SourceRef, pack.Plugin, pack.Entry = decl.Source, decl.SourceRef, decl.Plugin, decl.Entry
@@ -134,7 +135,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			// Only the install carries the recipe; the removal before it leaves intent alone.
 			if c.recipe != nil {
 				decl := *c.recipe
-				decl.Sync = pack.Bindings[c.Target].Sync
+				decl.Sync, decl.Options = pack.Bindings[c.Target].Sync, pack.Bindings[c.Target].Options
 				pack.Bindings[c.Target] = decl
 				d.intent[c.Name] = pack
 			}
@@ -142,7 +143,8 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			// Importing an existing declaration records only local evidence, unless
 			// the import is shared: then its native ID replaces the declaration.
 			if c.nativeShare != "" {
-				pack.Bindings[c.Target] = declaration{Imported: true, Native: c.nativeShare, Marketplace: c.nativeMarket, Sync: pack.Bindings[c.Target].Sync}
+				old := pack.Bindings[c.Target]
+				pack.Bindings[c.Target] = declaration{Imported: true, Native: c.nativeShare, Marketplace: c.nativeMarket, Sync: old.Sync, Options: old.Options}
 				d.intent[c.Name] = pack
 			} else if old, exists := pack.Bindings[c.Target]; !exists {
 				pack.Bindings[c.Target] = declaration{Imported: true, Sync: old.Sync}
@@ -174,6 +176,16 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				} else {
 					d.intent[c.Name] = pack
 				}
+			}
+		case "options":
+			if c.Action == "options" {
+				b := pack.Bindings[c.Target]
+				b.Options = nil
+				if len(r.Options) > 0 {
+					b.Options = normalizeOptions(r.Options)
+				}
+				pack.Bindings[c.Target] = b
+				d.intent[c.Name] = pack
 			}
 		case "update":
 			if r.SourceRef != "" && c.Target != "" {
@@ -237,7 +249,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			result.Results = append(result.Results, outcome)
 			continue
 		}
-		if c.Action == "selection" || c.Target == "" || c.ID == "" && c.Action == "forget" {
+		if c.Action == "selection" || c.Action == "options" || c.Target == "" || c.ID == "" && c.Action == "forget" {
 			outcome.Status = "saved"
 
 			if c.Action == "forget" {
@@ -287,6 +299,27 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			}
 		}
 
+		if c.Action == "configure" {
+			owned, err := s.applyOptions(ctx, c.Target, c.ID, hostOf(c.Target).Version, decl.Options, local.Options)
+			local.Options = owned
+			d.putLocal(c.Name, c.Target, local)
+			outcome.Status, outcome.Message, outcome.MessageKey, outcome.MessageArgs = "configured", c.Message, c.MessageKey, c.MessageArgs
+			if err != nil {
+				outcome.Status, outcome.Message = "failed", err.Error()
+				outcome.MessageKey, outcome.MessageArgs = ErrorKey(err)
+				failures = append(failures, err)
+			}
+			if err := s.saveState(d); err != nil {
+				return result, errors.Join(append(failures, err)...)
+			}
+			result.Results = append(result.Results, outcome)
+			continue
+		}
+		if c.reownOptions {
+			// Sync found nothing to write; what it owns is what config still declares.
+			local.Options = ownedOptions(decl.Options, local.Options, nil)
+			d.putLocal(c.Name, c.Target, local)
+		}
 		if c.Action == "noop" {
 			if r.Action == "add" && !c.Binding.Imported && local.Applied != nil && c.Binding.ID == local.Applied.Binding.ID {
 				local.Applied.Intent, local.Applied.Binding.Imported = decl.fingerprint(), c.Binding.Imported
@@ -419,6 +452,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			local.Legacy = nil
 			b.Pending = ""
 			outcome.Status, outcome.Message = "installed", "Native installation recorded. Reload the Agent and complete any required login or hook trust."
+			if c.Action == "remove" || c.Action == "forget" || c.Action == "uninstall" {
+				// Claude Code drops a plugin's options with the plugin.
+				local.Options = nil
+			}
 			if c.Action == "remove" || c.Action == "forget" {
 				local.Applied = nil
 				outcome.Status = "removed"
@@ -437,6 +474,16 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				if c.Action == "import" {
 					outcome.Status = "imported"
 					outcome.Message = "Existing installation adopted without changing its enabled state."
+				}
+				if c.Options != nil {
+					owned, err := s.applyOptions(ctx, c.Target, b.ID, hostOf(c.Target).Version, decl.Options, local.Options)
+					local.Options = owned
+					if err != nil {
+						outcome.Status = "failed"
+						outcome.Message = "The plugin is installed, but its options were not set: " + err.Error()
+						outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.optionsFailed", map[string]string{"error": err.Error()}
+						failures = append(failures, err)
+					}
 				}
 			}
 			if s.agentOf(c.Target) == "herdr-app" {

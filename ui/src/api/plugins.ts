@@ -32,7 +32,8 @@ export type PluginAction =
   | 'update'
   | 'remove'
   | 'enable'
-  | 'disable';
+  | 'disable'
+  | 'options';
 export interface PluginRequest {
   action: PluginAction;
   /** Add the mod's panel to Herdr's layout when Herdr is open; otherwise install the files only. */
@@ -53,6 +54,8 @@ export interface PluginRequest {
   acceptNative?: boolean;
   /** With enable or disable: save the selection for this machine only, not in shared config. */
   machineLocal?: boolean;
+  /** With options: the values config.yaml declares for the plugin; an option left out is not managed. */
+  options?: Record<string, unknown>;
 }
 /** The Agents whose imports can be shared as a native ID. */
 export const nativeShareTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
@@ -81,7 +84,31 @@ export interface PluginBinding {
   machineLocal?: boolean;
   /** What shared config selects; sent only with `machineLocal`. Otherwise it is `sync !== false`. */
   sharedSync?: boolean;
+  /** Claude Code's user settings do not hold the declared options. */
+  optionsChanged?: boolean;
   components?: string[];
+}
+export type PluginOptionValue = boolean | number | string | string[];
+/** One option a Claude Code plugin declares, with what config.yaml and Claude Code's settings hold for it. */
+export interface PluginOption {
+  key: string;
+  type: 'boolean' | 'number' | 'string' | 'directory' | 'file';
+  title?: string;
+  description?: string;
+  default?: unknown;
+  /** A string with fixed values. */
+  choices?: string[];
+  /** A string list. */
+  multiple?: boolean;
+  min?: number;
+  max?: number;
+  sensitive?: boolean;
+  /** The value in config.yaml; null when Skillshare does not manage the option. */
+  declared: PluginOptionValue | null;
+  /** The value in Claude Code's settings now, as text for display: it can be another type than `declared`. */
+  current: unknown;
+  /** Claude Code has a value, which a sensitive option never sends. */
+  configured: boolean;
 }
 export interface NativePlugin {
   id: string;
@@ -146,7 +173,9 @@ export const syncAction = (b: PluginBinding, host?: PluginInventory['hosts'][num
   if (b.sync === false) return exists || leftover ? 'uninstall' : '';
   if (b.refChanged && host?.status === 'ready' && !host.error) return exists ? 'update' : 'install';
   if (b.pending) return b.pending === 'install' && exists && !b.piRegistration ? '' : b.pending;
-  return !host || host.error || exists ? '' : 'install';
+  if (!host || host.error) return '';
+  if (!exists) return 'install';
+  return b.optionsChanged ? 'configure' : '';
 };
 /** What shared config selects for a binding, which this machine may override. */
 export const sharedSelected = (b: PluginBinding) =>
@@ -307,6 +336,7 @@ export interface PluginPlan {
     messageArgs?: Record<string, string>;
     components?: string[];
     preservedKeys?: string[];
+    options?: { set?: string[]; unset?: string[] };
     logo?: string;
     binding?: PluginBinding;
   }[];
@@ -487,6 +517,12 @@ export const pluginsApi = {
         { once: true },
       );
     }),
+  /** The options the plugin declares on one Claude Code Agent, from config.yaml and that Agent's settings. */
+  options: (name: string, target: string, signal?: AbortSignal) =>
+    http.get<{ id: string; options: PluginOption[] }>(
+      `/plugins/${encodeURIComponent(name)}/options?target=${encodeURIComponent(target)}`,
+      signal,
+    ),
   apply: (request: PluginRequest, revision: string) =>
     http.post<PluginResult>('/plugins/apply', { request, revision }),
   /** Updates the plugins one after another on the server; each one's progress arrives through `on`. */

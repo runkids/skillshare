@@ -52,7 +52,7 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 
 func (s *Service) validate(r Request) error {
 	switch r.Action {
-	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable":
+	case "add", "import", "unimport", "manage", "sync", "remove", "update", "check", "enable", "disable", "options":
 	default:
 		return fmt.Errorf("unknown plugin action %q", r.Action)
 	}
@@ -94,6 +94,20 @@ func (s *Service) validate(r Request) error {
 	}
 	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
 		return fmt.Errorf("accept-native is only valid for sync or update")
+	}
+	if r.Options != nil && r.Action != "options" {
+		return fmt.Errorf("options are only valid for the options action")
+	}
+	if r.Action == "options" {
+		if r.Name == "" || r.All || len(r.Targets) != 1 {
+			return fmt.Errorf("the options action sets one plugin's options on one target")
+		}
+		if err := s.optionsScope(r.Targets[0]); err != nil {
+			return err
+		}
+		if err := validateOptions(r.Name, r.Targets[0], "claude", r.Options); err != nil {
+			return err
+		}
 	}
 	seen := map[string]bool{}
 	targets := s.targets()
@@ -254,7 +268,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			c.MessageKey = "plugins.note.importRecipeChanged"
 			c.MessageArgs = map[string]string{"name": c.Name, "target": c.Target}
 		}
-		appendPrepared(s.prepareChange(ctx, r, d, host, c, cleanup))
+		c = s.prepareChange(ctx, r, d, host, c, cleanup)
+		s.planOptions(ctx, r, d, host, &c)
+		appendPrepared(c)
 	}
 	find := func(target, id string) (Installed, bool) {
 		for _, i := range host(target).Installed {
@@ -601,6 +617,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 				}
 			}
+			if r.Action == "options" {
+				if _, ok := d.intent[name].Bindings[r.Targets[0]]; !ok {
+					return nil, fmt.Errorf("%s has no %s binding in config", name, r.Targets[0])
+				}
+			}
 			// enable and disable toggle a binding the package has; they never add one (#1170).
 			if r.Action == "enable" || r.Action == "disable" {
 				for _, target := range r.Targets {
@@ -664,6 +685,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					p.Changes = append(p.Changes, c)
 					continue
 				}
+				if r.Action == "options" {
+					_, exists := find(target, b.ID)
+					c, err := s.optionsSaveChange(ctx, r, Change{Name: name, Target: target, ID: b.ID, Binding: b}, decl, declared, exists, host(target))
+					if err != nil {
+						return nil, err
+					}
+					p.Changes = append(p.Changes, c)
+					continue
+				}
 				if r.Action == "unimport" && !d.canUnimport(name, target) {
 					return nil, agentError{key: "plugins.error.unimportReceiptRequired", message: fmt.Sprintf("%s/%s has no local import backed by a shared source recipe", name, target), args: map[string]string{"name": name, "target": target}}
 				}
@@ -707,6 +737,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					if len(changes) == 2 {
 						replacement := s.prepareChange(ctx, r, d, host, changes[1], removal.ompRemoval)
+						// Refuse an unsupported replacement before scheduling its removal.
+						s.planOptions(ctx, r, d, host, &replacement)
 						if replacement.Action != "blocked" && replacement.Action != "skip" {
 							appendPrepared(changes[0])
 						}
@@ -918,7 +950,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}{p.HerdrPanel, p.HerdrPanel.dock})
 		herdrPanelRevision = string(reviewed) + "\x00" + p.HerdrPanel.digest
 	}
-	fingerprint, _ := json.Marshal(struct {
+	fingerprint, err := json.Marshal(struct {
 		Request         Request
 		Raw             string
 		State           string
@@ -930,6 +962,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		OMPRuntimePaths map[string]string
 		HerdrPanel      string
 	}{r, string(d.raw), string(d.stateRaw), stores, reviewedChanges(p.Changes), hosts, ompRoots, ompRemovals, ompRuntimePaths, herdrPanelRevision})
+	if err != nil {
+		return nil, fmt.Errorf("encode plugin preview revision: %w", err)
+	}
 	p.hosts = hosts
 	p.Revision = hash(fingerprint)
 	return p, nil

@@ -23,6 +23,10 @@ func newEnv(t *testing.T) *env {
 	dir := t.TempDir()
 	home := filepath.Join(dir, "home")
 	config := filepath.Join(dir, "skillshare", "config.yaml")
+	// Isolate process-level locks without putting cache files in the native tree under test.
+	processHome := filepath.Join(dir, "process-home")
+	t.Setenv("HOME", processHome)
+	t.Setenv("USERPROFILE", processHome)
 	must(t, os.MkdirAll(home, 0755))
 	write(t, config, "targets: {}\n")
 	return &env{t: t, home: home, config: config, service: &Service{ConfigPath: config, Home: home, StateDir: filepath.Join(dir, "state"), OpenCodeVersion: func(string) (string, error) { return "1.18.31", nil }, ConfigDirs: map[string]string{}}}

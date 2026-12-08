@@ -29,7 +29,7 @@ func (s *Service) load() (*document, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	d, err := decodeDocument(raw, s.accountAgents())
+	d, err := decodeScopedDocument(raw, s.accountAgents(), s.ProjectRoot != "")
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +73,27 @@ func (s *Service) load() (*document, error) {
 func Validate(raw []byte, accounts map[string]string) error {
 	_, err := decodeDocument(raw, accounts)
 	return err
+}
+
+// ValidateProject checks project declarations using the same scope rules as plugin commands.
+func ValidateProject(raw []byte) error {
+	_, err := decodeScopedDocument(raw, nil, true)
+	return err
+}
+
+func decodeScopedDocument(raw []byte, accounts map[string]string, project bool) (*document, error) {
+	d, err := decodeDocument(raw, accounts)
+	if err != nil || !project {
+		return d, err
+	}
+	for name, p := range d.intent {
+		for target, b := range p.Bindings {
+			if len(b.Options) > 0 {
+				return nil, fmt.Errorf("plugin options apply to the global config only, because Claude Code reads them from its user settings: remove options from %s/%s", name, target)
+			}
+		}
+	}
+	return d, nil
 }
 
 // decodeDocument reads the plugin section. accounts maps each account to its Agent, or to
@@ -196,6 +217,9 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 				if !slices.Contains(Targets, target) {
 					return nil, fmt.Errorf("invalid plugin binding for %s", name)
 				}
+			}
+			if err := validateOptions(name, target, agent, b.Options); err != nil {
+				return nil, err
 			}
 			if b.Native != "" || b.Marketplace != "" {
 				if err := validateNative(b, agent, name); err != nil {

@@ -167,6 +167,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
     'doctor',
   ],
   pluginTargetsToggled: ['plugins', 'pluginPackages', 'config', 'pi', 'pi2', 'omp'],
+  pluginOptionsSaved: ['plugins', 'pluginPackages', 'config', 'pi', 'pi2', 'omp'],
   pluginAgentsRefreshed: ['plugins', 'pluginPackages', 'config', 'pi', 'pi2', 'omp'],
   piExtensionsStale: { args: ['pi'], stale: ['pi'] },
   piExtensionsChanged: { args: ['pi'], stale: ['pi', ...P] },

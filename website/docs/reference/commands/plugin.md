@@ -938,6 +938,39 @@ the old installation stays as it was. Shared cache and plugin settings are retai
 and competing owners still block replacement. If cleanup or installation fails,
 run sync again to retry the remaining local work.
 
+### Claude Code plugin options {#claude-options}
+
+A Claude Code plugin can declare settings of its own (its `userConfig`). A Claude binding in the global config, whether it is a package binding or a Claude [account](#accounts), can set them with `options:`:
+
+```yaml
+plugins:
+  version: 2
+  packages:
+    kata-cc:
+      source: https://github.com/Dangerboi/kata-plugin.git
+      plugin: kata-cc
+      bindings:
+        claude:
+          options:
+            refGuard: false
+```
+
+A value is a boolean, a number, a single-line string, or a list of strings for an option the plugin marks `multiple`. Names are letters, digits and `_`, and do not start with a digit.
+
+`plugin sync` writes the values to `settings.json` in the Claude config directory (`CLAUDE_CONFIG_DIR`, an account's directory, or else `~/.claude`), under `pluginConfigs["NAME@MARKETPLACE"].options`, where Claude Code reads them. It writes them after installing the plugin. For a plugin that is already installed, a change that is only in its options appears as a `configure` change in the plan. Changing options never reinstalls the plugin. `plugin check`, `plugin list`, `plugin inspect` (`optionsChanged` in `--json`), the dashboard and [`doctor`](./doctor.md#plugins) show that difference without writing anything.
+
+Before writing, Skillshare reads the plugin's schema with `claude plugin configure ID --json`, which needs Claude Code 2.1.285 or later, and refuses:
+
+- an option the plugin does not declare,
+- a value of the wrong type, outside the option's choices, or outside its `min` and `max`,
+- a `sensitive` option. Set secrets in Claude Code with `/plugin configure`; they do not belong in a shared config.
+
+Removing an option from `options:` removes it from `settings.json` on the next sync, but only if Skillshare wrote it. Options you set in Claude Code are left alone. Uninstalling the plugin removes its options along with it, since Claude Code drops them.
+
+Claude Code ignores project and local settings for plugin options, so `options:` is global only: a project config that has it is rejected. Bindings for other Agents cannot carry `options:`.
+
+In the dashboard, expand the plugin on the Plugins page and open the options of one of its Claude Agents. The dialog lists the options the plugin declares, with the value Claude Code has now. Saving changes only `options:` in the config; sync then writes the values to Claude Code. An option you stop managing there is removed from `options:`. A `sensitive` option shows the `/plugin configure` command instead of a field.
+
 ### Native IDs shared across machines {#native-ids}
 
 A Claude or Codex plugin installed from the Agent's own marketplace has the same

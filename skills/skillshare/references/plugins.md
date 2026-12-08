@@ -151,6 +151,16 @@ This is not native enable/disable. `sync --all` includes plugins only with `--pl
 `--machine-local` saves enable/disable for this machine only, in local state instead
 of config.yaml; choosing the shared value, or a plain enable/disable, drops it.
 
+A Claude binding in the global config can set the plugin's own options (its
+`userConfig`) with `options:` (booleans, numbers, single-line strings, lists of strings).
+Sync writes them to `pluginConfigs["ID"].options` in Claude Code's user `settings.json`,
+as a `configure` change when only options differ, and removes only options Skillshare
+wrote. It refuses options the plugin does not declare, wrong types and `sensitive`
+options (set secrets with `/plugin configure`), and needs Claude Code 2.1.285 or later.
+`list`, `check`, `inspect` (`optionsChanged`) and doctor show a difference. Project
+configs and other Agents' bindings cannot carry `options:`. The dashboard edits them from an expanded
+plugin; saving changes config only, and sync writes Claude Code.
+
 ## Update and remove
 
 ```bash
