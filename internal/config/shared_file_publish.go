@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	gitops "skillshare/internal/git"
 	"skillshare/internal/install"
@@ -25,20 +26,13 @@ func resolvedParentPath(p string) (string, error) {
 	return filepath.Join(dir, filepath.Base(p)), nil
 }
 
-func pathInGitRoot(root, p string) (string, bool, error) {
+func pathInGitRoot(root, p string) (bool, error) {
 	root, err := resolvedAbsolutePath(root)
 	if err != nil {
-		return "", false, err
+		return false, err
 	}
 	p, err = resolvedParentPath(p)
-	if err != nil {
-		return "", false, err
-	}
-	if !withinDir(root, p) {
-		return "", false, nil
-	}
-	rel, err := filepath.Rel(root, p)
-	return filepath.ToSlash(rel), err == nil, err
+	return err == nil && withinDir(root, p), err
 }
 
 // CheckSharedWorktree refuses to stage an unusable in-root shared file.
@@ -47,14 +41,11 @@ func (c *Config) CheckSharedWorktree() error {
 	if unavailable == nil {
 		return nil
 	}
-	_, inside, err := pathInGitRoot(c.EffectiveGitRoot(), unavailable.Path)
-	if err != nil {
-		return err
-	}
+	inside, err := pathInGitRoot(c.EffectiveGitRoot(), unavailable.Path)
 	if inside {
 		return unavailable
 	}
-	return nil
+	return err
 }
 
 // sharedNames captures the tracked name and its resolved target at load time.
@@ -93,30 +84,21 @@ func (c *Config) CheckSharedOutgoing(configPath string, opts install.ParseOption
 	if err != nil {
 		return err
 	}
+	// State now holds every in-root current name too; rel is exact inside root.
+	rel := func(name string) string {
+		r, _ := filepath.Rel(root, name)
+		return filepath.ToSlash(r)
+	}
 	names := []string{"config.shared.yaml"}
-	seen := map[string]bool{names[0]: true}
 	full := map[string]bool{names[0]: true}
 	for _, name := range current {
 		if withinDir(root, name) {
-			rel, err := filepath.Rel(root, name)
-			if err != nil {
-				return err
-			}
-			full[filepath.ToSlash(rel)] = true
+			full[rel(name)] = true
 		}
 	}
-	for _, name := range append(state.Paths, current...) {
-		if !withinDir(root, name) {
-			continue
-		}
-		rel, err := filepath.Rel(root, name)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if !seen[rel] {
-			names = append(names, rel)
-			seen[rel] = true
+	for _, name := range state.Paths {
+		if withinDir(root, name) && !slices.Contains(names, rel(name)) {
+			names = append(names, rel(name))
 		}
 	}
 	blobs, err := gitops.OutgoingBlobs(root, names, opts)
