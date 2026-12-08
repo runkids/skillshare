@@ -216,6 +216,21 @@ func TestLink_ProjectUsesProjectSourceAndTargets(t *testing.T) {
 	}
 }
 
+// A link refused before the source is loaded is still logged.
+func TestLink_MissingTargetIsLogged(t *testing.T) {
+	sb, _ := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	result := sb.RunCLI("link", filepath.Join(sb.Root, "missing"), "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "target is missing")
+	entries, err := oplog.Read(sb.ConfigPath, oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Command != "link" || entries[0].Status != "error" {
+		t.Fatalf("refused link log: %+v %v", entries, err)
+	}
+}
+
 func TestUnlink_MetadataReloadFailureLogsPartial(t *testing.T) {
 	sb, checkout := linkSandbox(t)
 	defer sb.Cleanup()

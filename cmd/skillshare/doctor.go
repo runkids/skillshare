@@ -272,9 +272,9 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
 		if jsonMode {
 			restoreUI()
-			return writeJSONError(fmt.Errorf("project config not found: run 'skillshare init -p' first"))
+			return writeJSONError(errProjectNotInitialized)
 		}
-		ui.Error("Project config not found: run 'skillshare init -p' first")
+		ui.Error("Project not initialized: run 'skillshare init -p' first")
 		return nil
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)

@@ -495,6 +495,10 @@ func cmdInstall(args []string) error {
 		}
 		logInstallOp(config.ProjectConfigPath(cwd), parsed.sourceArg, start, err, summary)
 		if parsed.jsonOutput {
+			if errors.As(err, new(projectSetupError)) {
+				jsonUI.Flush()
+				return writeJSONError(err)
+			}
 			return jsonWriteResult(summary, err)
 		}
 		return err

@@ -8,7 +8,7 @@ Validates that `--json` mode outputs pure JSON to stdout (no UI noise) and that 
 - `ss sync --json` / `ss sync --all --json`
 - `ss install --json` (local path)
 - `ss uninstall --json` (success + error paths), `ss uninstall -p --json`, `ss uninstall agents --json`
-- First run in a fresh folder: `status`, `list`, `diff`, `diff agents`, `target list`, `sync` with `-p --json`
+- First run in a fresh folder with `-p --json`: `status`, `list`, `diff`, `diff agents`, `target list` print the init hint and write nothing; `sync` initializes, as does a read-only command in a shared repo that ignores `config.yaml`
 - `ss diff --json`
 - `ss collect --json`
 - `ss update --json --dry-run`
@@ -289,7 +289,7 @@ Expected:
 
 ### Step 17: uninstall -p --json outputs pure JSON on a fresh project
 
-The first `-p` command initializes the project; its banner must stay off stdout.
+`uninstall` writes, so its first `-p` run initializes the project; the banner must stay off stdout.
 
 ```bash
 rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
@@ -318,26 +318,47 @@ Expected:
 - ERROR_FIELD=OK
 - PURE_JSON=OK
 
-### Step 19: other -p --json commands output pure JSON on a fresh project
+### Step 19: other -p --json commands on a fresh folder
 
-Like Step 17, the first run initializes the project; its banner must stay off stdout.
+A read-only command does not initialize a fresh folder: it prints the init hint
+as a JSON error and leaves the folder empty. `sync` and `sync agents` write, so
+they initialize the project, and so does a read-only command in a shared repo
+whose `.skillshare/.gitignore` ignores `config.yaml`. Their init banners must stay
+off stdout.
 
 ```bash
-for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --json" "sync agents -p --json"; do
+for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --dry-run --json" "hooks sync -p --dry-run --json"; do
   rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
-  ss $cmd 2>/dev/null | jq -e . >/dev/null && echo "PURE_JSON=OK $cmd" || echo "PURE_JSON=FAIL $cmd"
+  OUTPUT=$(ss $cmd 2>/dev/null) || true
+  ERR=$(echo "$OUTPUT" | jq -r .error)
+  [ "$ERR" = "project not initialized: run 'skillshare init -p' first" ] && [ -z "$(ls -A)" ] && echo "INIT_HINT=OK $cmd" || echo "INIT_HINT=FAIL $cmd"
+done
+for cmd in "sync -p --json" "sync agents -p --json"; do
+  rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
+  OUTPUT=$(ss $cmd 2>/dev/null) || true
+  echo "$OUTPUT" | jq -e . >/dev/null && [ -f .skillshare/config.yaml ] && echo "INIT_JSON=OK $cmd" || echo "INIT_JSON=FAIL $cmd"
+done
+for cmd in "status -p --json" "list -p --json"; do
+  rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj/.skillshare && cd /tmp/json-proj
+  printf '/config.yaml\n' > .skillshare/.gitignore
+  OUTPUT=$(ss $cmd 2>/dev/null) || true
+  echo "$OUTPUT" | jq -e . >/dev/null && [ -f .skillshare/config.yaml ] && echo "SHARED_JSON=OK $cmd" || echo "SHARED_JSON=FAIL $cmd"
 done
 ```
 
 Expected:
 - exit_code: 0
-- PURE_JSON=OK status -p --json
-- PURE_JSON=OK list -p --json
-- PURE_JSON=OK diff -p --json
-- PURE_JSON=OK diff agents -p --json
-- PURE_JSON=OK target list -p --json
-- PURE_JSON=OK sync -p --json
-- PURE_JSON=OK sync agents -p --json
+- INIT_HINT=OK status -p --json
+- INIT_HINT=OK list -p --json
+- INIT_HINT=OK diff -p --json
+- INIT_HINT=OK diff agents -p --json
+- INIT_HINT=OK target list -p --json
+- INIT_HINT=OK sync -p --dry-run --json
+- INIT_HINT=OK hooks sync -p --dry-run --json
+- INIT_JSON=OK sync -p --json
+- INIT_JSON=OK sync agents -p --json
+- SHARED_JSON=OK status -p --json
+- SHARED_JSON=OK list -p --json
 
 ## Pass Criteria
 

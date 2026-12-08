@@ -307,6 +307,21 @@ func TestWrite_ProjectFirstLogCreationAddsLogsToGitignore(t *testing.T) {
 	}
 }
 
+// A command that fails in a folder that is not a project must not create the
+// project directory just to log the failure.
+func TestWrite_ProjectWithoutDirectoryWritesNothing(t *testing.T) {
+	root := t.TempDir()
+	cfgPath := filepath.Join(root, ".skillshare", "config.yaml")
+	entry := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "sync", Status: "error"}
+
+	if err := Write(cfgPath, OpsFile, entry); err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Fatalf("Write() created %v (%v) in a folder with no project", entries, err)
+	}
+}
+
 func TestWriteWithLimit_Truncates(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 	maxEntries := 10
@@ -665,6 +680,9 @@ func TestLogDir_SelectedGlobalConfigRoundTrip(t *testing.T) {
 				}
 			}
 			project := filepath.Join(home, "app", "skillshare", "config.yaml")
+			if err := os.MkdirAll(filepath.Dir(project), 0755); err != nil {
+				t.Fatal(err)
+			}
 			if err := Write(project, OpsFile, Entry{Command: "sync", Status: "ok"}); err != nil {
 				t.Fatal(err)
 			}

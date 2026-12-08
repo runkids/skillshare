@@ -1,15 +1,16 @@
 package main
 
 import (
-	"fmt"
-
 	ssync "skillshare/internal/sync"
 )
 
 // cmdAnalyzeProject runs the analyze command in project mode.
 func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 	if !projectConfigExists(root) {
-		return fmt.Errorf("no project config found in %s", root)
+		if opts.json {
+			return writeJSONError(errProjectNotInitialized)
+		}
+		return errProjectNotInitialized
 	}
 
 	runtime, err := loadProjectRuntime(root)

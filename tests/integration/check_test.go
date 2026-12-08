@@ -403,7 +403,7 @@ func TestCheckProject_JSON_NoProjectConfig_IsJSON(t *testing.T) {
 	emptyDir := filepath.Join(sb.Root, "not-a-project")
 	os.MkdirAll(emptyDir, 0755)
 
-	assertJSONError(t, sb.RunCLIInDir(emptyDir, "check", "-p", "--json"), "no project config")
+	assertJSONError(t, sb.RunCLIInDir(emptyDir, "check", "-p", "--json"), "project not initialized")
 }
 
 func TestCheck_GroupName_JSON_KeepsStdoutJSON(t *testing.T) {

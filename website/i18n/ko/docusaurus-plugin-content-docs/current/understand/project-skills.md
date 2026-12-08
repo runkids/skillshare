@@ -155,9 +155,9 @@ global config 디렉터리도 `skillshare`라고 불립니다 (`~/.config/skills
 
 ### 누락된 Config
 
-skillshare 프로젝트가 없는 디렉터리에서 project 모드로 `status`, `list`, `diff`, `diff agents`, `target list`, `target <name>`(target 상세 보기), `sync --dry-run`을 실행하면 `skillshare init -p`를 실행하라는 안내가 표시되며 디렉터리는 변경되지 않습니다. `--json`을 지정하면 `error` 필드가 있는 JSON 객체를 반환합니다.
+skillshare 프로젝트가 없는 디렉터리에서 project 모드로 `status`, `list`, `diff`, `diff agents`, `target list`, `target <name>`(target 상세 보기), `sync --dry-run`(`sync mcp --dry-run`이나 `hooks sync --dry-run`처럼 한 종류만 실행하는 경우 포함)을 실행하면 `skillshare init -p`를 실행하라는 안내가 표시되며 디렉터리는 변경되지 않습니다. `--json`을 지정하면 `error` 필드가 있는 JSON 객체를 반환합니다. `config.yaml`도 skill이나 agent도 없이 로그나 빈 폴더만 남은 프로젝트 디렉터리도 마찬가지입니다.
 
-`install`, `sync`, `update`, `uninstall`, `target add`, `target remove` 같은 쓰기 명령은 여전히 프로젝트를 자동으로 초기화합니다. `--config local`로 만든 [공유 skill repo](/docs/how-to/recipes/centralized-skills-repo)는 프로젝트 디렉터리가 이미 있으므로 첫 읽기에서도 gitignore된 `config.yaml`을 다시 생성할 수 있습니다.
+`install`, `sync`, `update`, `uninstall`, `target add`, `target remove` 같은 쓰기 명령은 여전히 프로젝트를 자동으로 초기화합니다. 이 명령들의 `--dry-run`은 미리 보기이므로 대신 `skillshare init -p`를 실행하라고 안내합니다. `--config local`로 만든 [공유 skill repo](/docs/how-to/recipes/centralized-skills-repo)는 `.skillshare/.gitignore`에 `config.yaml`이 들어 있으므로 읽기 전용 명령을 포함한 모든 명령에서 `config.yaml`을 다시 생성합니다.
 
 프로젝트 디렉터리에 skill이나 agent가 있고 gitignore되지 않은 `config.yaml`이 누락되었다면 버전 관리에서 파일을 복원하거나, `skillshare init -p`를 직접 실행해 새 config를 만드세요.
 

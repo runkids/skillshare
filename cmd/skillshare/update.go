@@ -47,6 +47,7 @@ type updateJSONOutput struct {
 	// seen without installing them, in the form check --json reports them.
 	NewSkills           []checkNewSkill             `json:"new_skills"`
 	MissingTrackedRepos *missingTrackedReposSummary `json:"missing_tracked_repos,omitempty"`
+	Error               string                      `json:"error,omitempty"`
 }
 
 // missingTrackedReposSummary aggregates tracked repos declared in metadata whose
@@ -460,6 +461,10 @@ func cmdUpdate(args []string) error {
 
 // updateOutputJSON converts an update result to JSON and writes to stdout.
 func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.Time, updateErr error) error {
+	// No result means the update never started, so there is nothing to count.
+	if result == nil && updateErr != nil {
+		return writeJSONError(updateErr)
+	}
 	output := updateJSONOutput{
 		DryRun:    dryRun,
 		Duration:  formatDuration(start),
@@ -481,6 +486,9 @@ func updateOutputJSON(result *updateResult, dryRun, isProject bool, start time.T
 				Hint:  missingTrackedRepoHint(isProject),
 			}
 		}
+	}
+	if updateErr != nil {
+		output.Error = updateErr.Error()
 	}
 	return writeJSONResult(&output, updateErr)
 }

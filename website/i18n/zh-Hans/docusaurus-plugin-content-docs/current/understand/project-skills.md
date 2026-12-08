@@ -155,9 +155,9 @@ skillshare init -p --visible
 
 ### 缺失的 config
 
-如果当前目录还没有 skillshare 项目，在项目模式下运行 `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（查看 Target 详情）或 `sync --dry-run`，会提示运行 `skillshare init -p`，且不会修改目录。使用 `--json` 时，会返回带有 `error` 字段的 JSON 对象。
+如果当前目录还没有 skillshare 项目，在项目模式下运行 `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（查看 Target 详情）或 `sync --dry-run`（包括 `sync mcp --dry-run`、`hooks sync --dry-run` 等单一类型），会提示运行 `skillshare init -p`，且不会修改目录。使用 `--json` 时，会返回带有 `error` 字段的 JSON 对象。项目目录没有 `config.yaml`、也没有 skill 或 agent，只剩日志或空文件夹时，同样如此。
 
-`install`、`sync`、`update`、`uninstall`、`target add` 和 `target remove` 等写入命令仍会自动初始化项目。用 `--config local` 创建的[共享 skills 仓库](/docs/how-to/recipes/centralized-skills-repo)已经有项目目录，所以首次读取时也可以重新生成被 gitignore 的 `config.yaml`。
+`install`、`sync`、`update`、`uninstall`、`target add` 和 `target remove` 等写入命令仍会自动初始化项目。它们的 `--dry-run` 只是预览，所以会改为提示运行 `skillshare init -p`。用 `--config local` 创建的[共享 skills 仓库](/docs/how-to/recipes/centralized-skills-repo)的 `.skillshare/.gitignore` 列出了 `config.yaml`，所以任何命令（包括只读命令）都会重新生成 `config.yaml`。
 
 如果项目目录中已有 skills 或 agents，而缺失的 `config.yaml` 未被 gitignore，请从版本控制中恢复该文件，或主动运行 `skillshare init -p` 生成新配置。
 

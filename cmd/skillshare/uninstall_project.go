@@ -36,7 +36,7 @@ func cmdUninstallProject(args []string, root string) error {
 		setupUI.Flush()
 		return writeJSONError(err)
 	}
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return fail(err)
 	}
 

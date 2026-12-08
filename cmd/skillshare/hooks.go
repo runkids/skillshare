@@ -138,8 +138,8 @@ func cmdSyncHooks(args []string) error {
 }
 
 func runHooksCommand(service *hooks.Service, sub string, o hooksOptions) error {
-	if sub == "sync" && o.dryRun && service.ProjectRoot != "" {
-		if err := requireProjectConfig(service.ProjectRoot, o.json); err != nil {
+	if sub == "sync" && service.ProjectRoot != "" {
+		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
 			return err
 		}
 	}

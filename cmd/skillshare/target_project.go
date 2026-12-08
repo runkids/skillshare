@@ -138,7 +138,7 @@ func targetRemoveProject(args []string, root string) error {
 		return err
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return err
 	}
 
@@ -323,7 +323,8 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 
-	if filterOpts.hasUpdates() || settings.Skills != nil || settings.changesTarget() {
+	// --dry-run only previews --skills, so it reads like any other view.
+	if !settings.DryRun && (filterOpts.hasUpdates() || settings.Skills != nil || settings.changesTarget()) {
 		if err := ensureProjectConfig(root); err != nil {
 			return err
 		}

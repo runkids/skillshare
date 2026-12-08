@@ -57,10 +57,8 @@ func syncExtras(args []string, partOfAll bool) error {
 	applyModeLabel(mode)
 
 	if mode == modeProject {
-		if dryRun {
-			if err := requireProjectConfig(cwd, jsonOutput); err != nil {
-				return err
-			}
+		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {
+			return err
 		}
 		return cmdSyncExtrasProject(cwd, dryRun, force, jsonOutput, partOfAll, start)
 	}

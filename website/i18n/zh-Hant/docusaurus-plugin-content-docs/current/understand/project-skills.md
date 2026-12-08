@@ -155,9 +155,9 @@ Global 設定目錄也叫做 `skillshare`（`~/.config/skillshare/`）。只有�
 
 ### 缺少 Config
 
-如果目前的目錄還沒有 skillshare 專案，在專案模式下執行 `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（查看 target 詳情）或 `sync --dry-run`，會提示執行 `skillshare init -p`，且不會修改目錄。使用 `--json` 時，會回傳含有 `error` 欄位的 JSON 物件。
+如果目前的目錄還沒有 skillshare 專案，在專案模式下執行 `status`、`list`、`diff`、`diff agents`、`target list`、`target <name>`（查看 target 詳情）或 `sync --dry-run`（包括 `sync mcp --dry-run`、`hooks sync --dry-run` 等單一類型），會提示執行 `skillshare init -p`，且不會修改目錄。使用 `--json` 時，會回傳含有 `error` 欄位的 JSON 物件。專案目錄沒有 `config.yaml`、也沒有 skill 或 agent，只剩記錄檔或空資料夾時，同樣如此。
 
-`install`、`sync`、`update`、`uninstall`、`target add` 和 `target remove` 等寫入指令仍會自動初始化專案。使用 `--config local` 建立的[共享 skills repo](/docs/how-to/recipes/centralized-skills-repo) 已有專案目錄，因此第一次讀取時也能重新產生被 gitignore 的 `config.yaml`。
+`install`、`sync`、`update`、`uninstall`、`target add` 和 `target remove` 等寫入指令仍會自動初始化專案。它們的 `--dry-run` 只是預覽，所以會改為提示執行 `skillshare init -p`。使用 `--config local` 建立的[共享 skills repo](/docs/how-to/recipes/centralized-skills-repo) 的 `.skillshare/.gitignore` 列出了 `config.yaml`，因此任何指令（包括唯讀指令）都會重新產生 `config.yaml`。
 
 如果專案目錄已有 skills 或 agents，而遺失的 `config.yaml` 未被 gitignore，請從版本控制還原該檔案，或主動執行 `skillshare init -p` 產生新的 config。
 

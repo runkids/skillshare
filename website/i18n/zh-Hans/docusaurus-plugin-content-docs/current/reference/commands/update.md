@@ -134,6 +134,8 @@ skillshare update --all --json
 
 当没有 tracked repos 缺失时，`missing_tracked_repos` 字段会被省略。
 
+整个 update 失败时，会以非零状态退出，顶层的 `error` 字段包含错误信息。没能开始的 update（例如在没有项目的文件夹中运行 `update -p --dry-run`）只输出 `{"error": "..."}`。
+
 ### Agent JSON 输出
 
 ```bash
@@ -151,7 +153,7 @@ skillshare update agents --all --json
 }
 ```
 
-可能的 agent `status` 值包括 `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local` 和 `error`。`error` 表示该 agent 无法检查，例如 remote 无法访问或 metadata 无法读取。此时命令不会把 agents 报告为最新，而是以非零退出码结束。
+可能的 agent `status` 值包括 `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local` 和 `error`。`error` 表示该 agent 无法检查，例如 remote 无法访问或 metadata 无法读取。此时命令不会把 agents 报告为最新，而是以非零退出码结束。与 skill 相同，失败的 agent update 会在顶层 `error` 字段中给出错误信息。
 
 ## 更新 Agents
 

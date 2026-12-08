@@ -8,8 +8,8 @@ import (
 
 // projectMoveMode is the project counterpart: the source, targets, lockfile
 // and .gitignore come from the project, and reconcile also rewrites config.yaml.
-func projectMoveMode(root string) (*moveMode, error) {
-	if err := ensureProjectConfig(root); err != nil {
+func projectMoveMode(root string, dryRun bool) (*moveMode, error) {
+	if err := ensureProjectConfigFor(root, dryRun); err != nil {
 		return nil, err
 	}
 	cfg, err := config.LoadProject(root)
