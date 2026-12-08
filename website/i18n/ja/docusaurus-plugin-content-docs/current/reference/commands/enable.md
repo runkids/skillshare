@@ -59,9 +59,96 @@ flowchart LR
 | `--project, -p` | Project の `.skillignore`（`.skillshare/skills/.skillignore`）を使用 |
 | `--global, -g` | グローバルの `.skillignore`（`~/.config/skillshare/.skillignore`）を使用 |
 | `--dry-run, -n` | 書き込まずにプレビュー |
+| `--json` | JSON として出力 |
 | `--help, -h` | ヘルプを表示 |
 
 `-p` も `-g` も指定しない場合、他のコマンドと同様にモードが自動検出されます。
+
+## JSON 出力
+
+`--json` は行、sync のヒント、dry-run のバナーを出力せず、JSON ドキュメントを 1 つだけ出力します。グローバルモードと Project モードのどちらでも同じです。
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| フィールド | 意味 |
+|-------|---------|
+| `results[].name` | 入力したままの引数 |
+| `results[].success` | 引数が適用された、またはすでに要求した状態だった |
+| `results[].disabled` | 引数が Skill を残す状態。`disable` の後は `true`、`enable` の後は `false`。パターンの場合は、テキスト出力と同じく、一致する各 Skill ではなく書き込んだルールを表します。たとえば `disable "!draft-*"` は再包含ルールを書き込み、`false` を返します。失敗した引数は前の状態のまま |
+| `results[].error` | 引数が失敗した理由（別のルールが前の状態を維持している場合など） |
+| `results[].matched` | 先頭に `!` がない `disable` の glob の場合、テキスト出力の `(N skills matched)`（`--kind agent` では `(N agents matched)`）と同じ件数。一致が 0 件の glob も行を書き込み、`"matched": 0` を返す |
+| `summary.updated` | 行が書き込まれた引数 |
+| `summary.unchanged` | すでに要求した状態だった引数 |
+| `summary.failed` | 失敗した引数 |
+| `ignore_file` | 書き込まれた ignore ファイル。`--kind agent` では `.agentignore` で終わる |
+| `dry_run` | `--dry-run` のとき `true` |
+
+引数ごとに 1 件の結果を、入力した順に返します。glob の場合は一致件数を返します。
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` は何も書き込みません。各結果は `"success": true` になり、summary は 0 のままです。glob の場合は、一致するパスを `matches` に一覧表示します（テキストのプレビューと同じ一覧です）。
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+すべての引数が成功または変更なしなら終了ステータス 0、いずれかの引数が失敗すると終了ステータス 1 で終了します。失敗した引数があってもドキュメントは出力され、その結果に `error` が入り、summary の `failed` に数えられます。
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+何も書き込む前に発生したエラー（不明なフラグ、名前なし、一致する Skill がない `disable` の名前、設定の読み込みエラーなど）は、エラーオブジェクトだけを出力し、終了ステータス 1 で終了します。
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## 例
 

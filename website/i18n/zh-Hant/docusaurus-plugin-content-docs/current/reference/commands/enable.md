@@ -59,9 +59,96 @@ flowchart LR
 | `--project, -p` | 使用 project 的 `.skillignore`（`.skillshare/skills/.skillignore`） |
 | `--global, -g` | 使用 global 的 `.skillignore`（`~/.config/skillshare/.skillignore`） |
 | `--dry-run, -n` | 預覽而不寫入 |
+| `--json` | 以 JSON 輸出 |
 | `--help, -h` | 顯示說明 |
 
 當未指定 `-p` 或 `-g` 時，模式會自動偵測（與其他指令相同）。
+
+## JSON 輸出
+
+`--json` 只輸出一個 JSON 文件，不輸出行、sync 提示或 dry-run 橫幅；在 global 與 project 模式下都是如此。
+
+```bash
+skillshare disable my-draft --json
+```
+
+```json
+{
+  "results": [
+    {"name": "my-draft", "success": true, "disabled": true}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+| 欄位 | 含義 |
+|-------|---------|
+| `results[].name` | 與輸入完全一致的參數 |
+| `results[].success` | 該參數已套用，或已處於要求的狀態 |
+| `results[].disabled` | 該參數讓 skill 處於的狀態：`disable` 後為 `true`，`enable` 後為 `false`。對於 pattern，它描述的是寫入的規則，與文字輸出一致，而不是每個符合的 skill：`disable "!draft-*"` 寫入一條重新納入規則並回報 `false`。失敗的參數保持原狀態 |
+| `results[].error` | 參數失敗的原因（例如另一條規則使其保持原狀態） |
+| `results[].matched` | 對於不以 `!` 開頭的 `disable` glob，為文字輸出 `(N skills matched)`（使用 `--kind agent` 時為 `(N agents matched)`）中的數量。零筆符合的 glob 仍會寫入其行，並回報 `"matched": 0` |
+| `summary.updated` | 寫入了行的參數 |
+| `summary.unchanged` | 已處於要求狀態的參數 |
+| `summary.failed` | 失敗的參數 |
+| `ignore_file` | 寫入的 ignore 文件。使用 `--kind agent` 時以 `.agentignore` 結尾 |
+| `dry_run` | 使用 `--dry-run` 時為 `true` |
+
+每個參數對應一個結果，依輸入順序排列。glob 會回報符合數量。
+
+```bash
+skillshare disable "draft-*" --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2}
+  ],
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+`--dry-run` 不寫入任何內容：每個結果都是 `"success": true`，summary 保持為 0；glob 會在 `matches` 中列出會符合的路徑（與文字預覽相同）。
+
+```bash
+skillshare disable "draft-*" --dry-run --json
+```
+
+```json
+{
+  "results": [
+    {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": true
+}
+```
+
+當所有參數都成功或無需變更時，指令以結束代碼 0 結束；任一參數失敗時以結束代碼 1 結束。即使有參數失敗，仍會輸出文件，該結果帶有 `error`，並計入 summary 的 `failed`。
+
+```json
+{
+  "results": [
+    {"name": "draft-one", "success": false, "disabled": true, "error": "still disabled: another rule in .skillignore or .skillignore.local matches it — remove that rule to enable it"}
+  ],
+  "summary": {"updated": 0, "unchanged": 0, "failed": 1},
+  "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
+  "dry_run": false
+}
+```
+
+在寫入任何內容之前發生的錯誤（未知旗標、未提供名稱、`disable` 的名稱符合不到 skill、config 載入錯誤等）只輸出錯誤物件，並以結束代碼 1 結束。
+
+```bash
+$ skillshare disable missing --json
+{"error": "no skill matches \"missing\""}
+```
 
 ## Examples
 
