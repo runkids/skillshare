@@ -20,6 +20,8 @@ func TestSharedFileCheckReasons(t *testing.T) {
 	}{
 		{"comment", "version: 1\n# " + "gh" + "p_" + strings.Repeat("a", 36), Privacy},
 		{"plain assignment", "version: 1\n" + assignment + token, Privacy},
+		{"single-quoted assignment", "version: 1\n" + assignment + "'" + token + "'", Privacy},
+		{"double-quoted assignment", "version: 1\n" + assignment + `"` + token + `"`, Privacy},
 		{"escaped URL", "version: 1\nextras:\n  - name: rules\n    source: \"https://" + strings.Replace("user"+":"+"pass"+"@"+"host", "@", `\x40`, 1) + "/rules\"\n", Privacy},
 		{"URL", "version: 1\n# " + fixtureURL, Privacy},
 		{"version", "version: 2", UnsupportedVersion},

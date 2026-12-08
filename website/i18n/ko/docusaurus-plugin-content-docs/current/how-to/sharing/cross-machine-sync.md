@@ -194,9 +194,11 @@ shared:
 
 - 공유 extra는 병합되지 않고 어떤 extra도 sync되지 않습니다. `sync extras`는 아무것도 배치하기 전에 원인과 함께 중단합니다(`config.yaml`의 extra 포함). `sync --all`은 나머지를 sync하고 원인을 보고한 뒤 0이 아닌 코드로 끝납니다. dashboard에서 `config.yaml`에 있는 extra의 대상이나 소스를 편집하면 계속 저장되고 그 extra는 sync됩니다.
 - `status`, `doctor`, 대시보드의 **Git Sync**와 **Config** 페이지는 원인과 위치(줄, 키, extra, audit 규칙)를 보여 주며 값은 절대 보여 주지 않습니다.
-- `pull`은 fetch와 병합을 마친 뒤 0이 아닌 코드로 끝납니다. 파일을 게시한 머신에서 고쳐 push하면 다음 `pull`에서 적용됩니다.
+- `pull`이 `sync extras`를 실행하는 `git_root: root` 또는 `extras`에서는 `pull`이 fetch와 병합을 마친 뒤 0이 아닌 코드로 끝납니다. 파일을 게시한 머신에서 고쳐 push하면 다음 `pull`에서 적용됩니다.
 
 **비밀 값.** 공유 파일은 저장소와 함께 게시됩니다. 적용 전에 skillshare는 주석을 포함한 바이트를 [`audit`](/docs/reference/commands/audit)의 내장 `hardcoded-secret` 규칙으로 검사하고(사용자 audit 규칙은 이 검사를 바꾸지 않습니다), 각 `key: value` 쌍을 대입문으로 다시 검사하며, `user:password@`가 들어간 URL을 거부합니다. 이는 패턴 매칭이므로 통과했다고 비밀 값이 없다는 보장은 아닙니다. 자격 증명은 넣지 마세요.
+
+**신뢰.** 이 검사는 비밀 값만 찾으며, 공유 extra가 하는 일을 제한하지 않습니다. 대상 경로는 `~/.ssh`를 포함한 어떤 폴더든 가리킬 수 있고, `extension` 경로는 다음 `sync`에서 실행되는 스크립트를 가리킵니다. 공유 파일은 실행하는 코드처럼 다루세요. 직접 관리하는 저장소에서 온 것만 받아들이고, 들어오는 변경을 검토하세요.
 
 **다른 전송 수단.** skillshare가 실행하는 전송은 Git뿐이지만, `shared.path`는 어떤 파일이든 가리킬 수 있어 Syncthing, dotfiles 관리자, 공유 폴더로도 옮길 수 있습니다. skillshare는 파일을 읽기만 합니다. 다른 도구를 통해 두 머신에서 한 편집의 순서는 보장할 수 없으며, 충돌 사본 해결은 그 도구의 몫입니다.
 

@@ -825,7 +825,18 @@ shared:
 
 `extras:`에 같은 이름의 extra가 있으면 이 머신에서는 공유 extra를 통째로 대체합니다. 공유 extra는 `config.yaml`에 쓰이지 않으며, 이를 바꾸려는 명령과 대시보드 작업은 `shared_owned`로 중단됩니다. 전역 모드 전용입니다.
 
-공유 파일은 자체 스키마 `schemas/shared.schema.json`을 가지며 `version: 1`과 `extras`만 담습니다. extra 필드는 위의 `name`, `source`, `file`, `targets`(`targets[]`는 `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`)입니다. 상대 경로는 공유 파일의 폴더를 기준으로 해석됩니다. 다른 키, 다른 버전, 비밀 값처럼 보이는 내용이 있으면 파일 전체를 쓸 수 없습니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+공유 파일은 자체 스키마 `schemas/shared.schema.json`을 가지며 `version: 1`과 `extras`만 담습니다:
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+```
+
+extra 필드는 위의 `name`, `source`, `file`, `targets`(`targets[]`는 `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`)입니다. 상대 경로는 공유 파일의 폴더를 기준으로 해석됩니다. 다른 키, 다른 버전, 비밀 값처럼 보이는 내용이 있으면 파일 전체를 쓸 수 없습니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
 
 ### `bundles` {#bundles}
 

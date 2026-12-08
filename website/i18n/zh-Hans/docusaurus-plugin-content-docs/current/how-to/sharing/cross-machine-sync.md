@@ -194,9 +194,11 @@ skillshare 目前还不会解除本机已放置的 extra：之后跳过它、从
 
 - 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。在 dashboard 中修改 `config.yaml` 里某个 extra 的目标或来源，仍会保存并 sync 该 extra。
 - `status`、`doctor` 以及仪表盘的 **Git Sync** 和 **Config** 页面会给出原因和位置（行、键、extra 或 audit 规则），绝不显示值。
-- `pull` 仍会 fetch 并合并，然后以非零状态退出。在发布该文件的机器上修好并 push，下一次 `pull` 就会应用。
+- 在 `git_root: root` 或 `extras` 下（`pull` 会运行 `sync extras`），`pull` 仍会 fetch 并合并，然后以非零状态退出。在发布该文件的机器上修好并 push，下一次 `pull` 就会应用。
 
 **密钥。** 共享文件随仓库一起发布。应用前，skillshare 会用 [`audit`](/docs/reference/commands/audit) 的内置 `hardcoded-secret` 规则检查其字节（包括注释；自定义 audit 规则不影响此检查），把每个 `key: value` 再按赋值检查一次，并拒绝带有 `user:password@` 的 URL。这是模式匹配：检查通过并不能证明文件中没有密钥，请不要放入凭据。
+
+**信任。** 这些检查只查找密钥，并不限制共享 extra 能做什么。目标路径可以指向任何文件夹，包括 `~/.ssh`；`extension` 路径指向的脚本会在下一次 `sync` 时运行。请像对待要运行的代码一样对待共享文件：只接受来自你自己控制的仓库的文件，并审查传入的修改。
 
 **其他传输方式。** skillshare 只运行 Git，但 `shared.path` 可以指向任何文件，因此也可以用 Syncthing、dotfiles 管理器或共享文件夹来传递。skillshare 只读取该文件；它无法为两台机器通过其他工具所做的编辑排序，解决冲突副本是那个工具的事。
 

@@ -118,7 +118,7 @@ Extras
 ! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
 ```
 
-理由は `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy`、`entry` です。JSON 出力では `shared_file` に同じ内容が入ります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
+理由は `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy`、`entry` です。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
 
 ### Audit
 
@@ -197,6 +197,8 @@ skillshare status --json
 Target の `warning` は、copy 以外の mode での `prefixed` naming などの設定エラーや、symlink mode のエージェントルーティング制限を示します。対処方法も表示します。
 
 `targets` または `agents.targets` の target には `filter_warnings` が付くことがあります。`sync` がその target について報告する include/exclude の問題で、source のどれにも一致しない include フィルター、または include フィルターが選んだものをすべて除外する exclude フィルターです。テキスト出力では targets 表の下に表示されます。フィルターを無視する symlink mode と、source を完全に読み取れなかった場合は含まれません。`include` と `*` だけの `exclude` の組み合わせは sync がスキップする無効な設定で、mode にかかわらず `invalid config, sync skips this target: ...` としてここに表示されます。
+
+`shared_file` は `config.yaml` が `shared.path` を設定しているときに含まれます：`path`（解決済み）、`applied`・`skipped`・`overridden` の件数、`warnings` です。ファイルを使えないときは件数が 0 になり、`unavailable` に `path`、`reason`、`findings`（それぞれ分かる範囲で `line`、`column`、`entry`、`key`、`rule`。値は含みません）が入ります。
 
 git status を読み取れない tracked repo は `"status": "unknown"` となり、`message` にエラーが入ります。この場合 `dirty` は false で、意味を持ちません。
 

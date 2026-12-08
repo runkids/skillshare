@@ -194,9 +194,11 @@ skillshare 目前還不會解除本機已放置的 extra：之後略過它、從
 
 - 不合併任何共享 extra，也不 sync 任何 extra：`sync extras` 會在放置任何內容之前說明原因並停止（包括 `config.yaml` 中的 extra）。`sync --all` 會 sync 其餘內容、回報原因並以非零狀態結束。在 dashboard 中修改 `config.yaml` 裡某個 extra 的目標或來源，仍會儲存並 sync 該 extra。
 - `status`、`doctor` 以及儀表板的 **Git Sync** 與 **Config** 頁面會說明原因與位置（行、鍵、extra 或 audit 規則），絕不顯示值。
-- `pull` 仍會 fetch 並合併，然後以非零狀態結束。在發布該檔案的機器上修正並 push，下一次 `pull` 就會套用。
+- 在 `git_root: root` 或 `extras` 下（`pull` 會執行 `sync extras`），`pull` 仍會 fetch 並合併，然後以非零狀態結束。在發布該檔案的機器上修正並 push，下一次 `pull` 就會套用。
 
 **機密。** 共享檔案會隨儲存庫一起發布。套用前，skillshare 會用 [`audit`](/docs/reference/commands/audit) 的內建 `hardcoded-secret` 規則檢查其位元組（包括註解；自訂 audit 規則不影響此檢查），把每個 `key: value` 再以指派的形式檢查一次，並拒絕含有 `user:password@` 的 URL。這是模式比對：檢查通過並不能證明檔案中沒有機密，請不要放入憑證。
+
+**信任。** 這些檢查只尋找機密，並不限制共享 extra 能做什麼。目標路徑可以指向任何資料夾，包括 `~/.ssh`；`extension` 路徑指向的腳本會在下一次 `sync` 時執行。請像對待要執行的程式碼一樣對待共享檔案：只接受來自你自己控制的儲存庫的檔案，並審查傳入的變更。
 
 **其他傳輸方式。** skillshare 只執行 Git，但 `shared.path` 可以指向任何檔案，因此也能用 Syncthing、dotfiles 管理工具或共享資料夾傳遞。skillshare 只讀取該檔案；它無法為兩台機器透過其他工具所做的編輯排序，解決衝突副本是那個工具的工作。
 

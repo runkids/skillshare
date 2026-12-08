@@ -224,3 +224,32 @@ func TestSharedFile_PullSkipsEmptyEffectiveExtras(t *testing.T) {
 		t.Fatalf("unexpected guide: %s %s", result.Stdout, result.Stderr)
 	}
 }
+
+// The shared file at the top of the skills source, the default place outside
+// git_root: root, is not a skill: list, audit and collect ignore it, also when
+// a symlink-mode target shows it.
+func TestSharedFile_SkillsSourceRootFileIsNotASkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha\n"})
+	// A token-shaped comment: audit would report it if it scanned the file.
+	token := "gh" + "p_" + strings.Repeat("y", 36)
+	grWrite(t, filepath.Join(sb.SourcePath, "config.shared.yaml"), "version: 1\n# "+token+"\nextras: []\n")
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nshared: {path: " + filepath.Join(sb.SourcePath, "config.shared.yaml") + "}\ntargets:\n  claude:\n    path: " + target + "\n    mode: symlink\n")
+	sb.RunCLI("sync", "-g").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(target, "config.shared.yaml")); err != nil {
+		t.Fatalf("symlink-mode target does not show the file: %v", err)
+	}
+	for _, args := range [][]string{{"list", "--json", "-g"}, {"audit", "--json", "-g"}, {"collect", "claude", "--dry-run", "-g"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		out := r.Stdout + r.Stderr
+		if strings.Contains(out, "config.shared") || strings.Contains(out, "hardcoded-secret") {
+			t.Errorf("%v treats the shared file as a skill: %s", args, out)
+		}
+		if args[0] == "list" && !strings.Contains(out, "alpha") {
+			t.Errorf("list lacks the skill: %s", out)
+		}
+	}
+}

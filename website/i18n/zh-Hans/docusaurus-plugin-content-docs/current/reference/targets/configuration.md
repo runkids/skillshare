@@ -820,7 +820,18 @@ shared:
 
 `extras:` 中同名的 extra 会在本机整体替换共享的那个。共享 extra 从不写入 `config.yaml`；试图修改它的命令和仪表盘操作会以 `shared_owned` 停止。仅限全局模式。
 
-共享文件有自己的 schema `schemas/shared.schema.json`，只包含 `version: 1` 和 `extras`。extra 的字段为上面的 `name`、`source`、`file`、`targets`（`targets[]` 含 `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`）。相对路径相对于共享文件所在文件夹解析。任何其他键、其他版本或看起来像密钥的内容都会使整个文件不可用；参见[共享文件无法使用时](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+共享文件有自己的 schema `schemas/shared.schema.json`，只包含 `version: 1` 和 `extras`：
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+```
+
+extra 的字段为上面的 `name`、`source`、`file`、`targets`（`targets[]` 含 `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`）。相对路径相对于共享文件所在文件夹解析。任何其他键、其他版本或看起来像密钥的内容都会使整个文件不可用；参见[共享文件无法使用时](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
 
 ### `bundles` {#bundles}
 

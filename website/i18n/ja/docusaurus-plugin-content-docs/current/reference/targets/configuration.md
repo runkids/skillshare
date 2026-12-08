@@ -853,7 +853,18 @@ shared:
 
 `extras:` にある同名の extra は、このマシンでは共有のものを丸ごと置き換えます。共有 extra は `config.yaml` に書き込まれず、変更しようとするコマンドやダッシュボード操作は `shared_owned` で停止します。グローバルモードのみです。
 
-共有ファイルは独自のスキーマ `schemas/shared.schema.json` を持ち、`version: 1` と `extras` だけを含みます。extra のフィールドは上記の `name`、`source`、`file`、`targets`（`targets[]` は `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`）です。相対パスは共有ファイルのフォルダーを基準に解決されます。それ以外のキー、別のバージョン、シークレットらしきものがあると、ファイル全体が使えなくなります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
+共有ファイルは独自のスキーマ `schemas/shared.schema.json` を持ち、`version: 1` と `extras` だけを含みます：
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+```
+
+extra のフィールドは上記の `name`、`source`、`file`、`targets`（`targets[]` は `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`）です。相対パスは共有ファイルのフォルダーを基準に解決されます。それ以外のキー、別のバージョン、シークレットらしきものがあると、ファイル全体が使えなくなります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
 
 ### `bundles` {#bundles}
 

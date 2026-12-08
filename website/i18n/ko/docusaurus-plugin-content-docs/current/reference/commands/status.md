@@ -118,7 +118,7 @@ Extras
 ! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
 ```
 
-이유는 `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy`, `entry`입니다. JSON 출력에서는 `shared_file`에 같은 내용이 들어갑니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+이유는 `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy`, `entry`입니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
 
 ### Audit
 
@@ -197,6 +197,8 @@ skillshare status --json
 Target의 `warning` 문자열은 copy 이외의 mode에서 `prefixed` naming을 사용하는 등의 설정 오류나 symlink mode의 에이전트 라우팅 제한을 나타냅니다. 해결 방법도 설명합니다.
 
 `targets` 또는 `agents.targets`의 target에는 `filter_warnings`가 있을 수 있습니다. `sync`가 그 target에 대해 보고하는 include/exclude 문제로, source의 어떤 항목과도 일치하지 않는 include 필터, 또는 include 필터가 선택한 항목을 모두 제외하는 exclude 필터입니다. 텍스트 출력에서는 targets 표 아래에 표시됩니다. 필터를 무시하는 symlink mode와 source를 완전히 읽지 못한 경우에는 포함되지 않습니다. `include`와 `*`로만 이루어진 `exclude`의 조합은 sync가 건너뛰는 잘못된 설정이며, mode와 관계없이 `invalid config, sync skips this target: ...`로 여기에 표시됩니다.
+
+`shared_file`은 `config.yaml`이 `shared.path`를 설정했을 때 포함됩니다: `path`(해석된 경로), `applied`·`skipped`·`overridden` 개수, `warnings`입니다. 파일을 쓸 수 없으면 개수는 0이고, `unavailable`에 `path`, `reason`, `findings`(각각 알 수 있는 만큼 `line`, `column`, `entry`, `key`, `rule`, 값은 없음)가 들어갑니다.
 
 git status를 읽을 수 없는 tracked repo는 `"status": "unknown"`이 되고 `message`에 오류가 담깁니다. 이때 `dirty`는 false이며 의미가 없습니다.
 
