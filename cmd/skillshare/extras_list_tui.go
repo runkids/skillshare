@@ -1056,7 +1056,7 @@ func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*c
 			return extra, []config.ExtraTargetConfig{t}, nil
 		}
 	}
-	return extra, extra.Targets, nil
+	return nil, nil, fmt.Errorf("target %q not found for extra %q", targetPath, name)
 }
 
 func (m extrasListTUIModel) projectRoot() string {
@@ -1073,6 +1073,9 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 			return "", err
 		}
 		if err := cfg.SharedFileErr(); err != nil {
+			return "", err
+		}
+		if err := cfg.ValidateExtras(); err != nil {
 			return "", err
 		}
 		m.cfg = cfg

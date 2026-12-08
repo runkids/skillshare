@@ -120,3 +120,105 @@ func TestExtrasListTUI_RefreshesBeforeSyncAndCollect(t *testing.T) {
 		}
 	}
 }
+
+func TestExtrasListTUI_SyncRejectsSharedOwnershipConflict(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	target := filepath.Join(dir, "target")
+	localSource := filepath.Join(dir, "local")
+	sharedSource := filepath.Join(dir, "shared")
+	for _, path := range []string{target, localSource, sharedSource} {
+		if err := os.MkdirAll(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	localFile := filepath.Join(localSource, "CLAUDE.md")
+	if err := os.WriteFile(localFile, []byte("local content\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sharedSource, "shared.md"), []byte("shared content\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(localFile, filepath.Join(target, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	shared := "version: 1\nextras:\n  - name: shared\n    file: shared.md\n    source: " + sharedSource + "\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n        mode: import\n"
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(shared), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfgText := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: team.yaml}\nextras:\n  - name: local\n    file: CLAUDE.md\n    source: " + localSource + "\n    targets:\n      - path: " + target + "\n        mode: symlink\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(cfgText), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateExtras(); err == nil {
+		t.Fatal("fixture must have conflicting ownership")
+	}
+	m := extrasListTUIModel{cfg: cfg, sourceFunc: func(e config.ExtraConfig) string { return e.Source }}
+	_, err = m.doSync("shared", target)
+	data, readErr := os.ReadFile(localFile)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if err == nil || string(data) != "local content\n" {
+		t.Fatalf("sync error = %v, local source = %q; want conflict and unchanged source", err, data)
+	}
+}
+
+func TestExtrasListTUI_RejectsRemovedTargetAfterRefresh(t *testing.T) {
+	for _, action := range []string{"sync", "collect"} {
+		t.Run(action, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			t.Setenv("USERPROFILE", dir)
+			t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+			t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+			a, b, source := filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "source")
+			for _, path := range []string{a, b, source} {
+				if err := os.MkdirAll(path, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(source, "source.md"), []byte("source"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(b, "target.md"), []byte("target"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			configText := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + b + "\n        mode: copy\n"
+			cfgPath := filepath.Join(dir, "config.yaml")
+			if err := os.WriteFile(cfgPath, []byte(configText+"      - path: "+a+"\n        mode: copy\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := extrasListTUIModel{cfg: cfg, sourceFunc: func(config.ExtraConfig) string { return source }}
+			if err := os.WriteFile(cfgPath, []byte(configText), 0644); err != nil {
+				t.Fatal(err)
+			}
+			run := m.doSync
+			if action == "collect" {
+				run = m.doCollect
+			}
+			_, err = run("rules", a)
+			if err == nil {
+				t.Errorf("%s accepted removed target", action)
+			}
+			unexpected := filepath.Join(b, "source.md")
+			if action == "collect" {
+				unexpected = filepath.Join(source, "target.md")
+			}
+			if _, statErr := os.Stat(unexpected); !os.IsNotExist(statErr) {
+				t.Errorf("%s acted on unconfirmed target: %v", action, statErr)
+			}
+		})
+	}
+}
