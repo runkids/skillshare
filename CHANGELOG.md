@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.38.0](https://github.com/runkids/skillshare/compare/v0.37.1...v0.38.0) (2026-12-08)
+
+
+### New Features
+
+* **analyze:** count Oh My Pi skill loads, also for universal ([#1203](https://github.com/runkids/skillshare/issues/1203)) ([a19274b](https://github.com/runkids/skillshare/commit/a19274bfda464e27a3b7b608aa6b2b963f2090c1))
+* **analyze:** lint skill files and token budgets, add --fail-on ([#1173](https://github.com/runkids/skillshare/issues/1173)) ([99d66f6](https://github.com/runkids/skillshare/commit/99d66f6aa5d8af5aaceaae2ca8d261c2f4b21009))
+* **analyze:** name the targets that counted the same skill loads ([#1205](https://github.com/runkids/skillshare/issues/1205)) ([10fded9](https://github.com/runkids/skillshare/commit/10fded915c105dd95276545cadd72fe3cd694b27))
+* **extras:** edit a project's extras from the CLI, TUI and dashboard ([#1235](https://github.com/runkids/skillshare/issues/1235)) ([3edd7ca](https://github.com/runkids/skillshare/commit/3edd7ca767d21751ed1507004312ac78fb8f0f2c))
+* **hooks:** add and remove hooks.external rules from the dashboard ([#1207](https://github.com/runkids/skillshare/issues/1207)) ([c3cf5d4](https://github.com/runkids/skillshare/commit/c3cf5d4971590977fce780b09935334c3bbca898))
+* **hooks:** list hooks another tool installs apart with hooks.external ([#1206](https://github.com/runkids/skillshare/issues/1206)) ([d630bba](https://github.com/runkids/skillshare/commit/d630bbab70bd20117c2c84630c4cd0a102e6bae0))
+* **hooks:** list, add and remove hooks.external rules from the CLI ([#1209](https://github.com/runkids/skillshare/issues/1209)) ([26b9244](https://github.com/runkids/skillshare/commit/26b92446ba7b3c2805190d008abaa81536b334d3))
+* **hooks:** show each change's commands in hooks list --json ([#1248](https://github.com/runkids/skillshare/issues/1248)) ([4699569](https://github.com/runkids/skillshare/commit/4699569b464ec0839e631319fdf685356007ac05))
+* **plugins:** enable or disable a plugin target on this machine only ([#1253](https://github.com/runkids/skillshare/issues/1253)) ([7d6a22f](https://github.com/runkids/skillshare/commit/7d6a22f348a29f833d23106ef70c31b73bb1a7b8))
+* **plugin:** skip Agents whose CLI is missing here; add sync --all --plugins ([#1202](https://github.com/runkids/skillshare/issues/1202)) ([e9af2c2](https://github.com/runkids/skillshare/commit/e9af2c24b23b6b188baa350b3bad8f5ed810204b))
+* **plugins:** share a Claude or Codex plugin by its native ID ([#1239](https://github.com/runkids/skillshare/issues/1239)) ([0971b7f](https://github.com/runkids/skillshare/commit/0971b7ffeb0dc1ee207e451d308f2da755d224e9))
+* **plugin:** unpack an Agent Plugin into selected skills and MCP servers ([#1185](https://github.com/runkids/skillshare/issues/1185)) ([d337463](https://github.com/runkids/skillshare/commit/d337463c17178c4bf6cc10184ee2bc8e0f055388))
+* **projects:** declare extras inside a projects entry ([#1234](https://github.com/runkids/skillshare/issues/1234)) ([66ce276](https://github.com/runkids/skillshare/commit/66ce2761447bec698ed844044b4d664cb8fc5a45))
+* **projects:** keep delivered files out of each project's git status ([#1229](https://github.com/runkids/skillshare/issues/1229)) ([3249d47](https://github.com/runkids/skillshare/commit/3249d47f88179c9a6caa5b90f40e7a6dc2d91f3c))
+* **skills:** find skills installed twice and pick one copy to keep ([#1211](https://github.com/runkids/skillshare/issues/1211)) ([8d0e236](https://github.com/runkids/skillshare/commit/8d0e2367795473e40e6b85fca71a80566d2a1dc4))
+* **skills:** group skills by repo and switch their targets per group ([#1224](https://github.com/runkids/skillshare/issues/1224)) ([6f2784c](https://github.com/runkids/skillshare/commit/6f2784c2efae10d11ef561f7811fee73ba55f8ba)), closes [#1201](https://github.com/runkids/skillshare/issues/1201)
+* **sync:** compare skill listings with each Agent's limit and write its native setting ([#1214](https://github.com/runkids/skillshare/issues/1214)) ([c90d568](https://github.com/runkids/skillshare/commit/c90d568dc36089987a3ed4249d3b627518b0d717))
+* **targets:** add Claw Code coverage ([#1186](https://github.com/runkids/skillshare/issues/1186)) ([cb6e73a](https://github.com/runkids/skillshare/commit/cb6e73af0c0aba208693de6e7e382e636725222d))
+* **targets:** add CUGA Agent as a project target ([#1215](https://github.com/runkids/skillshare/issues/1215)) ([a2cb89c](https://github.com/runkids/skillshare/commit/a2cb89c267d97b454dec5ffd38854ca8a8a27a34)), closes [#590](https://github.com/runkids/skillshare/issues/590)
+* **targets:** add JCode coverage ([#1216](https://github.com/runkids/skillshare/issues/1216)) ([e6ab6a5](https://github.com/runkids/skillshare/commit/e6ab6a547e63003df9d4d47ed02f43c931f9e0bd))
+* **targets:** show and set each target's skill listing limit in the dashboard ([#1238](https://github.com/runkids/skillshare/issues/1238)) ([fc02ea5](https://github.com/runkids/skillshare/commit/fc02ea552f0ad98be61972c95a199f38cf25029a))
+* **toggle:** add --json to disable and enable ([#1261](https://github.com/runkids/skillshare/issues/1261)) ([2c3d3ac](https://github.com/runkids/skillshare/commit/2c3d3acb665a896b49638f2640b766bb9acd5b34))
+* **ui:** manage unpacked plugins from the Plugins page ([#1228](https://github.com/runkids/skillshare/issues/1228)) ([2c7acb8](https://github.com/runkids/skillshare/commit/2c7acb8b8c424d805c45642ec5fa78d82438bc15))
+
+
+### Bug Fixes
+
+* **analyze:** skip hidden folders in a target, such as Claude Code's .trash ([#1210](https://github.com/runkids/skillshare/issues/1210)) ([61b377d](https://github.com/runkids/skillshare/commit/61b377d09b13f24abe335784b837dd8e6e75dcc2)), closes [#1208](https://github.com/runkids/skillshare/issues/1208)
+* **audit:** stop reporting emoji joiner sequences as hidden unicode ([#1219](https://github.com/runkids/skillshare/issues/1219)) ([948baaf](https://github.com/runkids/skillshare/commit/948baaf41fc7e84bba7db5289bcd6172eb3eeafc))
+* **cli:** keep read-only project commands from initializing ([#1232](https://github.com/runkids/skillshare/issues/1232)) ([e87efca](https://github.com/runkids/skillshare/commit/e87efca626a3f3b36296fbfd58ff85fdd937280e))
+* **cli:** keep read-only project commands from initializing a partial project ([#1264](https://github.com/runkids/skillshare/issues/1264)) ([9d79186](https://github.com/runkids/skillshare/commit/9d79186f7971ff6d9f408bae916d781ed4b98e46))
+* **cli:** keep the first-run project banner out of --json output ([#1222](https://github.com/runkids/skillshare/issues/1222)) ([1ec6670](https://github.com/runkids/skillshare/commit/1ec6670a1d38d1be99b51b1a41d449408fb13288))
+* **cli:** reject unknown agent names in disable ([#1243](https://github.com/runkids/skillshare/issues/1243)) ([a5a2785](https://github.com/runkids/skillshare/commit/a5a2785bffc2bdb13e33c226d96f616c03122633))
+* **cli:** validate skill disable arguments ([#1231](https://github.com/runkids/skillshare/issues/1231)) ([52af973](https://github.com/runkids/skillshare/commit/52af973da659c4ec783f3276a987fcdf84c06a5b))
+* **config:** find the folders an account target's Agent reads ([#1241](https://github.com/runkids/skillshare/issues/1241)) ([4f888ce](https://github.com/runkids/skillshare/commit/4f888ce2ba39cbc4db3717fa0cecacce08a45e63)), closes [#1240](https://github.com/runkids/skillshare/issues/1240)
+* **config:** read an account's Agent folders when it names the Agent by alias ([#1247](https://github.com/runkids/skillshare/issues/1247)) ([d52d624](https://github.com/runkids/skillshare/commit/d52d6241abe13537add531bb9d8c1326ae788087))
+* **doctor:** check an account target's own folders for cross-scope names ([#1244](https://github.com/runkids/skillshare/issues/1244)) ([226b1cb](https://github.com/runkids/skillshare/commit/226b1cb267bed68a8442782c42da217807dec1c2))
+* **doctor:** check registered projects' targets; warn about copies target remove leaves ([#1254](https://github.com/runkids/skillshare/issues/1254)) ([9a48a66](https://github.com/runkids/skillshare/commit/9a48a66ba625cd995f8fc04d97b8dbd68ec9db52))
+* **doctor:** detect cross-target discovery in project mode ([#1252](https://github.com/runkids/skillshare/issues/1252)) ([b637d47](https://github.com/runkids/skillshare/commit/b637d47449671cb96a269d363cfa1016fa063ba8))
+* **herdr:** keep the panel under Herdr's exec limit on another machine ([#1199](https://github.com/runkids/skillshare/issues/1199)) ([3aa3cf5](https://github.com/runkids/skillshare/commit/3aa3cf5f06a168d55d07c69f273b1674f3b9093f))
+* **herdr:** list a previewed folder's files in the same order on every machine ([#1200](https://github.com/runkids/skillshare/issues/1200)) ([673067f](https://github.com/runkids/skillshare/commit/673067fa128c7c90445dc2f77ed6f7ed6be60c27))
+* **herdr:** show a machine card's status error instead of "skillshare not found" ([6bc9f27](https://github.com/runkids/skillshare/commit/6bc9f277088348eb44f854c1eac87e9d7bd647ad))
+* **herdr:** show why Herdr did not read a machine instead of "skillshare not found" ([1945898](https://github.com/runkids/skillshare/commit/19458987368f4947180ba40a96b8e23a8ef739c1))
+* **hooks:** list an Antigravity block's commands in event order ([#1250](https://github.com/runkids/skillshare/issues/1250)) ([522ccea](https://github.com/runkids/skillshare/commit/522ccea2c13117765359b74ced55a48131385021))
+* **install:** refuse tracking a second part of a sparse-tracked repo ([#1266](https://github.com/runkids/skillshare/issues/1266)) ([9ba0a94](https://github.com/runkids/skillshare/commit/9ba0a94f982b38447413dec0fa1cd87ba62ccc57)), closes [#1262](https://github.com/runkids/skillshare/issues/1262)
+* **listing:** keep the key in each directory CLAUDE_CONFIG_DIR picks ([#1237](https://github.com/runkids/skillshare/issues/1237)) ([e5012c3](https://github.com/runkids/skillshare/commit/e5012c3ca7e6baa3058ac470f95dbe5b5af8181d))
+* **opencode:** find the CLI that OpenCode Desktop bundles ([#1194](https://github.com/runkids/skillshare/issues/1194)) ([6d6e53f](https://github.com/runkids/skillshare/commit/6d6e53f07dead650ddb01c3586d4fca04af7fd87)), closes [#1195](https://github.com/runkids/skillshare/issues/1195)
+* **plugins:** keep unpacked plugins' skills and servers safe across updates ([#1227](https://github.com/runkids/skillshare/issues/1227)) ([f41325d](https://github.com/runkids/skillshare/commit/f41325d6f96a8def03a1ca5ff887f630de150a85))
+* **projects:** delete the machine-local registry when it becomes empty ([#1220](https://github.com/runkids/skillshare/issues/1220)) ([1636d62](https://github.com/runkids/skillshare/commit/1636d6286d2246cddb4df22970de298b3dfaec6d))
+* **project:** warn when a project's agents reach no tool ([#1260](https://github.com/runkids/skillshare/issues/1260)) ([8107940](https://github.com/runkids/skillshare/commit/810794015f80ca4fb9b6bf36b5cb77c0da7c47df)), closes [#1257](https://github.com/runkids/skillshare/issues/1257)
+* **sync:** reject or warn about filters that select nothing ([#1245](https://github.com/runkids/skillshare/issues/1245)) ([33a4544](https://github.com/runkids/skillshare/commit/33a4544db9c2ff2e67dab16e5f645b0aac3b132f))
+* **target:** preview the copies-still-read warning in dry runs ([#1255](https://github.com/runkids/skillshare/issues/1255)) ([2208ce3](https://github.com/runkids/skillshare/commit/2208ce34bd47c86f04dcb2fef54bf08d848b09a8))
+* **targets:** count the skill folders JCode also reads ([#1251](https://github.com/runkids/skillshare/issues/1251)) ([afe2547](https://github.com/runkids/skillshare/commit/afe25477fd0a96cf4ff5ac7dc2d98e949e3623ff))
+* **targets:** resolve the Pi project agent directory ([#1259](https://github.com/runkids/skillshare/issues/1259)) ([01cc817](https://github.com/runkids/skillshare/commit/01cc8172cdb370435f642c2c6adc6d57a9410d64))
+* **toggle:** report a skill once when arguments overlap ([#1265](https://github.com/runkids/skillshare/issues/1265)) ([3f5a810](https://github.com/runkids/skillshare/commit/3f5a810d2abefd2083ca4a2a60882d7340d87386))
+* **ui:** colour the drop cursor in the config editor theme ([29bf51e](https://github.com/runkids/skillshare/commit/29bf51e9408da6bccc97976f1d65dcfc3c914e32))
+* **ui:** show the editor cursor in dark themes ([9a8611b](https://github.com/runkids/skillshare/commit/9a8611bac43b0e532df88754afc1e96a535157ef)), closes [#1258](https://github.com/runkids/skillshare/issues/1258)
+* **ui:** show the expanded hook editor above its dialog ([6fb28d9](https://github.com/runkids/skillshare/commit/6fb28d98befebb349ad97f9f8eea82ff097fe038))
+* **usage:** count OMP's .claude/skills loads; say whose logs counted a target ([#1204](https://github.com/runkids/skillshare/issues/1204)) ([06e3ce5](https://github.com/runkids/skillshare/commit/06e3ce574f1acf1a61ef5cfea83c55ff5a10cb9a))
+
 ## [0.37.1] - 2026-12-04
 
 ### New Features
