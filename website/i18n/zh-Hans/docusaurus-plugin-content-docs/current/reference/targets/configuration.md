@@ -802,6 +802,36 @@ Extras 在 Global mode 和 Project mode 下都可用。在 Project mode 下，So
 
 用法详情参见 [sync extras](/docs/reference/commands/sync#sync-extras)。
 
+### `bundles` {#bundles}
+
+被解包为独立 skills 和 MCP 服务器的 Agent Plugin。由 [`plugin unpack`](../commands/plugin.md#unpack) 和 dashboard 的 Plugins 页面写入；`plugin update` 和 `plugin check` 读取。Project config 有相同的键，其中 skills 放进 project 的 skills source。
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| 字段 | 必填 | 说明 |
+|-------|----------|-------------|
+| `source` | 是 | 读取 plugin 的目录、`owner/repo` 或 HTTPS Git URL |
+| `name` | 否 | 解包后 plugin 的名称（默认：`plugin`）；以字母或数字开头，之后可用字母、数字、`.`、`_` 或 `-`；在文件内唯一 |
+| `source_ref` | 否 | 要跟随的 Git 分支、标签或 commit |
+| `plugin` | 否 | source 含有多个 plugin 时，要解包哪一个 |
+| `into` | 否 | skills source 下接收 skills 的相对子目录 |
+| `skills` | 否 | skill 名称的 `include` 或 `exclude` 列表（不能同时使用）。`exclude: []` 表示选取所有 skills，包括之后新增的。省略 `skills` 则不解包任何 skill |
+| `mcp` | 否 | 服务器名称的 `include` 或 `exclude` 列表（不能同时使用），加上 `targets`，即服务器写入的 Agents。没有 `targets` 时，服务器遵循 MCP 默认值；`targets: []` 表示不写入任何 Agent。省略 `mcp` 则不解包任何服务器 |
+
+每个 bundle 写入的内容（所有权、commit、哈希）保存在本机的 state 中，而不在这个文件里。请用 `plugin unpack` 修改，不要手动编辑文件；无效的条目会使 `plugin check` 和 `plugin update` 失败、`plugin list` 给出警告，并指出该条目。
+
 ### `ignore`
 
 Sync 时要跳过的文件 glob pattern。`diff` 比较 copy 模式的 target 时也会排除相同的文件。

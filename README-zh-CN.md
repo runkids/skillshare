@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.37.1 — `skillshare plugin prune --target omp` 会删除之前更新留下、已经没有任何地方使用的 Oh My Pi marketplace 和缓存；OMP 更新现在会先下载新版本再移除旧版本，下载失败时 plugin 仍保持安装。`update` 遇到检出在其他分支（不是它记录的分支）的跟踪仓库会跳过，不再合并进去；`plugin enable` 和 `disable` 对 plugin 没有绑定的目标会直接失败；plugin 脚本留下的 Python `__pycache__` 文件夹不再挡住 sync。 [plugin 命令参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/plugin) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.0 — `skillshare plugin unpack` 会把 Agent Plugin 展开成你选的 skill 和 MCP 服务器；`sync` 会把每个 Agent 的 skill 列表和该 Agent 自己的上限比较，并把 `skills.listing_budget` 写进 Claude Code 或 Codex 的设置；`hooks.external` 会把其他工具安装的 hook 单独列出，不再标成未管理。`skillshare analyze --fail-on` 可在 CI 中检查 skill 文件和 token 预算，`doctor` 会找出装了两份的 skill，项目可以声明自己的 extras，并让分发的文件不出现在 `git status`。Claw Code、JCode 和 CUGA Agent 加入目标，dashboard 的 Skills 页面会按 repo 分组显示 skill。 [plugin 命令参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/plugin) · [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

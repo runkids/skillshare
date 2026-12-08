@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | 搭配 `serve` 使用：列出會被跳過的 skills 及原因、可編輯的數量，以及 Executor 索引會提供的內容，然後結束，不啟動服務 |
 | `--no-tui` | 停用互動選單；`tui: false`、`--json` 或非終端機輸入/輸出時也會停用 |
 | `--revision ID` | 要求 add、import、remove 或 `sync mcp` 使用相符的 preview |
+| `--replace-entry TARGET:SERVER` | 搭配 `sync mcp` 使用：備份後，以 source 定義取代該 Agent 中該 server 的衝突項目，涵蓋每個發生衝突的 `mcp.projects` root。可重複指定。參見[下方說明](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 設定 |
 | `--project`, `-p` | 使用 project Skillshare 設定 |
 
@@ -67,7 +68,7 @@ skillshare sync --all
 
 `--pi-extension`、`--pi-options-prune` 與 `--direct-tools` 已在 0.23.0 移除，現在使用時會失敗，並以訊息說明應改用什麼。參見[從 0.22 升級 Pi](#pi-migration)。
 
-`sync mcp` 接受 scope flags、`--dry-run`、`--json`、`--no-tui` 與 `--revision`。`sync --all` 包含 skills、agents、extras 與 MCP + hooks；單獨的 `sync` 則維持既有的資源行為。MCP + hooks 衝突會在 `--all` 變更其他資源之前先檢查。資源類型與原生檔案是各自獨立的操作，而非單一交易。
+`sync mcp` 接受 scope flags、`--dry-run`、`--json`、`--no-tui`、`--revision` 與 `--replace-entry`。`sync --all` 包含 skills、agents、extras 與 MCP + hooks；單獨的 `sync` 則維持既有的資源行為。MCP + hooks 衝突會在 `--all` 變更其他資源之前先檢查。資源類型與原生檔案是各自獨立的操作，而非單一交易。
 
 ## 互動式管理
 
@@ -874,7 +875,7 @@ dashboard 會讀取目前範圍的 Agent 設定檔，以及 `mcp.projects` 底�
 說明；它的匯入會讀取該 project 的檔案，並把 servers 儲存到該 project。沒有可連線對象
 的項目，例如 Goose 的內建 extensions，不會被計入。
 
-### 接手某個 Agent 已有的項目
+### 接手某個 Agent 已有的項目 {#take-over-an-entry-an-agent-already-has}
 
 當你新增的 server 名稱已被某個 Agent 檔案使用時，sync 不會覆寫該項目。計畫會回報
 衝突 `existing entry is not managed`，並在你為該項目做出選擇前不寫入任何檔案：
@@ -883,7 +884,10 @@ dashboard 會讀取目前範圍的 Agent 設定檔，以及 `mcp.projects` 底�
   **Import from** 按鈕，例如 **Import from Cursor**。與 source 相符的項目會直接被採用。若 conflict 位於
   `mcp.projects` 底下的資料夾，按鈕會讀取該資料夾的檔案，並匯入到那個 project。
 - 以 source 定義取代它：dashboard 中的 **Replace with source**，或匯入時加上
-  `--replace`。dashboard 的按鈕會一次取代該伺服器所有有衝突的 Agent 項目。
+  `--replace`。dashboard 的按鈕會一次取代該伺服器所有有衝突的 Agent 項目。在終端機中，
+  請指明要取代的 Agent 與 server：`skillshare sync mcp --replace-entry cursor:docs`。一個旗標即可涵蓋
+  該 server 在 Agent 的 global 檔案，以及每個發生衝突的 `mcp.projects` 資料夾中的項目。
+  要取代更多項目，請重複該旗標；其他衝突仍會阻擋 sync，`--dry-run` 可預覽結果。
 
 若各 Agent 的伺服器版本不同，先匯入你要的那個。即使其他 Agent 仍有衝突，匯入也會
 接管該 Agent 的項目；之後再取代其餘的。

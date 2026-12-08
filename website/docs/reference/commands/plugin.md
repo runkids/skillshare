@@ -27,6 +27,7 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # Only some skills and servers
 ```
 
 `enable` and `disable` change **Skillshare's sync selection**, not the Agent's native
@@ -73,6 +74,7 @@ next sync or other change.
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
+| `unpack SOURCE` | [Unpack an Agent Plugin](#unpack) into standalone skills and MCP servers you choose, instead of installing it as a plugin |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 Bare commands prompt for missing inputs in a terminal. Noninteractive mutation
@@ -111,6 +113,12 @@ CLI that is installed but failing, and every other action still block.
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | Choose which skills `unpack` keeps (`--include-skills` is an alias of `--skills`); see [choosing what to unpack](#unpack-selection) |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | The same for MCP servers (`--include-mcp` is an alias of `--mcp`) |
+| `--into DIR` | Subdirectory of the skills source that receives the unpacked skills (`unpack`) |
+| `--force`, `-f` | `unpack`: replace skills and servers the plugin does not own, and overwrite local edits. `update` and `remove` of an unpacked plugin: also overwrite or remove local edits. A replaced or removed skill goes to the trash. See [ownership](#unpack-ownership) |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL` (`--threshold`, `-T`) | Audit options for unpacked skills (`unpack`; `update` of an unpacked plugin). See [audit](#unpack-audit) |
+| `--yes`, `-y` | Apply an MCP server whose command, args or URL changed without asking (`unpack`; `update` of an unpacked plugin) |
 | `--json` | Machine-readable output; disables TUI. A failure exits nonzero: a printed plan or result reports it, and any other failure, such as an invalid configuration, prints `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -119,6 +127,66 @@ CLI that is installed but failing, and every other action still block.
 JSON output includes source paths and native identifiers. Do not put credentials
 in source URLs. A failed mutation can still return successful per-target outcomes;
 the CLI exits nonzero when any target fails. Inspect the result before retrying.
+
+## Unpack an Agent Plugin {#unpack}
+
+`unpack` takes the skills and portable MCP servers out of an [Agent Plugin](https://agent-plugins.org/specification) (a source with a root `plugin.json`) and keeps them as standalone resources. Skills land in your skills source and MCP servers in `mcp.servers`, so ordinary `skillshare sync` writes them to every configured Agent. Nothing is installed as a native plugin, and hooks, commands, agents and non-portable servers are not unpacked; the result lists them as skipped.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # List what the plugin contains
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # Deliver them to the Agents
+```
+
+`SOURCE` is an existing directory, `owner/repo`, an HTTPS Git URL, or a GitHub `tree` link; `--source-ref REF` pins a branch, tag or commit. When the source holds several plugins, pick one with `--plugin NAME`. `--name NAME` sets the name Skillshare records (default: the plugin's name); unpacking the same plugin again under the same name changes its selection, but another plugin under that name is refused.
+
+Without a selection flag, `unpack` asks in a terminal. With `--no-tui`, `--json` or no terminal it fails and prints the plugin's skills and servers; with `--dry-run` it prints that discovery and exits. `--dry-run` with a selection previews the items without writing config, skills or servers. `--json` prints the result (`bundle`, `items`, `skipped`, `warnings`).
+
+### Choosing what to unpack {#unpack-selection}
+
+Skills and MCP servers are chosen separately. For each, give at most one of:
+
+| Flag | Meaning | Items the plugin adds later |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | Only the named items (include list) | Reported as `new upstream ... (not selected)`; not added |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | Everything except the named items | Added by the next `update` |
+| `--all-skills` / `--all-mcp` | Everything (an exclude list that is empty) | Added by the next `update` |
+| `--no-skills` / `--no-mcp` | None of this kind | Not added |
+
+At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
+
+`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have.
+
+### Ownership and local edits {#unpack-ownership}
+
+An unpacked plugin owns the skills and servers it wrote. Skills are marked in the skill metadata, servers in this machine's plugin state (a project server identical to the plugin's is recognized as owned on a fresh clone).
+
+- A skill or server with the same name that the plugin does not own stops `unpack`. `--force` replaces it; a replaced skill goes to the trash first, so it can be restored.
+- A skill or server edited since the plugin wrote it is skipped by `update` and reported as `modified`. `update --force` overwrites it; an edited skill goes to the trash first.
+- An update that changes what a server runs (its command, args or URL) stops until you confirm it. In a terminal Skillshare asks; otherwise rerun with `--yes`. The confirmation applies to the commit shown, so a source that moved is refused.
+- `skillshare uninstall`, `move`, per-skill `update` and the dashboard's SKILL.md editor refuse an unpacked skill and point back here. To drop one, change the selection with `unpack`.
+
+### Audit {#unpack-audit}
+
+Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else `audit.block_threshold` from the config, else the default. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
+
+### Scope and the `bundles` record {#unpack-bundles}
+
+`unpack` follows `-g` and `-p`; without either it uses project mode when the current directory has a project config, otherwise global. Each unpacked plugin is recorded under `bundles:` in that scope's `config.yaml` (see [`bundles`](../targets/configuration.md#bundles)), and what it wrote is tracked in this machine's state directory.
+
+### Day-to-day commands {#unpack-commands}
+
+| Command | On an unpacked plugin |
+|---|---|
+| `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
+| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing |
+| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours); `--force` removes it too. `--dry-run` previews |
+| `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
+
+`skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).
 
 ## Target support
 

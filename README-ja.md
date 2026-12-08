@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.37.1 — `skillshare plugin prune --target omp` は、以前の更新で残り、もう何も使っていない Oh My Pi の marketplace とキャッシュを削除します。OMP の更新は古いバージョンを外す前に新しいバージョンをダウンロードするようになり、ダウンロードに失敗しても plugin はインストールされたままです。`update` は記録したブランチとは別のブランチがチェックアウトされている追跡リポジトリをマージせずにスキップし、`plugin enable` と `disable` は plugin のバインディングがないターゲットに対して失敗し、plugin のスクリプトが残す Python の `__pycache__` フォルダーで sync が止まることはなくなりました。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.0 — `skillshare plugin unpack` は Agent Plugin を選んだ skill と MCP サーバーに展開します。`sync` は各 Agent の skill 一覧をその Agent 自身の上限と比べ、`skills.listing_budget` を Claude Code や Codex の設定に書き込みます。`hooks.external` は別のツールがインストールする hook を、管理外としてではなく別枠で一覧します。`skillshare analyze --fail-on` は CI で skill ファイルとトークン予算をチェックし、`doctor` は二重にインストールされた skill を見つけます。プロジェクトは独自の extras を宣言でき、配布したファイルを `git status` に出さないようにできます。Claw Code、JCode、CUGA Agent がターゲットに加わり、dashboard の Skills ページは skill を repo ごとにまとめます。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

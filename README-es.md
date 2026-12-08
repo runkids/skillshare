@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Última versión**: v0.37.1 — `skillshare plugin prune --target omp` elimina los marketplaces y la caché de Oh My Pi que dejaron actualizaciones anteriores y que ya nada usa, y una actualización de OMP ahora descarga la nueva versión antes de quitar la anterior, así que si la descarga falla el plugin sigue instalado. `update` omite un repo rastreado que tiene otra rama activa distinta de la que registra en lugar de fusionarla, `plugin enable` y `disable` fallan para un destino en el que el plugin no tiene vínculo, y las carpetas `__pycache__` de Python que dejan los scripts de un plugin ya no bloquean el sync. [Referencia de plugin →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
+> **Última versión**: v0.38.0 — `skillshare plugin unpack` convierte un Agent Plugin en las skills y los servidores MCP que elijas, `sync` compara la lista de skills de cada Agent con el límite propio de ese Agent y escribe `skills.listing_budget` en la configuración de Claude Code o Codex, y `hooks.external` lista aparte los hooks que instala otra herramienta en lugar de marcarlos como no gestionados. `skillshare analyze --fail-on` revisa archivos de skills y presupuestos de tokens en CI, `doctor` encuentra skills instaladas dos veces, y los proyectos pueden declarar sus propios extras y mantener los archivos entregados fuera de `git status`. Claw Code, JCode y CUGA Agent se suman a los destinos, y la página Skills del dashboard agrupa las skills por repo. [Referencia de plugin →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
 
 ## Por qué skillshare
 

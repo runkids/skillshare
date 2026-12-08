@@ -813,6 +813,36 @@ Extras work in both global and project mode. In project mode, source is `.skills
 
 See [sync extras](/docs/reference/commands/sync#sync-extras) for usage details.
 
+### `bundles` {#bundles}
+
+Agent Plugins unpacked into standalone skills and MCP servers. Written by [`plugin unpack`](../commands/plugin.md#unpack) and the dashboard's Plugins page; `plugin update` and `plugin check` read it. Project config has the same key, with the skills going to the project skills source.
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `source` | Yes | Directory, `owner/repo` or HTTPS Git URL the plugin is read from |
+| `name` | No | Name of the unpacked plugin (default: `plugin`); starts with a letter or digit, then letters, digits, `.`, `_` or `-`; unique within the file |
+| `source_ref` | No | Git branch, tag or commit to follow |
+| `plugin` | No | Which plugin to unpack when the source holds several |
+| `into` | No | Relative subdirectory of the skills source that receives the skills |
+| `skills` | No | `include` or `exclude` list of skill names (not both). `exclude: []` selects every skill, including ones added later. Omit `skills` to unpack none |
+| `mcp` | No | `include` or `exclude` list of server names (not both), plus `targets`, the Agents the servers are written to. Without `targets` the servers follow the MCP defaults; `targets: []` writes them to no Agent. Omit `mcp` to unpack no servers |
+
+What each bundle wrote (ownership, commit, hashes) is kept in machine-local state, not in this file. Edit the file with `plugin unpack` rather than by hand; an invalid entry makes `plugin check` and `plugin update` fail, and `plugin list` warn, naming it.
+
 ### `ignore`
 
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.

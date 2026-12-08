@@ -101,6 +101,40 @@ or changing native enabled state. Pass `--revision ID` when applying a specific
 preview. A stale preview is rejected. Review native trust/authentication problems
 in the native client; never add native auto-accept flags to bypass them.
 
+## Unpack into skills and MCP servers
+
+`plugin unpack` is the exception to "keep components together": it takes the skills and
+portable MCP servers out of an Agent Plugin (root `plugin.json`) as standalone resources
+that ordinary `skillshare sync` delivers to every Agent. Hooks, commands, agents and
+non-portable servers are skipped. Without a selection flag it only lists the plugin's
+contents under `--dry-run`, and fails otherwise without a terminal.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json -g
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs --target claude -g --no-tui
+skillshare plugin unpack owner/repo --all-skills --no-mcp --into review-kit --name review-kit -g --no-tui
+skillshare plugin check review-kit -g --json
+skillshare plugin update review-kit --dry-run -g --json
+skillshare plugin remove review-kit -g --no-tui
+skillshare sync --all
+```
+
+Select each kind with one of `--skills`/`--mcp` (include list; new upstream items are not
+added), `--exclude-skills`/`--exclude-mcp`, `--all-skills`/`--all-mcp` (later additions
+arrive on update) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
+(`none` for no Agent); `--into DIR` namespaces the skills; `--name` and `--plugin` name
+the record and pick one plugin from a multi-plugin source. The record lives under
+`bundles:` in config.yaml; ownership is kept per skill and per server.
+
+A same-named skill or server the plugin does not own stops `unpack` unless `--force`,
+which trashes a replaced skill. `update` skips skills and servers edited since the plugin
+wrote them (`--force` overwrites; the edited skill goes to the trash) and stops when a
+server's command, args or URL changes until `--yes`. A skill audit finding at or above
+the threshold blocks the whole run: `--accept-audit` records it as accepted,
+`--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
+trashes the skills and removes the servers; edited ones are kept. `plugin sync` does not
+cover unpacked plugins, and `skillshare update`/`check` skip them.
+
 ## Sync selection
 
 ```bash
