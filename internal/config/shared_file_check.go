@@ -69,6 +69,9 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 				}
 				seen[k.Value] = true
 				if v.Kind == yaml.ScalarNode {
+					if credentialsURL.MatchString(v.Value) {
+						findings = append(findings, Finding{Line: k.Line, Column: k.Column, Rule: "url-credentials"})
+					}
 					matches, e := secretFindings([]byte(k.Value + ": " + strconv.Quote(v.Value)))
 					if e != nil {
 						findings = append(findings, Finding{Line: k.Line, Rule: "secret-rules-unavailable"})
@@ -114,7 +117,7 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 		return fail(reason, Finding{Line: k.Line, Column: k.Column, Key: k.Value})
 	}
 	if extras := d.section("extras"); extras != nil {
-		if extras.Kind != yaml.SequenceNode {
+		if extras.Kind != yaml.SequenceNode && extras.Tag != "!!null" {
 			return fail(Entry, Finding{Line: extras.Line})
 		}
 		for _, extra := range extras.Content {
@@ -124,7 +127,7 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 			for i := 0; i < len(extra.Content); i += 2 {
 				if extra.Content[i].Value == "targets" {
 					targets := extra.Content[i+1]
-					if targets.Kind != yaml.SequenceNode {
+					if targets.Kind != yaml.SequenceNode && targets.Tag != "!!null" {
 						return fail(Entry, Finding{Line: targets.Line})
 					}
 					for _, target := range targets.Content {
@@ -156,7 +159,7 @@ func unknownField(n *yaml.Node, allowed string) *fieldFailure {
 		valid := v.Kind == yaml.ScalarNode && v.Tag == "!!str"
 		switch k.Value {
 		case "targets":
-			valid = v.Kind == yaml.SequenceNode
+			valid = v.Kind == yaml.SequenceNode || v.Tag == "!!null"
 		case "flatten":
 			valid = v.Kind == yaml.ScalarNode && v.Tag == "!!bool"
 		case "include", "exclude":

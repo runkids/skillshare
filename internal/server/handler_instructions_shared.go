@@ -430,6 +430,11 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 			writeCodedError(w, http.StatusBadRequest, "instructions_same_file", fmt.Sprintf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs), map[string]string{"target": name, "other": it.SameAs})
 			return
 		}
+		for _, attached := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
+			if !slices.Contains(body.Extras, attached.Name) && s.refuseSharedFileExtra(w, attached.Name) {
+				return
+			}
+		}
 		for _, shared := range body.Extras {
 			if extra, found := s.sharedExtra(shared); !found || !instructions.IsShared(extra) {
 				writeCodedError(w, http.StatusNotFound, "instructions_shared_not_found", fmt.Sprintf("shared instruction file %q not found", shared), map[string]string{"name": shared})
@@ -519,6 +524,9 @@ func (s *Server) handleRestoreSharedInstructions(w http.ResponseWriter, r *http.
 	var keep []string
 	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
 		if a.Name != name {
+			if s.refuseSharedFileExtra(w, a.Name) {
+				return
+			}
 			keep = append(keep, a.Name)
 		}
 	}

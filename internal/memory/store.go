@@ -55,7 +55,7 @@ func Extra(extras []config.ExtraConfig) (config.ExtraConfig, bool, error) {
 }
 
 func GlobalRoot(cfg *config.Config) (string, error) {
-	extra, _, err := Extra(cfg.Extras)
+	extra, _, err := Extra(cfg.TopLevelExtras())
 	if err != nil {
 		return "", err
 	}

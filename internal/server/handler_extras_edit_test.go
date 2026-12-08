@@ -193,12 +193,41 @@ func TestHandleExtrasEditsDeferSyncWhenSharedUnavailable(t *testing.T) {
 			if rr.Code != 200 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
 				t.Fatalf("%d %s", rr.Code, rr.Body.String())
 			}
-			if _, err := os.Lstat(filepath.Join(old, "index.md")); err != nil {
-				t.Fatalf("old target changed: %v", err)
+			if _, err := os.Lstat(filepath.Join(old, "index.md")); !os.IsNotExist(err) {
+				t.Fatalf("old target remains: %v", err)
 			}
 			if _, err := os.Lstat(filepath.Join(dest, "index.md")); !os.IsNotExist(err) {
 				t.Fatalf("new target changed: %v", err)
 			}
 		})
+	}
+}
+
+func TestProjectExtraEditIgnoresGlobalSharedFileError(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: "old"}}}})
+	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("\nshared: {path: missing.yaml}\n")
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.cfg = cfg
+	source := config.ResolveExtrasSourceDirProject(s.projectCfg.Extras[0], s.projectCfg.EffectiveExtrasSource(root), root)
+	if err := os.WriteFile(filepath.Join(source, "index.md"), []byte("test"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := serveExtras(s, http.MethodPut, "/api/extras/docs/targets", `{"path":"old","target":{"path":"new"}}`)
+	if rr.Code != 200 || strings.Contains(rr.Body.String(), "shared_unavailable") {
+		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(root, "new", "index.md")); err != nil {
+		t.Fatal(err)
 	}
 }

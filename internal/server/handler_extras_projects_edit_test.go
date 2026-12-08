@@ -326,8 +326,8 @@ func TestProjectExtras_EditTargetDefersWhenSharedUnavailable(t *testing.T) {
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
 		t.Fatalf("edit = %d %s", rr.Code, rr.Body.String())
 	}
-	if _, err := os.Lstat(link); err != nil {
-		t.Fatalf("old target changed: %v", err)
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatalf("old target remains: %v", err)
 	}
 	if _, err := os.Lstat(filepath.Join(root, "docs", "AGENTS.md")); !os.IsNotExist(err) {
 		t.Fatalf("new target changed: %v", err)

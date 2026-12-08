@@ -840,7 +840,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if (s.cfg.GitRoot == "root" || s.cfg.GitRoot == "extras") && s.cfg.SharedFileErr() != nil {
+	if s.cfg.GitRoot != "agents" && s.cfg.SharedFileErr() != nil {
 		resp.Success = false
 		resp.Warnings = append(resp.Warnings, s.cfg.SharedFileErr().Error())
 	}
@@ -869,12 +869,16 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 				resp.Warnings = append(resp.Warnings, out.listingErr.Error())
 			}
 		}
-		if scope == "root" {
+		if scope != "agents" {
 			syncPulledExtras()
 		}
 	}
 
-	s.writeOpsLog("pull", "ok", start, map[string]any{
+	status := "ok"
+	if !resp.Success {
+		status = "error"
+	}
+	s.writeOpsLog("pull", status, start, map[string]any{
 		"dry_run":      false,
 		"up_to_date":   resp.UpToDate,
 		"commits":      len(resp.Commits),

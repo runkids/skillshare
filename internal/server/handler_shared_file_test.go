@@ -242,3 +242,55 @@ func TestSharedFileInstructionsVisible(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedFileInstructionsOmissionRefused(t *testing.T) {
+	s, home := newInstructionsServer(t, "claude")
+	target := filepath.Join(home, ".claude")
+	dir := filepath.Dir(config.ConfigPath())
+	raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n"
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("\nshared: {path: ./team.yaml}\n")
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := instructionsRequest(t, s, "POST", "/api/instructions/assign", `{"targets":["claude"],"extras":[]}`)
+	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
+		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+	rr = instructionsRequest(t, s, "POST", "/api/instructions/local/restore", `{"target":"claude"}`)
+	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
+		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestSharedFilePullSkillsScopeRefusesUnavailable(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("\nshared: {path: missing.yaml}\n")
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":false`) {
+		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+	if entry := latestOpsEntry(t, s); entry.Command != "pull" || entry.Status == "ok" {
+		t.Fatalf("oplog: %+v", entry)
+	}
+}

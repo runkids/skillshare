@@ -365,3 +365,30 @@ func TestSharedFileCloneFoldsPathWithoutMutatingOriginal(t *testing.T) {
 		t.Fatalf("clone=%q original=%q", clone.Shared.Path, cfg.Shared.Path)
 	}
 }
+
+func TestSharedFileEscapedCredentialsAndNullLists(t *testing.T) {
+	secret := "user" + ":" + "pass" + "@" + "host"
+	escaped := strings.Replace(secret, "@", `\x40`, 1)
+	_, unavailable := CheckSharedFile("team.yaml", []byte("version: 1\nextras:\n  - name: rules\n    source: \"https://"+escaped+"/rules\"\n"))
+	if unavailable == nil || unavailable.Reason != Privacy {
+		t.Fatalf("escaped credentials: %+v", unavailable)
+	}
+	for _, raw := range []string{"version: 1\nextras:\n", "version: 1\nextras:\n  - name: rules\n    targets:\n"} {
+		if _, unavailable := CheckSharedFile("team.yaml", []byte(raw)); unavailable != nil {
+			t.Fatalf("null list: %+v", unavailable)
+		}
+	}
+}
+
+func TestIsExtensionPath(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{
+		{"formatter", false}, {"./formatter", true}, {"dir/formatter", true}, {`dir\formatter`, true}, {".formatter", true}, {"", false},
+	} {
+		if got := IsExtensionPath(tc.value); got != tc.want {
+			t.Errorf("IsExtensionPath(%q) = %v, want %v", tc.value, got, tc.want)
+		}
+	}
+}

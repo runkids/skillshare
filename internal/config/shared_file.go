@@ -224,7 +224,7 @@ func (c *Config) loadSharedFile(configPath string) {
 		for i := range e.Targets {
 			t := &e.Targets[i]
 			t.Path = resolve(t.Path)
-			if strings.ContainsAny(t.Extension, `/\`) || strings.HasPrefix(t.Extension, ".") {
+			if IsExtensionPath(t.Extension) {
 				t.Extension = resolve(t.Extension)
 			}
 		}
@@ -237,4 +237,9 @@ func (c *Config) loadSharedFile(configPath string) {
 		status.Applied++
 	}
 	c.sharedFileStatus = status
+}
+
+// IsExtensionPath reports whether an extension is a path rather than a name.
+func IsExtensionPath(ext string) bool {
+	return strings.ContainsAny(ext, `/\`) || strings.HasPrefix(ext, ".")
 }
