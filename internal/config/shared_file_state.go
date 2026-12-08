@@ -71,16 +71,30 @@ func rememberSharedNames(configPath, root string, names []string) (sharedFileSta
 	if err != nil {
 		return state, err
 	}
-	dir, err := resolvedAbsolutePath(filepath.Dir(path))
-	if err != nil {
+	if err := checkSharedStateDir(path, root, names); err != nil {
 		return state, err
-	}
-	if withinDir(root, dir) {
-		return state, fmt.Errorf("cannot remember shared file names: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", dir, root)
 	}
 	data, err := yaml.Marshal(state)
 	if err != nil {
 		return state, err
 	}
 	return state, (&SaveCandidate{path: path, Bytes: data, private: true}).Write()
+}
+
+// checkSharedStateDir refuses a state directory inside the git root or the folder of any shared file name.
+func checkSharedStateDir(path, root string, names []string) error {
+	dir, err := resolvedAbsolutePath(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	folders := []string{root}
+	for _, name := range names {
+		folders = append(folders, filepath.Dir(name))
+	}
+	for _, folder := range folders {
+		if withinDir(folder, dir) {
+			return fmt.Errorf("cannot remember shared file names: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", dir, folder)
+		}
+	}
+	return nil
 }
