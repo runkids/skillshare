@@ -38,7 +38,7 @@ flowchart TD
 
 ---
 
-## 安装 Tracked Repo
+## 安装 Tracked Repo {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track
@@ -53,6 +53,8 @@ skillshare sync
 5. 嵌套 Skill 会为 AI CLI 扁平化处理
 
 如果发现的问题达到阈值，安装会被阻止，除非使用 `--force`。扫描无法运行时同样会被阻止，即使使用了 `--force`。被阻止时，skillshare 会自动移除已克隆的仓库；若清理失败，命令会报告确切路径以便手动清理。
+
+带子目录的来源（例如 `github.com/team/shared-skills/skills/pdf`）只会 clone 该子目录（sparse checkout），仍然放在 `_team-shared-skills` 中。一个仓库只有一个被跟踪的文件夹，因此再跟踪同一仓库的第二个子目录会被拒绝：错误信息会说明如何不使用 `--track` 安装该 skill。`--track --force` 会用新的子目录替换现有 checkout，并警告被丢弃的是哪个子目录。若要从同一仓库保留多个 skill，请不使用 `--track` 安装，例如 `skillshare install team/shared-skills --skill pdf,docx`。
 
 ---
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -562,6 +563,18 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 				"scope":         "ui",
 				"failed_skills": []string{source.Name},
 			}, err.Error())
+			// The message names CLI commands; the dashboard words its own
+			// way out of these parameters.
+			var part *install.TrackedPartMissingError
+			if errors.As(err, &part) {
+				writeCodedError(w, http.StatusConflict, "install.tracked_part_missing", err.Error(), map[string]string{
+					"repo":    part.Repo,
+					"held":    strings.Join(part.Held, ", "),
+					"want":    part.Want,
+					"dropped": strings.Join(part.Dropped, ", "),
+				})
+				return
+			}
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

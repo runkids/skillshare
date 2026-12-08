@@ -539,6 +539,54 @@ func TestHandleInstall_TrackSameRepoIsSkipped(t *testing.T) {
 	}
 }
 
+// Tracking another subdirectory of a repo whose sparse checkout holds only one
+// is refused with a code and parameters the dashboard words itself (#1262).
+func TestHandleInstall_TrackOtherSubdirIsCoded(t *testing.T) {
+	s, _ := newTestServer(t)
+	repoDir := t.TempDir()
+	for _, name := range []string{"a", "b"} {
+		dir := filepath.Join(repoDir, "skills", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# s"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initGitRepo(t, repoDir)
+	repoURL := "file:///" + strings.TrimPrefix(filepath.ToSlash(repoDir), "/") // file:///C:/... on Windows
+	post := func(subdir string, force bool) *httptest.ResponseRecorder {
+		payload, _ := json.Marshal(map[string]any{"source": repoURL + "//skills/" + subdir, "track": true, "name": "repo", "skipAudit": true, "force": force})
+		rr := httptest.NewRecorder()
+		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", bytes.NewReader(payload)))
+		return rr
+	}
+	if rr := post("a", false); rr.Code != http.StatusOK {
+		t.Fatalf("first install: %d %s", rr.Code, rr.Body.String())
+	}
+
+	rr := post("b", false)
+	var body struct {
+		Code   string            `json:"error_code"`
+		Params map[string]string `json:"error_params"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &body)
+	want := map[string]string{"repo": "_repo", "held": "skills/a", "want": "skills/b", "dropped": "skills/a"}
+	if rr.Code != http.StatusConflict || body.Code != "install.tracked_part_missing" || fmt.Sprint(body.Params) != fmt.Sprint(want) {
+		t.Fatalf("second install: %d %s, want 409 install.tracked_part_missing %v", rr.Code, rr.Body.String(), want)
+	}
+
+	// Forced, it replaces the checkout and says what that removed.
+	rr = post("b", true)
+	var forced struct {
+		Warnings []string `json:"warnings"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &forced)
+	if rr.Code != http.StatusOK || !strings.Contains(strings.Join(forced.Warnings, "\n"), "removes skills/a") {
+		t.Fatalf("forced install: %d %s, want 200 with a warning that skills/a is removed", rr.Code, rr.Body.String())
+	}
+}
+
 // An into folder inside a skill, inside a tracked checkout or malformed is
 // refused with move's codes before anything is created, on both endpoints.
 func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {

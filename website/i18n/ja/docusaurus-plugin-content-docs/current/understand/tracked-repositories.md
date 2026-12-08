@@ -38,7 +38,7 @@ flowchart TD
 
 ---
 
-## 追跡リポジトリのインストール
+## 追跡リポジトリのインストール {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track
@@ -53,6 +53,8 @@ skillshare sync
 5. ネストされた Skill は AI CLI 向けにフラット化されます
 
 検出結果がしきい値に達した場合、`--force` を使わない限りインストールはブロックされます。スキャンを実行できない場合も、`--force` を使ってもブロックされます。ブロックされた場合、skillshare はクローンされたリポジトリを自動的に削除します。クリーンアップに失敗した場合は、手動でクリーンアップするための正確なパスがコマンドから報告されます。
+
+サブディレクトリ付きのソース（例: `github.com/team/shared-skills/skills/pdf`）は、そのサブディレクトリだけを clone し（sparse checkout）、保存先は引き続き `_team-shared-skills` です。1 つのリポジトリにつき追跡されるフォルダは 1 つなので、同じリポジトリの別のサブディレクトリを追跡しようとすると拒否されます。エラーには、その Skill を `--track` なしでインストールする方法が表示されます。`--track --force` は checkout を新しいサブディレクトリに置き換え、破棄されるサブディレクトリを警告します。1 つのリポジトリから複数の Skill を保持するには、`--track` なしでインストールします（例: `skillshare install team/shared-skills --skill pdf,docx`）。
 
 ---
 

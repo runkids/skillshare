@@ -38,7 +38,7 @@ flowchart TD
 
 ---
 
-## Tracked Repo 설치하기
+## Tracked Repo 설치하기 {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track
@@ -53,6 +53,8 @@ skillshare sync
 5. AI CLI를 위해 중첩된 skill이 평탄화됨
 
 발견 사항이 임계값에 도달하면 `--force`를 사용하지 않는 한 설치가 차단됩니다. 스캔을 실행할 수 없는 경우에도 `--force`와 관계없이 차단됩니다. 차단 시 skillshare는 clone된 repo를 자동으로 제거합니다. 정리에 실패하면 수동 정리를 위한 정확한 경로를 명령이 보고합니다.
+
+하위 폴더가 있는 소스(예: `github.com/team/shared-skills/skills/pdf`)는 해당 하위 폴더만 clone하며(sparse checkout), 설치 위치는 여전히 `_team-shared-skills`입니다. repo 하나에는 추적되는 폴더가 하나뿐이므로, 같은 repo의 다른 하위 폴더를 추적하려고 하면 거부됩니다. 오류 메시지에 `--track` 없이 해당 skill을 설치하는 방법이 표시됩니다. `--track --force`는 checkout을 새 하위 폴더로 교체하며, 버려지는 하위 폴더를 경고로 알려 줍니다. 한 repo에서 여러 skill을 유지하려면 `--track` 없이 설치하세요. 예: `skillshare install team/shared-skills --skill pdf,docx`.
 
 ---
 

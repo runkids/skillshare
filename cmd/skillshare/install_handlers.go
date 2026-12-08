@@ -63,6 +63,12 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			treeSpinner.Fail("Blocked by security audit")
 			return logSummary, renderBlockedAuditError(err)
 		}
+		// Refused before cloning: the tracked repo holds another part.
+		var part *install.TrackedPartMissingError
+		if errors.As(err, &part) {
+			treeSpinner.Fail("Not installed")
+			return logSummary, err
+		}
 		treeSpinner.Fail("Failed to clone")
 		return logSummary, err
 	}
