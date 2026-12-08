@@ -47,7 +47,7 @@ flowchart TD
 
 `push` は `git_root` 設定フィールド（デフォルト: `skills` source）で選択されたディレクトリに対して動作します。スコープの一覧は [commit — Git Root スコープ](./commit.md#git-root-scope) を参照してください。`git_root` が変更されたものの、git リポジトリが別のスコープのディレクトリにまだ存在している場合、`push` は修正に必要な正確な `git init` / `mv` コマンドとともに「Git root mismatch」エラーを表示します。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) も参照してください。
 
-共有ファイルが Git ルート内にある場合、`push` はステージングの前に `commit` と同じ検査を行い、アップロードの直前に、送信しようとしているコミットに含まれるこのファイルのすべてのバージョンとあわせて再び検査します。拒否するときは対象のコミット、ファイル、理由（シークレットの値は表示しません）と、それらを書き換える `git rebase -i` コマンドを示します。どの名前とバージョンを検査し、何を見つけられないかは [Extras の定義を共有する](/docs/how-to/sharing/cross-machine-sync#shared-extras) を参照してください。
+共有ファイルが Git ルート内にある場合、`push` はステージングと `--pull` の前、そしてアップロードの直前に、`commit` と同じ検査を、送信しようとしているコミットに含まれるこのファイルのすべてのバージョンとあわせて行います。拒否するときは対象のコミット、ファイル、理由（シークレットの値は表示しません）と、それらを書き換える `git rebase -i` コマンドを示します。どの名前とバージョンを検査し、何を見つけられないかは [Extras の定義を共有する](/docs/how-to/sharing/cross-machine-sync#shared-extras) を参照してください。
 
 `git_root: root` では、未プッシュのコミットが `config.yaml` または `config.yaml/` 内のファイルを追加・変更している場合、後のコミットで削除していても `push` は拒否します。`--pull` と `--dry-run` にも適用され、ステージングや pull の前に確認します。dry-run はリポジトリを何も変更しません。エラーには対象コミットのハッシュが表示されます。`push` の送信先リモート（upstream のリモート、初回 push 前は `origin`）のどの ref にも含まれないコミットを未プッシュとみなすため、そのリモートにすでにある履歴は拒否されません。`push` は `push.default` や `remote.pushDefault` に関係なく、常に現在のブランチだけをそのリモートへ送信します。
 

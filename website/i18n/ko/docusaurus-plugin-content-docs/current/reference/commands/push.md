@@ -47,7 +47,7 @@ flowchart TD
 
 `push`는 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `push`는 이를 해결하기 위한 정확한 `git init` / `mv` 명령과 함께 "Git root mismatch" 오류를 출력합니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
-공유 파일이 Git 루트 안에 있으면 `push`는 staging 전에 `commit`과 같은 검사를 하고, 업로드 직전에 보내려는 commit에 들어 있는 이 파일의 모든 버전과 함께 다시 검사합니다. 거부할 때는 해당 commit, 파일, 이유(비밀 값은 보여 주지 않음)와 그 commit을 다시 쓰는 `git rebase -i` 명령을 제시합니다. 어떤 이름과 버전을 검사하고 무엇을 찾지 못하는지는 [Extras 정의 공유하기](/docs/how-to/sharing/cross-machine-sync#shared-extras)를 참고하세요.
+공유 파일이 Git 루트 안에 있으면 `push`는 staging과 `--pull` 전에, 그리고 업로드 직전에 다시, 보내려는 commit에 들어 있는 이 파일의 모든 버전과 함께 `commit`과 같은 검사를 합니다. 거부할 때는 해당 commit, 파일, 이유(비밀 값은 보여 주지 않음)와 그 commit을 다시 쓰는 `git rebase -i` 명령을 제시합니다. 어떤 이름과 버전을 검사하고 무엇을 찾지 못하는지는 [Extras 정의 공유하기](/docs/how-to/sharing/cross-machine-sync#shared-extras)를 참고하세요.
 
 `git_root: root`에서 아직 push하지 않은 commit이 `config.yaml` 또는 `config.yaml/` 아래 파일을 추가하거나 수정했다면, 이후 commit에서 삭제했더라도 `push`는 거부됩니다. `--pull`과 `--dry-run`에도 적용되며 staging이나 pull 전에 검사합니다. dry-run은 저장소를 전혀 변경하지 않습니다. 오류에는 해당 commit hash가 표시됩니다. `push`가 보내는 remote(upstream remote, 첫 push 전에는 `origin`)의 어떤 ref에도 포함되지 않은 commit을 아직 push하지 않은 것으로 보므로, 그 remote에 이미 있는 history는 거부되지 않습니다. `push`는 `push.default`나 `remote.pushDefault`와 관계없이 항상 현재 branch만 그 remote로 보냅니다.
 

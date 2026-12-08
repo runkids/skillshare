@@ -158,13 +158,13 @@ commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
 
-When the shared file is inside the Git root, `push` checks it as `commit` does
-before staging. Right before uploading, after its own commit and any `--pull`
-merge, it checks it again with each outgoing version under `config.shared.yaml`,
-`shared.path` and its link target (fully), and under earlier in-root names this
-machine recorded for them (secret patterns only). It refuses with each commit,
-file and reason, never the value, and the `git rebase -i` command; its own commit
-stays local. `--dry-run` checks only the working-tree file.
+When the shared file is inside the Git root, `push` checks it as `commit` does,
+with each outgoing version under `config.shared.yaml`, `shared.path` and its link
+target (fully), and under earlier in-root names this machine recorded for them
+(secret patterns only), before staging and any `--pull` and again right before
+uploading. It refuses with each commit, file and reason, never the value, and the
+`git rebase -i` command; a commit refused only by the final check stays local.
+`--dry-run` checks the file and existing commits, not what it would commit.
 
 **Project mode:** Use `git push` directly on the project repo.
 

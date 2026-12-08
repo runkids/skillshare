@@ -199,14 +199,14 @@ The file is not applied at all when it is missing or unreadable, is not valid YA
 
 **Secrets.** The shared file is published with the repository. Before applying it, skillshare checks its bytes, comments included, with the built-in `hardcoded-secret` rules of [`audit`](/docs/reference/commands/audit) (custom audit rules do not change this check), checks each `key: value` pair again as an assignment, and rejects URLs that carry `user:password@`. This is pattern matching: a clean result does not prove the file is free of secrets, so keep credentials out of it.
 
-**Before publishing.** `commit` and `push`, in the CLI and the dashboard, run the same check on the file and stage nothing if it is unusable or looks like it holds a secret. Right before uploading, after any `--pull` merge, `push` checks the file again and every version of it in the commits it is about to send, because a secret removed by a later commit stays in history; versions under an earlier name, and versions stored as a symlink, get only the secret check. The refusal names the commits and reasons, with a secret's rule and line but never the value, and gives the `git rebase -i` command that rewrites them; see [`push`](/docs/reference/commands/push). The check has limits:
+**Before publishing.** `commit` and `push`, in the CLI and the dashboard, run the same check on the file and stage nothing if it is unusable or looks like it holds a secret. Before staging and any `--pull`, and again right before uploading, `push` checks the file and every version of it in the commits it is about to send, because a secret removed by a later commit stays in history; versions under an earlier name, and versions stored as a symlink, get only the secret check. The refusal names the commits and reasons, with a secret's rule and line but never the value, and gives the `git rebase -i` command that rewrites them; see [`push`](/docs/reference/commands/push). The check has limits:
 
 - It runs only on a machine whose `config.yaml` has `shared.path`. A machine without one pushes the file unchecked.
 - In history it looks for `config.shared.yaml` and each name inside the Git root that `shared.path`, or the file it linked to, had whenever skillshare read `config.yaml` on this machine. A file committed under a name no pointer on this machine ever used is not found.
 - Those earlier names are kept as absolute paths in skillshare's state directory, so after you move the repository, `push` no longer looks for them. A name is kept only if that state directory was writable when skillshare read `config.yaml`.
 - A shared file outside the Git root is not published by skillshare, so `push` does not check it; whatever carries it decides what leaves the machine.
-- `push --dry-run` checks only the working-tree file, not the commits.
-- The history check runs after `push` has committed your changes and merged any `--pull`, so a refused push leaves that commit in local history, unsent.
+- `push --dry-run` checks the file and the commits already made, not the changes it would commit.
+- `push`'s own commit and any `--pull` merge are checked only right before uploading, so if that check refuses them, the commit stays in local history, unsent.
 
 **Trust.** These checks look only for secrets; they do not limit what a shared extra does. A target path can name any folder, `~/.ssh` included, and an `extension` path names a script that runs on the next `sync`. Treat the shared file like code you run: accept it only from a repository you control, and review incoming changes to it.
 

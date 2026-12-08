@@ -47,7 +47,7 @@ flowchart TD
 
 `push` 會操作 `git_root` 設定欄位所選定的目錄（預設為 `skills` source）。範圍對照表參見 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 已變更，但 git repo 仍存在於另一個 scope 的目錄下，`push` 會印出「Git root mismatch」錯誤，並附上確切的 `git init` / `mv` 修正指令。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。
 
-當共享檔案位於 Git 根目錄內時，`push` 會在 staging 前執行與 `commit` 相同的檢查，並在上傳之前再次檢查該檔案以及即將上傳的 commit 中它的每個版本；拒絕時會列出每個相關的 commit、檔案和原因（絕不顯示機密的值），並給出改寫這些 commit 的 `git rebase -i` 指令。會檢查哪些名稱和版本、無法發現哪些情況，參見[共享 Extras 定義](/docs/how-to/sharing/cross-machine-sync#shared-extras)。
+當共享檔案位於 Git 根目錄內時，`push` 會在 staging 和任何 `--pull` 之前、並在上傳之前再次，檢查該檔案（與 `commit` 相同）以及即將上傳的 commit 中它的每個版本；拒絕時會列出每個相關的 commit、檔案和原因（絕不顯示機密的值），並給出改寫這些 commit 的 `git rebase -i` 指令。會檢查哪些名稱和版本、無法發現哪些情況，參見[共享 Extras 定義](/docs/how-to/sharing/cross-machine-sync#shared-extras)。
 
 在 `git_root: root` 下，如果任何尚未推送的 commit 新增或修改了 `config.yaml` 或 `config.yaml/` 下的檔案，即使後續 commit 已將其刪除，`push` 仍會拒絕推送。此檢查也適用於 `--pull` 與 `--dry-run`，並在 staging 或 pull 之前執行；dry-run 不會修改儲存庫中的任何內容。錯誤會列出相關 commit hash。只有 `push` 推送目標 remote（upstream 所在的 remote，首次推送前為 `origin`）的任何 ref 都不包含的 commit 才視為尚未推送，因此該 remote 已有的 history 不會被拒絕。無論 `push.default` 或 `remote.pushDefault` 如何設定，`push` 都只會把目前分支推送到該 remote。
 
