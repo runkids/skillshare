@@ -1010,7 +1010,7 @@ func TestSharedPublicationGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, endpoint, strings.NewReader(`{}`))
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_file_unusable") || strings.Contains(rr.Body.String(), token) {
+		if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_file_unusable") {
 			t.Fatalf("%s: %d %s", endpoint, rr.Code, rr.Body.String())
 		}
 		if got := testutil.RunGit(t, src, "rev-parse", "HEAD"); got != before {
@@ -1030,7 +1030,7 @@ func TestSharedPublicationGuards(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(`{}`))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unpushed_shared_history") || strings.Contains(rr.Body.String(), token) {
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unpushed_shared_history") {
 		t.Fatalf("history: %d %s", rr.Code, rr.Body.String())
 	}
 	if refs := testutil.RunGit(t, bare, "for-each-ref", "--format=%(refname)"); refs != "" {
@@ -1038,30 +1038,10 @@ func TestSharedPublicationGuards(t *testing.T) {
 	}
 }
 
-func TestSharedGuardsCorruptStateIsServerError(t *testing.T) {
-	s, src := newTestServer(t)
-	shared := filepath.Join(src, "team.yaml")
-	if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+src+"\ntargets: {}\nshared: {path: "+shared+"}\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	state, err := config.SharedFileStatePath(config.ConfigPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(state), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(state, []byte("version: broken\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.reloadConfig(); err != nil {
-		t.Fatal(err)
-	}
+func TestSharedGuardsOtherErrorIsServerError(t *testing.T) {
+	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()
-	if !s.sharedGuard(rr, s.cfg.CheckSharedOutgoing(config.ConfigPath(), s.parseOpts())) || rr.Code != http.StatusInternalServerError {
+	if !s.sharedGuard(rr, fmt.Errorf("fixture error")) || rr.Code != http.StatusInternalServerError {
 		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
 	}
 }

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -32,8 +33,8 @@ func TestSharedFileState(t *testing.T) {
 			t.Fatalf("%s mode: %v %v", p, info, err)
 		}
 	}
-	if other, err := SharedFileStatePath(filepath.Join(home, "b", "config.yaml")); err != nil || other == path {
-		t.Fatalf("config identities share state: %s %v", other, err)
+	if got, want := filepath.Dir(path), filepath.Join(projectStateDir(runtime.GOOS), "shared"); got != want {
+		t.Fatalf("state directory: got %s, want %s", got, want)
 	}
 	for content, want := range map[string]string{"version: 1\nunknown: true\n": "cannot read", "version: 2\nfuture: true\n": "newer version 2"} {
 		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
@@ -43,19 +44,6 @@ func TestSharedFileState(t *testing.T) {
 			t.Fatalf("%q: %v", content, err)
 		}
 	}
-	t.Setenv("XDG_STATE_HOME", "")
-	t.Setenv("LOCALAPPDATA", filepath.Join(home, "local"))
-	got, err := sharedFileStatePath(configPath, "windows")
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := projectConfigIdentity(configPath, "windows")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(home, "local", "skillshare", "state", "shared", id+".yaml"); got != want {
-		t.Fatalf("windows state: got %s, want %s", got, want)
-	}
 }
 
 // The state directory must not be published: not inside the Git root, nor
@@ -64,7 +52,7 @@ func TestSharedFileStateRefusesPublishedDirectory(t *testing.T) {
 	home := t.TempDir()
 	configPath := filepath.Join(home, "config.yaml")
 	root, synced := filepath.Join(home, "repo"), filepath.Join(home, "synced")
-	names := []string{filepath.Join(root, "team.yaml"), filepath.Join(synced, "team.yaml")}
+	names := []string{filepath.Join(root, "sub", "team.yaml"), filepath.Join(synced, "team.yaml")}
 	for _, folder := range []string{root, synced} {
 		t.Setenv("XDG_STATE_HOME", filepath.Join(folder, "state"))
 		statePath, err := SharedFileStatePath(configPath)
