@@ -40,7 +40,7 @@ flowchart TD
 | フラグ | 説明 |
 |------|-------------|
 | `-m, --message <msg>` | コミットメッセージ（デフォルト: "Update skills"） |
-| `--pull` | プッシュ前に remote の変更をマージし、その後 target を sync（[Push と Pull を同時に行う](#push-and-pull-together) を参照） |
+| `--pull` | プッシュ前に remote の変更をマージし、その後不足している記録済み Skill をインストールして target を sync（[Push と Pull を同時に行う](#push-and-pull-together) を参照） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 
 ## Git Root スコープ

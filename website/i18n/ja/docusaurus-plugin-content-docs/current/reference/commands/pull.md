@@ -29,12 +29,17 @@ flowchart TD
     CMD --> CHECK --> PULL --> SYNC
 ```
 
+## 記録済み Skill のインストール {#installing-recorded-skills}
+
+Skills リポジトリには、skillshare でインストールしたすべての Skill と追跡リポジトリの記録 `.metadata.json` が含まれます。マージ後、`pull` はフォルダーがこのマシンにない記録を、引数なしの [`skillshare install`](/docs/reference/commands/install) と同じ方法でインストールしてから同期します。新しいマシンでは、`pull` だけで別のマシンが記録した追跡リポジトリと Skill がそろいます。失敗した記録はそれぞれ表示され、残りはインストールされます。`pull` が 0 以外で終了するのは不足している記録がすべて失敗した場合だけで、`skillshare install -g` で再試行できます。`--no-install` はこの手順をスキップし、`--dry-run` はこのマシンにすでにある不足分の記録だけを表示します。この手順は `git_root` が `skills` または `root` のときだけ実行されます。
+
 ## オプション
 
 | フラグ | 説明 |
 |------|-------------|
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 | `--force, -f` | 初回 pull のコンフリクト時、ローカルの Skill を remote で置き換える |
+| `--no-install` | このマシンにない記録済みの Skill をインストールしない。インストールできない記録を飛ばすときにも使う（[記録済み Skill のインストール](#installing-recorded-skills) を参照） |
 
 ## Git Root スコープ
 

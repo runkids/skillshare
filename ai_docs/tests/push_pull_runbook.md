@@ -10,6 +10,7 @@ Validates the two-way `skillshare push --pull` round trip between two machines s
 - Changes from another machine are merged, pushed back, and synced to targets.
 - A content conflict pushes nothing and keeps the local commit.
 - `--dry-run` changes neither the local repository nor the remote.
+- `pull` installs a recorded tracked repo whose checkout is missing, as on a second machine after its first pull; `--dry-run` lists it and `--no-install` skips it.
 - `commit --pull` is rejected instead of silently ignored.
 
 ## Environment
@@ -89,7 +90,36 @@ git -C $SRC checkout -q -- local-skill/SKILL.md
 - Would sync targets
 - NOTHING_CHANGED
 
-### 5. A conflict pushes nothing and keeps the local commit
+### 5. pull installs a recorded tracked repo that is missing here
+
+The record is pushed with the checkout, then the checkout is removed, which leaves this machine where a second machine is after its first pull: the record without the clone.
+
+```bash
+SRC=$(ss status --json | jq -r '.source.path')
+rm -rf ~/pp/team && git init -q -b main ~/pp/team
+printf -- '---\nname: team\n---\n# Team\n' > ~/pp/team/SKILL.md
+git -C ~/pp/team add -A && git -C ~/pp/team -c user.email=t@example.com -c user.name=t commit -qm team
+ss install "file://$HOME/pp/team" --track --name team --branch main -g
+ss push -m "Record team repo"
+rm -rf "$SRC/_team"
+[ -z "$(git -C $SRC status --porcelain)" ] && echo CLEAN_WITHOUT_CHECKOUT
+ss pull --dry-run
+ss pull --no-install
+test -e "$SRC/_team" || echo NOT_INSTALLED_WITH_NO_INSTALL
+ss pull
+CLAUDE=$(ss status --json | jq -r '.targets[] | select(.name=="claude") | .path')
+test -d "$SRC/_team/.git" && test -e "$CLAUDE/_team/SKILL.md" && echo RESTORED_AND_SYNCED
+```
+
+**Expected**:
+- exit_code: 0
+- CLEAN_WITHOUT_CHECKOUT
+- would install 1 recorded skill: _team
+- NOT_INSTALLED_WITH_NO_INSTALL
+- Installed 1 tracked repo
+- RESTORED_AND_SYNCED
+
+### 6. A conflict pushes nothing and keeps the local commit
 
 ```bash
 SRC=$(ss status --json | jq -r '.source.path')
@@ -110,7 +140,7 @@ git -C $SRC log -1 --format=%s
 - REMOTE_UNCHANGED
 - Local edit
 
-### 6. commit rejects --pull
+### 7. commit rejects --pull
 
 ```bash
 ss commit --pull && echo UNEXPECTED_SUCCESS || echo REJECTED
@@ -124,4 +154,4 @@ ss commit --pull && echo UNEXPECTED_SUCCESS || echo REJECTED
 ## Pass Criteria
 
 - All steps marked PASS.
-- Step 5 leaves the remote untouched and the local "Local edit" commit in place.
+- Step 6 leaves the remote untouched and the local "Local edit" commit in place.

@@ -175,7 +175,9 @@ export default function GitSyncPage() {
       const res = await api.pull(resolution ? { resolution, dryRun } : { force, dryRun });
       if (res.dryRun) return setNote(res.message ?? '');
       setPulled(res);
-      if (res.upToDate) toast(t('gitSync.pull.alreadyUpToDate'), 'info');
+      // A failed restore shows only the result panel's warning.
+      if (res.upToDate && !res.restore?.installed.length && !res.restore?.failed.length)
+        toast(t('gitSync.pull.alreadyUpToDate'), 'info');
     });
   const commitAndPull = () =>
     run('commitPull', async () => {
@@ -198,15 +200,19 @@ export default function GitSyncPage() {
       }
       setPulled(null);
       const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
+      let res: PullResponse;
       try {
-        setPulled(await pullAndSync());
+        res = await pullAndSync();
+        setPulled(res);
         await api.push({});
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
         await api.push({});
-        setPulled(await pullAndSync());
+        res = await pullAndSync();
+        setPulled(res);
       }
-      toast(t('gitSync.toast.syncedBoth'), 'success');
+      // A failed restore shows only the result panel's warning.
+      if (!res.restore?.failed.length) toast(t('gitSync.toast.syncedBoth'), 'success');
     });
   const checkout = (branch: string) =>
     run('branch', async () => {
@@ -286,6 +292,8 @@ export default function GitSyncPage() {
     : [status.branch];
   const writing = busy !== null;
   const diverged = status.hasRemote && status.ahead > 0 && status.behind > 0;
+  const installed = pulled?.restore?.installed ?? [];
+  const installFailed = pulled?.restore?.failed ?? [];
   const pullLabel = diverged
     ? t('gitSync.actions.pullMerge')
     : status.behind > 0
@@ -454,28 +462,70 @@ export default function GitSyncPage() {
             </button>
           </div>
         )}
-        {pulled && !pulled.upToDate && (
+        {pulled && (!pulled.upToDate || installed.length > 0) && (
           <div className="ss-note inf">
             <CircleCheck size={16} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {!pulled.upToDate && (
+                <>
+                  <span>
+                    {pulled.commits.length > 0
+                      ? t(plural('gitSync.pull.pulled', pulled.commits.length), {
+                          count: pulled.commits.length,
+                        })
+                      : t('gitSync.pull.pulledNone')}{' '}
+                    {t('gitSync.pull.synced')}
+                  </span>
+                  {pulled.commits.slice(0, PULLED_SHOWN).map((c) => (
+                    <span key={c.hash} className="truncate text-[13px]">
+                      <span className="font-mono text-[12.5px] text-ink-3">{c.hash}</span>{' '}
+                      {c.message}
+                    </span>
+                  ))}
+                  {pulled.commits.length > PULLED_SHOWN && (
+                    <span className="text-[13px] text-ink-3">
+                      {t('gitSync.pull.more', { count: pulled.commits.length - PULLED_SHOWN })}
+                    </span>
+                  )}
+                </>
+              )}
+              {installed.length > 0 && (
+                <>
+                  <span className={pulled.upToDate ? undefined : 'mt-1.5'}>
+                    {t(plural('gitSync.pull.installed', installed.length), {
+                      count: installed.length,
+                    })}{' '}
+                    {pulled.upToDate && t('gitSync.pull.synced')}
+                  </span>
+                  {installed.slice(0, PULLED_SHOWN).map((name) => (
+                    <span key={name} className="truncate font-mono text-[12.5px] text-ink-3">
+                      {name}
+                    </span>
+                  ))}
+                  {installed.length > PULLED_SHOWN && (
+                    <span className="text-[13px] text-ink-3">
+                      {t('gitSync.pull.more', { count: installed.length - PULLED_SHOWN })}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {installFailed.length > 0 && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span>
-                {pulled.commits.length > 0
-                  ? t(plural('gitSync.pull.pulled', pulled.commits.length), {
-                      count: pulled.commits.length,
-                    })
-                  : t('gitSync.pull.pulledNone')}{' '}
-                {t('gitSync.pull.synced')}
+                {t(plural('gitSync.pull.installFailed', installFailed.length), {
+                  count: installFailed.length,
+                })}
               </span>
-              {pulled.commits.slice(0, PULLED_SHOWN).map((c) => (
-                <span key={c.hash} className="truncate text-[13px]">
-                  <span className="font-mono text-[12.5px] text-ink-3">{c.hash}</span> {c.message}
+              {installFailed.map((f) => (
+                <span key={f.name} className="break-words text-[13px]">
+                  <span className="font-mono text-[12.5px]">{f.name}</span>: {f.error}
                 </span>
               ))}
-              {pulled.commits.length > PULLED_SHOWN && (
-                <span className="text-[13px] text-ink-3">
-                  {t('gitSync.pull.more', { count: pulled.commits.length - PULLED_SHOWN })}
-                </span>
-              )}
             </div>
           </div>
         )}
