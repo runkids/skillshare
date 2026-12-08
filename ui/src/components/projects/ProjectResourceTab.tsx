@@ -145,6 +145,7 @@ export default function ProjectResourceTab({
               exclude={exclude}
               onChange={setFilters}
               entries={preview.loaded ? entries : undefined}
+              error={preview.error}
               symlink={symlink}
               disabled={disabled}
               feedback={feedback}

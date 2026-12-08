@@ -32,7 +32,7 @@ export type BudgetHint =
   | { key: 'targetDetail.listing.hint.fraction' | 'targetDetail.listing.hint.whole' }
   | { key: 'targetDetail.listing.hint.wholeOnly' };
 
-/** Which hint sits under the limit field: the typed share as a percent when it can be worked out, else the unit's rule. */
+/** The typed share as a percent when it can be worked out, else the unit's rule (shown behind the field's info icon). */
 export function budgetHint(
   { unit, max, window }: Pick<TargetSkillListing, 'unit' | 'max' | 'window'>,
   text: string,

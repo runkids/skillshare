@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { segSlide } from '../lib/segSlide';
+import { useTooltip } from '../hooks/useTooltip';
 
 interface Option<T extends string> {
   value: T;
@@ -7,6 +8,8 @@ interface Option<T extends string> {
   count?: number;
   /** Tooltip; an icon-only option (its icon is aria-hidden) is also named by it. */
   title?: string;
+  /** What the option does, shown while it is hovered or focused. */
+  tip?: string;
   disabled?: boolean;
 }
 
@@ -43,21 +46,57 @@ export default function SegmentedControl<T extends string>({
         const on = value === opt.value;
         const color = on ? colorFn?.(opt.value) : undefined;
         return (
-          <button
+          <Segment
             key={opt.value}
-            type="button"
+            option={opt}
+            on={on}
+            color={color}
             onClick={() => onChange(opt.value)}
-            disabled={opt.disabled}
-            className={`whitespace-nowrap ${on ? 'on' : ''}`}
-            style={color ? { color } : undefined}
-            aria-pressed={on}
-            title={opt.title}
-          >
-            {opt.label}
-            {opt.count != null && <span className="ss-cnt">{opt.count}</span>}
-          </button>
+          />
         );
       })}
     </div>
+  );
+}
+
+/** One option. Its tip hangs on the button itself: `.ss-seg` and its sliding pill need each option
+ *  to be a direct child, so a Tooltip wrapper cannot go around it. */
+function Segment<T extends string>({
+  option,
+  on,
+  color,
+  onClick,
+}: {
+  option: Option<T>;
+  on: boolean;
+  color?: string;
+  onClick: () => void;
+}) {
+  // Above the option and slow to come: the pointer's arrow hangs below it, and a sweep across the
+  // options on the way elsewhere should not flash each one's tip.
+  const { handlers, tip } = useTooltip({ content: option.tip, side: 'top', delay: 450 });
+  // A disabled button gets no hover, so an option with a tip (often why it is off) stays focusable
+  // and hoverable, marked disabled and ignoring clicks instead.
+  const soft = option.disabled && option.tip != null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={soft ? undefined : onClick}
+        disabled={option.disabled && !soft}
+        aria-disabled={soft || undefined}
+        className={`whitespace-nowrap ${on ? 'on' : ''}`}
+        style={color ? { color } : undefined}
+        aria-pressed={on}
+        title={option.title}
+        // The tip mounts only while shown, so the button carries its text for screen readers.
+        aria-description={option.tip}
+        {...handlers}
+      >
+        {option.label}
+        {option.count != null && <span className="ss-cnt">{option.count}</span>}
+      </button>
+      {tip}
+    </>
   );
 }

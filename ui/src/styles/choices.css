@@ -23,7 +23,8 @@
     font-weight: 600;
     box-shadow: 0 1px 2px rgba(20, 19, 18, 0.12);
   }
-  .ss-seg > *:disabled {
+  .ss-seg > *:disabled,
+  .ss-seg > [aria-disabled='true'] {
     opacity: 0.45;
   }
   :root[data-theme='playful'] .ss-seg {
