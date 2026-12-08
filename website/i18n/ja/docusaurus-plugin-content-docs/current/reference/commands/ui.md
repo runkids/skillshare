@@ -174,10 +174,10 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | PATCH | `/api/targets/{name}` | Target の設定とフィルターを更新。`listing_budget` は `skills.listing_budget` を設定し、`0` で解除 |
 | POST | `/api/targets/exclude` | スキルを 1 つ以上の target の `exclude` リストに追加する、またはそこから外す（`targets`、`names`、`exclude`）。各名前はリテラルのパターンとして書き込まれ、削除されるのもそのエントリだけ。オンにすると、`include` リストに含まれていない名前も追加される。同じスキルフォルダーに書き込む target はまとめて書き込まれる。`kept` は、名前を指定したスキルのうちパターンがまだ除外しているものの数を target ごとに数える。symlink モードの target、スキルがオフの target、project の target は拒否される |
 | POST | `/api/sync` | sync を実行（`dryRun`、`force`、`kind`、`project` に対応。`project` は宣言済みの project ルートで、sync をその project の Target に限定する）。`dryRun` が指定されていない限り、まず Target をバックアップする。読み取りまたは書き込みできない Skill 一覧キーがあると 500 を返し、本文に sync の結果と `listing_error` が含まれる |
-| POST | `/api/git/commit` | Source リポジトリからプッシュせずにローカル git commit を作成 |
+| POST | `/api/git/commit` | Source リポジトリからプッシュせずにローカル git commit を作成。共有ファイルが Git ルート内にあり、使えない設定またはシークレットのパターンを含む場合、`409` とエラーコード `shared_unavailable` で失敗する |
 | POST | `/api/git/discard` | 設定された Git スコープ内の未コミットの変更を破棄（グローバルモードのみ。リポジトリに最初のコミットが必要）。`dryRun` に対応。Git に無視されたファイル、入れ子になった Git リポジトリ、`root` スコープの `config.yaml` を保持 |
 | GET | `/api/git/status` | まだプッシュされていないコミット（`ahead`）と、最後の fetch 時点でまだプルしていない upstream のコミット（`behind`）を含む、Source リポジトリの状態。fetch は行わない |
-| POST | `/api/push` | 変更をコミットしてからプッシュ。初回プッシュ時は upstream を設定する。remote にこのリポジトリにないコミットがある場合、`409` とエラーコード `push_rejected` で失敗する。プルしてから再度プッシュする |
+| POST | `/api/push` | 変更をコミットしてからプッシュ。初回プッシュ時は upstream を設定する。remote にこのリポジトリにないコミットがある場合、`409` とエラーコード `push_rejected` で失敗する。プルしてから再度プッシュする。共有ファイルが `/api/git/commit` と同じ検査に失敗すると `409` と `shared_unavailable`、送信するコミットに安全でない共有ファイルのバージョンが含まれると `409` と `unpushed_shared_history` で失敗する |
 | POST | `/api/pull` | プルしてから、リポジトリのスコープが保持するものを sync する。分岐した履歴はマージされる。`.metadata.json` の競合は自動で解決され、それ以外の競合ではマージを取り消して失敗する。最初のプルがマージできない場合、エラーコード `merge_failed` で失敗する。`force: true` で再試行すると、remote ブランチでローカルファイルを置き換える。`alwaysSync: true` を指定すると、新しく取得したものがなくても target を sync する。ブランチのない remote では `400 remote_empty` を返す |
 | GET | `/api/diff` | Source と Target 間の差分 |
 | GET | `/api/diff/changes?kind=&name=&target=&file=` | コピーされた skill、agent、extra のファイル（`kind`。extra の `target` はそのパス、`file` はそのファイルの 1 つ）について、各 Target のコピーと同期で書き込む内容のファイルごとの差分。差分が同じ Target はまとめて返す |
