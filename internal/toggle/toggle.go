@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -317,7 +318,12 @@ func (src Source) ignored(m *skillignore.Matcher, it Item) bool {
 	if it.Repo == "" || it.RelPath == it.Repo {
 		return false
 	}
-	repo := skillignore.ReadMatcher(filepath.Join(src.Root, filepath.FromSlash(it.Repo)))
+	// Discovery reads a repo's own rules only when it is a Git checkout.
+	dir := filepath.Join(src.Root, filepath.FromSlash(it.Repo))
+	if !install.IsGitRepo(dir) {
+		return false
+	}
+	repo := skillignore.ReadMatcher(dir)
 	return repo.Match(strings.TrimPrefix(it.RelPath, it.Repo+"/"), true)
 }
 

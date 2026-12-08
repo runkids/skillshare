@@ -259,6 +259,7 @@ func TestPreview_MatchesApply(t *testing.T) {
 		{"enable removes path lines", false, map[string]string{"group/inner/SKILL.md": "# i", ".skillignore": "inner\ngroup/inner\n"}, true, []string{"inner"}},
 		{"enable a skill its repo disables", false, with(team, map[string]string{"_team/.skillignore": "foo\n"}), true, []string{"_team/foo"}},
 		{"disable a skill in a tracked repo", false, team, false, []string{"_team/foo"}},
+		{"enable a skill in a folder that is not a repo", false, map[string]string{"_foo/bar/SKILL.md": "# b", "_foo/.skillignore": "bar\n"}, true, []string{"_foo/bar"}},
 		{"enable an enabled agent", true, map[string]string{"mine.md": "# m"}, true, []string{"mine.md"}},
 		{"disable an agent a .local negation keeps", true, map[string]string{"mine.md": "# m", ".agentignore.local": "!mine.md\n"}, false, []string{"mine.md"}},
 		{"disable an agent past a negation in the main file", true, map[string]string{"mine.md": "# m", ".agentignore": "!mine.md\n"}, false, []string{"mine.md"}},
