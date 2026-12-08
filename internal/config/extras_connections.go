@@ -206,7 +206,7 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 // folder sync (single-file settings or file filters), which ValidateExtraConfig
 // must then check before sync.
 func needsExtraValidation(extra ExtraConfig) bool {
-	if extra.File != "" {
+	if extra.File != "" || extra.Remote != "" || extra.Branch != "" {
 		return true
 	}
 	for _, target := range extra.Targets {

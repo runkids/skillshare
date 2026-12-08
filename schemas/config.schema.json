@@ -616,7 +616,7 @@
     "extraConfig": {
       "type": "object",
       "description": "Configuration for a non-skill resource type (rules, commands, etc.).",
-      "required": ["name", "targets"],
+      "required": ["name"],
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -628,6 +628,14 @@
           "type": "string",
           "description": "Custom source directory for this extra (overrides extras_source and the default). Several single-file extras can share one directory. Supports ~ for home directory.",
           "examples": ["~/dotfiles/prompts"]
+        },
+        "remote": {
+          "type": "string",
+          "description": "Git origin of a remote extra. Mutually exclusive with source."
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch to follow; requires remote."
         },
         "file": {
           "type": "string",

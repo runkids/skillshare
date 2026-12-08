@@ -273,6 +273,9 @@ func fetchLatestCommitHash(owner, repo, apiBase string, source *Source) (string,
 		if resp.StatusCode == http.StatusOK {
 			var commits []gitHubCommit
 			if decodeErr := json.NewDecoder(resp.Body).Decode(&commits); decodeErr == nil && len(commits) > 0 {
+				if source != nil && source.RequireCommit && len(commits[0].SHA) == 40 && IsCommitSHA(commits[0].SHA) {
+					source.Commit = commits[0].SHA
+				}
 				return shortCommitHash(commits[0].SHA), nil
 			}
 		}

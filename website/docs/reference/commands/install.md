@@ -905,3 +905,9 @@ skillshare sync  # ← Don't forget!
 - [uninstall](/docs/reference/commands/uninstall) — Remove skills
 - [sync](/docs/reference/commands/sync) — Sync skills to targets
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — Organization sharing with tracked repos
+
+## Install remote extras
+
+Install a Git directory into the extras source with `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`. Configure its targets with `skillshare extras` and run `skillshare sync extras -p`. Use `--branch` to follow a branch. The install uses the normal audit gate; `--skip-audit` and `--force` have the same meaning as for skills.
+
+A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. `--frozen` checks skills only and does not restore or verify extras.

@@ -1342,3 +1342,5 @@ Folders are linked with NTFS junctions (no admin required). Single files — age
 - [Source & Targets](/docs/understand/source-and-targets) — Core concepts
 - [Sync Modes](/docs/understand/sync-modes) — Merge vs copy vs symlink
 - [Environment Variables](/docs/reference/appendix/environment-variables) — All variables
+
+Remote extras use `remote` for the Git source and optional `branch` for its ref. `source` and `remote` are mutually exclusive; a remote extra lives under the extras source directory. Remote entries are supported at the top level, not under `projects[].extras`.

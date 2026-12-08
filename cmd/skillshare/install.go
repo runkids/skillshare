@@ -128,6 +128,8 @@ func firstError(errs ...error) error {
 // parseInstallArgs parses install command arguments
 func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	result := &installArgs{}
+	explicitExtra := false
+	agentFlag := false
 
 	i := 0
 	for i < len(args) {
@@ -174,19 +176,23 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			result.opts.Track = true
 		case arg == "--kind":
 			if i+1 >= len(args) {
-				return nil, false, fmt.Errorf("--kind requires a value (skill or agent)")
+				return nil, false, fmt.Errorf("--kind requires a value (skill, agent, or extra)")
 			}
 			i++
 			kind := strings.ToLower(args[i])
-			if kind != "skill" && kind != "agent" {
-				return nil, false, fmt.Errorf("--kind must be 'skill' or 'agent', got %q", args[i])
+			if kind != "skill" && kind != "agent" && kind != "extra" {
+				return nil, false, fmt.Errorf("--kind must be 'skill', 'agent', or 'extra', got %q", args[i])
 			}
 			result.opts.Kind = kind
+			if kind == "extra" {
+				explicitExtra = true
+			}
 		case arg == "--agent" || arg == "-a":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
 			}
 			i++
+			agentFlag = true
 			result.opts.AgentNames = strings.Split(args[i], ",")
 			result.opts.Kind = "agent"
 		case arg == "--skill" || arg == "-s":
@@ -268,6 +274,19 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		}
 	}
 
+	if explicitExtra && agentFlag {
+		return nil, false, fmt.Errorf("--agent cannot be used with --kind extra")
+	}
+	if explicitExtra {
+		for _, arg := range args {
+			if arg == "--track" || arg == "-t" || arg == "--into" || strings.HasPrefix(arg, "--into=") || arg == "--skill" || arg == "-s" || arg == "--exclude" || arg == "--all" || arg == "--yes" || arg == "-y" {
+				return nil, false, fmt.Errorf("%s cannot be used with --kind extra", arg)
+			}
+		}
+	}
+	if result.opts.Kind == "extra" && (result.opts.Track || result.opts.Into != "" || result.opts.HasSkillFilter() || result.opts.HasAgentFilter() || len(result.opts.Exclude) > 0 || result.opts.All || result.opts.Yes) {
+		return nil, false, fmt.Errorf("--kind extra cannot be used with --track, --into, --skill, --agent, --exclude, --all, or --yes")
+	}
 	// Validate mutual exclusion
 	if result.opts.HasSkillFilter() && result.opts.All {
 		return nil, false, fmt.Errorf("--skill and --all cannot be used together")
@@ -315,7 +334,7 @@ func applyInstallJSONDefaults(parsed *installArgs) {
 		return
 	}
 	// Output format grants neither overwrite consent nor an audit override.
-	if !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
+	if parsed.opts.Kind != "extra" && !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
 		parsed.opts.All = true
 	}
 }
@@ -570,6 +589,15 @@ func cmdInstall(args []string) error {
 		return err
 	}
 
+	if parsed.opts.Kind == "extra" {
+		summary, err := installExtra(parsed.sourceArg, parsed.opts, cfg.EffectiveExtrasSource(), "", &cfg.Extras, cfg.Save, parseOptsFromConfig(cfg))
+		summary.Mode = "global"
+		logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
+		if parsed.jsonOutput {
+			return jsonWriteResult(summary, err)
+		}
+		return err
+	}
 	parsed.opts.SourceDir = cfg.EffectiveSkillsSource()
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
@@ -752,7 +780,7 @@ func printInstallHelp() {
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Override installed name when exactly one skill is installed"},
-			{"--kind <kind>", "Restrict discovery/install to skill or agent"},
+			{"--kind <kind>", "Install a skill, agent, or extra"},
 			{"--into <dir>", "Install into subdirectory (e.g. \"frontend\" or \"frontend/react\")"},
 			{"-f, --force", "Overwrite existing skill; also continue if audit findings would block"},
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},

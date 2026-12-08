@@ -860,6 +860,12 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 	}
 
+	// A project pin needs a full commit. If the API could not supply one,
+	// retry through Git before publishing the downloaded files.
+	if source.RequireCommit && subdirPath != "" && source.Commit == "" {
+		cleanupTempRepo(tempRepoPath)
+		subdirPath = ""
+	}
 	// Fallback: full clone + fuzzy subdir resolution
 	if subdirPath == "" {
 		cleanupTempRepo(tempRepoPath)

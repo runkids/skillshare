@@ -29,7 +29,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		pullInPlace = false
 	}
 	if pullInPlace {
-		if hasDescendantSkillFile(destPath) {
+		if opts.Kind != "extra" && hasDescendantSkillFile(destPath) {
 			migrated, err := updateRepoRootOrchestrator(source, destPath, result, opts)
 			if migrated || err != nil {
 				return result, err

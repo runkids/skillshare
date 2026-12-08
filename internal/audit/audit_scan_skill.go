@@ -260,7 +260,7 @@ func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]boo
 		// Cache content for content-integrity check reuse.
 		fileCache[normalizedRel] = data
 
-		isMarkdown := strings.EqualFold(filepath.Ext(fi.Name()), ".md")
+		isMarkdown := isMarkdownFile(fi.Name())
 		if isMarkdown {
 			mdFiles = append(mdFiles, mdFileInfo{
 				relPath:  relPath,
@@ -622,7 +622,7 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 		resolvedRules = rules
 	}
 
-	isMarkdown := strings.EqualFold(filepath.Ext(info.Name()), ".md")
+	isMarkdown := isMarkdownFile(info.Name())
 	var dfFindings []Finding
 	headerFindings := result.Findings
 	if isMarkdown {
@@ -660,7 +660,7 @@ func isScannable(name string) bool {
 
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
-	case ".md", ".txt", ".yaml", ".yml", ".json", ".toml":
+	case ".md", ".mdc", ".cursorrules", ".txt", ".yaml", ".yml", ".json", ".toml":
 		return true
 	}
 	if metadataCodeFile(name) {
@@ -719,4 +719,9 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 
 func isSpecialMode(m fs.FileMode) bool {
 	return m&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice) != 0
+}
+
+func isMarkdownFile(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return ext == ".md" || ext == ".mdc"
 }

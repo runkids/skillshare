@@ -133,6 +133,8 @@ type Source struct {
 	// Locked is set when Commit came from a lockfile, so the install records
 	// that commit even when the files match what is installed.
 	Locked bool
+	// RequireCommit asks API downloads to retain a full commit for pinning.
+	RequireCommit bool
 	// CNBHosts contains configured CNB hostnames for platform-specific auth/API behavior.
 	CNBHosts []string
 	// GiteaHosts contains configured Gitea hostnames for platform-specific auth/API behavior.

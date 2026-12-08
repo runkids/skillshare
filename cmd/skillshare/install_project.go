@@ -74,6 +74,9 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		return installFromProjectConfig(runtime, parsed.opts)
 	}
 
+	if parsed.opts.Kind == "extra" {
+		return installExtra(parsed.sourceArg, parsed.opts, runtime.config.EffectiveExtrasSource(root), root, &runtime.config.Extras, func() error { return runtime.config.Save(root) }, parseOptsFromProjectConfig(runtime.config))
+	}
 	// A forced reinstall moves a skill that is already pinned.
 	if !parsed.opts.DryRun {
 		defer trackProjectLock(runtime)()
@@ -112,6 +115,12 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		DryRun: opts.DryRun,
 	}
 
+	restored, err := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
+	if err != nil {
+		return summary, err
+	}
+	summary.InstalledSkills = restored
+	summary.SkillCount = len(restored)
 	ctx := &projectInstallContext{runtime: runtime}
 
 	lock, err := install.LoadLock(projectdir.Resolve(runtime.root))
@@ -131,17 +140,17 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	result, err := install.InstallFromConfig(ctx, opts)
 	if err != nil {
 		spinner.Fail("Install failed")
-		summary.InstalledSkills = result.InstalledSkills
+		summary.InstalledSkills = append(restored, result.InstalledSkills...)
 		summary.FailedSkills = result.FailedSkills
 		summary.SkippedSkills = result.SkippedSkills
-		summary.SkillCount = len(result.InstalledSkills)
+		summary.SkillCount = len(summary.InstalledSkills)
 		return summary, err
 	}
 
-	summary.InstalledSkills = result.InstalledSkills
+	summary.InstalledSkills = append(restored, result.InstalledSkills...)
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
-	summary.SkillCount = len(result.InstalledSkills)
+	summary.SkillCount = len(summary.InstalledSkills)
 
 	if opts.DryRun {
 		spinner.Stop()

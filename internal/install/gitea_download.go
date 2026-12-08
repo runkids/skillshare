@@ -79,6 +79,9 @@ func downloadGiteaDir(owner, repo, path, destDir string, source *Source, onProgr
 	if err != nil {
 		return "", nil
 	}
+	if source != nil && source.RequireCommit && len(commitHash) == 40 && IsCommitSHA(commitHash) {
+		source.Commit = commitHash
+	}
 	return shortHash(commitHash), nil
 }
 
@@ -324,6 +327,9 @@ func downloadCNBDir(repo, path, destDir string, source *Source, onProgress Progr
 	commitHash, err := cnbFetchLatestCommitHash(apiBase, repo, source)
 	if err != nil {
 		return "", nil
+	}
+	if source != nil && source.RequireCommit && len(commitHash) == 40 && IsCommitSHA(commitHash) {
+		source.Commit = commitHash
 	}
 	return shortCommitHash(commitHash), nil
 }

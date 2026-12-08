@@ -63,6 +63,9 @@ func (c *Config) ProjectExtras(root string, p ManagedProject) ([]ExtraConfig, er
 func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConfig) ([]ExtraConfig, error) {
 	var out []ExtraConfig
 	for i, extra := range extras {
+		if extra.Remote != "" {
+			return nil, fmt.Errorf("project extra %q cannot use remote", extra.Name)
+		}
 		if err := ValidateExtraName(extra.Name); err != nil {
 			return nil, fmt.Errorf("projects: %s: extras: %w", root, err)
 		}

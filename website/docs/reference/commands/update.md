@@ -551,3 +551,7 @@ git add .skillshare/ && git commit -m "Update remote skills"
 - [upgrade](/docs/reference/commands/upgrade) — Upgrade CLI and built-in skill
 - [sync](/docs/reference/commands/sync) — Sync to targets
 - [Project Skills](/docs/understand/project-skills) — Project mode concepts
+
+## Update remote extras
+
+Run `skillshare update extras cursor-rules -p` or `skillshare update extras --all -p` to fetch the latest revision. Local edits are skipped unless `--force` is used. `--dry-run`, `--skip-audit`, `--threshold`, and `--json` are supported.
