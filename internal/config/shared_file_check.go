@@ -128,6 +128,39 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 			}
 		}
 	}
+	// Decoding rejects a key given twice in any mapping.
+	var parsed struct {
+		Extras []ExtraConfig `yaml:"extras"`
+	}
+	if err := d.root.Decode(&parsed); err != nil {
+		return fail(Parse)
+	}
+	for i, e := range parsed.Extras {
+		finding := Finding{}
+		if section := d.section("extras"); section != nil && i < len(section.Content) {
+			finding.Line = section.Content[i].Line
+		}
+		if ValidateExtraName(e.Name) != nil {
+			finding.Rule = "name"
+			return fail(Entry, finding)
+		}
+		finding.Entry = e.Name
+		if ValidateExtraNameUnique(e.Name, parsed.Extras[:i]) != nil {
+			finding.Rule = "duplicate-name"
+			return fail(Entry, finding)
+		}
+		if err := sharedExtraOptionError(e); err != "" {
+			finding.Rule = err
+			return fail(Entry, finding)
+		}
+		for _, target := range e.Targets {
+			if target.Path == "" {
+				finding.Rule = "target-path"
+				return fail(Entry, finding)
+			}
+		}
+	}
+	d.extras = parsed.Extras
 	return d, nil
 }
 
@@ -204,13 +237,25 @@ type SharedFileUnavailable struct {
 	Findings []Finding `json:"findings,omitempty"`
 }
 
-type sharedFileDocument struct{ root *yaml.Node }
+type sharedFileDocument struct {
+	root   *yaml.Node
+	extras []ExtraConfig
+}
 
 func (d *sharedFileDocument) section(key string) *yaml.Node {
 	for i := 0; i+1 < len(d.root.Content); i += 2 {
 		if d.root.Content[i].Value == key {
 			return d.root.Content[i+1]
 		}
+	}
+	return nil
+}
+
+// CheckSharedFilePrivacy checks history without imposing today's schema.
+func CheckSharedFilePrivacy(path string, data []byte) *SharedFileUnavailable {
+	_, err := CheckSharedFile(path, data)
+	if err != nil && (err.Reason == Privacy || err.Reason == Unreadable) {
+		return err
 	}
 	return nil
 }

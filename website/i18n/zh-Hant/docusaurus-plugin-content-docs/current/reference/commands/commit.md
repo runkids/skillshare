@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 會 stage skill source 目錄中的所有變更，並建立一個 git commit。它不需要 remote，也絕不會執行 `git push`。
+`commit` 會 stage skill source 目錄中的所有變更，並建立一個 git commit。它不需要 remote，也絕不會執行 `git push`。如果[共享檔案](/docs/how-to/sharing/cross-machine-sync#shared-extras)位於 Git 根目錄內，`commit` 會先檢查其中是否有無法使用的設定和機密模式，檢查失敗時不 stage 任何內容。`--dry-run` 也執行同樣的檢查。
 
 ## Options
 

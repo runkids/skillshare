@@ -165,13 +165,17 @@ func mergeLocalProjects(shared map[string]ManagedProject, state localProjects) (
 
 // readLocalProjects refuses redirection of a registry or its namespace folder.
 func readLocalProjects(path string) ([]byte, error) {
+	return readStateFile(path, "local project registry")
+}
+
+func readStateFile(path, label string) ([]byte, error) {
 	for _, p := range []string{filepath.Dir(path), path} {
 		info, err := os.Lstat(p)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
 		if err == nil && info.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("local project registry must not be a symlink: %s", p)
+			return nil, fmt.Errorf("%s must not be a symlink: %s", label, p)
 		}
 	}
 	data, err := os.ReadFile(path)
@@ -181,19 +185,31 @@ func readLocalProjects(path string) ([]byte, error) {
 	return data, err
 }
 
+var errStateDocuments = fmt.Errorf("must contain one YAML document")
+
+func decodeStateYAML(data []byte, state any) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(state); err != nil {
+		return err
+	}
+	if dec.Decode(new(yaml.Node)) != io.EOF {
+		return errStateDocuments
+	}
+	return nil
+}
+
 func decodeLocalProjects(data []byte) (localProjects, error) {
 	state := localProjects{Version: 1, Projects: map[string]ManagedProject{}}
 	if data == nil {
 		return state, nil
 	}
 	state.Version = 0
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&state); err != nil {
+	if err := decodeStateYAML(data, &state); err != nil {
+		if err == errStateDocuments {
+			return state, fmt.Errorf("local project registry must contain one YAML document")
+		}
 		return state, fmt.Errorf("invalid local project registry: %w", err)
-	}
-	if dec.Decode(new(yaml.Node)) != io.EOF {
-		return state, fmt.Errorf("local project registry must contain one YAML document")
 	}
 	if state.Version != 1 {
 		return state, fmt.Errorf("unsupported local project registry version %d", state.Version)

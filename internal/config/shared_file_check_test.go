@@ -32,6 +32,7 @@ func TestSharedFileCheckReasons(t *testing.T) {
 		{"combined key", "version: 1\nextras: [{name: rules, name source: ignored}]", UnknownKey},
 		{"target key", "version: 1\nextras: [{name: rules, targets: [{path: rules, colour: blue}]}]", UnknownKey},
 		{"non-sequence targets", "version: 1\nextras: [{name: rules, targets: wrong}]", Entry},
+		{"empty extra name", "version: 1\nextras: [{name: \"\"}]", Entry},
 		{"list", "[one, two]", Parse},
 		{"empty", "", Parse},
 		{"two documents", "version: 1\n---\nversion: 1", Parse},
@@ -89,6 +90,20 @@ func TestSharedFileFieldAllowlistsTrackYAMLTags(t *testing.T) {
 			if tag != "" && tag != "-" && !slices.Contains(allowed, tag) {
 				t.Errorf("%s.%s yaml tag %q missing from shared allowlist", typ.Name(), typ.Field(i).Name, tag)
 			}
+		}
+	}
+}
+
+func TestCheckSharedFilePrivacyIgnoresStructureAndFindsSecrets(t *testing.T) {
+	if err := CheckSharedFilePrivacy("old.yaml", []byte("ordinary: yaml\n")); err != nil {
+		t.Fatalf("ordinary YAML: %v", err)
+	}
+	for _, quote := range []string{"", "'", "\""} {
+		value := strings.Repeat("aB7", 8)
+		data := []byte(strings.Join([]string{"pass", "word"}, "") + ": " + quote + value + quote + "\n")
+		err := CheckSharedFilePrivacy("old.yaml", data)
+		if err == nil || err.Reason != Privacy || strings.Contains(err.Error(), value) {
+			t.Fatalf("quote %q: %v", quote, err)
 		}
 	}
 }

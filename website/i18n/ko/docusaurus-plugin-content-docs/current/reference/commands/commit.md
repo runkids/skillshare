@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit`은 skills source 디렉터리의 모든 변경 사항을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다.
+`commit`은 skills source 디렉터리의 모든 변경 사항을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다. [공유 파일](/docs/how-to/sharing/cross-machine-sync#shared-extras)이 Git 루트 안에 있으면 `commit`은 먼저 쓸 수 없는 설정과 비밀 값 패턴을 검사하고, 검사에 실패하면 아무것도 stage하지 않습니다. `--dry-run`도 같은 검사를 실행합니다.
 
 ## 옵션
 

@@ -30,7 +30,7 @@ type SharedFileStatus struct {
 	Unavailable *SharedFileUnavailable `json:"unavailable,omitempty"`
 }
 
-func (u *SharedFileUnavailable) Error() string {
+func (u *SharedFileUnavailable) problem() string {
 	detail := ""
 	if len(u.Findings) != 0 {
 		f := u.Findings[0]
@@ -50,11 +50,15 @@ func (u *SharedFileUnavailable) Error() string {
 	if u.Reason == NewerSection {
 		detail += "; this section is read by a newer skillshare"
 	}
+	return string(u.Reason) + detail
+}
+
+func (u *SharedFileUnavailable) Error() string {
 	repair := "repair the shared file"
 	if len(u.Findings) > 0 && strings.HasPrefix(u.Findings[0].Key, "shared.") {
 		repair = "repair " + u.Findings[0].Key + " in config.yaml"
 	}
-	return fmt.Sprintf("shared settings at %s unavailable: %s%s; %s", u.Path, u.Reason, detail, repair)
+	return fmt.Sprintf("shared settings at %s unavailable: %s; %s", u.Path, u.problem(), repair)
 }
 
 type SharedOwnedError struct{ Name string }
@@ -119,43 +123,6 @@ func (c *Config) loadSharedFile(configPath string) {
 		fail(unavailable)
 		return
 	}
-	// Decoding rejects a key given twice in any mapping.
-	var parsed struct {
-		Extras []ExtraConfig `yaml:"extras"`
-	}
-	if err := doc.root.Decode(&parsed); err != nil {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Parse})
-		return
-	}
-	for i, e := range parsed.Extras {
-		finding := Finding{}
-		if section := doc.section("extras"); section != nil && i < len(section.Content) {
-			finding.Line = section.Content[i].Line
-		}
-		if ValidateExtraName(e.Name) != nil {
-			finding.Rule = "name"
-			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
-			return
-		}
-		finding.Entry = e.Name
-		if ValidateExtraNameUnique(e.Name, parsed.Extras[:i]) != nil {
-			finding.Rule = "duplicate-name"
-			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
-			return
-		}
-		if err := sharedExtraOptionError(e); err != "" {
-			finding.Rule = err
-			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
-			return
-		}
-		for _, target := range e.Targets {
-			if target.Path == "" {
-				finding.Rule = "target-path"
-				fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
-				return
-			}
-		}
-	}
 	for _, pattern := range c.Shared.Skip.Extras {
 		if _, err := path.Match(pattern, ""); err != nil {
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Key: "shared.skip.extras", Rule: "invalid-glob"}}})
@@ -178,7 +145,7 @@ func (c *Config) loadSharedFile(configPath string) {
 		}
 		return out
 	}
-	for _, e := range parsed.Extras {
+	for _, e := range doc.extras {
 		skip := false
 		for _, pattern := range c.Shared.Skip.Extras {
 			matched, _ := path.Match(strings.ToLower(pattern), strings.ToLower(e.Name))

@@ -50,6 +50,11 @@ func cmdCommit(args []string) error {
 		return err
 	}
 
+	if err := cfg.CheckSharedWorktree(); err != nil {
+		spinner.Stop()
+		return err
+	}
+
 	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()

@@ -257,6 +257,11 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
+	if err := cfg.CheckSharedWorktree(); err != nil {
+		spinner.Stop()
+		return err
+	}
+
 	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
@@ -326,6 +331,11 @@ func cmdPush(args []string) (err error) {
 			return err
 		}
 		spinner.Stop()
+		cfg, err = config.Load()
+		if err != nil {
+			return err
+		}
+
 		if info != nil {
 			ui.Row(ui.MarkOK, "Pull", pullSummary(info)+ui.Took(time.Since(pullStart)), width)
 			printCommitNotes(info.Commits)
@@ -354,6 +364,9 @@ func cmdPush(args []string) (err error) {
 		if err := gitops.CheckUnpushedConfigHistory(source, parseOptsFromConfig(cfg)); err != nil {
 			return err
 		}
+	}
+	if err := cfg.CheckSharedOutgoing(config.ConfigPath(), parseOptsFromConfig(cfg)); err != nil {
+		return err
 	}
 	spinner = ui.StartSpinner("Pushing to remote...")
 	if err := gitPush(source, spinner, parseOptsFromConfig(cfg)); err != nil {

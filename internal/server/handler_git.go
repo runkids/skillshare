@@ -389,6 +389,9 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.sharedGuard(w, s.cfg.CheckSharedWorktree()) {
+		return
+	}
 	if s.rootScopeGuard(w, src, body.DryRun) {
 		return
 	}
@@ -475,6 +478,9 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.sharedGuard(w, s.cfg.CheckSharedWorktree()) {
+		return
+	}
 	if s.rootScopeGuard(w, src, body.DryRun) {
 		return
 	}
@@ -539,6 +545,9 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	if s.rootConfigHistoryGuard(w, src) {
 		return
 	}
+	if s.sharedGuard(w, s.cfg.CheckSharedOutgoing(s.configPath(), s.parseOpts())) {
+		return
+	}
 	if err := git.PushRemoteWithAuth(src, s.parseOpts()); err != nil {
 		if errors.Is(err, git.ErrPushRejected) {
 			// The UI offers a pull for this code.
@@ -552,6 +561,23 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 
 	s.writeOpsLog("push", "ok", start, args, "")
 	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings)})
+}
+
+func (s *Server) sharedGuard(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return false
+	}
+	var unavailable *config.SharedFileUnavailable
+	var history *git.UnpushedSharedHistoryError
+	switch {
+	case errors.As(err, &unavailable):
+		writeCodedError(w, http.StatusConflict, "shared_file_unusable", err.Error(), nil)
+	case errors.As(err, &history):
+		writeCodedError(w, http.StatusConflict, "unpushed_shared_history", err.Error(), nil)
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+	return true
 }
 
 // rootConfigHistoryGuard checks before staging and again before uploading, so

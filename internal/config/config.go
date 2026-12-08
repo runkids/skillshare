@@ -791,7 +791,13 @@ func loadConfig(path string, persist bool) (*Config, error) {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
 
-	return decodeConfig(path, data, persist)
+	cfg, err := decodeConfig(path, data, persist)
+	if err == nil && persist && cfg.Shared != nil {
+		if names, nameErr := sharedNames(cfg.SharedFileStatus().Path); nameErr == nil {
+			_, _ = rememberSharedNames(path, cfg.EffectiveGitRoot(), names)
+		}
+	}
+	return cfg, err
 }
 
 // decodeConfig shares normalization and expansion with prepared saves. Only a
