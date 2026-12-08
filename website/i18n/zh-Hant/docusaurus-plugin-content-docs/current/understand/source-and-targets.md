@@ -139,15 +139,7 @@ Agents 是與 skills 平行的一種資源類型。它們有自己獨立的 sour
 
 同一次 `skillshare init` 執行會同時建立這兩個目錄。Agents 是單一 `.md` 檔案（沒有巢狀目錄），透過 `skillshare sync`（或 `skillshare sync agents` 只針對 agents）同步。
 
-**支援 agents 的 targets。** 並非每個 AI CLI 都提供 agents 目錄。支援的 targets 有：
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-其他 targets 在 agent sync 時會被靜默略過（並顯示 `No agents folder: <targets>` 警告）。適用於 skills 的 merge / copy / symlink 三種模式，同樣適用於 agents。
+**支援 agents 的 targets。** 並非每個 AI CLI 都提供 agents 目錄。支援的 targets 請見 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。其他 targets 在 agent sync 時會被略過（並顯示 `No agents folder: <targets>` 警告）。適用於 skills 的 merge / copy / symlink 三種模式，同樣適用於 agents。
 
 完整的 agent 檔案格式、`.agentignore` 規則與探索機制，請見 [Agents](/docs/understand/agents)。
 

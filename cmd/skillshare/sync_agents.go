@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -363,8 +362,7 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 
 	if !jsonOutput {
 		if len(skippedTargets) > 0 {
-			sort.Strings(skippedTargets)
-			ui.Note(fmt.Sprintf("No agents folder: %s", strings.Join(skippedTargets, ", ")))
+			ui.Note(noAgentsFolder(skippedTargets))
 		}
 		fmt.Println()
 		switch {
@@ -405,4 +403,10 @@ func collectAgentTargetPathsProject(projectRoot string) map[string]bool {
 		paths = append(paths, resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot))
 	}
 	return sync.AgentTargetPaths(projCfg.EffectiveAgentsSource(projectRoot), paths)
+}
+
+// noAgentsFolder names the targets or tools an agent sync skipped because they
+// have no agents folder.
+func noAgentsFolder(names []string) string {
+	return "No agents folder: " + strings.Join(slices.Sorted(slices.Values(names)), ", ")
 }

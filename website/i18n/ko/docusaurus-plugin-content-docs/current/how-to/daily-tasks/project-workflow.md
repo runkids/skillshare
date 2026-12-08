@@ -66,7 +66,7 @@ Agent는 단일 `.md` 파일이며, `.skillshare/agents/` 바로 아래에 직�
 # Agent 파일 생성
 $EDITOR .skillshare/agents/my-agent.md
 
-# Agent를 지원하는 Target에 동기화(claude, cursor, augment, opencode)
+# Agent를 지원하는 Target에 동기화
 skillshare sync agents
 
 # 커밋

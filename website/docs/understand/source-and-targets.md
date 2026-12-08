@@ -140,15 +140,7 @@ Agents are a parallel resource kind to skills. They live in their own source dir
 
 The same `skillshare init` run creates both directories. Agents are single `.md` files (no nested directories) and are synced via `skillshare sync` (or `skillshare sync agents` to scope to agents only).
 
-**Targets that support agents.** Not every AI CLI exposes an agents directory. The targets that do are:
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-Other targets are silently skipped during agent sync (with a `No agents folder: <targets>` warning). The same merge / copy / symlink modes that apply to skills also apply to agents.
+**Targets that support agents.** Not every AI CLI exposes an agents directory. [Agents — Supported Targets](/docs/understand/agents#supported-targets) lists the ones that do. Other targets are skipped during agent sync (with a `No agents folder: <targets>` warning). The same merge / copy / symlink modes that apply to skills also apply to agents.
 
 See [Agents](/docs/understand/agents) for the full agent file format, `.agentignore` rules, and discovery semantics.
 

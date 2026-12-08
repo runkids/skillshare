@@ -551,6 +551,40 @@ func TestProject_SyncAgentIgnoreStatistics(t *testing.T) {
 	}
 }
 
+func TestProject_SyncWarnsAgentsHaveNoFolder(t *testing.T) {
+	sb, root := projectFixture(t)
+	createAgentSource(t, sb, map[string]string{"reviewer.md": "# Reviewer\n"})
+	sb.RunCLI("project", "add", root, "--target", "codex", "--no-skills", "--agents").AssertSuccess(t)
+	r := sb.RunCLI("project", "sync", "app", "--json")
+	r.AssertSuccess(t)
+	if warnings := projectJSON(t, r)["warnings"]; !slices.Contains(warnings.([]any), any("No agents folder: codex")) {
+		t.Fatalf("warnings = %v", warnings)
+	}
+}
+
+func TestProject_SyncNotesToolsWithoutAgentsFolder(t *testing.T) {
+	sb, root := projectFixture(t)
+	createAgentSource(t, sb, map[string]string{"reviewer.md": "# Reviewer\n"})
+	sb.RunCLI("project", "add", root, "--target", "claude,codex", "--agents").AssertSuccess(t)
+	r := sb.RunCLI("project", "sync", "app", "--dry-run")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, "No agents folder: codex")
+	r = sb.RunCLI("project", "sync", "app", "--dry-run", "--json")
+	r.AssertSuccess(t)
+	if warnings := projectJSON(t, r)["warnings"]; slices.Contains(warnings.([]any), any("No agents folder: codex")) {
+		t.Fatalf("a project that still takes agents got a warning: %v", warnings)
+	}
+}
+
+func TestProject_AddWarnsAgentsHaveNoFolder(t *testing.T) {
+	sb, root := projectFixture(t)
+	r := sb.RunCLI("project", "add", root, "--target", "codex", "--no-skills", "--agents", "--json")
+	r.AssertSuccess(t)
+	if warnings := projectJSON(t, r)["warnings"]; !slices.Contains(warnings.([]any), any("No agents folder: codex")) {
+		t.Fatalf("warnings = %v", warnings)
+	}
+}
+
 func TestProject_TextDefaultsAndRelativeKey(t *testing.T) {
 	sb, _ := projectFixture(t)
 	// A shell exports the lexical cwd; macOS temp homes sit behind /var symlinks.

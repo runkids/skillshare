@@ -302,8 +302,7 @@ draft-*
 
 ## Agent ファイル
 
-Agent は Skill とは別のリソース種別です。隣接する Source ディレクトリに存在し、Agent 対応の
-Target（Claude、Cursor、Augment、OpenCode）に Sync されます。
+Agent は Skill とは別のリソース種別です。隣接する Source ディレクトリに存在し、[Agent に対応する Target](/docs/understand/agents#supported-targets)に Sync されます。
 
 ### Agent の Source ディレクトリ
 

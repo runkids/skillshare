@@ -76,7 +76,7 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 :::
 
 :::tip Agents source path
-agents source 預設為 `<source parent>/agents`（預設安裝下即 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中設定 `agents_source:` 來覆寫位置。Project mode 一律使用專案目錄內的 `agents/`，不會採用 `agents_source`。支援 agent 的 targets（Claude、Cursor、Augment、OpenCode）在你執行 `skillshare sync` 後會自動取得 agents。
+agents source 預設為 `<source parent>/agents`（預設安裝下即 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中設定 `agents_source:` 來覆寫位置。Project mode 一律使用專案目錄內的 `agents/`，不會採用 `agents_source`。[支援 agent 的 targets](/docs/understand/agents#supported-targets)在你執行 `skillshare sync` 後會自動取得 agents。
 :::
 
 ## Project Mode

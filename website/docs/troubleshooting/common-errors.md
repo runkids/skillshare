@@ -660,7 +660,7 @@ See [Target Filters](/docs/reference/targets/configuration#include--exclude-targ
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** You ran `skillshare sync` (or `skillshare sync agents`) and one or more configured targets don't define an agents directory. Only Claude, Cursor, Augment, and OpenCode have built-in agent paths; other targets are silently skipped.
+**Cause:** You ran `skillshare sync`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
 
 **Solutions:**
 
@@ -676,6 +676,8 @@ targets:
 ```
 
 Then re-run `skillshare sync agents`.
+
+3. For a project registered with [`skillshare project`](/docs/reference/commands/project), the warning means none of its tools has a project agents folder, so its agents go nowhere. Their folders are built in, so `config.yaml` cannot add one: leave the warning, drop the tools with `skillshare project edit <name> --target ...`, or turn agents off with `--no-agents`.
 
 ### `backup is not supported in project mode (except for agents)`
 

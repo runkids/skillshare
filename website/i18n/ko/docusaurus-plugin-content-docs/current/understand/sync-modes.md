@@ -319,7 +319,7 @@ $ skillshare sync
 ```
 
 :::info Agent도 동일한 mode를 따릅니다
-세 가지 mode(merge, copy, symlink) 모두 agent sync에도 적용됩니다. Agent orphan 정리, target별 include/exclude 필터링, mode 전환은 skill과 동일하게 동작합니다 — 유일한 차이는 agent가 디렉터리가 아닌 단일 `.md` 파일이라는 점입니다. Agent를 지원하는 target(Claude, Cursor, Augment, OpenCode)은 `agents:` 하위 키에서 동일한 `mode` 설정을 따릅니다. 자세한 내용은 [Agents](./agents.md)를 참고하세요.
+세 가지 mode(merge, copy, symlink) 모두 agent sync에도 적용됩니다. Agent orphan 정리, target별 include/exclude 필터링, mode 전환은 skill과 동일하게 동작합니다 — 유일한 차이는 agent가 디렉터리가 아닌 단일 `.md` 파일이라는 점입니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `agents:` 하위 키에서 동일한 `mode` 설정을 따릅니다. 자세한 내용은 [Agents](./agents.md)를 참고하세요.
 :::
 
 ---

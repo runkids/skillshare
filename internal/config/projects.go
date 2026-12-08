@@ -180,6 +180,21 @@ func (p ManagedProject) ToolGroups(root string) ([]ProjectToolGroup, error) {
 	return groups, nil
 }
 
+// ToolsWithoutAgents lists the project's tools that have no project agents folder,
+// when the project syncs agents. Sync leaves them out; none reports that no tool
+// takes agents, so the project's agents go nowhere.
+func (p ManagedProject) ToolsWithoutAgents() (tools []string, none bool) {
+	if p.Agents == nil || !p.Agents.IsEnabled() {
+		return nil, false
+	}
+	for _, tool := range p.Targets {
+		if _, ok := LookupProjectAgentTarget(tool); !ok {
+			tools = append(tools, tool)
+		}
+	}
+	return tools, len(tools) > 0 && len(tools) == len(p.Targets)
+}
+
 // MissingProjects lists declared roots that are not folders. They get no targets, so a
 // sync never creates a project that was moved or deleted.
 func (c *Config) MissingProjects() []string {

@@ -66,7 +66,7 @@ Agents 是單一 `.md` 檔案；直接在 `.skillshare/agents/` 底下建立即�
 # 建立 agent 檔案
 $EDITOR .skillshare/agents/my-agent.md
 
-# 同步到支援 agent 的 targets（claude、cursor、augment、opencode）
+# 同步到支援 agent 的 targets
 skillshare sync agents
 
 # Commit

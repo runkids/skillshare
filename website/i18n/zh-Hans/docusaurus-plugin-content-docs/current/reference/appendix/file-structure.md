@@ -283,7 +283,7 @@ draft-*
 
 ## Agent Files
 
-Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源目录中，并同步到支持 agent 的 target（Claude、Cursor、Augment、OpenCode）。
+Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源目录中，并同步到[支持 agent 的 target](/docs/understand/agents#supported-targets)。
 
 ### Agent source directory
 

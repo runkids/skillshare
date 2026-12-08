@@ -193,6 +193,10 @@ func runProject(o projectOptions) error {
 		if !o.dryRun && len(result.Affected) > 0 {
 			logProject(cfg, "project", o.action, root, "ok", nil, start, nil)
 		}
+		if !o.sync {
+			// A sync adds the same warning.
+			result.Warnings = append(result.Warnings, noProjectAgentsWarning(entry)...)
+		}
 		if o.sync {
 			// Dry-run sync must use the unsaved candidate, including renamed targets.
 			cfg = result.Expanded

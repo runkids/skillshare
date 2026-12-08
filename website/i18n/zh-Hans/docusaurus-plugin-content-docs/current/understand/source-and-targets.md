@@ -139,15 +139,7 @@ Agent 是与 skill 并列的一种资源类型。它们拥有自己独立的 sou
 
 同一次 `skillshare init` 运行会同时创建这两个目录。Agent 是单一的 `.md` 文件（没有嵌套目录），通过 `skillshare sync` 同步（或使用 `skillshare sync agents` 只针对 agent 进行同步）。
 
-**支持 agent 的 target。** 并不是每个 AI CLI 都暴露 agent 目录。支持的 target 有：
-
-- `~/.claude/agents/` — Claude Code
-- `~/.cursor/agents/` — Cursor
-- `~/.augment/agents/` — Augment
-- `~/.config/opencode/agents/` — OpenCode
-- `~/.factory/droids/` — Droid
-
-其他 target 在 agent 同步时会被静默跳过（并给出 `No agents folder: <targets>` 警告）。适用于 skill 的 merge / copy / symlink 模式，同样适用于 agent。
+**支持 agent 的 target。** 并不是每个 AI CLI 都暴露 agent 目录。支持的 target 见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。其他 target 在 agent 同步时会被跳过（并给出 `No agents folder: <targets>` 警告）。适用于 skill 的 merge / copy / symlink 模式，同样适用于 agent。
 
 完整的 agent 文件格式、`.agentignore` 规则以及发现机制，请参见 [Agents](/docs/understand/agents)。
 

@@ -283,7 +283,7 @@ draft-*
 
 ## Agent 파일
 
-Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Source 디렉터리에 위치하며, Agent를 지원하는 Target(Claude, Cursor, Augment, OpenCode)에 Sync됩니다.
+Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Source 디렉터리에 위치하며, [Agent를 지원하는 Target](/docs/understand/agents#supported-targets)에 Sync됩니다.
 
 ### Agent Source 디렉터리
 

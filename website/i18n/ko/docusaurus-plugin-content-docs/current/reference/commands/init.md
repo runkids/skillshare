@@ -76,7 +76,7 @@ AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/s
 :::
 
 :::tip Agents source path
-agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. Agent를 지원하는 target(Claude, Cursor, Augment, OpenCode)은 `skillshare sync`를 실행하면 agent를 자동으로 인식합니다.
+agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync`를 실행하면 agent를 자동으로 인식합니다.
 :::
 
 ## Project Mode

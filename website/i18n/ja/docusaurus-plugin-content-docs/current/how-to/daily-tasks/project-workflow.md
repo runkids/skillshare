@@ -66,7 +66,7 @@ Agent は単一の `.md` ファイルです。`.skillshare/agents/` 直下に直
 # Agent ファイルを作成する
 $EDITOR .skillshare/agents/my-agent.md
 
-# Agent 対応の Target に Sync する (claude, cursor, augment, opencode)
+# Agent に対応する Target に Sync する
 skillshare sync agents
 
 # コミットする

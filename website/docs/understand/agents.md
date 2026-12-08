@@ -8,7 +8,7 @@ description: How skillshare manages agents, single-file .md resources kept apart
 Single-file `.md` resources managed alongside skills — same sync, audit, and lifecycle, different shape.
 
 :::tip When does this matter?
-Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid) distinguish between **skills** (directories with `SKILL.md`) and **agents** (standalone `.md` files). If your targets support agents, skillshare can manage both from a single source of truth.
+Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, and Pi through an extension) distinguish between **skills** (directories with `SKILL.md`) and **agents** (standalone `.md` files). If your targets support agents, skillshare can manage both from a single source of truth.
 :::
 
 ## Skills vs Agents

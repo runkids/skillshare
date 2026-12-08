@@ -7,7 +7,7 @@ sidebar_position: 6
 與 skills 並行管理的單一檔案 `.md` 資源 — 相同的 sync、audit 與生命週期，但形式不同。
 
 :::tip 這什麼時候重要？
-部分 AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid）會區分**skills**（含 `SKILL.md` 的目錄）與**agents**（獨立的 `.md` 檔案）。如果你的 targets 支援 agents，skillshare 就能從單一 source of truth 同時管理兩者。
+部分 AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid，以及透過擴充功能支援的 Pi）會區分**skills**（含 `SKILL.md` 的目錄）與**agents**（獨立的 `.md` 檔案）。如果你的 targets 支援 agents，skillshare 就能從單一 source of truth 同時管理兩者。
 :::
 
 ## Skills vs Agents
