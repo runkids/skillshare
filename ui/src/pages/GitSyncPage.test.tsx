@@ -243,7 +243,7 @@ describe('updates from another computer', () => {
   it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
     const message =
-      'dry run: would commit local changes, pull and merge, sync targets, then push; would install 1 recorded skill: team';
+      'dry run: would commit local changes, pull and merge, sync targets, then push; would install 1 missing record: team; records the pull brings in are not listed until it runs';
     vi.mocked(api.pull).mockResolvedValueOnce({
       success: true,
       dryRun: true,
@@ -346,11 +346,35 @@ describe('pull restores recorded skills', () => {
   it('shows installed names and failures when already up to date', async () => {
     restored({ installed: ['team'], failed: [{ name: 'broken', error: 'unreachable' }] });
     fireEvent.click(await screen.findByRole('button', { name: 'Pull' }));
-    expect(await screen.findByText(/Installed 1 recorded skill/)).toBeTruthy();
+    expect(await screen.findByText(/Installed 1 skill from records/)).toBeTruthy();
     expect(screen.getByText('team')).toBeTruthy();
-    expect(screen.getByText(/1 recorded skill could not be installed/)).toBeTruthy();
+    expect(screen.getByText(/1 record could not be installed/)).toBeTruthy();
     expect(screen.getByText(/unreachable/)).toBeTruthy();
     expect(screen.queryByText('Already up to date')).toBeNull();
+  });
+
+  it('keeps the line break in a multi-line install error and warning', async () => {
+    const error = 'could not download file:///x\n       git said: Could not read';
+    vi.mocked(api.pull).mockResolvedValueOnce({
+      success: true,
+      upToDate: true,
+      commits: [],
+      syncResults: [],
+      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
+      warnings: ['installing recorded skills failed: ' + error],
+      restore: { installed: [], failed: [{ name: 'broken', error }] },
+    });
+    vi.mocked(api.gitStatus).mockResolvedValue({
+      ...status,
+      hasRemote: true,
+      isDirty: false,
+      files: [],
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pull' }));
+    const lines = await screen.findAllByText(/git said: Could not read/);
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line.className).toContain('whitespace-pre-line');
   });
 
   it('shows only the warning, not the success toast, when syncing both ways fails a restore', async () => {
@@ -363,7 +387,7 @@ describe('pull restores recorded skills', () => {
       }),
     );
     await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
-    expect(await screen.findByText(/1 recorded skill could not be installed/)).toBeTruthy();
+    expect(await screen.findByText(/1 record could not be installed/)).toBeTruthy();
     expect(screen.queryByText('Synced with the remote')).toBeNull();
   });
 });

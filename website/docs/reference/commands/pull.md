@@ -46,7 +46,7 @@ It reports the result in one `Install` row after the pulled commits:
 - The [audit threshold](/docs/reference/commands/audit) applies as in a bare `install`.
 - When some records fail (an unreachable source, for example), each is listed, the others are still installed, targets still sync, and `pull` exits 0. Run `skillshare install -g` to retry them. When every missing record fails, `pull` exits non-zero.
 - A record that can never install (its source was deleted, for example) is retried and reported on every pull. `--no-install` skips this step.
-- `--dry-run` lists the missing records already in this machine's `.metadata.json` (`would install 2 recorded skills: a, b`) and writes nothing. Records the pull would bring in are not listed until it runs, nor are records still in a legacy `registry.yaml` until a pull migrates them.
+- `--dry-run` lists the missing records already in this machine's `.metadata.json` (`would install 2 missing records: a, b`) and writes nothing. Records the pull would bring in are not listed until it runs, nor are records still in a legacy `registry.yaml` until a pull migrates them.
 - When the pulled skills repository still carries a legacy `registry.yaml`, the pull migrates it to `.metadata.json`, as `install` does, and leaves that change uncommitted for `skillshare push`.
 - This step runs when `git_root` is `skills` or `root`. At `agents` or `extras`, `pull` does not read the skills store. Tracked agent repositories and extras are not installed.
 

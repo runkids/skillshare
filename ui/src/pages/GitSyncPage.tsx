@@ -522,7 +522,7 @@ export default function GitSyncPage() {
                 })}
               </span>
               {installFailed.map((f) => (
-                <span key={f.name} className="break-words text-[13px]">
+                <span key={f.name} className="break-words text-[13px] whitespace-pre-line">
                   <span className="font-mono text-[12.5px]">{f.name}</span>: {f.error}
                 </span>
               ))}
@@ -532,7 +532,7 @@ export default function GitSyncPage() {
         {pulled?.warnings?.map((w) => (
           <div key={w} className="ss-note warn">
             <AlertTriangle size={16} />
-            <span className="flex-1 break-words">{w}</span>
+            <span className="flex-1 break-words whitespace-pre-line">{w}</span>
           </div>
         ))}
         <UnmatchedNotices items={pulled?.unmatched} />
