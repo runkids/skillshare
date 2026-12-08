@@ -143,7 +143,7 @@ Git commit and push source to remote. **Global mode only.**
 ```bash
 skillshare push                # Default message
 skillshare push -m "message"   # Custom message
-skillshare push --pull         # Merge remote changes, push, then sync targets
+skillshare push --pull         # Merge remote changes, push, install missing recorded skills, sync
 skillshare push --dry-run      # Preview
 ```
 
@@ -159,12 +159,19 @@ removal does not erase earlier contents. Removal-only commits remain pushable.
 
 ## pull
 
-Git pull from remote and sync to all targets. **Global mode only.**
+Git pull from remote, install missing recorded skills, and sync to all targets. **Global mode only.**
 
 ```bash
-skillshare pull                # Pull + sync
-skillshare pull --dry-run      # Preview
+skillshare pull                # Pull + install missing + sync
+skillshare pull --dry-run      # Preview, listing missing records already here
+skillshare pull --no-install   # Pull + sync, install nothing
 ```
+
+After merging, with `git_root` `skills` or `root`, `pull` (and `push --pull`)
+installs every `.metadata.json` record whose folder is missing, tracked repos
+included, like a bare `skillshare install`, with the same audit threshold. A
+failed record is listed and does not fail the pull unless all failed; retry
+with `skillshare install -g`. `agents` and `extras` scopes install nothing.
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
 

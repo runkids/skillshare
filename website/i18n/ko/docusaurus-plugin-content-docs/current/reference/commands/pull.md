@@ -29,12 +29,17 @@ flowchart TD
     CMD --> CHECK --> PULL --> SYNC
 ```
 
+## 기록된 Skill 설치 {#installing-recorded-skills}
+
+skills 저장소에는 skillshare로 설치한 모든 skill과 tracked repo의 기록인 `.metadata.json`이 있습니다. 병합 후 `pull`은 폴더가 이 머신에 없는 기록을 인수 없는 [`skillshare install`](/docs/reference/commands/install)과 같은 방식으로 설치한 다음 동기화합니다. 새 머신에서는 `pull`만으로 다른 머신이 기록한 tracked repo와 skill을 받을 수 있습니다. 실패한 기록은 각각 표시되고 나머지는 설치됩니다. `pull`은 누락된 기록이 모두 실패한 경우에만 0이 아닌 코드로 종료하며, `skillshare install -g`로 다시 시도할 수 있습니다. `--no-install`은 이 단계를 건너뛰고, `--dry-run`은 이 머신에 이미 있는 누락된 기록만 나열합니다. 이 단계는 `git_root`가 `skills` 또는 `root`일 때만 실행됩니다.
+
 ## 옵션
 
 | 플래그 | 설명 |
 |------|------|
 | `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기 |
 | `--force, -f` | 첫 pull 충돌 시 local skill을 remote로 교체 |
+| `--no-install` | 이 머신에 없는 기록된 skill을 설치하지 않음. 설치할 수 없는 기록을 건너뛸 때도 사용 ([기록된 Skill 설치](#installing-recorded-skills) 참고) |
 
 ## Git Root Scope
 

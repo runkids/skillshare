@@ -40,7 +40,7 @@ flowchart TD
 | 플래그 | 설명 |
 |------|------|
 | `-m, --message <msg>` | 커밋 메시지 (기본값: "Update skills") |
-| `--pull` | push 전에 remote 변경 사항을 병합한 뒤 target을 sync ([Push와 Pull 함께 하기](#push-and-pull-together) 참고) |
+| `--pull` | push 전에 remote 변경 사항을 병합한 뒤 누락된 기록된 skill을 설치하고 target을 sync ([Push와 Pull 함께 하기](#push-and-pull-together) 참고) |
 | `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기 |
 
 ## Git Root Scope

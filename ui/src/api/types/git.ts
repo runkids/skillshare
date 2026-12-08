@@ -58,6 +58,13 @@ export interface PullResponse {
   /** Targets whose include filter selects no skill, from the sync after the pull */
   unmatched?: UnmatchedInclude[];
   shared_names?: SharedName[];
+  /** Skill records the pull named that were missing here; absent when none installed or failed. */
+  restore?: PullRestore;
+}
+
+export interface PullRestore {
+  installed: string[];
+  failed: { name: string; error: string }[];
 }
 
 export interface GitConflictVersion {

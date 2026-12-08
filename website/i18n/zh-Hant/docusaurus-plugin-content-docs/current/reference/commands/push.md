@@ -40,7 +40,7 @@ flowchart TD
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit message (default: "Update skills") |
-| `--pull` | Merge remote changes before pushing, then sync targets (see [Push and Pull Together](#push-and-pull-together)) |
+| `--pull` | Merge remote changes before pushing, then install missing recorded skills and sync targets (see [Push and Pull Together](#push-and-pull-together)) |
 | `--dry-run, -n` | Preview without making changes |
 
 ## Git Root 範圍

@@ -308,3 +308,50 @@ describe('discard changes', () => {
     ).toBe(false);
   });
 });
+
+describe('pull restores recorded skills', () => {
+  const restored = (restore: {
+    installed: string[];
+    failed: { name: string; error: string }[];
+  }) => {
+    vi.mocked(api.gitStatus).mockResolvedValue({
+      ...status,
+      hasRemote: true,
+      isDirty: false,
+      files: [],
+    });
+    vi.mocked(api.pull).mockResolvedValueOnce({
+      success: true,
+      upToDate: true,
+      commits: [],
+      syncResults: [],
+      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
+      restore,
+    });
+    mount();
+  };
+
+  it('shows installed names and failures when already up to date', async () => {
+    restored({ installed: ['team'], failed: [{ name: 'broken', error: 'unreachable' }] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pull' }));
+    expect(await screen.findByText(/Installed 1 recorded skill/)).toBeTruthy();
+    expect(screen.getByText('team')).toBeTruthy();
+    expect(screen.getByText(/1 recorded skill could not be installed/)).toBeTruthy();
+    expect(screen.getByText(/unreachable/)).toBeTruthy();
+    expect(screen.queryByText('Already up to date')).toBeNull();
+  });
+
+  it('shows only the warning, not the success toast, when syncing both ways fails a restore', async () => {
+    restored({ installed: [], failed: [{ name: 'broken', error: 'unreachable' }] });
+    vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
+        name: 'Sync both ways',
+      }),
+    );
+    await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
+    expect(await screen.findByText(/1 recorded skill could not be installed/)).toBeTruthy();
+    expect(screen.queryByText('Synced with the remote')).toBeNull();
+  });
+});

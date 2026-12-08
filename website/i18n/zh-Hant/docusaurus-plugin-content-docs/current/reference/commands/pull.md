@@ -29,12 +29,17 @@ flowchart TD
     CMD --> CHECK --> PULL --> SYNC
 ```
 
+## 安裝已記錄的 Skills {#installing-recorded-skills}
+
+skills repo 裡有 `.metadata.json`，記錄透過 skillshare 安裝的每個 skill 與 tracked repo。合併之後，`pull` 會用與不帶參數的 [`skillshare install`](/docs/reference/commands/install) 相同的方式，安裝這台機器缺少資料夾的每筆記錄，然後再同步。在新機器上，只要 `pull` 就能拿到另一台機器記錄的 tracked repo 與 skills。安裝失敗的記錄會逐筆列出，其餘記錄照常安裝。只有缺少的記錄全部失敗時，`pull` 才會以非 0 結束；可以用 `skillshare install -g` 重試。`--no-install` 會略過這一步，`--dry-run` 只列出這台機器上已有的缺少記錄。這一步只在 `git_root` 為 `skills` 或 `root` 時執行。
+
 ## 選項
 
 | Flag | Description |
 |------|-------------|
 | `--dry-run, -n` | Preview without making changes |
 | `--force, -f` | On first pull conflict, replace local skills with remote |
+| `--no-install` | Do not install recorded skills that are missing on this machine, for example to get past a record that can never install (see [Installing Recorded Skills](#installing-recorded-skills)) |
 
 ## Git Root 範圍
 

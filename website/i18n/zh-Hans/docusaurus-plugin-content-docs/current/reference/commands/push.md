@@ -40,7 +40,7 @@ flowchart TD
 | 标志 | 描述 |
 |------|-------------|
 | `-m, --message <msg>` | Commit 消息（默认："Update skills"） |
-| `--pull` | 推送前先合并 remote 的更改，然后 sync targets（参见 [同时 Push 与 Pull](#push-and-pull-together)） |
+| `--pull` | 推送前先合并 remote 的更改，然后安装缺失的已记录 skills 并 sync targets（参见 [同时 Push 与 Pull](#push-and-pull-together)） |
 | `--dry-run, -n` | 预览而不做任何更改 |
 
 ## Git Root 作用域
