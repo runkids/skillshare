@@ -134,7 +134,7 @@ tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없�
 
 누락된 tracked 저장소가 없으면 `missing_tracked_repos` 필드는 생략됩니다.
 
-update 전체가 실패하면 0이 아닌 코드로 종료하고, 최상위 `error` 필드에 메시지가 들어갑니다. 프로젝트가 없는 폴더에서 실행한 `update -p`처럼 시작하지 못한 update는 `{"error": "..."}`만 출력합니다.
+update 전체가 실패하면 0이 아닌 코드로 종료하고, 최상위 `error` 필드에 메시지가 들어갑니다. 프로젝트가 없는 폴더에서 실행한 `update -p --dry-run`처럼 시작하지 못한 update는 `{"error": "..."}`만 출력합니다.
 
 ### Agent JSON 출력
 
@@ -153,7 +153,7 @@ skillshare update agents --all --json
 }
 ```
 
-가능한 agent `status` 값에는 `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, `error`가 포함됩니다. `error` agent는 remote에 연결할 수 없거나 metadata를 읽을 수 없는 등의 이유로 확인하지 못한 agent입니다. 이 경우 명령은 agent를 최신 상태로 보고하지 않고 0이 아닌 종료 코드로 끝납니다.
+가능한 agent `status` 값에는 `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, `error`가 포함됩니다. `error` agent는 remote에 연결할 수 없거나 metadata를 읽을 수 없는 등의 이유로 확인하지 못한 agent입니다. 이 경우 명령은 agent를 최신 상태로 보고하지 않고 0이 아닌 종료 코드로 끝납니다. skill과 마찬가지로 실패한 agent update에는 최상위 `error` 필드에 메시지가 들어갑니다.
 
 ## Agent 업데이트
 

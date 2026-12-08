@@ -135,6 +135,9 @@ func cmdLink(args []string) error {
 		printLinkHelp()
 		return fmt.Errorf("path is required")
 	}
+	if err := sourcelink.Check(path, name); err != nil {
+		return fmt.Errorf("cannot link %s: %w", path, err)
+	}
 	scope, err := loadLinkScope(mode)
 	if err != nil {
 		return err

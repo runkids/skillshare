@@ -30,6 +30,12 @@ test("an update the audit blocks names the skill", async () => {
   assert.deepEqual(r, { kind: "error", text: "Audit blocked figlens. Ask an agent to audit it before updating." });
 });
 
+test("an update that fails as a whole says why", async () => {
+  const { io } = machine({ jobs: { "update figlens --json -g": { code: 1, stdout: JSON.stringify({ error: "no valid skills to update" }) } } });
+  const r = await operate({ op: "update", updates: [{ kind: "skills", scope: "global", name: "figlens", label: "figlens" }] }, io);
+  assert.deepEqual(r, { kind: "error", text: "no valid skills to update" });
+});
+
 test("an uninstall that fails says why", async () => {
   const error = "1 agent(s) failed to uninstall: tutor: permission denied";
   const { io } = machine({ jobs: { "uninstall agents tutor --json -g": { code: 1, stdout: JSON.stringify({ removed: [], failed: ["tutor"], error }) } } });

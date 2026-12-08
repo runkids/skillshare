@@ -113,14 +113,14 @@ func TestProject_WriteCommandPreviewsJSONReportOnlyTheError(t *testing.T) {
 	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: demo\n---\n# Demo")
 	for _, args := range [][]string{
 		{"install", skill, "--dry-run"},
+		{"install", "--frozen"},
 		{"update", "--all", "--dry-run"},
 		{"update", "agents", "--all", "--dry-run"},
 	} {
 		result := sb.RunCLIInDir(t.TempDir(), append(args, "-p", "--json")...)
 		result.AssertFailure(t)
-		want := map[string]any{"error": "project not initialized: run 'skillshare init -p' first"}
-		if got := projectJSON(t, result); !reflect.DeepEqual(got, want) {
-			t.Errorf("%v -p --json = %v, want only the init hint", args, got)
+		if got := projectJSON(t, result); len(got) != 1 || got["error"] == nil {
+			t.Errorf("%v -p --json = %v, want only an error", args, got)
 		}
 	}
 }
@@ -128,7 +128,7 @@ func TestProject_WriteCommandPreviewsJSONReportOnlyTheError(t *testing.T) {
 // link and unlink check their arguments before they initialize a project.
 func TestProject_LinkUsageErrorsLeaveFreshFolder(t *testing.T) {
 	sb, _ := projectFixture(t)
-	for _, args := range [][]string{{"link", "--bogus"}, {"link"}, {"unlink"}} {
+	for _, args := range [][]string{{"link", "--bogus"}, {"link"}, {"unlink"}, {"link", "missing"}} {
 		root := t.TempDir()
 		sb.RunCLIInDir(root, append(args, "-p")...).AssertFailure(t)
 		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {

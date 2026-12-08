@@ -134,7 +134,7 @@ tracked repos が metadata に宣言されているがディスク上に存在�
 
 `missing_tracked_repos` フィールドは、欠落している tracked repos がない場合は省略されます。
 
-update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
+update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p --dry-run` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
 
 ### Agent の JSON 出力
 
@@ -153,7 +153,7 @@ skillshare update agents --all --json
 }
 ```
 
-取りうる agent の `status` の値には `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local`、`error` が含まれます。`error` の Agent は、リモートに到達できない、metadata を読めないなどの理由で確認できなかったものです。この場合、コマンドは Agent を最新と報告せず、0 以外の終了コードで終了します。
+取りうる agent の `status` の値には `updated`、`merged`、`conflict`、`failed`、`skipped`、`up_to_date`、`update_available`、`dirty`、`drifted`、`local`、`error` が含まれます。`error` の Agent は、リモートに到達できない、metadata を読めないなどの理由で確認できなかったものです。この場合、コマンドは Agent を最新と報告せず、0 以外の終了コードで終了します。skill と同じく、失敗した agent の update にはトップレベルの `error` フィールドにメッセージが入ります。
 
 ## Agents の更新
 

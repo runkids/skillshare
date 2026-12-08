@@ -135,7 +135,7 @@ When tracked repos are declared in metadata but missing on disk, each is reporte
 
 The `missing_tracked_repos` field is omitted when no tracked repos are missing.
 
-When the update fails as a whole, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p` in a folder with no project, prints only `{"error": "..."}`.
+When the update fails as a whole, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p --dry-run` in a folder with no project, prints only `{"error": "..."}`.
 
 ### Agent JSON Output
 
@@ -154,7 +154,7 @@ skillshare update agents --all --json
 }
 ```
 
-Possible agent `status` values include `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, and `error`. An `error` agent could not be checked, for example because its remote is unreachable or its metadata is unreadable. The command then exits with a non-zero code instead of reporting the agents as up to date.
+Possible agent `status` values include `updated`, `merged`, `conflict`, `failed`, `skipped`, `up_to_date`, `update_available`, `dirty`, `drifted`, `local`, and `error`. An `error` agent could not be checked, for example because its remote is unreachable or its metadata is unreadable. The command then exits with a non-zero code instead of reporting the agents as up to date. As with skills, an agent update that fails adds a top-level `error` field with the message.
 
 ## Updating Agents
 

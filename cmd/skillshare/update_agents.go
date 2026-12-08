@@ -666,10 +666,14 @@ func updateAgentsOutputJSON(items []agentUpdateItem, dryRun bool, start time.Tim
 		Agents   []agentUpdateItem `json:"agents"`
 		DryRun   bool              `json:"dry_run"`
 		Duration string            `json:"duration"`
+		Error    string            `json:"error,omitempty"`
 	}{
 		Agents:   items,
 		DryRun:   dryRun,
 		Duration: formatDuration(start),
+	}
+	if err != nil {
+		output.Error = err.Error()
 	}
 	return writeJSONResult(&output, err)
 }

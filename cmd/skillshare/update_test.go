@@ -383,3 +383,21 @@ func TestUpdateOutputJSON_ReportsTheError(t *testing.T) {
 		t.Errorf("error = %q, updated = %d; want the error and the count\n%s", out.Error, out.Updated, output)
 	}
 }
+
+// An agent update that fails keeps its items and names the error.
+func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
+	items := []agentUpdateItem{{Name: "tutor", Status: "error"}}
+	output := captureStdout(t, func() {
+		_ = updateAgentsOutputJSON(items, false, time.Now(), fmt.Errorf("1 agent(s) could not be checked"))
+	})
+	var out struct {
+		Agents []agentUpdateItem `json:"agents"`
+		Error  string            `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(output), &out); err != nil {
+		t.Fatalf("invalid output: %v\n%s", err, output)
+	}
+	if out.Error != "1 agent(s) could not be checked" || len(out.Agents) != 1 {
+		t.Errorf("error = %q, agents = %d; want the error and the item\n%s", out.Error, len(out.Agents), output)
+	}
+}

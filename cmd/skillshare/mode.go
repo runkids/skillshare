@@ -95,11 +95,7 @@ func projectConfigExists(root string) bool {
 }
 
 func ensureProjectConfig(root string) error {
-	return ensureProjectConfigQuiet(root, false)
-}
-
-func ensureProjectConfigQuiet(root string, jsonOutput bool) error {
-	return prepareProjectConfig(root, jsonOutput, true)
+	return prepareProjectConfig(root, false, true)
 }
 
 // ensureProjectConfigFor is ensureProjectConfig for a command with --dry-run:

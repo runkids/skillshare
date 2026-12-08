@@ -103,6 +103,33 @@ func Remove(source, trashDir, name string) (string, error) {
 
 // checkName refuses a name that is not a single entry directly under the
 // source.
+// Check reports a request that fails wherever the source is: a name that is
+// not first-level, or a target that is missing or not a folder. Create checks
+// these again along with the source's own rules; Check lets a caller reject the
+// request before it sets anything up.
+func Check(target, name string) error {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = DefaultName(abs)
+	}
+	if err := checkName(name); err != nil {
+		return err
+	}
+	info, err := os.Stat(abs)
+	switch {
+	case os.IsNotExist(err):
+		return fmt.Errorf("target is missing")
+	case err != nil:
+		return err
+	case !info.IsDir():
+		return fmt.Errorf("target is not a directory")
+	}
+	return nil
+}
+
 func checkName(name string) error {
 	if name == "" || name == "." || name == ".." || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) {
 		return fmt.Errorf("%q is not a first-level name", name)
