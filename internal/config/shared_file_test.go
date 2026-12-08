@@ -327,3 +327,41 @@ func TestSharedFileAbsentKeepsBaseSaveBytes(t *testing.T) {
 		t.Fatalf("save: %q want %q", after, want)
 	}
 }
+
+func TestSharedFileValidationRulesAndConfigRepair(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct{ name, body, skip, rule string }{
+		{"name", "extras: [{name: 'bad name'}]", "", "name"},
+		{"duplicate", "extras: [{name: rules}, {name: rules}]", "", "duplicate-name"},
+		{"mode", "extras: [{name: rules, targets: [{path: out, mode: bad}]}]", "", "mode"},
+		{"target", "extras: [{name: rules, targets: [{mode: copy}]}]", "", "target-path"},
+		{"glob", "extras: []", "  skip: {extras: ['[']}\n", "invalid-glob"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte("version: 1\n"+tc.body+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := decodeConfig(filepath.Join(dir, "config.yaml"), []byte("targets: {}\nshared:\n  path: team.yaml\n"+tc.skip), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			u := cfg.SharedFileErr()
+			if u == nil || len(u.Findings) == 0 || u.Findings[0].Rule != tc.rule {
+				t.Fatalf("finding: %+v", u)
+			}
+			if tc.name == "glob" && (u.Findings[0].Key != "shared.skip.extras" || !strings.Contains(u.Error(), "repair config.yaml")) {
+				t.Fatalf("glob: %+v", u)
+			}
+		})
+	}
+}
+
+func TestSharedFileCloneFoldsPathWithoutMutatingOriginal(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cfg := &Config{Shared: &SharedFileConfig{Path: filepath.Join(home, "team.yaml")}}
+	clone := cfg.cloneForSave()
+	if clone.Shared.Path != "~/team.yaml" || cfg.Shared.Path != filepath.Join(home, "team.yaml") {
+		t.Fatalf("clone=%q original=%q", clone.Shared.Path, cfg.Shared.Path)
+	}
+}

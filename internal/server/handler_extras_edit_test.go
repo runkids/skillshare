@@ -168,3 +168,37 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 		t.Errorf("target should link to the new folder, got %q, %v", dest, err)
 	}
 }
+
+func TestHandleExtrasEditsDeferSyncWhenSharedUnavailable(t *testing.T) {
+	for _, change := range []string{"target", "source"} {
+		t.Run(change, func(t *testing.T) {
+			s, _, old := newDocsExtraServer(t, config.ExtraTargetConfig{})
+			serveExtras(s, http.MethodPost, "/api/extras/sync", `{"name":"docs"}`)
+			f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = f.WriteString("\nshared: {path: missing.yaml}\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+			dest := t.TempDir()
+			var rr *httptest.ResponseRecorder
+			if change == "target" {
+				rr = serveExtras(s, http.MethodPut, "/api/extras/docs/targets", `{"path":"`+old+`","target":{"path":"`+dest+`"}}`)
+			} else {
+				rr = serveExtras(s, http.MethodPatch, "/api/extras/docs", `{"source":"`+dest+`"}`)
+			}
+			if rr.Code != 200 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
+				t.Fatalf("%d %s", rr.Code, rr.Body.String())
+			}
+			if _, err := os.Lstat(filepath.Join(old, "index.md")); err != nil {
+				t.Fatalf("old target changed: %v", err)
+			}
+			if _, err := os.Lstat(filepath.Join(dest, "index.md")); !os.IsNotExist(err) {
+				t.Fatalf("new target changed: %v", err)
+			}
+		})
+	}
+}

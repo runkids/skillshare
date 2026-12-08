@@ -310,3 +310,26 @@ func TestProjectExtras_SyncByNameLogsProject(t *testing.T) {
 		t.Fatalf("latest oplog entry = %s %v, want extras-sync with project app", e.Command, e.Args)
 	}
 }
+
+func TestProjectExtras_EditTargetDefersWhenSharedUnavailable(t *testing.T) {
+	s, root := newTestServerWithProjectExtras(t)
+	link := syncedProjectExtra(t, s, root)
+	f, err := os.OpenFile(s.configPath(), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("\nshared: {path: missing.yaml}\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	rr := projectExtraRequest(t, s, http.MethodPut, "/api/extras/app@instructions/targets", `{"path":".","target":{"path":"docs"}}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
+		t.Fatalf("edit = %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("old target changed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "docs", "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatalf("new target changed: %v", err)
+	}
+}

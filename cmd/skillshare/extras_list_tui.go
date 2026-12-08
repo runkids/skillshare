@@ -1116,15 +1116,6 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
-	if m.projCfg == nil {
-		cfg, err := config.Load()
-		if err != nil {
-			return "", err
-		}
-		if err := cfg.RefuseSharedOwned(name); err != nil {
-			return "", err
-		}
-	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
 	if err != nil {
 		return "", err

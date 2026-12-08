@@ -1,6 +1,10 @@
 package audit
 
-import "strings"
+import (
+	"strings"
+
+	"skillshare/internal/utils"
+)
 
 // SecretMatch deliberately contains no matched text or snippets.
 type SecretMatch struct {
@@ -19,15 +23,17 @@ func secretMatches(content []byte, load func() ([]rule, error)) ([]SecretMatch, 
 	if err != nil {
 		return nil, err
 	}
-	var matches []SecretMatch
-	for i, line := range strings.Split(strings.TrimPrefix(string(content), "\ufeff"), "\n") {
-		var lower string
-		ready := false
-		for _, r := range rules {
-			if r.Pattern == "hardcoded-secret" && rulePrefilterAllows(r, line, &lower, &ready) && r.matchesLine(line) {
-				matches = append(matches, SecretMatch{Line: i + 1, RuleID: r.ID})
-			}
+	var secretRules []rule
+	for _, r := range rules {
+		if r.Pattern == "hardcoded-secret" {
+			secretRules = append(secretRules, r)
 		}
+	}
+	var matches []SecretMatch
+	for i, line := range strings.Split(utils.TrimBOM(string(content)), "\n") {
+		matchingRules(line, secretRules, func(r rule) {
+			matches = append(matches, SecretMatch{Line: i + 1, RuleID: r.ID})
+		})
 	}
 	return matches, nil
 }

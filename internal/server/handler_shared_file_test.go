@@ -135,6 +135,10 @@ func TestSharedFileServerPullReloadsAndApplies(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), "version") || !strings.Contains(rr.Body.String(), `"success":false`) {
 		t.Fatalf("bad file: %d %s", rr.Code, rr.Body.String())
 	}
+	rr = postPull(s, `{}`)
+	if !strings.Contains(rr.Body.String(), `"success":false`) || !strings.Contains(rr.Body.String(), "version") {
+		t.Fatalf("up-to-date bad file: %d %s", rr.Code, rr.Body.String())
+	}
 	rr = httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, httptest.NewRequest("GET", "/api/git/status", nil))
 	if !strings.Contains(rr.Body.String(), `"reason":"version"`) {
@@ -208,6 +212,33 @@ func TestSharedFileServerConvertRefusesSharedOwner(t *testing.T) {
 		rr := instructionsRequest(t, s, "POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"`+field+`":"rules"}`)
 		if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
 			t.Errorf("%s: %d %s", field, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+func TestSharedFileInstructionsVisible(t *testing.T) {
+	s, _ := newTestServer(t)
+	dir := filepath.Dir(config.ConfigPath())
+	source := filepath.Join(dir, "instructions")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "AGENTS.md"), []byte("shared instructions"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    source: ./instructions\n    targets: []\n"
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ url, want string }{{"/api/instructions", `"name":"team"`}, {"/api/instructions/team/content", "shared instructions"}} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest("GET", tc.url, nil))
+		if rr.Code != 200 || !strings.Contains(rr.Body.String(), tc.want) {
+			t.Fatalf("%s: %d %s", tc.url, rr.Code, rr.Body.String())
 		}
 	}
 }

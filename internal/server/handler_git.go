@@ -821,9 +821,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
 	syncPulledExtras := func() {
-		if err := s.cfg.SharedFileErr(); err != nil {
-			resp.Success = false
-			resp.Warnings = append(resp.Warnings, err.Error())
+		if !resp.Success {
 			return
 		}
 		for _, extra := range s.syncExtras("", false, false) {
@@ -841,6 +839,10 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+	}
+	if (s.cfg.GitRoot == "root" || s.cfg.GitRoot == "extras") && s.cfg.SharedFileErr() != nil {
+		resp.Success = false
+		resp.Warnings = append(resp.Warnings, s.cfg.SharedFileErr().Error())
 	}
 	switch scope := s.cfg.GitRoot; {
 	case info.UpToDate && !body.AlwaysSync:

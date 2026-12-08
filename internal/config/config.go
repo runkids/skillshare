@@ -969,6 +969,12 @@ func (c *Config) cloneForSave() *Config {
 
 	fold := func(p string) string { return utils.FoldHomePathWith(p, home) }
 
+	if c.Shared != nil {
+		shared := *c.Shared
+		shared.Path = fold(shared.Path)
+		out.Shared = &shared
+	}
+
 	out.Source = fold(out.Source)
 	out.AgentsSource = fold(out.AgentsSource)
 	out.ExtrasSource = fold(out.ExtrasSource)

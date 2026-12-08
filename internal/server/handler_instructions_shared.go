@@ -42,6 +42,14 @@ func (s *Server) sharedExtras() *[]config.ExtraConfig {
 	return &s.cfg.Extras
 }
 
+// instructionReadExtras includes shared-file entries in global read-only views.
+func (s *Server) instructionReadExtras() []config.ExtraConfig {
+	if s.IsProjectMode() {
+		return s.extrasConfig()
+	}
+	return s.cfg.TopLevelExtras()
+}
+
 // validateSharedExtras runs the ownership and import checks of the current
 // mode for the named extra. Callers must hold s.mu.
 func (s *Server) validateSharedExtras(name string) error {
@@ -100,7 +108,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		}
 		_, err := os.Stat(it.Path)
 		t.Exists = err == nil
-		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), it.Path, res)
+		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, res)
 		t.LinkedShared = s.sharedLinkName(it.Path)
 		out = append(out, t)
 	}
@@ -108,7 +116,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, MaxChars: r.MaxChars, RiderOf: r.Via}
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil
-		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), r.Path, res)
+		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), r.Path, res)
 		t.LinkedShared = s.sharedLinkName(r.Path)
 		out = append(out, t)
 	}
@@ -123,7 +131,7 @@ func (s *Server) handleListSharedInstructions(w http.ResponseWriter, r *http.Req
 
 	tools := s.instructionTargets()
 	files := []sharedInstructionsFile{}
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		if !instructions.IsShared(extra) {
 			continue
 		}
@@ -256,7 +264,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 
 // sharedExtra returns the named single-file extra. Callers must hold s.mu.
 func (s *Server) sharedExtra(name string) (config.ExtraConfig, bool) {
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		if extra.Name == name && extra.File != "" {
 			return extra, true
 		}
@@ -509,7 +517,7 @@ func (s *Server) handleRestoreSharedInstructions(w http.ResponseWriter, r *http.
 		return
 	}
 	var keep []string
-	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.Extras), it.Path, s.instructionsResolver()) {
+	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
 		if a.Name != name {
 			keep = append(keep, a.Name)
 		}

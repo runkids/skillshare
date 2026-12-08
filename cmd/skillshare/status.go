@@ -26,7 +26,7 @@ import (
 
 // statusJSONOutput is the JSON representation for status --json output.
 type statusJSONOutput struct {
-	SharedFile   *config.SharedFileStatus `json:"sharedFile,omitempty"`
+	SharedFile   *config.SharedFileStatus `json:"shared_file,omitempty"`
 	Source       statusJSONSource         `json:"source"`
 	SkillCount   int                      `json:"skill_count"`
 	VariantCount int                      `json:"variant_count"`

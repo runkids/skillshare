@@ -42,14 +42,23 @@ func TestExtrasListTUI_RefusesSharedOwned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := extrasListTUIModel{cfg: cfg}
+	m := extrasListTUIModel{cfg: cfg, sourceFunc: func(config.ExtraConfig) string { return filepath.Join(dir, "source") }}
 	if _, err := m.doSetMode("rules", filepath.Join(dir, "target"), "copy"); err == nil || !strings.Contains(err.Error(), "shared_owned") {
 		t.Fatalf("mode: %v", err)
 	}
 	if _, err := m.doRemove("rules"); err == nil || !strings.Contains(err.Error(), "shared_owned") {
 		t.Fatalf("remove: %v", err)
 	}
-	if _, err := m.doCollect("rules", ""); err == nil || !strings.Contains(err.Error(), "shared_owned") {
+	if err := os.MkdirAll(filepath.Join(dir, "target"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "target", "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.doCollect("rules", ""); err != nil {
 		t.Fatalf("collect: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "source", "rule.md")); err != nil || string(data) != "rule" {
+		t.Fatalf("collected: %q %v", data, err)
 	}
 }

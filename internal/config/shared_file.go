@@ -26,8 +26,6 @@ type SharedFileStatus struct {
 	Overridden  int                    `json:"overridden"`
 	Warnings    []string               `json:"warnings,omitempty"`
 	Unavailable *SharedFileUnavailable `json:"unavailable,omitempty"`
-	Reason      Reason                 `json:"reason,omitempty"`
-	Repair      string                 `json:"repair,omitempty"`
 }
 
 func (u *SharedFileUnavailable) Error() string {
@@ -50,13 +48,17 @@ func (u *SharedFileUnavailable) Error() string {
 	if u.Reason == NewerSection {
 		detail += "; this section is read by a newer skillshare"
 	}
-	return fmt.Sprintf("shared settings at %s unavailable: %s%s; repair the shared file", u.Path, u.Reason, detail)
+	repair := "repair the shared file"
+	if len(u.Findings) > 0 && strings.HasPrefix(u.Findings[0].Key, "shared.") {
+		repair = "repair config.yaml"
+	}
+	return fmt.Sprintf("shared settings at %s unavailable: %s%s; %s", u.Path, u.Reason, detail, repair)
 }
 
 type SharedOwnedError struct{ Name string }
 
 func (e *SharedOwnedError) Error() string {
-	return fmt.Sprintf("shared_owned: extra %q belongs to shared settings; edit the shared file or add a local override", e.Name)
+	return fmt.Sprintf("shared_owned: extra %q comes from the shared file; to override it here, copy its entry into extras: in config.yaml", e.Name)
 }
 func (c *Config) RefuseSharedOwned(name string) error {
 	for _, e := range c.sharedFileExtras {
@@ -90,8 +92,6 @@ func (c *Config) loadSharedFile(configPath string) {
 		status.Overridden = 0
 		status.Warnings = nil
 		status.Unavailable = u
-		status.Reason = u.Reason
-		status.Repair = "Repair the shared file and retry."
 		c.sharedFileStatus = status
 	}
 	resolved, err := mcp.ExternalPath(configPath, c.Shared.Path)
@@ -142,7 +142,7 @@ func (c *Config) loadSharedFile(configPath string) {
 		Extras []ExtraConfig `yaml:"extras"`
 	}
 	if err := doc.root.Decode(&parsed); err != nil {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Rule: "path"}}})
 		return
 	}
 	for i, e := range parsed.Extras {
@@ -151,16 +151,24 @@ func (c *Config) loadSharedFile(configPath string) {
 			finding.Line = section.Content[i].Line
 		}
 		if ValidateExtraName(e.Name) != nil {
+			finding.Rule = "name"
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 			return
 		}
 		finding.Entry = e.Name
-		if ValidateExtraNameUnique(e.Name, parsed.Extras[:i]) != nil || ValidateExtraConfig(e) != nil {
+		if ValidateExtraNameUnique(e.Name, parsed.Extras[:i]) != nil {
+			finding.Rule = "duplicate-name"
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
+			return
+		}
+		if ValidateExtraConfig(e) != nil {
+			finding.Rule = "mode"
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 			return
 		}
 		for _, target := range e.Targets {
 			if target.Path == "" {
+				finding.Rule = "target-path"
 				fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 				return
 			}
@@ -168,7 +176,7 @@ func (c *Config) loadSharedFile(configPath string) {
 	}
 	for _, pattern := range c.Shared.Skip.Extras {
 		if _, err := path.Match(pattern, ""); err != nil {
-			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Key: "shared.skip.extras", Rule: "invalid-glob"}}})
 			return
 		}
 	}
@@ -222,7 +230,7 @@ func (c *Config) loadSharedFile(configPath string) {
 		}
 		if pathErr != nil {
 			c.sharedFileExtras = nil
-			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Entry: e.Name, Rule: "path"}}})
 			return
 		}
 		c.sharedFileExtras = append(c.sharedFileExtras, e)

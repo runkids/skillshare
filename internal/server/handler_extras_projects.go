@@ -49,7 +49,7 @@ var errProjectExtrasLoad = errors.New("cannot load the project config")
 
 // editProjectExtras runs edit on the project under the project config lock and
 // installs the saved config. Callers must hold s.mu.
-func (s *Server) editProjectExtras(ctx context.Context, project string, opts projects.ExtrasOptions, edit projects.ExtrasEdit) (projects.ExtrasResult, error) {
+func (s *Server) editProjectExtras(ctx context.Context, project string, opts projects.ExtrasOptions, edit projects.ExtrasEdit, deferred ...**config.SharedFileUnavailable) (projects.ExtrasResult, error) {
 	release, err := projects.LockConfig(ctx, s.configPath())
 	if err != nil {
 		return projects.ExtrasResult{}, fmt.Errorf("%w: %v", errProjectExtrasLoad, err)
@@ -57,6 +57,12 @@ func (s *Server) editProjectExtras(ctx context.Context, project string, opts pro
 	defer release()
 	if err := s.reloadProjectsReadOnly(); err != nil {
 		return projects.ExtrasResult{}, fmt.Errorf("%w: %v", errProjectExtrasLoad, err)
+	}
+	if len(deferred) > 0 {
+		*deferred[0] = s.cfg.SharedFileErr()
+		if *deferred[0] != nil {
+			opts.Prune = false
+		}
 	}
 	res, err := s.projectService().EditExtras(project, opts, edit)
 	if err != nil {
@@ -235,7 +241,8 @@ func (s *Server) editTargetProjectExtra(w http.ResponseWriter, r *http.Request, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := s.editProjectExtras(r.Context(), project, projects.ExtrasOptions{Extra: name, Prune: true}, projects.ReplaceTarget(name, path, next))
+	var unavailable *config.SharedFileUnavailable
+	res, err := s.editProjectExtras(r.Context(), project, projects.ExtrasOptions{Extra: name, Prune: true}, projects.ReplaceTarget(name, path, next), &unavailable)
 	if err != nil {
 		writeProjectExtraError(w, err, next.Path)
 		return
@@ -243,7 +250,10 @@ func (s *Server) editTargetProjectExtra(w http.ResponseWriter, r *http.Request, 
 	stored, _ := projects.FolderPath(res.Folder, next.Path)
 	resp := map[string]any{"success": true, "name": fullName, "target": stored}
 	status, msg := "ok", ""
-	if res.Moved {
+	if res.Moved && unavailable != nil {
+		resp["error_code"] = "shared_unavailable"
+		resp["warning"] = unavailable.Error()
+	} else if res.Moved {
 		resp["pruned"] = len(res.Detach.Removed)
 		results := s.syncExtras(fullName, false, false)
 		resp["extras"] = results

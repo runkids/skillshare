@@ -168,7 +168,7 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 		resp.LinkTo = dest
 		resp.LinkShared = s.sharedLinkName(it.Path)
 	}
-	resp.Shared = instructions.Assignments(instructions.Shared(s.extrasConfig()), it.Path, s.instructionsResolver())
+	resp.Shared = instructions.Assignments(instructions.Shared(s.instructionReadExtras()), it.Path, s.instructionsResolver())
 	resp.Convert, resp.Blocked = convertMethods(it, resp.Exists && instructions.HasMovableContent(resp.Content), s.IsProjectMode(), s.usesShared(it.Path))
 	writeJSON(w, resp)
 }
@@ -177,14 +177,14 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 // the symlink at path points to, or "" when it is not one, such as a link the
 // user made to their own dotfiles. Callers must hold s.mu.
 func (s *Server) sharedLinkName(path string) string {
-	return config.ExtraSourceAt(s.extrasConfig(), path, s.extrasSourceDir)
+	return config.ExtraSourceAt(s.instructionReadExtras(), path, s.extrasSourceDir)
 }
 
 // usesShared reports whether a shared instruction file is attached to path,
 // by config or by a managed import block left in the file. Callers must hold
 // s.mu.
 func (s *Server) usesShared(path string) bool {
-	if len(instructions.Assignments(s.extrasConfig(), path, s.instructionsResolver())) > 0 {
+	if len(instructions.Assignments(s.instructionReadExtras(), path, s.instructionsResolver())) > 0 {
 		return true
 	}
 	data, err := readLimited(path)

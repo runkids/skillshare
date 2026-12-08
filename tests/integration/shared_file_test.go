@@ -210,3 +210,58 @@ func TestSharedFile_BrokenFileBlocksJSONSyncAllExtras(t *testing.T) {
 		t.Fatalf("local extra was placed: %v", err)
 	}
 }
+
+func TestSharedFile_CollectSharedExtra(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	source := filepath.Join(root, "shared-rules")
+	target := filepath.Join(sb.Home, "target")
+	grWrite(t, filepath.Join(target, "new.md"), "local\n")
+	grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras:\n  - name: rules\n    source: ./shared-rules\n    targets:\n      - path: "+target+"\n        mode: copy\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	sb.RunCLI("extras", "collect", "rules", "--from", target, "-g").AssertSuccess(t)
+	data, err := os.ReadFile(filepath.Join(source, "new.md"))
+	if err != nil || string(data) != "local\n" {
+		t.Fatalf("collected: %q %v", data, err)
+	}
+}
+
+func TestSharedFile_StatusJSONAndRefusalGuidance(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras: [{name: rules}]\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	result := sb.RunCLI("status", "--json", "-g")
+	result.AssertSuccess(t)
+	if !strings.Contains(result.Stdout, `"shared_file"`) || strings.Contains(result.Stdout, `"sharedFile"`) {
+		t.Fatalf("status: %s", result.Stdout)
+	}
+	result = sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "target"), "--force", "-g")
+	if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into extras: in config.yaml") {
+		t.Fatalf("refusal: %+v", result)
+	}
+}
+
+func TestSharedFile_PullSkipsEmptyEffectiveExtras(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	grWrite(t, filepath.Join(root, ".gitignore"), "config.yaml\n")
+	grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras: [{name: rules}]\n")
+	testutil.RunGit(t, root, "init")
+	testutil.ConfigureGitUser(t, root)
+	testutil.RunGit(t, root, "add", "-A")
+	testutil.RunGit(t, root, "commit", "-m", "initial")
+	testutil.RunGit(t, root, "remote", "add", "origin", bare)
+	testutil.RunGit(t, root, "push", "-u", "origin", "HEAD")
+	sb.WriteConfig("git_root: extras\nsource: " + sb.SourcePath + "\nextras_source: " + root + "\ntargets: {}\nshared: {path: ./team.yaml, skip: {extras: ['*']}}\n")
+	result := sb.RunCLI("pull", "-g")
+	result.AssertSuccess(t)
+	if strings.Contains(result.Stdout+result.Stderr, "No extras configured") {
+		t.Fatalf("unexpected guide: %s %s", result.Stdout, result.Stderr)
+	}
+}

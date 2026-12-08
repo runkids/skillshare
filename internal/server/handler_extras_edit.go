@@ -147,7 +147,10 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 	moved := newPath != oldPath || next.As != old.As
 	resp := map[string]any{"success": true, "name": name, "target": next.Path}
 	status, msg := "ok", ""
-	if moved {
+	if moved && s.cfg.SharedFileErr() != nil {
+		resp["error_code"] = "shared_unavailable"
+		resp["warning"] = s.cfg.SharedFileErr().Error()
+	} else if moved {
 		sourceDir := s.extrasSourceDir(extra)
 		oldMode := syncpkg.ExtraTargetMode(old.Mode, extra.File != "")
 		var errs []string
@@ -285,7 +288,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	// Links into the old folder go only once the config points elsewhere, so a
 	// failed save leaves working targets alone.
 	var pruneErrs []string
-	if relink {
+	if relink && s.cfg.SharedFileErr() == nil {
 		for _, t := range extra.Targets {
 			mode := syncpkg.ExtraTargetMode(t.Mode, extra.File != "")
 			_, _, errs := syncpkg.ClearExtraTarget(extra.File, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, mode, nil)
@@ -295,7 +298,10 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{"success": true, "name": next.Name}
 	status, msg := "ok", ""
-	if relink {
+	if relink && s.cfg.SharedFileErr() != nil {
+		resp["error_code"] = "shared_unavailable"
+		resp["warning"] = s.cfg.SharedFileErr().Error()
+	} else if relink {
 		results := s.syncExtras(next.Name, false, false)
 		resp["extras"] = results
 		status, _ = extrasSyncStatus(results)
