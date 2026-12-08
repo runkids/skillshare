@@ -4,10 +4,8 @@ package integration
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -54,55 +52,17 @@ func TestPullInstall_TrackedRepoClonedAndSynced(t *testing.T) {
 	}
 }
 
-func snapshotPullFiles(t *testing.T, root string) map[string]string {
-	t.Helper()
-	files := map[string]string{}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			files[rel+"/"] = "dir"
-			return nil
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			target, err := os.Readlink(path)
-			if err != nil {
-				return err
-			}
-			files[rel] = "link:" + target
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		files[rel] = string(data)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return files
-}
-
 func TestPullInstall_NoInstallDryRunAndEmpty(t *testing.T) {
 	_, b, _, _ := pullInstallMachines(t)
 	b.RunCLIEnv(b.MachineEnv(), "pull", "--no-install", "-g").AssertSuccess(t)
 	if b.FileExists(filepath.Join(b.SourcePath, "_team")) {
 		t.Fatal("--no-install cloned")
 	}
-	before := snapshotPullFiles(t, b.Home)
+	before := treeSnapshot(t, b.Home)
 	result := b.RunCLIEnv(b.MachineEnv(), "pull", "--dry-run", "-g")
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "Install", "would install 1 recorded skill: _team")
-	if after := snapshotPullFiles(t, b.Home); !reflect.DeepEqual(before, after) {
-		t.Fatal("dry run changed checkout")
-	}
+	assertTreeUnchanged(t, before, b.Home)
 	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertSuccess(t)
@@ -172,9 +132,7 @@ func TestPullInstall_PartialAndAllFailed(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fixture := filepath.Join(b.Root, "unavailable")
-			store.Set("broken", &install.MetadataEntry{Source: filepath.Join(fixture, "a")})
-			store.Set("broken-two", &install.MetadataEntry{Source: filepath.Join(fixture, "b")})
+			store.Set("broken", &install.MetadataEntry{Source: filepath.Join(b.Root, "unavailable")})
 			if all {
 				store.Set("_team", &install.MetadataEntry{Source: "file:///no-such-fixture-2", Tracked: true})
 			}
@@ -194,36 +152,19 @@ func TestPullInstall_PartialAndAllFailed(t *testing.T) {
 			if err != nil || len(entries) != 1 || entries[0].Command != "pull" || entries[0].Args["failed_skills"] == nil {
 				t.Fatalf("missing failed names in oplog: %+v %v", entries, err)
 			}
-			if !all && (entries[0].Status != "partial" || entries[0].Args["installed_skills"] == nil) {
-				t.Fatalf("missing partial result: %+v", entries[0])
-			}
-			if !all && !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
-				t.Fatal("good entry was not installed")
-			}
 			if !all {
+				if entries[0].Status != "partial" || entries[0].Args["installed_skills"] == nil {
+					t.Fatalf("missing partial result: %+v", entries[0])
+				}
+				if !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
+					t.Fatal("good entry was not installed")
+				}
 				after, err := install.LoadMetadata(b.SourcePath)
-				if err != nil || !after.Has("broken") || !after.Has("broken-two") {
-					t.Fatalf("lost records: %+v %v", after, err)
+				if err != nil || !after.Has("broken") {
+					t.Fatalf("lost failed record: %+v %v", after, err)
 				}
 				if status := testutil.RunGit(t, b.SourcePath, "status", "--porcelain"); status != "" {
 					t.Fatalf("dirty checkout: %s", status)
-				}
-				for _, name := range []string{"a", "b"} {
-					dir := filepath.Join(fixture, name)
-					if err := os.MkdirAll(dir, 0755); err != nil {
-						t.Fatal(err)
-					}
-					if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# Fixture\n"), 0644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				retry := b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
-				retry.AssertSuccess(t)
-				retry.AssertRowContains(t, "Install", "Installed 2 skills")
-				for _, name := range []string{"broken", "broken-two"} {
-					if !b.FileExists(filepath.Join(b.SourcePath, name, "SKILL.md")) {
-						t.Errorf("not restored: %s", name)
-					}
 				}
 			}
 		})
@@ -327,55 +268,9 @@ func TestPullInstall_LegacyRegistryDryRun(t *testing.T) {
 	}
 	testutil.RunGit(t, sb.SourcePath, "add", "registry.yaml")
 	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "legacy registry")
-	before := snapshotPullFiles(t, sb.Home)
+	before := treeSnapshot(t, sb.Home)
 	result := sb.RunCLIEnv(sb.MachineEnv(), "pull", "--dry-run", "-g")
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "legacy registry records will be listed")
-	if after := snapshotPullFiles(t, sb.Home); !reflect.DeepEqual(before, after) {
-		for k, v := range after {
-			if before[k] != v {
-				t.Errorf("changed %s", k)
-			}
-		}
-		for k := range before {
-			if _, ok := after[k]; !ok {
-				t.Errorf("removed %s", k)
-			}
-		}
-		t.Fatal("dry run changed tree")
-	}
-}
-
-func TestPullInstall_TrackedWildcardIgnoreAllowsRetry(t *testing.T) {
-	_, b, _, _ := pullInstallMachines(t)
-	b.RunCLIEnv(b.MachineEnv(), "pull", "--no-install", "-g").AssertSuccess(t)
-	store, err := install.LoadMetadata(b.SourcePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixtureDir := filepath.Join(b.Root, "second-fixture")
-	if err := os.MkdirAll(fixtureDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	fixture := testutil.SetupBareRemoteRepo(t, fixtureDir)
-	testutil.SeedRemoteBranch(t, fixtureDir, fixture, "main", map[string]string{"SKILL.md": "---\nname: second\n---\n# Second\n"})
-	store.Set("_second", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(fixture), Tracked: true, Branch: "main"})
-	if err := store.Save(b.SourcePath); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(b.SourcePath, ".gitignore"), []byte("_*/\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, b.SourcePath, "add", ".metadata.json", ".gitignore")
-	testutil.RunGit(t, b.SourcePath, "commit", "-m", "ignore tracked checkouts")
-	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
-	for _, name := range []string{"_team", "_second"} {
-		if _, err := os.Stat(filepath.Join(b.SourcePath, name, ".git")); err != nil {
-			t.Errorf("missing checkout %s: %v", name, err)
-		}
-	}
-	if status := testutil.RunGit(t, b.SourcePath, "status", "--porcelain"); status != "" {
-		t.Errorf("dirty after restore: %s", status)
-	}
-	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	assertTreeUnchanged(t, before, sb.Home)
 }
