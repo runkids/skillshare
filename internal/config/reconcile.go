@@ -11,17 +11,17 @@ import (
 // skills (those with install metadata or tracked repos) and ensures they are
 // present in the MetadataStore.
 func ReconcileGlobalSkills(cfg *Config, store *install.MetadataStore) error {
-	return reconcileGlobalSkills(cfg, store, true)
+	return reconcileGlobalSkills(cfg, store, true, true)
 }
 
 // AdoptMovedGlobalSkills is ReconcileGlobalSkills without the prune: a record
 // follows its moved copy, but a record whose skill is gone stays. sync runs it,
 // since sync must never drop audit acceptances.
 func AdoptMovedGlobalSkills(cfg *Config, store *install.MetadataStore) error {
-	return reconcileGlobalSkills(cfg, store, false)
+	return reconcileGlobalSkills(cfg, store, false, true)
 }
 
-func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool) error {
+func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune, save bool) error {
 	sourcePath := cfg.EffectiveSkillsSource()
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil
@@ -42,7 +42,7 @@ func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool
 		}
 	}
 
-	if result.changed {
+	if result.changed && save {
 		if err := store.Save(sourcePath); err != nil {
 			return err
 		}

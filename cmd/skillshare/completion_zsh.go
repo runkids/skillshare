@@ -403,6 +403,7 @@ _skillshare() {
                     ;;
                 pull)
                     _arguments \
+                        '--no-install[Skip installing recorded skills]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--force[Force pull]' \

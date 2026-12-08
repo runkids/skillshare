@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
+	"skillshare/internal/install"
 )
 
 type gitStatusResponse struct {
@@ -669,6 +670,7 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 }
 
 type pullResponse struct {
+	Restore     *pullRestore       `json:"restore,omitempty"`
 	Success     bool               `json:"success"`
 	UpToDate    bool               `json:"upToDate"`
 	Commits     []git.CommitInfo   `json:"commits"`
@@ -810,6 +812,13 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		resp.Warnings = append(resp.Warnings, "The remote tracks config.yaml; kept this machine's copy. Push to remove it from the remote.")
 	}
 
+	var restoreErr error
+	var restored install.ConfigInstallResult
+	resp.Restore, restored, restoreErr = s.restorePulled()
+	if restoreErr != nil {
+		resp.Warnings = append(resp.Warnings, "installing recorded skills failed: "+restoreErr.Error())
+	}
+
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
 	syncPulledExtras := func() {
@@ -830,7 +839,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch scope := s.cfg.GitRoot; {
-	case info.UpToDate && !body.AlwaysSync:
+	case info.UpToDate && !body.AlwaysSync && restored.Installed == 0:
 	case scope == "extras":
 		syncPulledExtras()
 	default:
@@ -856,14 +865,25 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.writeOpsLog("pull", "ok", start, map[string]any{
-		"dry_run":      false,
-		"up_to_date":   resp.UpToDate,
-		"commits":      len(resp.Commits),
-		"force":        body.Force,
-		"targets_sync": len(resp.SyncResults),
-		"scope":        "ui",
-	}, "")
+	status, message := "ok", ""
+	if restoreErr != nil {
+		status, message = "error", restoreErr.Error()
+	} else if len(restored.FailedSkills) > 0 {
+		status = "partial"
+		if len(restored.InstalledSkills)+restored.Skipped == 0 {
+			status = "error"
+		}
+	}
+	s.writeOpsLog("pull", status, start, map[string]any{
+		"installed_skills": restored.InstalledSkills,
+		"failed_skills":    restored.FailedSkills,
+		"dry_run":          false,
+		"up_to_date":       resp.UpToDate,
+		"commits":          len(resp.Commits),
+		"force":            body.Force,
+		"targets_sync":     len(resp.SyncResults),
+		"scope":            "ui",
+	}, message)
 
 	writeJSON(w, resp)
 }

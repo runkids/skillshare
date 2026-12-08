@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -223,6 +224,7 @@ func cmdPush(args []string) (err error) {
 
 	start := time.Now()
 	opts := parsePushArgs(args)
+	var restoreResult install.ConfigInstallResult
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -233,6 +235,7 @@ func cmdPush(args []string) (err error) {
 		defer func() {
 			e := oplog.NewEntry("push", statusFromErr(err), time.Since(start))
 			e.Args = map[string]any{"message": opts.message, "pull": opts.pull}
+			addRestoreLog(&e, restoreResult)
 			if err != nil {
 				e.Message = err.Error()
 			}
@@ -275,7 +278,7 @@ func cmdPush(args []string) (err error) {
 	changes = sweep.previewChanges(changes)
 	hasChanges := changes != ""
 
-	width := ui.RowWidth("Commit", "Pull", "Push", "Sync")
+	width := ui.RowWidth("Commit", "Pull", "Push", "Install", "Sync")
 	var files []string
 	if hasChanges {
 		files = strings.Split(changes, "\n")
@@ -297,6 +300,9 @@ func cmdPush(args []string) (err error) {
 		}
 		ui.Row(ui.MarkNone, "Push", "would push to "+pushDestination(source), width)
 		if opts.pull {
+			if _, err := restorePulledSkills(cfg, true, width); err != nil {
+				return err
+			}
 			ui.Row(ui.MarkNone, "Sync", "would sync targets", width)
 		}
 		fmt.Println()
@@ -367,6 +373,10 @@ func cmdPush(args []string) (err error) {
 		ui.Next("skillshare pull", "get these changes on another machine")
 		return nil
 	}
+	restoreResult, restoreErr := restorePulledSkills(cfg, false, width)
+	if restoreErr != nil {
+		restoreErr = fmt.Errorf("pushed, but installing recorded skills failed: %w", restoreErr)
+	}
 	if err := syncPulledScope(cfg); err != nil {
 		fmt.Println()
 		ui.Row(ui.MarkWarn, "Sync", "remote updated, but syncing targets failed", width)
@@ -375,9 +385,9 @@ func cmdPush(args []string) (err error) {
 			retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
 		}
 		ui.Next(retry...)
-		return fmt.Errorf("pushed, but target sync failed: %w", err)
+		return errors.Join(restoreErr, fmt.Errorf("pushed, but target sync failed: %w", err))
 	}
-	return nil
+	return restoreErr
 }
 
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
@@ -415,7 +425,7 @@ func printPushHelp() {
 	printHelp("skillshare push [options]", "Commit and push source skills to git remote.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-m, --message <msg>", "Commit message (default: \"Update skills\")"},
-			{"--pull", "Merge remote changes before pushing, then sync targets"},
+			{"--pull", "Merge remote changes, push, install missing recorded skills, then sync"},
 			{"-n, --dry-run", "Preview changes without applying"},
 		}},
 		helpExamples(
