@@ -190,6 +190,15 @@ func TestProjectAgentTargets_NonV1Excluded(t *testing.T) {
 	}
 }
 
+func TestJunieAgentTargetPaths(t *testing.T) {
+	if got, want := DefaultAgentTargets()["junie"].Path, normalizeTargetPath("~/.junie/agents"); got != want {
+		t.Errorf("global Junie agent path = %q, want %q", got, want)
+	}
+	if got, want := ProjectAgentTargets()["junie"].Path, filepath.Join(".junie", "agents"); got != want {
+		t.Errorf("project Junie agent path = %q, want %q", got, want)
+	}
+}
+
 func TestPiProjectAgentTarget(t *testing.T) {
 	if _, ok := DefaultAgentTargets()["pi"]; ok {
 		t.Error("Pi project agent support must not enable a global agent target")

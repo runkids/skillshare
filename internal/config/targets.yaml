@@ -429,6 +429,9 @@ targets:
     skills:
       global: "~/.junie/skills"
       project: ".junie/skills"
+    agents:
+      global: "~/.junie/agents"
+      project: ".junie/agents"
     instructions:
       global: "~/.junie/AGENTS.md"
       project: "AGENTS.md"
