@@ -89,12 +89,12 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | The argument exactly as typed |
 | `results[].success` | The argument was applied or was already in the requested state |
-| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. For a pattern, it describes the rule that was written, as the text output does, not each matching skill: `disable "!draft-*"` writes a re-inclusion rule and reports `false`. A failed argument keeps its previous state |
-| `results[].error` | Why the argument failed, for example another rule keeps it in its previous state |
+| `results[].disabled` | The state the argument leaves the skill in: `true` after `disable`, `false` after `enable`. For a pattern, it describes the rule that was written, as the text output does, not each matching skill: `disable "!draft-*"` writes a re-inclusion rule and reports `false`. A failed argument reports its previous state, even when some of the skills it names were changed |
+| `results[].error` | Why the argument failed, for example another rule keeps it in its previous state. When a name covers several skills and only some are blocked, the others are still changed, and the message starts with `applied to N of M;` followed by each blocked path and its reason |
 | `results[].matched` | For a `disable` glob that is not `!`-prefixed, the count the text output prints as `(N skills matched)`, or `(N agents matched)` with `--kind agent`. A glob that matches nothing keeps its line and reports `"matched": 0` |
-| `summary.updated` | Arguments whose lines were written |
+| `summary.updated` | Arguments whose lines were written and that did not fail |
 | `summary.unchanged` | Arguments already in the requested state |
-| `summary.failed` | Arguments that failed |
+| `summary.failed` | Arguments that failed, including a name whose other skills were changed |
 | `ignore_file` | The ignore file that was written. It ends with `.agentignore` with `--kind agent` |
 | `dry_run` | `true` under `--dry-run` |
 

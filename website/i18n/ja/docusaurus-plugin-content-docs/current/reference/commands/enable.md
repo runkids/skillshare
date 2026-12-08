@@ -87,12 +87,12 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 入力したままの引数 |
 | `results[].success` | 引数が適用された、またはすでに要求した状態だった |
-| `results[].disabled` | 引数が Skill を残す状態。`disable` の後は `true`、`enable` の後は `false`。パターンの場合は、テキスト出力と同じく、一致する各 Skill ではなく書き込んだルールを表します。たとえば `disable "!draft-*"` は再包含ルールを書き込み、`false` を返します。失敗した引数は前の状態のまま |
-| `results[].error` | 引数が失敗した理由（別のルールが前の状態を維持している場合など） |
+| `results[].disabled` | 引数が Skill を残す状態。`disable` の後は `true`、`enable` の後は `false`。パターンの場合は、テキスト出力と同じく、一致する各 Skill ではなく書き込んだルールを表します。たとえば `disable "!draft-*"` は再包含ルールを書き込み、`false` を返します。失敗した引数は、名前が指す一部の Skill が変更された場合でも、前の状態を返します |
+| `results[].error` | 引数が失敗した理由（別のルールが前の状態を維持している場合など）。名前が複数の Skill を指し、一部だけがブロックされた場合、残りの Skill は変更され、メッセージは `applied to N of M;` で始まり、ブロックされた各パスとその理由が続きます |
 | `results[].matched` | 先頭に `!` がない `disable` の glob の場合、テキスト出力の `(N skills matched)`（`--kind agent` では `(N agents matched)`）と同じ件数。一致が 0 件の glob も行を書き込み、`"matched": 0` を返す |
-| `summary.updated` | 行が書き込まれた引数 |
+| `summary.updated` | 行が書き込まれ、失敗しなかった引数 |
 | `summary.unchanged` | すでに要求した状態だった引数 |
-| `summary.failed` | 失敗した引数 |
+| `summary.failed` | 失敗した引数（他の Skill が変更された名前を含む） |
 | `ignore_file` | 書き込まれた ignore ファイル。`--kind agent` では `.agentignore` で終わる |
 | `dry_run` | `--dry-run` のとき `true` |
 

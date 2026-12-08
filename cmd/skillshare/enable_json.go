@@ -45,8 +45,7 @@ type toggleArg struct {
 	items    []toggle.Item
 	outcomes []toggle.Outcome
 	changed  bool
-	updated  bool            // this argument wrote at least one line no earlier argument wrote
-	wrote    map[string]bool // the lines this argument wrote, from claimToggleWrites
+	wrote    map[string]bool // the lines this argument wrote that no earlier argument wrote, from claimToggleWrites
 	matched  *int
 	matches  []string
 }
@@ -144,7 +143,6 @@ func claimToggleWrites(args []toggleArg, changed map[string]bool) (map[string]in
 				a.wrote = make(map[string]bool)
 			}
 			a.wrote[line] = true
-			a.updated = true
 			applied++
 		}
 	}
@@ -176,7 +174,7 @@ func buildToggleDocument(args []toggleArg, enable bool, ignorePath string) toggl
 // previous one when another rule blocks it.
 func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 	if len(a.items) == 0 {
-		return toggleItemResult{Name: a.name, Success: true, Disabled: patternToggleState(a.name, enable), Matched: a.matched}, a.updated
+		return toggleItemResult{Name: a.name, Success: true, Disabled: patternToggleState(a.name, enable), Matched: a.matched}, len(a.wrote) > 0
 	}
 	applied := 0
 	var blocked []string
@@ -201,7 +199,7 @@ func toggleArgResult(a toggleArg, enable bool) (toggleItemResult, bool) {
 		}
 		return toggleItemResult{Name: a.name, Disabled: enable, Matched: a.matched, Error: msg}, false
 	}
-	return toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}, a.updated
+	return toggleItemResult{Name: a.name, Success: true, Disabled: !enable, Matched: a.matched}, len(a.wrote) > 0
 }
 
 // wroteLine reports whether out.Lines holds a line this argument wrote. Every
