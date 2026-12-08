@@ -3,11 +3,13 @@
 // lines to write or remove, and whether each item ended in the requested state.
 // Another rule (a glob, a folder rule, a "!" rule in the .local file, a tracked
 // repo's own .skillignore) can decide that state instead of the line a toggle
-// wrote or removed, so the outcome always comes from discovery.
+// wrote or removed, so the outcome comes from discovery, or for a preview from
+// the same ignore files read as discovery reads them.
 package toggle
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -240,35 +242,101 @@ type Result struct {
 // A line it added that disables none of the items it names, because a "!" rule
 // keeps them enabled, is removed again.
 func (src Source) Apply(enable bool, lines, relPaths []string) (Result, error) {
-	res := Result{Changed: map[string]bool{}}
+	changed := map[string]bool{}
 	for _, line := range lines {
-		var changed bool
+		var ok bool
 		var err error
 		if enable {
-			changed, err = skillignore.RemovePattern(src.IgnorePath(), line)
+			ok, err = skillignore.RemovePattern(src.IgnorePath(), line)
 		} else {
-			changed, err = skillignore.AddPattern(src.IgnorePath(), line)
+			ok, err = skillignore.AddPattern(src.IgnorePath(), line)
 		}
 		if err != nil {
-			return res, fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
+			return Result{Changed: changed}, fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
 		}
-		if changed {
-			res.Changed[line] = true
+		if ok {
+			changed[line] = true
 		}
 	}
 	after, err := src.Discover()
 	if err != nil {
-		return res, err
+		return Result{Changed: changed}, err
 	}
+	return after.result(enable, lines, relPaths, changed, func(line string) error {
+		if _, err := skillignore.RemovePattern(src.IgnorePath(), line); err != nil {
+			return fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
+		}
+		return nil
+	})
+}
+
+// Preview returns what Apply would, without writing. It changes the ignore
+// file in memory and works out each item's state from it, the .local file and
+// a tracked repo's own .skillignore, as discovery would read them.
+func (src Source) Preview(set *Set, enable bool, lines, relPaths []string) Result {
+	data, _ := os.ReadFile(src.IgnorePath())
+	content := strings.Split(string(data), "\n")
+	has := func(line string) bool {
+		return slices.ContainsFunc(content, func(l string) bool { return strings.TrimRight(l, " \t\r") == line })
+	}
+	changed := map[string]bool{}
+	for _, line := range lines {
+		if changed[line] || has(line) != enable {
+			continue
+		}
+		changed[line] = true
+		if !enable {
+			content = append(content, line)
+		}
+	}
+	if enable {
+		content = slices.DeleteFunc(content, func(l string) bool { return changed[strings.TrimRight(l, " \t\r")] })
+	}
+	local, _ := os.ReadFile(src.IgnorePath() + ".local")
+	m := skillignore.Compile(append(content, strings.Split(string(local), "\n")...))
+	after := &Set{src: src, byRelPath: map[string]Item{}}
+	for _, rel := range relPaths {
+		if it, ok := set.byRelPath[rel]; ok {
+			it.Disabled = src.ignored(m, it)
+			after.byRelPath[rel] = it
+		}
+	}
+	res, _ := after.result(enable, lines, relPaths, changed, nil)
+	return res
+}
+
+// ignored reports whether discovery would disable it, with m as the source's
+// own ignore rules.
+func (src Source) ignored(m *skillignore.Matcher, it Item) bool {
+	if src.Agent {
+		return m.HasRules() && m.Match(it.RelPath, false)
+	}
+	if m.Match(it.RelPath, true) {
+		return true
+	}
+	if it.Repo == "" || it.RelPath == it.Repo {
+		return false
+	}
+	repo := skillignore.ReadMatcher(filepath.Join(src.Root, filepath.FromSlash(it.Repo)))
+	return repo.Match(strings.TrimPrefix(it.RelPath, it.Repo+"/"), true)
+}
+
+// result finishes Apply and Preview once s holds each item's state after the
+// lines changed. A line disable added that disables none of the items it names
+// is taken back, through undo when it was written.
+func (s *Set) result(enable bool, lines, relPaths []string, changed map[string]bool, undo func(line string) error) (Result, error) {
+	res := Result{Changed: changed}
 	blocked := make(map[string]string, len(relPaths))
 	for _, rel := range relPaths {
-		blocked[rel] = after.blocked(rel, enable)
+		blocked[rel] = s.blocked(rel, enable)
 	}
 	if !enable {
 		for _, line := range lines {
 			if res.Changed[line] && disablesNone(line, relPaths, blocked) {
-				if _, err := skillignore.RemovePattern(src.IgnorePath(), line); err != nil {
-					return res, fmt.Errorf("failed to update %s: %w", src.ignoreFile(), err)
+				if undo != nil {
+					if err := undo(line); err != nil {
+						return res, err
+					}
 				}
 				delete(res.Changed, line)
 			}

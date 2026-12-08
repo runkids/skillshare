@@ -1,8 +1,11 @@
 package toggle
 
 import (
+	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -228,5 +231,64 @@ func assertDisabled(t *testing.T, src Source, want map[string]bool) {
 		if got := set.byRelPath[rel].Disabled; got != disabled {
 			t.Errorf("%s disabled = %v, want %v", rel, got, disabled)
 		}
+	}
+}
+
+// Preview must report what Apply then does, and write nothing.
+func TestPreview_MatchesApply(t *testing.T) {
+	team := map[string]string{"_team/.git/HEAD": "ref: refs/heads/main\n", "_team/foo/SKILL.md": "# foo"}
+	with := func(base map[string]string, extra map[string]string) map[string]string {
+		files := maps.Clone(base)
+		maps.Copy(files, extra)
+		return files
+	}
+	for _, tc := range []struct {
+		name   string
+		agent  bool
+		files  map[string]string
+		enable bool
+		args   []string
+	}{
+		{"disable with no ignore file", false, map[string]string{"alpha/SKILL.md": "# a"}, false, []string{"alpha"}},
+		{"disable a repeated name", false, map[string]string{"alpha/SKILL.md": "# a"}, false, []string{"alpha", "alpha"}},
+		{"disable an already disabled skill", false, map[string]string{"alpha/SKILL.md": "# a", ".skillignore": "alpha\n"}, false, []string{"alpha"}},
+		{"disable with a glob", false, map[string]string{"alpha/SKILL.md": "# a", "beta/SKILL.md": "# b"}, false, []string{"al*"}},
+		{"enable a skill a .local rule disables", false, map[string]string{"gamma/SKILL.md": "# g", ".skillignore.local": "gamma\n"}, true, []string{"gamma"}},
+		{"enable a skill a glob disables", false, map[string]string{"alpha/SKILL.md": "# a", ".skillignore": "al*\n"}, true, []string{"alpha"}},
+		{"enable a skill a folder rule disables", false, map[string]string{"frontend/ui/SKILL.md": "# ui", ".skillignore": "frontend/\n"}, true, []string{"frontend/ui"}},
+		{"enable removes path lines", false, map[string]string{"group/inner/SKILL.md": "# i", ".skillignore": "inner\ngroup/inner\n"}, true, []string{"inner"}},
+		{"enable a skill its repo disables", false, with(team, map[string]string{"_team/.skillignore": "foo\n"}), true, []string{"_team/foo"}},
+		{"disable a skill in a tracked repo", false, team, false, []string{"_team/foo"}},
+		{"enable an enabled agent", true, map[string]string{"mine.md": "# m"}, true, []string{"mine.md"}},
+		{"disable an agent a .local negation keeps", true, map[string]string{"mine.md": "# m", ".agentignore.local": "!mine.md\n"}, false, []string{"mine.md"}},
+		{"disable an agent past a negation in the main file", true, map[string]string{"mine.md": "# m", ".agentignore": "!mine.md\n"}, false, []string{"mine.md"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			preview, applied := source(t, tc.agent, tc.files), source(t, tc.agent, tc.files)
+			set, err := preview.Discover()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var lines, rels []string
+			for _, arg := range tc.args {
+				l, items := set.Lines(arg, tc.enable)
+				lines = append(lines, l...)
+				for _, it := range items {
+					rels = append(rels, it.RelPath)
+				}
+			}
+			before, _ := os.ReadFile(preview.IgnorePath())
+			got := preview.Preview(set, tc.enable, lines, rels)
+			if after, _ := os.ReadFile(preview.IgnorePath()); !bytes.Equal(before, after) {
+				t.Errorf("Preview wrote %q", after)
+			}
+			want, err := applied.Apply(tc.enable, lines, rels)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("Preview = %+v\nApply   = %+v", got, want)
+			}
+		})
 	}
 }

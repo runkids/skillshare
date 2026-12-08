@@ -496,6 +496,22 @@ func TestToggle_DryRunReportsUnchangedSkill(t *testing.T) {
 	}
 }
 
+// A preview reports a rule the run could not change, and writes nothing.
+func TestToggle_DryRunReportsBlockedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"gamma"}, map[string]string{"skills/.skillignore.local": "gamma\n"})
+
+	result := sb.RunCLI("enable", "-g", "gamma", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "still disabled")
+	result.AssertOutputNotContains(t, "would be")
+	if sb.FileExists(filepath.Join(sb.SourcePath, ".skillignore")) {
+		t.Error("the preview wrote .skillignore")
+	}
+	if entries, _ := oplog.Read(sb.ConfigPath, oplog.OpsFile, 0); len(entries) != 0 {
+		t.Errorf("the preview logged %+v", entries)
+	}
+}
+
 // A skill another rule keeps in place is one failure, however many arguments
 // name it.
 func TestEnable_BlockedSkillNamedTwiceFailsOnce(t *testing.T) {

@@ -180,8 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# 미리보기는 enable이 제거할 줄을 경로 줄까지 포함해 보여 주고,
-# 제거할 줄이 없으면 "not disabled"라고 표시합니다
+# 미리보기는 실행 결과를 그대로 보여 줍니다. 제거할 각 줄(경로 줄 포함)이나
+# skill이 그대로인 이유를 표시합니다
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
