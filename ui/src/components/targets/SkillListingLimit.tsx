@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, Lock } from 'lucide-react';
+import { Clock, FileCog, Lock } from 'lucide-react';
 import { api, type Target, type TargetSkillListing } from '../../api/client';
 import { formatNumber, useI18n, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
@@ -10,10 +10,13 @@ import AgentTile from '../AgentTile';
 import Badge from '../Badge';
 import Button from '../Button';
 import Card from '../Card';
+import IconButton from '../IconButton';
+import { InfoTip } from '../mcp/ProjectSectionHead';
+import Tooltip from '../Tooltip';
 import { kTokens, listingAmount } from '../context/contextCost';
 import { useToast } from '../Toast';
 import { NAMES, TargetLinks } from './FilterSection';
-import { budgetHint, cardUsage, meterWidths } from './listingCard';
+import { budgetHint, cardUsage, meterWidths, type BudgetHint } from './listingCard';
 import { checkBudget } from './listingBudget';
 
 /** A target's tile and bold name, in place of its link in a sentence. */
@@ -57,11 +60,21 @@ export default function SkillListingLimit({
       { count: listingAmount(n, unit, locale) },
     );
   const budgetText = (n: number) => (l.unit === 'fraction' ? String(n) : formatNumber(n, locale));
-  const settingLine = l.setting && (
-    <span className="break-all font-mono text-xs leading-normal text-ink-3">
-      {l.setting}
-      {l.settingFile && ` · ${shortenHome(l.settingFile)}`}
-    </span>
+  // Which Agent setting and file the limit lives in, behind an icon: a raw setting name and a long
+  // path are detail, not something to read on every visit.
+  const settingName = l.setting && [
+    l.setting,
+    ...(l.settingFile ? [shortenHome(l.settingFile)] : []),
+  ];
+  const settingTip = settingName && (
+    <Tooltip side="top" content={<span className="font-mono">{settingName.join('\n')}</span>}>
+      <IconButton
+        icon={<FileCog size={14} />}
+        label={settingName.join(' · ')}
+        title={undefined}
+        className="-my-1 !h-7 !w-7 shrink-0 text-ink-3"
+      />
+    </Tooltip>
   );
 
   const send = async (budget: number) => {
@@ -94,19 +107,23 @@ export default function SkillListingLimit({
     void send(check.value);
   };
 
-  const hint = budgetHint(l, text);
-  const hintText = t(
-    hint.key,
-    hint.key === 'targetDetail.listing.hint.wholeOnly'
-      ? {}
-      : {
-          max: l.unit === 'fraction' ? (l.max ?? 1) : formatNumber(l.max ?? 0, locale),
-          ...('percent' in hint && {
-            percent: formatNumber(hint.percent, locale),
-            window: kTokens(l.window ?? 0),
-          }),
-        },
-  );
+  const hintText = (hint: BudgetHint) =>
+    t(
+      hint.key,
+      hint.key === 'targetDetail.listing.hint.wholeOnly'
+        ? {}
+        : {
+            max: l.unit === 'fraction' ? (l.max ?? 1) : formatNumber(l.max ?? 0, locale),
+            ...('percent' in hint && {
+              percent: formatNumber(hint.percent, locale),
+              window: kTokens(l.window ?? 0),
+            }),
+          },
+    );
+  // The unit's rule sits behind an info icon; what a typed share comes to shows under the field.
+  const rule = hintText(budgetHint(l, ''));
+  const typed = budgetHint(l, text);
+  const share = typed.key === 'targetDetail.listing.hint.fractionOf' ? hintText(typed) : '';
   const sharedNames = l.sharedWith ?? [];
   const clearButton = l.budget !== undefined && (
     <Button
@@ -275,9 +292,12 @@ export default function SkillListingLimit({
 
         {editable && (
           <div className="flex flex-col gap-2 px-4 py-3.5 [border-top:var(--sep)]">
-            <label htmlFor="listing-budget" className="text-[13px] font-semibold">
-              {t('targetDetail.listing.field')}
-            </label>
+            <div className="flex items-center gap-1">
+              <label htmlFor="listing-budget" className="text-[13px] font-semibold">
+                {t('targetDetail.listing.field')}
+              </label>
+              <InfoTip hint={rule} />
+            </div>
             <div className="flex items-center gap-2">
               <div className={`ss-inp min-w-0 flex-1 !h-9 ${error ? 'err' : ''}`}>
                 <input
@@ -289,7 +309,8 @@ export default function SkillListingLimit({
                   step={l.unit === 'fraction' ? 0.001 : 1}
                   value={text}
                   aria-invalid={!!error}
-                  aria-describedby="listing-budget-hint"
+                  // The rule sits behind the info icon on screen; a screen reader still hears it here.
+                  aria-describedby={`listing-budget-rule${error || share ? ' listing-budget-hint' : ''}`}
                   disabled={saving}
                   className="min-w-0 flex-1 bg-transparent tabular-nums outline-none disabled:opacity-50"
                   onChange={(e) => {
@@ -301,6 +322,9 @@ export default function SkillListingLimit({
                 <span className="shrink-0 text-[13px] text-ink-3">
                   {t(`targetDetail.listing.unit.${l.unit}`)}
                 </span>
+                <span id="listing-budget-rule" hidden>
+                  {rule}
+                </span>
               </div>
               <Button
                 variant="primary"
@@ -311,27 +335,31 @@ export default function SkillListingLimit({
                 {t('common.save')}
               </Button>
             </div>
-            <div className="flex items-start gap-2 text-xs leading-normal">
-              {error ? (
-                <span id="listing-budget-hint" role="alert" className="flex-1 text-bad">
-                  {error}
-                </span>
-              ) : (
-                <span id="listing-budget-hint" className="flex-1 text-ink-3">
-                  {hintText}
-                </span>
-              )}
-              {clearButton}
-            </div>
+            {(error || share || clearButton) && (
+              <div className="flex items-start gap-2 text-xs leading-normal">
+                {error ? (
+                  <span id="listing-budget-hint" role="alert" className="flex-1 text-bad">
+                    {error}
+                  </span>
+                ) : (
+                  <span id="listing-budget-hint" className="flex-1 text-ink-3">
+                    {share}
+                  </span>
+                )}
+                {clearButton}
+              </div>
+            )}
           </div>
         )}
 
         <div
           className={`flex flex-col gap-1.5 px-4 pb-3.5 pt-3 text-[13px] [border-top:var(--sep)] ${notApplied ? 'bg-warn-bg' : 'bg-sunken'}`}
         >
-          {state}
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">{state}</div>
+            {settingTip}
+          </div>
           {why && <span className="text-xs leading-normal text-ink-2">{why}</span>}
-          {settingLine}
           {sharedNames.length > 0 && l.budgetState !== 'disagree' && (
             <div className="text-xs leading-normal text-ink-2">
               <TargetLinks

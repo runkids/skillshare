@@ -13,7 +13,9 @@ const MARGIN = 8;
  * It sits by the cursor and follows it, like the browser's own.
  */
 export default function TruncateTip() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; mono: boolean; x: number; y: number } | null>(
+    null,
+  );
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,9 +59,10 @@ export default function TruncateTip() {
       const cut = el.scrollWidth > el.clientWidth;
       const full = title || text;
       if (!cut && (!title || text.includes(title))) return;
+      const mono = /mono|menlo|consolas|courier/i.test(getComputedStyle(el).fontFamily);
       timer = setTimeout(() => {
         shown = true;
-        setTip({ text: full, ...cursor });
+        setTip({ text: full, mono, ...cursor });
       }, DELAY);
     };
     const move = (e: MouseEvent) => {
@@ -105,10 +108,14 @@ export default function TruncateTip() {
     <div
       ref={ref}
       role="tooltip"
-      className="ss-tip pointer-events-none fixed z-[9999] max-w-sm break-words animate-fade-in"
+      // Wide enough for a long command. A command or path keeps its monospace, and may break anywhere:
+      // it has few spaces to wrap at.
+      className={`ss-tip pointer-events-none fixed z-[9999] max-w-[min(40rem,calc(100vw-16px))] animate-fade-in ${tip.mono ? 'break-all font-mono' : 'break-words'}`}
       style={{ left: 0, top: 0, visibility: 'hidden' }}
     >
-      {tip.text}
+      {/* Cut short inside the padding: the tip cannot scroll, so past a few lines the rest would only
+          run off the screen. A title can list several commands, one per line. */}
+      <span className="line-clamp-[14] whitespace-pre-line">{tip.text}</span>
     </div>,
     document.body,
   );

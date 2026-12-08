@@ -5,8 +5,6 @@ import {
   ArrowDownToLine,
   Bot,
   CirclePause,
-  Folder,
-  Info,
   Plus,
   Puzzle,
   Target as TargetIcon,
@@ -290,14 +288,15 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
       naming = saved.naming === 'prefixed' ? 'flat' : saved.naming;
     setDraft({ ...draft, mode: m, naming });
   };
+  // What each naming does shows while it is hovered; prefixed says why it is off instead.
   const namingOptions = [
-    { value: 'flat', label: 'flat' },
-    { value: 'standard', label: 'standard' },
+    { value: 'flat', label: 'flat', tip: t('targetDetail.namingFlat') },
+    { value: 'standard', label: 'standard', tip: t('targetDetail.namingStandard') },
     {
       value: 'prefixed',
       label: 'prefixed',
       disabled: prefixedOff,
-      title: prefixedOff ? t('targetDetail.prefixedNeedsCopyTitle') : undefined,
+      tip: t(prefixedOff ? 'targetDetail.prefixedNeedsCopy' : 'targetDetail.namingPrefixed'),
     },
   ];
   // Another target writing this folder with other settings than the draft: each sync would undo the other's.
@@ -619,6 +618,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                 exclude={exclude}
                 onChange={setFiltersFor}
                 entries={preview.data ? entries : undefined}
+                error={preview.error}
                 symlink={mode === 'symlink'}
                 disabled={saving}
                 feedback={feedback}
@@ -661,107 +661,88 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                   </div>
                 </div>
               )}
-              {agent && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold">
-                    {t('targetDetail.agentsFolder')}
-                  </span>
-                  <span className="flex items-center gap-2 font-mono text-[13px]">
-                    <Folder size={15} className="shrink-0 text-ink-3" />
-                    {shortenHome(target.agentPath ?? '')}
-                  </span>
-                  <span className="text-[12.5px] text-ink-3">
-                    {t('targetDetail.agentsFolderHint')}
-                  </span>
-                </div>
-              )}
-              {agent && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold">
-                    {t('extras.modal.colExtension')}
-                  </span>
-                  <Select
-                    value={draft.agentExtension}
-                    // An extension converts each agent, so it always writes copies
-                    onChange={(v) =>
-                      setDraft({ ...draft, agentExtension: v, ...(v ? { agentMode: 'copy' } : {}) })
+              {/* Mode and naming (or an Agent's extension and mode) share one card, ruled between, so
+                  the rail reads as cards from top to bottom. */}
+              <div className="ss-box flex flex-col !p-0 [&>*+*]:[border-top:var(--sep)]">
+                {agent && (
+                  <div className="flex flex-col gap-2.5 px-5 py-4">
+                    <h3 className="text-[15px] font-semibold">{t('extras.modal.colExtension')}</h3>
+                    <Select
+                      value={draft.agentExtension}
+                      // An extension converts each agent, so it always writes copies
+                      onChange={(v) =>
+                        setDraft({
+                          ...draft,
+                          agentExtension: v,
+                          ...(v ? { agentMode: 'copy' } : {}),
+                        })
+                      }
+                      options={[
+                        { value: '', label: t('extras.noExtension') },
+                        ...[
+                          ...new Set([
+                            ...extensions,
+                            ...(draft.agentExtension ? [draft.agentExtension] : []),
+                          ]),
+                        ].map((e) => ({ value: e, label: e })),
+                      ]}
+                      disabled={saving || (extensions.length === 0 && !draft.agentExtension)}
+                    />
+                    <span className="text-[12.5px] text-ink-3">
+                      {t('extras.hint.extension')}{' '}
+                      {extensions.length === 0 && (
+                        <Link
+                          to="/config?tab=extensions"
+                          className="font-semibold text-ink-2 hover:text-ink"
+                        >
+                          {t('extras.installExtensionHint')}
+                        </Link>
+                      )}
+                    </span>
+                  </div>
+                )}
+                <div className="px-5 py-4">
+                  <ModeField
+                    kind={kind}
+                    mode={mode}
+                    onChange={(m) =>
+                      agent ? setDraft({ ...draft, agentMode: m }) : setSkillsMode(m)
                     }
-                    options={[
-                      { value: '', label: t('extras.noExtension') },
-                      ...[
-                        ...new Set([
-                          ...extensions,
-                          ...(draft.agentExtension ? [draft.agentExtension] : []),
-                        ]),
-                      ].map((e) => ({ value: e, label: e })),
-                    ]}
-                    disabled={saving || (extensions.length === 0 && !draft.agentExtension)}
-                  />
-                  <span className="text-[12.5px] text-ink-3">
-                    {t('extras.hint.extension')}{' '}
-                    {extensions.length === 0 && (
-                      <Link
-                        to="/config?tab=extensions"
-                        className="font-semibold text-ink-2 hover:text-ink"
-                      >
-                        {t('extras.installExtensionHint')}
-                      </Link>
-                    )}
-                  </span>
+                    disabled={saving || (agent && draft.agentExtension !== '')}
+                  >
+                    {modeClash && sharedNote(modeClash, 'mode')}
+                  </ModeField>
                 </div>
-              )}
-              <ModeField
-                kind={kind}
-                mode={mode}
-                onChange={(m) => (agent ? setDraft({ ...draft, agentMode: m }) : setSkillsMode(m))}
-                disabled={saving || (agent && draft.agentExtension !== '')}
-              >
-                {modeClash && sharedNote(modeClash, 'mode')}
-              </ModeField>
 
-              {!agent && draft.mode !== 'symlink' && (
-                <div className="flex flex-col gap-1.5">
-                  <h3 className="flex items-center gap-2 text-[15px] font-semibold">
-                    {t('targetDetail.naming')}
-                    {draft.naming !== saved.naming && (
-                      <span className="ss-tag inf">{t('targetDetail.pending')}</span>
+                {!agent && draft.mode !== 'symlink' && (
+                  <div className="flex flex-col gap-2.5 px-5 py-4">
+                    <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+                      {t('targetDetail.naming')}
+                      {draft.naming !== saved.naming && (
+                        <span className="ss-tag inf">{t('targetDetail.pending')}</span>
+                      )}
+                    </h3>
+                    <SegmentedControl
+                      value={draft.naming}
+                      onChange={(naming) => setDraft({ ...draft, naming })}
+                      options={namingOptions}
+                      className="self-start"
+                    />
+                    {namingClash && sharedNote(namingClash, 'naming')}
+                    {targetSkipHints(target).length > 0 && (
+                      <span className="text-[13px] text-warn">
+                        {t(plural('sync.skipped', target.skippedSkillCount ?? 0), {
+                          count: target.skippedSkillCount ?? 0,
+                          name: target.name,
+                        })}{' '}
+                        {targetSkipHints(target)
+                          .map((key) => t(key, { name: target.name }))
+                          .join(' ')}
+                      </span>
                     )}
-                  </h3>
-                  <SegmentedControl
-                    value={draft.naming}
-                    onChange={(naming) => setDraft({ ...draft, naming })}
-                    options={namingOptions}
-                    className="self-start"
-                  />
-                  <span className="text-xs leading-normal text-ink-2">
-                    {t(
-                      draft.naming === 'standard'
-                        ? 'targetDetail.namingStandard'
-                        : draft.naming === 'prefixed'
-                          ? 'targetDetail.namingPrefixed'
-                          : 'targetDetail.namingFlat',
-                    )}
-                  </span>
-                  {prefixedOff && (
-                    <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
-                      <Info size={14} className="shrink-0" />
-                      {t('targetDetail.prefixedNeedsCopy')}
-                    </span>
-                  )}
-                  {namingClash && sharedNote(namingClash, 'naming')}
-                  {targetSkipHints(target).length > 0 && (
-                    <span className="text-[13px] text-warn">
-                      {t(plural('sync.skipped', target.skippedSkillCount ?? 0), {
-                        count: target.skippedSkillCount ?? 0,
-                        name: target.name,
-                      })}{' '}
-                      {targetSkipHints(target)
-                        .map((key) => t(key, { name: target.name }))
-                        .join(' ')}
-                    </span>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
 
               {!agent && target.skillListing && (
                 <SkillListingLimit target={target} listing={target.skillListing} />

@@ -124,7 +124,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **우선순위:** `include`와 `exclude`가 모두 설정된 경우, `include`가 먼저 적용된 다음 `exclude`가 적용됩니다. 둘 다에 일치하는 리소스는 제외됩니다.
 
-**시각적 편집기:** `skillshare ui` → Targets 페이지 → "Customize filters" 버튼.
+**시각적 편집기:** `skillshare ui` → target 페이지 → **필터 편집**(필터가 없으면 **필터 설정**).
 
 📖 [Target command](/docs/reference/commands/target#target-filters-includeexclude) · [Filter behavior examples](/docs/reference/commands/sync#filter-behavior-examples) · [Configuration](/docs/reference/targets/configuration#include--exclude-target-filters)
 

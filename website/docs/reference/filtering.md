@@ -156,7 +156,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **Precedence:** When both `include` and `exclude` are set, `include` is applied first, then `exclude`. A matching resource that hits both is excluded.
 
-**Visual editor:** `skillshare ui` → Targets page → "Customize filters" button.
+**Visual editor:** `skillshare ui` → a target's page → **Edit filters** (**Set filters** when it has none).
 
 📖 [Target command](/docs/reference/commands/target#target-filters-includeexclude) · [Filter behavior examples](/docs/reference/commands/sync#filter-behavior-examples) · [Configuration](/docs/reference/targets/configuration#include--exclude-target-filters)
 
