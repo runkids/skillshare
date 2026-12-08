@@ -252,7 +252,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 		return http.StatusInternalServerError, err
 	}
 	s.cfg.Extras = append(s.cfg.Extras, *extra)
-	if err := s.assignTarget(target, []string{extra.Name}); err != nil {
+	if err := s.assignTarget(target, []string{extra.Name}, s.cfg.Extras); err != nil {
 		// The shared file exists; keep it in the config so it is not orphaned.
 		if saveErr := s.saveAndReloadConfig(); saveErr != nil {
 			err = fmt.Errorf("%w; %v", err, saveErr)
@@ -369,7 +369,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 
 // assignTarget attaches exactly want to the named target. Callers must hold
 // s.mu and save the config afterwards.
-func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg.FileWarning) error {
+func (s *Server) assignTarget(name string, want []string, extras []config.ExtraConfig, warnings ...*[]syncpkg.FileWarning) error {
 	it, found, ok := s.targetInstructions(name)
 	if !found {
 		return fmt.Errorf("target not found: %s", name)
@@ -380,8 +380,8 @@ func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg
 	if _, linked := s.cfg.Targets[it.SameAs]; linked {
 		return fmt.Errorf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs)
 	}
-	extras, err := instructions.Assign(s.cfg.Extras, instructions.Target{Name: name, File: it.Path, Import: it.Import}, want, s.instructionsResolver(), warnings...)
-	s.cfg.Extras = extras
+	extras, err := instructions.Assign(extras, instructions.Target{Name: name, File: it.Path, Import: it.Import}, want, s.instructionsResolver(), warnings...)
+	s.cfg.Extras = extras[:len(s.cfg.Extras)]
 	return err
 }
 
@@ -410,13 +410,8 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, name := range body.Extras {
-		if s.refuseSharedFileExtra(w, name) {
-			return
-		}
-	}
 	// Validate every target before attaching any of them, including connect-all.
-	planned := s.cfg.Extras
+	planned := s.cfg.TopLevelExtras()
 	for _, name := range body.Targets {
 		it, found, ok := s.targetInstructions(name)
 		if !found || !ok {
@@ -427,12 +422,16 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 			writeCodedError(w, http.StatusBadRequest, "instructions_same_file", fmt.Sprintf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs), map[string]string{"target": name, "other": it.SameAs})
 			return
 		}
-		for _, attached := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
-			if !slices.Contains(body.Extras, attached.Name) && s.refuseSharedFileExtra(w, attached.Name) {
+		attached := instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver())
+		for _, a := range attached {
+			if !slices.Contains(body.Extras, a.Name) && s.refuseSharedFileExtra(w, a.Name) {
 				return
 			}
 		}
 		for _, shared := range body.Extras {
+			if !slices.ContainsFunc(attached, func(a instructions.Assignment) bool { return a.Name == shared }) && s.refuseSharedFileExtra(w, shared) {
+				return
+			}
 			if extra, found := s.sharedExtra(shared); !found || !instructions.IsShared(extra) {
 				writeCodedError(w, http.StatusNotFound, "instructions_shared_not_found", fmt.Sprintf("shared instruction file %q not found", shared), map[string]string{"name": shared})
 				return
@@ -450,7 +449,7 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	warnings := []syncpkg.FileWarning{}
 	errs := []string{}
 	for _, name := range body.Targets {
-		if err := s.assignTarget(name, body.Extras, &warnings); err != nil {
+		if err := s.assignTarget(name, body.Extras, s.cfg.TopLevelExtras(), &warnings); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
@@ -521,14 +520,11 @@ func (s *Server) handleRestoreSharedInstructions(w http.ResponseWriter, r *http.
 	var keep []string
 	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
 		if a.Name != name {
-			if s.refuseSharedFileExtra(w, a.Name) {
-				return
-			}
 			keep = append(keep, a.Name)
 		}
 	}
 	var errs []string
-	if err := s.assignTarget(body.Target, keep); err != nil {
+	if err := s.assignTarget(body.Target, keep, s.cfg.TopLevelExtras()); err != nil {
 		errs = append(errs, err.Error())
 	}
 	s.saveSharedAfterChange(w, start, "instructions-restore", map[string]any{"name": name, "target": body.Target, "scope": "ui"}, errs)

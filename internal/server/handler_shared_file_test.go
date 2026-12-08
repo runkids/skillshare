@@ -45,7 +45,6 @@ func TestSharedFileServerGuards(t *testing.T) {
 		{"PUT", "/api/instructions/rules/locations/mode", `{"path":"/tmp/example","mode":"copy"}`},
 		{"POST", "/api/instructions/assign", `{"targets":["claude"],"extras":["rules"]}`},
 		{"POST", "/api/instructions/assign", `{"targets":["claude"],"extras":[]}`},
-		{"POST", "/api/instructions/local/restore", `{"target":"claude"}`},
 		{"POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"share_as":"rules"}`},
 		{"POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"share_into":"rules"}`},
 	}
@@ -73,6 +72,48 @@ func TestSharedFileServerGuards(t *testing.T) {
 	entries, err := os.ReadDir(target)
 	if err != nil || len(entries) != 1 {
 		t.Fatal("target entries changed")
+	}
+}
+
+func TestSharedFileInstructionsAssignKeepsOwnedAttachment(t *testing.T) {
+	s, home := newInstructionsServer(t, "claude", "codex")
+	if rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"personal","content":"personal\n"}`); rr.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
+	}
+	source := t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "AGENTS.md"), []byte("team\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	loadSharedReadFixture(t, s, "  - name: team\n    source: "+source+"\n    file: AGENTS.md\n    targets:\n      - path: "+filepath.Join(home, ".claude")+"\n        as: CLAUDE.md\n        mode: import\n")
+	sharedPath := filepath.Join(filepath.Dir(config.ConfigPath()), "team.yaml")
+	sharedBefore := readFile(t, sharedPath)
+	configBefore := readFile(t, config.ConfigPath())
+	rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["codex"],"extras":["team"]}`)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_owned") {
+		t.Errorf("adding shared-owned attachment: %d %s", rr.Code, rr.Body.String())
+	}
+	rr = instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["claude"],"extras":["team","personal"]}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("keeping shared-owned attachment: %d %s", rr.Code, rr.Body.String())
+	}
+	if readFile(t, sharedPath) != sharedBefore || readFile(t, config.ConfigPath()) == configBefore {
+		t.Error("expected only local config to change")
+	}
+	cfg, err := config.Load()
+	if err != nil || len(cfg.Extras) != 1 || cfg.Extras[0].Name != "personal" || len(cfg.Extras[0].Targets) != 1 {
+		t.Fatalf("saved local extras: %+v, %v", cfg, err)
+	}
+	claude := filepath.Join(home, ".claude", "CLAUDE.md")
+	if got := readFile(t, claude); !strings.Contains(got, "personal") {
+		t.Errorf("local import missing: %q", got)
+	}
+	rr = instructionsRequest(t, s, http.MethodPost, "/api/instructions/personal/restore", `{"target":"claude"}`)
+	if rr.Code != http.StatusOK || readFile(t, sharedPath) != sharedBefore {
+		t.Errorf("restore local attachment: %d %s", rr.Code, rr.Body.String())
+	}
+	cfg, err = config.Load()
+	if err != nil || len(cfg.Extras) != 1 || len(cfg.Extras[0].Targets) != 0 {
+		t.Fatalf("restored local extras: %+v, %v", cfg, err)
 	}
 }
 
