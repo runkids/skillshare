@@ -836,6 +836,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			for _, t := range extra.Targets {
 				for _, msg := range append([]string{t.Error}, t.Errors...) {
 					if msg != "" {
+						resp.Success = false
 						resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras sync failed for %s (%s): %s", extra.Name, t.Target, msg))
 					}
 				}

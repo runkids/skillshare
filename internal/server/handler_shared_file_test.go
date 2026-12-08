@@ -270,9 +270,21 @@ func TestSharedFileInstructionsOmissionRefused(t *testing.T) {
 	}
 }
 
-func TestSharedFilePullSkillsScopeRefusesUnavailable(t *testing.T) {
+func TestSharedFilePullRootScopeRefusesUnavailable(t *testing.T) {
 	s, src := newTestServer(t)
-	initServerGitRepo(t, src)
+	root := config.BaseDir()
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	setServerGitRoot(t, "root", src)
+	initServerGitRepo(t, root)
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("config.yaml\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, root, "add", ".gitignore")
+	testutil.RunGit(t, root, "commit", "-m", "ignore config")
+	src = root
 	remote := filepath.Join(t.TempDir(), "remote.git")
 	testutil.RunGit(t, "", "init", "--bare", remote)
 	testutil.RunGit(t, src, "remote", "add", "origin", remote)

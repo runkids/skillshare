@@ -186,28 +186,14 @@ func TestSharedFileSchemaAndSectionOrder(t *testing.T) {
 	}
 	var extras struct {
 		Items struct {
-			Ref string `json:"$ref"`
+			Required []string `json:"required"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(schema.Properties["extras"], &extras); err != nil {
 		t.Fatal(err)
 	}
-	configData, err := os.ReadFile(filepath.Join(root, "schemas", "config.schema.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var configSchema struct {
-		Defs map[string]struct {
-			Required []string `json:"required"`
-		} `json:"$defs"`
-	}
-	if err := json.Unmarshal(configData, &configSchema); err != nil {
-		t.Fatal(err)
-	}
-	def := strings.TrimPrefix(extras.Items.Ref, "config.schema.json#/$defs/")
-	required, ok := configSchema.Defs[def]
-	if !ok || !slices.Contains(required.Required, "name") || slices.Contains(required.Required, "targets") {
-		t.Fatalf("shared extra requires wrong fields: %q %+v", extras.Items.Ref, required)
+	if !slices.Contains(extras.Items.Required, "name") || slices.Contains(extras.Items.Required, "targets") {
+		t.Fatalf("shared extra requires wrong fields: %+v", extras.Items.Required)
 	}
 	if schema.AdditionalProperties || len(schema.Properties) != 2 || schema.Properties["version"] == nil || schema.Properties["extras"] == nil {
 		t.Fatalf("schema: %+v", schema)
@@ -447,5 +433,56 @@ func TestSharedInvalidOptionsGiveSafeReason(t *testing.T) {
 				t.Fatalf("unsafe or unhelpful error: %s", got)
 			}
 		})
+	}
+}
+
+func TestSharedFileSchemaPathDescriptions(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(findRepoRoot(t), "schemas", "shared.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties struct {
+			Extras struct {
+				Items struct {
+					Description string `json:"description"`
+					Properties  struct {
+						Name struct {
+							Description string `json:"description"`
+						} `json:"name"`
+						Source struct {
+							Description string `json:"description"`
+						} `json:"source"`
+						Targets struct {
+							Description string `json:"description"`
+							Items       struct {
+								Properties struct {
+									Path struct {
+										Description string `json:"description"`
+									} `json:"path"`
+									Extension struct {
+										Description string `json:"description"`
+									} `json:"extension"`
+								} `json:"properties"`
+							} `json:"items"`
+						} `json:"targets"`
+					} `json:"properties"`
+				} `json:"items"`
+			} `json:"extras"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	item := schema.Properties.Extras.Items
+	for field, description := range map[string]string{"extra": item.Description, "name": item.Properties.Name.Description, "source": item.Properties.Source.Description, "targets": item.Properties.Targets.Description, "target path": item.Properties.Targets.Items.Properties.Path.Description, "extension": item.Properties.Targets.Items.Properties.Extension.Description} {
+		if description == "" || strings.Contains(description, "project") {
+			t.Errorf("%s description = %q", field, description)
+		}
+	}
+	for field, description := range map[string]string{"source": item.Properties.Source.Description, "target path": item.Properties.Targets.Items.Properties.Path.Description, "extension": item.Properties.Targets.Items.Properties.Extension.Description} {
+		if !strings.Contains(description, "shared file") {
+			t.Errorf("%s description does not identify shared file as base: %q", field, description)
+		}
 	}
 }

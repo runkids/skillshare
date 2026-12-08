@@ -1016,3 +1016,56 @@ func TestHandlePull_RootUpToDateAppliesSharedExtra(t *testing.T) {
 		t.Fatalf("shared delivery missing: %v", err)
 	}
 }
+
+func TestHandlePull_ExtrasTargetFailureReportsFailure(t *testing.T) {
+	for _, scope := range []string{"root", "extras"} {
+		t.Run(scope, func(t *testing.T) {
+			s, src := newTestServer(t)
+			root := config.BaseDir()
+			repo := filepath.Join(filepath.Dir(src), "extras")
+			if scope == "root" {
+				repo = root
+				src = filepath.Join(root, "skills")
+				if err := os.MkdirAll(src, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+			}
+			if err := os.MkdirAll(repo, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			blocker := filepath.Join(t.TempDir(), "file")
+			if err := os.WriteFile(blocker, []byte("block"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg := "git_root: " + scope + "\nsource: " + src + "\nmode: merge\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + filepath.Join(blocker, "rules") + "\n"
+			if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			initServerGitRepo(t, repo)
+			if scope == "root" {
+				if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte("config.yaml\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				testutil.RunGit(t, repo, "add", ".gitignore")
+				testutil.RunGit(t, repo, "commit", "-m", "ignore config")
+			}
+			remote := filepath.Join(t.TempDir(), "remote.git")
+			testutil.RunGit(t, "", "init", "--bare", remote)
+			testutil.RunGit(t, repo, "remote", "add", "origin", remote)
+			testutil.RunGit(t, repo, "push", "-u", "origin", "HEAD")
+			file := "rules/team.md"
+			if scope == "root" {
+				file = "extras/" + file
+			}
+			pushRemoteFile(t, remote, file, "# rule\n")
+			rr := postPull(s, `{}`)
+			if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"success":false`) || !strings.Contains(rr.Body.String(), "extras sync failed") {
+				t.Fatalf("expected failed extras sync, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if entry := latestOpsEntry(t, s); entry.Command != "pull" || entry.Status != "error" {
+				t.Fatalf("oplog: %+v", entry)
+			}
+		})
+	}
+}
