@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
 
@@ -910,5 +912,143 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 	}
 	if rr.Code != http.StatusOK || len(resp.SyncResults) == 0 || !slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, "skill listing limit") }) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	target := filepath.Join(t.TempDir(), "target")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": target})
+	fixture := filepath.Join(t.TempDir(), "fixture")
+	addSkill(t, fixture, "demo")
+	addSkillMeta(t, src, "demo", filepath.Join(fixture, "demo"))
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", ".metadata.json")
+	testutil.RunGit(t, src, "commit", "-m", "record")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	dry := postPull(s, `{"dryRun":true}`)
+	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) {
+		t.Fatalf("dry run: %d %s", dry.Code, dry.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "demo")); !os.IsNotExist(err) {
+		t.Fatal("dry run installed skill")
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Command != "pull" || entries[0].Status != "ok" || entries[0].Args["dry_run"] != true {
+		t.Fatalf("dry-run log: %+v %v", entries, err)
+	}
+	oldStore := s.skillsStore
+	rr := postPull(s, `{}`)
+	if s.skillsStore == oldStore || s.skillsStore.Get("demo") == nil {
+		t.Fatal("skills store was not reloaded")
+	}
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"installed":["demo"]`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(target, "demo", "SKILL.md")); err != nil {
+		t.Fatalf("target not synced: %v", err)
+	}
+}
+
+func TestHandlePull_RestorePartialLog(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, src := newTestServer(t)
+	fixture := t.TempDir()
+	addSkill(t, fixture, "good")
+	addSkillMeta(t, src, "good", filepath.Join(fixture, "good"))
+	addSkillMeta(t, src, "bad", "file:///missing-skillshare-test")
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", ".metadata.json")
+	testutil.RunGit(t, src, "commit", "-m", "record")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"installed":["good"]`) || !strings.Contains(rr.Body.String(), `"name":"bad"`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Status != "partial" || entries[0].Args["failed_skills"] == nil || entries[0].Args["installed_skills"] == nil {
+		t.Fatalf("log: %+v %v", entries, err)
+	}
+}
+
+func TestHandlePull_PartialPreservesRecords(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, src := newTestServer(t)
+	remote := t.TempDir()
+	initServerGitRepo(t, remote)
+	addSkill(t, remote, "demo")
+	testutil.RunGit(t, remote, "add", ".")
+	testutil.RunGit(t, remote, "commit", "-m", "fixture")
+	store := install.NewMetadataStore()
+	store.Set("_team", &install.MetadataEntry{Source: "file://" + remote, Tracked: true})
+	store.Set("bad-a", &install.MetadataEntry{Source: "file:///missing-skillshare-a"})
+	store.Set("bad-b", &install.MetadataEntry{Source: "file:///missing-skillshare-b"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	if err := install.UpdateGitIgnore(src, "_team"); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", ".")
+	testutil.RunGit(t, src, "commit", "-m", "records")
+	upstream := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", upstream)
+	testutil.RunGit(t, src, "remote", "add", "origin", upstream)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"name":"bad-a"`) || !strings.Contains(rr.Body.String(), `"name":"bad-b"`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "_team", ".git")); err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+	after := install.LoadMetadataOrNew(src)
+	for _, name := range []string{"bad-a", "bad-b"} {
+		if !after.Has(name) {
+			t.Errorf("missing failed record %s", name)
+		}
+	}
+	if status := testutil.RunGit(t, src, "status", "--porcelain"); status != "" {
+		t.Errorf("dirty tree: %s", status)
+	}
+}
+
+func TestHandlePull_ExtrasSkipsRestore(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, _, _, _ := setupExtrasScopePull(t)
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), ".metadata.json"), []byte("invalid"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || strings.Contains(rr.Body.String(), `"restore"`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandlePull_RestoreAllFailedStillSucceeds(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, src := newTestServer(t)
+	addSkillMeta(t, src, "bad", "file:///missing-skillshare-test")
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", ".metadata.json")
+	testutil.RunGit(t, src, "commit", "-m", "record")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) || !strings.Contains(rr.Body.String(), `"name":"bad"`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Status != "error" {
+		t.Fatalf("log: %+v %v", entries, err)
 	}
 }

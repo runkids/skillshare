@@ -886,3 +886,19 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, want)
 	}
 }
+
+func TestCompletion_PullNoInstall_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, flag := range map[string]string{
+		"bash":       `pull_flags="--dry-run -n --force -f --no-install`,
+		"zsh":        "'--no-install[Skip installing recorded skills]'",
+		"fish":       "using_command pull' -l no-install",
+		"powershell": "'pull' = '--dry-run', '-n', '--force', '-f', '--no-install'",
+		"nushell":    "--no-install             # Skip installing recorded skills",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}

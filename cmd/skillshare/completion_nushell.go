@@ -568,6 +568,7 @@ export extern "skillshare collect" [
 
 # Pull
 export extern "skillshare pull" [
+    --no-install             # Skip installing recorded skills
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force pull
     --help(-h)               # Show help

@@ -245,7 +245,7 @@ func printUsage() {
 		helpGroup{title: "Git", rows: []helpRow{
 			{"commit", "Commit source changes without pushing"},
 			{"push", "Commit and push the source to its remote"},
-			{"pull", "Pull the source and sync every Target"},
+			{"pull", "Pull, install missing recorded skills, and sync Targets"},
 		}},
 		helpGroup{title: "CLI", rows: []helpRow{
 			{"upgrade", "Upgrade the CLI and the built-in skill"},

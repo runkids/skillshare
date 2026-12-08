@@ -212,7 +212,7 @@ func TestPushPull_InstallKeepsTrackedRecordClonedElsewhere(t *testing.T) {
 		}
 	}
 	runMachine(a, "push", "-m", "Add tracked fixture", "-g")
-	runMachine(b, "pull", "-g")
+	runMachine(b, "pull", "--no-install", "-g")
 	assertOriginal(b, "B after pull")
 	if b.FileExists(filepath.Join(b.SourcePath, "_team")) {
 		t.Error("B unexpectedly cloned the tracked repository")
