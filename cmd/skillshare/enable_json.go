@@ -227,17 +227,16 @@ func patternToggleState(name string, enable bool) bool {
 	return !enable
 }
 
-// buildToggleDryRunDocument reports what each argument would do. Nothing was
-// written, so the summary stays empty; a glob lists the paths it would hit.
+// buildToggleDryRunDocument reports what the run would: the same results and
+// summary, worked out by Preview, and for a glob the paths it would hit.
 func buildToggleDryRunDocument(args []toggleArg, enable bool, ignorePath string) toggleDocument {
-	doc := toggleDocument{IgnoreFile: ignorePath, DryRun: true, Results: make([]toggleItemResult, len(args))}
+	doc := buildToggleDocument(args, enable, ignorePath)
+	doc.DryRun = true
 	for i, a := range args {
-		r := toggleItemResult{Name: a.name, Success: true, Disabled: patternToggleState(a.name, enable), Matched: a.matched}
 		if a.matched != nil {
 			matches := append([]string{}, a.matches...)
-			r.Matches = &matches
+			doc.Results[i].Matches = &matches
 		}
-		doc.Results[i] = r
 	}
 	return doc
 }

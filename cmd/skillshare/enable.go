@@ -132,55 +132,70 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return row{mark, line, value}
 	}
 
-	if dryRun {
-		if jsonMode {
-			jsonUI.Flush()
-			return writeJSON(buildToggleDryRunDocument(toggleArgs, enable, ignorePath))
-		}
-		width := ui.RowWidth(lines...)
-		for _, a := range toggleArgs {
-			width = max(width, ui.RowWidth(a.matches...))
-		}
-		value := "would be added to " + shortenPath(ignorePath)
-		if enable {
-			value = "would be removed from " + shortenPath(ignorePath)
-		}
-		for i := range toggleArgs {
-			a := &toggleArgs[i]
-			for _, line := range a.lines {
-				r := resultRow(a, ui.MarkNone, line, value)
-				ui.Row(r.mark, r.label, r.value, width)
-			}
-			for _, rel := range a.matches {
-				ui.Row(ui.MarkNone, rel, "matches "+a.lines[0], width)
-			}
-		}
-		fmt.Println()
-		ui.DryRun()
-		return nil
-	}
-
-	res, err := src.Apply(enable, lines, relPaths)
-	if err != nil {
-		return err
-	}
-	attachToggleResults(toggleArgs, res)
-
 	done, unchanged := "added to "+ignoreLabel, "already disabled"
 	if enable {
 		done, unchanged = "removed from "+ignoreLabel, "not disabled"
 	}
+
+	// A preview works out the same result without writing, and reads the same.
+	var res toggle.Result
+	if dryRun {
+		res = src.Preview(set, enable, lines, relPaths)
+		done = "would be added to " + shortenPath(ignorePath)
+		if enable {
+			done = "would be removed from " + shortenPath(ignorePath)
+		}
+	} else if res, err = src.Apply(enable, lines, relPaths); err != nil {
+		return err
+	}
+	attachToggleResults(toggleArgs, res)
+
 	owners, applied := claimToggleWrites(toggleArgs, res.Changed)
+	if dryRun && jsonMode {
+		jsonUI.Flush()
+		return writeJSON(buildToggleDryRunDocument(toggleArgs, enable, ignorePath))
+	}
 	var rows []row
+	printRows := func() {
+		labels := make([]string, len(rows))
+		for i, r := range rows {
+			labels[i] = r.label
+		}
+		width := ui.RowWidth(labels...)
+		for _, r := range rows {
+			ui.Row(r.mark, r.label, r.value, width)
+		}
+	}
 	var failed []row
+	// Arguments that name the same skill report it once when it did not change.
+	reported := map[row]bool{}
+	report := func(r row) bool {
+		if reported[r] {
+			return false
+		}
+		reported[r] = true
+		rows = append(rows, r)
+		return true
+	}
+	// A preview has no mark on a change, and lists the paths a glob matches.
+	wrote := func(a *toggleArg, line string) {
+		if !dryRun {
+			rows = append(rows, resultRow(a, ui.MarkOK, line, done))
+			return
+		}
+		rows = append(rows, resultRow(a, ui.MarkNone, line, done))
+		for _, rel := range a.matches {
+			rows = append(rows, row{ui.MarkNone, rel, "matches " + line})
+		}
+	}
 	for i := range toggleArgs {
 		a := &toggleArgs[i]
 		if len(a.items) == 0 {
 			switch {
 			case !a.changed:
-				rows = append(rows, resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
+				report(resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
 			case owners[a.lines[0]] == i:
-				rows = append(rows, resultRow(a, ui.MarkOK, a.lines[0], done))
+				wrote(a, a.lines[0])
 			}
 			continue
 		}
@@ -188,20 +203,28 @@ func cmdToggleSkill(args []string, enable bool) error {
 		for _, out := range a.outcomes {
 			switch {
 			case out.Blocked != "":
-				r := row{ui.MarkFail, out.RelPath, out.Blocked}
-				rows, failed = append(rows, r), append(failed, r)
+				if r := (row{ui.MarkFail, out.RelPath, out.Blocked}); report(r) {
+					failed = append(failed, r)
+				}
 			case len(out.Lines) > 0:
 				for _, line := range out.Lines {
 					if owners[line] != i || seen[line] {
 						continue
 					}
 					seen[line] = true
-					rows = append(rows, resultRow(a, ui.MarkOK, line, done))
+					wrote(a, line)
 				}
 			default:
-				rows = append(rows, row{ui.MarkWarn, out.RelPath, unchanged})
+				report(row{ui.MarkWarn, out.RelPath, unchanged})
 			}
 		}
+	}
+
+	if dryRun {
+		printRows()
+		fmt.Println()
+		ui.DryRun()
+		return nil
 	}
 
 	// A single failure is reported once, by the final error line, which Herdr reads.
@@ -241,14 +264,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return writeJSONResult(doc, toggleJSONCmdError(action, doc.Results))
 	}
 
-	labels := make([]string, len(rows))
-	for i, r := range rows {
-		labels[i] = r.label
-	}
-	width := ui.RowWidth(labels...)
-	for _, r := range rows {
-		ui.Row(r.mark, r.label, r.value, width)
-	}
+	printRows()
 
 	if applied > 0 {
 		ui.Next("skillshare sync", "apply the change")

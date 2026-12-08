@@ -116,9 +116,10 @@ skillshare disable "draft-*" --json
 }
 ```
 
-`--dry-run` writes nothing: every result has `"success": true`, the summary stays
-at zero, and a glob lists the paths it would hit in `matches`, the same list the
-text preview prints:
+`--dry-run` writes nothing and reports what the run would: the same results and
+summary, including an argument another rule would block. It exits with status 0
+even then. A glob also lists the paths it would hit in `matches`, the same list
+the text preview prints:
 
 ```bash
 skillshare disable "draft-*" --dry-run --json
@@ -129,7 +130,7 @@ skillshare disable "draft-*" --dry-run --json
   "results": [
     {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
   ],
-  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
   "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
   "dry_run": true
 }
@@ -189,7 +190,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# The preview lists every line, including the path lines enable removes
+# The preview shows what the run would do: each line it would remove,
+# path lines included, or why a skill stays as it is
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore

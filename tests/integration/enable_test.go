@@ -444,6 +444,87 @@ func TestDisable_OverlappingArgumentsPrintEachLine(t *testing.T) {
 	result.AssertRowContains(t, "group/foo", "added to .skillignore")
 }
 
+// Arguments that name the same skill and change nothing print it once, as the
+// lines they write do.
+func TestToggle_UnchangedSkillPrintsOneRow(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"disable", "-g", "alpha", "alpha"}, "already disabled"},
+		{[]string{"disable", "-g", "foo", "group/foo"}, "already disabled"},
+		{[]string{"enable", "-g", "alpha", "alpha"}, "not disabled"},
+	} {
+		sb := toggleSandbox(t, []string{"alpha", "group/foo"}, nil)
+		sb.RunCLI(tc.args...).AssertSuccess(t)
+
+		result := sb.RunCLI(tc.args...)
+		result.AssertSuccess(t)
+		if n := strings.Count(result.Stdout, tc.want); n != 1 {
+			t.Errorf("%v printed %q %d times, want 1:\n%s", tc.args, tc.want, n, result.Stdout)
+		}
+	}
+}
+
+// A preview lists each line once, as the run it previews writes it once.
+func TestToggle_DryRunListsEachLineOnce(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha"}, nil)
+
+	result := sb.RunCLI("disable", "-g", "alpha", "alpha", "--dry-run")
+	result.AssertSuccess(t)
+	if n := strings.Count(result.Stdout, "would be added"); n != 1 {
+		t.Errorf("preview listed %d lines, want 1:\n%s", n, result.Stdout)
+	}
+}
+
+// A preview of a change already in place says so, as the run would.
+func TestToggle_DryRunReportsUnchangedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha", "beta"}, nil)
+	sb.RunCLI("disable", "-g", "alpha").AssertSuccess(t)
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"disable", "-g", "alpha", "--dry-run"}, "already disabled"},
+		{[]string{"enable", "-g", "beta", "--dry-run"}, "not disabled"},
+	} {
+		result := sb.RunCLI(tc.args...)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, tc.want)
+		result.AssertOutputNotContains(t, "would be")
+	}
+}
+
+// A preview reports a rule the run could not change, and writes nothing.
+func TestToggle_DryRunReportsBlockedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"gamma"}, map[string]string{"skills/.skillignore.local": "gamma\n"})
+
+	result := sb.RunCLI("enable", "-g", "gamma", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "still disabled")
+	result.AssertOutputNotContains(t, "would be")
+	if sb.FileExists(filepath.Join(sb.SourcePath, ".skillignore")) {
+		t.Error("the preview wrote .skillignore")
+	}
+	if entries, _ := oplog.Read(sb.ConfigPath, oplog.OpsFile, 0); len(entries) != 0 {
+		t.Errorf("the preview logged %+v", entries)
+	}
+}
+
+// A skill another rule keeps in place is one failure, however many arguments
+// name it.
+func TestEnable_BlockedSkillNamedTwiceFailsOnce(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha"}, nil)
+	sb.RunCLI("disable", "-g", "al*").AssertSuccess(t)
+
+	result := sb.RunCLI("enable", "-g", "alpha", "alpha")
+	result.AssertFailure(t)
+	if out := result.Stdout + result.Stderr; strings.Count(out, "still disabled") != 1 {
+		t.Errorf("want one failure for alpha, got:\n%s", out)
+	}
+}
+
 // toggleJSONDocument is the document disable/enable print under --json.
 type toggleJSONDocument struct {
 	Results []struct {
@@ -615,8 +696,30 @@ func TestDisable_JSON_DryRun(t *testing.T) {
 	if want := []string{"alpha", "group/beta"}; !slices.Equal(r.Matches, want) {
 		t.Errorf("matches = %v, want %v", r.Matches, want)
 	}
+	if doc.Summary.Updated != 1 {
+		t.Errorf("summary = %+v, want the glob counted as updated", doc.Summary)
+	}
 	if _, err := os.Stat(ignorePath); !os.IsNotExist(err) {
 		t.Errorf("dry-run left a .skillignore, stat error: %v", err)
+	}
+}
+
+// The --json preview reports a skill another rule keeps disabled as the run
+// would, and still exits 0.
+func TestEnable_JSON_DryRunReportsBlockedSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"gamma"}, map[string]string{"skills/.skillignore.local": "gamma\n"})
+
+	result := sb.RunCLI("enable", "-g", "gamma", "--dry-run", "--json")
+	result.AssertSuccess(t)
+	doc := decodeToggleJSON(t, result)
+	if len(doc.Results) != 1 {
+		t.Fatalf("results = %+v, want one", doc.Results)
+	}
+	if r := doc.Results[0]; r.Success || !r.Disabled || !strings.Contains(r.Error, "still disabled") {
+		t.Errorf("result = %+v, want gamma failed and still disabled", r)
+	}
+	if doc.Summary.Failed != 1 {
+		t.Errorf("summary = %+v, want one failed", doc.Summary)
 	}
 }
 

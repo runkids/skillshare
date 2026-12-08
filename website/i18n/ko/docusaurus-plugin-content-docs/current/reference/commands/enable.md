@@ -113,7 +113,7 @@ skillshare disable "draft-*" --json
 }
 ```
 
-`--dry-run`은 아무것도 기록하지 않습니다. 모든 결과가 `"success": true`가 되고 summary는 0으로 유지됩니다. glob의 경우 일치하는 경로를 `matches`에 나열합니다(텍스트 미리보기와 같은 목록).
+`--dry-run`은 아무것도 기록하지 않고 실행했을 때와 같은 결과와 summary를 보고합니다. 다른 규칙에 막힐 인수도 실패로 보고하지만 종료 상태는 0입니다. glob의 경우 일치하는 경로를 `matches`에 나열합니다(텍스트 미리보기와 같은 목록).
 
 ```bash
 skillshare disable "draft-*" --dry-run --json
@@ -124,7 +124,7 @@ skillshare disable "draft-*" --dry-run --json
   "results": [
     {"name": "draft-*", "success": true, "disabled": true, "matched": 2, "matches": ["draft-one", "draft-two"]}
   ],
-  "summary": {"updated": 0, "unchanged": 0, "failed": 0},
+  "summary": {"updated": 1, "unchanged": 0, "failed": 0},
   "ignore_file": "/home/me/.config/skillshare/skills/.skillignore",
   "dry_run": true
 }
@@ -180,7 +180,8 @@ $ skillshare disable my-skill --dry-run
 
 Dry run — nothing was written
 
-# 미리보기는 enable이 제거하는 경로 줄을 포함해 모든 줄을 보여 줍니다
+# 미리보기는 실행 결과를 그대로 보여 줍니다. 제거할 각 줄(경로 줄 포함)이나
+# skill이 그대로인 이유를 표시합니다
 $ skillshare enable inner --dry-run
   inner        would be removed from ~/.config/skillshare/skills/.skillignore
   group/inner  would be removed from ~/.config/skillshare/skills/.skillignore
