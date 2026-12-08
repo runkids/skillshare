@@ -138,7 +138,7 @@ func targetRemoveProject(args []string, root string) error {
 		return err
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return err
 	}
 

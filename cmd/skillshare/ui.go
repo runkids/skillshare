@@ -688,7 +688,7 @@ func startProjectUI(addr, url, basePath string, trustedOrigins []string, noOpen 
 	}
 
 	if !projectConfigExists(cwd) {
-		return fmt.Errorf("project not initialized: run 'skillshare init -p' first")
+		return errProjectNotInitialized
 	}
 
 	projCfg, err := config.LoadProject(cwd)

@@ -321,10 +321,10 @@ Expected:
 ### Step 19: other -p --json commands on a fresh folder
 
 A read-only command does not initialize a fresh folder: it prints the init hint
-as a JSON error and leaves the folder empty. `sync` writes, so it initializes the
-project, and so does a read-only command in a shared repo whose
-`.skillshare/.gitignore` ignores `config.yaml`. Their init banners must stay off
-stdout, and `sync agents` must print pure JSON too.
+as a JSON error and leaves the folder empty. `sync` and `sync agents` write, so
+they initialize the project, and so does a read-only command in a shared repo
+whose `.skillshare/.gitignore` ignores `config.yaml`. Their init banners must stay
+off stdout.
 
 ```bash
 for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p --json" "target list -p --json" "sync -p --dry-run --json" "hooks sync -p --dry-run --json"; do
@@ -333,12 +333,11 @@ for cmd in "status -p --json" "list -p --json" "diff -p --json" "diff agents -p 
   ERR=$(echo "$OUTPUT" | jq -r .error)
   [ "$ERR" = "project not initialized: run 'skillshare init -p' first" ] && [ -z "$(ls -A)" ] && echo "INIT_HINT=OK $cmd" || echo "INIT_HINT=FAIL $cmd"
 done
-rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
-OUTPUT=$(ss sync -p --json 2>/dev/null) || true
-echo "$OUTPUT" | jq -e . >/dev/null && [ -f .skillshare/config.yaml ] && echo "INIT_JSON=OK sync -p --json" || echo "INIT_JSON=FAIL sync -p --json"
-rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
-OUTPUT=$(ss sync agents -p --json 2>/dev/null) || true
-echo "$OUTPUT" | jq -e . >/dev/null && echo "PURE_JSON=OK sync agents -p --json" || echo "PURE_JSON=FAIL sync agents -p --json"
+for cmd in "sync -p --json" "sync agents -p --json"; do
+  rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj && cd /tmp/json-proj
+  OUTPUT=$(ss $cmd 2>/dev/null) || true
+  echo "$OUTPUT" | jq -e . >/dev/null && [ -f .skillshare/config.yaml ] && echo "INIT_JSON=OK $cmd" || echo "INIT_JSON=FAIL $cmd"
+done
 for cmd in "status -p --json" "list -p --json"; do
   rm -rf /tmp/json-proj && mkdir -p /tmp/json-proj/.skillshare && cd /tmp/json-proj
   printf '/config.yaml\n' > .skillshare/.gitignore
@@ -357,7 +356,7 @@ Expected:
 - INIT_HINT=OK sync -p --dry-run --json
 - INIT_HINT=OK hooks sync -p --dry-run --json
 - INIT_JSON=OK sync -p --json
-- PURE_JSON=OK sync agents -p --json
+- INIT_JSON=OK sync agents -p --json
 - SHARED_JSON=OK status -p --json
 - SHARED_JSON=OK list -p --json
 

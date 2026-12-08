@@ -81,6 +81,14 @@ func Write(configPath, filename string, e Entry) error {
 		}
 	}
 
+	// A command that failed in a folder that is not a project must not create
+	// the project directory just to log the failure.
+	if projectDir, ok := projectConfigDir(configPath); ok {
+		if _, err := os.Stat(projectDir); os.IsNotExist(err) {
+			return nil
+		}
+	}
+
 	dir := LogDir(configPath)
 	dirInfo, statErr := os.Stat(dir)
 	logsDirMissing := os.IsNotExist(statErr)

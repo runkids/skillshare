@@ -66,6 +66,60 @@ func TestProject_ReadOnlyCommandsRequireInit(t *testing.T) {
 	}
 }
 
+// Every sync kind writes, so like plain sync it initializes a fresh folder and
+// then succeeds.
+func TestProject_SyncKindsInitializeFreshFolder(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, args := range [][]string{
+		{"sync"}, {"sync", "agents"}, {"sync", "extras"}, {"sync", "--all"},
+		{"sync", "mcp"}, {"sync", "hooks"}, {"sync", "plugins"},
+	} {
+		root := t.TempDir()
+		sb.RunCLIInDir(root, append(args, "-p")...).AssertSuccess(t)
+		if !sb.FileExists(filepath.Join(root, ".skillshare", "config.yaml")) {
+			t.Errorf("%v -p did not initialize the project", args)
+		}
+	}
+}
+
+// A --dry-run of a command that writes is a preview, so it refuses a fresh
+// folder like the read-only commands do, and leaves nothing behind.
+func TestProject_WriteCommandPreviewsRequireInit(t *testing.T) {
+	sb, _ := projectFixture(t)
+	skill := filepath.Join(t.TempDir(), "demo")
+	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: demo\n---\n# Demo")
+	for _, args := range [][]string{
+		{"install", skill, "--dry-run"},
+		{"update", "--all", "--dry-run"},
+		{"uninstall", "demo", "--dry-run", "--force"},
+		{"target", "remove", "claude", "--dry-run"},
+	} {
+		root := t.TempDir()
+		result := sb.RunCLIInDir(root, append(args, "-p")...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "project not initialized: run 'skillshare init -p' first")
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%v -p changed the folder: %v (%v)", args, entries, err)
+		}
+	}
+}
+
+// Commands that need an existing project report it the same way under --json.
+func TestProject_ChecksReportInitHint(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, cmd := range []string{"audit", "check", "analyze", "doctor"} {
+		root := t.TempDir()
+		result := sb.RunCLIInDir(root, cmd, "-p", "--json")
+		result.AssertFailure(t)
+		if got := projectJSON(t, result)["error"]; got != "project not initialized: run 'skillshare init -p' first" {
+			t.Errorf("%s -p --json: error = %q, want the init hint", cmd, got)
+		}
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%s -p changed the folder: %v (%v)", cmd, entries, err)
+		}
+	}
+}
+
 func TestProject_ReadOnlyCommandsProjectControls(t *testing.T) {
 	sb, _ := projectFixture(t)
 

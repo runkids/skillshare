@@ -221,8 +221,8 @@ func runPluginCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	if o.request.Action == "sync" && o.dryRun && s.ProjectRoot != "" {
-		if err := requireProjectConfig(s.ProjectRoot, o.json); err != nil {
+	if o.request.Action == "sync" && s.ProjectRoot != "" {
+		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {
 			return err
 		}
 	}

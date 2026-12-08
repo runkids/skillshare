@@ -28,7 +28,7 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		opts.all = true
 	}
 
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return nil, err
 	}
 

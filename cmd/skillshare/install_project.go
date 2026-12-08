@@ -38,7 +38,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	if parsed.frozen && !projectConfigExists(root) {
 		return summary, fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")
 	}
-	if err := ensureProjectConfig(root); err != nil {
+	if err := ensureProjectConfigFor(root, parsed.opts.DryRun); err != nil {
 		return summary, err
 	}
 

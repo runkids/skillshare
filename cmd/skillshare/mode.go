@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,10 @@ import (
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
 )
+
+// errProjectNotInitialized is what a project-mode command reports when the
+// folder has no project and the command will not create one.
+var errProjectNotInitialized = errors.New("project not initialized: run 'skillshare init -p' first")
 
 type runMode int
 
@@ -97,8 +102,24 @@ func ensureProjectConfigQuiet(root string, jsonOutput bool) error {
 	return prepareProjectConfig(root, jsonOutput, true)
 }
 
+// ensureProjectConfigFor is ensureProjectConfig for a command with --dry-run:
+// a preview only reads, so it refuses an uninitialized project instead of
+// creating one. The caller reports the error, as with ensureProjectConfig.
+func ensureProjectConfigFor(root string, dryRun bool) error {
+	return prepareProjectConfig(root, false, !dryRun)
+}
+
+// requireProjectConfig refuses to run a read-only command in a project that is
+// not initialized. Under --json the error is printed as a JSON object.
 func requireProjectConfig(root string, jsonOutput bool) error {
-	err := prepareProjectConfig(root, jsonOutput, false)
+	return prepareProject(root, jsonOutput, false)
+}
+
+// prepareProject readies a project for a command that writes (writes is true),
+// initializing it when that is safe, or that only reads, refusing it when it is
+// not initialized. Under --json a failure is printed as a JSON object.
+func prepareProject(root string, jsonOutput, writes bool) error {
+	err := prepareProjectConfig(root, jsonOutput, writes)
 	if err != nil && jsonOutput {
 		return writeJSONError(err)
 	}
@@ -127,11 +148,11 @@ func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 					filepath.Base(dir), root, projectdir.ConfigFileName)
 			}
 			if !allowFresh {
-				return fmt.Errorf("project not initialized: run 'skillshare init -p' first")
+				return errProjectNotInitialized
 			}
 		}
 	} else if !allowFresh {
-		return fmt.Errorf("project not initialized: run 'skillshare init -p' first")
+		return errProjectNotInitialized
 	}
 
 	setupUI := newJSONUISuppressor(jsonOutput)
