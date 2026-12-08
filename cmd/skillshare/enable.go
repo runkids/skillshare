@@ -173,12 +173,22 @@ func cmdToggleSkill(args []string, enable bool) error {
 	owners, applied := claimToggleWrites(toggleArgs, res.Changed)
 	var rows []row
 	var failed []row
+	// Arguments that name the same skill report it once when it did not change.
+	reported := map[row]bool{}
+	report := func(r row) bool {
+		if reported[r] {
+			return false
+		}
+		reported[r] = true
+		rows = append(rows, r)
+		return true
+	}
 	for i := range toggleArgs {
 		a := &toggleArgs[i]
 		if len(a.items) == 0 {
 			switch {
 			case !a.changed:
-				rows = append(rows, resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
+				report(resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
 			case owners[a.lines[0]] == i:
 				rows = append(rows, resultRow(a, ui.MarkOK, a.lines[0], done))
 			}
@@ -188,8 +198,9 @@ func cmdToggleSkill(args []string, enable bool) error {
 		for _, out := range a.outcomes {
 			switch {
 			case out.Blocked != "":
-				r := row{ui.MarkFail, out.RelPath, out.Blocked}
-				rows, failed = append(rows, r), append(failed, r)
+				if r := (row{ui.MarkFail, out.RelPath, out.Blocked}); report(r) {
+					failed = append(failed, r)
+				}
 			case len(out.Lines) > 0:
 				for _, line := range out.Lines {
 					if owners[line] != i || seen[line] {
@@ -199,7 +210,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 					rows = append(rows, resultRow(a, ui.MarkOK, line, done))
 				}
 			default:
-				rows = append(rows, row{ui.MarkWarn, out.RelPath, unchanged})
+				report(row{ui.MarkWarn, out.RelPath, unchanged})
 			}
 		}
 	}

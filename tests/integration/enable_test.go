@@ -444,6 +444,41 @@ func TestDisable_OverlappingArgumentsPrintEachLine(t *testing.T) {
 	result.AssertRowContains(t, "group/foo", "added to .skillignore")
 }
 
+// Arguments that name the same skill and change nothing print it once, as the
+// lines they write do.
+func TestToggle_UnchangedSkillPrintsOneRow(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"disable", "-g", "alpha", "alpha"}, "already disabled"},
+		{[]string{"disable", "-g", "foo", "group/foo"}, "already disabled"},
+		{[]string{"enable", "-g", "alpha", "alpha"}, "not disabled"},
+	} {
+		sb := toggleSandbox(t, []string{"alpha", "group/foo"}, nil)
+		sb.RunCLI(tc.args...).AssertSuccess(t)
+
+		result := sb.RunCLI(tc.args...)
+		result.AssertSuccess(t)
+		if n := strings.Count(result.Stdout, tc.want); n != 1 {
+			t.Errorf("%v printed %q %d times, want 1:\n%s", tc.args, tc.want, n, result.Stdout)
+		}
+	}
+}
+
+// A skill another rule keeps in place is one failure, however many arguments
+// name it.
+func TestEnable_BlockedSkillNamedTwiceFailsOnce(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha"}, nil)
+	sb.RunCLI("disable", "-g", "al*").AssertSuccess(t)
+
+	result := sb.RunCLI("enable", "-g", "alpha", "alpha")
+	result.AssertFailure(t)
+	if out := result.Stdout + result.Stderr; strings.Count(out, "still disabled") != 1 {
+		t.Errorf("want one failure for alpha, got:\n%s", out)
+	}
+}
+
 // toggleJSONDocument is the document disable/enable print under --json.
 type toggleJSONDocument struct {
 	Results []struct {
