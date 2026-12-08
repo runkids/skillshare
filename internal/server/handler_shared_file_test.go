@@ -76,26 +76,6 @@ func TestSharedFileServerGuards(t *testing.T) {
 	}
 }
 
-func TestSharedFileServerUnavailable(t *testing.T) {
-	s, _ := newTestServer(t)
-	cfg := "source: " + filepath.Join(filepath.Dir(config.ConfigPath()), "skills") + "\ntargets: {}\nshared: {path: ./missing.yaml}\n"
-	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
-		t.Fatal(err)
-	}
-	for _, url := range []string{"/api/config", "/api/git/status"} {
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, httptest.NewRequest("GET", url, nil))
-		if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"reason":"missing"`) {
-			t.Errorf("%s: %d %s", url, rr.Code, rr.Body.String())
-		}
-	}
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(`{}`)))
-	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
-		t.Fatalf("%d %s", rr.Code, rr.Body.String())
-	}
-}
-
 func TestSharedFileServerPullReloadsAndApplies(t *testing.T) {
 	s, _ := newTestServer(t)
 	root := config.BaseDir()
@@ -128,10 +108,20 @@ func TestSharedFileServerPullReloadsAndApplies(t *testing.T) {
 	if err != nil || string(data) != "shared\n" {
 		t.Fatalf("not applied: %q %v; %s", data, err, rr.Body.String())
 	}
+	if err := os.Remove(filepath.Join(target, "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	rr = postPull(s, `{}`)
+	if _, err := os.Stat(filepath.Join(target, "a.md")); err != nil || !strings.Contains(rr.Body.String(), `"success":true`) {
+		t.Fatalf("up-to-date pull did not apply: %v; %s", err, rr.Body.String())
+	}
 	pushRemoteFile(t, remote, "team.yaml", "version: 2\n")
 	rr = postPull(s, `{}`)
 	if !strings.Contains(rr.Body.String(), "version") || !strings.Contains(rr.Body.String(), `"success":false`) {
 		t.Fatalf("bad file: %d %s", rr.Code, rr.Body.String())
+	}
+	if entry := latestOpsEntry(t, s); entry.Command != "pull" || entry.Status == "ok" {
+		t.Fatalf("oplog: %+v", entry)
 	}
 	rr = postPull(s, `{}`)
 	if !strings.Contains(rr.Body.String(), `"success":false`) || !strings.Contains(rr.Body.String(), "version") {
@@ -186,6 +176,9 @@ func TestSharedFileServerPrivacyDiagnostics(t *testing.T) {
 				body := rr.Body.String()
 				if !strings.Contains(body, tc.reason) || strings.Contains(body, secret) || strings.Contains(body, urlPassword) || strings.Contains(body, password) {
 					t.Fatalf("%s %d %s", url, rr.Code, body)
+				}
+				if method == "POST" && (rr.Code != http.StatusConflict || !strings.Contains(body, "shared_unavailable")) {
+					t.Fatalf("sync: %d %s", rr.Code, body)
 				}
 			}
 		})
@@ -315,42 +308,5 @@ func TestSharedFileInstructionsOmissionRefused(t *testing.T) {
 	rr = instructionsRequest(t, s, "POST", "/api/instructions/local/restore", `{"target":"claude"}`)
 	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
 		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
-	}
-}
-
-func TestSharedFilePullRootScopeRefusesUnavailable(t *testing.T) {
-	s, src := newTestServer(t)
-	root := config.BaseDir()
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
-	setServerGitRoot(t, "root", src)
-	initServerGitRepo(t, root)
-	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("config.yaml\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, root, "add", ".gitignore")
-	testutil.RunGit(t, root, "commit", "-m", "ignore config")
-	src = root
-	remote := filepath.Join(t.TempDir(), "remote.git")
-	testutil.RunGit(t, "", "init", "--bare", remote)
-	testutil.RunGit(t, src, "remote", "add", "origin", remote)
-	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
-	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.WriteString("\nshared: {path: missing.yaml}\n")
-	f.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rr := postPull(s, `{}`)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":false`) {
-		t.Fatalf("%d %s", rr.Code, rr.Body.String())
-	}
-	if entry := latestOpsEntry(t, s); entry.Command != "pull" || entry.Status == "ok" {
-		t.Fatalf("oplog: %+v", entry)
 	}
 }

@@ -63,11 +63,16 @@ func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
 	before, _ := os.ReadFile(sb.ConfigPath)
 	targetBefore, _ := os.ReadFile(filepath.Join(target, "keep.md"))
 	targetHash := sha256.Sum256(targetBefore)
-	for _, args := range [][]string{{"extras", "init", "rules", "--target", target, "-g"}, {"extras", "remove", "rules", "--force", "-g"}, {"extras", "rules", "--add-target", target + "2", "-g"}, {"extras", "rules", "--remove-target", target, "-g"}, {"extras", "rules", "--mode", "copy", "-g"}} {
+	for _, args := range [][]string{{"extras", "init", "rules", "--target", target, "--force", "-g"}, {"extras", "remove", "rules", "--force", "-g"}, {"extras", "rules", "--add-target", target + "2", "-g"}, {"extras", "rules", "--remove-target", target, "-g"}, {"extras", "rules", "--mode", "copy", "-g"}} {
 		result := sb.RunCLI(args...)
-		if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "shared_owned") {
+		if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "shared_owned") || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into the extras list in config.yaml") {
 			t.Errorf("%v: %+v", args, result)
 		}
+	}
+	status := sb.RunCLI("status", "--json", "-g")
+	status.AssertSuccess(t)
+	if !strings.Contains(status.Stdout, `"shared_file"`) || strings.Contains(status.Stdout, `"sharedFile"`) {
+		t.Fatalf("status: %s", status.Stdout)
 	}
 	after, _ := os.ReadFile(sb.ConfigPath)
 	if sha256.Sum256(after) != sha256.Sum256(before) {
@@ -224,23 +229,6 @@ func TestSharedFile_CollectSharedExtra(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(source, "new.md"))
 	if err != nil || string(data) != "local\n" {
 		t.Fatalf("collected: %q %v", data, err)
-	}
-}
-
-func TestSharedFile_StatusJSONAndRefusalGuidance(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	root := filepath.Dir(sb.ConfigPath)
-	grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras: [{name: rules}]\n")
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
-	result := sb.RunCLI("status", "--json", "-g")
-	result.AssertSuccess(t)
-	if !strings.Contains(result.Stdout, `"shared_file"`) || strings.Contains(result.Stdout, `"sharedFile"`) {
-		t.Fatalf("status: %s", result.Stdout)
-	}
-	result = sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "target"), "--force", "-g")
-	if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into the extras list in config.yaml") {
-		t.Fatalf("refusal: %+v", result)
 	}
 }
 

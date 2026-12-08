@@ -34,7 +34,6 @@ func TestSharedFileCheckReasons(t *testing.T) {
 		{"empty", "", Parse},
 		{"two documents", "version: 1\n---\nversion: 1", Parse},
 		{"alias", "version: 1\nextras: &x []\ncolour: *x", Parse},
-		{"duplicate", "version: 1\nversion: 1", Parse},
 		{"nested privacy wins", "version: 2\nextras: [{name: rules, " + assignmentKey + ": " + token + "}]", Privacy},
 	}
 	for _, tc := range cases {

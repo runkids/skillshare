@@ -1,11 +1,13 @@
 package config
 
 import (
+	"errors"
 	"fmt"
-	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -86,13 +88,9 @@ func (c *Config) loadSharedFile(configPath string) {
 	}
 	status := SharedFileStatus{Path: c.Shared.Path}
 	fail := func(u *SharedFileUnavailable) {
+		c.sharedFileExtras = nil
 		c.sharedFileErr = u
-		status.Applied = 0
-		status.Skipped = 0
-		status.Overridden = 0
-		status.Warnings = nil
-		status.Unavailable = u
-		c.sharedFileStatus = status
+		c.sharedFileStatus = SharedFileStatus{Path: status.Path, Unavailable: u}
 	}
 	resolved, err := mcp.ExternalPath(configPath, c.Shared.Path)
 	if err != nil || c.Shared.Path == "" {
@@ -101,36 +99,19 @@ func (c *Config) loadSharedFile(configPath string) {
 	}
 	status.Path = resolved
 	info, err := os.Stat(resolved)
+	if err == nil && !info.Mode().IsRegular() {
+		err = fs.ErrInvalid
+	}
+	var data []byte
+	if err == nil {
+		data, err = os.ReadFile(resolved)
+	}
 	if err != nil {
 		reason := Unreadable
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			reason = Missing
 		}
 		fail(&SharedFileUnavailable{Path: resolved, Reason: reason})
-		return
-	}
-	if !info.Mode().IsRegular() {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
-		return
-	}
-	f, err := os.Open(resolved)
-	if err != nil {
-		reason := Unreadable
-		if os.IsNotExist(err) {
-			reason = Missing
-		}
-		fail(&SharedFileUnavailable{Path: resolved, Reason: reason})
-		return
-	}
-	defer f.Close()
-	info, err = f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
-		return
-	}
-	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
-	if err != nil || len(data) > maxBytes {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
 		return
 	}
 	doc, unavailable := CheckSharedFile(resolved, data)
@@ -138,11 +119,12 @@ func (c *Config) loadSharedFile(configPath string) {
 		fail(unavailable)
 		return
 	}
+	// Decoding rejects a key given twice in any mapping.
 	var parsed struct {
 		Extras []ExtraConfig `yaml:"extras"`
 	}
 	if err := doc.root.Decode(&parsed); err != nil {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Rule: "type"}}})
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Parse})
 		return
 	}
 	for i, e := range parsed.Extras {
@@ -229,7 +211,6 @@ func (c *Config) loadSharedFile(configPath string) {
 			}
 		}
 		if pathErr != nil {
-			c.sharedFileExtras = nil
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Entry: e.Name, Rule: "path"}}})
 			return
 		}
@@ -244,41 +225,22 @@ func IsExtensionPath(ext string) bool {
 	return strings.ContainsAny(ext, `/\`) || strings.HasPrefix(ext, ".")
 }
 
-// sharedExtraOptionError retains only fixed validator messages, never input values.
+// sharedExtraOptionError is the validator's reason with the input values it
+// quotes removed.
 func sharedExtraOptionError(extra ExtraConfig) string {
-	if ValidateExtraConfig(extra) == nil {
-		return ""
-	}
-	if extra.File != "" && validateExtraFilename("file", extra.File) != nil {
-		return "file must be a plain filename"
+	var err error
+	if extra.File != "" {
+		err = validateExtraFilename("file", extra.File)
 	}
 	for _, target := range extra.Targets {
-		err := validateExtraTarget(extra.File, target)
 		if err == nil {
-			continue
-		}
-		reason := err.Error()
-		switch {
-		case strings.HasPrefix(reason, "invalid mode "):
-			return "invalid mode"
-		case strings.HasPrefix(reason, "invalid include pattern "):
-			return "invalid include pattern"
-		case strings.HasPrefix(reason, "invalid exclude pattern "):
-			return "invalid exclude pattern"
-		case strings.HasPrefix(reason, "as "):
-			if target.As != "" && extra.File != "" {
-				return "as must be a plain filename"
-			}
-			return "as requires file"
-		case reason == "flatten cannot be used with symlink mode (symlink links the entire directory)",
-			reason == "include and exclude cannot be used with a single-file extra",
-			reason == "include and exclude cannot be used with symlink mode (symlink links the entire directory)",
-			reason == "import mode requires file", reason == "prepend mode requires file", reason == "append mode requires file",
-			reason == "flatten cannot be used with a single-file extra", reason == "extension cannot be used with a single-file extra":
-			return reason
-		default:
-			return "invalid options"
+			err = validateExtraTarget(extra.File, target)
 		}
 	}
-	return "invalid options"
+	if err == nil {
+		return ""
+	}
+	return quotedValue.ReplaceAllString(err.Error(), "")
 }
+
+var quotedValue = regexp.MustCompile(` ?"(?:[^"\\]|\\.)*"`)

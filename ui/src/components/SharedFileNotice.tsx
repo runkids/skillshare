@@ -3,18 +3,6 @@ import type { SharedFileStatus } from '../api/client';
 import { useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
 
-const REASONS = new Set([
-  'missing',
-  'unreadable',
-  'parse',
-  'version',
-  'newer-section',
-  'machine-key',
-  'unknown-key',
-  'privacy',
-  'entry',
-]);
-
 /** Shown while config.yaml points at a shared settings file this machine cannot apply. */
 export default function SharedFileNotice({ status }: { status?: SharedFileStatus | null }) {
   const t = useT();
@@ -33,9 +21,7 @@ export default function SharedFileNotice({ status }: { status?: SharedFileStatus
   const configKey = finding?.key?.startsWith('shared.') ? finding.key : '';
   const reason = configKey
     ? t('sharedFile.reason.config')
-    : REASONS.has(unavailable.reason)
-      ? t(`sharedFile.reason.${unavailable.reason}`)
-      : unavailable.reason;
+    : t(`sharedFile.reason.${unavailable.reason}`, undefined, unavailable.reason);
 
   return (
     <div className="ss-note warn">

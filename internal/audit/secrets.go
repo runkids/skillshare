@@ -15,11 +15,7 @@ type SecretMatch struct {
 // SecretMatches scans exact text, including comments, using only built-in
 // hardcoded-secret rules. User overrides cannot weaken publication checks.
 func SecretMatches(content []byte) ([]SecretMatch, error) {
-	return secretMatches(content, loadBuiltinRules)
-}
-
-func secretMatches(content []byte, load func() ([]rule, error)) ([]SecretMatch, error) {
-	rules, err := load()
+	rules, err := loadBuiltinRules()
 	if err != nil {
 		return nil, err
 	}

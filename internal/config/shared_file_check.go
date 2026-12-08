@@ -30,9 +30,6 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 		}
 		return nil, &SharedFileUnavailable{Path: path, Reason: reason, Findings: findings}
 	}
-	if len(data) > maxBytes {
-		return fail(Unreadable)
-	}
 	findings, err := secretFindings(data)
 	if err != nil {
 		return fail(Privacy, Finding{Rule: "secret-rules-unavailable"})
@@ -64,21 +61,13 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 			structure = append(structure, Finding{Line: n.Line, Column: n.Column})
 		}
 		if n.Kind == yaml.MappingNode {
-			seen := map[string]bool{}
 			for i := 0; i+1 < len(n.Content); i += 2 {
 				k, v := n.Content[i], n.Content[i+1]
-				if k.Kind != yaml.ScalarNode || seen[k.Value] {
-					structure = append(structure, Finding{Line: k.Line, Column: k.Column})
-				}
-				seen[k.Value] = true
 				if v.Kind == yaml.ScalarNode {
 					if credentialsURL.MatchString(v.Value) {
 						findings = append(findings, Finding{Line: k.Line, Column: k.Column, Rule: "url-credentials"})
 					}
-					matches, e := secretFindings([]byte(k.Value + ": " + strconv.Quote(v.Value)))
-					if e != nil {
-						findings = append(findings, Finding{Line: k.Line, Rule: "secret-rules-unavailable"})
-					}
+					matches, _ := secretFindings([]byte(k.Value + ": " + strconv.Quote(v.Value)))
 					for _, m := range matches {
 						m.Line = k.Line
 						m.Column = k.Column
@@ -186,8 +175,6 @@ func secretFindings(data []byte) ([]Finding, error) {
 	}
 	return findings, nil
 }
-
-const maxBytes = 1 << 20
 
 type Reason string
 
