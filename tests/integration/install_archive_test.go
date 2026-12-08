@@ -189,7 +189,6 @@ func init() {
 			// Generated declarations must reinstall default names without --name.
 			for _, tc := range []struct{ source, member string }{
 				{"/brief-1.0.0.zip", "."},
-				{"/members.zip", "group/brief.v2"},
 				{"/members.zip#skill=group%2Fbrief.v2", "group/brief.v2"},
 			} {
 				t.Run(tc.source, func(t *testing.T) {

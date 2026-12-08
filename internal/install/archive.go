@@ -167,12 +167,12 @@ func extractArchive(file, root string, expandedLimit int64, entryLimit int) erro
 	if err != nil {
 		return err
 	}
-	if err := preflightArchive(f, info.Size(), entryLimit); err != nil {
-		return fmt.Errorf("invalid ZIP: %w", err)
-	}
 	z, err := zip.NewReader(f, info.Size())
 	if err != nil {
 		return fmt.Errorf("invalid ZIP: %w", err)
+	}
+	if len(z.File) > entryLimit {
+		return fmt.Errorf("ZIP exceeds %d entries", entryLimit)
 	}
 	var expanded int64
 	for _, f := range z.File {
@@ -266,11 +266,7 @@ func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryR
 	if err := extractArchive(file, root, archiveExpandedLimit, archiveEntryLimit); err != nil {
 		return nil, err
 	}
-	u, err := url.Parse(source.Raw)
-	if err != nil {
-		return nil, err
-	}
-	local := &Source{Type: SourceTypeLocalPath, Path: root, Name: archiveSourceName(u, source.Subdir)}
+	local := &Source{Type: SourceTypeLocalPath, Path: root, Name: source.Name}
 	if source.Subdir != "" {
 		local.Path = filepath.Join(root, filepath.FromSlash(source.Subdir))
 	}
@@ -282,16 +278,6 @@ func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryR
 	discovery, err := DiscoverLocal(local)
 	if err != nil {
 		return nil, err
-	}
-	names := make(map[string]string)
-	for i := range discovery.Skills {
-		skill := &discovery.Skills[i]
-		name := archiveSkillName(skill.Name)
-		key := strings.ToLower(name)
-		if previous, ok := names[key]; ok && (name != skill.Name || !strings.EqualFold(previous, name)) {
-			return nil, fmt.Errorf("archive skill names collide after normalization: %q and %q; select a member with #skill=", previous, skill.Name)
-		}
-		names[key], skill.Name = skill.Name, name
 	}
 	source.ArchiveSHA256 = digest
 	discovery.RepoPath, discovery.Source, discovery.Agents = filepath.Dir(file), source, nil
@@ -308,7 +294,7 @@ func installArchive(source *Source, destPath string, opts InstallOptions) (*Inst
 	}
 	defer os.RemoveAll(filepath.Dir(file))
 	if archiveUnchanged(opts, destPath, source.Raw, digest) {
-		return &InstallResult{SkillName: filepath.Base(destPath), SkillPath: destPath, Source: source.Raw, Action: "skipped"}, nil
+		return &InstallResult{SkillName: filepath.Base(destPath), SkillPath: destPath, Source: source.Raw, Action: "up-to-date"}, nil
 	}
 	discovery, err := discoverDownloadedArchive(source, file, digest)
 	if err != nil {

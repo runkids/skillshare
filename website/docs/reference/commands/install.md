@@ -66,9 +66,9 @@ wrapped and multi-skill archives work. Downloads require HTTPS, including redire
 and are limited to 100 MiB; extraction allows at most 10,000 entries and 250 MiB
 in total. Traversal, absolute paths, backslashes, symlinks, special files and `.git`
 entries at any depth (case-insensitive) are rejected; `.gitignore` remains supported.
-Default names are normalized for config reinstalls (for example, `brief-1.0.0` becomes
-`brief-1-0-0`); member paths stay unchanged. If normalization makes names ambiguous,
-select one member with `#skill=<escaped-relative-path>`.
+A default name taken from the URL is normalized for config reinstalls (for example,
+`brief-1.0.0` becomes `brief-1-0-0`); member paths stay unchanged. The URL's path must
+end in `.zip`; redirect-only or extensionless URLs are treated as Git sources.
 ZIP sources support skills; Git tracking and branch/ref options are unavailable.
 
 Metadata records the original URL, the downloaded bytes' SHA256 and the selected

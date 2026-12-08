@@ -305,10 +305,6 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		printUpdateRow(ui.MarkOK, skillName, "no upstream changes to merge", time.Since(startUpdate))
 		return updateResult{upToDate: 1}, nil
 	}
-	if result.Action == "skipped" {
-		printUpdateRow(ui.MarkOK, skillName, "already up to date", time.Since(startUpdate))
-		return updateResult{upToDate: 1}, nil
-	}
 	if modified {
 		from = "merged local changes · " + from
 	}
@@ -413,7 +409,7 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 	}
 	uc.noteNewUpstream(result.NewUpstream)
 
-	return result.Action != "skipped", result, nil
+	return true, result, nil
 }
 
 // renderDiffSummary prints the candidate's file-level changes, before publication.

@@ -55,7 +55,7 @@ func TestArchiveDashboardRoundTrip(t *testing.T) {
 			}
 			s.mux.ServeHTTP(rr, req)
 			results := updateResults(t, rr, stream)
-			if len(results) != 1 || results[0].Name != "pack" || results[0].Action != "skipped" {
+			if len(results) != 1 || results[0].Name != "pack" || results[0].Action != "up-to-date" {
 				t.Fatalf("no-op response = %+v (%s)", results, rr.Body)
 			}
 		}

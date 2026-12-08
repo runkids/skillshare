@@ -54,11 +54,6 @@ func TestArchiveCLISelectionAndNoop(t *testing.T) {
 	if entry == nil || entry.Subdir != "pack/two" {
 		t.Fatalf("metadata = %+v", entry)
 	}
-	uc := &updateContext{sourcePath: root, opts: &updateOptions{}}
-	updated, result, err := updateSkillFromMeta(uc, dest, entry, false)
-	if err != nil || result == nil || updated || result.Action != "skipped" {
-		t.Fatalf("no-op counted as update: %v %+v %v", updated, result, err)
-	}
 	rootSource, _ := install.ParseSource(srv.URL + "/pack.zip")
 	if _, err := dispatchInstall(rootSource, cfg, install.InstallOptions{Skills: []string{"pack"}, Into: "legal", SourceDir: root}); err != nil {
 		t.Fatal(err)
@@ -141,5 +136,36 @@ func TestArchiveCLISelectionAndNoop(t *testing.T) {
 	}
 	if !slices.Equal(summary.SkippedSkills, []string{"solo"}) {
 		t.Fatalf("unchanged single-root skipped names = %v, want [solo]", summary.SkippedSkills)
+	}
+}
+
+func TestArchiveUpdateMergeKeepsLocalEdit(t *testing.T) {
+	zipOf := func(body string) []byte {
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		f, _ := z.Create("SKILL.md")
+		_, _ = f.Write([]byte(body))
+		_ = z.Close()
+		return b.Bytes()
+	}
+	payload := zipOf("# v1")
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(payload) }))
+	defer srv.Close()
+	old := http.DefaultTransport
+	http.DefaultTransport = srv.Client().Transport
+	defer func() { http.DefaultTransport = old }()
+	root := t.TempDir()
+	source, _ := install.ParseSource(srv.URL + "/pack.zip")
+	if _, err := dispatchInstall(source, &config.Config{Source: root}, install.InstallOptions{SourceDir: root}); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "pack", "SKILL.md")
+	if err := os.WriteFile(file, []byte("# Mine"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	payload = zipOf("# v2")
+	_, err := updateRegularSkill(&updateContext{sourcePath: root, opts: &updateOptions{merge: true}}, "pack")
+	if got, _ := os.ReadFile(file); err == nil || string(got) != "# Mine" {
+		t.Fatalf("update --merge on a ZIP skill: content %q, err %v", got, err)
 	}
 }

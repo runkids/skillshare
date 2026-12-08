@@ -69,7 +69,8 @@ flowchart TD
 Identical bytes leave files, metadata and timestamps unchanged. Changed bytes
 reinstall the exact selected member into its existing name and group, after the
 normal audit. Download, extraction, missing-member and audit failures preserve the
-installed copy. Local edits use the normal protection; `--force` restores the
+installed copy. Local edits use the normal protection, but `--merge` cannot merge
+them into a ZIP skill; `--force` restores the
 upstream copy even when the archive bytes are unchanged. Updates stay at the
 recorded URL and do not search for versioned filenames.
 

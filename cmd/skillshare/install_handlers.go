@@ -494,8 +494,8 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 
 		results = append(results, skillInstallResult{
 			skill:          skill,
-			success:        installResult.Action != "skipped",
-			skipped:        installResult.Action == "skipped",
+			success:        installResult.Action != "up-to-date",
+			skipped:        installResult.Action == "up-to-date",
 			warnings:       installResult.Warnings,
 			auditRiskLabel: installResult.AuditRiskLabel,
 			auditRiskScore: installResult.AuditRiskScore,
@@ -561,14 +561,12 @@ func repoLabelFromSource(source *install.Source) string {
 // displayInstallResults shows the final install results.
 // repoLabel is used in the Skipped section header (e.g. "owner/repo").
 func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, auditVerbose bool, repoLabel string) {
-	var successes, skipped, upToDate, failures []skillInstallResult
+	var successes, skipped, failures []skillInstallResult
 	totalWarnings := 0
 	for _, r := range results {
 		switch {
 		case r.success:
 			successes = append(successes, r)
-		case r.skipped && r.result != nil && r.result.Action == "skipped":
-			upToDate = append(upToDate, r)
 		case r.skipped:
 			skipped = append(skipped, r)
 		default:
@@ -579,7 +577,7 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 
 	installed := len(successes)
 	failed := len(failures)
-	skippedCount := len(skipped) + len(upToDate)
+	skippedCount := len(skipped)
 
 	var took time.Duration
 	if spinner != nil {
@@ -643,11 +641,7 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 	}
 
 	// Show skipped (same-repo) — grouped by directory with repo label
-	if len(upToDate) > 0 {
-		ui.SectionLabel("Already up to date")
-		renderSkippedByGroup(upToDate)
-	}
-	if len(skipped) > 0 {
+	if skippedCount > 0 {
 		label := "Skipped (same repo)"
 		if repoLabel != "" {
 			label = fmt.Sprintf("Skipped (%s)", repoLabel)
@@ -1024,9 +1018,9 @@ func sourceLabel(raw string) string {
 
 // finishSkillInstall renders a single result and counts only applied installs.
 func (s *installLogSummary) finishSkillInstall(name, dest string, start time.Time, result *install.InstallResult) {
-	if result.Action == "skipped" {
+	if result.Action == "up-to-date" {
 		s.SkippedSkills = append(s.SkippedSkills, name)
-		ui.StepSkip(name, "already up to date")
+		ui.StepSkip(name, "up to date")
 		return
 	}
 	renderInstallWarningsWithResult("", result.Warnings, s.AuditVerbose, result)

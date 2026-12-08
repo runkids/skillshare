@@ -558,9 +558,6 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 		Action:  "updated",
 		Message: updatedMessage(result),
 	}
-	if result != nil && result.Action == "skipped" {
-		item.Action, item.Message = "skipped", "already up to date"
-	}
 	if result != nil && result.AuditRiskLabel != "" {
 		item.AuditRiskScore = result.AuditRiskScore
 		item.AuditRiskLabel = result.AuditRiskLabel

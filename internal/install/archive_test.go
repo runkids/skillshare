@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -97,60 +96,6 @@ func archiveEntry(t *testing.T, root string) *MetadataEntry {
 }
 
 func TestArchiveInstallUpdate(t *testing.T) {
-	t.Run("derived-member-names", func(t *testing.T) {
-		files := map[string]string{"brief.v2/SKILL.md": "# Dotted", "agents/SKILL.md": "# Reserved", "---/SKILL.md": "# Empty"}
-		payload := archiveZIP(t, files)
-		srv := archiveServer(t, &payload)
-		source, err := ParseSource(srv.URL + "/pack.zip?download=1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		discovery, err := DiscoverArchive(source, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		CleanupDiscovery(discovery)
-		if len(discovery.Skills) != len(files) {
-			t.Fatalf("missing archive members: %+v", discovery.Skills)
-		}
-		for _, skill := range discovery.Skills {
-			if err := validate.SkillName(skill.Name); err != nil {
-				t.Errorf("discovered archive name %q is invalid for config reinstall: %v", skill.Name, err)
-			}
-			if _, ok := files[skill.Path+"/SKILL.md"]; !ok {
-				t.Errorf("member path changed while naming skill: %+v", skill)
-			}
-		}
-		for _, files := range []map[string]string{
-			{"brief.v2/SKILL.md": "# One", "brief-v2/SKILL.md": "# Two"},
-			{"SKILL.md": "# Root", "brief-v2/SKILL.md": "# Child"},
-		} {
-			payload = archiveZIP(t, files)
-			source, err := ParseSource(srv.URL + "/brief.v2.zip?download=1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if discovery, err := DiscoverArchive(source, nil); err == nil {
-				CleanupDiscovery(discovery)
-				t.Error("colliding derived archive names accepted")
-			}
-			source, err = ParseSource(srv.URL + "/brief.v2.zip?download=1#skill=brief-v2")
-			if err != nil {
-				t.Fatal(err)
-			}
-			discovery, err := DiscoverArchive(source, nil)
-			if err != nil {
-				t.Fatalf("explicit member cannot resolve name collision: %v", err)
-			}
-			CleanupDiscovery(discovery)
-		}
-		payload = archiveZIP(t, map[string]string{"a/brief/SKILL.md": "# One", "b/brief/SKILL.md": "# Two"})
-		if discovery, err := DiscoverArchive(source, nil); err != nil {
-			t.Fatalf("unchanged directory-name ambiguity was newly rejected: %v", err)
-		} else {
-			CleanupDiscovery(discovery)
-		}
-	})
 	for _, member := range []string{"pack/brief", ".", "parent"} {
 		t.Run(member, func(t *testing.T) {
 			prefix := member + "/"
@@ -222,7 +167,7 @@ func TestArchiveInstallUpdate(t *testing.T) {
 			}
 			after, _ := os.ReadFile(filepath.Join(root, MetadataFileName))
 			unchanged, _ := os.Stat(filepath.Join(dest, "SKILL.md"))
-			if res.Action != "skipped" || !bytes.Equal(before, after) || info.ModTime() != unchanged.ModTime() {
+			if res.Action != "up-to-date" || !bytes.Equal(before, after) || info.ModTime() != unchanged.ModTime() {
 				t.Fatalf("unchanged ZIP rewrote install: %+v", res)
 			}
 			files[prefix+"SKILL.md"] = "# Selected v2"
@@ -446,99 +391,6 @@ func TestArchiveDownloadRedactsRedirectQuery(t *testing.T) {
 	}
 }
 
-// Rejected metadata must stay bounded before archive/zip materializes File values.
-func TestArchiveEntryLimitBoundsAllocations(t *testing.T) {
-	var b bytes.Buffer
-	z := zip.NewWriter(&b)
-	for i := 0; i < 2000; i++ {
-		if _, err := z.Create(fmt.Sprintf("f%d", i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := z.Close(); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "many.zip")
-	if err := os.WriteFile(file, b.Bytes(), 0600); err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	for _, payload := range [][]byte{b.Bytes(), archiveZIP64(b.Bytes())} {
-		if err := os.WriteFile(file, payload, 0600); err != nil {
-			t.Fatal(err)
-		}
-		allocs := testing.AllocsPerRun(1, func() {
-			if err := extractArchive(file, root, 1<<20, 1); err == nil {
-				t.Fatal("entry limit accepted")
-			}
-		})
-		if allocs > 1000 {
-			t.Fatalf("entry limit allocated %.0f objects before rejecting 2000 records", allocs)
-		}
-	}
-}
-
-// Promote a normal generated fixture to ZIP64 without requiring multi-gigabyte data.
-func archiveZIP64(data []byte) []byte {
-	end := len(data) - 22
-	footer := append([]byte(nil), data[end:]...)
-	record := make([]byte, 76)
-	binary.LittleEndian.PutUint32(record, 0x06064b50)
-	binary.LittleEndian.PutUint64(record[4:], 44)
-	binary.LittleEndian.PutUint64(record[24:], uint64(binary.LittleEndian.Uint16(footer[10:])))
-	binary.LittleEndian.PutUint64(record[32:], uint64(binary.LittleEndian.Uint16(footer[10:])))
-	binary.LittleEndian.PutUint64(record[40:], uint64(binary.LittleEndian.Uint32(footer[12:])))
-	binary.LittleEndian.PutUint64(record[48:], uint64(binary.LittleEndian.Uint32(footer[16:])))
-	binary.LittleEndian.PutUint32(record[56:], 0x07064b50)
-	binary.LittleEndian.PutUint64(record[64:], uint64(end))
-	binary.LittleEndian.PutUint32(record[72:], 1)
-	binary.LittleEndian.PutUint16(footer[8:], 0xffff)
-	binary.LittleEndian.PutUint16(footer[10:], 0xffff)
-	binary.LittleEndian.PutUint32(footer[12:], 0xffffffff)
-	binary.LittleEndian.PutUint32(footer[16:], 0xffffffff)
-	return append(append(append([]byte(nil), data[:end]...), record...), footer...)
-}
-
-func TestArchiveDirectoryPreflight(t *testing.T) {
-	data := archiveZIP64(archiveZIP(t, map[string]string{"SKILL.md": "# Root"}))
-	file := filepath.Join(t.TempDir(), "pack.zip")
-	if err := os.WriteFile(file, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := extractArchive(file, t.TempDir(), 1024, 1); err != nil {
-		t.Fatalf("valid ZIP64: %v", err)
-	}
-	end := len(data) - 22 - 76
-	for _, field := range []int{24, 32, 40, 48, 64} {
-		bad := append([]byte(nil), data...)
-		binary.LittleEndian.PutUint64(bad[end+field:], ^uint64(0))
-		if err := preflightArchive(bytes.NewReader(bad), int64(len(bad)), 10000); err == nil {
-			t.Fatalf("accepted oversized ZIP64 field %d", field)
-		}
-	}
-	// 65,537 central headers with a claimed count of one pass Go's modulo count
-	// comparison. Enforce the actual bound before letting zip.NewReader see them.
-	var central bytes.Buffer
-	var header [47]byte
-	binary.LittleEndian.PutUint32(header[:], 0x02014b50)
-	binary.LittleEndian.PutUint16(header[28:], 1)
-	header[46] = 'x'
-	for i := 0; i < 65537; i++ {
-		central.Write(header[:])
-	}
-	var footer [22]byte
-	binary.LittleEndian.PutUint32(footer[:], 0x06054b50)
-	binary.LittleEndian.PutUint16(footer[8:], 1)
-	binary.LittleEndian.PutUint16(footer[10:], 1)
-	binary.LittleEndian.PutUint32(footer[12:], uint32(central.Len()))
-	central.Write(footer[:])
-	for _, payload := range [][]byte{central.Bytes(), archiveZIP64(central.Bytes())} {
-		if err := preflightArchive(bytes.NewReader(payload), int64(len(payload)), 10000); err == nil || !strings.Contains(err.Error(), "entries") {
-			t.Fatalf("dishonest count bypassed limit: %v", err)
-		}
-	}
-}
-
 func TestArchiveDotPaths(t *testing.T) {
 	for _, files := range []map[string]string{
 		{"./": "", "./SKILL.md": "# Root"},
@@ -569,5 +421,46 @@ func TestArchiveDotPaths(t *testing.T) {
 		if err := extractArchive(file, t.TempDir(), 1024, 10); err == nil {
 			t.Fatal("normalized collision/root file accepted")
 		}
+	}
+}
+
+// Self-extracting archives put a stub before the ZIP; archive/zip still opens them.
+func TestArchiveAcceptsPrefixedZIP(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "sfx.zip")
+	data := append([]byte("#!/bin/sh\nexit 0\n"), archiveZIP(t, map[string]string{"SKILL.md": "# Brief"})...)
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := extractArchive(file, root, 1024, 10); err != nil {
+		t.Fatalf("prefixed ZIP rejected: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "SKILL.md")); err != nil || string(got) != "# Brief" {
+		t.Fatalf("prefixed ZIP content = %q %v", got, err)
+	}
+}
+
+func TestArchiveSelectsBesideSimilarNames(t *testing.T) {
+	payload := archiveZIP(t, map[string]string{"brief.v2/SKILL.md": "# Dotted", "brief-v2/SKILL.md": "# Dashed", "other/SKILL.md": "# Other"})
+	srv := archiveServer(t, &payload)
+	source, err := ParseSource(srv.URL + "/pack.zip?download=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := DiscoverArchive(source, nil)
+	if err != nil {
+		t.Fatalf("unrelated names blocked selection: %v", err)
+	}
+	defer CleanupDiscovery(discovery)
+	root := t.TempDir()
+	for _, skill := range discovery.Skills {
+		if skill.Name == "other" {
+			if _, err := InstallFromDiscovery(discovery, skill, filepath.Join(root, "other"), InstallOptions{SourceDir: root}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "other", "SKILL.md")); err != nil || string(got) != "# Other" {
+		t.Fatalf("selected member = %q %v", got, err)
 	}
 }

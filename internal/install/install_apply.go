@@ -636,8 +636,11 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			return nil, fmt.Errorf("ZIP sources support skills only, without Git tracking or refs")
 		}
 		if archiveUnchanged(opts, destPath, fullSource, discovery.Source.ArchiveSHA256) {
-			result.SkillPath, result.Action = destPath, "skipped"
+			result.SkillPath, result.Action = destPath, "up-to-date"
 			return result, nil
+		}
+		if opts.MergeBase != nil {
+			return nil, fmt.Errorf("ZIP skills cannot merge local changes; use --force to replace them")
 		}
 	}
 	// Check if destination exists
