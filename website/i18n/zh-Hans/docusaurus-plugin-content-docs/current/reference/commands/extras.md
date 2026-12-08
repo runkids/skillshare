@@ -331,6 +331,20 @@ skillshare extras remove app@rules --prune
 - `remove` 和 `--remove-target` 上的 **`--prune`** 会清除不再投放的内容：单个文件恢复原状，目录 extra 会失去 sync 放入的文件，extension target 会清除其生成的文件。不加时文件会保留。文件夹缺失的项目也可以编辑。
 - 在 dashboard 中，项目的 extras 在其页面的 **Extras** 标签页编辑：**Add extra**、**Edit target**、**Edit extra**（仅重命名；磁盘上不会移动任何东西）和 **Remove**（会询问是否把已投放的文件从项目文件夹中取走）。**Extras** 页面会列出它们，并链接到该标签页。
 
+## 来自共享设置的 extras {#shared-extras}
+
+extra 也可以来自 `config.yaml` 中 [`shared.path`](/docs/reference/targets/configuration#shared) 指向的共享设置文件，这样使用同一仓库的每台机器都会得到它们。参见[共享 Extras 定义](/docs/how-to/sharing/cross-machine-sync#shared-extras)。
+
+它们和 `config.yaml` 中的 extra 一样会出现在列表、sync、`status` 和 `doctor` 中，但在本机是只读的。对共享文件拥有的名称执行 `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` TUI 操作或仪表盘编辑时，会以如下信息停止，且不做任何更改：
+
+```
+shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+```
+
+要在所有机器上修改，请编辑共享文件并 push。只想在一台机器上修改，可把条目复制到 `config.yaml` 的 `extras:`（同名 extra 会替换共享的那个），或把名称加入 `shared.skip.extras`。被跳过或被覆盖的共享 extra 不会被拒绝。
+
+共享文件无法使用时，`sync extras` 会在放置任何内容之前给出原因并停止。
+
 ## Sync Mode
 
 | Mode | Behavior |

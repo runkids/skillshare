@@ -104,6 +104,22 @@ Extras
 
 各行には extra 名、target フォルダ、ファイル数、そしてファイルが実際に sync されるモードが表示されます：開発者モードが無効な Windows では、ファイルをリンクする target は `copy` と表示されます。
 
+### Shared settings
+
+`config.yaml` が [`shared.path`](/docs/reference/targets/configuration#shared) を設定しているとき、1 行で共有設定ファイルと、その extra のうち適用・`shared.skip` によるスキップ・`config.yaml` の同名 extra による上書きの件数を表示します。
+
+```
+✓ Shared settings  /home/me/.config/skillshare/config.shared.yaml: 2 applied, 1 skipped, 0 overridden
+```
+
+ホーム外のパスは `not portable` 警告になります。ファイルを使えないときは警告行になり、理由と場所（extra、キー、audit ルール、行）を示しますが値は表示しません。直すまで `sync extras` は拒否します。
+
+```
+! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
+```
+
+理由は `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy`、`entry` です。JSON 出力では `sharedFile` に同じ内容が入ります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
+
 ### Audit
 
 有効な audit ポリシー（CLI フラグ、project 設定、global 設定から解決）を 1 行で表示します：profile（`default`、`strict`、`permissive`）と、インストールをブロックする最低の重大度（デフォルトは `critical`）です。dedupe モードと analyzer は、デフォルト（`global` とすべての analyzer）と異なる場合のみ表示されます。

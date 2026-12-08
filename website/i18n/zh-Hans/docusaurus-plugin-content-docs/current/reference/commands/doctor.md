@@ -119,6 +119,7 @@ Version
 | Check | What It Verifies |
 |-------|-----------------|
 | Config | Config file exists and is valid |
+| Shared settings | 设置了 [`shared.path`](../targets/configuration.md#shared) 时：共享设置文件可用，以及被应用、跳过和覆盖的 extra 数量。文件不可用，或有家目录以外的绝对路径（`not portable`）时为警告，只给出原因、不显示值。JSON 检查名为 `shared_settings` |
 | Source | Source directory exists and is readable |
 | Agents | Agents source directory exists (if configured) |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |

@@ -802,6 +802,26 @@ Extras 在 Global 與 Project mode 下都能運作。在 Project mode 下，Sour
 
 使用細節請參閱 [sync extras](/docs/reference/commands/sync#sync-extras)。
 
+### `shared` {#shared}
+
+指向一個共享設定檔，其中的 `extras` 會與 `extras:` 中的項目一起在本機生效。該檔案放在同步的儲存庫中，因此指向它的每台機器都會得到相同的 extra。參見[共享 Extras 定義](/docs/how-to/sharing/cross-machine-sync#shared-extras)。
+
+```yaml
+shared:
+  path: ./config.shared.yaml   # relative to this file's folder, ~/..., or absolute
+  skip:
+    extras: [rules]            # glob patterns; "*" skips every shared extra
+```
+
+| 欄位 | 必填 | 說明 |
+|-------|----------|-------------|
+| `path` | 是 | 共享設定檔。相對路徑相對於存放 `config.yaml` 的資料夾解析 |
+| `skip.extras` | 否 | 不在本機套用的共享 extra 名稱或 glob 模式（`*`、`?`、`[...]`） |
+
+`extras:` 中同名的 extra 會在本機整個取代共享的那個。共享 extra 從不寫入 `config.yaml`；試圖修改它的指令與儀表板操作會以 `shared_owned` 停止。僅限全域模式。
+
+共享檔案有自己的 schema `schemas/shared.schema.json`，只包含 `version: 1` 與 `extras`。extra 的欄位為上方的 `name`、`source`、`file`、`targets`（`targets[]` 含 `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`）。相對路徑相對於共享檔案所在資料夾解析。任何其他鍵、其他版本或看起來像機密的內容都會使整個檔案無法使用；參見[共享檔案無法使用時](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+
 ### `bundles` {#bundles}
 
 被解開為獨立 skills 與 MCP 伺服器的 Agent Plugin。由 [`plugin unpack`](../commands/plugin.md#unpack) 與 dashboard 的 Plugins 頁面寫入；`plugin update` 與 `plugin check` 讀取。專案設定有相同的鍵，其中 skills 放進專案的 skills source。

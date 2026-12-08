@@ -104,6 +104,22 @@ Extras
 
 각 줄에는 extra 이름, target 폴더, file 수, 그리고 file이 실제로 sync되는 mode가 표시됩니다: 개발자 모드가 꺼진 Windows에서는 file을 연결하는 target이 `copy`로 표시됩니다.
 
+### Shared settings
+
+`config.yaml`이 [`shared.path`](/docs/reference/targets/configuration#shared)를 설정하면, 한 줄에 공유 설정 파일과 그 extra 중 적용, `shared.skip`으로 건너뜀, `config.yaml`의 같은 이름 extra로 덮어씀 개수를 보여 줍니다.
+
+```
+✓ Shared settings  /home/me/.config/skillshare/config.shared.yaml: 2 applied, 1 skipped, 0 overridden
+```
+
+홈 밖의 경로는 `not portable` 경고를 추가합니다. 파일을 쓸 수 없으면 이 줄은 경고가 되어 이유와 위치(extra, 키, audit 규칙, 줄)를 보여 주되 값은 보여 주지 않으며, 고칠 때까지 `sync extras`가 거부합니다.
+
+```
+! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
+```
+
+이유는 `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy`, `entry`입니다. JSON 출력에서는 `sharedFile`에 같은 내용이 들어갑니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+
 ### Audit
 
 활성 audit policy(CLI flag, project 설정, global 설정에서 결정)를 한 줄로 표시합니다: profile(`default`, `strict`, `permissive`)과 설치를 차단하는 최저 심각도(기본값 `critical`)입니다. dedupe mode와 analyzer는 기본값(`global`과 모든 analyzer)과 다를 때만 표시됩니다.

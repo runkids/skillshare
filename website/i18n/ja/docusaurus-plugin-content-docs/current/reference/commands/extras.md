@@ -331,6 +331,20 @@ skillshare extras remove app@rules --prune
 - **`--prune`** は `remove` と `--remove-target` で、配置されなくなるものを片付けます。単一ファイルは元の状態に戻り、ディレクトリの extra は sync が配置したファイルを失い、拡張子の Target は生成されたファイルを削除します。付けない場合、ファイルは残ります。フォルダーが存在しない project も編集できます。
 - ダッシュボードでは、project の extras はその project のページの **Extras** タブで編集します。**Add extra**、**Edit target**、**Edit extra**（名前の変更のみ。ディスク上では何も移動しません）、**Remove**（配置したファイルを project フォルダーから取り除くか確認します）が使えます。**Extras** ページには一覧が表示され、そのタブへのリンクがあります。
 
+## 共有設定の Extras {#shared-extras}
+
+extra は、`config.yaml` の [`shared.path`](/docs/reference/targets/configuration#shared) が指す共有設定ファイルからも来ます。同じリポジトリを使うすべてのマシンが同じ extra を得ます。[Extras の定義を共有する](/docs/how-to/sharing/cross-machine-sync#shared-extras)を参照してください。
+
+`config.yaml` の extra と同じく一覧表示、sync、`status` と `doctor` に現れますが、このマシンでは読み取り専用です。共有ファイルが持つ名前に対する `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` の TUI 操作、ダッシュボードの編集は次のメッセージで停止し、何も変更しません。
+
+```
+shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+```
+
+全マシンで変えるには共有ファイルを編集して push します。1 台だけ変えるには、エントリーを `config.yaml` の `extras:` にコピーする（同名の extra が共有のものを置き換えます）か、名前を `shared.skip.extras` に追加します。スキップまたは上書きされた共有 extra は拒否されません。
+
+共有ファイルを使えないとき、`sync extras` は何も配置する前に理由を示して停止します。
+
 ## Sync モード
 
 | モード | 動作 |

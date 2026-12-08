@@ -146,6 +146,64 @@ skillshare push --pull -m "Update my-skill"
 
 ---
 
+## Extras の定義を共有する {#shared-extras}
+
+[extra](/docs/reference/commands/extras) のファイルは `git_root: extras` または `root` で移動しますが、どの extra があり、どこへ置くかは各マシンの `config.yaml` に書かれています。すべてのマシンで一度だけ宣言するには、リポジトリ内の共有設定ファイルに列挙し、各マシンの `config.yaml` からそのファイルを指します。
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+      - path: ~/.cursor/rules
+```
+
+```yaml title="config.yaml"
+git_root: root
+shared:
+  path: ./config.shared.yaml
+```
+
+`git_root: root` ではリポジトリが `config.yaml` のあるフォルダーなので、共有ファイルはコミットされ、`config.yaml` はローカルに残ります。最初のマシンから push し、他のマシンでは同じ `shared.path` を一度だけ追加します。以後は `skillshare pull` だけで共有 extra が配置され、ファイルの変更も同じように届きます。
+
+**書けるもの。** `version: 1` と `extras` のみです。extra は `name`、`source`、`file`、`targets`、target は `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude` を取り、意味は [`extras`](/docs/reference/targets/configuration#extras) と同じです。
+
+**パス。** `shared.path` は `config.yaml` のあるフォルダーからの相対パス、`~` から始まるパス、または絶対パスです。共有ファイル内の相対 `source`、`targets[].path`、パス形式の `extension`（`/` を含むか `.` で始まるもの）は共有ファイルのフォルダーを基準に解決されます。ホームのパスは `~/...` と書いてください。ホーム外の絶対パスも適用されますが、`status` と `doctor` が `not portable` と報告します。`source` のない extra は各マシン自身の extras フォルダーを使います。
+
+**マシンごとの違い。** どちらもそのマシンの `config.yaml` に書きます。
+
+- `config.yaml` にある同名の extra は、そのマシンでは共有のものを丸ごと置き換えます。
+- `shared.skip.extras` には、ここで適用しない共有 extra を glob パターン（`*`、`?`、`[...]`）で列挙します。`"*"` ですべてをスキップします。
+
+```yaml title="config.yaml"
+shared:
+  path: ./config.shared.yaml
+  skip:
+    extras: [rules]
+```
+
+**編集。** 共有 extra は他の extra と同じく sync、一覧表示、`status` に現れますが、skillshare は `config.yaml` にも共有ファイルにも書き込みません。このマシンで適用中の共有 extra を変更する操作（`extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` の TUI、ダッシュボードの Extras と共有指示）は `shared_owned` で停止し、何も変更しません。共有ファイルを編集して push するか、エントリーを `config.yaml` にコピーしてそのマシンだけ上書きしてください。
+
+### 共有ファイルを使えないとき {#shared-file-unusable}
+
+ファイルが存在しないか読めない、有効な YAML でない（アンカー、エイリアス、重複キーを含む）、`version` が `1` でない、新しい skillshare だけが読むセクションがある、`config.yaml` にのみ置くキー（`targets`、`sources`、`projects`、`shared`、`git_root` など）がある、不明なキーや無効な extra がある、シークレットらしきものを含む、のいずれかの場合、ファイルはまったく適用されません。このとき:
+
+- 共有 extra はマージされず、extra は一つも sync されません。`sync extras` は何も配置する前に原因を示して停止します（`config.yaml` の extra も含む）。`sync --all` はそれ以外を sync し、原因を報告して非ゼロで終了します。
+- `status`、`doctor`、ダッシュボードの **Git Sync** と **Config** ページは原因と場所（行、キー、extra、audit ルール）を示し、値は決して表示しません。
+- `pull` は fetch とマージを行ったうえで非ゼロで終了します。公開したマシンでファイルを直して push すれば、次の `pull` で適用されます。
+
+**シークレット。** 共有ファイルはリポジトリと一緒に公開されます。適用前に skillshare は、コメントを含むバイト列を [`audit`](/docs/reference/commands/audit) の組み込み `hardcoded-secret` ルールで検査し（カスタム audit ルールはこの検査を変えません）、各 `key: value` を代入としてもう一度検査し、`user:password@` を含む URL を拒否します。これはパターンマッチであり、問題なしという結果はシークレットがないことを保証しません。認証情報は入れないでください。
+
+**他の転送手段。** skillshare が動かす転送は Git だけですが、`shared.path` は任意のファイルを指せるので、Syncthing、dotfiles マネージャー、共有フォルダーでも運べます。skillshare はファイルを読むだけです。別ツール経由で 2 台のマシンが行った編集の順序は保証できず、競合コピーの解決はそのツールの役割です。
+
+:::caution 先にすべてのマシンをアップグレードする
+共有設定に対応する前の skillshare は `shared:` を無視し、次に保存するときに `config.yaml` から削除します。ポインターを追加する前に、すべてのマシンをアップグレードしてください。
+:::
+
+---
+
 ## Plugins、MCP、Hooks {#plugins-mcp-hooks}
 
 `push` と `pull` がバージョン管理するのは git root ディレクトリ内のファイルです。Plugins、hooks、MCP サーバーは `config.yaml` 内の設定であり、`config.yaml` がこの repository に含まれることはありません。デフォルトの `skills` scope では repo の外に置かれ、`root` scope では ignore されます。各マシンは独自の `config.yaml` を持ち、targets とパスもマシンごとに異なります。
@@ -155,6 +213,7 @@ skillshare push --pull -m "Update my-skill"
 | Skills | Skills source | はい |
 | Agents | Agents source | `git_root: agents` または `root` の場合 |
 | Extras | Extras source | `git_root: extras` または `root` の場合 |
+| Extras の定義 | `config.yaml` の `extras:`、または[共有ファイル](#shared-extras) | 共有ファイルがリポジトリ内にある場合のみ |
 | MCP サーバー | `config.yaml`、または `sources.mcp` で指定したファイル | そのファイルが repository 内にある場合のみ |
 | Plugins | `config.yaml` の `plugins:` | いいえ |
 | Hooks | `config.yaml` の `hooks:` | いいえ |

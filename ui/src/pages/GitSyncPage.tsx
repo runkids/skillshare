@@ -27,6 +27,7 @@ import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import { Input } from '../components/Input';
 import PageHeader from '../components/PageHeader';
+import SharedFileNotice from '../components/SharedFileNotice';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -334,6 +335,7 @@ export default function GitSyncPage() {
       )}
 
       <div className="mb-6 flex flex-col gap-4 empty:hidden">
+        <SharedFileNotice status={status.sharedFile} />
         {status.scopeMismatch && status.mismatchScope && (
           <div className="ss-note bad !items-center">
             <AlertTriangle size={16} />

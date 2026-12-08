@@ -104,6 +104,22 @@ Extras
 
 每行显示 extra 名称、target 文件夹、文件数量，以及文件实际使用的同步模式：在未开启开发者模式的 Windows 上，链接文件的 target 会显示 `copy`。
 
+### Shared settings
+
+当 `config.yaml` 设置了 [`shared.path`](/docs/reference/targets/configuration#shared) 时，会有一行显示共享设置文件，以及其中 extra 被应用、被 `shared.skip` 跳过、被 `config.yaml` 中同名 extra 覆盖的数量：
+
+```
+✓ Shared settings  /home/me/.config/skillshare/config.shared.yaml: 2 applied, 1 skipped, 0 overridden
+```
+
+家目录以外的路径会附加 `not portable` 警告。文件无法使用时，该行变为警告，给出原因和位置（extra、键、audit 规则、行），但不显示值；修好之前 `sync extras` 会拒绝执行：
+
+```
+! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
+```
+
+原因包括 `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy` 和 `entry`。JSON 输出中 `sharedFile` 包含相同内容。参见[共享文件无法使用时](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+
 ### Audit
 
 一行显示当前生效的 audit 策略（由 CLI flags、项目配置或全局配置解析而来）：profile（`default`、`strict` 或 `permissive`），以及会阻止安装的最低严重级别（默认为 `critical`）。dedupe 模式和分析器只有在不同于默认值（`global` 和全部分析器）时才会列出。

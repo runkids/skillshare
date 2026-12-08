@@ -11,6 +11,7 @@ const CONFIG_SECTIONS = [
   'targets',
   'skills',
   'agents',
+  'shared',
   'extras',
   'mcp',
   'plugins',

@@ -401,6 +401,20 @@ skillshare extras remove app@rules --prune
 - **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. Without it the files stay. A project whose folder is missing can still be edited.
 - In the dashboard, a project's extras are edited on its page, in the **Extras** tab: **Add extra**, **Edit target**, **Edit extra** (rename only; nothing moves on disk) and **Remove**, which offers to take the delivered files out of the project folder. The **Extras** page lists them and links to that tab.
 
+## Extras from shared settings {#shared-extras}
+
+Extras can also come from a shared settings file that [`shared.path`](/docs/reference/targets/configuration#shared) in `config.yaml` points at, so every machine using the same repository gets them. See [Share extras definitions](/docs/how-to/sharing/cross-machine-sync#shared-extras).
+
+They list, sync and show in `status` and `doctor` like extras in `config.yaml`, but they are read-only on this machine. For a name the shared file owns here, `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, the `extras list` TUI actions, and the dashboard's edits stop with:
+
+```
+shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+```
+
+Nothing changes. To change it everywhere, edit the shared file and push. To change it on one machine, copy the entry into `extras:` in `config.yaml`, where a same-named extra replaces the shared one, or add its name to `shared.skip.extras`. A skipped or overridden shared extra is not refused.
+
+When the shared file cannot be used, `sync extras` stops with the reason before placing anything.
+
 ## Sync Modes
 
 | Mode | Behavior |

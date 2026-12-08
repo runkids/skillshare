@@ -813,6 +813,37 @@ Extras work in both global and project mode. In project mode, source is `.skills
 
 See [sync extras](/docs/reference/commands/sync#sync-extras) for usage details.
 
+### `shared` {#shared}
+
+Points at a shared settings file whose `extras` apply on this machine as well as the ones in `extras:`. The file lives in the synced repository, so every machine that points at it gets the same extras. See [Share extras definitions](/docs/how-to/sharing/cross-machine-sync#shared-extras).
+
+```yaml
+shared:
+  path: ./config.shared.yaml   # relative to this file's folder, ~/..., or absolute
+  skip:
+    extras: [rules]            # glob patterns; "*" skips every shared extra
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `path` | Yes | The shared settings file. A relative path resolves against the folder holding `config.yaml` |
+| `skip.extras` | No | Names or glob patterns (`*`, `?`, `[...]`) of shared extras not to apply on this machine |
+
+An extra in `extras:` with the same name as a shared one replaces it whole on this machine. Shared extras are never written to `config.yaml`; commands and dashboard actions that would change one stop with `shared_owned`. Global mode only.
+
+The shared file has its own schema, `schemas/shared.schema.json`, and holds only `version: 1` and `extras`:
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+```
+
+An extra there takes the `name`, `source`, `file` and `targets` fields above (`targets[]` with `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`). Relative paths resolve against the shared file's folder. Any other key, another version, or anything that looks like a secret makes the whole file unusable; see [When the shared file cannot be used](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable).
+
 ### `bundles` {#bundles}
 
 Agent Plugins unpacked into standalone skills and MCP servers. Written by [`plugin unpack`](../commands/plugin.md#unpack) and the dashboard's Plugins page; `plugin update` and `plugin check` read it. Project config has the same key, with the skills going to the project skills source.
