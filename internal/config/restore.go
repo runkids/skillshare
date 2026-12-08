@@ -1,6 +1,10 @@
 package config
 
-import "skillshare/internal/install"
+import (
+	"path/filepath"
+
+	"skillshare/internal/install"
+)
 
 // ScopeHoldsSkills reports whether a git scope includes the skills store.
 func ScopeHoldsSkills(scope string) bool { return scope == "" || scope == "skills" || scope == "root" }
@@ -32,5 +36,42 @@ func RestoreGlobalSkills(cfg *Config, ctx install.InstallContext, store *install
 	if len(missing) == 0 {
 		return install.ConfigInstallResult{}, nil
 	}
-	return install.InstallFromConfig(entriesContext{ctx, missing}, opts)
+	return installRestoredSkills(ctx, store, missing, opts)
+}
+
+// installRestoredSkills refreshes only successful tracked restores. Plain
+// installs write their own metadata, so reload before touching the store.
+func installRestoredSkills(ctx install.InstallContext, store *install.MetadataStore, missing []install.SkillEntryDTO, opts install.InstallOptions) (install.ConfigInstallResult, error) {
+	result, err := install.InstallFromConfig(entriesContext{ctx, missing}, opts)
+	if err != nil || opts.DryRun || result.InstalledRepos == 0 {
+		return result, err
+	}
+	loaded, err := install.LoadMetadata(ctx.SourcePath())
+	if err != nil {
+		return result, err
+	}
+	excluded := make(map[string]bool)
+	for _, name := range result.FailedSkills {
+		excluded[name] = true
+	}
+	for _, name := range result.SkippedSkills {
+		excluded[name] = true
+	}
+	changed := false
+	for _, entry := range missing {
+		name := entry.FullName()
+		if !entry.Tracked || excluded[name] {
+			continue
+		}
+		if updated, hashErr := loaded.RefreshTrackedRootSkillHashes(name, filepath.Join(ctx.SourcePath(), filepath.FromSlash(name)), opts.SourceFollow); hashErr == nil && updated {
+			changed = true
+		}
+	}
+	if changed {
+		if err := loaded.Save(ctx.SourcePath()); err != nil {
+			return result, err
+		}
+	}
+	*store = *loaded
+	return result, nil
 }

@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +13,46 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
+
+func TestPullInstall_RefreshesRestoredTrackedHashes(t *testing.T) {
+	a, b, _, _ := pullInstallMachines(t)
+	work := filepath.Join(a.Root, "fixture", "seed-main")
+	if err := os.WriteFile(filepath.Join(work, "SKILL.md"), []byte("---\nname: team\n---\n# Updated team\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, work, "add", "SKILL.md")
+	testutil.RunGit(t, work, "commit", "-m", "advance upstream")
+	testutil.RunGit(t, work, "push", "origin", "HEAD:main")
+	b.RunCLIEnv(b.MachineEnv(), "pull", "--no-install", "-g").AssertSuccess(t)
+	store, err := install.LoadMetadata(b.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := store.GetByPath("_team").FileHashes["SKILL.md"]
+	store.Set("_broken", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(filepath.Join(b.Root, "unavailable")), Tracked: true, FileHashes: map[string]string{"SKILL.md": "old-failed-hash"}})
+	if err := store.Save(b.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, b.SourcePath, "add", ".metadata.json")
+	testutil.RunGit(t, b.SourcePath, "commit", "-m", "record unavailable skill")
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	b.RunCLIEnv(b.MachineEnv(), "sync", "-g").AssertSuccess(t)
+	store, err = install.LoadMetadata(b.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := install.ComputeFileHashes(filepath.Join(b.SourcePath, "_team"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := store.GetByPath("_team").FileHashes
+	if old == want["SKILL.md"] || !reflect.DeepEqual(got, want) {
+		t.Fatalf("restored tracked hashes = %v; want %v (old SKILL.md hash %s)", got, want, old)
+	}
+	if entry := store.GetByPath("_broken"); entry == nil || entry.FileHashes["SKILL.md"] != "old-failed-hash" {
+		t.Fatal("failed record or its hashes changed")
+	}
+}
 
 func pullInstallMachines(t *testing.T) (*testutil.Sandbox, *testutil.Sandbox, string, string) {
 	t.Helper()
