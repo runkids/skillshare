@@ -21,9 +21,11 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	// Keep endpoint usable even when config is temporarily invalid.
 	s.mu.Lock()
 	_ = s.reloadConfig()
+	sharedFile := s.cfg.SharedFileStatus()
 	cfgObj := any(s.cfg)
 	if s.IsProjectMode() {
 		cfgObj = s.projectCfg
+		sharedFile = nil
 	}
 	s.mu.Unlock()
 
@@ -34,8 +36,9 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, map[string]any{
-		"config": cfgObj,
-		"raw":    string(raw),
+		"config":     cfgObj,
+		"raw":        string(raw),
+		"sharedFile": sharedFile,
 	})
 }
 

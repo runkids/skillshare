@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json",
+  "title": "Skillshare Shared Settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"const": 1},
+    "extras": {"type": "array", "items": {"$ref": "config.schema.json#/$defs/extraConfig"}}
+  }
+}

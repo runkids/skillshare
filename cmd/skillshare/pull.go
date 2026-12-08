@@ -178,7 +178,7 @@ func syncPulledScope(cfg *config.Config) error {
 		extras = pulled.EffectiveExtras()
 	}
 	for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-		if args[0] == "extras" && len(extras) == 0 {
+		if args[0] == "extras" && len(extras) == 0 && cfg.Shared == nil {
 			continue
 		}
 		if err := cmdSync(args); err != nil {

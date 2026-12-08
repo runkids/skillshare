@@ -1,0 +1,232 @@
+package config
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"skillshare/internal/mcp"
+)
+
+type SharedFileConfig struct {
+	Path string `yaml:"path" json:"path"`
+	Skip struct {
+		Extras []string `yaml:"extras,omitempty" json:"extras,omitempty"`
+	} `yaml:"skip,omitempty" json:"skip,omitempty"`
+}
+
+type SharedFileStatus struct {
+	Path        string                 `json:"path"`
+	Applied     int                    `json:"applied"`
+	Skipped     int                    `json:"skipped"`
+	Overridden  int                    `json:"overridden"`
+	Warnings    []string               `json:"warnings,omitempty"`
+	Unavailable *SharedFileUnavailable `json:"unavailable,omitempty"`
+	Reason      Reason                 `json:"reason,omitempty"`
+	Repair      string                 `json:"repair,omitempty"`
+}
+
+func (u *SharedFileUnavailable) Error() string {
+	detail := ""
+	if len(u.Findings) != 0 {
+		f := u.Findings[0]
+		if f.Entry != "" {
+			detail += " (extra " + f.Entry + ")"
+		}
+		if f.Key != "" {
+			detail += " (key " + f.Key + ")"
+		}
+		if f.Rule != "" {
+			detail += " (rule " + f.Rule + ")"
+		}
+		if f.Line > 0 {
+			detail += fmt.Sprintf(" at line %d", f.Line)
+		}
+	}
+	if u.Reason == NewerSection {
+		detail += "; this section is read by a newer skillshare"
+	}
+	return fmt.Sprintf("shared settings at %s unavailable: %s%s; repair the shared file", u.Path, u.Reason, detail)
+}
+
+type SharedOwnedError struct{ Name string }
+
+func (e *SharedOwnedError) Error() string {
+	return fmt.Sprintf("shared_owned: extra %q belongs to shared settings; edit the shared file or add a local override", e.Name)
+}
+func (c *Config) RefuseSharedOwned(name string) error {
+	for _, e := range c.sharedFileExtras {
+		if strings.EqualFold(e.Name, name) {
+			return &SharedOwnedError{Name: name}
+		}
+	}
+	return nil
+}
+func (c *Config) TopLevelExtras() []ExtraConfig {
+	return append(slices.Clone(c.Extras), c.sharedFileExtras...)
+}
+func (c *Config) SharedFileStatus() *SharedFileStatus {
+	if c.Shared == nil {
+		return nil
+	}
+	s := c.sharedFileStatus
+	return &s
+}
+func (c *Config) SharedFileErr() *SharedFileUnavailable { return c.sharedFileErr }
+
+func (c *Config) loadSharedFile(configPath string) {
+	if c.Shared == nil {
+		return
+	}
+	status := SharedFileStatus{Path: c.Shared.Path}
+	fail := func(u *SharedFileUnavailable) {
+		c.sharedFileErr = u
+		status.Applied = 0
+		status.Skipped = 0
+		status.Overridden = 0
+		status.Warnings = nil
+		status.Unavailable = u
+		status.Reason = u.Reason
+		status.Repair = "Repair the shared file and retry."
+		c.sharedFileStatus = status
+	}
+	resolved, err := mcp.ExternalPath(configPath, c.Shared.Path)
+	if err != nil || c.Shared.Path == "" {
+		fail(&SharedFileUnavailable{Path: c.Shared.Path, Reason: Unreadable})
+		return
+	}
+	status.Path = resolved
+	info, err := os.Stat(resolved)
+	if err != nil {
+		reason := Unreadable
+		if os.IsNotExist(err) {
+			reason = Missing
+		}
+		fail(&SharedFileUnavailable{Path: resolved, Reason: reason})
+		return
+	}
+	if !info.Mode().IsRegular() {
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
+		return
+	}
+	f, err := os.Open(resolved)
+	if err != nil {
+		reason := Unreadable
+		if os.IsNotExist(err) {
+			reason = Missing
+		}
+		fail(&SharedFileUnavailable{Path: resolved, Reason: reason})
+		return
+	}
+	defer f.Close()
+	info, err = f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil || len(data) > maxBytes {
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Unreadable})
+		return
+	}
+	doc, unavailable := CheckSharedFile(resolved, data)
+	if unavailable != nil {
+		fail(unavailable)
+		return
+	}
+	var parsed struct {
+		Extras []ExtraConfig `yaml:"extras"`
+	}
+	if err := doc.root.Decode(&parsed); err != nil {
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+		return
+	}
+	for i, e := range parsed.Extras {
+		finding := Finding{}
+		if section := doc.section("extras"); section != nil && i < len(section.Content) {
+			finding.Line = section.Content[i].Line
+		}
+		if ValidateExtraName(e.Name) != nil {
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
+			return
+		}
+		finding.Entry = e.Name
+		if ValidateExtraNameUnique(e.Name, parsed.Extras[:i]) != nil || ValidateExtraConfig(e) != nil {
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
+			return
+		}
+		for _, target := range e.Targets {
+			if target.Path == "" {
+				fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
+				return
+			}
+		}
+	}
+	for _, pattern := range c.Shared.Skip.Extras {
+		if _, err := path.Match(pattern, ""); err != nil {
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+			return
+		}
+	}
+	home, _ := os.UserHomeDir()
+	var pathErr error
+	resolve := func(value string) string {
+		if value == "" {
+			return ""
+		}
+		if filepath.IsAbs(value) && (home == "" || (value != home && !strings.HasPrefix(value, home+string(filepath.Separator)))) {
+			status.Warnings = append(status.Warnings, "not portable: "+value)
+		}
+		out, err := mcp.ExternalPath(resolved, value)
+		if err != nil {
+			pathErr = err
+			return ""
+		}
+		return out
+	}
+	for _, e := range parsed.Extras {
+		skip := false
+		for _, pattern := range c.Shared.Skip.Extras {
+			matched, _ := path.Match(pattern, e.Name)
+			if matched {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			status.Skipped++
+			continue
+		}
+		local := false
+		for _, l := range c.Extras {
+			if strings.EqualFold(l.Name, e.Name) {
+				local = true
+				break
+			}
+		}
+		if local {
+			status.Overridden++
+			continue
+		}
+		e.Source = resolve(e.Source)
+		for i := range e.Targets {
+			t := &e.Targets[i]
+			t.Path = resolve(t.Path)
+			if strings.ContainsAny(t.Extension, `/\`) || strings.HasPrefix(t.Extension, ".") {
+				t.Extension = resolve(t.Extension)
+			}
+		}
+		if pathErr != nil {
+			c.sharedFileExtras = nil
+			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry})
+			return
+		}
+		c.sharedFileExtras = append(c.sharedFileExtras, e)
+		status.Applied++
+	}
+	c.sharedFileStatus = status
+}

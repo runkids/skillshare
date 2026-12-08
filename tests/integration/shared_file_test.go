@@ -1,0 +1,212 @@
+//go:build !online
+
+package integration
+
+import (
+	"crypto/sha256"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"skillshare/internal/testutil"
+)
+
+func TestSharedFile_PullAppliesExtraOnSecondMachine(t *testing.T) {
+	requireWorkingGit(t)
+	a := testutil.NewSandbox(t)
+	defer a.Cleanup()
+	b := testutil.NewSandbox(t)
+	defer b.Cleanup()
+	rootA := filepath.Dir(a.ConfigPath)
+	rootB := filepath.Dir(b.ConfigPath)
+	bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	grWrite(t, filepath.Join(rootA, ".gitignore"), "config.yaml\n")
+	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), "version: 1\nextras:\n  - name: rules\n    source: ./extras/rules\n    targets:\n      - path: ~/.claude/rules\n        mode: copy\n")
+	grWrite(t, filepath.Join(rootA, "extras", "rules", "coding.md"), "# Shared rule\n")
+	testutil.RunGit(t, rootA, "init")
+	testutil.ConfigureGitUser(t, rootA)
+	testutil.RunGit(t, rootA, "add", "-A")
+	testutil.RunGit(t, rootA, "commit", "-m", "share rules")
+	testutil.RunGit(t, rootA, "branch", "-M", "main")
+	testutil.RunGit(t, rootA, "remote", "add", "origin", bare)
+	testutil.RunGit(t, rootA, "push", "-u", "origin", "main")
+	testutil.RunGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+	testutil.RunGit(t, rootB, "init")
+	testutil.ConfigureGitUser(t, rootB)
+	testutil.RunGit(t, rootB, "remote", "add", "origin", bare)
+	testutil.RunGit(t, rootB, "fetch", "origin")
+	testutil.RunGit(t, rootB, "checkout", "-B", "main", "--track", "origin/main")
+	b.WriteConfig("git_root: root\nsource: " + b.SourcePath + "\ntargets: {}\nshared:\n  path: ./config.shared.yaml\n")
+	grWrite(t, filepath.Join(rootA, "extras", "rules", "coding.md"), "# Updated shared rule\n")
+	testutil.RunGit(t, rootA, "add", "-A")
+	testutil.RunGit(t, rootA, "commit", "-m", "update rules")
+	testutil.RunGit(t, rootA, "push", "origin", "main")
+	result := b.RunCLI("pull")
+	result.AssertSuccess(t)
+	data, err := os.ReadFile(filepath.Join(b.Home, ".claude", "rules", "coding.md"))
+	if err != nil || string(data) != "# Updated shared rule\n" {
+		t.Fatalf("shared rule was not applied: %q, %v", data, err)
+	}
+}
+
+func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	shared := filepath.Join(root, "team.yaml")
+	target := filepath.Join(sb.Home, "target")
+	raw := "version: 1\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n"
+	grWrite(t, shared, raw)
+	grWrite(t, filepath.Join(target, "keep.md"), "untouched\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	before, _ := os.ReadFile(sb.ConfigPath)
+	targetBefore, _ := os.ReadFile(filepath.Join(target, "keep.md"))
+	targetHash := sha256.Sum256(targetBefore)
+	for _, args := range [][]string{{"extras", "init", "rules", "--target", target, "-g"}, {"extras", "remove", "rules", "--force", "-g"}, {"extras", "rules", "--add-target", target + "2", "-g"}, {"extras", "rules", "--remove-target", target, "-g"}, {"extras", "rules", "--mode", "copy", "-g"}} {
+		result := sb.RunCLI(args...)
+		if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "shared_owned") {
+			t.Errorf("%v: %+v", args, result)
+		}
+	}
+	after, _ := os.ReadFile(sb.ConfigPath)
+	if sha256.Sum256(after) != sha256.Sum256(before) {
+		t.Fatal("config changed")
+	}
+	after, _ = os.ReadFile(shared)
+	if sha256.Sum256(after) != sha256.Sum256([]byte(raw)) {
+		t.Fatal("shared file changed")
+	}
+	targetAfter, err := os.ReadFile(filepath.Join(target, "keep.md"))
+	if err != nil || sha256.Sum256(targetAfter) != targetHash {
+		t.Fatal("target changed")
+	}
+	entries, err := os.ReadDir(target)
+	if err != nil || len(entries) != 1 {
+		t.Fatal("target entries changed")
+	}
+}
+
+func TestSharedFile_PullRejectsBrokenThenAppliesRepair(t *testing.T) {
+	token := "gh" + "p_" + strings.Repeat("x", 36)
+	pass := strings.Repeat("aB7", 8)
+	// These credential-like values are synthetic test fixtures.
+	assignment := strings.Join([]string{"pass", "word"}, "") + ": "
+	urlPassword := strings.Join([]string{"fixture", "password"}, "")
+	url := strings.Join([]string{"https", "://", "alice", ":", urlPassword, "@", "example.test"}, "")
+	cases := []struct{ name, text, reason, secret string }{
+		{"unknown", "version: 1\ncolour: blue\n", "unknown-key", ""},
+		{"later", "version: 1\nmcp: {}\n", "newer-section", ""},
+		{"machine", "version: 1\nsources: {}\n", "machine-key", ""},
+		{"version", "version: 2\n", "version", ""},
+		{"missing", "", "missing", ""},
+		{"parse", "version: 1\nextras: [\n", "parse", ""},
+		{"comment", "version: 1\n# " + token + "\n", "privacy", token},
+		{"plain", "version: 1\n" + assignment + pass + "\n", "privacy", pass},
+		{"single", "version: 1\n" + assignment + "'" + pass + "'\n", "privacy", pass},
+		{"double", "version: 1\n" + assignment + "\"" + pass + "\"\n", "privacy", pass},
+		{"url", "version: 1\n# " + url + "\n", "privacy", urlPassword},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Dir(sb.ConfigPath)
+			bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+			grWrite(t, filepath.Join(root, ".gitignore"), "config.yaml\n")
+			grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras: []\n")
+			testutil.RunGit(t, root, "init")
+			testutil.ConfigureGitUser(t, root)
+			testutil.RunGit(t, root, "add", "-A")
+			testutil.RunGit(t, root, "commit", "-m", "initial")
+			testutil.RunGit(t, root, "branch", "-M", "main")
+			testutil.RunGit(t, root, "remote", "add", "origin", bare)
+			testutil.RunGit(t, root, "push", "-u", "origin", "main")
+			testutil.RunGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+			sb.WriteConfig("git_root: root\nsource: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+			other := filepath.Join(t.TempDir(), "other")
+			testutil.RunGit(t, "", "clone", "-b", "main", bare, other)
+			testutil.ConfigureGitUser(t, other)
+			if tc.name == "missing" {
+				if err := os.Remove(filepath.Join(other, "team.yaml")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				grWrite(t, filepath.Join(other, "team.yaml"), tc.text)
+			}
+			testutil.RunGit(t, other, "add", "-A")
+			testutil.RunGit(t, other, "commit", "-m", "broken")
+			testutil.RunGit(t, other, "push", "origin", "main")
+			brokenHead := testutil.RunGit(t, other, "rev-parse", "HEAD")
+			res := sb.RunCLI("pull")
+			if res.ExitCode == 0 || !strings.Contains(res.Stdout+res.Stderr, tc.reason) {
+				t.Fatalf("pull: %+v", res)
+			}
+			if got := testutil.RunGit(t, root, "rev-parse", "HEAD"); got != brokenHead {
+				t.Fatal("pull did not retain fetched commit")
+			}
+			outputs := res.Stdout + res.Stderr
+			for _, args := range [][]string{{"sync", "extras", "-g"}, {"sync", "extras", "--json", "-g"}, {"status", "-g"}, {"doctor", "-g", "--json"}} {
+				r := sb.RunCLI(args...)
+				outputs += r.Stdout + r.Stderr
+				if !strings.Contains(r.Stdout+r.Stderr, tc.reason) {
+					t.Errorf("%v lacks reason: %+v", args, r)
+				}
+				if args[0] == "sync" && r.ExitCode == 0 {
+					t.Error("sync succeeded")
+				}
+			}
+			if tc.secret != "" && strings.Contains(outputs, tc.secret) {
+				t.Fatal("secret in command output")
+			}
+			logdata, _ := os.ReadFile(filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log"))
+			if tc.secret != "" && strings.Contains(string(logdata), tc.secret) {
+				t.Fatal("secret in operation log")
+			}
+			grWrite(t, filepath.Join(other, "team.yaml"), "version: 1\nextras:\n  - name: rules\n    source: ./extras/rules\n    targets:\n      - path: ~/.claude/rules\n        mode: copy\n")
+			grWrite(t, filepath.Join(other, "extras", "rules", "fixed.md"), "fixed\n")
+			testutil.RunGit(t, other, "add", "-A")
+			testutil.RunGit(t, other, "commit", "-m", "repair")
+			testutil.RunGit(t, other, "push", "origin", "main")
+			res = sb.RunCLI("pull")
+			res.AssertSuccess(t)
+			data, err := os.ReadFile(filepath.Join(sb.Home, ".claude", "rules", "fixed.md"))
+			if err != nil || string(data) != "fixed\n" {
+				t.Fatalf("repair not applied: %q %v", data, err)
+			}
+		})
+	}
+}
+
+func TestSharedFileAtSkillsRootIsNotASkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + sb.CreateTarget("claude") + "\nshared:\n  path: ./skills/team.yaml\n")
+	grWrite(t, filepath.Join(sb.SourcePath, "team.yaml"), "version: 1\nextras: []\n")
+	for _, args := range [][]string{{"list", "--json", "-g"}, {"audit", "--format", "json", "-g"}, {"collect", "--all", "--dry-run", "-g"}} {
+		r := sb.RunCLI(args...)
+		if r.ExitCode != 0 {
+			t.Errorf("%v: %+v", args, r)
+		}
+		if strings.Contains(r.Stdout+r.Stderr, "team.yaml") {
+			t.Errorf("%v treated shared file as skill: %+v", args, r)
+		}
+	}
+}
+
+func TestSharedFile_BrokenFileBlocksJSONSyncAllExtras(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	target := filepath.Join(sb.Home, "local-target")
+	grWrite(t, filepath.Join(root, "team.yaml"), "version: 2\n")
+	grWrite(t, filepath.Join(root, "extras", "local", "file.md"), "local\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\nextras:\n  - name: local\n    targets:\n      - path: " + target + "\n        mode: copy\n")
+	res := sb.RunCLI("sync", "--all", "--json", "-g")
+	if res.ExitCode == 0 || !strings.Contains(res.Stdout+res.Stderr, "version") {
+		t.Fatalf("sync: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(target, "file.md")); !os.IsNotExist(err) {
+		t.Fatalf("local extra was placed: %v", err)
+	}
+}

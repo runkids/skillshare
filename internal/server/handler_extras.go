@@ -480,6 +480,17 @@ type extraCreateBody struct {
 }
 
 // handleExtrasCreate — POST /api/extras
+// refuseSharedFileExtra is called with s.mu held after project dispatch.
+func (s *Server) refuseSharedFileExtra(w http.ResponseWriter, name string) bool {
+	if !s.IsProjectMode() && s.cfg != nil {
+		if err := s.cfg.RefuseSharedOwned(name); err != nil {
+			writeCodedError(w, http.StatusConflict, "shared_owned", err.Error(), map[string]string{"name": name})
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
@@ -529,6 +540,10 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if s.refuseSharedFileExtra(w, body.Name) {
+		return
+	}
 
 	// Check for duplicate
 	if err := config.ValidateExtraNameUnique(body.Name, s.extrasConfig()); err != nil {
@@ -655,6 +670,12 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.RLock()
+	if !s.IsProjectMode() && s.cfg.SharedFileErr() != nil {
+		err := s.cfg.SharedFileErr()
+		s.mu.RUnlock()
+		writeCodedError(w, http.StatusConflict, "shared_unavailable", err.Error(), nil)
+		return
+	}
 	var validationErr error
 	if s.IsProjectMode() {
 		validationErr = s.projectCfg.ValidateExtras(s.projectRoot)
@@ -903,6 +924,9 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 
@@ -1007,6 +1031,9 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	// Find the extra
 	extras := s.extrasConfig()
@@ -1099,6 +1126,9 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := -1
@@ -1190,6 +1220,9 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := -1
