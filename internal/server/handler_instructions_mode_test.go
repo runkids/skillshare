@@ -245,14 +245,18 @@ func TestSharedFileExtraReadPreviews(t *testing.T) {
 	tool := filepath.Join(home, ".codex")
 	location := filepath.Join(home, "notes")
 	loadSharedReadFixture(t, s, "  - name: team\n    source: "+source+"\n    file: AGENTS.md\n    targets:\n      - path: "+tool+"\n        mode: copy\n      - path: "+location+"\n        mode: copy\n")
-	for _, path := range []string{"/api/instructions/team/restore-preview?target=codex", "/api/instructions/team/locations/restore-preview?path=" + url.QueryEscape(location)} {
-		rr := instructionsRequest(t, s, http.MethodGet, path, "")
-		if rr.Code != http.StatusOK {
-			t.Errorf("%s: %d %s", path, rr.Code, rr.Body)
-		}
-	}
-	rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/team/preview", `{}`)
-	if rr.Code != http.StatusOK {
-		t.Errorf("extra preview: %d %s", rr.Code, rr.Body)
+	for _, tc := range []struct{ method, path, body, want string }{
+		{http.MethodGet, "/api/instructions", "", `"name":"team"`},
+		{http.MethodGet, "/api/instructions/team/content", "", "team"},
+		{http.MethodGet, "/api/instructions/team/restore-preview?target=codex", "", ""},
+		{http.MethodGet, "/api/instructions/team/locations/restore-preview?path=" + url.QueryEscape(location), "", ""},
+		{http.MethodPost, "/api/extras/team/preview", `{}`, ""},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			rr := instructionsRequest(t, s, tc.method, tc.path, tc.body)
+			if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), tc.want) {
+				t.Errorf("%s: %d %s", tc.path, rr.Code, rr.Body)
+			}
+		})
 	}
 }

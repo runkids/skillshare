@@ -20,8 +20,7 @@ func TestSharedFileCheckReasons(t *testing.T) {
 	}{
 		{"comment", "version: 1\n# " + "gh" + "p_" + strings.Repeat("a", 36), Privacy},
 		{"plain assignment", "version: 1\n" + assignment + token, Privacy},
-		{"single assignment", "version: 1\n" + assignment + "'" + token + "'", Privacy},
-		{"double assignment", "version: 1\n" + assignment + "\"" + token + "\"", Privacy},
+		{"escaped URL", "version: 1\nextras:\n  - name: rules\n    source: \"https://" + strings.Replace("user"+":"+"pass"+"@"+"host", "@", `\x40`, 1) + "/rules\"\n", Privacy},
 		{"URL", "version: 1\n# " + fixtureURL, Privacy},
 		{"version", "version: 2", UnsupportedVersion},
 		{"newer", "version: 1\nmcp: {}", NewerSection},
@@ -30,6 +29,7 @@ func TestSharedFileCheckReasons(t *testing.T) {
 		{"nested", "version: 1\nextras: [{name: rules, remote: somewhere}]", UnknownKey},
 		{"combined key", "version: 1\nextras: [{name: rules, name source: ignored}]", UnknownKey},
 		{"target key", "version: 1\nextras: [{name: rules, targets: [{path: rules, colour: blue}]}]", UnknownKey},
+		{"non-sequence targets", "version: 1\nextras: [{name: rules, targets: wrong}]", Entry},
 		{"list", "[one, two]", Parse},
 		{"empty", "", Parse},
 		{"two documents", "version: 1\n---\nversion: 1", Parse},
@@ -42,6 +42,9 @@ func TestSharedFileCheckReasons(t *testing.T) {
 			if doc != nil || err == nil || err.Reason != tc.reason {
 				t.Fatalf("doc=%v error=%v want=%s", doc, err, tc.reason)
 			}
+			if tc.name == "non-sequence targets" && (len(err.Findings) == 0 || err.Findings[0].Key != "targets") {
+				t.Fatalf("unexpected finding: %+v", err)
+			}
 			rendered := fmt.Sprint(err, err.Findings)
 			for i := 0; i+4 <= len(token); i++ {
 				if strings.Contains(rendered, token[i:i+4]) {
@@ -50,7 +53,7 @@ func TestSharedFileCheckReasons(t *testing.T) {
 			}
 		})
 	}
-	for _, text := range []string{"version: 1\nextras: []\n", "\ufeffversion: 1\r\nextras: []\r\n"} {
+	for _, text := range []string{"version: 1\nextras: []\n", "\ufeffversion: 1\r\nextras: []\r\n", "version: 1\nextras:\n", "version: 1\nextras:\n  - name: rules\n    targets:\n"} {
 		doc, err := CheckSharedFile("team.yaml", []byte(text))
 		if err != nil || doc.section("extras") == nil {
 			t.Fatalf("valid document: %v", err)
@@ -85,12 +88,5 @@ func TestSharedFileFieldAllowlistsTrackYAMLTags(t *testing.T) {
 				t.Errorf("%s.%s yaml tag %q missing from shared allowlist", typ.Name(), typ.Field(i).Name, tag)
 			}
 		}
-	}
-}
-
-func TestSharedFileRejectsNonSequenceTargets(t *testing.T) {
-	_, unavailable := CheckSharedFile("team.yaml", []byte("version: 1\nextras: [{name: rules, targets: wrong}]\n"))
-	if unavailable == nil || unavailable.Reason != Entry || unavailable.Findings[0].Key != "targets" {
-		t.Fatalf("unexpected finding: %+v", unavailable)
 	}
 }

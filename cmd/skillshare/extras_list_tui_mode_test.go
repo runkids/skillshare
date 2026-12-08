@@ -50,6 +50,26 @@ func TestExtrasListTUI_RefusesSharedOwned(t *testing.T) {
 	if _, err := m.doRemove("rules"); err == nil || !strings.Contains(err.Error(), "shared_owned") {
 		t.Fatalf("remove: %v", err)
 	}
+}
+
+func TestExtrasListTUI_CollectsSharedExtra(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	shared := "version: 1\nextras:\n  - name: rules\n    targets:\n      - path: ./target\n"
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(shared), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfgText := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(cfgText), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := extrasListTUIModel{cfg: cfg, sourceFunc: func(config.ExtraConfig) string { return filepath.Join(dir, "source") }}
 	if err := os.MkdirAll(filepath.Join(dir, "target"), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -99,5 +119,4 @@ func TestExtrasListTUI_RefreshesBeforeSyncAndCollect(t *testing.T) {
 			t.Errorf("%s: expected shared file error, got %v", name, err)
 		}
 	}
-
 }

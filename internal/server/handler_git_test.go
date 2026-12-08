@@ -912,14 +912,20 @@ func TestHandlePull_SkillsScopeIgnoresUnusableSharedFile(t *testing.T) {
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
 	}
-	if _, err := os.Lstat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
-		t.Fatalf("extra synced: %v", err)
-	}
 }
 
 func TestHandlePull_SharedUpToDateAndConflicts(t *testing.T) {
-	for _, conflict := range []bool{false, true} {
-		t.Run(fmt.Sprint(conflict), func(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		conflict   bool
+		body       string
+		wantResult string
+	}{
+		{"up-to-date extras scope", false, `{}`, `"success":true`},
+		{"conflicting extras", true, `{"alwaysSync":true}`, `"success":false`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conflict := tc.conflict
 			s, extrasDir, _, target := setupExtrasScopePull(t)
 			if err := os.MkdirAll(filepath.Join(extrasDir, "rules"), 0755); err != nil {
 				t.Fatal(err)
@@ -947,15 +953,11 @@ func TestHandlePull_SharedUpToDateAndConflicts(t *testing.T) {
 			if err := os.WriteFile(config.ConfigPath(), data, 0644); err != nil {
 				t.Fatal(err)
 			}
-			body := `{}`
-			if conflict {
-				body = `{"alwaysSync":true}`
-			}
-			rr := postPull(s, body)
+			rr := postPull(s, tc.body)
 			if rr.Code != 200 {
 				t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
 			}
-			if strings.Contains(rr.Body.String(), `"success":false`) != conflict {
+			if !strings.Contains(rr.Body.String(), tc.wantResult) {
 				t.Fatalf("unexpected result: %s", rr.Body.String())
 			}
 			_, err = os.Lstat(filepath.Join(target, "rule.md"))

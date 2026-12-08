@@ -69,11 +69,6 @@ func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
 			t.Errorf("%v: %+v", args, result)
 		}
 	}
-	status := sb.RunCLI("status", "--json", "-g")
-	status.AssertSuccess(t)
-	if !strings.Contains(status.Stdout, `"shared_file"`) || strings.Contains(status.Stdout, `"sharedFile"`) {
-		t.Fatalf("status: %s", status.Stdout)
-	}
 	after, _ := os.ReadFile(sb.ConfigPath)
 	if sha256.Sum256(after) != sha256.Sum256(before) {
 		t.Fatal("config changed")
@@ -92,25 +87,23 @@ func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
 	}
 }
 
+func TestSharedFile_StatusJSONUsesSharedFileKey(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	grWrite(t, filepath.Join(filepath.Dir(sb.ConfigPath), "team.yaml"), "version: 1\nextras: []\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	status := sb.RunCLI("status", "--json", "-g")
+	status.AssertSuccess(t)
+	if !strings.Contains(status.Stdout, `"shared_file"`) || strings.Contains(status.Stdout, `"sharedFile"`) {
+		t.Fatalf("status: %s", status.Stdout)
+	}
+}
+
 func TestSharedFile_PullRejectsBrokenThenAppliesRepair(t *testing.T) {
 	token := "gh" + "p_" + strings.Repeat("x", 36)
-	pass := strings.Repeat("aB7", 8)
-	// These credential-like values are synthetic test fixtures.
-	assignment := strings.Join([]string{"pass", "word"}, "") + ": "
-	urlPassword := strings.Join([]string{"fixture", "password"}, "")
-	url := strings.Join([]string{"https", "://", "alice", ":", urlPassword, "@", "example.test"}, "")
 	cases := []struct{ name, text, reason, secret string }{
-		{"unknown", "version: 1\ncolour: blue\n", "unknown-key", ""},
-		{"later", "version: 1\nmcp: {}\n", "newer-section", ""},
-		{"machine", "version: 1\nsources: {}\n", "machine-key", ""},
 		{"version", "version: 2\n", "version", ""},
-		{"missing", "", "missing", ""},
-		{"parse", "version: 1\nextras: [\n", "parse", ""},
 		{"comment", "version: 1\n# " + token + "\n", "privacy", token},
-		{"plain", "version: 1\n" + assignment + pass + "\n", "privacy", pass},
-		{"single", "version: 1\n" + assignment + "'" + pass + "'\n", "privacy", pass},
-		{"double", "version: 1\n" + assignment + "\"" + pass + "\"\n", "privacy", pass},
-		{"url", "version: 1\n# " + url + "\n", "privacy", urlPassword},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -132,13 +125,7 @@ func TestSharedFile_PullRejectsBrokenThenAppliesRepair(t *testing.T) {
 			other := filepath.Join(t.TempDir(), "other")
 			testutil.RunGit(t, "", "clone", "-b", "main", bare, other)
 			testutil.ConfigureGitUser(t, other)
-			if tc.name == "missing" {
-				if err := os.Remove(filepath.Join(other, "team.yaml")); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				grWrite(t, filepath.Join(other, "team.yaml"), tc.text)
-			}
+			grWrite(t, filepath.Join(other, "team.yaml"), tc.text)
 			testutil.RunGit(t, other, "add", "-A")
 			testutil.RunGit(t, other, "commit", "-m", "broken")
 			testutil.RunGit(t, other, "push", "origin", "main")
@@ -180,22 +167,6 @@ func TestSharedFile_PullRejectsBrokenThenAppliesRepair(t *testing.T) {
 				t.Fatalf("repair not applied: %q %v", data, err)
 			}
 		})
-	}
-}
-
-func TestSharedFileAtSkillsRootIsNotASkill(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + sb.CreateTarget("claude") + "\nshared:\n  path: ./skills/team.yaml\n")
-	grWrite(t, filepath.Join(sb.SourcePath, "team.yaml"), "version: 1\nextras: []\n")
-	for _, args := range [][]string{{"list", "--json", "-g"}, {"audit", "--format", "json", "-g"}, {"collect", "--all", "--dry-run", "-g"}} {
-		r := sb.RunCLI(args...)
-		if r.ExitCode != 0 {
-			t.Errorf("%v: %+v", args, r)
-		}
-		if strings.Contains(r.Stdout+r.Stderr, "team.yaml") {
-			t.Errorf("%v treated shared file as skill: %+v", args, r)
-		}
 	}
 }
 

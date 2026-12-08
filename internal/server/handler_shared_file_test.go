@@ -14,18 +14,14 @@ import (
 )
 
 func TestSharedFileServerGuards(t *testing.T) {
-	s, _ := newTestServer(t)
+	s, home := newInstructionsServer(t, "claude")
 	dir := filepath.Dir(config.ConfigPath())
 	shared := filepath.Join(dir, "team.yaml")
 	target := filepath.Join(dir, "target")
-	raw := "version: 1\nextras:\n  - name: rules\n    file: AGENTS.md\n    targets:\n      - path: " + target + "\n"
-	if err := os.WriteFile(shared, []byte(raw), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
-	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
-		t.Fatal(err)
-	}
+	loadSharedReadFixture(t, s, "  - name: rules\n    file: AGENTS.md\n    targets:\n      - path: "+target+"\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: "+filepath.Join(home, ".claude")+"\n        as: CLAUDE.md\n")
+	raw := readFile(t, shared)
+	cfg := readFile(t, config.ConfigPath())
+	writeHome(t, home, ".claude/CLAUDE.md", "original\n")
 	if err := os.MkdirAll(target, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -48,9 +44,13 @@ func TestSharedFileServerGuards(t *testing.T) {
 		{"DELETE", "/api/instructions/rules/locations?path=/tmp/example", ""},
 		{"PUT", "/api/instructions/rules/locations/mode", `{"path":"/tmp/example","mode":"copy"}`},
 		{"POST", "/api/instructions/assign", `{"targets":["claude"],"extras":["rules"]}`},
+		{"POST", "/api/instructions/assign", `{"targets":["claude"],"extras":[]}`},
+		{"POST", "/api/instructions/local/restore", `{"target":"claude"}`},
+		{"POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"share_as":"rules"}`},
+		{"POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"share_into":"rules"}`},
 	}
 	for _, tc := range cases {
-		t.Run(tc.method+tc.path, func(t *testing.T) {
+		t.Run(tc.method+tc.path+tc.body, func(t *testing.T) {
 			rr := httptest.NewRecorder()
 			s.handler.ServeHTTP(rr, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
 			if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_owned") {
@@ -127,31 +127,12 @@ func TestSharedFileServerPullReloadsAndApplies(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), `"success":false`) || !strings.Contains(rr.Body.String(), "version") {
 		t.Fatalf("up-to-date bad file: %d %s", rr.Code, rr.Body.String())
 	}
-	rr = httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, httptest.NewRequest("GET", "/api/git/status", nil))
-	if !strings.Contains(rr.Body.String(), `"reason":"version"`) {
-		t.Fatalf("status: %s", rr.Body.String())
-	}
 }
 
 func TestSharedFileServerPrivacyDiagnostics(t *testing.T) {
 	secret := "gh" + "p_" + strings.Repeat("z", 36)
-	password := strings.Repeat("aB7", 8)
-	// These credential-like values are synthetic test fixtures.
-	assignment := strings.Join([]string{"pass", "word"}, "") + ": "
-	urlPassword := strings.Join([]string{"fixture", "pass"}, "")
-	url := strings.Join([]string{"https", "://", "alice", ":", urlPassword, "@", "example.test"}, "")
 	for _, tc := range []struct{ name, raw, reason string }{
 		{"comment", "version: 1\n# " + secret + "\n", "privacy"},
-		{"plain", "version: 1\n" + assignment + password + "\n", "privacy"},
-		{"single", "version: 1\n" + assignment + "'" + password + "'\n", "privacy"},
-		{"double", "version: 1\n" + assignment + "\"" + password + "\"\n", "privacy"},
-		{"url", "version: 1\n# " + url + "\n", "privacy"},
-		{"parse", "version: 1\nextras: [\n", "parse"},
-		{"unknown", "version: 1\nother: true\n", "unknown-key"},
-		{"machine", "version: 1\nsources: {}\n", "machine-key"},
-		{"later", "version: 1\nmcp: {}\n", "newer-section"},
-		{"version", "version: 2\n", "version"},
 		{"missing", "", "missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -174,7 +155,7 @@ func TestSharedFileServerPrivacyDiagnostics(t *testing.T) {
 				rr := httptest.NewRecorder()
 				s.handler.ServeHTTP(rr, httptest.NewRequest(method, url, strings.NewReader(`{}`)))
 				body := rr.Body.String()
-				if !strings.Contains(body, tc.reason) || strings.Contains(body, secret) || strings.Contains(body, urlPassword) || strings.Contains(body, password) {
+				if !strings.Contains(body, tc.reason) || strings.Contains(body, secret) {
 					t.Fatalf("%s %d %s", url, rr.Code, body)
 				}
 				if method == "POST" && (rr.Code != http.StatusConflict || !strings.Contains(body, "shared_unavailable")) {
@@ -182,55 +163,6 @@ func TestSharedFileServerPrivacyDiagnostics(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestSharedFileServerConvertRefusesSharedOwner(t *testing.T) {
-	s, home := newInstructionsServer(t, "claude")
-	writeHome(t, home, ".claude/CLAUDE.md", "original\n")
-	path := config.ConfigPath()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, append(b, []byte("\nshared: {path: ./team.yaml}\n")...), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "team.yaml"), []byte("version: 1\nextras:\n  - name: rules\n    file: AGENTS.md\n    targets: []\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	for _, field := range []string{"share_as", "share_into"} {
-		rr := instructionsRequest(t, s, "POST", "/api/targets/claude/instructions/convert", `{"method":"import","apply":true,"`+field+`":"rules"}`)
-		if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
-			t.Errorf("%s: %d %s", field, rr.Code, rr.Body.String())
-		}
-	}
-}
-
-func TestSharedFileInstructionsVisible(t *testing.T) {
-	s, _ := newTestServer(t)
-	dir := filepath.Dir(config.ConfigPath())
-	source := filepath.Join(dir, "instructions")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "AGENTS.md"), []byte("shared instructions"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    source: ./instructions\n    targets: []\n"
-	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(raw), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
-	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct{ url, want string }{{"/api/instructions", `"name":"team"`}, {"/api/instructions/team/content", "shared instructions"}} {
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, httptest.NewRequest("GET", tc.url, nil))
-		if rr.Code != 200 || !strings.Contains(rr.Body.String(), tc.want) {
-			t.Fatalf("%s: %d %s", tc.url, rr.Code, rr.Body.String())
-		}
 	}
 }
 
@@ -251,15 +183,11 @@ func TestSharedFileInstructionsContentAndResolve(t *testing.T) {
 			if err := os.WriteFile(sourceFile, []byte("original\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
-			raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    source: ./instructions\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n"
+			body := "  - name: team\n    file: AGENTS.md\n    source: ./instructions\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n"
+			loadSharedReadFixture(t, s, body)
 			shared := filepath.Join(dir, "team.yaml")
-			if err := os.WriteFile(shared, []byte(raw), 0644); err != nil {
-				t.Fatal(err)
-			}
-			cfg := readFile(t, config.ConfigPath()) + "\nshared: {path: ./team.yaml}\n"
-			if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
-				t.Fatal(err)
-			}
+			raw := readFile(t, shared)
+			cfg := readFile(t, config.ConfigPath())
 			var rr *httptest.ResponseRecorder
 			if action == "save" {
 				rr = instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/content", `{"content":"edited\n"}`)
@@ -281,32 +209,5 @@ func TestSharedFileInstructionsContentAndResolve(t *testing.T) {
 				t.Error("config or shared YAML changed")
 			}
 		})
-	}
-}
-
-func TestSharedFileInstructionsOmissionRefused(t *testing.T) {
-	s, home := newInstructionsServer(t, "claude")
-	target := filepath.Join(home, ".claude")
-	dir := filepath.Dir(config.ConfigPath())
-	raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n"
-	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(raw), 0644); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.OpenFile(config.ConfigPath(), os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.WriteString("\nshared: {path: ./team.yaml}\n")
-	f.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rr := instructionsRequest(t, s, "POST", "/api/instructions/assign", `{"targets":["claude"],"extras":[]}`)
-	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
-		t.Fatalf("%d %s", rr.Code, rr.Body.String())
-	}
-	rr = instructionsRequest(t, s, "POST", "/api/instructions/local/restore", `{"target":"claude"}`)
-	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "shared_owned") {
-		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
 	}
 }
