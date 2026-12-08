@@ -108,6 +108,33 @@ func TestProject_ReadOnlyCommandsProjectControls(t *testing.T) {
 			t.Fatal("missing-config checks changed the existing project")
 		}
 	})
+
+	// A failed write can leave .skillshare/ with only its log, and a project
+	// whose config was lost can keep empty skills/ and agents/ folders. Neither
+	// is a shared repo that ignores config.yaml, so a read-only command must
+	// not initialize it.
+	for name, files := range map[string][]string{
+		"log left by a failed command":   {".skillshare/logs/operations.log"},
+		"empty folders without a config": {".skillshare/skills/.keep", ".skillshare/agents/.keep"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, rel := range files {
+				sb.WriteFile(filepath.Join(root, rel), "")
+			}
+			before := projectTree(t, root)
+			for _, args := range [][]string{{"status"}, {"list"}, {"diff"}, {"target", "list"}, {"sync", "--dry-run"}} {
+				result := sb.RunCLIInDir(root, append(args, "-p", "--json")...)
+				result.AssertFailure(t)
+				if got := projectJSON(t, result)["error"]; got != "project not initialized: run 'skillshare init -p' first" {
+					t.Errorf("%v: JSON error = %q, want the init hint", args, got)
+				}
+			}
+			if !reflect.DeepEqual(before, projectTree(t, root)) {
+				t.Fatal("a read-only command initialized the partial project")
+			}
+		})
+	}
 }
 
 // projectLockPath is where projects.LockConfig locks the sandbox config: the

@@ -105,17 +105,30 @@ func requireProjectConfig(root string, jsonOutput bool) error {
 	return err
 }
 
+// prepareProjectConfig initializes a project that has no config when that is
+// safe. A command that writes (allowFresh) initializes a folder with no project
+// directory. Any command regenerates the config of a shared skills repo from
+// 'init -p --config local', which gitignores config.yaml so every developer
+// writes their own. A project directory that holds skills or agents but lost a
+// config it does not ignore is never re-initialized, since an empty config would
+// drop its targets. A read-only command initializes nothing else, including a
+// project directory left with only logs or empty folders.
 func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	if projectConfigExists(root) {
 		return nil
 	}
 	if dir, ok := projectdir.FindPartial(root); ok {
 		gitignored, err := isConfigGitignored(dir)
-		if (err != nil || !gitignored) && projectDirHasContent(dir) {
-			return fmt.Errorf(
-				"%s/ in %s holds skills or agents but has no %s\n"+
-					"Restore it from version control, or run 'skillshare init -p' to write a new one",
-				filepath.Base(dir), root, projectdir.ConfigFileName)
+		if err != nil || !gitignored {
+			if projectDirHasContent(dir) {
+				return fmt.Errorf(
+					"%s/ in %s holds skills or agents but has no %s\n"+
+						"Restore it from version control, or run 'skillshare init -p' to write a new one",
+					filepath.Base(dir), root, projectdir.ConfigFileName)
+			}
+			if !allowFresh {
+				return fmt.Errorf("project not initialized: run 'skillshare init -p' first")
+			}
 		}
 	} else if !allowFresh {
 		return fmt.Errorf("project not initialized: run 'skillshare init -p' first")

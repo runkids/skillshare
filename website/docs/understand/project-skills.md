@@ -156,7 +156,7 @@ The global config directory is also called `skillshare` (`~/.config/skillshare/`
 
 ### Missing config
 
-When a directory has no skillshare project, `status`, `list`, `diff`, `diff agents`, `target list`, `target <name>` (viewing target details), and `sync --dry-run` in project mode ask you to run `skillshare init -p` and leave the directory untouched. With `--json`, they return a JSON object with an `error` field.
+When a directory has no skillshare project, `status`, `list`, `diff`, `diff agents`, `target list`, `target <name>` (viewing target details), and `sync --dry-run` in project mode ask you to run `skillshare init -p` and leave the directory untouched. With `--json`, they return a JSON object with an `error` field. The same applies to a project directory with no `config.yaml` and no skills or agents, such as one left with only logs or empty folders.
 
 Write commands such as `install`, `sync`, `update`, `uninstall`, and `target add` or `target remove` still initialize a project automatically. A [shared skills repo](/docs/how-to/recipes/centralized-skills-repo) created with `--config local` can also regenerate its gitignored `config.yaml` on the first read because its project directory already exists.
 
