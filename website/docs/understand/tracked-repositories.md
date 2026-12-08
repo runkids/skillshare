@@ -55,6 +55,8 @@ skillshare sync
 
 If findings hit the threshold, install is blocked unless `--force` is used. A scan that cannot run also blocks it, even with `--force`. On block, skillshare removes the cloned repo automatically; if cleanup fails, the command reports the exact path for manual cleanup.
 
+A source with a subdirectory, such as `github.com/team/shared-skills/skills/pdf`, clones only that subdirectory (a sparse checkout), still into `_team-shared-skills`. A repository has one tracked folder, so tracking a second subdirectory of it is refused: the error shows how to install that skill without `--track`. `--track --force` replaces the checkout with the new subdirectory and warns which subdirectory it drops. To keep several skills from one repository, install them without `--track`, for example `skillshare install team/shared-skills --skill pdf,docx`.
+
 ---
 
 ## The Underscore Prefix

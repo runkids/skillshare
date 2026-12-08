@@ -464,7 +464,7 @@ skillshare install google-gemini/gemini-cli/.../skill-creator --name my-creator
 
 `--name` 只在 install 解析出單一 skill 時才有效。
 在 `--track` 模式下，自訂名稱會以 tracked repo 目錄儲存（自動加上 `_` 前綴），且不得包含路徑分隔符或 `..`。
-`--track` 也接受本機路徑，前提是該路徑是 git repository 的根目錄（會像 `file:///path` 一樣被 clone）；其他本機資料夾請不要加 `--track` 安裝。使用 `--track --force` 時，只有在新的 clone 成功後才會取代現有的 tracked repo，因此重新安裝失敗時舊的 repo 會保留；若本機來源（路徑或 `file://` URL）就是該 tracked repo 或位於其中，會被拒絕。
+`--track` 也接受本機路徑，前提是該路徑是 git repository 的根目錄（會像 `file:///path` 一樣被 clone）；其他本機資料夾請不要加 `--track` 安裝。使用 `--track --force` 時，只有在新的 clone 成功後才會取代現有的 tracked repo，因此重新安裝失敗時舊的 repo 會保留；若本機來源（路徑或 `file://` URL）就是該 tracked repo 或位於其中，會被拒絕。從子目錄安裝的 tracked repo 只包含該子目錄；追蹤同一 repository 的另一個子目錄會被拒絕，而不是當作已安裝而略過（參見 [Tracked Repositories](../../understand/tracked-repositories.md#installing-a-tracked-repo)）。
 
 ```bash
 # ✅ 單一 skill（可行）

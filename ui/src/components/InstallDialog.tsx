@@ -82,6 +82,8 @@ const STEP = 10;
 const FOUND_PREVIEW = 5;
 /** Backend error code for a mixed-track-repo ambiguity (see internal/server/handler_install.go). */
 const TRACK_KIND_AMBIGUOUS = 'install.track_kind_ambiguous';
+/** Backend error code for tracking a part of a repo its sparse tracked checkout lacks (#1262). */
+const TRACKED_PART_MISSING = 'install.tracked_part_missing';
 const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
@@ -352,6 +354,23 @@ export default function InstallDialog({
           agents: readCount(e.params, 'agents'),
           onContinue: (k) => void withBusy('primary', () => runSingle({ ...opts, kind: k })),
         });
+        return;
+      }
+      if (e instanceof ApiError && e.code === TRACKED_PART_MISSING) {
+        // The server's message names CLI flags; say it with this dialog's switches.
+        const p = (e.params ?? {}) as Record<string, string | undefined>;
+        const vars = {
+          repo: p.repo,
+          held: p.held,
+          want: p.want || t('install.trackedPart.wholeRepo'),
+          dropped: p.dropped,
+          track: t('install.url.track'),
+          force: t('install.url.force'),
+        };
+        toast(
+          t(p.dropped ? 'install.trackedPart.missingDrops' : 'install.trackedPart.missing', vars),
+          'error',
+        );
         return;
       }
       const msg = (e as Error).message;

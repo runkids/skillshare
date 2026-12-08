@@ -120,7 +120,10 @@ choose merge/copy mode before relying on them.
 Use `-p` instead of `-g` throughout for a project. Add `--branch BRANCH` to
 follow a specific upstream branch. Tracked repositories must follow a branch;
 to pin a tag or commit, install without `--track`. Use a source such as
-`owner/repo/skills` to track only that Git subdirectory. Review audit findings
+`owner/repo/skills` to track only that Git subdirectory. A repository has one
+tracked folder: a second subdirectory of it is refused with `--track`, so
+install it without `--track` (or select skills with `-s`); `--track --force`
+replaces the checkout and drops the subdirectory it held. Review audit findings
 before applying; do not use `--force` as a noninteractive shortcut.
 
 Later, run `check _team -g --json`, `update _team -g`, then `sync -g` (each with
