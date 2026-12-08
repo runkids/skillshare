@@ -423,6 +423,27 @@ func TestDisable_NoArgs(t *testing.T) {
 	result.AssertFailure(t)
 }
 
+// A repeated argument writes its line once, so the text output prints one row.
+func TestDisable_RepeatedArgumentPrintsOneRow(t *testing.T) {
+	sb := toggleSandbox(t, []string{"alpha"}, nil)
+
+	result := sb.RunCLI("disable", "-g", "alpha", "alpha")
+	result.AssertSuccess(t)
+	if n := strings.Count(result.Stdout, "added to .skillignore"); n != 1 {
+		t.Errorf("printed %d added rows, want 1:\n%s", n, result.Stdout)
+	}
+}
+
+// An argument covered by an earlier one still prints the line it wrote itself.
+func TestDisable_OverlappingArgumentsPrintEachLine(t *testing.T) {
+	sb := toggleSandbox(t, []string{"group/foo"}, nil)
+
+	result := sb.RunCLI("disable", "-g", "foo", "group/foo")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "foo", "added to .skillignore")
+	result.AssertRowContains(t, "group/foo", "added to .skillignore")
+}
+
 // toggleJSONDocument is the document disable/enable print under --json.
 type toggleJSONDocument struct {
 	Results []struct {

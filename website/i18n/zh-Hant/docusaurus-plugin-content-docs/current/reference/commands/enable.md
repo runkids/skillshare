@@ -87,12 +87,12 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 與輸入完全一致的參數 |
 | `results[].success` | 該參數已套用，或已處於要求的狀態 |
-| `results[].disabled` | 該參數讓 skill 處於的狀態：`disable` 後為 `true`，`enable` 後為 `false`。對於 pattern，它描述的是寫入的規則，與文字輸出一致，而不是每個符合的 skill：`disable "!draft-*"` 寫入一條重新納入規則並回報 `false`。失敗的參數保持原狀態 |
-| `results[].error` | 參數失敗的原因（例如另一條規則使其保持原狀態） |
+| `results[].disabled` | 該參數讓 skill 處於的狀態：`disable` 後為 `true`，`enable` 後為 `false`。對於 pattern，它描述的是寫入的規則，與文字輸出一致，而不是每個符合的 skill：`disable "!draft-*"` 寫入一條重新納入規則並回報 `false`。失敗的參數回報原狀態，即使它指向的部分 skill 已被變更 |
+| `results[].error` | 參數失敗的原因（例如另一條規則使其保持原狀態）。當一個名稱指向多個 skill 且只有部分被擋下時，其餘 skill 仍會被變更，訊息以 `applied to N of M;` 開頭，後接每個被擋下的路徑及原因 |
 | `results[].matched` | 對於不以 `!` 開頭的 `disable` glob，為文字輸出 `(N skills matched)`（使用 `--kind agent` 時為 `(N agents matched)`）中的數量。零筆符合的 glob 仍會寫入其行，並回報 `"matched": 0` |
-| `summary.updated` | 寫入了行的參數 |
+| `summary.updated` | 寫入了行且未失敗的參數 |
 | `summary.unchanged` | 已處於要求狀態的參數 |
-| `summary.failed` | 失敗的參數 |
+| `summary.failed` | 失敗的參數，包括其他 skill 已被變更的名稱 |
 | `ignore_file` | 寫入的 ignore 文件。使用 `--kind agent` 時以 `.agentignore` 結尾 |
 | `dry_run` | 使用 `--dry-run` 時為 `true` |
 

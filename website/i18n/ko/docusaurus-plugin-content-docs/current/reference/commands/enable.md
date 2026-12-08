@@ -87,12 +87,12 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 입력한 그대로의 인수 |
 | `results[].success` | 인수가 적용되었거나 이미 요청한 상태였음 |
-| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 패턴의 경우 텍스트 출력과 마찬가지로 일치하는 각 skill이 아니라 기록한 규칙을 나타냅니다. 예를 들어 `disable "!draft-*"`는 다시 포함하는 규칙을 기록하고 `false`를 보고합니다. 실패한 인수는 이전 상태를 유지 |
-| `results[].error` | 인수가 실패한 이유(다른 규칙이 이전 상태를 유지하는 경우 등) |
+| `results[].disabled` | 인수가 skill을 남기는 상태. `disable` 후에는 `true`, `enable` 후에는 `false`. 패턴의 경우 텍스트 출력과 마찬가지로 일치하는 각 skill이 아니라 기록한 규칙을 나타냅니다. 예를 들어 `disable "!draft-*"`는 다시 포함하는 규칙을 기록하고 `false`를 보고합니다. 실패한 인수는 이름이 가리키는 일부 skill이 변경된 경우에도 이전 상태를 보고 |
+| `results[].error` | 인수가 실패한 이유(다른 규칙이 이전 상태를 유지하는 경우 등). 이름이 여러 skill을 가리키고 일부만 차단되면 나머지는 그대로 변경되며, 메시지는 `applied to N of M;`로 시작하고 차단된 각 경로와 그 이유가 이어집니다 |
 | `results[].matched` | `!`로 시작하지 않는 `disable` glob의 경우 텍스트 출력의 `(N skills matched)`(`--kind agent`에서는 `(N agents matched)`)와 같은 개수. 일치하는 항목이 없는 glob도 줄을 기록하고 `"matched": 0`을 보고 |
-| `summary.updated` | 줄이 기록된 인수 |
+| `summary.updated` | 줄이 기록되었고 실패하지 않은 인수 |
 | `summary.unchanged` | 이미 요청한 상태였던 인수 |
-| `summary.failed` | 실패한 인수 |
+| `summary.failed` | 실패한 인수(다른 skill이 변경된 이름 포함) |
 | `ignore_file` | 기록된 ignore 파일. `--kind agent`에서는 `.agentignore`로 끝남 |
 | `dry_run` | `--dry-run`일 때 `true` |
 

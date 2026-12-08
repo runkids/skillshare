@@ -87,12 +87,12 @@ skillshare disable my-draft --json
 |-------|---------|
 | `results[].name` | 与输入完全一致的参数 |
 | `results[].success` | 该参数已应用，或已处于请求的状态 |
-| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。对于模式，它描述的是写入的规则，与文本输出一致，而不是每个匹配的 skill：`disable "!draft-*"` 写入一条重新纳入规则并报告 `false`。失败的参数保持原状态 |
-| `results[].error` | 参数失败的原因（例如另一条规则使其保持原状态） |
+| `results[].disabled` | 该参数让 skill 处于的状态：`disable` 后为 `true`，`enable` 后为 `false`。对于模式，它描述的是写入的规则，与文本输出一致，而不是每个匹配的 skill：`disable "!draft-*"` 写入一条重新纳入规则并报告 `false`。失败的参数报告原状态，即使它指向的部分 skill 已被更改 |
+| `results[].error` | 参数失败的原因（例如另一条规则使其保持原状态）。当一个名称指向多个 skill 且只有部分被阻挡时，其余 skill 仍会被更改，消息以 `applied to N of M;` 开头，后接每个被阻挡的路径及原因 |
 | `results[].matched` | 对于不以 `!` 开头的 `disable` glob，为文本输出 `(N skills matched)`（使用 `--kind agent` 时为 `(N agents matched)`）中的数量。零匹配的 glob 仍会写入其行，并报告 `"matched": 0` |
-| `summary.updated` | 写入了行的参数 |
+| `summary.updated` | 写入了行且未失败的参数 |
 | `summary.unchanged` | 已处于请求状态的参数 |
-| `summary.failed` | 失败的参数 |
+| `summary.failed` | 失败的参数，包括其他 skill 已被更改的名称 |
 | `ignore_file` | 写入的 ignore 文件。使用 `--kind agent` 时以 `.agentignore` 结尾 |
 | `dry_run` | 使用 `--dry-run` 时为 `true` |
 

@@ -28,7 +28,6 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if enable {
 		action = "enable"
 	}
-	jsonMode := hasFlag(args, "--json")
 
 	mode, rest, err := parseModeArgs(args, "--kind")
 	if err != nil {
@@ -41,7 +40,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return err
 	}
 
-	var dryRun bool
+	var dryRun, jsonMode bool
 	var patterns []string
 	for _, arg := range rest {
 		switch arg {
