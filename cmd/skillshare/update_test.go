@@ -386,7 +386,7 @@ func TestUpdateOutputJSON_ReportsTheError(t *testing.T) {
 
 // An agent update that fails keeps its items and names the error.
 func TestUpdateAgentsOutputJSON_ReportsTheError(t *testing.T) {
-	items := []agentUpdateItem{{Name: "tutor", Status: "error"}}
+	items := []agentUpdateItem{{Name: "tutor", Status: "failed"}}
 	output := captureStdout(t, func() {
 		_ = updateAgentsOutputJSON(items, false, time.Now(), fmt.Errorf("1 agent(s) could not be checked"))
 	})

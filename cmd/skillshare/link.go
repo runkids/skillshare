@@ -43,6 +43,15 @@ func splitLinkArgs(args []string) (runMode, []string, error) {
 	return mode, append(rest, positional...), nil
 }
 
+// linkConfigPath is where link logs a request it rejects before loading the
+// scope. A project folder not set up yet gets no log; oplog skips it.
+func linkConfigPath(mode runMode) string {
+	if cwd, err := os.Getwd(); err == nil && resolveAutoMode(mode, cwd) == modeProject {
+		return config.ProjectConfigPath(cwd)
+	}
+	return config.ConfigPath()
+}
+
 // loadLinkScope loads, and in project mode initializes, the config. Callers
 // check their arguments first, so a usage error leaves a fresh folder alone.
 func loadLinkScope(mode runMode) (*linkScope, error) {
@@ -136,6 +145,7 @@ func cmdLink(args []string) error {
 		return fmt.Errorf("path is required")
 	}
 	if err := sourcelink.Check(path, name); err != nil {
+		logLinkOp(linkConfigPath(mode), "link", map[string]any{"name": name, "target": path}, start, statusFromErr(err), err)
 		return fmt.Errorf("cannot link %s: %w", path, err)
 	}
 	scope, err := loadLinkScope(mode)
