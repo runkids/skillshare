@@ -91,8 +91,10 @@ func TestProject_WriteCommandPreviewsRequireInit(t *testing.T) {
 	for _, args := range [][]string{
 		{"install", skill, "--dry-run"},
 		{"update", "--all", "--dry-run"},
+		{"update", "agents", "--all", "--dry-run"},
 		{"uninstall", "demo", "--dry-run", "--force"},
 		{"target", "remove", "claude", "--dry-run"},
+		{"move", "demo", "other", "--dry-run"},
 	} {
 		root := t.TempDir()
 		result := sb.RunCLIInDir(root, append(args, "-p")...)

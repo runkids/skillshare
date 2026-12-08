@@ -400,7 +400,7 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("project config not found: run 'skillshare init -p' first")
+			return nil, fmt.Errorf("project not initialized: run 'skillshare init -p' first")
 		}
 		return nil, fmt.Errorf("failed to read project config: %w", err)
 	}

@@ -703,7 +703,7 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return err
 	}
 
-	if err := ensureProjectConfig(projectRoot); err != nil {
+	if err := ensureProjectConfigFor(projectRoot, opts.dryRun); err != nil {
 		return failJSON(err)
 	}
 
