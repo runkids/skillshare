@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.38.1](https://github.com/runkids/skillshare/compare/v0.38.0...v0.38.1) (2026-12-08)
+
+
+### New Features
+
+* **ui:** pick plugins to import one Agent at a time ([7e6c693](https://github.com/runkids/skillshare/commit/7e6c6934c1764146fab6067dbecbc4893f0a27e1))
+* **ui:** rework the target page's right column ([#1268](https://github.com/runkids/skillshare/issues/1268)) ([6fa63c2](https://github.com/runkids/skillshare/commit/6fa63c2fc176ffa609c7c7e0ba74417789cd5908))
+
 ## [0.38.0] - 2026-12-08
 
 ### New Features
