@@ -3,129 +3,53 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
-
-	"skillshare/internal/install"
-	"skillshare/internal/testutil"
 )
 
-func TestSharedOutgoingRejectsStateInsideSymlinkTargetFolder(t *testing.T) {
-	home := t.TempDir()
-	root := filepath.Join(home, "repo")
-	sharedDir := filepath.Join(home, "synced")
-	stateHome := filepath.Join(sharedDir, "state")
-	t.Setenv("XDG_STATE_HOME", stateHome)
-	for _, dir := range []string{root, sharedDir} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	target := filepath.Join(sharedDir, "team.yaml")
-	if err := os.WriteFile(target, []byte("version: 1\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(target, filepath.Join(root, "team.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, root, "init")
-	testutil.ConfigureGitUser(t, root)
-	testutil.RunGit(t, root, "add", "team.yaml")
-	testutil.RunGit(t, root, "commit", "-m", "shared link")
-	configPath := filepath.Join(root, "config.yaml")
-	cfg, err := decodeConfig(configPath, []byte("source: "+root+"\ntargets: {}\nshared: {path: team.yaml}\n"), false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	statePath, err := SharedFileStatePath(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = cfg.CheckSharedOutgoing(configPath, install.ParseOptions{})
-	if err == nil || !strings.Contains(err.Error(), filepath.Dir(statePath)) || !strings.Contains(err.Error(), sharedDir) {
-		t.Errorf("expected refusal naming state directory and shared folder, got: %v", err)
-	}
-	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
-		t.Errorf("state file must not be written, stat error: %v", err)
-	}
-}
-
-func TestSharedFileStateRecordsNames(t *testing.T) {
+func TestSharedFileState(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	configPath := filepath.Join(home, "config", "config.yaml")
 	root := filepath.Join(home, "repo")
-	first := filepath.Join(root, "one.yaml")
-	second := filepath.Join(root, "two.yaml")
-	if err := testRememberSharedPath(configPath, root, first); err != nil {
-		t.Fatal(err)
-	}
-	if err := testRememberSharedPath(configPath, root, second); err != nil {
-		t.Fatal(err)
+	first, second := filepath.Join(root, "one.yaml"), filepath.Join(root, "two.yaml")
+	for _, names := range [][]string{{first, filepath.Join(home, "elsewhere", "team.yaml")}, {second}, {first}} {
+		if _, err := rememberSharedNames(configPath, root, names); err != nil {
+			t.Fatal(err)
+		}
 	}
 	state, err := readSharedFileState(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Paths) != 2 || state.Paths[0] != first {
-		t.Fatalf("state: %+v", state)
+	if err != nil || !slices.Equal(state.Paths, []string{first, second}) {
+		t.Fatalf("want in-root names oldest first, once each: %+v %v", state, err)
 	}
 	path, err := SharedFileStatePath(configPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0600 {
-		t.Fatalf("mode: %v %v", info, err)
+	for p, mode := range map[string]os.FileMode{path: 0600, filepath.Dir(path): 0700} {
+		if info, err := os.Stat(p); err != nil || info.Mode().Perm() != mode {
+			t.Fatalf("%s mode: %v %v", p, info, err)
+		}
 	}
-	t.Setenv("XDG_STATE_HOME", root)
-	err = testRememberSharedPath(configPath, root, first)
-	if err == nil || !strings.Contains(err.Error(), root) || !strings.Contains(err.Error(), filepath.Join(root, "skillshare", "shared")) {
-		t.Fatalf("unsafe state: %v", err)
+	if other, err := SharedFileStatePath(filepath.Join(home, "b", "config.yaml")); err != nil || other == path {
+		t.Fatalf("config identities share state: %s %v", other, err)
 	}
-}
-
-func TestSharedFileStateIsolationAndValidation(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	configA := filepath.Join(home, "a", "config.yaml")
-	configB := filepath.Join(home, "b", "config.yaml")
-	a, err := SharedFileStatePath(configA)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := SharedFileStatePath(configB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a == b {
-		t.Fatal("config identities share state")
-	}
-	root := filepath.Join(home, "repo")
-	shared := filepath.Join(home, "shared", "team.yaml")
-	if err := os.MkdirAll(filepath.Dir(a), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(a, []byte("version: 1\nunknown: true\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readSharedFileState(configA); err == nil {
-		t.Fatal("unknown state accepted")
-	}
-	if err := testRememberSharedPath(configB, root, shared); err != nil {
-		t.Fatal(err)
-	}
-	state, err := readSharedFileState(configB)
-	if err != nil || len(state.Paths) != 0 {
-		t.Fatalf("outside pointer recorded: %+v %v", state, err)
+	for content, want := range map[string]string{"version: 1\nunknown: true\n": "cannot read", "version: 2\nfuture: true\n": "newer version 2"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readSharedFileState(configPath); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%q: %v", content, err)
+		}
 	}
 	t.Setenv("XDG_STATE_HOME", "")
 	t.Setenv("LOCALAPPDATA", filepath.Join(home, "local"))
-	got, err := sharedFileStatePath(configA, "windows")
+	got, err := sharedFileStatePath(configPath, "windows")
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := projectConfigIdentity(configA, "windows")
+	id, err := projectConfigIdentity(configPath, "windows")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,27 +58,25 @@ func TestSharedFileStateIsolationAndValidation(t *testing.T) {
 	}
 }
 
-func TestSharedFileStateNewerVersionAndPrivateDirectory(t *testing.T) {
+// The state directory must not be published: not inside the Git root, nor
+// inside the folder of a link target outside it.
+func TestSharedFileStateRefusesPublishedDirectory(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	cfg := filepath.Join(home, "config.yaml")
-	root := filepath.Join(home, "repo")
-	shared := filepath.Join(root, "team.yaml")
-	if err := testRememberSharedPath(cfg, root, shared); err != nil {
-		t.Fatal(err)
-	}
-	path, err := SharedFileStatePath(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(filepath.Dir(path))
-	if err != nil || info.Mode().Perm() != 0700 {
-		t.Fatalf("directory mode: %v %v", info, err)
-	}
-	if err := os.WriteFile(path, []byte("version: 2\nfuture: true\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readSharedFileState(cfg); err == nil || !strings.Contains(err.Error(), "newer version 2") {
-		t.Fatalf("newer version: %v", err)
+	configPath := filepath.Join(home, "config.yaml")
+	root, synced := filepath.Join(home, "repo"), filepath.Join(home, "synced")
+	names := []string{filepath.Join(root, "team.yaml"), filepath.Join(synced, "team.yaml")}
+	for _, folder := range []string{root, synced} {
+		t.Setenv("XDG_STATE_HOME", filepath.Join(folder, "state"))
+		statePath, err := SharedFileStatePath(configPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = rememberSharedNames(configPath, root, names)
+		if err == nil || !strings.Contains(err.Error(), filepath.Dir(statePath)) || !strings.Contains(err.Error(), "is inside "+folder+",") {
+			t.Errorf("want refusal naming %s and %s, got: %v", filepath.Dir(statePath), folder, err)
+		}
+		if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+			t.Errorf("state written: %v", err)
+		}
 	}
 }

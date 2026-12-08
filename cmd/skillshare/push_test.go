@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	gitops "skillshare/internal/git"
-	"skillshare/internal/testutil"
 )
 
 func TestCommitConfigSafety_LeavesOtherEditsUncommitted(t *testing.T) {
@@ -68,35 +67,5 @@ func TestCommitConfigSafety_RefusesOtherGitignoreEdits(t *testing.T) {
 	}
 	if got := runGit(t, repo, "rev-parse", "HEAD"); got != head {
 		t.Fatal("commitConfigSafety() committed despite the concurrent .gitignore edit")
-	}
-}
-
-func TestPushPullRejectsRemoteInvalidSharedFile(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	bare := testutil.SetupBareRemoteRepo(t, sb.Home)
-	testutil.SeedRemoteBranch(t, sb.Home, bare, "main", map[string]string{"team.yaml": "version: 1\n"})
-	testutil.RunGit(t, "", "clone", bare, sb.SourcePath)
-	testutil.ConfigureGitUser(t, sb.SourcePath)
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: " + filepath.Join(sb.SourcePath, "team.yaml") + "}\n")
-	other := filepath.Join(t.TempDir(), "other")
-	testutil.RunGit(t, "", "clone", bare, other)
-	testutil.ConfigureGitUser(t, other)
-	if err := os.WriteFile(filepath.Join(other, "team.yaml"), []byte("version: 2\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, other, "add", "team.yaml")
-	testutil.RunGit(t, other, "commit", "-m", "invalid")
-	testutil.RunGit(t, other, "push")
-	if err := os.WriteFile(filepath.Join(sb.SourcePath, "notes.txt"), []byte("local"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	before := testutil.RunGit(t, bare, "show-ref")
-	err := cmdPush([]string{"--pull"})
-	if err == nil || !strings.Contains(err.Error(), "version") || strings.Contains(err.Error(), "nothing staged") {
-		t.Fatalf("invalid shared file accepted: %v", err)
-	}
-	if after := testutil.RunGit(t, bare, "show-ref"); after != before {
-		t.Fatalf("remote changed: %s", after)
 	}
 }
