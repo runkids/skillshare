@@ -2,6 +2,10 @@ package server
 
 import (
 	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 )
@@ -34,4 +38,32 @@ func (s *Server) restorePulled() (*pullRestore, install.ConfigInstallResult, err
 		response.Failed = append(response.Failed, pullRestoreFailure{Name: f.Name, Error: f.Err.Error()})
 	}
 	return response, result, err
+}
+
+func (s *Server) previewPull(w http.ResponseWriter) {
+	message := "dry run: would pull and sync"
+	if !s.IsProjectMode() && config.ScopeHoldsSkills(s.cfg.GitRoot) {
+		store, _, err := install.ReadMetadata(s.skillsSource())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to load metadata: "+err.Error())
+			return
+		}
+		missing, err := config.MissingGlobalSkills(s.cfg, serverInstallContext{s}, store)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if len(missing) > 0 {
+			names := make([]string, 0, len(missing))
+			for _, entry := range missing {
+				names = append(names, entry.FullName())
+			}
+			noun := "skills"
+			if len(names) == 1 {
+				noun = "skill"
+			}
+			message += fmt.Sprintf("; would install %d recorded %s: %s", len(names), noun, strings.Join(names, ", "))
+		}
+	}
+	writeJSON(w, pullResponse{Success: true, DryRun: true, Message: message})
 }

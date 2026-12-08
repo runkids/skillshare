@@ -930,15 +930,15 @@ func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
 	testutil.RunGit(t, src, "remote", "add", "origin", remote)
 	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
 	dry := postPull(s, `{"dryRun":true}`)
-	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) {
-		t.Fatalf("dry run: %d %s", dry.Code, dry.Body.String())
+	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) || !strings.Contains(dry.Body.String(), "would install 1 recorded skill: demo") {
+		t.Errorf("dry run: %d %s", dry.Code, dry.Body.String())
 	}
 	if _, err := os.Stat(filepath.Join(src, "demo")); !os.IsNotExist(err) {
 		t.Fatal("dry run installed skill")
 	}
 	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
-	if err != nil || len(entries) != 1 || entries[0].Command != "pull" || entries[0].Status != "ok" || entries[0].Args["dry_run"] != true {
-		t.Fatalf("dry-run log: %+v %v", entries, err)
+	if err != nil || len(entries) != 0 {
+		t.Errorf("dry-run log: %+v %v", entries, err)
 	}
 	oldStore := s.skillsStore
 	rr := postPull(s, `{}`)
@@ -1048,7 +1048,7 @@ func TestHandlePull_RestoreAllFailedStillSucceeds(t *testing.T) {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
 	}
 	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
-	if err != nil || len(entries) != 1 || entries[0].Status != "error" {
+	if err != nil || len(entries) != 1 || entries[0].Status != "error" || !strings.Contains(entries[0].Message, "bad") {
 		t.Fatalf("log: %+v %v", entries, err)
 	}
 }

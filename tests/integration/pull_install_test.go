@@ -345,3 +345,37 @@ func TestPullInstall_LegacyRegistryDryRun(t *testing.T) {
 		t.Fatal("dry run changed tree")
 	}
 }
+
+func TestPullInstall_TrackedWildcardIgnoreAllowsRetry(t *testing.T) {
+	_, b, _, _ := pullInstallMachines(t)
+	b.RunCLIEnv(b.MachineEnv(), "pull", "--no-install", "-g").AssertSuccess(t)
+	store, err := install.LoadMetadata(b.SourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtureDir := filepath.Join(b.Root, "second-fixture")
+	if err := os.MkdirAll(fixtureDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fixture := testutil.SetupBareRemoteRepo(t, fixtureDir)
+	testutil.SeedRemoteBranch(t, fixtureDir, fixture, "main", map[string]string{"SKILL.md": "---\nname: second\n---\n# Second\n"})
+	store.Set("_second", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(fixture), Tracked: true, Branch: "main"})
+	if err := store.Save(b.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(b.SourcePath, ".gitignore"), []byte("_*/\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, b.SourcePath, "add", ".metadata.json", ".gitignore")
+	testutil.RunGit(t, b.SourcePath, "commit", "-m", "ignore tracked checkouts")
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	for _, name := range []string{"_team", "_second"} {
+		if _, err := os.Stat(filepath.Join(b.SourcePath, name, ".git")); err != nil {
+			t.Errorf("missing checkout %s: %v", name, err)
+		}
+	}
+	if status := testutil.RunGit(t, b.SourcePath, "status", "--porcelain"); status != "" {
+		t.Errorf("dirty after restore: %s", status)
+	}
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+}
