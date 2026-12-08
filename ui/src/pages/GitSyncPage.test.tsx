@@ -240,13 +240,24 @@ describe('updates from another computer', () => {
     for (const fn of [api.gitCommit, api.pull, api.push]) expect(fn).not.toHaveBeenCalled();
   });
 
-  it('previews syncing both ways without changing anything', async () => {
+  it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
+    const message = 'dry run: would pull and sync; would install 1 recorded skill: team';
+    vi.mocked(api.pull).mockResolvedValueOnce({
+      success: true,
+      dryRun: true,
+      message,
+      upToDate: false,
+      commits: [],
+      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
+      syncResults: [],
+    });
     mount();
     fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync both ways' }));
-    expect(await screen.findByText(/then push/)).toBeTruthy();
-    for (const fn of [api.gitCommit, api.pull, api.push]) expect(fn).not.toHaveBeenCalled();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true, alwaysSync: true });
+    for (const fn of [api.gitCommit, api.push]) expect(fn).not.toHaveBeenCalled();
   });
 
   it('does not pull if the local commit fails or is only a preview', async () => {

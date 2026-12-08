@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull و ادغام",
   "gitSync.actions.commitPull": "Commit و Pull",
   "gitSync.actions.syncBoth": "همگام‌سازی دوطرفه",
-  "gitSync.syncBoth.preview": "تغییرات محلی commit می‌شوند، تغییرات remote با pull ادغام می‌شوند، مقصدها همگام می‌شوند و سپس push انجام می‌شود.",
   "gitSync.syncBoth.title": "همگام‌سازی دوطرفه انجام شود؟",
   "gitSync.syncBoth.intro": "این کارها انجام می‌شود:",
   "gitSync.syncBoth.step.commit.one": "commit کردن {count} فایل تغییرکرده",

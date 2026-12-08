@@ -12,7 +12,7 @@ Use [`commit`](./commit.md) instead when you only want a local checkpoint withou
 ```bash
 skillshare push                  # Auto-generated message
 skillshare push -m "Add pdf"     # Custom message
-skillshare push --pull           # Merge remote changes, push, then sync
+skillshare push --pull           # Merge remote changes, push, install missing recorded skills, then sync
 skillshare push --dry-run        # Preview
 ```
 

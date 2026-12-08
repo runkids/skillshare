@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull してマージ",
   "gitSync.actions.commitPull": "Commit して Pull",
   "gitSync.actions.syncBoth": "双方向に同期",
-  "gitSync.syncBoth.preview": "ローカルの変更をコミットし、リモートの変更を pull してマージし、ターゲットを同期してから push します。",
   "gitSync.syncBoth.title": "双方向に同期しますか？",
   "gitSync.syncBoth.intro": "次の処理を行います：",
   "gitSync.syncBoth.step.commit.one": "変更された {count} 個のファイルをコミット",

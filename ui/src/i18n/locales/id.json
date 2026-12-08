@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull dan gabungkan",
   "gitSync.actions.commitPull": "Commit lalu Pull",
   "gitSync.actions.syncBoth": "Sinkronkan dua arah",
-  "gitSync.syncBoth.preview": "Akan meng-commit perubahan lokal, pull dan merge perubahan remote, menyinkronkan target, lalu push.",
   "gitSync.syncBoth.title": "Sinkronkan dua arah?",
   "gitSync.syncBoth.intro": "Ini akan:",
   "gitSync.syncBoth.step.commit.one": "Commit {count} file yang berubah",

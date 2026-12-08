@@ -114,8 +114,8 @@ for native client requirements and supported targets.
 | `backup --list` | List backups |
 | `restore <target>` | Restore from backup |
 | `commit [-m "msg"]` | Create a local git commit without pushing |
-| `push [-m "msg"] [--pull]` | Commit and push to git remote; `--pull` merges remote changes first, then syncs |
-| `pull` | Pull from git and sync |
+| `push [-m "msg"] [--pull]` | Commit and push to git remote; `--pull` merges remote changes first, then installs missing recorded skills and syncs |
+| `pull` | Pull from git, install missing recorded skills, and sync |
 | `trash list` | List soft-deleted skills |
 | `trash restore <name>` | Restore a soft-deleted skill |
 

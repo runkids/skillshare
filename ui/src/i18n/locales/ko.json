@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull 및 병합",
   "gitSync.actions.commitPull": "Commit 후 Pull",
   "gitSync.actions.syncBoth": "양방향 동기화",
-  "gitSync.syncBoth.preview": "로컬 변경 사항을 커밋하고, 원격 변경 사항을 pull해 병합하고, 대상을 동기화한 뒤 push합니다.",
   "gitSync.syncBoth.title": "양방향으로 동기화할까요?",
   "gitSync.syncBoth.intro": "다음 작업을 합니다:",
   "gitSync.syncBoth.step.commit.one": "변경된 파일 {count}개 커밋",

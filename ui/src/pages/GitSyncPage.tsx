@@ -193,13 +193,13 @@ export default function GitSyncPage() {
   // review; sync again after applying.
   const syncBoth = () =>
     run('syncBoth', async () => {
-      if (dryRun) return setNote(t('gitSync.syncBoth.preview'));
+      const pullAndSync = (dryRun = false) => api.pull({ force: false, dryRun, alwaysSync: true });
+      if (dryRun) return setNote((await pullAndSync(true)).message ?? '');
       if (status?.isDirty) {
         await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
         setMessage('');
       }
       setPulled(null);
-      const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
       let res: PullResponse;
       try {
         res = await pullAndSync();

@@ -110,8 +110,8 @@ plugin は `--plugins` を付けない限り `sync --all` の対象外です。�
 | `backup --list` | バックアップを一覧表示 |
 | `restore <target>` | バックアップから復元 |
 | `commit [-m "msg"]` | push せずにローカルの git コミットを作成 |
-| `push [-m "msg"] [--pull]` | コミットして git リモートへ push。`--pull` を付けると先に remote の変更をマージし、その後 sync |
-| `pull` | git から pull して同期 |
+| `push [-m "msg"] [--pull]` | コミットして git リモートへ push。`--pull` を付けると先に remote の変更をマージし、不足している記録済み Skill をインストールしてから sync |
+| `pull` | git から pull し、不足している記録済み Skill をインストールして同期 |
 | `trash list` | ソフト削除された Skill を一覧表示 |
 | `trash restore <name>` | ソフト削除された Skill を復元 |
 

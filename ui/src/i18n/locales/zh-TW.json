@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull 並合併",
   "gitSync.actions.commitPull": "Commit 並 Pull",
   "gitSync.actions.syncBoth": "雙向同步",
-  "gitSync.syncBoth.preview": "將 Commit 本機變更，Pull 並合併遠端變更，同步目標，然後 Push。",
   "gitSync.syncBoth.title": "要雙向同步嗎？",
   "gitSync.syncBoth.intro": "將執行：",
   "gitSync.syncBoth.step.commit.one": "Commit {count} 個變更的檔案",

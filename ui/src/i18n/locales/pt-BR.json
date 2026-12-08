@@ -640,7 +640,6 @@
   "gitSync.actions.pullMerge": "Pull e mesclar",
   "gitSync.actions.commitPull": "Commit e Pull",
   "gitSync.actions.syncBoth": "Sincronizar nos dois sentidos",
-  "gitSync.syncBoth.preview": "Faria commit das alterações locais, pull e merge das alterações remotas, sincronizaria os destinos e depois faria push.",
   "gitSync.syncBoth.title": "Sincronizar nos dois sentidos?",
   "gitSync.syncBoth.intro": "Isso vai:",
   "gitSync.syncBoth.step.commit.one": "Fazer commit de {count} arquivo alterado",

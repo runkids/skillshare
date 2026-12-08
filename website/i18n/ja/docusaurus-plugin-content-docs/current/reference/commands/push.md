@@ -11,7 +11,7 @@ Source を git remote にコミットしてプッシュします。
 ```bash
 skillshare push                  # 自動生成メッセージ
 skillshare push -m "Add pdf"     # カスタムメッセージ
-skillshare push --pull           # remote の変更をマージしてプッシュし、その後 sync
+skillshare push --pull           # remote の変更をマージしてプッシュし、不足している記録済み Skill をインストールしてから sync
 skillshare push --dry-run        # プレビュー
 ```
 

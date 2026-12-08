@@ -103,7 +103,7 @@ sidebar_position: 1
 | [trash](./trash.md) | trash에 있는 제거된 skill 관리 |
 | [commit](./commit.md) | push 없이 로컬 git commit 생성 |
 | [push](./push.md) | git remote에 commit 및 push |
-| [pull](./pull.md) | git remote에서 pull 후 동기화 |
+| [pull](./pull.md) | git remote에서 pull하고 누락된 기록된 skill을 설치한 후 동기화 |
 
 ## Security & Utilities
 
