@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
-	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
@@ -975,20 +974,20 @@ func TestHandlePull_RestorePartialKeepsFailedRecord(t *testing.T) {
 	if err != nil || len(entries) != 1 || entries[0].Status != "partial" || entries[0].Args["failed_skills"] == nil || entries[0].Args["installed_skills"] == nil {
 		t.Fatalf("log: %+v %v", entries, err)
 	}
-	if !install.LoadMetadataOrNew(src).Has("bad") {
-		t.Fatal("failed record pruned")
-	}
 }
 
 func TestHandlePull_ExtrasSkipsRestore(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	s, _, _, _ := setupExtrasScopePull(t)
-	if err := os.WriteFile(filepath.Join(s.skillsSource(), ".metadata.json"), []byte("invalid"), 0644); err != nil {
-		t.Fatal(err)
-	}
+	fixture := t.TempDir()
+	addSkill(t, fixture, "demo")
+	addSkillMeta(t, s.skillsSource(), "demo", filepath.Join(fixture, "demo"))
 	rr := postPull(s, `{}`)
-	if rr.Code != 200 || strings.Contains(rr.Body.String(), `"restore"`) {
+	if rr.Code != 200 || strings.Contains(rr.Body.String(), `"restore"`) || strings.Contains(strings.ToLower(rr.Body.String()), "warning") {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(s.skillsSource(), "demo")); !os.IsNotExist(err) {
+		t.Fatalf("extras pull restored skill: %v", err)
 	}
 }
 

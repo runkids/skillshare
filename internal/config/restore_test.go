@@ -31,7 +31,7 @@ func TestRestoreGlobalSkills_FailedRecordSurvives(t *testing.T) {
 	dir := t.TempDir()
 	store := install.NewMetadataStore()
 	store.Set("present", &install.MetadataEntry{Source: "invalid"})
-	store.Set("missing", &install.MetadataEntry{Source: ""})
+	store.Set("missing", &install.MetadataEntry{Source: "file:///missing-skillshare-test"})
 	fixture := t.TempDir()
 	if err := os.WriteFile(filepath.Join(fixture, "SKILL.md"), []byte("---\nname: good\n---\n# Good\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestRestoreGlobalSkills_PreviewMovedWithoutSaving(t *testing.T) {
 	}
 	store := install.NewMetadataStore()
 	store.Set("old/demo", &install.MetadataEntry{Source: "github.com/user/repo/demo", Group: "old", FileHashes: hashes})
-	store.Set("bad", &install.MetadataEntry{Source: ""})
+	store.Set("bad", &install.MetadataEntry{Source: "file:///missing-skillshare-test"})
 	if err := store.Save(dir); err != nil {
 		t.Fatal(err)
 	}
