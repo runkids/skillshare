@@ -478,7 +478,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.sharedGuard(w, s.cfg.CheckSharedWorktree()) {
+	if s.sharedGuard(w, s.cfg.CheckSharedOutgoing(s.configPath(), s.parseOpts())) {
 		return
 	}
 	if s.rootScopeGuard(w, src, body.DryRun) {
@@ -545,7 +545,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	if s.rootConfigHistoryGuard(w, src) {
 		return
 	}
-	if s.sharedGuard(w, s.cfg.CheckSharedOutgoing(s.configPath(), s.parseOpts())) {
+	if s.sharedOutgoingGuard(w, start, args) {
 		return
 	}
 	if err := git.PushRemoteWithAuth(src, s.parseOpts()); err != nil {
@@ -563,6 +563,16 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings)})
 }
 
+// sharedOutgoingGuard refuses a push after staging, and logs the refusal the
+// way the CLI's deferred oplog does.
+func (s *Server) sharedOutgoingGuard(w http.ResponseWriter, start time.Time, args map[string]any) bool {
+	err := s.cfg.CheckSharedOutgoing(s.configPath(), s.parseOpts())
+	if err != nil {
+		s.writeOpsLog("push", "error", start, args, err.Error())
+	}
+	return s.sharedGuard(w, err)
+}
+
 func (s *Server) sharedGuard(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return false
@@ -571,7 +581,7 @@ func (s *Server) sharedGuard(w http.ResponseWriter, err error) bool {
 	var history *git.UnpushedSharedHistoryError
 	switch {
 	case errors.As(err, &unavailable):
-		writeCodedError(w, http.StatusConflict, "shared_file_unusable", err.Error(), nil)
+		writeCodedError(w, http.StatusConflict, "shared_unavailable", err.Error(), nil)
 	case errors.As(err, &history):
 		writeCodedError(w, http.StatusConflict, "unpushed_shared_history", err.Error(), nil)
 	default:

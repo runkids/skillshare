@@ -82,3 +82,38 @@ func TestSharedPublicationPushPullRefusesRemoteInvalidFile(t *testing.T) {
 		t.Fatalf("remote changed: %s", after)
 	}
 }
+
+func TestSharedPublicationPushPullRefusesBeforeMerge(t *testing.T) {
+	local := testutil.NewSandbox(t)
+	defer local.Cleanup()
+	bare := testutil.SetupBareRemoteRepo(t, local.Home)
+	testutil.SeedRemoteBranch(t, local.Home, bare, "main", map[string]string{"team.yaml": "version: 1\n"})
+	testutil.RunGit(t, "", "clone", bare, local.SourcePath)
+	testutil.ConfigureGitUser(t, local.SourcePath)
+	shared := filepath.Join(local.SourcePath, "team.yaml")
+	local.WriteConfig("source: " + local.SourcePath + "\ntargets: {}\nshared: {path: " + shared + "}\n")
+	token := "gh" + "p_" + strings.Repeat("a", 36)
+	if err := os.WriteFile(shared, []byte("version: 1\n# "+token+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, local.SourcePath, "commit", "-am", "unsafe")
+	if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, local.SourcePath, "commit", "-am", "clean")
+	before := testutil.RunGit(t, local.SourcePath, "rev-parse", "HEAD")
+	other := filepath.Join(t.TempDir(), "other")
+	testutil.RunGit(t, "", "clone", bare, other)
+	testutil.ConfigureGitUser(t, other)
+	if err := os.WriteFile(filepath.Join(other, "remote.txt"), []byte("remote"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, other, "add", "remote.txt")
+	testutil.RunGit(t, other, "commit", "-m", "remote")
+	testutil.RunGit(t, other, "push")
+	result := local.RunCLI("push", "--pull")
+	result.AssertFailure(t)
+	if got := testutil.RunGit(t, local.SourcePath, "rev-parse", "HEAD"); got != before {
+		t.Fatalf("HEAD changed before refusal: %s -> %s; output: %s %s", before, got, result.Stdout, result.Stderr)
+	}
+}

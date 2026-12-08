@@ -20,18 +20,18 @@ func OutgoingBlobs(dir string, paths []string, opts install.ParseOptions) ([]Out
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	revs, stdin, rejected, err := unpushedRange(dir, opts)
+	revs, stdin, _, err := unpushedRange(dir, opts)
 	if err != nil {
 		return nil, fmt.Errorf("check shared history: %w", err)
 	}
-	if rejected {
-		return nil, nil
+	if len(revs) == 0 {
+		return nil, nil // no commits yet
 	}
 	specs := make([]string, 0, len(paths))
 	for _, path := range paths {
-		specs = append(specs, ":(top,literal)"+path)
+		specs = append(specs, ":(literal,icase)"+path)
 	}
-	args := []string{"--no-replace-objects", "log", "--format=%x00%H", "--full-history", "--root", "-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw", "--no-abbrev", "-z"}
+	args := []string{"--no-replace-objects", "log", "--format=%x00%H", "--full-history", "--relative", "--root", "-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw", "--no-abbrev", "-z"}
 	args = append(args, revs...)
 	args = append(args, "--")
 	args = append(args, specs...)

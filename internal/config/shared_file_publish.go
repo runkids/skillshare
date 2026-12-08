@@ -31,8 +31,8 @@ func pathInGitRoot(root, p string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	p, err = resolvedParentPath(p)
-	return err == nil && withinDir(root, p), err
+	names, err := sharedNames(p)
+	return slices.ContainsFunc(names, func(name string) bool { return withinDir(root, name) }), err
 }
 
 // CheckSharedWorktree refuses to stage an unusable in-root shared file.

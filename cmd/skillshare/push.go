@@ -257,7 +257,7 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	if err := cfg.CheckSharedWorktree(); err != nil {
+	if err := cfg.CheckSharedOutgoing(config.ConfigPath(), parseOptsFromConfig(cfg)); err != nil {
 		spinner.Stop()
 		return err
 	}

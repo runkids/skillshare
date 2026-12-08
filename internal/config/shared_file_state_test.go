@@ -28,6 +28,10 @@ func TestSharedFileState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other, err := SharedFileStatePath(filepath.Join(home, "other", "config.yaml"))
+	if err != nil || other == path {
+		t.Fatalf("distinct config identities: %s %s %v", path, other, err)
+	}
 	for p, mode := range map[string]os.FileMode{path: 0600, filepath.Dir(path): 0700} {
 		if info, err := os.Stat(p); err != nil || info.Mode().Perm() != mode {
 			t.Fatalf("%s mode: %v %v", p, info, err)
@@ -66,5 +70,21 @@ func TestSharedFileStateRefusesPublishedDirectory(t *testing.T) {
 		if _, err := os.Stat(statePath); !os.IsNotExist(err) {
 			t.Errorf("state written: %v", err)
 		}
+	}
+}
+
+func TestSharedFileStateWindowsPath(t *testing.T) {
+	local := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("LOCALAPPDATA", local)
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	id, err := projectConfigIdentity(configPath, "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := sharedFileStatePath(configPath, "windows")
+	want := filepath.Join(local, "skillshare", "state", "shared", id+".yaml")
+	if err != nil || got != want {
+		t.Fatalf("got %s, want %s: %v", got, want, err)
 	}
 }

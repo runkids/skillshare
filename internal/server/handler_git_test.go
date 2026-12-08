@@ -1010,7 +1010,7 @@ func TestSharedPublicationGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, endpoint, strings.NewReader(`{}`))
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_file_unusable") {
+		if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "shared_unavailable") {
 			t.Fatalf("%s: %d %s", endpoint, rr.Code, rr.Body.String())
 		}
 		if got := testutil.RunGit(t, src, "rev-parse", "HEAD"); got != before {
@@ -1043,5 +1043,59 @@ func TestSharedGuardsOtherErrorIsServerError(t *testing.T) {
 	rr := httptest.NewRecorder()
 	if !s.sharedGuard(rr, fmt.Errorf("fixture error")) || rr.Code != http.StatusInternalServerError {
 		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestSharedPublicationPostCommitRefusalLogs(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	testutil.RunGit(t, src, "remote", "add", "origin", bare)
+	shared := filepath.Join(src, "team.yaml")
+	if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "source: " + src + "\ntargets: {}\nshared: {path: " + shared + "}\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	token := "gh" + "p_" + strings.Repeat("a", 36)
+	if err := os.WriteFile(filepath.Join(src, "config.shared.yaml"), []byte("version: 1\n# "+token+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(`{}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unpushed_shared_history") {
+		t.Fatalf("history: %d %s", rr.Code, rr.Body.String())
+	}
+	if entry := latestOpsEntry(t, s); entry.Command != "push" || entry.Status != "error" {
+		t.Fatalf("oplog: %+v", entry)
+	}
+}
+
+func TestSharedPublicationPushDryRunRefusesHistory(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	testutil.RunGit(t, src, "remote", "add", "origin", bare)
+	shared := filepath.Join(src, "team.yaml")
+	cfg := "source: " + src + "\ntargets: {}\nshared: {path: " + shared + "}\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	token := "gh" + "p_" + strings.Repeat("a", 36)
+	for _, content := range []string{"version: 1\n# " + token + "\n", "version: 1\n"} {
+		if err := os.WriteFile(shared, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		testutil.RunGit(t, src, "add", "team.yaml")
+		testutil.RunGit(t, src, "commit", "-m", "fixture")
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(`{"dryRun":true}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unpushed_shared_history") {
+		t.Fatalf("history: %d %s", rr.Code, rr.Body.String())
 	}
 }

@@ -60,3 +60,28 @@ func TestOutgoingBlobs(t *testing.T) {
 		t.Fatalf("published: %+v %v", blobs, err)
 	}
 }
+
+func TestOutgoingBlobsSubdirectoryAndCase(t *testing.T) {
+	dir := initTestRepo(t)
+	gitExec(t, dir, "config", "core.ignorecase", "true")
+	sub := filepath.Join(dir, "skills")
+	if err := os.Mkdir(sub, 0755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(sub, "team.yaml")
+	for _, content := range []string{"secret", "clean"} {
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		gitExec(t, dir, "add", "skills/team.yaml")
+		gitExec(t, dir, "commit", "-m", content)
+	}
+	for _, name := range []string{"team.yaml", "Team.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			blobs, err := OutgoingBlobs(sub, []string{name}, install.ParseOptions{})
+			if err != nil || len(blobs) != 2 || blobs[1].Path != "team.yaml" || blobs[1].Text != "secret" {
+				t.Fatalf("outgoing: %+v %v", blobs, err)
+			}
+		})
+	}
+}

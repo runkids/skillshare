@@ -20,6 +20,7 @@ func TestSharedWorktree(t *testing.T) {
 		{"missing", "", "missing", "missing"},
 		{"version", "version: 2\n", "version", ""},
 		{"alias", "version: 2\n", "version", "alias"},
+		{"outside link into root", "version: 2\n", "version", "outside-link"},
 		{"outside", "version: 2\n", "", "outside"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,6 +32,11 @@ func TestSharedWorktree(t *testing.T) {
 			case "outside":
 				shared = filepath.Join(t.TempDir(), "team.yaml")
 				pointer = shared
+			case "outside-link":
+				pointer = filepath.Join(t.TempDir(), "team.yaml")
+				if err := os.Symlink(shared, pointer); err != nil {
+					t.Skip(err)
+				}
 			case "alias":
 				alias := filepath.Join(t.TempDir(), "alias")
 				if err := os.Symlink(dir, alias); err != nil {

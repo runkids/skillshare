@@ -296,7 +296,10 @@ func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
 	return nil
 }
 
-// unpushedRange selects commits the destination does not already have.
+// unpushedRange selects commits the destination does not already have. When a
+// push would be rejected the remote tip is unknown here, so the range falls
+// back to the commits no remote-tracking ref has and rejected is true, for
+// callers that wait for the pull before judging.
 func unpushedRange(dir string, opts install.ParseOptions) ([]string, string, bool, error) {
 	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
 	head.Dir = dir
@@ -310,7 +313,7 @@ func unpushedRange(dir string, opts install.ParseOptions) ([]string, string, boo
 	remote, branch := pushTarget(dir)
 	live, rejected, ok := liveRemoteCommits(dir, remote, branch, opts)
 	if rejected {
-		return nil, "", true, nil
+		return []string{"HEAD", "--not", "--remotes=" + remote}, "", true, nil
 	}
 	if ok {
 		var revs strings.Builder
