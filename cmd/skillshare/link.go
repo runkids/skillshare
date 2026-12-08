@@ -29,7 +29,8 @@ type linkScope struct {
 	flags      string // appended to suggested commands
 }
 
-func loadLinkScope(args []string) (*linkScope, []string, error) {
+// splitLinkArgs separates the mode flags from the command's own arguments.
+func splitLinkArgs(args []string) (runMode, []string, error) {
 	// Keep mode flags after -- as positional names or paths.
 	var positional []string
 	if i := slices.Index(args, "--"); i >= 0 {
@@ -37,23 +38,28 @@ func loadLinkScope(args []string) (*linkScope, []string, error) {
 	}
 	mode, rest, err := parseModeArgs(args, "--name")
 	if err != nil {
-		return nil, nil, err
+		return mode, nil, err
 	}
-	rest = append(rest, positional...)
+	return mode, append(rest, positional...), nil
+}
+
+// loadLinkScope loads, and in project mode initializes, the config. Callers
+// check their arguments first, so a usage error leaves a fresh folder alone.
+func loadLinkScope(mode runMode) (*linkScope, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot determine working directory: %w", err)
+		return nil, fmt.Errorf("cannot determine working directory: %w", err)
 	}
 	mode = resolveAutoMode(mode, cwd)
 	applyModeLabel(mode)
 
 	if mode == modeProject {
 		if err := ensureProjectConfig(cwd); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		cfg, err := config.LoadProject(cwd)
 		if err != nil {
-			return nil, nil, fmt.Errorf("failed to load project config: %w", err)
+			return nil, fmt.Errorf("failed to load project config: %w", err)
 		}
 		resolved, _ := config.ResolveValidProjectTargets(cwd, cfg)
 		return &linkScope{
@@ -67,12 +73,12 @@ func loadLinkScope(args []string) (*linkScope, []string, error) {
 				return cfg.Save(cwd)
 			},
 			flags: " --project",
-		}, rest, nil
+		}, nil
 	}
 
 	cfg, err := config.Load()
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to load config: %w", err)
+		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 	return &linkScope{
 		global:     true,
@@ -85,7 +91,7 @@ func loadLinkScope(args []string) (*linkScope, []string, error) {
 			cfg.FollowSourceLinks = true
 			return cfg.Save()
 		},
-	}, rest, nil
+	}, nil
 }
 
 func cmdLink(args []string) error {
@@ -94,7 +100,7 @@ func cmdLink(args []string) error {
 		printLinkHelp()
 		return nil
 	}
-	scope, rest, err := loadLinkScope(args)
+	mode, rest, err := splitLinkArgs(args)
 	if err != nil {
 		return err
 	}
@@ -128,6 +134,10 @@ func cmdLink(args []string) error {
 	if path == "" {
 		printLinkHelp()
 		return fmt.Errorf("path is required")
+	}
+	scope, err := loadLinkScope(mode)
+	if err != nil {
+		return err
 	}
 
 	res, err := sourcelink.Create(scope.source, scope.targets, path, name)
@@ -167,7 +177,7 @@ func cmdUnlink(args []string) error {
 		printUnlinkHelp()
 		return nil
 	}
-	scope, rest, err := loadLinkScope(args)
+	mode, rest, err := splitLinkArgs(args)
 	if err != nil {
 		return err
 	}
@@ -192,6 +202,10 @@ func cmdUnlink(args []string) error {
 	if name == "" {
 		printUnlinkHelp()
 		return fmt.Errorf("link name is required")
+	}
+	scope, err := loadLinkScope(mode)
+	if err != nil {
+		return err
 	}
 
 	opArgs := map[string]any{"name": name}

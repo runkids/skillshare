@@ -109,6 +109,12 @@ func ensureProjectConfigFor(root string, dryRun bool) error {
 	return prepareProjectConfig(root, false, !dryRun)
 }
 
+// projectSetupError is a failure to find or create the project, before the
+// command did any work, so --json reports it as a bare error object.
+type projectSetupError struct{ error }
+
+func (e projectSetupError) Unwrap() error { return e.error }
+
 // requireProjectConfig refuses to run a read-only command in a project that is
 // not initialized. Under --json the error is printed as a JSON object.
 func requireProjectConfig(root string, jsonOutput bool) error {

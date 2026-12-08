@@ -106,6 +106,37 @@ func TestProject_WriteCommandPreviewsRequireInit(t *testing.T) {
 	}
 }
 
+// Under --json a refused preview prints only the error, as there is no result.
+func TestProject_WriteCommandPreviewsJSONReportOnlyTheError(t *testing.T) {
+	sb, _ := projectFixture(t)
+	skill := filepath.Join(t.TempDir(), "demo")
+	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: demo\n---\n# Demo")
+	for _, args := range [][]string{
+		{"install", skill, "--dry-run"},
+		{"update", "--all", "--dry-run"},
+		{"update", "agents", "--all", "--dry-run"},
+	} {
+		result := sb.RunCLIInDir(t.TempDir(), append(args, "-p", "--json")...)
+		result.AssertFailure(t)
+		want := map[string]any{"error": "project not initialized: run 'skillshare init -p' first"}
+		if got := projectJSON(t, result); !reflect.DeepEqual(got, want) {
+			t.Errorf("%v -p --json = %v, want only the init hint", args, got)
+		}
+	}
+}
+
+// link and unlink check their arguments before they initialize a project.
+func TestProject_LinkUsageErrorsLeaveFreshFolder(t *testing.T) {
+	sb, _ := projectFixture(t)
+	for _, args := range [][]string{{"link", "--bogus"}, {"link"}, {"unlink"}} {
+		root := t.TempDir()
+		sb.RunCLIInDir(root, append(args, "-p")...).AssertFailure(t)
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Errorf("%v -p changed the folder: %v (%v)", args, entries, err)
+		}
+	}
+}
+
 // Commands that need an existing project report it the same way under --json.
 func TestProject_ChecksReportInitHint(t *testing.T) {
 	sb, _ := projectFixture(t)

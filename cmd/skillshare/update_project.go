@@ -23,11 +23,6 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		return nil, parseErr
 	}
 
-	// Project mode default: no args and no groups → --all
-	if len(opts.names) == 0 && len(opts.groups) == 0 && !opts.all {
-		opts.all = true
-	}
-
 	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return nil, err
 	}

@@ -135,6 +135,8 @@ When tracked repos are declared in metadata but missing on disk, each is reporte
 
 The `missing_tracked_repos` field is omitted when no tracked repos are missing.
 
+When the update fails as a whole, it exits non-zero and the top-level `error` field holds the message. An update that never started, such as `update -p` in a folder with no project, prints only `{"error": "..."}`.
+
 ### Agent JSON Output
 
 ```bash

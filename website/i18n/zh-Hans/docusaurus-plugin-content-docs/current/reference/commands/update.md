@@ -134,6 +134,8 @@ skillshare update --all --json
 
 当没有 tracked repos 缺失时，`missing_tracked_repos` 字段会被省略。
 
+整个 update 失败时，会以非零状态退出，顶层的 `error` 字段包含错误信息。没能开始的 update（例如在没有项目的文件夹中运行 `update -p`）只输出 `{"error": "..."}`。
+
 ### Agent JSON 输出
 
 ```bash

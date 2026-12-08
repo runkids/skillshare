@@ -134,6 +134,8 @@ tracked repos が metadata に宣言されているがディスク上に存在�
 
 `missing_tracked_repos` フィールドは、欠落している tracked repos がない場合は省略されます。
 
+update 全体が失敗した場合は 0 以外で終了し、トップレベルの `error` フィールドにメッセージが入ります。プロジェクトのないフォルダーでの `update -p` のように開始できなかった update は、`{"error": "..."}` だけを出力します。
+
 ### Agent の JSON 出力
 
 ```bash

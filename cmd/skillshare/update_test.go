@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/check"
@@ -365,5 +367,19 @@ func TestCheckFiltered_NamesTheBundleOfABundleSkill(t *testing.T) {
 
 	if !strings.Contains(out, "skillshare plugin check demo") {
 		t.Fatalf("err = %v, want a pointer to plugin check demo\n%s", err, out)
+	}
+}
+
+// An update that fails after it started keeps its counts and names the error.
+func TestUpdateOutputJSON_ReportsTheError(t *testing.T) {
+	output := captureStdout(t, func() {
+		_ = updateOutputJSON(&updateResult{updated: 1}, false, false, time.Now(), fmt.Errorf("1 repo failed"))
+	})
+	var out updateJSONOutput
+	if err := json.Unmarshal([]byte(output), &out); err != nil {
+		t.Fatalf("invalid output: %v\n%s", err, output)
+	}
+	if out.Error != "1 repo failed" || out.Updated != 1 {
+		t.Errorf("error = %q, updated = %d; want the error and the count\n%s", out.Error, out.Updated, output)
 	}
 }

@@ -134,6 +134,8 @@ skillshare update --all --json
 
 若沒有任何 tracked 儲存庫缺失，則不會出現 `missing_tracked_repos` 欄位。
 
+整個 update 失敗時，會以非零狀態結束，最上層的 `error` 欄位帶有錯誤訊息。沒能開始的 update（例如在沒有專案的資料夾執行 `update -p`）只會輸出 `{"error": "..."}`。
+
 ### Agent JSON 輸出
 
 ```bash
