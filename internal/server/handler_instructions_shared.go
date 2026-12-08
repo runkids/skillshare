@@ -42,7 +42,7 @@ func (s *Server) sharedExtras() *[]config.ExtraConfig {
 	return &s.cfg.Extras
 }
 
-// instructionReadExtras includes shared-file entries in global read-only views.
+// instructionReadExtras includes shared-file entries in global instruction views.
 func (s *Server) instructionReadExtras() []config.ExtraConfig {
 	if s.IsProjectMode() {
 		return s.extrasConfig()
@@ -306,9 +306,6 @@ func (s *Server) handlePutSharedInstructionsContent(w http.ResponseWriter, r *ht
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.refuseSharedFileExtra(w, name) {
-		return
-	}
 	extra, ok := s.sharedExtra(name)
 	if !ok {
 		writeCodedError(w, http.StatusNotFound, "instructions_shared_not_found", "shared instruction file not found: "+name, map[string]string{"name": name})
@@ -563,9 +560,6 @@ func (s *Server) handleResolveSharedInstructions(w http.ResponseWriter, r *http.
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.refuseSharedFileExtra(w, name) {
-		return
-	}
 	res := s.instructionsResolver()
 	var i, j int
 	if body.Path != "" {
@@ -579,13 +573,13 @@ func (s *Server) handleResolveSharedInstructions(w http.ResponseWriter, r *http.
 			writeCodedError(w, http.StatusBadRequest, "instructions_no_file", body.Target+" has no instruction file", map[string]string{"target": body.Target})
 			return
 		}
-		i, j = instructions.Find(*s.sharedExtras(), name, it.Path, res)
+		i, j = instructions.Find(s.instructionReadExtras(), name, it.Path, res)
 		if j == -1 {
 			writeCodedError(w, http.StatusNotFound, "instructions_not_attached", name+" is not attached to "+body.Target, map[string]string{"name": name, "target": body.Target})
 			return
 		}
 	}
-	f := instructions.ExtraFile((*s.sharedExtras())[i], j, res)
+	f := instructions.ExtraFile(s.instructionReadExtras()[i], j, res)
 	var err error
 	if body.Action == "collect" {
 		err = syncpkg.CollectBackExtraFile(f, s.projectRoot)

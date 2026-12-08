@@ -42,10 +42,8 @@ func TestSharedFileServerGuards(t *testing.T) {
 		{"PUT", "/api/extras/rules/targets", `{"path":"/tmp/example","target":{"path":"/tmp/new"}}`},
 		{"PATCH", "/api/extras/rules", `{"name":"new"}`},
 		{"POST", "/api/instructions", `{"name":"rules","content":"x"}`},
-		{"PUT", "/api/instructions/rules/content", `{"content":"x"}`},
 		{"PUT", "/api/instructions/rules/targets/claude/mode", `{"mode":"copy"}`},
 		{"POST", "/api/instructions/rules/restore", `{"target":"claude"}`},
-		{"POST", "/api/instructions/rules/resolve", `{"target":"claude","action":"collect"}`},
 		{"POST", "/api/instructions/rules/locations", `{"path":"/tmp/example","mode":"copy"}`},
 		{"DELETE", "/api/instructions/rules/locations?path=/tmp/example", ""},
 		{"PUT", "/api/instructions/rules/locations/mode", `{"path":"/tmp/example","mode":"copy"}`},
@@ -240,6 +238,56 @@ func TestSharedFileInstructionsVisible(t *testing.T) {
 		if rr.Code != 200 || !strings.Contains(rr.Body.String(), tc.want) {
 			t.Fatalf("%s: %d %s", tc.url, rr.Code, rr.Body.String())
 		}
+	}
+}
+
+func TestSharedFileInstructionsContentAndResolve(t *testing.T) {
+	for _, action := range []string{"save", "resolve target", "resolve location"} {
+		t.Run(action, func(t *testing.T) {
+			s, home := newInstructionsServer(t, "claude")
+			dir := filepath.Dir(config.ConfigPath())
+			source := filepath.Join(dir, "instructions")
+			target := filepath.Join(home, ".claude")
+			if action == "resolve location" {
+				target = filepath.Join(home, "notes")
+			}
+			if err := os.MkdirAll(source, 0755); err != nil {
+				t.Fatal(err)
+			}
+			sourceFile := filepath.Join(source, "AGENTS.md")
+			if err := os.WriteFile(sourceFile, []byte("original\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			raw := "version: 1\nextras:\n  - name: team\n    file: AGENTS.md\n    source: ./instructions\n    targets:\n      - path: " + target + "\n        as: CLAUDE.md\n"
+			shared := filepath.Join(dir, "team.yaml")
+			if err := os.WriteFile(shared, []byte(raw), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg := readFile(t, config.ConfigPath()) + "\nshared: {path: ./team.yaml}\n"
+			if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+				t.Fatal(err)
+			}
+			var rr *httptest.ResponseRecorder
+			if action == "save" {
+				rr = instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/content", `{"content":"edited\n"}`)
+			} else {
+				writeHome(t, home, filepath.Join(strings.TrimPrefix(target, home+string(filepath.Separator)), "CLAUDE.md"), "edited\n")
+				body := `{"target":"claude","action":"collect"}`
+				if action == "resolve location" {
+					body = `{"path":"~/notes","action":"collect"}`
+				}
+				rr = instructionsRequest(t, s, http.MethodPost, "/api/instructions/team/resolve", body)
+			}
+			if rr.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", action, rr.Code, rr.Body.String())
+			}
+			if got := readFile(t, sourceFile); got != "edited\n" {
+				t.Errorf("content = %q", got)
+			}
+			if readFile(t, config.ConfigPath()) != cfg || readFile(t, shared) != raw {
+				t.Error("config or shared YAML changed")
+			}
+		})
 	}
 }
 
