@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -183,6 +184,31 @@ func TestSharedFileSchemaAndSectionOrder(t *testing.T) {
 	if err := json.Unmarshal(data, &schema); err != nil {
 		t.Fatal(err)
 	}
+	var extras struct {
+		Items struct {
+			Ref string `json:"$ref"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(schema.Properties["extras"], &extras); err != nil {
+		t.Fatal(err)
+	}
+	configData, err := os.ReadFile(filepath.Join(root, "schemas", "config.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var configSchema struct {
+		Defs map[string]struct {
+			Required []string `json:"required"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(configData, &configSchema); err != nil {
+		t.Fatal(err)
+	}
+	def := strings.TrimPrefix(extras.Items.Ref, "config.schema.json#/$defs/")
+	required, ok := configSchema.Defs[def]
+	if !ok || !slices.Contains(required.Required, "name") || slices.Contains(required.Required, "targets") {
+		t.Fatalf("shared extra requires wrong fields: %q %+v", extras.Items.Ref, required)
+	}
 	if schema.AdditionalProperties || len(schema.Properties) != 2 || schema.Properties["version"] == nil || schema.Properties["extras"] == nil {
 		t.Fatalf("schema: %+v", schema)
 	}
@@ -333,7 +359,7 @@ func TestSharedFileValidationRulesAndConfigRepair(t *testing.T) {
 	for _, tc := range []struct{ name, body, skip, rule string }{
 		{"name", "extras: [{name: 'bad name'}]", "", "name"},
 		{"duplicate", "extras: [{name: rules}, {name: rules}]", "", "duplicate-name"},
-		{"mode", "extras: [{name: rules, targets: [{path: out, mode: bad}]}]", "", "options"},
+		{"mode", "extras: [{name: rules, targets: [{path: out, mode: bad}]}]", "", "invalid mode"},
 		{"target", "extras: [{name: rules, targets: [{mode: copy}]}]", "", "target-path"},
 		{"glob", "extras: []", "  skip: {extras: ['[']}\n", "invalid-glob"},
 	} {
@@ -390,5 +416,36 @@ func TestIsExtensionPath(t *testing.T) {
 		if got := IsExtensionPath(tc.value); got != tc.want {
 			t.Errorf("IsExtensionPath(%q) = %v, want %v", tc.value, got, tc.want)
 		}
+	}
+}
+
+func TestSharedSkipIgnoresCase(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte("version: 1\nextras: [{name: Hooks}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := decodeConfig(filepath.Join(dir, "config.yaml"), []byte("targets: {}\nshared: {path: team.yaml, skip: {extras: [hooks]}}\n"), false)
+	if err != nil || cfg.SharedFileErr() != nil || len(cfg.TopLevelExtras()) != 0 {
+		t.Fatalf("skip failed: %+v, %v", cfg, err)
+	}
+}
+
+func TestSharedInvalidOptionsGiveSafeReason(t *testing.T) {
+	for _, tc := range []struct{ target, reason string }{{"as: privatevalue", "as requires file"}, {"mode: privatevalue", "invalid mode"}, {"include: ['[privatevalue']", "invalid include pattern"}} {
+		t.Run(tc.reason, func(t *testing.T) {
+			dir := t.TempDir()
+			raw := "version: 1\nextras:\n  - name: rules\n    targets:\n      - path: /tmp/test\n        " + tc.target + "\n"
+			if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(raw), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := decodeConfig(filepath.Join(dir, "config.yaml"), []byte("targets: {}\nshared: {path: team.yaml}\n"), false)
+			if err != nil || cfg.SharedFileErr() == nil {
+				t.Fatalf("expected error: %v", err)
+			}
+			got := cfg.SharedFileErr().Error()
+			if !strings.Contains(got, tc.reason) || strings.Contains(got, "privatevalue") {
+				t.Fatalf("unsafe or unhelpful error: %s", got)
+			}
+		})
 	}
 }

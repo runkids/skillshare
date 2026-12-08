@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,5 +70,28 @@ func TestSharedFileParseDiagnosticsDropParserText(t *testing.T) {
 		if strings.Contains(text, value[i:i+4]) {
 			t.Fatal("parser value leaked")
 		}
+	}
+}
+
+func TestSharedFileFieldAllowlistsTrackYAMLTags(t *testing.T) {
+	for _, tc := range []struct {
+		value  any
+		fields string
+	}{{ExtraConfig{}, sharedExtraFields}, {ExtraTargetConfig{}, sharedTargetFields}} {
+		typ := reflect.TypeOf(tc.value)
+		allowed := strings.Fields(tc.fields)
+		for i := 0; i < typ.NumField(); i++ {
+			tag := strings.Split(typ.Field(i).Tag.Get("yaml"), ",")[0]
+			if tag != "" && tag != "-" && !slices.Contains(allowed, tag) {
+				t.Errorf("%s.%s yaml tag %q missing from shared allowlist", typ.Name(), typ.Field(i).Name, tag)
+			}
+		}
+	}
+}
+
+func TestSharedFileRejectsNonSequenceTargets(t *testing.T) {
+	_, unavailable := CheckSharedFile("team.yaml", []byte("version: 1\nextras: [{name: rules, targets: wrong}]\n"))
+	if unavailable == nil || unavailable.Reason != Entry || unavailable.Findings[0].Key != "targets" {
+		t.Fatalf("unexpected finding: %+v", unavailable)
 	}
 }

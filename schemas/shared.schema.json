@@ -7,6 +7,6 @@
   "required": ["version"],
   "properties": {
     "version": {"const": 1},
-    "extras": {"type": "array", "items": {"$ref": "config.schema.json#/$defs/extraConfig"}}
+    "extras": {"type": "array", "items": {"$ref": "config.schema.json#/$defs/projectExtraConfig"}}
   }
 }

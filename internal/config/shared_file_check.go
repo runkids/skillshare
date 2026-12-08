@@ -12,6 +12,9 @@ import (
 	"skillshare/internal/audit"
 )
 
+const sharedExtraFields = " name source file targets "
+const sharedTargetFields = " path mode flatten extension as include exclude "
+
 var credentialsURL = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@`)
 var safeFindingKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 var parserLine = regexp.MustCompile(`line ([0-9]+)`)
@@ -121,17 +124,14 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 			return fail(Entry, Finding{Line: extras.Line})
 		}
 		for _, extra := range extras.Content {
-			if f := unknownField(extra, " name source file targets "); f != nil {
+			if f := unknownField(extra, sharedExtraFields); f != nil {
 				return fail(f.reason, f.finding)
 			}
 			for i := 0; i < len(extra.Content); i += 2 {
 				if extra.Content[i].Value == "targets" {
 					targets := extra.Content[i+1]
-					if targets.Kind != yaml.SequenceNode && targets.Tag != "!!null" {
-						return fail(Entry, Finding{Line: targets.Line})
-					}
 					for _, target := range targets.Content {
-						if f := unknownField(target, " path mode flatten extension as include exclude "); f != nil {
+						if f := unknownField(target, sharedTargetFields); f != nil {
 							return fail(f.reason, f.finding)
 						}
 					}

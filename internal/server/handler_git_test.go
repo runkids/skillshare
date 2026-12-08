@@ -887,3 +887,132 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandlePull_SkillsScopeDoesNotSyncExtras(t *testing.T) {
+	for _, shared := range []bool{false, true} {
+		t.Run(fmt.Sprint(shared), func(t *testing.T) {
+			s, src := newTestServer(t)
+			extrasDir := filepath.Join(filepath.Dir(src), "extras", "rules")
+			target := t.TempDir()
+			if err := os.MkdirAll(extrasDir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(extrasDir, "rule.md"), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg := "git_root: skills\nsource: " + src + "\ntargets: {}\nextras:\n  - name: rules\n    targets: [{path: " + target + "}]\n"
+			if shared {
+				cfg += "\nshared: {path: missing.yaml}\n"
+			}
+			if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+				t.Fatal(err)
+			}
+			initServerGitRepo(t, src)
+			remote := filepath.Join(t.TempDir(), "remote.git")
+			testutil.RunGit(t, "", "init", "--bare", remote)
+			testutil.RunGit(t, src, "remote", "add", "origin", remote)
+			testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+			pushRemoteFile(t, remote, "other.md", "new")
+			rr := postPull(s, `{}`)
+			if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) {
+				t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+			}
+			if _, err := os.Lstat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
+				t.Fatalf("extra synced: %v", err)
+			}
+		})
+	}
+}
+
+func TestHandlePull_SharedUpToDateAndConflicts(t *testing.T) {
+	for _, conflict := range []bool{false, true} {
+		t.Run(fmt.Sprint(conflict), func(t *testing.T) {
+			s, extrasDir, _, target := setupExtrasScopePull(t)
+			if err := os.MkdirAll(filepath.Join(extrasDir, "rules"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(extrasDir, "rules", "rule.md"), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, extrasDir, "add", "-A")
+			testutil.RunGit(t, extrasDir, "commit", "-m", "rule")
+			testutil.RunGit(t, extrasDir, "push")
+			shared := "version: 1\nextras:\n  - name: team\n    source: " + filepath.Join(extrasDir, "rules") + "\n    file: rule.md\n    targets: [{path: " + target + ", mode: copy}]\n"
+			if err := os.WriteFile(filepath.Join(filepath.Dir(config.ConfigPath()), "team.yaml"), []byte(shared), 0644); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(config.ConfigPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !conflict {
+				data = []byte("git_root: extras\nsource: " + s.cfg.Source + "\ntargets: {}\n")
+			} else {
+				data = []byte(strings.Replace(string(data), "  - name: rules\n    targets:", "  - name: rules\n    file: rule.md\n    targets:", 1))
+			}
+			data = append(data, []byte("\nshared: {path: team.yaml}\n")...)
+			if err := os.WriteFile(config.ConfigPath(), data, 0644); err != nil {
+				t.Fatal(err)
+			}
+			body := `{}`
+			if conflict {
+				body = `{"alwaysSync":true}`
+			}
+			rr := postPull(s, body)
+			if rr.Code != 200 {
+				t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+			}
+			if strings.Contains(rr.Body.String(), `"success":false`) != conflict {
+				t.Fatalf("unexpected result: %s", rr.Body.String())
+			}
+			_, err = os.Lstat(filepath.Join(target, "rule.md"))
+			if conflict && !os.IsNotExist(err) {
+				t.Fatalf("conflicting extra applied: %v", err)
+			}
+			if !conflict && err != nil {
+				t.Fatalf("shared extra missing: %v; %s", err, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandlePull_RootUpToDateAppliesSharedExtra(t *testing.T) {
+	s, _ := newTestServer(t)
+	root := config.BaseDir()
+	skills := filepath.Join(root, "skills")
+	source := filepath.Join(root, "extras", "rules")
+	target := t.TempDir()
+	if err := os.MkdirAll(skills, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	if err := os.WriteFile(config.ConfigPath(), []byte("git_root: root\nsource: "+skills+"\ntargets: {}\nshared: {path: team.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "team.yaml"), []byte("version: 1\nextras:\n  - name: rules\n    source: "+source+"\n    targets: [{path: "+target+"}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, root)
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, root, "add", "-A")
+	testutil.RunGit(t, root, "commit", "-m", "shared extra")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, root, "remote", "add", "origin", remote)
+	testutil.RunGit(t, root, "push", "-u", "origin", "HEAD")
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(target, "rule.md")); err != nil {
+		t.Fatalf("shared delivery missing: %v", err)
+	}
+}

@@ -169,7 +169,7 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 	}
 }
 
-func TestHandleExtrasEditsDeferSyncWhenSharedUnavailable(t *testing.T) {
+func TestHandleExtrasEditsSyncLocalWhenSharedUnavailable(t *testing.T) {
 	for _, change := range []string{"target", "source"} {
 		t.Run(change, func(t *testing.T) {
 			s, _, old := newDocsExtraServer(t, config.ExtraTargetConfig{})
@@ -184,20 +184,33 @@ func TestHandleExtrasEditsDeferSyncWhenSharedUnavailable(t *testing.T) {
 			}
 			f.Close()
 			dest := t.TempDir()
+			if change == "source" {
+				if err := os.WriteFile(filepath.Join(dest, "index.md"), []byte("new source"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			var rr *httptest.ResponseRecorder
 			if change == "target" {
 				rr = serveExtras(s, http.MethodPut, "/api/extras/docs/targets", `{"path":"`+old+`","target":{"path":"`+dest+`"}}`)
 			} else {
 				rr = serveExtras(s, http.MethodPatch, "/api/extras/docs", `{"source":"`+dest+`"}`)
 			}
-			if rr.Code != 200 || !strings.Contains(rr.Body.String(), "shared_unavailable") {
+			if rr.Code != 200 || strings.Contains(rr.Body.String(), "shared_unavailable") {
 				t.Fatalf("%d %s", rr.Code, rr.Body.String())
 			}
-			if _, err := os.Lstat(filepath.Join(old, "index.md")); !os.IsNotExist(err) {
-				t.Fatalf("old target remains: %v", err)
+			target := dest
+			if change == "source" {
+				target = old
 			}
-			if _, err := os.Lstat(filepath.Join(dest, "index.md")); !os.IsNotExist(err) {
-				t.Fatalf("new target changed: %v", err)
+			if _, err := os.Stat(filepath.Join(target, "index.md")); err != nil {
+				t.Fatalf("new delivery missing: %v", err)
+			}
+			if change == "target" {
+				if _, err := os.Lstat(filepath.Join(old, "index.md")); !os.IsNotExist(err) {
+					t.Fatalf("old target remains: %v", err)
+				}
+			} else if got, err := os.ReadFile(filepath.Join(old, "index.md")); err != nil || string(got) != "new source" {
+				t.Fatalf("relinked content = %q, %v", got, err)
 			}
 		})
 	}

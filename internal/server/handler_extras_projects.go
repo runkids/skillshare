@@ -243,10 +243,7 @@ func (s *Server) editTargetProjectExtra(w http.ResponseWriter, r *http.Request, 
 	stored, _ := projects.FolderPath(res.Folder, next.Path)
 	resp := map[string]any{"success": true, "name": fullName, "target": stored}
 	status, msg := "ok", ""
-	if unavailable := s.cfg.SharedFileErr(); res.Moved && unavailable != nil {
-		resp["error_code"] = "shared_unavailable"
-		resp["warning"] = unavailable.Error()
-	} else if res.Moved {
+	if res.Moved {
 		resp["pruned"] = len(res.Detach.Removed)
 		results := s.syncExtras(fullName, false, false)
 		resp["extras"] = results

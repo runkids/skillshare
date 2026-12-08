@@ -152,22 +152,13 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 		oldMode := syncpkg.ExtraTargetMode(old.Mode, extra.File != "")
 		var errs []string
 		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra.File, sourceDir, oldPath, old.As, oldMode, nil)
-		if unavailable := s.globalSharedFileErr(); unavailable != nil {
-			resp["error_code"] = "shared_unavailable"
-			resp["warning"] = unavailable.Error()
-			if len(errs) > 0 {
-				resp["prune_errors"] = errs
-				status, msg = "partial", errs[0]
-			}
-		} else {
-			results := s.syncExtras(name, false, false)
-			resp["extras"] = results
-			if len(errs) > 0 {
-				resp["prune_errors"] = errs
-			}
-			if status, _ = extrasSyncStatus(results); len(errs) > 0 {
-				status, msg = "partial", errs[0]
-			}
+		results := s.syncExtras(name, false, false)
+		resp["extras"] = results
+		if len(errs) > 0 {
+			resp["prune_errors"] = errs
+		}
+		if status, _ = extrasSyncStatus(results); len(errs) > 0 {
+			status, msg = "partial", errs[0]
 		}
 	}
 
@@ -304,10 +295,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{"success": true, "name": next.Name}
 	status, msg := "ok", ""
-	if unavailable := s.globalSharedFileErr(); relink && unavailable != nil {
-		resp["error_code"] = "shared_unavailable"
-		resp["warning"] = unavailable.Error()
-	} else if relink {
+	if relink {
 		results := s.syncExtras(next.Name, false, false)
 		resp["extras"] = results
 		status, _ = extrasSyncStatus(results)
@@ -343,11 +331,4 @@ func (s *Server) validateExtra(name string) error {
 		return s.projectCfg.ValidateExtras(s.projectRoot, name)
 	}
 	return s.cfg.ValidateExtras(name)
-}
-
-func (s *Server) globalSharedFileErr() *config.SharedFileUnavailable {
-	if s.IsProjectMode() {
-		return nil
-	}
-	return s.cfg.SharedFileErr()
 }

@@ -161,8 +161,8 @@ func (c *Config) loadSharedFile(configPath string) {
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 			return
 		}
-		if ValidateExtraConfig(e) != nil {
-			finding.Rule = "options"
+		if err := sharedExtraOptionError(e); err != "" {
+			finding.Rule = err
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 			return
 		}
@@ -199,7 +199,7 @@ func (c *Config) loadSharedFile(configPath string) {
 	for _, e := range parsed.Extras {
 		skip := false
 		for _, pattern := range c.Shared.Skip.Extras {
-			matched, _ := path.Match(pattern, e.Name)
+			matched, _ := path.Match(strings.ToLower(pattern), strings.ToLower(e.Name))
 			if matched {
 				skip = true
 				break
@@ -242,4 +242,43 @@ func (c *Config) loadSharedFile(configPath string) {
 // IsExtensionPath reports whether an extension is a path rather than a name.
 func IsExtensionPath(ext string) bool {
 	return strings.ContainsAny(ext, `/\`) || strings.HasPrefix(ext, ".")
+}
+
+// sharedExtraOptionError retains only fixed validator messages, never input values.
+func sharedExtraOptionError(extra ExtraConfig) string {
+	if ValidateExtraConfig(extra) == nil {
+		return ""
+	}
+	if extra.File != "" && validateExtraFilename("file", extra.File) != nil {
+		return "file must be a plain filename"
+	}
+	for _, target := range extra.Targets {
+		err := validateExtraTarget(extra.File, target)
+		if err == nil {
+			continue
+		}
+		reason := err.Error()
+		switch {
+		case strings.HasPrefix(reason, "invalid mode "):
+			return "invalid mode"
+		case strings.HasPrefix(reason, "invalid include pattern "):
+			return "invalid include pattern"
+		case strings.HasPrefix(reason, "invalid exclude pattern "):
+			return "invalid exclude pattern"
+		case strings.HasPrefix(reason, "as "):
+			if target.As != "" && extra.File != "" {
+				return "as must be a plain filename"
+			}
+			return "as requires file"
+		case reason == "flatten cannot be used with symlink mode (symlink links the entire directory)",
+			reason == "include and exclude cannot be used with a single-file extra",
+			reason == "include and exclude cannot be used with symlink mode (symlink links the entire directory)",
+			reason == "import mode requires file", reason == "prepend mode requires file", reason == "append mode requires file",
+			reason == "flatten cannot be used with a single-file extra", reason == "extension cannot be used with a single-file extra":
+			return reason
+		default:
+			return "invalid options"
+		}
+	}
+	return "invalid options"
 }

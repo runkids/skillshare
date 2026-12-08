@@ -824,6 +824,11 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		if !resp.Success {
 			return
 		}
+		if err := s.cfg.ValidateExtras(); err != nil {
+			resp.Warnings = append(resp.Warnings, err.Error())
+			resp.Success = false
+			return
+		}
 		for _, extra := range s.syncExtras("", false, false) {
 			for _, msg := range extra.Warnings {
 				resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))
@@ -840,12 +845,15 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if s.cfg.GitRoot != "agents" && s.cfg.SharedFileErr() != nil {
+	if (s.cfg.GitRoot == "root" || s.cfg.GitRoot == "extras") && s.cfg.SharedFileErr() != nil {
 		resp.Success = false
 		resp.Warnings = append(resp.Warnings, s.cfg.SharedFileErr().Error())
 	}
 	switch scope := s.cfg.GitRoot; {
 	case info.UpToDate && !body.AlwaysSync:
+		if (scope == "root" || scope == "extras") && s.cfg.Shared != nil {
+			syncPulledExtras()
+		}
 	case scope == "extras":
 		syncPulledExtras()
 	default:
@@ -869,7 +877,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 				resp.Warnings = append(resp.Warnings, out.listingErr.Error())
 			}
 		}
-		if scope != "agents" {
+		if scope == "root" {
 			syncPulledExtras()
 		}
 	}
