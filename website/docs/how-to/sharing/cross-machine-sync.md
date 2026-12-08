@@ -195,9 +195,11 @@ The file is not applied at all when it is missing or unreadable, is not valid YA
 
 - No shared extra is merged, and no extra syncs: `sync extras` stops with the cause before placing anything, the extras in `config.yaml` included. `sync --all` syncs everything else, reports the cause and exits non-zero. A dashboard edit of an extra's target or source is saved, but nothing moves or syncs until the file is fixed.
 - `status`, `doctor`, and the dashboard's **Git Sync** and **Config** pages name the cause and where it is (line, key, extra, or audit rule), never the value.
-- `pull` still fetches and merges, then exits non-zero. Fix the file on the machine that published it and push; the next `pull` applies it.
+- With `git_root: root` or `extras`, where `pull` runs `sync extras`, `pull` still fetches and merges, then exits non-zero. Fix the file on the machine that published it and push; the next `pull` applies it.
 
 **Secrets.** The shared file is published with the repository. Before applying it, skillshare checks its bytes, comments included, with the built-in `hardcoded-secret` rules of [`audit`](/docs/reference/commands/audit) (custom audit rules do not change this check), checks each `key: value` pair again as an assignment, and rejects URLs that carry `user:password@`. This is pattern matching: a clean result does not prove the file is free of secrets, so keep credentials out of it.
+
+**Trust.** These checks look only for secrets; they do not limit what a shared extra does. A target path can name any folder, `~/.ssh` included, and an `extension` path names a script that runs on the next `sync`. Treat the shared file like code you run: accept it only from a repository you control, and review incoming changes to it.
 
 **Other carriers.** Git is the only transport skillshare runs, but `shared.path` can name any file, so Syncthing, a dotfiles manager or a shared folder can carry it instead. Skillshare only reads the file. It cannot order edits made on two machines through another tool; resolving conflicting copies is that tool's job.
 
