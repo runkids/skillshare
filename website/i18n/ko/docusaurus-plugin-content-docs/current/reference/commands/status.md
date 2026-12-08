@@ -118,7 +118,7 @@ Extras
 ! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
 ```
 
-이유는 `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy`, `entry`입니다. JSON 출력에서는 `sharedFile`에 같은 내용이 들어갑니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+이유는 `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy`, `entry`입니다. JSON 출력에서는 `shared_file`에 같은 내용이 들어갑니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
 
 ### Audit
 

@@ -63,7 +63,7 @@ printf '# Updated shared rule\n' > ~/sx/a/extras/rules/coding.md
 git -C ~/sx/a commit -qam "update rules" && git -C ~/sx/a push -q origin main
 ss pull
 cat ~/.claude/rules/coding.md
-ss status --json | jq -c '.sharedFile | {applied, skipped, overridden}'
+ss status --json | jq -c '.shared_file | {applied, skipped, overridden}'
 ```
 
 **Expected**:
@@ -99,14 +99,14 @@ s = open(p).read()
 s = s.replace("  path: ./config.shared.yaml\n", "  path: ./config.shared.yaml\n  skip:\n    extras: [\"*\"]\n", 1) if "skip:" not in s else s
 open(p, "w").write(s)
 PY
-ss status --json | jq -c '.sharedFile | {applied, skipped}'
+ss status --json | jq -c '.shared_file | {applied, skipped}'
 python3 - "$CFG/config.yaml" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read().replace("  skip:\n    extras: [\"*\"]\n", "")
 open(p, "w").write(s)
 PY
-ss status --json | jq -c '.sharedFile | {applied, skipped}'
+ss status --json | jq -c '.shared_file | {applied, skipped}'
 ```
 
 **Expected**:
@@ -128,7 +128,7 @@ OUT="$OUT$(ss status -g 2>&1)$(ss sync extras -g 2>&1; echo "sync_exit=$?")"
 echo "$OUT" | grep -o 'privacy (rule hardcoded-secret-[0-9]*)' | head -1
 echo "$OUT" | grep -o 'sync_exit=[0-9]*'
 echo "$OUT" | grep -q "$TOKEN" && echo VALUE_LEAKED || echo VALUE_HIDDEN
-ss status --json | jq -r '.sharedFile.unavailable.reason'
+ss status --json | jq -r '.shared_file.unavailable.reason'
 ```
 
 **Expected**:
@@ -148,7 +148,7 @@ printf '# Repaired rule\n' > ~/sx/a/extras/rules/repaired.md
 git -C ~/sx/a add -A && git -C ~/sx/a commit -qm "repair" && git -C ~/sx/a push -q origin main
 ss pull
 cat ~/.claude/rules/repaired.md
-ss status --json | jq -c '.sharedFile | {applied, unavailable}'
+ss status --json | jq -c '.shared_file | {applied, unavailable}'
 ```
 
 **Expected**:

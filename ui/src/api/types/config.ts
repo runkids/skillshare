@@ -21,8 +21,6 @@ export interface SharedFileStatus {
   warnings?: string[];
   /** Set when the file is not applied at all. */
   unavailable?: { path: string; reason: string; findings?: SharedFileFinding[] };
-  reason?: string;
-  repair?: string;
 }
 
 export interface AvailableTarget {

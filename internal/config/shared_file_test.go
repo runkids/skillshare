@@ -333,7 +333,7 @@ func TestSharedFileValidationRulesAndConfigRepair(t *testing.T) {
 	for _, tc := range []struct{ name, body, skip, rule string }{
 		{"name", "extras: [{name: 'bad name'}]", "", "name"},
 		{"duplicate", "extras: [{name: rules}, {name: rules}]", "", "duplicate-name"},
-		{"mode", "extras: [{name: rules, targets: [{path: out, mode: bad}]}]", "", "mode"},
+		{"mode", "extras: [{name: rules, targets: [{path: out, mode: bad}]}]", "", "options"},
 		{"target", "extras: [{name: rules, targets: [{mode: copy}]}]", "", "target-path"},
 		{"glob", "extras: []", "  skip: {extras: ['[']}\n", "invalid-glob"},
 	} {
@@ -349,7 +349,7 @@ func TestSharedFileValidationRulesAndConfigRepair(t *testing.T) {
 			if u == nil || len(u.Findings) == 0 || u.Findings[0].Rule != tc.rule {
 				t.Fatalf("finding: %+v", u)
 			}
-			if tc.name == "glob" && (u.Findings[0].Key != "shared.skip.extras" || !strings.Contains(u.Error(), "repair config.yaml")) {
+			if tc.name == "glob" && (u.Findings[0].Key != "shared.skip.extras" || !strings.Contains(u.Error(), "repair shared.skip.extras in config.yaml")) {
 				t.Fatalf("glob: %+v", u)
 			}
 		})

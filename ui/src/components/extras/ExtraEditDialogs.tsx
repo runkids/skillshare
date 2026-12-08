@@ -49,13 +49,17 @@ const Mono = ({ children }: { children: ReactNode }) => (
   <span className="font-mono">{children}</span>
 );
 
-/** Reports a save: the sync it ran when files moved, else a plain saved toast. */
+/** Reports a save: the sync it ran when files moved, a warning when that sync waits on the shared settings file, else a plain saved toast. */
 function useSaveToast() {
   const { toast } = useToast();
   const t = useT();
   return (name: string, res: ExtraEditResult) => {
     if (res.prune_errors?.length)
       toast(t('extras.edit.pruneFailed', { error: res.prune_errors.join('; ') }), 'error');
+    if (res.error_code === 'shared_unavailable') {
+      toast(t('extras.edit.savedNotSynced', { name }), 'warning');
+      return;
+    }
     if (!res.extras) {
       toast(t('extras.edit.saved', { name }), 'success');
       return;

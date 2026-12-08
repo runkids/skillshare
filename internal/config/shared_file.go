@@ -50,7 +50,7 @@ func (u *SharedFileUnavailable) Error() string {
 	}
 	repair := "repair the shared file"
 	if len(u.Findings) > 0 && strings.HasPrefix(u.Findings[0].Key, "shared.") {
-		repair = "repair config.yaml"
+		repair = "repair " + u.Findings[0].Key + " in config.yaml"
 	}
 	return fmt.Sprintf("shared settings at %s unavailable: %s%s; %s", u.Path, u.Reason, detail, repair)
 }
@@ -58,7 +58,7 @@ func (u *SharedFileUnavailable) Error() string {
 type SharedOwnedError struct{ Name string }
 
 func (e *SharedOwnedError) Error() string {
-	return fmt.Sprintf("shared_owned: extra %q comes from the shared file; to override it here, copy its entry into extras: in config.yaml", e.Name)
+	return fmt.Sprintf("shared_owned: extra %q comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml", e.Name)
 }
 func (c *Config) RefuseSharedOwned(name string) error {
 	for _, e := range c.sharedFileExtras {
@@ -142,7 +142,7 @@ func (c *Config) loadSharedFile(configPath string) {
 		Extras []ExtraConfig `yaml:"extras"`
 	}
 	if err := doc.root.Decode(&parsed); err != nil {
-		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Rule: "path"}}})
+		fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Rule: "type"}}})
 		return
 	}
 	for i, e := range parsed.Extras {
@@ -162,7 +162,7 @@ func (c *Config) loadSharedFile(configPath string) {
 			return
 		}
 		if ValidateExtraConfig(e) != nil {
-			finding.Rule = "mode"
+			finding.Rule = "options"
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{finding}})
 			return
 		}

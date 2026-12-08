@@ -29,9 +29,13 @@ export default function SharedFileNotice({ status }: { status?: SharedFileStatus
     finding?.rule && t('sharedFile.detail.rule', { rule: finding.rule }),
     finding?.line ? t('sharedFile.detail.line', { line: finding.line }) : '',
   ].filter(Boolean);
-  const reason = REASONS.has(unavailable.reason)
-    ? t(`sharedFile.reason.${unavailable.reason}`)
-    : unavailable.reason;
+  // A `shared.*` key is a setting in config.yaml, not in the shared file.
+  const configKey = finding?.key?.startsWith('shared.') ? finding.key : '';
+  const reason = configKey
+    ? t('sharedFile.reason.config')
+    : REASONS.has(unavailable.reason)
+      ? t(`sharedFile.reason.${unavailable.reason}`)
+      : unavailable.reason;
 
   return (
     <div className="ss-note warn">
@@ -40,7 +44,9 @@ export default function SharedFileNotice({ status }: { status?: SharedFileStatus
         {t('sharedFile.notApplied', {
           path: shortenHome(unavailable.path || (status?.path ?? '')),
           reason: details.length ? `${reason} (${details.join(', ')})` : reason,
-          repair: t('sharedFile.repair'),
+          repair: configKey
+            ? t('sharedFile.repairConfig', { key: configKey })
+            : t('sharedFile.repair'),
         })}
       </span>
     </div>

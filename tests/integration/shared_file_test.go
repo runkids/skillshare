@@ -239,7 +239,7 @@ func TestSharedFile_StatusJSONAndRefusalGuidance(t *testing.T) {
 		t.Fatalf("status: %s", result.Stdout)
 	}
 	result = sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "target"), "--force", "-g")
-	if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into extras: in config.yaml") {
+	if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into the extras list in config.yaml") {
 		t.Fatalf("refusal: %+v", result)
 	}
 }

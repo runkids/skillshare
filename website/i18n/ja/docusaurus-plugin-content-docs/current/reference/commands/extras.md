@@ -338,7 +338,7 @@ extra は、`config.yaml` の [`shared.path`](/docs/reference/targets/configurat
 `config.yaml` の extra と同じく一覧表示、sync、`status` と `doctor` に現れますが、このマシンでは読み取り専用です。共有ファイルが持つ名前に対する `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` の TUI 操作、ダッシュボードの編集は次のメッセージで停止し、何も変更しません。
 
 ```
-shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
 ```
 
 全マシンで変えるには共有ファイルを編集して push します。1 台だけ変えるには、エントリーを `config.yaml` の `extras:` にコピーする（同名の extra が共有のものを置き換えます）か、名前を `shared.skip.extras` に追加します。スキップまたは上書きされた共有 extra は拒否されません。

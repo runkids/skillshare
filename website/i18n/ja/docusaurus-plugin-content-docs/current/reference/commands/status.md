@@ -118,7 +118,7 @@ Extras
 ! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
 ```
 
-理由は `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy`、`entry` です。JSON 出力では `sharedFile` に同じ内容が入ります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
+理由は `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy`、`entry` です。JSON 出力では `shared_file` に同じ内容が入ります。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
 
 ### Audit
 

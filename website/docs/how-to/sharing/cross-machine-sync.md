@@ -191,7 +191,7 @@ shared:
 
 The file is not applied at all when it is missing or unreadable, is not valid YAML (anchors, aliases and duplicate keys count), has a `version` other than `1`, has a section only a newer skillshare reads, has a key that belongs only in `config.yaml` (`targets`, `sources`, `projects`, `shared`, `git_root`, …), has an unknown key or an invalid extra, or looks like it contains a secret. Then:
 
-- No shared extra is merged, and no extra syncs: `sync extras` stops with the cause before placing anything, the extras in `config.yaml` included. `sync --all` syncs everything else, reports the cause and exits non-zero.
+- No shared extra is merged, and no extra syncs: `sync extras` stops with the cause before placing anything, the extras in `config.yaml` included. `sync --all` syncs everything else, reports the cause and exits non-zero. A dashboard edit of an extra's target or source is saved, but nothing moves or syncs until the file is fixed.
 - `status`, `doctor`, and the dashboard's **Git Sync** and **Config** pages name the cause and where it is (line, key, extra, or audit rule), never the value.
 - `pull` still fetches and merges, then exits non-zero. Fix the file on the machine that published it and push; the next `pull` applies it.
 

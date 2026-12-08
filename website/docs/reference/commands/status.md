@@ -199,7 +199,7 @@ A target can have a `warning` string for a configuration error, such as `prefixe
 
 A target in `targets` or `agents.targets` can have `filter_warnings`, the include/exclude problems `sync` reports for it: an include filter that matches nothing in the source, or an exclude filter that removes everything the include filter selects. Text output prints them under the targets table. They are left out in symlink mode, which ignores filters, and when the source could not be read in full. An `include` list with an `exclude` made only of `*` is invalid config that sync skips; it is reported here in any mode, as `invalid config, sync skips this target: ...`.
 
-`sharedFile` is present when `config.yaml` sets `shared.path`: `path` (resolved), the `applied`, `skipped` and `overridden` counts, and `warnings`. When the file cannot be used, the counts are 0 and `unavailable` holds `path`, `reason` and `findings` (each with `line`, `column`, `entry`, `key` or `rule` as known, never the value), with `reason` and `repair` repeated at the top level.
+`shared_file` is present when `config.yaml` sets `shared.path`: `path` (resolved), the `applied`, `skipped` and `overridden` counts, and `warnings`. When the file cannot be used, the counts are 0 and `unavailable` holds `path`, `reason` and `findings` (each with `line`, `column`, `entry`, `key` or `rule` as known, never the value).
 
 A tracked repo whose git status cannot be read has `"status": "unknown"` and `message` holding the error; `dirty` is then false and not meaningful.
 

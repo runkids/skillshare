@@ -190,7 +190,7 @@ shared:
 
 当文件不存在或不可读、不是有效的 YAML（锚点、别名和重复键都算）、`version` 不是 `1`、含有只有更新版本 skillshare 才读取的部分、含有只应放在 `config.yaml` 的键（`targets`、`sources`、`projects`、`shared`、`git_root` 等）、含有未知键或无效 extra，或看起来含有密钥时，整个文件都不会应用。此时：
 
-- 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。
+- 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。在 dashboard 中修改 extra 的目标或来源会被保存，但在文件修复之前不会移动或 sync 任何内容。
 - `status`、`doctor` 以及仪表盘的 **Git Sync** 和 **Config** 页面会给出原因和位置（行、键、extra 或 audit 规则），绝不显示值。
 - `pull` 仍会 fetch 并合并，然后以非零状态退出。在发布该文件的机器上修好并 push，下一次 `pull` 就会应用。
 

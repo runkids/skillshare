@@ -338,7 +338,7 @@ extra는 `config.yaml`의 [`shared.path`](/docs/reference/targets/configuration#
 `config.yaml`의 extra처럼 목록, sync, `status`, `doctor`에 나타나지만 이 머신에서는 읽기 전용입니다. 공유 파일이 소유한 이름에 대한 `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, `extras list` TUI 작업, 대시보드 편집은 다음 메시지로 중단되고 아무것도 바뀌지 않습니다.
 
 ```
-shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
 ```
 
 모든 머신에서 바꾸려면 공유 파일을 편집해 push하세요. 한 머신에서만 바꾸려면 항목을 `config.yaml`의 `extras:`에 복사하거나(같은 이름의 extra가 공유 extra를 대체), 이름을 `shared.skip.extras`에 추가하세요. 건너뛰거나 덮어쓴 공유 extra는 거부되지 않습니다.

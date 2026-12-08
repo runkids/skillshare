@@ -190,7 +190,7 @@ shared:
 
 ファイルが存在しないか読めない、有効な YAML でない（アンカー、エイリアス、重複キーを含む）、`version` が `1` でない、新しい skillshare だけが読むセクションがある、`config.yaml` にのみ置くキー（`targets`、`sources`、`projects`、`shared`、`git_root` など）がある、不明なキーや無効な extra がある、シークレットらしきものを含む、のいずれかの場合、ファイルはまったく適用されません。このとき:
 
-- 共有 extra はマージされず、extra は一つも sync されません。`sync extras` は何も配置する前に原因を示して停止します（`config.yaml` の extra も含む）。`sync --all` はそれ以外を sync し、原因を報告して非ゼロで終了します。
+- 共有 extra はマージされず、extra は一つも sync されません。`sync extras` は何も配置する前に原因を示して停止します（`config.yaml` の extra も含む）。`sync --all` はそれ以外を sync し、原因を報告して非ゼロで終了します。dashboard で extra のターゲットやソースを編集すると保存されますが、ファイルが直るまで何も移動も sync もされません。
 - `status`、`doctor`、ダッシュボードの **Git Sync** と **Config** ページは原因と場所（行、キー、extra、audit ルール）を示し、値は決して表示しません。
 - `pull` は fetch とマージを行ったうえで非ゼロで終了します。公開したマシンでファイルを直して push すれば、次の `pull` で適用されます。
 

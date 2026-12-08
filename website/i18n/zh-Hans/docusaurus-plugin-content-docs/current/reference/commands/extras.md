@@ -338,7 +338,7 @@ extra 也可以来自 `config.yaml` 中 [`shared.path`](/docs/reference/targets/
 它们和 `config.yaml` 中的 extra 一样会出现在列表、sync、`status` 和 `doctor` 中，但在本机是只读的。对共享文件拥有的名称执行 `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` TUI 操作或仪表盘编辑时，会以如下信息停止，且不做任何更改：
 
 ```
-shared_owned: extra "rules" belongs to shared settings; edit the shared file or add a local override
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
 ```
 
 要在所有机器上修改，请编辑共享文件并 push。只想在一台机器上修改，可把条目复制到 `config.yaml` 的 `extras:`（同名 extra 会替换共享的那个），或把名称加入 `shared.skip.extras`。被跳过或被覆盖的共享 extra 不会被拒绝。
