@@ -835,6 +835,36 @@ Extras はグローバルモードとプロジェクトモードの両方で機�
 
 使い方の詳細は [sync extras](/docs/reference/commands/sync#sync-extras) を参照してください。
 
+### `bundles` {#bundles}
+
+単独の skill と MCP サーバーとして unpack された Agent Plugin。[`plugin unpack`](../commands/plugin.md#unpack) と dashboard の Plugins ページが書き込み、`plugin update` と `plugin check` が読み取ります。project config にも同じキーがあり、skill は project の skills source に置かれます。
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| フィールド | 必須 | 説明 |
+|-------|----------|-------------|
+| `source` | はい | plugin を読み取るディレクトリ、`owner/repo`、または HTTPS Git URL |
+| `name` | いいえ | unpack した plugin の名前（デフォルト: `plugin`）。先頭は英字または数字で、以降は英数字、`.`、`_`、`-`。ファイル内で一意 |
+| `source_ref` | いいえ | 追従する Git のブランチ、タグ、またはコミット |
+| `plugin` | いいえ | ソースに複数の plugin がある場合に unpack する plugin |
+| `into` | いいえ | skill を受け取る skills source 内の相対サブディレクトリ |
+| `skills` | いいえ | skill 名の `include` または `exclude` リスト（両方は不可）。`exclude: []` は、後から追加されるものを含むすべての skill を選択する。`skills` を省略すると skill は unpack されない |
+| `mcp` | いいえ | サーバー名の `include` または `exclude` リスト（両方は不可）と、サーバーの書き込み先 Agent である `targets`。`targets` がない場合、サーバーは MCP のデフォルトに従う。`targets: []` はどの Agent にも書き込まない。`mcp` を省略するとサーバーは unpack されない |
+
+各 bundle が書き込んだ内容（所有権、コミット、ハッシュ）は、このファイルではなくマシンローカルの state に保存されます。ファイルは手で編集せず `plugin unpack` で編集してください。無効なエントリがあると、`plugin check` と `plugin update` は失敗し、`plugin list` は警告し、いずれもそのエントリを名指しします。
+
 ### `ignore`
 
 Sync 中にスキップするファイルの glob パターン。`diff` も copy モードのターゲットを比較するとき、同じファイルを除外します。

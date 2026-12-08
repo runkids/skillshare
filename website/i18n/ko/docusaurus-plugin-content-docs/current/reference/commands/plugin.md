@@ -24,6 +24,7 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 일부 skill과 서버만
 ```
 
 `enable`과 `disable`은 Agent의 네이티브 활성화 상태가 아니라 **Skillshare의 sync 선택**을 변경합니다. target 선택을 해제하면 그 선택이 저장됩니다. 다음 `sync plugins`는 정의는 유지한 채 관리되는 설치를 제거합니다. 다시 선택하면 다음 sync에서 재설치할 수 있습니다. 관리되지 않는 plugin은 영향을 받지 않습니다. target을 추가하지는 않으며, 패키지에 바인딩이 없는 target을 지정하면 그것을 추가하는 `plugin add` 명령을 알려 주고 실패합니다.
@@ -53,6 +54,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `update [NAME \| --all]` | source 변경 사항을 검토하고 지원되는 네이티브 업데이트 작업을 사용 |
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
+| `unpack SOURCE` | [Agent Plugin을 unpack](#unpack)하여 plugin으로 설치하는 대신, 고른 skill과 MCP 서버를 독립 리소스로 가져옴 |
 | `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
@@ -77,12 +79,78 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--place` | 모드의 패널을 사용 중인 Herdr 레이아웃에 반드시 추가하고, 추가할 수 없으면 실패 처리(`--target herdr-app`으로 모드 하나를 `add`할 때. [Herdr app](#herdr-app) 참고) |
 | `--no-place` | Herdr 모드의 파일만 추가하고 패널은 레이아웃에 추가하지 않음(`add` 전용) |
 | `--revision ID` | 미리보기 이후 source, 설정, 또는 네이티브 inventory가 변경되었으면 적용을 거부 |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | `unpack`이 유지할 skill을 선택(`--include-skills`는 `--skills`의 별칭). [unpack할 항목 선택](#unpack-selection) 참고 |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | MCP 서버에 대해 동일(`--include-mcp`는 `--mcp`의 별칭) |
+| `--into DIR` | unpack한 skill을 받는 skills source의 하위 디렉터리(`unpack`) |
+| `--force`, `-f` | `unpack`: plugin이 소유하지 않은 skill과 서버를 교체하고 로컬 편집을 덮어씀. unpack한 plugin의 `update`와 `remove`: 로컬 편집도 덮어쓰거나 제거. 교체되거나 제거된 skill은 trash로 이동. [소유권](#unpack-ownership) 참고 |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`(`--threshold`, `-T`) | unpack한 skill의 audit 옵션(`unpack`, unpack한 plugin의 `update`). [audit](#unpack-audit) 참고 |
+| `--yes`, `-y` | command, args, URL이 바뀐 MCP 서버를 묻지 않고 적용(`unpack`, unpack한 plugin의 `update`) |
 | `--json` | 기계가 읽을 수 있는 출력. TUI를 비활성화. 실패하면 0이 아닌 코드로 종료합니다. 이미 출력한 계획이나 결과가 실패를 알려 주며, 잘못된 설정 같은 그 밖의 실패는 `{"error": "..."}`를 출력합니다 |
 | `--no-tui` | 대화형 메뉴를 비활성화. `tui: false`도 준수 |
 | `--global`, `-g` | global Skillshare config와 네이티브 사용자 scope |
 | `--project`, `-p` | project config. Claude, Antigravity, Pi, OMP, 또는 OpenCode(global로 폴백하지 않음) |
 
 JSON 출력에는 source 경로와 네이티브 식별자가 포함됩니다. source URL에 자격 증명을 넣지 마세요. 실패한 변경 작업도 target별로는 성공한 결과를 반환할 수 있습니다. 어떤 target이든 실패하면 CLI는 0이 아닌 코드로 종료됩니다. 재시도하기 전에 결과를 확인하세요.
+
+## Agent Plugin unpack {#unpack}
+
+`unpack`은 [Agent Plugin](https://agent-plugins.org/specification)(루트에 `plugin.json`이 있는 source)에서 skill과 이식 가능한 MCP 서버를 꺼내 독립 리소스로 보관합니다. skill은 skills source에, MCP 서버는 `mcp.servers`에 놓이므로 일반 `skillshare sync`가 구성된 모든 Agent에 기록합니다. 네이티브 plugin으로는 설치되지 않으며, hook, command, agent, 이식할 수 없는 서버는 unpack되지 않습니다. 결과에는 건너뛴 항목으로 나열됩니다.
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # plugin에 든 항목 나열
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # Agent에 전달
+```
+
+`SOURCE`는 기존 디렉터리, `owner/repo`, HTTPS Git URL 또는 GitHub `tree` 링크입니다. `--source-ref REF`로 브랜치, 태그, 커밋을 고정합니다. source에 plugin이 여러 개 있으면 `--plugin NAME`으로 하나를 고릅니다. `--name NAME`은 Skillshare가 기록할 이름을 정합니다(기본값: plugin의 이름). 같은 plugin을 같은 이름으로 다시 unpack하면 선택이 바뀌지만, 그 이름으로 다른 plugin을 unpack하는 것은 거부됩니다.
+
+선택 플래그가 없으면 `unpack`은 터미널에서 묻습니다. `--no-tui`, `--json`이 있거나 터미널이 없으면 실패하고 plugin의 skill과 서버를 출력합니다. `--dry-run`은 그 목록을 출력하고 종료합니다. 선택과 함께 `--dry-run`을 쓰면 config, skill, 서버를 쓰지 않고 항목을 미리 봅니다. `--json`은 결과(`bundle`, `items`, `skipped`, `warnings`)를 출력합니다.
+
+### unpack할 항목 선택 {#unpack-selection}
+
+skill과 MCP 서버는 따로 고릅니다. 각각 다음 중 최대 하나를 지정합니다.
+
+| 플래그 | 의미 | plugin이 나중에 추가하는 항목 |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | 지정한 항목만(include 목록) | `new upstream ... (not selected)`로 보고되며 추가되지 않음 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 지정한 항목을 뺀 모든 항목 | 다음 `update`에서 추가됨 |
+| `--all-skills` / `--all-mcp` | 모든 항목(비어 있는 exclude 목록) | 다음 `update`에서 추가됨 |
+| `--no-skills` / `--no-mcp` | 이 종류는 아무것도 선택하지 않음 | 추가되지 않음 |
+
+두 종류 중 적어도 하나는 선택해야 하며, include에 지정한 이름이 plugin에 없으면 오류입니다. 다른 선택으로 `unpack`을 다시 실행하면 새 항목이 추가되고 더 이상 선택되지 않은 항목은 제거됩니다.
+
+`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다.
+
+### 소유권과 로컬 편집 {#unpack-ownership}
+
+unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skill은 skill 메타데이터에, 서버는 이 컴퓨터의 plugin 상태에 표시됩니다(plugin의 것과 동일한 project 서버는 새로 clone한 곳에서도 소유한 것으로 인식됩니다).
+
+- plugin이 소유하지 않은 같은 이름의 skill 또는 서버가 있으면 `unpack`이 중단됩니다. `--force`로 교체할 수 있으며, 교체되는 skill은 먼저 trash로 이동하므로 복원할 수 있습니다.
+- plugin이 기록한 뒤에 편집된 skill 또는 서버는 `update`에서 건너뛰고 `modified`로 보고합니다. `update --force`는 이를 덮어쓰며, 편집된 skill은 먼저 trash로 이동합니다.
+- 서버가 실행하는 내용(command, args, URL)이 바뀌는 업데이트는 확인할 때까지 중단됩니다. 터미널에서는 Skillshare가 묻고, 그 외에는 `--yes`를 붙여 다시 실행합니다. 확인은 표시된 커밋에 적용되므로 source가 앞서 나갔다면 거부됩니다.
+- `skillshare uninstall`, `move`, skill 단위 `update`, dashboard의 SKILL.md 편집기는 unpack된 skill을 거부하고 이곳을 안내합니다. 하나를 없애려면 `unpack`으로 선택을 바꾸세요.
+
+### Audit {#unpack-audit}
+
+모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 config의 `audit.block_threshold`, 그것도 없으면 기본값입니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
+
+### 범위와 `bundles` 기록 {#unpack-bundles}
+
+`unpack`은 `-g`와 `-p`를 따릅니다. 둘 다 없으면 현재 디렉터리에 project config가 있을 때 project 모드를, 없으면 global을 사용합니다. unpack한 plugin은 해당 범위의 `config.yaml`에서 `bundles:` 아래에 기록되며([`bundles`](../targets/configuration.md#bundles) 참고), 기록한 내용은 이 컴퓨터의 state 디렉터리에서 추적됩니다.
+
+### 일상 명령 {#unpack-commands}
+
+| 명령 | unpack한 plugin에 대한 동작 |
+|---|---|
+| `plugin list`, `plugin inspect NAME` | 추가한 skill 및 서버와 함께 **Unpacked plugins (bundles)** 아래에 나열됨. `--json`에는 `bundles` 키가 있음. `plugins:` 아래에 네이티브로도 설치된 plugin은 Agent가 중복 로드할 수 있으므로 표시됨 |
+| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음 |
+| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함 |
+| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄 |
+| `sync`, `sync plugins` | `sync plugins`는 네이티브 plugin만 처리함. unpack한 skill과 서버를 전달하려면 `skillshare sync`(또는 `sync --all`)를 실행함 |
+
+`skillshare update`와 `skillshare check`는 unpack한 skill을 건드리지 않으며, 여기서 plugin 이름을 지정하면 `plugin update` 또는 `plugin check`를 쓰라는 힌트와 함께 실패합니다. dashboard에서는 [Plugins 페이지](./ui.md)에서 관리합니다.
 
 ## Target 지원
 

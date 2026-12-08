@@ -807,6 +807,36 @@ Extras는 global mode와 project mode 모두에서 동작합니다. Project mode
 
 사용법에 대한 자세한 내용은 [sync extras](/docs/reference/commands/sync#sync-extras)를 참고하세요.
 
+### `bundles` {#bundles}
+
+독립 skill과 MCP 서버로 unpack된 Agent Plugin입니다. [`plugin unpack`](../commands/plugin.md#unpack)과 dashboard의 Plugins 페이지가 기록하며, `plugin update`와 `plugin check`가 읽습니다. project config에도 같은 키가 있으며, 이때 skill은 project의 skills source로 갑니다.
+
+```yaml
+bundles:
+  - name: review-kit
+    source: https://github.com/owner/review-kit.git
+    source_ref: v2
+    plugin: review-kit
+    into: review-kit
+    skills:
+      include: [review, lint]
+    mcp:
+      exclude: []
+      targets: [claude, cursor]
+```
+
+| 필드 | 필수 | 설명 |
+|-------|----------|-------------|
+| `source` | 예 | plugin을 읽어 올 디렉터리, `owner/repo` 또는 HTTPS Git URL |
+| `name` | 아니요 | unpack한 plugin의 이름(기본값: `plugin`). 영문자 또는 숫자로 시작하고 이어서 영문자, 숫자, `.`, `_`, `-`를 쓸 수 있으며, 파일 안에서 고유해야 함 |
+| `source_ref` | 아니요 | 따라갈 Git 브랜치, 태그 또는 커밋 |
+| `plugin` | 아니요 | source에 plugin이 여러 개일 때 unpack할 plugin |
+| `into` | 아니요 | skill을 받는 skills source의 상대 하위 디렉터리 |
+| `skills` | 아니요 | skill 이름의 `include` 또는 `exclude` 목록(둘 다는 불가). `exclude: []`는 나중에 추가되는 것을 포함해 모든 skill을 선택함. `skills`를 생략하면 skill을 unpack하지 않음 |
+| `mcp` | 아니요 | 서버 이름의 `include` 또는 `exclude` 목록(둘 다는 불가)과, 서버를 기록할 Agent인 `targets`. `targets`가 없으면 서버는 MCP 기본값을 따름. `targets: []`는 어느 Agent에도 기록하지 않음. `mcp`를 생략하면 서버를 unpack하지 않음 |
+
+각 bundle이 기록한 내용(소유권, 커밋, 해시)은 이 파일이 아니라 머신 로컬 state에 보관됩니다. 파일을 직접 고치지 말고 `plugin unpack`으로 편집하세요. 잘못된 항목이 있으면 `plugin check`와 `plugin update`는 실패하고 `plugin list`는 경고하며, 모두 해당 항목을 지목합니다.
+
 ### `ignore`
 
 Sync 중 건너뛸 파일에 대한 glob 패턴. `diff`도 copy 모드 target을 비교할 때 같은 파일을 제외합니다.

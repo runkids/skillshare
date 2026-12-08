@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | 与 `serve` 一起使用：列出会被跳过的 skill 及原因、可编辑的数量，以及 Executor 索引会提供的内容，然后退出，不提供服务 |
 | `--no-tui` | 禁用交互式菜单；`tui: false`、`--json` 或非终端输入/输出也会禁用它 |
 | `--revision ID` | 要求 add/import/remove 或 `sync mcp` 匹配指定的 preview |
+| `--replace-entry TARGET:SERVER` | 与 `sync mcp` 一起使用：备份后，用 source 定义替换该 Agent 中该 server 的冲突条目，作用于每个存在冲突的 `mcp.projects` root。可重复。参见[下文](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 配置 |
 | `--project`, `-p` | 使用 project Skillshare 配置 |
 
@@ -75,7 +76,7 @@ skillshare sync --all
 现在使用它们会失败，并提示应改用什么。参见
 [从 0.22 升级 Pi](#pi-migration)。
 
-`sync mcp` 接受作用域标志、`--dry-run`、`--json`、`--no-tui` 和 `--revision`。
+`sync mcp` 接受作用域标志、`--dry-run`、`--json`、`--no-tui`、`--revision` 和 `--replace-entry`。
 `sync --all` 包含 skills、agents、extras 和 MCP + hooks；普通的 `sync` 保持其
 现有的资源行为。在 `--all` 更改其他资源之前会先检查 MCP 冲突。
 资源类型与原生文件是各自独立的操作，而非单一事务。
@@ -903,7 +904,7 @@ server，反之亦然。若要重新管理某个条目，请 import 它。
 它的导入会读取该项目的文件，并把 server 保存到该项目。没有可连接对象的条目
 （例如 Goose 的内置扩展）不计入。
 
-### 接管 Agent 已有的条目
+### 接管 Agent 已有的条目 {#take-over-an-entry-an-agent-already-has}
 
 当你以某个 Agent 文件已在使用的名称添加 server 时，sync 不会覆写该条目。
 计划会报告冲突 `existing entry is not managed`，并且在你为该条目做出选择之前
@@ -913,7 +914,10 @@ server，反之亦然。若要重新管理某个条目，请 import 它。
   **Import from** 按钮，例如 **Import from Cursor**。与 source 相符的条目会按原样被接管。若 conflict 位于
   `mcp.projects` 下的文件夹，按钮会读取该文件夹的文件，并导入到那个 project。
 - 用 source 定义替换它：仪表盘中的 **Replace with source**，或在 import 时使用
-  `--replace`。仪表盘按钮会一次替换该 server 所有有冲突的 Agent 条目。
+  `--replace`。仪表盘按钮会一次替换该 server 所有有冲突的 Agent 条目。在终端中，
+  请指明要替换的 Agent 和 server：`skillshare sync mcp --replace-entry cursor:docs`。一个标志即可覆盖
+  该 server 在 Agent 的 global 文件中，以及每个存在冲突的 `mcp.projects` 文件夹中的条目。
+  要替换更多条目，请重复该标志；其他冲突仍会阻止 sync，`--dry-run` 可预览结果。
 
 若各 Agent 的 server 版本不同，先导入你要的那个。即使其他 Agent 仍有冲突，导入也会
 接管该 Agent 的条目；之后再替换其余的。

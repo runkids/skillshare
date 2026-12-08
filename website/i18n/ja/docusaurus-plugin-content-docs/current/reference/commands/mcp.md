@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | `serve` で使用。スキップされる Skill とその理由、編集可能な数と Executor インデックスが提供する内容を一覧表示し、提供せずに終了する |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false`、`--json`、または非ターミナルの入出力でも無効になる |
 | `--revision ID` | add/import/remove または `sync mcp` に一致するプレビューを要求する |
+| `--replace-entry TARGET:SERVER` | `sync mcp` で使用。その Agent の、そのサーバーで競合しているエントリを、バックアップ後に source の定義で置き換える。競合している `mcp.projects` のすべての root が対象。繰り返し指定可。[下記](#take-over-an-entry-an-agent-already-has)を参照 |
 | `--global`, `-g` | global の Skillshare 設定を使う |
 | `--project`, `-p` | project の Skillshare 設定を使う |
 
@@ -67,7 +68,7 @@ skillshare sync --all
 
 `--pi-extension`、`--pi-options-prune`、`--direct-tools` は 0.23.0 で削除され、現在は代わりに何を使うべきかを示すメッセージとともに失敗します。[0.22 からの Pi のアップグレード](#pi-migration)を参照してください。
 
-`sync mcp` は scope フラグ、`--dry-run`、`--json`、`--no-tui`、`--revision` を受け付けます。
+`sync mcp` は scope フラグ、`--dry-run`、`--json`、`--no-tui`、`--revision`、`--replace-entry` を受け付けます。
 `sync --all` には skills、agents、extras、MCP、hooks が含まれます。単なる `sync` は既存のリソースの動作を維持します。MCP の競合は、`--all` が他のリソースを変更する前にチェックされます。リソース種別とネイティブファイルは、単一のトランザクションではなく別々の操作です。
 
 ## インタラクティブ管理
@@ -810,7 +811,7 @@ Agent ファイルは変更されません。以降、それらのエントリ�
 ついて同じ表示が出ます。そのインポートは project のファイルを読み、サーバーをその project に保存します。
 Goose の組み込み拡張機能のように接続先を持たないエントリは数に含まれません。
 
-### Agent がすでに持っているエントリを引き継ぐ
+### Agent がすでに持っているエントリを引き継ぐ {#take-over-an-entry-an-agent-already-has}
 
 Agent ファイルがすでに使っている名前でサーバーを追加しても、sync はそのエントリを上書きしません。
 プランは競合 `existing entry is not managed` を報告し、そのエントリについて次のどちらかを選ぶまで
@@ -822,6 +823,10 @@ Agent ファイルがすでに使っている名前でサーバーを追加し�
   その project にインポートします。
 - source の定義で置き換える: ダッシュボードの **Replace with source**、またはインポート時の `--replace`。
   ダッシュボードのボタンは、そのサーバーで競合しているすべての Agent のエントリをまとめて置き換えます。
+  ターミナルからは、置き換える Agent とサーバーを指定します:
+  `skillshare sync mcp --replace-entry cursor:docs`。1 つのフラグで、そのサーバーの Agent の global ファイルと、
+  競合しているすべての `mcp.projects` フォルダーのエントリが対象になります。さらに置き換えるにはフラグを繰り返します。
+  それ以外の競合は引き続き sync をブロックし、`--dry-run` で結果をプレビューできます。
 
 Agent ごとにサーバーのバージョンが異なる場合は、まず使いたいものをインポートします。インポートは他の
 Agent がまだ競合していてもその Agent のエントリを採用します。残りはその後で置き換えます。

@@ -60,6 +60,7 @@ skillshare sync --all
 | `--check` | `serve`와 함께 사용: 건너뛸 skill과 그 이유를 나열하고, 편집 가능한 개수와 Executor index가 제공할 내용을 보여준 뒤 서버를 시작하지 않고 종료 |
 | `--no-tui` | 대화형 메뉴 비활성화; `tui: false`, `--json`, 또는 비터미널 입출력에서도 비활성화됨 |
 | `--revision ID` | add/import/remove 또는 `sync mcp`에 일치하는 미리보기 요구 |
+| `--replace-entry TARGET:SERVER` | `sync mcp`와 함께 사용: 그 Agent에서 해당 서버와 충돌하는 항목을 백업 후 source 정의로 교체하며, 충돌하는 모든 `mcp.projects` root에 적용. 반복 지정 가능. [아래](#take-over-an-entry-an-agent-already-has) 참고 |
 | `--global`, `-g` | global Skillshare 구성 사용 |
 | `--project`, `-p` | project Skillshare 구성 사용 |
 
@@ -76,7 +77,7 @@ noninteractive mode에서는 상태를 출력합니다. 이름 없이 noninterac
 이제 대신 무엇을 써야 하는지 알려주는 메시지와 함께 실패합니다.
 [0.22에서 Pi 업그레이드하기](#pi-migration)를 참고하세요.
 
-`sync mcp`는 scope flag, `--dry-run`, `--json`, `--no-tui`, `--revision`을 받습니다.
+`sync mcp`는 scope flag, `--dry-run`, `--json`, `--no-tui`, `--revision`, `--replace-entry`를 받습니다.
 `sync --all`은 skill, agent, extras, MCP + hooks를 포함하며, 일반 `sync`는 기존 리소스 동작을
 유지합니다. MCP 충돌은 `--all`이 다른 리소스를 변경하기 전에 확인됩니다. 리소스 유형과
 네이티브 파일은 하나의 트랜잭션이 아니라 별개의 작업입니다.
@@ -936,7 +937,7 @@ source에서 `docs`를 제거하고, Skillshare가 이 서버를 위해 작성�
 파일에 대해 같은 안내를 표시하며, 그 import는 프로젝트의 파일을 읽어 서버를 그 프로젝트에
 저장합니다. Goose의 내장 확장처럼 연결할 대상이 없는 항목은 세지 않습니다.
 
-### Take over an entry an Agent already has
+### Agent가 이미 가진 항목 넘겨받기 {#take-over-an-entry-an-agent-already-has}
 
 Agent 파일이 이미 사용하는 이름으로 서버를 추가하면, sync는 그 항목을 덮어쓰지 않습니다.
 plan은 `existing entry is not managed` 충돌을 보고하고, 그 항목에 대해 선택할 때까지
@@ -947,7 +948,10 @@ plan은 `existing entry is not managed` 충돌을 보고하고, 그 항목에 �
   그대로 채택됩니다. `mcp.projects` 아래 폴더의 충돌이라면 버튼은 그 폴더의 파일을 읽고
   해당 project로 가져옵니다.
 - source 정의로 교체: 대시보드의 **Replace with source**, 또는 import의 `--replace`.
-  대시보드 버튼은 그 서버에서 충돌하는 모든 Agent의 항목을 한 번에 교체합니다.
+  대시보드 버튼은 그 서버에서 충돌하는 모든 Agent의 항목을 한 번에 교체합니다. 터미널에서는 교체할 Agent와
+  서버를 지정하세요: `skillshare sync mcp --replace-entry cursor:docs`. 플래그 하나로 그 서버의 항목이 Agent의
+  global 파일과 충돌하는 모든 `mcp.projects` 폴더에서 함께 교체됩니다. 더 교체하려면 플래그를 반복하세요.
+  다른 충돌은 여전히 sync를 막으며, `--dry-run`으로 결과를 미리 볼 수 있습니다.
 
 Agent마다 서버 버전이 다르면 원하는 것을 먼저 import하세요. import는 다른 Agent가 아직
 충돌 중이어도 그 Agent의 항목을 채택합니다. 나머지는 그다음에 교체하세요.

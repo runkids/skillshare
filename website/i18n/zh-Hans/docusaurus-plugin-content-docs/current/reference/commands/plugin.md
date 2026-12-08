@@ -25,6 +25,7 @@ skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
 skillshare plugin prune --target omp --dry-run
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 只取部分 skills 和服务器
 ```
 
 `enable` 和 `disable` 改变的是 **Skillshare 的同步选择**，而不是 Agent 的原生启用状态。取消选择某个
@@ -57,6 +58,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `update [NAME \| --all]` | Review source changes and use a supported native update operation |
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
+| `unpack SOURCE` | [解包 Agent Plugin](#unpack)，把你选的 skills 和 MCP 服务器作为独立资源取出，而不是把它安装为 plugin |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 裸命令会在终端中提示缺失的输入。非交互式的变更命令需要显式输入。
@@ -83,6 +85,12 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
 | `--revision ID` | Refuse application if source, configuration, or native inventory changed since preview |
+| `--skills`, `--exclude-skills`, `--all-skills`, `--no-skills` | 选择 `unpack` 保留哪些 skills（`--include-skills` 是 `--skills` 的别名）；参见[选择要解包的内容](#unpack-selection) |
+| `--mcp`, `--exclude-mcp`, `--all-mcp`, `--no-mcp` | 对 MCP 服务器作同样的选择（`--include-mcp` 是 `--mcp` 的别名） |
+| `--into DIR` | skills source 中接收解包后 skills 的子目录（`unpack`） |
+| `--force`, `-f` | `unpack`：替换该 plugin 并不拥有的 skills 和服务器，并覆盖本地编辑。对已解包 plugin 的 `update` 与 `remove`：同样覆盖或移除本地编辑。被替换或移除的 skill 会进入 trash。参见[所有权](#unpack-ownership) |
+| `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | 解包后 skills 的 audit 选项（`unpack`；对已解包 plugin 的 `update`）。参见 [audit](#unpack-audit) |
+| `--yes`, `-y` | 不再询问，直接应用 command、args 或 URL 已变化的 MCP 服务器（`unpack`；对已解包 plugin 的 `update`） |
 | `--json` | 机器可读输出；停用 TUI。失败时以非零状态退出：已输出的计划或结果会说明失败，其他失败（例如无效配置）输出 `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -91,6 +99,66 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 JSON 输出包含来源路径和原生标识符。不要在来源 URL 中放置凭据。一次失败的变更操作仍可能
 对部分 targets 返回成功结果；当任何 target 失败时，CLI 会以非零代码退出。重试之前请先
 检查结果。
+
+## 解包 Agent Plugin {#unpack}
+
+`unpack` 会从 [Agent Plugin](https://agent-plugins.org/specification)（根目录有 `plugin.json` 的 source）中取出 skills 和可移植的 MCP 服务器，把它们作为独立资源保留。Skills 放进你的 skills source，MCP 服务器放进 `mcp.servers`，因此普通的 `skillshare sync` 会把它们写入每个已配置的 Agent。它不会作为原生 plugin 安装；hooks、commands、agents 和不可移植的服务器不会被解包，结果会把它们列为已跳过。
+
+```bash
+skillshare plugin unpack owner/repo --dry-run --json              # 列出 plugin 包含的内容
+skillshare plugin unpack owner/repo --skills review,lint --mcp docs
+skillshare plugin unpack owner/repo --exclude-skills draft --all-mcp --target claude --target cursor
+skillshare plugin unpack ./my-plugin --no-mcp --into my-plugin --name my-plugin -p
+skillshare sync --all                                            # 交付给各个 Agent
+```
+
+`SOURCE` 可以是已有目录、`owner/repo`、HTTPS Git URL 或 GitHub `tree` 链接；`--source-ref REF` 可固定分支、标签或 commit。当 source 含有多个 plugin 时，用 `--plugin NAME` 选择其中一个。`--name NAME` 设置 Skillshare 记录的名称（默认：plugin 的名称）；用同一名称再次解包同一个 plugin 会改变它的选择，但用该名称解包另一个 plugin 会被拒绝。
+
+没有选择类标志时，`unpack` 在终端中会询问。使用 `--no-tui`、`--json` 或没有终端时，它会失败并输出该 plugin 的 skills 和服务器；加上 `--dry-run` 则输出这份发现结果并退出。`--dry-run` 搭配选择时，会预览这些项目，而不写入 config、skills 或服务器。`--json` 输出结果（`bundle`、`items`、`skipped`、`warnings`）。
+
+### 选择要解包的内容 {#unpack-selection}
+
+Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
+
+| 标志 | 含义 | plugin 之后新增的项目 |
+|---|---|---|
+| `--skills a,b` / `--mcp a,b` | 只取指定的项目（include 列表） | 报告为 `new upstream ... (not selected)`；不会添加 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定项目之外的全部 | 下一次 `update` 时添加 |
+| `--all-skills` / `--all-mcp` | 全部（空的 exclude 列表） | 下一次 `update` 时添加 |
+| `--no-skills` / `--no-mcp` | 这一类一个都不要 | 不会添加 |
+
+两类中至少要选择一类，且 include 中的名称若不在 plugin 里会报错。用不同的选择再次运行 `unpack`，会添加新项目，并移除不再选中的项目。
+
+`--target AGENT`（可重复或以逗号分隔）设置解包后的 MCP 服务器写入哪些 Agent；`--target none` 表示不写入任何 Agent。不指定时，服务器遵循 MCP 默认值。Skills 与 source 中的其他 skill 一样，总是交付给所有 target。`--into DIR` 会把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不会与你已有的 skills 冲突。
+
+### 所有权与本地编辑 {#unpack-ownership}
+
+解包后的 plugin 拥有它所写入的 skills 和服务器。Skills 标记在 skill 元数据中，服务器标记在本机的 plugin 状态中（与 plugin 内容相同的 project 服务器，在全新 clone 中也会被识别为已拥有）。
+
+- 与 plugin 并不拥有的 skill 或服务器同名时，`unpack` 会停止。`--force` 会替换它；被替换的 skill 会先进入 trash，因此可以恢复。
+- 自 plugin 写入后被编辑过的 skill 或服务器，会被 `update` 跳过并报告为 `modified`。`update --force` 会覆盖它；被编辑过的 skill 会先进入 trash。
+- 改变服务器运行内容（command、args 或 URL）的更新会停下来，直到你确认。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
+- `skillshare uninstall`、`move`、单个 skill 的 `update` 和 dashboard 的 SKILL.md 编辑器会拒绝处理已解包的 skill，并指回这里。要移除其中之一，请用 `unpack` 更改选择。
+
+### Audit {#unpack-audit}
+
+每个 skill 在写入前都会经过 audit。只要有 finding 达到或超过阻止阈值，整个 unpack（或 update）会在写入任何内容之前停止。阈值取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否则取 config 中的 `audit.block_threshold`，再否则取默认值。`--accept-audit` 会继续执行，并把这些 finding 记录为对所审阅的 commit 已接受，之后的 update 不会再因它们停下。`--skip-audit` 会跳过扫描。两者是不同的标志：接受会留下记录，跳过不会。
+
+### 范围与 `bundles` 记录 {#unpack-bundles}
+
+`unpack` 遵循 `-g` 和 `-p`；两者都不给时，若当前目录有 project config 就用 project 模式，否则用 global。每个解包后的 plugin 记录在该范围 `config.yaml` 的 `bundles:` 下（参见 [`bundles`](../targets/configuration.md#bundles)），它写入的内容则记录在本机的 state 目录中。
+
+### 日常命令 {#unpack-commands}
+
+| 命令 | 对已解包 plugin 的作用 |
+|---|---|
+| `plugin list`、`plugin inspect NAME` | 列在 **Unpacked plugins (bundles)** 下，并附上它添加的 skills 和服务器；`--json` 有 `bundles` 键。若 plugin 同时以原生方式安装在 `plugins:` 下，会加上标记，因为 Agent 可能加载重复内容 |
+| `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改 |
+| `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin |
+| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的）；`--force` 会连它们一起移除。`--dry-run` 可预览 |
+| `sync`、`sync plugins` | `sync plugins` 只处理原生 plugin。要交付已解包的 skills 和服务器，请运行 `skillshare sync`（或 `sync --all`） |
+
+`skillshare update` 和 `skillshare check` 不会动已解包的 skills；在其中指定该 plugin 的名称会失败，并提示改用 `plugin update` 或 `plugin check`。dashboard 在 [Plugins 页面](./ui.md)管理它们。
 
 ## Target 支持
 
