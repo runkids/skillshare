@@ -36,7 +36,7 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.Co
 			for _, m := range missing {
 				names = append(names, m.FullName())
 			}
-			ui.Row(ui.MarkNone, "Install", fmt.Sprintf("would install %s: %s", plural(len(names), "recorded skill"), strings.Join(names, ", ")), width)
+			ui.Row(ui.MarkNone, "Install", fmt.Sprintf("would install %s: %s", plural(len(names), "missing record"), strings.Join(names, ", ")), width)
 			ui.Note("records the pull brings in are not listed until it runs")
 		}
 		if legacy {

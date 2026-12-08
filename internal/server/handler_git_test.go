@@ -935,7 +935,7 @@ func TestHandlePull_RestoresUpToDateAndDryRun(t *testing.T) {
 	addSkillMeta(t, src, "demo", filepath.Join(fixture, "demo"))
 	pushRecords(t, src)
 	dry := postPull(s, `{"dryRun":true}`)
-	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) || !strings.Contains(dry.Body.String(), "would install 1 recorded skill: demo") {
+	if dry.Code != 200 || strings.Contains(dry.Body.String(), `"restore"`) || !strings.Contains(dry.Body.String(), "would install 1 missing record: demo; records the pull brings in are not listed until it runs") {
 		t.Errorf("dry run: %d %s", dry.Code, dry.Body.String())
 	}
 	if _, err := os.Stat(filepath.Join(src, "demo")); !os.IsNotExist(err) {
@@ -970,7 +970,7 @@ func TestHandlePull_SyncBothWaysPreviewsDirtyTree(t *testing.T) {
 		t.Errorf("plain pull preview on a dirty tree: %d %s", rr.Code, rr.Body.String())
 	}
 	rr := postPull(s, `{"dryRun":true,"alwaysSync":true}`)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "would commit local changes") || !strings.Contains(rr.Body.String(), "then push") || !strings.Contains(rr.Body.String(), "would install 1 recorded skill: demo") {
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "would commit local changes") || !strings.Contains(rr.Body.String(), "then push") || !strings.Contains(rr.Body.String(), "would install 1 missing record: demo") {
 		t.Fatalf("sync both ways preview: %d %s", rr.Code, rr.Body.String())
 	}
 }

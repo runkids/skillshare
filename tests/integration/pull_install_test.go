@@ -58,7 +58,7 @@ func TestPullInstall_NoInstallDryRunAndEmpty(t *testing.T) {
 	before := treeSnapshot(t, b.Home)
 	result := b.RunCLIEnv(b.MachineEnv(), "pull", "--dry-run", "-g")
 	result.AssertSuccess(t)
-	result.AssertRowContains(t, "Install", "would install 1 recorded skill: _team")
+	result.AssertRowContains(t, "Install", "would install 1 missing record: _team")
 	assertTreeUnchanged(t, before, b.Home)
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertSuccess(t)
@@ -151,8 +151,22 @@ func TestPullInstall_PartialAndAllFailed(t *testing.T) {
 				if err != nil || !after.Has("broken") {
 					t.Fatalf("lost failed record: %+v %v", after, err)
 				}
+				b.CreateSkill("local", map[string]string{"SKILL.md": "# Local\n"})
+				pushed := b.RunCLIEnv(b.MachineEnv(), "push", "--pull", "-m", "Local", "-g")
+				assertRetryHintAfterSync(t, pushed.Stdout)
 			}
+			assertRetryHintAfterSync(t, result.Stdout)
 		})
+	}
+}
+
+// assertRetryHintAfterSync checks the install retry hint follows the sync output
+// instead of sitting above its rows.
+func assertRetryHintAfterSync(t *testing.T, stdout string) {
+	t.Helper()
+	hint, synced := strings.Index(stdout, "retry the failed ones"), strings.Index(stdout, "Synced ")
+	if hint < 0 || synced < 0 || hint < synced {
+		t.Errorf("retry hint is not after the sync:\n%s", stdout)
 	}
 }
 

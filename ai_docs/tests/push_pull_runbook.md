@@ -114,7 +114,7 @@ test -d "$SRC/_team/.git" && test -e "$CLAUDE/_team/SKILL.md" && echo RESTORED_A
 **Expected**:
 - exit_code: 0
 - CLEAN_WITHOUT_CHECKOUT
-- would install 1 recorded skill: _team
+- would install 1 missing record: _team
 - NOT_INSTALLED_WITH_NO_INSTALL
 - Installed 1 tracked repo
 - RESTORED_AND_SYNCED

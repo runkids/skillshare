@@ -66,11 +66,11 @@ func (s *Server) previewPull(w http.ResponseWriter, bothWays, dirty bool) {
 			for _, entry := range missing {
 				names = append(names, entry.FullName())
 			}
-			noun := "skills"
+			noun := "records"
 			if len(names) == 1 {
-				noun = "skill"
+				noun = "record"
 			}
-			message += fmt.Sprintf("; would install %d recorded %s: %s", len(names), noun, strings.Join(names, ", "))
+			message += fmt.Sprintf("; would install %d missing %s: %s; records the pull brings in are not listed until it runs", len(names), noun, strings.Join(names, ", "))
 		}
 	}
 	writeJSON(w, pullResponse{Success: true, DryRun: true, Message: message})
