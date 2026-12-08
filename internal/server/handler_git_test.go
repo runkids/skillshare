@@ -970,7 +970,7 @@ func TestHandlePull_SyncBothWaysPreviewsDirtyTree(t *testing.T) {
 		t.Errorf("plain pull preview on a dirty tree: %d %s", rr.Code, rr.Body.String())
 	}
 	rr := postPull(s, `{"dryRun":true,"alwaysSync":true}`)
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "would commit local changes") || !strings.Contains(rr.Body.String(), "then push") || !strings.Contains(rr.Body.String(), "would install 1 missing record: demo") {
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "would commit local changes") || !strings.Contains(rr.Body.String(), "then push") || !strings.Contains(rr.Body.String(), "would install 1 missing record: demo") || !strings.Contains(rr.Body.String(), `"wouldInstall":["demo"]`) {
 		t.Fatalf("sync both ways preview: %d %s", rr.Code, rr.Body.String())
 	}
 }

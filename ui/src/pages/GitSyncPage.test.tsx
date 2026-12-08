@@ -242,12 +242,11 @@ describe('updates from another computer', () => {
 
   it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    const message =
-      'dry run: would commit local changes, pull and merge, sync targets, then push; would install 1 missing record: team; records the pull brings in are not listed until it runs';
     vi.mocked(api.pull).mockResolvedValueOnce({
       success: true,
       dryRun: true,
-      message,
+      message: 'dry run: would commit local changes, pull and merge, sync targets, then push',
+      wouldInstall: ['_legacy-notes', '_team-skills'],
       upToDate: false,
       commits: [],
       stats: { filesChanged: 0, insertions: 0, deletions: 0 },
@@ -256,7 +255,11 @@ describe('updates from another computer', () => {
     mount();
     fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync both ways' }));
-    expect(await screen.findByText(message)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Would commit local changes, pull and merge remote changes, sync targets, then push. Would install 2 missing records: _legacy-notes, _team-skills. Records the pull brings in are not listed until it runs.',
+      ),
+    ).toBeTruthy();
     expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true, alwaysSync: true });
     for (const fn of [api.gitCommit, api.push]) expect(fn).not.toHaveBeenCalled();
   });

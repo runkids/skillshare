@@ -50,6 +50,7 @@ func (s *Server) previewPull(w http.ResponseWriter, bothWays, dirty bool) {
 			message = "dry run: would commit local changes, pull and merge, sync targets, then push"
 		}
 	}
+	var names []string
 	if !s.IsProjectMode() && config.ScopeHoldsSkills(s.cfg.GitRoot) {
 		store, _, err := install.ReadMetadata(s.skillsSource())
 		if err != nil {
@@ -62,7 +63,6 @@ func (s *Server) previewPull(w http.ResponseWriter, bothWays, dirty bool) {
 			return
 		}
 		if len(missing) > 0 {
-			names := make([]string, 0, len(missing))
 			for _, entry := range missing {
 				names = append(names, entry.FullName())
 			}
@@ -73,5 +73,5 @@ func (s *Server) previewPull(w http.ResponseWriter, bothWays, dirty bool) {
 			message += fmt.Sprintf("; would install %d missing %s: %s; records the pull brings in are not listed until it runs", len(names), noun, strings.Join(names, ", "))
 		}
 	}
-	writeJSON(w, pullResponse{Success: true, DryRun: true, Message: message})
+	writeJSON(w, pullResponse{Success: true, DryRun: true, Message: message, WouldInstall: names})
 }
