@@ -323,6 +323,7 @@ function MCPContent({
       onMenu={onMenu}
       disabled={busy}
       problems={problemsByServer(check.report)}
+      reviews={check.reviews}
       users={users}
       roots={roots}
       onProjects={onProjects}

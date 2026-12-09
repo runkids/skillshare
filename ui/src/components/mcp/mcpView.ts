@@ -267,16 +267,20 @@ export const pinFindingKey = (f: { message: string; subject?: string }) =>
 
 // A live check's tool-change warnings, as internal/mcp/check_pins.go words them.
 const toolChangeKeys: Record<string, string> = {
-  'description or input schema changed since it was pinned: ': 'mcp.check.finding.toolChanged',
-  'new since it was pinned: ': 'mcp.check.finding.toolAdded',
+  'tools have not been reviewed: ': 'mcp.check.finding.toolsUnreviewed',
+  'tool definitions changed since they were reviewed: ': 'mcp.check.finding.toolsChanged',
+  'server connection changed since tools were reviewed: ': 'mcp.check.finding.toolsConnection',
 };
 const toolChangeReview = '; review it, then run ';
+// An unreviewed server with pins from an older skillshare also counts them; its review lists each tool.
+const toolChangePins = '; previous pins: ';
 
 /** The sentence key and tool names of a tool-change warning; undefined for any other message. */
 export const parseToolChange = (message: string) => {
   const prefix = Object.keys(toolChangeKeys).find((p) => message.startsWith(p));
-  const end = message.indexOf(toolChangeReview);
-  return prefix && end > prefix.length
+  const pins = message.indexOf(toolChangePins);
+  const end = pins >= 0 ? pins : message.indexOf(toolChangeReview);
+  return prefix && end >= prefix.length
     ? { key: toolChangeKeys[prefix], tools: message.slice(prefix.length, end) }
     : undefined;
 };

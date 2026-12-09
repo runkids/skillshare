@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CircleCheck,
   ListChecks,
+  Radio,
   RefreshCw,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -231,7 +232,7 @@ export function MCPSyncDialog({
 
 export interface MCPRailActionsProps {
   /** Offered only while there are servers to check. */
-  check?: { running: boolean; run: () => unknown };
+  check?: { running: boolean; runningLive: boolean; run: (live: boolean) => unknown };
   /** Offered only when backups exist. */
   onBackups?: () => void;
 }
@@ -247,11 +248,26 @@ export function MCPRailActions({ check, onBackups }: MCPRailActionsProps) {
           className="flush"
           size="sm"
           variant="ghost"
-          loading={check.running}
-          onClick={() => void check.run()}
+          loading={check.running && !check.runningLive}
+          disabled={check.running}
+          onClick={() => void check.run(false)}
         >
-          {!check.running && <ListChecks size={14} />}
-          {t(check.running ? 'mcp.check.running' : 'mcp.check.button')}
+          {!(check.running && !check.runningLive) && <ListChecks size={14} />}
+          {t(check.running && !check.runningLive ? 'mcp.check.running' : 'mcp.check.button')}
+        </Button>
+      )}
+      {/* Starts or calls each server; one check runs at a time. */}
+      {check && (
+        <Button
+          className="flush"
+          size="sm"
+          variant="ghost"
+          loading={check.runningLive}
+          disabled={check.running}
+          onClick={() => void check.run(true)}
+        >
+          {!check.runningLive && <Radio size={14} />}
+          {t('mcp.check.live')}
         </Button>
       )}
       {onBackups && (

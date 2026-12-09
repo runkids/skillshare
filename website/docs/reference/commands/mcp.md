@@ -23,7 +23,7 @@ skillshare mcp list --json
 skillshare mcp check
 skillshare mcp check docs --json --no-dns
 skillshare mcp check --live --timeout 30s
-skillshare mcp check docs --live --accept-tools
+skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g
 skillshare mcp remove docs --sync
 skillshare mcp remove docs --keep-files
 skillshare mcp restore BACKUP_ID --dry-run
@@ -54,13 +54,14 @@ skillshare sync --all
 | `--no-dns` | With `check`: skip the host lookup of remote servers. See [below](#check-servers-before-an-agent-starts-them) |
 | `--live` | With `check`: also start each local server and call each remote one. See [below](#probe-servers-live) |
 | `--timeout DURATION` | With `check --live`: time limit for each server's probe, such as `30s`; default `10s` |
-| `--accept-tools` | With `check --live`: record the tool definitions each probed server lists as its new baseline. See [below](#pin-tool-definitions) |
+| `--accept-tools` | With `check --live`, one server and one `--revision`: approve the tools that review showed. See [below](#pin-tool-definitions) |
+| `--root PATH` | With `check`: check only the servers of this `mcp.projects` root; `''` checks only the global list |
 | `--http ADDR` | With `serve`: listen for Streamable HTTP on `ADDR` instead of using stdio, and also serve the [Executor skill index](#executor). See [below](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | With `serve --http`: allow the bearer token over plain HTTP off loopback on a trusted private network; logs a warning. Default: off |
 | `--tls-cert FILE`, `--tls-key FILE` | With `serve --http`: serve HTTPS with this PEM certificate and key; required off loopback unless explicitly opted out |
 | `--check` | With `serve`: list the skills it would skip and why, how many are editable, and what the Executor index would serve, then exit without serving |
 | `--no-tui` | Disable interactive menus; also disabled by `tui: false`, `--json`, or non-terminal input/output |
-| `--revision ID` | Require a matching preview for add/import/remove or `sync mcp` |
+| `--revision ID` | Require a matching preview for add/import/remove or `sync mcp`; with `check --accept-tools`, the tool review to approve |
 | `--replace-entry TARGET:SERVER` | With `sync mcp`: replace that Agent's conflicting entry for the server with the source definition, after a backup, in every `mcp.projects` root where it conflicts. Repeatable. See [below](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | Use global Skillshare configuration |
 | `--project`, `-p` | Use project Skillshare configuration |
@@ -976,17 +977,18 @@ an error.
 | A remote server needs sign-in (HTTP 401) | warning |
 | The command could not start, exited early, or did not answer in time | error |
 | A protocol error, an unsupported protocol version, or any other HTTP status | error |
-| First successful probe of a server: its tool definitions are pinned | info |
-| A tool's description or input schema differs from the pin, or the server lists a tool that was not pinned | warning |
-| A pinned tool is no longer listed | info |
+| `tools/list` is incomplete or malformed: a page without a `tools` array, a tool that is not an object with a string `name`, a repeated tool name or JSON key, or a cursor still returned after 50 pages | error |
+| The server's tools were never approved, changed since they were, or its connection changed since then | warning |
 
 When a local server fails, the message ends with up to five lines of its stderr. The
-values of `env`, `headers` and `bearerToken` are removed from every message; values
-shorter than four characters are left as they are. Values are passed as written:
+values of `env`, `headers` and `bearerToken` are removed from every message. An `env`
+value shorter than four characters is not treated as a credential and is left as it is;
+a shorter `headers` or `bearerToken` value is masked only where it is a whole JSON string
+or a whole tool name. Values are passed as written:
 Skillshare never runs a Pi `!command` value and does not read `piOptions`. The exit
 code follows the same rule, 1 when any error is found. `--live` writes no config file
-and no operation log entry; it keeps only the [tool pins](#pin-tool-definitions) and the
-[tool token counts](#count-tool-tokens) in the state directory.
+and no operation log entry; it keeps only the [tool token counts](#count-tool-tokens) in
+the state directory. Only `--accept-tools` writes the [tool baseline](#pin-tool-definitions).
 
 With `--json`, a server that answered also gets a `live` object:
 
@@ -1002,12 +1004,14 @@ With `--json`, a server that answered also gets a `live` object:
 ```
 
 `serverInfo` is what the server says about itself; nothing verifies it. `live` is
-omitted when the server was not probed or the probe failed.
+omitted when the server was not probed or the probe failed. `live.review` holds the
+[tools waiting for approval](#pin-tool-definitions) and is omitted when there are none.
 
-The dashboard's **Check** button runs the static check only. The dashboard probes a
-server in one place: **Load tools** in the server dialog's
-[Tools section](#tool-policy-dashboard), which starts the server once, as the dialog's
-fields describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned, and `toolTokens`, the estimated tokens of every tool's name, description and input schema (see [Count tool tokens](#count-tool-tokens)).
+The dashboard's **Check** button runs the static check only. **Check tools live**, below
+it, probes the page's own servers (the global list on the MCP page, one root's on a
+project's MCP tab), as `--live` does. **Load tools** in the server dialog's
+[Tools section](#tool-policy-dashboard) starts the server once, as the dialog's fields
+describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned, and `toolTokens`, the estimated tokens of every tool's name, description and input schema (see [Count tool tokens](#count-tool-tokens)).
 
 ### Count tool tokens {#count-tool-tokens}
 
@@ -1015,39 +1019,60 @@ An Agent loads every tool's name, description and input schema into the model's 
 
 Each successful probe saves its tool count, tokens and check time by scope and server name in `mcp/tool-costs.json` in the state directory, beside `tool-pins.json`. It is a cache that the next live check rewrites, and an unreadable file is treated as empty. [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions), `sync` and the dashboard's **Context** page add these counts up per MCP target and warn above [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget); they start no server. A server no live check has counted is shown as not counted. Without `--live` the counts are neither read nor written by `mcp check`. A server you edit keeps its count under the same name until the next live check.
 
-### Pin tool definitions {#pin-tool-definitions}
+### Review tool definitions {#pin-tool-definitions}
 
 A server can change what a tool says or accepts after you reviewed it, which an Agent
-then follows without asking. `--live` therefore pins each tool the first time a server
-answers, and compares every later probe with the pin.
+then follows without asking. `--live` compares each server's tools with the ones you
+approved and asks you to review anything else; nothing is approved without you.
 
-- **What is pinned.** One SHA-256 hash per tool over its `name`, `description` and
-  `inputSchema`, computed from canonical JSON: key order and whitespace do not matter.
-  The hashes are stored by scope (global, the `mcp.projects` root, or the project that
-  `-p` selects) and server name in `mcp/tool-pins.json` in the Skillshare state
-  directory, next to `state.json`. No description or schema text is stored.
-- **First probe.** The baseline is recorded and one `info` finding with check `tool-change`
-  says so. No warning.
-- **Later probes.** A tool whose description or input schema changed, and a tool that is
-  new since the pin, each get a `warning` named `tool-change` that lists the tool names. A
-  tool that is no longer listed is an `info`. The baseline stays as it was, so the same
-  warning appears until you accept it. Warnings do not make the exit code 1.
-- **Accept.** Review the tools, then run `skillshare mcp check docs --live --accept-tools`.
-  Every selected server that was probed records what it listed now as its baseline, and
-  an `info` finding lists the tools that changed, were added or removed. `--accept-tools`
-  without `--live` is an error. Each acceptance is recorded in the operations log
-  (`skillshare log`) with the servers it accepted. A name selects that server globally and in each
-  `mcp.projects` root, and each of them is accepted, so review every one the report lists.
-  An unreadable `tool-pins.json` (or one a newer version wrote) is a warning on each probed
-  server and is never rewritten, not even by `--accept-tools`, since it may hold other
-  servers' pins: move it away to pin again.
+- **What is recorded.** One SHA-256 hash per tool field (every top-level key except
+  `name`, such as `description`, `inputSchema`, `outputSchema` and `annotations`), over
+  canonical JSON: key order and whitespace do not matter. With them, a hash of the
+  server's connection: `command`, `args`, `url`, `env`, `headers` and `bearerToken` as
+  written (a `fromEnv` reference by its name, not its value), and, for a local server,
+  the folder it starts in. They are stored by scope (global, the `mcp.projects` root,
+  or the project that `-p` selects) and server name in `mcp/tool-pins.json` in the
+  Skillshare state directory, next to `state.json`. No description or schema text is
+  stored.
+- **Review.** A server whose tools were never approved is unreviewed, every tool listed
+  as new. A changed server lists each new, changed or removed tool, with the names of
+  the fields that changed. A server whose connection changed since the approval lists
+  every tool as new, without comparing them with the old ones. Each new or changed tool
+  shows its definition as the server sent it, with configured values masked, and any
+  findings of the [audit rules](/docs/reference/commands/audit) on its text (project rules
+  apply to a project's servers). If the rules cannot be read, a second warning says the
+  tools were not audited; the review still shows. The server gets one `warning` named
+  `tool-change` that ends with the command to accept it, and `--json` has the review as
+  `live.review`: `status` (`unreviewed`, `changed` or `connection`), `revision`, and
+  `changes`, each with `tool`, `change` (`new`, `changed` or `removed`), and `fields`,
+  `definition` and `auditFindings` where they apply. Warnings do not make the exit code
+  1. A server that lists no tools and was never approved has nothing to review.
+- **Accept.** Review the tools, then run the command the warning gives, such as
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`.
+  `--root ''` selects the global server and `--root PATH` one `mcp.projects` root's, so
+  only that server is started. The probe runs again and the approval is recorded only
+  when its revision still matches: the same tools, connection, configuration and stored
+  baseline. Otherwise nothing is written and the command fails; run the live check again
+  and review what it reports. Approving one server never changes another's revision.
+  `--accept-tools` needs `--live`, one server name and one `--revision`; `--revision`
+  alone is an error. Each acceptance is recorded in the operations log (`skillshare log`)
+  with the server it accepted, or as failed. A failed write records nothing.
+- **Older pins.** A `tool-pins.json` written before this review (version 1) is read as it
+  is: its servers count as unreviewed, and the warning says how many tools match the old
+  hashes and which changed, are new or are gone. Accepting writes version 2 and keeps the
+  old entries. An older Skillshare treats a version 2 file as unreadable and never
+  rewrites it. An unreadable file is a warning on each probed server and is never
+  rewritten, not even by `--accept-tools`: move it away to start over.
 
-Without `--live` the pins are neither read nor written. A server you edit (another
-command, another URL), or remove and add again, keeps its pins under the same name:
-accept the new definitions once if its tools legitimately differ.
-`GET /api/mcp/check?live=1` (the endpoint behind the dashboard's **Check** button, which
-does not send `live`) also pins, compares and saves the tool token counts, but cannot accept. The
-**Check live** button on the dashboard's **Context** page calls it.
+Without `--live` the baseline is neither read nor written. `sync` and the static check
+never approve tools. `GET /api/mcp/check?live=1` (the dashboard's **Check tools live**;
+`project=` limits it to the global list, `project=PATH` to one root) compares and saves
+the tool token counts but approves nothing. Under each server with a review, the
+dashboard lists the changes, a **Definition** toggle per tool and **Accept these tools**,
+which calls `POST /api/mcp/check/accept` with the server, its scope and the revision
+shown. If the tools changed since, the dashboard says so and shows the new review. The
+**Check live** button on the dashboard's **Context** page also calls
+`GET /api/mcp/check?live=1`.
 
 ## Stop managing a server {#stop-managing-a-server}
 
@@ -1381,7 +1406,7 @@ stderr when it starts.
   unresolved until that is fixed.
 - Local operation records live under the Skillshare state directory's `mcp/`:
   `state.json`, `pending.json` during a write, `tool-pins.json` (the
-  [tool pins](#pin-tool-definitions) of `mcp check --live`), `tool-costs.json` (its
+  [approved tool definitions](#pin-tool-definitions) of `mcp check --live`), `tool-costs.json` (its
   [tool token counts](#count-tool-tokens)), and `backups/` (the newest 20
   per Agent file). Do not share this
   directory as a portable manifest.

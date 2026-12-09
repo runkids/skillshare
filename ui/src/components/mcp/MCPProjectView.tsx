@@ -242,7 +242,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
   const [showFlow, setShowFlow] = useState(false);
   const [allFiles, setAllFiles] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
-  const check = useMCPCheck();
+  const check = useMCPCheck(root);
 
   const model = projectViewModel(data, root, offered);
   const {
@@ -576,6 +576,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
               onMenu={openMenu}
               disabled={busy}
               problems={problemsByServer(check.report, root)}
+              reviews={check.reviews}
               defaults={targets}
               onInherit={(n) =>
                 void save({ name: n, replace: true, server: { ...own[n], targets: undefined } })

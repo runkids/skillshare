@@ -22,7 +22,7 @@ skillshare mcp list --json
 skillshare mcp check
 skillshare mcp check docs --json --no-dns
 skillshare mcp check --live --timeout 30s
-skillshare mcp check docs --live --accept-tools
+skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g
 skillshare mcp remove docs --sync
 skillshare mcp remove docs --keep-files
 skillshare mcp restore BACKUP_ID --dry-run
@@ -53,13 +53,14 @@ skillshare sync --all
 | `--no-dns` | `check`와 함께 사용: 원격 서버의 호스트 조회를 건너뜀. [아래](#check-servers-before-an-agent-starts-them) 참고 |
 | `--live` | `check`와 함께 사용: 각 로컬 서버를 시작하고 각 원격 서버를 호출하는 검사도 수행. [아래](#probe-servers-live) 참고 |
 | `--timeout DURATION` | `check --live`와 함께 사용: 서버별 프로브 제한 시간 (예: `30s`); 기본값 `10s` |
-| `--accept-tools` | `check --live`와 함께 사용: 프로브한 각 서버가 나열한 도구 정의를 새 기준선으로 기록. [아래](#pin-tool-definitions) 참고 |
+| `--accept-tools` | `check --live`, 서버 하나, `--revision` 하나와 함께 사용: 그 검토에서 보여 준 도구를 승인. [아래](#pin-tool-definitions) 참고 |
+| `--root PATH` | `check`와 함께 사용: 이 `mcp.projects` root의 서버만 검사. `''`는 전역 목록만 검사 |
 | `--http ADDR` | `serve`와 함께 사용: stdio 대신 `ADDR`에서 Streamable HTTP를 수신하고, [Executor skill index](#executor)도 제공. [아래](#serve-skills-over-mcp) 참고 |
 | `--http-allow-insecure` | `serve --http` 사용 시: 신뢰할 수 있는 사설 네트워크에서 평문 HTTP를 명시적으로 허용하고 시작 시 경고. 기본값: 꺼짐 |
 | `--tls-cert FILE`, `--tls-key FILE` | `serve --http`와 함께 사용: 이 PEM 인증서와 키로 HTTPS를 제공; 명시적으로 허용하지 않으면 loopback 밖에서 필수 |
 | `--check` | `serve`와 함께 사용: 건너뛸 skill과 그 이유를 나열하고, 편집 가능한 개수와 Executor index가 제공할 내용을 보여준 뒤 서버를 시작하지 않고 종료 |
 | `--no-tui` | 대화형 메뉴 비활성화; `tui: false`, `--json`, 또는 비터미널 입출력에서도 비활성화됨 |
-| `--revision ID` | add/import/remove 또는 `sync mcp`에 일치하는 미리보기 요구 |
+| `--revision ID` | add/import/remove 또는 `sync mcp`에 일치하는 미리보기 요구. `check --accept-tools`에서는 승인할 도구 검토 |
 | `--replace-entry TARGET:SERVER` | `sync mcp`와 함께 사용: 그 Agent에서 해당 서버와 충돌하는 항목을 백업 후 source 정의로 교체하며, 충돌하는 모든 `mcp.projects` root에 적용. 반복 지정 가능. [아래](#take-over-an-entry-an-agent-already-has) 참고 |
 | `--global`, `-g` | global Skillshare 구성 사용 |
 | `--project`, `-p` | project Skillshare 구성 사용 |
@@ -858,16 +859,16 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 | 원격 서버가 로그인을 요구함 (HTTP 401) | warning |
 | 명령을 시작할 수 없거나, 일찍 종료되었거나, 제한 시간 안에 응답하지 않음 | error |
 | 프로토콜 error, 지원되지 않는 프로토콜 버전, 또는 그 밖의 HTTP 상태 | error |
-| 서버에 대한 첫 성공한 프로브: 도구 정의가 고정됨 | info |
-| 도구의 description 또는 입력 스키마가 고정 내용과 다르거나, 고정되지 않은 도구를 서버가 나열함 | warning |
-| 고정된 도구가 더 이상 나열되지 않음 | info |
+| `tools/list`가 불완전하거나 잘못됨: `tools` 배열이 없는 페이지, 문자열 `name`을 가진 객체가 아닌 도구, 중복된 도구 이름이나 JSON 키, 50페이지 뒤에도 반환되는 커서 | error |
+| 서버의 도구가 한 번도 승인되지 않았거나, 승인 후 바뀌었거나, 승인 후 연결이 바뀜 | warning |
 
 로컬 서버가 실패하면 메시지 끝에 해당 서버 stderr의 최대 다섯 줄이 붙습니다. `env`, `headers`,
-`bearerToken`의 값은 모든 메시지에서 제거되며, 네 글자보다 짧은 값은 그대로 남습니다. 값은 작성된
-그대로 전달됩니다: Skillshare는 Pi `!command` 값을 실행하지 않으며 `piOptions`를 읽지 않습니다.
-종료 코드는 같은 규칙을 따르며, error가 하나라도 있으면 1입니다. `--live`는 설정 파일도, 작업 로그
-항목도 쓰지 않으며, state 디렉터리에 [도구 고정](#pin-tool-definitions)과
-[도구 토큰 수](#count-tool-tokens)만 보관합니다.
+`bearerToken`의 값은 모든 메시지에서 제거됩니다. 네 글자보다 짧은 `env` 값은 자격 증명으로 취급하지 않고
+그대로 남깁니다. 그보다 짧은 `headers`나 `bearerToken` 값은 JSON 문자열 전체나 도구 이름 전체일 때만
+가립니다. 값은 작성된 그대로 전달됩니다: Skillshare는 Pi `!command` 값을 실행하지 않으며 `piOptions`를
+읽지 않습니다. 종료 코드는 같은 규칙을 따르며, error가 하나라도 있으면 1입니다. `--live`는 설정 파일도,
+작업 로그 항목도 쓰지 않으며, state 디렉터리에 [도구 토큰 수](#count-tool-tokens)만 보관합니다.
+[도구 기준선](#pin-tool-definitions)은 `--accept-tools`만 씁니다.
 
 `--json`을 사용하면 응답한 서버에는 `live` 객체도 추가됩니다:
 
@@ -883,11 +884,13 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 ```
 
 `serverInfo`는 서버가 스스로에 대해 밝힌 내용이며, 아무것도 이를 검증하지 않습니다. 서버를 프로브하지
-않았거나 프로브가 실패하면 `live`는 생략됩니다.
+않았거나 프로브가 실패하면 `live`는 생략됩니다. `live.review`에는 [승인을 기다리는 도구](#pin-tool-definitions)가
+들어가며, 없으면 생략됩니다.
 
-대시보드의 **검사** 버튼은 정적 검사만 실행합니다. 대시보드가 서버를 프로브하는 곳은
-한 군데뿐입니다: 서버 대화상자의 [도구 섹션](#tool-policy-dashboard)에 있는 **도구 불러오기**로,
-대화상자의 현재 입력값으로 서버를 한 번 시작해 도구 목록을 가져옵니다. `--json`을 사용하면 `live`에는
+대시보드의 **검사** 버튼은 정적 검사만 실행합니다. 그 아래의 **도구 실시간 확인**은 그 페이지의 서버(MCP
+페이지에서는 전역 목록, 프로젝트의 MCP 탭에서는 그 root의 서버)를 `--live`처럼 프로브합니다. 서버 대화상자의
+[도구 섹션](#tool-policy-dashboard)에 있는 **도구 불러오기**는 대화상자의 현재 입력값으로 서버를 한 번 시작해
+도구 목록을 가져옵니다. `--json`을 사용하면 `live`에는
 `tools/list`가 반환한 이름인 `toolNames`와, 모든 도구의 이름, description, 입력 스키마의 추정 토큰 수인 `toolTokens`도 들어갑니다([도구 토큰 세기](#count-tool-tokens) 참고).
 
 ### 도구 토큰 세기 {#count-tool-tokens}
@@ -896,34 +899,50 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
 
 프로브에 성공할 때마다 도구 수, 토큰 수, 검사 시각이 범위와 서버 이름별로 state 디렉터리의 `mcp/tool-costs.json`에 저장되며, `tool-pins.json` 옆에 놓입니다. 이 파일은 캐시이고 다음 live 검사가 다시 쓰며, 읽을 수 없는 파일은 빈 것으로 취급합니다. [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions), `sync`, 대시보드의 **Context** 페이지는 이 값을 MCP target별로 합산하고 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget)를 넘으면 경고하며, 서버는 시작하지 않습니다. 어떤 live 검사로도 집계되지 않은 서버는 집계되지 않음으로 표시됩니다. `--live` 없이는 `mcp check`가 이 값을 읽지도 쓰지도 않습니다. 편집한 서버는 다음 live 검사 전까지 같은 이름의 값을 그대로 유지합니다.
 
-### 도구 정의 고정하기 {#pin-tool-definitions}
+### 도구 정의 검토하기 {#pin-tool-definitions}
 
-서버는 사용자가 검토한 뒤에 도구가 설명하는 내용이나 받아들이는 입력을 바꿀 수 있고, Agent는 이를
-묻지 않고 그대로 따릅니다. 그래서 `--live`는 서버가 처음 응답할 때 각 도구를 고정하고, 이후의 모든 프로브를
-그 고정 내용과 비교합니다.
+서버는 사용자가 검토한 뒤에 도구가 말하는 내용이나 받는 입력을 바꿀 수 있으며, Agent는 묻지 않고 그대로
+따릅니다. `--live`는 각 서버의 도구를 사용자가 승인한 것과 비교하고, 그 밖의 것은 모두 검토를 요청합니다.
+사용자 없이 승인되는 것은 없습니다.
 
-- **고정되는 것.** 도구마다 `name`, `description`, `inputSchema`에 대한 SHA-256 해시 하나입니다. 해시는
-  정규화한 JSON으로 계산하므로 키 순서와 공백은 영향을 주지 않습니다. 해시는 범위(global, `mcp.projects`
-  root, 또는 `-p`가 선택하는 프로젝트)와 서버 이름별로 Skillshare state 디렉터리의 `mcp/tool-pins.json`
-  (`state.json` 옆)에 저장됩니다. description이나 스키마 텍스트는 저장되지 않습니다.
-- **첫 프로브.** 기준선을 기록하고, check가 `tool-change`인 `info` 결과 하나가 이를 알립니다. warning은
-  없습니다.
-- **이후 프로브.** description이나 입력 스키마가 바뀐 도구와 고정 이후에 새로 생긴 도구에는 각각 도구 이름을
-  나열한 `tool-change` `warning`이 붙습니다. 더 이상 나열되지 않는 도구는 `info`입니다. 기준선은 그대로
-  유지되므로, 수락할 때까지 같은 warning이 계속 나타납니다. warning 때문에 종료 코드가 1이 되지는
-  않습니다.
-- **수락.** 도구를 검토한 뒤 `skillshare mcp check docs --live --accept-tools`를 실행합니다. 프로브한 선택된
-  서버는 각각 지금 나열한 내용을 새 기준선으로 기록하며, `info` 결과가 변경, 추가, 삭제된 도구를
-  나열합니다. `--live` 없이 `--accept-tools`를 쓰면 error입니다. 수락할 때마다 수락한 서버와 함께 작업 로그(`skillshare log`)에
-  기록됩니다. 이름은 전역과 각 `mcp.projects` root의
-  같은 이름 서버를 모두 선택하고 그 모두를 수락하므로, 보고서에 나온 서버를 하나씩 검토하세요. 읽을 수 없는
-  `tool-pins.json`(새 버전이 쓴 파일 포함)은 프로브한 각 서버에 대한 warning이 되며, 다른 서버의 고정을
-  담고 있을 수 있으므로 `--accept-tools`로도 다시 쓰지 않습니다. 다시 고정하려면 파일을 옮기세요.
+- **기록되는 것.** 도구 필드(`name`을 제외한 모든 최상위 키. `description`, `inputSchema`, `outputSchema`,
+  `annotations` 등)마다 SHA-256 해시 하나를 정규화한 JSON으로 계산합니다. 키 순서와 공백은 영향을 주지
+  않습니다. 함께 서버 연결의 해시도 기록합니다: 작성된 그대로의 `command`, `args`, `url`, `env`, `headers`,
+  `bearerToken`(`fromEnv` 참조는 값이 아니라 이름), 로컬 서버라면 시작하는 폴더. 이들은 범위(전역,
+  `mcp.projects` root, 또는 `-p`가 선택하는 프로젝트)와 서버 이름별로 Skillshare state 디렉터리의
+  `mcp/tool-pins.json`(`state.json` 옆)에 저장됩니다. description이나 스키마 텍스트는 저장하지 않습니다.
+- **검토.** 도구가 한 번도 승인되지 않은 서버는 검토되지 않은 상태이며, 모든 도구가 새 도구로 나열됩니다.
+  바뀐 서버는 새로 생기거나 바뀌거나 제거된 각 도구와 바뀐 필드 이름을 나열합니다. 승인 후 연결이 바뀐
+  서버는 이전 도구와 비교하지 않고 모든 도구를 새 도구로 나열합니다. 새로 생기거나 바뀐 도구마다, 설정한
+  값을 가린 채 서버가 보낸 그대로의 정의와, 그 텍스트에 대한 [audit 규칙](/docs/reference/commands/audit)의
+  발견 사항을 보여 줍니다(프로젝트의 서버에는 프로젝트 규칙도 적용). 규칙을 읽을 수 없으면 두 번째 warning이
+  도구가 audit되지 않았다고 알리며, 검토는 그대로 표시됩니다. 서버에는 `tool-change`라는 `warning`이 하나
+  붙고, 그 끝에 승인 명령이 나옵니다. `--json`에서는 검토가 `live.review`에 들어갑니다: `status`
+  (`unreviewed`, `changed`, `connection`), `revision`, `changes`. 각 change에는 `tool`, `change`(`new`,
+  `changed`, `removed`)와, 해당하면 `fields`, `definition`, `auditFindings`가 있습니다. warning 때문에 종료
+  코드가 1이 되지는 않습니다. 도구를 하나도 나열하지 않고 한 번도 승인되지 않은 서버는 검토할 것이 없습니다.
+- **수락.** 도구를 검토한 뒤 warning이 알려 주는 명령을 실행합니다. 예:
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`.
+  `--root ''`는 전역 서버를, `--root PATH`는 한 `mcp.projects` root의 서버를 선택하므로 그 서버만
+  시작됩니다. 프로브를 다시 실행하고, revision이 여전히 일치할 때만 승인을 기록합니다: 같은 도구, 연결,
+  설정, 저장된 기준선이어야 합니다. 그렇지 않으면 아무것도 쓰지 않고 명령이 실패합니다. live 검사를 다시
+  실행하고 보고된 내용을 검토하세요. 한 서버를 승인해도 다른 서버의 revision은 바뀌지 않습니다.
+  `--accept-tools`에는 `--live`, 서버 이름 하나, `--revision` 하나가 필요하며, `--revision`만 쓰면 error입니다.
+  수락할 때마다 수락한 서버, 또는 실패했다는 사실이 작업 로그(`skillshare log`)에 기록됩니다. 쓰기에 실패하면
+  아무것도 기록되지 않습니다.
+- **이전 고정.** 이 검토 이전에 쓰인 `tool-pins.json`(버전 1)은 그대로 읽습니다: 그 서버들은 검토되지 않은
+  것으로 취급되며, warning은 이전 해시와 일치하는 도구 수와, 바뀌었거나 새로 생겼거나 사라진 도구를
+  알려 줍니다. 수락하면 버전 2를 쓰고 이전 항목은 남겨 둡니다. 이전 Skillshare는 버전 2 파일을 읽을 수 없는
+  파일로 취급하며 다시 쓰지 않습니다. 읽을 수 없는 파일은 프로브한 각 서버에 대한 warning이 되며,
+  `--accept-tools`로도 다시 쓰지 않습니다. 처음부터 다시 하려면 파일을 옮기세요.
 
-`--live` 없이는 고정 내용을 읽지도 쓰지도 않습니다. 편집한 서버(다른 명령, 다른 URL)나 삭제한 뒤 다시 추가한
-서버는 같은 이름으로 고정 내용을 그대로 유지합니다. 도구가 정당하게 달라졌다면 새 정의를 한 번 수락하세요.
-`GET /api/mcp/check?live=1`(대시보드 **검사** 버튼이 호출하는 엔드포인트이며, 버튼은
-`live`를 보내지 않습니다)도 고정하고 비교하며 도구 토큰 수를 저장하지만 수락은 할 수 없습니다. 대시보드 **Context** 페이지의 **Check live** 버튼이 이 엔드포인트를 호출합니다.
+`--live` 없이는 기준선을 읽지도 쓰지도 않습니다. `sync`와 정적 검사는 도구를 승인하지 않습니다.
+`GET /api/mcp/check?live=1`(대시보드의 **도구 실시간 확인**. `project=`는 전역 목록으로, `project=PATH`는
+한 root로 제한)은 비교하고 도구 토큰 수를 저장하지만 아무것도 승인하지 않습니다. 검토가 있는 각 서버 아래에
+대시보드는 변경 내용, 도구별 **정의** 토글, **이 도구 수락**을 보여 줍니다. 이 버튼은 서버, 그 범위, 보여 준
+revision으로 `POST /api/mcp/check/accept`를 호출합니다. 그 사이 도구가 바뀌었으면 대시보드가 그렇게 알리고
+새 검토를 보여 줍니다. 대시보드 **Context** 페이지의 **Check live** 버튼도 `GET /api/mcp/check?live=1`을
+호출합니다.
 
 ## Stop managing a server {#stop-managing-a-server}
 
@@ -1210,7 +1229,7 @@ export default defineApp({ app: { accounts: { skillshare } } }, async (ctx) => (
   해석되지 않은 채로 도달합니다.
 - 로컬 작업 기록은 Skillshare state 디렉터리의 `mcp/` 아래에 존재합니다:
   `state.json`, 쓰기 중의 `pending.json`, `tool-pins.json`(`mcp check --live`의
-  [도구 고정](#pin-tool-definitions)), `tool-costs.json`(그
+  [승인한 도구 정의](#pin-tool-definitions)), `tool-costs.json`(그
   [도구 토큰 수](#count-tool-tokens)), 그리고 `backups/`(Agent 파일별 최신 20개).
   이 디렉터리를 이식 가능한 매니페스트로 공유하지 마세요.
 

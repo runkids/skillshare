@@ -63,12 +63,16 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `sync mcp` and the dashboard Context page add these up per MCP target (a project root also
   counts the global servers it keeps on) and warn above `context_budget.warn_mcp_tool_tokens`
   (default 30000, `0` disables); uncounted servers are listed, not counted as 0.
-- `mcp check --live` also pins each tool's definition (hash of name, description and input
-  schema) on a server's first probe, in `mcp/tool-pins.json` of the state directory. Later
-  probes warn (`tool-change`) about a changed or new tool and note a removed one; the pin is
-  kept until `--accept-tools` (only with `--live`) re-baselines every probed server, so
-  review the changes first; each acceptance is recorded in the operations log. An unreadable pin file is never rewritten; move it away to pin
-  again. Without `--live` the pins are untouched.
+- `mcp check --live` approves nothing. A server whose tools were never approved, changed since
+  (per top-level field), or whose connection (command, args, url, env, headers, token, start
+  folder) changed is a `tool-change` warning; `--json` has `live.review` with `status`,
+  `revision` and each new, changed or removed tool's `fields`, redacted `definition` and audit
+  findings. Show the user the review; after they approve, run the command the warning ends with:
+  `mcp check NAME --live --accept-tools --revision REV --root ROOT` (`--root ''` is the global
+  list). It records the hashes in `mcp/tool-pins.json` (version 2; version 1 pins are kept and
+  compared) only if the tools, connection, config and stored baseline still match; otherwise it
+  writes nothing and fails, so check again. Each accept is in the operations log. `sync` and
+  static checks never approve tools. `--root PATH` limits any check to one list.
 - `mcp serve` serves skills to Agents that cannot reach the synced folders (VMs, MCP
   gateways): stdio by default, global unless `-p`. `--target NAME` applies that target's
   filters. `resources/list` lists served `SKILL.md` files with frontmatter name and description.
