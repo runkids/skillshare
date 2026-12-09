@@ -20,6 +20,7 @@ type projectSyncJSON struct {
 	Failed          []ssync.TargetFailure          `json:"failed"`
 	FolderConflicts []config.SkillsFolderConflict  `json:"folder_conflicts"`
 	PathOverlap     int                            `json:"path_overlap"`
+	PathOverlaps    []ssync.PathOverlap            `json:"path_overlaps"`
 	Extras          []syncExtrasJSONEntry          `json:"extras"`
 	ssync.IgnoreReport
 }
@@ -60,7 +61,7 @@ func projectSyncPayload(r *projectSyncRun, agentsSource string) *projectSyncJSON
 		return nil
 	}
 	// Mirror the dashboard sync envelope from the agents the sync discovered.
-	p := &projectSyncJSON{Results: projectSlice(r.Results), Warnings: projectSlice(r.Warnings), Unmatched: projectSlice(r.Unmatched), Failed: projectSlice(r.Failed), FolderConflicts: projectSlice(r.FolderConflicts), PathOverlap: r.PathOverlap, Extras: projectSlice(r.Extras), IgnoreReport: ssync.NewIgnoreReport(r.IgnoreStats, agentsSource, r.AllAgents)}
+	p := &projectSyncJSON{Results: projectSlice(r.Results), Warnings: projectSlice(r.Warnings), Unmatched: projectSlice(r.Unmatched), Failed: projectSlice(r.Failed), FolderConflicts: projectSlice(r.FolderConflicts), PathOverlap: r.PathOverlap, PathOverlaps: projectSlice(r.PathOverlaps), Extras: projectSlice(r.Extras), IgnoreReport: ssync.NewIgnoreReport(r.IgnoreStats, agentsSource, r.AllAgents)}
 	for i := range p.Results {
 		row := &p.Results[i]
 		row.Linked = projectSlice(row.Linked)

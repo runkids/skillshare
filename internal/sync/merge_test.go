@@ -535,12 +535,12 @@ func TestPruneOrphanLinks_KeepsExternal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// External symlink should be kept with warning
+	// A live link another tool made is kept as the user's own, without a warning.
 	if _, err := os.Lstat(filepath.Join(tgt, "ext-skill")); err != nil {
 		t.Error("expected external symlink to be kept")
 	}
-	if len(result.Warnings) != 1 {
-		t.Errorf("expected 1 warning for external symlink, got %d", len(result.Warnings))
+	if len(result.Warnings) != 0 || len(result.LocalDirs) != 1 {
+		t.Errorf("expected no warning and 1 local entry, got %v and %v", result.Warnings, result.LocalDirs)
 	}
 }
 
