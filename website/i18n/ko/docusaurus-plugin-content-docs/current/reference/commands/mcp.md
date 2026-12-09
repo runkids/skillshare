@@ -920,7 +920,7 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   붙고, 그 끝에 승인 명령이 나옵니다. `--json`에서는 검토가 `live.review`에 들어갑니다: `status`
   (`unreviewed`, `changed`, `connection`), `revision`, `changes`. 각 change에는 `tool`, `change`(`new`,
   `changed`, `removed`)와, 해당하면 `fields`, `definition`, `auditFindings`가 있습니다. warning 때문에 종료
-  코드가 1이 되지는 않습니다. 도구를 하나도 나열하지 않고 한 번도 승인되지 않은 서버는 검토할 것이 없습니다.
+  코드가 1이 되지는 않습니다. 도구를 하나도 나열하지 않는 서버도 다른 서버처럼 검토하고 승인합니다.
 - **수락.** 도구를 검토한 뒤 warning이 알려 주는 명령을 실행합니다. 예:
   `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`.
   `--root ''`는 전역 서버를, `--root PATH`는 한 `mcp.projects` root의 서버를 선택하므로 그 서버만

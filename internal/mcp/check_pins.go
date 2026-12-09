@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -195,7 +196,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 			review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
 		}
 	}
-	if len(review.Changes) == 0 {
+	if status == "changed" && len(review.Changes) == 0 {
 		return nil, nil
 	}
 	rules, auditErr := audit.Rules()
@@ -214,7 +215,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	for _, change := range review.Changes {
 		names = append(names, change.Tool)
 	}
-	prefix += strings.Join(names, ", ")
+	prefix += cmp.Or(strings.Join(names, ", "), "(no tools)")
 	if !exists && len(v1) > 0 {
 		var matched, changed, added, gone []string
 		for _, n := range sortedKeys(current.Tools) {

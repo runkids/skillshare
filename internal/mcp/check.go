@@ -124,7 +124,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(all))
+				return nil, fmt.Errorf("%w %q; known servers: %s", ErrUnknownServer, name, knownNames(all))
 			}
 		}
 	}

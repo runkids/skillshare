@@ -794,7 +794,7 @@ Agent は、ツールを呼び出す前にすべてのツールの名前、説�
   コマンドが示されます。`--json` ではレビューが `live.review` に入ります: `status`（`unreviewed`、`changed`、
   `connection`）、`revision`、`changes`。各 change には `tool`、`change`（`new`、`changed`、`removed`）と、
   該当する場合は `fields`、`definition`、`auditFindings` があります。warning で終了コードが 1 になることは
-  ありません。ツールを 1 つも一覧にせず、一度も承認されていないサーバーには確認するものがありません。
+  ありません。ツールを 1 つも一覧にしないサーバーも、ほかのサーバーと同じように確認して承認します。
 - **受け入れ。** ツールを確認してから、warning が示すコマンドを実行します。例:
   `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`。
   `--root ''` はグローバルのサーバーを、`--root PATH` は 1 つの `mcp.projects` root のサーバーを選ぶため、

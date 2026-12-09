@@ -59,14 +59,22 @@ func (s *Server) handleMCPCheckAccept(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeOpsLog("mcp check --accept-tools", status, start, map[string]any{"name": body.Name, "project": body.Project, "scope": "ui"}, "")
 	if err != nil {
-		code := http.StatusInternalServerError
-		if errors.Is(err, mcp.ErrStaleReview) {
-			code = http.StatusConflict
-		}
-		writeError(w, code, err.Error())
+		writeError(w, checkAcceptStatus(err), err.Error())
 		return
 	}
 	writeJSON(w, report)
+}
+
+// checkAcceptStatus answers 400 for a request naming no configured server, as the check does,
+// and 409 for a review that no longer matches.
+func checkAcceptStatus(err error) int {
+	switch {
+	case errors.Is(err, mcp.ErrStaleReview):
+		return http.StatusConflict
+	case errors.Is(err, mcp.ErrUnknownProject), errors.Is(err, mcp.ErrUnknownServer):
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
 }
 
 // handleMCPCosts answers, per MCP target, what the synced servers' tool definitions cost as

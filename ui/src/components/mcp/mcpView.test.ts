@@ -85,6 +85,13 @@ describe('MCP view helpers', () => {
       ),
     ).toEqual({ key: 'mcp.check.finding.toolsUnreviewed', tools: 'read, write' });
     expect(
+      parseToolChange(`server connection changed since tools were reviewed: (no tools)${accept}`),
+    ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: '' });
+    expect(parseToolChange(`tools have not been reviewed: (no tools)${accept}`)).toEqual({
+      key: 'mcp.check.finding.toolsUnreviewed',
+      tools: '',
+    });
+    expect(
       parseToolChange(`server connection changed since tools were reviewed: read${accept}`),
     ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: 'read' });
     expect(parseToolChange('tool definitions were not audited: bad rules')).toBeUndefined();

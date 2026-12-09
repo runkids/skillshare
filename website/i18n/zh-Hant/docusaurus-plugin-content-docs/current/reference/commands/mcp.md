@@ -862,7 +862,7 @@ server 可以在你審核之後改變工具的說明或接受的輸入，而 Age
   `tool-change` 的 `warning`，結尾附上接受它的指令。`--json` 中審核位於 `live.review`：`status`
   （`unreviewed`、`changed` 或 `connection`）、`revision` 與 `changes`，每項包含 `tool`、`change`
   （`new`、`changed` 或 `removed`），以及適用時的 `fields`、`definition` 與 `auditFindings`。warning
-  不會讓結束代碼變成 1。沒有列出任何工具且從未被核准的 server 沒有需要審核的內容。
+  不會讓結束代碼變成 1。沒有列出任何工具的 server 也像其他 server 一樣審閱並接受。
 - **接受。** 審閱這些工具後，執行 warning 給出的指令，例如
   `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`。
   `--root ''` 選擇全域 server，`--root PATH` 選擇某個 `mcp.projects` root 的 server，因此只會啟動那個

@@ -890,7 +890,7 @@ server 的工具与你批准过的进行比较，其余的都请你审核；没�
   `tool-change` 的 `warning`，末尾给出接受它的命令。`--json` 中审核位于 `live.review`：`status`
   （`unreviewed`、`changed` 或 `connection`）、`revision` 和 `changes`，每项包含 `tool`、`change`
   （`new`、`changed` 或 `removed`），以及适用时的 `fields`、`definition` 和 `auditFindings`。warning
-  不会让退出码变成 1。没有列出任何工具且从未被批准的 server 没有需要审核的内容。
+  不会让退出码变成 1。没有列出任何工具的 server 也像其他 server 一样审核并接受。
 - **接受。** 审核这些工具后，运行 warning 给出的命令，例如
   `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`。
   `--root ''` 选择全局 server，`--root PATH` 选择某个 `mcp.projects` root 的 server，因此只会启动那个

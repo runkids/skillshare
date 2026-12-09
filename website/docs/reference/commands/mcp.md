@@ -1046,7 +1046,7 @@ approved and asks you to review anything else; nothing is approved without you.
   `live.review`: `status` (`unreviewed`, `changed` or `connection`), `revision`, and
   `changes`, each with `tool`, `change` (`new`, `changed` or `removed`), and `fields`,
   `definition` and `auditFindings` where they apply. Warnings do not make the exit code
-  1. A server that lists no tools and was never approved has nothing to review.
+  1. A server that lists no tools is reviewed and accepted like any other.
 - **Accept.** Review the tools, then run the command the warning gives, such as
   `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`.
   `--root ''` selects the global server and `--root PATH` one `mcp.projects` root's, so

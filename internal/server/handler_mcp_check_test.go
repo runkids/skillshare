@@ -245,6 +245,13 @@ func TestMCPCheckAcceptReview(t *testing.T) {
 		s.handleMCPCheckAccept(w, httptest.NewRequest(http.MethodPost, "/api/mcp/check/accept", strings.NewReader(body)))
 		return w
 	}
+	for _, body := range []string{`{"name":"docs","project":"/nope","revision":"r"}`, `{"name":"missing","project":"","revision":"r"}`} {
+		w := httptest.NewRecorder()
+		s.handleMCPCheckAccept(w, httptest.NewRequest(http.MethodPost, "/api/mcp/check/accept", strings.NewReader(body)))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d %s", body, w.Code, w.Body.String())
+		}
+	}
 	if w := accept("wrong"); w.Code != http.StatusConflict {
 		t.Fatalf("wrong revision: %d %s", w.Code, w.Body.String())
 	}

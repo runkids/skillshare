@@ -372,12 +372,12 @@ func TestToolReviewConnectionChangeRefusesOldRevision(t *testing.T) {
 		"url":       {Server{URL: "https://one.example/mcp"}, Server{URL: "https://two.example/mcp"}, "", ""},
 	}
 	base := Server{Command: "run", Args: []string{"one"}, Env: map[string]Value{"REGION": {Literal: "west"}, "TOKEN": {FromEnv: "TOKEN"}}, Headers: map[string]Value{"X-Region": {Literal: "west"}}}
-	oldConnection := connectionID(base, "/first")
-	noTools := newLiveProbe(Server{Command: "run", Args: []string{"two"}, Env: base.Env, Headers: base.Headers}, "/first", time.Second, offlineCheck())
+	oldConnection := connectionID(Server{URL: "https://one.example/mcp"}, "")
+	noTools := newLiveProbe(Server{URL: "https://two.example/mcp"}, "", time.Second, offlineCheck())
 	noTools.tools = map[string]probedTool{}
-	noToolsPins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"server": {Connection: oldConnection, Tools: map[string]map[string]string{}}}}}
-	if review, findings := (&toolBaseline{pins: noToolsPins}).compare("", "server", noTools); review != nil || len(findings) != 0 {
-		t.Fatalf("connection without tools has nothing to approve: %+v %+v", review, findings)
+	noToolsPins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"server": {Connection: oldConnection, Tools: map[string]map[string]string{"read": {}}}}}}
+	if review, findings := (&toolBaseline{pins: noToolsPins}).compare("", "server", noTools); review == nil || review.Status != "connection" || review.Revision == "" || len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "server connection changed since tools were reviewed: (no tools); review them") {
+		t.Fatalf("connection without tools: %+v %+v", review, findings)
 	}
 	firstOpts, secondOpts := offlineCheck(), offlineCheck()
 	firstOpts.LookupEnv = func(string) (string, bool) { return "old-token", true }
@@ -420,10 +420,22 @@ func TestToolReviewEmptyAndLegacyDifferences(t *testing.T) {
 	p := newLiveProbe(Server{Command: "tool"}, "", time.Second, offlineCheck())
 	p.tools = map[string]probedTool{}
 	pins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
-	baseline := &toolBaseline{pins: pins}
-	if review, _ := baseline.compare("", "fake", p); review != nil {
-		t.Fatalf("empty review: %+v", review)
+	s := checkService(t, "mcp: {}\n")
+	source, err := LoadSource(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
 	}
+	empty, findings := s.loadToolBaseline().compare("", "empty", p)
+	if empty == nil || empty.Status != "unreviewed" || empty.Revision == "" || len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "tools have not been reviewed: (no tools); review them") {
+		t.Fatalf("empty review: %+v %+v", empty, findings)
+	}
+	if err := s.loadToolBaseline().accept(s, source, "", "empty", p, empty.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if review, _ := s.loadToolBaseline().compare("", "empty", p); review != nil {
+		t.Fatalf("accepted empty review: %+v", review)
+	}
+	baseline := &toolBaseline{pins: pins}
 	p.tools["same"] = probedTool{v1: "same-hash", fields: map[string]string{}, raw: json.RawMessage(`{"name":"same"}`)}
 	p.tools["changed"] = probedTool{v1: "new-hash", fields: map[string]string{}, raw: json.RawMessage(`{"name":"changed"}`)}
 	p.tools["added"] = probedTool{fields: map[string]string{}, raw: json.RawMessage(`{"name":"added"}`)}
