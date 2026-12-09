@@ -681,6 +681,17 @@ export function counts(items) {
   return c;
 }
 
+// The tab-bar button copies the buttons of the tab bar it sits beside. Herdr's current main
+// layout draws that bar with sheet-tabs: borderless Files and Changes buttons centred in the
+// bottom 35 px (strip) of a 46 px bar. Other layouts, the complete Layout package's included,
+// use tabs.
+export function toggleLook(root) {
+  const row = (node) => (node?.children?.some((c) => c?.id === "skillshare-toggle") ? node : (node?.children ?? []).reduce((found, c) => found ?? row(c), null));
+  return row(root)?.children.some((c) => c?.content?.mod === "sheet-tabs")
+    ? { strip: 35, pad: 12, h: 28, px: 9, gap: 6, rounded: 7, text: 12.5, icon: 14 }
+    : { strip: 0, pad: 10, h: 26, px: 8, gap: 5, rounded: 6, text: 12, icon: 16 };
+}
+
 // "owner/repo", "github.com/owner/repo" or a URL → something git can clone, and whether the
 // source names one skill inside the repo (then there is nothing to pick).
 export function cloneUrl(source) {
