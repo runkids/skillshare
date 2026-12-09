@@ -675,10 +675,9 @@ a detach failure; the other extras still sync and the next run retries it.
 shows the same line after a pull. `pull` and the dashboard's **Sync** detach the same way;
 syncing one extra from the dashboard or the `extras list` TUI detaches only that extra's
 departed deliveries, such as its old target, and syncing one project records but detaches
-nothing. If the record cannot be saved, the target reports the error, and what a folder
-extra in `merge` or `copy` mode (or with an extension) created or changed for it is
-removed again; a single-file extra or a `symlink` folder stays in place, and the next
-sync records it. If the record cannot be read, the global extras sync stops and places no
+nothing. If the record cannot be saved, the target reports the error and keeps what it
+placed. The next sync records it, except a copy already identical to the source, which a
+later detach then leaves in place. If the record cannot be read, the global extras sync stops and places no
 extra; `sync --all` still syncs skills, agents, MCP and hooks but exits non-zero.
 
 :::info Both modes supported
