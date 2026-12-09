@@ -265,7 +265,7 @@ func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
 	}
 }
 
-func TestDetachSharedExtras_SelectedKeepsOtherActiveDelivery(t *testing.T) {
+func TestDetachSharedExtras_KeepsOtherActiveDelivery(t *testing.T) {
 	home := sharedTestHome(t)
 	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
 	if err := os.MkdirAll(target, 0755); err != nil {
@@ -286,7 +286,7 @@ func TestDetachSharedExtras_SelectedKeepsOtherActiveDelivery(t *testing.T) {
 	if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra, Placed: map[string]string{"rule.md": hash}}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DetachSharedExtras(cfg, false, "old"); err != nil {
+	if _, err := DetachSharedExtras(cfg, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); err != nil {
