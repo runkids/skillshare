@@ -96,6 +96,8 @@ install on a recorded directory reports it as installed and adds any missing
 config entry. A remote extra cannot be renamed in place; the error says to
 remove it and install again. `extras remove -p` drops the config entry and
 the pin, and keeps the downloaded files, as it does for local extras.
+Installing it again fetches the current commit over those kept files when
+they are unchanged; edited files need `--force`.
 
 **Copy targets.** After an update, copy-mode targets keep their existing
 conflict rule: a changed file needs `sync extras --force`, as for any local
