@@ -1131,6 +1131,7 @@ func (m extrasListTUIModel) syncGlobalExtra(extra config.ExtraConfig, targets []
 	extra.Targets = targets
 	run := sync.RunExtraTargets(extra, source, sync.ExtraRunOptions{
 		Placements: placements, ResolvePath: config.ExpandPath,
+		AgentTargetPaths: collectAgentTargetPathsGlobal(m.cfg),
 		ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) { return resolveExtension(ext, globalExtensionsDir()) },
 	})
 	if run.SourceMissing {
