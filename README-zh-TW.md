@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.0 — `skillshare plugin unpack` 會把 Agent Plugin 展開成你選的 skill 和 MCP 伺服器；`sync` 會把每個 Agent 的 skill 清單和該 Agent 自己的上限比較，並把 `skills.listing_budget` 寫進 Claude Code 或 Codex 的設定；`hooks.external` 會把其他工具安裝的 hook 另外列出，不再標成未管理。`skillshare analyze --fail-on` 可在 CI 裡檢查 skill 檔案和 token 預算，`doctor` 會找出裝了兩份的 skill，專案可以宣告自己的 extras，並讓分發的檔案不出現在 `git status`。Claw Code、JCode 和 CUGA Agent 加入目標，dashboard 的 Skills 頁面會依 repo 分組顯示 skill。 [plugin 指令參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/plugin) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.3 — 在 dashboard 編輯、用 dashboard 的目標設定修改，或透過 MCP 編輯的 skill 與 agent 檔案，現在會先把舊內容存進檔案歷史，存錯了可以用 `skillshare backup files restore` 或「設定 > 備份 > 檔案」還原。OpenCode、Kilo Code、Goose 和 Crush 目標會像各工具一樣依照 `OPENCODE_CONFIG_DIR`、`KILO_CONFIG_DIR`、`GOOSE_PATH_ROOT` 和 `CRUSH_SKILLS_DIR` 找資料夾。dashboard 的同步頁面用一行說明每個沒動到的項目；某個目標也會讀另一個目標的 skill 資料夾時，會列出因此多載入的 skill 和處理方式。`plugin add --place` 現在能把 Herdr 面板放在 sheet-tabs 分頁列旁邊，`install` 也不會再因 clone 進度更新而偶爾當掉。 [檔案歷史 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/backup#file-history) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

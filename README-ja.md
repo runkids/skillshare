@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.0 — `skillshare plugin unpack` は Agent Plugin を選んだ skill と MCP サーバーに展開します。`sync` は各 Agent の skill 一覧をその Agent 自身の上限と比べ、`skills.listing_budget` を Claude Code や Codex の設定に書き込みます。`hooks.external` は別のツールがインストールする hook を、管理外としてではなく別枠で一覧します。`skillshare analyze --fail-on` は CI で skill ファイルとトークン予算をチェックし、`doctor` は二重にインストールされた skill を見つけます。プロジェクトは独自の extras を宣言でき、配布したファイルを `git status` に出さないようにできます。Claw Code、JCode、CUGA Agent がターゲットに加わり、dashboard の Skills ページは skill を repo ごとにまとめます。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.3 — dashboard で編集した、dashboard のターゲット設定で変えた、または MCP で編集した skill と agent のファイルは、古い内容をファイル履歴に残すようになり、保存を誤っても `skillshare backup files restore` か「設定 > バックアップ > ファイル」で戻せます。OpenCode、Kilo Code、Goose、Crush のターゲットは、各ツールと同じように `OPENCODE_CONFIG_DIR`、`KILO_CONFIG_DIR`、`GOOSE_PATH_ROOT`、`CRUSH_SKILLS_DIR` に従います。dashboard の同期ページは、触れない項目をそれぞれ一行で説明し、あるターゲットが別のターゲットの skill フォルダーも読むときは、それで読み込まれる skill と止め方を示します。`plugin add --place` は Herdr パネルを sheet-tabs のタブバーの横に置けるようになり、`install` が clone の進捗更新でまれに落ちることもなくなりました。 [ファイル履歴 →](https://skillshare.runkids.cc/ja/docs/reference/commands/backup#file-history) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

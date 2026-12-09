@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.0 — `skillshare plugin unpack` turns an Agent Plugin into the skills and MCP servers you pick, `sync` compares each Agent's skill listing with that Agent's own limit and writes `skills.listing_budget` into Claude Code's or Codex's setting, and `hooks.external` lists hooks another tool installs apart instead of as unmanaged. `skillshare analyze --fail-on` lints skill files and token budgets in CI, `doctor` finds skills installed twice, and projects can declare their own extras and keep delivered files out of `git status`. Claw Code, JCode and CUGA Agent join the targets, and the dashboard's Skills page groups skills by repo. [Plugin reference →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.3 — skill and agent files you edit in the dashboard, change with the dashboard's target setting, or edit over MCP now keep their old content in the file history, so `skillshare backup files restore` or Settings > Backup > Files can bring back a bad save. OpenCode, Kilo Code, Goose and Crush targets follow `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT` and `CRUSH_SKILLS_DIR` the way each tool does. The dashboard's Sync page says in one line what it leaves alone, and when a target also reads another target's skill folder, it names the skills that loads and how to stop it. `plugin add --place` now puts the Herdr panel beside the sheet-tabs tab bar, and `install` no longer crashes now and then on a clone progress update. [File history →](https://skillshare.runkids.cc/docs/reference/commands/backup#file-history) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -446,6 +446,7 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/flight505"><img src="https://github.com/flight505.png" width="50" style="border-radius:50%" alt="flight505"></a>
 <a href="https://github.com/garysassano"><img src="https://github.com/garysassano.png" width="50" style="border-radius:50%" alt="garysassano"></a>
 <a href="https://github.com/ajanderson1"><img src="https://github.com/ajanderson1.png" width="50" style="border-radius:50%" alt="ajanderson1"></a>
+<a href="https://github.com/horobryh22"><img src="https://github.com/horobryh22.png" width="50" style="border-radius:50%" alt="horobryh22"></a>
 
 ---
 
