@@ -251,11 +251,7 @@ describe('updates from another computer', () => {
 
   it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
-    vi.mocked(api.pull).mockResolvedValueOnce({
-      ...dryPull,
-      wouldInstall: ['_team'],
-      legacy: true,
-    });
+    vi.mocked(api.pull).mockResolvedValueOnce(dryPull);
     mount();
     fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync both ways' }));
@@ -267,7 +263,7 @@ describe('updates from another computer', () => {
 
   it('previews a pull with a dry-run request', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, isDirty: false });
-    vi.mocked(api.pull).mockResolvedValueOnce({ ...dryPull, wouldInstall: ['_team'] });
+    vi.mocked(api.pull).mockResolvedValueOnce(dryPull);
     mount();
     fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pull' }));

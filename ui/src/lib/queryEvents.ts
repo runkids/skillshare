@@ -166,7 +166,7 @@ const events = {
   backupRestored: () => keys(k.backups, k.targets.all),
   logsCleared: () => keys(k.logAll, k.logStatsAll),
   gitFetched: () => keys(k.gitStatus),
-  // A pull can install the skills its records name and syncs the targets, which logs both.
+  // A pull can install missing tracked repos and syncs the targets, which logs both.
   gitChanged: () => [
     bundleList,
     ...keys(
