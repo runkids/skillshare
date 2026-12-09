@@ -617,6 +617,8 @@
       "type": "object",
       "description": "Configuration for a non-skill resource type (rules, commands, etc.).",
       "required": ["name"],
+      "if": {"required": ["remote"]},
+      "else": {"required": ["targets"]},
       "additionalProperties": false,
       "properties": {
         "name": {

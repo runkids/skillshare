@@ -554,4 +554,6 @@ git add .skillshare/ && git commit -m "Update remote skills"
 
 ## Update remote extras
 
+To update a skill named `extras`, use `skillshare update skills extras`.
+
 Run `skillshare update extras cursor-rules -p` or `skillshare update extras --all -p` to fetch the latest revision. Local edits are skipped unless `--force` is used. `--dry-run`, `--skip-audit`, `--threshold`, and `--json` are supported.

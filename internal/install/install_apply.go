@@ -424,7 +424,13 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			hint := buildForceHint(source.Raw, opts.Into)
 			var recorded *MetadataEntry
 			if rel, err := filepath.Rel(opts.SourceDir, destPath); err == nil {
-				recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
+				if opts.Kind == "extra" {
+					if store, _, err := ReadMetadata(opts.SourceDir); err == nil {
+						recorded = store.GetExact(rel)
+					}
+				} else {
+					recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
+				}
 			}
 			if err := checkExistingConflict(destPath, recorded, source.CloneURL, source.Subdir, hint); err != nil {
 				return nil, err
@@ -517,7 +523,9 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	}
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 
 	result.Action = "copied"
 	return result, nil
@@ -556,7 +564,9 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	}
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(destPath, source.authEnv())...)
 
 	// Security audit
@@ -831,7 +841,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Fast path 2b: CNB Contents API
-	if subdirPath == "" && !hasRef && isCNBAPISource(source) {
+	if subdirPath == "" && !hasRef && !source.RequireCommit && isCNBAPISource(source) {
 		repo := cnbRepoPath(source.CloneURL)
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -860,12 +870,6 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 	}
 
-	// A project pin needs a full commit. If the API could not supply one,
-	// retry through Git before publishing the downloaded files.
-	if source.RequireCommit && subdirPath != "" && source.Commit == "" {
-		cleanupTempRepo(tempRepoPath)
-		subdirPath = ""
-	}
 	// Fallback: full clone + fuzzy subdir resolution
 	if subdirPath == "" {
 		cleanupTempRepo(tempRepoPath)
@@ -922,7 +926,9 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	result.upstream = listUpstream(source, tempRepoPath)
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 
 	result.Action = "cloned and extracted"
 	return result, nil

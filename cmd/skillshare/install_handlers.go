@@ -941,9 +941,9 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		AuditVerbose: opts.AuditVerbose,
 	}
 
-	restored, err := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
-	if err != nil {
-		return summary, err
+	restored, extraErr := restoreMissingExtras(cfg.Extras, cfg.EffectiveExtrasSource(), "", opts, parseOptsFromConfig(cfg))
+	if extraErr != nil {
+		ui.StepFail("extras", extraErr.Error())
 	}
 	summary.InstalledSkills = restored
 	summary.SkillCount = len(restored)
@@ -956,7 +956,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in metadata", 0)
 		ui.Next("skillshare install <source>", "install a skill first")
-		return summary, nil
+		return summary, extraErr
 	}
 
 	total := len(ctx.ConfigSkills())
@@ -988,13 +988,13 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 			parts = append(parts, fmt.Sprintf("%d failed", len(result.FailedSkills)))
 		}
 		ui.StepResult("error", strings.Join(parts, ", "), elapsed)
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, nil
+		return summary, extraErr
 	}
 
 	elapsed := time.Since(installStart)
@@ -1016,7 +1016,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return summary, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return summary, errors.Join(extraErr, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures))
 }
 
 // renderSkillMeta prints the skill's description and license; the Install

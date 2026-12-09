@@ -34,7 +34,7 @@ func LoadExtrasLock(dir string) (*ExtrasLock, error) {
 
 func (l *ExtrasLock) PinFor(name, source string) string {
 	e := l.Extras[name]
-	if e.Source == source && len(e.Commit) == 40 && IsCommitSHA(e.Commit) {
+	if e.Source == source && (len(e.Commit) == 40 || len(e.Commit) == 64) && IsCommitSHA(e.Commit) {
 		return e.Commit
 	}
 	return ""

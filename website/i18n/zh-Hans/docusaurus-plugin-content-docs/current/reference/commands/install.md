@@ -233,7 +233,7 @@ skillshare sync
 `push`/`pull` 通过 git 同步实际的 Skill **文件**。`install` from config 则从 **source URL** 重新下载。两者是互补的 —— 具体该用哪个，参见 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
 :::
 
-使用不带参数的 install 时，`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 和 `--update` 不受支持（它们需要 source 参数）。`--dry-run`、`--force`、`--skip-audit` 以及阈值覆盖项（`--audit-threshold` / `--threshold` / `-T`）可以正常使用。
+使用不带参数的 install 时，`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all` 和 `--yes` 不受支持（它们需要 source 参数）。`--dry-run`、`--update`、`--force`、`--skip-audit` 以及阈值覆盖项（`--audit-threshold` / `--threshold` / `-T`）可以正常使用。
 
 ### CI 中的 frozen 安装 {#frozen-install}
 
@@ -887,6 +887,12 @@ skillshare install github.com/user/repo -s pdf -a tutor
 skillshare install anthropics/skills/skills/pdf
 skillshare sync  # ← 别忘了这一步！
 ```
+
+
+使用 `--name` 指定远程 extra 的名称；`extras` 命令中的 `--as` 指定目标文件名。
+
+
+使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安装 Git 目录。通过 `skillshare extras` 配置 target，再运行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安装会经过常规审计；`--skip-audit` 和 `--force` 与 skill 的含义相同。不带参数的 `skillshare install -p` 按 `.skillshare/extras.lock.json` 中的 pin 恢复缺失的 extra；全局安装使用分支最新版本。`--frozen` 只检查 skill。
 
 ## 另请参阅
 

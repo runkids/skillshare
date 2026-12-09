@@ -375,4 +375,4 @@ Without `-P`, a terminal may offer pattern selection. Available patterns: `tool-
 
 **After create:** Edit SKILL.md → `skillshare sync`
 
-Remote extras: `skillshare install owner/ai-hub/rules --kind extra --name rules -p`. Bare install restores missing extras; project pins live in `.skillshare/extras.lock.json`. `--frozen` checks skills only.
+Remote extras: `skillshare install owner/ai-hub/rules --kind extra --name rules -p`. `--name` names the extra; `--as` in extras commands names a target file. Bare install restores missing extras; project pins live in `.skillshare/extras.lock.json`. `--frozen` checks skills only.

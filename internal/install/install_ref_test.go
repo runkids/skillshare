@@ -85,3 +85,15 @@ func TestCloneRepo_PinnedRef(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckoutOnBranchDetachedDefault(t *testing.T) {
+	repo, _, _ := setupPinRemote(t)
+	dest := filepath.Join(t.TempDir(), "repo")
+	if err := cloneRepo(repo, dest, "", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dest, "checkout", "--detach")
+	if checkoutOnBranch(dest, "") {
+		t.Fatal("detached checkout accepted for default branch")
+	}
+}

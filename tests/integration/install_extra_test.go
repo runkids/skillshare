@@ -300,3 +300,138 @@ func TestInstallExtra_RepeatDifferentBranch(t *testing.T) {
 		t.Fatal("repeat changed branch without updating files")
 	}
 }
+
+func TestInstallExtra_UpdateProtectsLocalEdits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "first\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	remote := "file://" + hub + "//rules"
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	file := filepath.Join(project, ".skillshare/extras/rules/a.mdc")
+	sb.WriteFile(file, "edited\n")
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "--update", "-p").AssertFailure(t)
+	if got := sb.ReadFile(file); got != "edited\n" {
+		t.Fatalf("local edit lost: %q", got)
+	}
+}
+
+func TestInstallExtra_RestoreUnpinnedRecordsPin(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "safe\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	root := filepath.Join(project, ".skillshare")
+	f, err := os.OpenFile(filepath.Join(root, "config.yaml"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("extras:\n  - name: rules\n    remote: file://" + hub + "//rules\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(root, "extras.lock.json")); err != nil {
+		t.Fatalf("missing pin: %v", err)
+	}
+	ignore := sb.ReadFile(filepath.Join(root, ".gitignore"))
+	if !strings.Contains(ignore, "extras/rules/") {
+		t.Fatalf("missing ignore entry: %s", ignore)
+	}
+}
+
+func TestInstallExtra_ManifestUpdateFollowsMovedPin(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "first\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	root := filepath.Join(project, ".skillshare")
+	remote := "file://" + hub + "//rules"
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "second\n")
+	testutil.RunGit(t, hub, "add", "-A")
+	testutil.RunGit(t, hub, "commit", "-m", "second")
+	sb.RunCLIInDir(project, "update", "extras", "rules", "-p").AssertSuccess(t)
+	newPin := sb.ReadFile(filepath.Join(root, "extras.lock.json"))
+	sb.WriteFile(filepath.Join(root, "extras/rules/a.mdc"), "first\n")
+	// Restore the first version and its recorded hashes, while keeping the moved lock.
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "--force", "-p").AssertSuccess(t)
+	// The force install was at the tip, so advance the remote and lock once more.
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "third\n")
+	testutil.RunGit(t, hub, "add", "-A")
+	testutil.RunGit(t, hub, "commit", "-m", "third")
+	sb.RunCLIInDir(project, "update", "extras", "rules", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(root, "extras.lock.json"), newPin)
+	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "third\n" {
+		t.Fatalf("bare install changed content: %q", got)
+	}
+	sb.RunCLIInDir(project, "install", "--update", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "second\n" {
+		t.Fatalf("pinned content = %q", got)
+	}
+}
+
+func TestInstallExtra_UpdateKeepsAllFilesWithoutSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/SKILL.md"), "---\nname: rules\ndescription: fixture\n---\n# rules\n")
+	sb.WriteFile(filepath.Join(hub, "rules/nested/SKILL.md"), "# nested\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	remote := "file://" + hub + "//rules"
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	if err := os.Remove(filepath.Join(hub, "rules/SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(hub, "rules/new.txt"), "new\n")
+	testutil.RunGit(t, hub, "add", "-A")
+	testutil.RunGit(t, hub, "commit", "-m", "change")
+	sb.RunCLIInDir(project, "update", "extras", "rules", "-p").AssertSuccess(t)
+	for _, file := range []string{"nested/SKILL.md", "new.txt"} {
+		if _, err := os.Stat(filepath.Join(project, ".skillshare/extras/rules", file)); err != nil {
+			t.Fatalf("missing %s: %v", file, err)
+		}
+	}
+}
+
+func TestInstallExtra_UpdateJSONReportsLocalEdit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "first\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	remote := "file://" + hub + "//rules"
+	sb.RunCLIInDir(project, "install", remote, "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(project, ".skillshare/extras/rules/a.mdc"), "edited\n")
+	result := sb.RunCLIInDir(project, "update", "extras", "rules", "--json", "-p")
+	result.AssertSuccess(t)
+	var output struct {
+		Items []struct {
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Items) != 1 || output.Items[0].Name != "rules" || output.Items[0].Status != "skipped" {
+		t.Fatalf("missing skipped item: %s", result.Stdout)
+	}
+}

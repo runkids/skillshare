@@ -19,7 +19,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// installs. Legacy installs of repo-root orchestrators (root SKILL.md plus
 	// child skills) used to be full repository clones; migrate those through the
 	// discovery installer so the root skill becomes SKILL.md-only.
-	pullInPlace := source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) && checkoutOnBranch(destPath, source.Branch)
+	pullInPlace := source.Commit == "" && source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) && checkoutOnBranch(destPath, source.Branch)
 	if pullInPlace && opts.MergeBase != nil {
 		// A merge stages the new version and swaps it in like a reinstall, which
 		// would replace a followed checkout: the user's own clone.
@@ -163,6 +163,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// AuditOverride is forwarded so --force can still override the audit gate
 	// without granting overwrite semantics.
 	innerResult, err := Install(source, tempDest, InstallOptions{
+		Kind:             opts.Kind,
 		Name:             opts.Name,
 		Force:            false,
 		AuditOverride:    opts.AuditOverride,
@@ -185,15 +186,18 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// Preserve metadata generated during the temp install, then write it against
 	// the real destination after the swap. Writing the temp install directly to
 	// opts.SourceDir would create ../../ temp-path keys for nested skills.
-	updatedMeta := readTempUpdateMeta(tempDir)
+	updatedMeta := readTempUpdateMeta(tempDir, opts.Kind)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
 	}
 	entry := opts.MergeBase
-	if entry == nil && source.IsGit() {
+	if opts.Kind != "extra" && entry == nil && source.IsGit() {
 		entry = recordedEntry(destPath, opts.SourceDir)
 	}
-	trimmed, err := keepInstalledShape(entry, source, tempDest)
+	trimmed := false
+	if opts.Kind != "extra" {
+		trimmed, err = keepInstalledShape(entry, source, tempDest)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to keep the installed layout: %w", err)
 	}
@@ -206,7 +210,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	}
 	// A branch or upstream commit that dropped SKILL.md would replace a skill
 	// with a plain folder.
-	if skillFileExists(destPath) && !skillFileExists(tempDest) {
+	if opts.Kind != "extra" && skillFileExists(destPath) && !skillFileExists(tempDest) {
 		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
 	}
 	// The repository listing reaches the caller even when the merge leaves this
@@ -259,8 +263,14 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	return result, nil
 }
 
-func readTempUpdateMeta(tempDir string) *SkillMeta {
-	store, err := LoadMetadata(tempDir)
+func readTempUpdateMeta(tempDir, kind string) *SkillMeta {
+	var store *MetadataStore
+	var err error
+	if kind == "extra" {
+		store, _, err = ReadMetadata(tempDir)
+	} else {
+		store, err = LoadMetadata(tempDir)
+	}
 	if err != nil {
 		return nil
 	}
@@ -385,10 +395,13 @@ func repoRootOrchestratorRoot(discovery *DiscoveryResult) (SkillInfo, bool) {
 // branch is the remote default the clone tracks, and a commit pin is checked
 // out detached on purpose; any other branch needs a fresh clone.
 func checkoutOnBranch(repoPath, branch string) bool {
-	if branch == "" || IsCommitSHA(branch) {
+	if IsCommitSHA(branch) {
 		return true
 	}
 	current, err := currentBranch(repoPath)
+	if branch == "" {
+		return err == nil && current != "HEAD"
+	}
 	return err == nil && current == branch
 }
 

@@ -42,3 +42,15 @@ func TestExtrasLock(t *testing.T) {
 		t.Fatal("future lock accepted")
 	}
 }
+
+func TestExtrasLockSHA256Pin(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	lock := &ExtrasLock{}
+	lock.Set("rules", "owner/repo", sha)
+	if got := lock.PinFor("rules", "owner/repo"); got != sha {
+		t.Fatalf("pin = %q", got)
+	}
+	if !IsCommitSHA(sha) {
+		t.Fatal("SHA-256 commit not recognized")
+	}
+}

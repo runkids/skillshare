@@ -277,13 +277,7 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	if explicitExtra && agentFlag {
 		return nil, false, fmt.Errorf("--agent cannot be used with --kind extra")
 	}
-	if explicitExtra {
-		for _, arg := range args {
-			if arg == "--track" || arg == "-t" || arg == "--into" || strings.HasPrefix(arg, "--into=") || arg == "--skill" || arg == "-s" || arg == "--exclude" || arg == "--all" || arg == "--yes" || arg == "-y" {
-				return nil, false, fmt.Errorf("%s cannot be used with --kind extra", arg)
-			}
-		}
-	}
+
 	if result.opts.Kind == "extra" && (result.opts.Track || result.opts.Into != "" || result.opts.HasSkillFilter() || result.opts.HasAgentFilter() || len(result.opts.Exclude) > 0 || result.opts.All || result.opts.Yes) {
 		return nil, false, fmt.Errorf("--kind extra cannot be used with --track, --into, --skill, --agent, --exclude, --all, or --yes")
 	}
@@ -537,10 +531,10 @@ func cmdInstall(args []string) error {
 	if parsed.sourceArg == "" {
 		hasSourceFlags := parsed.opts.Name != "" || parsed.opts.Into != "" ||
 			parsed.opts.Track || parsed.opts.HasSkillFilter() || parsed.opts.HasAgentFilter() ||
-			len(parsed.opts.Exclude) > 0 || parsed.opts.Update || parsed.opts.Branch != "" ||
+			len(parsed.opts.Exclude) > 0 || parsed.opts.Branch != "" ||
 			parsed.opts.Kind != ""
 		if hasSourceFlags || ((parsed.opts.All || parsed.opts.Yes) && !parsed.jsonOutput) {
-			return fmt.Errorf("flags --name, --into, --track, --skill, --agent, --kind, --exclude, --all, --yes, --branch, and --update require a source argument")
+			return fmt.Errorf("flags --name, --into, --track, --skill, --agent, --kind, --exclude, --all, --yes, and --branch require a source argument")
 		}
 	}
 

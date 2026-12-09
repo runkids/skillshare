@@ -753,6 +753,9 @@ skillshare extras source ~/company-shared/extras
 
 ---
 
+
+使用 `skillshare install owner/ai-hub/rules --kind extra --name rules -p` 安裝遠端目錄，接著設定 target 並同步。使用 `skillshare update extras rules -p` 更新。移除設定會保留下載的檔案。
+
 ## See Also
 
 - [sync](/docs/reference/commands/sync#sync-extras) — 把 extras 同步到 target

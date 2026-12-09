@@ -1393,6 +1393,9 @@ targets:
 
 ---
 
+
+リモート extra は Git ソースの `remote` と任意の `branch` を使います。`source` と `remote` は併用できません。extra は extras ソースディレクトリ内に置かれ、リモートエントリはトップレベルのみでサポートされます（`projects[].extras` では不可）。
+
 ## 関連項目
 
 - [Source と Targets](/docs/understand/source-and-targets) — コアコンセプト

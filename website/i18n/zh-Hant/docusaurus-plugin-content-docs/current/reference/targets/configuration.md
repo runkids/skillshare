@@ -1325,6 +1325,9 @@ targets:
 
 ---
 
+
+遠端 extra 使用 `remote` 指定 Git 來源，可選 `branch`。`source` 與 `remote` 互斥；遠端 extra 位於 extras 來源目錄中。遠端項目只支援最上層，不支援 `projects[].extras`。
+
 ## 相關文件
 
 - [Source 與 Targets](/docs/understand/source-and-targets) — 核心概念

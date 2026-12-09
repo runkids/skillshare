@@ -240,7 +240,7 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 `push`/`pull` syncs actual skill **files** via git. `install` from config re-downloads from **source URLs**. They're complementary — see [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) for when to use which.
 :::
 
-When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
+When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, and `--yes` are not supported (they require a source argument). `--dry-run`, `--update`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
 ### Frozen install for CI {#frozen-install}
 
@@ -908,6 +908,6 @@ skillshare sync  # ← Don't forget!
 
 ## Install remote extras
 
-Install a Git directory into the extras source with `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`. Configure its targets with `skillshare extras` and run `skillshare sync extras -p`. Use `--branch` to follow a branch. The install uses the normal audit gate; `--skip-audit` and `--force` have the same meaning as for skills.
+Install a Git directory into the extras source with `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`. The `--name` option names the extra; in `extras` commands, `--as` names a target file. Configure its targets with `skillshare extras` and run `skillshare sync extras -p`. Use `--branch` to follow a branch. The install uses the normal audit gate; `--skip-audit` and `--force` have the same meaning as for skills.
 
 A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. `--frozen` checks skills only and does not restore or verify extras.

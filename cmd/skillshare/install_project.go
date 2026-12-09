@@ -56,10 +56,10 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	if parsed.sourceArg == "" {
 		hasSourceFlags := parsed.opts.Name != "" || parsed.opts.Into != "" ||
 			parsed.opts.Track || parsed.opts.HasSkillFilter() || parsed.opts.HasAgentFilter() ||
-			len(parsed.opts.Exclude) > 0 || parsed.opts.Update || parsed.opts.Branch != "" ||
+			len(parsed.opts.Exclude) > 0 || parsed.opts.Branch != "" ||
 			parsed.opts.Kind != ""
 		if hasSourceFlags || ((parsed.opts.All || parsed.opts.Yes) && !parsed.jsonOutput) {
-			return summary, fmt.Errorf("flags --name, --into, --track, --skill, --agent, --kind, --exclude, --all, --yes, --branch, and --update require a source argument")
+			return summary, fmt.Errorf("flags --name, --into, --track, --skill, --agent, --kind, --exclude, --all, --yes, and --branch require a source argument")
 		}
 		summary.Source = "project-config"
 		// Ordinary config installs follow lock advances; JSON alone preserves
@@ -68,10 +68,11 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 			// Existing copies are verified, never moved.
 			return installFromProjectConfigFrozen(runtime, parsed.opts)
 		}
+		extraUpdate := parsed.opts.Update
 		if !parsed.jsonOutput {
 			parsed.opts.Update = true
 		}
-		return installFromProjectConfig(runtime, parsed.opts)
+		return installFromProjectConfig(runtime, parsed.opts, extraUpdate)
 	}
 
 	if parsed.opts.Kind == "extra" {
@@ -108,16 +109,18 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime))
 }
 
-func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
+func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions, extraUpdate bool) (installLogSummary, error) {
 	summary := installLogSummary{
 		Mode:   "project",
 		Source: "project-config",
 		DryRun: opts.DryRun,
 	}
 
-	restored, err := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
-	if err != nil {
-		return summary, err
+	extraOpts := opts
+	extraOpts.Update = extraUpdate
+	restored, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, extraOpts, parseOptsFromProjectConfig(runtime.config))
+	if extraErr != nil {
+		ui.StepFail("extras", extraErr.Error())
 	}
 	summary.InstalledSkills = restored
 	summary.SkillCount = len(restored)
@@ -125,13 +128,13 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	lock, err := install.LoadLock(projectdir.Resolve(runtime.root))
 	if err != nil {
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 	opts.Lock = lock
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
-		return summary, nil
+		return summary, extraErr
 	}
 
 	total := len(ctx.ConfigSkills())
@@ -144,7 +147,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		summary.FailedSkills = result.FailedSkills
 		summary.SkippedSkills = result.SkippedSkills
 		summary.SkillCount = len(summary.InstalledSkills)
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 
 	summary.InstalledSkills = append(restored, result.InstalledSkills...)
@@ -154,16 +157,16 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
-		return summary, nil
+		return summary, extraErr
 	}
 
 	spinner.Stop()
 	fmt.Println()
 	if err := allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures); err != nil {
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 	ui.Done(ui.MarkOK, buildConfigInstallSummary(result), time.Since(spinner.Started()))
 	ui.Next("skillshare sync", "link them into your targets")
 
-	return summary, nil
+	return summary, extraErr
 }

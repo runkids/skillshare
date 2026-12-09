@@ -24,3 +24,14 @@ func TestProjectExtraRejectsRemote(t *testing.T) {
 		t.Fatal("project extra accepted remote")
 	}
 }
+
+func TestExtraRemoteRejectsCredentials(t *testing.T) {
+	for _, remote := range []string{"https://" + "user:password@" + "github.com/owner/repo", "https://" + "token@" + "github.com/owner/repo"} {
+		if err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: remote}); err == nil {
+			t.Errorf("accepted credentials in %q", remote)
+		}
+	}
+	if err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}); err != nil {
+		t.Fatal(err)
+	}
+}

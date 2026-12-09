@@ -606,6 +606,7 @@ func printUpdateHelp() {
 			helpRow{"skillshare update _team --force", "Discard changes and update"},
 			helpRow{"skillshare update --all --prune", "Update all + remove stale skills"},
 			helpRow{"skillshare update --all --discover", "Update all + install skills added upstream"},
+			helpRow{"skillshare update skills extras", "Update a skill named extras"},
 			helpRow{"skillshare update agents --all", "Update all agents"},
 			helpRow{"skillshare update agents tutor", "Update a single agent"},
 			helpRow{"skillshare update agents -G demo", "Update all agents in demo/"},

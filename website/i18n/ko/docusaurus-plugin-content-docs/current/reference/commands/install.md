@@ -233,7 +233,7 @@ skillshare sync
 `push`/`pull`은 git을 통해 실제 skill **파일**을 동기화합니다. `install`은 config에서 실행 시 **source URL**로부터 다시 다운로드합니다. 이 둘은 상호 보완적입니다 — 어떤 상황에 어느 것을 써야 하는지는 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)를 참고하세요.
 :::
 
-인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
+인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--update`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
 
 ### CI용 frozen 설치 {#frozen-install}
 
@@ -887,6 +887,12 @@ skillshare install github.com/user/repo -s pdf -a tutor
 skillshare install anthropics/skills/skills/pdf
 skillshare sync  # ← 잊지 마세요!
 ```
+
+
+원격 extra의 이름은 `--name`으로 지정합니다. `extras` 명령의 `--as`는 대상 파일 이름을 지정합니다.
+
+
+`skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다.
 
 ## 참고 항목
 

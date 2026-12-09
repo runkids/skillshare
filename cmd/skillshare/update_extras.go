@@ -68,7 +68,7 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 		return err
 	}
 	result := &updateResult{}
-	store, err := install.LoadMetadata(sourceRoot)
+	store, _, err := install.ReadMetadata(sourceRoot)
 	if err != nil {
 		return fail(err)
 	}
@@ -103,8 +103,11 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 		}
 		dest := filepath.Join(sourceRoot, name)
 		entry := store.GetByPath(name)
-		if entry != nil && !opts.force && entry.LocallyModified(dest) {
+		before := install.InstalledCommit(dest, entry)
+		modified := extraHasLocalChanges(dest, entry)
+		if !opts.force && modified {
 			result.skipped++
+			result.items = append(result.items, updateJSONItem{Name: name, Type: "extra", Status: "skipped", Error: "local edits or unrecorded directory"})
 			ui.Warning("%s has local edits; skipped", name)
 			continue
 		}
@@ -113,29 +116,45 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 			err = e
 			break
 		}
-		source.Name, source.Branch, source.RequireCommit = name, extra.Branch, true
+		source.Name, source.RequireCommit = name, true
+		if extra.Branch != "" {
+			source.Branch = extra.Branch
+		}
 		io := install.InstallOptions{Kind: "extra", SourceDir: sourceRoot, AuditProjectRoot: root, Update: true, Force: opts.force, AuditOverride: opts.force, Reinstall: opts.force, DryRun: opts.dryRun, SkipAudit: opts.skipAudit, AuditThreshold: opts.threshold, AuditConfirm: interactiveAuditConfirm(opts.jsonOutput, "Update anyway?", "updated")}
-		_, e = install.Install(source, dest, io)
+		installed, e := install.Install(source, dest, io)
 		if e != nil {
+			if isSecurityError(e) {
+				result.securityFailed++
+				result.items = append(result.items, updateJSONItem{Name: name, Type: "extra", Status: "security_blocked", Error: e.Error()})
+			}
 			err = e
 			break
 		}
-		result.updated++
-		if lock != nil && !opts.dryRun {
-			fresh, e := install.LoadMetadata(sourceRoot)
+		if installed != nil {
+			renderInstallWarningsWithResult("", installed.Warnings, opts.auditVerbose, installed)
+		}
+		if !opts.dryRun {
+			fresh, _, e := install.ReadMetadata(sourceRoot)
 			if e != nil {
 				err = e
 				break
 			}
 			commit := install.InstalledCommit(dest, fresh.GetByPath(name))
-			if len(commit) != 40 || !install.IsCommitSHA(commit) {
+			if (len(commit) != 40 && len(commit) != 64) || !install.IsCommitSHA(commit) {
 				err = fmt.Errorf("extra %q updated but its commit could not be recorded", name)
 				break
 			}
-			lock.Set(name, extra.Remote, commit)
-			if e = lock.Save(projectdir.Resolve(root)); e != nil {
-				err = e
-				break
+			if before != commit || modified {
+				result.updated++
+			} else {
+				result.upToDate++
+			}
+			if lock != nil {
+				lock.Set(name, extra.Remote, commit)
+				if e = lock.Save(projectdir.Resolve(root)); e != nil {
+					err = e
+					break
+				}
 			}
 		}
 	}

@@ -783,6 +783,9 @@ skillshare extras source ~/company-shared/extras
 
 ---
 
+
+`skillshare install owner/ai-hub/rules --kind extra --name rules -p`로 원격 디렉터리를 설치한 뒤 target을 설정하고 sync합니다. `skillshare update extras rules -p`로 업데이트합니다. 설정을 제거해도 다운로드한 파일은 남습니다.
+
 ## See Also
 
 - [sync](/docs/reference/commands/sync#sync-extras) — extras를 target에 동기화

@@ -544,6 +544,12 @@ skillshare sync
 git add .skillshare/ && git commit -m "Update remote skills"
 ```
 
+
+`extras` という名前の Skill を更新するには `skillshare update skills extras` を使います。
+
+
+`skillshare update extras cursor-rules -p` または `skillshare update extras --all -p` で最新版を取得します。ローカル編集は `--force` がなければスキップされます。`--dry-run`、`--skip-audit`、`--threshold`、`--json` を使えます。
+
 ## 関連項目
 
 - [install](/docs/reference/commands/install) — Skill をインストール

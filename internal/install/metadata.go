@@ -550,7 +550,13 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		group = rel[:idx]
 	}
 
-	store, loadErr := LoadMetadata(sourceDir)
+	var store *MetadataStore
+	var loadErr error
+	if meta.Kind == "extra" {
+		store, _, loadErr = ReadMetadata(sourceDir)
+	} else {
+		store, loadErr = LoadMetadata(sourceDir)
+	}
 	if loadErr != nil {
 		store = NewMetadataStore()
 	}
