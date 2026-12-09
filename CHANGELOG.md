@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.38.3](https://github.com/runkids/skillshare/compare/v0.38.2...v0.38.3) (2026-12-09)
+
+
+* **readme:** describe v0.38.3 and thank its contributor ([be86ee8](https://github.com/runkids/skillshare/commit/be86ee8a06afd495c351329b91a15987f59105e3))
+
+
+### New Features
+
+* **backup:** keep skill files skillshare edits in the file history ([#1287](https://github.com/runkids/skillshare/issues/1287)) ([5c6c45a](https://github.com/runkids/skillshare/commit/5c6c45a4133285bdb1f1a3ad651df296246001e4)), closes [#1283](https://github.com/runkids/skillshare/issues/1283)
+* **targets:** follow each tool's own folder variable ([#1285](https://github.com/runkids/skillshare/issues/1285)) ([c09a70b](https://github.com/runkids/skillshare/commit/c09a70b8c021c77822d9491fbe7ab61aafd5fc45)), closes [#1279](https://github.com/runkids/skillshare/issues/1279)
+* **ui:** say what the sync page leaves alone in one line each ([#1282](https://github.com/runkids/skillshare/issues/1282)) ([978e76a](https://github.com/runkids/skillshare/commit/978e76a94d2a96d24f5748a71bb70e9a9817c404))
+
+
+### Bug Fixes
+
+* **herdr:** place the panel beside the sheet-tabs tab bar ([#1289](https://github.com/runkids/skillshare/issues/1289)) ([dc30482](https://github.com/runkids/skillshare/commit/dc3048255c315f3510318dc84c10702c3de70e8a)), closes [#1288](https://github.com/runkids/skillshare/issues/1288)
+* **sync:** say plainly what overlapping skill folders load and how to stop it ([#1291](https://github.com/runkids/skillshare/issues/1291)) ([82b8617](https://github.com/runkids/skillshare/commit/82b86175b6476a80d2c2a916a87ef3c2d839395c))
+* **ui:** stop the spinner crashing install on a progress update ([#1290](https://github.com/runkids/skillshare/issues/1290)) ([85e2661](https://github.com/runkids/skillshare/commit/85e2661c3a9b17ee95c3829789e143d88e8f325b))
+
 ## [0.38.2] - 2026-12-09
 
 ### New Features
