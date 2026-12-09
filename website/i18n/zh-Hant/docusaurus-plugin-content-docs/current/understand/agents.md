@@ -7,7 +7,7 @@ sidebar_position: 6
 與 skills 並行管理的單一檔案 `.md` 資源 — 相同的 sync、audit 與生命週期，但形式不同。
 
 :::tip 這什麼時候重要？
-部分 AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、Junie，以及透過擴充功能支援的 Pi）會區分**skills**（含 `SKILL.md` 的目錄）與**agents**（獨立的 `.md` 檔案）。如果你的 targets 支援 agents，skillshare 就能從單一 source of truth 同時管理兩者。
+部分 AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、Junie、Muse Code，以及透過擴充功能支援的 Pi）會區分**skills**（含 `SKILL.md` 的目錄）與**agents**（獨立的 `.md` 檔案）。如果你的 targets 支援 agents，skillshare 就能從單一 source of truth 同時管理兩者。
 :::
 
 ## Skills vs Agents
@@ -113,6 +113,7 @@ You are a patient math tutor. Walk through problems step by step.
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
 | `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
 
 Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等擴充套件才能載入 agent 檔案。無論是否安裝擴充套件，Skillshare 都會同步檔案。此擴充套件不會載入未受信任專案中的 agent。

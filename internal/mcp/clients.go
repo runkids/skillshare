@@ -42,9 +42,11 @@ var clientFormats = map[string]clientFormat{
 	"junie":          {key: "mcpServers", urlKey: "url", globalPath: ".junie/mcp/mcp.json", projectPath: ".junie/mcp/mcp.json"},
 	"kiro":           {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".kiro/settings/mcp.json", projectPath: ".kiro/settings/mcp.json"},
 	"lmstudio":       {key: "mcpServers", urlKey: "url", globalPath: ".lmstudio/mcp.json"},
-	"openclaw":       {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
-	"warp":           {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
-	"windsurf":       {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
+	// Muse documents servers only in its user settings.json; a project file is not documented.
+	"muse":     {key: "mcp_servers", typeKey: "transport", localType: "stdio", remoteType: "streamable_http", urlKey: "url", refPrefix: "${", globalPath: ".config/muse/settings.json"},
+	"openclaw": {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
+	"warp":     {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
+	"windsurf": {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
 }
 
 func (s *Service) additionalClientPath(target string, format clientFormat) (string, error) {
@@ -152,8 +154,8 @@ func (s *Service) additionalClientPath(target string, format clientFormat) (stri
 			}
 			return filepath.Join(dir, "mcp-config.json"), nil
 		}
-	case "amp":
-		return filepath.Join(xdg, "amp", "settings.json"), nil
+	case "amp", "muse":
+		return filepath.Join(xdg, target, "settings.json"), nil
 	case "goose":
 		if platform == "windows" {
 			return filepath.Join(appdata, "Block", "goose", "config", "config.yaml"), nil

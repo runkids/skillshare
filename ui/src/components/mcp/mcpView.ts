@@ -792,6 +792,7 @@ export const targetLabel = (target: string) =>
     junie: 'Junie',
     kiro: 'Kiro',
     lmstudio: 'LM Studio',
+    muse: 'Muse Code',
     openclaw: 'OpenClaw',
     warp: 'Warp',
     windsurf: 'Windsurf',

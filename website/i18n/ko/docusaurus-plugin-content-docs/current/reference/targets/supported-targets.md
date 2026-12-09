@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **83개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **84개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -69,6 +69,7 @@ skillshare는 공유 Universal target을 포함해 **83개의 내장 target**을
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -164,6 +165,7 @@ skillshare는 공유 Universal target을 포함해 **83개의 내장 target**을
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -257,6 +259,10 @@ CUGA는 `settings.toml`에서 `[skills] enabled = true`이고 `[skills] root`가
 ## JCode
 
 JCode는 global의 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. 이 폴더들에 같은 이름의 skill이 있으면 JCode는 그중 하나만 불러옵니다. skillshare는 JCode가 샌드박스 실행에 쓰는 `JCODE_HOME`을 따르지 않습니다. 이 변수는 JCode 자신의 폴더를 `$JCODE_HOME/skills`로, 위의 global 폴더를 `$JCODE_HOME/external/.agents/skills`로 옮깁니다. 이 값을 설정했다면 `jcode` target에 skills 경로를 직접 지정하세요. 이 경우 JCode의 중복 검사는 정확하지 않습니다.
+
+## Muse Code
+
+Muse Code에는 자체 project skills 폴더가 없으므로, project target은 공유 `.agents/skills`입니다. Muse는 global의 `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`와 project의 `.claude/skills`, `.codex/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. Muse 설정으로 `~/.claude`와 `~/.codex` 폴더를 끌 수 있습니다. skillshare는 Muse의 skills와 agents에 대해 `XDG_CONFIG_HOME`이나 `CODEX_HOME`을 따르지 않습니다. `XDG_CONFIG_HOME`을 설정했다면 `muse` target에 skills와 agents 경로를 직접 지정하세요. MCP 서버는 이 값을 따릅니다. [`skillshare mcp`](../commands/mcp.md)를 참고하세요. [Muse Code 확장 가이드](https://dev.meta.ai/docs/muse-code/extending)를 참고하세요.
 
 ## Aliases
 
