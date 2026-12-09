@@ -76,17 +76,30 @@ func TestExtraTargetNormalize_SymlinkDropsFilters(t *testing.T) {
 }
 
 func TestValidateExtraRemote(t *testing.T) {
-	for _, e := range []ExtraConfig{
-		{Name: "rules", Remote: "owner/repo", Source: "rules"},
-		{Name: "rules", Branch: "main"},
-		{Name: "rules", Remote: "/tmp/rules"},
+	for _, tc := range []struct {
+		name            string
+		extra           ExtraConfig
+		config, wantErr bool
+	}{
+		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, true, true},
+		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, true, true},
+		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, true, true},
+		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, true, false},
+		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true},
+		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true},
+		{"ssh", ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}, false, false},
 	} {
-		if err := ValidateExtraConfig(e); err == nil {
-			t.Errorf("accepted %+v", e)
-		}
-	}
-	if err := ValidateExtraConfig(ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}); err != nil {
-		t.Fatal(err)
+		t.Run(tc.name, func(t *testing.T) {
+			var err error
+			if tc.config {
+				err = ValidateExtraConfig(tc.extra)
+			} else {
+				err = ValidateExtraRemote(tc.extra)
+			}
+			if (err != nil) != tc.wantErr {
+				t.Errorf("error = %v, want error %v", err, tc.wantErr)
+			}
+		})
 	}
 }
 
@@ -95,16 +108,5 @@ func TestProjectExtraRejectsRemote(t *testing.T) {
 	_, err := c.resolveProjectExtras("/tmp/project", "/tmp/project", "project", []ExtraConfig{{Name: "rules", Remote: "owner/repo"}})
 	if err == nil {
 		t.Fatal("project extra accepted remote")
-	}
-}
-
-func TestExtraRemoteRejectsCredentials(t *testing.T) {
-	for _, remote := range []string{"https://" + "user:password@" + "github.com/owner/repo", "https://" + "token@" + "github.com/owner/repo"} {
-		if err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: remote}); err == nil {
-			t.Errorf("accepted credentials in %q", remote)
-		}
-	}
-	if err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}); err != nil {
-		t.Fatal(err)
 	}
 }

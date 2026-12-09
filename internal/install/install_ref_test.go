@@ -86,14 +86,16 @@ func TestCloneRepo_PinnedRef(t *testing.T) {
 	}
 }
 
-func TestHandleUpdate_SkillPullSelection(t *testing.T) {
+func TestHandleUpdate_ExtraPullSelection(t *testing.T) {
 	repo, sha, _ := setupPinRemote(t)
 	for _, tc := range []struct {
 		name     string
 		detached bool
 		commit   string
+		pull     bool
 	}{
 		{name: "pinned", commit: sha},
+		{name: "tracking default", pull: true},
 		{name: "detached default", detached: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,21 +105,17 @@ func TestHandleUpdate_SkillPullSelection(t *testing.T) {
 			}
 			if tc.detached {
 				runGit(t, dest, "checkout", "--detach")
-				// An extra restored at a pin is detached; it is reinstalled, not pulled.
-				if checkoutOnBranch(dest, "") {
-					t.Fatal("detached checkout accepted for default branch")
-				}
 			}
 			source, err := ParseSource(repo)
 			if err != nil {
 				t.Fatal(err)
 			}
 			source.Commit = tc.commit
-			result, err := handleUpdate(source, dest, &InstallResult{}, InstallOptions{DryRun: true})
+			result, err := handleUpdate(source, dest, &InstallResult{}, InstallOptions{DryRun: true, Kind: "extra"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if result.Action != "would update (git pull)" {
+			if (result.Action == "would update (git pull)") != tc.pull {
 				t.Fatalf("action = %q", result.Action)
 			}
 		})

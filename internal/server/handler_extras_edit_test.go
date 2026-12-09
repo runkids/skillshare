@@ -179,4 +179,7 @@ func TestHandleExtrasEdit_RemoteRenameRejected(t *testing.T) {
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rr.Code, rr.Body.String())
 	}
+	if !strings.Contains(rr.Body.String(), "remove it and install again to rename") {
+		t.Fatalf("missing rename error: %s", rr.Body.String())
+	}
 }
