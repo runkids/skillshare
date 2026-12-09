@@ -3,6 +3,8 @@ package mcp
 import (
 	"bytes"
 	"cmp"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,9 +16,11 @@ import (
 )
 
 type toolPinFile struct {
-	Version int                                     `json:"version"`
-	Servers map[string]map[string]map[string]string `json:"servers"`
-	Records map[string]map[string]toolRecord        `json:"records"`
+	Version   int                                     `json:"version"`
+	Servers   map[string]map[string]map[string]string `json:"servers"`
+	Records   map[string]map[string]toolRecord        `json:"records"`
+	Legacy    map[string]map[string]toolRecord        `json:"legacy,omitempty"`
+	Signature string                                  `json:"signature,omitempty"`
 }
 type toolRecord struct {
 	Connection string                       `json:"connection"`
@@ -42,10 +46,19 @@ type ToolAuditFinding struct {
 	Message  string `json:"message"`
 }
 
+var errToolPins = errors.New("invalid tool baseline signature")
+var errToolPinsSigned = errors.New("signed; verify it from the CLI with skillshare mcp check --live --verify-key FILE")
+
+func pinBytes(p toolPinFile) []byte {
+	p.Signature = ""
+	data, _ := json.Marshal(p)
+	return append([]byte("skillshare-mcp-tool-pins-v2\n"), data...)
+}
+
 var ErrStaleReview = errors.New("run the live check again and review what it reports")
 
 func (s *Service) toolPinsPath() string { return filepath.Join(s.StateDir, "mcp", "tool-pins.json") }
-func (s *Service) readToolPins() (toolPinFile, error) {
+func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error) {
 	empty := toolPinFile{Version: 1, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
 	if s.StateDir == "" {
 		return empty, fmt.Errorf("MCP state directory is required")
@@ -58,7 +71,38 @@ func (s *Service) readToolPins() (toolPinFile, error) {
 	if json.Unmarshal(data, &p) != nil || (p.Version != 1 && p.Version != 2) || p.Servers == nil || (p.Version == 2 && p.Records == nil) {
 		return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath())
 	}
+	if p.Signature != "" {
+		if p.Version != 2 {
+			return toolPinFile{}, errToolPins
+		}
+		if migrate {
+			return toolPinFile{}, fmt.Errorf("--sign-unsigned cannot be used on a signed store")
+		}
+		if len(keys.verify) == 0 {
+			return toolPinFile{}, errToolPinsSigned
+		}
+		sig, err := base64.StdEncoding.DecodeString(p.Signature)
+		if err != nil || !ed25519.Verify(keys.verify, pinBytes(p), sig) {
+			return toolPinFile{}, errToolPins
+		}
+	} else if len(keys.verify) > 0 && !migrate {
+		return toolPinFile{}, fmt.Errorf("unsigned tool baseline; review with --sign-unsigned")
+	}
 	if p.Version == 1 {
+		p.Records = map[string]map[string]toolRecord{}
+	}
+	if migrate {
+		if p.Legacy == nil {
+			p.Legacy = map[string]map[string]toolRecord{}
+		}
+		for scope, records := range p.Records {
+			if p.Legacy[scope] == nil {
+				p.Legacy[scope] = map[string]toolRecord{}
+			}
+			for name, rec := range records {
+				p.Legacy[scope][name] = rec
+			}
+		}
 		p.Records = map[string]map[string]toolRecord{}
 	}
 	return p, nil
@@ -98,6 +142,8 @@ func toolRevision(scope, name string, current toolRecord, pins toolPinFile) stri
 	var baseline any
 	if rec, ok := pins.Records[scope][name]; ok {
 		baseline = rec
+	} else if rec, ok := pins.Legacy[scope][name]; ok {
+		baseline = map[string]toolRecord{"legacy": rec}
 	} else {
 		baseline = pins.Servers[scope][name]
 	}
@@ -121,11 +167,13 @@ type toolBaseline struct {
 	pins       toolPinFile
 	err        error
 	configRoot string
+	keys       toolKeys
+	migrate    bool
 }
 
-func (s *Service) loadToolBaseline() *toolBaseline {
-	pins, err := s.readToolPins()
-	return &toolBaseline{pins: pins, err: err, configRoot: s.configProjectRoot()}
+func (s *Service) loadToolBaseline(keys toolKeys, migrate bool) *toolBaseline {
+	pins, err := s.readToolPins(keys, migrate)
+	return &toolBaseline{pins: pins, err: err, configRoot: s.configProjectRoot(), keys: keys, migrate: migrate}
 }
 func (b *toolBaseline) scope(project string) string {
 	if project == "" {
@@ -151,12 +199,19 @@ func fieldDiff(a, b map[string]string) []string {
 }
 func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []CheckFinding) {
 	if b.err != nil {
-		return nil, []CheckFinding{{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("tool definitions were not compared: %v", b.err)}}
+		check := "tool-change"
+		if errors.Is(b.err, errToolPinsSigned) {
+			check = "tool-signature"
+		}
+		return nil, []CheckFinding{{Level: "warning", Check: check, Message: fmt.Sprintf("tool definitions were not compared: %v", b.err)}}
 	}
 	scope := b.scope(root)
 	current := recordFor(p)
 	old, exists := b.pins.Records[scope][name]
 	v1 := b.pins.Servers[scope][name]
+	if _, legacy := b.pins.Legacy[scope][name]; legacy {
+		v1 = nil
+	}
 	status := "changed"
 	if !exists {
 		status = "unreviewed"
@@ -247,6 +302,12 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 		mode = "-p"
 	}
 	msg := fmt.Sprintf("%s; review them, then run skillshare mcp check %s --live --accept-tools --revision %s --root %s %s", prefix, quoteShell(name), review.Revision, quoteShell(root), mode)
+	if len(b.keys.verify) > 0 {
+		msg += " --signing-key KEYFILE"
+		if b.migrate {
+			msg += " --sign-unsigned"
+		}
+	}
 	warnings = append([]CheckFinding{{Level: "warning", Check: "tool-change", Message: msg}}, warnings...)
 	return review, warnings
 }
@@ -279,7 +340,7 @@ func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *
 	if err := source.CheckUnchanged(); err != nil {
 		return fmt.Errorf("revision %s no longer matches: %v; %w", revision, err, ErrStaleReview)
 	}
-	pins, err := s.readToolPins()
+	pins, err := s.readToolPins(b.keys, b.migrate)
 	if err != nil {
 		return err
 	}
@@ -292,6 +353,13 @@ func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *
 		pins.Records[scope] = map[string]toolRecord{}
 	}
 	pins.Records[scope][name] = rec
+	delete(pins.Legacy[scope], name)
+	if len(pins.Legacy[scope]) == 0 {
+		delete(pins.Legacy, scope)
+	}
 	pins.Version = 2
+	if len(b.keys.sign) > 0 {
+		pins.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(b.keys.sign, pinBytes(pins)))
+	}
 	return writeJSONFile(s.toolPinsPath(), pins)
 }

@@ -110,7 +110,7 @@ func TestToolReviewLegacyPinsMigration(t *testing.T) {
 	if _, err = s.Check(opts); err != nil {
 		t.Fatal(err)
 	}
-	written, err := s.readToolPins()
+	written, err := s.readToolPins(toolKeys{}, false)
 	if err != nil || written.Version != 2 || !reflect.DeepEqual(written.Servers[""]["fake"], old) {
 		t.Fatalf("migration: %+v %v", written, err)
 	}
@@ -123,7 +123,7 @@ func TestToolReviewConfigChangeRefusesAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := s.loadToolBaseline()
+	b := s.loadToolBaseline(toolKeys{}, false)
 	p := newLiveProbe(Server{Command: "fake"}, "", time.Second, opts)
 	p.tools = map[string]probedTool{"one": {fields: map[string]string{}}}
 	revision := toolRevision("", "fake", recordFor(p), b.pins)
@@ -334,7 +334,7 @@ func TestToolReviewAcceptRefusesChangedBaselineAndKeepsOtherRevision(t *testing.
 		return p
 	}
 	a, b, other := probe("a"), probe("b"), probe("other")
-	baseline := s.loadToolBaseline()
+	baseline := s.loadToolBaseline(toolKeys{}, false)
 	aRevision := toolRevision("", "one", recordFor(a), baseline.pins)
 	otherRevision := toolRevision("", "two", recordFor(other), baseline.pins)
 	bRevision := toolRevision("", "one", recordFor(b), baseline.pins)
@@ -402,7 +402,7 @@ func TestToolReviewConnectionChangeRefusesOldRevision(t *testing.T) {
 			if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
 				t.Fatal(err)
 			}
-			baseline := s.loadToolBaseline()
+			baseline := s.loadToolBaseline(toolKeys{}, false)
 			oldRevision := toolRevision("", "server", recordFor(before), baseline.pins)
 			review, _ := baseline.compare("", "server", after)
 			if review == nil || review.Status != "connection" || len(review.Changes) != 1 || review.Changes[0].Change != "new" || review.Revision == oldRevision {
@@ -425,14 +425,14 @@ func TestToolReviewEmptyAndLegacyDifferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	empty, findings := s.loadToolBaseline().compare("", "empty", p)
+	empty, findings := s.loadToolBaseline(toolKeys{}, false).compare("", "empty", p)
 	if empty == nil || empty.Status != "unreviewed" || empty.Revision == "" || len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "tools have not been reviewed: (no tools); review them") {
 		t.Fatalf("empty review: %+v %+v", empty, findings)
 	}
-	if err := s.loadToolBaseline().accept(s, source, "", "empty", p, empty.Revision); err != nil {
+	if err := s.loadToolBaseline(toolKeys{}, false).accept(s, source, "", "empty", p, empty.Revision); err != nil {
 		t.Fatal(err)
 	}
-	if review, _ := s.loadToolBaseline().compare("", "empty", p); review != nil {
+	if review, _ := s.loadToolBaseline(toolKeys{}, false).compare("", "empty", p); review != nil {
 		t.Fatalf("accepted empty review: %+v", review)
 	}
 	baseline := &toolBaseline{pins: pins}
@@ -539,7 +539,7 @@ func TestToolReviewRejectsInvalidPinStore(t *testing.T) {
 		if err := os.WriteFile(s.toolPinsPath(), []byte(contents), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.readToolPins(); err == nil {
+		if _, err := s.readToolPins(toolKeys{}, false); err == nil {
 			t.Fatalf("accepted invalid store %s", contents)
 		}
 		data, err := os.ReadFile(s.toolPinsPath())

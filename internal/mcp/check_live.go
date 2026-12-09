@@ -59,13 +59,16 @@ type LiveServerInfo struct {
 }
 
 // checkLive probes, a few at a time, each selected server that passed the static checks.
-func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions) error {
+func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions, keys toolKeys) error {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = DefaultLiveTimeout
 	}
 	slots := make(chan struct{}, liveConcurrency)
-	baseline := s.loadToolBaseline()
+	baseline := s.loadToolBaseline(keys, opts.SignUnsigned)
+	if len(keys.verify) > 0 && baseline.err != nil {
+		return baseline.err
+	}
 	probes := make([]*liveProbe, len(report.Servers))
 	costs := make([]*ToolCost, len(report.Servers))
 	var wg sync.WaitGroup
@@ -130,7 +133,7 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		var causes []string
 		for _, result := range report.Servers {
 			for _, f := range result.Findings {
-				if (f.Check == "live" && (f.Level != "info" || strings.HasPrefix(f.Message, "not probed"))) || f.Level == "error" || (f.Check == "tool-change" && strings.HasPrefix(f.Message, "tool definitions were not compared:")) {
+				if (f.Check == "live" && (f.Level != "info" || strings.HasPrefix(f.Message, "not probed"))) || f.Level == "error" || ((f.Check == "tool-change" || f.Check == "tool-signature") && strings.HasPrefix(f.Message, "tool definitions were not compared:")) {
 					causes = append(causes, result.Name+": "+f.Message)
 				}
 			}

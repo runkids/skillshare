@@ -63,6 +63,9 @@ type CheckOptions struct {
 	// AcceptTools preserves approval of the current probe when no revision is supplied.
 	AcceptTools    bool
 	AcceptRevision string
+	VerifyKeyFile  string
+	SigningKeyFile string
+	SignUnsigned   bool
 	Root           *string
 	// Timeout bounds each live probe; zero means DefaultLiveTimeout.
 	Timeout time.Duration
@@ -77,6 +80,13 @@ const dnsTimeout = 3 * time.Second
 // starting them or sending requests: referenced variables are set, commands resolve, hosts
 // resolve, and the plan has each entry in sync. Only opts.Live then probes the servers.
 func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
+	if err := validateKeyOptions(opts); err != nil {
+		return nil, err
+	}
+	keys, err := loadToolKeys(opts)
+	if err != nil {
+		return nil, err
+	}
 	if opts.LookupEnv == nil {
 		opts.LookupEnv = os.LookupEnv
 	}
@@ -255,7 +265,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result.Findings = append(result.Findings, f)
 	}
 	if opts.Live {
-		if err := s.checkLive(source, report, opts); err != nil {
+		if err := s.checkLive(source, report, opts, keys); err != nil {
 			return nil, err
 		}
 	}

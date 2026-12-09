@@ -11,7 +11,7 @@ import (
 	"skillshare/internal/ui"
 )
 
-const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools [--revision <id>]]] [--root <path>]"
+const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--verify-key FILE] [--accept-tools [--revision <id>] [--signing-key FILE]] [--sign-unsigned]] [--root <path>]"
 
 // runMCPCheck writes no config file. Only --live starts servers or sends requests to them, and
 // only --live probes and records token counts. Only --accept-tools writes a baseline and operation log entry.
@@ -31,6 +31,31 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 			opts.Live = true
 		case arg == "--accept-tools":
 			opts.AcceptTools = true
+		case arg == "--sign-unsigned":
+			opts.SignUnsigned = true
+		case arg == "--verify-key" || arg == "--signing-key":
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			if args[i] == "" {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			if arg == "--verify-key" {
+				opts.VerifyKeyFile = args[i]
+			} else {
+				opts.SigningKeyFile = args[i]
+			}
+		case strings.HasPrefix(arg, "--verify-key="):
+			opts.VerifyKeyFile = strings.TrimPrefix(arg, "--verify-key=")
+			if opts.VerifyKeyFile == "" {
+				return fmt.Errorf("--verify-key requires a value")
+			}
+		case strings.HasPrefix(arg, "--signing-key="):
+			opts.SigningKeyFile = strings.TrimPrefix(arg, "--signing-key=")
+			if opts.SigningKeyFile == "" {
+				return fmt.Errorf("--signing-key requires a value")
+			}
 		case arg == "--revision" || arg == "--root":
 			if i+1 >= len(args) {
 				return fmt.Errorf("%s requires a value", arg)
