@@ -199,6 +199,15 @@ func TestJunieAgentTargetPaths(t *testing.T) {
 	}
 }
 
+func TestMuseAgentTargetPaths(t *testing.T) {
+	if got, want := DefaultAgentTargets()["muse"].Path, normalizeTargetPath("~/.config/muse/agents"); got != want {
+		t.Errorf("global Muse agent path = %q, want %q", got, want)
+	}
+	if got, want := ProjectAgentTargets()["muse"].Path, filepath.Join(".agents", "agents"); got != want {
+		t.Errorf("project Muse agent path = %q, want %q", got, want)
+	}
+}
+
 func TestPiProjectAgentTarget(t *testing.T) {
 	if _, ok := DefaultAgentTargets()["pi"]; ok {
 		t.Error("Pi project agent support must not enable a global agent target")

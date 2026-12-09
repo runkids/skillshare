@@ -20,6 +20,7 @@ export const mcpTargets = [
   'junie',
   'kiro',
   'lmstudio',
+  'muse',
   'openclaw',
   'warp',
   'windsurf',

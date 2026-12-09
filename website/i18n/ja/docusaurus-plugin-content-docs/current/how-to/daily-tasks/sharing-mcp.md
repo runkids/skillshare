@@ -11,7 +11,7 @@ MCP は、Agent が別のプログラムやサービスが提供するツール�
 対応する MCP クライアントには Claude Code、Codex（CLI、IDE 拡張機能、ChatGPT デスクトップアプリは
 1つの設定を共有します）、Cursor、VS Code、OpenCode、Kilo Code、Grok CLI、Antigravity (AGY)、
 Amp、Claude Desktop、Cline、Copilot CLI、Factory、Gemini CLI、Goose、Hermes Agent、Junie、Kiro、LM Studio、
-OpenClaw、Warp、Windsurf、そして[内蔵 MCP](/docs/reference/commands/mcp#pi) を通じた Pi ≥ 0.99.0 が含まれます。
+Muse Code、OpenClaw、Warp、Windsurf、そして[内蔵 MCP](/docs/reference/commands/mcp#pi) を通じた Pi ≥ 0.99.0 が含まれます。
 [送信先と認証の制限](/docs/reference/commands/mcp#native-destinations)を参照してください。ダッシュボードには、
 現在の scope で利用可能なクライアントが表示されます。
 

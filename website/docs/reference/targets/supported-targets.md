@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 83 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 84 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **83 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **84 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -70,6 +70,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -165,6 +166,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -263,6 +265,10 @@ CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.t
 ## JCode
 
 JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.
+
+## Muse Code
+
+Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. skillshare does not follow `XDG_CONFIG_HOME` or `CODEX_HOME` for Muse's skills and agents. If you set `XDG_CONFIG_HOME`, give the `muse` target explicit skills and agents paths. MCP servers do follow it; see [`skillshare mcp`](../commands/mcp.md). See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
 
 ## Aliases
 

@@ -245,6 +245,15 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 	var patches []map[string]any
 	// Each level the file lacks, outermost first: /mcp, then /mcp/servers.
 	parts := strings.Split(nativeKey(n.Target), "/")
+	if n.Target == "muse" && v.Find("/schema_version") == nil {
+		// Muse fails every command on a settings file without schema_version. A new file
+		// starts laid out, so layOut indents the servers to match.
+		if len(bytes.TrimSpace(n.data)) <= 2 {
+			v, _ = hujson.Parse([]byte("{\n  \"schema_version\": 1\n}\n"))
+		} else {
+			patches = append(patches, map[string]any{"op": "add", "path": "/schema_version", "value": 1})
+		}
+	}
 	for i := range parts {
 		if level := "/" + strings.Join(parts[:i+1], "/"); v.Find(level) == nil {
 			patches = append(patches, map[string]any{"op": "add", "path": level, "value": map[string]any{}})

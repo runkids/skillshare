@@ -134,7 +134,7 @@ Skillshare 配置中。schema 是仓库中的 `schemas/mcp.schema.json`。
 
 Client ID 有 `claude`、`codex`、`cursor`、`vscode`、`opencode`、`kilocode`、
 `grok`、`antigravity`、`amp`、`claude-desktop`、`cline`、`copilot`、`factory`、`gemini`、
-`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`openclaw`、`warp`、`windsurf`、`pi` 和 `omp`。
+`goose`、`hermes`、`junie`、`kiro`、`lmstudio`、`muse`、`openclaw`、`warp`、`windsurf`、`pi` 和 `omp`。
 `--target` 和 `--from` 也接受 `agy` 和 `antigravity-cli`（其他命令对 Antigravity CLI 的称呼），
 并将它们视为 `antigravity`；source 中保存的是 `antigravity`。
 `grok` 指的是官方的 xAI Grok CLI。Server 名称使用字母、
@@ -237,6 +237,7 @@ skillshare mcp edit docs --target claude   # 把它加回来
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | 仅限 Global | `mcpServers` |
+| [Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `~/.config/muse/settings.json` | 仅限 Global | `mcp_servers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | 仅限 Global | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | 仅限 Global | `mcpServers` |
@@ -332,11 +333,17 @@ client 还没写入文件时，打开最近一个已存在的文件夹。这样�
   Skillshare 管理的是默认 profile 的文件。
 
 环境引用对 Amp、Copilot CLI、
-Factory、Gemini CLI、Hermes Agent、Kiro 和 OpenClaw（仅限大写名称）导出为 `${VARIABLE}`，对 Cline 和 Windsurf 导出为
+Factory、Gemini CLI、Hermes Agent、Kiro、Muse Code 和 OpenClaw（仅限大写名称）导出为 `${VARIABLE}`，对 Cline 和 Windsurf 导出为
 `${env:VARIABLE}`。Claude Desktop、Goose、Junie、LM Studio 和 Warp 目前会拒绝
 `fromEnv` 和 `bearerToken` 的导出，因为它们的原生插值方式尚未得到验证。
 请使用不带自定义凭据的连接，或在受支持的情况下在接收方
 client 中进行认证。Skillshare 绝不会将引用解析为明文。
+
+Muse Code 将其 server 保存在 `settings.json` 中，与其他设置放在一起；
+设置了 `$XDG_CONFIG_HOME` 时，位于 `$XDG_CONFIG_HOME/muse` 下。Skillshare 会写入 `transport: stdio` 或
+`streamable_http`，在文件缺少 `schema_version: 1` 时补上，并且不会改动
+其他设置。使用默认 `mode: required` 的 server 启动失败时，Muse 会停止本次运行；
+设置 `options: {muse: {mode: optional}}` 可让它在缺少该 server 的情况下继续运行。
 
 Antigravity 使用当前的[官方 MCP 配置](https://antigravity.google/docs/mcp)，
 包括用于远程连接的 `serverUrl`。Skillshare 会自动转换可移植的 `url`。

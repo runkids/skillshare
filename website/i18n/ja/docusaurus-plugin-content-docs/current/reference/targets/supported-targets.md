@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **83 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **84 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -70,6 +70,7 @@ skillshare は、共有の Universal target を含む **83 の組み込み targe
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -165,6 +166,7 @@ skillshare は、共有の Universal target を含む **83 の組み込み targe
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -264,6 +266,10 @@ CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] en
 ## JCode
 
 JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.claude/skills` も読むため、重複チェックはそれを前提に扱います。これらのフォルダに同名の skill がある場合、JCode が読み込むのはそのうち 1 つだけです。skillshare は JCode がサンドボックス実行に使う `JCODE_HOME` には従いません。この変数は JCode 自身のフォルダを `$JCODE_HOME/skills` に、上記の global フォルダを `$JCODE_HOME/external/.agents/skills` に移します。設定している場合は `jcode` target に skills パスを明示してください。その場合、JCode の重複チェックは正しくなりません。
+
+## Muse Code
+
+Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。skillshare は Muse の skills と agents について `XDG_CONFIG_HOME` や `CODEX_HOME` には従いません。`XDG_CONFIG_HOME` を設定している場合は `muse` target に skills と agents のパスを明示してください。MCP サーバーはこの変数に従います。[`skillshare mcp`](../commands/mcp.md) を参照してください。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
 
 ## エイリアス
 

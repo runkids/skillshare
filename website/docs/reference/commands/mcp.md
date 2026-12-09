@@ -138,7 +138,7 @@ Skillshare config. The schema is `schemas/mcp.schema.json` in the repository.
 
 Client IDs are `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, and `omp`.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `muse`, `openclaw`, `warp`, `windsurf`, `pi`, and `omp`.
 `--target` and `--from` also take `agy` and `antigravity-cli`, the names other
 commands use for the Antigravity CLI, as `antigravity`; the source stores `antigravity`.
 `grok` means the official xAI Grok CLI. Server names use letters,
@@ -257,6 +257,7 @@ Names such as `company-docs` work across all supported clients.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `~/.config/muse/settings.json` | Global only | `mcp_servers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
@@ -399,12 +400,18 @@ Additional client details:
   `User/profiles/`. Skillshare manages the default profile's file.
 
 Environment references are exported as `${VARIABLE}` for Amp, Copilot CLI,
-Factory, Gemini CLI, Hermes Agent, Kiro and OpenClaw (upper-case names only), and
+Factory, Gemini CLI, Hermes Agent, Kiro, Muse Code and OpenClaw (upper-case names only), and
 `${env:VARIABLE}` for Cline and Windsurf.
 Claude Desktop, Goose, Junie, LM Studio and Warp currently reject `fromEnv` and
 `bearerToken` exports because their native interpolation has not been verified.
 Use connections without custom credentials or authenticate in the receiving
 client where supported. Skillshare never resolves references into plaintext.
+
+Muse Code keeps its servers in `settings.json` beside its other settings, under
+`$XDG_CONFIG_HOME/muse` when that is set. Skillshare writes `transport: stdio` or
+`streamable_http`, adds `schema_version: 1` when the file lacks it, and leaves the
+other settings alone. Muse stops a run when a server with its default `mode: required`
+fails to start; set `options: {muse: {mode: optional}}` to let it go on without one.
 
 Antigravity uses the current [official MCP configuration](https://antigravity.google/docs/mcp),
 including `serverUrl` for remote connections. Skillshare converts portable `url`

@@ -514,6 +514,25 @@ targets:
     instructions:
       global: "~/.minimax/AGENTS.md"
       project: "AGENTS.md"
+  # Source: https://dev.meta.ai/docs/muse-code/extending (skills),
+  # https://dev.meta.ai/docs/muse-code/agents and
+  # https://dev.meta.ai/docs/muse-code/configuration (checked 2026-12-09).
+  # Project skills live only in the shared .agents/skills.
+  - name: muse
+    skills:
+      global: "~/.config/muse/skills"
+      project: ".agents/skills"
+    agents:
+      global: "~/.config/muse/agents"
+      project: ".agents/agents"
+    also_scans:
+      - {global: "~/.agents/skills"}
+      # Muse reads ~/.claude/skills and $CODEX_HOME/skills (~/.codex/skills when
+      # unset) by default; a user preference can turn both off.
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+      - {global: "~/.codex/skills", project: ".codex/skills"}
+    instructions:
+      project: "AGENTS.md"
   - name: mux
     skills:
       global: "~/.mux/skills"

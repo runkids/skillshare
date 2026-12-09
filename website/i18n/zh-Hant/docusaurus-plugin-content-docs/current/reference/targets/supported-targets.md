@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **83 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **84 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -69,6 +69,7 @@ skillshare 提供 **83 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -164,6 +165,7 @@ skillshare 提供 **83 個內建 targets**，包含共用的 Universal target。
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -256,6 +258,10 @@ GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cl
 ## JCode
 
 JCode 也會讀取全域的 `~/.agents/skills`，以及 project 中的 `.agents/skills` 與 `.claude/skills`，所以重疊檢查依此處理。這些資料夾中有同名 skill 時，JCode 只會載入其中一個。skillshare 不會跟隨 JCode 用於沙盒執行的 `JCODE_HOME`。它會把 JCode 自己的資料夾移到 `$JCODE_HOME/skills`，把上面的全域資料夾移到 `$JCODE_HOME/external/.agents/skills`；如果你設定了它，請為 `jcode` target 指定明確的 skills 路徑，此時 JCode 的重疊檢查結果並不準確。
+
+## Muse Code
+
+Muse Code 沒有自己的 project skills 資料夾，所以它的 project target 是共用的 `.agents/skills`。Muse 也會讀取全域的 `~/.agents/skills`、`~/.claude/skills` 與 `~/.codex/skills`，以及 project 中的 `.claude/skills` 與 `.codex/skills`，所以重疊檢查依此處理；Muse 的偏好設定可以關閉 `~/.claude` 與 `~/.codex` 資料夾。skillshare 不會為 Muse 的 skills 與 agents 跟隨 `XDG_CONFIG_HOME` 或 `CODEX_HOME`。如果你設定了 `XDG_CONFIG_HOME`，請為 `muse` target 指定明確的 skills 與 agents 路徑。MCP servers 則會跟隨它；參見 [`skillshare mcp`](../commands/mcp.md)。參見 [Muse Code 的擴充指南](https://dev.meta.ai/docs/muse-code/extending)。
 
 ## 別名
 

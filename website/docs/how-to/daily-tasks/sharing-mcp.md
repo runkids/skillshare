@@ -12,7 +12,7 @@ configuration. It does not run a gateway or keep a background server alive.
 Supported MCP clients include Claude Code, Codex (the CLI, the IDE extension and the
 ChatGPT desktop app share one config), Cursor, VS Code, OpenCode,
 Kilo Code, Grok CLI, Antigravity (AGY), Amp, Claude Desktop, Cline, Copilot CLI, Factory,
-Gemini CLI, Goose, Hermes Agent, Junie, Kiro, LM Studio, OpenClaw, Warp and Windsurf, plus Pi ≥ 0.99.0 through
+Gemini CLI, Goose, Hermes Agent, Junie, Kiro, LM Studio, Muse Code, OpenClaw, Warp and Windsurf, plus Pi ≥ 0.99.0 through
 its [built-in MCP](/docs/reference/commands/mcp#pi). See the
 [destination and authentication limits](/docs/reference/commands/mcp#native-destinations)
 for each client. The dashboard shows the clients available in your current scope.

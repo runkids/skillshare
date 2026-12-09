@@ -100,13 +100,21 @@ func detectJSONFormat(data []byte) string {
 	_ = json.Unmarshal(v.Pack(), &document)
 	var schema string
 	_ = json.Unmarshal(document["$schema"], &schema)
+	// mcp_servers in JSON is Muse's settings.json or the example in its docs; Hermes's file is YAML.
+	if document["mcp_servers"] != nil {
+		return "muse"
+	}
 	if document["disabledServers"] != nil || document["enabledServers"] != nil || strings.Contains(schema, "/can1357/oh-my-pi/") {
 		return "omp"
 	}
 	if document["exposure"] != nil || document["toolExposure"] != nil || document["directTools"] != nil {
 		return "pi"
 	}
-	if _, ok := document["transport"]; ok {
+	if kind, ok := document["transport"]; ok {
+		// A Muse entry: Pi has neither the streamable_http transport nor mode.
+		if string(kind) == `"streamable_http"` || document["mode"] != nil {
+			return "muse"
+		}
 		return "pi"
 	}
 	if _, ok := document["serverUrl"]; ok {
