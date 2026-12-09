@@ -377,15 +377,13 @@ func (p *SharedPlacements) yieldToAgents(extra config.ExtraConfig, source string
 	return tr
 }
 
-// relinquishAgents drops the recorded placements the native agents sync
-// delivers into path, so detaching leaves them alone. Other recorded outputs
-// stay for detach.
+// relinquishAgents releases agent links to native sync. Copies remain recorded
+// because native sync may skip them, leaving the extra responsible for detach.
 func (p *SharedPlacements) relinquishAgents(extra config.ExtraConfig, source, path string, dryRun bool) error {
 	if dryRun || !p.tracks(extra) {
 		return nil
 	}
-	extra.Source = source
-	extra.Targets = []config.ExtraTargetConfig{{Path: path}}
+	extra.Source, extra.Targets = source, []config.ExtraTargetConfig{{Path: path}}
 	key := deliveries([]config.ExtraConfig{extra})[0].key
 	index := slices.IndexFunc(p.records, func(record config.SharedPlacement) bool {
 		ds := deliveries([]config.ExtraConfig{record.Extra})
@@ -395,10 +393,11 @@ func (p *SharedPlacements) relinquishAgents(extra config.ExtraConfig, source, pa
 	if index < 0 || err != nil {
 		return err
 	}
-	next := p.records[index]
-	next.Placed = maps.Clone(next.Placed)
+	next := config.SharedPlacement{Extra: p.records[index].Extra, Placed: maps.Clone(p.records[index].Placed)}
 	for _, agent := range agents {
-		delete(next.Placed, agent.FlatName)
+		if next.Placed[agent.FlatName] == "" {
+			delete(next.Placed, agent.FlatName)
+		}
 	}
 	if len(next.Placed) == len(p.records[index].Placed) {
 		return nil

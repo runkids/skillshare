@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -19,6 +20,48 @@ func sharedTestHome(t *testing.T) string {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
 	return home
+}
+
+func TestSharedPlacements_DetachCopiedAgentsAfterNativeYield(t *testing.T) {
+	home := sharedTestHome(t)
+	source, target := filepath.Join(home, "agents"), filepath.Join(home, ".claude", "agents")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"helper.md", "reviewer.md"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extra := config.ExtraConfig{Name: "agents", Source: source, Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
+	cfg := &config.Config{Source: filepath.Join(home, "skills")}
+	opts := runTestOptions()
+	opts.Placements = &SharedPlacements{cfg: cfg, shared: map[string]bool{"agents": true}}
+	run := RunExtraTargets(extra, source, opts)
+	if run.Targets[0].Err != nil || run.Targets[0].Result == nil || len(run.Targets[0].Result.Errors) != 0 || len(run.Targets[0].Result.Placed) != 2 {
+		t.Fatalf("initial copy: %+v", run)
+	}
+	agents, err := (resource.AgentKind{}).Discover(source)
+	if err != nil || len(agents) != 2 {
+		t.Fatalf("discover agents: %+v, %v", agents, err)
+	}
+	result, err := SyncAgents(agents, source, target, "merge", false, false)
+	if err != nil || len(result.Skipped) != 2 {
+		t.Fatalf("native merge must skip copies: %+v, %v", result, err)
+	}
+	opts.AgentTargetPaths = AgentTargetPaths(source, []string{target})
+	run = RunExtraTargets(extra, source, opts)
+	if run.Targets[0].SkippedBy != "agents" || run.Targets[0].Err != nil {
+		t.Fatalf("native target yield: %+v", run)
+	}
+	if _, err := DetachSharedExtras(cfg, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range agents {
+		if _, err := os.Lstat(filepath.Join(target, agent.FlatName)); !os.IsNotExist(err) {
+			t.Errorf("unchanged copy %s was not detached: %v", agent.FlatName, err)
+		}
+	}
 }
 
 func TestSharedPlacements_NativeAgentsTakeOwnership(t *testing.T) {
