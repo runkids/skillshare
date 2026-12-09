@@ -137,7 +137,7 @@ export default function MCPCheckFindings({
               <ToolChangeLine key={`${change.tool}:${change.change}`} change={change} />
             ))}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          <div className="mt-1 flex flex-wrap items-center gap-2.5 pl-6">
             <Button
               size="sm"
               variant="secondary"
