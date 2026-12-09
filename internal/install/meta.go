@@ -95,6 +95,11 @@ func HasMeta(skillPath string) bool {
 // With a follow policy, a linked operation root is resolved before walking;
 // keys remain relative to the logical skill root.
 func ComputeFileHashes(skillPath string, follow ...*sourcewalk.Follow) (map[string]string, error) {
+	return computeFileHashes(skillPath, "skill", follow...)
+}
+
+// computeFileHashes treats legacy skill sidecars as content for extras.
+func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (map[string]string, error) {
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
 			skillPath = resolved
@@ -112,7 +117,7 @@ func ComputeFileHashes(skillPath string, follow ...*sourcewalk.Follow) (map[stri
 			}
 			return nil
 		}
-		if info.Name() == MetaFileName {
+		if info.Name() == MetaFileName && kind != "extra" {
 			return nil
 		}
 		if info.Name() == MetadataFileName {

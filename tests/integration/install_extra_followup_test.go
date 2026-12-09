@@ -31,6 +31,35 @@ func TestInstallExtra_UpdatePreservesSidecarFiles(t *testing.T) {
 	}
 }
 
+func TestInstallExtra_UpdateSkipsLocalSidecar(t *testing.T) {
+	for _, existing := range []bool{true, false} {
+		t.Run(map[bool]string{true: "edited", false: "added"}[existing], func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			hub := filepath.Join(sb.Root, "hub")
+			sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "first\n")
+			if existing {
+				sb.WriteFile(filepath.Join(hub, "rules/.skillshare-meta.json"), `{"source":"upstream"}`)
+			}
+			initGitRepo(t, hub)
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+			sidecar := filepath.Join(project, ".skillshare/extras/rules/.skillshare-meta.json")
+			sb.WriteFile(sidecar, `{"source":"local"}`)
+			sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "second\n")
+			testutil.RunGit(t, hub, "add", "-A")
+			testutil.RunGit(t, hub, "commit", "-m", "change")
+			r := sb.RunCLIInDir(project, "update", "extras", "rules", "-p")
+			r.AssertSuccess(t)
+			r.AssertAnyOutputContains(t, "local edits; skipped")
+			if got := sb.ReadFile(sidecar); got != `{"source":"local"}` {
+				t.Fatalf("local file lost: %q", got)
+			}
+		})
+	}
+}
+
 func TestInstallExtra_UpdateJSONSecurityBlocked(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

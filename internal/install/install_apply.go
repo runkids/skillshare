@@ -515,7 +515,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	if opts.skillFileOnly {
 		meta.Layout = LayoutSkillFile
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {
@@ -580,7 +580,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {
@@ -921,7 +921,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if resolved != "" {
 		meta.TreeHash = getSubdirTreeHash(tempRepoPath, resolved)
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {

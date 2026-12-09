@@ -131,7 +131,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		if meta.Subdir != "" {
 			meta.TreeHash = getSubdirTreeHash(destPath, meta.Subdir)
 		}
-		if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+		if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 			meta.FileHashes = hashes
 		}
 		if err := opts.recordMeta(destPath, meta); err != nil {
