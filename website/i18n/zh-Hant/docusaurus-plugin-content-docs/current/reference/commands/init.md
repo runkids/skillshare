@@ -69,7 +69,7 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 
 搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。沒有終端機時的輸出不含顏色或控制碼。
 
-`init` 會一次建立 skills source 目錄**與** `agents/` 同層目錄，讓兩種資源類型立即可用。agents 目錄是靜默建立的 — 沒有額外的提示或旗標。檔案格式請見 [Agents](/docs/understand/agents)。
+`init` 只會建立 skills source 目錄。旁邊的 `agents/` 目錄會由第一個新增 agent 的指令（例如 `skillshare install`）建立；若要手動撰寫 agent，請先建立該資料夾。使用 `--git-root agents` 時，init 會建立它以便 git 管理。檔案格式請見 [Agents](/docs/understand/agents)。
 
 :::info Universal target
 偵測到任何 AI CLI 時，`init` 會自動推薦 **universal** target（`~/.agents/skills`）。這是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）用來一次為所有相容 agents 提供 skills 的共用目錄。
@@ -89,19 +89,21 @@ skillshare init -p --targets claude,cursor  # 指定工具
 skillshare init -p --visible                    # 使用可見的 skillshare/ 目錄
 ```
 
+互動式清單會列出所有工具：最前面是專案中找到的工具（預設勾選），接著是 `universal`（`.agents/skills`，由多個工具共用），然後是其餘工具。按 `/` 可篩選。
+
 ### 發生了什麼
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-init 完成後，把專案目錄提交到 git（`skills/` 與 `agents/` 都要）。用 `--visible` 建立可見的 `skillshare/` 而非 `.skillshare/`。完整指南請見 [Project Setup](/docs/how-to/sharing/project-setup)。
+init 完成後，把專案目錄提交到 git（`skills/`，以及新增 agent 後的 `agents/`）。用 `--visible` 建立可見的 `skillshare/` 而非 `.skillshare/`。完整指南請見 [Project Setup](/docs/how-to/sharing/project-setup)。
 
 ## 探索模式
 

@@ -322,6 +322,31 @@ func TestUninstall_Agents_NotFound(t *testing.T) {
 	result.AssertAnyOutputContains(t, "not found")
 }
 
+// init no longer creates the agents folder, so a missing one has no agents.
+func TestUninstall_Agents_All_NoAgentsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	result := sb.RunCLI("uninstall", "-g", "agents", "--all", "--force")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "No agents found")
+}
+
+func TestUninstall_Agents_Project_NoAgentsFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project")
+	os.MkdirAll(projectRoot, 0755)
+	sb.RunCLIInDir(projectRoot, "init", "-p", "--targets", "claude").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(projectRoot, "uninstall", "-p", "agents", "--all", "--force")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "No agents found")
+}
+
 func TestUninstall_Agents_All(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

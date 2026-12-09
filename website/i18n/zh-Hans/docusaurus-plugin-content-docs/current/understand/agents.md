@@ -297,7 +297,7 @@ flowchart TD
 Agents 在 Project mode 中的工作方式与 Skills 相同:
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project

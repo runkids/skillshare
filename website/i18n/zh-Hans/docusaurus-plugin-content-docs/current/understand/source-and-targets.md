@@ -137,7 +137,7 @@ Agent 是与 skill 并列的一种资源类型。它们拥有自己独立的 sou
     └── auditor.md
 ```
 
-同一次 `skillshare init` 运行会同时创建这两个目录。Agent 是单一的 `.md` 文件（没有嵌套目录），通过 `skillshare sync` 同步（或使用 `skillshare sync agents` 只针对 agent 进行同步）。
+`skillshare init` 会创建 `skills/`；`agents/` 会在你添加第一个 agent 时创建。Agent 是单一的 `.md` 文件（没有嵌套目录），通过 `skillshare sync` 同步（或使用 `skillshare sync agents` 只针对 agent 进行同步）。
 
 **支持 agent 的 target。** 并不是每个 AI CLI 都暴露 agent 目录。支持的 target 见 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。其他 target 在 agent 同步时会被跳过（并给出 `No agents folder: <targets>` 警告）。适用于 skill 的 merge / copy / symlink 模式，同样适用于 agent。
 

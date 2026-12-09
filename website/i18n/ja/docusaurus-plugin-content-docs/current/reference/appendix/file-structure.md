@@ -311,7 +311,7 @@ Agent は Skill とは別のリソース種別です。隣接する Source デ�
 .skillshare/agents/               # Project mode
 ```
 
-Agent の Source は、`skills/` と共に `skillshare init` によって自動的に作成されます。Global の場所は
+Agent の Source は `skillshare init` ではなく、Agent を追加する最初のコマンドによって作成されます。Global の場所は
 `agents_source` config フィールドで上書きできます。Project mode は常に `.skillshare/agents/` を
 使います。
 

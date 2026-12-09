@@ -64,6 +64,7 @@ Agent는 단일 `.md` 파일이며, `.skillshare/agents/` 바로 아래에 직�
 
 ```bash
 # Agent 파일 생성
+mkdir -p .skillshare/agents   # 첫 agent일 때만
 $EDITOR .skillshare/agents/my-agent.md
 
 # Agent를 지원하는 Target에 동기화

@@ -31,6 +31,9 @@ type detectedProjectTarget struct {
 	members      []string // non-nil for grouped targets sharing the same path
 }
 
+// found reports whether the tool is set up in the project.
+func (t detectedProjectTarget) found() bool { return t.exists || t.parentExists }
+
 func printProjectInitUsage() {
 	printHelp("skillshare init -p [options]", "Initialize project-level skillshare config in the current repository.",
 		helpGroup{title: "Options", rows: []helpRow{
@@ -193,12 +196,8 @@ func performProjectInit(root string, opts projectInitOptions) error {
 		// No one to ask: every detected tool, as Enter would choose.
 		selected = projectEntries(detected)
 	} else {
-		available := detected
-		if len(available) == 0 {
-			available = listAllProjectTargets()
-		}
 		var err error
-		if selected, err = promptProjectTargets(available); err != nil {
+		if selected, err = promptProjectTargets(projectTargetChoices(detected)); err != nil {
 			return initCancelled(err)
 		}
 	}
@@ -233,9 +232,6 @@ func performProjectInit(root string, opts projectInitOptions) error {
 
 	if err := os.MkdirAll(filepath.Join(projectDir, "skills"), 0755); err != nil {
 		return fmt.Errorf("failed to create %s/skills: %w", dirName, err)
-	}
-	if err := os.MkdirAll(filepath.Join(projectDir, "agents"), 0755); err != nil {
-		return fmt.Errorf("failed to create %s/agents: %w", dirName, err)
 	}
 
 	if err := ensureProjectGitignore(projectDir, opts.configMode == "local"); err != nil {
@@ -378,35 +374,6 @@ func listAllProjectTargets() []detectedProjectTarget {
 		})
 	}
 	return available
-}
-
-// promptProjectTargets asks which tools to sync; detected ones start checked.
-func promptProjectTargets(available []detectedProjectTarget) ([]config.ProjectTargetEntry, error) {
-	options := make([]ui.Option, len(available))
-	var checked []string
-	for i, t := range available {
-		note := filepath.ToSlash(t.path)
-		if len(t.members) > 0 {
-			note += " · " + strings.Join(t.members, ", ")
-		}
-		if !t.exists && t.parentExists {
-			note += " · not set up yet"
-		}
-		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", t.name, theme.Dim().Render(note)), Value: t.name}
-		if t.exists || t.parentExists {
-			checked = append(checked, t.name)
-		}
-	}
-	names, err := ui.MultiSelect("Sync skills to which tools?", options, checked)
-	if err != nil {
-		return nil, err
-	}
-	ui.Answered("Targets", describeTools(names))
-	selected := make([]config.ProjectTargetEntry, 0, len(names))
-	for _, name := range names {
-		selected = append(selected, config.ProjectTargetEntry{Name: name})
-	}
-	return selected, nil
 }
 
 func createProjectTargetDirs(root string, targets []config.ProjectTargetEntry) error {

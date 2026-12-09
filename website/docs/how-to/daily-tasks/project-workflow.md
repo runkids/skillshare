@@ -65,6 +65,7 @@ Agents are single `.md` files; create them directly under `.skillshare/agents/`:
 
 ```bash
 # Create an agent file
+mkdir -p .skillshare/agents   # first agent only
 $EDITOR .skillshare/agents/my-agent.md
 
 # Sync to the targets that take agents
