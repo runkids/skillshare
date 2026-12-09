@@ -24,7 +24,10 @@ export function PathOverlapItems({
   const fact = (o: PathOverlap) => {
     const path = shortenHome(o.path);
     const targets = joinList(o.targets, locale);
-    if (!o.scanner) return t('sync.overlap.shared', { targets, path });
+    if (!o.scanner)
+      return o.keep
+        ? t('sync.overlap.sharedKeep', { targets, path, keep: o.keep })
+        : t('sync.overlap.shared', { targets, path });
     const params = { scanner: o.scanner, writers: targets, path };
     const skills = o.skills ?? [];
     if (o.unknown || skills.length === 0) return t('sync.overlap.readsUnknown', params);

@@ -132,6 +132,8 @@ export interface PathOverlap {
   skills?: string[];
   /** The skills it loads from there cannot be told */
   unknown?: boolean;
+  /** Targets sharing path: one that syncs every skill the others do there */
+  keep?: string;
   /** scanner loses no skill with its skill sync off */
   turn_off_skills?: boolean;
   /** Doctor only: an environment variable that makes scanner's tool skip path */

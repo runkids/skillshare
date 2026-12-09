@@ -21,6 +21,9 @@ type PathOverlap struct {
 	// TurnOffSkills means Scanner can stop syncing skills without losing one:
 	// every skill it receives also goes to a folder it reads.
 	TurnOffSkills bool `json:"turn_off_skills,omitempty"`
+	// Keep, for targets syncing one folder, is one of Targets that syncs every
+	// skill the others do there, so it alone can stay.
+	Keep string `json:"keep,omitempty"`
 	// SkipVar, set by doctor, is an environment variable that makes Scanner's
 	// runtime skip Path.
 	SkipVar string `json:"skip_var,omitempty"`
@@ -46,7 +49,7 @@ func PathOverlaps(targets map[string]config.TargetConfig, projectRoot, defaultMo
 	for _, o := range overlaps {
 		if o.Scanner == "" {
 			if !conflicted[o.Path] {
-				out = append(out, PathOverlap{Targets: o.Writers, Path: o.Path})
+				out = append(out, PathOverlap{Targets: o.Writers, Path: o.Path, Keep: soleWriter(o.Writers, targets, defaultMode, discovered)})
 			}
 			continue
 		}
@@ -88,19 +91,42 @@ func PathOverlaps(targets map[string]config.TargetConfig, projectRoot, defaultMo
 	return out
 }
 
-// losesNoSkill reports whether every skill sync gives scanner also goes to one
-// of writers, so scanner still loads it with its own skill sync off. A project
-// target in global mode is left out: it is dropped from its project instead.
+// soleWriter returns the first of writers that syncs every skill the others
+// sync, or "" when none does.
+func soleWriter(writers []string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) string {
+	for _, w := range writers {
+		if !slices.ContainsFunc(writers, func(other string) bool {
+			return other != w && !coveredBy(other, []string{w}, targets, defaultMode, discovered)
+		}) {
+			return w
+		}
+	}
+	return ""
+}
+
+// losesNoSkill reports whether scanner still loads every skill it receives
+// with its own skill sync off. A project target in global mode is left out: it
+// is dropped from its project instead.
 func losesNoSkill(scanner string, writers []string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) bool {
-	if targets[scanner].ProjectRoot() != "" || discovered == nil {
+	return targets[scanner].ProjectRoot() == "" && coveredBy(scanner, writers, targets, defaultMode, discovered)
+}
+
+// coveredBy reports whether every skill sync gives name also goes to one of by.
+func coveredBy(name string, by []string, targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) bool {
+	if discovered == nil {
 		return false
 	}
-	own, err := syncedSkills(scanner, targets[scanner], defaultMode, discovered)
+	// A symlink-mode folder is the whole source, .skillignore'd skills that
+	// discovery leaves out included; only another such folder has them too.
+	if isSymlinkMode(targets[name], defaultMode) && !slices.ContainsFunc(by, func(w string) bool { return isSymlinkMode(targets[w], defaultMode) }) {
+		return false
+	}
+	own, err := syncedSkills(name, targets[name], defaultMode, discovered)
 	if err != nil {
 		return false
 	}
 	elsewhere := map[string]bool{}
-	for _, w := range writers {
+	for _, w := range by {
 		theirs, err := syncedSkills(w, targets[w], defaultMode, discovered)
 		if err != nil {
 			return false
