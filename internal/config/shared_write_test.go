@@ -11,6 +11,7 @@ import (
 
 func TestSharedLocalizeCopiesRelativeSource(t *testing.T) {
 	d := t.TempDir()
+	setHome(t, t.TempDir())
 	local := filepath.Join(d, "local", "config.yaml")
 	shared := filepath.Join(d, "shared", "team.yaml")
 	for _, dir := range []string{filepath.Dir(local), filepath.Join(filepath.Dir(shared), "rules")} {
@@ -365,13 +366,13 @@ func TestSharedAddAbsoluteSourceInsideSharedFolderIsRelative(t *testing.T) {
 
 func TestSharedLocalizeFoldsUncopiedPaths(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	e := ExtraConfig{Name: "rules", Source: "~/rules", Targets: []ExtraTargetConfig{{Path: "~/target", Extension: "~/extension"}}}
 	got, copies, err := toLocal(e, filepath.Join(home, "shared", "team.yaml"), filepath.Join(home, "local", "config.yaml"))
 	if err != nil || len(copies) != 0 {
 		t.Fatalf("localize: %+v %v", copies, err)
 	}
-	if got.Source != "~/rules" || got.Targets[0].Path != "~/target" || got.Targets[0].Extension != "~/extension" {
+	if got.Source != filepath.Join("~", "rules") || got.Targets[0].Path != filepath.Join("~", "target") || got.Targets[0].Extension != filepath.Join("~", "extension") {
 		t.Fatalf("paths: %+v", got)
 	}
 }

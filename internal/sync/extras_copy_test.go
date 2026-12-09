@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"skillshare/internal/config"
 	"strings"
 	"testing"
@@ -165,6 +166,9 @@ func TestSharedCopiesEmptyDestinationConflictPreflight(t *testing.T) {
 }
 
 func TestSharedCopiesExecutableMismatchAndReuse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not support Unix executable bits")
+	}
 	d := t.TempDir()
 	src := filepath.Join(d, "src")
 	dst := filepath.Join(d, "dst")
