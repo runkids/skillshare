@@ -19,7 +19,7 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - Each `shared` change writes one operation log entry, failures included; a dry run writes none.
 - `init --move` and `add` warn `files do not travel` for an extra in the extras folder outside the Git root and for an uncopied `source` outside it; `init` also warns when its shared file is outside the Git root.
 - A second machine adopts a pulled shared file byte for byte; `init --move` rerun after a stop before `config.yaml` was written finishes; a different declaration of the same name is refused with nothing written; `--move extras,hooks` and `-p` are refused.
-- `shared add` of a synced single-file extra whose file is copied takes back its prepended block before writing `config.yaml`, keeps the target's own content, and places the block once from the new source before returning.
+- `shared add` of a synced single-file extra whose file is copied takes back its prepended block before writing `config.yaml`, keeps the target's own content, and places the block once from the new source before returning. `add` and `init --move` also sync published directory and uncopied single-file extras using normal shared placement tracking.
 - Detach: skipping an extra already placed (`sync extras --json` reports `detached.removed`), moving its target in the shared file, and removing it from the shared file take out the old placement at the next `sync extras` or `pull`, even when the same pull deletes the extra's source; an edited copy stays and is listed as `Kept`.
 
 ## Environment

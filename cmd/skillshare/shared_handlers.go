@@ -72,24 +72,7 @@ func runShared(o sharedOptions) error {
 		fmt.Printf("Config: %s\n", local)
 		if !o.dryRun {
 			restoreStarted := false
-			err = change.Apply(plan.Apply, func() error {
-				if o.action != "add" && o.action != "init" && o.action != "localize" {
-					return nil
-				}
-				for _, c := range change.Copies {
-					if c.Extra.File != "" {
-						restoreStarted = true
-						_, e := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) })
-						if e != nil {
-							return e
-						}
-					}
-				}
-				return nil
-			})
-			if err == nil && restoreStarted {
-				err = syncMovedSingleFiles(local, change.Copies)
-			}
+			err = applySharedChange(local, o, change, plan, &restoreStarted)
 			if err != nil && restoreStarted {
 				err = fmt.Errorf("%w; run skillshare sync extras to restore deliveries", err)
 			}
@@ -117,6 +100,80 @@ func runShared(o sharedOptions) error {
 		_ = oplog.WriteWithLimit(local, oplog.OpsFile, e, limit)
 	}
 	return err
+}
+
+// applySharedChange records deliveries after the local declarations become shared.
+func applySharedChange(local string, o sharedOptions, change *config.SharedChange, plan *syncer.SharedCopyPlan, restoreStarted *bool) error {
+	var published []config.ExtraConfig
+	if o.action == "add" || (o.action == "init" && o.move) {
+		cfg, err := config.LoadReadOnlyPath(local)
+		if err != nil {
+			return err
+		}
+		for _, extra := range cfg.Extras {
+			if o.action == "init" || strings.EqualFold(extra.Name, o.name) {
+				published = append(published, extra)
+			}
+		}
+	}
+	err := change.Apply(plan.Apply, func() error {
+		if o.action != "add" && o.action != "init" && o.action != "localize" {
+			return nil
+		}
+		for _, c := range change.Copies {
+			if c.Extra.File != "" {
+				*restoreStarted = true
+				if _, err := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if o.action == "localize" && *restoreStarted {
+		return syncMovedSingleFiles(local, change.Copies)
+	}
+	return syncPublishedExtras(local, published)
+}
+
+func syncPublishedExtras(local string, published []config.ExtraConfig) error {
+	if len(published) == 0 {
+		return nil
+	}
+	cfg, err := config.LoadReadOnlyPath(local)
+	if err != nil {
+		return err
+	}
+	if err := cfg.SharedFileErr(); err != nil {
+		return err
+	}
+	placements, err := syncer.LoadSharedPlacements(cfg)
+	if err != nil {
+		return err
+	}
+	for _, moved := range published {
+		for _, extra := range cfg.EffectiveExtras() {
+			if !strings.EqualFold(extra.Name, moved.Name) {
+				continue
+			}
+			entries, err := runExtrasSyncEntries([]config.ExtraConfig{extra}, func(e config.ExtraConfig) string {
+				return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+			}, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
+			if err != nil {
+				return err
+			}
+			for _, target := range entries[0].Targets {
+				if target.Skipped > 0 || target.SkippedBy != "" {
+					return fmt.Errorf("could not place extra %q at %s: target was skipped", extra.Name, target.Path)
+				}
+			}
+			break
+		}
+	}
+	return nil
 }
 
 // syncMovedSingleFiles places only the extras whose old deliveries were restored.

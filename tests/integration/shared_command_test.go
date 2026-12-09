@@ -671,3 +671,84 @@ func TestSharedCommandSingleFileSkippedTargetFails(t *testing.T) {
 		t.Fatalf("expected skipped target and recovery hint: %s", result.Output())
 	}
 }
+
+func TestSharedPublishedDirectorySkipDetaches(t *testing.T) {
+	for _, action := range []string{"add", "init-move"} {
+		t.Run(action, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			src := filepath.Join(sb.Home, "directory-source")
+			dst := filepath.Join(sb.Home, "directory-target")
+			if err := os.MkdirAll(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "rule.md"), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    source: " + src + "\n    targets:\n      - path: " + dst + "\n        mode: symlink\n")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			if action == "add" {
+				sb.RunCLI("shared", "init").AssertSuccess(t)
+				sb.RunCLI("shared", "add", "extras", "rules").AssertSuccess(t)
+			} else {
+				sb.RunCLI("shared", "init", "--move", "extras").AssertSuccess(t)
+			}
+			sb.RunCLI("shared", "skip", "extras", "rules").AssertSuccess(t)
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			if _, err := os.Lstat(dst); !os.IsNotExist(err) {
+				t.Fatalf("skipped delivery remains: %v", err)
+			}
+		})
+	}
+}
+
+func TestSharedPublishedSameSourceSingleFileSkipDetaches(t *testing.T) {
+	for _, action := range []string{"add", "init-move"} {
+		t.Run(action, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			src := filepath.Join(sb.Home, "single-source")
+			dst := filepath.Join(sb.Home, "single-target")
+			if err := os.MkdirAll(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(dst, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "RULE.md"), []byte("unique-rule\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    source: " + src + "\n    file: RULE.md\n    targets:\n      - path: " + dst + "\n        mode: import\n        as: target.md\n")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			target := filepath.Join(dst, "target.md")
+			before, err := os.ReadFile(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if action == "add" {
+				sb.RunCLI("shared", "init").AssertSuccess(t)
+				sb.RunCLI("shared", "add", "extras", "rules", "--dry-run").AssertSuccess(t)
+			} else {
+				sb.RunCLI("shared", "init", "--move", "extras", "--dry-run").AssertSuccess(t)
+			}
+			after, err := os.ReadFile(target)
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("dry run changed target: %q %v", after, err)
+			}
+			if action == "add" {
+				sb.RunCLI("shared", "add", "extras", "rules").AssertSuccess(t)
+			} else {
+				sb.RunCLI("shared", "init", "--move", "extras").AssertSuccess(t)
+			}
+			sb.RunCLI("shared", "skip", "extras", "rules").AssertSuccess(t)
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			data, err := os.ReadFile(target)
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), "@"+filepath.Join(src, "RULE.md")) {
+				t.Fatalf("skipped delivery remains: %s", data)
+			}
+		})
+	}
+}

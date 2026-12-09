@@ -145,12 +145,11 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   entry of the same name; an identical one is accepted, so a rerun finishes an interrupted `add`.
 - `skip`/`unskip` edit `shared.skip.extras` only and work while the shared file is unusable; names
   are matched against current local and readable shared entries; a pattern matching none is accepted
-  with `skip pattern "<pattern>" matches no extras`. Run `sync extras` after `add` of a folder extra before
-  skipping it, or what its local entry placed stays.
+  with `skip pattern "<pattern>" matches no extras`. `add` and `init --move` run the normal shared placement step before they succeed.
 - Every action stops with `file changed since it was read: <path>` when `config.yaml` or the shared
   file changed underneath it; rerun it. Order is copy, shared file, take back old placement,
-  `config.yaml`, then place moved single-file extras; a rerun after an interruption reuses the copies and finishes.
-- Every change prints `Copy:`, `Shared file:` and `Config:` lines. Moved single-file extras are placed immediately; run
+  `config.yaml`, then place published extras (or a copied single-file extra after `localize`); a rerun after an interruption reuses the copies and finishes.
+- Every change prints `Copy:`, `Shared file:` and `Config:` lines. Published extras are placed immediately by `add` and `init --move`; run
   `skillshare sync extras` for other changes, and `push` only when the user asks. `--dry-run` writes nothing, not even
   the operation log; otherwise each action logs `shared-<action>` with `kind`, `name`, `copies`, and
   for `init` also `path` and `move`, failures included.

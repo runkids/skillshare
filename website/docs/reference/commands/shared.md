@@ -53,7 +53,7 @@ Next
 - Warnings print above them: `files do not travel: <path>` (see [init](#init)) and `not portable: <path>` for each absolute path outside your home folder in the resulting shared file.
 - With `--dry-run`, `Dry run — nothing was written` follows the `Config:` line, and no sync is suggested.
 
-The command places moved single-file extras from their new sources. Run `skillshare sync extras` to sync other changes, and `skillshare push` to publish the shared file.
+`add` and `init --move` sync every published extra with normal shared placement tracking. Run `skillshare sync extras` to sync other changes, and `skillshare push` to publish the shared file.
 
 ## init {#init}
 
@@ -233,7 +233,7 @@ skillshare shared unskip extras rules
 - Both work while the shared file cannot be used.
 - A pattern matching no current local or shared extra is accepted with the warning `skip pattern "<pattern>" matches no extras`, so you can skip an extra before it arrives. If the shared file is unusable, only local entries can be checked.
 - `unskip` removes the listed text, compared without regard to case, not every pattern that matches. `unskip extras rules` leaves `r*` in place.
-- Detach removes only what a shared extra placed. After you `add` a folder extra, run `sync extras` before you skip it; otherwise what its `config.yaml` entry placed stays.
+- Detach removes only what a shared extra placed. `add` and `init --move` run the normal shared placement step before they succeed.
 
 Errors: `shared.path is not set`, `invalid skip pattern "<p>": ...`, `skip pattern "<p>" is already listed`, and `skip pattern "<p>" is not listed`.
 
@@ -241,7 +241,7 @@ Errors: `shared.path is not set`, `invalid skip pattern "<p>": ...`, `skip patte
 
 - **Checked before writing.** The new shared file gets the same checks as when it is read, the secret check included. If it fails, nothing is written. A shared file whose content would not change is not rewritten.
 - **Changed underneath.** If `config.yaml` or the shared file changes, appears or disappears after the action reads it, for example by a `pull` in another terminal, the action stops with `file changed since it was read: <path>`. The check runs before the first copy and again before each of the two files is written. Run the action again.
-- **Order.** Files are copied first, then the shared file is written, then a moved single-file extra's old placement is taken back, then `config.yaml` is written, then those single-file extras are placed from their new sources.
+- **Order.** Files are copied first, then the shared file is written, then a moved single-file extra's old placement is taken back, then `config.yaml` is written, then published extras are placed from their shared sources (or a copied single-file extra is placed from its local source for `localize`).
 - **Interrupted.** A stop at any point leaves every extra in effect once: `config.yaml` still holds it, and a same-named local extra wins over the shared one. If a single-file extra's old placement was already taken back, run `skillshare sync extras` to place it again; a reported failure after restoration includes this instruction. Run the same `init --move`, `add` or `localize` again: it reuses the identical copies, accepts the identical declaration, and finishes. If the process is killed while copying a file, a `.skillshare-copy-` temporary file followed by 26 uppercase base32 characters can remain in the destination folder; file discovery and retries ignore it.
 - **Dry run.** `--dry-run` and `status` write nothing: not the files, not the operation log, and no startup upkeep.
 
