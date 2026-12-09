@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,11 +13,14 @@ import (
 
 // Additional clients share the portable model but differ in file scope and
 // native field names. Empty refPrefix means interpolation is not verified.
+// typeKey names the field that holds localType or remoteType; empty means "type".
 type clientFormat struct {
-	key, localType, remoteType, urlKey, refPrefix string
-	globalPath, projectPath                       string
-	stdioOnly                                     bool
+	key, typeKey, localType, remoteType, urlKey, refPrefix string
+	globalPath, projectPath                                string
+	stdioOnly                                              bool
 }
+
+func (f clientFormat) typeField() string { return cmp.Or(f.typeKey, "type") }
 
 // piAdapterPath is pi-mcp-adapter's file next to Pi's built-in mcp.json. Since 0.23.0
 // Skillshare only reads it, to import from it, and removes the entries it wrote there.
@@ -25,7 +29,7 @@ func piAdapterPath(path string) string {
 }
 
 var clientFormats = map[string]clientFormat{
-	"pi":             {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".pi/agent/mcp.json", projectPath: ".pi/mcp.json"},
+	"pi":             {key: "mcpServers", typeKey: "transport", urlKey: "url", refPrefix: "${", globalPath: ".pi/agent/mcp.json", projectPath: ".pi/mcp.json"},
 	"omp":            {key: "mcpServers", localType: "stdio", remoteType: "http", urlKey: "url", refPrefix: "${", globalPath: ".omp/agent/mcp.json", projectPath: ".omp/mcp.json"},
 	"amp":            {key: "amp.mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".config/amp/settings.json", projectPath: ".amp/settings.json"},
 	"claude-desktop": {key: "mcpServers", urlKey: "url", stdioOnly: true},
@@ -201,11 +205,12 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 		}
 		return out
 	}
+	typeKey := format.typeField()
 	out := map[string]any{}
 	if s.Command != "" {
 		out["command"] = s.Command
 		if format.localType != "" {
-			out["type"] = format.localType
+			out[typeKey] = format.localType
 		}
 		if len(s.Args) > 0 {
 			out["args"] = s.Args
@@ -218,7 +223,7 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	} else {
 		out[format.urlKey] = s.URL
 		if format.remoteType != "" {
-			out["type"] = format.remoteType
+			out[typeKey] = format.remoteType
 		}
 		headers := values(s.Headers)
 		if s.BearerToken != nil {
@@ -294,7 +299,7 @@ func additionalManagedFields(target string) []string {
 	if target == "goose" {
 		return []string{"type", "name", "cmd", "args", "envs", "env_keys", "uri", "headers", "enabled", "disabled"}
 	}
-	return []string{"type", "command", "args", "env", "url", format.urlKey, "headers", "enabled", "disabled"}
+	return []string{"type", format.typeField(), "command", "args", "env", "url", format.urlKey, "headers", "enabled", "disabled"}
 }
 
 var openClawEnvName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)

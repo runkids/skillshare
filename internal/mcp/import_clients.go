@@ -7,15 +7,15 @@ import (
 
 // Normalize native dialects before applying the common import validation.
 func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
-	if target == "pi" {
-		if kind, exists := entry["transport"]; exists {
-			entry["type"] = kind
-			delete(entry, "transport")
-		}
-	}
 	format, ok := clientFormats[target]
 	if !ok {
 		return
+	}
+	if field := format.typeField(); field != "type" {
+		if kind, exists := entry[field]; exists {
+			entry["type"] = kind
+			delete(entry, field)
+		}
 	}
 	if target == "openclaw" {
 		switch transport, set := entry["transport"]; {
