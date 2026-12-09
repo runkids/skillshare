@@ -110,7 +110,7 @@ flowchart TD
 | `skillshare sync` | 底部顯示被忽略的 Skill 數量與名稱 |
 | `skillshare status --json` | 完整的 `.skillignore` 統計資料（patterns、被忽略的 Skills、啟用中的檔案） |
 | `skillshare doctor` | 健康檢查包含 `.skillignore` 的 pattern 數量與忽略數量 |
-| `skillshare ui` → Sync 頁面 | 可摺疊的「Ignored by .skillignore」卡片並顯示徽章 |
+| `skillshare ui` → Sync 頁面 | `.skillignore` 略過了幾個 skill；**查看規則** 會在 Config 打開 `.skillignore`，旁邊列出被略過的 skill |
 
 ## 另請參閱
 
