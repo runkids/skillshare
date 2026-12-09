@@ -12,6 +12,7 @@ import (
 func TestPathOverlaps_NamesWhatAScannerLoadsFromAnotherFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	agents := filepath.Join(home, ".agents", "skills")
 	// A skill another tool keeps in universal's folder reaches omp, which also scans it.
 	if err := os.MkdirAll(filepath.Join(agents, "orca"), 0o755); err != nil {
