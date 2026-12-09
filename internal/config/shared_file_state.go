@@ -53,19 +53,23 @@ func rememberSharedNames(configPath, root string, names []string) (sharedFileSta
 	if err != nil {
 		return state, err
 	}
-	root, err = resolvedAbsolutePath(root)
+	resolvedRoot, err := resolvedAbsolutePath(root)
 	if err != nil {
 		return state, err
 	}
 	changed := false
 	for _, name := range names {
-		if name != "" && withinDir(root, name) && !slices.Contains(state.Paths, name) {
+		if name == "" {
+			continue
+		}
+		resolvedName, err := resolvedParentPath(name)
+		if err != nil {
+			return state, err
+		}
+		if withinDir(resolvedRoot, resolvedName) && !slices.Contains(state.Paths, name) {
 			state.Paths = append(state.Paths, name)
 			changed = true
 		}
-	}
-	if !changed {
-		return state, nil
 	}
 	path, err := SharedFileStatePath(configPath)
 	if err != nil {
@@ -73,6 +77,9 @@ func rememberSharedNames(configPath, root string, names []string) (sharedFileSta
 	}
 	if err := checkSharedStateDir(path, root, names); err != nil {
 		return state, err
+	}
+	if !changed {
+		return state, nil
 	}
 	data, err := yaml.Marshal(state)
 	if err != nil {
@@ -92,8 +99,12 @@ func checkSharedStateDir(path, root string, names []string) error {
 		folders = append(folders, filepath.Dir(name))
 	}
 	for _, folder := range folders {
-		if withinDir(folder, dir) {
-			return fmt.Errorf("cannot remember shared file names: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", dir, folder)
+		resolvedFolder, err := resolvedAbsolutePath(folder)
+		if err != nil {
+			return err
+		}
+		if withinDir(resolvedFolder, dir) {
+			return fmt.Errorf("cannot remember shared file names: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", filepath.Dir(path), folder)
 		}
 	}
 	return nil

@@ -88,3 +88,41 @@ func TestSharedFileStateWindowsPath(t *testing.T) {
 		t.Fatalf("got %s, want %s: %v", got, want, err)
 	}
 }
+
+func TestSharedFileStateResolvedPaths(t *testing.T) {
+	home := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(home, alias); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	configPath := filepath.Join(alias, "config.yaml")
+	root := filepath.Join(alias, "repo")
+	name := filepath.Join(root, "missing", "team.yaml")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "outside"))
+	state, err := rememberSharedNames(configPath, root, []string{name})
+	if err != nil || !slices.Equal(state.Paths, []string{name}) {
+		t.Fatalf("name under aliased root was not remembered: %+v %v", state, err)
+	}
+	t.Setenv("XDG_STATE_HOME", filepath.Join(alias, "repo", "state"))
+	if _, err := rememberSharedNames(configPath, root, []string{name}); err == nil {
+		t.Fatal("state inside aliased root was accepted")
+	}
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "synced", "state"))
+	if _, err := rememberSharedNames(configPath, root, []string{name, filepath.Join(alias, "synced", "team.yaml")}); err == nil {
+		t.Fatal("state inside aliased shared-file folder was accepted")
+	}
+}
+
+func TestSharedFileStateChecksUnchangedNamesAfterRootChanges(t *testing.T) {
+	home := t.TempDir()
+	root := filepath.Join(home, "config")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	configPath := filepath.Join(root, "config.yaml")
+	name := filepath.Join(root, "skills", "team.yaml")
+	if _, err := rememberSharedNames(configPath, filepath.Join(root, "skills"), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rememberSharedNames(configPath, root, []string{name}); err == nil {
+		t.Fatal("unchanged names allowed state inside the new root")
+	}
+}

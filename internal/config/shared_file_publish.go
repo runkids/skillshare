@@ -97,8 +97,12 @@ func (c *Config) CheckSharedOutgoing(configPath string, opts install.ParseOption
 		}
 	}
 	for _, name := range state.Paths {
-		if withinDir(root, name) && !slices.Contains(names, rel(name)) {
-			names = append(names, rel(name))
+		resolvedName, err := resolvedParentPath(name)
+		if err != nil {
+			return err
+		}
+		if withinDir(root, resolvedName) && !slices.Contains(names, rel(resolvedName)) {
+			names = append(names, rel(resolvedName))
 		}
 	}
 	blobs, err := gitops.OutgoingBlobs(root, names, opts)
