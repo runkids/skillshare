@@ -115,7 +115,9 @@ func TestToolPinsSigningMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := toolRecord{Connection: "old", Tools: map[string]map[string]string{"tool": {"description": "hash"}}}
-	pins := toolPinFile{Version: 2, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"one": old, "two": old, "three": old}}}
+	// A project's record of the same name stays legacy when the global one is accepted.
+	project := t.TempDir()
+	pins := toolPinFile{Version: 2, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"one": old, "two": old, "three": old}, project: {"one": old}}}
 	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
 		t.Fatal(err)
 	}
@@ -158,13 +160,16 @@ func TestToolPinsSigningMigration(t *testing.T) {
 	if _, err := s.readToolPins(other, false); err == nil {
 		t.Fatal("wrong key verified")
 	}
-	if len(signed.Records[""]) != 1 || len(signed.Legacy[""]) != 2 {
+	if len(signed.Records[""]) != 1 || len(signed.Legacy[""]) != 2 || len(signed.Records[project]) != 0 || len(signed.Legacy[project]) != 1 {
 		t.Fatalf("migration: %+v", signed)
 	}
 	if _, err := s.readToolPins(verify, true); err == nil {
 		t.Fatal("signed migration accepted")
 	}
 	b = s.loadToolBaseline(keys, false)
+	if review, _ := b.compare(project, "one", p); review == nil || review.Status != "unreviewed" {
+		t.Fatalf("project legacy record: %+v", review)
+	}
 	review, _ = b.compare("", "two", p)
 	if err := b.accept(s, source, "", "two", p, review.Revision); err != nil {
 		t.Fatal(err)
