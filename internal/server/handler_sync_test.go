@@ -794,7 +794,8 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
 	addSkill(t, src, "alpha")
-	external := t.TempDir()
+	// A broken link skillshare did not make is kept with a warning.
+	external := filepath.Join(t.TempDir(), "gone")
 	if err := os.Symlink(external, filepath.Join(tgtPath, "outside")); err != nil {
 		t.Fatal(err)
 	}
@@ -813,9 +814,9 @@ func TestHandleSync_SkillPruneWarningsAreReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(resp.Warnings, func(w string) bool {
-		return strings.HasPrefix(w, "outside: symlink to external location")
+		return strings.HasPrefix(w, "outside: broken link to ")
 	}) {
-		t.Fatalf("expected external symlink prune warning, got %v", resp.Warnings)
+		t.Fatalf("expected broken link prune warning, got %v", resp.Warnings)
 	}
 }
 

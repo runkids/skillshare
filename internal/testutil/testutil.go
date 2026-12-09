@@ -91,6 +91,10 @@ func NewSandbox(t *testing.T) *Sandbox {
 	sb.SetEnv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	sb.SetEnv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	sb.SetEnv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	// The tools' own folder variables move targets as XDG_CONFIG_HOME does.
+	for _, env := range []string{"OPENCODE_CONFIG_DIR", "KILO_CONFIG_DIR", "GOOSE_PATH_ROOT", "CRUSH_SKILLS_DIR", "CRUSH_GLOBAL_CONFIG", "CRUSH_GLOBAL_DATA"} {
+		sb.SetEnv(env, "")
+	}
 
 	return sb
 }

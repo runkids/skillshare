@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -67,73 +68,61 @@ func WithSharedSkillsTargets(targets map[string]TargetConfig, defaultMode string
 	return out
 }
 
-// DetectPathOverlap returns the set of target names whose configured skill
-// paths overlap with another enabled target — either by sharing the same
-// primary path or by being scanned via cross-runtime discovery (also_scans).
-//
-// Used by `sync` (CLI hint) and the Web UI sync handler to surface a brief
-// warning that points users at `doctor` for the full breakdown. projectRoot is
-// "" in global mode. A non-nil harmless leaves out a scanner reading a writer's
-// folder when it reports true.
-func DetectPathOverlap(targets map[string]TargetConfig, projectRoot string, harmless func(scanner, writer string) bool) []string {
-	if len(targets) < 2 {
-		return nil
-	}
+// SkillsFolderOverlap is a folder enabled targets' skills meet in: with Scanner
+// empty, Writers all sync to Path; otherwise Scanner's runtime also reads Path,
+// which Writers sync to.
+type SkillsFolderOverlap struct {
+	Scanner string
+	Writers []string
+	Path    string
+}
 
+// SkillsFolderOverlaps lists the folders two or more enabled targets sync
+// skills to, sorted by path, then each folder a target's runtime also reads
+// (cross-runtime discovery via also_scans) that other targets sync to, sorted
+// by scanner and path. Writers are sorted. projectRoot is "" in global mode.
+func SkillsFolderOverlaps(targets map[string]TargetConfig, projectRoot string) []SkillsFolderOverlap {
 	primaryByName := make(map[string]string, len(targets))
+	writersByPath := make(map[string][]string, len(targets))
 	for name, target := range targets {
 		// A target that syncs no skills neither writes nor counts as a scanner.
 		if !target.WritesSkills() {
 			continue
 		}
-		primaryByName[name] = filepath.Clean(ExpandPath(target.SkillsConfig().Path))
-	}
-
-	writersByPath := make(map[string][]string, len(primaryByName))
-	for name, p := range primaryByName {
+		p := filepath.Clean(ExpandPath(target.SkillsConfig().Path))
+		primaryByName[name] = p
 		writersByPath[p] = append(writersByPath[p], name)
 	}
 
-	involved := make(map[string]struct{})
-	for _, names := range writersByPath {
-		if len(names) < 2 {
-			continue
-		}
-		for _, n := range names {
-			involved[n] = struct{}{}
+	var shared, scans []SkillsFolderOverlap
+	for p, names := range writersByPath {
+		if len(names) >= 2 {
+			shared = append(shared, SkillsFolderOverlap{Writers: slices.Sorted(slices.Values(names)), Path: p})
 		}
 	}
-
-	for scanner := range primaryByName {
-		for _, resolved := range TargetScanFolders(scanner, targets[scanner], projectRoot) {
-			if resolved == primaryByName[scanner] {
-				// The scanner's own write path — the shared-primary pass above
-				// already covers anyone else writing there.
+	for scanner, own := range primaryByName {
+		for _, folder := range TargetScanFolders(scanner, targets[scanner], projectRoot) {
+			if folder == own {
+				// The scanner's own write path: the shared folders cover anyone else writing there.
 				continue
 			}
-			writers, ok := writersByPath[resolved]
-			if !ok {
-				continue
-			}
-			for _, w := range writers {
-				if w == scanner || (harmless != nil && harmless(scanner, w)) {
-					continue
+			var writers []string
+			for _, w := range writersByPath[folder] {
+				if w != scanner {
+					writers = append(writers, w)
 				}
-				involved[scanner] = struct{}{}
-				involved[w] = struct{}{}
+			}
+			if len(writers) > 0 {
+				slices.Sort(writers)
+				scans = append(scans, SkillsFolderOverlap{Scanner: scanner, Writers: writers, Path: folder})
 			}
 		}
 	}
-
-	if len(involved) == 0 {
-		return nil
-	}
-
-	out := make([]string, 0, len(involved))
-	for n := range involved {
-		out = append(out, n)
-	}
-	return out
+	slices.SortFunc(shared, func(a, b SkillsFolderOverlap) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(scans, func(a, b SkillsFolderOverlap) int {
+		return cmp.Or(strings.Compare(a.Scanner, b.Scanner), strings.Compare(a.Path, b.Path))
+	})
+	return append(shared, scans...)
 }
 
 // SkillsPathKeptBy returns a target, other than name, those in leaving and those

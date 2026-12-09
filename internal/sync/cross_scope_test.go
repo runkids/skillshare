@@ -15,7 +15,9 @@ func crossScopeFixture(t *testing.T) (home string, global, project func(skills .
 	t.Helper()
 	home = t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	t.Setenv("USERPROFILE", home)   // os.UserHomeDir on Windows
+	t.Setenv("XDG_CONFIG_HOME", "") // so ~/.config moves with HOME
+	t.Setenv("OPENCODE_CONFIG_DIR", "")
 	target := func(path string) map[string]config.TargetConfig {
 		return map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{Path: path, Mode: "merge", TargetNaming: "standard"}}}
 	}

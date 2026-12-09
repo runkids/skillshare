@@ -45,6 +45,20 @@ func seedFileHistory(t *testing.T, path, content, reason, next string) {
 	}
 }
 
+// assertKeptVersion checks that the file history of path holds one version,
+// with the content want.
+func assertKeptVersion(t *testing.T, path, want string) {
+	t.Helper()
+	versions, err := syncpkg.FileBackupVersions(path)
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("file history of %s = %+v, %v; want one version", path, versions, err)
+	}
+	got, _, err := syncpkg.ReadFileBackupVersion(path, versions[0].ID)
+	if err != nil || string(got) != want {
+		t.Fatalf("kept version of %s = %q, %v; want %q", path, got, err, want)
+	}
+}
+
 func TestFileBackupsAPI_ListVersionsRestore(t *testing.T) {
 	s, _ := newTestServer(t)
 	path := filepath.Join(t.TempDir(), "CLAUDE.md")
@@ -174,6 +188,38 @@ func TestFileBackupsAPI_ProjectExternalMemorySource(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "old memory" {
 		t.Fatalf("content: %q, %v", data, err)
+	}
+	rr = serveJSON(t, s, http.MethodGet, "/api/file-backups/versions?path="+url.QueryEscape(outside), "")
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("outside: %d %s", rr.Code, rr.Body)
+	}
+}
+
+// A project's skills and agents sources may live outside the project; edits
+// saved there keep history that the project's Files view lists and restores.
+func TestFileBackupsAPI_ProjectExternalSkillAndAgentSources(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	skills, agents := filepath.Join(t.TempDir(), "skills"), filepath.Join(t.TempDir(), "agents")
+	s.projectCfg.Sources.Skills, s.projectCfg.Sources.Agents = skills, agents
+	if err := s.saveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	skillMD := filepath.Join(skills, "demo", "SKILL.md")
+	agent := filepath.Join(agents, "reviewer.md")
+	outside := filepath.Join(t.TempDir(), "unrelated.md")
+	seedFileHistory(t, skillMD, "old skill", syncpkg.BackupReasonEdit, "current skill")
+	seedFileHistory(t, agent, "old agent", syncpkg.BackupReasonEdit, "current agent")
+	seedFileHistory(t, outside, "old unrelated", syncpkg.BackupReasonEdit, "current unrelated")
+
+	rr := serveJSON(t, s, http.MethodGet, "/api/file-backups", "")
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), skillMD) || !strings.Contains(rr.Body.String(), agent) || strings.Contains(rr.Body.String(), outside) {
+		t.Fatalf("list: %d %s", rr.Code, rr.Body)
+	}
+	for _, path := range []string{skillMD, agent} {
+		rr = serveJSON(t, s, http.MethodGet, "/api/file-backups/versions?path="+url.QueryEscape(path), "")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("versions of %s: %d %s", path, rr.Code, rr.Body)
+		}
 	}
 	rr = serveJSON(t, s, http.MethodGet, "/api/file-backups/versions?path="+url.QueryEscape(outside), "")
 	if rr.Code != http.StatusForbidden {

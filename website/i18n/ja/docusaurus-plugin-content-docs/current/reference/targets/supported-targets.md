@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **83 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **84 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -70,6 +70,7 @@ skillshare は、共有の Universal target を含む **83 の組み込み targe
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -165,6 +166,7 @@ skillshare は、共有の Universal target を含む **83 の組み込み targe
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -264,6 +266,40 @@ CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] en
 ## JCode
 
 JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.claude/skills` も読むため、重複チェックはそれを前提に扱います。これらのフォルダに同名の skill がある場合、JCode が読み込むのはそのうち 1 つだけです。skillshare は JCode がサンドボックス実行に使う `JCODE_HOME` には従いません。この変数は JCode 自身のフォルダを `$JCODE_HOME/skills` に、上記の global フォルダを `$JCODE_HOME/external/.agents/skills` に移します。設定している場合は `jcode` target に skills パスを明示してください。その場合、JCode の重複チェックは正しくなりません。
+
+## Muse Code
+
+Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。Muse の skills と agents は、MCP サーバーと同様に `XDG_CONFIG_HOME` に合わせて移動します（[`~/.config` 配下の Target](#targets-under-config) と [`skillshare mcp`](../commands/mcp.md) を参照）。skillshare は、スキャンする Codex のフォルダについては `CODEX_HOME` に従いません。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
+
+## `~/.config` 配下の Target {#targets-under-config}
+
+一部のツールは、`XDG_CONFIG_HOME` が絶対パスに設定されていると、`~/.config` のフォルダを `$XDG_CONFIG_HOME` に移します。これらの Target では、skillshare も skills、agents、指示ファイル、スキャン対象のフォルダを一緒に移動します。
+
+| Target | 移動するフォルダ | プラットフォーム |
+|--------|-------------------|-----------|
+| `crush` | `crush`、`agents` | すべて |
+| `goose` | `goose` | Linux、macOS |
+| `kilocode` | `kilo` | すべて |
+| `muse` | `muse` | すべて |
+| `opencode` | `opencode` | すべて |
+| `zed` | `zed` | Linux |
+
+skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。
+
+### 各ツール独自のフォルダ変数 {#tool-folder-variables}
+
+これらのツールの一部は独自の変数も読み込み、その変数が `XDG_CONFIG_HOME` よりも優先してフォルダの代わりになります。skillshare は、その変数が絶対パスの場合に従います。Goose は相対パスの値を無視し、ほかのツールは起動した場所を基準に相対パスを読み込みますが、その場所は skillshare にはわからないため、絶対パスを指定してください。
+
+| 変数 | Target | 移動するもの |
+|----------|--------|------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents、`AGENTS.md` は `~/.config/opencode` ではなく変数のフォルダに置かれます |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` は変数のフォルダに置かれます。skills は Kilo が引き続き読み込む `~/.kilo/skills` のままです |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints` とスキャン対象の `~/.config/goose/skills` は、すべてのプラットフォームで `<GOOSE_PATH_ROOT>/config` に置かれます。skills は `~/.agents/skills` のままです |
+| `CRUSH_SKILLS_DIR` | `crush` | skills は変数のフォルダに置かれます。このフォルダは `~` や `$HOME` などの変数で始まってもかまいません。Crush はほかの global の skills フォルダを読み込みません |
+
+`CRUSH_SKILLS_DIR` がない場合、Crush の `options.global_skills_paths` 設定もデフォルトの skills フォルダを置き換えます。skillshare はこの設定を、Crush がどこで起動しても読み込む設定から読みます。対象は、Windows 以外での `/etc/crush/crush.json`、global の `crush.json` と `crushrc`（`CRUSH_GLOBAL_CONFIG` が設定されている場合はそのフォルダ内のもの）、Crush のデータフォルダ（`CRUSH_GLOBAL_DATA`、なければ `XDG_DATA_HOME/crush`、それもなければ `~/.local/share/crush`、Windows では `%LOCALAPPDATA%\crush`）内の `crush.json`、global の `plugins` フォルダ内のスクリプトです。リストに Crush 自身の skills フォルダ（`~/.config/crush/skills`、または `XDG_CONFIG_HOME` 配下）が含まれていれば skills はそこに置かれ、含まれていなければリストの最初のフォルダに置かれます。skillshare は `crushrc` や plugin を実行しません。読み込むのは、`exit` または `return` する可能性のある行より前にある、最上位の単純な `option global-skill-path` 行だけです。それ以外の行はすべてスキップします。たとえば条件、ループ、関数の中にある行や、フォルダにコマンドやスクリプト自身が設定する変数が必要な行です。解析できないスクリプトもスキップします。そのような行がフォルダを設定する場合は、target に明示的な `skills` パスを設定してください。project 独自の `crush.json`、`crushrc`、plugin は Crush がその project で起動したときだけ適用されるため、target は移動しません。そのいずれかがリストを設定する場合は、target のフォルダもリストに加えてください。加えないと、その project では Crush が skills を読み込みません。
+
+`OPENCODE_CONFIG_DIR` が [OpenCode のアカウント](configuration.md#agent-config-dir)の `config_dir` を指している場合、そのシェルはそのアカウントのものなので、通常の `opencode` target は OpenCode 自身のフォルダのままになります。
 
 ## エイリアス
 

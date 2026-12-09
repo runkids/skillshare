@@ -737,6 +737,31 @@ func TestHandlePull_ReportsUnmatchedIncludeFromItsSync(t *testing.T) {
 	}
 }
 
+// Folder overlaps are configuration, not news about the pull: the Sync page shows them.
+func TestHandlePull_LeavesPathOverlapsOut(t *testing.T) {
+	shared := filepath.Join(t.TempDir(), "agents-skills")
+	s, src := newTestServerWithTargets(t, map[string]string{"universal": shared, "codex": shared})
+	addSkill(t, src, "alpha")
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "add", "-A")
+	testutil.RunGit(t, src, "commit", "-m", "alpha")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+
+	rr := postPull(s, `{"alwaysSync":true}`)
+	var resp struct {
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if rr.Code != http.StatusOK || len(resp.Warnings) != 0 || strings.Contains(rr.Body.String(), "path_overlap") {
+		t.Fatalf("expected no overlap in the pull response, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandlePull_ReportsExtrasSyncWarnings(t *testing.T) {
 	s, _, remote, _ := setupExtrasScopePull(t)
 	pushRemoteFile(t, remote, "other/readme.md", "# other\n")

@@ -188,7 +188,7 @@ OpenCode は `~/.claude/skills`、`~/.agents/skills`、自分のフォルダの�
 
 `claude` などの書き込み側が symlink mode で `opencode` がそうでない場合、そのフォルダは source そのものなので、OpenCode がそこからどの skill を読み込むかを判断できず、通常の警告を表示します。
 
-対処：その skill を `opencode` にも同期するか、OpenCode を実行する環境で `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（`.agents/skills` も読まない場合は `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`）を設定します。skillshare が見えるのは自分の環境だけです。skillshare を実行する環境でもこの変数を設定すると、`doctor`、`sync`、dashboard はそのフォルダを読まれないものとして扱い、`doctor` はその旨を表示します：
+対処：`opencode` が受け取る skill がすべて、それが読むフォルダーにも同期されている場合は、その Skills の同期をオフにします（`skillshare target opencode --skills=false`、またはダッシュボードのターゲットページの **opencode に Skills を同期** スイッチ）。するとそのフォルダーの skill を使います。suggestion もそう表示します。そうでない場合は、その skill を `opencode` にも同期します。どちらの場合も、代わりに OpenCode を実行する環境で `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（`.agents/skills` も読まない場合は `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`）を設定します。skillshare が見えるのは自分の環境だけです。skillshare を実行する環境でもこの変数を設定すると、`doctor`、`sync`、dashboard はそのフォルダを読まれないものとして扱い、`doctor` はその旨を表示します：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -434,6 +434,8 @@ skillshare doctor --json
 チェックのステータス: `pass`、`warning`、`error`、`info`。`info` ステータスは、合格でも失敗でもない情報提供のみのチェック（例: `.skillignore` が見つからない場合）に使われます。Info チェックは `total` にはカウントされますが、`pass`、`warnings`、`errors` にはカウントされません。
 
 一部の warning チェック（例: `shared_target_paths`、`cross_target_discovery`）には、実行可能な改善手順を示す任意の `suggestions` 配列も含まれます。提案することがない場合、このフィールドは省略されます。
+
+`cross_target_discovery` は、重なりを任意の `overlaps` 配列にも並べます。ターゲットが追加で読むフォルダーごとに 1 件で、`scanner`、書き込む側の `targets`、`path`、そこから読み込む `skills`、それが判別できないときの `unknown`、scanner の Skills の同期をオフにしても skill が欠けないときの `turn_off_skills`、環境変数でツールがそのフォルダーを読まなくなるときの `skip_var` を持ちます。`details` の末尾の行は、同じ重なりを 1 件ずつ説明します。
 
 ### 終了コード
 

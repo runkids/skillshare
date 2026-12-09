@@ -134,7 +134,7 @@ Left to right, everything as in Herdr's `main` layout, plus two blocks:
 - The CLI has no JSON for git state. Git state comes from `git status --porcelain=v1 --branch`.
 - The CLI's dry-run `planned` field owns skill discovery; the dialog does not scan for skills itself. `install --json` names a blocked skill without its findings, so the dialog keeps a separate clone for audit. Preview, audit and install fetch separately; a moving upstream branch can change between them.
 - `install --json` preserves existing skills. The dialog asks before replacing one and passes `--force` after confirmation. A skill the install kept, listed in `skipped`, is reported like a failed one.
-- Keep the panel out of the `panel` stack. Herdr's tabs mod restores that stack per space, so a panel there closes on every space switch.
+- Keep the panel out of the `panel` stack. Herdr's tab bar mod (`tabs` or `sheet-tabs`) restores that stack per space, so a panel there closes on every space switch.
 - `cx.notify()` throws during `render`, and `cx.spawn` runs its body up to its first `await` at once, so work started from `render` waits for the render to end first (`later`). Otherwise the error is swallowed and the button does nothing.
 - QuickJS rejects `??` mixed with `||` or `&&` without parentheses. `herdr-app check` catches it; `node --check` does not.
 - If a `skillshare` mod is already installed, rename this one and the `mod` names in the layout.

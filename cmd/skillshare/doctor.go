@@ -60,7 +60,10 @@ func (r *doctorResult) addCheck(name, status, message string, details []string) 
 }
 
 func (r *doctorResult) addCheckWithSuggestions(name, status, message string, details []string, suggestions []string) {
-	check := doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions}
+	r.add(doctorCheck{Name: name, Status: status, Message: message, Details: details, Suggestions: suggestions})
+}
+
+func (r *doctorResult) add(check doctorCheck) {
 	r.checks = append(r.checks, check)
 	if r.stream != nil {
 		r.stream(check)

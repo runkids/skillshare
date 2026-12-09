@@ -16,6 +16,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/oplog"
 	"skillshare/internal/skillpkg"
+	ssync "skillshare/internal/sync"
 )
 
 func editOptions() *EditOptions {
@@ -26,6 +27,7 @@ func editOptions() *EditOptions {
 // so a test sees whether a save refreshes it.
 func connectEdit(t *testing.T, src string, edit *EditOptions) *mcp.ClientSession {
 	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // apply keeps the replaced file in the file history
 	return connectServer(t, src, Options{Version: "test", Warn: io.Discard, Refresh: time.Hour, Edit: edit}, nil)
 }
 
@@ -101,6 +103,30 @@ func TestEdit_PreviewWritesNothingAndApplySavesThePreview(t *testing.T) {
 	}
 	if len(logged) != 1 || logged[0].Command != "mcp serve" || logged[0].Args["from"] != base || logged[0].Args["to"] != want {
 		t.Errorf("operation log = %+v, want one mcp serve entry from %s to %s", logged, base, want)
+	}
+}
+
+// Apply keeps the file it replaced in the file history, so the edit can be undone.
+func TestEdit_ApplyKeepsTheReplacedVersion(t *testing.T) {
+	src := t.TempDir()
+	guide := filepath.Join(src, "pdf", "references", "guide.md")
+	writeFile(t, filepath.Join(src, "pdf", "SKILL.md"), skillMD("pdf"))
+	writeFile(t, guide, "# Guide\nold line\n")
+	cs := connectEdit(t, src, editOptions())
+
+	preview, isErr := previewEdit(t, cs, "skill://pdf/references/guide.md", "# Guide\nnew line\n")
+	if isErr {
+		t.Fatalf("preview failed:\n%s", preview)
+	}
+	if saved, isErr := callTool(t, cs, "apply_skill_edit", map[string]any{"preview_id": idOf(t, preview)}); isErr {
+		t.Fatalf("apply failed:\n%s", saved)
+	}
+	versions, err := ssync.FileBackupVersions(guide)
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("file history = %+v, %v; want one version", versions, err)
+	}
+	if got, _, err := ssync.ReadFileBackupVersion(guide, versions[0].ID); err != nil || string(got) != "# Guide\nold line\n" {
+		t.Errorf("kept version = %q, %v; want the content before the edit", got, err)
 	}
 }
 

@@ -134,7 +134,7 @@ function Versions({ file }: { file: FileBackup }) {
       ) : (
         data.versions.map((v) => (
           <div key={v.id} className="ss-r !items-start gap-3 !py-3">
-            <span className={`ss-st mt-[3px] ${kindTone[v.kind]}`} aria-hidden="true" />
+            <span className={`ss-st mt-[6px] ${kindTone[v.kind]}`} aria-hidden="true" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex items-center gap-2">
                 <span className="text-[13px] font-semibold">

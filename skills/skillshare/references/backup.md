@@ -24,7 +24,7 @@ Cleanup also removes incomplete `.snapshot-*` directories left by interrupted ba
 
 ## backup files
 
-Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations).
+Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
 
 ```bash
 skillshare backup files [list] [-p|-g]                        # Files with saved versions
@@ -32,7 +32,7 @@ skillshare backup files show <path>                           # Versions, newest
 skillshare backup files restore <path> <id> [--unlink] [--dry-run]
 ```
 
-IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. In a project, only files inside it. A target named `files` needs `backup -t files`.
+IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. In a project, only files inside it or its skills and agents sources. A target named `files` needs `backup -t files`.
 
 The dashboard's **Settings › Backup** has the same in three tabs: **Target folders**, **Files**, **MCP** (also in project mode, scoped to the project).
 

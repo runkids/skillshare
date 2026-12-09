@@ -180,7 +180,7 @@ In project mode, only agents can be backed up or restored — `skillshare backup
 
 ### Get back an earlier version of a file
 
-skillshare also keeps earlier versions of single files it rewrites, such as `AGENTS.md`, `CLAUDE.md` and the locations of shared files:
+skillshare also keeps earlier versions of single files it rewrites, such as `AGENTS.md`, `CLAUDE.md`, the locations of shared files, and skill or agent files you change from the dashboard or through MCP `apply_skill_edit`:
 
 ```bash
 skillshare backup files                               # Files with saved versions

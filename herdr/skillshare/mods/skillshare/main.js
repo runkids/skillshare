@@ -11,7 +11,7 @@ import { v_flex, h_flex, InputState, Input, TextView, HoverCard } from "gpui-bas
 import { exec, hc, run, spaces, agents, focused, machines, shared, setShared, theme, settings, layout, openOverlay, closeOverlay, nextCommand, readTextFile, knownAgents, props as blockProps } from "herdr";
 import {
   KINDS, SCOPES, DISCOVER, AUDIT, NOT_RUN,
-  parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, sourceGroups, counts,
+  parseJSON, lastLine, failure, flag, sourceLine, buildItems, shownRows, toggleLook, endedRequests, afterRead, afterChecks, hookArgs, toggleArgs, rowState, previewTargets, eligibleTargets, targetList, waitsForSync, needsLook, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, mapLanes, needsBothWays, filterItems, groupItems, sourceGroups, counts,
   cloneUrl, installResult, newerVersion, panelUpdate, updateState, ago, auditMessage, parseDiscover, parseAudit,
 } from "./model.js";
 import { createRunner, withShell } from "./jobs.js";
@@ -156,15 +156,18 @@ function find(node, id) {
 
 // ---- The tab-bar button ----
 
-// side "left": the block sits before the tabs, which draw the window controls on Linux and Windows.
+// side "left": the block sits before the tab bar, which draws the window controls on Linux and Windows.
 function toggle(side) {
-  const t = theme(), node = find(layout(), PANEL), on = node && !node.hidden;
-  return h_flex().size_full().when(side === "left", (el) => el.pl(10)).when(side !== "left", (el) => el.pr(10)).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-    .child(h_flex().id("toggle-skillshare").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-      .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
-      .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
-      .on_click(() => run("layout.toggle", { id: PANEL }))
-      .child(image("mods/skillshare/mark.svg").w(16).h(16).flex_none()).child("skillshare"));
+  const t = theme(), root = layout(), node = find(root, PANEL), on = node && !node.hidden, look = toggleLook(root);
+  const button = h_flex().id("toggle-skillshare").h(look.h).px(look.px).gap(look.gap).flex_none().items_center().rounded(look.rounded)
+    .text_size(look.text).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+    .hover((s) => s.bg(t.hover)).on_mouse_down("left", stop)
+    .on_click(() => run("layout.toggle", { id: PANEL }))
+    .child(image("mods/skillshare/mark.svg").w(look.icon).h(look.icon).flex_none()).child("skillshare");
+  const bar = h_flex().size_full().when(side === "left", (el) => el.pl(look.pad)).when(side !== "left", (el) => el.pr(look.pad)).bg(t.chrome);
+  return look.strip
+    ? bar.items_end().child(h_flex().h(look.strip).items_center().child(button))
+    : bar.items_center().border_b(1).border_color(t.border).child(button);
 }
 
 // Every dialog draws its own card (frame "none"), so the whole card can fade and rise.

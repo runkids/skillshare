@@ -7,7 +7,7 @@ sidebar_position: 6
 与 Skills 一同管理的单文件 `.md` 资源——相同的 sync、audit 和生命周期,不同的形态。
 
 :::tip 什么时候需要用到这个？
-一些 AI CLI(Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid,以及通过扩展支持的 Pi)会区分 **skills**(带有 `SKILL.md` 的目录)和 **agents**(独立的 `.md` 文件)。如果你的 Targets 支持 agents,skillshare 可以从单一的 source of truth 同时管理这两者。
+一些 AI CLI(Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、Junie、Muse Code,以及通过扩展支持的 Pi)会区分 **skills**(带有 `SKILL.md` 的目录)和 **agents**(独立的 `.md` 文件)。如果你的 Targets 支持 agents,skillshare 可以从单一的 source of truth 同时管理这两者。
 :::
 
 ## Skills vs Agents
@@ -112,7 +112,11 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
+
+设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移动；参见[位于 `~/.config` 下的 Target](../reference/targets/supported-targets.md#targets-under-config)。
 
 Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等扩展才能加载 agent 文件。无论是否安装扩展，Skillshare 都会同步文件。该扩展不会加载不受信任项目中的 agent。
 
@@ -293,7 +297,7 @@ flowchart TD
 Agents 在 Project mode 中的工作方式与 Skills 相同:
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project

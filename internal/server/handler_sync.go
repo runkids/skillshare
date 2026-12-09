@@ -88,6 +88,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		"failed":           out.failed,
 		"folder_conflicts": out.folderConflicts,
 		"path_overlap":     out.pathOverlap,
+		"path_overlaps":    out.pathOverlaps,
 	}
 	if len(out.skills) > 0 {
 		if contextCost := s.computeContextCost(out.skills); contextCost != nil {
@@ -120,6 +121,7 @@ type syncOutcome struct {
 	failed          []syncFailure
 	folderConflicts []config.SkillsFolderConflict
 	pathOverlap     int // targets whose path overlap the folder conflicts don't explain
+	pathOverlaps    []ssync.PathOverlap
 	skills          []ssync.DiscoveredSkill
 	ignoreStats     *skillignore.IgnoreStats
 	allAgents       []resource.DiscoveredResource // nil when agents were not synced
@@ -128,10 +130,10 @@ type syncOutcome struct {
 }
 
 // folderConflicts returns the skills folders whose targets undo each other's
-// sync, never nil, plus how many targets overlap in a way they don't explain.
-// harmless is passed on to config.DetectPathOverlap.
-func folderConflicts(targets map[string]config.TargetConfig, projectRoot string, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
-	return ssync.TargetFolderConflicts(targets, projectRoot, defaultMode, harmless)
+// sync, never nil.
+func folderConflicts(targets map[string]config.TargetConfig, defaultMode string) []config.SkillsFolderConflict {
+	conflicts, _ := ssync.TargetFolderConflicts(targets, defaultMode, nil)
+	return conflicts
 }
 
 // projectTargets returns the targets of the project declared under root.
@@ -293,7 +295,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		}
 	}
 
-	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
+	return &syncOutcome{results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, pathOverlaps: executed.PathOverlaps, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.
@@ -515,7 +517,7 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	globalMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cloneTargets()
-	conflicts, _ := folderConflicts(targets, s.projectRoot, globalMode, nil)
+	conflicts := folderConflicts(targets, globalMode)
 	s.mu.RUnlock()
 
 	if globalMode == "" {

@@ -188,7 +188,7 @@ OpenCode 在 `~/.claude/skills`、`~/.agents/skills` 和自己的資料夾之間
 
 如果寫入方（例如 `claude`）使用 symlink mode 而 `opencode` 沒有，那個資料夾就是 source 本身，檢查無法判斷 OpenCode 會從中載入哪些 skill，因此顯示一般的警告。
 
-解決方式：把這些 skill 也同步給 `opencode`，或在執行 OpenCode 的環境設定 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，連 `.agents/skills` 也略過）。skillshare 只看得到自己的環境：執行 skillshare 的環境也設定了這個變數時，`doctor`、`sync` 和 dashboard 會把該資料夾當成已略過，`doctor` 也會註明：
+解決方式：如果 `opencode` 收到的 skill 都也會同步到它會讀的資料夾，就關掉它的 Skills 同步（`skillshare target opencode --skills=false`，或儀表板目標頁的 **同步 Skills 到 opencode** 開關），讓它改用那個資料夾的 skill；suggestion 也會這樣提示。否則把這些 skill 也同步給 `opencode`。兩種情況都可以改為在執行 OpenCode 的環境設定 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，連 `.agents/skills` 也略過）。skillshare 只看得到自己的環境：執行 skillshare 的環境也設定了這個變數時，`doctor`、`sync` 和 dashboard 會把該資料夾當成已略過，`doctor` 也會註明：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -434,6 +434,8 @@ skillshare doctor --json
 檢查狀態：`pass`、`warning`、`error`、`info`。`info` 狀態用於既非通過也非失敗的資訊性檢查（例如找不到 `.skillignore`）。Info 檢查會計入 `total`，但不會計入 `pass`、`warnings` 或 `errors`。
 
 部分警告類檢查（例如 `shared_target_paths`、`cross_target_discovery`）還會包含一個可選的 `suggestions` 陣列，提供可執行的補救步驟。若無建議可提供，此欄位會省略。
+
+`cross_target_discovery` 還會在可選的 `overlaps` 陣列列出重疊，每個目標額外讀取的資料夾一項：`scanner`、寫入方 `targets`、`path`、從那裡載入的 `skills`、無法判斷時的 `unknown`、關掉 scanner 的 Skills 同步也不會少 skill 時的 `turn_off_skills`，以及能用環境變數讓工具略過該資料夾時的 `skip_var`。`details` 的最後幾行逐項描述同樣的重疊。
 
 ### 結束代碼
 

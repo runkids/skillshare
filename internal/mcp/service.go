@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/utils"
 )
 
 // Service is scoped to one Skillshare config; StateDir is shared across scopes
@@ -242,7 +243,8 @@ func (s *Service) withAccounts(accounts map[string]Account) *Service {
 	return &scoped
 }
 
-var accountEnv = map[string]string{"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR", "opencode": "OPENCODE_CONFIG_DIR", "pi": "PI_CODING_AGENT_DIR", "omp": "PI_CODING_AGENT_DIR"}
+// AccountEnv names the variable an account shell sets to move each Agent into the account.
+var AccountEnv = map[string]string{"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR", "opencode": "OPENCODE_CONFIG_DIR", "pi": "PI_CODING_AGENT_DIR", "omp": "PI_CODING_AGENT_DIR"}
 
 // configDir keeps an account shell from redirecting the plain Agent to that account.
 // Account-scoped services still use their explicit directory; unrelated overrides stand.
@@ -251,28 +253,12 @@ func (s *Service) configDir(agent string) (string, string) {
 	if dir != "" && s.account == "" {
 		for _, name := range sortedKeys(s.accounts) {
 			account := s.accounts[name]
-			if account.Agent == agent && sameDir(dir, account.Dir) {
+			if account.Agent == agent && utils.SameDir(dir, account.Dir) {
 				return "", name
 			}
 		}
 	}
 	return dir, ""
-}
-
-func sameDir(a, b string) bool {
-	// Filesystem identity also recognizes case aliases on case-insensitive volumes.
-	aInfo, aErr := os.Stat(a)
-	bInfo, bErr := os.Stat(b)
-	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
-		return true
-	}
-	resolve := func(path string) string {
-		if real, err := filepath.EvalSymlinks(path); err == nil {
-			return real
-		}
-		return filepath.Clean(path)
-	}
-	return resolve(a) == resolve(b)
 }
 
 // DetectedAccounts lists the accounts whose config directory exists.
@@ -289,10 +275,11 @@ func DetectedAccounts(accounts map[string]Account) []string {
 // ConfigDirsFromEnv reads the Agent directory overrides Agents themselves honor.
 func ConfigDirsFromEnv() map[string]string {
 	dirs := map[string]string{}
-	for key, env := range map[string]string{"pi": "PI_CODING_AGENT_DIR", "omp": "PI_CODING_AGENT_DIR", "codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR", "opencode": "OPENCODE_CONFIG_DIR", "grok": "GROK_HOME", "copilot": "COPILOT_HOME", "hermes": "HERMES_HOME", "openclaw-config": "OPENCLAW_CONFIG_PATH", "openclaw-state": "OPENCLAW_STATE_DIR", "openclaw-profile": "OPENCLAW_PROFILE", "openclaw-home": "OPENCLAW_HOME", "localappdata": "LOCALAPPDATA", "cline": "CLINE_DIR", "cline-data": "CLINE_DATA_DIR", "cline-mcp": "CLINE_MCP_SETTINGS_PATH", "xdg": "XDG_CONFIG_HOME", "appdata": "APPDATA"} {
+	for key, env := range map[string]string{"pi": "PI_CODING_AGENT_DIR", "omp": "PI_CODING_AGENT_DIR", "codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR", "opencode": "OPENCODE_CONFIG_DIR", "grok": "GROK_HOME", "copilot": "COPILOT_HOME", "hermes": "HERMES_HOME", "openclaw-config": "OPENCLAW_CONFIG_PATH", "openclaw-state": "OPENCLAW_STATE_DIR", "openclaw-profile": "OPENCLAW_PROFILE", "openclaw-home": "OPENCLAW_HOME", "localappdata": "LOCALAPPDATA", "cline": "CLINE_DIR", "cline-data": "CLINE_DATA_DIR", "cline-mcp": "CLINE_MCP_SETTINGS_PATH", "xdg": "XDG_CONFIG_HOME", "appdata": "APPDATA", "goose": "GOOSE_PATH_ROOT"} {
 		value := strings.TrimSpace(os.Getenv(env))
-		// The XDG spec says a relative XDG_CONFIG_HOME is invalid and must be ignored.
-		if value == "" || (key == "xdg" || key == "appdata" || key == "localappdata") && !filepath.IsAbs(value) {
+		// The XDG spec says a relative XDG_CONFIG_HOME is invalid and must be ignored; Goose
+		// ignores a relative GOOSE_PATH_ROOT.
+		if value == "" || (key == "xdg" || key == "appdata" || key == "localappdata" || key == "goose") && !filepath.IsAbs(value) {
 			continue
 		}
 		dirs[key] = value

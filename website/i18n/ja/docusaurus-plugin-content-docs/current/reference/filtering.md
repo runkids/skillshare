@@ -141,7 +141,7 @@ Agent 用の `targets.<name>.agents.include` / `targets.<name>.agents.exclude`�
 **優先順位:** `include` と `exclude` の両方が設定されている場合、`include` が先に適用され、その後
 `exclude` が適用されます。両方に一致するリソースは除外されます。
 
-**ビジュアルエディタ:** `skillshare ui` → Targets ページ → 「Customize filters」ボタン。
+**ビジュアルエディタ:** `skillshare ui` → Target のページ → **フィルターを編集**（フィルタがないときは **フィルターを設定**）。
 
 📖 [Target コマンド](/docs/reference/commands/target#target-filters-includeexclude) ・
 [フィルター動作の例](/docs/reference/commands/sync#filter-behavior-examples) ・

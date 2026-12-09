@@ -568,7 +568,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 		return nil, err
 	}
 	p := &Plan{SourcePath: source.Path, Notices: slices.Concat(source.Notices, source.toolPolicyNotices()), Migrates: source.NeedsMigration(), Changes: []Change{}, source: source, state: state, stateBytes: stateBytes}
-	for _, agent := range sortedKeys(accountEnv) {
+	for _, agent := range sortedKeys(AccountEnv) {
 		if _, account := s.configDir(agent); account != "" {
 			global := *s
 			global.ProjectRoot = ""
@@ -576,7 +576,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			if err != nil {
 				return nil, err
 			}
-			p.Notices = append(p.Notices, fmt.Sprintf("%s points at the config_dir of target %s; %s syncs %s instead", accountEnv[agent], account, agent, path))
+			p.Notices = append(p.Notices, fmt.Sprintf("%s points at the config_dir of target %s; %s syncs %s instead", AccountEnv[agent], account, agent, path))
 		}
 	}
 	desired, renderedRoots, err := s.renderWithRoots(source)

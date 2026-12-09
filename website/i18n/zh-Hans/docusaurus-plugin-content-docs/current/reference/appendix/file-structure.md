@@ -293,7 +293,7 @@ Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源�
 .skillshare/agents/               # 项目模式
 ```
 
-Agent 来源目录会由 `skillshare init` 与 `skills/` 一起自动创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
+Agent 来源目录由第一个添加 agent 的命令创建，而不是由 `skillshare init` 创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
 
 ### Agent file format
 

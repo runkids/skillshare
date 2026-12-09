@@ -22,7 +22,7 @@ const C = '/docs/reference/commands/';
 const D = '/docs/';
 
 export const COMMAND_COUNT = 41;
-export const TARGET_COUNT = 83;
+export const TARGET_COUNT = 84;
 
 export const FEATURE_GROUPS: FeatureGroup[] = [
   {

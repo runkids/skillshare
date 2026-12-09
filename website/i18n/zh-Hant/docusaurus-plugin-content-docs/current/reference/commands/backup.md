@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # From the project's .
 
 ### 檔案歷史 {#file-history}
 
-skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，或[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置——會先保存舊內容。`backup files` 可以列出並還原這些版本。
+skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -131,7 +131,7 @@ reason 說明 skillshare 當時正要做什麼：
 |------|--------|--------------|
 | `history` | `convert` | 將檔案轉換成 `AGENTS.md`，或重新命名為 `AGENTS.md` |
 | `history` | `shim` | 在專案檔案中加入 `@AGENTS.md` |
-| `history` | `edit` | 在 dashboard 中編輯 |
+| `history` | `edit` | 從 dashboard 或透過 MCP 儲存編輯 |
 | `history` | `collect` | 把 target 的改動收進共用檔案 |
 | `history` | `attach` | 第一次接上時被共用檔案取代 |
 | `history` | `restore` | 還原較舊的版本 |
@@ -144,7 +144,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 `restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會把連結換成一般檔案。
 
-`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內的檔案，`show` / `restore` 也會拒絕專案以外的路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
+`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
 
 ## Dashboard {#dashboard}
 
@@ -210,7 +210,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 ## 備份與磁碟空間 {#backups--disk-space}
 
-備份永遠不會複製你的 source，所以體積很小。有三個容易混淆的獨立機制：
+快照永遠不會複製你的 source，所以體積很小；[檔案歷史](#file-history)只保留 skillshare 自己改寫過的單一 source 檔案。有三個容易混淆的獨立機制：
 
 | Mechanism | Scope | What it controls |
 |-----------|-------|------------------|

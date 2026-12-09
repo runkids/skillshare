@@ -422,4 +422,93 @@ describe('Sync page skill listing settings', () => {
     // The failure shows once: as the notice, not again as a failed run.
     expect(screen.getAllByText(reason)).toHaveLength(1);
   });
+
+  it('drops the skills checkbox once only the budget warning is left', async () => {
+    vi.mocked(api.sync).mockImplementation(async () => {
+      vi.mocked(api.diff).mockResolvedValue({
+        diffs: [{ target: 'codex', items: [] }],
+        ignored_count: 0,
+        ignored_skills: [],
+        ignore_root: '',
+        ignore_repos: [],
+      } as never);
+      return {
+        results: [{ target: 'codex', status: 'merged' }],
+        context_cost: {
+          groups: [],
+          warnings: [
+            { type: 'on_demand', target: 'codex', actual: 2000, budget: 1000, top_offenders: [] },
+          ],
+        },
+      } as never;
+    });
+    await run();
+    expect(await screen.findByText(/2\.0K \/ 1\.0K tokens/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Skills' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Sync page items a sync leaves alone', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('claude')],
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diffExtras).mockResolvedValue({ extras: [] });
+    vi.mocked(api.listLog).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+    } as never);
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <SyncPage />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+  it('names an agent that exists only in a target and offers to collect it', async () => {
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [
+        {
+          target: 'claude',
+          items: [{ skill: 'helper.md', action: 'local', kind: 'agent', reason: 'local only' }],
+        },
+      ],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+    expect(await screen.findByText("1 agent in claude isn't in your source")).toBeInTheDocument();
+    expect(screen.getByText('helper')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collect into source' })).toBeInTheDocument();
+  });
+
+  it('counts ignored skills by their file and links to its rules', async () => {
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: [],
+      ignored_count: 2,
+      ignored_skills: ['pack/skills/a', 'pack/skills/b'],
+      ignore_root: '',
+      ignore_repos: [],
+    });
+    renderPage();
+    expect(await screen.findByText('2 skills skipped by your .skillignore')).toBeInTheDocument();
+    expect(screen.getByText('All from pack; no target gets them.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See rules' })).toHaveAttribute(
+      'href',
+      '/config?tab=skillignore',
+    );
+  });
 });

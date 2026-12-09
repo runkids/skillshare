@@ -134,8 +134,7 @@ skillshare init -p --visible
 <project-root>/
 ├── skillshare/
 │   ├── config.yaml
-│   ├── skills/
-│   └── agents/
+│   └── skills/
 └── src/
 ```
 

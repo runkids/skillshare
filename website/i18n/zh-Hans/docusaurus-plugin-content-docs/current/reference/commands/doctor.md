@@ -192,7 +192,7 @@ OpenCode 在 `~/.claude/skills`、`~/.agents/skills` 和自己的文件夹之间
 
 如果写入方（例如 `claude`）使用 symlink mode 而 `opencode` 没有，那个文件夹就是 source 本身，检查无法判断 OpenCode 会从中加载哪些 skill，因此显示一般的警告。
 
-解决方法：把这些 skill 也同步给 `opencode`，或在运行 OpenCode 的环境设置 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，连 `.agents/skills` 也跳过）。skillshare 只看得到自己的环境：运行 skillshare 的环境也设置了这个变量时，`doctor`、`sync` 和 dashboard 会把该文件夹当成已跳过，`doctor` 也会注明：
+解决方法：如果 `opencode` 收到的 skill 都也会同步到它会读的文件夹，就关闭它的 Skills 同步（`skillshare target opencode --skills=false`，或仪表板目标页的 **同步 Skills 到 opencode** 开关），让它改用那个文件夹的 skill；suggestion 也会这样提示。否则把这些 skill 也同步给 `opencode`。两种情况都可以改为在运行 OpenCode 的环境设置 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`（或 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`，连 `.agents/skills` 也跳过）。skillshare 只看得到自己的环境：运行 skillshare 的环境也设置了这个变量时，`doctor`、`sync` 和 dashboard 会把该文件夹当成已跳过，`doctor` 也会注明：
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -440,6 +440,8 @@ skillshare doctor --json
 
 某些警告级别的检查（如 `shared_target_paths`、`cross_target_discovery`）还会包含一个可选的
 `suggestions` 数组，给出可执行的修复步骤。当没有可建议的内容时，该字段会被省略。
+
+`cross_target_discovery` 还会在可选的 `overlaps` 数组中列出重叠，每个目标额外读取的文件夹一项：`scanner`、写入方 `targets`、`path`、从那里加载的 `skills`、无法判断时的 `unknown`、关闭 scanner 的 Skills 同步也不会少 skill 时的 `turn_off_skills`，以及能用环境变量让工具跳过该文件夹时的 `skip_var`。`details` 的最后几行逐项描述同样的重叠。
 
 ### 退出代码
 

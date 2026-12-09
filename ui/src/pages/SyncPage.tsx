@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDownToLine,
-  Bot,
   ChevronDown,
   ChevronRight,
   CircleCheck,
@@ -15,7 +14,6 @@ import {
   Import,
   Minus,
   Plus,
-  Puzzle,
   RefreshCw,
   Square,
   SquareCheck,
@@ -57,6 +55,7 @@ import {
   resourceGroups,
   runSync,
   skippedHintKeys,
+  sharedTopFolder,
   shortSkillName,
   syncItems,
   type ChangeRow,
@@ -69,6 +68,7 @@ import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
 import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
+import PathOverlapNotice from '../components/sync/PathOverlapNotice';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
 import SyncError from '../components/sync/SyncError';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
@@ -121,6 +121,18 @@ const PART_LABEL: Record<Part, string> = {
   mcp: 'MCP',
   hooks: 'Hooks',
 };
+// What exists only in targets, named by its kind when it is all one kind.
+const LOCAL_KEY = {
+  skill: 'sync.localIn.skill',
+  agent: 'sync.localIn.agent',
+  item: 'sync.localIn.item',
+} as const;
+const localKind = (items: { kind?: string }[]) =>
+  items.every((i) => i.kind === 'agent')
+    ? 'agent'
+    : items.some((i) => i.kind === 'agent')
+      ? 'item'
+      : 'skill';
 const PARTS = Object.keys(PART_LABEL) as Part[];
 const ALL_PARTS = new Set(PARTS);
 /** A section shows this many entries before a Show more row; a folder with more starts closed. */
@@ -621,37 +633,35 @@ export default function SyncPage() {
       )),
       ...(outcome?.context_cost?.warnings ?? []).map((w) => (
         <div key={`budget:${w.type}/${w.target}`} className="ss-note warn !items-center">
-          <Gauge size={16} className="!mt-0 self-start" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span>
-              <b>{t(w.type === 'always_loaded' ? 'sync.budget.always' : 'sync.budget.onDemand')}</b>{' '}
-              <span className="text-ink-2">
-                {t('sync.budget.detail', {
-                  actual: formatTokenK(w.actual),
-                  budget: formatTokenK(w.budget),
-                  target: w.target,
-                })}
-                {w.unused &&
-                  ` ${t(plural('sync.budget.unused', w.unused.unused_skills), {
-                    count: w.unused.unused_skills,
-                    days: w.unused.days,
-                    tokens: formatTokenK(w.unused.unused_tokens),
-                  })}`}
-              </span>
+          <Gauge size={16} className="!mt-0" />
+          <span className="min-w-0 flex-1">
+            <b className="text-warn">
+              {t(w.type === 'always_loaded' ? 'sync.budget.always' : 'sync.budget.onDemand')}
+            </b>{' '}
+            <span className="text-ink-2">
+              {t('sync.budget.detail', {
+                actual: formatTokenK(w.actual),
+                budget: formatTokenK(w.budget),
+                target: w.target,
+              })}
+              {w.top_offenders.length > 0 &&
+                ` ${t('sync.budget.mcpBiggest', {
+                  names: joinList(
+                    w.top_offenders
+                      .slice(0, 3)
+                      .map((o) => `${shortSkillName(o.name)} ${formatTokenK(o.tokens)}`),
+                    locale,
+                  ),
+                })}`}
+              {w.unused &&
+                ` ${t(plural('sync.budget.unused', w.unused.unused_skills), {
+                  count: w.unused.unused_skills,
+                  days: w.unused.days,
+                  tokens: formatTokenK(w.unused.unused_tokens),
+                })}`}
             </span>
-            {w.top_offenders.length > 0 && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-ink-3">{t('sync.budget.largest')}</span>
-                {w.top_offenders.slice(0, 3).map((o) => (
-                  <span key={o.name} className="ss-tag max-w-full gap-1.5 font-mono" title={o.name}>
-                    <span className="truncate">{shortSkillName(o.name)}</span>
-                    <span className="text-ink-3">{formatTokenK(o.tokens)}</span>
-                  </span>
-                ))}
-              </span>
-            )}
           </span>
-          <Link to="/context" className="ss-btn sm shrink-0">
+          <Link to="/context" className="shrink-0 font-semibold">
             {t('sync.budget.analyze')}
           </Link>
         </div>
@@ -662,18 +672,8 @@ export default function SyncPage() {
       outcome?.shared_names?.length ? (
         <SharedNameNotices key="shared" items={outcome.shared_names} />
       ) : null,
-      outcome?.path_overlap ? (
-        <div key="overlap" className="ss-note warn !items-center">
-          <TriangleAlert size={16} />
-          <span className="flex-1">
-            {t(plural('sync.pathOverlap', outcome.path_overlap), {
-              count: outcome.path_overlap,
-            })}
-          </span>
-          <Link to="/doctor" className="ss-btn sm">
-            {t('sync.openDoctor')}
-          </Link>
-        </div>
+      outcome?.path_overlaps?.length ? (
+        <PathOverlapNotice key="overlap" items={outcome.path_overlaps} />
       ) : null,
     ].filter(Boolean),
     agent: [],
@@ -720,17 +720,24 @@ export default function SyncPage() {
     const on = parts.has(p);
     if (!list.length && !notes.length) return null;
     const n = list.filter((i) => i.row.counts).length;
+    // A part with only notices (say, the budget warning after a sync) has nothing a box could
+    // leave out; one already left out keeps its box so it can be turned back on.
+    const choosable = !on || items[p].length > 0 || (p === 'mcp' && allConfig.migrationOnly);
     return (
       <section key={p} className="flex flex-col gap-2.5">
         <div className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Checkbox
-            size="sm"
-            label={PART_LABEL[p]}
-            className="text-[15px] font-semibold"
-            checked={on}
-            disabled={running}
-            onChange={() => setOff((s) => toggle(s, p) as Set<Part>)}
-          />
+          {choosable ? (
+            <Checkbox
+              size="sm"
+              label={PART_LABEL[p]}
+              className="text-[15px] font-semibold"
+              checked={on}
+              disabled={running}
+              onChange={() => setOff((s) => toggle(s, p) as Set<Part>)}
+            />
+          ) : (
+            <span className="text-[15px] font-semibold">{PART_LABEL[p]}</span>
+          )}
           {n > 0 && (
             <span className="text-[13px] text-ink-3">
               {t(plural('sync.changes', n), { count: n })}
@@ -1036,139 +1043,85 @@ export default function SyncPage() {
                 </div>
               ))}
               {local.length > 0 && (
-                <>
-                  <div className="ss-r !min-h-11 text-[13px]">
+                <div className="ss-r !min-h-11 text-[13px]">
+                  <ArrowDownToLine size={15} className="ml-6 shrink-0 text-ink-3" />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <b>
+                      {t(plural(LOCAL_KEY[localKind(local)], local.length), {
+                        count: local.length,
+                        target:
+                          localByTarget.length === 1
+                            ? localByTarget[0].target
+                            : t(plural('sync.localIn.targets', localByTarget.length), {
+                                count: localByTarget.length,
+                              }),
+                      })}
+                    </b>
+                    {local.length <= 3 &&
+                      localByTarget
+                        .flatMap(({ target, items: entries }) =>
+                          entries.map((i) => ({ target, i })),
+                        )
+                        .map(({ target, i }) => {
+                          const name =
+                            i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
+                          return (
+                            <span
+                              key={`${target}:${i.kind}:${i.skill}`}
+                              className="ss-tag max-w-full gap-1.5 font-mono"
+                              title={name}
+                            >
+                              <span className="truncate">{name}</span>
+                              {i.foreign && (
+                                <span
+                                  className="font-sans text-ink-3"
+                                  title={t('sync.local.foreignTip')}
+                                >
+                                  {t('sync.local.foreign')}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                    {collectable === 0 && (
+                      <span className="text-ink-2">{t('sync.local.hintForeign')}</span>
+                    )}
+                  </span>
+                  {collectable > 0 && (
                     <button
                       type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                      aria-expanded={open.has('local')}
-                      onClick={() => setOpen((s) => toggle(s, 'local'))}
+                      className="shrink-0 font-semibold"
+                      onClick={() => setCollecting(true)}
                     >
-                      {chevron(open.has('local'), 14)}
-                      <ArrowDownToLine size={15} className="shrink-0 text-ink-3" />
-                      <span>
-                        <b>{t(plural('sync.local', local.length), { count: local.length })}</b>{' '}
+                      {t('sync.local.collect')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {(
+                [
+                  ['sync.ignoredBy.skill', 'skillignore', skillIgnored],
+                  ['sync.ignoredBy.agent', 'agentignore', agentIgnored],
+                ] as const
+              )
+                .filter(([, , names]) => names.length > 0)
+                .map(([key, tab, names]) => {
+                  const folder = sharedTopFolder(names);
+                  return (
+                    <div key={tab} className="ss-r !min-h-11 text-[13px]">
+                      <EyeOff size={15} className="ml-6 shrink-0 text-ink-3" />
+                      <span className="min-w-0 flex-1">
+                        <b>{t(plural(key, names.length), { count: names.length })}</b>{' '}
                         <span className="text-ink-2">
-                          {t(collectable > 0 ? 'sync.local.hint' : 'sync.local.hintForeign')}
+                          {folder ? t('sync.ignored.from', { folder }) : t('sync.ignored.nowhere')}
                         </span>
                       </span>
-                    </button>
-                    {collectable > 0 && (
-                      <button
-                        type="button"
-                        className="shrink-0 font-semibold"
-                        onClick={() => setCollecting(true)}
-                      >
-                        {t('sync.local.collect')}
-                      </button>
-                    )}
-                  </div>
-                  <Reveal open={open.has('local')}>
-                    {open.has('local') ? (
-                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                        {localByTarget.map(({ target, items: entries }) => (
-                          <div key={target} className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2">
-                              <TargetChip target={target} label={target} />
-                              <span className="text-[12px] text-ink-3">{entries.length}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 pl-[5px] font-mono text-[12.5px]">
-                              {entries.map((i) => {
-                                const name =
-                                  i.kind === 'agent' ? formatAgentDisplayName(i.skill) : i.skill;
-                                return (
-                                  <span
-                                    key={`${i.kind}:${i.skill}`}
-                                    className="flex min-w-0 items-center gap-1.5"
-                                    title={name}
-                                  >
-                                    {i.kind === 'agent' ? (
-                                      <Bot size={13} className="shrink-0 text-ink-3" />
-                                    ) : (
-                                      <Puzzle size={13} className="shrink-0 text-ink-3" />
-                                    )}
-                                    <span className="truncate">{name}</span>
-                                    {i.foreign && (
-                                      <span
-                                        className="ss-tag shrink-0 font-sans"
-                                        title={t('sync.local.foreignTip')}
-                                      >
-                                        {t('sync.local.foreign')}
-                                      </span>
-                                    )}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </Reveal>
-                </>
-              )}
-              {ignored.length > 0 && (
-                <>
-                  <div className="ss-r !min-h-11 text-[13px]">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                      aria-expanded={open.has('ignored')}
-                      onClick={() => setOpen((s) => toggle(s, 'ignored'))}
-                    >
-                      {chevron(open.has('ignored'), 14)}
-                      <EyeOff size={15} className="shrink-0 text-ink-3" />
-                      <span>
-                        <b>
-                          {t(plural('sync.ignored', ignored.length), { count: ignored.length })}
-                        </b>{' '}
-                        <span className="text-ink-2">{t('sync.ignored.by')}</span>
-                      </span>
-                    </button>
-                    <Link to="/config" className="shrink-0 font-semibold">
-                      {t('sync.ignored.edit')}
-                    </Link>
-                  </div>
-                  <Reveal open={open.has('ignored')}>
-                    {open.has('ignored') ? (
-                      <div className="flex flex-col gap-3.5 px-[18px] pb-[18px] pt-3.5 [border-top:var(--sep)]">
-                        {(
-                          [
-                            ['Skills', '.skillignore', skillIgnored],
-                            ['Agents', '.agentignore', agentIgnored],
-                          ] as const
-                        )
-                          .filter(([, , names]) => names.length > 0)
-                          .map(([label, file, names]) => (
-                            <ScopeRow key={file} label={`${label} · ${names.length}`} sub={file}>
-                              <div className="flex flex-col gap-2">
-                                {groupByFolder(names).map(({ folder, items: names2 }) => (
-                                  <div key={folder} className="flex flex-col gap-1.5">
-                                    {folder && (
-                                      <div className="flex items-center gap-[7px] font-mono text-[12.5px] text-ink-2">
-                                        <Folder size={14} className="shrink-0 text-ink-3" />
-                                        {folder}
-                                      </div>
-                                    )}
-                                    <div
-                                      className={`grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-[12.5px] ${folder ? 'pl-[21px]' : ''}`}
-                                    >
-                                      {names2.map((name) => (
-                                        <span key={name} className="truncate" title={folder + name}>
-                                          {name}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </ScopeRow>
-                          ))}
-                      </div>
-                    ) : null}
-                  </Reveal>
-                </>
-              )}
+                      <Link to={`/config?tab=${tab}`} className="shrink-0 font-semibold">
+                        {t('sync.ignored.rules')}
+                      </Link>
+                    </div>
+                  );
+                })}
               {resources.inSync.length > 0 && (
                 <>
                   <button

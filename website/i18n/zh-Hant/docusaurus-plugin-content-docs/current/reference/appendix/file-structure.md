@@ -293,7 +293,7 @@ Agents 是與 skills 不同的另一種資源類型。它們存放在一個相�
 .skillshare/agents/               # Project mode
 ```
 
-Agent source 會由 `skillshare init` 與 `skills/` 一併自動建立。你可以透過 `agents_source` 設定欄位覆寫 global 模式下的位置；project mode 一律使用 `.skillshare/agents/`。
+Agent source 會由第一個新增 agent 的指令建立，而非 `skillshare init`。你可以透過 `agents_source` 設定欄位覆寫 global 模式下的位置；project mode 一律使用 `.skillshare/agents/`。
 
 ### Agent 檔案格式
 

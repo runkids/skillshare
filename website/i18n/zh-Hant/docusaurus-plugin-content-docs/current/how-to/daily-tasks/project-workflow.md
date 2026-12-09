@@ -64,6 +64,7 @@ Agents 是單一 `.md` 檔案；直接在 `.skillshare/agents/` 底下建立即�
 
 ```bash
 # 建立 agent 檔案
+mkdir -p .skillshare/agents   # 僅第一個 agent 需要
 $EDITOR .skillshare/agents/my-agent.md
 
 # 同步到支援 agent 的 targets

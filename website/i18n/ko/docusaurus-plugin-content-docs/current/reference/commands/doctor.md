@@ -188,7 +188,7 @@ OpenCode는 `~/.claude/skills`, `~/.agents/skills`, 자신의 폴더 사이에�
 
 `claude` 같은 쓰기 쪽이 symlink mode를 쓰고 `opencode`는 쓰지 않으면 그 폴더가 source 자체이므로, OpenCode가 거기서 어떤 skill을 불러오는지 판단할 수 없어 일반 경고를 표시합니다.
 
-해결: 해당 skill을 `opencode`에도 동기화하거나, OpenCode를 실행하는 환경에 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`(`.agents/skills`도 건너뛰려면 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`)을 설정합니다. skillshare는 자신의 환경만 볼 수 있습니다. skillshare를 실행하는 환경에도 이 변수를 설정하면 `doctor`, `sync`, dashboard는 해당 폴더를 건너뛴 것으로 처리하고, `doctor`는 이를 표시합니다:
+해결: `opencode`가 받는 skill이 모두 그것이 읽는 폴더에도 동기화된다면 Skills 동기화를 끕니다(`skillshare target opencode --skills=false` 또는 대시보드 대상 페이지의 **opencode에 Skills 동기화** 스위치). 그러면 그 폴더의 skill을 사용하며, suggestion도 그렇게 안내합니다. 그렇지 않다면 해당 skill을 `opencode`에도 동기화합니다. 어느 경우든 대신 OpenCode를 실행하는 환경에 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`(`.agents/skills`도 건너뛰려면 `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`)을 설정합니다. skillshare는 자신의 환경만 볼 수 있습니다. skillshare를 실행하는 환경에도 이 변수를 설정하면 `doctor`, `sync`, dashboard는 해당 폴더를 건너뛴 것으로 처리하고, `doctor`는 이를 표시합니다:
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -434,6 +434,8 @@ skillshare doctor --json
 검사 상태: `pass`, `warning`, `error`, `info`. `info` 상태는 통과도 실패도 아닌 정보성 검사(예: `.skillignore`를 찾을 수 없는 경우)에 사용됩니다. Info 검사는 `total`에는 포함되지만 `pass`, `warnings`, `errors`에는 포함되지 않습니다.
 
 일부 warning 검사(예: `shared_target_paths`, `cross_target_discovery`)에는 실행 가능한 해결 단계를 담은 선택적 `suggestions` 배열도 포함됩니다. 제안할 내용이 없으면 이 필드는 생략됩니다.
+
+`cross_target_discovery`는 겹침을 선택적 `overlaps` 배열에도 나열합니다. 대상이 추가로 읽는 폴더마다 한 항목이며, `scanner`, 쓰는 쪽 `targets`, `path`, 거기서 불러오는 `skills`, 그것을 알 수 없을 때의 `unknown`, scanner의 Skills 동기화를 꺼도 skill이 빠지지 않을 때의 `turn_off_skills`, 환경 변수로 도구가 그 폴더를 건너뛸 때의 `skip_var`를 담습니다. `details`의 마지막 줄들은 같은 겹침을 하나씩 설명합니다.
 
 ### Exit Codes
 

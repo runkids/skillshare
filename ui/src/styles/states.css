@@ -14,7 +14,8 @@
   summary {
     cursor: pointer;
   }
-  button:disabled {
+  button:disabled,
+  button[aria-disabled='true'] {
     cursor: not-allowed;
   }
   .ss-btn {
@@ -117,6 +118,15 @@
     font: inherit;
     color: var(--ink);
   }
+  /* The native spin arrows ignore the theme and are too small to click; arrow keys still step. */
+  .ss-inp input[type='number'] {
+    appearance: textfield;
+  }
+  .ss-inp input[type='number']::-webkit-inner-spin-button,
+  .ss-inp input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   .ss-inp input::placeholder,
   .ss-inp textarea::placeholder {
     color: var(--ink-3);
@@ -133,7 +143,7 @@
   .ss-more {
     cursor: pointer;
   }
-  .ss-seg > *:not(.on):not(:disabled):hover,
+  .ss-seg > *:not(.on):not(:disabled):not([aria-disabled='true']):hover,
   .ss-tabs > *:not(.on):hover {
     color: var(--ink);
   }

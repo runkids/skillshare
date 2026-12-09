@@ -103,6 +103,82 @@ func TestRunForm_EscLeavesTheFilterFirst(t *testing.T) {
 	}
 }
 
+// pickWhileFiltering types keys into a filterable a/b/c list and returns
+// what was checked.
+func pickWhileFiltering(t *testing.T, typed ...string) []string {
+	t.Helper()
+	const title = "Pick while filtering"
+	in, keys := io.Pipe()
+	out := &syncBuffer{}
+	go func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(out.String(), title) && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		for _, k := range typed {
+			keys.Write([]byte(k))
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
+	var values []string
+	field := huh.NewMultiSelect[string]().Title(title).
+		Options(huh.NewOptions("a", "b", "c")...).Filterable(true).Value(&values)
+	if err := runForm(field, true, in, out); err != nil {
+		t.Fatal(err)
+	}
+	return values
+}
+
+func TestRunForm_SpaceTogglesWhileFiltering(t *testing.T) {
+	// enter leaves the filter, the second enter confirms.
+	got := pickWhileFiltering(t, "/", "b", " ", "\r", "\r")
+	if len(got) != 1 || got[0] != "b" {
+		t.Fatalf("checked = %v, want [b]", got)
+	}
+}
+
+func TestRunForm_SpaceWithNoMatchChecksNothing(t *testing.T) {
+	got := pickWhileFiltering(t, "/", "z", " ", "\x1b", "\r")
+	if len(got) != 0 {
+		t.Fatalf("checked = %v, want nothing", got)
+	}
+}
+
+func TestRunForm_LongListSaysWhatIsSelected(t *testing.T) {
+	const title = "Pick tools"
+	in, keys := io.Pipe()
+	out := &syncBuffer{}
+	go func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(out.String(), title) && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		for _, k := range []string{"/", "b", " ", "\r", "\r"} {
+			keys.Write([]byte(k))
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
+	var values []string
+	field := huh.NewMultiSelect[string]().Title(title).
+		Options(huh.NewOption("a", "1").Selected(true), huh.NewOption("b", "2"), huh.NewOption("c", "3")).
+		Filterable(true).Value(&values)
+	names := map[string]string{"1": "alpha", "2": "beta", "3": "gamma"}
+	if err := runFormNamed(field, true, names, in, out); err != nil {
+		t.Fatal(err)
+	}
+	if got := ansi.Strip(out.String()); !strings.Contains(got, "2 selected · alpha, beta") {
+		t.Errorf("no selected line naming alpha and beta in %q", got)
+	}
+}
+
+func TestSelectedLine_CountsWhatDoesNotFit(t *testing.T) {
+	names := map[string]string{"1": "claude", "2": "copilot", "3": "cursor"}
+	got := ansi.Strip(selectedLine([]string{"1", "2", "3"}, names, 32))
+	if got != "  3 selected · claude, +2 more" {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestRunForm_EscLeavesTheFilterAfterEnterFindsNothing(t *testing.T) {
 	const title = "Pick a folder"
 	in, keys := io.Pipe()

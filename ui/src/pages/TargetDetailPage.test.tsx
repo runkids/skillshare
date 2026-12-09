@@ -121,8 +121,6 @@ describe('Target page shared skills folder', () => {
   });
 });
 
-const needsCopy = 'prefixed needs copy mode, because it rewrites the name inside each copy.';
-
 describe('Target page naming', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -130,13 +128,14 @@ describe('Target page naming', () => {
   const renderAlone = (mode: string, targetNaming: string) =>
     renderPage({ mode, targetNaming }, { mode, targetNaming });
 
-  it('keeps prefixed visible but disabled outside copy mode, and says why', async () => {
+  it('keeps prefixed out of reach outside copy mode', async () => {
+    const user = userEvent.setup();
     renderAlone('merge', 'flat');
 
     const prefixed = await screen.findByRole('button', { name: 'prefixed' });
-    expect(prefixed).toBeDisabled();
-    expect(prefixed).toHaveAttribute('title', 'Needs copy mode');
-    expect(screen.getByText(needsCopy)).toBeInTheDocument();
+    expect(prefixed).toHaveAttribute('aria-disabled', 'true');
+    await user.click(prefixed);
+    expect(prefixed).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('enables prefixed in copy mode and marks the unsaved naming as pending', async () => {
@@ -145,7 +144,6 @@ describe('Target page naming', () => {
 
     const prefixed = await screen.findByRole('button', { name: 'prefixed' });
     expect(prefixed).toBeEnabled();
-    expect(screen.queryByText(needsCopy)).not.toBeInTheDocument();
     expect(screen.queryByText('pending')).not.toBeInTheDocument();
 
     await user.click(prefixed);

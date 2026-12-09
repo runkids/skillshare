@@ -152,6 +152,36 @@ func TestHandleSetSkillTargets_SetTarget(t *testing.T) {
 	}
 }
 
+// Setting a target rewrites SKILL.md; the version it replaced stays in the file history.
+func TestHandleSetSkillTargets_KeepsTheReplacedVersion(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "my-skill")
+	skillMD := filepath.Join(src, "my-skill", "SKILL.md")
+	before, err := os.ReadFile(skillMD)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/my-skill/targets", bytes.NewBufferString(`{"target":"claude"}`))
+	req.SetPathValue("name", "my-skill")
+	rr := httptest.NewRecorder()
+	s.handleSetSkillTargets(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	assertKeptVersion(t, skillMD, string(before))
+
+	// Setting the same target again changes nothing and keeps no new version.
+	req = httptest.NewRequest(http.MethodPatch, "/api/resources/my-skill/targets", bytes.NewBufferString(`{"target":"claude"}`))
+	req.SetPathValue("name", "my-skill")
+	rr = httptest.NewRecorder()
+	s.handleSetSkillTargets(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	assertKeptVersion(t, skillMD, string(before))
+}
+
 func TestHandleSetSkillTargets_RemoveTarget(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkillWithTargets(t, src, "my-skill", []string{"claude", "cursor"})

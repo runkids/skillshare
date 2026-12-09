@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # プロジェクト�
 
 ### ファイル履歴 {#file-history}
 
-skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、または[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。
+skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。
 
 ```bash
 skillshare backup files                                   # 保存済みバージョンがあるファイル
@@ -131,7 +131,7 @@ Versions  ~/.claude/CLAUDE.md
 |------|--------|--------------|
 | `history` | `convert` | ファイルを `AGENTS.md` に変換する、または `AGENTS.md` に名前変更する前 |
 | `history` | `shim` | プロジェクトのファイルに `@AGENTS.md` を追加する前 |
-| `history` | `edit` | ダッシュボードでの編集の前 |
+| `history` | `edit` | ダッシュボードまたは MCP で編集を保存する前 |
 | `history` | `collect` | ターゲットの変更を共有ファイルに取り込む前 |
 | `history` | `attach` | 最初につないだときに共有ファイルで置き換える前 |
 | `history` | `restore` | 古いバージョンを復元する前 |
@@ -144,7 +144,7 @@ Versions  ~/.claude/CLAUDE.md
 
 `restore` は、まず現在の内容を理由 `restore` の新しいバージョンとして保存してから、選んだバージョンを書き込みます。パスがシンボリックリンクの場合は、`--unlink` を付けない限り拒否されます。`--unlink` はリンクを通常のファイルに置き換えます。
 
-`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内のファイルのみを一覧表示し、`show` / `restore` はプロジェクト外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents source（別の場所にある場合もあります）内のファイルのみを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
 
 ## ダッシュボード {#dashboard}
 
@@ -210,7 +210,7 @@ Versions  ~/.claude/CLAUDE.md
 
 ## バックアップとディスク容量 {#backups--disk-space}
 
-バックアップはソースをコピーしないため、サイズは小さく保たれます。混同しやすい 3 つの独立した仕組みがあります。
+スナップショットはソースをコピーしないため、サイズは小さく保たれます。[ファイル履歴](#file-history)が保存するのは、skillshare 自身が書き換えた単一のソースファイルだけです。混同しやすい 3 つの独立した仕組みがあります。
 
 | 仕組み | 範囲 | 制御する対象 |
 |-----------|-------|------------------|

@@ -31,10 +31,6 @@ func init() {
 	// Unify spinner style: braille dot pattern (matches bubbletea spinner.Dot), cyan.
 	pterm.DefaultSpinner.Sequence = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
 	pterm.DefaultSpinner.Style = pterm.NewStyle(pterm.FgCyan)
-	// Disable built-in timer to prevent flicker: the animation goroutine
-	// appends "(Ns)" but UpdateText does not, causing per-frame length
-	// differences. Our Success()/Warn() already print elapsed time.
-	pterm.DefaultSpinner.ShowTimer = false
 }
 
 // DimText wraps text with SGR dim attribute. Use instead of pterm.Gray()
@@ -158,89 +154,106 @@ func HeaderBoxWithMinWidth(command, subtitle string, minWidth int) {
 	fmt.Println(subtitle)
 }
 
-// liveSpinner is a pterm spinner that leaves nothing behind once stopped.
-// pterm's render goroutine checks IsActive and then writes, so a Stop that
-// lands in between has its line cleared and redrawn; writes go through a gate
-// that Stop closes before clearing the line.
+// liveSpinner draws pterm's spinner style, with no timer (Success and Warn
+// print the elapsed time), and leaves nothing behind once stopped. It animates from its own goroutine instead of pterm's
+// SpinnerPrinter, whose goroutine reads the text and frame while UpdateText
+// writes them without a lock: git progress updates the text many times a
+// second, and a string read half-written crashed install. Every read and
+// write of the spinner's state holds mu.
 type liveSpinner struct {
-	printer *pterm.SpinnerPrinter
 	mu      sync.Mutex
 	stopped bool
 	paused  bool
 	text    string
+	frame   int
+	done    chan struct{} // closed to end the current animation
 	out     io.Writer
 }
 
 func startLiveSpinner(text string) *liveSpinner {
 	ls := &liveSpinner{out: ProgressWriter, text: text}
-	ls.printer, _ = pterm.DefaultSpinner.
-		WithRemoveWhenDone(true).
-		WithWriter(ls).
-		Start(text)
+	ls.mu.Lock()
+	ls.animate()
+	ls.mu.Unlock()
 	registerLive(ls)
 	return ls
 }
 
-func (ls *liveSpinner) Write(p []byte) (int, error) {
-	ls.mu.Lock()
-	defer ls.mu.Unlock()
+// animate draws a frame now and one every spinner delay until done closes.
+// Callers hold mu.
+func (ls *liveSpinner) animate() {
+	done := make(chan struct{})
+	ls.done = done
+	ls.draw()
+	go func() {
+		tick := time.NewTicker(pterm.DefaultSpinner.Delay)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				ls.mu.Lock()
+				ls.frame++
+				ls.draw()
+				ls.mu.Unlock()
+			}
+		}
+	}()
+}
+
+// draw rewrites the spinner's line. Callers hold mu.
+func (ls *liveSpinner) draw() {
 	if ls.stopped {
-		return len(p), nil
+		return
 	}
-	return ls.out.Write(p)
+	sp := pterm.DefaultSpinner
+	fmt.Fprint(ls.out, clearLine+sp.Style.Sprint(sp.Sequence[ls.frame%len(sp.Sequence)])+" "+sp.MessageStyle.Sprint(ls.text))
+}
+
+// halt ends the animation and clears the line. Callers hold mu.
+func (ls *liveSpinner) halt() {
+	ls.stopped = true
+	close(ls.done)
+	fmt.Fprint(ls.out, clearLine)
 }
 
 func (ls *liveSpinner) UpdateText(text string) {
 	ls.mu.Lock()
+	defer ls.mu.Unlock()
 	ls.text = text
-	printer := ls.printer
-	ls.mu.Unlock()
-	printer.UpdateText(text)
+	ls.draw()
 }
 
-// Stop clears the spinner's line; later writes from pterm are dropped.
+// Stop clears the spinner's line for good.
 func (ls *liveSpinner) Stop() error {
 	unregisterLive(ls)
 	ls.mu.Lock()
+	defer ls.mu.Unlock()
 	ls.paused = false
 	if !ls.stopped {
-		ls.stopped = true
-		fmt.Fprint(ls.out, "\r\x1b[2K")
+		ls.halt()
 	}
-	printer := ls.printer
-	ls.mu.Unlock()
-	return printer.Stop()
+	return nil
 }
 
 // pause clears the spinner until the returned function draws it again.
 func (ls *liveSpinner) pause() func() {
 	ls.mu.Lock()
+	defer ls.mu.Unlock()
 	if ls.stopped {
-		ls.mu.Unlock()
 		return func() {}
 	}
-	ls.stopped, ls.paused = true, true
-	fmt.Fprint(ls.out, "\r\x1b[2K")
-	printer := ls.printer
-	ls.mu.Unlock()
-	printer.Stop() //nolint:errcheck
+	ls.halt()
+	ls.paused = true
 	return func() {
 		ls.mu.Lock()
-		if !ls.paused {
-			ls.mu.Unlock()
+		defer ls.mu.Unlock()
+		if !ls.paused { // Stop ran while paused
 			return
 		}
 		ls.stopped, ls.paused = false, false
-		text := ls.text
-		ls.mu.Unlock()
-		next, _ := pterm.DefaultSpinner.WithRemoveWhenDone(true).WithWriter(ls).Start(text)
-		ls.mu.Lock()
-		ls.printer = next
-		stopped := ls.stopped // Stop ran while the new spinner started
-		ls.mu.Unlock()
-		if stopped {
-			next.Stop() //nolint:errcheck
-		}
+		ls.animate()
 	}
 }
 

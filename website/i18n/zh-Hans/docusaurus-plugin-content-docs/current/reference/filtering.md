@@ -124,7 +124,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **优先级：** 当 `include` 和 `exclude` 同时设置时，先应用 `include`，再应用 `exclude`。同时命中两者的资源会被排除。
 
-**可视化编辑器：** `skillshare ui` → Targets 页面 → "Customize filters" 按钮。
+**可视化编辑器：** `skillshare ui` → Target 页面 → **编辑筛选**（还没有筛选时是 **设置筛选**）。
 
 📖 [Target 命令](/docs/reference/commands/target#target-filters-includeexclude) · [过滤行为示例](/docs/reference/commands/sync#filter-behavior-examples) · [Configuration](/docs/reference/targets/configuration#include--exclude-target-filters)
 

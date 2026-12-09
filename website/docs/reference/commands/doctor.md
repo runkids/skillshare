@@ -189,7 +189,7 @@ OpenCode keeps one skill per name across `~/.claude/skills`, `~/.agents/skills`,
 
 When a writer such as `claude` uses symlink mode and `opencode` does not, its folder is the source itself, so the check cannot tell which skills OpenCode receives there and shows the general warning.
 
-Resolution: sync those skills to `opencode` too, or set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` (or `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`, which also skips `.agents/skills`) where OpenCode runs. skillshare only sees its own environment: when the variable is also set where you run skillshare, `doctor`, `sync`, and the dashboard treat that folder as skipped, and `doctor` notes it:
+Resolution: when every skill `opencode` receives also goes to the folder it reads, turn its skill sync off (`skillshare target opencode --skills=false`, or the **Sync skills to opencode** switch on its target page in the dashboard) so it uses that folder's skills; the suggestion says so. Otherwise sync those skills to `opencode` too. Either way, you can instead set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` (or `OPENCODE_DISABLE_EXTERNAL_SKILLS=1`, which also skips `.agents/skills`) where OpenCode runs. skillshare only sees its own environment: when the variable is also set where you run skillshare, `doctor`, `sync`, and the dashboard treat that folder as skipped, and `doctor` notes it:
 
 ```text
 opencode skips ~/.claude/skills: OPENCODE_DISABLE_CLAUDE_CODE_SKILLS is set in this environment
@@ -440,6 +440,8 @@ skillshare doctor --json
 Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used for informational checks (e.g., `.skillignore` not found) that are neither passing nor failing. Info checks count toward `total` but not toward `pass`, `warnings`, or `errors`.
 
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
+
+`cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
 
 ### Exit Codes
 

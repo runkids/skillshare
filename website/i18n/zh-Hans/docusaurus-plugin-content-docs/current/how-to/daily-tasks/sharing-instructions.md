@@ -77,6 +77,8 @@ skillshare 知道以下指示文件：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 个字符） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
+设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移动；参见[位于 `~/.config` 下的 Target](../../reference/targets/supported-targets.md#targets-under-config)。
+
 Claude、Codex 或 Pi 的[第二个账号](../../reference/targets/configuration.md#agent-config-dir)
 读取的是其自身配置目录中的同一个文件，例如 `~/.claude-work/CLAUDE.md`。对于其他
 target，你可以[告诉 skillshare 它读取哪个文件](#tools-skillshare-doesnt-know)。

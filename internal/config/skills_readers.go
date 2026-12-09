@@ -112,7 +112,7 @@ func targetReadsSkills(name string, tc TargetConfig, folder, projectRoot string)
 	if tc.projectRoot != "" {
 		return slices.Contains(TargetScanFolders(name, tc, projectRoot), folder)
 	}
-	if tc.Agent == "" {
+	if tc.Agent == "" && !tc.ownFolders {
 		return ToolReadsSkills(name, folder, projectRoot)
 	}
 	return scansFolder(TargetScanPaths(name, tc, projectRoot != ""), folder, projectRoot)

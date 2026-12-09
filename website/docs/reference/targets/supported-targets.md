@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 83 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 84 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **83 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **84 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -70,6 +70,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-lingma">Lingma</a>
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
+  <a className="target-badge" href="#target-muse">Muse Code</a>
   <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
@@ -165,6 +166,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-lingma"><td>lingma</td><td><code>&#126;/.lingma/skills</code></td><td><code>.lingma/skills</code></td></tr>
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
+<tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
@@ -263,6 +265,40 @@ CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.t
 ## JCode
 
 JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.
+
+## Muse Code
+
+Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
+
+## Targets under `~/.config` {#targets-under-config}
+
+Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set to an absolute path. For these targets skillshare moves the skills, agents, instruction file and scanned folders with it:
+
+| Target | Folder that moves | Platforms |
+|--------|-------------------|-----------|
+| `crush` | `crush`, `agents` | All |
+| `goose` | `goose` | Linux, macOS |
+| `kilocode` | `kilo` | All |
+| `muse` | `muse` | All |
+| `opencode` | `opencode` | All |
+| `zed` | `zed` | Linux |
+
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is.
+
+### Each tool's own folder variable {#tool-folder-variables}
+
+Some of these tools also read a variable of their own, which takes the folder's place ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
+
+| Variable | Target | What moves |
+|----------|--------|------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
+| `CRUSH_SKILLS_DIR` | `crush` | Skills go to the variable's folder, which may start with `~` or a variable such as `$HOME`. Crush reads no other global skills folder |
+
+Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` setting also replaces its default skills folders. skillshare reads it from the config Crush reads wherever it starts: `/etc/crush/crush.json` outside Windows, the global `crush.json` and `crushrc` (in `CRUSH_GLOBAL_CONFIG` when it is set), the `crush.json` in Crush's data folder (`CRUSH_GLOBAL_DATA`, else `XDG_DATA_HOME/crush`, else `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows), and the scripts in its global `plugins` folder. Skills go to Crush's own skills folder (`~/.config/crush/skills`, or under `XDG_CONFIG_HOME`) when the list includes it, and otherwise to the first folder listed. skillshare does not run `crushrc` or plugins. It reads only their plain top-level `option global-skill-path` lines that come before any line that may `exit` or `return`. It skips every other line, such as one in a condition, loop or function, or one whose folder needs a command or a variable the script sets, and a script it cannot parse; set an explicit `skills` path on the target when such a line sets the folder. A project's own `crush.json`, `crushrc` and plugins apply only where Crush starts, so they do not move the target. When one of them sets the list, add the target's folder to it, or Crush does not read your skills in that project.
+
+When `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [OpenCode account](configuration.md#agent-config-dir), the shell belongs to that account, so the plain `opencode` target keeps OpenCode's own folder.
 
 ## Aliases
 

@@ -22,7 +22,7 @@ func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[s
 	if jsonOutput {
 		return
 	}
-	conflicts, rest := sync.TargetFolderConflicts(targets, projectRoot, defaultMode, sync.HarmlessOverlap(targets, defaultMode, discovered))
+	conflicts, rest := sync.TargetFolderConflicts(targets, defaultMode, sync.PathOverlaps(targets, projectRoot, defaultMode, discovered))
 	printSyncFolderConflicts(conflicts, rest, projectRoot != "", targets, projects)
 }
 

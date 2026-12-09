@@ -19,7 +19,6 @@ cmd/skillshare/helpers.go	removeEmptyDir	os.Remove	dir	extras
 cmd/skillshare/init_apply.go	applyInitPlan	os.MkdirAll	dir	source-root
 cmd/skillshare/init_project.go	createProjectTargetDirs	os.MkdirAll	absPath	target
 cmd/skillshare/init_project.go	ensureProjectGitignore	os.WriteFile	gitignorePath	project
-cmd/skillshare/init_project.go	performProjectInit	os.MkdirAll	filepath.Join(projectDir, "agents")	agents
 cmd/skillshare/init_project.go	performProjectInit	os.MkdirAll	filepath.Join(projectDir, "skills")	source-root
 cmd/skillshare/init_remote.go	inspectRemote	os.MkdirTemp	""	tmp
 cmd/skillshare/init_remote.go	inspectRemote	os.RemoveAll	tmp	tmp
@@ -441,9 +440,9 @@ internal/sync/extras_backup.go	recordExtraAttach	os.WriteFile	filepath.Join(dir,
 internal/sync/extras_backup.go	recordExtraImportBase	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	recordExtraImportBase	os.WriteFile	filepath.Join(dir, extraImportBase)	backup
 internal/sync/extras_backup.go	recordExtraWritten	os.WriteFile	filepath.Join(extraBackupDir(path), extraWritten)	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, "path")	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.MkdirAll	dir	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, "path")	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, name)	backup
 internal/sync/extras_block.go	applyExtraBlock	os.MkdirAll	filepath.Dir(f.Target)	target
 internal/sync/extras_block.go	applyExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	applyExtraBlock	os.WriteFile	f.Target	target

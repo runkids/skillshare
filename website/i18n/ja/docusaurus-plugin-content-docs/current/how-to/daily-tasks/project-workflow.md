@@ -64,6 +64,7 @@ Agent は単一の `.md` ファイルです。`.skillshare/agents/` 直下に直
 
 ```bash
 # Agent ファイルを作成する
+mkdir -p .skillshare/agents   # 最初の Agent のときのみ
 $EDITOR .skillshare/agents/my-agent.md
 
 # Agent に対応する Target に Sync する

@@ -343,6 +343,14 @@ func ManagedImportLines(content string) []int {
 // reason is one of the BackupReason constants.
 func BackupFile(path, reason string) error { return backupExtraFile(path, reason) }
 
+// BackupContent saves data, the current content of path read by the caller, to
+// the same history. Callers that read path inside a boundary, such as the skills
+// source, use it so the backup never reads through a link.
+func BackupContent(path string, data []byte, reason string) error {
+	_, err := storeExtraBackupData(path, data, reason)
+	return err
+}
+
 // StoreBackup is BackupFile returning the backup that holds the current content: the new
 // copy, or the latest one when it already held the same content.
 func StoreBackup(path, reason string) (string, error) {

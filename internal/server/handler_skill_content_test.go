@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	syncpkg "skillshare/internal/sync"
 )
 
 func TestHandlePutSkillContent_WritesFile(t *testing.T) {
@@ -44,6 +45,29 @@ func TestHandlePutSkillContent_WritesFile(t *testing.T) {
 	}
 	if string(got) != body.Content {
 		t.Errorf("file content mismatch:\nwant: %q\ngot:  %q", body.Content, got)
+	}
+}
+
+// A save keeps the file it replaced in the file history, so a bad edit can be undone.
+func TestHandlePutSkillContent_KeepsTheReplacedVersion(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "my-skill")
+	addAgent(t, s.agentsSource(), "reviewer.md")
+	for _, tc := range []struct{ url, path, content string }{
+		{"/api/resources/my-skill/content", filepath.Join(src, "my-skill", "SKILL.md"), "---\nname: my-skill\n---\n# Edited"},
+		{"/api/resources/reviewer.md/content?kind=agent", filepath.Join(s.agentsSource(), "reviewer.md"), "---\nname: reviewer\n---\n# Edited"},
+	} {
+		before, err := os.ReadFile(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(skillContentRequest{Content: tc.content})
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, tc.url, bytes.NewReader(raw)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("PUT %s: expected 200, got %d: %s", tc.url, rr.Code, rr.Body.String())
+		}
+		assertKeptVersion(t, tc.path, string(before))
 	}
 }
 
@@ -192,6 +216,10 @@ func TestHandlePutSkillContent_RefusesLinkedSkillFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(shared); !strings.Contains(string(got), "# Shared") {
 		t.Fatalf("shared file was modified: %q", got)
+	}
+	// The refused file is not read through its link into the file history.
+	if files, err := syncpkg.ListFileBackups(); err != nil || len(files) != 0 {
+		t.Fatalf("file history = %+v, %v; want none", files, err)
 	}
 }
 
@@ -416,6 +444,8 @@ func TestHandlePutSkillContent_FollowedSourceLink(t *testing.T) {
 			if rr.Code != http.StatusOK || string(got) != edited {
 				t.Fatalf("follow on: %d %s, checkout = %q", rr.Code, rr.Body.String(), got)
 			}
+			// The history is kept under the path inside the source.
+			assertKeptVersion(t, filepath.Join(src, "_dev-skills", "foo", "SKILL.md"), original)
 		} else if rr.Code == http.StatusOK || string(got) != original {
 			t.Fatalf("follow off must refuse: %d, checkout = %q", rr.Code, got)
 		}

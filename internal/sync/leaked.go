@@ -96,12 +96,3 @@ func isFile(path string) bool {
 func isSymlinkMode(target config.TargetConfig, defaultMode string) bool {
 	return cmp.Or(target.SkillsConfig().Mode, defaultMode) == "symlink"
 }
-
-// HarmlessOverlap returns a check for config.DetectPathOverlap: scanner reading
-// writer's folder is harmless when it loads nothing sync leaves out of its own.
-func HarmlessOverlap(targets map[string]config.TargetConfig, defaultMode string, discovered []DiscoveredSkill) func(scanner, writer string) bool {
-	return func(scanner, writer string) bool {
-		leaked, known := LeakedSkills(scanner, writer, targets, defaultMode, discovered)
-		return known && len(leaked) == 0
-	}
-}

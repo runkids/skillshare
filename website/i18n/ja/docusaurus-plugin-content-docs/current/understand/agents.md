@@ -7,7 +7,7 @@ sidebar_position: 6
 Skill と並んで管理される単一ファイルの `.md` リソース — 同じ sync、audit、ライフサイクルを持ちますが、形は異なります。
 
 :::tip これが重要になるのはどんなとき？
-一部の AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、拡張機能経由の Pi）は **skills**（`SKILL.md` を含むディレクトリ）と **agents**（単一の `.md` ファイル）を区別しています。あなたの Target がこの agents をサポートしていれば、skillshare は単一の Source から両方を管理できます。
+一部の AI CLI（Claude Code、Cursor、OpenCode、Augment、Copilot CLI、Droid、Junie、Muse Code、拡張機能経由の Pi）は **skills**（`SKILL.md` を含むディレクトリ）と **agents**（単一の `.md` ファイル）を区別しています。あなたの Target がこの agents をサポートしていれば、skillshare は単一の Source から両方を管理できます。
 :::
 
 ## Skills と Agents
@@ -112,7 +112,11 @@ You are a patient math tutor. Walk through problems step by step.
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
+
+`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode など上記の一部の `~/.config` パスは移動します。[`~/.config` 配下の Target](../reference/targets/supported-targets.md#targets-under-config) を参照してください。
 
 Pi が agent ファイルを読み込むには [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) などの拡張機能が必要です。Skillshare は拡張機能の有無にかかわらずファイルを同期します。この拡張機能は、信頼されていないプロジェクトの agent を読み込みません。
 
@@ -293,7 +297,7 @@ flowchart TD
 Agent は skill と同じ方法で Project モードで動作します。
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project

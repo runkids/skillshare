@@ -133,7 +133,7 @@ source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파�
 
 Client ID는 `claude`, `codex`, `cursor`, `vscode`, `opencode`, `kilocode`,
 `grok`, `antigravity`, `amp`, `claude-desktop`, `cline`, `copilot`, `factory`, `gemini`,
-`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`입니다.
+`goose`, `hermes`, `junie`, `kiro`, `lmstudio`, `muse`, `openclaw`, `warp`, `windsurf`, `pi`, `omp`입니다.
 `--target`과 `--from`은 다른 명령이 Antigravity CLI를 부르는 이름인 `agy`와 `antigravity-cli`도
 `antigravity`로 받으며, source에는 `antigravity`가 저장됩니다.
 `grok`은 공식 xAI Grok CLI를 의미합니다. 서버 이름은 문자, 숫자, 점, 밑줄, 하이픈을
@@ -237,6 +237,7 @@ client에서 동작합니다.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
+| [Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `~/.config/muse/settings.json` | Global only | `mcp_servers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
@@ -335,12 +336,18 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
 - VS Code는 `User/profiles/` 아래의 기본이 아닌 각 프로필마다 별도의 `mcp.json`을
   유지합니다. Skillshare는 기본 프로필의 파일을 관리합니다.
 
-환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
+환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, Muse Code, OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
 Cline과 Windsurf에 대해 `${env:VARIABLE}`로 내보내집니다. Claude Desktop, Goose,
 Junie, LM Studio, Warp는 네이티브 보간이 검증되지 않았기 때문에 현재 `fromEnv`와
 `bearerToken` export를 거부합니다. 사용자 정의 자격 증명이 없는 연결을 사용하거나,
 지원되는 경우 수신 client에서 인증하세요. Skillshare는 참조를 평문으로 해석하지
 않습니다.
+
+Muse Code는 다른 설정과 함께 `settings.json`에 서버를 보관하며, `$XDG_CONFIG_HOME`이
+설정되어 있으면 `$XDG_CONFIG_HOME/muse` 아래의 파일을 사용합니다. Skillshare는 `transport: stdio` 또는
+`streamable_http`를 작성하고, 파일에 `schema_version: 1`이 없으면 추가하며, 다른
+설정은 그대로 둡니다. Muse는 기본값인 `mode: required` 서버가 시작에 실패하면 실행을
+중단합니다. 해당 서버 없이 계속 진행하려면 `options: {muse: {mode: optional}}`을 설정하세요.
 
 Antigravity는 원격 연결용 `serverUrl`을 포함한 현재 [공식 MCP 구성](https://antigravity.google/docs/mcp)을
 사용합니다. Skillshare는 이식 가능한 `url`을 자동으로 변환합니다. 이전
@@ -388,7 +395,8 @@ VS Code Stable의 기본 사용자 파일은 다음과 같습니다.
 Global Claude, Codex, Grok, Copilot, OpenCode 경로는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `GROK_HOME`, `COPILOT_HOME`, `OPENCODE_CONFIG_DIR`을 존중합니다. `OPENCODE_CONFIG`는
 관리되지 않습니다. Amp와 Goose는 `.config` 경로를 사용하는
-플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다.
+플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다. 절대 경로인 `GOOSE_PATH_ROOT`를 설정하면
+Goose의 파일은 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config/config.yaml`로 이동합니다.
 Project 대상은 선택한 프로젝트 루트를 기준으로 합니다. 프로젝트 신뢰, 서버 승인,
 인증은 여전히 수신 Agent의 책임입니다.
 
@@ -1095,6 +1103,7 @@ mcp:
 기존 파일만 바꿀 수 있습니다. 편집으로 파일을 만들거나 삭제하거나 이름을 바꿀 수 없습니다.
 쓰기는 원자적이고, 파일의 mode를 유지하며, source에 대한 다른 쓰기와 같은 링크 검사를 거칩니다.
 저장할 때마다 파일과 그 이전 revision 및 새 revision이 operation log에 `mcp serve`로 기록되고, 각 audit은 audit log(`skillshare log --audit`)에 기록됩니다.
+이전 내용은 [파일 이력](/docs/reference/commands/backup#file-history)에 남으므로 `skillshare backup files restore`로 되돌릴 수 있습니다.
 source에 레거시 `registry.yaml`이 남아 있는 동안에는 어떤 skill도 편집할 수 없습니다. 다른 명령을 실행하면 마이그레이션됩니다.
 target은 다음 `sync`에서 변경 사항을 받습니다.
 `skillshare mcp serve --check`는 제공 중인 skill 중 편집 가능한 개수를 보고합니다.

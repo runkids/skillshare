@@ -70,18 +70,32 @@
     background: var(--warn-bg);
     transition: none;
   }
-  .ss-tag.ss-pat {
-    transition:
-      border-color 0.12s ease,
-      background-color 0.12s ease;
+  /* A filter rule in the filter dialog, one per line: it lights with its rows, and its remove button
+     shows on hover or keyboard focus. */
+  .ss-rule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 4px 0 10px;
+    border-bottom: var(--sep);
+    transition: background-color 0.12s ease;
   }
-  .ss-tag.ss-pat.hot {
-    border-color: var(--pri);
+  .ss-rule:hover,
+  .ss-rule.hot {
     background: var(--sunken);
   }
-  .ss-tag.ss-pat.zero {
-    border-style: dashed;
-    color: var(--ink-3);
+  .ss-rule > button {
+    opacity: 0;
+  }
+  .ss-rule:hover > button,
+  .ss-rule > button:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .ss-rule > button {
+      opacity: 1;
+    }
   }
   .ss-r .nm {
     font-weight: 600;
@@ -366,10 +380,12 @@
     box-shadow: none;
     background: transparent;
   }
-  .ss-quiet .ss-note {
+  /* progress.css loads later and tints .ss-note.warn at the same weight, so the tones are named too. */
+  .ss-quiet .ss-note,
+  .ss-quiet .ss-note:is(.ok, .live, .warn, .bad, .inf) {
     border: 0;
     border-radius: 0;
-    background: var(--sunken);
+    background: transparent;
     padding: 12px 16px;
   }
 }
@@ -377,7 +393,7 @@
 /* Tinted rows inside a section's notices go quiet too; a utility otherwise wins over the component layer. */
 @layer utilities {
   .ss-quiet .bg-warn-bg {
-    background: var(--sunken);
+    background: transparent;
   }
   /* A sync's failures sit on a plain card: the icons and text keep their color, the rows do not. */
   .ss-calm .bg-bad-bg,

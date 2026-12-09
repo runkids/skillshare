@@ -8,7 +8,7 @@ description: How skillshare manages agents, single-file .md resources kept apart
 Single-file `.md` resources managed alongside skills — same sync, audit, and lifecycle, different shape.
 
 :::tip When does this matter?
-Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, and Pi through an extension) distinguish between **skills** (directories with `SKILL.md`) and **agents** (standalone `.md` files). If your targets support agents, skillshare can manage both from a single source of truth.
+Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, Junie, Muse Code, and Pi through an extension) distinguish between **skills** (directories with `SKILL.md`) and **agents** (standalone `.md` files). If your targets support agents, skillshare can manage both from a single source of truth.
 :::
 
 ## Skills vs Agents
@@ -113,7 +113,11 @@ Only targets with an `agents` path definition receive agent syncs. Currently:
 | `augment` | `~/.augment/agents` | `.augment/agents` |
 | `copilot` | `~/.copilot/agents` | `.github/agents` |
 | `droid` | `~/.factory/droids` | `.factory/droids` |
+| `junie` | `~/.junie/agents` | `.junie/agents` |
+| `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
+
+With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some `~/.config` paths above move, such as OpenCode's; see [Targets under `~/.config`](../reference/targets/supported-targets.md#targets-under-config).
 
 Pi needs an extension such as [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) to load agent files. Skillshare syncs the files without checking whether the extension is installed. The extension skips project agents in untrusted projects.
 
@@ -294,7 +298,7 @@ flowchart TD
 Agents work in project mode the same way skills do:
 
 ```bash
-# Initialize project (creates .skillshare/agents/ alongside .skillshare/skills/)
+# Initialize project (.skillshare/agents/ is created with the first agent)
 skillshare init -p
 
 # Install agents into project
