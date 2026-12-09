@@ -46,9 +46,9 @@ flowchart TD
 - [稽核門檻](/docs/reference/commands/audit)與不帶參數的 `install` 一樣適用。被稽核擋下的 tracked repo 會以 `blocked by security audit` 失敗；在終端機中，`pull` 會在安裝前詢問，所以依提示在終端機再執行一次 `skillshare pull` 即可。`--force` 是強制 pull，不會略過稽核。
 - 部分 tracked repo 失敗時（例如來源無法連線），會逐一列出，其餘照常安裝，targets 照常同步，`pull` 以 0 結束。再執行一次 `skillshare pull` 即可重試；它只會安裝缺少的 tracked repo，不會移除任何東西。缺少的 tracked repo 全部失敗時，`pull` 會以非 0 結束。
 - 永遠無法安裝的 tracked repo（例如來源已被刪除）每次 pull 都會重試並回報。`--no-install` 會略過這一步。
-- `--dry-run` 會列出這台機器 `.metadata.json` 中已有的缺少 tracked repo（`would install 2 missing tracked repos: _a, _b`），且不寫入任何東西。pull 才會帶進來的 tracked repo 在執行前不會列出，仍在舊版 `registry.yaml` 中的記錄也要等 pull 遷移後才會列出。
+- `--dry-run` 會列出這台機器 `.metadata.json` 中已有的缺少 tracked repo（`would install 2 missing tracked repos: _a, _b`），且不寫入任何東西。pull 才會帶進來的 tracked repo 在執行前不會列出。
 - 安裝後 skills repo 的 `git status` 仍保持乾淨，所以下一次 `pull` 照常執行。記錄的雜湊維持原樣：如果 tracked repo 在 upstream 有了新 commit，[`skillshare audit`](/docs/reference/commands/audit) 會回報它的檔案雜湊不符，與另一台機器執行 `update` 之後的狀態相同。
-- 如果拉取的 skills repo 仍帶有舊版 `registry.yaml` 且沒有 `.metadata.json`，pull 會像 `install` 一樣遷移一次，並把這項變更留著不 commit，交給 `skillshare push`。
+- `pull` 絕不會遷移舊版 `registry.yaml`。只要 skills repo 仍有 `registry.yaml` 而沒有 `.metadata.json`，`pull` 與 `push --pull`（以及它們的 `--dry-run`）就不會安裝任何東西，並印出 `registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push`。`skillshare install -g` 會把它遷移到 `.metadata.json` 並安裝缺少的 tracked repo，之後再用 `skillshare push` 分享這次遷移。
 - 這一步在 `git_root` 為 `skills` 或 `root` 時執行。在 `agents` 或 `extras` 下，`pull` 不會讀取 skills store，也不會安裝 tracked agent repo 與 extras。
 
 [`skillshare log`](/docs/reference/commands/log) 會在 `pull` 或 `push` 條目上顯示已安裝與失敗的名稱（`installed=_team, failed=_broken`）；部分失敗時該條目會標記為 `partial`。

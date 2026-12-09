@@ -119,7 +119,7 @@ skillshare push    # 自分の変更をプッシュ
 4. [`pull`](/docs/reference/commands/pull#installing-tracked-repos) と同様に、このマシンにない追跡リポジトリをインストール（`git_root` が `skills` または `root` の場合のみ）
 5. `pull` と同様に、git root スコープに含まれるものについて target を sync
 
-マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。同様に、追跡リポジトリのインストールに失敗してもプッシュは取り消されず、target も sync されます。失敗したものは `skillshare pull` で再試行できます。不足している追跡リポジトリがすべて失敗した場合にのみ、`push --pull` は 0 以外で終了します。`push` には `--no-install` がありません。インストール手順をスキップするには、`skillshare pull --no-install` を実行してから `skillshare push` を実行してください。
+マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。追跡リポジトリのインストールにも失敗した場合は、代わりに両方を再試行する `skillshare pull` が表示されます。同様に、追跡リポジトリのインストールに失敗してもプッシュは取り消されず、target も sync されます。失敗したものは `skillshare pull` で再試行できます。不足している追跡リポジトリがすべて失敗した場合にのみ、`push --pull` は 0 以外で終了します。`push` には `--no-install` がありません。インストール手順をスキップするには、`skillshare pull --no-install` を実行してから `skillshare push` を実行してください。
 
 `git_root: root` では、マージによって remote が追跡している `config.yaml` が取り込まれた場合、`push --pull` はこのマシンのコピーを保持し、同じプッシュで remote から `config.yaml` を取り除きます。
 
