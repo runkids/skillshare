@@ -68,6 +68,10 @@ Duo must enable experimental global discovery with
 `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`.
 Both tools also read the default shared `~/.agents/skills` directory.
 
+## Targets under ~/.config
+
+With an absolute `XDG_CONFIG_HOME`, skillshare moves the `~/.config` folders of `crush` (`crush`, `agents`), `kilocode` (`kilo`), `muse` and `opencode` under it on every platform, `goose` on Linux and macOS, and `zed` on Linux. Run skillshare with the tool's value. A skills path in `config.yaml` that is the `~/.config` default moves too; any other path stays as written.
+
 ## CUGA Agent
 
 `cuga` is a project target only: `.cuga/skills`. CUGA reads it only with

@@ -269,7 +269,22 @@ JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.cla
 
 ## Muse Code
 
-Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。skillshare は Muse の skills と agents について `XDG_CONFIG_HOME` や `CODEX_HOME` には従いません。`XDG_CONFIG_HOME` を設定している場合は `muse` target に skills と agents のパスを明示してください。MCP サーバーはこの変数に従います。[`skillshare mcp`](../commands/mcp.md) を参照してください。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
+Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。Muse の skills と agents は、MCP サーバーと同様に `XDG_CONFIG_HOME` に合わせて移動します（[`~/.config` 配下の Target](#targets-under-config) と [`skillshare mcp`](../commands/mcp.md) を参照）。skillshare は、スキャンする Codex のフォルダについては `CODEX_HOME` に従いません。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
+
+## `~/.config` 配下の Target {#targets-under-config}
+
+一部のツールは、`XDG_CONFIG_HOME` が絶対パスに設定されていると、`~/.config` のフォルダを `$XDG_CONFIG_HOME` に移します。これらの Target では、skillshare も skills、agents、指示ファイル、スキャン対象のフォルダを一緒に移動します。
+
+| Target | 移動するフォルダ | プラットフォーム |
+|--------|-------------------|-----------|
+| `crush` | `crush`、`agents` | すべて |
+| `goose` | `goose` | Linux、macOS |
+| `kilocode` | `kilo` | すべて |
+| `muse` | `muse` | すべて |
+| `opencode` | `opencode` | すべて |
+| `zed` | `zed` | Linux |
+
+skillshare はツールと同じ `XDG_CONFIG_HOME` で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills のパスが、`skillshare init` や `target add` が書き込む `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。
 
 ## エイリアス
 

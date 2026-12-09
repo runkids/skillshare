@@ -262,7 +262,22 @@ JCode는 global의 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/s
 
 ## Muse Code
 
-Muse Code에는 자체 project skills 폴더가 없으므로, project target은 공유 `.agents/skills`입니다. Muse는 global의 `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`와 project의 `.claude/skills`, `.codex/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. Muse 설정으로 `~/.claude`와 `~/.codex` 폴더를 끌 수 있습니다. skillshare는 Muse의 skills와 agents에 대해 `XDG_CONFIG_HOME`이나 `CODEX_HOME`을 따르지 않습니다. `XDG_CONFIG_HOME`을 설정했다면 `muse` target에 skills와 agents 경로를 직접 지정하세요. MCP 서버는 이 값을 따릅니다. [`skillshare mcp`](../commands/mcp.md)를 참고하세요. [Muse Code 확장 가이드](https://dev.meta.ai/docs/muse-code/extending)를 참고하세요.
+Muse Code에는 자체 project skills 폴더가 없으므로, project target은 공유 `.agents/skills`입니다. Muse는 global의 `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`와 project의 `.claude/skills`, `.codex/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. Muse 설정으로 `~/.claude`와 `~/.codex` 폴더를 끌 수 있습니다. Muse의 skills와 agents는 MCP 서버와 마찬가지로 `XDG_CONFIG_HOME`을 따라 이동합니다([`~/.config` 아래의 Target](#targets-under-config)과 [`skillshare mcp`](../commands/mcp.md) 참고). skillshare는 Muse가 검색하는 Codex 폴더에 대해서는 `CODEX_HOME`을 따르지 않습니다. [Muse Code 확장 가이드](https://dev.meta.ai/docs/muse-code/extending)를 참고하세요.
+
+## `~/.config` 아래의 Target {#targets-under-config}
+
+일부 도구는 `$XDG_CONFIG_HOME`이 절대 경로로 설정되어 있으면 `~/.config` 폴더를 그 위치로 옮깁니다. 이러한 target의 경우 skillshare도 skills, agents, 지침 파일, 검색 대상 폴더를 함께 옮깁니다.
+
+| Target | 이동하는 폴더 | 플랫폼 |
+|--------|-------------------|-----------|
+| `crush` | `crush`, `agents` | 전체 |
+| `goose` | `goose` | Linux, macOS |
+| `kilocode` | `kilo` | 전체 |
+| `muse` | `muse` | 전체 |
+| `opencode` | `opencode` | 전체 |
+| `zed` | `zed` | Linux |
+
+skillshare를 도구와 같은 `XDG_CONFIG_HOME`으로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 경로가 `skillshare init`이나 `target add`가 기록하는 `~/.config` 기본 경로라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다.
 
 ## Aliases
 

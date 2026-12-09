@@ -117,6 +117,8 @@ Only targets with an `agents` path definition receive agent syncs. Currently:
 | `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
 
+With `XDG_CONFIG_HOME` set, some `~/.config` paths above move under it, such as OpenCode's; see [Targets under `~/.config`](../reference/targets/supported-targets.md#targets-under-config).
+
 Pi needs an extension such as [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) to load agent files. Skillshare syncs the files without checking whether the extension is installed. The extension skips project agents in untrusted projects.
 
 Targets without an `agents` entry (the majority) only receive skills.

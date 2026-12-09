@@ -878,10 +878,12 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 			if def, ok := defaults[name]; ok {
 				target.EnsureSkills().Path = expandPath(def.Path)
 				// Keep omitted OMP paths and environment defaults derived across saves.
-				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" {
+				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || xdgMove(name, runtime.GOOS) != nil {
 					target.derivedSkills = target.SkillsConfig().Path
 				}
 			}
+		} else if moved := xdgMovedSkills(name, target.SkillsConfig().Path); moved != "" {
+			target.EnsureSkills().Path, target.derivedSkills = moved, moved
 		}
 		cfg.Targets[name] = target
 	}

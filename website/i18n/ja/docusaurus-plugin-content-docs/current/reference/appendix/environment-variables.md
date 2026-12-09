@@ -52,6 +52,8 @@ export XDG_CONFIG_HOME=~/my-config
 
 **優先順位:** `SKILLSHARE_CONFIG` > `XDG_CONFIG_HOME` > プラットフォームのデフォルト。
 
+OpenCode や Crush など一部の Target も、skills をこのディレクトリ配下に置きます。[`~/.config` 配下の Target](../targets/supported-targets.md#targets-under-config) を参照してください。
+
 :::note
 初期セットアップの後で `XDG_CONFIG_HOME` を設定した場合、既存の `~/.config/skillshare/` ディレクトリを
 手動で新しい場所に移動してください。

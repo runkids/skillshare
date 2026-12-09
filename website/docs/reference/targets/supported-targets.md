@@ -268,7 +268,22 @@ JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/
 
 ## Muse Code
 
-Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. skillshare does not follow `XDG_CONFIG_HOME` or `CODEX_HOME` for Muse's skills and agents. If you set `XDG_CONFIG_HOME`, give the `muse` target explicit skills and agents paths. MCP servers do follow it; see [`skillshare mcp`](../commands/mcp.md). See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
+Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
+
+## Targets under `~/.config` {#targets-under-config}
+
+Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set to an absolute path. For these targets skillshare moves the skills, agents, instruction file and scanned folders with it:
+
+| Target | Folder that moves | Platforms |
+|--------|-------------------|-----------|
+| `crush` | `crush`, `agents` | All |
+| `goose` | `goose` | Linux, macOS |
+| `kilocode` | `kilo` | All |
+| `muse` | `muse` | All |
+| `opencode` | `opencode` | All |
+| `zed` | `zed` | Linux |
+
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills path in `config.yaml` that is the target's `~/.config` default, as `skillshare init` and `target add` write it, moves too; any other path stays where you set it. The next sync links skills in the new folder and leaves the old folder as it is.
 
 ## Aliases
 

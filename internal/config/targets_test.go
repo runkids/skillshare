@@ -200,6 +200,7 @@ func TestJunieAgentTargetPaths(t *testing.T) {
 }
 
 func TestMuseAgentTargetPaths(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
 	if got, want := DefaultAgentTargets()["muse"].Path, normalizeTargetPath("~/.config/muse/agents"); got != want {
 		t.Errorf("global Muse agent path = %q, want %q", got, want)
 	}
@@ -373,6 +374,7 @@ func TestAlsoScans_GooseAndOpenHandsKeepLegacyPaths(t *testing.T) {
 }
 
 func TestDetectDir_GooseAndOpenHands(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
 	// Their skills paths belong to universal, so only the install dir identifies
 	// the tool.
 	for name, want := range map[string]string{"goose": "~/.config/goose", "openhands": "~/.openhands"} {
@@ -478,6 +480,8 @@ func TestProjectTargets_ClaudePath(t *testing.T) {
 
 func alsoScansSpec(t *testing.T, name string) targetAlsoScans {
 	t.Helper()
+	// Keep the ~/.config paths as targets.yaml writes them.
+	t.Setenv("XDG_CONFIG_HOME", "")
 	specs, err := loadTargetSpecs()
 	if err != nil {
 		t.Fatalf("loadTargetSpecs: %v", err)
@@ -577,6 +581,7 @@ func TestTargetSpec_ParsesInstructions(t *testing.T) {
 }
 
 func TestLookupInstructions_KnownTargets(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "") // the paths as targets.yaml writes them
 	home, _ := os.UserHomeDir()
 	tests := []struct {
 		name, global, project string

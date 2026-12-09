@@ -116,6 +116,8 @@ You are a patient math tutor. Walk through problems step by step.
 | `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
 
+设置 `XDG_CONFIG_HOME` 后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移到它下面；参见[位于 `~/.config` 下的 Target](../reference/targets/supported-targets.md#targets-under-config)。
+
 Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等扩展才能加载 agent 文件。无论是否安装扩展，Skillshare 都会同步文件。该扩展不会加载不受信任项目中的 agent。
 
 没有 `agents` 条目的 Targets(占大多数)只会接收 Skills。

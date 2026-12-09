@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -156,6 +157,9 @@ func loadTargetSpecs() ([]targetSpec, error) {
 	for i, spec := range specs {
 		if home := targetConfigHome(spec.Name, runtime.GOOS); home != "" {
 			specs[i].Skills.Global = filepath.Join(home, "skills")
+		}
+		if move := xdgMove(spec.Name, runtime.GOOS); move != nil {
+			specs[i] = specs[i].movedBy(move)
 		}
 		if spec.Name == "claw" {
 			// loadTargetSpecs shallow-copies the templates, so copy nested scan
@@ -924,6 +928,85 @@ func normalizeTargetPath(path string) string {
 		path = expandPath(path)
 	}
 	return filepath.FromSlash(path)
+}
+
+// xdgConfigFolders lists, per target, the folders under ~/.config its tool moves to
+// $XDG_CONFIG_HOME when that is set, and the GOOS values where it does (none: all).
+// Only folders the tool's source or docs show moving are listed. A shared folder such
+// as ~/.config/agents moves only for Crush, which reads it through XDG; Amp, Goose and
+// Kimi read the fixed path. Checked 2026-12-09:
+//   - crush: internal/home/home.go and docs/integrations/03-skills.md
+//   - goose: crates/goose/src/config/paths.rs (etcetera's XDG strategy, Windows aside)
+//   - kilocode: packages/core/src/global.ts (xdg-basedir)
+//   - muse: dev.meta.ai/docs/muse-code/extending and /agents
+//   - opencode: packages/util/src/global-roots.ts
+//   - zed: crates/paths/src/paths.rs (~/.config/zed is fixed on macOS)
+var xdgConfigFolders = map[string]struct{ dirs, goos []string }{
+	"crush":    {dirs: []string{"crush", "agents"}},
+	"goose":    {dirs: []string{"goose"}, goos: []string{"linux", "darwin"}},
+	"kilocode": {dirs: []string{"kilo"}},
+	"muse":     {dirs: []string{"muse"}},
+	"opencode": {dirs: []string{"opencode"}},
+	"zed":      {dirs: []string{"zed"}, goos: []string{"linux"}},
+}
+
+// xdgConfigHome is XDG_CONFIG_HOME when it is an absolute path. The XDG spec says a
+// relative one is invalid and must be ignored, as the MCP files do.
+func xdgConfigHome() string {
+	if home := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); filepath.IsAbs(home) {
+		return filepath.Clean(home)
+	}
+	return ""
+}
+
+// xdgMove returns what moves a target's ~/.config folders under XDG_CONFIG_HOME on goos,
+// or nil when none move.
+func xdgMove(name, goos string) func(string) string {
+	rule, ok := xdgConfigFolders[name]
+	if !ok || len(rule.goos) > 0 && !slices.Contains(rule.goos, goos) {
+		return nil
+	}
+	home := xdgConfigHome()
+	if home == "" {
+		return nil
+	}
+	return func(path string) string {
+		for _, dir := range rule.dirs {
+			if rest, ok := strings.CutPrefix(path, "~/.config/"+dir); ok && (rest == "" || rest[0] == '/') {
+				return filepath.Join(home, dir, filepath.FromSlash(rest))
+			}
+		}
+		return path
+	}
+}
+
+// xdgMovedSkills is where XDG_CONFIG_HOME moves name's skills folder when path is the one
+// targets.yaml names, which init and target add write out; "" when it does not move.
+func xdgMovedSkills(name, path string) string {
+	move := xdgMove(name, runtime.GOOS)
+	spec, ok := globalSpec(name)
+	if move == nil || !ok || spec.Skills.Global == "" {
+		return ""
+	}
+	from, to := normalizeTargetPath(spec.Skills.Global), normalizeTargetPath(move(spec.Skills.Global))
+	if from == to || filepath.Clean(normalizeTargetPath(path)) != filepath.Clean(from) {
+		return ""
+	}
+	return to
+}
+
+// movedBy passes the spec's global paths through move. The scan list is copied, since
+// specs share it with the embedded templates; no off_when_env entry names a moved folder.
+func (s targetSpec) movedBy(move func(string) string) targetSpec {
+	s.ConfigDir, s.Detect = move(s.ConfigDir), move(s.Detect)
+	s.Skills.Global, s.Agents.Global = move(s.Skills.Global), move(s.Agents.Global)
+	s.Instructions.Global, s.Instructions.Rules.Global = move(s.Instructions.Global), move(s.Instructions.Rules.Global)
+	scans := make([]string, len(s.AlsoScans.Global))
+	for i, path := range s.AlsoScans.Global {
+		scans[i] = move(path)
+	}
+	s.AlsoScans.Global = scans
+	return s
 }
 
 func targetConfigHome(name, goos string) string {
