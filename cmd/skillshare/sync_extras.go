@@ -85,8 +85,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
-	detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
-	placements, placementErr := sync.LoadSharedPlacements(cfg)
+	detached, placements, detachErr, placementErr := prepareGlobalExtras(cfg, dryRun, partOfAll)
 	if err := errors.Join(detachErr, placementErr); placementErr != nil {
 		if jsonOutput {
 			return writeJSONError(err)
@@ -94,12 +93,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return err
 	}
 	if !jsonOutput {
-		for _, p := range detached.Removed {
-			ui.Row(ui.MarkOK, "Detached", shortenPath(p), ui.RowWidth("Detached", "Kept"))
-		}
-		for _, p := range detached.Retained {
-			ui.Row(ui.MarkWarn, "Kept", shortenPath(p), ui.RowWidth("Detached", "Kept"))
-		}
+		reportDetached(detached)
 	}
 	// Top-level extras, then those declared inside projects.
 	extras := cfg.EffectiveExtras()
@@ -541,4 +535,83 @@ func shortenPath(p string) string {
 		return "~" + p[len(cachedHome):]
 	}
 	return p
+}
+
+type syncOutputExtras struct {
+	entries  []syncExtrasJSONEntry
+	detached *sync.DetachReport
+}
+
+type syncAllExtrasState struct {
+	output     syncOutputExtras
+	placements *sync.SharedPlacements
+	warnings   []string
+	err        error
+	canDeliver bool
+}
+
+func reportDetached(detached sync.DetachReport) {
+	for _, p := range detached.Removed {
+		ui.Row(ui.MarkOK, "Detached", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+	}
+	for _, p := range detached.Retained {
+		ui.Row(ui.MarkWarn, "Kept", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+	}
+}
+
+func prepareGlobalExtras(cfg *config.Config, dryRun, partOfAll bool) (sync.DetachReport, *sync.SharedPlacements, error, error) {
+	var detached sync.DetachReport
+	var detachErr error
+	if !partOfAll {
+		detached, detachErr = sync.DetachSharedExtras(cfg, dryRun)
+	}
+	placements, placementErr := sync.LoadSharedPlacements(cfg)
+	return detached, placements, detachErr, placementErr
+}
+
+func prepareSyncAllExtras(cfg *config.Config, dryRun, jsonOutput bool) syncAllExtrasState {
+	var state syncAllExtrasState
+	if err := cfg.SharedFileErr(); err != nil {
+		if jsonOutput {
+			state.err = err
+			state.warnings = append(state.warnings, err.Error())
+		}
+		return state
+	}
+	detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
+	if !jsonOutput {
+		reportDetached(detached)
+	} else {
+		if cfg.Shared != nil || len(detached.Removed) > 0 || len(detached.Retained) > 0 {
+			state.output.detached = &detached
+		}
+		for _, path := range detached.Retained {
+			state.warnings = append(state.warnings, "extra content kept: "+path)
+		}
+	}
+	var loadErr error
+	state.placements, loadErr = sync.LoadSharedPlacements(cfg)
+	state.canDeliver = loadErr == nil
+	state.err = errors.Join(detachErr, loadErr)
+	if jsonOutput && state.err != nil {
+		state.warnings = append(state.warnings, state.err.Error())
+	}
+	return state
+}
+
+func (state *syncAllExtrasState) deliver(cfg *config.Config, rest []string, dryRun, force, jsonOutput bool) {
+	if !jsonOutput {
+		state.err = errors.Join(state.err, syncExtras(append([]string{"-g"}, rest...), true))
+		if state.err != nil {
+			ui.Warning("Extras sync: %v", state.err)
+		}
+		return
+	}
+	if state.canDeliver {
+		entries, err := runExtrasSyncEntries(cfg.EffectiveExtras(), func(extra config.ExtraConfig) string {
+			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		}, dryRun, force, "", collectAgentTargetPathsGlobal(cfg), state.placements)
+		state.output.entries = entries
+		state.err = errors.Join(state.err, err)
+	}
 }

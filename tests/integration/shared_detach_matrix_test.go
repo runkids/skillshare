@@ -381,3 +381,75 @@ func TestSharedDetach_SyncAllKeepsNativeAgentCopies(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncAll_ExtraReadsNewNativeAgent(t *testing.T) {
+	for _, jsonOutput := range []bool{false, true} {
+		t.Run(fmt.Sprintf("json=%t", jsonOutput), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Dir(sb.ConfigPath)
+			source := filepath.Join(root, "agents")
+			native := filepath.Join(sb.Home, ".claude", "agents")
+			target := filepath.Join(sb.Home, "other-account", "agents")
+			grWrite(t, filepath.Join(source, "existing.md"), "# Existing\n")
+			sb.WriteConfig("source: " + sb.SourcePath + "\nagents_source: " + source + "\ntargets:\n  claude:\n    agents:\n      path: " + native + "\n      mode: copy\nextras:\n  - name: account-agents\n    source: " + native + "\n    targets:\n      - path: " + target + "\n        mode: copy\n")
+			sb.RunCLI("sync", "--all", "-g").AssertSuccess(t)
+			grWrite(t, filepath.Join(source, "new.md"), "# New agent\n")
+			args := []string{"sync", "--all", "-g"}
+			if jsonOutput {
+				args = append(args, "--json")
+			}
+			sb.RunCLI(args...).AssertSuccess(t)
+			data, err := os.ReadFile(filepath.Join(target, "new.md"))
+			if err != nil || string(data) != "# New agent\n" {
+				t.Fatalf("new agent not delivered in one sync: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestSharedDetach_SyncAllReportsOnce(t *testing.T) {
+	for _, jsonOutput := range []bool{false, true} {
+		for _, dryRun := range []bool{false, true} {
+			t.Run(fmt.Sprintf("json=%t/dry=%t", jsonOutput, dryRun), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				root := filepath.Dir(sb.ConfigPath)
+				target := filepath.Join(sb.Home, "target")
+				grWrite(t, filepath.Join(root, "extra", "remove.md"), "remove\n")
+				grWrite(t, filepath.Join(root, "extra", "keep.md"), "original\n")
+				shared := filepath.Join(root, "team.yaml")
+				grWrite(t, shared, "version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: "+target+"\n        mode: copy\n")
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+				sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+				grWrite(t, filepath.Join(target, "keep.md"), "edited\n")
+				grWrite(t, shared, "version: 1\nextras: []\n")
+				args := []string{"sync", "--all", "-g"}
+				if dryRun {
+					args = append(args, "--dry-run")
+				}
+				if jsonOutput {
+					args = append(args, "--json")
+				}
+				r := sb.RunCLI(args...)
+				r.AssertSuccess(t)
+				if !jsonOutput {
+					if strings.Count(r.Stdout, "Detached") != 1 || strings.Count(r.Stdout, "Kept") != 1 {
+						t.Fatalf("detachment rows not reported once: %s", r.Stdout)
+					}
+					return
+				}
+				var out struct {
+					Detached struct{ Removed, Retained []string } `json:"detached"`
+					Warnings []string                             `json:"warnings"`
+				}
+				if err := json.Unmarshal([]byte(r.Stdout), &out); err != nil {
+					t.Fatal(err)
+				}
+				if len(out.Detached.Removed) != 1 || out.Detached.Removed[0] != filepath.Join(target, "remove.md") || len(out.Detached.Retained) != 1 || out.Detached.Retained[0] != filepath.Join(target, "keep.md") || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], filepath.Join(target, "keep.md")) {
+					t.Fatalf("detachment not reported once: %s", r.Stdout)
+				}
+			})
+		}
+	}
+}
