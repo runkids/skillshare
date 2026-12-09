@@ -213,6 +213,9 @@ func TestToolPinsSigningMigrationDropsV1Evidence(t *testing.T) {
 	if b.err != nil {
 		t.Fatal(b.err)
 	}
+	if got := b.pins.Servers[""]["b"]["tool"]; got != "forged" {
+		t.Fatalf("v1 evidence for b lost: got %q", got)
+	}
 	review, findings := b.compare("", "b", p)
 	if review == nil || review.Status != "unreviewed" || len(review.Changes) != 1 || review.Changes[0].Change != "new" {
 		t.Fatalf("review: %+v", review)

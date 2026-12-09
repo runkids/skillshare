@@ -94,7 +94,6 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 		p.Records = map[string]map[string]toolRecord{}
 	}
 	if migrate {
-		p.Servers = map[string]map[string]map[string]string{}
 		if p.Legacy == nil {
 			p.Legacy = map[string]map[string]toolRecord{}
 		}
@@ -212,7 +211,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	current := recordFor(p)
 	old, exists := b.pins.Records[scope][name]
 	v1 := b.pins.Servers[scope][name]
-	if _, legacy := b.pins.Legacy[scope][name]; legacy {
+	if _, legacy := b.pins.Legacy[scope][name]; legacy || b.migrate || len(b.keys.verify) > 0 {
 		v1 = nil
 	}
 	status := "changed"
