@@ -10,8 +10,55 @@ import (
 )
 
 type sharedFileState struct {
-	Version int      `yaml:"version"`
-	Paths   []string `yaml:"paths"`
+	Version int               `yaml:"version"`
+	Paths   []string          `yaml:"paths"`
+	Extras  []SharedPlacement `yaml:"extras,omitempty"`
+}
+
+// SharedPlacement records one shared delivery and its placed links and copy hashes.
+type SharedPlacement struct {
+	Extra  ExtraConfig       `yaml:"extra"`
+	Placed map[string]string `yaml:"placed,omitempty"`
+}
+
+// SharedPlacements reads the machine-local delivery records.
+func (c *Config) SharedPlacements() ([]SharedPlacement, error) {
+	state, err := readSharedFileState(ConfigPath())
+	return state.Extras, err
+}
+
+// SaveSharedPlacements preserves shared path history while replacing records.
+func (c *Config) SaveSharedPlacements(extras []SharedPlacement) error {
+	state, err := readSharedFileState(ConfigPath())
+	if err != nil {
+		return err
+	}
+	path, err := SharedFileStatePath(ConfigPath())
+	if err != nil {
+		return err
+	}
+	root, err := resolvedAbsolutePath(c.EffectiveGitRoot())
+	if err != nil {
+		return err
+	}
+	names := append([]string(nil), state.Paths...)
+	if status := c.SharedFileStatus(); status != nil {
+		current, err := sharedNames(status.Path)
+		if err != nil {
+			return err
+		}
+		names = append(names, current...)
+	}
+	if err := checkSharedStateDir(path, root, names); err != nil {
+		return err
+	}
+	state.Extras = extras
+	data, err := yaml.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return (&SaveCandidate{path: path, Bytes: data, private: true}).Write()
+
 }
 
 func SharedFileStatePath(configPath string) (string, error) {

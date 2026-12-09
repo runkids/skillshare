@@ -156,6 +156,14 @@ func TestSharedFileServerPullReloadsAndApplies(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(target, "a.md")); err != nil || !strings.Contains(rr.Body.String(), `"success":true`) {
 		t.Fatalf("up-to-date pull did not apply: %v; %s", err, rr.Body.String())
 	}
+	pushRemoteFile(t, remote, "team.yaml", "version: 1\nextras: []\n")
+	rr = postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) {
+		t.Fatalf("detach pull: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(target, "a.md")); !os.IsNotExist(err) {
+		t.Fatalf("pull left placement: %v", err)
+	}
 	pushRemoteFile(t, remote, "team.yaml", "version: 2\n")
 	rr = postPull(s, `{}`)
 	if !strings.Contains(rr.Body.String(), "version") || !strings.Contains(rr.Body.String(), `"success":false`) {
@@ -250,5 +258,159 @@ func TestSharedFileInstructionsContentAndResolve(t *testing.T) {
 				t.Error("config or shared YAML changed")
 			}
 		})
+	}
+}
+
+func TestSharedFileServerExtrasSyncDetach(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, source := newTestServer(t)
+	root := filepath.Dir(config.ConfigPath())
+	target := filepath.Join(t.TempDir(), "target")
+	extraSource := filepath.Join(root, "extra")
+	if err := os.MkdirAll(extraSource, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extraSource, "rule.md"), []byte("shared"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(root, "team.yaml")
+	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nshared: {path: ./team.yaml}\nextras:\n  - name: local\n    source: ./local\n    targets: []\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	call := func(body string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(body)))
+		return rr
+	}
+	if rr := call(`{"name":"team"}`); rr.Code != 200 {
+		t.Fatalf("initial: %d %s", rr.Code, rr.Body.String())
+	}
+	placed := filepath.Join(target, "rule.md")
+	if _, err := os.Stat(placed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(shared, []byte("version: 1\nextras: []\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	missing := call(`{"name":"team"}`)
+	if missing.Code != 404 {
+		t.Fatalf("missing: %d %s", missing.Code, missing.Body.String())
+	}
+	if _, err := os.Stat(placed); err != nil {
+		t.Fatalf("missing extra detached shared output: %v", err)
+	}
+	scoped := call(`{"name":"local"}`)
+	if scoped.Code != 200 {
+		t.Fatalf("scoped: %d %s", scoped.Code, scoped.Body.String())
+	}
+	if _, err := os.Stat(placed); err != nil {
+		t.Fatalf("scoped sync detached shared output: %v", err)
+	}
+	rr := call(`{"dry_run":true}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), placed) {
+		t.Fatalf("dry run: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(placed); err != nil {
+		t.Fatalf("dry run removed target: %v", err)
+	}
+	rr = call(`{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), placed) {
+		t.Fatalf("detach: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(placed); !os.IsNotExist(err) {
+		t.Fatalf("target remains: %v", err)
+	}
+}
+
+func TestSharedFileServerNamedSyncReportsBadState(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, source := newTestServer(t)
+	root := filepath.Dir(config.ConfigPath())
+	extraSource := filepath.Join(root, "extra")
+	if err := os.MkdirAll(extraSource, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extraSource, "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nextras:\n  - name: local\n    source: "+extraSource+"\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	state, err := config.SharedFileStatePath(config.ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(state), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state, []byte("invalid: [\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(`{"name":"local"}`)))
+	if !strings.Contains(rr.Body.String(), "cannot read shared file state") {
+		t.Fatalf("missing state error: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(target, "rule.md")); err != nil {
+		t.Fatalf("sync did not run: %v", err)
+	}
+}
+
+func TestSharedFileServerNamedSyncDetachesMovedTarget(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, source := newTestServer(t)
+	root := filepath.Dir(config.ConfigPath())
+	extraSource := filepath.Join(root, "extra")
+	if err := os.MkdirAll(extraSource, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extraSource, "rule.md"), []byte("shared"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old, next := filepath.Join(t.TempDir(), "old"), filepath.Join(t.TempDir(), "next")
+	shared := filepath.Join(root, "team.yaml")
+	writeShared := func(target string) {
+		t.Helper()
+		if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.reloadConfig(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nshared: {path: ./team.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	call := func() *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(`{"name":"team"}`)))
+		return rr
+	}
+	writeShared(old)
+	if rr := call(); rr.Code != 200 {
+		t.Fatalf("initial: %d %s", rr.Code, rr.Body.String())
+	}
+	writeShared(next)
+	if rr := call(); rr.Code != 200 {
+		t.Fatalf("moved: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(old, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("old target remains: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(next, "rule.md")); err != nil {
+		t.Fatalf("new target missing: %v", err)
 	}
 }

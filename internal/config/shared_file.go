@@ -77,6 +77,10 @@ func (c *Config) RefuseSharedOwned(name string) error {
 func (c *Config) TopLevelExtras() []ExtraConfig {
 	return append(slices.Clone(c.Extras), c.sharedFileExtras...)
 }
+
+// SharedExtras returns the effective shared declarations.
+func (c *Config) SharedExtras() []ExtraConfig { return slices.Clone(c.sharedFileExtras) }
+
 func (c *Config) SharedFileStatus() *SharedFileStatus {
 	if c.Shared == nil {
 		return nil

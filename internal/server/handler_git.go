@@ -865,6 +865,12 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			resp.Success = false
 			return
 		}
+		_, detachWarnings, detachErr := s.detachSharedExtras(false)
+		if detachErr != nil {
+			resp.Success = false
+			resp.Warnings = append(resp.Warnings, detachErr.Error())
+		}
+		resp.Warnings = append(resp.Warnings, detachWarnings...)
 		for _, extra := range s.syncExtras("", false, false) {
 			for _, msg := range extra.Warnings {
 				resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))
@@ -888,8 +894,11 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 	switch scope := s.cfg.GitRoot; {
 	case info.UpToDate && !body.AlwaysSync:
-		if (scope == "root" || scope == "extras") && s.cfg.Shared != nil {
-			syncPulledExtras()
+		if scope == "root" || scope == "extras" {
+			placements, err := s.cfg.SharedPlacements()
+			if s.cfg.Shared != nil || err != nil || len(placements) > 0 {
+				syncPulledExtras()
+			}
 		}
 	case scope == "extras":
 		syncPulledExtras()

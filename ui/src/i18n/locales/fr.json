@@ -595,6 +595,7 @@
   "extras.toast.created": "Extra « {name} » créé",
   "extras.toast.nErrors": "{errors} erreur(s)",
   "extras.toast.nMoreErrors": "+{errors} de plus",
+  "extras.sync.contentKept": "Contenu de l’extra conservé : {path}",
   "extras.toast.noFilesInSource": "aucun fichier dans la source",
   "extras.toast.skipped": "{skipped} ignoré(s)",
   "extras.toast.skippedForce": "{skipped} ignoré(s) (activez Force pour remplacer)",

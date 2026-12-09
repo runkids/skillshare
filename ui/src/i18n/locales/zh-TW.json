@@ -628,6 +628,7 @@
   "extras.toast.skippedForce": "{skipped} 個已跳過（啟用 Force 可覆蓋）",
   "extras.toast.nErrors": "{errors} 個錯誤",
   "extras.toast.nMoreErrors": "還有 {errors} 個錯誤",
+  "extras.sync.contentKept": "已保留 Extra 內容：{path}",
   "filterStudio.noPreview.description": "請先在來源中新增一些 {kindLabel}。",
   "filterStudio.targetNotFound.description": "此目標可能已被移除。",
   "frontmatterEditor.field.agent.hint": "子代理類型。僅在 context=fork 時使用。",

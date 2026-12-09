@@ -744,6 +744,7 @@
   "extras.toast.skippedForce": "{skipped} skipped (enable Force to override)",
   "extras.toast.nErrors": "{errors} error(s)",
   "extras.toast.nMoreErrors": "+{errors} more",
+  "extras.sync.contentKept": "Extra content kept: {path}",
   "filterStudio.noPreview.description": "Add some {kindLabel} to your source first.",
   "filterStudio.targetNotFound.description": "This target may have been removed.",
   "pagination.show": "Show",

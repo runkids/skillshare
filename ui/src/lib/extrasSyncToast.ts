@@ -55,6 +55,10 @@ export function sumAll(extras: ExtrasSyncResult[]): SyncTotals {
   return totals;
 }
 
+/** One warning per path a sync kept while detaching a shared extra that no longer applies (`detached.retained`). */
+export const keptLines = (retained: string[] | null | undefined, t: TFunc) =>
+  (retained ?? []).map((path) => t('extras.sync.contentKept', { path }));
+
 export function syncToastType(totals: SyncTotals): 'success' | 'warning' | 'error' {
   if (totals.errors > 0 && totals.synced === 0) return 'error';
   if (totals.errors > 0) return 'warning';

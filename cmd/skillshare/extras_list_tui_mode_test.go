@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 )
 
 func TestExtrasListTUI_SetModeRejectsSymlinkForFilteredTarget(t *testing.T) {
@@ -220,5 +221,101 @@ func TestExtrasListTUI_RejectsRemovedTargetAfterRefresh(t *testing.T) {
 				t.Errorf("%s acted on unconfirmed target: %v", action, statErr)
 			}
 		})
+	}
+}
+
+func TestExtrasListTUI_SyncRecordsSharedPlacement(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	configDir := filepath.Join(dir, "config")
+	if err := os.MkdirAll(configDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(configDir, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	source, target, other := filepath.Join(dir, "source"), filepath.Join(dir, "target"), filepath.Join(dir, "other")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	shared := "version: 1\nextras:\n  - name: rules\n    source: " + source + "\n    targets:\n      - path: " + target + "\n        mode: copy\n      - path: " + other + "\n        mode: copy\n"
+	if err := os.WriteFile(filepath.Join(configDir, "team.yaml"), []byte(shared), 0644); err != nil {
+		t.Fatal(err)
+	}
+	base := "source: " + filepath.Join(dir, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(base), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := extrasListTUIModel{cfg: cfg, sourceFunc: func(config.ExtraConfig) string { return source }}
+	if _, err := m.doSync("rules", target); err != nil {
+		t.Fatal(err)
+	}
+	if records, err := cfg.SharedPlacements(); err != nil || len(records) != 1 {
+		t.Fatalf("placements = %+v, err = %v", records, err)
+	}
+	if _, err := os.Stat(filepath.Join(other, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("other target changed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(strings.Replace(base, "path: ./team.yaml", "path: ./team.yaml, skip: {extras: [rules]}", 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sync.DetachSharedExtras(cfg, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("placement remains: %v", err)
+	}
+}
+
+func TestExtrasListTUI_SyncDetachesMovedSharedPlacement(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	configDir := filepath.Join(dir, "config")
+	if err := os.MkdirAll(configDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(configDir, "config.yaml"))
+	source, old, next := filepath.Join(dir, "source"), filepath.Join(dir, "old"), filepath.Join(dir, "next")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte("source: "+filepath.Join(dir, "skills")+"\ntargets: {}\nshared: {path: ./team.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	setTarget := func(target string) {
+		t.Helper()
+		data := "version: 1\nextras:\n  - name: rules\n    source: " + source + "\n    targets:\n      - path: " + target + "\n        mode: copy\n"
+		if err := os.WriteFile(filepath.Join(configDir, "team.yaml"), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setTarget(old)
+	m := extrasListTUIModel{sourceFunc: func(config.ExtraConfig) string { return source }}
+	if _, err := m.doSync("rules", ""); err != nil {
+		t.Fatal(err)
+	}
+	setTarget(next)
+	if _, err := m.doSync("rules", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(old, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("old target remains: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(next, "rule.md")); err != nil {
+		t.Fatalf("new target missing: %v", err)
 	}
 }

@@ -601,6 +601,7 @@
   "extras.toast.modeChanged": "모드가 \"{mode}\"(으)로 변경되었습니다",
   "extras.toast.nErrors": "{errors}개 오류",
   "extras.toast.nMoreErrors": "+{errors}개 더",
+  "extras.sync.contentKept": "extra 내용을 유지했습니다: {path}",
   "extras.toast.noFilesInSource": "소스에 파일 없음",
   "extras.toast.removed": "\"{name}\"이(가) 제거되었습니다",
   "extras.toast.skipped": "{skipped}개 건너뜀",

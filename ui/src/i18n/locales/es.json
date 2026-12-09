@@ -594,6 +594,7 @@
   "extras.title": "Extras",
   "extras.toast.nErrors": "{errors} error(es)",
   "extras.toast.nMoreErrors": "+{errors} más",
+  "extras.sync.contentKept": "Contenido del extra conservado: {path}",
   "extras.toast.noFilesInSource": "no hay archivos en la fuente",
   "extras.toast.skipped": "{skipped} omitidos",
   "extras.toast.skippedForce": "{skipped} omitidos (activa Force para sobrescribir)",

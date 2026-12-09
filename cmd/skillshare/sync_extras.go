@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 type syncExtrasJSONOutput struct {
 	Extras   []syncExtrasJSONEntry `json:"extras"`
 	Duration string                `json:"duration"`
+	Detached *sync.DetachReport    `json:"detached,omitempty"`
+	Error    string                `json:"error,omitempty"`
 }
 
 type syncExtrasJSONEntry struct {
@@ -82,9 +85,22 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
+	detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
+	placements, placementErr := sync.LoadSharedPlacements(cfg)
+	if detachErr == nil {
+		detachErr = placementErr
+	}
+	if !jsonOutput {
+		for _, p := range detached.Removed {
+			ui.Row(ui.MarkOK, "Detached", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+		}
+		for _, p := range detached.Retained {
+			ui.Row(ui.MarkWarn, "Kept", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+		}
+	}
 	// Top-level extras, then those declared inside projects.
 	extras := cfg.EffectiveExtras()
-	if len(extras) == 0 {
+	if len(extras) == 0 && len(detached.Removed) == 0 && len(detached.Retained) == 0 && detachErr == nil {
 		// Clean up empty extras directory
 		removeEmptyDir(config.ExtrasParentDir(cfg.EffectiveSkillsSource()))
 
@@ -133,6 +149,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 
 	opts := sync.ExtraRunOptions{
+		Placements:  placements,
 		DryRun:      dryRun,
 		Force:       force,
 		ResolvePath: config.ExpandPath,
@@ -164,12 +181,14 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 	// Oplog
 	status := "ok"
-	if totals.errors > 0 {
+	if totals.errors > 0 || detachErr != nil {
 		status = "partial"
 	}
 	e := oplog.NewEntry("sync-extras", status, time.Since(start))
 	e.Args = map[string]any{
 		"extras_count": len(extras),
+		"detached":     len(detached.Removed),
+		"retained":     len(detached.Retained),
 		"synced":       totals.synced,
 		"skipped":      totals.skipped,
 		"pruned":       totals.pruned,
@@ -187,11 +206,20 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 			Extras:   jsonEntries,
 			Duration: formatDuration(start),
 		}
+		if cfg.Shared != nil || len(detached.Removed) > 0 || len(detached.Retained) > 0 {
+			output.Detached = &detached
+		}
+		if totals.errors > 0 {
+			detachErr = errors.Join(detachErr, fmt.Errorf("%d extras sync error(s)", totals.errors))
+		}
+		if detachErr != nil {
+			output.Error = detachErr.Error()
+		}
 		if err := writeJSON(&output); err != nil {
 			return err
 		}
-		if totals.errors > 0 {
-			return &jsonSilentError{cause: fmt.Errorf("%d extras sync error(s)", totals.errors)}
+		if detachErr != nil {
+			return &jsonSilentError{cause: detachErr}
 		}
 		return nil
 	}
@@ -199,9 +227,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	printExtrasDone(len(extras), totals, dryRun, time.Since(start))
 
 	if totals.errors > 0 {
-		return fmt.Errorf("%d extras sync error(s)", totals.errors)
+		return errors.Join(detachErr, fmt.Errorf("%d extras sync error(s)", totals.errors))
 	}
-	return nil
+	return detachErr
 }
 
 func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
@@ -362,7 +390,7 @@ func syncVerb(mode string) string {
 // plus an error counting failures as `sync extras` does.
 // Used by sync --all --json to merge extras into the skills JSON output.
 // agentTargetPaths is used to skip extras "agents" targets that overlap with the agents sync system.
-func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
+func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool, placements *sync.SharedPlacements) ([]syncExtrasJSONEntry, error) {
 	// Resolve the per-target transform extension so --all --json applies
 	// it like a normal sync instead of copying files verbatim.
 	extDir := globalExtensionsDir()
@@ -372,6 +400,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 		resolvePath = func(path string) string { return resolveProjectPath(projectRoot, path) }
 	}
 	opts := sync.ExtraRunOptions{
+		Placements:  placements,
 		DryRun:      dryRun,
 		Force:       force,
 		ProjectRoot: projectRoot,

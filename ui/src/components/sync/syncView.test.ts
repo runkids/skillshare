@@ -589,6 +589,21 @@ describe('runSync', () => {
     expect(mcpApi.configure).toHaveBeenCalled();
   });
 
+  it('returns the edited content the extras sync kept while detaching', async () => {
+    vi.mocked(mcpApi.preview).mockResolvedValue(plan);
+    vi.mocked(api.syncExtras).mockResolvedValueOnce({
+      extras: [],
+      detached: {
+        removed: ['/home/u/.cursor/rules/old.md'],
+        copiedBack: null,
+        retained: ['/home/u/.cursor/rules/style.md'],
+      },
+    });
+    const { failures, kept } = await runSync(run);
+    expect(kept).toEqual(['/home/u/.cursor/rules/style.md']);
+    expect(failures).toEqual([]);
+  });
+
   it('reports the targets the server failed to sync', async () => {
     vi.mocked(mcpApi.preview).mockResolvedValue(plan);
     vi.mocked(api.sync).mockResolvedValueOnce({

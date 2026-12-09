@@ -393,6 +393,13 @@ describe('Sync page skill listing settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Sync 1 change' }));
   };
 
+  it('syncs extras even when none remain', async () => {
+    vi.mocked(api.sync).mockResolvedValue({ results: [] } as never);
+    vi.mocked(api.syncExtras).mockResolvedValue({ extras: [] });
+    await run();
+    await waitFor(() => expect(api.syncExtras).toHaveBeenCalled());
+  });
+
   it('shows the sync result and the failure when a listing key could not be written', async () => {
     const reason = 'skill listing limit: /home/me/.codex/config.toml must be a regular file';
     vi.mocked(api.sync).mockRejectedValue(

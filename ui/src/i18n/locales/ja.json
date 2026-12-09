@@ -595,6 +595,7 @@
   "extras.toast.created": "Extra「{name}」を作成しました",
   "extras.toast.nErrors": "{errors} 件のエラー",
   "extras.toast.nMoreErrors": "他 {errors} 件",
+  "extras.sync.contentKept": "Extra の内容を残しました: {path}",
   "extras.toast.noFilesInSource": "ソースにファイルがありません",
   "extras.toast.skipped": "{skipped} 件スキップ",
   "extras.toast.skippedForce": "{skipped} 件スキップ（上書きするには Force を有効にしてください）",

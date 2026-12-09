@@ -595,6 +595,7 @@
   "extras.toast.created": "Extra \"{name}\" 已创建",
   "extras.toast.nErrors": "{errors} 个错误",
   "extras.toast.nMoreErrors": "还有 {errors} 个错误",
+  "extras.sync.contentKept": "已保留 Extra 内容：{path}",
   "extras.toast.noFilesInSource": "来源目录没有文件",
   "extras.toast.skipped": "{skipped} 个已跳过",
   "extras.toast.skippedForce": "{skipped} 个已跳过（启用 Force 可覆盖）",

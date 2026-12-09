@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -341,7 +342,7 @@ func cmdSync(args []string) error {
 					agentPaths := collectAgentTargetPathsProject(cwd)
 					extrasEntries, extrasErr := runExtrasSyncEntries(projCfg.Extras, func(extra config.ExtraConfig) string {
 						return config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
-					}, dryRun, force, cwd, agentPaths)
+					}, dryRun, force, cwd, agentPaths, nil)
 					if err == nil {
 						err = extrasErr
 					}
@@ -575,21 +576,30 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if extras := cfg.EffectiveExtras(); hasAll && (len(extras) > 0 || cfg.Shared != nil) {
+		if extras := cfg.EffectiveExtras(); hasAll {
 			var extrasEntries []syncExtrasJSONEntry
 			var extrasErr error
 			if unavailable := cfg.SharedFileErr(); unavailable != nil {
 				extrasErr = unavailable
 				linkWarnings = append(linkWarnings, unavailable.Error())
 			} else {
+				detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
+				placements, loadErr := sync.LoadSharedPlacements(cfg)
+				extrasErr = errors.Join(detachErr, loadErr)
+				for _, path := range detached.Retained {
+					linkWarnings = append(linkWarnings, "extra content kept: "+path)
+				}
+				if extrasErr != nil {
+					linkWarnings = append(linkWarnings, extrasErr.Error())
+				}
 				agentPaths := collectAgentTargetPathsGlobal(cfg)
-				extrasEntries, extrasErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
+				var runErr error
+				extrasEntries, runErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
 					return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-				}, dryRun, force, "", agentPaths)
+				}, dryRun, force, "", agentPaths, placements)
+				extrasErr = errors.Join(extrasErr, runErr)
 			}
-			if syncErr == nil {
-				syncErr = extrasErr
-			}
+			syncErr = errors.Join(syncErr, extrasErr)
 			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 			syncErr = syncPluginsStep(syncErr)
 			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasEntries)

@@ -1086,6 +1086,9 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 	}
 
 	sourceDir := m.sourceFunc(*extra)
+	if m.projCfg == nil {
+		return m.syncGlobalExtra(*extra, targets, sourceDir)
+	}
 	projectRoot := m.projectRoot()
 	synced := 0
 	for _, t := range targets {
@@ -1117,6 +1120,40 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		synced++
 	}
 	return fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced), nil
+}
+
+func (m extrasListTUIModel) syncGlobalExtra(extra config.ExtraConfig, targets []config.ExtraTargetConfig, source string) (string, error) {
+	report, detachErr := sync.DetachSharedExtras(m.cfg, false, extra.Name)
+	placements, err := sync.LoadSharedPlacements(m.cfg)
+	if err != nil {
+		return "", err
+	}
+	extra.Targets = targets
+	run := sync.RunExtraTargets(extra, source, sync.ExtraRunOptions{
+		Placements: placements, ResolvePath: config.ExpandPath,
+		ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) { return resolveExtension(ext, globalExtensionsDir()) },
+	})
+	if run.SourceMissing {
+		return "", fmt.Errorf("source directory does not exist: %s", source)
+	}
+	for _, tr := range run.Targets {
+		for _, err := range []error{tr.ModeErr, tr.ExtensionErr, tr.Err} {
+			if err != nil {
+				return "", fmt.Errorf("sync %s: %w", tr.Target.Path, err)
+			}
+		}
+		if tr.Result != nil && len(tr.Result.Errors) > 0 {
+			return "", fmt.Errorf("sync %s: %s", tr.Target.Path, strings.Join(tr.Result.Errors, "; "))
+		}
+	}
+	if detachErr != nil {
+		return "", detachErr
+	}
+	message := fmt.Sprintf("✓ Synced %q to %d target(s)", extra.Name, len(run.Targets))
+	for _, path := range report.Retained {
+		message += "\nKept " + path
+	}
+	return message, nil
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {

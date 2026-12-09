@@ -595,6 +595,7 @@
   "extras.toast.created": "Extra \"{name}\" erstellt",
   "extras.toast.nErrors": "{errors} Fehler",
   "extras.toast.nMoreErrors": "+{errors} weitere",
+  "extras.sync.contentKept": "Extra-Inhalt behalten: {path}",
   "extras.toast.noFilesInSource": "keine Dateien in der Quelle",
   "extras.toast.skipped": "{skipped} übersprungen",
   "extras.toast.skippedForce": "{skipped} übersprungen (Force aktivieren, um zu überschreiben)",

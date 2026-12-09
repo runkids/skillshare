@@ -50,6 +50,94 @@ func TestSharedFile_PullAppliesExtraOnSecondMachine(t *testing.T) {
 	}
 }
 
+func TestSharedFile_PullThenDetachDepartures(t *testing.T) {
+	requireWorkingGit(t)
+	a := testutil.NewSandbox(t)
+	defer a.Cleanup()
+	b := testutil.NewSandbox(t)
+	defer b.Cleanup()
+	rootA, rootB := filepath.Dir(a.ConfigPath), filepath.Dir(b.ConfigPath)
+	bare := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	shared := "version: 1\nextras:\n  - name: one\n    source: ./extras/one\n    targets:\n      - path: ~/.test/one\n        mode: copy\n  - name: two\n    source: ./extras/two\n    targets:\n      - path: ~/.test/two\n        mode: copy\n"
+	grWrite(t, filepath.Join(rootA, ".gitignore"), "config.yaml\n")
+	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), shared)
+	grWrite(t, filepath.Join(rootA, "extras/one/a.md"), "one\n")
+	grWrite(t, filepath.Join(rootA, "extras/one/edited.md"), "original\n")
+	grWrite(t, filepath.Join(rootA, "extras/two/b.md"), "two\n")
+	testutil.RunGit(t, rootA, "init")
+	testutil.ConfigureGitUser(t, rootA)
+	testutil.RunGit(t, rootA, "add", "-A")
+	testutil.RunGit(t, rootA, "commit", "-m", "share")
+	testutil.RunGit(t, rootA, "branch", "-M", "main")
+	testutil.RunGit(t, rootA, "remote", "add", "origin", bare)
+	testutil.RunGit(t, rootA, "push", "-u", "origin", "main")
+	testutil.RunGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+	testutil.RunGit(t, rootB, "init")
+	testutil.ConfigureGitUser(t, rootB)
+	testutil.RunGit(t, rootB, "remote", "add", "origin", bare)
+	testutil.RunGit(t, rootB, "fetch", "origin")
+	testutil.RunGit(t, rootB, "checkout", "-B", "main", "--track", "origin/main")
+	config := "git_root: root\nsource: " + b.SourcePath + "\ntargets: {}\nshared: {path: ./config.shared.yaml}\n"
+	b.WriteConfig(config)
+	b.RunCLI("pull").AssertSuccess(t)
+	first := filepath.Join(b.Home, ".test/one/a.md")
+	second := filepath.Join(b.Home, ".test/two/b.md")
+	for _, p := range []string{first, second} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("missing pulled placement %s: %v", p, err)
+		}
+	}
+	edited := filepath.Join(b.Home, ".test/one/edited.md")
+	neighbor := filepath.Join(b.Home, ".test/one/local.md")
+	grWrite(t, edited, "edited\n")
+	grWrite(t, neighbor, "local\n")
+	b.WriteConfig(strings.Replace(config, "path: ./config.shared.yaml", "path: ./config.shared.yaml, skip: {extras: [one]}", 1))
+	dry := b.RunCLI("sync", "extras", "--dry-run", "--json", "-g")
+	dry.AssertSuccess(t)
+	if _, err := os.Stat(first); err != nil {
+		t.Fatalf("dry run changed target: %v", err)
+	}
+	result := b.RunCLI("sync", "extras", "--json", "-g")
+	result.AssertSuccess(t)
+	if !strings.Contains(result.Stdout, edited) {
+		t.Fatalf("edited path not reported: %s", result.Stdout)
+	}
+	if _, err := os.Lstat(first); !os.IsNotExist(err) {
+		t.Fatalf("skipped placement remains: %v", err)
+	}
+	for _, p := range []string{edited, neighbor} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("local content lost: %s: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("other placement lost: %v", err)
+	}
+	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), strings.Replace(shared, "~/.test/two", "~/.test/moved", 1))
+	testutil.RunGit(t, rootA, "add", "-A")
+	testutil.RunGit(t, rootA, "commit", "-m", "move")
+	testutil.RunGit(t, rootA, "push", "origin", "main")
+	b.RunCLI("pull").AssertSuccess(t)
+	if _, err := os.Lstat(second); !os.IsNotExist(err) {
+		t.Fatalf("old target remains: %v", err)
+	}
+	moved := filepath.Join(b.Home, ".test/moved/b.md")
+	if _, err := os.Stat(moved); err != nil {
+		t.Fatalf("moved target missing: %v", err)
+	}
+	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), "version: 1\nextras: []\n")
+	if err := os.Remove(filepath.Join(rootA, "extras/two/b.md")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, rootA, "add", "-A")
+	testutil.RunGit(t, rootA, "commit", "-m", "remove")
+	testutil.RunGit(t, rootA, "push", "origin", "main")
+	b.RunCLI("pull").AssertSuccess(t)
+	if _, err := os.Lstat(moved); !os.IsNotExist(err) {
+		t.Fatalf("removed placement remains: %v", err)
+	}
+}
+
 func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -184,6 +272,31 @@ func TestSharedFile_BrokenFileBlocksJSONSyncAllExtras(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(target, "file.md")); !os.IsNotExist(err) {
 		t.Fatalf("local extra was placed: %v", err)
+	}
+}
+
+func TestSharedFile_BrokenFileBlocksOtherExtrasSync(t *testing.T) {
+	for _, args := range [][]string{
+		{"sync", "extras", "-g"},
+		{"sync", "extras", "--json", "-g"},
+		{"sync", "--all", "-g"},
+	} {
+		t.Run(strings.Join(args, "_"), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Dir(sb.ConfigPath)
+			target := filepath.Join(sb.Home, "local-target")
+			grWrite(t, filepath.Join(root, "team.yaml"), "version: 2\n")
+			grWrite(t, filepath.Join(root, "extras", "local", "file.md"), "local\n")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\nextras:\n  - name: local\n    targets:\n      - path: " + target + "\n        mode: copy\n")
+			res := sb.RunCLI(args...)
+			if res.ExitCode == 0 || !strings.Contains(res.Stdout+res.Stderr, "version") {
+				t.Fatalf("sync: %+v", res)
+			}
+			if _, err := os.Stat(filepath.Join(target, "file.md")); !os.IsNotExist(err) {
+				t.Fatalf("local extra was placed: %v", err)
+			}
+		})
 	}
 }
 

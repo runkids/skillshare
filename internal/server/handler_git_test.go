@@ -683,6 +683,12 @@ func TestHandlePull_AlwaysSyncSyncsWhenUpToDate(t *testing.T) {
 	testutil.RunGit(t, extrasDir, "add", "-A")
 	testutil.RunGit(t, extrasDir, "commit", "-m", "local rule")
 
+	if rr := postPull(s, `{}`); rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(targetDir, "local.md")); !os.IsNotExist(err) {
+		t.Fatalf("up-to-date pull unexpectedly synced local extra: %v", err)
+	}
 	if rr := postPull(s, `{"alwaysSync":true}`); rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}

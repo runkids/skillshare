@@ -601,6 +601,7 @@
   "extras.toast.modeChanged": "حالت به \"{mode}\" تغییر کرد",
   "extras.toast.nErrors": "{errors} خطا",
   "extras.toast.nMoreErrors": "+{errors} مورد دیگر",
+  "extras.sync.contentKept": "محتوای مورد اضافی نگه داشته شد: {path}",
   "extras.toast.noFilesInSource": "هیچ فایلی در منبع وجود ندارد",
   "extras.toast.removed": "\"{name}\" حذف شد",
   "extras.toast.skipped": "{skipped} رد شد",

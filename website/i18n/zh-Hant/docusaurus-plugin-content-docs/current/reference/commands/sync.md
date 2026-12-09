@@ -622,6 +622,8 @@ skillshare sync --all             # 同步 skills + agents + extras + MCP + hook
 
 extras sync 發生錯誤時，`--json` 會以非零狀態結束。無論是否使用 `--json`，只要有 extras target 失敗，`sync --all` 也會以非零狀態結束。source 目錄不存在的 extra 會被略過並顯示提示，而不會被建立。對單一檔案 extra，`--dry-run` 也會指出哪些修改將在取代前備份。
 
+全域 extras sync 會在本機（且僅在本機）記錄它從[共享 extra](/docs/how-to/sharing/cross-machine-sync#shared-extras)放置的內容，並先解除這類 extra 放置過、但如今已沒有任何 extra 投放的內容：從共享檔案中移除的、用 `shared.skip.extras` 略過的、移到另一個 target 的，或被投放到別處的 `config.yaml` extra 取代的。只檢查它記錄過的連結和副本：仍指向來源（或已失效）的連結和雜湊相符的副本會被移除，單一檔案會被還原，每項輸出為 `Detached <path>`。其他記錄過的項目（編輯過的副本、原為副本處的連結或資料夾、原為連結處的檔案，或被取代的資料夾中的項目）留在原處，編輯過的單一檔案保存為 drift 備份，每項輸出為 `Kept <path>`（單一檔案顯示備份路徑）。sync 從未放置的檔案不會被改動。縮小仍投放到同一 target 的 extra 的篩選條件不會解除任何內容。`--dry-run` 列出相同的行（編輯過的單一檔案顯示其自身路徑），且不做任何變更。使用 `--json` 時，`detached.removed` 與 `detached.retained` 列出這些路徑，解除失敗時 `error` 說明原因；其他 extras 仍會同步，失敗的解除會在下次執行時重試。`sync --all --json` 與儀表板的 pull 會為每個保留的路徑在 `warnings` 中加入 `extra content kept: <path>`。`pull` 與儀表板的 **Sync** 也以同樣方式解除。在儀表板或 `extras list` TUI 中同步一個 extra 時，只解除該 extra 自己已不再投放的內容（例如移動前的 target）；其他 extra 的解除留給下一次完整的 extras sync。在儀表板中只同步一個專案時，會記錄放置的內容但不解除。如果放置記錄無法儲存，該 sync 剛為這個 target 放置的項目會被移除，該 target 回報錯誤；下一次 sync 會重新放置並記錄它們。
+
 :::info 兩種 mode 都支援
 `sync extras` 在 global 與 project mode 中都能運作。用 `sync --all` 一起同步 skills、agents、extras 與 MCP + hooks，或用 `sync extras` 只同步 extras。在 project mode 中，extras source 為 `.skillshare/extras/<name>/`。在 global mode 中，[`projects:`](/docs/reference/targets/configuration#projects) 項目內宣告的 extras 也會同步，名稱為 `<project>@<extra>`。
 :::

@@ -99,3 +99,10 @@ export interface ExtrasSyncResult {
     error?: string;
   }>;
 }
+
+/** What an unscoped global extras sync took out of shared extras that no longer apply; `retained` is edited content it kept. */
+export interface ExtrasDetachReport {
+  removed: string[] | null;
+  copiedBack: string[] | null;
+  retained: string[] | null;
+}

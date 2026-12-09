@@ -95,7 +95,8 @@ dashboard stop with `shared_owned` and change nothing. Edit the shared file and 
 entry into `extras:` in `config.yaml` (a same-named local extra replaces it here), or add its name
 to `shared.skip.extras`. When the file cannot be used (missing, invalid, or secret-looking),
 `status` and `doctor` name the cause without the value, and global `sync extras` refuses until it
-is fixed. Skipping or removing a shared extra does not yet detach files it already placed.
+is fixed. Skipping or removing a shared extra detaches what it placed on the next full sync; see
+[sync.md](sync.md).
 
 ## extras list
 

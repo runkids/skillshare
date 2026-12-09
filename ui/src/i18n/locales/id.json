@@ -594,6 +594,7 @@
   "extras.title": "Extras",
   "extras.toast.nErrors": "{errors} kesalahan",
   "extras.toast.nMoreErrors": "+{errors} lagi",
+  "extras.sync.contentKept": "Konten extra dipertahankan: {path}",
   "extras.toast.noFilesInSource": "tidak ada file di sumber",
   "extras.toast.skipped": "{skipped} dilewati",
   "extras.toast.skippedForce": "{skipped} dilewati (aktifkan Force untuk menimpa)",

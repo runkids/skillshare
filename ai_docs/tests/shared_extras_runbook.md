@@ -1,8 +1,8 @@
 # CLI E2E Runbook: shared extras across machines
 
-Validates that extras declared in a shared settings file (`shared.path`) reach a second machine through `pull`, stay read-only there, and that a broken shared file is reported without its value and repaired by the next `pull`.
+Validates that extras declared in a shared settings file (`shared.path`) reach a second machine through `pull`, stay read-only there, are detached there when they stop applying, and that a broken shared file is reported without its value and repaired by the next `pull`.
 
-**Origin**: #823 slice 2 — a shared extra applies on another machine.
+**Origin**: #823 slice 2 — a shared extra applies on another machine, and one that stops applying is detached.
 
 ## Scope
 
@@ -12,7 +12,7 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - A shared file holding a token-shaped value: `pull` fetches and exits non-zero, `status` and `sync extras` name the reason, and no output prints the value.
 - A repaired file pushed from the other machine is applied by the next `pull`.
 - `push` refuses a token-shaped value in the working-tree shared file without committing, and again once it is committed and removed by a later commit, listing the commit; the remote is unchanged and no output prints the value.
-- Not covered: detaching an extra already placed and then skipped, removed from the shared file, or overridden in `config.yaml`. Its old links, copies and blocks stay in the tool folders until removed by hand; detach lands in the next part of the series (#823 slice 2, part 3).
+- Detach: skipping an extra already placed (`sync extras --json` reports `detached.removed`), moving its target in the shared file, and removing it from the shared file take out the old placement at the next `sync extras` or `pull`, even when the same pull deletes the extra's source; an edited copy stays and is listed as `Kept`.
 
 ## Environment
 
@@ -102,6 +102,8 @@ s = s.replace("  path: ./config.shared.yaml\n", "  path: ./config.shared.yaml\n 
 open(p, "w").write(s)
 PY
 ss status --json | jq -c '.shared_file | {applied, skipped}'
+ss sync extras -g --json | jq -c '.detached.removed | length > 0'
+test ! -e ~/.claude/rules/coding.md && echo DETACHED
 python3 - "$CFG/config.yaml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -109,11 +111,14 @@ s = open(p).read().replace("  skip:\n    extras: [\"*\"]\n", "")
 open(p, "w").write(s)
 PY
 ss status --json | jq -c '.shared_file | {applied, skipped}'
+ss sync extras -g --json >/dev/null
 ```
 
 **Expected**:
 - exit_code: 0
 - {"applied":0,"skipped":1}
+- true
+- DETACHED
 - {"applied":1,"skipped":0}
 
 ### 5. A token in the shared file: pull fetches, nothing applies, the value never prints
@@ -187,7 +192,42 @@ git -C "$CFG" reset -q origin/main
 - VALUE_HIDDEN
 - regex: commit [0-9a-f]{7} \S*config\.shared\.yaml: privacy
 
+### 8. A moved target detaches the old placement
+
+```bash
+printf 'version: 1\nextras:\n  - name: rules\n    targets:\n      - path: ~/.claude/moved-rules\n        mode: copy\n' > ~/sx/a/config.shared.yaml
+git -C ~/sx/a add config.shared.yaml && git -C ~/sx/a commit -qm "move target" && git -C ~/sx/a push -q origin main
+ss pull
+test ! -e ~/.claude/rules/repaired.md && echo OLD_DETACHED
+test -f ~/.claude/moved-rules/repaired.md && echo NEW_APPLIED
+```
+
+**Expected**:
+- exit_code: 0
+- OLD_DETACHED
+- NEW_APPLIED
+
+### 9. Removal keeps an edited copy when the source also disappears
+
+```bash
+printf '# Local edit\n' > ~/.claude/moved-rules/repaired.md
+printf 'version: 1\nextras: []\n' > ~/sx/a/config.shared.yaml
+git -C ~/sx/a rm -q extras/rules/coding.md extras/rules/repaired.md
+git -C ~/sx/a add config.shared.yaml && git -C ~/sx/a commit -qm "remove extra" && git -C ~/sx/a push -q origin main
+OUT=$(ss pull 2>&1) && echo PULL_OK
+test ! -e ~/.claude/moved-rules/coding.md && echo COPY_DETACHED
+grep -q '# Local edit' ~/.claude/moved-rules/repaired.md && echo EDIT_KEPT
+echo "$OUT" | grep -q 'Kept.*moved-rules/repaired.md' && echo KEPT_LISTED
+```
+
+**Expected**:
+- exit_code: 0
+- PULL_OK
+- COPY_DETACHED
+- EDIT_KEPT
+- KEPT_LISTED
+
 ## Pass Criteria
 
-- Steps 1–7 pass.
+- Steps 1–9 pass.
 - No step's output contains the token-shaped value.

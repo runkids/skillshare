@@ -669,10 +669,10 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.RLock()
+	s.mu.Lock()
 	if !s.IsProjectMode() && s.cfg.SharedFileErr() != nil {
 		err := s.cfg.SharedFileErr()
-		s.mu.RUnlock()
+		s.mu.Unlock()
 		writeCodedError(w, http.StatusConflict, "shared_unavailable", err.Error(), nil)
 		return
 	}
@@ -683,7 +683,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		validationErr = s.cfg.ValidateExtras()
 	}
 	if validationErr != nil {
-		s.mu.RUnlock()
+		s.mu.Unlock()
 		if !writeExtraTargetConflict(w, validationErr, body.Name) {
 			writeError(w, http.StatusBadRequest, validationErr.Error())
 		}
@@ -693,7 +693,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	if body.Project != "" && !s.IsProjectMode() {
 		root, err := lookupProjectRoot(s.cfg.Projects, body.Project)
 		if err != nil {
-			s.mu.RUnlock()
+			s.mu.Unlock()
 			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
 			return
 		}
@@ -701,8 +701,28 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		byName := match
 		match = func(name string) bool { return strings.HasPrefix(name, prefix) && byName(name) }
 	}
+	var detached syncpkg.DetachReport
+	var detachErr error
+	selectedExists := false
+	if body.Name != "" {
+		for _, extra := range s.syncedExtras() {
+			if match(extra.Name) {
+				selectedExists = true
+				break
+			}
+		}
+	}
+	if !s.IsProjectMode() {
+		if body.Project == "" && body.Name != "" && selectedExists {
+			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun, body.Name)
+		} else if body.Name == "" && body.Project == "" {
+			detached, _, detachErr = s.detachSharedExtras(body.DryRun)
+		} else {
+			_, detachErr = syncpkg.LoadSharedPlacements(s.cfg)
+		}
+	}
 	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
-	s.mu.RUnlock()
+	s.mu.Unlock()
 
 	if body.Name != "" && len(results) == 0 {
 		writeError(w, http.StatusNotFound, "extra not found: "+body.Name)
@@ -724,7 +744,23 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		"scope":   "ui",
 	}, "")
 
-	writeJSON(w, map[string]any{"extras": results})
+	if detachErr != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		writeJSON(w, map[string]any{"error": detachErr.Error(), "error_code": "extras_detach_failed", "extras": results, "detached": detached})
+		return
+	}
+	writeJSON(w, map[string]any{"extras": results, "detached": detached})
+}
+
+// detachSharedExtras gathers the same retained-path warnings for full sync and pull.
+func (s *Server) detachSharedExtras(dryRun bool) (syncpkg.DetachReport, []string, error) {
+	report, err := syncpkg.DetachSharedExtras(s.cfg, dryRun)
+	var warnings []string
+	for _, path := range report.Retained {
+		warnings = append(warnings, "extra content kept: "+path)
+	}
+	return report, warnings, err
 }
 
 // extrasSyncStatus counts errors like `sync extras` (one per failed target plus
@@ -781,6 +817,12 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 		ProjectRoot:      projectRoot,
 		ResolvePath:      func(path string) string { return resolveExtrasTargetPath(projectRoot, path) },
 		ResolveExtension: s.resolveExtensionSpec,
+	}
+	if !s.IsProjectMode() {
+		placements, err := syncpkg.LoadSharedPlacements(s.cfg)
+		if err == nil {
+			opts.Placements = placements
+		}
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()

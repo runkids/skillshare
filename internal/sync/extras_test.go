@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -1054,5 +1055,73 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 	}
 	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
+	}
+}
+
+func TestSyncExtra_TracksPlacedCopies(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"new.md": "new", "same.md": "same", "conflict.md": "source"})
+	if err := os.WriteFile(filepath.Join(dst, "same.md"), []byte("same"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "conflict.md"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := syncExtraDir(src, dst, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Track: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(result.Placed)
+	if !slices.Equal(result.Placed, []string{"new.md"}) {
+		t.Fatalf("placed = %v", result.Placed)
+	}
+}
+
+func TestSyncExtra_TracksTransformsAndFallbackCopies(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode string
+		fallback   bool
+		spec       *ExtensionSpec
+		want       string
+	}{
+		{"transform", "copy", false, &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}, "rule.toml"},
+		{"fallback", "merge", true, nil, "rule.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.fallback {
+				t.Cleanup(SetFileLinksForTest(false))
+			}
+			src, dst := setupExtrasTest(t, map[string]string{"rule.md": "rule"})
+			for i := 0; i < 2; i++ {
+				result, err := syncExtraDir(src, dst, tc.mode, config.ExtraTargetConfig{}, tc.spec, ExtraSyncOptions{Track: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := []string{tc.want}
+				if i > 0 {
+					want = nil
+				}
+				if !slices.Equal(result.Placed, want) {
+					t.Fatalf("run %d: placed = %v", i, result.Placed)
+				}
+			}
+		})
+	}
+}
+
+func TestSyncExtra_TracksPlacedMergeLinks(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"new.md": "new", "local.md": "source", "existing.md": "existing"})
+	if err := os.WriteFile(filepath.Join(dst, "local.md"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(src, "existing.md"), filepath.Join(dst, "existing.md")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := syncExtraDir(src, dst, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Track: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(result.Placed)
+	if !slices.Equal(result.Placed, []string{"existing.md", "new.md"}) {
+		t.Fatalf("placed = %v", result.Placed)
 	}
 }

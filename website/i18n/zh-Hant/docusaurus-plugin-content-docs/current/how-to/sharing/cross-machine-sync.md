@@ -184,7 +184,7 @@ shared:
     extras: [rules]
 ```
 
-skillshare 目前還不會解除本機已放置的 extra：之後略過它、從共享檔案中移除它，或在 `config.yaml` 中覆寫它時，它放置的連結、副本以及前置或附加的區塊仍留在工具資料夾中，本機項目覆寫的位置除外。`sync extras`（無論是否加 `--force`）和 `extras remove` 都不再看到它，請手動刪除這些檔案或區塊。
+**解除。** extras sync 會在本機（且僅在本機）記錄它從共享 extra 放置的內容：target、mode、它建立或發現已就位的每個連結，以及它複製的每個檔案及其雜湊。之後該 extra 被略過、從共享檔案中移除、移到另一個 target，或被 `config.yaml` 中投放到別處的 extra 取代時，下一次完整的 extras sync 會解除舊的放置。只檢查記錄過的項目：仍指向來源（或已失效）的連結和雜湊仍相符的副本會被移除，前置、附加或複製的單一檔案會恢復原狀。即使同一次 `pull` 刪除了該 extra 的來源資料夾也一樣。完整的 extras sync 指 `sync extras`、`sync --all`、`pull`（Git root 包含 extras 時，CLI 與儀表板皆然）以及儀表板的 **Sync**。在儀表板或 `extras list` TUI 中同步一個 extra 時，只解除該 extra 自己的舊放置（例如之前的 target）；其他 extra 留給下一次完整同步。在儀表板中只同步一個專案時，會記錄放置的內容但不解除。其他記錄過的項目，例如你編輯過的副本、原為副本處的連結或資料夾、原為連結處的檔案，或你取代的資料夾中的項目，會留在原處並列為 `Kept`。你編輯過的單一檔案會保存為 drift 備份，`Kept` 列出的是該備份。sync 從未放置的檔案（例如未加 `--force` 時略過的內容不同的檔案）不會被改動；該 extra 首次同步前就已與來源完全相同的檔案也不會被改動。縮小仍投放到同一 target 的 extra 的 `include` 或 `exclude` 不算離開：解除針對的是整個停止或移動的投放，而不是被過濾掉的單一檔案。`--dry-run` 可以預覽這一切；參見 [`sync extras`](/docs/reference/commands/sync#sync-extras)。
 
 **編輯。** 共享 extra 與其他 extra 一樣會 sync、出現在清單與 `status` 中，但 skillshare 從不把它們寫入 `config.yaml`，也從不寫入共享檔案。修改在本機生效的共享 extra 會以 `shared_owned` 停止且不做任何變更，包括 `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，以及在儀表板中編輯其項目。對共用 AGENTS.md 來說，這指接上或還原 target、新增或移除其他位置、變更模式，以及 **Convert…** 到它。儀表板仍可儲存共用 AGENTS.md 的內容，並處理 `modified` 的 target 或位置（收回或覆蓋，含區塊版本），因為兩者都不改動項目。請編輯共享檔案並 push，或把項目複製到 `config.yaml` 以在單台機器上覆寫。
 

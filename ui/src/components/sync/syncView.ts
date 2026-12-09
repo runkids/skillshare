@@ -636,6 +636,10 @@ export async function runSync(run: SyncRun) {
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
     ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
   );
+  // Edited content kept while detaching a shared extra that no longer applies:
+  // a recorded link or copy that changed, in place; a single file at its drift
+  // backup. Shown as warnings.
+  let kept: string[] = [];
   if (run.extras) {
     const extras = await api.syncExtras({
       force: run.force,
@@ -647,6 +651,7 @@ export async function runSync(run: SyncRun) {
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
       }
     }
+    kept = extras.detached?.retained ?? [];
   }
   if (reviewed) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
@@ -656,7 +661,7 @@ export async function runSync(run: SyncRun) {
     if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
     else await hooksApi.configure({}, await recheckHooks(), true);
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return { resources, failures, kept, ...(listingError && { listingError }) };
 }
 
 /** Each independent remedy needed for the skipped skills. */
