@@ -54,7 +54,7 @@ skillshare sync --all
 | `--live` | `check` で使用。各ローカルサーバーの起動と各リモートサーバーの呼び出しも行う。[下記](#probe-servers-live)を参照 |
 | `--timeout DURATION` | `check --live` で使用。各サーバーのプローブの制限時間(`30s` など)。デフォルトは `10s` |
 | `--accept-tools` | `check --live`、サーバー 1 つ、`--revision` 1 つと使用。そのレビューで示したツールを承認する。[下記](#pin-tool-definitions)を参照 |
-| `--root PATH` | `check` で使用。この `mcp.projects` root のサーバーだけをチェックする。`''` はグローバルの一覧だけをチェックする |
+| `--root PATH` | `check` で使用。この `mcp.projects` root のサーバーだけをチェックする。`''` はグローバルの一覧だけをチェックする。`mcp.projects` root でないパスはエラー |
 | `--http ADDR` | `serve` で使用。stdio の代わりに `ADDR` で Streamable HTTP を待ち受け、[Executor の Skill インデックス](#executor)も提供する。[下記](#serve-skills-over-mcp)を参照 |
 | `--http-allow-insecure` | `serve --http` 使用時: 信頼できるプライベートネットワークで平文 HTTP を明示的に許可し、起動時に警告。デフォルトは無効 |
 | `--tls-cert FILE`, `--tls-key FILE` | `serve --http` で使用。この PEM 証明書と鍵で HTTPS を提供する。ループバック以外では明示的なオプトインがない限り必須 |
@@ -731,7 +731,7 @@ error になります。
 | リモートサーバーがサインインを必要とする (HTTP 401) | warning |
 | コマンドを起動できなかった、早期に終了した、または時間内に応答しなかった | error |
 | プロトコルエラー、未対応のプロトコルバージョン、またはその他の HTTP ステータス | error |
-| `tools/list` が不完全または不正: `tools` 配列のないページ、文字列の `name` を持つオブジェクトでないツール、重複したツール名や JSON キー、50 ページ後もカーソルが返る | error |
+| `tools/list` が不完全または不正: `tools` 配列のないページ、文字列の `name` を持つオブジェクトでないツール、ツール名またはトップレベルのフィールド名に含まれる制御文字、重複したツール名や JSON キー、50 ページ後もカーソルが返る | error |
 | サーバーのツールが一度も承認されていない、承認後に変わった、または承認後に接続が変わった | warning |
 
 ローカルサーバーが失敗した場合、メッセージの末尾にその stderr が最大 5 行付きます。`env`、`headers`、

@@ -179,6 +179,27 @@ func TestToolReviewScopeSelectsOnlyRequestedServer(t *testing.T) {
 	}
 }
 
+func TestCheckRootMustNameAProjectRoot(t *testing.T) {
+	root := t.TempDir()
+	cfg := fmt.Sprintf("mcp:\n  targets: [claude]\n  servers:\n    fake:\n      url: https://global.example/mcp\n  projects:\n    %s:\n      servers:\n        fake:\n          url: https://project.example/mcp\n", root)
+	s := checkService(t, cfg)
+	opts := offlineCheck("fake")
+	written := root + string(filepath.Separator)
+	opts.Root = &written
+	report, err := s.Check(opts)
+	if err != nil || len(report.Servers) != 1 || report.Servers[0].Project != root {
+		t.Fatalf("root with a trailing separator: %+v %v", report, err)
+	}
+	for _, names := range [][]string{nil, {"fake"}} {
+		opts := offlineCheck(names...)
+		missing := filepath.Join(root, "elsewhere")
+		opts.Root = &missing
+		if report, err := s.Check(opts); !errors.Is(err, ErrUnknownProject) || !strings.Contains(err.Error(), "not an mcp.projects root") {
+			t.Fatalf("names %v: unknown root checked %+v, err %v", names, report, err)
+		}
+	}
+}
+
 func TestToolReviewAuditProjectRules(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()

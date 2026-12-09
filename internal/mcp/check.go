@@ -100,7 +100,15 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 	}
 	selected := all
 	if opts.Root != nil {
-		selected = slices.DeleteFunc(slices.Clone(all), func(k checkKey) bool { return k.root != *opts.Root })
+		// mcp.projects keys are cleaned absolute paths; any other root would select nothing.
+		root := *opts.Root
+		if root != "" {
+			root = filepath.Clean(root)
+			if _, ok := source.Projects[root]; !ok {
+				return nil, fmt.Errorf("%w: %s is not an mcp.projects root; use '' for the global list", ErrUnknownProject, *opts.Root)
+			}
+		}
+		selected = slices.DeleteFunc(slices.Clone(all), func(k checkKey) bool { return k.root != root })
 	}
 	if len(opts.Names) > 0 {
 		pool := selected

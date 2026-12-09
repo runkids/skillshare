@@ -55,7 +55,7 @@ skillshare sync --all
 | `--live` | With `check`: also start each local server and call each remote one. See [below](#probe-servers-live) |
 | `--timeout DURATION` | With `check --live`: time limit for each server's probe, such as `30s`; default `10s` |
 | `--accept-tools` | With `check --live`, one server and one `--revision`: approve the tools that review showed. See [below](#pin-tool-definitions) |
-| `--root PATH` | With `check`: check only the servers of this `mcp.projects` root; `''` checks only the global list |
+| `--root PATH` | With `check`: check only the servers of this `mcp.projects` root; `''` checks only the global list. A path that is not an `mcp.projects` root is an error |
 | `--http ADDR` | With `serve`: listen for Streamable HTTP on `ADDR` instead of using stdio, and also serve the [Executor skill index](#executor). See [below](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | With `serve --http`: allow the bearer token over plain HTTP off loopback on a trusted private network; logs a warning. Default: off |
 | `--tls-cert FILE`, `--tls-key FILE` | With `serve --http`: serve HTTPS with this PEM certificate and key; required off loopback unless explicitly opted out |
@@ -977,7 +977,7 @@ an error.
 | A remote server needs sign-in (HTTP 401) | warning |
 | The command could not start, exited early, or did not answer in time | error |
 | A protocol error, an unsupported protocol version, or any other HTTP status | error |
-| `tools/list` is incomplete or malformed: a page without a `tools` array, a tool that is not an object with a string `name`, a repeated tool name or JSON key, or a cursor still returned after 50 pages | error |
+| `tools/list` is incomplete or malformed: a page without a `tools` array, a tool that is not an object with a string `name`, a control character in a tool name or top-level field name, a repeated tool name or JSON key, or a cursor still returned after 50 pages | error |
 | The server's tools were never approved, changed since they were, or its connection changed since then | warning |
 
 When a local server fails, the message ends with up to five lines of its stderr. The

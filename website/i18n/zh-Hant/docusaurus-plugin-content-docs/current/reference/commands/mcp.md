@@ -54,7 +54,7 @@ skillshare sync --all
 | `--live` | 搭配 `check` 使用：另外啟動每個本機 server，並呼叫每個遠端 server。參見[下方說明](#probe-servers-live) |
 | `--timeout DURATION` | 搭配 `check --live` 使用：每個 server 探測的時間上限，例如 `30s`；預設為 `10s` |
 | `--accept-tools` | 搭配 `check --live`、一個 server 與一個 `--revision` 使用：核准那次審核顯示的工具。參見[下方說明](#pin-tool-definitions) |
-| `--root PATH` | 搭配 `check` 使用：只檢查這個 `mcp.projects` root 的 server；`''` 只檢查全域清單 |
+| `--root PATH` | 搭配 `check` 使用：只檢查這個 `mcp.projects` root 的 server；`''` 只檢查全域清單。不是 `mcp.projects` root 的路徑會回報錯誤 |
 | `--http ADDR` | 搭配 `serve` 使用：在 `ADDR` 上以 Streamable HTTP 監聽，而不使用 stdio，同時提供 [Executor skill 索引](#executor)。參見[下方說明](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | 使用 `serve --http` 時：明確允許可信任私有網路上的明文 HTTP，並在啟動時警告；預設關閉 |
 | `--tls-cert FILE`, `--tls-key FILE` | 搭配 `serve --http` 使用：以這組 PEM 憑證與金鑰提供 HTTPS；未明確允許時，非 loopback 位址必須設定 |
@@ -806,7 +806,7 @@ skillshare mcp check docs --live --timeout 30s --json
 | 遠端 server 需要登入（HTTP 401） | warning |
 | 指令無法啟動、提早結束，或未在時限內回應 | error |
 | protocol error、不支援的 protocol 版本，或任何其他 HTTP 狀態 | error |
-| `tools/list` 不完整或格式錯誤：某頁沒有 `tools` 陣列、某個工具不是帶字串 `name` 的物件、工具名稱或 JSON 鍵重複，或 50 頁之後仍回傳 cursor | error |
+| `tools/list` 不完整或格式錯誤：某頁沒有 `tools` 陣列、某個工具不是帶字串 `name` 的物件、工具名稱或頂層欄位名稱含控制字元、工具名稱或 JSON 鍵重複，或 50 頁之後仍回傳 cursor | error |
 | server 的工具從未被核准、核准後有變動，或核准後連線有變動 | warning |
 
 本機 server 失敗時，訊息結尾會附上最多五行它的 stderr。`env`、`headers` 與 `bearerToken` 的值會從每則

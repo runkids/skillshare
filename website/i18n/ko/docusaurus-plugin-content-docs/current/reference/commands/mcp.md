@@ -54,7 +54,7 @@ skillshare sync --all
 | `--live` | `check`와 함께 사용: 각 로컬 서버를 시작하고 각 원격 서버를 호출하는 검사도 수행. [아래](#probe-servers-live) 참고 |
 | `--timeout DURATION` | `check --live`와 함께 사용: 서버별 프로브 제한 시간 (예: `30s`); 기본값 `10s` |
 | `--accept-tools` | `check --live`, 서버 하나, `--revision` 하나와 함께 사용: 그 검토에서 보여 준 도구를 승인. [아래](#pin-tool-definitions) 참고 |
-| `--root PATH` | `check`와 함께 사용: 이 `mcp.projects` root의 서버만 검사. `''`는 전역 목록만 검사 |
+| `--root PATH` | `check`와 함께 사용: 이 `mcp.projects` root의 서버만 검사. `''`는 전역 목록만 검사. `mcp.projects` root가 아닌 경로는 오류 |
 | `--http ADDR` | `serve`와 함께 사용: stdio 대신 `ADDR`에서 Streamable HTTP를 수신하고, [Executor skill index](#executor)도 제공. [아래](#serve-skills-over-mcp) 참고 |
 | `--http-allow-insecure` | `serve --http` 사용 시: 신뢰할 수 있는 사설 네트워크에서 평문 HTTP를 명시적으로 허용하고 시작 시 경고. 기본값: 꺼짐 |
 | `--tls-cert FILE`, `--tls-key FILE` | `serve --http`와 함께 사용: 이 PEM 인증서와 키로 HTTPS를 제공; 명시적으로 허용하지 않으면 loopback 밖에서 필수 |
@@ -859,7 +859,7 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 | 원격 서버가 로그인을 요구함 (HTTP 401) | warning |
 | 명령을 시작할 수 없거나, 일찍 종료되었거나, 제한 시간 안에 응답하지 않음 | error |
 | 프로토콜 error, 지원되지 않는 프로토콜 버전, 또는 그 밖의 HTTP 상태 | error |
-| `tools/list`가 불완전하거나 잘못됨: `tools` 배열이 없는 페이지, 문자열 `name`을 가진 객체가 아닌 도구, 중복된 도구 이름이나 JSON 키, 50페이지 뒤에도 반환되는 커서 | error |
+| `tools/list`가 불완전하거나 잘못됨: `tools` 배열이 없는 페이지, 문자열 `name`을 가진 객체가 아닌 도구, 도구 이름이나 최상위 필드 이름의 제어 문자, 중복된 도구 이름이나 JSON 키, 50페이지 뒤에도 반환되는 커서 | error |
 | 서버의 도구가 한 번도 승인되지 않았거나, 승인 후 바뀌었거나, 승인 후 연결이 바뀜 | warning |
 
 로컬 서버가 실패하면 메시지 끝에 해당 서버 stderr의 최대 다섯 줄이 붙습니다. `env`, `headers`,
