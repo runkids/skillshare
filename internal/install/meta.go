@@ -98,7 +98,7 @@ func ComputeFileHashes(skillPath string, follow ...*sourcewalk.Follow) (map[stri
 	return computeFileHashes(skillPath, "skill", follow...)
 }
 
-// computeFileHashes treats legacy skill sidecars as content for extras.
+// computeFileHashes treats metadata files as content for extras.
 func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (map[string]string, error) {
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -120,7 +120,7 @@ func computeFileHashes(skillPath, kind string, follow ...*sourcewalk.Follow) (ma
 		if info.Name() == MetaFileName && kind != "extra" {
 			return nil
 		}
-		if info.Name() == MetadataFileName {
+		if info.Name() == MetadataFileName && kind != "extra" {
 			return nil
 		}
 		// File managers write these into folders they open; not skill content (#743).

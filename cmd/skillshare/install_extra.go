@@ -67,7 +67,7 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	}
 	opts.SourceDir, opts.SourceFollow = root, nil
 	start := time.Now()
-	result, err := install.Install(source, filepath.Join(root, name), opts)
+	result, err := installExtraWithRetainedSource(source, filepath.Join(root, name), root, opts, *extras)
 	if errors.Is(err, install.ErrSkipSameRepo) {
 		err = nil
 		result = &install.InstallResult{Action: "skipped"}
@@ -162,71 +162,101 @@ func restoreMissingExtras(extras []config.ExtraConfig, root, projectRoot string,
 	}
 	var restored []string
 	for i, e := range extras {
-		if e.Remote == "" {
-			continue
+		ok, itemErr := restoreOneExtra(e, extras[:i], root, projectRoot, opts, parseOpts, lock)
+		if itemErr != nil {
+			err = errors.Join(err, fmt.Errorf("extra %s: %w", e.Name, itemErr))
+		} else if ok {
+			restored = append(restored, e.Name)
 		}
-		if err := config.ValidateExtraNameUnique(e.Name, extras[:i]); err != nil {
-			return restored, err
-		}
-		if err := config.ValidateExtraConfig(e); err != nil {
-			return restored, err
-		}
-		if err := config.ValidateExtraName(e.Name); err != nil {
-			return restored, err
-		}
-		dest := filepath.Join(root, e.Name)
-		pin := ""
-		if lock != nil {
-			pin = lock.PinFor(e.Name, e.Remote)
-		}
-		exists := false
-		if _, err := os.Stat(dest); err == nil {
-			exists = true
-			store, _, err := install.ReadMetadata(root)
-			if err != nil {
-				return restored, err
-			}
-			entry := store.GetByPath(e.Name)
-			if (!opts.Force && !opts.Update) || pin == "" || install.InstalledCommit(dest, entry) == pin {
-				continue
-			}
-			if !opts.Force && extraHasLocalChanges(dest, entry) {
-				ui.Warning("%s has local edits; skipped", e.Name)
-				continue
-			}
-		} else if !os.IsNotExist(err) {
-			return restored, err
-		}
-		source, err := install.ParseSourceWithOptions(e.Remote, parseOpts)
-		if err != nil || source == nil || !source.IsGit() {
-			return restored, fmt.Errorf("invalid remote for extra %q", e.Name)
-		}
-		source.Name, source.RequireCommit = e.Name, true
-		if e.Branch != "" {
-			source.Branch = e.Branch
-		}
-		if lock != nil {
-			source.Commit = lock.PinFor(e.Name, e.Remote)
-			source.Locked = source.Commit != ""
-		}
-		extraOpts := opts
-		extraOpts.SourceDir = root
-		extraOpts.SourceFollow = nil
-		extraOpts.Kind = "extra"
-		extraOpts.Update = exists
-		result, err := install.Install(source, dest, extraOpts)
-		if err != nil {
-			return restored, err
-		}
-		if result != nil {
-			renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
-		}
-		if !opts.DryRun {
-			if err := recordInstalledExtra(lock, e.Name, e.Remote, root, projectRoot); err != nil {
-				return restored, err
-			}
-		}
-		restored = append(restored, e.Name)
 	}
-	return restored, nil
+	return restored, err
+}
+
+func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions, lock *install.ExtrasLock) (bool, error) {
+	if e.Remote == "" {
+		return false, nil
+	}
+	if err := config.ValidateExtraNameUnique(e.Name, previous); err != nil {
+		return false, err
+	}
+	if err := config.ValidateExtraConfig(e); err != nil {
+		return false, err
+	}
+	if err := config.ValidateExtraName(e.Name); err != nil {
+		return false, err
+	}
+	dest := filepath.Join(root, e.Name)
+	pin := ""
+	if lock != nil {
+		pin = lock.PinFor(e.Name, e.Remote)
+	}
+	exists := false
+	if _, err := os.Stat(dest); err == nil {
+		exists = true
+		store, _, err := install.ReadMetadata(root)
+		if err != nil {
+			return false, err
+		}
+		entry := store.GetByPath(e.Name)
+		if (!opts.Force && !opts.Update) || pin == "" || install.InstalledCommit(dest, entry) == pin {
+			return false, nil
+		}
+		if !opts.Force && extraHasLocalChanges(dest, entry) {
+			ui.Warning("%s has local edits; skipped", e.Name)
+			return false, nil
+		}
+	} else if !os.IsNotExist(err) {
+		return false, err
+	}
+	source, err := install.ParseSourceWithOptions(e.Remote, parseOpts)
+	if err != nil || source == nil || !source.IsGit() {
+		return false, fmt.Errorf("invalid remote for extra %q", e.Name)
+	}
+	source.Name, source.RequireCommit = e.Name, true
+	if e.Branch != "" {
+		source.Branch = e.Branch
+	}
+	if lock != nil {
+		source.Commit = lock.PinFor(e.Name, e.Remote)
+		source.Locked = source.Commit != ""
+	}
+	extraOpts := opts
+	extraOpts.SourceDir = root
+	extraOpts.SourceFollow = nil
+	extraOpts.Kind = "extra"
+	extraOpts.Update = exists
+	result, err := install.Install(source, dest, extraOpts)
+	if err != nil {
+		return false, err
+	}
+	if result != nil {
+		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
+	}
+	if !opts.DryRun {
+		if err := recordInstalledExtra(lock, e.Name, e.Remote, root, projectRoot); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// A removed declaration leaves its source on disk. Reuse it only after the
+// installer confirms its origin and the recorded content is still unchanged.
+func installExtraWithRetainedSource(source *install.Source, dest, root string, opts install.InstallOptions, extras []config.ExtraConfig) (*install.InstallResult, error) {
+	result, err := install.Install(source, dest, opts)
+	if !errors.Is(err, install.ErrSkipSameRepo) {
+		return result, err
+	}
+	if idx, _ := findExtraByName(extras, source.Name); idx >= 0 {
+		return result, err
+	}
+	store, _, readErr := install.ReadMetadata(root)
+	if readErr != nil {
+		return nil, readErr
+	}
+	if extraHasLocalChanges(dest, store.GetByPath(source.Name)) {
+		return nil, fmt.Errorf("extra %q has local edits or is unrecorded; use --force to replace it", source.Name)
+	}
+	opts.Update = true
+	return install.Install(source, dest, opts)
 }

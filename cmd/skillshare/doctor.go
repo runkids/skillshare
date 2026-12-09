@@ -1501,7 +1501,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 		files, err := sync.DiscoverExtraSource(sourceDir, extra.File)
 		if err != nil {
 			result.addError()
-			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir), width)
+			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir)+missingExtraRestoreHint(extra, isProject), width)
 			details = append(details, fmt.Sprintf("%s: source directory missing", extra.Name))
 			hasIssue = true
 			continue

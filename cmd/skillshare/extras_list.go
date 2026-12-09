@@ -243,7 +243,7 @@ func cmdExtrasList(args []string) error {
 			}
 			fmt.Println(name + "  " + ui.DimText(src))
 		} else if !entry.SourceExists {
-			fmt.Println(name + "  " + ui.DimText("source not found"))
+			fmt.Println(name + "  " + ui.DimText("source not found"+missingExtraRestoreHint(extras[i], mode == modeProject)))
 		} else {
 			fmt.Println(name + "  " + ui.DimText(shortenPath(entry.SourceDir)+" · "+plural(entry.FileCount, "file")))
 		}

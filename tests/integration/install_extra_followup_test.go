@@ -252,3 +252,29 @@ func TestInstallExtra_SHA256Repository(t *testing.T) {
 		t.Fatalf("restored %q", got)
 	}
 }
+
+func TestInstallExtra_UpdateSkipsLocalMetadataContent(t *testing.T) {
+	for _, file := range []string{".metadata.json", "nested/.metadata.json"} {
+		t.Run(file, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			hub := filepath.Join(sb.Root, "hub")
+			sb.WriteFile(filepath.Join(hub, "rules", file), `{"source":"upstream"}`)
+			initGitRepo(t, hub)
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+			local := filepath.Join(project, ".skillshare/extras/rules", file)
+			sb.WriteFile(local, `{"source":"local"}`)
+			sb.WriteFile(filepath.Join(hub, "rules/new.txt"), "updated\n")
+			testutil.RunGit(t, hub, "add", "-A")
+			testutil.RunGit(t, hub, "commit", "-m", "change")
+			r := sb.RunCLIInDir(project, "update", "extras", "rules", "-p")
+			r.AssertSuccess(t)
+			r.AssertAnyOutputContains(t, "local edits; skipped")
+			if got := sb.ReadFile(local); got != `{"source":"local"}` {
+				t.Fatalf("local file lost: %q", got)
+			}
+		})
+	}
+}
