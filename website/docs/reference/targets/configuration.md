@@ -827,9 +827,9 @@ shared:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `path` | Yes | The shared settings file. A relative path resolves against the folder holding `config.yaml` |
-| `skip.extras` | No | Names or glob patterns (`*`, `?`, `[...]`) of shared extras not to apply on this machine |
+| `skip.extras` | No | Names or glob patterns (`*`, `?`, `[...]`) of shared extras not to apply on this machine. The next [extras sync](/docs/reference/commands/sync#sync-extras) detaches what a skipped extra placed; edited content is kept |
 
-An extra in `extras:` with the same name as a shared one replaces it whole on this machine. Shared extras are never written to `config.yaml`; commands and dashboard actions that would change one stop with `shared_owned`. Global mode only.
+An extra in `extras:` with the same name as a shared one replaces it whole on this machine; the next [extras sync](/docs/reference/commands/sync#sync-extras) detaches what the shared one placed where the replacement does not deliver, keeping edited content. Shared extras are never written to `config.yaml`; commands and dashboard actions that would change one stop with `shared_owned`. Global mode only.
 
 The shared file has its own schema, `schemas/shared.schema.json`, and holds only `version: 1` and `extras`:
 

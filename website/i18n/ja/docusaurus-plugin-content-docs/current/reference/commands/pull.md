@@ -42,7 +42,7 @@ flowchart TD
 
 pull 後、`pull` はそのスコープが保持するものを同期します。`skills` は `sync` を実行し、`agents` は `sync agents` を実行し、`extras` は `sync extras` を実行し、`root` は 3 つすべてを実行します。
 
-[`shared.path`](/docs/reference/targets/configuration#shared) を設定している場合、その `sync extras` は共有設定ファイルが宣言する extra も適用します。そのファイルを使えないとき、`pull` は fetch とマージ、ほかの sync を行ったうえで、原因を示して非ゼロで終了します。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
+[`shared.path`](/docs/reference/targets/configuration#shared) を設定している場合、その `sync extras` は共有設定ファイルが宣言する extra も適用し、削除、スキップ、または置き換えられた共有 extra が配置したものを[切り離します](/docs/reference/commands/sync#sync-extras)（編集した内容は残ります）。extra が 1 つも残っていなくても、このマシンにそうした配置の記録があれば実行されます。そのファイルを使えないとき、`pull` は fetch とマージ、ほかの sync を行ったうえで、原因を示して非ゼロで終了します。[共有ファイルを使えないとき](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)を参照してください。
 
 Plugins、MCP サーバー、hooks は `config.yaml` 内の設定で、どのスコープでも追跡されないため、`pull` はそれらを持ってくることも適用することもありません。[クロスマシン Sync — Plugins、MCP、Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) を参照してください。
 

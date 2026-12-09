@@ -72,7 +72,7 @@ export XDG_DATA_HOME=~/my-data
 
 ### XDG_STATE_HOME
 
-覆盖状态目录（操作日志、本机项目注册及其修改锁，以及本机见过的共享文件名）。
+覆盖状态目录（操作日志、本机项目注册及其修改锁，本机见过的共享文件名，以及共享 extra 在本机放置的内容）。
 
 ```bash
 export XDG_STATE_HOME=~/my-state

@@ -56,7 +56,7 @@ skillshare 的目录布局与文件位置。
 ├── projects/                # 本机项目注册及锁
 │   ├── <config-identity>.yaml # 本机项目注册表
 │   └── <config-identity>.lock # 串行化项目修改
-├── shared/<config-identity>.yaml # 本机见过的共享文件名，供 push 历史检查使用
+├── shared/<config-identity>.yaml # 本机见过的共享文件名，供 push 历史检查使用；以及共享 extra 放置的内容，供下次 sync 解除
 ├── plugins/<config-path-hash>/
 │   ├── state.json           # 本机 plugin 回执、迁移提示与选择
 │   └── .operation.lock

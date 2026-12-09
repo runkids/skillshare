@@ -849,9 +849,9 @@ shared:
 | フィールド | 必須 | 説明 |
 |-------|----------|-------------|
 | `path` | はい | 共有設定ファイル。相対パスは `config.yaml` のあるフォルダーを基準に解決されます |
-| `skip.extras` | いいえ | このマシンで適用しない共有 extra の名前または glob パターン（`*`、`?`、`[...]`） |
+| `skip.extras` | いいえ | このマシンで適用しない共有 extra の名前または glob パターン（`*`、`?`、`[...]`）。スキップした extra が配置したものは次の [extras sync](/docs/reference/commands/sync#sync-extras) で切り離され、編集した内容は残ります |
 
-`extras:` にある同名の extra は、このマシンでは共有のものを丸ごと置き換えます。共有 extra は `config.yaml` に書き込まれず、変更しようとするコマンドやダッシュボード操作は `shared_owned` で停止します。グローバルモードのみです。
+`extras:` にある同名の extra は、このマシンでは共有のものを丸ごと置き換えます。置き換えた extra が配置しない場所にある共有のものの配置は、次の [extras sync](/docs/reference/commands/sync#sync-extras) で切り離され、編集した内容は残ります。共有 extra は `config.yaml` に書き込まれず、変更しようとするコマンドやダッシュボード操作は `shared_owned` で停止します。グローバルモードのみです。
 
 共有ファイルは独自のスキーマ `schemas/shared.schema.json` を持ち、`version: 1` と `extras` だけを含みます：
 

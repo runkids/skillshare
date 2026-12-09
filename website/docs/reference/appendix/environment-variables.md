@@ -78,7 +78,7 @@ export XDG_DATA_HOME=~/my-data
 
 ### XDG_STATE_HOME
 
-Override the state directory (operation logs, machine-local project registrations and their mutation locks, and the shared file names this machine has seen).
+Override the state directory (operation logs, machine-local project registrations and their mutation locks, the shared file names this machine has seen, and what shared extras placed on it).
 
 ```bash
 export XDG_STATE_HOME=~/my-state

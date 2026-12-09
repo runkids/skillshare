@@ -671,12 +671,14 @@ and `Kept` names the backup. A file sync never placed is never touched, and narr
 filter detaches nothing. `--dry-run` lists the same rows and changes nothing. With
 `--json`, `detached.removed` and `detached.retained` list those paths and `error` names
 a detach failure; the other extras still sync and the next run retries it.
-`sync --all --json` and the dashboard's pull warn `extra content kept: <path>`. `pull`
-and the dashboard's **Sync** detach the same way; syncing one extra from the dashboard
-or the `extras list` TUI detaches only that extra's departed deliveries, such as its old
-target, and syncing one project records but detaches nothing. If the record cannot be
-saved, what that sync created or changed for the target is removed again and the target
-reports the error. If it cannot be read, the global extras sync stops and places no
+`sync --all --json` warns `extra content kept: <path>`, and the dashboard's Git Sync page
+shows the same line after a pull. `pull` and the dashboard's **Sync** detach the same way;
+syncing one extra from the dashboard or the `extras list` TUI detaches only that extra's
+departed deliveries, such as its old target, and syncing one project records but detaches
+nothing. If the record cannot be saved, the target reports the error, and what a folder
+extra in `merge` or `copy` mode (or with an extension) created or changed for it is
+removed again; a single-file extra or a `symlink` folder stays in place, and the next
+sync records it. If the record cannot be read, the global extras sync stops and places no
 extra; `sync --all` still syncs skills, agents, MCP and hooks but exits non-zero.
 
 :::info Both modes supported
