@@ -260,7 +260,22 @@ JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/ski
 
 ## Muse Code
 
-Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是共享的 `.agents/skills`。Muse 还会读取全局的 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，以及项目中的 `.claude/skills` 和 `.codex/skills`，因此重叠检查按此处理；Muse 的一项偏好设置可以关闭 `~/.claude` 和 `~/.codex` 文件夹。skillshare 不会为 Muse 的 skills 和 agents 跟随 `XDG_CONFIG_HOME` 或 `CODEX_HOME`。如果你设置了 `XDG_CONFIG_HOME`，请为 `muse` target 指定明确的 skills 和 agents 路径。MCP server 则会跟随它；参见 [`skillshare mcp`](../commands/mcp.md)。参见 [Muse Code 的扩展指南](https://dev.meta.ai/docs/muse-code/extending)。
+Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是共享的 `.agents/skills`。Muse 还会读取全局的 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，以及项目中的 `.claude/skills` 和 `.codex/skills`，因此重叠检查按此处理；Muse 的一项偏好设置可以关闭 `~/.claude` 和 `~/.codex` 文件夹。它的 skills 和 agents 会随 `XDG_CONFIG_HOME` 移动，与它的 MCP server 相同（参见[位于 `~/.config` 下的 Target](#targets-under-config) 和 [`skillshare mcp`](../commands/mcp.md)）；skillshare 扫描 Codex 文件夹时不会跟随 `CODEX_HOME`。参见 [Muse Code 的扩展指南](https://dev.meta.ai/docs/muse-code/extending)。
+
+## 位于 `~/.config` 下的 Target {#targets-under-config}
+
+某些工具在 `XDG_CONFIG_HOME` 设为绝对路径时，会把自己的 `~/.config` 文件夹移到 `$XDG_CONFIG_HOME`。对于这些 target，skillshare 会让 skills、agents、指示文件和扫描的文件夹随之移动：
+
+| Target | 移动的文件夹 | 平台 |
+|--------|-------------------|-----------|
+| `crush` | `crush`、`agents` | 全部 |
+| `goose` | `goose` | Linux、macOS |
+| `kilocode` | `kilo` | 全部 |
+| `muse` | `muse` | 全部 |
+| `opencode` | `opencode` | 全部 |
+| `zed` | `zed` | Linux |
+
+请使用与该工具相同的 `XDG_CONFIG_HOME` 运行 skillshare。skillshare 会保留以下 `~/.config` 路径：尚未确认会移动 skills 文件夹的 Amp 和 Devin、不会移动的 Kimi 和 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 路径是 `skillshare init` 或 `target add` 写入的 `~/.config` 默认路径，它也会一起移动；其他路径保持你设置的位置。下一次 sync 会在新文件夹中链接 skills，旧文件夹保持原样。
 
 ## 别名
 

@@ -82,6 +82,8 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (처음 6,000자) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
+`XDG_CONFIG_HOME`을 설정하면 OpenCode 등 위의 일부 `~/.config` 경로가 그 아래로 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)을 참고하세요.
+
 Claude, Codex, Pi의 [두 번째 계정](../../reference/targets/configuration.md#agent-config-dir)은
 자기 config 디렉터리 안의 같은 파일을 읽습니다. 예: `~/.claude-work/CLAUDE.md`. 그 밖의
 target은 [어떤 파일을 읽는지 skillshare에 알려 주세요](#tools-skillshare-doesnt-know).

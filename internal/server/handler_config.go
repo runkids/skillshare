@@ -305,7 +305,12 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 			item.InstructionsPath = it.Path
 		}
 		if !isProjectMode {
-			item.ConfigDir = config.AgentConfigDir(name)
+			// The folder the target's paths are in, so the account preview can move them.
+			if item.ConfigDir = config.AgentConfigDir(name); item.ConfigDir != "" {
+				if home := config.AgentHomeOverride(name); home != "" {
+					item.ConfigDir = home
+				}
+			}
 		}
 		items = append(items, item)
 	}

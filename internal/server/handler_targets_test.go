@@ -652,6 +652,25 @@ func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 	}
 }
 
+// The account preview moves paths that start with configDir, so it must be the folder
+// the target's paths are in.
+func TestHandleAvailableTargets_ConfigDirFollowsXDG(t *testing.T) {
+	s, _ := newTestServer(t)
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil))
+	var resp struct {
+		Targets []struct{ Name, ConfigDir string } `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, target := range resp.Targets {
+		if target.Name == "opencode" && target.ConfigDir != filepath.Join(xdg, "opencode") {
+			t.Errorf("configDir = %q", target.ConfigDir)
+		}
+	}
+}
+
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
 	s, _ := newTestProjectServerWithExtras(t, nil)
 	s.projectCfg.TargetNaming = "prefixed"
