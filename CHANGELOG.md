@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.38.2](https://github.com/runkids/skillshare/compare/v0.38.1...v0.38.2) (2026-12-09)
+
+
+### New Features
+
+* **init:** offer every tool in the project picker and skip the agents folder ([#1281](https://github.com/runkids/skillshare/issues/1281)) ([4691ea7](https://github.com/runkids/skillshare/commit/4691ea78228ef9e766ca4b3555061baa26a4398f))
+* **targets:** add Muse Code ([#1278](https://github.com/runkids/skillshare/issues/1278)) ([d54be1c](https://github.com/runkids/skillshare/commit/d54be1c34d7765a995db651a6df2ea2fac5251ee)), closes [#1274](https://github.com/runkids/skillshare/issues/1274)
+* **targets:** follow XDG_CONFIG_HOME for ~/.config targets ([#1280](https://github.com/runkids/skillshare/issues/1280)) ([b998b06](https://github.com/runkids/skillshare/commit/b998b062615ffe219600fb8f957729c767382cd3)), closes [#1277](https://github.com/runkids/skillshare/issues/1277)
+* **targets:** sync agents to Junie ([#1270](https://github.com/runkids/skillshare/issues/1270)) ([b3bda9a](https://github.com/runkids/skillshare/commit/b3bda9a4bccc1b4c5386e7d3b523a40e8ed2aa73)), closes [#1269](https://github.com/runkids/skillshare/issues/1269)
+
 ## [0.38.1] - 2026-12-08
 
 ### New Features
