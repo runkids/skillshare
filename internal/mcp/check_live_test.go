@@ -72,11 +72,13 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			os.Exit(6)
 		}
 		switch {
+		case mode == "endless" && msg.Method == "tools/list":
+			reply(msg.ID, map[string]any{"tools": []map[string]string{{"name": "a"}}, "nextCursor": "more"})
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "endless") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
 		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == "":
@@ -139,6 +141,21 @@ func assertNoSecret(t *testing.T, report *CheckReport) {
 }
 
 var tokenEnv = map[string]string{"LIVE_TOKEN": liveSecret}
+
+func TestLiveRejectsPartialToolList(t *testing.T) {
+	svc := checkService(t, liveConfig("endless", nil))
+	report, err := svc.Check(liveCheck(10*time.Second, tokenEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, finding := liveOf(t, report)
+	if live != nil || finding.Level != "error" {
+		t.Fatalf("partial list accepted: live = %+v, finding = %+v", live, finding)
+	}
+	if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {
+		t.Fatalf("partial list wrote pins: %v", err)
+	}
+}
 
 func TestLiveStdioDiscover(t *testing.T) {
 	report, err := checkService(t, liveConfig("modern", nil)).Check(liveCheck(10*time.Second, tokenEnv))

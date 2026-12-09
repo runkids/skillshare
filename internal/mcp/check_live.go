@@ -477,11 +477,11 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 			tokens += tool.tokens()
 		}
 		if page.NextCursor == "" {
-			break
+			return names, hashes, tokens, nil
 		}
 		cursor = page.NextCursor
 	}
-	return names, hashes, tokens, nil
+	return nil, nil, 0, badReply("tools/list exceeded %d pages", liveMaxPages)
 }
 
 // stdio starts the server, probes it over stdin/stdout, and always stops it again.
