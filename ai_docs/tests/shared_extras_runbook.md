@@ -19,7 +19,7 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - Each `shared` change writes one operation log entry, failures included; a dry run writes none.
 - `init --move` and `add` warn `files do not travel` for an extra in the extras folder outside the Git root and for an uncopied `source` outside it; `init` also warns when its shared file is outside the Git root.
 - A second machine adopts a pulled shared file byte for byte; `init --move` rerun after a stop before `config.yaml` was written finishes; a different declaration of the same name is refused with nothing written; `--move extras,hooks` and `-p` are refused.
-- `shared add` of a synced single-file extra whose file is copied takes back its prepended block before writing `config.yaml`, keeps the target's own content, and the next `sync extras` places the block once.
+- `shared add` of a synced single-file extra whose file is copied takes back its prepended block before writing `config.yaml`, keeps the target's own content, and places the block once from the new source before returning.
 - Detach: skipping an extra already placed (`sync extras --json` reports `detached.removed`), moving its target in the shared file, and removing it from the shared file take out the old placement at the next `sync extras` or `pull`, even when the same pull deletes the extra's source; an edited copy stays and is listed as `Kept`.
 
 ## Environment
@@ -512,7 +512,7 @@ unset SKILLSHARE_CONFIG
 - shared is global mode only
 - PROJECT_REFUSED
 
-### 17. add takes back a copied single-file extra's old placement
+### 17. add replaces a copied single-file extra's old placement
 
 ```bash
 export SKILLSHARE_CONFIG=~/sx/s/config.yaml
@@ -538,7 +538,7 @@ unset SKILLSHARE_CONFIG
 - exit_code: 0
 - before=1
 - FILE_COPIED
-- after_add=0
+- after_add=1
 - OWN_CONTENT_KEPT
 - after_sync=1
 

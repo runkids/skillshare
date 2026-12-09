@@ -53,7 +53,7 @@ Next
 - Warnings print above them: `files do not travel: <path>` (see [init](#init)) and `not portable: <path>` for each absolute path outside your home folder in the resulting shared file.
 - With `--dry-run`, `Dry run — nothing was written` follows the `Config:` line, and no sync is suggested.
 
-The command does not sync. Run `skillshare sync extras` to place the result, and `skillshare push` to publish the shared file.
+The command places moved single-file extras from their new sources. Run `skillshare sync extras` to sync other changes, and `skillshare push` to publish the shared file.
 
 ## init {#init}
 
@@ -172,7 +172,7 @@ The entry leaves `config.yaml` and joins the shared file, with its paths rewritt
 
 Like `init --move`, `add` warns `files do not travel: <path>` when the extra's files are not copied and resolve outside the Git root.
 
-When `add` or `init --move` copies a single-file extra (`file:`), the file's path changes, so the command takes back what the old entry placed (links, copies, import lines, prepended or appended blocks) before it writes `config.yaml`. The next `sync extras` places the file from its new path.
+When `add` or `init --move` copies a single-file extra (`file:`), the file's path changes, so the command takes back what the old entry placed (links, copies, import lines, prepended or appended blocks) before it writes `config.yaml`. Before returning successfully, the command places the file from its new path.
 
 ## Paths and copies {#paths-and-copies}
 
@@ -210,7 +210,7 @@ skillshare shared localize extras rules
 
 - A relative `source`, and a relative path-valued `extension` such as `./lint`, are read from the shared file's folder. Their files are copied to the same relative path beside `config.yaml`, under the same [copy rules](#paths-and-copies), and the entry in `config.yaml` names the copy as `~/...` under your home folder or by its absolute path. Nothing is copied when the two files share a folder. The override owns its files: later edits to the shared extra, or its removal, do not reach them.
 - Every other `source`, `targets[].path` and path-valued `extension`, `~/...` ones included, is written as `~/...` under your home folder or as the absolute path it resolves to on this machine.
-- For a single-file extra whose file is copied, `localize` takes back what the shared entry placed before it writes `config.yaml`, as [add](#add) does.
+- For a single-file extra whose file is copied, `localize` takes back what the shared entry placed before it writes `config.yaml`, then places it from the local source, as [add](#add) does.
 - The shared file does not change.
 
 `status` then lists the extra as `overrides-shared`, and edits such as `extras rules --mode copy` work on it. To use the shared entry again, delete the copy from the `extras` list in `config.yaml`.
@@ -241,8 +241,8 @@ Errors: `shared.path is not set`, `invalid skip pattern "<p>": ...`, `skip patte
 
 - **Checked before writing.** The new shared file gets the same checks as when it is read, the secret check included. If it fails, nothing is written. A shared file whose content would not change is not rewritten.
 - **Changed underneath.** If `config.yaml` or the shared file changes, appears or disappears after the action reads it, for example by a `pull` in another terminal, the action stops with `file changed since it was read: <path>`. The check runs before the first copy and again before each of the two files is written. Run the action again.
-- **Order.** Files are copied first, then the shared file is written, then a moved single-file extra's old placement is taken back, then `config.yaml` is written.
-- **Interrupted.** A stop at any point leaves every extra in effect once: `config.yaml` still holds it, and a same-named local extra wins over the shared one. If a single-file extra's old placement was already taken back, the next `sync extras` places it again. Run the same `init --move`, `add` or `localize` again: it reuses the identical copies, accepts the identical declaration, and finishes. If the process is killed while copying a file, a `.skillshare-copy-*` temporary file can remain in the destination folder; file discovery and retries ignore it.
+- **Order.** Files are copied first, then the shared file is written, then a moved single-file extra's old placement is taken back, then `config.yaml` is written, then those single-file extras are placed from their new sources.
+- **Interrupted.** A stop at any point leaves every extra in effect once: `config.yaml` still holds it, and a same-named local extra wins over the shared one. If a single-file extra's old placement was already taken back, run `skillshare sync extras` to place it again; a reported failure after restoration includes this instruction. Run the same `init --move`, `add` or `localize` again: it reuses the identical copies, accepts the identical declaration, and finishes. If the process is killed while copying a file, a `.skillshare-copy-*` temporary file can remain in the destination folder; file discovery and retries ignore it.
 - **Dry run.** `--dry-run` and `status` write nothing: not the files, not the operation log, and no startup upkeep.
 
 ## Operation log {#oplog}

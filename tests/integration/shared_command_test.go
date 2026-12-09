@@ -447,8 +447,16 @@ func TestSharedCommandSingleFileDelivery(t *testing.T) {
 			if _, e := os.Stat(filepath.Join(src, "AGENTS.md")); e != nil {
 				t.Fatalf("source after init: %v", e)
 			}
+			before, err := os.ReadFile(filepath.Join(dest, "target.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLIInDir(local, "shared", "add", "extras", "rules", "--dry-run").AssertSuccess(t)
+			after, err := os.ReadFile(filepath.Join(dest, "target.md"))
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("dry run changed delivery: %q %v", after, err)
+			}
 			sb.RunCLIInDir(local, "shared", "add", "extras", "rules").AssertSuccess(t)
-			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
 			data, err := os.ReadFile(filepath.Join(dest, "target.md"))
 			if err != nil {
 				t.Fatal(err)
@@ -459,6 +467,9 @@ func TestSharedCommandSingleFileDelivery(t *testing.T) {
 			}
 			if strings.Count(string(data), marker) != 1 {
 				t.Fatalf("delivery: %s", data)
+			}
+			if mode == "import" && !strings.Contains(string(data), "@"+filepath.Join(sb.SourcePath, "resource", "AGENTS.md")) {
+				t.Fatalf("import does not point to new source: %s", data)
 			}
 			sb.RunCLI("shared", "skip", "extras", "rules").AssertSuccess(t)
 			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
@@ -551,5 +562,112 @@ func TestReviewSharedWarnings(t *testing.T) {
 	result.AssertSuccess(t)
 	if strings.Contains(result.Output(), "matches no extras") {
 		t.Fatalf("matched shared extra warned: %s", result.Output())
+	}
+}
+
+func TestSharedCommandSingleFileMoveAndLocalize(t *testing.T) {
+	for _, action := range []string{"init", "localize"} {
+		t.Run(action, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			local := filepath.Dir(sb.ConfigPath)
+			src := filepath.Join(local, "resource")
+			dest := filepath.Join(sb.Home, "target")
+			if err := os.MkdirAll(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(dest, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("unique-content\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    source: ./resource\n    file: AGENTS.md\n    targets:\n      - path: " + dest + "\n        mode: import\n        as: target.md\n")
+			sb.RunCLIInDir(local, "sync", "extras", "-g").AssertSuccess(t)
+			if action == "init" {
+				sb.RunCLIInDir(local, "shared", "init", "--move", "extras").AssertSuccess(t)
+			} else {
+				sb.RunCLI("shared", "init").AssertSuccess(t)
+				sb.RunCLIInDir(local, "shared", "add", "extras", "rules").AssertSuccess(t)
+				sb.RunCLI("shared", "localize", "extras", "rules").AssertSuccess(t)
+			}
+			want := filepath.Join(sb.SourcePath, "resource", "AGENTS.md")
+			if action == "localize" {
+				want = filepath.Join(src, "AGENTS.md")
+			}
+			data, err := os.ReadFile(filepath.Join(dest, "target.md"))
+			if err != nil || strings.Count(string(data), "@") != 1 || !strings.Contains(string(data), "@"+want) {
+				t.Fatalf("delivery: %q, want import of %s: %v", data, want, err)
+			}
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			data, err = os.ReadFile(filepath.Join(dest, "target.md"))
+			if err != nil || strings.Count(string(data), "@") != 1 || !strings.Contains(string(data), "@"+want) {
+				t.Fatalf("delivery after sync: %q, want import of %s: %v", data, want, err)
+			}
+		})
+	}
+}
+
+func TestSharedCommandSingleFileDeliveryFailureSuggestsSync(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	local := filepath.Dir(sb.ConfigPath)
+	src := filepath.Join(local, "resource")
+	dest := filepath.Join(sb.Home, "target")
+	if err := os.MkdirAll(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dest, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("content\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    source: ./resource\n    file: AGENTS.md\n    targets:\n      - path: " + dest + "\n        mode: prepend\n")
+	sb.RunCLIInDir(local, "sync", "extras", "-g").AssertSuccess(t)
+	sb.RunCLI("shared", "init").AssertSuccess(t)
+	state, err := config.SharedFileStatePath(sb.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(state), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state, []byte("version: 999\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIInDir(local, "shared", "add", "extras", "rules")
+	if result.ExitCode == 0 || !strings.Contains(result.Output(), "run skillshare sync extras") {
+		t.Fatalf("expected recovery hint after restore: %s", result.Output())
+	}
+	data, err := os.ReadFile(filepath.Join(dest, "AGENTS.md"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "content") {
+		t.Fatalf("failure occurred before restoring the target: %s", data)
+	}
+}
+
+func TestSharedCommandSingleFileSkippedTargetFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	local := filepath.Dir(sb.ConfigPath)
+	src := filepath.Join(local, "resource")
+	dest := filepath.Join(sb.Home, "target")
+	if err := os.MkdirAll(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dest, "AGENTS.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("content\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    source: ./resource\n    file: AGENTS.md\n    targets:\n      - path: " + dest + "\n        mode: copy\n")
+	sb.RunCLI("shared", "init").AssertSuccess(t)
+	result := sb.RunCLIInDir(local, "shared", "add", "extras", "rules")
+	if result.ExitCode == 0 || !strings.Contains(result.Output(), "target was skipped") || !strings.Contains(result.Output(), "run skillshare sync extras") {
+		t.Fatalf("expected skipped target and recovery hint: %s", result.Output())
 	}
 }

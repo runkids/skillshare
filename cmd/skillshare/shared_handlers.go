@@ -71,12 +71,14 @@ func runShared(o sharedOptions) error {
 		}
 		fmt.Printf("Config: %s\n", local)
 		if !o.dryRun {
+			restoreStarted := false
 			err = change.Apply(plan.Apply, func() error {
 				if o.action != "add" && o.action != "init" && o.action != "localize" {
 					return nil
 				}
 				for _, c := range change.Copies {
 					if c.Extra.File != "" {
+						restoreStarted = true
 						_, e := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) })
 						if e != nil {
 							return e
@@ -85,6 +87,12 @@ func runShared(o sharedOptions) error {
 				}
 				return nil
 			})
+			if err == nil && restoreStarted {
+				err = syncMovedSingleFiles(local, change.Copies)
+			}
+			if err != nil && restoreStarted {
+				err = fmt.Errorf("%w; run skillshare sync extras to restore deliveries", err)
+			}
 		} else {
 			ui.DryRun()
 		}
@@ -109,6 +117,50 @@ func runShared(o sharedOptions) error {
 		_ = oplog.WriteWithLimit(local, oplog.OpsFile, e, limit)
 	}
 	return err
+}
+
+// syncMovedSingleFiles places only the extras whose old deliveries were restored.
+func syncMovedSingleFiles(local string, copies []config.SharedCopy) error {
+	cfg, err := config.LoadReadOnlyPath(local)
+	if err != nil {
+		return err
+	}
+	if err := cfg.SharedFileErr(); err != nil {
+		return err
+	}
+	placements, err := syncer.LoadSharedPlacements(cfg)
+	if err != nil {
+		return err
+	}
+	for _, c := range copies {
+		if c.Extra.File == "" {
+			continue
+		}
+		found := false
+		for _, extra := range cfg.EffectiveExtras() {
+			if !strings.EqualFold(extra.Name, c.Extra.Name) {
+				continue
+			}
+			found = true
+			if _, err := os.Stat(c.To); err != nil {
+				return err
+			}
+			entries, err := runExtrasSyncEntries([]config.ExtraConfig{extra}, func(config.ExtraConfig) string { return c.To }, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
+			if err != nil {
+				return err
+			}
+			for _, target := range entries[0].Targets {
+				if target.Skipped > 0 || target.SkippedBy != "" {
+					return fmt.Errorf("could not place extra %q at %s: target was skipped", extra.Name, target.Path)
+				}
+			}
+			break
+		}
+		if !found {
+			return fmt.Errorf("moved extra %q not found", c.Extra.Name)
+		}
+	}
+	return nil
 }
 
 func renderSharedStatus(cfg *config.Config, jsonOutput bool) error {

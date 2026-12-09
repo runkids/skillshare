@@ -136,7 +136,7 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   execute bit) is reused; a different one, or a folder or link where a file goes, stops the whole
   command before any write with `destination collision: <from> and <to> differ`. A file only in a directory destination also stops the command. Originals are never deleted.
 - When a single-file extra is copied, its old placement is taken back before `config.yaml` is
-  written; `sync extras` places it from the new path.
+  written; the command places it from the new path before succeeding. If a later step fails, run `skillshare sync extras`.
 - `localize` copies a relative `source` or path-valued `extension` beside `config.yaml` and writes the
   copy's `~/...` or absolute path, so the override keeps its own files; other paths are written as `~/...` under home or as absolute paths. It never writes the shared file.
 - `add` refuses a skipped name (`shared extra "<name>" is skipped; unskip it first`), a missing local
@@ -149,9 +149,9 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   skipping it, or what its local entry placed stays.
 - Every action stops with `file changed since it was read: <path>` when `config.yaml` or the shared
   file changed underneath it; rerun it. Order is copy, shared file, take back old placement,
-  `config.yaml`; a rerun after an interruption reuses the copies and finishes.
-- Every change prints `Copy:`, `Shared file:` and `Config:` lines and does not sync: run
-  `skillshare sync extras`, and `push` only when the user asks. `--dry-run` writes nothing, not even
+  `config.yaml`, then place moved single-file extras; a rerun after an interruption reuses the copies and finishes.
+- Every change prints `Copy:`, `Shared file:` and `Config:` lines. Moved single-file extras are placed immediately; run
+  `skillshare sync extras` for other changes, and `push` only when the user asks. `--dry-run` writes nothing, not even
   the operation log; otherwise each action logs `shared-<action>` with `kind`, `name`, `copies`, and
   for `init` also `path` and `move`, failures included.
 
