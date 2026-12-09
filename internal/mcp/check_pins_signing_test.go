@@ -182,6 +182,48 @@ func TestToolPinsSigningMigration(t *testing.T) {
 	}
 }
 
+func TestToolPinsSigningMigrationDropsV1Evidence(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	pub, priv := signingKeys(t)
+	s := checkService(t, "mcp:\n  targets: [claude]\n")
+	keys, err := loadToolKeys(CheckOptions{SigningKeyFile: priv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify, err := loadToolKeys(CheckOptions{VerifyKeyFile: pub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := toolPinFile{Version: 1, Servers: map[string]map[string]map[string]string{"": {"b": {"tool": "forged"}}}}
+	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
+		t.Fatal(err)
+	}
+	source, err := LoadSource(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := newLiveProbe(Server{Command: "fake"}, "", time.Second, offlineCheck())
+	p.tools = map[string]probedTool{"tool": {v1: "forged", fields: map[string]string{}, raw: json.RawMessage(`{"name":"tool"}`)}}
+	b := s.loadToolBaseline(keys, true)
+	review, _ := b.compare("", "a", p)
+	if err := b.accept(s, source, "", "a", p, review.Revision); err != nil {
+		t.Fatal(err)
+	}
+	b = s.loadToolBaseline(verify, false)
+	if b.err != nil {
+		t.Fatal(b.err)
+	}
+	review, findings := b.compare("", "b", p)
+	if review == nil || review.Status != "unreviewed" || len(review.Changes) != 1 || review.Changes[0].Change != "new" {
+		t.Fatalf("review: %+v", review)
+	}
+	for _, finding := range findings {
+		if strings.Contains(finding.Message, "previous pins") {
+			t.Fatalf("unsigned v1 pins counted as evidence: %s", finding.Message)
+		}
+	}
+}
+
 func TestToolKeyOptionsAndFiles(t *testing.T) {
 	pub, priv := signingKeys(t)
 	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    disabled:\n      command: no-such-command\n      disabled: true\n")

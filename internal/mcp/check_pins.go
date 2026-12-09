@@ -94,6 +94,7 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 		p.Records = map[string]map[string]toolRecord{}
 	}
 	if migrate {
+		p.Servers = map[string]map[string]map[string]string{}
 		if p.Legacy == nil {
 			p.Legacy = map[string]map[string]toolRecord{}
 		}
