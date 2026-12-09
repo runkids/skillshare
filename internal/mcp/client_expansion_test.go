@@ -323,3 +323,26 @@ func TestMuseDetectsPastedJSON(t *testing.T) {
 		}
 	}
 }
+
+// An absolute GOOSE_PATH_ROOT moves Goose's config.yaml to <root>/config on every platform;
+// Goose ignores a relative one.
+func TestGoosePathRoot(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GOOSE_PATH_ROOT", root)
+	s := testService(t)
+	s.ConfigDirs = ConfigDirsFromEnv()
+	s.ConfigDirs["xdg"], s.ConfigDirs["appdata"] = filepath.Join(s.Home, "xdg"), filepath.Join(s.Home, "roaming")
+	for _, platform := range []string{"linux", "windows"} {
+		s.Platform = platform
+		if path, err := s.nativePath("goose"); err != nil || path != filepath.Join(root, "config", "config.yaml") {
+			t.Errorf("%s: %s %v", platform, path, err)
+		}
+	}
+	t.Setenv("GOOSE_PATH_ROOT", "relative")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	s.ConfigDirs = ConfigDirsFromEnv()
+	s.Platform = "linux"
+	if path, err := s.nativePath("goose"); err != nil || path != filepath.Join(s.Home, ".config", "goose", "config.yaml") {
+		t.Errorf("relative: %s %v", path, err)
+	}
+}

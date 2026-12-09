@@ -178,6 +178,12 @@ type TargetConfig struct {
 	defaultTargetNaming string `yaml:"-"`
 	// derivedSkills and derivedAgents are the paths filled in from config_dir or the environment.
 	derivedSkills, derivedAgents string `yaml:"-"`
+	// loadedSkills and loadedAgents are the paths read from the file, kept as written.
+	loadedSkills, loadedAgents string `yaml:"-"`
+	// ownFolders keeps a plain target's files, scans and instruction file in its Agent's own
+	// directory while an account's shell points the tool's variable at the account; see
+	// inAccountShell and ownSpec.
+	ownFolders bool `yaml:"-"`
 	// projectRoot marks a target expanded from projects; see expandProjects.
 	projectRoot string `yaml:"-"`
 	// noSkills marks the target of a project that declares no skills.
@@ -864,8 +870,9 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	cfg.Sources.Skills = expandPath(cfg.Sources.Skills)
 	cfg.Sources.Agents = expandPath(cfg.Sources.Agents)
 	cfg.Sources.Extras = expandPath(cfg.Sources.Extras)
-	defaults := cfg.DefaultTargets()
+	defaults, accountShell := cfg.DefaultTargets(), cfg.accountShellSpecs()
 	for name, target := range cfg.Targets {
+		own, inShell := accountShell[name]
 		target.defaultTargetNaming = cfg.TargetNaming
 		if target.Skills != nil {
 			target.Skills.Path = expandPath(target.Skills.Path)
@@ -873,17 +880,29 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		if target.Agents != nil {
 			target.Agents.Path = expandPath(target.Agents.Path)
 		}
+		target.loadedSkills, target.loadedAgents = target.SkillsConfig().Path, target.AgentsConfig().Path
 		// Fallback to built-in default path for known targets without explicit path
 		if target.SkillsConfig().Path == "" {
 			if def, ok := defaults[name]; ok {
 				target.EnsureSkills().Path = expandPath(def.Path)
 				// Keep omitted OMP paths and environment defaults derived across saves.
-				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || xdgMove(name, runtime.GOOS) != nil {
+				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || followsConfigEnv(name) {
 					target.derivedSkills = target.SkillsConfig().Path
 				}
 			}
-		} else if moved := xdgMovedSkills(name, target.SkillsConfig().Path); moved != "" {
+		} else if moved := movedDefault(name, target.SkillsConfig().Path, !inShell, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
 			target.EnsureSkills().Path, target.derivedSkills = moved, moved
+		}
+		if moved := movedDefault(name, target.AgentsConfig().Path, !inShell, func(s targetSpec) string { return s.Agents.Global }); moved != "" {
+			target.EnsureAgents().Path, target.derivedAgents = moved, moved
+		}
+		if inShell {
+			// The account's shell points the tool's variable at the account: keep the plain
+			// target's agents and instruction file in the Agent's own directory too.
+			if path := normalizeTargetPath(own.Agents.Global); path != "" && target.AgentsConfig().Path == "" {
+				target.EnsureAgents().Path, target.derivedAgents = path, path
+			}
+			target.ownFolders = true
 		}
 		cfg.Targets[name] = target
 	}

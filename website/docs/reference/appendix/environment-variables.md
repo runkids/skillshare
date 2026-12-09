@@ -596,6 +596,7 @@ These belong to the tools skillshare syncs to. Set them as each tool documents; 
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | Block OMP [plugin management](/docs/reference/commands/plugin), as `PI_CODING_AGENT_DIR` also does |
 | `PI_CONFIG_FILES` | Oh My Pi | Reports which OMP extensions are enabled as unknown, since config overlays can change it |
 | `HERDR_APP_HOME` | Herdr | The home of the [`herdr-app`](/docs/reference/commands/plugin) target, instead of `~/.config/herdr-app` |
+| `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | Global skills, agents and instruction files, and Goose's MCP `config.yaml`, go where the tool reads them; see [each tool's own folder variable](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | Global skills go to `<CLAW_CONFIG_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
 | `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | Global skills go to `<GLAB_CONFIG_DIR>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |

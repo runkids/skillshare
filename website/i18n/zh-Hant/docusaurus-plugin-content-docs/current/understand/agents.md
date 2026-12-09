@@ -116,7 +116,7 @@ You are a patient math tutor. Walk through problems step by step.
 | `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
 
-設定 `XDG_CONFIG_HOME` 後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移到它底下；參見 [`~/.config` 底下的 Targets](../reference/targets/supported-targets.md#targets-under-config)。
+設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移動；參見 [`~/.config` 底下的 Targets](../reference/targets/supported-targets.md#targets-under-config)。
 
 Pi 需要 [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) 等擴充套件才能載入 agent 檔案。無論是否安裝擴充套件，Skillshare 都會同步檔案。此擴充套件不會載入未受信任專案中的 agent。
 

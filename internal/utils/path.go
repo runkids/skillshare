@@ -30,6 +30,23 @@ func ResolveSymlink(path string) string {
 	return path
 }
 
+// SameDir reports whether two paths name one directory. Filesystem identity also
+// recognizes a symlink or a case alias on a case-insensitive volume.
+func SameDir(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
+		return true
+	}
+	resolve := func(path string) string {
+		if real, err := filepath.EvalSymlinks(path); err == nil {
+			return real
+		}
+		return filepath.Clean(path)
+	}
+	return PathsEqual(resolve(a), resolve(b))
+}
+
 // resolveExisting resolves symlinks in the longest existing prefix of path and
 // appends the part that does not exist yet.
 func resolveExisting(path string) string {

@@ -284,7 +284,22 @@ Muse Code には独自の project の skills フォルダがないため、proje
 | `opencode` | `opencode` | すべて |
 | `zed` | `zed` | Linux |
 
-skillshare はツールと同じ `XDG_CONFIG_HOME` で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills のパスが、`skillshare init` や `target add` が書き込む `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。
+skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。
+
+### 各ツール独自のフォルダ変数 {#tool-folder-variables}
+
+これらのツールの一部は独自の変数も読み込み、その変数が `XDG_CONFIG_HOME` よりも優先してフォルダの代わりになります。skillshare は、その変数が絶対パスの場合に従います。Goose は相対パスの値を無視し、ほかのツールは起動した場所を基準に相対パスを読み込みますが、その場所は skillshare にはわからないため、絶対パスを指定してください。
+
+| 変数 | Target | 移動するもの |
+|----------|--------|------------|
+| `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents、`AGENTS.md` は `~/.config/opencode` ではなく変数のフォルダに置かれます |
+| `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` は変数のフォルダに置かれます。skills は Kilo が引き続き読み込む `~/.kilo/skills` のままです |
+| `GOOSE_PATH_ROOT` | `goose` | `.goosehints` とスキャン対象の `~/.config/goose/skills` は、すべてのプラットフォームで `<GOOSE_PATH_ROOT>/config` に置かれます。skills は `~/.agents/skills` のままです |
+| `CRUSH_SKILLS_DIR` | `crush` | skills は変数のフォルダに置かれます。このフォルダは `~` や `$HOME` などの変数で始まってもかまいません。Crush はほかの global の skills フォルダを読み込みません |
+
+`CRUSH_SKILLS_DIR` がない場合、Crush の `options.global_skills_paths` 設定もデフォルトの skills フォルダを置き換えます。skillshare はこの設定を、Crush がどこで起動しても読み込む設定から読みます。対象は、Windows 以外での `/etc/crush/crush.json`、global の `crush.json` と `crushrc`（`CRUSH_GLOBAL_CONFIG` が設定されている場合はそのフォルダ内のもの）、Crush のデータフォルダ（`CRUSH_GLOBAL_DATA`、なければ `XDG_DATA_HOME/crush`、それもなければ `~/.local/share/crush`、Windows では `%LOCALAPPDATA%\crush`）内の `crush.json`、global の `plugins` フォルダ内のスクリプトです。リストに Crush 自身の skills フォルダ（`~/.config/crush/skills`、または `XDG_CONFIG_HOME` 配下）が含まれていれば skills はそこに置かれ、含まれていなければリストの最初のフォルダに置かれます。skillshare は `crushrc` や plugin を実行しません。読み込むのは、`exit` または `return` する可能性のある行より前にある、最上位の単純な `option global-skill-path` 行だけです。それ以外の行はすべてスキップします。たとえば条件、ループ、関数の中にある行や、フォルダにコマンドやスクリプト自身が設定する変数が必要な行です。解析できないスクリプトもスキップします。そのような行がフォルダを設定する場合は、target に明示的な `skills` パスを設定してください。project 独自の `crush.json`、`crushrc`、plugin は Crush がその project で起動したときだけ適用されるため、target は移動しません。そのいずれかがリストを設定する場合は、target のフォルダもリストに加えてください。加えないと、その project では Crush が skills を読み込みません。
+
+`OPENCODE_CONFIG_DIR` が [OpenCode のアカウント](configuration.md#agent-config-dir)の `config_dir` を指している場合、そのシェルはそのアカウントのものなので、通常の `opencode` target は OpenCode 自身のフォルダのままになります。
 
 ## エイリアス
 

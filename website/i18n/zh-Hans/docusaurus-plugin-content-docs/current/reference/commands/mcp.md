@@ -390,7 +390,8 @@ VS Code Stable 的默认用户文件是：
 
 Global 的 Claude、Codex、Grok、Copilot 和 OpenCode 路径会遵循 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、
 `GROK_HOME`、`COPILOT_HOME` 和 `OPENCODE_CONFIG_DIR`。`OPENCODE_CONFIG` 不受管理。Amp 和 Goose 在使用其
-`.config` 路径的平台上会遵循 `XDG_CONFIG_HOME`。
+`.config` 路径的平台上会遵循 `XDG_CONFIG_HOME`。设置绝对路径的 `GOOSE_PATH_ROOT` 时，
+Goose 的文件在所有平台上都会移到 `<GOOSE_PATH_ROOT>/config/config.yaml`。
 Project 目标位置是相对于所选项目根目录的。Project 信任、
 server 批准和身份验证仍是接收方 Agent 自身的责任。
 

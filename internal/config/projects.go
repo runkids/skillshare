@@ -315,8 +315,9 @@ func (c *Config) withoutProjectTargets() *Config {
 	out := *c
 	out.Targets = c.OwnTargets()
 	out.Projects = c.sharedProjectDeclarations()
+	skills, agents := c.DefaultTargets(), c.DefaultAgentTargets()
 	for name, target := range out.Targets {
-		out.Targets[name] = target.withoutDerivedPaths()
+		out.Targets[name] = target.withoutDerivedPaths().withoutMovedDefaults(name, skills[name].Path, agents[name].Path)
 	}
 	return &out
 }

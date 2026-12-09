@@ -658,6 +658,7 @@ func TestHandleAvailableTargets_ConfigDirFollowsXDG(t *testing.T) {
 	s, _ := newTestServer(t)
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("OPENCODE_CONFIG_DIR", "") // OpenCode's own variable wins over XDG_CONFIG_HOME
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil))
 	var resp struct {
@@ -669,6 +670,36 @@ func TestHandleAvailableTargets_ConfigDirFollowsXDG(t *testing.T) {
 			t.Errorf("configDir = %q", target.ConfigDir)
 		}
 	}
+}
+
+// In a shell where OPENCODE_CONFIG_DIR is an account's directory, the add dialog offers the
+// plain target OpenCode's own folders, which the dialog then saves.
+func TestHandleAvailableTargets_AccountShellKeepsOpenCodeFolders(t *testing.T) {
+	s, _ := newTestServer(t)
+	work := t.TempDir()
+	t.Setenv("OPENCODE_CONFIG_DIR", work)
+	s.cfg.Targets["opencode-work"] = config.TargetConfig{Agent: "opencode", ConfigDir: work}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil))
+	var resp struct {
+		Targets []struct{ Name, Path, AgentPath, ConfigDir, InstructionsPath string } `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, target := range resp.Targets {
+		if target.Name != "opencode" {
+			continue
+		}
+		for _, path := range []string{target.Path, target.AgentPath, target.ConfigDir, target.InstructionsPath} {
+			if path == "" || strings.HasPrefix(path, work) {
+				t.Errorf("opencode offers %q: %+v", path, target)
+			}
+		}
+		return
+	}
+	t.Fatal("opencode not offered")
 }
 
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
