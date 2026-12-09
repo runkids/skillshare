@@ -671,7 +671,8 @@ and `Kept` names the backup. A file sync never placed is never touched, and narr
 filter detaches nothing. `--dry-run` lists the same rows and changes nothing. With
 `--json`, `detached.removed` and `detached.retained` list those paths and `error` names
 a detach failure; the other extras still sync and the next run retries it.
-`sync --all --json` warns `extra content kept: <path>`, and the dashboard's Git Sync page
+`sync --all` detaches before it syncs agents and places extras after them; with `--json` it
+returns the same `detached` object and warns `extra content kept: <path>`, and the dashboard's Git Sync page
 shows the same line after a pull. `pull` and the dashboard's **Sync** detach the same way;
 syncing one extra from the dashboard or the `extras list` TUI detaches only that extra's
 departed deliveries, such as its old target, and syncing one project records but detaches
