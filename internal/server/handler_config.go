@@ -240,11 +240,13 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 
 	isProjectMode := projectRoot != ""
 
+	// The plain targets' defaults, which an account's shell must not move into the account.
+	plain := &config.Config{Targets: targets}
 	var defaults map[string]config.TargetConfig
 	if isProjectMode {
 		defaults = config.ProjectTargets()
 	} else {
-		defaults = (&config.Config{Targets: targets}).DefaultTargets()
+		defaults = plain.DefaultTargets()
 	}
 
 	type availTarget struct {
@@ -272,7 +274,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 	if isProjectMode {
 		agentDefaults = config.ProjectAgentTargets()
 	} else {
-		agentDefaults = config.DefaultAgentTargets()
+		agentDefaults = plain.DefaultAgentTargets()
 	}
 
 	items := make([]availTarget, 0, len(defaults))
@@ -300,14 +302,14 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 		if agentTC, ok := agentDefaults[name]; ok {
 			item.AgentPath = agentTC.Path
 		}
-		if it, ok := config.LookupInstructions(name, isProjectMode); ok {
+		if it, ok := plain.LookupInstructions(name, isProjectMode); ok {
 			item.InstructionsFile = filepath.Base(it.Path)
 			item.InstructionsPath = it.Path
 		}
 		if !isProjectMode {
 			// The folder the target's paths are in, so the account preview can move them.
 			if item.ConfigDir = config.AgentConfigDir(name); item.ConfigDir != "" {
-				if home := config.AgentHomeOverride(name); home != "" {
+				if home := plain.AgentHomeOverride(name); home != "" {
 					item.ConfigDir = home
 				}
 			}
@@ -323,7 +325,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 			if other.Name == items[i].Name || !present(other) {
 				continue
 			}
-			for _, p := range config.RuntimeScanPaths(other.Name, isProjectMode) {
+			for _, p := range config.TargetScanPaths(other.Name, targets[other.Name], isProjectMode) {
 				if filepath.Clean(config.ExpandPath(p)) == folder {
 					items[i].ReadBy = append(items[i].ReadBy, other.Name)
 					break

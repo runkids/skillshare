@@ -182,7 +182,8 @@ type reader struct {
 func readers(tools map[string]bool, global map[string]config.TargetConfig) []reader {
 	var out []reader
 	for _, tool := range slices.Sorted(maps.Keys(tools)) {
-		out = append(out, reader{tool, config.RuntimeScanPaths(tool, false), config.RuntimeScanPaths(tool, true)})
+		// A configured plain target knows where it reads, as in an account's shell.
+		out = append(out, reader{tool, config.TargetScanPaths(tool, global[tool], false), config.RuntimeScanPaths(tool, true)})
 	}
 	for _, name := range slices.Sorted(maps.Keys(global)) {
 		if tc := global[name]; tc.Agent != "" {

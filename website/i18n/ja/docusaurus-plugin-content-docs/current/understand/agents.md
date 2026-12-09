@@ -116,7 +116,7 @@ You are a patient math tutor. Walk through problems step by step.
 | `muse` | `~/.config/muse/agents` | `.agents/agents` |
 | `pi` | — | `.pi/agents` |
 
-`XDG_CONFIG_HOME` を設定すると、OpenCode など上記の一部の `~/.config` パスはその配下に移動します。[`~/.config` 配下の Target](../reference/targets/supported-targets.md#targets-under-config) を参照してください。
+`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode など上記の一部の `~/.config` パスは移動します。[`~/.config` 配下の Target](../reference/targets/supported-targets.md#targets-under-config) を参照してください。
 
 Pi が agent ファイルを読み込むには [pi-subagents](https://github.com/nicobailon/pi-subagents/blob/f8248a7d0851df3dec8313764bd0be89d261003d/docs/agents.md#L19-L34) などの拡張機能が必要です。Skillshare は拡張機能の有無にかかわらずファイルを同期します。この拡張機能は、信頼されていないプロジェクトの agent を読み込みません。
 

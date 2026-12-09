@@ -479,7 +479,7 @@ func (r resolver) listing(name string, tc config.TargetConfig) (config.SkillList
 	}
 	dir := filepath.Dir(l.Setting.File)
 	for _, account := range r.accountDirs[l.Agent] {
-		if !sameDir(dir, account) {
+		if !utils.SameDir(dir, account) {
 			continue
 		}
 		setting := *l.Setting
@@ -491,23 +491,6 @@ func (r resolver) listing(name string, tc config.TargetConfig) (config.SkillList
 		break
 	}
 	return l, ok
-}
-
-// sameDir reports whether two paths name one directory, like the MCP writer's
-// account check.
-func sameDir(a, b string) bool {
-	aInfo, aErr := os.Stat(a)
-	bInfo, bErr := os.Stat(b)
-	if aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo) {
-		return true
-	}
-	resolve := func(path string) string {
-		if real, err := filepath.EvalSymlinks(path); err == nil {
-			return real
-		}
-		return filepath.Clean(path)
-	}
-	return utils.PathsEqual(resolve(a), resolve(b))
 }
 
 // Measure sums a listing in unit ("chars" or "tokens"), counting each

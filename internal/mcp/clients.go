@@ -157,6 +157,10 @@ func (s *Service) additionalClientPath(target string, format clientFormat) (stri
 	case "amp", "muse":
 		return filepath.Join(xdg, target, "settings.json"), nil
 	case "goose":
+		// Goose keeps its config under an absolute GOOSE_PATH_ROOT on every platform.
+		if root := s.ConfigDirs["goose"]; root != "" {
+			return filepath.Join(root, "config", "config.yaml"), nil
+		}
 		if platform == "windows" {
 			return filepath.Join(appdata, "Block", "goose", "config", "config.yaml"), nil
 		}

@@ -295,7 +295,7 @@ VS Code Stable のデフォルトのユーザーファイルは以下のとお�
 - Windows: `%APPDATA%/Code/User/mcp.json`
 
 Global の Claude、Codex、Grok、Copilot、OpenCode のパスは、`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、
-`GROK_HOME`、`COPILOT_HOME`、`OPENCODE_CONFIG_DIR` を尊重します。`OPENCODE_CONFIG` は管理対象外です。Amp と Goose は、`.config` パスを使うプラットフォームでは `XDG_CONFIG_HOME` を尊重します。
+`GROK_HOME`、`COPILOT_HOME`、`OPENCODE_CONFIG_DIR` を尊重します。`OPENCODE_CONFIG` は管理対象外です。Amp と Goose は、`.config` パスを使うプラットフォームでは `XDG_CONFIG_HOME` を尊重します。絶対パスの `GOOSE_PATH_ROOT` を設定すると、Goose のファイルはすべてのプラットフォームで `<GOOSE_PATH_ROOT>/config/config.yaml` に移動します。
 project の送信先は、選択された project ルートからの相対パスです。project の trust、
 サーバーの承認、認証は引き続き受け取り側 Agent の責任です。
 

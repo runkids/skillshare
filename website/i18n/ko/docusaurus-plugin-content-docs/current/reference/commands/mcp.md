@@ -395,7 +395,8 @@ VS Code Stable의 기본 사용자 파일은 다음과 같습니다.
 Global Claude, Codex, Grok, Copilot, OpenCode 경로는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `GROK_HOME`, `COPILOT_HOME`, `OPENCODE_CONFIG_DIR`을 존중합니다. `OPENCODE_CONFIG`는
 관리되지 않습니다. Amp와 Goose는 `.config` 경로를 사용하는
-플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다.
+플랫폼에서 `XDG_CONFIG_HOME`을 존중합니다. 절대 경로인 `GOOSE_PATH_ROOT`를 설정하면
+Goose의 파일은 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config/config.yaml`로 이동합니다.
 Project 대상은 선택한 프로젝트 루트를 기준으로 합니다. 프로젝트 신뢰, 서버 승인,
 인증은 여전히 수신 Agent의 책임입니다.
 

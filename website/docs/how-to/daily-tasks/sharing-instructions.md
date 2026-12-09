@@ -87,7 +87,7 @@ skillshare knows these instruction files:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (first 6,000 characters) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-With `XDG_CONFIG_HOME` set, some `~/.config` paths above move under it, such as OpenCode's; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config).
+With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some `~/.config` paths above move, such as OpenCode's; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config).
 
 A [second account](../../reference/targets/configuration.md#agent-config-dir) of
 Claude, Codex or Pi reads the same file inside its own config directory, for example

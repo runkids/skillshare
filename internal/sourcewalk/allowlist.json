@@ -456,6 +456,22 @@
     "note": "Reconcile project agent metadata"
   },
   {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "config",
+    "note": "List Crush's global plugin scripts for its skills folders"
+  },
+  {
+    "file": "internal/config/crush_scripts.go",
+    "function": "crushPlugins",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "config",
+    "note": "List the scripts of one Crush plugin"
+  },
+  {
     "file": "internal/git/info.go",
     "function": "HasLocalContent",
     "callee": "os.ReadDir",
