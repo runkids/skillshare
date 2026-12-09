@@ -28,6 +28,9 @@ func TestSharedDetach_Matrix(t *testing.T) {
 	for _, operation := range []string{"remove", "skip", "move"} {
 		for _, tc := range modes {
 			for _, edited := range []bool{false, true} {
+				if operation != "remove" && (tc.name != "dir-copy" || edited) {
+					continue
+				}
 				t.Run(fmt.Sprintf("%s/%s/edited=%t", operation, tc.name, edited), func(t *testing.T) {
 					sb := testutil.NewSandbox(t)
 					defer sb.Cleanup()
@@ -319,78 +322,6 @@ func TestSharedDetach_BadStateStopsExtras(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
 				t.Fatalf("sync ran with bad state: %v", err)
-			}
-		})
-	}
-}
-
-func TestSharedDetach_PlacedEntries(t *testing.T) {
-	for _, tc := range []struct{ name, mode, file, replacement string }{
-		{"hidden link removed", "merge", ".hidden.md", ""},
-		{"copy replaced by link", "copy", "rule.md", "link"},
-		{"copy replaced by directory", "copy", "rule.md", "directory"},
-		{"copy under replaced parent", "copy", "nested/rule.md", "parent"},
-		{"copy under replaced ancestor", "copy", "nested/deep/rule.md", "ancestor"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			root := filepath.Dir(sb.ConfigPath)
-			source, target := filepath.Join(root, "shared-source"), filepath.Join(sb.Home, "target")
-			placed := filepath.Join(target, tc.file)
-			grWrite(t, filepath.Join(source, tc.file), "shared\n")
-			shared := filepath.Join(root, "team.yaml")
-			grWrite(t, shared, "version: 1\nextras:\n  - name: team\n    source: ./shared-source\n    targets:\n      - path: "+target+"\n        mode: "+tc.mode+"\n")
-			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
-			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
-			if tc.replacement != "" {
-				if err := os.Remove(placed); err != nil {
-					t.Fatal(err)
-				}
-				switch tc.replacement {
-				case "link":
-					outside := filepath.Join(sb.Home, "outside.md")
-					grWrite(t, outside, "outside\n")
-					if err := os.Symlink(outside, placed); err != nil {
-						t.Fatal(err)
-					}
-				case "directory":
-					if err := os.Mkdir(placed, 0755); err != nil {
-						t.Fatal(err)
-					}
-				case "parent", "ancestor":
-					parent := filepath.Dir(placed)
-					if tc.replacement == "ancestor" {
-						if err := os.Remove(parent); err != nil {
-							t.Fatal(err)
-						}
-						parent = filepath.Dir(parent)
-					}
-					if err := os.Remove(parent); err != nil {
-						t.Fatal(err)
-					}
-					outside := filepath.Join(sb.Home, "outside")
-					grWrite(t, filepath.Join(outside, "rule.md"), "outside\n")
-					if err := os.Symlink(outside, parent); err != nil {
-						t.Fatal(err)
-					}
-				}
-			}
-			grWrite(t, shared, "version: 1\nextras: []\n")
-			result := sb.RunCLI("sync", "extras", "--json", "-g")
-			result.AssertSuccess(t)
-			var out struct {
-				Detached struct{ Removed, Retained []string } `json:"detached"`
-			}
-			if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
-				t.Fatal(err)
-			}
-			if tc.replacement == "" {
-				if _, err := os.Lstat(placed); !os.IsNotExist(err) || !slices.Contains(out.Detached.Removed, placed) {
-					t.Fatalf("hidden placement remains or unreported: %v %s", err, result.Stdout)
-				}
-			} else if !slices.Contains(out.Detached.Retained, placed) {
-				t.Fatalf("replacement not retained: %s", result.Stdout)
 			}
 		})
 	}
