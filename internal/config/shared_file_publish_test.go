@@ -169,6 +169,41 @@ func TestSharedOutgoing(t *testing.T) {
 			r.load()
 			r.commit("old.yaml", clean, "new.yaml", clean, "team.yaml", "->new.yaml")
 		}, "old.yaml"},
+		{"remembered folder renamed with symlink", func(r *sharedRepo) {
+			r.pointer = "old/team.yaml"
+			if err := os.Mkdir(filepath.Join(r.dir, "old"), 0755); err != nil {
+				r.t.Fatal(err)
+			}
+			r.commit("old/team.yaml", secret)
+			r.load()
+			r.commit("old/team.yaml", clean)
+			if err := os.Rename(filepath.Join(r.dir, "old"), filepath.Join(r.dir, "new")); err != nil {
+				r.t.Fatal(err)
+			}
+			if err := os.Symlink("new", filepath.Join(r.dir, "old")); err != nil {
+				r.t.Skip(err)
+			}
+			testutil.RunGit(r.t, r.dir, "add", "-A")
+			testutil.RunGit(r.t, r.dir, "commit", "-m", "rename folder")
+		}, "old/team.yaml"},
+		{"remembered folder moved outside with symlink", func(r *sharedRepo) {
+			r.pointer = "old/team.yaml"
+			if err := os.Mkdir(filepath.Join(r.dir, "old"), 0755); err != nil {
+				r.t.Fatal(err)
+			}
+			r.commit("old/team.yaml", secret)
+			r.load()
+			r.commit("old/team.yaml", clean)
+			outside := filepath.Join(r.t.TempDir(), "new")
+			if err := os.Rename(filepath.Join(r.dir, "old"), outside); err != nil {
+				r.t.Fatal(err)
+			}
+			if err := os.Symlink(outside, filepath.Join(r.dir, "old")); err != nil {
+				r.t.Skip(err)
+			}
+			testutil.RunGit(r.t, r.dir, "add", "-A")
+			testutil.RunGit(r.t, r.dir, "commit", "-m", "move folder")
+		}, "old/team.yaml"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &sharedRepo{t: t, dir: t.TempDir(), alias: filepath.Join(t.TempDir(), "alias"), pointer: "team.yaml"}

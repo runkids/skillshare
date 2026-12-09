@@ -32,9 +32,11 @@ func TestSharedFileState(t *testing.T) {
 	if err != nil || other == path {
 		t.Fatalf("distinct config identities: %s %s %v", path, other, err)
 	}
-	for p, mode := range map[string]os.FileMode{path: 0600, filepath.Dir(path): 0700} {
-		if info, err := os.Stat(p); err != nil || info.Mode().Perm() != mode {
-			t.Fatalf("%s mode: %v %v", p, info, err)
+	if runtime.GOOS != "windows" { // File modes are not meaningful on Windows.
+		for p, mode := range map[string]os.FileMode{path: 0600, filepath.Dir(path): 0700} {
+			if info, err := os.Stat(p); err != nil || info.Mode().Perm() != mode {
+				t.Fatalf("%s mode: %v %v", p, info, err)
+			}
 		}
 	}
 	if got, want := filepath.Dir(path), filepath.Join(projectStateDir(runtime.GOOS), "shared"); got != want {
