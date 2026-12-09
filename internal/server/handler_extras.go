@@ -791,7 +791,15 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 			Targets: make([]extraTargetSyncResult, 0, len(extra.Targets)),
 		}
 		if run.SourceMissing {
-			result.Warnings = []string{fmt.Sprintf("Source directory does not exist: %s. Create it to start syncing %s", sourceDir, extra.Name)}
+			hint := "Create it to start syncing " + extra.Name
+			if extra.Remote != "" {
+				command := "skillshare install"
+				if projectRoot != "" {
+					command += " -p"
+				}
+				hint = "Run " + command + " to restore " + extra.Name
+			}
+			result.Warnings = []string{fmt.Sprintf("Source directory does not exist: %s. %s", sourceDir, hint)}
 		}
 
 		for _, tr := range run.Targets {

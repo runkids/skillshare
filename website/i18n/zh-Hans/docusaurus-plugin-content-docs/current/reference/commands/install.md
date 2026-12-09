@@ -892,7 +892,7 @@ skillshare sync  # ← 别忘了这一步！
 使用 `--name` 指定远程 extra 的名称；`extras` 命令中的 `--as` 指定目标文件名。
 
 
-使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安装 Git 目录。通过 `skillshare extras` 配置 target，再运行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安装会经过常规审计；`--skip-audit` 和 `--force` 与 skill 的含义相同。不带参数的 `skillshare install -p` 按 `.skillshare/extras.lock.json` 中的 pin 恢复缺失的 extra；全局安装使用分支最新版本。`--frozen` 只检查 skill。
+使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安装 Git 目录。通过 `skillshare extras` 配置 target，再运行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安装会经过常规审计；`--skip-audit` 和 `--force` 与 skill 的含义相同。不带参数的 `skillshare install -p` 按 `.skillshare/extras.lock.json` 中的 pin 恢复缺失的 extra；全局安装使用分支最新版本。`--frozen` 只检查 skill。 普通项目安装也会将没有本地修改的现有 extra 移动到锁定的提交。
 
 ## 另请参阅
 

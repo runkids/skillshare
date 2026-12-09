@@ -148,7 +148,7 @@ func cmdStatus(args []string) error {
 		if extras := cfg.EffectiveExtras(); len(extras) > 0 {
 			printExtrasStatus(extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			})
+			}, false)
 		}
 
 		printAuditStatus(cfg.Audit)

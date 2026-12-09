@@ -97,3 +97,65 @@ func TestCheckoutOnBranchDetachedDefault(t *testing.T) {
 		t.Fatal("detached checkout accepted for default branch")
 	}
 }
+
+func TestHandleUpdate_SkillPullSelection(t *testing.T) {
+	repo, sha, _ := setupPinRemote(t)
+	for _, tc := range []struct {
+		name     string
+		detached bool
+		commit   string
+	}{
+		{name: "pinned", commit: sha},
+		{name: "detached default", detached: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dest := filepath.Join(t.TempDir(), "repo")
+			if err := cloneRepo(repo, dest, "", true, nil); err != nil {
+				t.Fatal(err)
+			}
+			if tc.detached {
+				runGit(t, dest, "checkout", "--detach")
+			}
+			source, err := ParseSource(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source.Commit = tc.commit
+			result, err := handleUpdate(source, dest, &InstallResult{}, InstallOptions{DryRun: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Action != "would update (git pull)" {
+				t.Fatalf("action = %q", result.Action)
+			}
+		})
+	}
+}
+
+func TestInstallExtra_CopyErrorNamesExtra(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(filepath.Join(repo, "rules"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(root, "outside")
+	if err := os.WriteFile(outside, []byte("fixture"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repo, "rules", "escape")); err != nil {
+		t.Skip(err)
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "config", "user.email", "test@test.com")
+	runGit(t, repo, "config", "user.name", "test")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "fixture")
+	source, err := ParseSource("file://" + repo + "//rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Install(source, filepath.Join(root, "installed"), InstallOptions{Kind: "extra", SourceDir: root})
+	if err == nil || !strings.Contains(err.Error(), "failed to copy extra") {
+		t.Fatalf("error = %v", err)
+	}
+}

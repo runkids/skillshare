@@ -19,7 +19,8 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// installs. Legacy installs of repo-root orchestrators (root SKILL.md plus
 	// child skills) used to be full repository clones; migrate those through the
 	// discovery installer so the root skill becomes SKILL.md-only.
-	pullInPlace := source.Commit == "" && source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) && checkoutOnBranch(destPath, source.Branch)
+	pullInPlace := (opts.Kind != "extra" || source.Commit == "") && source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) &&
+		((opts.Kind != "extra" && source.Branch == "") || checkoutOnBranch(destPath, source.Branch))
 	if pullInPlace && opts.MergeBase != nil {
 		// A merge stages the new version and swaps it in like a reinstall, which
 		// would replace a followed checkout: the user's own clone.

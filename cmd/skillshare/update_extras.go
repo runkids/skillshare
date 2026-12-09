@@ -133,7 +133,9 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 		if installed != nil {
 			renderInstallWarningsWithResult("", installed.Warnings, opts.auditVerbose, installed)
 		}
-		if !opts.dryRun {
+		if opts.dryRun {
+			result.skipped++
+		} else {
 			fresh, _, e := install.ReadMetadata(sourceRoot)
 			if e != nil {
 				err = e
@@ -146,6 +148,7 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 			}
 			if before != commit || modified {
 				result.updated++
+				result.items = append(result.items, updateJSONItem{Name: name, Type: "extra", Status: "updated"})
 			} else {
 				result.upToDate++
 			}
@@ -168,7 +171,11 @@ func cmdUpdateExtras(args []string, root string, project bool, start time.Time) 
 		if opts.dryRun {
 			verb = "Would update"
 		}
-		ui.Done(ui.MarkOK, fmt.Sprintf("%s %d extra(s), skipped %d", verb, result.updated, result.skipped), time.Since(start))
+		count := result.updated
+		if opts.dryRun {
+			count = len(names)
+		}
+		ui.Done(ui.MarkOK, fmt.Sprintf("%s %d extra(s), skipped %d", verb, count, result.skipped), time.Since(start))
 	}
 	return err
 }

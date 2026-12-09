@@ -80,11 +80,10 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 		printInstallRow(name, filepath.Join(root, name), opts.DryRun, start)
 	}
 	if result != nil && result.Action == "skipped" {
-		summary.SkippedSkills = append(summary.SkippedSkills, name)
+		summary.SkippedExtras = append(summary.SkippedExtras, name)
 	} else {
-		summary.InstalledSkills = append(summary.InstalledSkills, name)
+		summary.InstalledExtras = append(summary.InstalledExtras, name)
 	}
-	summary.SkillCount = len(summary.InstalledSkills)
 	if opts.DryRun {
 		return summary, nil
 	}

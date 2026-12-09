@@ -945,8 +945,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	if extraErr != nil {
 		ui.StepFail("extras", extraErr.Error())
 	}
-	summary.InstalledSkills = restored
-	summary.SkillCount = len(restored)
+	summary.InstalledExtras = restored
 	store, storeErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
 	if storeErr != nil {
 		return summary, fmt.Errorf("failed to load metadata: %w", storeErr)
@@ -975,7 +974,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 
 	result, err := install.InstallFromConfig(ctx, opts)
 
-	summary.InstalledSkills = append(restored, result.InstalledSkills...)
+	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
 	summary.SkillCount = len(summary.InstalledSkills)

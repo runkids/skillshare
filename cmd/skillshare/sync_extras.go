@@ -140,7 +140,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
-			printMissingExtraSource(extra.Name, extraSource, jsonOutput)
+			printMissingExtraSource(extra, extraSource, jsonOutput, false)
 			if jsonOutput {
 				jsonEntries = append(jsonEntries, syncExtrasJSONEntry{Name: extra.Name, Targets: []syncExtrasJSONTarget{}})
 			}
@@ -255,7 +255,7 @@ func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool,
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
-			printMissingExtraSource(extra.Name, extraSource, jsonOutput)
+			printMissingExtraSource(extra, extraSource, jsonOutput, true)
 			if jsonOutput {
 				jsonEntries = append(jsonEntries, syncExtrasJSONEntry{Name: extra.Name, Targets: []syncExtrasJSONTarget{}})
 			}
@@ -397,12 +397,21 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 
 // printMissingExtraSource tells the user, unless jsonOutput, that an extra was
 // skipped because its source directory does not exist.
-func printMissingExtraSource(name, sourceDir string, jsonOutput bool) {
+func printMissingExtraSource(extra config.ExtraConfig, sourceDir string, jsonOutput, project bool) {
+	name := extra.Name
 	if jsonOutput {
 		return
 	}
 	ui.Row(ui.MarkWarn, name, "source folder not found: "+shortenPath(sourceDir), ui.RowWidth(name))
-	ui.Note("Create it to start syncing " + name)
+	if extra.Remote != "" {
+		command := "skillshare install"
+		if project {
+			command += " -p"
+		}
+		ui.Note("Run " + command + " to restore " + name)
+	} else {
+		ui.Note("Create it to start syncing " + name)
+	}
 }
 
 // extrasSyncTotals accumulates target outcomes for the summary and oplog.

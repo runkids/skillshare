@@ -892,7 +892,7 @@ skillshare sync  # ← 忘れずに！
 リモート extra の名前には `--name` を使います。`extras` コマンドの `--as` はターゲットのファイル名です。
 
 
-Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` でインストールできます。`skillshare extras` でターゲットを設定し、`skillshare sync extras -p` を実行します。`--branch` でブランチを指定できます。通常の監査が適用され、`--skip-audit` と `--force` の意味は Skill と同じです。引数なしの `skillshare install -p` は `.skillshare/extras.lock.json` のピンで欠けた extra を復元します。グローバルではブランチの先端を使います。`--frozen` は Skill のみを確認します。
+Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` でインストールできます。`skillshare extras` でターゲットを設定し、`skillshare sync extras -p` を実行します。`--branch` でブランチを指定できます。通常の監査が適用され、`--skip-audit` と `--force` の意味は Skill と同じです。引数なしの `skillshare install -p` は `.skillshare/extras.lock.json` のピンで欠けた extra を復元します。グローバルではブランチの先端を使います。`--frozen` は Skill のみを確認します。 通常のプロジェクト install は、ローカル編集のない既存の extra もピンされたコミットに移動します。
 
 ## 関連項目
 

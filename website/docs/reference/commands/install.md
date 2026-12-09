@@ -910,4 +910,4 @@ skillshare sync  # ← Don't forget!
 
 Install a Git directory into the extras source with `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`. The `--name` option names the extra; in `extras` commands, `--as` names a target file. Configure its targets with `skillshare extras` and run `skillshare sync extras -p`. Use `--branch` to follow a branch. The install uses the normal audit gate; `--skip-audit` and `--force` have the same meaning as for skills.
 
-A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. `--frozen` checks skills only and does not restore or verify extras.
+A bare `skillshare install -p` restores missing remote extras at their project pins in `.skillshare/extras.lock.json`; global install restores missing extras at the branch tip. A plain project install also moves existing extras to the pinned commit when they have no local edits. `--frozen` checks skills only and does not restore or verify extras.

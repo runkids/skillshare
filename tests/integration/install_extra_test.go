@@ -112,14 +112,32 @@ func TestInstallExtra_RestoreAndUpdate(t *testing.T) {
 	if got := sb.ReadFile(filepath.Join(root, "extras.lock.json")); got != lockBefore {
 		t.Fatal("skill install changed extras lock")
 	}
-	sb.RunCLIInDir(project, "update", "extras", "rules", "--dry-run", "-p").AssertSuccess(t)
+	dry := sb.RunCLIInDir(project, "update", "extras", "rules", "--dry-run", "-p")
+	dry.AssertSuccess(t)
+	if !strings.Contains(dry.Stdout+dry.Stderr, "Would update 1 extra(s), skipped 1") {
+		t.Errorf("dry run count: %s %s", dry.Stdout, dry.Stderr)
+	}
 	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "first\n" {
 		t.Fatalf("dry run changed content: %q", got)
 	}
 	if got := sb.ReadFile(filepath.Join(root, "extras.lock.json")); got != lockBefore {
 		t.Fatal("dry run changed pin")
 	}
-	sb.RunCLIInDir(project, "update", "extras", "rules", "-p").AssertSuccess(t)
+	updated := sb.RunCLIInDir(project, "update", "extras", "rules", "--json", "-p")
+	updated.AssertSuccess(t)
+	var updateOutput struct {
+		Items []struct {
+			Name   string `json:"name"`
+			Type   string `json:"type"`
+			Status string `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(updated.Stdout), &updateOutput); err != nil {
+		t.Fatal(err)
+	}
+	if len(updateOutput.Items) != 1 || updateOutput.Items[0].Name != "rules" || updateOutput.Items[0].Type != "extra" || updateOutput.Items[0].Status != "updated" {
+		t.Errorf("missing updated item: %s", updated.Stdout)
+	}
 	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "second\n" {
 		t.Fatalf("updated %q", got)
 	}
@@ -174,6 +192,12 @@ func TestInstallExtra_GlobalAndConflicts(t *testing.T) {
 	var output map[string]any
 	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
 		t.Fatalf("invalid JSON: %v: %s", err, result.Stdout)
+	}
+	if got, ok := output["extras"].([]any); !ok || len(got) != 1 || got[0] != "rules" {
+		t.Errorf("missing extras in install JSON: %s", result.Stdout)
+	}
+	if got, ok := output["skills"].([]any); ok && len(got) != 0 {
+		t.Errorf("extra reported as skill: %s", result.Stdout)
 	}
 	result = sb.RunCLI("install", remote, "--kind", "extra", "--name", "rules", "-g")
 	result.AssertSuccess(t)
@@ -375,12 +399,8 @@ func TestInstallExtra_ManifestUpdateFollowsMovedPin(t *testing.T) {
 	sb.RunCLIInDir(project, "update", "extras", "rules", "-p").AssertSuccess(t)
 	sb.WriteFile(filepath.Join(root, "extras.lock.json"), newPin)
 	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
-	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "third\n" {
-		t.Fatalf("bare install changed content: %q", got)
-	}
-	sb.RunCLIInDir(project, "install", "--update", "-p").AssertSuccess(t)
 	if got := sb.ReadFile(filepath.Join(root, "extras/rules/a.mdc")); got != "second\n" {
-		t.Fatalf("pinned content = %q", got)
+		t.Fatalf("bare install did not follow pin: %q", got)
 	}
 }
 
@@ -433,5 +453,26 @@ func TestInstallExtra_UpdateJSONReportsLocalEdit(t *testing.T) {
 	}
 	if len(output.Items) != 1 || output.Items[0].Name != "rules" || output.Items[0].Status != "skipped" {
 		t.Fatalf("missing skipped item: %s", result.Stdout)
+	}
+}
+
+func TestInstallExtra_MissingRemoteSourceHints(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.mdc"), "safe\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(project, ".skillshare/extras/rules")); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"sync", "extras", "-p"}, {"status", "-p"}} {
+		result := sb.RunCLIInDir(project, args...)
+		result.AssertSuccess(t)
+		if !strings.Contains(result.Stdout+result.Stderr, "skillshare install -p") {
+			t.Errorf("%v missing install hint: %s %s", args, result.Stdout, result.Stderr)
+		}
 	}
 }

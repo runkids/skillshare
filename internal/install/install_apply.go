@@ -901,7 +901,11 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Copy subdirectory to destination
 	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
-		return nil, fmt.Errorf("failed to copy skill: %w", err)
+		kind := "skill"
+		if opts.Kind == "extra" {
+			kind = "extra"
+		}
+		return nil, fmt.Errorf("failed to copy %s: %w", kind, err)
 	}
 
 	// Security audit
