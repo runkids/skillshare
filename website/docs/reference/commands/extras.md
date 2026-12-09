@@ -732,7 +732,9 @@ Rules:
   kept as a drift backup first.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
-  sync comes back (or no file, if there was none). A `modified` target is kept as a
+  sync comes back (or no file, if there was none). A `copy` target counts as the
+  extra's only when sync wrote it: a file that was already identical to the source stays,
+  and the dashboard's restore preview shows it kept. A `modified` target is kept as a
   drift backup first. For a block, only that block goes; the rest of the file stays,
   and a file the block created is removed only when nothing else is left in it. `--remove-target` without `--prune` leaves the single-file target in place and
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again

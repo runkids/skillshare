@@ -614,7 +614,7 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
   編集されたコピーは先に drift バックアップとして保存されます。
 - `extras remove` と `--remove-target --prune` は各 Target のファイルを元に戻します。リンク、
   コピー、または import 行が取り除かれ、最初の sync の前にあったファイルやシンボリックリンクが戻ります
-  （元々なかった場合はファイルなし）。`modified` の Target は、先に drift バックアップとして保存されます。
+  （元々なかった場合はファイルなし）。`copy` の Target は sync が書き込んだ場合だけその extra のものとみなされるため、Source と同じ内容のファイルが元からあった場合は残り、ダッシュボードの復元プレビューでも残ると表示されます。`modified` の Target は、先に drift バックアップとして保存されます。
   `--prune` なしの `--remove-target` は単一ファイルの Target を残し、管理対象から外して復元ポイントを破棄します。後の sync では削除されず、再接続時に新しい復元ポイントが記録されます。
 - `extras collect` はサポートされていません。Target で行った編集を残すには、Source ファイルに
   コピーし直してください。共有 `AGENTS.md` の場合は、ダッシュボードの **AGENTS.md** タブで

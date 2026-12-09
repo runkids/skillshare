@@ -633,7 +633,7 @@ extras:
   편집된 복사본은 먼저 drift 백업으로 보관합니다.
 - `extras remove`와 `--remove-target --prune`은 각 target 파일을 복원합니다. 링크,
   복사본 또는 import 줄이 사라지고, 첫 sync 전에 있던 파일이나 symlink가 돌아옵니다
-  (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.
+  (원래 없었다면 파일도 없습니다). `copy` target은 sync가 쓴 경우에만 그 extra의 것으로 보므로, source와 같은 내용의 파일이 원래 있었다면 그대로 남고 대시보드의 복원 미리보기에도 남는다고 표시됩니다. `modified` target은 먼저 drift 백업으로 보관됩니다.
   `--prune` 없는 `--remove-target`은 single-file target을 그대로 두고 관리를 중단하며 복원 지점을 잊습니다. 이후 sync는 이를 정리하지 않으며, 다시 연결할 때 새 복원 지점을 기록합니다.
 - `extras collect`는 지원하지 않습니다. target에서 한 편집을 유지하려면 source 파일에 다시
   복사하세요. 공유 `AGENTS.md`의 경우 대시보드 **AGENTS.md** 탭의 **공유 파일에 반영**이

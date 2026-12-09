@@ -237,7 +237,8 @@ previous mode wrote (block, `@` line, or copy), so the file never holds the sour
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
-`extras <name> --remove-target <path> --prune` put that state back; in `import`
+`extras <name> --remove-target <path> --prune` put that state back (a `copy` target
+counts only if sync wrote it, so an identical file that was already there stays); in `import`
 mode they only drop the managed line when the file has other content, and in
 `prepend`/`append` mode only that source's block (an edited block is kept as a
 drift backup first). Later edits

@@ -680,9 +680,12 @@ detach the same way. Syncing one extra from the dashboard or the `extras list` T
 detaches only that extra's own departed deliveries, such as its old target after a
 move; other extras' departures wait for the next full extras sync. Syncing one
 project from the dashboard records what it places but detaches nothing. If the
-placement record cannot be saved, the entries that sync just placed for that target
-are removed again and the target reports the error; the next sync places and records
-them again.
+placement record cannot be saved, the entries that sync created or changed for that
+target are removed again (links already in place stay) and the target reports the error;
+the next sync places and records them again. If the record cannot be read, the global
+extras sync stops with the error and places no extra, shared or not: `sync extras` and
+`sync --all` exit non-zero (`sync --all` still syncs skills, agents, MCP and hooks), and
+the dashboard's extras sync reports the error.
 
 :::info Both modes supported
 `sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`. Global mode also syncs the extras declared inside [`projects:`](/docs/reference/targets/configuration#projects) entries, named `<project>@<extra>`.

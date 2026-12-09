@@ -615,7 +615,7 @@ extras:
   的自有内容（包括空内容）；若未用过则使用连接前的内容，再加上 import 区块。编辑过的副本会先作为 drift 备份保留。
 - `extras remove` 和 `--remove-target --prune` 会还原每个 target 文件：移除链接、副本或
   import 行，并放回第一次 sync 之前的文件或 symlink（原本没有文件则不留文件）。
-  `modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。
+  `copy` target 只有在由 sync 写入时才算作该 extra 的文件，因此原本就与 source 相同的文件会保留，控制台的还原预览也会显示保留。`modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。
 - 不支持 `extras collect`。要保留在 target 中做的修改，请把它复制回 source 文件。
   对于共享的 `AGENTS.md`，控制台 **AGENTS.md** 标签页中的 **收进** 会替你完成这一步。
 
