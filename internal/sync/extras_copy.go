@@ -127,11 +127,11 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 			}
 			destinations[dst] = src
 			// Open the nearest existing directory so preflight checks every destination component.
-			e := checkCopyPath(c.Root, dst)
+			e := checkCopyPath(c.Root, filepath.Dir(dst))
 			if e != nil {
 				return nil, fmt.Errorf("cannot copy %s to %s: %w", src, dst, e)
 			}
-			info, e = os.Lstat(dst)
+			info, e = os.Stat(dst)
 			exists := e == nil
 			if e != nil && !os.IsNotExist(e) {
 				return nil, e
@@ -176,16 +176,8 @@ func (p *SharedCopyPlan) Lines() []string {
 func (p *SharedCopyPlan) Apply() error {
 	for _, f := range p.files {
 		if f.exists {
-			info, err := os.Lstat(f.to)
-			if err != nil || !info.Mode().IsRegular() {
-				return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
-			}
-			same, err := sameCopy(f.from, f.to)
-			if err != nil {
+			if err := checkExistingCopy(f); err != nil {
 				return err
-			}
-			if !same {
-				return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
 			}
 		}
 	}
@@ -222,6 +214,25 @@ func (p *SharedCopyPlan) Apply() error {
 		if e != nil {
 			return fmt.Errorf("cannot copy %s to %s: %w", f.from, f.to, e)
 		}
+	}
+	return nil
+}
+
+// checkExistingCopy rechecks the parent and the content before reusing a file link.
+func checkExistingCopy(f sharedCopyFile) error {
+	if err := checkCopyPath(f.root, filepath.Dir(f.to)); err != nil {
+		return err
+	}
+	info, err := os.Stat(f.to)
+	if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
+	}
+	same, err := sameCopy(f.from, f.to)
+	if err != nil {
+		return err
+	}
+	if !same {
+		return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
 	}
 	return nil
 }

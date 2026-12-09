@@ -504,7 +504,7 @@ unset SKILLSHARE_CONFIG
 - RETRY_FINISHED
 - LOCAL_EXTRAS_GONE
 - [{"name":"notes","origin":"shared"}]
-- shared extra "notes" already exists
+- shared extra "notes" already exists; remove the local override or skip the shared extra
 - DIFFERENT_REFUSED
 - NOTHING_WRITTEN
 - kind "hooks" is added by a later version

@@ -36,13 +36,7 @@ func portable(abs, dir string) string {
 }
 
 func localPath(p string) (string, error) {
-	home, _ := os.UserHomeDir()
-	if p == "~" {
-		p = home
-	} else if strings.HasPrefix(p, "~/") {
-		p = filepath.Join(home, p[2:])
-	}
-	return filepath.Abs(p)
+	return filepath.Abs(ExpandPath(p))
 }
 
 func isContainedRelative(p string) bool {
@@ -71,8 +65,7 @@ func toShared(e ExtraConfig, dir string) (ExtraConfig, []SharedCopy, error) {
 				copies = append(copies, SharedCopy{Extra: original, From: src, To: dst, File: e.File, Root: dir})
 			}
 		} else {
-			home, _ := os.UserHomeDir()
-			e.Source = utils.FoldHomePathWith(src, home)
+			e.Source = portable(src, dir)
 		}
 	}
 	for i := range e.Targets {

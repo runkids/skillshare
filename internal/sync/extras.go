@@ -69,7 +69,7 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 			}
 			return nil
 		}
-		if fi.Name() == reservedMetadataFile || strings.HasPrefix(fi.Name(), sourcefs.SharedCopyTempPrefix) {
+		if fi.Name() == reservedMetadataFile || sourcefs.IsSharedCopyTemp(fi.Name()) {
 			return nil // internal bookkeeping and incomplete copies are not content
 		}
 		rel, relErr := filepath.Rel(sourcePath, path)

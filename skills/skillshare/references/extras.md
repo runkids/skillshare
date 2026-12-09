@@ -16,7 +16,7 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 - Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
-Files whose names start with `.skillshare-copy-` are reserved and never synced.
+Temporary names consisting of `.skillshare-copy-` followed by 26 uppercase base32 characters (`A–Z`, `2–7`) are not synced.
 
 ## extras init
 
@@ -120,10 +120,10 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   refuses when `shared.path` is already set. A valid file already there (a second machine after
   `pull`) is adopted as it is; an invalid one is refused. `--move extras` (or `--all`) publishes every
   local extra; one the file already declares identically is accepted, a different one stops with
-  `shared extra "<name>" already exists`.
+  `shared extra "<name>" already exists; remove the local override or skip the shared extra`.
 - `add` and `init --move` read relative paths from the current folder, as sync does, so run them
   where you run sync. A relative `source` inside that folder keeps its text and its files are copied
-  beside the shared file. A `../`, `~/` or absolute `source` is written as `~/...` or absolute, with no
+  beside the shared file. A `../`, `~/` or absolute `source` is written relative to the shared file’s folder when inside it, otherwise as `~/...` or absolute, with no
   copy. A contained relative path-valued extension is also copied beside the shared file and stays
   relative. Targets and other path-valued extensions are rewritten relative to the shared file's folder when inside it, else `~/...` or absolute, with no copy. Absolute paths outside home warn `not portable`.
 - `init --path` warns `files do not travel: <path>` if the shared file is outside the Git root;
@@ -131,9 +131,9 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
 - `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
   and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
   or `../...`); not with `git_root: extras` for an extra without its own `source`.
-- Copies are exactly what sync reads: links followed, `.git`, `.metadata.json` and `.skillshare-copy-*` temporary files skipped, only the
+- Copies are exactly what sync reads: links followed, `.git`, `.metadata.json` and `.skillshare-copy-` temporary names followed by 26 uppercase base32 characters skipped, only the
   `file` of a single-file extra, an empty source folder created empty. An identical file (contents and
-  execute bit) is reused; a different one, or a folder or link where a file goes, stops the whole
+  execute bit), including a file link, is reused; a different file or linked file, or a folder where a file goes, stops the whole
   command before any write with `destination collision: <from> and <to> differ`. A file only in a directory destination also stops the command. Originals are never deleted.
 - When a single-file extra is copied, its old placement is taken back before `config.yaml` is
   written; the command places it from the new path before succeeding. If a later step fails, run `skillshare sync extras`.

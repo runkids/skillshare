@@ -200,7 +200,7 @@ func TestSharedCopiesInterruptedTemporaryIgnored(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, "one"), []byte("complete"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dst, ".skillshare-copy-interrupted"), []byte("partial"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dst, ".skillshare-copy-ABCDEFGHIJKLMNOPQRSTUVWXYZ"), []byte("partial"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	files, err := DiscoverExtraFiles(dst)

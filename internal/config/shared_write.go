@@ -61,6 +61,7 @@ type sharedEdit struct {
 	localExists, sharedExists bool
 	cfg                       *Config
 	extras                    []ExtraConfig
+	sharedDoc                 *sharedFileDocument
 	copies                    []SharedCopy
 	sources                   []string
 }
@@ -105,7 +106,7 @@ func (e *sharedEdit) readShared(path string) error {
 		if problem != nil {
 			return problem
 		}
-		e.extras = slices.Clone(doc.extras)
+		e.setSharedDocument(doc)
 	}
 	return nil
 }
@@ -141,12 +142,11 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 			return nil, err
 		}
 		if e.sharedExists {
-			doc, _ := CheckSharedFile(e.sharedPath, e.sharedOld)
-			if reflect.DeepEqual(doc.extras, e.extras) {
+			if reflect.DeepEqual(e.sharedDoc.extras, e.extras) {
 				data = e.sharedOld
 			}
 		}
-		if _, problem := CheckSharedFile(e.sharedPath, data); problem != nil {
+		if problem := e.validateSharedChange(data); problem != nil {
 			return nil, problem
 		}
 		for _, extra := range e.extras {
@@ -199,7 +199,7 @@ func (e *sharedEdit) publish(extra ExtraConfig) error {
 	for _, existing := range e.extras {
 		if strings.EqualFold(existing.Name, moved.Name) {
 			if !reflect.DeepEqual(existing, moved) {
-				return fmt.Errorf("shared extra %q already exists", moved.Name)
+				return fmt.Errorf("shared extra %q already exists; remove the local override or skip the shared extra", moved.Name)
 			}
 			e.copies = append(e.copies, copies...)
 			return nil
@@ -337,4 +337,17 @@ func PrepareSharedSkip(local, pattern string, remove bool) (*SharedChange, error
 		change.Warnings = append(change.Warnings, fmt.Sprintf("skip pattern %q matches no extras", pattern))
 	}
 	return change, nil
+}
+
+func (e *sharedEdit) setSharedDocument(doc *sharedFileDocument) {
+	e.sharedDoc = doc
+	e.extras = slices.Clone(doc.extras)
+}
+
+func (e *sharedEdit) validateSharedChange(data []byte) *SharedFileUnavailable {
+	if e.sharedExists && bytes.Equal(data, e.sharedOld) {
+		return nil
+	}
+	_, problem := CheckSharedFile(e.sharedPath, data)
+	return problem
 }
