@@ -17,6 +17,7 @@ import (
 type SharedChange struct {
 	Copies        []SharedCopy
 	Warnings      []string
+	Moved         []string // names of the extras published by this change
 	MovedSources  []string
 	SharedPath    string
 	GitRoot       string
@@ -63,7 +64,7 @@ type sharedEdit struct {
 	extras                    []ExtraConfig
 	sharedDoc                 *sharedFileDocument
 	copies                    []SharedCopy
-	sources                   []string
+	moved, sources            []string
 }
 
 func snapshot(path string) ([]byte, bool, error) {
@@ -106,7 +107,7 @@ func (e *sharedEdit) readShared(path string) error {
 		if problem != nil {
 			return problem
 		}
-		e.setSharedDocument(doc)
+		e.sharedDoc, e.extras = doc, slices.Clone(doc.extras)
 	}
 	return nil
 }
@@ -131,52 +132,44 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	local.check = func() error { return unchanged(e.localPath, e.localOld, e.localExists) }
-	change := &SharedChange{local: local, Copies: e.copies, MovedSources: e.sources, SharedPath: e.sharedPath, GitRoot: e.cfg.EffectiveGitRoot()}
+	change := &SharedChange{local: local, Copies: e.copies, Moved: e.moved, MovedSources: e.sources, SharedPath: e.sharedPath, GitRoot: e.cfg.EffectiveGitRoot()}
+	// Refuse a changed shared snapshot even when the shared bytes are unchanged.
+	local.check = func() error {
+		if err := unchanged(e.localPath, e.localOld, e.localExists); err != nil || e.sharedPath == "" || change.shared != nil {
+			return err
+		}
+		return unchanged(e.sharedPath, e.sharedOld, e.sharedExists)
+	}
 	if change.SharedPath == "" && e.cfg.Shared != nil {
 		change.SharedPath, _ = mcp.ExternalPath(e.localPath, e.cfg.Shared.Path)
 	}
-	if writeShared {
-		data, err := marshalConfig(sharedPayload{sharedFileVersion, e.extras}, []byte("# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json\n"), e.sharedOld)
+	if !writeShared {
+		return change, nil
+	}
+	data, err := marshalConfig(sharedPayload{sharedFileVersion, e.extras}, []byte("# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json\n"), e.sharedOld)
+	if err != nil {
+		return nil, err
+	}
+	if e.sharedExists && reflect.DeepEqual(e.sharedDoc.extras, e.extras) {
+		data = e.sharedOld
+	}
+	if !e.sharedExists || !bytes.Equal(data, e.sharedOld) {
+		if _, problem := CheckSharedFile(e.sharedPath, data); problem != nil {
+			return nil, problem
+		}
+		change.shared = &SaveCandidate{path: e.sharedPath, Bytes: data, check: func() error {
+			if err := unchanged(e.localPath, e.localOld, e.localExists); err != nil {
+				return err
+			}
+			return unchanged(e.sharedPath, e.sharedOld, e.sharedExists)
+		}}
+	}
+	for _, extra := range e.extras {
+		_, warnings, err := resolveSharedExtra(e.sharedPath, extra)
 		if err != nil {
 			return nil, err
 		}
-		if e.sharedExists {
-			if reflect.DeepEqual(e.sharedDoc.extras, e.extras) {
-				data = e.sharedOld
-			}
-		}
-		if problem := e.validateSharedChange(data); problem != nil {
-			return nil, problem
-		}
-		for _, extra := range e.extras {
-			_, warnings, err := resolveSharedExtra(e.sharedPath, extra)
-			if err != nil {
-				return nil, err
-			}
-			change.Warnings = append(change.Warnings, warnings...)
-		}
-		if !e.sharedExists || !bytes.Equal(data, e.sharedOld) {
-			change.shared = &SaveCandidate{path: e.sharedPath, Bytes: data, check: func() error {
-				if err := unchanged(e.localPath, e.localOld, e.localExists); err != nil {
-					return err
-				}
-				return unchanged(e.sharedPath, e.sharedOld, e.sharedExists)
-			}}
-		}
-	}
-	// Refuse a changed shared snapshot even when the shared bytes are unchanged.
-	if e.sharedPath != "" {
-		prev := local.check
-		local.check = func() error {
-			if err := prev(); err != nil {
-				return err
-			}
-			if change.shared != nil {
-				return nil
-			}
-			return unchanged(e.sharedPath, e.sharedOld, e.sharedExists)
-		}
+		change.Warnings = append(change.Warnings, warnings...)
 	}
 	return change, nil
 }
@@ -196,17 +189,21 @@ func (e *sharedEdit) publish(extra ExtraConfig) error {
 	if err != nil {
 		return err
 	}
+	e.moved = append(e.moved, extra.Name)
+	if !isContainedRelative(extra.Source) {
+		src, _ := localPath(ResolveExtrasSourceDir(extra, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource()))
+		e.sources = append(e.sources, src)
+	}
+	e.copies = append(e.copies, copies...)
 	for _, existing := range e.extras {
 		if strings.EqualFold(existing.Name, moved.Name) {
 			if !reflect.DeepEqual(existing, moved) {
 				return fmt.Errorf("shared extra %q already exists; remove the local override or skip the shared extra", moved.Name)
 			}
-			e.copies = append(e.copies, copies...)
 			return nil
 		}
 	}
 	e.extras = append(e.extras, moved)
-	e.copies = append(e.copies, copies...)
 	return nil
 }
 func PrepareSharedInit(local, shared string, move bool) (*SharedChange, error) {
@@ -239,11 +236,6 @@ func PrepareSharedInit(local, shared string, move bool) (*SharedChange, error) {
 			if err = e.publish(extra); err != nil {
 				return nil, err
 			}
-			if !isContainedRelative(extra.Source) {
-				src := ResolveExtrasSourceDir(extra, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
-				src, _ = localPath(src)
-				e.sources = append(e.sources, src)
-			}
 		}
 		e.cfg.Extras = nil
 	}
@@ -266,11 +258,6 @@ func PrepareSharedAdd(local, name string) (*SharedChange, error) {
 				return nil, err
 			}
 			e.cfg.Extras = slices.Delete(e.cfg.Extras, i, i+1)
-			if !isContainedRelative(extra.Source) {
-				src := ResolveExtrasSourceDir(extra, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
-				src, _ = localPath(src)
-				e.sources = append(e.sources, src)
-			}
 			return e.finish(true)
 		}
 	}
@@ -337,17 +324,4 @@ func PrepareSharedSkip(local, pattern string, remove bool) (*SharedChange, error
 		change.Warnings = append(change.Warnings, fmt.Sprintf("skip pattern %q matches no extras", pattern))
 	}
 	return change, nil
-}
-
-func (e *sharedEdit) setSharedDocument(doc *sharedFileDocument) {
-	e.sharedDoc = doc
-	e.extras = slices.Clone(doc.extras)
-}
-
-func (e *sharedEdit) validateSharedChange(data []byte) *SharedFileUnavailable {
-	if e.sharedExists && bytes.Equal(data, e.sharedOld) {
-		return nil
-	}
-	_, problem := CheckSharedFile(e.sharedPath, data)
-	return problem
 }

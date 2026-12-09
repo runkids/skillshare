@@ -426,7 +426,6 @@ ss shared unskip extras rules >/dev/null
 ss shared unskip extras rules >/dev/null 2>&1
 B=$(snap)
 paste -d' ' <(echo "$A") <(echo "$B") | awk '{print $1, "ok+" $5-$2, "error+" $6-$3}'
-ss log --json --tail 1 --cmd shared-add --status ok | jq -r '"copies=" + (.args.copies | length | tostring)'
 ss log --json --tail 1 --cmd shared-init --status ok | jq -r '"init-args=" + (.args | keys | join(","))'
 cd ~
 unset SKILLSHARE_CONFIG
@@ -439,8 +438,7 @@ unset SKILLSHARE_CONFIG
 - shared-localize ok+1 error+0
 - shared-skip ok+1 error+0
 - shared-unskip ok+1 error+1
-- copies=1
-- init-args=copies,kind,move,name,path
+- init-args=kind,move,name,path
 
 ### 15. Files outside the Git root warn that they do not travel
 

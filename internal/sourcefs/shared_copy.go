@@ -5,24 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 )
-
-const SharedCopyTempPrefix = ".skillshare-copy-"
-
-// IsSharedCopyTemp identifies the names produced by CopyFileNew.
-func IsSharedCopyTemp(name string) bool {
-	suffix, ok := strings.CutPrefix(name, SharedCopyTempPrefix)
-	if !ok || len(suffix) != 26 {
-		return false
-	}
-	for _, c := range suffix {
-		if (c < 'A' || c > 'Z') && (c < '2' || c > '7') {
-			return false
-		}
-	}
-	return true
-}
 
 // CopyFileNew streams src to a temporary file and publishes it only if name
 // does not exist. Both names are anchored to the same open root.
@@ -39,7 +22,7 @@ func (r *Root) CopyFileNew(src, name string) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(name), SharedCopyTempPrefix+rand.Text())
+	tmp := filepath.Join(filepath.Dir(name), ".skillshare-copy-"+rand.Text())
 	out, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
 		return err

@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
-	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -44,8 +43,8 @@ const reservedMetadataFile = ".metadata.json"
 
 // DiscoverExtraFiles recursively walks sourcePath and returns relative paths
 // of all regular files. Directories named ".git" and skillshare's reserved
-// .metadata.json bookkeeping file and interrupted copy files are skipped.
-// Results are sorted for deterministic output.
+// .metadata.json bookkeeping file are skipped. Results are sorted for
+// deterministic output.
 func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 	info, err := os.Stat(sourcePath)
 	if err != nil {
@@ -69,8 +68,8 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 			}
 			return nil
 		}
-		if fi.Name() == reservedMetadataFile || sourcefs.IsSharedCopyTemp(fi.Name()) {
-			return nil // internal bookkeeping and incomplete copies are not content
+		if fi.Name() == reservedMetadataFile {
+			return nil // skillshare's internal tracking store, never sync it
 		}
 		rel, relErr := filepath.Rel(sourcePath, path)
 		if relErr != nil {
@@ -892,36 +891,31 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 
 // contentEqual returns true if two files have identical content.
 func contentEqual(a, b string) bool {
-	equal, err := compareContents(a, b)
-	return err == nil && equal
-}
-
-func compareContents(a, b string) (bool, error) {
 	fa, err := os.Open(a)
 	if err != nil {
-		return false, err
+		return false
 	}
 	defer fa.Close()
+
 	fb, err := os.Open(b)
 	if err != nil {
-		return false, err
+		return false
 	}
 	defer fb.Close()
-	bufA, bufB := make([]byte, 32768), make([]byte, 32768)
+
+	bufA := make([]byte, 4096)
+	bufB := make([]byte, 4096)
 	for {
-		nA, errA := io.ReadFull(fa, bufA)
-		nB, errB := io.ReadFull(fb, bufB)
-		if nA != nB || !bytes.Equal(bufA[:nA], bufB[:nB]) {
-			return false, nil
+		nA, errA := fa.Read(bufA)
+		nB, errB := fb.Read(bufB)
+		if !bytes.Equal(bufA[:nA], bufB[:nB]) {
+			return false
 		}
-		if errA != nil && errA != io.EOF && errA != io.ErrUnexpectedEOF {
-			return false, errA
-		}
-		if errB != nil && errB != io.EOF && errB != io.ErrUnexpectedEOF {
-			return false, errB
+		if errA == io.EOF && errB == io.EOF {
+			return true
 		}
 		if errA != nil || errB != nil {
-			return errA == errB, nil
+			return false
 		}
 	}
 }

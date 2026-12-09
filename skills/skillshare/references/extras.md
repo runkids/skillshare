@@ -16,8 +16,6 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 - Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
-Temporary names consisting of `.skillshare-copy-` followed by 26 uppercase base32 characters (`A–Z`, `2–7`) are not synced.
-
 ## extras init
 
 Create a new extra resource type. Without arguments, asks for each setting interactively.
@@ -131,7 +129,7 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
 - `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
   and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
   or `../...`); not with `git_root: extras` for an extra without its own `source`.
-- Copies are exactly what sync reads: links followed, `.git`, `.metadata.json` and `.skillshare-copy-` temporary names followed by 26 uppercase base32 characters skipped, only the
+- Copies are exactly what sync reads: links followed, `.git` and `.metadata.json` skipped, only the
   `file` of a single-file extra, an empty source folder created empty. An identical file (contents and
   execute bit), including a file link, is reused; a different file or linked file, or a folder where a file goes, stops the whole
   command before any write with `destination collision: <from> and <to> differ`. A file only in a directory destination also stops the command. Originals are never deleted.

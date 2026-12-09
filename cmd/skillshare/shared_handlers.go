@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,13 +86,10 @@ func runShared(o sharedOptions) error {
 	}
 	if !o.dryRun {
 		e := oplog.NewEntry("shared-"+o.action, statusFromErr(err), time.Since(start))
-		e.Args = map[string]any{"kind": "extras", "name": o.name, "copies": []config.SharedCopy{}}
+		e.Args = map[string]any{"kind": "extras", "name": o.name}
 		if o.action == "init" {
 			e.Args["path"] = sharedPath
 			e.Args["move"] = o.move
-		}
-		if plan != nil {
-			e.Args["copies"] = plan.Copies()
 		}
 		if err != nil {
 			e.Message = err.Error()
@@ -102,27 +100,17 @@ func runShared(o sharedOptions) error {
 	return err
 }
 
-// applySharedChange records deliveries after the local declarations become shared.
+// applySharedChange places the moved extras so their deliveries are recorded
+// before the command returns.
 func applySharedChange(local string, o sharedOptions, change *config.SharedChange, plan *syncer.SharedCopyPlan, restoreStarted *bool) error {
-	var published []config.ExtraConfig
-	if o.action == "add" || (o.action == "init" && o.move) {
-		cfg, err := config.LoadReadOnlyPath(local)
-		if err != nil {
-			return err
-		}
-		for _, extra := range cfg.Extras {
-			if o.action == "init" || strings.EqualFold(extra.Name, o.name) {
-				published = append(published, extra)
-			}
-		}
-	}
+	names := change.Moved
 	err := change.Apply(plan.Apply, func() error {
-		if o.action != "add" && o.action != "init" && o.action != "localize" {
-			return nil
-		}
 		for _, c := range change.Copies {
 			if c.Extra.File != "" {
 				*restoreStarted = true
+				if o.action == "localize" {
+					names = append(names, c.Extra.Name)
+				}
 				if _, err := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
 					return err
 				}
@@ -130,18 +118,8 @@ func applySharedChange(local string, o sharedOptions, change *config.SharedChang
 		}
 		return nil
 	})
-	if err != nil {
+	if err != nil || len(names) == 0 {
 		return err
-	}
-	if o.action == "localize" && *restoreStarted {
-		return syncMovedSingleFiles(local, change.Copies)
-	}
-	return syncPublishedExtras(local, published)
-}
-
-func syncPublishedExtras(local string, published []config.ExtraConfig) error {
-	if len(published) == 0 {
-		return nil
 	}
 	cfg, err := config.LoadReadOnlyPath(local)
 	if err != nil {
@@ -154,67 +132,23 @@ func syncPublishedExtras(local string, published []config.ExtraConfig) error {
 	if err != nil {
 		return err
 	}
-	for _, moved := range published {
-		for _, extra := range cfg.EffectiveExtras() {
-			if !strings.EqualFold(extra.Name, moved.Name) {
-				continue
-			}
-			entries, err := runExtrasSyncEntries([]config.ExtraConfig{extra}, func(e config.ExtraConfig) string {
-				return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			}, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
-			if err != nil {
-				return err
-			}
-			for _, target := range entries[0].Targets {
-				if target.Skipped > 0 || target.SkippedBy != "" {
-					return fmt.Errorf("could not place extra %q at %s: target was skipped", extra.Name, target.Path)
-				}
-			}
-			break
+	var extras []config.ExtraConfig
+	for _, extra := range cfg.EffectiveExtras() {
+		if slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, extra.Name) }) {
+			extras = append(extras, extra)
 		}
 	}
-	return nil
-}
-
-// syncMovedSingleFiles places only the extras whose old deliveries were restored.
-func syncMovedSingleFiles(local string, copies []config.SharedCopy) error {
-	cfg, err := config.LoadReadOnlyPath(local)
+	entries, err := runExtrasSyncEntries(extras, func(e config.ExtraConfig) string {
+		return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	}, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
 	if err != nil {
 		return err
 	}
-	if err := cfg.SharedFileErr(); err != nil {
-		return err
-	}
-	placements, err := syncer.LoadSharedPlacements(cfg)
-	if err != nil {
-		return err
-	}
-	for _, c := range copies {
-		if c.Extra.File == "" {
-			continue
-		}
-		found := false
-		for _, extra := range cfg.EffectiveExtras() {
-			if !strings.EqualFold(extra.Name, c.Extra.Name) {
-				continue
+	for _, entry := range entries {
+		for _, target := range entry.Targets {
+			if target.Skipped > 0 || target.SkippedBy != "" {
+				return fmt.Errorf("could not place extra %q at %s: target was skipped", entry.Name, target.Path)
 			}
-			found = true
-			if _, err := os.Stat(c.To); err != nil {
-				return err
-			}
-			entries, err := runExtrasSyncEntries([]config.ExtraConfig{extra}, func(config.ExtraConfig) string { return c.To }, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
-			if err != nil {
-				return err
-			}
-			for _, target := range entries[0].Targets {
-				if target.Skipped > 0 || target.SkippedBy != "" {
-					return fmt.Errorf("could not place extra %q at %s: target was skipped", extra.Name, target.Path)
-				}
-			}
-			break
-		}
-		if !found {
-			return fmt.Errorf("moved extra %q not found", c.Extra.Name)
 		}
 	}
 	return nil

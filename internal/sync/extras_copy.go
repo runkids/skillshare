@@ -30,7 +30,7 @@ func sameCopy(a, b string) (bool, error) {
 	if !x.Mode().IsRegular() || !y.Mode().IsRegular() || x.Mode().Perm()&0111 != y.Mode().Perm()&0111 || x.Size() != y.Size() {
 		return false, nil
 	}
-	return compareContents(a, b)
+	return contentEqual(a, b), nil
 }
 
 // checkCopyPath checks each destination component from the nearest existing anchor.
@@ -154,16 +154,6 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 	return p, nil
 }
 
-// Copies reports the files that will be created, in the same order as Lines.
-func (p *SharedCopyPlan) Copies() []config.SharedCopy {
-	out := []config.SharedCopy{}
-	for _, f := range p.files {
-		if !f.exists {
-			out = append(out, config.SharedCopy{From: f.from, To: f.to})
-		}
-	}
-	return out
-}
 func (p *SharedCopyPlan) Lines() []string {
 	var lines []string
 	for _, f := range p.files {
@@ -174,13 +164,6 @@ func (p *SharedCopyPlan) Lines() []string {
 	return lines
 }
 func (p *SharedCopyPlan) Apply() error {
-	for _, f := range p.files {
-		if f.exists {
-			if err := checkExistingCopy(f); err != nil {
-				return err
-			}
-		}
-	}
 	for _, c := range p.dirs {
 		r, e := sourcefs.Create(c.Root)
 		if e != nil {
@@ -214,25 +197,6 @@ func (p *SharedCopyPlan) Apply() error {
 		if e != nil {
 			return fmt.Errorf("cannot copy %s to %s: %w", f.from, f.to, e)
 		}
-	}
-	return nil
-}
-
-// checkExistingCopy rechecks the parent and the content before reusing a file link.
-func checkExistingCopy(f sharedCopyFile) error {
-	if err := checkCopyPath(f.root, filepath.Dir(f.to)); err != nil {
-		return err
-	}
-	info, err := os.Stat(f.to)
-	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
-	}
-	same, err := sameCopy(f.from, f.to)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return fmt.Errorf("destination collision: %s and %s differ", f.from, f.to)
 	}
 	return nil
 }
