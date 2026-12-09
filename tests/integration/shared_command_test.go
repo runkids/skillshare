@@ -700,3 +700,97 @@ func TestSharedPublishedSkipDetaches(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedReviewAgentTargetsSurviveMove(t *testing.T) {
+	for _, action := range []string{"add", "init"} {
+		for _, file := range []bool{false, true} {
+			t.Run(action+map[bool]string{false: "-directory", true: "-file"}[file], func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				local := filepath.Dir(sb.ConfigPath)
+				src := filepath.Join(local, "agents")
+				target := filepath.Join(sb.Home, "agent-target")
+				if err := os.MkdirAll(src, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(src, "one.md"), []byte("---\nname: one\ndescription: one\n---\nAgent\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				fileConfig := ""
+				mode := "merge"
+				if file {
+					fileConfig = "file: one.md, "
+					mode = "symlink"
+				}
+				sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\nagents_source: " + src + "\ntargets:\n  claude:\n    agents: {path: " + target + "}\nextras: [{name: agents, source: ./agents, " + fileConfig + "targets: [{path: " + target + ", mode: " + mode + "}]}]\n")
+				sb.RunCLI("sync", "agents").AssertSuccess(t)
+				if _, err := os.Lstat(filepath.Join(target, "one.md")); err != nil {
+					t.Fatal(err)
+				}
+				if action == "add" {
+					sb.RunCLI("shared", "init").AssertSuccess(t)
+					sb.RunCLIInDir(local, "shared", "add", "extras", "agents").AssertSuccess(t)
+				} else {
+					sb.RunCLIInDir(local, "shared", "init", "--move", "extras").AssertSuccess(t)
+				}
+				if _, err := os.Stat(filepath.Join(target, "one.md")); err != nil {
+					t.Fatalf("native agent disappeared: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestSharedReviewSymlinkSourceDelivery(t *testing.T) {
+	for _, mode := range []string{"import", "prepend", "append"} {
+		for _, action := range []string{"add", "init"} {
+			t.Run(mode+"-"+action, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				src := filepath.Join(sb.SourcePath, "resource")
+				alias := filepath.Join(sb.Home, "alias")
+				dest := filepath.Join(sb.Home, "target")
+				if err := os.MkdirAll(src, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(dest, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("unique-content\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(src, alias); err != nil {
+					t.Fatal(err)
+				}
+				sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras: [{name: rules, source: " + alias + ", file: AGENTS.md, targets: [{path: " + dest + ", mode: " + mode + ", as: target.md}]}]\n")
+				sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+				if action == "add" {
+					sb.RunCLI("shared", "init").AssertSuccess(t)
+					sb.RunCLI("shared", "add", "extras", "rules").AssertSuccess(t)
+				} else {
+					sb.RunCLI("shared", "init", "--move", "extras").AssertSuccess(t)
+				}
+				data, err := os.ReadFile(filepath.Join(dest, "target.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				marker := "unique-content"
+				if mode == "import" {
+					marker = "@"
+				}
+				if strings.Count(string(data), marker) != 1 {
+					t.Fatalf("duplicated delivery: %s", data)
+				}
+				sb.RunCLI("shared", "skip", "extras", "rules").AssertSuccess(t)
+				sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+				data, err = os.ReadFile(filepath.Join(dest, "target.md"))
+				if err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				if strings.Contains(string(data), marker) {
+					t.Fatalf("stale delivery: %s", data)
+				}
+			})
+		}
+	}
+}

@@ -105,30 +105,7 @@ func runShared(o sharedOptions) error {
 func applySharedChange(local string, o sharedOptions, change *config.SharedChange, plan *syncer.SharedCopyPlan, restoreStarted *bool) error {
 	names := change.Moved
 	err := change.Apply(plan.Apply, func() error {
-		for _, c := range change.Copies {
-			if c.Extra.Name != "" {
-				*restoreStarted = true
-				if o.action == "localize" {
-					names = append(names, c.Extra.Name)
-				}
-				if c.Extra.File != "" {
-					if _, err := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
-						return err
-					}
-				} else {
-					for _, target := range c.Extra.Targets {
-						if target.Extension != "" || (target.Mode != "" && target.Mode != "merge" && target.Mode != "symlink") {
-							continue
-						}
-						_, _, errs := syncer.ClearExtraTarget("", c.From, canonicalExtraTargetPath(modeGlobal, "", target.Path), "", target.Mode, nil)
-						if len(errs) > 0 {
-							return fmt.Errorf("%s", strings.Join(errs, "; "))
-						}
-					}
-				}
-			}
-		}
-		return nil
+		return restoreSharedDeliveries(local, o, change.Restores, &names, restoreStarted)
 	})
 	if err != nil || len(names) == 0 {
 		return err
@@ -220,6 +197,44 @@ func renderSharedStatus(cfg *config.Config, jsonOutput bool) error {
 	}
 	for _, warning := range extensionWarnings {
 		ui.Warning("%s", warning)
+	}
+	return nil
+}
+
+// restoreSharedDeliveries preserves targets owned by native agents sync.
+func restoreSharedDeliveries(local string, o sharedOptions, restores []config.SharedCopy, names *[]string, started *bool) error {
+	cfg, err := config.LoadReadOnlyPath(local)
+	if err != nil {
+		return err
+	}
+	agents := collectAgentTargetPathsGlobal(cfg)
+	for _, c := range restores {
+		if c.Extra.Name == "" {
+			continue
+		}
+		*started = true
+		if o.action == "localize" {
+			*names = append(*names, c.Extra.Name)
+		}
+		extra := c.Extra
+		extra.Targets = slices.DeleteFunc(slices.Clone(extra.Targets), func(t config.ExtraTargetConfig) bool {
+			return extra.Name == config.AgentsExtraName && agents[filepath.Clean(canonicalExtraTargetPath(modeGlobal, "", t.Path))]
+		})
+		if extra.File != "" {
+			if _, err := syncer.RestoreExtraFileTargets(extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
+				return err
+			}
+		} else {
+			for _, target := range extra.Targets {
+				if target.Extension != "" || (target.Mode != "" && target.Mode != "merge" && target.Mode != "symlink") {
+					continue
+				}
+				_, _, errs := syncer.ClearExtraTarget("", c.From, canonicalExtraTargetPath(modeGlobal, "", target.Path), "", target.Mode, nil)
+				if len(errs) > 0 {
+					return fmt.Errorf("%s", strings.Join(errs, "; "))
+				}
+			}
+		}
 	}
 	return nil
 }

@@ -16,6 +16,7 @@ import (
 
 type SharedChange struct {
 	Copies        []SharedCopy
+	Restores      []SharedCopy
 	Warnings      []string
 	Moved         []string // names of the extras published by this change
 	MovedSources  []string
@@ -63,7 +64,7 @@ type sharedEdit struct {
 	cfg                       *Config
 	extras                    []ExtraConfig
 	sharedDoc                 *sharedFileDocument
-	copies                    []SharedCopy
+	copies, restores          []SharedCopy
 	moved, sources            []string
 }
 
@@ -132,7 +133,7 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	change := &SharedChange{local: local, Copies: e.copies, Moved: e.moved, MovedSources: e.sources, SharedPath: e.sharedPath, GitRoot: e.cfg.EffectiveGitRoot()}
+	change := &SharedChange{local: local, Copies: e.copies, Restores: e.restores, Moved: e.moved, MovedSources: e.sources, SharedPath: e.sharedPath, GitRoot: e.cfg.EffectiveGitRoot()}
 	// Refuse a changed shared snapshot even when the shared bytes are unchanged.
 	local.check = func() error {
 		if err := unchanged(e.localPath, e.localOld, e.localExists); err != nil || e.sharedPath == "" || change.shared != nil {
@@ -194,7 +195,7 @@ func (e *sharedEdit) publish(extra ExtraConfig) error {
 		src, _ := localPath(ResolveExtrasSourceDir(extra, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource()))
 		e.sources = append(e.sources, src)
 	}
-	e.copies = append(e.copies, copies...)
+	e.recordMove(extra, moved, copies, false)
 	for _, existing := range e.extras {
 		if strings.EqualFold(existing.Name, moved.Name) {
 			if !reflect.DeepEqual(existing, moved) {
@@ -309,7 +310,7 @@ func PrepareSharedLocalize(local, name string) (*SharedChange, error) {
 			if err != nil {
 				return nil, err
 			}
-			e.copies = copies
+			e.recordMove(x, localExtra, copies, true)
 			e.cfg.Extras = append(e.cfg.Extras, localExtra)
 			return e.finish(false)
 		}
@@ -351,4 +352,44 @@ func PrepareSharedSkip(local, pattern string, remove bool) (*SharedChange, error
 		change.Warnings = append(change.Warnings, fmt.Sprintf("skip pattern %q matches no extras", pattern))
 	}
 	return change, nil
+}
+
+// recordMove records deliveries independently of physical copies: path spelling
+// is part of the ownership marker for single-file extras.
+func (e *sharedEdit) recordMove(old, moved ExtraConfig, copies []SharedCopy, localize bool) {
+	e.copies = append(e.copies, copies...)
+	e.restores = append(e.restores, copies...)
+	if old.File == "" {
+		return
+	}
+	for _, c := range copies {
+		if c.Extra.Name != "" {
+			return
+		}
+	}
+	oldSource := ResolveExtrasSourceDir(old, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
+	newSource := ResolveExtrasSourceDir(moved, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
+	if localize {
+		resolved, _, err := resolveSharedExtra(e.sharedPath, old)
+		if err != nil {
+			return
+		}
+		old = resolved
+		oldSource = ResolveExtrasSourceDir(resolved, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
+	} else {
+		resolved, _, err := resolveSharedExtra(e.sharedPath, moved)
+		if err != nil {
+			return
+		}
+		newSource = ResolveExtrasSourceDir(resolved, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource())
+	}
+	from, err := localPath(oldSource)
+	if err != nil {
+		return
+	}
+	to, err := localPath(newSource)
+	if err != nil || from == to {
+		return
+	}
+	e.restores = append(e.restores, SharedCopy{Extra: old, From: from})
 }
