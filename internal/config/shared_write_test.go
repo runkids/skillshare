@@ -44,19 +44,6 @@ func TestSharedLocalizeCopiesRelativeSource(t *testing.T) {
 		t.Fatalf("local source missing: %s", b)
 	}
 }
-func TestSharedAddRefusesCredentialSource(t *testing.T) {
-	d := t.TempDir()
-	local := filepath.Join(d, "config.yaml")
-	shared := filepath.Join(d, "shared.yaml")
-	os.WriteFile(shared, []byte("version: 1\n"), 0644)
-	password := strings.Repeat("pw", 4) // built at run time, as shared_file_publish_test.go does
-	os.WriteFile(local, []byte("shared:\n  path: ./shared.yaml\nextras:\n  - name: rules\n    source: https://user:"+password+"@example.test/repo\n"), 0644)
-	_, err := PrepareSharedAdd(local, "rules")
-	if err == nil || strings.Contains(err.Error(), password) {
-		t.Fatalf("unsafe result: %v", err)
-	}
-}
-
 func TestSharedAddInterruptedAndRetry(t *testing.T) {
 	for _, stop := range []string{"copy", "restore"} {
 		t.Run(stop, func(t *testing.T) {
@@ -198,18 +185,46 @@ func TestSharedSkipCaseAndGlob(t *testing.T) {
 }
 
 func TestSharedAddPrivacyRefersToLocalConfig(t *testing.T) {
-	d := t.TempDir()
-	local, shared := filepath.Join(d, "config.yaml"), filepath.Join(d, "shared.yaml")
+	// Secrets are built at run time, as shared_file_publish_test.go does.
+	password := strings.Repeat("pw", 4)
 	token := "gh" + "p_" + strings.Repeat("a", 36)
-	if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+	for secret, source := range map[string]string{password: "https://user:" + password + "@example.test/repo", token: "/tmp/" + token} {
+		d := t.TempDir()
+		local, shared := filepath.Join(d, "config.yaml"), filepath.Join(d, "shared.yaml")
+		if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(local, []byte("shared: {path: ./shared.yaml}\nextras:\n  - name: rules\n    source: "+source+"\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := PrepareSharedAdd(local, "rules")
+		if err == nil || !strings.Contains(err.Error(), "repair the entry in config.yaml") || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "at line") {
+			t.Fatalf("privacy advice: %v", err)
+		}
+	}
+}
+
+func TestSharedAddDifferentDeclarationAdvice(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "config.yaml")
+	shared := filepath.Join(d, "shared.yaml")
+	if err := os.WriteFile(local, []byte("shared: {path: ./shared.yaml}\nextras:\n  - name: rules\n    source: /tmp/local-rules\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(local, []byte("shared: {path: ./shared.yaml}\nextras:\n  - name: rules\n    source: /tmp/"+token+"\n"), 0644); err != nil {
+	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: rules\n    source: /tmp/shared-rules\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	_, err := PrepareSharedAdd(local, "rules")
-	if err == nil || !strings.Contains(err.Error(), "repair the entry in config.yaml") || strings.Contains(err.Error(), "repair the shared file") || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "at line") {
-		t.Fatalf("privacy advice: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "remove the local override") || !strings.Contains(err.Error(), "skip") {
+		t.Fatalf("missing recovery advice: %v", err)
+	}
+}
+
+func TestSharedAddAbsoluteSourceInsideSharedFolderIsRelative(t *testing.T) {
+	d := t.TempDir()
+	got, _, err := toShared(ExtraConfig{Name: "rules", Source: filepath.Join(d, "rules")}, d)
+	if err != nil || got.Source != "rules" {
+		t.Fatalf("source = %q, error %v", got.Source, err)
 	}
 }
 

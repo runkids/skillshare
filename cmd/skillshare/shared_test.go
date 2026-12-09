@@ -21,22 +21,13 @@ func TestSharedParse(t *testing.T) {
 		{[]string{"-p", "status"}, true, ""},
 		{[]string{"init", "--move", "extras", "--all"}, true, ""},
 		{[]string{"add", "hooks", "x"}, true, ""},
+		{[]string{"init", "--move", "extras,extras"}, false, "init"},
+		{[]string{"init", "--move", "extras,hooks"}, true, ""},
+		{[]string{"init", "--move", "extras,"}, true, ""},
 	} {
 		got, err := parseSharedArgs(tc.args)
 		if (err != nil) != tc.wantErr || err == nil && got.action != tc.action {
 			t.Fatalf("%v: %+v %v", tc.args, got, err)
-		}
-	}
-}
-
-func TestReviewSharedMoveKinds(t *testing.T) {
-	for _, tc := range []struct {
-		value string
-		bad   bool
-	}{{"extras,extras", false}, {"extras,hooks", true}, {"extras,", true}} {
-		_, err := parseSharedArgs([]string{"init", "--move", tc.value})
-		if (err != nil) != tc.bad {
-			t.Errorf("%q: %v", tc.value, err)
 		}
 	}
 }
