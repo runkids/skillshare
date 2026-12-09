@@ -186,6 +186,7 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 func TestExtrasDoSync_GlobalAgentsYieldsNativeTarget(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	source := filepath.Join(home, "agents")
