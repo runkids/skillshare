@@ -326,7 +326,7 @@ func TestToolKeysRefusedBeforeProbe(t *testing.T) {
 	}
 }
 
-func TestToolKeyFileRefusalNamesCause(t *testing.T) {
+func TestToolKeyFileAroundPEMBlock(t *testing.T) {
 	pub, priv := signingKeys(t)
 	good, err := os.ReadFile(pub)
 	if err != nil {
@@ -345,13 +345,14 @@ func TestToolKeyFileRefusalNamesCause(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct {
-		name, data, want string
+		name, data string
+		ok         bool
 	}{
-		{"trailing newline", string(good) + "\n", "--verify-key has data after the PEM block"},
-		{"leading comment", "# my key\n" + string(good), "--verify-key has text before the PEM block"},
-		{"no PEM block", "not a key\n", "--verify-key has no PEM block"},
-		{"private key", string(private), "--verify-key holds a PEM block that is not a public key"},
-		{"not Ed25519", string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), "--verify-key is not an Ed25519 public key"},
+		{"trailing blank line", string(good) + "\n", true},
+		{"leading comment", "# my key\n" + string(good), true},
+		{"no PEM block", "not a key\n", false},
+		{"private key", string(private), false},
+		{"not Ed25519", string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -359,9 +360,15 @@ func TestToolKeyFileRefusalNamesCause(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
 				t.Fatal(err)
 			}
-			_, err := loadToolKeys(CheckOptions{VerifyKeyFile: path})
-			if err == nil || !strings.HasPrefix(err.Error(), tc.want) || strings.Contains(err.Error(), "MII") || strings.Contains(err.Error(), path) {
-				t.Fatalf("got %v, want %q", err, tc.want)
+			keys, err := loadToolKeys(CheckOptions{VerifyKeyFile: path})
+			if tc.ok {
+				if err != nil || len(keys.verify) == 0 {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if err == nil || err.Error() != "--verify-key is not an Ed25519 public key in PEM" {
+				t.Fatalf("got %v", err)
 			}
 		})
 	}

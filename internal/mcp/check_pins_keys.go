@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"bytes"
 	"crypto/ed25519"
 	"crypto/x509"
 	"encoding/pem"
@@ -50,20 +49,11 @@ func loadToolKeys(o CheckOptions) (toolKeys, error) {
 	if kind == "PRIVATE KEY" && runtime.GOOS != "windows" && mode.Perm()&0077 != 0 {
 		return keys, fmt.Errorf("the %s file must be readable only by its owner (chmod 600)", flag)
 	}
-	// Each refusal names its cause and never shows the file's bytes.
-	wrong := fmt.Errorf("%s is not an Ed25519 %s", flag, strings.ToLower(kind))
-	block, rest := pem.Decode(data)
-	switch {
-	case block == nil:
-		return keys, fmt.Errorf("%s has no PEM block", flag)
-	case block.Type != kind:
-		return keys, fmt.Errorf("%s holds a PEM block that is not a %s", flag, strings.ToLower(kind))
-	case len(block.Headers) != 0:
-		return keys, fmt.Errorf("%s has PEM headers; remove them", flag)
-	case !bytes.HasPrefix(data, []byte("-----BEGIN "+kind+"-----")):
-		return keys, fmt.Errorf("%s has text before the PEM block; remove it", flag)
-	case len(rest) != 0:
-		return keys, fmt.Errorf("%s has data after the PEM block, such as a blank line; remove it", flag)
+	// The refusal names the flag and never shows the file's bytes or path.
+	wrong := fmt.Errorf("%s is not an Ed25519 %s in PEM", flag, strings.ToLower(kind))
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return keys, wrong
 	}
 	if kind == "PUBLIC KEY" {
 		key, err := x509.ParsePKIXPublicKey(block.Bytes)

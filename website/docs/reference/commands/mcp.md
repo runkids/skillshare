@@ -925,7 +925,7 @@ With `--json`, the report has this shape:
 ```
 
 `check` is one of `env`, `command`, `pin`, `url`, `dns`, `client-rule`, `sync`, `targets`,
-`tools`, `tool-change` or `live`.
+`tools`, `tool-change`, `tool-signature` or `live`.
 `target` names the Agent or account, and is empty when the finding is about the
 server itself.
 `subject` names the variable, command, package, image or host for `env`, `command`,

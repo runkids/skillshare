@@ -74,9 +74,6 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 		return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath())
 	}
 	if p.Signature != "" {
-		if p.Version != 2 {
-			return toolPinFile{}, errToolPins
-		}
 		if migrate {
 			return toolPinFile{}, fmt.Errorf("the tool baseline is already signed; leave out --sign-unsigned")
 		}

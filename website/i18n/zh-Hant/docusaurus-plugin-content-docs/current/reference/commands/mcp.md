@@ -765,7 +765,7 @@ skillshare mcp check --no-dns
 }
 ```
 
-`check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 其中之一。
+`check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change`、`tool-signature` 或 `live` 其中之一。
 `target` 表示 Agent 或帳號；當該項發現是針對 server 本身時則為空。
 `subject` 在 `env`、`command`、`pin` 與 `dns` 發現中表示變數、指令、套件、映像或主機；在成功的 `live` 探測中表示 server
 回報的名稱；在 `live` 登入 warning 中表示 resource metadata URL；其他情況下省略。
