@@ -40,6 +40,7 @@ import { useAppContext } from '../context/AppContext';
 import { useT, plural } from '../i18n';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
+import { keptLines } from '../lib/extrasSyncToast';
 import { invalidate } from '../lib/queryEvents';
 import Switch from '../components/Switch';
 
@@ -486,7 +487,7 @@ export default function GitSyncPage() {
             </div>
           </div>
         )}
-        {pulled?.warnings?.map((w) => (
+        {[...(pulled?.warnings ?? []), ...keptLines(pulled?.retained, t)].map((w) => (
           <div key={w} className="ss-note warn">
             <AlertTriangle size={16} />
             <span className="flex-1 break-words">{w}</span>

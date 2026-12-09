@@ -157,7 +157,7 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 		if len(errs) > 0 {
 			resp["prune_errors"] = errs
 		}
-		if status, _ = extrasSyncStatus(results); len(errs) > 0 {
+		if status, _ = extrasSyncStatus(results, nil); len(errs) > 0 {
 			status, msg = "partial", errs[0]
 		}
 	}
@@ -298,7 +298,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	if relink {
 		results := s.syncExtras(next.Name, false, false)
 		resp["extras"] = results
-		status, _ = extrasSyncStatus(results)
+		status, _ = extrasSyncStatus(results, nil)
 	}
 	if len(pruneErrs) > 0 {
 		resp["prune_errors"] = pruneErrs

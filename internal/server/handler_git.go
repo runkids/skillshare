@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
+	syncpkg "skillshare/internal/sync"
 )
 
 type gitStatusResponse struct {
@@ -716,6 +717,7 @@ type pullResponse struct {
 	DryRun      bool               `json:"dryRun"`
 	Message     string             `json:"message,omitempty"`
 	Warnings    []string           `json:"warnings,omitempty"`
+	Retained    []string           `json:"retained,omitempty"`
 	Unmatched   []unmatchedInclude `json:"unmatched,omitempty"`
 	SharedNames []sharedName       `json:"shared_names,omitempty"`
 }
@@ -865,12 +867,12 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			resp.Success = false
 			return
 		}
-		_, detachWarnings, detachErr := s.detachSharedExtras(false)
+		detached, detachErr := syncpkg.DetachSharedExtras(s.cfg, false)
 		if detachErr != nil {
 			resp.Success = false
 			resp.Warnings = append(resp.Warnings, detachErr.Error())
 		}
-		resp.Warnings = append(resp.Warnings, detachWarnings...)
+		resp.Retained = detached.Retained
 		for _, extra := range s.syncExtras("", false, false) {
 			for _, msg := range extra.Warnings {
 				resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))

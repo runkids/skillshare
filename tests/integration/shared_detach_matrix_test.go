@@ -320,8 +320,8 @@ func TestSharedDetach_BadStateStopsExtras(t *testing.T) {
 			if result.ExitCode == 0 || !strings.Contains(result.Stdout, "cannot read shared file state") {
 				t.Fatalf("state error not reported: %s %s", result.Stdout, result.Stderr)
 			}
-			if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
-				t.Fatalf("sync ran with bad state: %v", err)
+			if _, err := os.Stat(filepath.Join(target, "rule.md")); err != nil {
+				t.Fatalf("local extra did not sync with bad state: %v", err)
 			}
 		})
 	}

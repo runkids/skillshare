@@ -100,7 +100,7 @@ export interface ExtrasSyncResult {
   }>;
 }
 
-/** What an unscoped global extras sync took out of shared extras that no longer apply; `retained` is edited content it kept. */
+/** What a global extras sync, full or for one named extra, took out of shared extras that no longer apply; `retained` is edited content it kept. */
 export interface ExtrasDetachReport {
   removed: string[] | null;
   copiedBack: string[] | null;

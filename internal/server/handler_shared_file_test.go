@@ -2,10 +2,12 @@ package server
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -373,7 +375,95 @@ func TestSharedFileServerNamedSyncReportsBadState(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), "cannot read shared file state") {
 		t.Fatalf("missing state error: %d %s", rr.Code, rr.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
-		t.Fatalf("sync ran with bad state: %v", err)
+	// A config with no shared: pointer has no shared extras, so its local extra still syncs.
+	if got, err := os.ReadFile(filepath.Join(target, "rule.md")); err != nil || string(got) != "rule" {
+		t.Fatalf("local extra not synced with bad state: %q %v", got, err)
+	}
+}
+
+func TestSharedFileServerExtrasSyncLogsDetachFailure(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, source := newTestServer(t)
+	root := filepath.Dir(config.ConfigPath())
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.MkdirAll(filepath.Join(root, "extra"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "extra", "rule.md"), []byte("shared\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nshared: {path: ./team.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	call := func(team string) *httptest.ResponseRecorder {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, "team.yaml"), []byte(team), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.reloadConfig(); err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(`{}`)))
+		return rr
+	}
+	if rr := call("version: 1\nextras:\n  - name: team\n    source: ./extra\n    file: rule.md\n    targets:\n      - path: " + target + "\n        mode: prepend\n"); rr.Code != 200 {
+		t.Fatalf("initial: %d %s", rr.Code, rr.Body.String())
+	}
+	// A damaged managed marker makes the detach of the removed extra fail.
+	if err := os.WriteFile(filepath.Join(target, "rule.md"), []byte("<!-- skillshare:extra broken -->\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := call("version: 1\nextras: []\n")
+	if !strings.Contains(rr.Body.String(), filepath.Join(target, "rule.md")) {
+		t.Fatalf("detach did not fail: %d %s", rr.Code, rr.Body.String())
+	}
+	if entry := latestOpsEntry(t, s); entry.Command != "extras-sync" || entry.Status != "partial" {
+		t.Fatalf("oplog: %+v", entry)
+	}
+}
+
+func TestSharedFileServerPullReportsRetained(t *testing.T) {
+	s, _ := newTestServer(t)
+	root := config.BaseDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	if err := os.MkdirAll(filepath.Join(root, "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "rules")
+	cfg := "git_root: root\nsource: " + filepath.Join(root, "skills") + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, root)
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, root, "add", ".gitignore")
+	testutil.RunGit(t, root, "commit", "-m", "ignore local config")
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, root, "remote", "add", "origin", remote)
+	testutil.RunGit(t, root, "push", "-u", "origin", "HEAD")
+	pushRemoteFile(t, remote, "team.yaml", "version: 1\nextras:\n  - name: rules\n    source: ./extras/rules\n    targets:\n      - path: "+target+"\n        mode: copy\n")
+	pushRemoteFile(t, remote, "extras/rules/a.md", "shared\n")
+	if rr := postPull(s, `{}`); rr.Code != 200 {
+		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+	edited := filepath.Join(target, "a.md")
+	if err := os.WriteFile(edited, []byte("mine\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	pushRemoteFile(t, remote, "team.yaml", "version: 1\nextras: []\n")
+	rr := postPull(s, `{}`)
+	var resp struct {
+		Retained []string `json:"retained"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("%v: %s", err, rr.Body.String())
+	}
+	if !slices.Equal(resp.Retained, []string{edited}) || slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, edited) }) {
+		t.Fatalf("retained: %d %s", rr.Code, rr.Body.String())
 	}
 }

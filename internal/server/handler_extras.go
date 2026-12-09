@@ -708,7 +708,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		if body.Project == "" && body.Name != "" && slices.ContainsFunc(s.syncedExtras(), func(e config.ExtraConfig) bool { return match(e.Name) }) {
 			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun, body.Name)
 		} else if body.Name == "" && body.Project == "" {
-			detached, _, detachErr = s.detachSharedExtras(body.DryRun)
+			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun)
 		} else {
 			_, detachErr = syncpkg.LoadSharedPlacements(s.cfg)
 		}
@@ -721,7 +721,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, errCount := extrasSyncStatus(results)
+	status, errCount := extrasSyncStatus(results, detachErr)
 	project := body.Project
 	if p, _, ok := config.SplitProjectTarget(body.Name); ok && project == "" {
 		project = p
@@ -745,21 +745,11 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"extras": results, "detached": detached})
 }
 
-// detachSharedExtras gathers the same retained-path warnings for full sync and pull.
-func (s *Server) detachSharedExtras(dryRun bool) (syncpkg.DetachReport, []string, error) {
-	report, err := syncpkg.DetachSharedExtras(s.cfg, dryRun)
-	var warnings []string
-	for _, path := range report.Retained {
-		warnings = append(warnings, "extra content kept: "+path)
-	}
-	return report, warnings, err
-}
-
 // extrasSyncStatus counts errors like `sync extras` (one per failed target plus
-// each per-file error) and returns the oplog status: "ok" without errors,
-// "error" when every target that ran failed, else "partial". Skipped targets
-// and extras with a missing source are not failures.
-func extrasSyncStatus(results []extraSyncResult) (string, int) {
+// each per-file error) and returns the oplog status: "ok" without errors or
+// detachErr, "error" when every target that ran failed, else "partial". Skipped
+// targets and extras with a missing source are not failures.
+func extrasSyncStatus(results []extraSyncResult, detachErr error) (string, int) {
 	var ran, failed, errCount int
 	for _, extra := range results {
 		for _, t := range extra.Targets {
@@ -778,9 +768,9 @@ func extrasSyncStatus(results []extraSyncResult) (string, int) {
 		}
 	}
 	switch {
-	case errCount == 0:
+	case errCount == 0 && detachErr == nil:
 		return "ok", 0
-	case failed == ran:
+	case failed == ran && failed > 0:
 		return "error", errCount
 	default:
 		return "partial", errCount

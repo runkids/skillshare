@@ -90,7 +90,7 @@ func readSharedFileState(configPath string) (sharedFileState, error) {
 		return state, fmt.Errorf("shared file state %s has newer version %d", path, header.Version)
 	}
 	if decodeStateYAML(raw, &state) != nil {
-		return state, fmt.Errorf("cannot read shared file state %s: fix or delete it (deleting forgets earlier shared file names)", path)
+		return state, fmt.Errorf("cannot read shared file state %s: fix or delete it (deleting forgets earlier shared file names and what shared extras placed on this machine, so extras that no longer apply are not removed from their targets)", path)
 	}
 	return state, nil
 }
@@ -151,7 +151,7 @@ func checkSharedStateDir(path, root string, names []string) error {
 			return err
 		}
 		if withinDir(resolvedFolder, dir) {
-			return fmt.Errorf("cannot remember shared file names: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", filepath.Dir(path), folder)
+			return fmt.Errorf("cannot save shared file state: state directory %s is inside %s, where it could be published; set XDG_STATE_HOME to a folder outside it", filepath.Dir(path), folder)
 		}
 	}
 	return nil

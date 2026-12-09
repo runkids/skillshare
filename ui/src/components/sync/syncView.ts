@@ -583,6 +583,20 @@ export function listingFailure(err: unknown): { resources: SyncResponse; error: 
     : null;
 }
 
+async function syncExtrasForRun(run: SyncRun, failures: SyncFailure[]) {
+  try {
+    return await api.syncExtras({
+      force: run.force,
+      ...(run.project && { project: run.project.root }),
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.code !== 'extras_detach_failed') throw err;
+    const data = err.data as Awaited<ReturnType<typeof api.syncExtras>> & { error: string };
+    failures.push({ target: '', part: 'extra', error: data.error });
+    return data;
+  }
+}
+
 /**
  * Writes each included part in order. MCP is checked before anything is written and again right before it applies.
  * A failed target does not stop the run: it is returned in `failures`, like `skillshare sync --all` reports it.
@@ -641,10 +655,7 @@ export async function runSync(run: SyncRun) {
   // backup. Shown as warnings.
   let kept: string[] = [];
   if (run.extras) {
-    const extras = await api.syncExtras({
-      force: run.force,
-      ...(run.project && { project: run.project.root }),
-    });
+    const extras = await syncExtrasForRun(run, failures);
     for (const e of extras.extras) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');

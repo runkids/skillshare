@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -306,5 +307,106 @@ func TestDetachSharedExtras_KeepsOtherActiveDelivery(t *testing.T) {
 	records, err := cfg.SharedPlacements()
 	if err != nil || len(records) != 1 {
 		t.Fatalf("records: %+v %v", records, err)
+	}
+}
+
+func TestDetachSharedExtras_DryRunOwnership(t *testing.T) {
+	for _, kind := range []string{"unattached file", "replaced directory link", "backed up edit", "fresh edit"} {
+		t.Run(kind, func(t *testing.T) {
+			home := sharedTestHome(t)
+			source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
+			if err := os.MkdirAll(source, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("source"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			extra := config.ExtraConfig{Source: source, File: "rule.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
+			if kind == "replaced directory link" {
+				extra.File = ""
+				extra.Targets[0].Mode = "symlink"
+			}
+			if err := os.MkdirAll(target, 0755); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(target, "rule.md")
+			if kind == "unattached file" {
+				if err := os.WriteFile(file, []byte("local"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			} else if extra.File != "" {
+				f := NewExtraFile(source, "rule.md", target, "", "copy")
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, []byte("edited"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				if kind == "backed up edit" {
+					if _, err := SyncExtraFile(f, false, ""); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			cfg := &config.Config{Source: filepath.Join(home, "skills")}
+			if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra}}); err != nil {
+				t.Fatal(err)
+			}
+			preview, err := DetachSharedExtras(cfg, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			applied, err := DetachSharedExtras(cfg, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kind == "fresh edit" {
+				dir := filepath.Join(extraBackupDir(file), "drift")
+				if len(applied.Retained) != 1 || filepath.Dir(applied.Retained[0]) != dir {
+					t.Fatalf("applied drift: %+v", applied)
+				}
+				applied.Retained = []string{dir}
+			}
+			if !reflect.DeepEqual(preview, applied) {
+				t.Fatalf("preview = %+v, applied = %+v", preview, applied)
+			}
+		})
+	}
+}
+
+func TestDetachSharedExtras_DryRunExistingBlockDrift(t *testing.T) {
+	home := sharedTestHome(t)
+	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(target, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("source"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(source, "rule.md", target, "", "prepend")
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := backupExtraDrift(f.Target, DriftReasonOverwrite); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Source: filepath.Join(home, "skills")}
+	extra := config.ExtraConfig{Source: source, File: "rule.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "prepend"}}}
+	if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra}}); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := DetachSharedExtras(cfg, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := DetachSharedExtras(cfg, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(preview, applied) {
+		t.Fatalf("preview = %+v, applied = %+v", preview, applied)
 	}
 }

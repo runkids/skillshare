@@ -58,6 +58,8 @@ export interface PullResponse {
   dryRun?: boolean;
   message?: string;
   warnings?: string[];
+  /** Edited content the pull's extras sync kept while detaching shared extras that no longer apply */
+  retained?: string[];
   /** Targets whose include filter selects no skill, from the sync after the pull */
   unmatched?: UnmatchedInclude[];
   shared_names?: SharedName[];

@@ -69,29 +69,7 @@ func ClearDepartingExtras(before, after []config.ExtraConfig, dryRun bool, repor
 // targets that exist.
 func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, dryRun bool, report *DetachReport) []string {
 	if dryRun {
-		path := target.Path
-		if extra.File != "" {
-			path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
-		}
-		if _, err := os.Lstat(path); err == nil {
-			if extra.File != "" && (isContentBlockMode(target.Mode) || target.Mode == "import") {
-				data, readErr := os.ReadFile(path)
-				if readErr != nil {
-					return []string{readErr.Error()}
-				}
-				f := NewExtraFile(extra.Source, extra.File, target.Path, target.As, target.Mode)
-				if target.Mode == "import" && malformedImportBlock(string(data)) {
-					return []string{fmt.Sprintf("%s has a damaged managed import block; restore or repair it before syncing", f.Target)}
-				}
-				if isContentBlockMode(target.Mode) {
-					if _, err := f.findContentBlock(strings.Split(string(data), "\n")); err != nil {
-						return []string{err.Error()}
-					}
-				}
-			}
-			report.Removed = append(report.Removed, path)
-		}
-		return nil
+		return previewExtraDelivery(extra, target, report)
 	}
 	mode := target.Mode
 	if target.Extension != "" {
@@ -120,6 +98,43 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 		report.Removed = append(report.Removed, target.Path)
 	}
 	return errs
+}
+
+func previewExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, report *DetachReport) []string {
+	path := target.Path
+	if extra.File != "" {
+		path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if extra.File == "" && target.Mode == "symlink" && !LinksTo(path, extra.Source) {
+			report.Retained = append(report.Retained, path)
+			return nil
+		}
+		if extra.File != "" && !isContentBlockMode(target.Mode) && target.Mode != "import" {
+			f := NewExtraFile(extra.Source, extra.File, target.Path, target.As, target.Mode)
+			owned, drift := extraRestoreOwnership(f, info)
+			if !owned && !drift {
+				return nil
+			}
+		}
+		if extra.File != "" && (isContentBlockMode(target.Mode) || target.Mode == "import") {
+			data, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return []string{readErr.Error()}
+			}
+			f := NewExtraFile(extra.Source, extra.File, target.Path, target.As, target.Mode)
+			if target.Mode == "import" && malformedImportBlock(string(data)) {
+				return []string{fmt.Sprintf("%s has a damaged managed import block; restore or repair it before syncing", f.Target)}
+			}
+			if isContentBlockMode(target.Mode) {
+				if _, err := f.findContentBlock(strings.Split(string(data), "\n")); err != nil {
+					return []string{err.Error()}
+				}
+			}
+		}
+		report.Removed = append(report.Removed, path)
+	}
+	return nil
 }
 
 // DepartingExtraCount reports deliveries that no longer apply.
@@ -172,19 +187,9 @@ func DetachSharedExtras(cfg *config.Config, dryRun bool, selected ...string) (De
 				f = NewExtraFile(record.Extra.Source, record.Extra.File, target.Path, target.As, target.Mode)
 				drift = PreviewRestoreExtraTarget(f).Drift
 			}
-			removedBefore := len(report.Removed)
 			failures = clearExtraDelivery(record.Extra, target, dryRun, &report)
 			if drift && len(failures) == 0 {
-				if dryRun {
-					report.Removed = report.Removed[:removedBefore]
-					report.Retained = append(report.Retained, f.Target)
-				} else {
-					dir := filepath.Join(extraBackupDir(f.Target), "drift")
-					names := extraBackupNames(dir)
-					if len(names) > 0 {
-						report.Retained = append(report.Retained, filepath.Join(dir, names[len(names)-1]))
-					}
-				}
+				report.Retained = append(report.Retained, retainedDriftPath(f, dryRun))
 			}
 		}
 		if len(failures) != 0 {
@@ -198,6 +203,32 @@ func DetachSharedExtras(cfg *config.Config, dryRun bool, selected ...string) (De
 		}
 	}
 	return report, errors.Join(errs...)
+}
+
+func retainedDriftPath(f ExtraFile, dryRun bool) string {
+	dir := filepath.Join(extraBackupDir(f.Target), "drift")
+	if dryRun && freshExtraDrift(f) {
+		return dir
+	}
+	names := extraBackupNames(dir)
+	if len(names) > 0 {
+		return filepath.Join(dir, names[len(names)-1])
+	}
+	return dir
+}
+
+func freshExtraDrift(f ExtraFile) bool {
+	if isContentBlockMode(f.Mode) {
+		data, _ := os.ReadFile(f.Target)
+		block, _ := f.findContentBlock(strings.Split(string(data), "\n"))
+		return block != nil && contentBlockHash(block.body) != block.hash
+	}
+	if f.Mode == "import" {
+		return false
+	}
+	info, _ := os.Lstat(f.Target)
+	_, fresh := extraRestoreOwnership(f, info)
+	return fresh
 }
 
 func detachPlaced(path, source string, placed map[string]string, dryRun bool, report *DetachReport) []string {
@@ -258,7 +289,7 @@ type SharedPlacements struct {
 
 // LoadSharedPlacements loads the inventory and effective shared names.
 func LoadSharedPlacements(cfg *config.Config) (*SharedPlacements, error) {
-	records, err := cfg.SharedPlacements()
+	records, err := sharedRecords(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -267,6 +298,13 @@ func LoadSharedPlacements(cfg *config.Config) (*SharedPlacements, error) {
 		p.shared[e.Name] = true
 	}
 	return p, nil
+}
+
+func sharedRecords(cfg *config.Config) ([]config.SharedPlacement, error) {
+	if len(cfg.SharedExtras()) == 0 {
+		return nil, nil
+	}
+	return cfg.SharedPlacements()
 }
 
 func (p *SharedPlacements) tracks(extra config.ExtraConfig) bool {
