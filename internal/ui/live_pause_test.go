@@ -1,11 +1,15 @@
 package ui
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/pterm/pterm"
 )
 
 type fakeLive struct {
@@ -75,5 +79,61 @@ func TestProgressBar_PausedBarDoesNotDrawOverThePrompt(t *testing.T) {
 
 	if redrawn := written(resume); !strings.Contains(redrawn, "%") {
 		t.Fatalf("resume did not redraw the bar: %q", redrawn)
+	}
+}
+
+// spinnerFile sends ProgressWriter to a file for the test and returns a
+// function reading what was written so far. A file, not a pipe: a spinner
+// writes more than a pipe holds before it is read.
+func spinnerFile(t *testing.T) func() string {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "spinner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := ProgressWriter
+	ProgressWriter = f
+	t.Cleanup(func() { ProgressWriter = prev; f.Close() })
+	return func() string {
+		got, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(got)
+	}
+}
+
+// Git clone progress updates the text many times a second while the spinner
+// animates. Run with -race: pterm's own spinner read its text and frame from
+// its goroutine while they were rewritten, and a half-written string crashed
+// install.
+func TestLiveSpinner_UpdatesTextWhileItAnimates(t *testing.T) {
+	read := spinnerFile(t)
+	ls := startLiveSpinner("cloning")
+	for i := 0; i < 300; i++ {
+		ls.UpdateText(fmt.Sprintf("cloning %d%%", i%100))
+		time.Sleep(time.Millisecond)
+	}
+	ls.Stop() //nolint:errcheck
+	if !strings.Contains(read(), "cloning 99%") {
+		t.Fatalf("last update not drawn: %q", read())
+	}
+}
+
+func TestLiveSpinner_PausedSpinnerDoesNotDrawOverThePrompt(t *testing.T) {
+	read := spinnerFile(t)
+	ls := startLiveSpinner("installing")
+	defer ls.Stop() //nolint:errcheck
+	resume := ls.pause()
+	before := read()
+
+	ls.UpdateText("auditing")
+	time.Sleep(2 * pterm.DefaultSpinner.Delay)
+	if paused := read(); paused != before {
+		t.Fatalf("paused spinner drew %q", strings.TrimPrefix(paused, before))
+	}
+	resume()
+	if redrawn := strings.TrimPrefix(read(), before); !strings.Contains(redrawn, "auditing") {
+		t.Fatalf("resume did not redraw the spinner: %q", redrawn)
 	}
 }
