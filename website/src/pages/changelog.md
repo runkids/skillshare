@@ -11,13 +11,19 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ## [0.38.2] - 2026-12-09
 
-
 ### New Features
 
-* **init:** offer every tool in the project picker and skip the agents folder ([#1281](https://github.com/runkids/skillshare/issues/1281)) ([4691ea7](https://github.com/runkids/skillshare/commit/4691ea78228ef9e766ca4b3555061baa26a4398f))
-* **targets:** add Muse Code ([#1278](https://github.com/runkids/skillshare/issues/1278)) ([d54be1c](https://github.com/runkids/skillshare/commit/d54be1c34d7765a995db651a6df2ea2fac5251ee)), closes [#1274](https://github.com/runkids/skillshare/issues/1274)
-* **targets:** follow XDG_CONFIG_HOME for ~/.config targets ([#1280](https://github.com/runkids/skillshare/issues/1280)) ([b998b06](https://github.com/runkids/skillshare/commit/b998b062615ffe219600fb8f957729c767382cd3)), closes [#1277](https://github.com/runkids/skillshare/issues/1277)
-* **targets:** sync agents to Junie ([#1270](https://github.com/runkids/skillshare/issues/1270)) ([b3bda9a](https://github.com/runkids/skillshare/commit/b3bda9a4bccc1b4c5386e7d3b523a40e8ed2aa73)), closes [#1269](https://github.com/runkids/skillshare/issues/1269)
+#### Targets
+
+- **Muse Code target** — Muse Code reads skills from `~/.config/muse/skills`, agents from `~/.config/muse/agents`, project instructions from `AGENTS.md` and MCP servers from its `settings.json`, and you had to set these up by hand. A built-in `muse` target now syncs skills, agents and `AGENTS.md`, using the shared `.agents/` folders in projects, and `skillshare mcp` writes its servers. Muse refuses to start when `settings.json` has no `schema_version`, so skillshare adds `schema_version: 1` when it is missing and leaves your other settings alone. Pasted MCP JSON with an `mcp_servers` table is now read as Muse instead of being rejected. Hooks and plugins are not synced yet, because Muse does not document their formats. The dashboard also gains logos for Muse Code, MiniMax Code, GitLab Duo, Continue, Command Code and CUGA. See [Supported targets](https://skillshare.runkids.cc/docs/reference/targets/supported-targets). Thanks to @sebb3 for the request. Refs: #1274, #1278.
+- **Agents sync to Junie** — Junie CLI loads custom subagents from Markdown files, the format skillshare already syncs to Claude and Cursor, but the path had to be set by hand in `config.yaml`. The `junie` target now syncs agents to `~/.junie/agents` and, in projects, `.junie/agents`. Thanks to @AlloyaJohn for the request. Refs: #1269, #1270.
+- **Tools that move `~/.config` follow `XDG_CONFIG_HOME`** — OpenCode, Crush, Kilo Code, Muse Code, Goose and Zed use `$XDG_CONFIG_HOME` instead of `~/.config` when it is set, and skillshare's MCP settings already followed them there, but skills, agents and instruction files still went to `~/.config`, where these tools do not look. They now follow the variable on the platforms each tool honors it: Goose only on Linux and macOS, Zed only on Linux. A skills path that `init` or `target add` wrote as the old `~/.config` default follows too; a path you chose stays. Nothing is deleted: the next `sync` links into the new folder. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1277, #1280.
+
+#### Init
+
+- **Pick any tool when setting up a project** — `skillshare init -p` offered only the tools whose folders it found, so a new project could not pick any. The list now has every tool: the ones found in the project start checked and come first, then `universal` (`.agents/skills`, read by many tools) in bold, then the rest. The tools that read `universal`'s folder are listed above the list, so none is cut off at the edge of the terminal. See [init](https://skillshare.runkids.cc/docs/reference/commands/init). Refs: #1281.
+- **Checklists are easier to use while filtering** — in a long checklist, such as picking tools or skills to install, space typed into the filter instead of checking the row, and rows checked earlier disappeared from view once you scrolled or filtered. Space now checks the highlighted row and keeps the filter open, and a line under the list names what is checked, for example `2 selected · claude, copilot`. Refs: #1281.
+- **`init` no longer creates an empty agents folder** — `init` and `init -p` created `agents/` next to your skills even if you never add agents. The first command that adds an agent, such as `skillshare install`, now creates it; to write an agent by hand, create the folder first. `--git-root agents` still creates it for its repo, and `uninstall agents` reports "No agents found" instead of failing when the folder does not exist. Refs: #1281.
 
 ## [0.38.1] - 2026-12-08
 
