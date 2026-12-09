@@ -3,46 +3,92 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"skillshare/internal/audit"
 )
 
-// A live probe pins each tool's definition the first time a server answers and compares every
-// later probe with it, so a tool whose description or input schema changes after the user
-// reviewed it (a "rug pull") is named. The pins live in their own file beside state.json:
-// the ownership ledger is rewritten wholesale and would drop them.
-
-// toolPinFile is the mcp/tool-pins.json content.
 type toolPinFile struct {
-	Version int `json:"version"`
-	// Servers is, by mcp.projects root ("" for the global list) and then server name, the
-	// definition hash of each tool by name.
+	Version int                                     `json:"version"`
 	Servers map[string]map[string]map[string]string `json:"servers"`
+	Records map[string]map[string]toolRecord        `json:"records"`
+}
+type toolRecord struct {
+	Connection string                       `json:"connection"`
+	Tools      map[string]map[string]string `json:"tools"`
 }
 
-func (s *Service) toolPinsPath() string { return filepath.Join(s.StateDir, "mcp", "tool-pins.json") }
+type ToolReview struct {
+	Status   string       `json:"status"`
+	Revision string       `json:"revision"`
+	Changes  []ToolChange `json:"changes"`
+}
+type ToolChange struct {
+	Tool          string             `json:"tool"`
+	Change        string             `json:"change"`
+	Fields        []string           `json:"fields,omitempty"`
+	Definition    string             `json:"definition,omitempty"`
+	AuditFindings []ToolAuditFinding `json:"auditFindings,omitempty"`
+}
+type ToolAuditFinding struct {
+	Severity string `json:"severity"`
+	Pattern  string `json:"pattern"`
+	RuleID   string `json:"ruleId,omitempty"`
+	Message  string `json:"message"`
+}
 
-// readToolPins reads the pin file. An unreadable one is an error even for --accept-tools: it may
-// hold other servers' pins, or a newer version's, and rewriting it would drop them unseen.
+var ErrStaleReview = errors.New("tool review is stale; run the live check again and review what it reports")
+
+func (s *Service) toolPinsPath() string { return filepath.Join(s.StateDir, "mcp", "tool-pins.json") }
 func (s *Service) readToolPins() (toolPinFile, error) {
-	pins := toolPinFile{Version: 1, Servers: map[string]map[string]map[string]string{}}
+	empty := toolPinFile{Version: 1, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
 	if s.StateDir == "" {
-		return pins, fmt.Errorf("MCP state directory is required")
+		return empty, fmt.Errorf("MCP state directory is required")
 	}
 	data, exists, _, err := safeRead(s.toolPinsPath())
 	if err != nil || !exists {
-		return pins, err
+		return empty, err
 	}
-	var read toolPinFile
-	if json.Unmarshal(data, &read) != nil || read.Version != 1 || read.Servers == nil {
-		return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath())
+	var p toolPinFile
+	invalid := func() (toolPinFile, error) { return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath()) }
+	if json.Unmarshal(data, &p) != nil || (p.Version != 1 && p.Version != 2) || p.Servers == nil || (p.Version == 2 && p.Records == nil) {
+		return invalid()
 	}
-	return read, nil
+	for _, byName := range p.Servers {
+		if byName == nil {
+			return invalid()
+		}
+		for _, tools := range byName {
+			if tools == nil {
+				return invalid()
+			}
+		}
+	}
+	for _, byName := range p.Records {
+		if byName == nil {
+			return invalid()
+		}
+		for _, rec := range byName {
+			if rec.Connection == "" || rec.Tools == nil {
+				return invalid()
+			}
+			for _, fields := range rec.Tools {
+				if fields == nil {
+					return invalid()
+				}
+			}
+		}
+	}
+	if p.Version == 1 || p.Records == nil {
+		p.Records = map[string]map[string]toolRecord{}
+	}
+	return p, nil
 }
 
-// liveTool is the part of a tools/list entry a pin covers: the text and schema a model reads.
 type liveTool struct {
 	Name        string          `json:"name"`
 	Description json.RawMessage `json:"description"`
@@ -56,145 +102,231 @@ func canonicalJSON(raw json.RawMessage) any {
 	_ = d.Decode(&v)
 	return v
 }
-
-// hash is the SHA-256 of the tool's canonical JSON: encoding sorts object keys, so only a change
-// in content, not in key order or whitespace, changes it. Numbers keep their literal text, so a
-// bound past 2^53 is not rounded into another one.
 func (t liveTool) hash() string {
-
 	data, _ := json.Marshal(map[string]any{"name": t.Name, "description": canonicalJSON(t.Description), "inputSchema": canonicalJSON(t.InputSchema)})
 	return digest(data)
 }
+func (s Server) connection() Server {
+	return Server{Transport: s.Transport, Command: s.Command, Args: s.Args, URL: s.URL, Env: s.Env, Headers: s.Headers, BearerToken: s.BearerToken}
+}
+func connectionID(s Server, dir string) string {
+	if s.Command == "" {
+		dir = ""
+	}
+	data, _ := json.Marshal(struct {
+		Server Server `json:"server"`
+		Dir    string `json:"dir"`
+	}{s.connection(), dir})
+	return digest(data)
+}
+func toolRevision(scope, name string, current toolRecord, pins toolPinFile) string {
+	var baseline any
+	if rec, ok := pins.Records[scope][name]; ok {
+		baseline = rec
+	} else {
+		baseline = pins.Servers[scope][name]
+	}
+	data, _ := json.Marshal(struct {
+		Scope    string
+		Name     string
+		Current  toolRecord
+		Baseline any
+	}{scope, name, current, baseline})
+	return digest(data)
+}
+func recordFor(p *liveProbe) toolRecord {
+	tools := map[string]map[string]string{}
+	for name, t := range p.tools {
+		tools[name] = t.fields
+	}
+	return toolRecord{Connection: connectionID(p.server, p.dir), Tools: tools}
+}
 
-// toolBaseline is the pin file read once for a live check: servers are compared with it while
-// they are probed, and the pins to record are written once afterwards.
 type toolBaseline struct {
-	pins   toolPinFile
-	err    error
-	accept bool
-	// configRoot is the project a project-mode config belongs to, "" otherwise: its own servers
-	// carry no root of their own, and the state directory is shared with the global scope.
+	pins       toolPinFile
+	err        error
 	configRoot string
-	// updates holds, by report.Servers index, the pins to record for a probed server.
-	updates []map[string]string
 }
 
-func (s *Service) loadToolBaseline(servers int, accept bool) *toolBaseline {
+func (s *Service) loadToolBaseline() *toolBaseline {
 	pins, err := s.readToolPins()
-	return &toolBaseline{pins: pins, err: err, accept: accept, configRoot: s.configProjectRoot(), updates: make([]map[string]string, servers)}
+	return &toolBaseline{pins: pins, err: err, configRoot: s.configProjectRoot()}
 }
-
-// scope is the pin file key for a server whose report entry names project as its root.
 func (b *toolBaseline) scope(project string) string {
 	if project == "" {
 		return b.configRoot
 	}
 	return project
 }
-
-// compare reports how a server's tools differ from its pins, and queues the pins to record.
-// Each call touches only index i of updates, so probes may run it concurrently.
-func (b *toolBaseline) compare(i int, root, name string, now map[string]string) []CheckFinding {
+func quoteShell(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+func collectStrings(v any, out *[]string) {
+	switch x := v.(type) {
+	case string:
+		*out = append(*out, x)
+	case []any:
+		for _, v := range x {
+			collectStrings(v, out)
+		}
+	case map[string]any:
+		for _, k := range sortedKeys(x) {
+			*out = append(*out, k)
+			collectStrings(x[k], out)
+		}
+	}
+}
+func fieldDiff(a, b map[string]string) []string {
+	var keys []string
+	for k, v := range a {
+		if other, ok := b[k]; !ok || other != v {
+			keys = append(keys, k)
+		}
+	}
+	for k := range b {
+		if _, ok := a[k]; !ok {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []CheckFinding) {
 	if b.err != nil {
-		return []CheckFinding{{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("tool definitions were not compared: %v; move that file away to pin them again", b.err)}}
+		return nil, []CheckFinding{{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("tool definitions were not compared: %v", b.err)}}
 	}
-	pinned, ok := b.pins.Servers[b.scope(root)][name]
-	if !ok {
-		b.updates[i] = now
-		return []CheckFinding{{Level: "info", Check: "tool-change", Message: fmt.Sprintf("pinned %d tool definition(s) as the baseline", len(now))}}
+	scope := b.scope(root)
+	current := recordFor(p)
+	old, exists := b.pins.Records[scope][name]
+	v1 := b.pins.Servers[scope][name]
+	if !exists && len(current.Tools) == 0 && len(v1) == 0 {
+		return nil, nil
 	}
-	var changed, added, removed []string
-	for _, tool := range sortedKeys(now) {
-		switch old, known := pinned[tool]; {
-		case !known:
-			added = append(added, tool)
-		case old != now[tool]:
-			changed = append(changed, tool)
-		}
+	status := "changed"
+	if !exists {
+		status = "unreviewed"
+	} else if old.Connection != current.Connection {
+		status = "connection"
 	}
-	for _, tool := range sortedKeys(pinned) {
-		if _, still := now[tool]; !still {
-			removed = append(removed, tool)
-		}
-	}
-	if len(changed)+len(added)+len(removed) == 0 {
-		return nil
-	}
-	if b.accept {
-		b.updates[i] = now
-		var parts []string
-		for label, names := range map[string][]string{"changed": changed, "added": added, "removed": removed} {
-			if len(names) > 0 {
-				parts = append(parts, label+": "+strings.Join(names, ", "))
+	review := &ToolReview{Status: status, Revision: toolRevision(scope, name, current, b.pins), Changes: []ToolChange{}}
+	for _, name := range sortedKeys(current.Tools) {
+		tool := p.tools[name]
+		change := "new"
+		var fields []string
+		if status == "changed" {
+			if oldFields, ok := old.Tools[name]; ok {
+				fields = fieldDiff(oldFields, tool.fields)
+				if len(fields) == 0 {
+					continue
+				}
+				change = "changed"
 			}
 		}
-		slices.Sort(parts)
-		return []CheckFinding{{Level: "info", Check: "tool-change", Message: "accepted the current tool definitions as the baseline (" + strings.Join(parts, "; ") + ")"}}
+		for i := range fields {
+			fields[i] = p.redact(fields[i])
+		}
+		var pretty bytes.Buffer
+		_ = json.Indent(&pretty, tool.raw, "", "  ")
+		review.Changes = append(review.Changes, ToolChange{Tool: name, Change: change, Fields: fields, Definition: p.redactWhole(pretty.String())})
 	}
-	// Name the scope, so the command accepts this baseline even when run from another directory.
-	scope := "-g"
+	if status == "changed" {
+		for _, name := range sortedKeys(old.Tools) {
+			if _, ok := current.Tools[name]; !ok {
+				review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
+			}
+		}
+	}
+	if !exists && len(v1) > 0 {
+		for _, name := range sortedKeys(v1) {
+			if _, ok := current.Tools[name]; !ok {
+				review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
+			}
+		}
+	}
+	if len(review.Changes) == 0 && status != "connection" {
+		return nil, nil
+	}
+	var auditErr error
+	if scope == "" {
+		rules, err := audit.Rules()
+		auditErr = err
+		if err == nil { auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) }) }
+	} else {
+		rules, err := audit.RulesWithProject(scope)
+		auditErr = err
+		if err == nil { auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) }) }
+	}
+	var warnings []CheckFinding
+	if auditErr != nil {
+		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-change", Message: "tool definitions were not audited: " + p.redact(auditErr.Error())})
+	}
+
+	prefix := map[string]string{"unreviewed": "tools have not been reviewed: ", "changed": "tool definitions changed since they were reviewed: ", "connection": "server connection changed since tools were reviewed: "}[status]
+	var names []string
+	for _, change := range review.Changes {
+		names = append(names, change.Tool)
+	}
+	prefix += strings.Join(names, ", ")
+	if !exists && len(v1) > 0 {
+		var matched, changed, added, gone []string
+		for _, n := range sortedKeys(current.Tools) {
+			if h, ok := v1[n]; !ok {
+				added = append(added, n)
+			} else if h == p.tools[n].v1 {
+				matched = append(matched, n)
+			} else {
+				changed = append(changed, n)
+			}
+		}
+		for _, n := range sortedKeys(v1) {
+			if _, ok := current.Tools[n]; !ok {
+				gone = append(gone, n)
+			}
+		}
+		prefix += fmt.Sprintf("; previous pins: %d match, changed: %s; new: %s; gone: %s", len(matched), strings.Join(changed, ", "), strings.Join(added, ", "), strings.Join(gone, ", "))
+	}
+	mode := "-g"
 	if b.configRoot != "" {
-		scope = "-p"
+		mode = "-p"
 	}
-	review := fmt.Sprintf("; review it, then run skillshare mcp check %s --live --accept-tools %s to accept", name, scope)
-	var out []CheckFinding
-	if len(changed) > 0 {
-		out = append(out, CheckFinding{Level: "warning", Check: "tool-change", Message: "description or input schema changed since it was pinned: " + strings.Join(changed, ", ") + review})
+	msg := fmt.Sprintf("%s; review it, then run skillshare mcp check %s --live --accept-tools --revision %s --root %s %s", prefix, quoteShell(name), review.Revision, quoteShell(root), mode)
+	warnings = append([]CheckFinding{{Level: "warning", Check: "tool-change", Message: msg}}, warnings...)
+	return review, warnings
+}
+func auditToolChanges(review *ToolReview, p *liveProbe, scan func([]byte) []audit.Finding) {
+	for i := range review.Changes {
+		change := &review.Changes[i]
+		if change.Change == "removed" { continue }
+		var value any
+		_ = json.Unmarshal(p.tools[change.Tool].raw, &value)
+		var words []string
+		collectStrings(value, &words)
+		for _, finding := range scan([]byte(strings.Join(words, "\n"))) {
+			change.AuditFindings = append(change.AuditFindings, ToolAuditFinding{Severity: finding.Severity, Pattern: p.redact(finding.Pattern), RuleID: p.redact(finding.RuleID), Message: p.redact(finding.Message)})
+		}
 	}
-	if len(added) > 0 {
-		out = append(out, CheckFinding{Level: "warning", Check: "tool-change", Message: "new since it was pinned: " + strings.Join(added, ", ") + review})
-	}
-	if len(removed) > 0 {
-		out = append(out, CheckFinding{Level: "info", Check: "tool-change", Message: "no longer listed: " + strings.Join(removed, ", ")})
-	}
-	return out
 }
 
-// save records the queued pins. A failure is a finding on the servers it affects: the check
-// itself still has its answer.
-func (b *toolBaseline) save(s *Service, report *CheckReport) {
-	recorded := false
-	for _, tools := range b.updates {
-		recorded = recorded || tools != nil
+func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *liveProbe, revision string) error {
+	lock, err := s.lock()
+	if err != nil {
+		return err
 	}
-	if !recorded {
-		return
+	defer lock.Unlock()
+	if err := source.CheckUnchanged(); err != nil {
+		return fmt.Errorf("%w: %v", ErrStaleReview, err)
 	}
-	err := func() error {
-		lock, err := s.lock()
-		if err != nil {
-			return err
-		}
-		defer lock.Unlock()
-		// Read again under the lock, so a concurrent check's pins are kept.
-		pins, err := s.readToolPins()
-		if err != nil {
-			return err
-		}
-		for i, tools := range b.updates {
-			if tools == nil {
-				continue
-			}
-			result := report.Servers[i]
-			scope := b.scope(result.Project)
-			if pins.Servers[scope] == nil {
-				pins.Servers[scope] = map[string]map[string]string{}
-			}
-			// Without --accept-tools only an unpinned server queues a pin, so one that another
-			// check pinned in the meantime keeps its baseline.
-			if _, pinned := pins.Servers[scope][result.Name]; pinned && !b.accept {
-				continue
-			}
-			pins.Servers[scope][result.Name] = tools
-		}
-		return writeJSONFile(s.toolPinsPath(), pins)
-	}()
-	if err == nil {
-		return
+	pins, err := s.readToolPins()
+	if err != nil {
+		return err
 	}
-	for i, tools := range b.updates {
-		if tools != nil {
-			report.Servers[i].Findings = append(report.Servers[i].Findings, CheckFinding{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("could not save the tool baseline: %v", err)})
-		}
+	scope := b.scope(root)
+	rec := recordFor(p)
+	if toolRevision(scope, name, rec, pins) != revision {
+		return ErrStaleReview
 	}
+	if pins.Records[scope] == nil {
+		pins.Records[scope] = map[string]toolRecord{}
+	}
+	pins.Records[scope][name] = rec
+	pins.Version = 2
+	return writeJSONFile(s.toolPinsPath(), pins)
 }

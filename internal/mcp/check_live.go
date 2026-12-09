@@ -48,7 +48,8 @@ type CheckLive struct {
 	ToolNames []string `json:"toolNames,omitempty"`
 	// ToolTokens estimates what every listed tool's name, description and input schema
 	// cost a model's context before it calls any of them.
-	ToolTokens int `json:"toolTokens"`
+	ToolTokens int         `json:"toolTokens"`
+	Review     *ToolReview `json:"review,omitempty"`
 }
 
 type LiveServerInfo struct {
@@ -57,13 +58,14 @@ type LiveServerInfo struct {
 }
 
 // checkLive probes, a few at a time, each selected server that passed the static checks.
-func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions) {
+func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptions) error {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = DefaultLiveTimeout
 	}
 	slots := make(chan struct{}, liveConcurrency)
-	baseline := s.loadToolBaseline(len(report.Servers), opts.AcceptTools)
+	baseline := s.loadToolBaseline()
+	probes := make([]*liveProbe, len(report.Servers))
 	costs := make([]*ToolCost, len(report.Servers))
 	var wg sync.WaitGroup
 	for i := range report.Servers {
@@ -79,6 +81,7 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			dir = users[0]
 		}
 		p := newLiveProbe(server, dir, timeout, opts)
+		probes[i] = p
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -88,14 +91,43 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			result.Live = live
 			result.Findings = append(result.Findings, finding)
 			if live != nil {
-				result.Findings = append(result.Findings, baseline.compare(i, result.Project, result.Name, p.toolHashes)...)
+				var findings []CheckFinding
+				live.Review, findings = baseline.compare(result.Project, result.Name, p)
+				result.Findings = append(result.Findings, findings...)
 				costs[i] = &ToolCost{Tools: live.Tools, Tokens: live.ToolTokens, Checked: time.Now().UTC()}
 			}
 		}()
 	}
 	wg.Wait()
-	baseline.save(s, report)
 	s.saveToolCosts(report, costs)
+	if opts.AcceptRevision != "" {
+		for i := range report.Servers {
+			result := &report.Servers[i]
+			if result.Live == nil || result.Live.Review == nil || result.Live.Review.Revision != opts.AcceptRevision {
+				continue
+			}
+			if err := baseline.accept(s, source, result.Project, result.Name, probes[i], opts.AcceptRevision); err != nil {
+				return err
+			}
+			result.Live.Review = nil
+			result.Findings = slices.DeleteFunc(result.Findings, func(f CheckFinding) bool { return f.Check == "tool-change" })
+			result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: "accepted tool definitions"})
+			return nil
+		}
+		var causes []string
+		for _, result := range report.Servers {
+			for _, f := range result.Findings {
+				if (f.Check == "live" && (f.Level != "info" || strings.HasPrefix(f.Message, "not probed"))) || f.Level == "error" {
+					causes = append(causes, result.Name+": "+f.Message)
+				}
+			}
+		}
+		if len(causes) > 0 {
+			return fmt.Errorf("%w: revision %s; %s", ErrStaleReview, opts.AcceptRevision, strings.Join(causes, "; "))
+		}
+		return fmt.Errorf("%w: revision %s", ErrStaleReview, opts.AcceptRevision)
+	}
+	return nil
 }
 
 func liveSkipReason(server Server, findings []CheckFinding) string {
@@ -119,10 +151,9 @@ type liveProbe struct {
 	headers http.Header
 	// secrets are the resolved env, header and token values, longest first.
 	secrets []string
-	// toolHashes is each listed tool's definition hash by redacted name, set by a probe.
-	toolHashes map[string]string
-	tools      map[string]probedTool
-	exact      []string
+	// tools holds the original definitions keyed by redacted name.
+	tools map[string]probedTool
+	exact []string
 }
 
 func newLiveProbe(server Server, root string, timeout time.Duration, opts CheckOptions) *liveProbe {
@@ -183,11 +214,42 @@ func (p *liveProbe) redactName(name string) string {
 
 func (p *liveProbe) redactWhole(text string) string {
 	text = p.redact(text)
-	for _, secret := range p.exact {
-		quoted, _ := json.Marshal(secret)
-		text = strings.ReplaceAll(text, string(quoted), `"[redacted]"`)
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		if text[i] != '"' {
+			out.WriteByte(text[i])
+			i++
+			continue
+		}
+		start := i
+		i++
+		for i < len(text) {
+			if text[i] == '\\' {
+				i += 2
+				continue
+			}
+			if text[i] == '"' {
+				i++
+				break
+			}
+			i++
+		}
+		if i > len(text) {
+			i = len(text)
+		}
+		token := text[start:i]
+		next := i
+		for next < len(text) && (text[next] == ' ' || text[next] == '\n' || text[next] == '\r' || text[next] == '\t') {
+			next++
+		}
+		var value string
+		if (next == len(text) || text[next] != ':') && json.Unmarshal([]byte(token), &value) == nil && slices.Contains(p.exact, value) {
+			out.WriteString(`"[redacted]"`)
+		} else {
+			out.WriteString(token)
+		}
 	}
-	return text
+	return out.String()
 }
 
 // redact removes every configured value from text a server or the network produced.
@@ -238,17 +300,15 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 	live.ServerInfo.Name = p.redact(live.ServerInfo.Name)
 	live.ServerInfo.Version = p.redact(live.ServerInfo.Version)
 	// The pin file is keyed by the redacted name, so a configured value never reaches it.
-	hashes := map[string]string{}
 	tools := map[string]probedTool{}
 	for i, name := range live.ToolNames {
 		live.ToolNames[i] = p.redactName(name)
-		if _, exists := hashes[live.ToolNames[i]]; exists {
+		if _, exists := tools[live.ToolNames[i]]; exists {
 			return nil, badReply("tools/list returned duplicate tool names")
 		}
-		hashes[live.ToolNames[i]] = p.toolHashes[name]
 		tools[live.ToolNames[i]] = p.tools[name]
 	}
-	p.toolHashes, p.tools = hashes, tools
+	p.tools = tools
 	return live, nil
 }
 
@@ -272,8 +332,7 @@ func ProbeDraft(server Server, root string, opts CheckOptions) (DraftProbe, erro
 		opts.LookPath = exec.LookPath
 	}
 	// Only the connection matters; a half-written tool policy must not stop a probe.
-	server = Server{Transport: server.Transport, Command: server.Command, Args: server.Args, URL: server.URL,
-		Env: server.Env, Headers: server.Headers, BearerToken: server.BearerToken}
+	server = server.connection()
 	if err := server.Validate("draft"); err != nil {
 		return DraftProbe{}, err
 	}
@@ -450,7 +509,7 @@ func (p *liveProbe) discover(ctx context.Context, conn rpcConn, wait time.Durati
 	}
 	live := &CheckLive{ProtocolVersion: liveProtocolVersion, ServerInfo: result.Meta.ServerInfo}
 	if _, ok := result.Capabilities["tools"]; ok {
-		live.ToolNames, p.toolHashes, p.tools, live.ToolTokens, err = listTools(ctx, conn, p.modernParams)
+		live.ToolNames, p.tools, live.ToolTokens, err = listTools(ctx, conn, p.modernParams)
 		live.Tools = len(live.ToolNames)
 	}
 	return live, err
@@ -478,7 +537,7 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 	live := &CheckLive{ProtocolVersion: result.ProtocolVersion, ServerInfo: result.ServerInfo}
 	if _, ok := result.Capabilities["tools"]; ok {
 		var err error
-		live.ToolNames, p.toolHashes, p.tools, live.ToolTokens, err = listTools(ctx, conn, func(cursor string) map[string]any {
+		live.ToolNames, p.tools, live.ToolTokens, err = listTools(ctx, conn, func(cursor string) map[string]any {
 			if cursor == "" {
 				return map[string]any{}
 			}
@@ -492,36 +551,35 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 	return live, nil
 }
 
-// listTools returns the tool names, by name a hash of each tool's definition, and the tokens
-// all the definitions cost together.
 type probedTool struct {
 	v1     string
 	fields map[string]string
 	raw    json.RawMessage
 }
 
-func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map[string]any) ([]string, map[string]string, map[string]probedTool, int, error) {
-	names, hashes, tools, tokens, cursor := []string{}, map[string]string{}, map[string]probedTool{}, 0, ""
+// listTools reads every page and retains each tool for comparison and review.
+func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map[string]any) ([]string, map[string]probedTool, int, error) {
+	names, tools, tokens, cursor := []string{}, map[string]probedTool{}, 0, ""
 	for range liveMaxPages {
 		var page struct {
 			Tools      []json.RawMessage `json:"tools"`
 			NextCursor string            `json:"nextCursor"`
 		}
 		if err := callResult(ctx, conn, "tools/list", params(cursor), &page); err != nil {
-			return nil, nil, nil, 0, fmt.Errorf("tools/list: %w", err)
+			return nil, nil, 0, fmt.Errorf("tools/list: %w", err)
 		}
 		if page.Tools == nil {
-			return nil, nil, nil, 0, badReply("tools/list returned no tools array")
+			return nil, nil, 0, badReply("tools/list returned no tools array")
 		}
 		for _, raw := range page.Tools {
 			var fields map[string]json.RawMessage
 			var tool liveTool
 			value, err := hujson.Parse(raw)
 			if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(raw, &tool) != nil || tool.Name == "" {
-				return nil, nil, nil, 0, badReply("tools/list returned an invalid tool")
+				return nil, nil, 0, badReply("tools/list returned an invalid tool")
 			}
 			if _, ok := tools[tool.Name]; ok {
-				return nil, nil, nil, 0, badReply("tools/list returned duplicate tool names")
+				return nil, nil, 0, badReply("tools/list returned duplicate tool names")
 			}
 			fieldHashes := map[string]string{}
 			for key, val := range fields {
@@ -532,16 +590,15 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 			}
 			hash := tool.hash()
 			names = append(names, tool.Name)
-			hashes[tool.Name] = hash
 			tools[tool.Name] = probedTool{v1: hash, fields: fieldHashes, raw: raw}
 			tokens += tool.tokens()
 		}
 		if page.NextCursor == "" {
-			return names, hashes, tools, tokens, nil
+			return names, tools, tokens, nil
 		}
 		cursor = page.NextCursor
 	}
-	return nil, nil, nil, 0, badReply("tools/list exceeded %d pages", liveMaxPages)
+	return nil, nil, 0, badReply("tools/list exceeded %d pages", liveMaxPages)
 }
 
 // stdio starts the server, probes it over stdin/stdout, and always stops it again.

@@ -59,10 +59,9 @@ type CheckOptions struct {
 	LookupHost func(context.Context, string) ([]string, error)
 	// Live starts each stdio server and sends requests to each remote one, after the
 	// static checks; nothing else in a check does either.
-	Live bool
-	// AcceptTools, with Live, records the tool definitions a probe returns as the new baseline
-	// instead of reporting how they differ from the old one.
-	AcceptTools bool
+	Live           bool
+	AcceptRevision string
+	Root           *string
 	// Timeout bounds each live probe; zero means DefaultLiveTimeout.
 	Timeout time.Duration
 	// ClientVersion is the clientInfo version a live probe sends.
@@ -72,10 +71,15 @@ type CheckOptions struct {
 // dnsTimeout bounds each host lookup, the only network access a check makes.
 const dnsTimeout = 3 * time.Second
 
+var ErrUnknownServer = errors.New("unknown MCP server")
+
 // Check verifies the source's servers, including those under each mcp.projects root, without
 // starting them or sending requests: referenced variables are set, commands resolve, hosts
 // resolve, and the plan has each entry in sync. Only opts.Live then probes the servers.
 func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
+	if opts.AcceptRevision != "" && !opts.Live {
+		return nil, fmt.Errorf("accepting tools requires a live check")
+	}
 	if opts.LookupEnv == nil {
 		opts.LookupEnv = os.LookupEnv
 	}
@@ -100,12 +104,20 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		}
 	}
 	selected := all
+	if opts.Root != nil {
+		selected = nil
+		for _, k := range all {
+			if k.root == *opts.Root {
+				selected = append(selected, k)
+			}
+		}
+	}
 	if len(opts.Names) > 0 {
 		selected = nil
 		for _, name := range opts.Names {
 			found := false
 			for _, k := range all {
-				if k.name == name {
+				if k.name == name && (opts.Root == nil || k.root == *opts.Root) {
 					found = true
 					if !slices.Contains(selected, k) {
 						selected = append(selected, k)
@@ -113,7 +125,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(all))
+				return nil, fmt.Errorf("%w %q; known servers: %s", ErrUnknownServer, name, knownNames(all))
 			}
 		}
 	}
@@ -242,7 +254,9 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result.Findings = append(result.Findings, f)
 	}
 	if opts.Live {
-		s.checkLive(source, report, opts)
+		if err := s.checkLive(source, report, opts); err != nil {
+			return nil, err
+		}
 	}
 	for i := range report.Servers {
 		result := &report.Servers[i]
