@@ -121,7 +121,9 @@ const events = {
   projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
   instructionsChanged: () =>
     keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
-  managedFilesChanged: () => keys(k.fileBackups.all, k.instructions.all, k.memory.all),
+  // Restoring a version can rewrite a skill or agent file, too.
+  managedFilesChanged: () =>
+    keys(k.fileBackups.all, k.instructions.all, k.memory.all, k.skills.all, k.skills.files),
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
 

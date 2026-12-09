@@ -102,7 +102,7 @@ The timestamp is the folder name shown by `--list`. The whole snapshot is delete
 
 ### File History {#file-history}
 
-Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, or a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups) — it saves the old content. `backup files` lists and restores those versions.
+Before skillshare rewrites or replaces a single file — an instruction file such as `AGENTS.md` or `CLAUDE.md`, a location of a [shared file](/docs/how-to/daily-tasks/sharing-instructions#backups), or a skill or agent file in your source that the dashboard editor, the dashboard's target setting, or MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) changes — it saves the old content. `backup files` lists and restores those versions.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -132,7 +132,7 @@ The reason says what skillshare was about to do:
 |------|--------|--------------|
 | `history` | `convert` | Converting the file to, or renaming it as, `AGENTS.md` |
 | `history` | `shim` | Adding `@AGENTS.md` to a project file |
-| `history` | `edit` | An edit in the dashboard |
+| `history` | `edit` | An edit saved from the dashboard or over MCP |
 | `history` | `collect` | Collecting a target's changes into the shared file |
 | `history` | `attach` | The shared file replaced it when first attached |
 | `history` | `restore` | Restoring an older version |
@@ -211,7 +211,7 @@ If a target contains nothing but symlinks, no backup is created and `backup` rep
 
 ## Backups & Disk Space {#backups--disk-space}
 
-Backups never copy your source, so they stay small. Three separate mechanisms are easy to confuse:
+Snapshots never copy your source, so they stay small; the [file history](#file-history) keeps only the single source files skillshare itself rewrote. Three separate mechanisms are easy to confuse:
 
 | Mechanism | Scope | What it controls |
 |-----------|-------|------------------|

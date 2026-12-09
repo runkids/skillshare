@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "轉成 AGENTS.md 之前。",
   "backup.files.reason.shim": "加上 @AGENTS.md 之前。",
   "backup.files.reason.import": "加上 @import 那一行之前。",
-  "backup.files.reason.edit": "在 dashboard 編輯之前。",
+  "backup.files.reason.edit": "在從 dashboard 或透過 MCP 儲存編輯之前。",
   "backup.files.reason.collect": "把改動收回共用檔之前。",
   "backup.files.reason.attach": "接上共用檔、被取代之前。",
   "backup.files.reason.restore": "還原舊版本之前。",

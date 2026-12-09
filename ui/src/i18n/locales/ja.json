@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "AGENTS.md に変換する前。",
   "backup.files.reason.shim": "@AGENTS.md を追加する前。",
   "backup.files.reason.import": "@import 行を追加する前。",
-  "backup.files.reason.edit": "dashboard で編集する前。",
+  "backup.files.reason.edit": "dashboard または MCP で編集を保存する前。",
   "backup.files.reason.collect": "変更を共有ファイルに取り込む前。",
   "backup.files.reason.attach": "共有ファイルに置き換えられる前。",
   "backup.files.reason.restore": "古いバージョンを復元する前。",

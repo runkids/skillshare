@@ -16,8 +16,8 @@ import (
 )
 
 // cmdBackupFiles handles `skillshare backup files`: the versions skillshare
-// saved of single files (instruction files, shared-file targets) before
-// rewriting them.
+// saved of single files (instruction files, shared-file targets, and source
+// files edited from the dashboard or over MCP) before rewriting them.
 func cmdBackupFiles(mode runMode, args []string) error {
 	cwd, _ := os.Getwd()
 	if mode == modeAuto && projectConfigExists(cwd) {
@@ -192,7 +192,7 @@ func backupFilesRestore(root, path, id string, unlink, dryRun bool) error {
 }
 
 func printBackupFilesHelp() {
-	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files and targets of\nshared files) before it rewrote or replaced them.",
+	printHelp("skillshare backup files [list] [-p|-g]\n       skillshare backup files show <path>\n       skillshare backup files restore <path> <id> [--unlink] [--dry-run]", "Versions skillshare saved of single files (instruction files, targets of shared\nfiles, and skill or agent files edited from the dashboard or over MCP) before it\nrewrote or replaced them.",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list", "List files with saved versions (default)"},
 			{"show <path>", "List the versions of one file, newest first"},

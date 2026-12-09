@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일 또는 [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치를 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -131,7 +131,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 |------|--------|--------------|
 | `history` | `convert` | 파일을 `AGENTS.md`로 변환하거나 이름을 바꾸기 전 |
 | `history` | `shim` | 프로젝트 파일에 `@AGENTS.md`를 추가하기 전 |
-| `history` | `edit` | 대시보드에서 편집하기 전 |
+| `history` | `edit` | 대시보드나 MCP로 편집을 저장하기 전 |
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
@@ -210,7 +210,7 @@ target에 symlink만 존재하는 경우 백업이 생성되지 않으며, `back
 
 ## 백업과 디스크 공간 {#backups--disk-space}
 
-백업은 source를 복사하지 않으므로 크기가 작게 유지됩니다. 다음 세 가지 메커니즘은 혼동하기 쉬우니 구분해서 이해하세요.
+스냅샷은 source를 복사하지 않으므로 크기가 작게 유지됩니다. [파일 이력](#file-history)은 skillshare가 직접 다시 쓴 단일 source 파일만 보관합니다. 다음 세 가지 메커니즘은 혼동하기 쉬우니 구분해서 이해하세요.
 
 | Mechanism | Scope | What it controls |
 |-----------|-------|------------------|

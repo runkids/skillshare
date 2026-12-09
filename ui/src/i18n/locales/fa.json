@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "پیش از تبدیل به AGENTS.md.",
   "backup.files.reason.shim": "پیش از افزودن @AGENTS.md.",
   "backup.files.reason.import": "پیش از افزودن خط @import.",
-  "backup.files.reason.edit": "پیش از ویرایش در dashboard.",
+  "backup.files.reason.edit": "پیش از ذخیرهٔ ویرایش از dashboard یا از طریق MCP.",
   "backup.files.reason.collect": "پیش از برگرداندن تغییرات به فایل مشترک.",
   "backup.files.reason.attach": "پیش از جایگزین شدن با فایل مشترک.",
   "backup.files.reason.restore": "پیش از بازیابی نسخهٔ قدیمی.",

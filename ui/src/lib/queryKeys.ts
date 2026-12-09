@@ -8,6 +8,7 @@ export const queryKeys = {
     all: ['skills'] as const,
     detail: (name: string) => ['skills', name] as const,
     detailOfKind: (name: string, kind?: string) => ['skills', name, kind] as const,
+    files: ['skill-file'] as const,
     file: (name: string, path: string) => ['skill-file', name, path] as const,
     localChanges: (relPath: string) => ['skill-local-changes', relPath] as const,
     upstreamChanges: (relPath: string) => ['skill-upstream-changes', relPath] as const,

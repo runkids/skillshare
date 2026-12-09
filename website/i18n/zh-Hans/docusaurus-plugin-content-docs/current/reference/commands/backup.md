@@ -101,7 +101,7 @@ timestamp 就是 `--list` 显示的文件夹名称。整个快照都会被删除
 
 ### 文件历史 {#file-history}
 
-skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，或[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置——会先保存旧内容。`backup files` 用于列出并还原这些版本。
+skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。
 
 ```bash
 skillshare backup files                                   # 有已保存版本的文件
@@ -131,7 +131,7 @@ reason 说明 skillshare 当时要做什么：
 |------|--------|--------------|
 | `history` | `convert` | 把文件转换为 `AGENTS.md`，或重命名为 `AGENTS.md` 之前 |
 | `history` | `shim` | 在项目文件中加入 `@AGENTS.md` 之前 |
-| `history` | `edit` | 在 dashboard 中编辑之前 |
+| `history` | `edit` | 从 dashboard 或通过 MCP 保存编辑之前 |
 | `history` | `collect` | 把某个 target 的修改收进共享文件之前 |
 | `history` | `attach` | 共享文件第一次接上并替换它之前 |
 | `history` | `restore` | 还原某个较早版本之前 |
@@ -210,7 +210,7 @@ reason 说明 skillshare 当时要做什么：
 
 ## Backups & Disk Space {#backups--disk-space}
 
-Backup 从不复制你的 source，因此它们一直很小。以下三种机制很容易混淆：
+快照从不复制你的 source，因此它们一直很小；[文件历史](#file-history)只保留 skillshare 自己改写过的单个 source 文件。以下三种机制很容易混淆：
 
 | 机制 | 范围 | 控制的内容 |
 |-----------|-------|------------------|
