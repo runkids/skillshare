@@ -358,7 +358,9 @@ func TestLiveHTTPDiscoverJSON(t *testing.T) {
 	})
 	want := CheckLive{ProtocolVersion: "2026-07-28", ServerInfo: LiveServerInfo{Name: "remote", Version: "2"}, Tools: 1, ToolNames: []string{"x"}}
 	live := report.Servers[0].Live
-	if live == nil || live.Review == nil { t.Fatalf("missing review: %+v", live) }
+	if live == nil || live.Review == nil {
+		t.Fatalf("missing review: %+v", live)
+	}
 	got := *live
 	got.Review = nil
 	if f.Level != "info" || !reflect.DeepEqual(got, want) {
@@ -403,7 +405,9 @@ func TestLiveHTTPFallsBackToInitialize(t *testing.T) {
 	})
 	want := CheckLive{ProtocolVersion: "2025-06-18", ServerInfo: LiveServerInfo{Name: "old", Version: "1"}, Tools: 2, ToolNames: []string{"x", "y"}}
 	live := report.Servers[0].Live
-	if live == nil || live.Review == nil { t.Fatalf("missing review: %+v", live) }
+	if live == nil || live.Review == nil {
+		t.Fatalf("missing review: %+v", live)
+	}
 	got := *live
 	got.Review = nil
 	if !reflect.DeepEqual(got, want) {

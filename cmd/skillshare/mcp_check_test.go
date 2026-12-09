@@ -59,14 +59,16 @@ func TestMCPCheckReviewFlags(t *testing.T) {
 func TestMCPCheckPrintsReview(t *testing.T) {
 	change := mcp.ToolChange{
 		Tool: "read", Change: "changed", Fields: []string{"description"},
-		Definition: "{\n  \"name\": \"read\"\n}",
+		Definition:    "{\n  \"name\": \"read\"\n}",
 		AuditFindings: []mcp.ToolAuditFinding{{Severity: "HIGH", Pattern: "prompt-injection", Message: "Review instructions"}},
 	}
 	live := &mcp.CheckLive{Review: &mcp.ToolReview{Status: "changed", Revision: "revision", Changes: []mcp.ToolChange{change}}}
 	report := &mcp.CheckReport{Servers: []mcp.CheckServer{{Name: "docs", OK: true, Live: live}}}
 	out := captureStdout(t, func() { printMCPCheck(report) })
 	for _, want := range []string{"read: changed", "description", "HIGH", "prompt-injection", "Review instructions", `"name": "read"`} {
-		if !strings.Contains(out, want) { t.Fatalf("missing %q: %s", want, out) }
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q: %s", want, out)
+		}
 	}
 }
 
@@ -74,7 +76,11 @@ func TestLogMCPAcceptToolsRecordsFailedRevision(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "config.yaml")
 	logMCPAcceptTools(cfg, time.Now(), nil, errors.New("stale"), []string{"docs"})
 	entries, err := oplog.Read(cfg, oplog.OpsFile, 1)
-	if err != nil || len(entries) != 1 || entries[0].Status != "error" { t.Fatalf("entries: %+v %v", entries, err) }
+	if err != nil || len(entries) != 1 || entries[0].Status != "error" {
+		t.Fatalf("entries: %+v %v", entries, err)
+	}
 	failed, ok := entries[0].Args["failed"].([]any)
-	if !ok || len(failed) != 1 || failed[0] != "docs" { t.Fatalf("failed: %+v", entries[0].Args) }
+	if !ok || len(failed) != 1 || failed[0] != "docs" {
+		t.Fatalf("failed: %+v", entries[0].Args)
+	}
 }

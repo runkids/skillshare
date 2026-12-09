@@ -255,11 +255,18 @@ func TestMCPCheckAcceptStoreFailure(t *testing.T) {
 	pinPath := filepath.Join(s.mcpService().StateDir, "mcp", "tool-pins.json")
 	var obstruct atomic.Bool
 	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct { ID json.RawMessage `json:"id"`; Method string `json:"method"` }
+		var req struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		result := `{"tools":[{"name":"read"}]}`
-		if req.Method == "server/discover" { result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}` }
-		if req.Method == "tools/list" && obstruct.Load() { _ = os.Mkdir(pinPath, 0700) }
+		if req.Method == "server/discover" {
+			result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}`
+		}
+		if req.Method == "tools/list" && obstruct.Load() {
+			_ = os.Mkdir(pinPath, 0700)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, result)
 	}))
@@ -267,13 +274,25 @@ func TestMCPCheckAcceptStoreFailure(t *testing.T) {
 	writeMCPSource(t, s, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: "+endpoint.URL+"\n")
 	w := httptest.NewRecorder()
 	s.handleMCPCheck(w, httptest.NewRequest(http.MethodGet, "/api/mcp/check?live=1&project=", nil))
-	var report struct { Servers []struct { Live struct { Review struct { Revision string `json:"revision"` } `json:"review"` } `json:"live"` } `json:"servers"` }
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live.Review.Revision == "" { t.Fatalf("review: %s %v", w.Body.String(), err) }
+	var report struct {
+		Servers []struct {
+			Live struct {
+				Review struct {
+					Revision string `json:"revision"`
+				} `json:"review"`
+			} `json:"live"`
+		} `json:"servers"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live.Review.Revision == "" {
+		t.Fatalf("review: %s %v", w.Body.String(), err)
+	}
 	obstruct.Store(true)
 	body := `{"name":"docs","project":"","revision":"` + report.Servers[0].Live.Review.Revision + `"}`
 	w = httptest.NewRecorder()
 	s.handleMCPCheckAccept(w, httptest.NewRequest(http.MethodPost, "/api/mcp/check/accept", strings.NewReader(body)))
-	if w.Code != http.StatusInternalServerError { t.Fatalf("status = %d: %s", w.Code, w.Body.String()) }
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+	}
 }
 
 func TestMCPCheckScopedLiveRequests(t *testing.T) {
@@ -283,10 +302,15 @@ func TestMCPCheckScopedLiveRequests(t *testing.T) {
 	endpoint := func(count *atomic.Int32) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			count.Add(1)
-			var req struct { ID json.RawMessage `json:"id"`; Method string `json:"method"` }
+			var req struct {
+				ID     json.RawMessage `json:"id"`
+				Method string          `json:"method"`
+			}
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			result := `{"tools":[{"name":"read"}]}`
-			if req.Method == "server/discover" { result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}` }
+			if req.Method == "server/discover" {
+				result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}`
+			}
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, result)
 		}))
 	}
@@ -299,18 +323,36 @@ func TestMCPCheckScopedLiveRequests(t *testing.T) {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/api/mcp/check?live=1&project="+url.QueryEscape(project), nil)
 		s.handleMCPCheck(w, r)
-		if w.Code != http.StatusOK { t.Fatalf("check: %d %s", w.Code, w.Body.String()) }
-		var report struct { Servers []struct { Live struct { Review struct { Revision string `json:"revision"` } `json:"review"` } `json:"live"` } `json:"servers"` }
-		if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || len(report.Servers) != 1 { t.Fatalf("report: %s %v", w.Body.String(), err) }
+		if w.Code != http.StatusOK {
+			t.Fatalf("check: %d %s", w.Code, w.Body.String())
+		}
+		var report struct {
+			Servers []struct {
+				Live struct {
+					Review struct {
+						Revision string `json:"revision"`
+					} `json:"review"`
+				} `json:"live"`
+			} `json:"servers"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || len(report.Servers) != 1 {
+			t.Fatalf("report: %s %v", w.Body.String(), err)
+		}
 		return report.Servers[0].Live.Review.Revision
 	}
 	revision := check("")
-	if global.Load() == 0 || project.Load() != 0 || revision == "" { t.Fatalf("global=%d project=%d", global.Load(), project.Load()) }
+	if global.Load() == 0 || project.Load() != 0 || revision == "" {
+		t.Fatalf("global=%d project=%d", global.Load(), project.Load())
+	}
 	w := httptest.NewRecorder()
 	body := `{"name":"docs","project":"","revision":"` + revision + `"}`
 	s.handleMCPCheckAccept(w, httptest.NewRequest(http.MethodPost, "/api/mcp/check/accept", strings.NewReader(body)))
-	if w.Code != http.StatusOK || project.Load() != 0 { t.Fatalf("accept: %d %s project=%d", w.Code, w.Body.String(), project.Load()) }
+	if w.Code != http.StatusOK || project.Load() != 0 {
+		t.Fatalf("accept: %d %s project=%d", w.Code, w.Body.String(), project.Load())
+	}
 	global.Store(0)
 	check(root)
-	if global.Load() != 0 || project.Load() == 0 { t.Fatalf("global=%d project=%d", global.Load(), project.Load()) }
+	if global.Load() != 0 || project.Load() == 0 {
+		t.Fatalf("global=%d project=%d", global.Load(), project.Load())
+	}
 }

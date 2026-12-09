@@ -248,11 +248,15 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if scope == "" {
 		rules, err := audit.Rules()
 		auditErr = err
-		if err == nil { auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) }) }
+		if err == nil {
+			auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) })
+		}
 	} else {
 		rules, err := audit.RulesWithProject(scope)
 		auditErr = err
-		if err == nil { auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) }) }
+		if err == nil {
+			auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) })
+		}
 	}
 	var warnings []CheckFinding
 	if auditErr != nil {
@@ -294,7 +298,9 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 func auditToolChanges(review *ToolReview, p *liveProbe, scan func([]byte) []audit.Finding) {
 	for i := range review.Changes {
 		change := &review.Changes[i]
-		if change.Change == "removed" { continue }
+		if change.Change == "removed" {
+			continue
+		}
 		var value any
 		_ = json.Unmarshal(p.tools[change.Tool].raw, &value)
 		var words []string

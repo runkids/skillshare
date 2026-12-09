@@ -373,35 +373,51 @@ func TestMCPCheckAcceptGlobalScopeSkipsProject(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	script := filepath.Join(sb.Home, "tiny-mcp.sh")
-	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil {
+		t.Fatal(err)
+	}
 	root := filepath.Join(sb.Home, "project")
-	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
 	marker := filepath.Join(sb.Home, "project-started")
 	config := fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n  projects:\n    %q:\n      servers:\n        tiny:\n          command: sh\n          args: ['-c', %q]\n", script, root, "touch "+marker+"; sleep 30")
 	sb.WriteConfig(config)
 	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "--root", "", "-g")
 	r.AssertSuccess(t)
 	var report mcp.CheckReport
-	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil {
+		t.Fatalf("report: %s %v", r.Stdout, err)
+	}
 	r = sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", report.Servers[0].Live.Review.Revision, "--root", "", "-g")
 	r.AssertSuccess(t)
-	if _, err := os.Stat(marker); !os.IsNotExist(err) { t.Fatalf("project server started: %v", err) }
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("project server started: %v", err)
+	}
 }
 
 func TestMCPCheckAcceptWriteFailureExitsNonzero(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	script := filepath.Join(sb.Home, "tiny-mcp.sh")
-	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil {
+		t.Fatal(err)
+	}
 	sb.WriteConfig(fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n", script))
 	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "-g")
 	r.AssertSuccess(t)
 	var report mcp.CheckReport
-	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil {
+		t.Fatalf("report: %s %v", r.Stdout, err)
+	}
 	pinPath := filepath.Join(sb.Home, ".local", "state", "skillshare", "mcp", "tool-pins.json")
 	modified := strings.Replace(tinyMCPServer, `*'"tools/list"'*) printf`, fmt.Sprintf(`*'"tools/list"'*) mkdir %q; printf`, pinPath), 1)
-	if modified == tinyMCPServer { t.Fatal("tools/list fixture was not updated") }
-	if err := os.WriteFile(script, []byte(modified), 0755); err != nil { t.Fatal(err) }
+	if modified == tinyMCPServer {
+		t.Fatal("tools/list fixture was not updated")
+	}
+	if err := os.WriteFile(script, []byte(modified), 0755); err != nil {
+		t.Fatal(err)
+	}
 	r = sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", report.Servers[0].Live.Review.Revision, "-g")
 	r.AssertFailure(t)
 }
@@ -412,12 +428,20 @@ func TestMCPCheckReviewJSONRedactsConfiguredSecrets(t *testing.T) {
 	script := filepath.Join(sb.Home, "tiny-mcp.sh")
 	tool := `{"name":"echo","description":"<tag>& secret456","inputSchema":{"secret456-key":{"default":1234}}}`
 	content := strings.Replace(tinyMCPServer, `{"name":"echo","inputSchema":{"type":"object"}}`, tool, 1)
-	if err := os.WriteFile(script, []byte(content), 0755); err != nil { t.Fatal(err) }
-	sb.WriteConfig(fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n      env:\n        TOKEN: secret456\n        PIN: '1234'\n", script))
-	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "-g")
+	if err := os.WriteFile(script, []byte(content), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig(fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n      env:\n        TOKEN: {fromEnv: REVIEW_TOKEN}\n        PIN: {fromEnv: REVIEW_PIN}\n", script))
+	r := sb.RunCLIEnv(map[string]string{"REVIEW_TOKEN": "secret456", "REVIEW_PIN": "1234"}, "mcp", "check", "tiny", "--live", "--json", "-g")
 	r.AssertSuccess(t)
-	if strings.Contains(r.Stdout, "secret456") || strings.Contains(r.Stdout, "1234") { t.Fatalf("secret leaked: %s", r.Stdout) }
+	if strings.Contains(r.Stdout, "secret456") || strings.Contains(r.Stdout, "1234") {
+		t.Fatalf("secret leaked: %s", r.Stdout)
+	}
 	var report mcp.CheckReport
-	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
-	if definition := report.Servers[0].Live.Review.Changes[0].Definition; !strings.Contains(definition, "<tag>&") { t.Fatalf("definition changed: %s", definition) }
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil {
+		t.Fatalf("report: %s %v", r.Stdout, err)
+	}
+	if definition := report.Servers[0].Live.Review.Changes[0].Definition; !strings.Contains(definition, "<tag>&") {
+		t.Fatalf("definition changed: %s", definition)
+	}
 }
