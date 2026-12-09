@@ -11,22 +11,25 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ## [0.38.3] - 2026-12-09
 
-
-* **readme:** describe v0.38.3 and thank its contributor ([be86ee8](https://github.com/runkids/skillshare/commit/be86ee8a06afd495c351329b91a15987f59105e3))
-
-
 ### New Features
 
-* **backup:** keep skill files skillshare edits in the file history ([#1287](https://github.com/runkids/skillshare/issues/1287)) ([5c6c45a](https://github.com/runkids/skillshare/commit/5c6c45a4133285bdb1f1a3ad651df296246001e4)), closes [#1283](https://github.com/runkids/skillshare/issues/1283)
-* **targets:** follow each tool's own folder variable ([#1285](https://github.com/runkids/skillshare/issues/1285)) ([c09a70b](https://github.com/runkids/skillshare/commit/c09a70b8c021c77822d9491fbe7ab61aafd5fc45)), closes [#1279](https://github.com/runkids/skillshare/issues/1279)
-* **ui:** say what the sync page leaves alone in one line each ([#1282](https://github.com/runkids/skillshare/issues/1282)) ([978e76a](https://github.com/runkids/skillshare/commit/978e76a94d2a96d24f5748a71bb70e9a9817c404))
+#### Backup
 
+- **Dashboard and MCP edits keep the old skill file** — saving a skill or agent file in the dashboard editor, changing skills' targets in the dashboard, or editing over MCP `apply_skill_edit` rewrote the file in your source without keeping what was there. With merge or symlink targets a bad save reached every agent at once, and only Git could bring it back. These writes now save the replaced file in the file history first, the same history instruction files and memory notes already use, so `skillshare backup files restore` or **Settings > Backup > Files** brings it back. If the backup fails, the write fails too. The history keeps ten versions per file and does not store an identical copy twice. See [File history](https://skillshare.runkids.cc/docs/reference/commands/backup#file-history). Thanks to @salmonumbrella for the request. Refs: #1283, #1287.
+
+#### Targets
+
+- **OpenCode, Kilo Code, Goose and Crush follow their own folder variables** — each of these tools reads a variable of its own that moves its global folder ahead of `XDG_CONFIG_HOME`, so with it set skillshare synced to a folder the tool no longer read. The targets now follow an absolute `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT` or `CRUSH_SKILLS_DIR` the way the tool does: OpenCode moves everything, Kilo Code only its `AGENTS.md`, and Goose its hints and config folder on every platform, MCP `config.yaml` included. Crush's `global_skills_paths` replaces its default skills folders, so skillshare reads it from the `crush.json` files Crush always loads and from its global crushrc and plugins, which it parses and never runs. A relative value is not followed, as the tools ignore it too. `init`, `target add` and the dashboard save a default the variable moved as the default, so the target keeps following it; a path already in `config.yaml` stays as written. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1279, #1285.
+
+#### Dashboard
+
+- **The Sync page says what it leaves alone in one line each** — after a sync, the page kept a Skills checkbox even when Skills had nothing left to sync. A part now shows its checkbox only while unchecking it would change the run; a part already left out keeps it so you can turn it back on. In the "won't change" list, each row says what happened in one line: which target holds items missing from the source, naming them when there are three or fewer, and how many skills or agents an ignore file skips, with the folder they come from. The rows link to the collect dialog and to the ignore file in Config, which lists the skipped names next to their rules. The context budget warning reads as a plain row instead of a tinted block. Refs: #1282.
 
 ### Bug Fixes
 
-* **herdr:** place the panel beside the sheet-tabs tab bar ([#1289](https://github.com/runkids/skillshare/issues/1289)) ([dc30482](https://github.com/runkids/skillshare/commit/dc3048255c315f3510318dc84c10702c3de70e8a)), closes [#1288](https://github.com/runkids/skillshare/issues/1288)
-* **sync:** say plainly what overlapping skill folders load and how to stop it ([#1291](https://github.com/runkids/skillshare/issues/1291)) ([82b8617](https://github.com/runkids/skillshare/commit/82b86175b6476a80d2c2a916a87ef3c2d839395c))
-* **ui:** stop the spinner crashing install on a progress update ([#1290](https://github.com/runkids/skillshare/issues/1290)) ([85e2661](https://github.com/runkids/skillshare/commit/85e2661c3a9b17ee95c3829789e143d88e8f325b))
+- **Overlapping skill folders are explained, with the fix** — after a Git pull the dashboard showed "computer-use: symlink to external location (...), kept" and "Skill path overlap across 2 target(s)", and neither said what happened or what to do. A live link another tool put in a target folder now counts as that tool's, like a folder you made, so sync keeps it without a warning; links skillshare synced before and broken links still warn. The overlap notice moves to the Sync page and names which target also reads which folder and the skills it loads from there, and when turning off that target's skill sync loses nothing, it says so with a button to the target. Health Check shows the same in the dashboard's language, and `skillshare doctor` suggests `skillshare target <name> --skills=false` in that case. The Git page no longer shows the notice after a pull. See [doctor](https://skillshare.runkids.cc/docs/reference/commands/doctor). Refs: #1291.
+- **The Herdr panel goes beside the sheet-tabs tab bar** — Herdr's current layout draws its tab bar with the sheet-tabs mod, and skillshare looked only for the older tabs block, so `plugin add --place` refused the layout and the panel had to be placed by hand. Placement now accepts either tab bar, and beside sheet-tabs the toggle is drawn like that bar's panel buttons, so it lines up with Files and Changes. Thanks to @horobryh22 for the report. Refs: #1288, #1289.
+- **`install` no longer crashes on clone progress** — Git clone progress rewrote the spinner's text while another goroutine drew it, which now and then crashed `install` with a nil pointer. The spinner now keeps its text under a lock. Refs: #1290.
 
 ## [0.38.2] - 2026-12-09
 
