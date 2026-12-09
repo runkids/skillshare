@@ -92,7 +92,31 @@ func toShared(e ExtraConfig, dir string) (ExtraConfig, []SharedCopy, error) {
 			if err != nil {
 				return e, nil, err
 			}
-			t.Extension = portable(p, dir)
+			if isContainedRelative(t.Extension) {
+				dst := filepath.Join(dir, filepath.Clean(t.Extension))
+				a, err := resolvedAbsolutePath(p)
+				if err != nil {
+					return e, nil, err
+				}
+				b, err := resolvedAbsolutePath(dst)
+				if err != nil {
+					return e, nil, err
+				}
+				if a != b {
+					info, err := os.Stat(p)
+					if err != nil {
+						return e, nil, err
+					}
+					c := SharedCopy{From: p, To: dst, Root: dir}
+					if !info.IsDir() {
+						c.From, c.To, c.File = filepath.Dir(p), filepath.Dir(dst), filepath.Base(p)
+					}
+					copies = append(copies, c)
+				}
+				t.Extension = filepath.ToSlash(filepath.Clean(t.Extension))
+			} else {
+				t.Extension = portable(p, dir)
+			}
 			if !IsExtensionPath(t.Extension) {
 				t.Extension = "./" + t.Extension
 			}

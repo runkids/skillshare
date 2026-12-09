@@ -44,6 +44,12 @@ func runShared(o sharedOptions) error {
 		plan, err = syncer.PlanSharedCopies(change.Copies)
 	}
 	if err == nil {
+		if o.action == "init" {
+			inside, e := config.PathInGitRoot(change.GitRoot, change.SharedPath)
+			if e != nil || !inside {
+				ui.Warning("files do not travel: %s", change.SharedPath)
+			}
+		}
 		if o.action == "add" || (o.action == "init" && o.move) {
 			root, _ := filepath.Abs(change.GitRoot)
 			for _, source := range change.MovedSources {

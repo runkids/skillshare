@@ -1,9 +1,7 @@
 package sync
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -21,44 +19,46 @@ type SharedCopyPlan struct {
 }
 
 func sameCopy(a, b string) (bool, error) {
-	x, err := os.Open(a)
+	x, err := os.Stat(a)
 	if err != nil {
 		return false, err
 	}
-	defer x.Close()
-	y, err := os.Open(b)
+	y, err := os.Stat(b)
 	if err != nil {
 		return false, err
 	}
-	defer y.Close()
-	xi, err := x.Stat()
-	if err != nil {
-		return false, err
-	}
-	yi, err := y.Stat()
-	if err != nil {
-		return false, err
-	}
-	if !xi.Mode().IsRegular() || !yi.Mode().IsRegular() || xi.Mode().Perm()&0111 != yi.Mode().Perm()&0111 || xi.Size() != yi.Size() {
+	if !x.Mode().IsRegular() || !y.Mode().IsRegular() || x.Mode().Perm()&0111 != y.Mode().Perm()&0111 || x.Size() != y.Size() {
 		return false, nil
 	}
-	buf1, buf2 := make([]byte, 32768), make([]byte, 32768)
+	return compareContents(a, b)
+}
+
+// checkCopyPath checks each destination component from the nearest existing anchor.
+func checkCopyPath(anchor, dest string) error {
 	for {
-		n, e := io.ReadFull(x, buf1)
-		m, f := io.ReadFull(y, buf2)
-		if n != m || !bytes.Equal(buf1[:n], buf2[:m]) {
-			return false, nil
+		_, err := os.Stat(anchor)
+		if err == nil {
+			break
 		}
-		if e == io.EOF || e == io.ErrUnexpectedEOF {
-			return f == e, nil
+		if !os.IsNotExist(err) {
+			return err
 		}
-		if e != nil {
-			return false, e
+		parent := filepath.Dir(anchor)
+		if parent == anchor {
+			return err
 		}
-		if f != nil {
-			return false, f
-		}
+		anchor = parent
 	}
+	root, err := sourcefs.Open(anchor)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	rel, err := filepath.Rel(anchor, dest)
+	if err != nil {
+		return err
+	}
+	return root.CheckNoLink(rel)
 }
 
 func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
@@ -73,30 +73,7 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 				return nil, err
 			}
 			// Empty directories need the same collision and link checks as files.
-			anchor := c.Root
-			for {
-				_, e := os.Stat(anchor)
-				if e == nil {
-					break
-				}
-				if !os.IsNotExist(e) {
-					return nil, e
-				}
-				parent := filepath.Dir(anchor)
-				if parent == anchor {
-					return nil, e
-				}
-				anchor = parent
-			}
-			root, e := sourcefs.Open(anchor)
-			if e != nil {
-				return nil, e
-			}
-			rel, e := filepath.Rel(anchor, c.To)
-			if e == nil {
-				e = root.CheckNoLink(rel)
-			}
-			_ = root.Close()
+			e := checkCopyPath(c.Root, c.To)
 			if e != nil {
 				return nil, fmt.Errorf("cannot copy %s to %s: %w", c.From, c.To, e)
 			}
@@ -150,30 +127,7 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 			}
 			destinations[dst] = src
 			// Open the nearest existing directory so preflight checks every destination component.
-			anchor := c.Root
-			for {
-				_, e := os.Stat(anchor)
-				if e == nil {
-					break
-				}
-				if !os.IsNotExist(e) {
-					return nil, e
-				}
-				parent := filepath.Dir(anchor)
-				if parent == anchor {
-					return nil, e
-				}
-				anchor = parent
-			}
-			root, e := sourcefs.Open(anchor)
-			if e != nil {
-				return nil, e
-			}
-			name, e := filepath.Rel(anchor, dst)
-			if e == nil {
-				e = root.CheckNoLink(name)
-			}
-			_ = root.Close()
+			e := checkCopyPath(c.Root, dst)
 			if e != nil {
 				return nil, fmt.Errorf("cannot copy %s to %s: %w", src, dst, e)
 			}

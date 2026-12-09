@@ -16,6 +16,8 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 - Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
+Files whose names start with `.skillshare-copy-` are reserved and never synced.
+
 ## extras init
 
 Create a new extra resource type. Without arguments, asks for each setting interactively.
@@ -122,8 +124,10 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
 - `add` and `init --move` read relative paths from the current folder, as sync does, so run them
   where you run sync. A relative `source` inside that folder keeps its text and its files are copied
   beside the shared file. A `../`, `~/` or absolute `source` is written as `~/...` or absolute, with no
-  copy. Targets and path-valued extensions are rewritten relative to the shared file's folder when
-  inside it, else `~/...` or absolute, with no copy. Absolute paths outside home warn `not portable`.
+  copy. A contained relative path-valued extension is also copied beside the shared file and stays
+  relative. Targets and other path-valued extensions are rewritten relative to the shared file's folder when inside it, else `~/...` or absolute, with no copy. Absolute paths outside home warn `not portable`.
+- `init --path` warns `files do not travel: <path>` if the shared file is outside the Git root;
+  the file and copies beside it will not travel with that repository.
 - `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
   and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
   or `../...`); not with `git_root: extras` for an extra without its own `source`.
@@ -140,7 +144,8 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   (`cannot publish extras from <config>: privacy ...; repair the entry in config.yaml`, never the value), and a different shared
   entry of the same name; an identical one is accepted, so a rerun finishes an interrupted `add`.
 - `skip`/`unskip` edit `shared.skip.extras` only and work while the shared file is unusable; names
-  are not checked against the shared file. Run `sync extras` after `add` of a folder extra before
+  are matched against current local and readable shared entries; a pattern matching none is accepted
+  with `skip pattern "<pattern>" matches no extras`. Run `sync extras` after `add` of a folder extra before
   skipping it, or what its local entry placed stays.
 - Every action stops with `file changed since it was read: <path>` when `config.yaml` or the shared
   file changed underneath it; rerun it. Order is copy, shared file, take back old placement,

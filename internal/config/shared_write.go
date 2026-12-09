@@ -136,7 +136,7 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 		change.SharedPath, _ = mcp.ExternalPath(e.localPath, e.cfg.Shared.Path)
 	}
 	if writeShared {
-		data, err := marshalConfig(sharedPayload{1, e.extras}, []byte("# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json\n"), e.sharedOld)
+		data, err := marshalConfig(sharedPayload{sharedFileVersion, e.extras}, []byte("# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json\n"), e.sharedOld)
 		if err != nil {
 			return nil, err
 		}
@@ -181,7 +181,7 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 	return change, nil
 }
 func (e *sharedEdit) publish(extra ExtraConfig) error {
-	data, err := marshalConfig(sharedPayload{1, []ExtraConfig{extra}}, nil, nil)
+	data, err := marshalConfig(sharedPayload{sharedFileVersion, []ExtraConfig{extra}}, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -327,5 +327,14 @@ func PrepareSharedSkip(local, pattern string, remove bool) (*SharedChange, error
 		list = append(list, pattern)
 	}
 	e.cfg.Shared.Skip.Extras = list
-	return e.finish(false)
+	change, err := e.finish(false)
+	if err != nil {
+		return nil, err
+	}
+	if !remove && !slices.ContainsFunc(e.cfg.SharedEntries(), func(entry SharedEntry) bool {
+		return skippedBy([]string{pattern}, entry.Name)
+	}) {
+		change.Warnings = append(change.Warnings, fmt.Sprintf("skip pattern %q matches no extras", pattern))
+	}
+	return change, nil
 }

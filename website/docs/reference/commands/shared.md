@@ -70,6 +70,7 @@ skillshare shared init --path ~/dotfiles/config.shared.yaml
 - A file already at the path, such as the one `pull` brought to a second machine, must be a valid shared file. `init` adopts it as it is and only writes `shared.path`; with `--move` it adds this machine's extras to it and keeps its comments.
 - `shared.path` is written as `./config.shared.yaml` when the file sits beside `config.yaml`, as `~/...` when it is under your home folder, and as an absolute path otherwise.
 - With `--move`, every extra leaves `config.yaml` in the same save that adds `shared.path`. An extra the file already declares identically is accepted.
+- If `--path` places the shared file outside the Git root, it warns `files do not travel: <path>`: the shared file and files copied beside it will not travel with that repository.
 - With `--move`, it warns `files do not travel: <path>` for each published extra whose files are not copied and resolve outside the Git root: an extra without `source` in the default layout, where the extras folder is not under the skills folder, or with an `extras_source` elsewhere; or a `source` such as `~/dotfiles/rules` or `../rules`. The declaration travels; its files do not. An extra whose relative `source` is copied beside the shared file raises no warning, and with `git_root: extras`, neither does an extra without its own `source`; see [`git_root`](/docs/reference/targets/configuration#git-root).
 
 `init` refuses, and writes nothing, when:
@@ -181,7 +182,8 @@ When `add` or `init --move` copies a single-file extra (`file:`), the file's pat
 |------|---------|
 | `source` relative and inside the current folder, such as `./rules` | The same relative path (`rules`). Its files are copied to that path beside the shared file, unless they are already there. |
 | `source` starting with `../`, `~/` or `/` | The resolved path, as `~/...` under your home folder and absolute elsewhere. Nothing is copied. |
-| `targets[].path` or path-valued `extension` | Relative to the shared file's folder when it resolves inside it (an `extension` keeps a leading `./` when it needs one), `~/...` under your home folder, absolute elsewhere. Nothing is copied. |
+| Path-valued `extension` relative and inside the current folder | The same relative path, with a leading `./` when needed. Its files are copied beside the shared file. |
+| `targets[].path` or another path-valued `extension` | Relative to the shared file's folder when it resolves inside it (an `extension` keeps a leading `./` when it needs one), `~/...` under your home folder, absolute elsewhere. Nothing is copied. |
 
 An absolute path outside your home folder is written as it is and warns `not portable: <path>`.
 
@@ -229,7 +231,7 @@ skillshare shared unskip extras rules
 
 - Names match without regard to case. Patterns use `*`, `?` and `[...]`.
 - Both work while the shared file cannot be used.
-- The name is not checked against the shared file, so you can skip an extra before it arrives.
+- A pattern matching no current local or shared extra is accepted with the warning `skip pattern "<pattern>" matches no extras`, so you can skip an extra before it arrives. If the shared file is unusable, only local entries can be checked.
 - `unskip` removes the listed text, compared without regard to case, not every pattern that matches. `unskip extras rules` leaves `r*` in place.
 - Detach removes only what a shared extra placed. After you `add` a folder extra, run `sync extras` before you skip it; otherwise what its `config.yaml` entry placed stays.
 

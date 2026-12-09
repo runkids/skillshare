@@ -13,11 +13,11 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - A repaired file pushed from the other machine is applied by the next `pull`.
 - `push` refuses a token-shaped value in the working-tree shared file without committing, and again once it is committed and removed by a later commit, listing the commit; the remote is unchanged and no output prints the value.
 - `shared init --move extras` at `git_root: extras`: `--dry-run` writes nothing and logs nothing; the real run moves every extra into `config.shared.yaml` in the Git root and sets `shared.path`, without a travel warning; a second `init` refuses.
-- `shared add` with the two files in different folders copies a relative `source` beside the shared file, one `Copy:` line per file: a linked file as its content, `.metadata.json` skipped, an empty folder created; it keeps the originals, writes a path-valued `extension` and a `../` source as `~/` paths with no copy, and warns that the `../` source does not travel; `sync extras` works before and after; `shared localize` copies the source back beside `config.yaml`, writes it as `~/...` and the extension as a `~/...` path under home.
+- `shared add` with the two files in different folders copies a relative `source` beside the shared file, one `Copy:` line per file: a linked file as its content, `.metadata.json` skipped, an empty folder created; it keeps the originals, copies a contained relative path-valued `extension`, writes a `../` source as a `~/` path with no copy, and warns that the `../` source does not travel; `sync extras` works before and after; `shared localize` copies the source back beside `config.yaml`, writes it as `~/...` and the extension as a `~/...` path under home.
 - `shared add` refuses a destination file that differs, naming both files, before any write; once the file is identical it is reused.
-- `shared skip` / `unskip` change only `config.yaml`, match case-insensitively, accept a name the shared file lacks, and refuse a duplicate, an invalid glob or an unlisted pattern; a skipped extra that is localized is `overrides-shared`, and `shared add` refuses a skipped name.
+- `shared skip` / `unskip` change only `config.yaml`, match case-insensitively, accept a name the shared file lacks with a warning if it matches no current local or shared extra, and refuse a duplicate, an invalid glob or an unlisted pattern; a skipped extra that is localized is `overrides-shared`, and `shared add` refuses a skipped name.
 - Each `shared` change writes one operation log entry, failures included; a dry run writes none.
-- `init --move` and `add` warn `files do not travel` for an extra in the extras folder outside the Git root and for an uncopied `source` outside it; `init` without `--move` does not.
+- `init --move` and `add` warn `files do not travel` for an extra in the extras folder outside the Git root and for an uncopied `source` outside it; `init` also warns when its shared file is outside the Git root.
 - A second machine adopts a pulled shared file byte for byte; `init --move` rerun after a stop before `config.yaml` was written finishes; a different declaration of the same name is refused with nothing written; `--move extras,hooks` and `-p` are refused.
 - `shared add` of a synced single-file extra whose file is copied takes back its prepended block before writing `config.yaml`, keeps the target's own content, and the next `sync extras` places the block once.
 - Detach: skipping an extra already placed (`sync extras --json` reports `detached.removed`), moving its target in the shared file, and removing it from the shared file take out the old placement at the next `sync extras` or `pull`, even when the same pull deletes the extra's source; an edited copy stays and is listed as `Kept`.
@@ -293,13 +293,13 @@ ss shared add extras rules >/dev/null
 cmp ~/sx/d/rules/d.md ~/sx/d-repo/rules/d.md && echo COPIED
 test -f ~/sx/d-repo/rules/linked.md && test ! -L ~/sx/d-repo/rules/linked.md && grep -q 'Linked rule' ~/sx/d-repo/rules/linked.md && echo LINK_COPIED_AS_FILE
 test ! -e ~/sx/d-repo/rules/.metadata.json && echo METADATA_SKIPPED
-test ! -e ~/sx/d-repo/ext && echo EXTENSION_NOT_COPIED
+cmp ~/sx/d/ext/extension.yaml ~/sx/d-repo/ext/extension.yaml && echo EXTENSION_COPIED
 test -f ~/sx/d/rules/d.md && echo ORIGINAL_KEPT
 ss shared add extras up 2>&1
 test ! -e ~/sx/d-repo/d-up && echo UP_NOT_COPIED
 ss shared add extras empty >/dev/null
 test -d ~/sx/d-repo/empty && echo EMPTY_CREATED
-grep -c -E "^    source: rules$|^        extension: ['\"]?~/sx/d/ext['\"]?$|^    source: ['\"]?~/sx/d-up['\"]?$" ~/sx/d-repo/config.shared.yaml
+grep -c -E "^    source: rules$|^        extension: ['\"]?\./ext['\"]?$|^    source: ['\"]?~/sx/d-up['\"]?$" ~/sx/d-repo/config.shared.yaml
 cd ~
 ss sync extras -g >/dev/null && grep -q 'D rule' ~/.claude/d-rules/d.md && grep -q 'Up rule' ~/.claude/d-up/u.md && echo SYNC_SHARED
 rm -rf ~/sx/d/rules
@@ -316,11 +316,12 @@ unset SKILLSHARE_CONFIG
 - SYNC_BEFORE
 - regex: Copy: \S+/sx/d/rules/d.md -> \S+/sx/d-repo/rules/d.md
 - regex: Copy: \S+/sx/d/rules/linked.md -> \S+/sx/d-repo/rules/linked.md
+- regex: Copy: \S+/sx/d/ext/extension.yaml -> \S+/sx/d-repo/ext/extension.yaml
 - PREVIEW_COPIED_NOTHING
 - COPIED
 - LINK_COPIED_AS_FILE
 - METADATA_SKIPPED
-- EXTENSION_NOT_COPIED
+- EXTENSION_COPIED
 - ORIGINAL_KEPT
 - regex: files do not travel: \S+/sx/d-up
 - UP_NOT_COPIED

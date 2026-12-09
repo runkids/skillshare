@@ -26,7 +26,8 @@ func resolvedParentPath(p string) (string, error) {
 	return filepath.Join(dir, filepath.Base(p)), nil
 }
 
-func pathInGitRoot(root, p string) (bool, error) {
+// PathInGitRoot reports whether p resolves within the configured Git root.
+func PathInGitRoot(root, p string) (bool, error) {
 	root, err := resolvedAbsolutePath(root)
 	if err != nil {
 		return false, err
@@ -35,16 +36,13 @@ func pathInGitRoot(root, p string) (bool, error) {
 	return slices.ContainsFunc(names, func(name string) bool { return withinDir(root, name) }), err
 }
 
-// PathInGitRoot reports whether p resolves within the configured Git root.
-func PathInGitRoot(root, p string) (bool, error) { return pathInGitRoot(root, p) }
-
 // CheckSharedWorktree refuses to stage an unusable in-root shared file.
 func (c *Config) CheckSharedWorktree() error {
 	unavailable := c.SharedFileErr()
 	if unavailable == nil {
 		return nil
 	}
-	inside, err := pathInGitRoot(c.EffectiveGitRoot(), unavailable.Path)
+	inside, err := PathInGitRoot(c.EffectiveGitRoot(), unavailable.Path)
 	if inside {
 		return unavailable
 	}

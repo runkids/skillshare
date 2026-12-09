@@ -892,31 +892,36 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 
 // contentEqual returns true if two files have identical content.
 func contentEqual(a, b string) bool {
+	equal, err := compareContents(a, b)
+	return err == nil && equal
+}
+
+func compareContents(a, b string) (bool, error) {
 	fa, err := os.Open(a)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fa.Close()
-
 	fb, err := os.Open(b)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fb.Close()
-
-	bufA := make([]byte, 4096)
-	bufB := make([]byte, 4096)
+	bufA, bufB := make([]byte, 32768), make([]byte, 32768)
 	for {
-		nA, errA := fa.Read(bufA)
-		nB, errB := fb.Read(bufB)
-		if !bytes.Equal(bufA[:nA], bufB[:nB]) {
-			return false
+		nA, errA := io.ReadFull(fa, bufA)
+		nB, errB := io.ReadFull(fb, bufB)
+		if nA != nB || !bytes.Equal(bufA[:nA], bufB[:nB]) {
+			return false, nil
 		}
-		if errA == io.EOF && errB == io.EOF {
-			return true
+		if errA != nil && errA != io.EOF && errA != io.ErrUnexpectedEOF {
+			return false, errA
+		}
+		if errB != nil && errB != io.EOF && errB != io.ErrUnexpectedEOF {
+			return false, errB
 		}
 		if errA != nil || errB != nil {
-			return false
+			return errA == errB, nil
 		}
 	}
 }

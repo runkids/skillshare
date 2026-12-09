@@ -131,7 +131,7 @@ func TestSharedCommandAddLocalizeRoundTrip(t *testing.T) {
 	if sharedDir == localDir {
 		t.Fatal("shared and local files must be in different folders")
 	}
-	for path, want := range map[string]string{"resource/one.md": "rule\n"} {
+	for path, want := range map[string]string{"resource/one.md": "rule\n", "transform/extension.yaml": "run: [cat]\n"} {
 		data, err := os.ReadFile(filepath.Join(sharedDir, path))
 		if err != nil || string(data) != want {
 			t.Fatalf("copied %s: %q %v", path, data, err)
@@ -498,5 +498,58 @@ func TestSharedCommandSingleFileSkipBeforeSync(t *testing.T) {
 				t.Fatalf("delivery remains: %s", b)
 			}
 		})
+	}
+}
+
+func TestReviewLocalizeSourceSurvivesSync(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sharedDir := filepath.Join(sb.Home, "team")
+	if err := os.MkdirAll(filepath.Join(sharedDir, "rules"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sharedDir, "rules", "r.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(sharedDir, "shared.yaml")
+	target := filepath.Join(sb.Home, "out")
+	if err := os.WriteFile(shared, []byte("version: 1\nextras: [{name: rules, source: rules, targets: [{path: "+target+"}]}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("targets: {}\nshared: {path: " + shared + "}\n")
+	sb.RunCLI("shared", "localize", "extras", "rules").AssertSuccess(t)
+	result := sb.RunCLI("sync", "extras", "-g")
+	result.AssertSuccess(t)
+	if data, err := os.ReadFile(filepath.Join(target, "r.md")); err != nil || string(data) != "rule" {
+		t.Fatalf("localized extra did not sync: %q %v; %s", data, err, result.Output())
+	}
+}
+
+func TestReviewSharedWarnings(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("git_root: skills\nsource: " + sb.SourcePath + "\ntargets: {}\nextras: [{name: local}]\n")
+	outside := filepath.Join(sb.Home, "outside", "shared.yaml")
+	if err := os.MkdirAll(filepath.Dir(outside), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outside, []byte("version: 1\nextras: [{name: shared-rule}]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("shared", "init", "--path", outside)
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "files do not travel: "+outside)
+	result = sb.RunCLI("shared", "skip", "extras", "not-yet-*")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skip pattern \"not-yet-*\" matches no extras")
+	result = sb.RunCLI("shared", "skip", "extras", "LOCAL")
+	result.AssertSuccess(t)
+	if strings.Contains(result.Output(), "matches no extras") {
+		t.Fatalf("matched local extra warned: %s", result.Output())
+	}
+	result = sb.RunCLI("shared", "skip", "extras", "SHARED-*")
+	result.AssertSuccess(t)
+	if strings.Contains(result.Output(), "matches no extras") {
+		t.Fatalf("matched shared extra warned: %s", result.Output())
 	}
 }

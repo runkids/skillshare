@@ -12,6 +12,8 @@ import (
 	"skillshare/internal/audit"
 )
 
+const sharedFileVersion = 1
+
 const sharedExtraFields = " name source file targets "
 const sharedTargetFields = " path mode flatten extension as include exclude "
 
@@ -89,7 +91,7 @@ func CheckSharedFile(path string, data []byte) (*sharedFileDocument, *SharedFile
 	}
 	d := &sharedFileDocument{root: root}
 	version := d.section("version")
-	if version == nil || version.Kind != yaml.ScalarNode || version.Tag != "!!int" || version.Value != "1" {
+	if version == nil || version.Kind != yaml.ScalarNode || version.Tag != "!!int" || version.Value != strconv.Itoa(sharedFileVersion) {
 		return fail(UnsupportedVersion)
 	}
 	later := " hooks mcp plugins mode target_naming ignore audit hub gitlab_hosts azure_hosts cnb_hosts gitea_hosts context_budget "

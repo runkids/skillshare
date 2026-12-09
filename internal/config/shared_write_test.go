@@ -225,3 +225,27 @@ func TestSharedLocalizeFoldsUncopiedPaths(t *testing.T) {
 		t.Fatalf("paths: %+v", got)
 	}
 }
+
+func TestSharedAddCopiesRelativeExtensionFile(t *testing.T) {
+	dir := t.TempDir()
+	original, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(original) })
+	if err := os.WriteFile("transform.sh", []byte("fixture"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sharedDir := filepath.Join(dir, "shared")
+	extra := ExtraConfig{Name: "rules", Targets: []ExtraTargetConfig{{Extension: "./transform.sh"}}}
+	moved, copies, err := toShared(extra, sharedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Targets[0].Extension != "./transform.sh" || len(copies) != 1 || copies[0].File != "transform.sh" || copies[0].To != sharedDir {
+		t.Fatalf("moved: %+v copies: %+v", moved, copies)
+	}
+}
