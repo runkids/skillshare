@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "Würde Remote-Änderungen pullen und die Ziele synchronisieren.",
   "gitSync.pull.wouldInstall.one": "Würde {count} fehlendes getracktes Repo installieren: {names}. Getrackte Repos, die der Pull mitbringt, werden erst aufgeführt, wenn er läuft.",
   "gitSync.pull.wouldInstall.other": "Würde {count} fehlende getrackte Repos installieren: {names}. Getrackte Repos, die der Pull mitbringt, werden erst aufgeführt, wenn er läuft.",
-  "gitSync.pull.legacy": "Fehlende getrackte Repos aus der alten Registry werden aufgeführt, sobald der Pull sie migriert hat.",
+  "gitSync.pull.legacy": "Diese Quelle hat noch eine alte registry.yaml, daher stellt Pull keine getrackten Repos wieder her. Führe skillshare install -g aus, um sie zu migrieren und die Repos wiederherzustellen, und pushe dann.",
   "gitSync.pull.installed.one": "{count} fehlendes getracktes Repo installiert.",
   "gitSync.pull.installed.other": "{count} fehlende getrackte Repos installiert.",
   "gitSync.pull.installFailed.one": "{count} getracktes Repo konnte nicht installiert werden.",

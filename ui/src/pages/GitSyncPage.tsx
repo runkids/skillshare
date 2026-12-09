@@ -45,15 +45,13 @@ import Switch from '../components/Switch';
 const SCOPES = ['skills', 'agents', 'extras', 'root'];
 const TONE = { New: 'ok', Changed: 'warn', Renamed: 'warn', Deleted: 'bad' } as const;
 const PULLED_SHOWN = 5;
-// The server's reason for a tracked repo the security audit kept out.
-const AUDIT_BLOCKED = 'blocked by security audit';
 // Gives the current user back files a sudo run left owned by root.
 const chownCommand = (path: string) =>
   `sudo chown -R "$(id -un)" '${path.replaceAll("'", `'\\''`)}'`;
 type Setup = { kind: 'init' | 'scope' | 'remote'; scope: string };
 
 // A dry-run pull's preview: the steps, then the missing tracked repos it would
-// install, and a note when a legacy registry hides them until the pull migrates it.
+// install, or the note that a legacy registry keeps the pull from restoring any.
 function pullPreview(t: ReturnType<typeof useT>, steps: string, res: PullResponse) {
   const parts = [steps];
   const names = res.wouldInstall ?? [];
@@ -544,10 +542,16 @@ export default function GitSyncPage() {
               {installFailed.map((f) => (
                 <span key={f.name} className="break-words text-[13px] whitespace-pre-line">
                   <span className="font-mono text-[12.5px]">{f.name}</span>:{' '}
-                  {f.error === AUDIT_BLOCKED ? t('gitSync.pull.auditBlocked') : f.error}
+                  {f.blocked ? t('gitSync.pull.auditBlocked') : f.error}
                 </span>
               ))}
             </div>
+          </div>
+        )}
+        {pulled?.legacy && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <span className="flex-1 break-words">{t('gitSync.pull.legacy')}</span>
           </div>
         )}
         {restoreError && (

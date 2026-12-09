@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "Faria pull das alterações remotas e sincronizaria os destinos.",
   "gitSync.pull.wouldInstall.one": "Instalaria {count} repo rastreado ausente: {names}. Os repos rastreados trazidos pelo pull só aparecem depois que ele é executado.",
   "gitSync.pull.wouldInstall.other": "Instalaria {count} repos rastreados ausentes: {names}. Os repos rastreados trazidos pelo pull só aparecem depois que ele é executado.",
-  "gitSync.pull.legacy": "Os repos rastreados ausentes do registro antigo aparecem depois que o pull o migra.",
+  "gitSync.pull.legacy": "Esta fonte ainda tem um registry.yaml antigo, então o pull não restaura repos rastreados. Execute skillshare install -g para migrá-lo e restaurá-los, depois faça push.",
   "gitSync.pull.installed.one": "{count} repo rastreado ausente instalado.",
   "gitSync.pull.installed.other": "{count} repos rastreados ausentes instalados.",
   "gitSync.pull.installFailed.one": "Não foi possível instalar {count} repo rastreado.",

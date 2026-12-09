@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "リモートの変更を pull し、ターゲットを同期します。",
   "gitSync.pull.wouldInstall.one": "不足している追跡リポジトリ {count} 件をインストールします: {names}。pull で取り込まれる追跡リポジトリは、実行するまで一覧に表示されません。",
   "gitSync.pull.wouldInstall.other": "不足している追跡リポジトリ {count} 件をインストールします: {names}。pull で取り込まれる追跡リポジトリは、実行するまで一覧に表示されません。",
-  "gitSync.pull.legacy": "旧形式のレジストリにある不足した追跡リポジトリは、pull で移行された後に一覧に表示されます。",
+  "gitSync.pull.legacy": "このソースにはまだ旧形式の registry.yaml があるため、pull では追跡リポジトリを復元しません。skillshare install -g を実行して移行と復元を行い、その後 push してください。",
   "gitSync.pull.installed.one": "不足していた追跡リポジトリを {count} 件インストールしました。",
   "gitSync.pull.installed.other": "不足していた追跡リポジトリを {count} 件インストールしました。",
   "gitSync.pull.installFailed.one": "追跡リポジトリ {count} 件をインストールできませんでした。",

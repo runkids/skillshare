@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "將 Pull 遠端變更並同步目標。",
   "gitSync.pull.wouldInstall.one": "將安裝 {count} 個缺少的追蹤 Repo：{names}。Pull 帶來的追蹤 Repo 要等執行後才會列出。",
   "gitSync.pull.wouldInstall.other": "將安裝 {count} 個缺少的追蹤 Repo：{names}。Pull 帶來的追蹤 Repo 要等執行後才會列出。",
-  "gitSync.pull.legacy": "舊版登錄檔中缺少的追蹤 Repo，會在 Pull 遷移登錄檔後列出。",
+  "gitSync.pull.legacy": "此來源仍有舊版 registry.yaml，因此 Pull 不會還原追蹤 Repo。執行 skillshare install -g 遷移並還原它們，然後 Push。",
   "gitSync.pull.installed.one": "已安裝 {count} 個缺少的追蹤 Repo。",
   "gitSync.pull.installed.other": "已安裝 {count} 個缺少的追蹤 Repo。",
   "gitSync.pull.installFailed.one": "有 {count} 個追蹤 Repo 無法安裝。",

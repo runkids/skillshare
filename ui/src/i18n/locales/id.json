@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "Akan pull perubahan remote dan menyinkronkan target.",
   "gitSync.pull.wouldInstall.one": "Akan memasang {count} repo terlacak yang hilang: {names}. Repo terlacak yang dibawa pull tidak tercantum sampai pull berjalan.",
   "gitSync.pull.wouldInstall.other": "Akan memasang {count} repo terlacak yang hilang: {names}. Repo terlacak yang dibawa pull tidak tercantum sampai pull berjalan.",
-  "gitSync.pull.legacy": "Repo terlacak yang hilang di registri lama akan tercantum setelah pull memigrasikannya.",
+  "gitSync.pull.legacy": "Sumber ini masih memakai registry.yaml lama, jadi pull tidak memulihkan repo terlacak. Jalankan skillshare install -g untuk memigrasikannya dan memulihkannya, lalu push.",
   "gitSync.pull.installed.one": "{count} repo terlacak yang hilang dipasang.",
   "gitSync.pull.installed.other": "{count} repo terlacak yang hilang dipasang.",
   "gitSync.pull.installFailed.one": "{count} repo terlacak tidak dapat dipasang.",

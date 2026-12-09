@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "تغییرات remote با pull دریافت و مقصدها همگام می‌شوند.",
   "gitSync.pull.wouldInstall.one": "{count} مخزن ردیابی‌شدهٔ گم‌شده نصب می‌شود: {names}. مخازن ردیابی‌شده‌ای که pull می‌آورد تا اجرای آن فهرست نمی‌شوند.",
   "gitSync.pull.wouldInstall.other": "{count} مخزن ردیابی‌شدهٔ گم‌شده نصب می‌شود: {names}. مخازن ردیابی‌شده‌ای که pull می‌آورد تا اجرای آن فهرست نمی‌شوند.",
-  "gitSync.pull.legacy": "مخازن ردیابی‌شدهٔ گم‌شده در رجیستری قدیمی پس از مهاجرت آن با pull فهرست می‌شوند.",
+  "gitSync.pull.legacy": "این منبع هنوز registry.yaml قدیمی دارد، پس pull مخازن ردیابی‌شده را بازیابی نمی‌کند. skillshare install -g را اجرا کنید تا آن را مهاجرت دهد و مخازن را بازیابی کند، سپس push کنید.",
   "gitSync.pull.installed.one": "{count} مخزن ردیابی‌شدهٔ گم‌شده نصب شد.",
   "gitSync.pull.installed.other": "{count} مخزن ردیابی‌شدهٔ گم‌شده نصب شد.",
   "gitSync.pull.installFailed.one": "{count} مخزن ردیابی‌شده نصب نشد.",

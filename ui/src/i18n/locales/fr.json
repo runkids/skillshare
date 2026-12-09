@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "Ferait un pull des changements distants et synchroniserait les cibles.",
   "gitSync.pull.wouldInstall.one": "Installerait {count} dépôt suivi manquant : {names}. Les dépôts suivis apportés par le pull ne sont listés qu’une fois celui-ci exécuté.",
   "gitSync.pull.wouldInstall.other": "Installerait {count} dépôts suivis manquants : {names}. Les dépôts suivis apportés par le pull ne sont listés qu’une fois celui-ci exécuté.",
-  "gitSync.pull.legacy": "Les dépôts suivis manquants de l’ancien registre seront listés une fois que le pull l’aura migré.",
+  "gitSync.pull.legacy": "Cette source a encore un ancien registry.yaml, donc le pull ne restaure pas les dépôts suivis. Lancez skillshare install -g pour le migrer et les restaurer, puis faites un push.",
   "gitSync.pull.installed.one": "{count} dépôt suivi manquant installé.",
   "gitSync.pull.installed.other": "{count} dépôts suivis manquants installés.",
   "gitSync.pull.installFailed.one": "{count} dépôt suivi n’a pas pu être installé.",

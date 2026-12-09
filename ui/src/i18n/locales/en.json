@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "Would pull remote changes and sync targets.",
   "gitSync.pull.wouldInstall.one": "Would install {count} missing tracked repo: {names}. Tracked repos the pull brings in are listed only after it runs.",
   "gitSync.pull.wouldInstall.other": "Would install {count} missing tracked repos: {names}. Tracked repos the pull brings in are listed only after it runs.",
-  "gitSync.pull.legacy": "Missing tracked repos in the legacy registry are listed after the pull migrates it.",
+  "gitSync.pull.legacy": "This source still has a legacy registry.yaml, so pull does not restore tracked repos. Run skillshare install -g to migrate it and restore them, then push.",
   "gitSync.pull.installed.one": "Installed {count} missing tracked repo.",
   "gitSync.pull.installed.other": "Installed {count} missing tracked repos.",
   "gitSync.pull.installFailed.one": "{count} tracked repo could not be installed.",

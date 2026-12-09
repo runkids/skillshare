@@ -58,17 +58,18 @@ export interface PullResponse {
   /** Targets whose include filter selects no skill, from the sync after the pull */
   unmatched?: UnmatchedInclude[];
   shared_names?: SharedName[];
-  /** Missing tracked repos the pull installed or failed to install; absent when none. */
+  /** Missing tracked repos (repo names) the pull installed or failed to install; absent when none. */
   restore?: PullRestore;
   /** Missing tracked repos a dry run would install; absent when none. */
   wouldInstall?: string[];
-  /** A dry run found a legacy registry the real pull migrates first, so its repos are not listed yet. */
+  /** The source still has a legacy registry.yaml, so the pull restores no tracked repos (dry run or real). */
   legacy?: boolean;
 }
 
 export interface PullRestore {
   installed: string[];
-  failed: { name: string; error: string }[];
+  /** blocked: the security audit kept the repo out. */
+  failed: { name: string; error: string; blocked?: boolean }[];
   /** A restore error not tied to one repo. */
   error?: string;
 }

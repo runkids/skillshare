@@ -2544,7 +2544,7 @@
   "gitSync.pull.preview": "将拉取远程更改并同步目标。",
   "gitSync.pull.wouldInstall.one": "将安装 {count} 个缺失的追踪仓库：{names}。拉取带来的追踪仓库要等运行后才会列出。",
   "gitSync.pull.wouldInstall.other": "将安装 {count} 个缺失的追踪仓库：{names}。拉取带来的追踪仓库要等运行后才会列出。",
-  "gitSync.pull.legacy": "旧版注册表中缺失的追踪仓库会在拉取迁移注册表后列出。",
+  "gitSync.pull.legacy": "此来源仍有旧版 registry.yaml，因此拉取不会恢复追踪仓库。运行 skillshare install -g 迁移并恢复它们，然后推送。",
   "gitSync.pull.installed.one": "已安装 {count} 个缺失的追踪仓库。",
   "gitSync.pull.installed.other": "已安装 {count} 个缺失的追踪仓库。",
   "gitSync.pull.installFailed.one": "有 {count} 个追踪仓库无法安装。",
