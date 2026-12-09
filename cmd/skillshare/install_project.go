@@ -142,14 +142,14 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		summary.InstalledSkills = result.InstalledSkills
 		summary.FailedSkills = result.FailedSkills
 		summary.SkippedSkills = result.SkippedSkills
-		summary.SkillCount = len(summary.InstalledSkills)
+		summary.SkillCount = len(result.InstalledSkills)
 		return summary, errors.Join(extraErr, err)
 	}
 
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
-	summary.SkillCount = len(summary.InstalledSkills)
+	summary.SkillCount = len(result.InstalledSkills)
 
 	if opts.DryRun {
 		spinner.Stop()

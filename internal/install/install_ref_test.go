@@ -86,18 +86,6 @@ func TestCloneRepo_PinnedRef(t *testing.T) {
 	}
 }
 
-func TestCheckoutOnBranchDetachedDefault(t *testing.T) {
-	repo, _, _ := setupPinRemote(t)
-	dest := filepath.Join(t.TempDir(), "repo")
-	if err := cloneRepo(repo, dest, "", true, nil); err != nil {
-		t.Fatal(err)
-	}
-	runGit(t, dest, "checkout", "--detach")
-	if checkoutOnBranch(dest, "") {
-		t.Fatal("detached checkout accepted for default branch")
-	}
-}
-
 func TestHandleUpdate_SkillPullSelection(t *testing.T) {
 	repo, sha, _ := setupPinRemote(t)
 	for _, tc := range []struct {
@@ -115,6 +103,10 @@ func TestHandleUpdate_SkillPullSelection(t *testing.T) {
 			}
 			if tc.detached {
 				runGit(t, dest, "checkout", "--detach")
+				// An extra restored at a pin is detached; it is reinstalled, not pulled.
+				if checkoutOnBranch(dest, "") {
+					t.Fatal("detached checkout accepted for default branch")
+				}
 			}
 			source, err := ParseSource(repo)
 			if err != nil {

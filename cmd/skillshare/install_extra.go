@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"skillshare/internal/config"
-	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
@@ -33,13 +32,8 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 		return summary, err
 	}
 	for _, e := range *extras {
-		if strings.EqualFold(e.Name, name) {
-			if e.Name != name || e.Remote == "" || e.Remote != raw {
-				return summary, fmt.Errorf("extra %q already exists in config", name)
-			}
-			if e.Branch != opts.Branch && !opts.Update && !opts.Force {
-				return summary, fmt.Errorf("extra %q follows a different branch; use --update to change it", name)
-			}
+		if strings.EqualFold(e.Name, name) && (e.Name != name || e.Remote != raw) {
+			return summary, fmt.Errorf("extra %q already exists in config", name)
 		}
 	}
 	if err := config.ValidateExtraRemote(config.ExtraConfig{Name: name, Remote: raw, Branch: opts.Branch}); err != nil {
@@ -68,20 +62,15 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	opts.SourceDir, opts.SourceFollow = root, nil
 	start := time.Now()
 	result, err := installExtraWithRetainedSource(source, filepath.Join(root, name), root, opts, *extras)
-	if errors.Is(err, install.ErrSkipSameRepo) {
-		err = nil
-		result = &install.InstallResult{Action: "skipped"}
-	}
-	if err != nil {
+	skipped := errors.Is(err, install.ErrSkipSameRepo)
+	if err != nil && !skipped {
 		return summary, err
 	}
-	if result != nil && result.Action != "skipped" {
-		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
-		printInstallRow(name, filepath.Join(root, name), opts.DryRun, start)
-	}
-	if result != nil && result.Action == "skipped" {
+	if skipped {
 		summary.SkippedExtras = append(summary.SkippedExtras, name)
 	} else {
+		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
+		printInstallRow(name, filepath.Join(root, name), opts.DryRun, start)
 		summary.InstalledExtras = append(summary.InstalledExtras, name)
 	}
 	if opts.DryRun {
@@ -90,26 +79,19 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 	idx, _ := findExtraByName(*extras, name)
 	if idx < 0 {
 		*extras = append(*extras, config.ExtraConfig{Name: name, Remote: raw, Branch: opts.Branch})
-	} else {
+	} else if !skipped {
 		(*extras)[idx].Branch = opts.Branch
 	}
 	if err := save(); err != nil {
 		return summary, err
 	}
-	if err := recordInstalledExtra(lock, name, raw, root, projectRoot); err != nil {
+	if _, err := recordInstalledExtra(lock, name, raw, root, projectRoot); err != nil {
 		return summary, err
 	}
 
-	if result != nil && result.Action == "skipped" {
+	if skipped {
 		ui.Note(fmt.Sprintf("Extra %s already installed", name))
-		store, _, readErr := install.ReadMetadata(root)
-		if readErr == nil {
-			current := install.InstalledCommit(filepath.Join(root, name), store.GetByPath(name))
-			latest, remoteErr := git.GetRemoteRefHashWithAuth(source.CloneURL, source.Branch, parseOpts)
-			if remoteErr == nil && current != "" && latest != "" && current != latest {
-				ui.Next("skillshare update extras "+name, "update to the latest revision")
-			}
-		}
+		ui.Next("skillshare update extras "+name, "update to the latest revision")
 	} else {
 		ui.Note(fmt.Sprintf("Extra %s installed", name))
 		ui.Next("skillshare extras "+name+" --add-target <path>", "add a target")
@@ -124,31 +106,33 @@ func extraHasLocalChanges(dest string, entry *install.MetadataEntry) bool {
 	return entry == nil || entry.LocallyModified(dest)
 }
 
-func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectRoot string) error {
-	if lock == nil {
-		return nil
-	}
+// recordInstalledExtra returns the full commit an installed extra is at and,
+// in a project, pins it and ignores the fetched files.
+func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectRoot string) (string, error) {
 	store, _, err := install.ReadMetadata(root)
 	if err != nil {
-		return err
+		return "", err
 	}
 	commit := install.InstalledCommit(filepath.Join(root, name), store.GetByPath(name))
 	if (len(commit) != 40 && len(commit) != 64) || !install.IsCommitSHA(commit) {
-		return fmt.Errorf("extra %q installed but its commit could not be recorded", name)
+		return "", fmt.Errorf("extra %q installed but its commit could not be recorded", name)
+	}
+	if lock == nil {
+		return commit, nil
 	}
 	lock.Set(name, remote, commit)
 	if err := lock.Save(projectdir.Resolve(projectRoot)); err != nil {
-		return err
+		return "", err
 	}
 	if dir, prefix := config.ProjectGitignoreTarget(projectRoot, root); dir != "" {
 		if err := install.UpdateGitIgnore(dir, path.Join(prefix, name)+"/"); err != nil {
-			return err
+			return "", err
 		}
 		if err := install.UpdateGitIgnoreFiles(dir, []string{path.Join(prefix, ".metadata.json")}); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return commit, nil
 }
 
 func restoreMissingExtras(extras []config.ExtraConfig, root, projectRoot string, opts install.InstallOptions, parseOpts install.ParseOptions) ([]string, error) {
@@ -179,10 +163,8 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 	if err := config.ValidateExtraNameUnique(e.Name, previous); err != nil {
 		return false, err
 	}
-	if err := config.ValidateExtraConfig(e); err != nil {
-		return false, err
-	}
-	if err := config.ValidateExtraName(e.Name); err != nil {
+	source, err := remoteExtraSource(e, parseOpts)
+	if err != nil {
 		return false, err
 	}
 	dest := filepath.Join(root, e.Name)
@@ -208,24 +190,9 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 	} else if !os.IsNotExist(err) {
 		return false, err
 	}
-	source, err := install.ParseSourceWithOptions(e.Remote, parseOpts)
-	if err != nil || source == nil || !source.IsGit() {
-		return false, fmt.Errorf("invalid remote for extra %q", e.Name)
-	}
-	source.Name, source.RequireCommit = e.Name, true
-	if e.Branch != "" {
-		source.Branch = e.Branch
-	}
-	if lock != nil {
-		source.Commit = lock.PinFor(e.Name, e.Remote)
-		source.Locked = source.Commit != ""
-	}
-	extraOpts := opts
-	extraOpts.SourceDir = root
-	extraOpts.SourceFollow = nil
-	extraOpts.Kind = "extra"
-	extraOpts.Update = exists
-	result, err := install.Install(source, dest, extraOpts)
+	source.Commit, source.Locked = pin, pin != ""
+	opts.SourceDir, opts.SourceFollow, opts.Kind, opts.Update = root, nil, "extra", exists
+	result, err := install.Install(source, dest, opts)
 	if err != nil {
 		return false, err
 	}
@@ -233,11 +200,30 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
 	}
 	if !opts.DryRun {
-		if err := recordInstalledExtra(lock, e.Name, e.Remote, root, projectRoot); err != nil {
+		if _, err := recordInstalledExtra(lock, e.Name, e.Remote, root, projectRoot); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// remoteExtraSource validates a declared remote extra and parses its source.
+func remoteExtraSource(e config.ExtraConfig, parseOpts install.ParseOptions) (*install.Source, error) {
+	if err := config.ValidateExtraConfig(e); err != nil {
+		return nil, err
+	}
+	if err := config.ValidateExtraName(e.Name); err != nil {
+		return nil, err
+	}
+	source, err := install.ParseSourceWithOptions(e.Remote, parseOpts)
+	if err != nil || source == nil || !source.IsGit() {
+		return nil, fmt.Errorf("invalid remote for extra %q", e.Name)
+	}
+	source.Name, source.RequireCommit = e.Name, true
+	if e.Branch != "" {
+		source.Branch = e.Branch
+	}
+	return source, nil
 }
 
 // A removed declaration leaves its source on disk. Reuse it only after the

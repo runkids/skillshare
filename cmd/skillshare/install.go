@@ -132,8 +132,6 @@ func firstError(errs ...error) error {
 // parseInstallArgs parses install command arguments
 func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	result := &installArgs{}
-	explicitExtra := false
-	agentFlag := false
 
 	i := 0
 	for i < len(args) {
@@ -188,15 +186,14 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("--kind must be 'skill', 'agent', or 'extra', got %q", args[i])
 			}
 			result.opts.Kind = kind
-			if kind == "extra" {
-				explicitExtra = true
-			}
 		case arg == "--agent" || arg == "-a":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
 			}
+			if result.opts.Kind == "extra" {
+				return nil, false, fmt.Errorf("--agent cannot be used with --kind extra")
+			}
 			i++
-			agentFlag = true
 			result.opts.AgentNames = strings.Split(args[i], ",")
 			result.opts.Kind = "agent"
 		case arg == "--skill" || arg == "-s":
@@ -276,10 +273,6 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		case result.opts.Force:
 			return nil, false, fmt.Errorf("--frozen cannot be used with --force: it never changes an installed skill")
 		}
-	}
-
-	if explicitExtra && agentFlag {
-		return nil, false, fmt.Errorf("--agent cannot be used with --kind extra")
 	}
 
 	if result.opts.Kind == "extra" && (result.opts.Track || result.opts.Into != "" || result.opts.HasSkillFilter() || result.opts.HasAgentFilter() || len(result.opts.Exclude) > 0 || result.opts.All || result.opts.Yes) {

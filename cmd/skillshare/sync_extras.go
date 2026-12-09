@@ -398,19 +398,12 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 // printMissingExtraSource tells the user, unless jsonOutput, that an extra was
 // skipped because its source directory does not exist.
 func printMissingExtraSource(extra config.ExtraConfig, sourceDir string, jsonOutput, project bool) {
-	name := extra.Name
 	if jsonOutput {
 		return
 	}
-	ui.Row(ui.MarkWarn, name, "source folder not found: "+shortenPath(sourceDir), ui.RowWidth(name))
-	if extra.Remote != "" {
-		command := "skillshare install"
-		if project {
-			command += " -p"
-		}
-		ui.Note("Run " + command + " to restore " + name)
-	} else {
-		ui.Note("Create it to start syncing " + name)
+	ui.Row(ui.MarkWarn, extra.Name, "source folder not found: "+shortenPath(sourceDir)+missingExtraRestoreHint(extra, project), ui.RowWidth(extra.Name))
+	if extra.Remote == "" {
+		ui.Note("Create it to start syncing " + extra.Name)
 	}
 }
 

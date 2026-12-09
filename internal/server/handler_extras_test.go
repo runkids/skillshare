@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/oplog"
+	"skillshare/internal/projectdir"
 )
 
 // newTestServerWithExtras creates a test server with pre-configured extras
@@ -1271,5 +1273,25 @@ func TestHandleExtrasSync_MissingRemoteSourceHint(t *testing.T) {
 	results := s.syncExtras("rules", false, false)
 	if len(results) != 1 || len(results[0].Warnings) != 1 || !strings.Contains(results[0].Warnings[0], "skillshare install -p") {
 		t.Fatalf("missing install hint: %+v", results)
+	}
+}
+
+func TestDeleteRemoteExtraDropsProjectPin(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, []config.ExtraConfig{{Name: "rules", Remote: "owner/repo"}})
+	lock := &install.ExtrasLock{}
+	lock.Set("rules", "owner/repo", strings.Repeat("a", 40))
+	if err := lock.Save(projectdir.Resolve(root)); err != nil {
+		t.Fatal(err)
+	}
+	rr := serveExtras(s, http.MethodDelete, "/api/extras/rules", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
+	}
+	lock, err := install.LoadExtrasLock(projectdir.Resolve(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.PinFor("rules", "owner/repo") != "" {
+		t.Fatal("pin remains after deletion")
 	}
 }

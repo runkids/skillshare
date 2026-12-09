@@ -259,14 +259,7 @@ func printExtrasStatus(extras []config.ExtraConfig, sourceDirFn func(config.Extr
 	for _, extra := range extras {
 		sourceDir := sourceDirFn(extra)
 		if _, err := sync.DiscoverExtraSource(sourceDir, extra.File); err != nil {
-			message := "source not found"
-			if extra.Remote != "" {
-				message += "; run skillshare install"
-				if project {
-					message += " -p"
-				}
-			}
-			ui.Row(ui.MarkWarn, extra.Name, message, width)
+			ui.Row(ui.MarkWarn, extra.Name, "source not found"+missingExtraRestoreHint(extra, project), width)
 			continue
 		}
 		if len(extra.Targets) == 0 {
