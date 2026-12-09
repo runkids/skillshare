@@ -145,7 +145,7 @@ Versions saved by older releases have no reason. The last 10 of each kind are ke
 
 `restore` saves the current content first as a new version with reason `restore`, then writes the chosen one. If the path is a symlink, it refuses unless you add `--unlink`, which replaces the link with a regular file.
 
-`backup files` follows the mode: inside a project (or with `-p`) it lists only files in that project, and `show` / `restore` refuse paths outside it; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
+`backup files` follows the mode: inside a project (or with `-p`) it lists only files in that project or in its skills and agents sources (which may live elsewhere), and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
 
 ## Dashboard {#dashboard}
 

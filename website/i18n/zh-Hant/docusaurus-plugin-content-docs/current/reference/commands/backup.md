@@ -144,7 +144,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 `restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會把連結換成一般檔案。
 
-`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內的檔案，`show` / `restore` 也會拒絕專案以外的路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
+`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
 
 ## Dashboard {#dashboard}
 
