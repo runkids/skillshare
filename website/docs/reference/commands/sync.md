@@ -40,7 +40,7 @@ Source and repository summaries count logical skills once and show physical vari
 - `sync` = Distribute from Source to Targets
 - `collect` = Collect from Targets back to Source
 - `push` = Push to git remote
-- `pull` = Pull from git remote, install missing recorded skills, and sync
+- `pull` = Pull from git remote, install missing tracked repos, and sync
 
 ## Overview
 
@@ -69,7 +69,7 @@ flowchart TD
 | `sync` | Source → Targets | Push skills to all targets |
 | `collect <target>` | Target → Source | Collect skills from target to source |
 | `push` | Source → Remote | Commit and push to git |
-| `pull` | Remote → Source → Targets | Pull from git, install missing recorded skills, then sync |
+| `pull` | Remote → Source → Targets | Pull from git, install missing tracked repos, then sync |
 
 ---
 
@@ -295,7 +295,7 @@ skillshare sync  # ← Distribute to other targets
 
 ## Pull
 
-Pull from git remote, install the recorded skills that are missing here, and sync to all targets.
+Pull from git remote, install the tracked repos that are missing here, and sync to all targets.
 
 ```bash
 skillshare pull              # Pull from git remote
@@ -308,7 +308,7 @@ skillshare pull --dry-run    # Preview
 flowchart TD
     TITLE["skillshare pull"]
     S1["1. git pull"]
-    S2["2. Install missing<br/>recorded skills"]
+    S2["2. Install missing<br/>tracked repos"]
     S3["3. skillshare sync"]
     TITLE --> S1 --> S2 --> S3
 ```

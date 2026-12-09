@@ -4,12 +4,13 @@ sidebar_position: 2
 
 # pull
 
-git remote에서 pull하여 모든 target에 동기화합니다.
+git remote에서 pull하고 이 머신에 없는 tracked repo를 설치한 뒤 모든 target에 동기화합니다.
 
 ```bash
-skillshare pull              # pull 후 동기화
+skillshare pull              # pull, 누락된 tracked repo 설치, 동기화
 skillshare pull --dry-run    # 미리보기
 skillshare pull --force      # 첫 pull 시 local을 remote로 교체
+skillshare pull --no-install # 누락된 tracked repo를 설치하지 않고 pull 후 동기화
 ```
 
 ## 언제 사용하나요
@@ -25,27 +26,46 @@ flowchart TD
     CMD["skillshare pull"]
     CHECK["1. Check repository status"]
     PULL["2. Pull from remote"]
-    SYNC["3. Sync to all targets"]
-    CMD --> CHECK --> PULL --> SYNC
+    INSTALL["3. Install missing<br/>tracked repos"]
+    SYNC["4. Sync to all targets"]
+    CMD --> CHECK --> PULL --> INSTALL --> SYNC
 ```
 
-## 기록된 Skill 설치 {#installing-recorded-skills}
+## 누락된 Tracked Repo 설치 {#installing-tracked-repos}
 
-skills 저장소에는 skillshare로 설치한 모든 skill과 tracked repo의 기록인 `.metadata.json`이 있습니다. 병합 후 `pull`은 폴더가 이 머신에 없는 기록을 인수 없는 [`skillshare install`](/docs/reference/commands/install)과 같은 방식으로 설치한 다음 동기화합니다. 새 머신에서는 `pull`만으로 다른 머신이 기록한 tracked repo와 skill을 받을 수 있습니다. 실패한 기록은 각각 표시되고 나머지는 설치됩니다. `pull`은 누락된 기록이 모두 실패한 경우에만 0이 아닌 코드로 종료하며, `skillshare install -g`로 다시 시도할 수 있습니다. `--no-install`은 이 단계를 건너뛰고, `--dry-run`은 이 머신에 이미 있는 누락된 기록만 나열합니다. 이 단계는 `git_root`가 `skills` 또는 `root`일 때만 실행됩니다.
+일반 skill은 skills 저장소에 커밋되어 있으므로 pull만으로 도착합니다. [tracked repo](/docs/understand/tracked-repositories)는 skills 저장소가 무시하는 중첩된 Git checkout이라 `.metadata.json`의 기록만 도착합니다. 병합 후 `pull`은 이 머신에 checkout이 없는 tracked repo를 인수 없는 [`skillshare install`](/docs/reference/commands/install)과 같은 방식으로 clone한 다음 동기화합니다. 새 머신에서는 `pull`만으로 다른 머신이 설치한 tracked repo를 받을 수 있습니다.
+
+결과는 pull한 커밋 다음에 `Install` 행 하나로 표시됩니다:
+
+```bash
+✓ Install   Installed 1 tracked repo (3 skills)
+```
+
+- 누락된 tracked repo가 없으면 `Install` 행이 출력되지 않습니다.
+- 폴더가 없는 일반 skill은 그대로 둡니다. 직접 삭제한 skill을 `pull`이 다시 설치하지 않습니다.
+- [감사 임계값](/docs/reference/commands/audit)은 인수 없는 `install`과 똑같이 적용됩니다. 감사에서 차단된 tracked repo는 `blocked by security audit`로 실패합니다. 터미널에서는 `pull`이 설치 전에 확인하므로, 힌트에 표시되는 `skillshare pull`(터미널에서 다시 시도)로 진행할 수 있습니다. `--force`는 강제 pull이며 감사를 무시하지 않습니다.
+- 일부 tracked repo가 실패하면(소스에 접근할 수 없는 경우 등) 각각 표시되고, 나머지는 설치되며, target도 sync되고, `pull`은 0으로 종료합니다. 다시 시도하려면 `skillshare pull`을 다시 실행하세요. 누락된 tracked repo만 설치하며 아무것도 제거하지 않습니다. 누락된 tracked repo가 모두 실패하면 `pull`은 0이 아닌 코드로 종료합니다.
+- 설치할 수 없는 tracked repo(소스가 삭제된 경우 등)는 pull할 때마다 다시 시도되고 표시됩니다. `--no-install`은 이 단계를 건너뜁니다.
+- `--dry-run`은 이 머신의 `.metadata.json`에 이미 있는 누락된 tracked repo를 나열하며(`would install 2 missing tracked repos: _a, _b`) 아무것도 쓰지 않습니다. pull로 새로 들어올 tracked repo는 실행하기 전까지 나열되지 않으며, 레거시 `registry.yaml`에 남은 기록도 pull이 마이그레이션하기 전까지 나열되지 않습니다.
+- 설치 후에도 skills 저장소의 `git status`는 깨끗하므로 다음 `pull`이 평소처럼 실행됩니다. 기록된 해시는 그대로 유지됩니다. tracked repo가 upstream에서 바뀌었다면 [`skillshare audit`](/docs/reference/commands/audit)은 해당 repo의 파일 해시 불일치를 보고합니다. 다른 머신에서 `update`를 실행한 뒤와 같은 상태입니다.
+- pull한 skills 저장소에 레거시 `registry.yaml`이 있고 `.metadata.json`이 없으면, pull은 `install`처럼 한 번 마이그레이션하고 그 변경은 `skillshare push`를 위해 커밋하지 않은 채로 둡니다.
+- 이 단계는 `git_root`가 `skills` 또는 `root`일 때 실행됩니다. `agents`나 `extras`에서는 `pull`이 skills 저장소를 읽지 않으며, tracked agent 저장소와 extras는 설치되지 않습니다.
+
+[`skillshare log`](/docs/reference/commands/log)는 `pull` 또는 `push` 항목에 설치된 이름과 실패한 이름을 표시합니다(`installed=_team, failed=_broken`). 일부가 실패하면 항목이 `partial`로 표시됩니다.
 
 ## 옵션
 
 | 플래그 | 설명 |
 |------|------|
-| `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기 |
+| `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기. 이 머신에 이미 기록된 누락된 tracked repo만 나열 |
 | `--force, -f` | 첫 pull 충돌 시 local skill을 remote로 교체 |
-| `--no-install` | 이 머신에 없는 기록된 skill을 설치하지 않음. 설치할 수 없는 기록을 건너뛸 때도 사용 ([기록된 Skill 설치](#installing-recorded-skills) 참고) |
+| `--no-install` | 이 머신에 없는 tracked repo를 설치하지 않음. 설치할 수 없는 repo를 건너뛸 때도 사용 ([누락된 Tracked Repo 설치](#installing-tracked-repos) 참고) |
 
 ## Git Root Scope
 
 `pull`은 `git_root` 설정 필드로 선택된 디렉터리(기본값: `skills` source)에서 동작합니다. scope 표는 [commit — Git Root Scope](./commit.md#git-root-scope)를 참고하세요. `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `pull`은 이를 해결하기 위한 정확한 `git init` / `mv` 명령과 함께 "Git root mismatch" 오류를 출력합니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
-pull 이후, `pull`은 해당 scope가 담고 있는 대상을 동기화합니다. `skills`는 `sync`를, `agents`는 `sync agents`를, `extras`는 `sync extras`를, `root`는 세 가지 모두를 실행합니다.
+pull 이후(`skills`와 `root`에서는 누락된 tracked repo를 설치한 뒤), `pull`은 해당 scope가 담고 있는 대상을 동기화합니다. `skills`는 `sync`를, `agents`는 `sync agents`를, `extras`는 `sync extras`를, `root`는 세 가지 모두를 실행합니다.
 
 Plugins, MCP 서버, hooks는 `config.yaml`의 설정이며 어떤 scope도 이를 추적하지 않으므로, `pull`은 이들을 가져오지도 적용하지도 않습니다. [Cross-Machine Sync — Plugins, MCP, Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)를 참고하세요.
 

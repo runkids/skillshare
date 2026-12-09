@@ -12,7 +12,7 @@ Use [`commit`](./commit.md) instead when you only want a local checkpoint withou
 ```bash
 skillshare push                  # Auto-generated message
 skillshare push -m "Add pdf"     # Custom message
-skillshare push --pull           # Merge remote changes, push, install missing recorded skills, then sync
+skillshare push --pull           # Merge remote changes, push, install missing tracked repos, then sync
 skillshare push --dry-run        # Preview
 ```
 
@@ -41,7 +41,7 @@ flowchart TD
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit message (default: "Update skills") |
-| `--pull` | Merge remote changes before pushing, then install missing recorded skills and sync targets (see [Push and Pull Together](#push-and-pull-together)) |
+| `--pull` | Merge remote changes before pushing, then install missing tracked repos and sync targets (see [Push and Pull Together](#push-and-pull-together)) |
 | `--dry-run, -n` | Preview without making changes |
 
 ## Git Root Scope
@@ -117,10 +117,10 @@ skillshare push    # Push your changes
 1. Commits your local changes (if any)
 2. Merges the remote's new commits, the same way [`pull`](/docs/reference/commands/pull) does
 3. Pushes the result
-4. Installs the recorded skills that are missing on this machine, like [`pull`](/docs/reference/commands/pull#installing-recorded-skills) (`git_root` `skills` or `root` only)
+4. Installs the tracked repos that are missing on this machine, like [`pull`](/docs/reference/commands/pull#installing-tracked-repos) (`git_root` `skills` or `root` only)
 5. Syncs targets for what the git root scope holds, like `pull`
 
-If the merge hits a conflict, nothing is pushed and targets are not synced. Your changes stay committed locally; resolve the conflict, then run `skillshare push --pull` again. If the push succeeds but syncing targets fails, the remote is already updated, so run the `skillshare sync ... --global` command it prints to retry (one per synced resource, matching your `git_root`). Likewise, a record that fails to install does not undo the push; targets still sync, and `skillshare install -g` retries the failed ones. `push --pull` exits non-zero only when every missing record failed. `push` has no `--no-install`; run `skillshare pull --no-install` and then `skillshare push` to skip the install step.
+If the merge hits a conflict, nothing is pushed and targets are not synced. Your changes stay committed locally; resolve the conflict, then run `skillshare push --pull` again. If the push succeeds but syncing targets fails, the remote is already updated, so run the `skillshare sync ... --global` command it prints to retry (one per synced resource, matching your `git_root`). Likewise, a tracked repo that fails to install does not undo the push, and targets still sync. Run `skillshare pull` to retry the failed ones. `push --pull` exits non-zero only when every missing tracked repo failed. `push` has no `--no-install`; run `skillshare pull --no-install` and then `skillshare push` to skip the install step.
 
 At `git_root: root`, if the merge brings in a `config.yaml` that the remote tracks, `push --pull` keeps this machine's copy and removes `config.yaml` from the remote in the same push.
 

@@ -11,7 +11,7 @@ push하지 않고 로컬 체크포인트만 원한다면 [`commit`](./commit.md)
 ```bash
 skillshare push                  # 자동 생성된 메시지
 skillshare push -m "Add pdf"     # 커스텀 메시지
-skillshare push --pull           # remote 변경 사항 병합 후 push, 누락된 기록된 skill 설치, 그다음 sync
+skillshare push --pull           # remote 변경 사항 병합 후 push, 누락된 tracked repo 설치, 그다음 sync
 skillshare push --dry-run        # 미리보기
 ```
 
@@ -40,7 +40,7 @@ flowchart TD
 | 플래그 | 설명 |
 |------|------|
 | `-m, --message <msg>` | 커밋 메시지 (기본값: "Update skills") |
-| `--pull` | push 전에 remote 변경 사항을 병합한 뒤 누락된 기록된 skill을 설치하고 target을 sync ([Push와 Pull 함께 하기](#push-and-pull-together) 참고) |
+| `--pull` | push 전에 remote 변경 사항을 병합한 뒤 누락된 tracked repo를 설치하고 target을 sync ([Push와 Pull 함께 하기](#push-and-pull-together) 참고) |
 | `--dry-run, -n` | 변경 사항을 적용하지 않고 미리보기 |
 
 ## Git Root Scope
@@ -116,9 +116,10 @@ skillshare push    # 내 변경 사항 push
 1. 로컬 변경 사항을 커밋합니다 (있는 경우)
 2. [`pull`](/docs/reference/commands/pull)과 같은 방식으로 remote의 새 커밋을 병합합니다
 3. 결과를 push합니다
-4. `pull`처럼 git root scope에 포함된 항목에 대해 target을 sync합니다
+4. [`pull`](/docs/reference/commands/pull#installing-tracked-repos)처럼 이 머신에 없는 tracked repo를 설치합니다 (`git_root`가 `skills` 또는 `root`일 때만)
+5. `pull`처럼 git root scope에 포함된 항목에 대해 target을 sync합니다
 
-병합 중 충돌이 발생하면 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, 충돌을 해결한 뒤 `skillshare push --pull`을 다시 실행하세요. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요.
+병합 중 충돌이 발생하면 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, 충돌을 해결한 뒤 `skillshare push --pull`을 다시 실행하세요. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요. 마찬가지로 tracked repo 설치에 실패해도 push는 취소되지 않고 target도 sync됩니다. 실패한 항목은 `skillshare pull`로 다시 시도하세요. `push --pull`은 누락된 tracked repo가 모두 실패한 경우에만 0이 아닌 코드로 종료합니다. `push`에는 `--no-install`이 없으므로, 설치 단계를 건너뛰려면 `skillshare pull --no-install`을 실행한 뒤 `skillshare push`를 실행하세요.
 
 `git_root: root`에서 병합으로 remote가 추적하는 `config.yaml`이 들어오면, `push --pull`은 이 머신의 사본을 유지하고 같은 push에서 remote의 `config.yaml`을 제거합니다.
 
