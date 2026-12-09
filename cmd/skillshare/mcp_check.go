@@ -11,7 +11,7 @@ import (
 	"skillshare/internal/ui"
 )
 
-const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--verify-key FILE] [--accept-tools [--revision <id>] [--signing-key FILE]] [--sign-unsigned]] [--root <path>]"
+const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--verify-key <file>] [--accept-tools [--revision <id>] [--signing-key <file>]] [--sign-unsigned]] [--root <path>]"
 
 // runMCPCheck writes no config file. Only --live starts servers or sends requests to them, and
 // only --live probes and records token counts. Only --accept-tools writes a baseline and operation log entry.

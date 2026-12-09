@@ -46,8 +46,10 @@ type ToolAuditFinding struct {
 	Message  string `json:"message"`
 }
 
-var errToolPins = errors.New("invalid tool baseline signature")
-var errToolPinsSigned = errors.New("signed; verify it from the CLI with skillshare mcp check --live --verify-key FILE")
+var errToolPins = errors.New("the tool baseline signature does not match: the file changed after it was signed, or another key signed it")
+
+// ErrToolPinsSigned is a signed tool baseline read without a key: it is neither compared nor accepted.
+var ErrToolPinsSigned = errors.New("the tool baseline is signed; verify it with skillshare mcp check --live --verify-key FILE")
 
 func pinBytes(p toolPinFile) []byte {
 	p.Signature = ""
@@ -76,17 +78,17 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 			return toolPinFile{}, errToolPins
 		}
 		if migrate {
-			return toolPinFile{}, fmt.Errorf("--sign-unsigned cannot be used on a signed store")
+			return toolPinFile{}, fmt.Errorf("the tool baseline is already signed; leave out --sign-unsigned")
 		}
 		if len(keys.verify) == 0 {
-			return toolPinFile{}, errToolPinsSigned
+			return toolPinFile{}, ErrToolPinsSigned
 		}
 		sig, err := base64.StdEncoding.DecodeString(p.Signature)
 		if err != nil || !ed25519.Verify(keys.verify, pinBytes(p), sig) {
 			return toolPinFile{}, errToolPins
 		}
 	} else if len(keys.verify) > 0 && !migrate {
-		return toolPinFile{}, fmt.Errorf("unsigned tool baseline; review with --sign-unsigned")
+		return toolPinFile{}, fmt.Errorf("the tool baseline is not signed; add --sign-unsigned to review and sign it")
 	}
 	if p.Version == 1 {
 		p.Records = map[string]map[string]toolRecord{}
@@ -200,7 +202,7 @@ func fieldDiff(a, b map[string]string) []string {
 func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []CheckFinding) {
 	if b.err != nil {
 		check := "tool-change"
-		if errors.Is(b.err, errToolPinsSigned) {
+		if errors.Is(b.err, ErrToolPinsSigned) {
 			check = "tool-signature"
 		}
 		return nil, []CheckFinding{{Level: "warning", Check: check, Message: fmt.Sprintf("tool definitions were not compared: %v", b.err)}}

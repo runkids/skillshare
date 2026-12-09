@@ -472,7 +472,7 @@ func printMCPHelp() {
 			{"--accept-tools", "check --live: accept tools for the baseline"},
 			{"--verify-key <file>", "check --live: verify signed tool baselines"},
 			{"--signing-key <file>", "check --live: sign the accepted baseline"},
-			{"--sign-unsigned", "check --live: review an unsigned baseline"},
+			{"--sign-unsigned", "check --live: start signing an unsigned baseline"},
 			{"--replace-entry <target>:<server>", "sync mcp only: back up and overwrite that Agent's unmanaged\nentry with the source definition, in every project root\nwhere it conflicts (repeatable)"},
 			{"-g, --global", "Global configuration"},
 			{"-p, --project", "Project configuration"},

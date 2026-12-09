@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"runtime"
+	"strings"
 )
 
 type toolKeys struct {
@@ -16,19 +17,19 @@ type toolKeys struct {
 
 func validateKeyOptions(o CheckOptions) error {
 	if (o.VerifyKeyFile != "" || o.SigningKeyFile != "" || o.SignUnsigned) && !o.Live {
-		return fmt.Errorf("key options require --live")
+		return fmt.Errorf("--verify-key, --signing-key and --sign-unsigned need --live")
 	}
 	if o.VerifyKeyFile != "" && o.SigningKeyFile != "" {
-		return fmt.Errorf("use either --verify-key or --signing-key")
+		return fmt.Errorf("use --verify-key or --signing-key, not both")
 	}
 	if o.VerifyKeyFile != "" && o.AcceptRevision != "" {
-		return fmt.Errorf("--accept-tools requires --signing-key instead of --verify-key")
+		return fmt.Errorf("--accept-tools takes --signing-key, not --verify-key")
 	}
 	if o.SigningKeyFile != "" && o.AcceptRevision == "" {
 		return fmt.Errorf("--signing-key requires --accept-tools")
 	}
 	if o.SignUnsigned && o.VerifyKeyFile == "" && o.SigningKeyFile == "" {
-		return fmt.Errorf("--sign-unsigned requires a key")
+		return fmt.Errorf("--sign-unsigned needs --verify-key or --signing-key")
 	}
 	return nil
 }
@@ -47,31 +48,32 @@ func loadToolKeys(o CheckOptions) (toolKeys, error) {
 		return keys, fmt.Errorf("%s must name a readable regular key file", flag)
 	}
 	if kind == "PRIVATE KEY" && runtime.GOOS != "windows" && mode.Perm()&0077 != 0 {
-		return keys, fmt.Errorf("%s must be private to its owner", flag)
+		return keys, fmt.Errorf("the %s file must be readable only by its owner (chmod 600)", flag)
 	}
+	wrong := fmt.Errorf("%s is not an Ed25519 %s in PEM", flag, strings.ToLower(kind))
 	block, rest := pem.Decode(data)
 	if block == nil || block.Type != kind || len(block.Headers) != 0 || len(rest) != 0 || !bytes.HasPrefix(data, []byte("-----BEGIN "+kind+"-----")) {
-		return keys, fmt.Errorf("%s must contain one Ed25519 %s", flag, kind)
+		return keys, wrong
 	}
 	if kind == "PUBLIC KEY" {
 		key, err := x509.ParsePKIXPublicKey(block.Bytes)
 		if err != nil {
-			return keys, fmt.Errorf("invalid --verify-key")
+			return keys, wrong
 		}
 		var ok bool
 		keys.verify, ok = key.(ed25519.PublicKey)
 		if !ok {
-			return toolKeys{}, fmt.Errorf("--verify-key must be Ed25519")
+			return toolKeys{}, wrong
 		}
 	} else {
 		key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 		if err != nil {
-			return keys, fmt.Errorf("invalid --signing-key")
+			return keys, wrong
 		}
 		var ok bool
 		keys.sign, ok = key.(ed25519.PrivateKey)
 		if !ok {
-			return toolKeys{}, fmt.Errorf("--signing-key must be Ed25519")
+			return toolKeys{}, wrong
 		}
 		keys.verify = keys.sign.Public().(ed25519.PublicKey)
 	}

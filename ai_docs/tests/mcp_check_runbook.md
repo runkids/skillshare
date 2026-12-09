@@ -566,8 +566,8 @@ Expected:
 - jq: .status == "unreviewed" and (.migrate[0][1] | endswith("--signing-key KEYFILE --sign-unsigned"))
 - jq: .signed == [["tool-change", "accepted tool definitions"]] and .verified == [] and .sig == true
 - jq: .nokey | length == 1 and .[0][0] == "tool-signature" and (.[0][1] | contains("--verify-key"))
-- unsigned tool baseline; review with --sign-unsigned
-- invalid tool baseline signature
+- the tool baseline is not signed; add --sign-unsigned to review and sign it
+- the tool baseline signature does not match
 
 ## Pass Criteria
 

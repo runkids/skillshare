@@ -122,7 +122,7 @@ _skillshare() {
                         '--live[check: start or call each server]' \
                         '--verify-key[Verify signed tool baselines]:file:_files' \
                         '--signing-key[Sign the accepted baseline]:file:_files' \
-                        '--sign-unsigned[Review an unsigned baseline]' \
+                        '--sign-unsigned[Start signing an unsigned baseline]' \
                         '--accept-tools[check --live: accept tools for the baseline]' \
                         '--root[check: server project root]:root:' \
                         '--timeout[check --live: per-server timeout]:duration:' \

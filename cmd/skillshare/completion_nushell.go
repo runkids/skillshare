@@ -141,7 +141,7 @@ export extern "skillshare mcp" [
     --live # check: start or call each server
     --verify-key: string # Verify signed tool baselines
     --signing-key: string # Sign the accepted baseline
-    --sign-unsigned # Review an unsigned baseline
+    --sign-unsigned # Start signing an unsigned baseline
     --accept-tools # check --live: accept tools for the baseline
     --timeout: string # check --live: per-server timeout, such as 10s
     --http: string # serve: Streamable HTTP listen address

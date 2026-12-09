@@ -130,6 +130,9 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		}
 	}
 	if opts.AcceptRevision != "" {
+		if errors.Is(baseline.err, ErrToolPinsSigned) {
+			return baseline.err
+		}
 		var causes []string
 		for _, result := range report.Servers {
 			for _, f := range result.Findings {

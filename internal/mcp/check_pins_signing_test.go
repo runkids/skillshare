@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,6 +66,13 @@ func TestSignedToolPinsAcceptAndTamper(t *testing.T) {
 	opts.VerifyKeyFile = pub
 	if _, err := s.Check(opts); err != nil {
 		t.Fatal(err)
+	}
+	// Without a key the store is neither compared nor accepted, and a rerun would not help.
+	keyless := opts
+	keyless.VerifyKeyFile = ""
+	keyless.AcceptRevision = "any"
+	if _, err := s.Check(keyless); !errors.Is(err, ErrToolPinsSigned) || errors.Is(err, ErrStaleReview) {
+		t.Fatalf("keyless accept: %v", err)
 	}
 	data, err := os.ReadFile(s.toolPinsPath())
 	if err != nil {

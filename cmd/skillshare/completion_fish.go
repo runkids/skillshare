@@ -107,7 +107,7 @@ complete -c skillshare -n '__fish_skillshare_using_command mcp' -l no-dns -d 'Sk
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l live -d 'check: start or call each server'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l verify-key -r -d 'Verify signed tool baselines'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l signing-key -r -d 'Sign the accepted baseline'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l sign-unsigned -d 'Review an unsigned baseline'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l sign-unsigned -d 'Start signing an unsigned baseline'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l accept-tools -d 'check --live: accept tools for the baseline'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l revision -r -d 'Preview or tool review revision'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l root -r -d 'check: server project root'
