@@ -1,0 +1,173 @@
+package sync
+
+import (
+	"os"
+	"path/filepath"
+	"skillshare/internal/config"
+	"strings"
+	"testing"
+)
+
+func TestSharedCopiesPreflight(t *testing.T) {
+	d := t.TempDir()
+	src := filepath.Join(d, "source")
+	dst := filepath.Join(d, "destination")
+	if err := os.Mkdir(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{"one": "data", ".metadata.json": "secret"} {
+		if err := os.WriteFile(filepath.Join(src, name), []byte(value), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(dst, "one")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(dst, ".metadata.json")); !os.IsNotExist(err) {
+		t.Fatal("metadata copied")
+	}
+	if err = os.WriteFile(filepath.Join(dst, "one"), []byte("different"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}}); err == nil {
+		t.Fatal("collision accepted")
+	}
+}
+
+func TestSharedCopiesCases(t *testing.T) {
+	t.Run("empty", func(t *testing.T) {
+		d := t.TempDir()
+		src := filepath.Join(d, "src")
+		dst := filepath.Join(d, "dst")
+		os.Mkdir(src, 0755)
+		p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = p.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		if info, err := os.Stat(dst); err != nil || !info.IsDir() {
+			t.Fatalf("empty directory: %v", err)
+		}
+	})
+	t.Run("link and metadata", func(t *testing.T) {
+		d := t.TempDir()
+		src := filepath.Join(d, "src")
+		dst := filepath.Join(d, "dst")
+		os.Mkdir(src, 0755)
+		os.Mkdir(filepath.Join(src, ".git"), 0755)
+		os.WriteFile(filepath.Join(src, ".git", "hidden"), []byte("x"), 0644)
+		os.WriteFile(filepath.Join(d, "actual"), []byte("linked"), 0644)
+		if err := os.Symlink(filepath.Join(d, "actual"), filepath.Join(src, "link")); err != nil {
+			t.Skip(err)
+		}
+		p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = p.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dst, "link"))
+		if err != nil || string(data) != "linked" {
+			t.Fatalf("link: %q %v", data, err)
+		}
+		if _, err = os.Stat(filepath.Join(dst, ".git")); !os.IsNotExist(err) {
+			t.Fatal("copied .git")
+		}
+	})
+	t.Run("late file", func(t *testing.T) {
+		d := t.TempDir()
+		src := filepath.Join(d, "src")
+		dst := filepath.Join(d, "dst")
+		os.Mkdir(src, 0755)
+		os.Mkdir(dst, 0755)
+		os.WriteFile(filepath.Join(src, "one"), []byte("original"), 0644)
+		p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(dst, "one"), []byte("late"), 0644)
+		if err = p.Apply(); err == nil {
+			t.Fatal("late file accepted")
+		}
+		b, _ := os.ReadFile(filepath.Join(dst, "one"))
+		if string(b) != "late" {
+			t.Fatal("late file overwritten")
+		}
+	})
+	t.Run("link ancestor", func(t *testing.T) {
+		d := t.TempDir()
+		src := filepath.Join(d, "src")
+		os.Mkdir(src, 0755)
+		os.WriteFile(filepath.Join(src, "one"), []byte("x"), 0644)
+		os.Mkdir(filepath.Join(d, "other"), 0755)
+		if err := os.Symlink(filepath.Join(d, "other"), filepath.Join(d, "link")); err != nil {
+			t.Skip(err)
+		}
+		if _, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: filepath.Join(d, "link"), Root: d}}); err == nil {
+			t.Fatal("link accepted")
+		}
+	})
+	t.Run("single file", func(t *testing.T) {
+		d := t.TempDir()
+		src := filepath.Join(d, "src")
+		dst := filepath.Join(d, "dst")
+		os.Mkdir(src, 0755)
+		os.WriteFile(filepath.Join(src, "one"), []byte("1"), 0644)
+		os.WriteFile(filepath.Join(src, "two"), []byte("2"), 0644)
+		p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d, File: "one"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = p.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = os.Stat(filepath.Join(dst, "two")); !os.IsNotExist(err) {
+			t.Fatal("copied unselected file")
+		}
+	})
+}
+
+func TestSharedCopiesEmptyDestinationConflictPreflight(t *testing.T) {
+	d := t.TempDir()
+	src := filepath.Join(d, "src")
+	dst := filepath.Join(d, "dst")
+	os.Mkdir(src, 0755)
+	os.WriteFile(dst, []byte("keep"), 0644)
+	if _, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}}); err == nil {
+		t.Fatal("file at empty directory destination accepted")
+	}
+}
+
+func TestSharedCopiesExecutableMismatchAndReuse(t *testing.T) {
+	d := t.TempDir()
+	src := filepath.Join(d, "src")
+	dst := filepath.Join(d, "dst")
+	os.Mkdir(src, 0755)
+	os.Mkdir(dst, 0755)
+	os.WriteFile(filepath.Join(src, "one"), []byte("same"), 0755)
+	os.WriteFile(filepath.Join(dst, "one"), []byte("same"), 0644)
+	if _, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}}); err == nil || !strings.Contains(err.Error(), src) || !strings.Contains(err.Error(), dst) {
+		t.Fatalf("executable collision: %v", err)
+	}
+	os.Chmod(filepath.Join(dst, "one"), 0755)
+	p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Lines()) != 0 {
+		t.Fatalf("identical copy: %v", p.Lines())
+	}
+	if err = p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+}
