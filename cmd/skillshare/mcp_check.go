@@ -11,15 +11,16 @@ import (
 	"skillshare/internal/ui"
 )
 
-const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools]]"
+const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools --revision <id>]] [--root <path>]"
 
 // runMCPCheck writes no config file. Only --live starts servers or sends requests to them, and
-// only --live reads or writes the tool baseline and the tool token counts in the state dir. Only --accept-tools, which
-// approves changed tool definitions, writes an operation log entry.
+// only --live probes and records token counts. Only --accept-tools writes a baseline and operation log entry.
 func runMCPCheck(service *mcp.Service, args []string) error {
 	opts := mcp.CheckOptions{ClientVersion: version}
 	asJSON := false
 	timeout := ""
+	accept := false
+	revisions := 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -30,7 +31,25 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 		case arg == "--live":
 			opts.Live = true
 		case arg == "--accept-tools":
-			opts.AcceptTools = true
+			accept = true
+		case arg == "--revision" || arg == "--root":
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			if arg == "--revision" {
+				revisions++
+				opts.AcceptRevision = args[i]
+			} else {
+				root := args[i]
+				opts.Root = &root
+			}
+		case strings.HasPrefix(arg, "--revision="):
+			revisions++
+			opts.AcceptRevision = strings.TrimPrefix(arg, "--revision=")
+		case strings.HasPrefix(arg, "--root="):
+			root := strings.TrimPrefix(arg, "--root=")
+			opts.Root = &root
 		case arg == "--timeout":
 			if i+1 >= len(args) {
 				return fmt.Errorf("--timeout requires a duration such as 10s")
@@ -45,8 +64,11 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 			opts.Names = append(opts.Names, arg)
 		}
 	}
-	if opts.AcceptTools && !opts.Live {
-		return fmt.Errorf("--accept-tools only applies with --live")
+	if accept && (!opts.Live || revisions != 1 || opts.AcceptRevision == "" || len(opts.Names) != 1) {
+		return fmt.Errorf("--accept-tools requires --live, one server and one --revision")
+	}
+	if !accept && revisions != 0 {
+		return fmt.Errorf("--revision requires --accept-tools")
 	}
 	if timeout != "" {
 		if !opts.Live {
@@ -60,8 +82,8 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 	}
 	start := time.Now()
 	report, err := service.Check(opts)
-	if opts.AcceptTools {
-		logMCPAcceptTools(service.ConfigPath, start, report, err)
+	if accept {
+		logMCPAcceptTools(service.ConfigPath, start, report, err, opts.Names)
 	}
 	if err != nil {
 		if asJSON {
@@ -116,6 +138,21 @@ func printMCPCheck(report *mcp.CheckReport) {
 				ui.Note("  " + message)
 			}
 		}
+		if server.Live != nil && server.Live.Review != nil {
+			for _, change := range server.Live.Review.Changes {
+				fmt.Printf("    %s: %s", change.Tool, change.Change)
+				if len(change.Fields) > 0 {
+					fmt.Printf(" (%s)", strings.Join(change.Fields, ", "))
+				}
+				fmt.Println()
+				for _, finding := range change.AuditFindings {
+					fmt.Printf("      %s %s: %s\n", finding.Severity, finding.Pattern, finding.Message)
+				}
+				if change.Definition != "" {
+					fmt.Println("      " + strings.ReplaceAll(change.Definition, "\n", "\n      "))
+				}
+			}
+		}
 	}
 
 	mark, text := ui.MarkOK, "Checked "+plural(len(report.Servers), "server")
@@ -143,18 +180,21 @@ func mcpCheckHasWarning(server mcp.CheckServer) bool {
 }
 
 // logMCPAcceptTools records which servers' tool baselines --accept-tools recorded, so a later
-// review can tell when a changed definition was approved. A first pin counts too. A server
+// review can tell when a changed definition was approved. A server
 // with an error, or whose baseline could not be saved, is listed as failed, and so is the entry.
-func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, err error) {
+func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, err error, names []string) {
 	entry := oplog.NewEntry("mcp check --accept-tools", statusFromErr(err), time.Since(start))
+	if report == nil && err != nil {
+		entry.Args = map[string]any{"failed": names}
+	}
 	if report != nil {
-		var accepted, failed []string
+		accepted, failed := []string{}, []string{}
 		for _, server := range report.Servers {
 			name := strings.TrimSpace(server.Name + " " + server.Project)
 			recorded, ok := false, true
 			for _, f := range server.Findings {
 				pin := f.Check == "tool-change"
-				recorded = recorded || pin && (strings.HasPrefix(f.Message, "accepted ") || strings.HasPrefix(f.Message, "pinned "))
+				recorded = recorded || pin && strings.HasPrefix(f.Message, "accepted ")
 				ok = ok && f.Level != "error" && !(pin && strings.HasPrefix(f.Message, "could not save the tool baseline"))
 			}
 			switch {

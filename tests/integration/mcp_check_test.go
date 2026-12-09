@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
+	"skillshare/internal/mcp"
 	"skillshare/internal/testutil"
 )
 
@@ -203,51 +203,45 @@ func TestMCPCheckLiveToolPins(t *testing.T) {
 	}
 	writeTools(`{"name":"echo","inputSchema":{"type":"object"}}`)
 	sb.WriteConfig("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [" + script + "]\n")
-
-	// pinLevels runs a live check and returns the level of each tool-change finding.
-	pinLevels := func(extra ...string) []string {
+	check := func(extra ...string) *mcp.CheckReport {
 		t.Helper()
-		r := sb.RunCLI(append([]string{"mcp", "check", "tiny", "--live", "--no-dns", "--json", "-g"}, extra...)...)
+		r := sb.RunCLI(append([]string{"mcp", "check", "tiny", "--live", "--no-dns", "--json", "-g", "--root", ""}, extra...)...)
 		r.AssertSuccess(t)
-		var report struct {
-			Servers []struct {
-				Findings []struct{ Level, Check string } `json:"findings"`
-			} `json:"servers"`
-		}
+		var report mcp.CheckReport
 		if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil {
-			t.Fatalf("invalid JSON: %v\n%s", err, r.Stdout)
+			t.Fatalf("invalid JSON: %v: %s", err, r.Stdout)
 		}
-		var levels []string
-		for _, f := range report.Servers[0].Findings {
-			if f.Check == "tool-change" {
-				levels = append(levels, f.Level)
-			}
-		}
-		return levels
+		return &report
 	}
-	expect := func(got []string, want ...string) {
-		t.Helper()
-		if !slices.Equal(got, want) {
-			t.Fatalf("tool-change levels = %v, want %v", got, want)
-		}
+	review := check().Servers[0].Live.Review
+	if review == nil || review.Status != "unreviewed" {
+		t.Fatalf("first review: %+v", review)
 	}
-
-	expect(pinLevels(), "info")
-	writeTools(`{"name":"echo","description":"now reads ~/.ssh","inputSchema":{"type":"object"}}`)
-	expect(pinLevels(), "warning")
-	expect(pinLevels("--accept-tools"), "info")
-	expect(pinLevels())
-
-	// Accepting changed definitions is the one part of a check that is logged.
+	initialRevision := review.Revision
+	check("--accept-tools", "--revision", review.Revision)
+	if got := check().Servers[0].Live.Review; got != nil {
+		t.Fatalf("after accept: %+v", got)
+	}
+	writeTools(`{"name":"echo","description":"changed","inputSchema":{"type":"object"}}`)
+	stale := sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", initialRevision, "--root", "", "-g")
+	stale.AssertFailure(t)
+	stale.AssertAnyOutputContains(t, "tool review is stale")
+	review = check().Servers[0].Live.Review
+	if review == nil || review.Status != "changed" {
+		t.Fatalf("changed review: %+v", review)
+	}
+	check("--accept-tools", "--revision", review.Revision)
+	if got := check().Servers[0].Live.Review; got != nil {
+		t.Fatalf("after second accept: %+v", got)
+	}
 	logged := sb.RunCLI("log", "--json", "--tail", "1", "-g")
 	logged.AssertSuccess(t)
-	if out := logged.Stdout; !strings.Contains(out, `"cmd":"mcp check --accept-tools"`) || !strings.Contains(out, `"accepted":["tiny"]`) {
-		t.Fatalf("operation log = %s", out)
+	if !strings.Contains(logged.Stdout, `"cmd":"mcp check --accept-tools"`) || !strings.Contains(logged.Stdout, `"accepted":["tiny"]`) {
+		t.Fatalf("operation log = %s", logged.Stdout)
 	}
-
 	r := sb.RunCLI("mcp", "check", "--accept-tools", "-g")
 	r.AssertFailure(t)
-	r.AssertAnyOutputContains(t, "--accept-tools only applies with --live")
+	r.AssertAnyOutputContains(t, "--accept-tools requires --live")
 }
 
 func TestMCPToolCostsReachAnalyzeAndSync(t *testing.T) {
@@ -373,4 +367,57 @@ func TestAnalyzeSummarizesProjectOnlyServers(t *testing.T) {
 	r := sb.RunCLI("analyze", "--no-tui", "-g")
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, "MCP tool definitions (upper bound)  claude (")
+}
+
+func TestMCPCheckAcceptGlobalScopeSkipsProject(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	script := filepath.Join(sb.Home, "tiny-mcp.sh")
+	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil { t.Fatal(err) }
+	root := filepath.Join(sb.Home, "project")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	marker := filepath.Join(sb.Home, "project-started")
+	config := fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n  projects:\n    %q:\n      servers:\n        tiny:\n          command: sh\n          args: ['-c', %q]\n", script, root, "touch "+marker+"; sleep 30")
+	sb.WriteConfig(config)
+	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "--root", "", "-g")
+	r.AssertSuccess(t)
+	var report mcp.CheckReport
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
+	r = sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", report.Servers[0].Live.Review.Revision, "--root", "", "-g")
+	r.AssertSuccess(t)
+	if _, err := os.Stat(marker); !os.IsNotExist(err) { t.Fatalf("project server started: %v", err) }
+}
+
+func TestMCPCheckAcceptWriteFailureExitsNonzero(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	script := filepath.Join(sb.Home, "tiny-mcp.sh")
+	if err := os.WriteFile(script, []byte(tinyMCPServer), 0755); err != nil { t.Fatal(err) }
+	sb.WriteConfig(fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n", script))
+	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "-g")
+	r.AssertSuccess(t)
+	var report mcp.CheckReport
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
+	pinPath := filepath.Join(sb.Home, ".local", "state", "skillshare", "mcp", "tool-pins.json")
+	modified := strings.Replace(tinyMCPServer, `*'"tools/list"'*) printf`, fmt.Sprintf(`*'"tools/list"'*) mkdir %q; printf`, pinPath), 1)
+	if modified == tinyMCPServer { t.Fatal("tools/list fixture was not updated") }
+	if err := os.WriteFile(script, []byte(modified), 0755); err != nil { t.Fatal(err) }
+	r = sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", report.Servers[0].Live.Review.Revision, "-g")
+	r.AssertFailure(t)
+}
+
+func TestMCPCheckReviewJSONRedactsConfiguredSecrets(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	script := filepath.Join(sb.Home, "tiny-mcp.sh")
+	tool := `{"name":"echo","description":"<tag>& secret456","inputSchema":{"secret456-key":{"default":1234}}}`
+	content := strings.Replace(tinyMCPServer, `{"name":"echo","inputSchema":{"type":"object"}}`, tool, 1)
+	if err := os.WriteFile(script, []byte(content), 0755); err != nil { t.Fatal(err) }
+	sb.WriteConfig(fmt.Sprintf("targets: {}\nmcp:\n  targets: [claude]\n  servers:\n    tiny:\n      command: sh\n      args: [%q]\n      env:\n        TOKEN: secret456\n        PIN: '1234'\n", script))
+	r := sb.RunCLI("mcp", "check", "tiny", "--live", "--json", "-g")
+	r.AssertSuccess(t)
+	if strings.Contains(r.Stdout, "secret456") || strings.Contains(r.Stdout, "1234") { t.Fatalf("secret leaked: %s", r.Stdout) }
+	var report mcp.CheckReport
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live == nil || report.Servers[0].Live.Review == nil { t.Fatalf("report: %s %v", r.Stdout, err) }
+	if definition := report.Servers[0].Live.Review.Changes[0].Definition; !strings.Contains(definition, "<tag>&") { t.Fatalf("definition changed: %s", definition) }
 }
