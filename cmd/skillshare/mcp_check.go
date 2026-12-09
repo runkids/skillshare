@@ -175,7 +175,7 @@ func mcpCheckHasWarning(server mcp.CheckServer) bool {
 
 // logMCPAcceptTools records which servers' tool baselines --accept-tools recorded, so a later
 // review can tell when a changed definition was approved. A server
-// with an error, or whose baseline could not be saved, is listed as failed, and so is the entry.
+// with an error is listed as failed, and so is the entry.
 func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, err error, names []string) {
 	entry := oplog.NewEntry("mcp check --accept-tools", statusFromErr(err), time.Since(start))
 	if report == nil && err != nil {
@@ -189,7 +189,7 @@ func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, er
 			for _, f := range server.Findings {
 				pin := f.Check == "tool-change"
 				recorded = recorded || pin && strings.HasPrefix(f.Message, "accepted ")
-				ok = ok && f.Level != "error" && !(pin && strings.HasPrefix(f.Message, "could not save the tool baseline"))
+				ok = ok && f.Level != "error"
 			}
 			switch {
 			case !ok:

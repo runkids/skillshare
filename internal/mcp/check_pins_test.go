@@ -14,16 +14,13 @@ const (
 )
 
 // probePinned points the fake server at tools, probes it, and returns the tool-change findings.
-func probePinned(t *testing.T, s *Service, tools string, accept bool) []CheckFinding {
+func probePinned(t *testing.T, s *Service, tools string) []CheckFinding {
 	t.Helper()
 	config := liveConfig("pinned", map[string]string{"MCP_LIVE_TOOLS": tools})
 	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
 		t.Fatal(err)
 	}
 	opts := liveCheck(10*time.Second, tokenEnv)
-	if accept {
-		t.Fatal("a review revision is required")
-	}
 	report, err := s.Check(opts)
 	if err != nil {
 		t.Fatal(err)

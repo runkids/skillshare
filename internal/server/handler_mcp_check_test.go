@@ -199,6 +199,7 @@ func TestMCPCheckAcceptReview(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	s, _ := newTestServerWithExtras(t, nil, "")
+	var obstruct atomic.Bool
 	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ID     json.RawMessage `json:"id"`
@@ -208,6 +209,9 @@ func TestMCPCheckAcceptReview(t *testing.T) {
 		result := `{"tools":[{"name":"search","description":"find"}]}`
 		if req.Method == "server/discover" {
 			result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}`
+		}
+		if req.Method == "tools/list" && obstruct.Load() {
+			_ = os.Mkdir(filepath.Join(s.mcpService().StateDir, "mcp", "tool-pins.json"), 0700)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, result)
@@ -244,54 +248,16 @@ func TestMCPCheckAcceptReview(t *testing.T) {
 	if w := accept("wrong"); w.Code != http.StatusConflict {
 		t.Fatalf("wrong revision: %d %s", w.Code, w.Body.String())
 	}
+	obstruct.Store(true)
+	if w := accept(report.Servers[0].Live.Review.Revision); w.Code != http.StatusInternalServerError {
+		t.Fatalf("store error: %d %s", w.Code, w.Body.String())
+	}
+	obstruct.Store(false)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
 	if w := accept(report.Servers[0].Live.Review.Revision); w.Code != http.StatusOK {
 		t.Fatalf("accept: %d %s", w.Code, w.Body.String())
-	}
-}
-
-func TestMCPCheckAcceptStoreFailure(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	s, _ := newTestServerWithExtras(t, nil, "")
-	pinPath := filepath.Join(s.mcpService().StateDir, "mcp", "tool-pins.json")
-	var obstruct atomic.Bool
-	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			ID     json.RawMessage `json:"id"`
-			Method string          `json:"method"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		result := `{"tools":[{"name":"read"}]}`
-		if req.Method == "server/discover" {
-			result = `{"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}`
-		}
-		if req.Method == "tools/list" && obstruct.Load() {
-			_ = os.Mkdir(pinPath, 0700)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, result)
-	}))
-	defer endpoint.Close()
-	writeMCPSource(t, s, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: "+endpoint.URL+"\n")
-	w := httptest.NewRecorder()
-	s.handleMCPCheck(w, httptest.NewRequest(http.MethodGet, "/api/mcp/check?live=1&project=", nil))
-	var report struct {
-		Servers []struct {
-			Live struct {
-				Review struct {
-					Revision string `json:"revision"`
-				} `json:"review"`
-			} `json:"live"`
-		} `json:"servers"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || len(report.Servers) != 1 || report.Servers[0].Live.Review.Revision == "" {
-		t.Fatalf("review: %s %v", w.Body.String(), err)
-	}
-	obstruct.Store(true)
-	body := `{"name":"docs","project":"","revision":"` + report.Servers[0].Live.Review.Revision + `"}`
-	w = httptest.NewRecorder()
-	s.handleMCPCheckAccept(w, httptest.NewRequest(http.MethodPost, "/api/mcp/check/accept", strings.NewReader(body)))
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
 }
 

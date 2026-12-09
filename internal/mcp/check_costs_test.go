@@ -13,7 +13,7 @@ import (
 
 func TestLiveCheckCountsToolTokens(t *testing.T) {
 	s := checkService(t, liveConfig("pinned", nil))
-	probePinned(t, s, pinnedTools, false)
+	probePinned(t, s, pinnedTools)
 	got := s.readToolCosts().Servers[""]["fake"]
 	want := tokens.Estimate("echo\nEcho text\n"+`{"type":"object","properties":{"text":{"type":"string"}}}`) + tokens.Estimate("ls\nList files\n")
 	if got.Tools != 2 || got.Tokens != want || got.Checked.IsZero() {
@@ -23,9 +23,9 @@ func TestLiveCheckCountsToolTokens(t *testing.T) {
 
 func TestToolTokensIgnoreJSONLayout(t *testing.T) {
 	s := checkService(t, liveConfig("pinned", nil))
-	probePinned(t, s, pinnedTools, false)
+	probePinned(t, s, pinnedTools)
 	first := s.readToolCosts().Servers[""]["fake"].Tokens
-	probePinned(t, s, pinnedToolsReordered, false)
+	probePinned(t, s, pinnedToolsReordered)
 	if again := s.readToolCosts().Servers[""]["fake"].Tokens; again != first {
 		t.Fatalf("tokens = %d after reordering, want %d", again, first)
 	}
