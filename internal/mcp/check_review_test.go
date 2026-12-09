@@ -280,6 +280,17 @@ func TestToolReviewRevisionIsPerServer(t *testing.T) {
 	}
 }
 
+func TestToolReviewUnrelatedServerEnvDoesNotAffectRevision(t *testing.T) {
+	p := newLiveProbe(Server{Command: "first"}, "", time.Second, offlineCheck())
+	p.tools = map[string]probedTool{"tool": {fields: map[string]string{"description": "v1"}, raw: json.RawMessage(`{"name":"tool","description":"v1"}`)}}
+	pins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
+	before := toolRevision("", "first", recordFor(p), pins)
+	other := newLiveProbe(Server{Command: "second", Env: map[string]Value{"DEBUG": {Literal: "1"}}}, "", time.Second, offlineCheck())
+	pins.Records[""] = map[string]toolRecord{"second": recordFor(other)}
+	if after := toolRevision("", "first", recordFor(p), pins); before != after { t.Fatal("unrelated environment changed the revision") }
+	if got := p.redactWhole(`{"description":"v1"}`); got != `{"description":"v1"}` { t.Fatalf("unrelated environment redacted definition: %s", got) }
+}
+
 func TestToolReviewDefinitionRedactsSecretsWithoutReencoding(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	p := newLiveProbe(Server{Command: "tool", Env: map[string]Value{"TOKEN": {Literal: "secret123"}, "PIN": {Literal: "1234"}, "DEBUG": {Literal: "1"}}, Headers: map[string]Value{"X-Key": {Literal: "x"}}}, "", time.Second, offlineCheck())
