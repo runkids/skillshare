@@ -13,8 +13,58 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
+
+func TestSharedDetach_TextSyncLogsPartial(t *testing.T) {
+	for _, args := range [][]string{{"sync", "extras", "-g"}, {"sync", "--all", "-g"}} {
+		t.Run(strings.Join(args, "_"), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Dir(sb.ConfigPath)
+			target := filepath.Join(sb.Home, "target")
+			goodTarget := filepath.Join(sb.Home, "good-target")
+			grWrite(t, filepath.Join(root, "extra", "rule.md"), "shared\n")
+			grWrite(t, filepath.Join(sb.Home, "good-source", "good.md"), "good\n")
+			grWrite(t, filepath.Join(root, "team.yaml"), "version: 1\nextras:\n  - name: team\n    source: ./extra\n    file: rule.md\n    targets:\n      - path: "+target+"\n        mode: prepend\n")
+			base := "source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n"
+			sb.WriteConfig(base)
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+			placed := filepath.Join(target, "rule.md")
+			data, err := os.ReadFile(placed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, body, found := strings.Cut(string(data), "\n")
+			if !found || !strings.HasPrefix(string(data), "<!-- skillshare:extra ") {
+				t.Fatalf("missing opening marker: %s", data)
+			}
+			grWrite(t, placed, body)
+			sb.WriteConfig(strings.Replace(base, "path: ./team.yaml", "path: ./team.yaml, skip: {extras: [team]}", 1) + "extras:\n  - name: good\n    source: " + filepath.Join(sb.Home, "good-source") + "\n    targets:\n      - path: " + goodTarget + "\n        mode: copy\n")
+			result := sb.RunCLI(args...)
+			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, placed) {
+				t.Fatalf("detach failure not reported: %+v", result)
+			}
+			if _, err := os.Stat(filepath.Join(goodTarget, "good.md")); err != nil {
+				t.Fatalf("other extra did not sync: %v; stdout: %s; stderr: %s", err, result.Stdout, result.Stderr)
+			}
+			entries, err := oplog.Read(sb.ConfigPath, oplog.OpsFile, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if entry.Command == "sync-extras" {
+					if entry.Status != "partial" {
+						t.Fatalf("sync-extras status = %q, want partial", entry.Status)
+					}
+					return
+				}
+			}
+			t.Fatal("missing sync-extras operation")
+		})
+	}
+}
 
 // Each transition must clear the old placement without losing a local edit.
 func TestSharedDetach_Matrix(t *testing.T) {

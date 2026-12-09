@@ -93,7 +93,7 @@ func TestSyncExtrasJSONLocalOnlyOmitsDetach(t *testing.T) {
 		t.Fatal(err)
 	}
 	var syncErr error
-	output := captureStdout(t, func() { syncErr = cmdSyncExtrasGlobal(false, false, true, false, time.Now()) })
+	output := captureStdout(t, func() { syncErr = cmdSyncExtrasGlobal(false, false, true, false, time.Now(), nil) })
 	if syncErr != nil || strings.Contains(output, `"detached"`) {
 		t.Fatalf("local sync changed output: %v %s", syncErr, output)
 	}

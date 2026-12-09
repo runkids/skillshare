@@ -39,12 +39,12 @@ type syncExtrasJSONTarget struct {
 }
 
 func cmdSyncExtras(args []string) error {
-	return syncExtras(args, false)
+	return syncExtras(args, false, nil)
 }
 
 // syncExtras runs `sync extras`. As part of `sync --all` (partOfAll) it says
 // nothing when no extras are configured.
-func syncExtras(args []string, partOfAll bool) error {
+func syncExtras(args []string, partOfAll bool, preparedDetachErr error) error {
 	start := time.Now()
 
 	mode, rest, err := parseModeArgs(args)
@@ -65,10 +65,10 @@ func syncExtras(args []string, partOfAll bool) error {
 		}
 		return cmdSyncExtrasProject(cwd, dryRun, force, jsonOutput, partOfAll, start)
 	}
-	return cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll, start)
+	return cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll, start, preparedDetachErr)
 }
 
-func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
+func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.Time, preparedDetachErr error) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -178,7 +178,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 	// Oplog
 	status := "ok"
-	if totals.errors > 0 || detachErr != nil {
+	if totals.errors > 0 || detachErr != nil || preparedDetachErr != nil {
 		status = "partial"
 	}
 	e := oplog.NewEntry("sync-extras", status, time.Since(start))
@@ -601,7 +601,7 @@ func prepareSyncAllExtras(cfg *config.Config, dryRun, jsonOutput bool) syncAllEx
 
 func (state *syncAllExtrasState) deliver(cfg *config.Config, rest []string, dryRun, force, jsonOutput bool) {
 	if !jsonOutput {
-		state.err = errors.Join(state.err, syncExtras(append([]string{"-g"}, rest...), true))
+		state.err = errors.Join(state.err, syncExtras(append([]string{"-g"}, rest...), true, state.err))
 		if state.err != nil {
 			ui.Warning("Extras sync: %v", state.err)
 		}

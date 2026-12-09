@@ -357,7 +357,7 @@ func cmdSync(args []string) error {
 		err = finishNative(err)
 		if hasAll {
 			// Run project extras sync after project skills sync (text mode)
-			if extrasErr := syncExtras(append([]string{"-p"}, rest...), true); extrasErr != nil {
+			if extrasErr := syncExtras(append([]string{"-p"}, rest...), true, nil); extrasErr != nil {
 				ui.Warning("Extras sync: %v", extrasErr)
 				if err == nil {
 					err = extrasErr
