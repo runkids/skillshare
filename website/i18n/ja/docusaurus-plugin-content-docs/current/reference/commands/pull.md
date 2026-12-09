@@ -46,9 +46,9 @@ flowchart TD
 - [監査のしきい値](/docs/reference/commands/audit)は、引数なしの `install` と同様に適用されます。監査でブロックされた追跡リポジトリは `blocked by security audit` で失敗します。ターミナルでは `pull` がインストール前に確認するため、ヒントに表示される `skillshare pull`（ターミナルで再試行）で先に進めます。`--force` は強制 pull であり、監査を無視するものではありません。
 - 一部の追跡リポジトリが失敗した場合（ソースに到達できない場合など）、それぞれが表示され、残りはインストールされ、target も sync され、`pull` は 0 で終了します。再試行するには `skillshare pull` をもう一度実行します。不足している追跡リポジトリだけをインストールし、何も削除しません。不足している追跡リポジトリがすべて失敗した場合、`pull` は 0 以外で終了します。
 - インストールできない追跡リポジトリ（ソースが削除された場合など）は、pull のたびに再試行され、表示されます。`--no-install` はこの手順をスキップします。
-- `--dry-run` は、このマシンの `.metadata.json` にすでにある不足分の追跡リポジトリを表示し（`would install 2 missing tracked repos: _a, _b`）、何も書き込みません。pull で新たに届く追跡リポジトリは実行するまで表示されず、レガシーの `registry.yaml` にある記録も pull が移行するまで表示されません。
+- `--dry-run` は、このマシンの `.metadata.json` にすでにある不足分の追跡リポジトリを表示し（`would install 2 missing tracked repos: _a, _b`）、何も書き込みません。pull で新たに届く追跡リポジトリは実行するまで表示されません。
 - インストール後も Skills リポジトリの `git status` はクリーンなままなので、次の `pull` は通常どおり実行されます。記録されたハッシュはそのままです。追跡リポジトリが upstream で進んでいた場合、[`skillshare audit`](/docs/reference/commands/audit) はそのリポジトリのファイルハッシュの不一致を報告します。別のマシンで `update` を実行した後と同じ状態です。
-- pull した Skills リポジトリにレガシーの `registry.yaml` があり `.metadata.json` がない場合、pull は `install` と同様に一度だけ移行し、その変更は `skillshare push` 用にコミットせずに残します。
+- `pull` はレガシーの `registry.yaml` を移行しません。Skills リポジトリに `registry.yaml` があり `.metadata.json` がない間は、`pull` と `push --pull`（およびその `--dry-run`）は何もインストールせず、`registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push` と表示します。`skillshare install -g` が `.metadata.json` へ移行して不足している追跡リポジトリをインストールするので、そのあと `skillshare push` で移行を共有してください。
 - この手順は `git_root` が `skills` または `root` のときに実行されます。`agents` または `extras` では、`pull` は Skills ストアを読みません。追跡 Agent リポジトリと extras はインストールされません。
 
 [`skillshare log`](/docs/reference/commands/log) は、`pull` または `push` のエントリにインストールした名前と失敗した名前を表示します（`installed=_team, failed=_broken`）。一部が失敗した場合、エントリは `partial` になります。

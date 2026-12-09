@@ -46,9 +46,9 @@ flowchart TD
 - [감사 임계값](/docs/reference/commands/audit)은 인수 없는 `install`과 똑같이 적용됩니다. 감사에서 차단된 tracked repo는 `blocked by security audit`로 실패합니다. 터미널에서는 `pull`이 설치 전에 확인하므로, 힌트에 표시되는 `skillshare pull`(터미널에서 다시 시도)로 진행할 수 있습니다. `--force`는 강제 pull이며 감사를 무시하지 않습니다.
 - 일부 tracked repo가 실패하면(소스에 접근할 수 없는 경우 등) 각각 표시되고, 나머지는 설치되며, target도 sync되고, `pull`은 0으로 종료합니다. 다시 시도하려면 `skillshare pull`을 다시 실행하세요. 누락된 tracked repo만 설치하며 아무것도 제거하지 않습니다. 누락된 tracked repo가 모두 실패하면 `pull`은 0이 아닌 코드로 종료합니다.
 - 설치할 수 없는 tracked repo(소스가 삭제된 경우 등)는 pull할 때마다 다시 시도되고 표시됩니다. `--no-install`은 이 단계를 건너뜁니다.
-- `--dry-run`은 이 머신의 `.metadata.json`에 이미 있는 누락된 tracked repo를 나열하며(`would install 2 missing tracked repos: _a, _b`) 아무것도 쓰지 않습니다. pull로 새로 들어올 tracked repo는 실행하기 전까지 나열되지 않으며, 레거시 `registry.yaml`에 남은 기록도 pull이 마이그레이션하기 전까지 나열되지 않습니다.
+- `--dry-run`은 이 머신의 `.metadata.json`에 이미 있는 누락된 tracked repo를 나열하며(`would install 2 missing tracked repos: _a, _b`) 아무것도 쓰지 않습니다. pull로 새로 들어올 tracked repo는 실행하기 전까지 나열되지 않습니다.
 - 설치 후에도 skills 저장소의 `git status`는 깨끗하므로 다음 `pull`이 평소처럼 실행됩니다. 기록된 해시는 그대로 유지됩니다. tracked repo가 upstream에서 바뀌었다면 [`skillshare audit`](/docs/reference/commands/audit)은 해당 repo의 파일 해시 불일치를 보고합니다. 다른 머신에서 `update`를 실행한 뒤와 같은 상태입니다.
-- pull한 skills 저장소에 레거시 `registry.yaml`이 있고 `.metadata.json`이 없으면, pull은 `install`처럼 한 번 마이그레이션하고 그 변경은 `skillshare push`를 위해 커밋하지 않은 채로 둡니다.
+- `pull`은 레거시 `registry.yaml`을 마이그레이션하지 않습니다. skills 저장소에 `registry.yaml`이 있고 `.metadata.json`이 없는 동안 `pull`과 `push --pull`(그리고 그 `--dry-run`)은 아무것도 설치하지 않고 `registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push`를 출력합니다. `skillshare install -g`가 `.metadata.json`으로 마이그레이션하고 누락된 tracked repo를 설치하므로, 그다음 `skillshare push`로 마이그레이션을 공유하세요.
 - 이 단계는 `git_root`가 `skills` 또는 `root`일 때 실행됩니다. `agents`나 `extras`에서는 `pull`이 skills 저장소를 읽지 않으며, tracked agent 저장소와 extras는 설치되지 않습니다.
 
 [`skillshare log`](/docs/reference/commands/log)는 `pull` 또는 `push` 항목에 설치된 이름과 실패한 이름을 표시합니다(`installed=_team, failed=_broken`). 일부가 실패하면 항목이 `partial`로 표시됩니다.
