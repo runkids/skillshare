@@ -327,7 +327,15 @@ export function groupInSync(names: string[]) {
   return { global, projects: [...projects].map(([project, tools]) => ({ project, tools })) };
 }
 
-/** Ignored names by folder, so a shared prefix such as `security/` is written once. */
+/** The top folder every name sits in, such as a repo the ignore rules skip whole; '' when they do not share one. */
+export function sharedTopFolder(names: string[]) {
+  const top = names[0]?.split('/')[0] ?? '';
+  return names.length > 1 && names.every((n) => n.includes('/') && n.split('/')[0] === top)
+    ? top
+    : '';
+}
+
+/** Names by folder, so a shared prefix such as `security/` is written once. */
 export function groupByFolder(names: string[]) {
   const folders = new Map<string, string[]>();
   for (const name of names) {

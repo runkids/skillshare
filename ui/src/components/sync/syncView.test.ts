@@ -10,6 +10,7 @@ import {
   failureExplanation,
   groupByFolder,
   groupInSync,
+  sharedTopFolder,
   HOOKS_CHANGED,
   hooksGroups,
   listingFailure,
@@ -709,6 +710,16 @@ describe('groupByFolder', () => {
       { folder: 'security/', items: ['a', 'b'] },
       { folder: '', items: ['top'] },
     ]);
+  });
+});
+
+describe('sharedTopFolder', () => {
+  it('names the top folder every ignored name sits in', () => {
+    expect(sharedTopFolder(['pack/skills/a', 'pack/skills/b', 'pack/c'])).toBe('pack');
+  });
+
+  it('names none when the names do not share one', () => {
+    expect(sharedTopFolder(['pack/a', 'other/b', 'top'])).toBe('');
   });
 });
 
