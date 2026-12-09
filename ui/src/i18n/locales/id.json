@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "Sebelum diubah menjadi AGENTS.md.",
   "backup.files.reason.shim": "Sebelum menambahkan @AGENTS.md.",
   "backup.files.reason.import": "Sebelum menambahkan baris @import.",
-  "backup.files.reason.edit": "Sebelum diedit di dashboard.",
+  "backup.files.reason.edit": "Sebelum suntingan disimpan dari dashboard atau lewat MCP.",
   "backup.files.reason.collect": "Sebelum perubahan diambil ke file bersama.",
   "backup.files.reason.attach": "Sebelum digantikan file bersama.",
   "backup.files.reason.restore": "Sebelum memulihkan versi lama.",

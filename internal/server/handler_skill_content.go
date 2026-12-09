@@ -3,6 +3,8 @@ package server
 import (
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -79,7 +81,12 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		}
 		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
 	} else {
-		err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
+		if err = sync.BackupFile(targetPath, sync.BackupReasonEdit); errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+		if err == nil {
+			err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
+		}
 	}
 	if errors.Is(err, sourcefs.ErrLink) {
 		writeError(w, http.StatusConflict, err.Error())
@@ -350,6 +357,7 @@ func withinDir(path, dir string) bool {
 // writeSourceFileAtomic replaces a file in the skills source through the
 // source-write handle, so neither the temp file nor the rename can reach
 // outside the source through a link, and a file that is a link is refused.
+// The file's current content is kept in the file history first.
 func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow) error {
 	src, err := sourcefs.Open(source, follow)
 	if err != nil {
@@ -360,7 +368,31 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 	if err != nil {
 		return err
 	}
+	if err := backupSourceFile(src, rel, path); err != nil {
+		return err
+	}
 	return src.WriteFileAtomic(rel, data, 0o644)
+}
+
+// backupSourceFile keeps the current content of rel, when it exists, in the
+// file history before skillshare replaces it. A link is refused before it is read.
+func backupSourceFile(src *sourcefs.Root, rel, path string) error {
+	if err := src.CheckNoLink(rel); err != nil {
+		return err
+	}
+	f, err := src.OpenFile(rel, os.O_RDONLY, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(f)
+	f.Close()
+	if err != nil {
+		return err
+	}
+	return sync.BackupContent(path, data, sync.BackupReasonEdit)
 }
 
 // writeFileAtomic writes data to a temp file in the same directory, then renames it

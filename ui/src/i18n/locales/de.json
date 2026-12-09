@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "Vor der Umwandlung in AGENTS.md.",
   "backup.files.reason.shim": "Vor dem Hinzufügen von @AGENTS.md.",
   "backup.files.reason.import": "Vor dem Hinzufügen der @import-Zeile.",
-  "backup.files.reason.edit": "Vor einer Bearbeitung im dashboard.",
+  "backup.files.reason.edit": "Vor einer Bearbeitung, die im dashboard oder über MCP gespeichert wurde.",
   "backup.files.reason.collect": "Vor dem Übernehmen der Änderungen in die geteilte Datei.",
   "backup.files.reason.attach": "Bevor die geteilte Datei sie ersetzt hat.",
   "backup.files.reason.restore": "Vor dem Wiederherstellen einer älteren Version.",

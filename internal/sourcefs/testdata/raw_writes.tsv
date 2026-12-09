@@ -440,9 +440,9 @@ internal/sync/extras_backup.go	recordExtraAttach	os.WriteFile	filepath.Join(dir,
 internal/sync/extras_backup.go	recordExtraImportBase	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	recordExtraImportBase	os.WriteFile	filepath.Join(dir, extraImportBase)	backup
 internal/sync/extras_backup.go	recordExtraWritten	os.WriteFile	filepath.Join(extraBackupDir(path), extraWritten)	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, "path")	backup
-internal/sync/extras_backup.go	storeExtraBackup	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.MkdirAll	dir	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, "path")	backup
+internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, name)	backup
 internal/sync/extras_block.go	applyExtraBlock	os.MkdirAll	filepath.Dir(f.Target)	target
 internal/sync/extras_block.go	applyExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	applyExtraBlock	os.WriteFile	f.Target	target

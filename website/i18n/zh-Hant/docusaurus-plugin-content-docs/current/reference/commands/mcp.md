@@ -1042,6 +1042,7 @@ mcp:
 只能修改既有檔案：編輯不能建立、刪除或重新命名檔案。寫入是原子的，保留檔案的權限模式，
 並與對 source 的其他寫入經過相同的連結檢查。每次儲存都會記錄到操作日誌，
 類型為 `mcp serve`，並附上該檔案及其舊的與新的 revision，每次稽核則記錄在稽核日誌中（`skillshare log --audit`）。
+舊內容會保留在[檔案歷史](/docs/reference/commands/backup#file-history)中，可以用 `skillshare backup files restore` 取回。
 只要 source 中仍有舊版 `registry.yaml`，就沒有任何 skill 可編輯；執行任何其他指令都會遷移它。target 會在下一次 `sync` 時收到變更。
 `skillshare mcp serve --check` 會回報所提供的 skills 中有多少可編輯。
 

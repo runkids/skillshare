@@ -1103,6 +1103,7 @@ mcp:
 기존 파일만 바꿀 수 있습니다. 편집으로 파일을 만들거나 삭제하거나 이름을 바꿀 수 없습니다.
 쓰기는 원자적이고, 파일의 mode를 유지하며, source에 대한 다른 쓰기와 같은 링크 검사를 거칩니다.
 저장할 때마다 파일과 그 이전 revision 및 새 revision이 operation log에 `mcp serve`로 기록되고, 각 audit은 audit log(`skillshare log --audit`)에 기록됩니다.
+이전 내용은 [파일 이력](/docs/reference/commands/backup#file-history)에 남으므로 `skillshare backup files restore`로 되돌릴 수 있습니다.
 source에 레거시 `registry.yaml`이 남아 있는 동안에는 어떤 skill도 편집할 수 없습니다. 다른 명령을 실행하면 마이그레이션됩니다.
 target은 다음 `sync`에서 변경 사항을 받습니다.
 `skillshare mcp serve --check`는 제공 중인 skill 중 편집 가능한 개수를 보고합니다.

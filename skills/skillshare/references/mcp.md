@@ -100,7 +100,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   `audit_blocked` (any finding at or above `audit.block_threshold` not accepted with
   `install --force`; findings are marked new or existing), `expired`. No create, delete
   or rename. Apply re-checks the whole skill. Saves are logged as `mcp serve`, audits in
-  `audit.log`. A legacy `registry.yaml` keeps every skill read-only until migrated.
+  `audit.log`; the old content stays in `backup files` history (reason `edit`). A legacy `registry.yaml` keeps every skill read-only until migrated.
 - With `--http`, the same server and token also publish an index for Executor's
   `wellKnownSkills` loader at `/.well-known/agent-skills/index.json` (Executor's format,
   not discovery draft v0.2). It leaves out skills Executor would reject (non-text

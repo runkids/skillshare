@@ -12,6 +12,7 @@ const cached = {
   policy: k.updatePolicy,
   skills: k.skills.all,
   skill: k.skills.detailOfKind('a', 'skill'),
+  skillFile: k.skills.file('a', 'references/guide.md'),
   targets: k.targets.all,
   targetsAvailable: k.targets.available,
   projects: k.projects,
@@ -142,7 +143,14 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', 'memory', 'memoryOverview'],
   projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
   instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', 'memory', 'memoryOverview'],
-  managedFilesChanged: ['fileBackups', 'instructions', 'memory', 'memoryOverview'],
+  managedFilesChanged: [
+    'fileBackups',
+    'instructions',
+    'memory',
+    'memoryOverview',
+    ...S,
+    'skillFile',
+  ],
   memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],
   memoryRefreshed: ['memory', 'memoryOverview'],
 

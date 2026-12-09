@@ -188,6 +188,9 @@ func setSourceFrontmatterList(source, path, field string, values []string, follo
 	if bytes.Equal(out, data) {
 		return false, nil
 	}
+	if err := ssync.BackupContent(path, data, ssync.BackupReasonEdit); err != nil {
+		return false, err
+	}
 	err = root.WriteFileAtomic(rel, out, 0644)
 	return err == nil, err
 }

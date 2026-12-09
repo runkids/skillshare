@@ -1255,6 +1255,8 @@ Only existing files can change: an edit cannot create, delete, or rename a file.
 write is atomic, keeps the file's mode, and goes through the same link checks as other
 writes to the source. Each save is recorded in the operation log as `mcp serve`, with
 the file and its old and new revision, and each audit in the audit log (`skillshare log --audit`).
+The old content is kept in the [file history](/docs/reference/commands/backup#file-history),
+so `skillshare backup files restore` can bring it back.
 While the source still has a legacy `registry.yaml`, no skill is editable; any other
 command migrates it. Targets receive the change on the next `sync`.
 `skillshare mcp serve --check` reports how many served skills are editable.

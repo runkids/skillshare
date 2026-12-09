@@ -2870,7 +2870,7 @@
   "backup.files.reason.convert": "AGENTS.md로 변환하기 전.",
   "backup.files.reason.shim": "@AGENTS.md를 추가하기 전.",
   "backup.files.reason.import": "@import 줄을 추가하기 전.",
-  "backup.files.reason.edit": "dashboard에서 편집하기 전.",
+  "backup.files.reason.edit": "dashboard나 MCP로 편집을 저장하기 전.",
   "backup.files.reason.collect": "변경 사항을 공유 파일로 가져오기 전.",
   "backup.files.reason.attach": "공유 파일로 대체되기 전.",
   "backup.files.reason.restore": "이전 버전을 복원하기 전.",
