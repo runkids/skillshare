@@ -72,13 +72,15 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			os.Exit(6)
 		}
 		switch {
+		case mode == "raw" && msg.Method == "tools/list":
+			reply(msg.ID, json.RawMessage(os.Getenv("MCP_LIVE_TOOLS")))
 		case mode == "endless" && msg.Method == "tools/list":
 			reply(msg.ID, map[string]any{"tools": []map[string]string{{"name": "a"}}, "nextCursor": "more"})
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned" || mode == "endless") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "endless" || mode == "raw") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
 		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == "":
@@ -154,6 +156,35 @@ func TestLiveRejectsPartialToolList(t *testing.T) {
 	}
 	if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {
 		t.Fatalf("partial list wrote pins: %v", err)
+	}
+}
+
+func TestLiveRejectsInvalidToolLists(t *testing.T) {
+	cases := map[string]string{
+		"missing":            `{}`,
+		"null":               `{"tools":null}`,
+		"non-object":         `{"tools":[1]}`,
+		"missing-name":       `{"tools":[{}]}`,
+		"empty-name":         `{"tools":[{"name":""}]}`,
+		"duplicate-name":     `{"tools":[{"name":"x"},{"name":"x"}]}`,
+		"duplicate-key":      `{"tools":[{"name":"x","name":"y"}]}`,
+		"redacted-duplicate": `{"tools":[{"name":"s3cr3t-live-value"},{"name":"[redacted]"}]}`,
+	}
+	for name, page := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc := checkService(t, liveConfig("raw", map[string]string{"MCP_LIVE_TOOLS": page}))
+			report, err := svc.Check(liveCheck(10*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, finding := liveOf(t, report)
+			if live != nil || finding.Level != "error" {
+				t.Fatalf("invalid list accepted: %+v %+v", live, finding)
+			}
+			if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {
+				t.Fatalf("invalid list wrote pins: %v", err)
+			}
+		})
 	}
 }
 

@@ -49,18 +49,20 @@ type liveTool struct {
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
+func canonicalJSON(raw json.RawMessage) any {
+	var v any
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	_ = d.Decode(&v)
+	return v
+}
+
 // hash is the SHA-256 of the tool's canonical JSON: encoding sorts object keys, so only a change
 // in content, not in key order or whitespace, changes it. Numbers keep their literal text, so a
 // bound past 2^53 is not rounded into another one.
 func (t liveTool) hash() string {
-	canonical := func(raw json.RawMessage) any {
-		var v any
-		d := json.NewDecoder(bytes.NewReader(raw))
-		d.UseNumber()
-		_ = d.Decode(&v) // a missing field stays nil
-		return v
-	}
-	data, _ := json.Marshal(map[string]any{"name": t.Name, "description": canonical(t.Description), "inputSchema": canonical(t.InputSchema)})
+
+	data, _ := json.Marshal(map[string]any{"name": t.Name, "description": canonicalJSON(t.Description), "inputSchema": canonicalJSON(t.InputSchema)})
 	return digest(data)
 }
 
