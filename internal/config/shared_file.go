@@ -30,6 +30,48 @@ type SharedFileStatus struct {
 	Unavailable *SharedFileUnavailable `json:"unavailable,omitempty"`
 }
 
+// SharedEntry describes the origin of an extra declaration.
+type SharedEntry struct {
+	Name   string `json:"name"`
+	Origin string `json:"origin"`
+}
+
+func skippedBy(patterns []string, name string) bool {
+	for _, pattern := range patterns {
+		if matched, _ := path.Match(strings.ToLower(pattern), strings.ToLower(name)); matched {
+			return true
+		}
+	}
+	return false
+}
+
+// SharedEntries returns one row per declaration, including skipped entries.
+func (c *Config) SharedEntries() []SharedEntry {
+	entries := make([]SharedEntry, 0, len(c.Extras)+len(c.sharedDeclarations))
+	for _, local := range c.Extras {
+		origin := "local"
+		if slices.ContainsFunc(c.sharedDeclarations, func(e ExtraConfig) bool { return strings.EqualFold(e.Name, local.Name) }) {
+			origin = "overrides-shared"
+		}
+		entries = append(entries, SharedEntry{local.Name, origin})
+	}
+	for _, shared := range c.sharedDeclarations {
+		if slices.ContainsFunc(c.Extras, func(e ExtraConfig) bool { return strings.EqualFold(e.Name, shared.Name) }) {
+			continue
+		}
+		origin := "shared"
+		if c.Shared != nil && skippedBy(c.Shared.Skip.Extras, shared.Name) {
+			origin = "skipped"
+		}
+		entries = append(entries, SharedEntry{shared.Name, origin})
+	}
+	slices.SortFunc(entries, func(a, b SharedEntry) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return entries
+}
+
+// SharedDeclarations returns raw validated declarations, including skipped entries.
+func (c *Config) SharedDeclarations() []ExtraConfig { return slices.Clone(c.sharedDeclarations) }
+
 func (u *SharedFileUnavailable) problem() string {
 	detail := ""
 	if len(u.Findings) != 0 {
@@ -97,6 +139,7 @@ func (c *Config) loadSharedFile(configPath string) {
 	status := SharedFileStatus{Path: c.Shared.Path}
 	fail := func(u *SharedFileUnavailable) {
 		c.sharedFileExtras = nil
+		c.sharedDeclarations = nil
 		c.sharedFileErr = u
 		c.sharedFileStatus = SharedFileStatus{Path: status.Path, Unavailable: u}
 	}
@@ -133,32 +176,9 @@ func (c *Config) loadSharedFile(configPath string) {
 			return
 		}
 	}
-	home, _ := os.UserHomeDir()
-	var pathErr error
-	resolve := func(value string) string {
-		if value == "" {
-			return ""
-		}
-		if filepath.IsAbs(value) && (home == "" || (value != home && !strings.HasPrefix(value, home+string(filepath.Separator)))) {
-			status.Warnings = append(status.Warnings, "not portable: "+value)
-		}
-		out, err := mcp.ExternalPath(resolved, value)
-		if err != nil {
-			pathErr = err
-			return ""
-		}
-		return out
-	}
+	c.sharedDeclarations = slices.Clone(doc.extras)
 	for _, e := range doc.extras {
-		skip := false
-		for _, pattern := range c.Shared.Skip.Extras {
-			matched, _ := path.Match(strings.ToLower(pattern), strings.ToLower(e.Name))
-			if matched {
-				skip = true
-				break
-			}
-		}
-		if skip {
+		if skippedBy(c.Shared.Skip.Extras, e.Name) {
 			status.Skipped++
 			continue
 		}
@@ -173,18 +193,13 @@ func (c *Config) loadSharedFile(configPath string) {
 			status.Overridden++
 			continue
 		}
-		e.Source = resolve(e.Source)
-		for i := range e.Targets {
-			t := &e.Targets[i]
-			t.Path = resolve(t.Path)
-			if IsExtensionPath(t.Extension) {
-				t.Extension = resolve(t.Extension)
-			}
-		}
-		if pathErr != nil {
+		resolvedExtra, warnings, err := resolveSharedExtra(resolved, e)
+		if err != nil {
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Entry: e.Name, Rule: "path"}}})
 			return
 		}
+		status.Warnings = append(status.Warnings, warnings...)
+		e = resolvedExtra
 		c.sharedFileExtras = append(c.sharedFileExtras, e)
 		status.Applied++
 	}
@@ -215,3 +230,37 @@ func sharedExtraOptionError(extra ExtraConfig) string {
 }
 
 var quotedValue = regexp.MustCompile(` ?"(?:[^"\\]|\\.)*"`)
+
+func resolveSharedExtra(file string, e ExtraConfig) (ExtraConfig, []string, error) {
+	var warnings []string
+	resolve := func(value string) (string, error) {
+		if value == "" {
+			return "", nil
+		}
+		home, _ := os.UserHomeDir()
+		if filepath.IsAbs(value) && (home == "" || !withinDir(home, value)) {
+			warnings = append(warnings, "not portable: "+value)
+		}
+		return mcp.ExternalPath(file, value)
+	}
+	e.Targets = slices.Clone(e.Targets)
+	var err error
+	e.Source, err = resolve(e.Source)
+	if err != nil {
+		return e, nil, err
+	}
+	for i := range e.Targets {
+		t := &e.Targets[i]
+		t.Path, err = resolve(t.Path)
+		if err != nil {
+			return e, nil, err
+		}
+		if IsExtensionPath(t.Extension) {
+			t.Extension, err = resolve(t.Extension)
+			if err != nil {
+				return e, nil, err
+			}
+		}
+	}
+	return e, warnings, nil
+}

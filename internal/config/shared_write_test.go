@@ -1,0 +1,198 @@
+package config
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSharedLocalizeCopiesRelativeSource(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "local", "config.yaml")
+	shared := filepath.Join(d, "shared", "team.yaml")
+	for _, dir := range []string{filepath.Dir(local), filepath.Join(filepath.Dir(shared), "rules")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(local, []byte("shared:\n  path: "+shared+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: rules\n    source: ./rules\n    targets:\n      - path: /tmp/target\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(shared), "rules", "one"), []byte("one"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := PrepareSharedLocalize(local, "rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Copies) != 1 || c.Copies[0].To != filepath.Join(filepath.Dir(local), "rules") {
+		t.Fatalf("copies: %+v", c.Copies)
+	}
+	if err = c.Apply(func() error { return nil }, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), filepath.Join(filepath.Dir(local), "rules")) {
+		t.Fatalf("local source missing: %s", b)
+	}
+}
+func TestSharedAddRefusesCredentialSource(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "config.yaml")
+	shared := filepath.Join(d, "shared.yaml")
+	os.WriteFile(shared, []byte("version: 1\n"), 0644)
+	password := strings.Repeat("pw", 4) // built at run time, as shared_file_publish_test.go does
+	os.WriteFile(local, []byte("shared:\n  path: ./shared.yaml\nextras:\n  - name: rules\n    source: https://user:"+password+"@example.test/repo\n"), 0644)
+	_, err := PrepareSharedAdd(local, "rules")
+	if err == nil || strings.Contains(err.Error(), password) {
+		t.Fatalf("unsafe result: %v", err)
+	}
+}
+
+func TestSharedAddInterruptedAndRetry(t *testing.T) {
+	for _, stop := range []string{"copy", "restore"} {
+		t.Run(stop, func(t *testing.T) {
+			d := t.TempDir()
+			local := filepath.Join(d, "config.yaml")
+			shared := filepath.Join(d, "shared.yaml")
+			if err := os.WriteFile(local, []byte("shared:\n  path: ./shared.yaml\nextras:\n  - name: rules\n    source: /outside/rules\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			edit, err := PrepareSharedAdd(local, "rules")
+			if err != nil {
+				t.Fatal(err)
+			}
+			injected := errors.New("stop")
+			err = edit.Apply(func() error {
+				if stop == "copy" {
+					return injected
+				}
+				return nil
+			}, func() error {
+				if stop == "restore" {
+					return injected
+				}
+				return nil
+			})
+			if !errors.Is(err, injected) {
+				t.Fatalf("interruption: %v", err)
+			}
+			cfg, err := LoadReadOnlyPath(local)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.TopLevelExtras()) != 1 || cfg.TopLevelExtras()[0].Name != "rules" {
+				t.Fatalf("effective entries: %+v", cfg.TopLevelExtras())
+			}
+			edit, err = PrepareSharedAdd(local, "rules")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = edit.Apply(nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err = LoadReadOnlyPath(local)
+			if err != nil || len(cfg.TopLevelExtras()) != 1 {
+				t.Fatalf("retry: %+v %v", cfg, err)
+			}
+		})
+	}
+}
+
+func TestSharedAddStaleSnapshots(t *testing.T) {
+	for _, changed := range []string{"local", "shared"} {
+		t.Run(changed, func(t *testing.T) {
+			d := t.TempDir()
+			local := filepath.Join(d, "config.yaml")
+			shared := filepath.Join(d, "shared.yaml")
+			os.WriteFile(local, []byte("shared:\n  path: ./shared.yaml\nextras:\n  - name: rules\n    source: /outside/rules\n"), 0644)
+			os.WriteFile(shared, []byte("version: 1\n"), 0644)
+			edit, err := PrepareSharedAdd(local, "rules")
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := local
+			if changed == "shared" {
+				target = shared
+			}
+			os.WriteFile(target, []byte("changed\n"), 0644)
+			called := false
+			err = edit.Apply(func() error { called = true; return nil }, nil)
+			if err == nil || called {
+				t.Fatalf("stale accepted or copied: %v %v", err, called)
+			}
+		})
+	}
+}
+
+func TestSharedLocalizeCopiesRelativeExtension(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "local", "config.yaml")
+	shared := filepath.Join(d, "shared", "shared.yaml")
+	os.MkdirAll(filepath.Dir(local), 0755)
+	os.MkdirAll(filepath.Join(filepath.Dir(shared), "transform"), 0755)
+	os.WriteFile(filepath.Join(filepath.Dir(shared), "transform", "extension.yaml"), []byte("run: [cat]\n"), 0644)
+	os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: rules\n    targets:\n      - path: /tmp/target\n        extension: ./transform\n"), 0644)
+	os.WriteFile(local, []byte("shared:\n  path: "+shared+"\n"), 0644)
+	change, err := PrepareSharedLocalize(local, "rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(change.Copies) != 1 || change.Copies[0].To != filepath.Join(filepath.Dir(local), "transform") {
+		t.Fatalf("relative extension copies: %+v", change.Copies)
+	}
+}
+
+func TestSharedInitNewFileAppearsAfterRead(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "config.yaml")
+	shared := filepath.Join(d, "shared.yaml")
+	os.WriteFile(local, []byte("targets: {}\n"), 0644)
+	edit, err := PrepareSharedInit(local, shared, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(shared, []byte("version: 1\n# new\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	copied := false
+	if err = edit.Apply(func() error { copied = true; return nil }, nil); err == nil || copied {
+		t.Fatalf("new file accepted: %v", err)
+	}
+}
+func TestSharedSkipCaseAndGlob(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "config.yaml")
+	os.WriteFile(local, []byte("shared:\n  path: ./missing.yaml\n"), 0644)
+	edit, err := PrepareSharedSkip(local, "Rules*", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = edit.Apply(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = PrepareSharedSkip(local, "rules*", false); err == nil {
+		t.Fatal("case-insensitive duplicate accepted")
+	}
+	edit, err = PrepareSharedSkip(local, "RULES*", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = edit.Apply(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = PrepareSharedSkip(local, "[", false); err == nil {
+		t.Fatal("invalid glob accepted")
+	}
+}

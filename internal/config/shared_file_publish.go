@@ -35,6 +35,9 @@ func pathInGitRoot(root, p string) (bool, error) {
 	return slices.ContainsFunc(names, func(name string) bool { return withinDir(root, name) }), err
 }
 
+// PathInGitRoot reports whether p resolves within the configured Git root.
+func PathInGitRoot(root, p string) (bool, error) { return pathInGitRoot(root, p) }
+
 // CheckSharedWorktree refuses to stage an unusable in-root shared file.
 func (c *Config) CheckSharedWorktree() error {
 	unavailable := c.SharedFileErr()
