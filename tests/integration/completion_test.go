@@ -890,13 +890,17 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 func TestCompletion_Shared_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+	for shell, want := range map[string]string{
+		"bash":       `if [[ "${cmd}" == shared ]]; then`,
+		"zsh":        "'1:action:(init status add localize skip unskip)'",
+		"fish":       "using_command shared' -a 'init status add localize skip unskip extras'",
+		"powershell": "$commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip', 'extras'",
+		"nushell":    `export extern "skillshare shared" [`,
+	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
-			for _, literal := range []string{"shared", "init", "status", "add", "localize", "skip", "unskip", "extras", "path", "move", "dry-run", "json"} {
-				result.AssertOutputContains(t, literal)
-			}
+			result.AssertOutputContains(t, want)
 		})
 	}
 }

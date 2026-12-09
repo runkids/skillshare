@@ -42,7 +42,7 @@ func TestSharedKindErrorsMatch(t *testing.T) {
 	}
 }
 
-func TestReviewSharedStatusUsesLoadedDeclarations(t *testing.T) {
+func TestSharedStatusUsesLoadedDeclarations(t *testing.T) {
 	dir := t.TempDir()
 	local := filepath.Join(dir, "config.yaml")
 	shared := filepath.Join(dir, "shared.yaml")
@@ -63,8 +63,8 @@ func TestReviewSharedStatusUsesLoadedDeclarations(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if strings.Count(first, "extension ") != 2 {
-		t.Fatalf("expected one warning: %s", first)
+	if strings.Count(first, "extension ") != 2 || !strings.Contains(first, "missing-review-extension") || !strings.Contains(first, "missing-other-extension") {
+		t.Fatalf("expected two warnings: %s", first)
 	}
 	if err := os.Remove(shared); err != nil {
 		t.Fatal(err)
@@ -74,8 +74,8 @@ func TestReviewSharedStatusUsesLoadedDeclarations(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if strings.Count(out, "extension ") != 2 {
-		t.Fatalf("expected one warning: %s", out)
+	if strings.Count(out, "extension ") != 2 || !strings.Contains(out, "missing-review-extension") || !strings.Contains(out, "missing-other-extension") {
+		t.Fatalf("expected two warnings: %s", out)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestSharedStatusSkipsMissingExtensionWarning(t *testing.T) {
 	if err := os.WriteFile(local, []byte("targets: {}\nshared: {path: ./shared.yaml, skip: {extras: [ignored]}}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "shared.yaml"), []byte("version: 1\nextras: [{name: ignored, targets: [{path: ~/target, extension: absent-extension}]}]\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "shared.yaml"), []byte("version: 1\nextras: [{name: ignored, targets: [{path: ~/target, extension: absent-extension}]}, {name: active, targets: [{path: ~/other, extension: missing-active-extension}]}]\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.LoadReadOnlyPath(local)
@@ -98,7 +98,7 @@ func TestSharedStatusSkipsMissingExtensionWarning(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if strings.Contains(out, "absent-extension") {
-		t.Fatalf("skipped extension warned: %s", out)
+	if strings.Contains(out, "absent-extension") || !strings.Contains(out, "missing-active-extension") {
+		t.Fatalf("unexpected extension warnings: %s", out)
 	}
 }

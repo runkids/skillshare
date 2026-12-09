@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -56,6 +57,14 @@ func TestSharedAddInterruptedAndRetry(t *testing.T) {
 			if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			localBefore, err := os.ReadFile(local)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sharedBefore, err := os.ReadFile(shared)
+			if err != nil {
+				t.Fatal(err)
+			}
 			edit, err := PrepareSharedAdd(local, "rules")
 			if err != nil {
 				t.Fatal(err)
@@ -75,6 +84,13 @@ func TestSharedAddInterruptedAndRetry(t *testing.T) {
 			if !errors.Is(err, injected) {
 				t.Fatalf("interruption: %v", err)
 			}
+			if stop == "copy" {
+				localAfter, localErr := os.ReadFile(local)
+				sharedAfter, sharedErr := os.ReadFile(shared)
+				if localErr != nil || sharedErr != nil || !bytes.Equal(localBefore, localAfter) || !bytes.Equal(sharedBefore, sharedAfter) {
+					t.Fatalf("copy interruption changed files: local=%v shared=%v", localErr, sharedErr)
+				}
+			}
 			cfg, err := LoadReadOnlyPath(local)
 			if err != nil {
 				t.Fatal(err)
@@ -90,8 +106,11 @@ func TestSharedAddInterruptedAndRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg, err = LoadReadOnlyPath(local)
-			if err != nil || len(cfg.TopLevelExtras()) != 1 {
-				t.Fatalf("retry: %+v %v", cfg, err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.Extras) != 0 || len(cfg.SharedExtras()) != 1 || cfg.SharedExtras()[0].Name != "rules" {
+				t.Fatalf("retry: local=%+v shared=%+v", cfg.Extras, cfg.SharedExtras())
 			}
 		})
 	}
@@ -243,14 +262,7 @@ func TestSharedLocalizeFoldsUncopiedPaths(t *testing.T) {
 
 func TestSharedAddCopiesRelativeExtensionFile(t *testing.T) {
 	dir := t.TempDir()
-	original, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(original) })
+	t.Chdir(dir)
 	if err := os.WriteFile("transform.sh", []byte("fixture"), 0755); err != nil {
 		t.Fatal(err)
 	}
