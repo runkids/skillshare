@@ -160,7 +160,8 @@ func TestTargets_XDGKeepsAChosenPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := cfg.Targets["opencode"]
-	if got := target.SkillsConfig().Path; got != filepath.Join(root, "oc-skills") {
+	// Kept as written, so on Windows its separators are the config's own.
+	if got := target.SkillsConfig().Path; filepath.Clean(got) != filepath.Join(root, "oc-skills") {
 		t.Errorf("loaded path %q", got)
 	}
 }
