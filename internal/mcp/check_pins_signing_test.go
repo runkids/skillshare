@@ -130,7 +130,7 @@ func TestToolPinsSigningMigration(t *testing.T) {
 		t.Fatal("plain revision accepted after migration")
 	}
 	review, findings := b.compare("", "one", p)
-	if !strings.Contains(findings[0].Message, "--signing-key KEYFILE --sign-unsigned") {
+	if !strings.HasSuffix(findings[0].Message, "--signing-key KEYFILE --sign-unsigned; --sign-unsigned is needed only until the first accept, then leave it out") {
 		t.Fatal(findings)
 	}
 	if err := b.accept(s, source, "", "one", p, review.Revision); err != nil {
@@ -320,5 +320,46 @@ func TestToolKeysRefusedBeforeProbe(t *testing.T) {
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("started %d probes", calls.Load())
+	}
+}
+
+func TestToolKeyFileRefusalNamesCause(t *testing.T) {
+	pub, priv := signingKeys(t)
+	good, err := os.ReadFile(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := os.ReadFile(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonEd, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&nonEd.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, data, want string
+	}{
+		{"trailing newline", string(good) + "\n", "--verify-key has data after the PEM block"},
+		{"leading comment", "# my key\n" + string(good), "--verify-key has text before the PEM block"},
+		{"no PEM block", "not a key\n", "--verify-key has no PEM block"},
+		{"private key", string(private), "--verify-key holds a PEM block that is not a public key"},
+		{"not Ed25519", string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), "--verify-key is not an Ed25519 public key"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "key.pem")
+			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := loadToolKeys(CheckOptions{VerifyKeyFile: path})
+			if err == nil || !strings.HasPrefix(err.Error(), tc.want) || strings.Contains(err.Error(), "MII") || strings.Contains(err.Error(), path) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }

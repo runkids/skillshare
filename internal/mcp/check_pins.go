@@ -308,7 +308,7 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	if len(b.keys.verify) > 0 {
 		msg += " --signing-key KEYFILE"
 		if b.migrate {
-			msg += " --sign-unsigned"
+			msg += " --sign-unsigned; --sign-unsigned is needed only until the first accept, then leave it out"
 		}
 	}
 	warnings = append([]CheckFinding{{Level: "warning", Check: "tool-change", Message: msg}}, warnings...)

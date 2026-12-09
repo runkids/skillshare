@@ -886,9 +886,11 @@ server 可以在你審核之後改變工具的說明或接受的輸入，而 Age
   - *接受。* 使用 `--verify-key` 時，warning 給出的命令結尾會加上 `--signing-key KEYFILE`。把 `KEYFILE` 換成
     私鑰檔案後執行。它先用金鑰的公鑰部分檢查檔案，再以一次寫入儲存核准與新簽章。`--verify-key` 不能與
     `--accept-tools` 一起使用。如果檔案還不存在，第一次接受會寫入已簽署的檔案。
-  - *簽署既有檔案。* 在檢查與接受時都加上 `--sign-unsigned`。先前審核過的每個 server 都會顯示為未審核，
-    每個工具都列為新增。你接受的 server 會被簽署；其餘的保留未簽署的紀錄，直到你逐一審核並接受。對已簽署
-    的檔案使用 `--sign-unsigned` 是 error。
+  - *簽署既有檔案。* 在檢查與第一次接受時加上 `--sign-unsigned`。先前審核過的每個 server 都會顯示為未審核，
+    每個工具都列為新增。你接受的 server 會被簽署；其餘的保留未簽署的紀錄，直到你逐一審核並接受。第一次接受
+    就會簽署檔案，之後不要再加 `--sign-unsigned`：對已簽署的檔案使用 `--sign-unsigned` 是 error。
+  - *更換金鑰。* 沒有金鑰輪替功能。把 `tool-pins.json` 移到別處，然後用新金鑰檢查，並重新逐一審核並接受每個
+    server。
   - *沒有金鑰時。* 已簽署的檔案會讓每個被探測的 server 產生一個 `tool-signature` warning，提示從 CLI 驗證；
     不會進行比較，`--accept-tools` 會失敗。dashboard 會顯示這個 warning，不顯示 **接受這些工具** 按鈕，也絕不
     會修改已簽署的檔案。

@@ -75,7 +75,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   static checks never approve tools. `--root PATH` limits any check to one list. If you omit
   `--revision`, `--accept-tools` approves the current probe for every selected server.
 - Signed baselines (user-supplied Ed25519 PEM keys, never created or stored): `--live --verify-key PUB` refuses an unsigned, wrongly signed or edited `tool-pins.json` before any server starts; accept with
-  `--signing-key PRIV` in place of `--verify-key`; add `--sign-unsigned` to both to start signing an unsigned file (other servers stay unreviewed until accepted).
+  `--signing-key PRIV` in place of `--verify-key`; add `--sign-unsigned` to the check and the first accept only to start signing an unsigned file (other servers stay unreviewed until accepted).
   Without a key a signed file is a `tool-signature` warning and cannot be accepted; the dashboard never accepts it.
 - `mcp serve` serves skills to Agents that cannot reach the synced folders (VMs, MCP
   gateways): stdio by default, global unless `-p`. `--target NAME` applies that target's

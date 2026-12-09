@@ -1079,10 +1079,13 @@ approved and asks you to review anything else; nothing is approved without you.
     the file first, then one write saves the approval and the new signature.
     `--verify-key` does not go with `--accept-tools`. With no file yet, the first accept
     writes it signed.
-  - *Sign an existing file.* Add `--sign-unsigned` to the check and to the accept. Every
+  - *Sign an existing file.* Add `--sign-unsigned` to the check and to the first accept. Every
     server reviewed before is shown as unreviewed, every tool new. The server you accept
     is signed; the others keep their unsigned record until you review and accept each.
+    The first accept signs the file, so leave `--sign-unsigned` out after it:
     `--sign-unsigned` on a signed file is an error.
+  - *Replace the key.* There is no key rotation. Move `tool-pins.json` away, then check
+    with the new key and review and accept each server again.
   - *Without a key.* A signed file gives each probed server a `tool-signature` warning
     to verify it from the CLI; nothing is compared and `--accept-tools` fails. The
     dashboard shows that warning with no **Accept these tools** button and never changes
