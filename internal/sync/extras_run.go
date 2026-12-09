@@ -114,7 +114,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 	if !opts.DryRun {
 		if err := opts.Placements.Record(extra, sourceDir, tr); err != nil && tr.Result != nil {
 			tr.Result.Errors = append(tr.Result.Errors, fmt.Sprintf("failed to record shared placement: %v", err))
-			tr.Result.Errors = append(tr.Result.Errors, rollbackPlaced(tr.Path, sourceDir, tr.Result.Placed)...)
+			tr.Result.Errors = append(tr.Result.Errors, rollbackPlaced(tr.Path, sourceDir, tr.Result.created)...)
 		}
 	}
 	return tr

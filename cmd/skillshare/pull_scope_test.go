@@ -52,7 +52,7 @@ func TestSyncPulledScopeSkipsEmptySharedExtras(t *testing.T) {
 	}
 }
 
-func TestSyncExtrasJSONReportsBadStateAndContinues(t *testing.T) {
+func TestSyncExtrasJSONStopsOnBadState(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
@@ -86,8 +86,8 @@ func TestSyncExtrasJSONReportsBadStateAndContinues(t *testing.T) {
 	if syncErr == nil || !strings.Contains(output, "cannot read shared file state") {
 		t.Fatalf("state error missing: %v %s", syncErr, output)
 	}
-	if _, err := os.Stat(filepath.Join(dst, "a.md")); err != nil {
-		t.Fatalf("sync did not run: %v", err)
+	if _, err := os.Stat(filepath.Join(dst, "a.md")); !os.IsNotExist(err) {
+		t.Fatalf("sync ran with bad state: %v", err)
 	}
 }
 

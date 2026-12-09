@@ -578,7 +578,7 @@ func cmdSync(args []string) error {
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
 		if extras := cfg.EffectiveExtras(); hasAll {
 			var extrasEntries []syncExtrasJSONEntry
-			var extrasErr error
+			var extrasErr, runErr error
 			if unavailable := cfg.SharedFileErr(); unavailable != nil {
 				extrasErr = unavailable
 				linkWarnings = append(linkWarnings, unavailable.Error())
@@ -592,12 +592,12 @@ func cmdSync(args []string) error {
 				if extrasErr != nil {
 					linkWarnings = append(linkWarnings, extrasErr.Error())
 				}
-				agentPaths := collectAgentTargetPathsGlobal(cfg)
-				var runErr error
-				extrasEntries, runErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-					return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-				}, dryRun, force, "", agentPaths, placements)
-				extrasErr = errors.Join(extrasErr, runErr)
+				if loadErr == nil {
+					extrasEntries, runErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
+						return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+					}, dryRun, force, "", collectAgentTargetPathsGlobal(cfg), placements)
+					extrasErr = errors.Join(extrasErr, runErr)
+				}
 			}
 			syncErr = errors.Join(syncErr, extrasErr)
 			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)

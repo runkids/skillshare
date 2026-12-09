@@ -803,8 +803,7 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 // syncExtrasMatching syncs the extras whose name match accepts.
 func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
-	projectRoot := s.projectRoot
-	source := s.cfg.EffectiveSkillsSource()
+	projectRoot, source := s.projectRoot, s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
 	var projectExtrasParent string
 	if s.IsProjectMode() {
@@ -820,9 +819,10 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 	}
 	if !s.IsProjectMode() {
 		placements, err := syncpkg.LoadSharedPlacements(s.cfg)
-		if err == nil {
-			opts.Placements = placements
+		if err != nil {
+			return []extraSyncResult{{Targets: []extraTargetSyncResult{{Error: err.Error()}}}}
 		}
+		opts.Placements = placements
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()

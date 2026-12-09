@@ -364,8 +364,8 @@ func TestSharedFileServerNamedSyncReportsBadState(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), "cannot read shared file state") {
 		t.Fatalf("missing state error: %d %s", rr.Code, rr.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(target, "rule.md")); err != nil {
-		t.Fatalf("sync did not run: %v", err)
+	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("sync ran with bad state: %v", err)
 	}
 }
 

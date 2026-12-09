@@ -299,7 +299,7 @@ func TestSharedDetach_AllJSONWarnsForDamagedMarker(t *testing.T) {
 		t.Fatalf("other extra did not sync: %v", err)
 	}
 }
-func TestSharedDetach_BadStateStillSyncsLocalExtra(t *testing.T) {
+func TestSharedDetach_BadStateStopsExtras(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	root := filepath.Dir(sb.ConfigPath)
@@ -315,8 +315,29 @@ func TestSharedDetach_BadStateStillSyncsLocalExtra(t *testing.T) {
 	if result.ExitCode == 0 || !strings.Contains(result.Stdout, "error") {
 		t.Fatalf("state error not reported: %s %s", result.Stdout, result.Stderr)
 	}
-	if _, err := os.Stat(filepath.Join(target, "rule.md")); err != nil {
-		t.Fatalf("local sync did not run: %v", err)
+	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("sync ran with bad state: %v", err)
+	}
+}
+
+func TestSharedDetach_AllJSONStopsOnBadState(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	target := filepath.Join(sb.Home, "target")
+	grWrite(t, filepath.Join(root, "extra", "rule.md"), "rule\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: local\n    source: " + filepath.Join(root, "extra") + "\n    targets:\n      - path: " + target + "\n        mode: copy\n")
+	state, err := config.SharedFileStatePath(sb.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grWrite(t, state, "invalid: [\n")
+	result := sb.RunCLI("sync", "--all", "--json", "-g")
+	if result.ExitCode == 0 || !strings.Contains(result.Stdout, "cannot read shared file state") {
+		t.Fatalf("state error not reported: %s %s", result.Stdout, result.Stderr)
+	}
+	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("sync ran with bad state: %v", err)
 	}
 }
 
@@ -457,5 +478,23 @@ func TestSharedDetach_PlacedEntries(t *testing.T) {
 				t.Fatalf("replacement not retained: %s", result.Stdout)
 			}
 		})
+	}
+}
+
+func TestSharedDetach_PreservesIdenticalSingleFileCopy(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Dir(sb.ConfigPath)
+	target := filepath.Join(sb.Home, "target")
+	grWrite(t, filepath.Join(root, "shared-source", "rule.md"), "shared\n")
+	grWrite(t, filepath.Join(target, "rule.md"), "shared\n")
+	shared := filepath.Join(root, "team.yaml")
+	grWrite(t, shared, "version: 1\nextras:\n  - name: team\n    source: ./shared-source\n    file: rule.md\n    targets:\n      - path: "+target+"\n        mode: copy\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	grWrite(t, shared, "version: 1\nextras: []\n")
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(target, "rule.md")); got != "shared\n" {
+		t.Fatalf("target content = %q", got)
 	}
 }

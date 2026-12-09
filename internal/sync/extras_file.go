@@ -697,7 +697,7 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && isOurExtraCopy(f.Target)
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 

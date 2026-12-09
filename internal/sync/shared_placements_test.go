@@ -362,6 +362,46 @@ func TestSharedPlacements_RecordFailureFailsTarget(t *testing.T) {
 	}
 }
 
+func TestSharedPlacements_RecordFailurePreservesExistingLink(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
+	for _, dir := range []string{source, target} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"existing.md", "new.md"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(source, "existing.md"), filepath.Join(target, "existing.md")); err != nil {
+		t.Fatal(err)
+	}
+	state, err := config.SharedFileStatePath(filepath.Join(home, "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(state, 0755); err != nil {
+		t.Fatal(err)
+	}
+	p := &SharedPlacements{cfg: &config.Config{Source: filepath.Join(home, "repo")}, shared: map[string]bool{"rules": true}}
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}
+	run := RunExtraTargets(extra, source, ExtraRunOptions{ResolvePath: config.ExpandPath, Placements: p})
+	if len(run.Targets) != 1 || run.Targets[0].Result == nil || len(run.Targets[0].Result.Errors) == 0 {
+		t.Fatalf("expected record failure: %+v", run.Targets)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "existing.md")); err != nil {
+		t.Errorf("existing link removed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "new.md")); !os.IsNotExist(err) {
+		t.Errorf("new link not rolled back: %v", err)
+	}
+}
+
 func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
