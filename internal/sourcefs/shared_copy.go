@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 )
 
+const SharedCopyTempPrefix = ".skillshare-copy-"
+
 // CopyFileNew streams src to a temporary file and publishes it only if name
 // does not exist. Both names are anchored to the same open root.
 func (r *Root) CopyFileNew(src, name string) error {
@@ -22,7 +24,7 @@ func (r *Root) CopyFileNew(src, name string) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(name), ".skillshare-copy-"+rand.Text())
+	tmp := filepath.Join(filepath.Dir(name), SharedCopyTempPrefix+rand.Text())
 	out, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
 		return err

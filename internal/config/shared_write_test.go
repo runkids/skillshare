@@ -196,3 +196,32 @@ func TestSharedSkipCaseAndGlob(t *testing.T) {
 		t.Fatal("invalid glob accepted")
 	}
 }
+
+func TestSharedAddPrivacyRefersToLocalConfig(t *testing.T) {
+	d := t.TempDir()
+	local, shared := filepath.Join(d, "config.yaml"), filepath.Join(d, "shared.yaml")
+	token := "gh" + "p_" + strings.Repeat("a", 36)
+	if err := os.WriteFile(shared, []byte("version: 1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte("shared: {path: ./shared.yaml}\nextras:\n  - name: rules\n    source: /tmp/"+token+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := PrepareSharedAdd(local, "rules")
+	if err == nil || !strings.Contains(err.Error(), "repair the entry in config.yaml") || strings.Contains(err.Error(), "repair the shared file") || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "at line") {
+		t.Fatalf("privacy advice: %v", err)
+	}
+}
+
+func TestSharedLocalizeFoldsUncopiedPaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	e := ExtraConfig{Name: "rules", Source: "~/rules", Targets: []ExtraTargetConfig{{Path: "~/target", Extension: "~/extension"}}}
+	got, copies, err := toLocal(e, filepath.Join(home, "shared", "team.yaml"), filepath.Join(home, "local", "config.yaml"))
+	if err != nil || len(copies) != 0 {
+		t.Fatalf("localize: %+v %v", copies, err)
+	}
+	if got.Source != "~/rules" || got.Targets[0].Path != "~/target" || got.Targets[0].Extension != "~/extension" {
+		t.Fatalf("paths: %+v", got)
+	}
+}

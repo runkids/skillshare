@@ -127,19 +127,17 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
 - `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
   and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
   or `../...`); not with `git_root: extras` for an extra without its own `source`.
-- Copies are exactly what sync reads: links followed, `.git` and `.metadata.json` skipped, only the
+- Copies are exactly what sync reads: links followed, `.git`, `.metadata.json` and `.skillshare-copy-*` temporary files skipped, only the
   `file` of a single-file extra, an empty source folder created empty. An identical file (contents and
   execute bit) is reused; a different one, or a folder or link where a file goes, stops the whole
-  command before any write with `destination collision: <from> and <to> differ`. Other files already
-  in the destination folder stay. Originals are never deleted.
+  command before any write with `destination collision: <from> and <to> differ`. A file only in a directory destination also stops the command. Originals are never deleted.
 - When a single-file extra is copied, its old placement is taken back before `config.yaml` is
   written; `sync extras` places it from the new path.
 - `localize` copies a relative `source` or path-valued `extension` beside `config.yaml` and writes the
-  copy's `~/...` or absolute path, so the override keeps its own files; other paths are written as
-  absolute paths. It never writes the shared file.
+  copy's `~/...` or absolute path, so the override keeps its own files; other paths are written as `~/...` under home or as absolute paths. It never writes the shared file.
 - `add` refuses a skipped name (`shared extra "<name>" is skipped; unskip it first`), a missing local
-  name, a URL with credentials (`source contains credentials`), a result that fails the secret check
-  (`shared settings at <path> unavailable: privacy ...`, never the value), and a different shared
+  name, a URL with credentials, a result that fails the secret check
+  (`cannot publish extras from <config>: privacy ...; repair the entry in config.yaml`, never the value), and a different shared
   entry of the same name; an identical one is accepted, so a rerun finishes an interrupted `add`.
 - `skip`/`unskip` edit `shared.skip.extras` only and work while the shared file is unusable; names
   are not checked against the shared file. Run `sync extras` after `add` of a folder extra before

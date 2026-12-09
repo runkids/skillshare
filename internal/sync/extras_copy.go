@@ -107,6 +107,21 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 			if e == nil && !info.IsDir() {
 				return nil, fmt.Errorf("destination collision: %s and %s differ", c.From, c.To)
 			}
+			if e == nil {
+				existing, err := DiscoverExtraFiles(c.To)
+				if err != nil {
+					return nil, err
+				}
+				present := make(map[string]bool, len(files))
+				for _, name := range files {
+					present[name] = true
+				}
+				for _, name := range existing {
+					if !present[name] {
+						return nil, fmt.Errorf("destination collision: %s and %s differ", filepath.Join(c.From, name), filepath.Join(c.To, name))
+					}
+				}
+			}
 			p.dirs = append(p.dirs, c)
 		}
 		for _, rel := range files {

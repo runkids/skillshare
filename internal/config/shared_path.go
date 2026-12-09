@@ -147,5 +147,13 @@ func toLocal(e ExtraConfig, shared, local string) (ExtraConfig, []SharedCopy, er
 		home, _ := os.UserHomeDir()
 		resolved.Targets[i].Extension = utils.FoldHomePathWith(dst, home)
 	}
+	home, _ := os.UserHomeDir()
+	resolved.Source = utils.FoldHomePathWith(resolved.Source, home)
+	for i := range resolved.Targets {
+		resolved.Targets[i].Path = utils.FoldHomePathWith(resolved.Targets[i].Path, home)
+		if IsExtensionPath(resolved.Targets[i].Extension) {
+			resolved.Targets[i].Extension = utils.FoldHomePathWith(resolved.Targets[i].Extension, home)
+		}
+	}
 	return resolved, copies, nil
 }

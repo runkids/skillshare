@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -43,8 +44,8 @@ const reservedMetadataFile = ".metadata.json"
 
 // DiscoverExtraFiles recursively walks sourcePath and returns relative paths
 // of all regular files. Directories named ".git" and skillshare's reserved
-// .metadata.json bookkeeping file are skipped. Results are sorted for
-// deterministic output.
+// .metadata.json bookkeeping file and interrupted copy files are skipped.
+// Results are sorted for deterministic output.
 func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 	info, err := os.Stat(sourcePath)
 	if err != nil {
@@ -68,8 +69,8 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 			}
 			return nil
 		}
-		if fi.Name() == reservedMetadataFile {
-			return nil // skillshare's internal tracking store, never sync it
+		if fi.Name() == reservedMetadataFile || strings.HasPrefix(fi.Name(), sourcefs.SharedCopyTempPrefix) {
+			return nil // internal bookkeeping and incomplete copies are not content
 		}
 		rel, relErr := filepath.Rel(sourcePath, path)
 		if relErr != nil {

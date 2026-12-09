@@ -181,6 +181,17 @@ func (e *sharedEdit) finish(writeShared bool) (*SharedChange, error) {
 	return change, nil
 }
 func (e *sharedEdit) publish(extra ExtraConfig) error {
+	data, err := marshalConfig(sharedPayload{1, []ExtraConfig{extra}}, nil, nil)
+	if err != nil {
+		return err
+	}
+	if _, problem := CheckSharedFile(e.localPath, data); problem != nil {
+		for i := range problem.Findings {
+			problem.Findings[i].Line = 0
+			problem.Findings[i].Column = 0
+		}
+		return fmt.Errorf("cannot publish extras from %s: %s; repair the entry in config.yaml", e.localPath, problem.problem())
+	}
 	moved, copies, err := toShared(extra, filepath.Dir(e.sharedPath))
 	if err != nil {
 		return err

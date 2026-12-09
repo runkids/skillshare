@@ -13,7 +13,7 @@ Validates that extras declared in a shared settings file (`shared.path`) reach a
 - A repaired file pushed from the other machine is applied by the next `pull`.
 - `push` refuses a token-shaped value in the working-tree shared file without committing, and again once it is committed and removed by a later commit, listing the commit; the remote is unchanged and no output prints the value.
 - `shared init --move extras` at `git_root: extras`: `--dry-run` writes nothing and logs nothing; the real run moves every extra into `config.shared.yaml` in the Git root and sets `shared.path`, without a travel warning; a second `init` refuses.
-- `shared add` with the two files in different folders copies a relative `source` beside the shared file, one `Copy:` line per file: a linked file as its content, `.metadata.json` skipped, an empty folder created; it keeps the originals, writes a path-valued `extension` and a `../` source as `~/` paths with no copy, and warns that the `../` source does not travel; `sync extras` works before and after; `shared localize` copies the source back beside `config.yaml`, writes it as `~/...` and the extension as an absolute path.
+- `shared add` with the two files in different folders copies a relative `source` beside the shared file, one `Copy:` line per file: a linked file as its content, `.metadata.json` skipped, an empty folder created; it keeps the originals, writes a path-valued `extension` and a `../` source as `~/` paths with no copy, and warns that the `../` source does not travel; `sync extras` works before and after; `shared localize` copies the source back beside `config.yaml`, writes it as `~/...` and the extension as a `~/...` path under home.
 - `shared add` refuses a destination file that differs, naming both files, before any write; once the file is identical it is reused.
 - `shared skip` / `unskip` change only `config.yaml`, match case-insensitively, accept a name the shared file lacks, and refuse a duplicate, an invalid glob or an unlisted pattern; a skipped extra that is localized is `overrides-shared`, and `shared add` refuses a skipped name.
 - Each `shared` change writes one operation log entry, failures included; a dry run writes none.
@@ -304,7 +304,7 @@ cd ~
 ss sync extras -g >/dev/null && grep -q 'D rule' ~/.claude/d-rules/d.md && grep -q 'Up rule' ~/.claude/d-up/u.md && echo SYNC_SHARED
 rm -rf ~/sx/d/rules
 ss shared localize extras rules
-grep -Eq "^    source: ['\"]?~/sx/d/rules['\"]?$" ~/sx/d/config.yaml && grep -q "extension: $HOME/sx/d/ext\$" ~/sx/d/config.yaml && echo LOCALIZED_PATHS
+grep -Eq "^    source: ['\"]?~/sx/d/rules['\"]?$" ~/sx/d/config.yaml && grep -Eq "extension: ['\"]?~/sx/d/ext['\"]?$" ~/sx/d/config.yaml && echo LOCALIZED_PATHS
 cmp ~/sx/d-repo/rules/d.md ~/sx/d/rules/d.md && echo COPIED_BACK
 ss shared status --json | jq -c '.entries'
 ss sync extras -g >/dev/null && grep -q 'D rule' ~/.claude/d-rules/d.md && echo SYNC_LOCAL

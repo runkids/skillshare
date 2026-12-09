@@ -13,6 +13,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 func TestSharedCommandInitMoveAndStatus(t *testing.T) {
@@ -147,7 +148,7 @@ func TestSharedCommandAddLocalizeRoundTrip(t *testing.T) {
 	if err != nil || len(localized.Extras) != 1 {
 		t.Fatalf("localized config: %v", err)
 	}
-	if localized.Extras[0].Source != rules || localized.Extras[0].Targets[0].Extension != extension {
+	if localized.Extras[0].Source != rules || localized.Extras[0].Targets[0].Extension != utils.FoldHomePathWith(extension, sb.Home) {
 		t.Fatalf("localized references do not point to local copies: %+v", localized.Extras[0])
 	}
 	sync(sb.Home)

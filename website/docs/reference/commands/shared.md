@@ -166,8 +166,8 @@ The entry leaves `config.yaml` and joins the shared file, with its paths rewritt
 - The shared file already declares the name with a different entry: `shared extra "rules" already exists`. When the entry there is the one `add` would write, as after an `add` that stopped before writing `config.yaml`, `add` accepts it and removes the extra from `config.yaml`.
 - `config.yaml` has no such extra: `local extra "rules" not found`.
 - A copy cannot be made; see [Paths and copies](#paths-and-copies).
-- A `source`, target `path` or `extension` holds a URL with a user name and password: `cannot publish extra "rules": source contains credentials` (or `target contains credentials`).
-- The resulting shared file fails the [secret check](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable): `shared settings at <path> unavailable: privacy (extra rules) ...`. The message names the extra, key and rule, never the value; fix the entry in `config.yaml`.
+- A `source`, target `path` or `extension` holds a URL with a user name and password; the privacy refusal does not print the value.
+- The resulting shared file fails the [secret check](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable): `cannot publish extras from <config>: privacy (extra rules) ...; repair the entry in config.yaml`. The message names the extra, key and rule, never the value; fix the entry in `config.yaml`.
 
 Like `init --move`, `add` warns `files do not travel: <path>` when the extra's files are not copied and resolve outside the Git root.
 
@@ -188,10 +188,10 @@ An absolute path outside your home folder is written as it is and warns `not por
 Copies are exactly the files `sync extras` reads from the source:
 
 - Links are followed: a linked file is copied as a regular file with the target's contents. A link to a folder, or another special file, stops the command with `cannot copy non-file <from> to <to>`.
-- `.git` folders and `.metadata.json` files are not copied.
+- `.git` folders, `.metadata.json` files and `.skillshare-copy-*` temporary files are not copied.
 - For a single-file extra (`file:`), only that file is copied.
 - A source folder with no files is created empty at the destination.
-- A file the destination already holds with the same contents and execute permission is reused and gets no `Copy:` line. Other files already in the destination folder are left in place.
+- A file the destination already holds with the same contents and execute permission is reused and gets no `Copy:` line. For a directory extra, a file only in the destination also stops the command before any write.
 - A different file there, or a folder or link where a file goes, stops the whole command before anything is written: `destination collision: <from> and <to> differ`. So do two extras that would copy different files to the same place.
 - A link among the destination's parent folders stops the command with `cannot copy <from> to <to>: ...`. Copies are never written through a link.
 - A copied source folder that does not exist stops the command: `extras source directory does not exist: <path>`.
@@ -207,7 +207,7 @@ skillshare shared localize extras rules
 ```
 
 - A relative `source`, and a relative path-valued `extension` such as `./lint`, are read from the shared file's folder. Their files are copied to the same relative path beside `config.yaml`, under the same [copy rules](#paths-and-copies), and the entry in `config.yaml` names the copy as `~/...` under your home folder or by its absolute path. Nothing is copied when the two files share a folder. The override owns its files: later edits to the shared extra, or its removal, do not reach them.
-- Every other `source`, `targets[].path` and path-valued `extension`, `~/...` ones included, is written as the absolute path it resolves to on this machine.
+- Every other `source`, `targets[].path` and path-valued `extension`, `~/...` ones included, is written as `~/...` under your home folder or as the absolute path it resolves to on this machine.
 - For a single-file extra whose file is copied, `localize` takes back what the shared entry placed before it writes `config.yaml`, as [add](#add) does.
 - The shared file does not change.
 
@@ -240,7 +240,7 @@ Errors: `shared.path is not set`, `invalid skip pattern "<p>": ...`, `skip patte
 - **Checked before writing.** The new shared file gets the same checks as when it is read, the secret check included. If it fails, nothing is written. A shared file whose content would not change is not rewritten.
 - **Changed underneath.** If `config.yaml` or the shared file changes, appears or disappears after the action reads it, for example by a `pull` in another terminal, the action stops with `file changed since it was read: <path>`. The check runs before the first copy and again before each of the two files is written. Run the action again.
 - **Order.** Files are copied first, then the shared file is written, then a moved single-file extra's old placement is taken back, then `config.yaml` is written.
-- **Interrupted.** A stop at any point leaves every extra in effect once: `config.yaml` still holds it, and a same-named local extra wins over the shared one. If a single-file extra's old placement was already taken back, the next `sync extras` places it again. Run the same `init --move`, `add` or `localize` again: it reuses the identical copies, accepts the identical declaration, and finishes. If the process is killed while copying a file, a `.skillshare-copy-*` temporary file can remain in the destination folder; delete it.
+- **Interrupted.** A stop at any point leaves every extra in effect once: `config.yaml` still holds it, and a same-named local extra wins over the shared one. If a single-file extra's old placement was already taken back, the next `sync extras` places it again. Run the same `init --move`, `add` or `localize` again: it reuses the identical copies, accepts the identical declaration, and finishes. If the process is killed while copying a file, a `.skillshare-copy-*` temporary file can remain in the destination folder; file discovery and retries ignore it.
 - **Dry run.** `--dry-run` and `status` write nothing: not the files, not the operation log, and no startup upkeep.
 
 ## Operation log {#oplog}

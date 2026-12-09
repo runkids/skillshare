@@ -171,3 +171,51 @@ func TestSharedCopiesExecutableMismatchAndReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSharedCopiesRejectDestinationOnlyFile(t *testing.T) {
+	d := t.TempDir()
+	src, dst := filepath.Join(d, "src"), filepath.Join(d, "dst")
+	for _, dir := range []string{src, filepath.Join(dst, "nested")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dst, "nested", "extra"), []byte("extra"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(src, "nested", "extra")) || !strings.Contains(err.Error(), filepath.Join(dst, "nested", "extra")) {
+		t.Fatalf("collision: %v", err)
+	}
+}
+
+func TestSharedCopiesInterruptedTemporaryIgnored(t *testing.T) {
+	d := t.TempDir()
+	src, dst := filepath.Join(d, "src"), filepath.Join(d, "dst")
+	for _, dir := range []string{src, dst} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(src, "one"), []byte("complete"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, ".skillshare-copy-interrupted"), []byte("partial"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	files, err := DiscoverExtraFiles(dst)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("temporary delivered: %v %v", files, err)
+	}
+	p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	files, err = DiscoverExtraFiles(dst)
+	if err != nil || len(files) != 1 || files[0] != "one" {
+		t.Fatalf("retry: %v %v", files, err)
+	}
+}
