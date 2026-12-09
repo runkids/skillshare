@@ -249,7 +249,8 @@ func patchHerdrPanel(raw []byte, goos string) ([]byte, error) {
 			ids[id] = node
 		}
 		content, _ := node["content"].(map[string]any)
-		if node["type"] == "block" && content["mod"] == "tabs" {
+		// "sheet-tabs" draws the tab bar of Herdr's current main layout; "tabs" the older one.
+		if node["type"] == "block" && (content["mod"] == "tabs" || content["mod"] == "sheet-tabs") {
 			tabs = append(tabs, pos)
 		}
 		if node["type"] == "block" && (content["tab"] == "active" || content["context"] == "active") {
@@ -303,9 +304,9 @@ func patchHerdrPanel(raw []byte, goos string) ([]byte, error) {
 	}
 	props := map[string]any{"role": "toggle"}
 	at := tab.index + 1
-	// Without a system title bar, Linux and Windows have the tabs mod draw the
-	// window controls at the end of its own block, so a toggle after it would
-	// land right of the close button.
+	// Without a system title bar, Linux and Windows have either tab bar mod draw
+	// the window controls at the end of its own block, so a toggle after it
+	// would land right of the close button.
 	if goos != "darwin" && root["titlebar"] == "none" {
 		props["side"] = "left"
 		at = tab.index
