@@ -17,7 +17,7 @@ it('lists the tools under review and accepts that revision once', async () => {
             check: 'tool-change',
             target: '',
             message:
-              "tool definitions changed since they were reviewed: search, write; review it, then run skillshare mcp check 'docs' --live --accept-tools --revision r1 --root '' -g",
+              "tool definitions changed since they were reviewed: search, write; review them, then run skillshare mcp check 'docs' --live --accept-tools --revision r1 --root '' -g",
           },
         ]}
         reviews={{

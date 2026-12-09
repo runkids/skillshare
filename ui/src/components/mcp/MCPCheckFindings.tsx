@@ -21,7 +21,7 @@ function useFindingText() {
   return (f: MCPCheckFinding) => {
     if (f.check === 'pin' && f.subject) return t(pinFindingKey(f), { subject: f.subject });
     const changed = f.check === 'tool-change' ? parseToolChange(f.message) : undefined;
-    if (changed) return t(changed.key, { tools: changed.tools });
+    if (changed) return t(changed.key, { tools: changed.tools || t('mcp.check.noTools') });
     if (f.subject && (f.check === 'env' || f.check === 'command' || f.check === 'dns'))
       return t(`mcp.check.finding.${f.check}`, { subject: f.subject });
     if (f.check === 'sync' && f.message === notSynced) return t('mcp.check.finding.notSynced');

@@ -367,6 +367,12 @@ func TestToolReviewConnectionIdentityChanges(t *testing.T) {
 		"dir":    {base, "/second"},
 	}
 	old := connectionID(base, "/first")
+	noTools := newLiveProbe(cases["args"].server, "/first", time.Second, offlineCheck())
+	noTools.tools = map[string]probedTool{}
+	noToolsPins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"server": {Connection: old, Tools: map[string]map[string]string{}}}}}
+	if _, findings := (&toolBaseline{pins: noToolsPins}).compare("", "server", noTools); len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "server connection changed since tools were reviewed: (no tools); review them") {
+		t.Fatalf("connection without tools: %+v", findings)
+	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			p := newLiveProbe(tc.server, tc.dir, time.Second, offlineCheck())
@@ -453,10 +459,15 @@ func TestToolReviewEmptyAndLegacyDifferences(t *testing.T) {
 		t.Fatalf("review: %+v", review)
 	}
 	message := fmt.Sprint(findings)
-	for _, want := range []string{"1 match", "changed: changed", "new: added", "gone: gone"} {
+	for _, want := range []string{"1 match", "changed: changed", "new: added", "gone: gone", "; review them, then run "} {
 		if !strings.Contains(message, want) {
 			t.Fatalf("missing %q: %s", want, message)
 		}
+	}
+	delete(p.tools, "changed")
+	baseline.pins.Servers[""]["fake"] = map[string]string{"same": "same-hash"}
+	if _, findings = baseline.compare("", "fake", p); !strings.Contains(findings[0].Message, "; previous pins: 1 match; new: added; review them") {
+		t.Fatalf("empty parts kept: %s", findings[0].Message)
 	}
 }
 
@@ -509,7 +520,7 @@ func TestToolReviewFailedProbeNamesCause(t *testing.T) {
 	opts := liveCheck(3*time.Second, tokenEnv)
 	opts.AcceptRevision = "old-revision"
 	_, err := s.Check(opts)
-	if !errors.Is(err, ErrStaleReview) || !strings.Contains(err.Error(), "old-revision") || !strings.Contains(err.Error(), "live probe failed") {
+	if !errors.Is(err, ErrStaleReview) || !strings.HasPrefix(err.Error(), "revision old-revision no longer matches: ") || !strings.Contains(err.Error(), "live probe failed") || !strings.HasSuffix(err.Error(), "; run the live check again and review what it reports") {
 		t.Fatalf("error: %v", err)
 	}
 	if strings.Contains(err.Error(), liveSecret) {

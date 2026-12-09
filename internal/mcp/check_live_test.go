@@ -153,7 +153,7 @@ func TestLiveRejectsPartialToolList(t *testing.T) {
 		t.Fatal(err)
 	}
 	live, finding := liveOf(t, report)
-	if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "exceeded 50 pages") {
+	if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "returned more than 50 pages; a partial tool list is not used") {
 		t.Fatalf("partial list accepted: live = %+v, finding = %+v", live, finding)
 	}
 	if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {

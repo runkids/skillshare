@@ -133,6 +133,7 @@
   "mcp.check.acceptTools": "Aceitar estas ferramentas",
   "mcp.check.toolNew": "nova",
   "mcp.check.toolRemoved": "removida",
+  "mcp.check.noTools": "nenhuma ferramenta",
   "mcp.check.definition": "Definição",
   "mcp.check.changedSince": "Mudou desde que você revisou",
   "mcp.check.tag.error": "{count} error",

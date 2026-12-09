@@ -133,6 +133,7 @@
   "mcp.check.acceptTools": "これらのツールを受け入れる",
   "mcp.check.toolNew": "新規",
   "mcp.check.toolRemoved": "削除",
+  "mcp.check.noTools": "ツールなし",
   "mcp.check.definition": "定義",
   "mcp.check.changedSince": "確認後に変更されました",
   "mcp.check.tag.error": "{count} error",

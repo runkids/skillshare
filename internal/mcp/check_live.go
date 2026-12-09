@@ -123,9 +123,9 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			}
 		}
 		if len(causes) > 0 {
-			return fmt.Errorf("%w: revision %s; %s", ErrStaleReview, opts.AcceptRevision, strings.Join(causes, "; "))
+			return fmt.Errorf("revision %s no longer matches: %s; %w", opts.AcceptRevision, strings.Join(causes, "; "), ErrStaleReview)
 		}
-		return fmt.Errorf("%w: revision %s", ErrStaleReview, opts.AcceptRevision)
+		return fmt.Errorf("revision %s no longer matches; %w", opts.AcceptRevision, ErrStaleReview)
 	}
 	return nil
 }
@@ -598,7 +598,7 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 		}
 		cursor = page.NextCursor
 	}
-	return nil, nil, 0, badReply("tools/list exceeded %d pages", liveMaxPages)
+	return nil, nil, 0, badReply("tools/list returned more than %d pages; a partial tool list is not used", liveMaxPages)
 }
 
 // stdio starts the server, probes it over stdin/stdout, and always stops it again.

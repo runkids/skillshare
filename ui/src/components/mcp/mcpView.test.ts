@@ -69,7 +69,7 @@ describe('MCP view helpers', () => {
 
   it('reads the tools a tool-change warning names, and nothing else', () => {
     const accept =
-      "; review it, then run skillshare mcp check 'docs' --live --accept-tools --revision abc --root '' -g";
+      "; review them, then run skillshare mcp check 'docs' --live --accept-tools --revision abc --root '' -g";
     expect(
       parseToolChange(
         `tool definitions changed since they were reviewed: read_file, search${accept}`,
@@ -81,9 +81,17 @@ describe('MCP view helpers', () => {
     });
     expect(
       parseToolChange(
-        `tools have not been reviewed: read, write; previous pins: 1 match, changed: write; new: ; gone: ${accept}`,
+        `tools have not been reviewed: read, write; previous pins: 1 match, changed: write${accept}`,
       ),
     ).toEqual({ key: 'mcp.check.finding.toolsUnreviewed', tools: 'read, write' });
+    expect(
+      parseToolChange(
+        `tools have not been reviewed: read; previous pins: 0 match; new: read${accept}`,
+      ),
+    ).toEqual({ key: 'mcp.check.finding.toolsUnreviewed', tools: 'read' });
+    expect(
+      parseToolChange(`server connection changed since tools were reviewed: (no tools)${accept}`),
+    ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: '' });
     expect(
       parseToolChange(`server connection changed since tools were reviewed: read${accept}`),
     ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: 'read' });

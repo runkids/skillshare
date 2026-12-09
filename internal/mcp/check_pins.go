@@ -41,7 +41,7 @@ type ToolAuditFinding struct {
 	Message  string `json:"message"`
 }
 
-var ErrStaleReview = errors.New("tool review is stale; run the live check again and review what it reports")
+var ErrStaleReview = errors.New("run the live check again and review what it reports")
 
 func (s *Service) toolPinsPath() string { return filepath.Join(s.StateDir, "mcp", "tool-pins.json") }
 func (s *Service) readToolPins() (toolPinFile, error) {
@@ -268,6 +268,9 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	for _, change := range review.Changes {
 		names = append(names, change.Tool)
 	}
+	if len(names) == 0 {
+		prefix += "(no tools)"
+	}
 	prefix += strings.Join(names, ", ")
 	if !exists && len(v1) > 0 {
 		var matched, changed, added, gone []string
@@ -285,13 +288,21 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 				gone = append(gone, n)
 			}
 		}
-		prefix += fmt.Sprintf("; previous pins: %d match, changed: %s; new: %s; gone: %s", len(matched), strings.Join(changed, ", "), strings.Join(added, ", "), strings.Join(gone, ", "))
+		prefix += fmt.Sprintf("; previous pins: %d match", len(matched))
+		for _, part := range []struct {
+			label string
+			names []string
+		}{{", changed: ", changed}, {"; new: ", added}, {"; gone: ", gone}} {
+			if len(part.names) > 0 {
+				prefix += part.label + strings.Join(part.names, ", ")
+			}
+		}
 	}
 	mode := "-g"
 	if b.configRoot != "" {
 		mode = "-p"
 	}
-	msg := fmt.Sprintf("%s; review it, then run skillshare mcp check %s --live --accept-tools --revision %s --root %s %s", prefix, quoteShell(name), review.Revision, quoteShell(root), mode)
+	msg := fmt.Sprintf("%s; review them, then run skillshare mcp check %s --live --accept-tools --revision %s --root %s %s", prefix, quoteShell(name), review.Revision, quoteShell(root), mode)
 	warnings = append([]CheckFinding{{Level: "warning", Check: "tool-change", Message: msg}}, warnings...)
 	return review, warnings
 }
@@ -318,7 +329,7 @@ func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *
 	}
 	defer lock.Unlock()
 	if err := source.CheckUnchanged(); err != nil {
-		return fmt.Errorf("%w: %v", ErrStaleReview, err)
+		return fmt.Errorf("revision %s no longer matches: %v; %w", revision, err, ErrStaleReview)
 	}
 	pins, err := s.readToolPins()
 	if err != nil {
@@ -327,7 +338,7 @@ func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *
 	scope := b.scope(root)
 	rec := recordFor(p)
 	if toolRevision(scope, name, rec, pins) != revision {
-		return ErrStaleReview
+		return fmt.Errorf("revision %s no longer matches; %w", revision, ErrStaleReview)
 	}
 	if pins.Records[scope] == nil {
 		pins.Records[scope] = map[string]toolRecord{}
