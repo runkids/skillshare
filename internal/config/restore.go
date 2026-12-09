@@ -1,7 +1,10 @@
 package config
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/install"
 )
@@ -19,59 +22,61 @@ func (c entriesContext) ConfigSkills() []install.SkillEntryDTO { return c.entrie
 // Restore must retain records for installs that fail.
 func (entriesContext) Reconcile() error { return nil }
 
-// MissingGlobalSkills previews missing records after adopting moved skills in memory.
-func MissingGlobalSkills(cfg *Config, ctx install.InstallContext, store *install.MetadataStore) ([]install.SkillEntryDTO, error) {
-	if err := reconcileGlobalSkills(cfg, store, false, false); err != nil {
-		return nil, err
+// missingTrackedRepos lists the tracked repos recorded in store whose checkout
+// is missing. Only tracked repos: the source repo ignores their checkouts, so
+// a pull cannot bring them, while a plain skill's folder is committed and a
+// missing one was removed on purpose.
+func missingTrackedRepos(sourceDir string, store *install.MetadataStore) []install.SkillEntryDTO {
+	repos := map[string]bool{}
+	for _, key := range store.TrackedDeclarations() {
+		repos[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true
 	}
-	return install.MissingFromConfig(entriesContext{ctx, install.MetadataSkillEntries(store)}), nil
+	var missing []install.SkillEntryDTO
+	for _, entry := range install.MetadataSkillEntries(store) {
+		if _, name := entry.EffectiveParts(); !repos[entry.FullName()] || strings.TrimSpace(name) == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(entry.FullName()))); err != nil {
+			missing = append(missing, entry)
+		}
+	}
+	return missing
 }
 
-// RestoreGlobalSkills installs missing records without pruning failures.
-func RestoreGlobalSkills(cfg *Config, ctx install.InstallContext, store *install.MetadataStore, opts install.InstallOptions) (install.ConfigInstallResult, error) {
-	if err := AdoptMovedGlobalSkills(cfg, store); err != nil {
-		return install.ConfigInstallResult{}, err
+// PreviewTrackedRestore names the tracked repos a pull would restore, writing
+// nothing. legacy reports a registry.yaml the real pull migrates first, so its
+// records cannot be listed yet.
+func PreviewTrackedRestore(cfg *Config) (names []string, legacy bool, err error) {
+	if !ScopeHoldsSkills(cfg.GitRoot) {
+		return nil, false, nil
 	}
-	missing := install.MissingFromConfig(entriesContext{ctx, install.MetadataSkillEntries(store)})
+	sourceDir := cfg.EffectiveSkillsSource()
+	store, legacy, err := install.ReadMetadata(sourceDir)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to load metadata: %w", err)
+	}
+	for _, entry := range missingTrackedRepos(sourceDir, store) {
+		names = append(names, entry.FullName())
+	}
+	return names, legacy, nil
+}
+
+// RestoreTrackedRepos clones the tracked repos whose checkout is missing. It
+// writes no committed file, so the source repo stays clean: recorded hashes
+// stay as recorded (an audit reports a mismatch, as after another machine's
+// update), and a repo that fails keeps its record for the next pull.
+func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.InstallOptions) (install.ConfigInstallResult, error) {
+	if !ScopeHoldsSkills(cfg.GitRoot) {
+		return install.ConfigInstallResult{}, nil
+	}
+	sourceDir := cfg.EffectiveSkillsSource()
+	store, err := install.LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		return install.ConfigInstallResult{}, fmt.Errorf("failed to load metadata: %w", err)
+	}
+	missing := missingTrackedRepos(sourceDir, store)
 	if len(missing) == 0 {
 		return install.ConfigInstallResult{}, nil
 	}
-	return installRestoredSkills(ctx, store, missing, opts)
-}
-
-// installRestoredSkills refreshes only successful tracked restores. Plain
-// installs write their own metadata, so reload before touching the store.
-func installRestoredSkills(ctx install.InstallContext, store *install.MetadataStore, missing []install.SkillEntryDTO, opts install.InstallOptions) (install.ConfigInstallResult, error) {
-	result, err := install.InstallFromConfig(entriesContext{ctx, missing}, opts)
-	if err != nil || opts.DryRun || result.InstalledRepos == 0 {
-		return result, err
-	}
-	loaded, err := install.LoadMetadata(ctx.SourcePath())
-	if err != nil {
-		return result, err
-	}
-	excluded := make(map[string]bool)
-	for _, name := range result.FailedSkills {
-		excluded[name] = true
-	}
-	for _, name := range result.SkippedSkills {
-		excluded[name] = true
-	}
-	changed := false
-	for _, entry := range missing {
-		name := entry.FullName()
-		if !entry.Tracked || excluded[name] {
-			continue
-		}
-		if updated, hashErr := loaded.RefreshTrackedRootSkillHashes(name, filepath.Join(ctx.SourcePath(), filepath.FromSlash(name)), opts.SourceFollow); hashErr == nil && updated {
-			changed = true
-		}
-	}
-	if changed {
-		if err := loaded.Save(ctx.SourcePath()); err != nil {
-			return result, err
-		}
-	}
-	*store = *loaded
-	return result, nil
+	return install.InstallFromConfig(entriesContext{ctx, missing}, opts)
 }

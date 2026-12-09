@@ -681,8 +681,11 @@ type pullResponse struct {
 	Warnings    []string           `json:"warnings,omitempty"`
 	Unmatched   []unmatchedInclude `json:"unmatched,omitempty"`
 	SharedNames []sharedName       `json:"shared_names,omitempty"`
-	// WouldInstall names the missing records a dry run would install.
+	// WouldInstall names the missing tracked repos a dry run would install.
 	WouldInstall []string `json:"wouldInstall,omitempty"`
+	// Legacy is a registry.yaml the real pull migrates first, so a dry run
+	// cannot list its records yet.
+	Legacy bool `json:"legacy,omitempty"`
 }
 
 // handlePull pulls changes and syncs to targets
@@ -814,9 +817,6 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	var restoreErr error
 	var restored install.ConfigInstallResult
 	resp.Restore, restored, restoreErr = s.restorePulled()
-	if restoreErr != nil {
-		resp.Warnings = append(resp.Warnings, "installing recorded skills failed: "+restoreErr.Error())
-	}
 
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
@@ -873,16 +873,21 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			status, message = "error", strings.Join(restored.FailedSkills, ", ")
 		}
 	}
-	s.writeOpsLog("pull", status, start, map[string]any{
-		"installed_skills": restored.InstalledSkills,
-		"failed_skills":    restored.FailedSkills,
-		"dry_run":          false,
-		"up_to_date":       resp.UpToDate,
-		"commits":          len(resp.Commits),
-		"force":            body.Force,
-		"targets_sync":     len(resp.SyncResults),
-		"scope":            "ui",
-	}, message)
+	args := map[string]any{
+		"dry_run":      false,
+		"up_to_date":   resp.UpToDate,
+		"commits":      len(resp.Commits),
+		"force":        body.Force,
+		"targets_sync": len(resp.SyncResults),
+		"scope":        "ui",
+	}
+	if len(restored.InstalledSkills) > 0 {
+		args["installed_skills"] = restored.InstalledSkills
+	}
+	if len(restored.FailedSkills) > 0 {
+		args["failed_skills"] = restored.FailedSkills
+	}
+	s.writeOpsLog("pull", status, start, args, message)
 
 	writeJSON(w, resp)
 }

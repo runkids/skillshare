@@ -10,7 +10,10 @@ import (
 	"skillshare/internal/testutil"
 )
 
-func TestRestoreGlobalSkills_RefreshesTrackedRootHashes(t *testing.T) {
+// restoreFixture records an advanced tracked repo, a tracked repo that cannot
+// be cloned and a plain record whose folder is gone, all missing on disk.
+func restoreFixture(t *testing.T) (string, []byte) {
+	t.Helper()
 	fixture := t.TempDir()
 	remote := testutil.SetupBareRemoteRepo(t, fixture)
 	testutil.SeedRemoteBranch(t, fixture, remote, "main", map[string]string{"SKILL.md": "---\nname: team\n---\n# Old\n"})
@@ -28,99 +31,8 @@ func TestRestoreGlobalSkills_RefreshesTrackedRootHashes(t *testing.T) {
 	dir := t.TempDir()
 	store := install.NewMetadataStore()
 	store.Set("_team", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(remote), Tracked: true, Branch: "main", FileHashes: oldHashes})
-	store.Set("_broken", &install.MetadataEntry{Source: "file:///nonexistent-skillshare-fixture", Tracked: true, FileHashes: map[string]string{"SKILL.md": "old"}})
-	if err := store.Save(dir); err != nil {
-		t.Fatal(err)
-	}
-	ctx := &restoreTestContext{dir: dir, store: store}
-	result, err := RestoreGlobalSkills(&Config{Source: dir}, ctx, store, install.InstallOptions{Quiet: true, SkipAudit: true})
-	if err != nil || result.InstalledRepos != 1 || len(result.Failures) != 1 {
-		t.Fatalf("restore = %+v, %v", result, err)
-	}
-	loaded, err := install.LoadMetadata(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := install.ComputeFileHashes(filepath.Join(dir, "_team"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := loaded.GetByPath("_team").FileHashes; !reflect.DeepEqual(got, want) {
-		t.Fatalf("tracked hashes = %v; want %v", got, want)
-	}
-	if entry := loaded.GetByPath("_broken"); entry == nil || entry.FileHashes["SKILL.md"] != "old" {
-		t.Fatal("failed record or its hashes changed")
-	}
-}
-
-type restoreTestContext struct {
-	install.InstallContext
-	dir        string
-	store      *install.MetadataStore
-	reconciled bool
-}
-
-func (c *restoreTestContext) SourcePath() string { return c.dir }
-func (c *restoreTestContext) ConfigSkills() []install.SkillEntryDTO {
-	return install.MetadataSkillEntries(c.store)
-}
-func (c *restoreTestContext) Reconcile() error            { c.reconciled = true; return nil }
-func (*restoreTestContext) Mode() string                  { return "global" }
-func (*restoreTestContext) GitLabHosts() []string         { return nil }
-func (*restoreTestContext) AzureHosts() []string          { return nil }
-func (*restoreTestContext) CNBHosts() []string            { return nil }
-func (*restoreTestContext) GiteaHosts() []string          { return nil }
-func (*restoreTestContext) PostInstallSkill(string) error { return nil }
-
-func TestRestoreGlobalSkills_FailedRecordSurvives(t *testing.T) {
-	dir := t.TempDir()
-	store := install.NewMetadataStore()
-	store.Set("present", &install.MetadataEntry{Source: "invalid"})
-	store.Set("missing", &install.MetadataEntry{Source: "file:///missing-skillshare-test"})
-	fixture := t.TempDir()
-	if err := os.WriteFile(filepath.Join(fixture, "SKILL.md"), []byte("---\nname: good\n---\n# Good\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	store.Set("good", &install.MetadataEntry{Source: fixture})
-	if err := os.Mkdir(filepath.Join(dir, "present"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Save(dir); err != nil {
-		t.Fatal(err)
-	}
-	ctx := &restoreTestContext{dir: dir, store: store}
-	result, err := RestoreGlobalSkills(&Config{Source: dir}, ctx, store, install.InstallOptions{Quiet: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ctx.reconciled || result.Skipped != 0 || len(result.Failures) != 1 || len(result.InstalledSkills) != 1 {
-		t.Fatalf("reconciled=%v result=%+v", ctx.reconciled, result)
-	}
-	loaded, err := install.LoadMetadata(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !loaded.Has("missing") {
-		t.Fatal("failed record pruned")
-	}
-}
-
-func TestRestoreGlobalSkills_PreviewMovedWithoutSaving(t *testing.T) {
-	dir := t.TempDir()
-	moved := filepath.Join(dir, "new", "demo")
-	if err := os.MkdirAll(moved, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(moved, "SKILL.md"), []byte("---\nname: demo\n---\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	hashes, err := install.ComputeFileHashes(moved)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := install.NewMetadataStore()
-	store.Set("old/demo", &install.MetadataEntry{Source: "github.com/user/repo/demo", Group: "old", FileHashes: hashes})
-	store.Set("bad", &install.MetadataEntry{Source: "file:///missing-skillshare-test"})
+	store.Set("_broken", &install.MetadataEntry{Source: "file:///nonexistent-skillshare-fixture", Tracked: true})
+	store.Set("plain", &install.MetadataEntry{Source: work})
 	if err := store.Save(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -128,16 +40,60 @@ func TestRestoreGlobalSkills_PreviewMovedWithoutSaving(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := &restoreTestContext{dir: dir, store: store}
-	missing, err := MissingGlobalSkills(&Config{Source: dir}, ctx, store)
-	if err != nil {
-		t.Fatal(err)
+	return dir, before
+}
+
+func TestRestoreTrackedRepos_OnlyTrackedAndWritesNoMetadata(t *testing.T) {
+	dir, before := restoreFixture(t)
+	ctx := &restoreTestContext{dir: dir}
+	result, err := RestoreTrackedRepos(&Config{Source: dir}, ctx, install.InstallOptions{Quiet: true, SkipAudit: true})
+	if err != nil || ctx.reconciled || !reflect.DeepEqual(result.InstalledSkills, []string{"_team"}) || !reflect.DeepEqual(result.FailedSkills, []string{"_broken"}) {
+		t.Fatalf("restore = %+v, %v (reconciled %v)", result, err, ctx.reconciled)
 	}
-	if len(missing) != 1 || missing[0].FullName() != "bad" {
-		t.Fatalf("missing = %+v", missing)
+	if _, err := os.Stat(filepath.Join(dir, "plain")); !os.IsNotExist(err) {
+		t.Fatalf("restored a plain record: %v", err)
 	}
-	after, err := os.ReadFile(filepath.Join(dir, install.MetadataFileName))
-	if err != nil || string(after) != string(before) {
+	if after, err := os.ReadFile(filepath.Join(dir, install.MetadataFileName)); err != nil || string(after) != string(before) {
+		t.Fatalf("restore wrote metadata (%v):\n%s", err, after)
+	}
+}
+
+func TestPreviewTrackedRestore_NamesOnlyTrackedRepos(t *testing.T) {
+	dir, before := restoreFixture(t)
+	names, legacy, err := PreviewTrackedRestore(&Config{Source: dir})
+	if err != nil || legacy || !reflect.DeepEqual(names, []string{"_broken", "_team"}) {
+		t.Fatalf("preview = %v, %v, %v", names, legacy, err)
+	}
+	if after, err := os.ReadFile(filepath.Join(dir, install.MetadataFileName)); err != nil || string(after) != string(before) {
 		t.Fatalf("preview wrote metadata: %v", err)
 	}
 }
+
+func TestPreviewTrackedRestore_ReportsLegacyRegistry(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "registry.yaml"), []byte("skills:\n  - name: _team\n    source: file:///x\n    tracked: true\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	names, legacy, err := PreviewTrackedRestore(&Config{Source: dir})
+	if err != nil || !legacy || len(names) != 0 {
+		t.Fatalf("preview = %v, %v, %v", names, legacy, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, install.MetadataFileName)); !os.IsNotExist(err) {
+		t.Fatal("preview migrated the legacy registry")
+	}
+}
+
+type restoreTestContext struct {
+	install.InstallContext
+	dir        string
+	reconciled bool
+}
+
+func (c *restoreTestContext) SourcePath() string          { return c.dir }
+func (c *restoreTestContext) Reconcile() error            { c.reconciled = true; return nil }
+func (*restoreTestContext) Mode() string                  { return "global" }
+func (*restoreTestContext) GitLabHosts() []string         { return nil }
+func (*restoreTestContext) AzureHosts() []string          { return nil }
+func (*restoreTestContext) CNBHosts() []string            { return nil }
+func (*restoreTestContext) GiteaHosts() []string          { return nil }
+func (*restoreTestContext) PostInstallSkill(string) error { return nil }

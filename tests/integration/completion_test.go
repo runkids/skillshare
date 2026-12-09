@@ -892,10 +892,10 @@ func TestCompletion_PullNoInstall_AllShells(t *testing.T) {
 	defer sb.Cleanup()
 	for shell, flag := range map[string]string{
 		"bash":       `pull_flags="--dry-run -n --force -f --no-install`,
-		"zsh":        "'--no-install[Skip installing recorded skills]'",
+		"zsh":        "'--no-install[Skip installing missing tracked repos]'",
 		"fish":       "using_command pull' -l no-install",
 		"powershell": "'pull' = '--dry-run', '-n', '--force', '-f', '--no-install'",
-		"nushell":    "--no-install             # Skip installing recorded skills",
+		"nushell":    "--no-install             # Skip installing missing tracked repos",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

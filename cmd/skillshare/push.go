@@ -375,16 +375,20 @@ func cmdPush(args []string) (err error) {
 	}
 	restoreResult, restoreErr := restorePulledSkills(cfg, false, width)
 	if restoreErr != nil {
-		restoreErr = fmt.Errorf("pushed, but installing recorded skills failed: %w", restoreErr)
+		restoreErr = fmt.Errorf("pushed, but installing tracked repos failed: %w", restoreErr)
 	}
 	if err := syncAfterRestore(cfg, restoreResult, true); err != nil {
 		fmt.Println()
 		ui.Row(ui.MarkWarn, "Sync", "remote updated, but syncing targets failed", width)
-		var retry []string
-		for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-			retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
+		// A pull retries the failed restores and syncs again, so it replaces the
+		// per-scope sync retries and the block stays within three commands.
+		retry := restoreRetryHint(restoreResult)
+		if retry == nil {
+			for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
+				retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
+			}
 		}
-		ui.Next(append(retry, installRetryHint(restoreResult)...)...)
+		ui.Next(retry...)
 		return errors.Join(restoreErr, fmt.Errorf("pushed, but target sync failed: %w", err))
 	}
 	return restoreErr
@@ -425,7 +429,7 @@ func printPushHelp() {
 	printHelp("skillshare push [options]", "Commit and push source skills to git remote.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-m, --message <msg>", "Commit message (default: \"Update skills\")"},
-			{"--pull", "Merge remote changes, push, install missing recorded skills, then sync"},
+			{"--pull", "Merge remote changes, push, install missing tracked repos, then sync"},
 			{"-n, --dry-run", "Preview changes without applying"},
 		}},
 		helpExamples(
