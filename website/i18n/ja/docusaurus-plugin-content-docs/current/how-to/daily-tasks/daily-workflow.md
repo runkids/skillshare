@@ -136,6 +136,7 @@ skillshare sync
 Agent は `~/.config/skillshare/agents/` にある単一の `.md` ファイルです。エディタで直接作成または編集します。
 
 ```bash
+mkdir -p ~/.config/skillshare/agents   # 最初の Agent のときのみ
 $EDITOR ~/.config/skillshare/agents/reviewer.md
 skillshare sync agents
 ```

@@ -292,7 +292,7 @@ Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Sourc
 .skillshare/agents/               # Project mode
 ```
 
-Agent Source는 `skillshare init`에 의해 `skills/`와 함께 자동으로 생성됩니다. `agents_source` 설정 필드로 Global 위치를 재정의할 수 있으며, Project mode는 항상 `.skillshare/agents/`를 사용합니다.
+Agent Source는 `skillshare init`이 아니라 agent를 추가하는 첫 명령이 생성합니다. `agents_source` 설정 필드로 Global 위치를 재정의할 수 있으며, Project mode는 항상 `.skillshare/agents/`를 사용합니다.
 
 ### Agent 파일 형식
 

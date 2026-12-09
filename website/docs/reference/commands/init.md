@@ -70,7 +70,7 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 
 With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. Output without a terminal has no colors or escape codes.
 
-`init` creates the skills source directory **and** an `agents/` sibling directory in one step, so both resource kinds are ready to use immediately. The agents directory is silent — no extra prompts or flags. See [Agents](/docs/understand/agents) for the agent file format.
+`init` creates the skills source directory only. The `agents/` directory beside it is created by the first command that adds an agent, such as `skillshare install`; to write an agent by hand, create the folder first. With `--git-root agents`, init creates it so git can version it. See [Agents](/docs/understand/agents) for the agent file format.
 
 :::info Universal target
 When any AI CLI is detected, `init` automatically recommends the **universal** target (`~/.agents/skills`). This is the shared directory used by [vercel-labs/skills](https://github.com/vercel-labs/skills) (`npx skills list`) to provide skills to all compatible agents at once.
@@ -90,19 +90,21 @@ skillshare init -p --targets claude,cursor  # Choose the tools
 skillshare init -p --visible                    # Use a visible skillshare/ directory
 ```
 
+The interactive list shows every tool: the tools found in the project, which start checked, then `universal` (`.agents/skills`, shared by many tools), then the rest. Press `/` to filter.
+
 ### What Happens
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-After init, commit the project directory to git (both `skills/` and `agents/`). Use `--visible` to create `skillshare/` instead of `.skillshare/`. See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
+After init, commit the project directory to git (`skills/`, and `agents/` once you add agents). Use `--visible` to create `skillshare/` instead of `.skillshare/`. See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 
 ## Discover Mode
 

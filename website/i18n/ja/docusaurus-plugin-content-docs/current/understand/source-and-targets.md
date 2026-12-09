@@ -138,7 +138,7 @@ Agent は Skill と並ぶリソースの種類です。`skills/` の隣にある
     └── auditor.md
 ```
 
-同じ `skillshare init` の実行で両方のディレクトリが作成されます。エージェントは(ネストしたディレクトリのない)単一の `.md` ファイルであり、`skillshare sync`(またはエージェントのみを対象にする `skillshare sync agents`)によって同期されます。
+`skillshare init` は `skills/` を作成し、`agents/` は最初のエージェントを追加したときに作成されます。エージェントは(ネストしたディレクトリのない)単一の `.md` ファイルであり、`skillshare sync`(またはエージェントのみを対象にする `skillshare sync agents`)によって同期されます。
 
 **エージェントをサポートする target。** すべての AI CLI がエージェント用ディレクトリを提供しているわけではありません。対応している target は [Agents — Supported Targets](/docs/understand/agents#supported-targets) に一覧があります。それ以外の target は、エージェント同期時に(`No agents folder: <targets>` という警告とともに)スキップされます。Skill に適用されるのと同じ merge / copy / symlink モードが、エージェントにも適用されます。
 

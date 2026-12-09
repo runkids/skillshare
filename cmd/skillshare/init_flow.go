@@ -156,7 +156,7 @@ func askKeepLocal(p *initPlan, detected []detectedDir) error {
 	options := make([]ui.Option, len(local))
 	values := make([]string, len(local))
 	for i, s := range local {
-		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", s.name, theme.Dim().Render(s.tool)), Value: s.from}
+		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", s.name, theme.Dim().Render(s.tool)), Value: s.from, Name: s.name}
 		values[i] = s.from
 	}
 	title := fmt.Sprintf("%s on this machine aren't in the repo. Keep them?", plural(len(local), "skill"))
@@ -186,7 +186,7 @@ func askTools(p *initPlan, opts *initOptions, detected []detectedDir) error {
 	}
 	options := make([]ui.Option, len(detected))
 	for i, d := range detected {
-		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", d.name, theme.Dim().Render(toolStatus(d))), Value: d.name}
+		options[i] = ui.Option{Label: fmt.Sprintf("%-14s %s", d.name, theme.Dim().Render(toolStatus(d))), Value: d.name, Name: d.name}
 	}
 	chosen, err := ui.MultiSelect("Sync skills to which tools?", options, p.targets)
 	if err != nil {

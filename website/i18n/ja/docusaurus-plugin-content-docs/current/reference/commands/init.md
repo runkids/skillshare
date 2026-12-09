@@ -69,7 +69,7 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 
 `--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
-`init` は Skill の source ディレクトリと、それに並ぶ `agents/` ディレクトリを一度に作成するため、両方のリソース種別がすぐに使える状態になります。agents ディレクトリはサイレントに作成されます — 追加のプロンプトやフラグはありません。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
+`init` が作成するのは Skill の source ディレクトリのみです。その隣の `agents/` ディレクトリは、`skillshare install` など agent を追加する最初のコマンドによって作成されます。agent を手動で書く場合は、先にフォルダを作成してください。`--git-root agents` を指定した場合は、git で管理するために init が作成します。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
 
 :::info universal Target
 いずれかの AI CLI が検出されると、`init` は自動的に **universal** Target（`~/.agents/skills`）を推奨します。これは、互換性のあるすべての agent に一括で Skill を提供するために [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）が使用する共有ディレクトリです。
@@ -89,19 +89,21 @@ skillshare init -p --targets claude,cursor  # ツールを指定
 skillshare init -p --visible                    # 可視の skillshare/ ディレクトリを使用
 ```
 
+インタラクティブなリストにはすべてのツールが表示されます。最初に project 内で見つかったツール（最初からチェック済み）、次に `universal`（`.agents/skills`、多くのツールで共有）、その後に残りのツールが並びます。`/` を押すと絞り込めます。
+
 ### 実行される処理
 
 ```mermaid
 flowchart TD
     TITLE["skillshare init -p"]
-    S1["1. Create .skillshare/skills + .skillshare/agents"]
+    S1["1. Create .skillshare/skills"]
     S2["2. Detect AI CLI directories"]
     S3["3. Create target skill directories"]
     S4["4. Write config.yaml"]
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-init 後は、project ディレクトリ（`skills/` と `agents/` の両方）を git にコミットしてください。`--visible` を使うと `.skillshare/` の代わりに `skillshare/` を作成します。完全なガイドは [Project Setup](/docs/how-to/sharing/project-setup) を参照してください。
+init 後は、project ディレクトリ（`skills/`、および agent を追加した後は `agents/`）を git にコミットしてください。`--visible` を使うと `.skillshare/` の代わりに `skillshare/` を作成します。完全なガイドは [Project Setup](/docs/how-to/sharing/project-setup) を参照してください。
 
 ## Discover モード
 

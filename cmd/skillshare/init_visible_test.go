@@ -35,7 +35,7 @@ func TestPerformProjectInit_Visible(t *testing.T) {
 	}
 
 	dir := filepath.Join(root, "skillshare")
-	for _, sub := range []string{"config.yaml", "skills", "agents", ".gitignore"} {
+	for _, sub := range []string{"config.yaml", "skills", ".gitignore"} {
 		if _, err := os.Stat(filepath.Join(dir, sub)); err != nil {
 			t.Errorf("missing %s in visible project directory: %v", sub, err)
 		}
