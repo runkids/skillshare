@@ -351,6 +351,37 @@ func TestToolReviewConnectionIdentityChanges(t *testing.T) {
 	if recordFor(newLiveProbe(base, "/first", time.Second, firstOpts)).Connection != recordFor(newLiveProbe(base, "/first", time.Second, secondOpts)).Connection { t.Fatal("rotated environment reference changed identity") }
 }
 
+func TestToolReviewConnectionChangeRefusesOldRevision(t *testing.T) {
+	old := Server{Command: "tool", Args: []string{"old"}, Env: map[string]Value{"REGION": {Literal: "west"}}, Headers: map[string]Value{"X-Region": {Literal: "west"}}}
+	cases := map[string]struct { old Server; changed Server; oldDir string; newDir string }{
+		"args": {old, Server{Command: "tool", Args: []string{"new"}, Env: old.Env, Headers: old.Headers}, "/one", "/one"},
+		"env": {old, Server{Command: "tool", Args: old.Args, Env: map[string]Value{"REGION": {Literal: "east"}}, Headers: old.Headers}, "/one", "/one"},
+		"header": {old, Server{Command: "tool", Args: old.Args, Env: old.Env, Headers: map[string]Value{"X-Region": {Literal: "east"}}}, "/one", "/one"},
+		"directory": {old, old, "/one", "/two"},
+		"url": {Server{URL: "https://one.example/mcp"}, Server{URL: "https://two.example/mcp"}, "", ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := checkService(t, "mcp: {}\n")
+			source, err := LoadSource(s.ConfigPath)
+			if err != nil { t.Fatal(err) }
+			probe := func(server Server, dir string) *liveProbe {
+				p := newLiveProbe(server, dir, time.Second, offlineCheck())
+				p.tools = map[string]probedTool{"read": {fields: map[string]string{"description": "hash"}, raw: json.RawMessage(`{"name":"read"}`)}}
+				return p
+			}
+			before, after := probe(tc.old, tc.oldDir), probe(tc.changed, tc.newDir)
+			pins := toolPinFile{Version: 2, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"server": recordFor(before)}}}
+			if err := writeJSONFile(s.toolPinsPath(), pins); err != nil { t.Fatal(err) }
+			baseline := s.loadToolBaseline()
+			oldRevision := toolRevision("", "server", recordFor(before), baseline.pins)
+			review, _ := baseline.compare("", "server", after)
+			if review == nil || review.Status != "connection" || review.Revision == oldRevision { t.Fatalf("changed connection kept revision: %+v", review) }
+			if err := baseline.accept(s, source, "", "server", after, oldRevision); !errors.Is(err, ErrStaleReview) { t.Fatalf("old revision accepted: %v", err) }
+		})
+	}
+}
+
 func TestToolReviewEmptyAndLegacyDifferences(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	p := newLiveProbe(Server{Command: "tool"}, "", time.Second, offlineCheck())
