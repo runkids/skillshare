@@ -231,9 +231,9 @@ func pullSummary(info *gitops.UpdateInfo) string {
 }
 
 func printPullHelp() {
-	printHelp("skillshare pull [options]", "Pull, install missing recorded skills, and sync targets.",
+	printHelp("skillshare pull [options]", "Pull, install missing tracked repos, and sync targets.",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--no-install", "Skip installing recorded skills"},
+			{"--no-install", "Skip installing missing tracked repos"},
 			{"-n, --dry-run", "Preview changes without applying"},
 			{"-f, --force", "Force-pull (reset local to remote on first pull)"},
 		}},

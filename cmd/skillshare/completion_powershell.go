@@ -24,7 +24,7 @@ $_skillshareCompleter = {
             @{ Name = 'backup'; Desc = 'Create backup of targets' }
             @{ Name = 'restore'; Desc = 'Restore target from backup' }
             @{ Name = 'collect'; Desc = 'Collect local skills/agents from targets' }
-            @{ Name = 'pull'; Desc = 'Pull, install missing recorded skills, and sync Targets' }
+            @{ Name = 'pull'; Desc = 'Pull, install missing tracked repos, and sync Targets' }
             @{ Name = 'push'; Desc = 'Commit and push source to git remote' }
             @{ Name = 'commit'; Desc = 'Create local git commit without pushing' }
             @{ Name = 'doctor'; Desc = 'Check environment and diagnose issues' }

@@ -5,7 +5,6 @@ package integration
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -14,7 +13,9 @@ import (
 	"skillshare/internal/testutil"
 )
 
-func TestPullInstall_RefreshesRestoredTrackedHashes(t *testing.T) {
+// A restore writes no committed file, so the source repo stays clean and the
+// next pull runs, even when the tracked repo moved on after it was recorded.
+func TestPullInstall_RestoreLeavesSourceClean(t *testing.T) {
 	a, b, _, _ := pullInstallMachines(t)
 	work := filepath.Join(a.Root, "fixture", "seed-main")
 	if err := os.WriteFile(filepath.Join(work, "SKILL.md"), []byte("---\nname: team\n---\n# Updated team\n"), 0644); err != nil {
@@ -23,34 +24,33 @@ func TestPullInstall_RefreshesRestoredTrackedHashes(t *testing.T) {
 	testutil.RunGit(t, work, "add", "SKILL.md")
 	testutil.RunGit(t, work, "commit", "-m", "advance upstream")
 	testutil.RunGit(t, work, "push", "origin", "HEAD:main")
-	b.RunCLIEnv(b.MachineEnv(), "pull", "--no-install", "-g").AssertSuccess(t)
-	store, err := install.LoadMetadata(b.SourcePath)
-	if err != nil {
-		t.Fatal(err)
+	recorded := testutil.RunGit(t, a.SourcePath, "show", "HEAD:.metadata.json")
+	assertClean := func(step string) {
+		t.Helper()
+		if out := testutil.RunGit(t, b.SourcePath, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+			t.Fatalf("%s left the source dirty:\n%s", step, out)
+		}
 	}
-	old := store.GetByPath("_team").FileHashes["SKILL.md"]
-	store.Set("_broken", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(filepath.Join(b.Root, "unavailable")), Tracked: true, FileHashes: map[string]string{"SKILL.md": "old-failed-hash"}})
-	if err := store.Save(b.SourcePath); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, b.SourcePath, "add", ".metadata.json")
-	testutil.RunGit(t, b.SourcePath, "commit", "-m", "record unavailable skill")
+
 	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
-	b.RunCLIEnv(b.MachineEnv(), "sync", "-g").AssertSuccess(t)
-	store, err = install.LoadMetadata(b.SourcePath)
-	if err != nil {
+	if !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
+		t.Fatal("tracked repo was not restored")
+	}
+	assertClean("pull")
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+
+	if err := os.RemoveAll(filepath.Join(b.SourcePath, "_team")); err != nil {
 		t.Fatal(err)
 	}
-	want, err := install.ComputeFileHashes(filepath.Join(b.SourcePath, "_team"))
-	if err != nil {
-		t.Fatal(err)
+	b.CreateSkill("local", map[string]string{"SKILL.md": "# Local\n"})
+	b.RunCLIEnv(b.MachineEnv(), "push", "--pull", "-m", "Local", "-g").AssertSuccess(t)
+	if !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
+		t.Fatal("push --pull did not restore the tracked repo")
 	}
-	got := store.GetByPath("_team").FileHashes
-	if old == want["SKILL.md"] || !reflect.DeepEqual(got, want) {
-		t.Fatalf("restored tracked hashes = %v; want %v (old SKILL.md hash %s)", got, want, old)
-	}
-	if entry := store.GetByPath("_broken"); entry == nil || entry.FileHashes["SKILL.md"] != "old-failed-hash" {
-		t.Fatal("failed record or its hashes changed")
+	assertClean("push --pull")
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	if got := testutil.RunGit(t, b.SourcePath, "show", "HEAD:.metadata.json"); got != recorded {
+		t.Fatalf("records changed:\n%s\nwant:\n%s", got, recorded)
 	}
 }
 
@@ -89,7 +89,7 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	before := treeSnapshot(t, b.Home)
 	result := b.RunCLIEnv(b.MachineEnv(), "pull", "--dry-run", "-g")
 	result.AssertSuccess(t)
-	result.AssertRowContains(t, "Install", "would install 1 missing record: _team")
+	result.AssertRowContains(t, "Install", "would install 1 missing tracked repo: _team")
 	assertTreeUnchanged(t, before, b.Home)
 
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
@@ -136,6 +136,10 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "blocked by security audit")
+	result.AssertAnyOutputContains(t, "retry in a terminal, which asks before installing a blocked repo")
+	if strings.Contains(result.Stdout+result.Stderr, "--force") {
+		t.Fatalf("pull offered --force for a blocked restore:\n%s%s", result.Stdout, result.Stderr)
+	}
 	if b.FileExists(filepath.Join(b.SourcePath, "_team")) {
 		t.Fatal("unsafe repo installed")
 	}
@@ -146,7 +150,7 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.Set("broken", &install.MetadataEntry{Source: filepath.Join(b.Root, "unavailable")})
+	store.Set("_broken", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(filepath.Join(b.Root, "unavailable")), Tracked: true})
 	if err := store.Save(b.SourcePath); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +170,7 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 		t.Fatal("good entry was not installed")
 	}
 	after, err := install.LoadMetadata(b.SourcePath)
-	if err != nil || !after.Has("broken") {
+	if err != nil || !after.Has("_broken") {
 		t.Fatalf("lost failed record: %+v %v", after, err)
 	}
 	assertRetryHintAfterSync(t, result.Stdout)
@@ -174,7 +178,7 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	pushed := b.RunCLIEnv(b.MachineEnv(), "push", "--pull", "-m", "Another local", "-g")
 	assertRetryHintAfterSync(t, pushed.Stdout)
 
-	// The installed record is present, so only the broken record is attempted.
+	// The installed repo is present, so only the broken one is attempted.
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "broken")
@@ -189,7 +193,7 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 // instead of sitting above its rows.
 func assertRetryHintAfterSync(t *testing.T, stdout string) {
 	t.Helper()
-	hint, synced := strings.Index(stdout, "retry the failed ones"), strings.Index(stdout, "Synced ")
+	hint, synced := strings.Index(stdout, "retry the failed tracked repos"), strings.Index(stdout, "Synced ")
 	if hint < 0 || synced < 0 || hint < synced {
 		t.Errorf("retry hint is not after the sync:\n%s", stdout)
 	}
@@ -205,8 +209,17 @@ func TestPullInstall_Scope(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fixture, "SKILL.md"), []byte("---\nname: demo\n---\n# Demo\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	trackedDir := filepath.Join(sb.Root, "tracked")
+	if err := os.MkdirAll(trackedDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	tracked := testutil.SetupBareRemoteRepo(t, trackedDir)
+	testutil.SeedRemoteBranch(t, trackedDir, tracked, "main", map[string]string{"SKILL.md": "---\nname: demo\n---\n# Demo\n"})
+	// A plain record whose folder is gone was removed on purpose: pull never
+	// installs it, whatever the scope.
 	store := install.NewMetadataStore()
-	store.Set("demo", &install.MetadataEntry{Source: fixture})
+	store.Set("plain", &install.MetadataEntry{Source: fixture})
+	store.Set("_demo", &install.MetadataEntry{Source: "file://" + filepath.ToSlash(tracked), Tracked: true, Branch: "main"})
 	if err := store.Save(sb.SourcePath); err != nil {
 		t.Fatal(err)
 	}
@@ -234,13 +247,16 @@ func TestPullInstall_Scope(t *testing.T) {
 			testutil.RunGit(t, gitDir, "push", "-u", "origin", "HEAD:refs/heads/"+scope)
 			result := sb.RunCLIEnv(sb.MachineEnv(), "pull", "-g")
 			result.AssertSuccess(t)
+			if sb.FileExists(filepath.Join(sb.SourcePath, "plain")) {
+				t.Fatal("pull installed a plain record")
+			}
 			if scope == "root" {
-				if !sb.FileExists(filepath.Join(sb.SourcePath, "demo", "SKILL.md")) {
+				if !sb.FileExists(filepath.Join(sb.SourcePath, "_demo", "SKILL.md")) {
 					t.Fatal("root did not restore")
 				}
 			} else {
-				if sb.FileExists(filepath.Join(sb.SourcePath, "demo", "SKILL.md")) {
-					t.Fatal("non-skills scope restored skill")
+				if sb.FileExists(filepath.Join(sb.SourcePath, "_demo")) {
+					t.Fatal("non-skills scope restored a tracked repo")
 				}
 				if strings.Contains(result.Stdout, "Install ") {
 					t.Fatal("unexpected install row")
@@ -250,7 +266,7 @@ func TestPullInstall_Scope(t *testing.T) {
 	}
 }
 
-func TestPullInstall_MovedSkillAndLegacyRegistryDryRun(t *testing.T) {
+func TestPullInstall_LegacyRegistryDryRun(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	target := sb.CreateTarget("claude")
@@ -267,27 +283,4 @@ func TestPullInstall_MovedSkillAndLegacyRegistryDryRun(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "legacy registry records will be listed")
 	assertTreeUnchanged(t, before, sb.Home)
-
-	sb.CreateSkill("group/demo", map[string]string{"SKILL.md": "---\nname: demo\n---\n# Demo\n"})
-	hashes, err := install.ComputeFileHashes(filepath.Join(sb.SourcePath, "group", "demo"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := install.NewMetadataStore()
-	store.Set("demo", &install.MetadataEntry{Source: filepath.Join(sb.Root, "origin"), Type: "local", FileHashes: hashes})
-	if err := store.Save(sb.SourcePath); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, sb.SourcePath, "add", "-A")
-	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "moved skill")
-	result = sb.RunCLIEnv(sb.MachineEnv(), "pull", "-g")
-	result.AssertSuccess(t)
-	if strings.Contains(result.Stdout, "Install ") {
-		t.Fatalf("unexpected install row: %s", result.Stdout)
-	}
-	store, err = install.LoadMetadata(sb.SourcePath)
-	if err != nil || store.Get("demo") != nil || store.Get("group/demo") == nil {
-		t.Fatalf("record not adopted: %+v %v", store, err)
-	}
-
 }

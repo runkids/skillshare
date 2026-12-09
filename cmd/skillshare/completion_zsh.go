@@ -22,7 +22,7 @@ _skillshare() {
         'backup:Create backup of targets'
         'restore:Restore target from backup'
         'collect:Collect local skills/agents from targets'
-        'pull:Pull, install missing recorded skills, and sync Targets'
+        'pull:Pull, install missing tracked repos, and sync Targets'
         'push:Commit and push source to git remote'
         'commit:Create local git commit without pushing'
         'doctor:Check environment and diagnose issues'
@@ -403,7 +403,7 @@ _skillshare() {
                     ;;
                 pull)
                     _arguments \
-                        '--no-install[Skip installing recorded skills]' \
+                        '--no-install[Skip installing missing tracked repos]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--force[Force pull]' \
@@ -415,7 +415,7 @@ _skillshare() {
                     _arguments \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
-                        '--pull[Merge remote changes, push, install missing recorded skills, then sync]' \
+                        '--pull[Merge remote changes, push, install missing tracked repos, then sync]' \
                         '--message[Commit message]:message:' \
                         '-m[Commit message]:message:' \
                         '--help[Show help]' \
