@@ -438,7 +438,7 @@ _skillshare() {
                         '-h[Show help]'
                     ;;
                 shared)
-                    _arguments '1:action:(init status add localize skip unskip)' '2:kind:(extras)' '3:name: ' '--path[Shared file]:file:_files' '--move[Move kind]:kind:(extras)' '--all[Move all]' '--dry-run[Preview]' '--json[JSON output]' '--help[Show help]' '-g[Global]'
+                    _arguments '1:action:(init status add localize skip unskip)' '2:kind:(extras)' '3:name: ' '--path[Shared file]:file:_files' '--move[Move kind]:kind:(extras)' '--all[Move all]' '--dry-run[Preview]' '--json[JSON output]' '--help[Show help]' '-h[Show help]' '--global[Global]' '-g[Global]' '-n[Preview]'
                     ;;
                 # Project command
                 project)

@@ -103,6 +103,20 @@ func PlanSharedCopies(copies []config.SharedCopy) (*SharedCopyPlan, error) {
 		}
 		for _, rel := range files {
 			src, dst := filepath.Join(c.From, rel), filepath.Join(c.To, rel)
+			if c.File == "" {
+				root, rootErr := filepath.EvalSymlinks(c.From)
+				resolved, linkErr := filepath.EvalSymlinks(src)
+				if rootErr != nil {
+					return nil, rootErr
+				}
+				if linkErr != nil {
+					return nil, fmt.Errorf("cannot resolve %s: %w", src, linkErr)
+				}
+				within, relErr := filepath.Rel(root, resolved)
+				if relErr != nil || within == ".." || len(within) > 3 && within[:3] == ".."+string(filepath.Separator) {
+					return nil, fmt.Errorf("cannot copy link outside source: %s", src)
+				}
+			}
 			input, openErr := os.Open(src)
 			if openErr != nil {
 				return nil, openErr

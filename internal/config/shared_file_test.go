@@ -81,7 +81,7 @@ func TestSharedFilePrecedenceAndPortability(t *testing.T) {
 		if tc.applied > 0 && cfg.TopLevelExtras()[len(cfg.TopLevelExtras())-1].Targets[0].Extension != filepath.Join(dir, "convert") {
 			t.Fatalf("extension path: %+v", cfg.TopLevelExtras())
 		}
-		if tc.applied > 0 && !slices.Contains(status.Warnings, "not portable: "+source) {
+		if !slices.Contains(status.Warnings, "not portable: "+source) {
 			t.Fatalf("missing warning: %+v", status)
 		}
 	}

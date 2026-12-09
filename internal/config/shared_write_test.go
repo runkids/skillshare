@@ -114,6 +114,102 @@ func TestSharedAddInterruptedAndRetry(t *testing.T) {
 			}
 		})
 	}
+	t.Run("init move copied source", testSharedInitMoveInterruptedAndRetry)
+}
+
+func testSharedInitMoveInterruptedAndRetry(t *testing.T) {
+	for _, stage := range []string{"copy", "shared", "restore", "local"} {
+		t.Run(stage, func(t *testing.T) {
+			d := t.TempDir()
+			local := filepath.Join(d, "local", "config.yaml")
+			shared := filepath.Join(d, "shared", "team.yaml")
+			os.MkdirAll(filepath.Join(d, "local", "rules"), 0755)
+			os.MkdirAll(filepath.Dir(shared), 0755)
+			os.WriteFile(filepath.Join(d, "local", "rules", "one"), []byte("rule"), 0644)
+			os.WriteFile(local, []byte("targets: {}\nextras: [{name: rules, source: rules}]\n"), 0644)
+			t.Chdir(filepath.Dir(local))
+			change, err := PrepareSharedInit(local, shared, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			copyFiles := func() error {
+				for _, c := range change.Copies {
+					if err := os.MkdirAll(c.To, 0755); err != nil {
+						return err
+					}
+					b, err := os.ReadFile(filepath.Join(c.From, "one"))
+					if err != nil {
+						return err
+					}
+					if err := os.WriteFile(filepath.Join(c.To, "one"), b, 0644); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			injected := errors.New("stop")
+			restored := false
+			if stage == "restore" {
+				check := change.local.check
+				change.local.check = func() error {
+					if restored {
+						return injected
+					}
+					return check()
+				}
+			}
+			err = change.Apply(func() error {
+				if err := copyFiles(); err != nil {
+					return err
+				}
+				if stage == "copy" {
+					return injected
+				}
+				return nil
+			}, func() error {
+				if stage == "shared" {
+					return injected
+				}
+				restored = true
+				return nil
+			})
+			if stage == "local" && err != nil {
+				t.Fatal(err)
+			}
+			if stage != "local" && !errors.Is(err, injected) {
+				t.Fatalf("interruption: %v", err)
+			}
+
+			check := func() {
+				cfg, err := LoadReadOnlyPath(local)
+				if err != nil {
+					t.Fatal(err)
+				}
+				extras := cfg.TopLevelExtras()
+				if len(extras) != 1 || extras[0].Name != "rules" {
+					t.Fatalf("extras: %+v", extras)
+				}
+				src := ResolveExtrasSourceDir(extras[0], cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+				b, err := os.ReadFile(filepath.Join(src, "one"))
+				if err != nil || string(b) != "rule" {
+					t.Fatalf("source: %s %q %v", src, b, err)
+				}
+			}
+			check()
+			if stage != "local" {
+				change, err = PrepareSharedInit(local, shared, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := change.Apply(copyFiles, nil); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := PrepareSharedInit(local, shared, true); err == nil {
+				t.Fatal("completed init should report the existing shared path")
+			}
+			check()
+		})
+	}
 }
 
 func TestSharedAddStaleSnapshots(t *testing.T) {
@@ -177,6 +273,26 @@ func TestSharedInitNewFileAppearsAfterRead(t *testing.T) {
 		t.Fatalf("new file accepted: %v", err)
 	}
 }
+
+func TestSharedInitRepairsMissingFile(t *testing.T) {
+	d := t.TempDir()
+	local := filepath.Join(d, "config.yaml")
+	shared := filepath.Join(d, "replacement.yaml")
+	os.WriteFile(local, []byte("shared: {path: ./missing.yaml}\ntargets: {}\n"), 0644)
+	change, err := PrepareSharedInit(local, shared, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(change.Warnings) == 0 || !strings.Contains(change.Warnings[0], "missing") {
+		t.Fatalf("missing reason: %v", change.Warnings)
+	}
+	if err := change.Apply(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(shared); err != nil {
+		t.Fatal(err)
+	}
+}
 func TestSharedSkipCaseAndGlob(t *testing.T) {
 	d := t.TempDir()
 	local := filepath.Join(d, "config.yaml")
@@ -234,7 +350,7 @@ func TestSharedAddDifferentDeclarationAdvice(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := PrepareSharedAdd(local, "rules")
-	if err == nil || !strings.Contains(err.Error(), "remove the local override") || !strings.Contains(err.Error(), "skip") {
+	if err == nil || !strings.Contains(err.Error(), "remove the local override") || !strings.Contains(err.Error(), "edit the shared file") {
 		t.Fatalf("missing recovery advice: %v", err)
 	}
 }

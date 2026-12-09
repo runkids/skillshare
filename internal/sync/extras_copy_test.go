@@ -8,6 +8,22 @@ import (
 	"testing"
 )
 
+func TestSharedCopyRejectsOutsideSymlink(t *testing.T) {
+	d := t.TempDir()
+	src := filepath.Join(d, "source")
+	os.Mkdir(src, 0755)
+	os.WriteFile(filepath.Join(d, "private"), []byte("secret"), 0644)
+	link := filepath.Join(src, "link")
+	os.Symlink(filepath.Join(d, "private"), link)
+	_, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: filepath.Join(d, "dest"), Root: d}})
+	if err == nil || !strings.Contains(err.Error(), link) {
+		t.Fatalf("outside link accepted: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(d, "dest")); !os.IsNotExist(err) {
+		t.Fatalf("destination written: %v", err)
+	}
+}
+
 func TestSharedCopiesPreflight(t *testing.T) {
 	d := t.TempDir()
 	src := filepath.Join(d, "source")
@@ -65,8 +81,8 @@ func TestSharedCopiesCases(t *testing.T) {
 		os.Mkdir(src, 0755)
 		os.Mkdir(filepath.Join(src, ".git"), 0755)
 		os.WriteFile(filepath.Join(src, ".git", "hidden"), []byte("x"), 0644)
-		os.WriteFile(filepath.Join(d, "actual"), []byte("linked"), 0644)
-		if err := os.Symlink(filepath.Join(d, "actual"), filepath.Join(src, "link")); err != nil {
+		os.WriteFile(filepath.Join(src, "actual"), []byte("linked"), 0644)
+		if err := os.Symlink(filepath.Join(src, "actual"), filepath.Join(src, "link")); err != nil {
 			t.Skip(err)
 		}
 		p, err := PlanSharedCopies([]config.SharedCopy{{From: src, To: dst, Root: d}})
@@ -204,14 +220,14 @@ func TestSharedCopiesSymlinkedSourceFileRoundTrip(t *testing.T) {
 	if err := os.Symlink(actual, filepath.Join(local, "one")); err != nil {
 		t.Skip(err)
 	}
-	add, err := PlanSharedCopies([]config.SharedCopy{{From: local, To: shared, Root: d}})
+	add, err := PlanSharedCopies([]config.SharedCopy{{From: local, To: shared, Root: d, File: "one"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = add.Apply(); err != nil {
 		t.Fatal(err)
 	}
-	reverse, err := PlanSharedCopies([]config.SharedCopy{{From: shared, To: local, Root: d}})
+	reverse, err := PlanSharedCopies([]config.SharedCopy{{From: shared, To: local, Root: d, File: "one"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +237,7 @@ func TestSharedCopiesSymlinkedSourceFileRoundTrip(t *testing.T) {
 	if err = os.WriteFile(actual, []byte("different"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = PlanSharedCopies([]config.SharedCopy{{From: shared, To: local, Root: d}}); err == nil {
+	if _, err = PlanSharedCopies([]config.SharedCopy{{From: shared, To: local, Root: d, File: "one"}}); err == nil {
 		t.Fatal("different linked destination accepted")
 	}
 }

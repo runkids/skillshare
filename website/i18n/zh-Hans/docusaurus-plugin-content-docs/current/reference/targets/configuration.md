@@ -818,7 +818,7 @@ shared:
 | `path` | 是 | 共享设置文件。相对路径相对于存放 `config.yaml` 的文件夹解析 |
 | `skip.extras` | 否 | 不在本机应用的共享 extra 的名称或 glob 模式（`*`、`?`、`[...]`）。下一次 [extras sync](/docs/reference/commands/sync#sync-extras) 会解除被跳过的 extra 放置的内容，编辑过的内容会保留 |
 
-`extras:` 中同名的 extra 会在本机整体替换共享的那个；下一次 [extras sync](/docs/reference/commands/sync#sync-extras) 会解除共享的那个在替换者不投放之处放置的内容，编辑过的内容会保留。共享 extra 从不写入 `config.yaml`；试图修改它的命令和仪表盘操作会以 `shared_owned` 停止。仅限全局模式。
+`extras:` 中同名的 extra 会在本机整体替换共享的那个；下一次 [extras sync](/docs/reference/commands/sync#sync-extras) 会解除共享的那个在替换者不投放之处放置的内容，编辑过的内容会保留。`shared localize` 将共享 extra 复制到 `config.yaml` 作为覆盖；试图修改它的命令和仪表盘操作会以 `shared_owned` 停止。仅限全局模式。
 
 共享文件有自己的 schema `schemas/shared.schema.json`，只包含 `version: 1` 和 `extras`：
 

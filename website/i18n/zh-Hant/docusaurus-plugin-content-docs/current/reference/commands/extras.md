@@ -338,10 +338,10 @@ extra 也可以來自 `config.yaml` 中 [`shared.path`](/docs/reference/targets/
 它們和 `config.yaml` 中的 extra 一樣會出現在清單、sync、`status` 與 `doctor` 中，但在本機是唯讀的。對共享檔案擁有的名稱執行 `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` TUI 操作或儀表板編輯時，會以下列訊息停止，且不做任何變更：
 
 ```
-shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+shared_owned: extra "rules" comes from the shared file; edit the shared file, or run skillshare shared localize extras rules to override it on this machine
 ```
 
-要在所有機器上修改，請編輯共享檔案並 push。只想在一台機器上修改，可把項目複製到 `config.yaml` 的 `extras:`（同名 extra 會取代共享的那個），或把名稱加入 `shared.skip.extras`。被略過或被覆寫的共享 extra 不會被拒絕。
+要在所有機器上修改，請編輯共享檔案並 push。在本機覆寫請執行 `skillshare shared localize extras <name>`，略過請執行 `skillshare shared skip extras <name>`。
 
 共享檔案無法使用時，`sync extras` 會在放置任何內容之前說明原因並停止。
 

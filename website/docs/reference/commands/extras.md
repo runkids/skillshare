@@ -408,10 +408,10 @@ Extras can also come from a shared settings file that [`shared.path`](/docs/refe
 They list, sync and show in `status` and `doctor` like extras in `config.yaml`, but they are read-only on this machine. For a name the shared file owns here, `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, the `extras list` TUI actions, and the dashboard's edits stop with:
 
 ```
-shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+shared_owned: extra "rules" comes from the shared file; edit the shared file, or run skillshare shared localize extras rules to override it on this machine
 ```
 
-Nothing changes. To change it everywhere, edit the shared file and push. To change it on one machine, copy the entry into `extras:` in `config.yaml`, where a same-named extra replaces the shared one, or add its name to `shared.skip.extras`. A skipped or overridden shared extra is not refused.
+Nothing changes. To change it everywhere, edit the shared file and push. On one machine, run `skillshare shared localize extras <name>` to create an override or `skillshare shared skip extras <name>` to skip it. A skipped or overridden shared extra is not refused.
 
 When the shared file cannot be used, `sync extras` stops with the reason before placing anything.
 

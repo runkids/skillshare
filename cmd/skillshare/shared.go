@@ -118,11 +118,18 @@ func sharedSkipsMaintenance(args []string) bool {
 func cmdShared(args []string) error {
 	o, err := parseSharedArgs(args)
 	if err != nil {
+		if slices.Contains(args, "--json") {
+			return writeJSONError(err)
+		}
 		return err
 	}
 	if o.action == "help" {
-		fmt.Println("Usage: skillshare shared init [--path P] [--move extras | --all] [--dry-run]\n       skillshare shared status [--json]\n       skillshare shared {add|localize|skip|unskip} extras <name> [--dry-run]")
+		printHelp("skillshare shared <action> [options]", "Manage shared extras.", helpGroup{title: "Commands", rows: []helpRow{{"init", "Create or adopt a shared file"}, {"status", "Show shared entries"}, {"add|localize|skip|unskip extras <name>", "Manage an extra"}}}, helpGroup{title: "Options", rows: []helpRow{{"--path P", "Shared file path for init"}, {"--move extras", "Move extras on init"}, {"--all", "Move all supported kinds"}, {"-n, --dry-run", "Preview changes"}, {"--json", "Output status as JSON"}, {"-g, --global", "Use global configuration"}, {"-h, --help", "Show help"}}})
 		return nil
 	}
-	return runShared(o)
+	err = runShared(o)
+	if err != nil && o.json {
+		return writeJSONError(err)
+	}
+	return err
 }

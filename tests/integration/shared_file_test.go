@@ -98,7 +98,7 @@ func TestSharedFile_CLIRefusesOwnedMutations(t *testing.T) {
 	targetHash := sha256.Sum256(targetBefore)
 	for _, args := range [][]string{{"extras", "init", "rules", "--target", target, "--force", "-g"}, {"extras", "remove", "rules", "--force", "-g"}, {"extras", "rules", "--add-target", target + "2", "-g"}, {"extras", "rules", "--remove-target", target, "-g"}, {"extras", "rules", "--mode", "copy", "-g"}} {
 		result := sb.RunCLI(args...)
-		if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "shared_owned") || !strings.Contains(result.Stdout+result.Stderr, "copy its entry into the extras list in config.yaml") {
+		if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "shared_owned") || !strings.Contains(result.Stdout+result.Stderr, "skillshare shared localize extras rules") {
 			t.Errorf("%v: %+v", args, result)
 		}
 	}

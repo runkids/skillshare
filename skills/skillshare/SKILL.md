@@ -190,7 +190,7 @@ skillshare sync extras
 
 `shared` creates or adopts the shared settings file in the synced repository (`init`), publishes
 global extras into it (`init --move extras`, `add`), copies one back into `config.yaml` (`localize`),
-or declines one on this machine (`skip`, `unskip`). It does not sync or push. Read
+or declines one on this machine (`skip`, `unskip`). Publishing places extras, and localizing a copied source re-places it. It does not push. Read
 [extras.md](references/extras.md#the-shared-command) before using it.
 
 ### MCP settings

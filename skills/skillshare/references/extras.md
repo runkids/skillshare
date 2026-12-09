@@ -126,7 +126,7 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   relative. Targets and other path-valued extensions are rewritten relative to the shared file's folder when inside it, else `~/...` or absolute, with no copy. Absolute paths outside home warn `not portable`.
 - `init --path` warns `files do not travel: <path>` if the shared file is outside the Git root;
   the file and copies beside it will not travel with that repository.
-- `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
+- `init` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
   and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
   or `../...`); not with `git_root: extras` for an extra without its own `source`.
 - Copies are exactly what sync reads: links followed, `.git` and `.metadata.json` skipped, only the
@@ -149,7 +149,7 @@ skillshare shared skip extras 'draft-*'            # decline here; unskip takes 
   `config.yaml`, then place published extras (or a copied single-file extra after `localize`); a rerun after an interruption reuses the copies and finishes.
 - Every change prints `Copy:`, `Shared file:` and `Config:` lines. Published extras are placed immediately by `add` and `init --move`; run
   `skillshare sync extras` for other changes, and `push` only when the user asks. `--dry-run` writes nothing, not even
-  the operation log; otherwise each action logs `shared-<action>` with `kind`, `name`, `copies`, and
+  the operation log; otherwise each action logs `shared-<action>` with `kind`, `name`, and
   for `init` also `path` and `move`, failures included.
 
 ## extras list

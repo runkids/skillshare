@@ -338,10 +338,10 @@ extra は、`config.yaml` の [`shared.path`](/docs/reference/targets/configurat
 `config.yaml` の extra と同じく一覧表示、sync、`status` と `doctor` に現れますが、このマシンでは読み取り専用です。共有ファイルが持つ名前に対する `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` の TUI 操作、ダッシュボードの編集は次のメッセージで停止し、何も変更しません。
 
 ```
-shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+shared_owned: extra "rules" comes from the shared file; edit the shared file, or run skillshare shared localize extras rules to override it on this machine
 ```
 
-全マシンで変えるには共有ファイルを編集して push します。1 台だけ変えるには、エントリーを `config.yaml` の `extras:` にコピーする（同名の extra が共有のものを置き換えます）か、名前を `shared.skip.extras` に追加します。スキップまたは上書きされた共有 extra は拒否されません。
+全マシンで変えるには共有ファイルを編集して push します。このマシンだけで上書きするには `skillshare shared localize extras <name>`、スキップするには `skillshare shared skip extras <name>` を実行します。
 
 共有ファイルを使えないとき、`sync extras` は何も配置する前に理由を示して停止します。
 

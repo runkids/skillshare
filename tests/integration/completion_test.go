@@ -893,8 +893,8 @@ func TestCompletion_Shared_AllShells(t *testing.T) {
 	for shell, want := range map[string]string{
 		"bash":       `if [[ "${cmd}" == shared ]]; then`,
 		"zsh":        "'1:action:(init status add localize skip unskip)'",
-		"fish":       "using_command shared' -a 'init status add localize skip unskip extras'",
-		"powershell": "$commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip', 'extras'",
+		"fish":       "not __fish_seen_subcommand_from init status add localize skip unskip' -a 'init status add localize skip unskip'",
+		"powershell": "$commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip'",
 		"nushell":    `export extern "skillshare shared" [`,
 	} {
 		t.Run(shell, func(t *testing.T) {
@@ -902,5 +902,16 @@ func TestCompletion_Shared_AllShells(t *testing.T) {
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, want)
 		})
+	}
+	for shell, wants := range map[string][]string{
+		"zsh":        {"'-n[Preview]'", "'-h[Show help]'", "'--global[Global]'"},
+		"fish":       {"__fish_seen_subcommand_from add localize skip unskip; and not __fish_seen_subcommand_from extras' -a extras", "using_command shared' -l path -r -F"},
+		"powershell": {`$commands["shared $action"] = @(@{ Name = 'extras'`},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, want := range wants {
+			result.AssertOutputContains(t, want)
+		}
 	}
 }

@@ -198,7 +198,7 @@ func (e *sharedEdit) publish(extra ExtraConfig) error {
 	for _, existing := range e.extras {
 		if strings.EqualFold(existing.Name, moved.Name) {
 			if !reflect.DeepEqual(existing, moved) {
-				return fmt.Errorf("shared extra %q already exists; remove the local override or skip the shared extra", moved.Name)
+				return fmt.Errorf("shared extra %q already exists; remove the local override or edit the shared file", moved.Name)
 			}
 			return nil
 		}
@@ -211,8 +211,12 @@ func PrepareSharedInit(local, shared string, move bool) (*SharedChange, error) {
 	if err != nil {
 		return nil, err
 	}
+	var repairWarning string
 	if e.cfg.Shared != nil && e.cfg.Shared.Path != "" {
-		return nil, fmt.Errorf("shared.path is already set")
+		if e.cfg.SharedFileErr() == nil {
+			return nil, fmt.Errorf("shared.path is already set")
+		}
+		repairWarning = e.cfg.SharedFileErr().Error()
 	}
 	if shared == "" {
 		shared = filepath.Join(e.cfg.EffectiveGitRoot(), "config.shared.yaml")
@@ -222,9 +226,14 @@ func PrepareSharedInit(local, shared string, move bool) (*SharedChange, error) {
 		return nil, err
 	}
 	if err = e.readShared(shared); err != nil {
+		if repairWarning != "" {
+			return nil, fmt.Errorf("%s; %w", repairWarning, err)
+		}
 		return nil, err
 	}
-	e.cfg.Shared = &SharedFileConfig{}
+	if e.cfg.Shared == nil {
+		e.cfg.Shared = &SharedFileConfig{}
+	}
 	home, _ := os.UserHomeDir()
 	if filepath.Dir(local) == filepath.Dir(shared) {
 		e.cfg.Shared.Path = "./" + filepath.Base(shared)
@@ -239,7 +248,25 @@ func PrepareSharedInit(local, shared string, move bool) (*SharedChange, error) {
 		}
 		e.cfg.Extras = nil
 	}
-	return e.finish(true)
+	change, err := e.finish(true)
+	if err == nil && repairWarning != "" {
+		change.Warnings = append(change.Warnings, repairWarning)
+	}
+	if err == nil {
+		change.MovedSources = nil
+		for _, extra := range e.extras {
+			resolved, _, resolveErr := resolveSharedExtra(e.sharedPath, extra)
+			if resolveErr != nil {
+				return nil, resolveErr
+			}
+			src, resolveErr := localPath(ResolveExtrasSourceDir(resolved, e.cfg.EffectiveExtrasSource(), e.cfg.EffectiveSkillsSource()))
+			if resolveErr != nil {
+				return nil, resolveErr
+			}
+			change.MovedSources = append(change.MovedSources, src)
+		}
+	}
+	return change, err
 }
 func PrepareSharedAdd(local, name string) (*SharedChange, error) {
 	e, err := newSharedEdit(local)

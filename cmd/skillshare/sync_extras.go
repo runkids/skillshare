@@ -385,7 +385,7 @@ func syncVerb(mode string) string {
 // plus an error counting failures as `sync extras` does.
 // Used by sync --all --json to merge extras into the skills JSON output.
 // agentTargetPaths is used to skip extras "agents" targets that overlap with the agents sync system.
-func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool, placements *sync.SharedPlacements) ([]syncExtrasJSONEntry, error) {
+func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool, placements *sync.SharedPlacements, report ...bool) ([]syncExtrasJSONEntry, error) {
 	// Resolve the per-target transform extension so --all --json applies
 	// it like a normal sync instead of copying files verbatim.
 	extDir := globalExtensionsDir()
@@ -407,6 +407,9 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 	}
 
 	var totals extrasSyncTotals
+	for _, extra := range extras {
+		totals.width = max(totals.width, ui.RowWidth(extra.Name))
+	}
 	entries := make([]syncExtrasJSONEntry, 0, len(extras))
 	for _, extra := range extras {
 		entry := syncExtrasJSONEntry{Name: extra.Name}
@@ -415,7 +418,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 			entry.Targets = []syncExtrasJSONTarget{}
 		}
 		for _, tr := range run.Targets {
-			reportExtraTarget(extra.Name, tr, true, &totals)
+			reportExtraTarget(extra.Name, tr, len(report) == 0 || !report[0], &totals)
 			entry.Targets = append(entry.Targets, extraTargetJSON(tr, tr.Path))
 		}
 		entries = append(entries, entry)

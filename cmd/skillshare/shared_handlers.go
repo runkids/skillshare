@@ -51,7 +51,7 @@ func runShared(o sharedOptions) error {
 				ui.Warning("files do not travel: %s", change.SharedPath)
 			}
 		}
-		if o.action == "add" || (o.action == "init" && o.move) {
+		if o.action == "add" || o.action == "init" {
 			root, _ := filepath.Abs(change.GitRoot)
 			for _, source := range change.MovedSources {
 				inside, e := config.PathInGitRoot(root, source)
@@ -106,13 +106,25 @@ func applySharedChange(local string, o sharedOptions, change *config.SharedChang
 	names := change.Moved
 	err := change.Apply(plan.Apply, func() error {
 		for _, c := range change.Copies {
-			if c.Extra.File != "" {
+			if c.Extra.Name != "" {
 				*restoreStarted = true
 				if o.action == "localize" {
 					names = append(names, c.Extra.Name)
 				}
-				if _, err := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
-					return err
+				if c.Extra.File != "" {
+					if _, err := syncer.RestoreExtraFileTargets(c.Extra, c.From, func(p string) string { return canonicalExtraTargetPath(modeGlobal, "", p) }); err != nil {
+						return err
+					}
+				} else {
+					for _, target := range c.Extra.Targets {
+						if target.Extension != "" || (target.Mode != "" && target.Mode != "merge" && target.Mode != "symlink") {
+							continue
+						}
+						_, _, errs := syncer.ClearExtraTarget("", c.From, canonicalExtraTargetPath(modeGlobal, "", target.Path), "", target.Mode, nil)
+						if len(errs) > 0 {
+							return fmt.Errorf("%s", strings.Join(errs, "; "))
+						}
+					}
 				}
 			}
 		}
@@ -138,20 +150,10 @@ func applySharedChange(local string, o sharedOptions, change *config.SharedChang
 			extras = append(extras, extra)
 		}
 	}
-	entries, err := runExtrasSyncEntries(extras, func(e config.ExtraConfig) string {
+	_, err = runExtrasSyncEntries(extras, func(e config.ExtraConfig) string {
 		return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-	}, false, false, "", collectAgentTargetPathsGlobal(cfg), placements)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		for _, target := range entry.Targets {
-			if target.Skipped > 0 || target.SkippedBy != "" {
-				return fmt.Errorf("could not place extra %q at %s: target was skipped", entry.Name, target.Path)
-			}
-		}
-	}
-	return nil
+	}, false, false, "", collectAgentTargetPathsGlobal(cfg), placements, true)
+	return err
 }
 
 func renderSharedStatus(cfg *config.Config, jsonOutput bool) error {
@@ -205,8 +207,16 @@ func renderSharedStatus(cfg *config.Config, jsonOutput bool) error {
 		}{pathname, unavailable, entries, skips, warnings})
 	}
 	printSharedFileStatus(cfg)
+	if status == nil && len(entries) == 0 {
+		ui.Info("No shared file; run skillshare shared init")
+	}
+	names := make([]string, 0, len(entries))
 	for _, e := range entries {
-		ui.Row(ui.MarkNone, e.Name, e.Origin, ui.RowWidth(e.Name))
+		names = append(names, e.Name)
+	}
+	width := ui.RowWidth(names...)
+	for _, e := range entries {
+		ui.Row(ui.MarkNone, e.Name, e.Origin, width)
 	}
 	for _, warning := range extensionWarnings {
 		ui.Warning("%s", warning)

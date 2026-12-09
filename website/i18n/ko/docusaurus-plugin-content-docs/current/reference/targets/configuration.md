@@ -823,7 +823,7 @@ shared:
 | `path` | 예 | 공유 설정 파일. 상대 경로는 `config.yaml`이 있는 폴더를 기준으로 해석됩니다 |
 | `skip.extras` | 아니요 | 이 머신에서 적용하지 않을 공유 extra의 이름 또는 glob 패턴(`*`, `?`, `[...]`). 건너뛴 extra가 배치한 것은 다음 [extras sync](/docs/reference/commands/sync#sync-extras)에서 분리되며, 수정한 내용은 남습니다 |
 
-`extras:`에 같은 이름의 extra가 있으면 이 머신에서는 공유 extra를 통째로 대체합니다. 대체한 extra가 전달하지 않는 곳에 공유 extra가 배치한 것은 다음 [extras sync](/docs/reference/commands/sync#sync-extras)에서 분리되며, 수정한 내용은 남습니다. 공유 extra는 `config.yaml`에 쓰이지 않으며, 이를 바꾸려는 명령과 대시보드 작업은 `shared_owned`로 중단됩니다. 전역 모드 전용입니다.
+`extras:`에 같은 이름의 extra가 있으면 이 머신에서는 공유 extra를 통째로 대체합니다. 대체한 extra가 전달하지 않는 곳에 공유 extra가 배치한 것은 다음 [extras sync](/docs/reference/commands/sync#sync-extras)에서 분리되며, 수정한 내용은 남습니다. `shared localize`는 공유 extra를 덮어쓰기로 `config.yaml`에 복사하며, 이를 바꾸려는 명령과 대시보드 작업은 `shared_owned`로 중단됩니다. 전역 모드 전용입니다.
 
 공유 파일은 자체 스키마 `schemas/shared.schema.json`을 가지며 `version: 1`과 `extras`만 담습니다:
 

@@ -25,8 +25,9 @@ end
 
 # Shared command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a shared -d 'Manage shared settings'
-complete -c skillshare -n '__fish_skillshare_using_command shared' -a 'init status add localize skip unskip extras'
-complete -c skillshare -n '__fish_skillshare_using_command shared' -l path -r
+complete -c skillshare -n '__fish_skillshare_using_command shared; and not __fish_seen_subcommand_from init status add localize skip unskip' -a 'init status add localize skip unskip'
+complete -c skillshare -n '__fish_skillshare_using_command shared; and __fish_seen_subcommand_from add localize skip unskip; and not __fish_seen_subcommand_from extras' -a extras
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l path -r -F
 complete -c skillshare -n '__fish_skillshare_using_command shared' -l move -r -a extras
 complete -c skillshare -n '__fish_skillshare_using_command shared' -l all
 complete -c skillshare -n '__fish_skillshare_using_command shared' -l dry-run -s n

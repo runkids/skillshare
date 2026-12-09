@@ -106,7 +106,7 @@ func (u *SharedFileUnavailable) Error() string {
 type SharedOwnedError struct{ Name string }
 
 func (e *SharedOwnedError) Error() string {
-	return fmt.Sprintf("shared_owned: extra %q comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml", e.Name)
+	return fmt.Sprintf("shared_owned: extra %q comes from the shared file; edit the shared file, or run skillshare shared localize extras %s to override it on this machine", e.Name, e.Name)
 }
 func (c *Config) RefuseSharedOwned(name string) error {
 	for _, e := range c.sharedFileExtras {
@@ -178,6 +178,8 @@ func (c *Config) loadSharedFile(configPath string) {
 	}
 	c.sharedDeclarations = slices.Clone(doc.extras)
 	for _, e := range doc.extras {
+		resolvedExtra, warnings, err := resolveSharedExtra(resolved, e)
+		status.Warnings = append(status.Warnings, warnings...)
 		if skippedBy(c.Shared.Skip.Extras, e.Name) {
 			status.Skipped++
 			continue
@@ -193,12 +195,10 @@ func (c *Config) loadSharedFile(configPath string) {
 			status.Overridden++
 			continue
 		}
-		resolvedExtra, warnings, err := resolveSharedExtra(resolved, e)
 		if err != nil {
 			fail(&SharedFileUnavailable{Path: resolved, Reason: Entry, Findings: []Finding{{Entry: e.Name, Rule: "path"}}})
 			return
 		}
-		status.Warnings = append(status.Warnings, warnings...)
 		e = resolvedExtra
 		c.sharedFileExtras = append(c.sharedFileExtras, e)
 		status.Applied++

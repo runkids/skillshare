@@ -273,7 +273,10 @@ $_skillshareCompleter = {
     }
 
     # Project command
-    $commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip', 'extras' | ForEach-Object { @{ Name = $_; Desc = 'Shared settings' } })
+    $commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip' | ForEach-Object { @{ Name = $_; Desc = 'Shared settings' } })
+    foreach ($action in @('add', 'localize', 'skip', 'unskip')) {
+        $commands["shared $action"] = @(@{ Name = 'extras'; Desc = 'Extra resources' })
+    }
     $flags['shared'] = '--path', '--move', '--all', '--dry-run', '-n', '--json', '--help', '-h', '--global', '-g'
     $commands['project'] = @(
         @{ Name = 'list'; Desc = 'Project list' }
