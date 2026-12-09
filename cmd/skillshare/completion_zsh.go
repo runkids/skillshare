@@ -28,6 +28,7 @@ _skillshare() {
         'doctor:Check environment and diagnose issues'
         'target:Manage targets'
         'project:Manage project folders'
+        'shared:Manage shared settings'
         'updates:Control automatic version checks'
         'upgrade:Upgrade CLI and/or skillshare skill'
         'update:Update skills/agents or tracked repositories'
@@ -435,6 +436,9 @@ _skillshare() {
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'
+                    ;;
+                shared)
+                    _arguments '1:action:(init status add localize skip unskip)' '2:kind:(extras)' '3:name: ' '--path[Shared file]:file:_files' '--move[Move kind]:kind:(extras)' '--all[Move all]' '--dry-run[Preview]' '--json[JSON output]' '--help[Show help]' '-g[Global]'
                     ;;
                 # Project command
                 project)

@@ -705,7 +705,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			}
 			block := result.Stdout[start:end]
 			registration := map[string]string{
-				"bash":       "target project upgrade",
+				"bash":       "target project shared upgrade",
 				"zsh":        "'project:Manage project folders'",
 				"fish":       "-a project -d 'Manage project folders'",
 				"powershell": "@{ Name = 'project'; Desc = 'Manage project folders' }",
@@ -884,5 +884,19 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
 		result.AssertOutputContains(t, want)
+	}
+}
+
+func TestCompletion_Shared_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			for _, literal := range []string{"shared", "init", "status", "add", "localize", "skip", "unskip", "extras", "path", "move", "dry-run", "json"} {
+				result.AssertOutputContains(t, literal)
+			}
+		})
 	}
 }

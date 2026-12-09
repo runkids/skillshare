@@ -30,6 +30,7 @@ $_skillshareCompleter = {
             @{ Name = 'doctor'; Desc = 'Check environment and diagnose issues' }
             @{ Name = 'target'; Desc = 'Manage targets' }
             @{ Name = 'project'; Desc = 'Manage project folders' }
+            @{ Name = 'shared'; Desc = 'Manage shared settings' }
             @{ Name = 'updates'; Desc = 'Control automatic version checks' }
             @{ Name = 'upgrade'; Desc = 'Upgrade CLI and/or skillshare skill' }
             @{ Name = 'update'; Desc = 'Update skills/agents or tracked repositories' }
@@ -272,6 +273,8 @@ $_skillshareCompleter = {
     }
 
     # Project command
+    $commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip', 'extras' | ForEach-Object { @{ Name = $_; Desc = 'Shared settings' } })
+    $flags['shared'] = '--path', '--move', '--all', '--dry-run', '-n', '--json', '--help', '-h', '--global', '-g'
     $commands['project'] = @(
         @{ Name = 'list'; Desc = 'Project list' }
         @{ Name = 'show'; Desc = 'Project show' }
