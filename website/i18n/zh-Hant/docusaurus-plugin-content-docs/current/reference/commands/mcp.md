@@ -54,6 +54,9 @@ skillshare sync --all
 | `--live` | 搭配 `check` 使用：另外啟動每個本機 server，並呼叫每個遠端 server。參見[下方說明](#probe-servers-live) |
 | `--timeout DURATION` | 搭配 `check --live` 使用：每個 server 探測的時間上限，例如 `30s`；預設為 `10s` |
 | `--accept-tools` | 搭配 `check --live` 使用：把每個已探測 server 列出的工具定義記錄為新的基準。參見[下方說明](#pin-tool-definitions) |
+| `--verify-key FILE` | 搭配 `check --live` 使用：拒絕不是由這個 Ed25519 公鑰簽署的工具基準。參見[下方說明](#pin-tool-definitions) |
+| `--signing-key FILE` | 搭配 `check --live --accept-tools` 使用：用這個 Ed25519 私鑰簽署工具基準。參見[下方說明](#pin-tool-definitions) |
+| `--sign-unsigned` | 搭配 `--verify-key` 或 `--signing-key` 使用：開始簽署尚未簽署的工具基準。參見[下方說明](#pin-tool-definitions) |
 | `--root PATH` | 搭配 `check` 使用：只檢查這個 `mcp.projects` root 的 server；`''` 只檢查全域清單。不是 `mcp.projects` root 的路徑會回報錯誤 |
 | `--http ADDR` | 搭配 `serve` 使用：在 `ADDR` 上以 Streamable HTTP 監聽，而不使用 stdio，同時提供 [Executor skill 索引](#executor)。參見[下方說明](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | 使用 `serve --http` 時：明確允許可信任私有網路上的明文 HTTP，並在啟動時警告；預設關閉 |
@@ -874,6 +877,23 @@ server 可以在你審核之後改變工具的說明或接受的輸入，而 Age
   warning 會說明有多少工具與舊雜湊相符，以及哪些有變動、新增或消失。接受後寫入版本 2，並保留舊項目。
   較舊的 Skillshare 會把版本 2 檔案視為無法讀取，且永遠不會重寫它。無法讀取的檔案會在每個被探測的
   server 上產生 warning，連 `--accept-tools` 也不會重寫它：要重新開始，請把它移走。
+- **簽署的基準。** 為了發現被改寫的 `tool-pins.json`，可以用你自己保管的 Ed25519 金鑰簽署它。用
+  `openssl genpkey -algorithm ed25519 -out pins.key` 與 `openssl pkey -in pins.key -pubout -out pins.pub`
+  產生金鑰。Skillshare 從不建立或儲存金鑰，`--json` 與操作日誌也不會顯示它的路徑。私鑰檔案應只允許其擁有者
+  存取（例如模式 `600`）。
+  - *驗證。* `skillshare mcp check --live --verify-key pins.pub` 會在啟動任何 server 之前檢查簽章。如果檔案
+    未簽署、由別的金鑰簽署，或簽署後有變動，命令會失敗，不會啟動任何 server。
+  - *接受。* 使用 `--verify-key` 時，warning 給出的命令結尾會加上 `--signing-key KEYFILE`。把 `KEYFILE` 換成
+    私鑰檔案後執行。它先用金鑰的公鑰部分檢查檔案，再以一次寫入儲存核准與新簽章。`--verify-key` 不能與
+    `--accept-tools` 一起使用。如果檔案還不存在，第一次接受會寫入已簽署的檔案。
+  - *簽署既有檔案。* 在檢查與接受時都加上 `--sign-unsigned`。先前審核過的每個 server 都會顯示為未審核，
+    每個工具都列為新增。你接受的 server 會被簽署；其餘的保留未簽署的紀錄，直到你逐一審核並接受。對已簽署
+    的檔案使用 `--sign-unsigned` 是 error。
+  - *沒有金鑰時。* 已簽署的檔案會讓每個被探測的 server 產生一個 `tool-signature` warning，提示從 CLI 驗證；
+    不會進行比較，`--accept-tools` 會失敗。dashboard 會顯示這個 warning，不顯示 **接受這些工具** 按鈕，也絕不
+    會修改已簽署的檔案。
+  - *限制。* 簽章無法阻止有人放回較舊的已簽署檔案，也無法說明 server 在工具背後執行什麼。不帶
+    `--verify-key` 的檢查不會發現簽章被移除。在 Windows 上不檢查私鑰的權限。
 
 沒有 `--live` 時既不讀取也不寫入基準。`sync` 與靜態檢查不會核准工具。dashboard **Context** 頁面的 **Check live** 按鈕會呼叫 `GET /api/mcp/check?live=1`，比較工具並儲存 token 數。請透過 CLI 核准工具。
 

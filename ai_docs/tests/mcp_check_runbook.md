@@ -23,6 +23,10 @@ Step 15 uses a fourth config to cover tool reviews: a live probe approves nothin
 revision it prints is accepted with `--accept-tools`, a changed description asks for a new
 review, and an old revision is refused.
 
+Step 16 signs that baseline with an external Ed25519 key: an unsigned file is refused
+under `--verify-key` until `--sign-unsigned`, the accepted record is signed, a check
+without the key gets a `tool-signature` warning, and an edited file is refused.
+
 ## Environment
 
 Run inside the devcontainer with a fresh ssenv HOME:
@@ -525,9 +529,49 @@ Expected:
 - no longer matches; run the live check again and review what it reports
 - --accept-tools requires --live
 
+### Step 16: A signed baseline is verified, and an edited one is refused
+
+Continues Step 15's config and its unsigned `tool-pins.json`. The keys are made with
+`openssl`; Skillshare never makes one.
+
+```bash
+set -eu
+cd "$HOME"
+CASE="$HOME/mcp-check-pins"
+export SKILLSHARE_CONFIG="$CASE/config.yaml"
+PINS="${XDG_STATE_HOME:-$HOME/.local/state}/skillshare/mcp/tool-pins.json"
+openssl genpkey -algorithm ed25519 -out "$CASE/pins.key"
+chmod 600 "$CASE/pins.key"
+openssl pkey -in "$CASE/pins.key" -pubout -out "$CASE/pins.pub"
+if ss mcp check --live --verify-key "$CASE/pins.pub" --json -g > "$CASE/unsigned.txt" 2>&1; then echo "an unsigned baseline must be refused"; exit 1; fi
+ss mcp check --live --verify-key "$CASE/pins.pub" --sign-unsigned --json -g > "$CASE/migrate.json"
+REV=$(jq -r '.servers[0].live.review.revision' "$CASE/migrate.json")
+ss mcp check tool --live --accept-tools --revision "$REV" --root '' --signing-key "$CASE/pins.key" --sign-unsigned --json -g > "$CASE/signed.json"
+ss mcp check --live --verify-key "$CASE/pins.pub" --json -g > "$CASE/verified.json"
+ss mcp check --live --json -g > "$CASE/nokey.json"
+jq '.records |= map_values(map_values(.connection = "forged"))' "$PINS" > "$CASE/forged.json"
+cp "$CASE/forged.json" "$PINS"
+if ss mcp check --live --verify-key "$CASE/pins.pub" --json -g > "$CASE/tampered.txt" 2>&1; then echo "an edited baseline must be refused"; exit 1; fi
+if grep -l "pins.key" "$CASE/signed.json" "$CASE/migrate.json"; then echo "a key path must not be printed"; exit 1; fi
+f() { jq -c '[.servers[0].findings[] | select(.check == "tool-change" or .check == "tool-signature") | [.check, .message]]' "$1"; }
+jq -n --argjson migrate "$(f "$CASE/migrate.json")" --argjson status "$(jq '.servers[0].live.review.status' "$CASE/migrate.json")" \
+  --argjson signed "$(f "$CASE/signed.json")" --argjson verified "$(f "$CASE/verified.json")" --argjson nokey "$(f "$CASE/nokey.json")" \
+  --argjson sig "$(jq '(.signature // "") != ""' "$CASE/forged.json")" \
+  '{migrate: $migrate, status: $status, signed: $signed, verified: $verified, nokey: $nokey, sig: $sig}'
+cat "$CASE/unsigned.txt" "$CASE/tampered.txt"
+```
+
+Expected:
+- exit_code: 0
+- jq: .status == "unreviewed" and (.migrate[0][1] | endswith("--signing-key KEYFILE --sign-unsigned"))
+- jq: .signed == [["tool-change", "accepted tool definitions"]] and .verified == [] and .sig == true
+- jq: .nokey | length == 1 and .[0][0] == "tool-signature" and (.[0][1] | contains("--verify-key"))
+- unsigned tool baseline; review with --sign-unsigned
+- invalid tool baseline signature
+
 ## Pass Criteria
 
-- Steps 1–15 pass.
+- Steps 1–16 pass.
 - Errors exit 1 and warnings alone exit 0.
 - `project` appears only on the `mcp.projects` server and holds the expanded root.
 - No step prints the value of `SS_E2E_CHECK_TOKEN` or `SS_E2E_LIVE_TOKEN`.
@@ -535,3 +579,4 @@ Expected:
   a 401 is a warning, and a timed-out server leaves no process behind.
 - A live check approves nothing; a server's tools are a `tool-change` warning until
   `--accept-tools` records the revision that was reviewed, and an older revision is refused.
+- A signed baseline is verified before any server starts, and a forged record is refused.

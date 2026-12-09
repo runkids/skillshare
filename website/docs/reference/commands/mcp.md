@@ -55,6 +55,9 @@ skillshare sync --all
 | `--live` | With `check`: also start each local server and call each remote one. See [below](#probe-servers-live) |
 | `--timeout DURATION` | With `check --live`: time limit for each server's probe, such as `30s`; default `10s` |
 | `--accept-tools` | With `check --live`: record the tool definitions each probed server lists as its new baseline. See [below](#pin-tool-definitions) |
+| `--verify-key FILE` | With `check --live`: refuse a tool baseline this Ed25519 public key did not sign. See [below](#pin-tool-definitions) |
+| `--signing-key FILE` | With `check --live --accept-tools`: sign the tool baseline with this Ed25519 private key. See [below](#pin-tool-definitions) |
+| `--sign-unsigned` | With `--verify-key` or `--signing-key`: start signing a tool baseline that is not signed yet. See [below](#pin-tool-definitions) |
 | `--root PATH` | With `check`: check only the servers of this `mcp.projects` root; `''` checks only the global list. A path that is not an `mcp.projects` root is an error |
 | `--http ADDR` | With `serve`: listen for Streamable HTTP on `ADDR` instead of using stdio, and also serve the [Executor skill index](#executor). See [below](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | With `serve --http`: allow the bearer token over plain HTTP off loopback on a trusted private network; logs a warning. Default: off |
@@ -1063,6 +1066,31 @@ approved and asks you to review anything else; nothing is approved without you.
   old entries. An older Skillshare treats a version 2 file as unreadable and never
   rewrites it. An unreadable file is a warning on each probed server and is never
   rewritten, not even by `--accept-tools`: move it away to start over.
+- **Signed baselines.** To notice a rewritten `tool-pins.json`, sign it with an Ed25519
+  key you keep yourself. Make one with `openssl genpkey -algorithm ed25519 -out pins.key`
+  and `openssl pkey -in pins.key -pubout -out pins.pub`. Skillshare never creates or
+  stores a key, and `--json` and the operations log never show its path. Only its owner
+  may have access to the private key file (such as mode `600`).
+  - *Verify.* `skillshare mcp check --live --verify-key pins.pub` checks the signature
+    before it starts any server. If the file is unsigned, signed by another key, or
+    changed since it was signed, the command fails and no server starts.
+  - *Accept.* With `--verify-key`, the warning's command ends with `--signing-key KEYFILE`.
+    Run it with the private key file in place of `KEYFILE`. The key's public half checks
+    the file first, then one write saves the approval and the new signature.
+    `--verify-key` does not go with `--accept-tools`. With no file yet, the first accept
+    writes it signed.
+  - *Sign an existing file.* Add `--sign-unsigned` to the check and to the accept. Every
+    server reviewed before is shown as unreviewed, every tool new. The server you accept
+    is signed; the others keep their unsigned record until you review and accept each.
+    `--sign-unsigned` on a signed file is an error.
+  - *Without a key.* A signed file gives each probed server a `tool-signature` warning
+    to verify it from the CLI; nothing is compared and `--accept-tools` fails. The
+    dashboard shows that warning with no **Accept these tools** button and never changes
+    a signed file.
+  - *Limits.* A signature does not stop an older signed file from being put back, and
+    says nothing about what a server runs behind its tools. A check without
+    `--verify-key` does not notice a removed signature. On Windows the private key's
+    permissions are not checked.
 
 Without `--live` the baseline is neither read nor written. `sync` and the static check never approve tools. The dashboard Context page’s **Check live** button calls `GET /api/mcp/check?live=1` to compare tools and save token counts. Approve tools from the CLI.
 

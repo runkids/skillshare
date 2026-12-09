@@ -54,6 +54,9 @@ skillshare sync --all
 | `--live` | 与 `check` 一起使用：还会启动每个本地 server，并调用每个远程 server。参见[下文](#probe-servers-live) |
 | `--timeout DURATION` | 与 `check --live` 一起使用：每个 server 探测的时间限制，例如 `30s`；默认 `10s` |
 | `--accept-tools` | 与 `check --live` 一起使用：把每个已探测 server 列出的工具定义记录为新的基线。参见[下文](#pin-tool-definitions) |
+| `--verify-key FILE` | 与 `check --live` 一起使用：拒绝不是由这个 Ed25519 公钥签名的工具基线。参见[下文](#pin-tool-definitions) |
+| `--signing-key FILE` | 与 `check --live --accept-tools` 一起使用：用这个 Ed25519 私钥为工具基线签名。参见[下文](#pin-tool-definitions) |
+| `--sign-unsigned` | 与 `--verify-key` 或 `--signing-key` 一起使用：开始为尚未签名的工具基线签名。参见[下文](#pin-tool-definitions) |
 | `--root PATH` | 与 `check` 一起使用：只检查这个 `mcp.projects` root 的 server；`''` 只检查全局列表。不是 `mcp.projects` root 的路径会报错 |
 | `--http ADDR` | 与 `serve` 一起使用：在 `ADDR` 上以 Streamable HTTP 监听，而不使用 stdio，同时提供 [Executor skill 索引](#executor)。参见[下文](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | 使用 `serve --http` 时：显式允许可信私有网络上的明文 HTTP，并在启动时警告；默认关闭 |
@@ -902,6 +905,23 @@ server 的工具与你批准过的进行比较，其余的都请你审核；没�
   未审核，warning 会说明有多少工具与旧哈希相符，以及哪些有变动、新增或消失。接受后写入版本 2，并保留旧
   条目。较旧的 Skillshare 会把版本 2 文件视为无法读取，且永远不会重写它。无法读取的文件会在每个被探测
   的 server 上产生 warning，连 `--accept-tools` 也不会重写它：要重新开始，请把它移走。
+- **签名的基线。** 为了发现被改写的 `tool-pins.json`，可以用你自己保管的 Ed25519 密钥为它签名。用
+  `openssl genpkey -algorithm ed25519 -out pins.key` 和 `openssl pkey -in pins.key -pubout -out pins.pub`
+  生成密钥。Skillshare 从不创建或保存密钥，`--json` 和操作日志也不会显示它的路径。私钥文件应只允许其所有者
+  访问（例如模式 `600`）。
+  - *验证。* `skillshare mcp check --live --verify-key pins.pub` 会在启动任何 server 之前检查签名。如果文件
+    未签名、由别的密钥签名，或签名后有变动，命令会失败，不会启动任何 server。
+  - *接受。* 使用 `--verify-key` 时，warning 给出的命令末尾会加上 `--signing-key KEYFILE`。把 `KEYFILE` 换成
+    私钥文件后运行。它先用密钥的公钥部分检查文件，再用一次写入保存批准和新签名。`--verify-key` 不能与
+    `--accept-tools` 一起使用。如果文件还不存在，第一次接受会写入已签名的文件。
+  - *为已有文件签名。* 在检查和接受时都加上 `--sign-unsigned`。之前审核过的每个 server 都会显示为未审核，
+    每个工具都列为新增。你接受的 server 会被签名；其余的保留未签名的记录，直到你逐一审核并接受。对已签名
+    的文件使用 `--sign-unsigned` 是 error。
+  - *没有密钥时。* 已签名的文件会让每个被探测的 server 产生一个 `tool-signature` warning，提示从 CLI 验证；
+    不会进行比较，`--accept-tools` 会失败。仪表盘会显示这个 warning，不显示 **接受这些工具** 按钮，也绝不会
+    修改已签名的文件。
+  - *限制。* 签名无法阻止有人放回较旧的已签名文件，也不能说明 server 在工具背后运行什么。不带
+    `--verify-key` 的检查不会发现签名被删除。在 Windows 上不检查私钥的权限。
 
 不带 `--live` 时既不读取也不写入基线。`sync` 和静态检查不会批准工具。仪表盘 **Context** 页面的 **Check live** 按钮调用 `GET /api/mcp/check?live=1`，比较工具并保存 token 数。请通过 CLI 批准工具。
 

@@ -54,6 +54,9 @@ skillshare sync --all
 | `--live` | `check` で使用。各ローカルサーバーの起動と各リモートサーバーの呼び出しも行う。[下記](#probe-servers-live)を参照 |
 | `--timeout DURATION` | `check --live` で使用。各サーバーのプローブの制限時間(`30s` など)。デフォルトは `10s` |
 | `--accept-tools` | `check --live` で使用。プローブした各サーバーが一覧にしたツール定義を新しいベースラインとして記録する。[下記](#pin-tool-definitions)を参照 |
+| `--verify-key FILE` | `check --live` と使用。この Ed25519 公開鍵で署名されていないツールのベースラインを拒否する。[下記](#pin-tool-definitions)を参照 |
+| `--signing-key FILE` | `check --live --accept-tools` と使用。この Ed25519 秘密鍵でツールのベースラインに署名する。[下記](#pin-tool-definitions)を参照 |
+| `--sign-unsigned` | `--verify-key` または `--signing-key` と使用。まだ署名されていないツールのベースラインへの署名を始める。[下記](#pin-tool-definitions)を参照 |
 | `--root PATH` | `check` で使用。この `mcp.projects` root のサーバーだけをチェックする。`''` はグローバルの一覧だけをチェックする。`mcp.projects` root でないパスはエラー |
 | `--http ADDR` | `serve` で使用。stdio の代わりに `ADDR` で Streamable HTTP を待ち受け、[Executor の Skill インデックス](#executor)も提供する。[下記](#serve-skills-over-mcp)を参照 |
 | `--http-allow-insecure` | `serve --http` 使用時: 信頼できるプライベートネットワークで平文 HTTP を明示的に許可し、起動時に警告。デフォルトは無効 |
@@ -808,6 +811,28 @@ Agent は、ツールを呼び出す前にすべてのツールの名前、説�
   伝えます。受け入れるとバージョン 2 を書き込み、古いエントリは残します。以前の Skillshare はバージョン 2 の
   ファイルを読み取れないものとして扱い、書き換えません。読み取れないファイルはプローブした各サーバーの
   warning になり、`--accept-tools` でも書き換えません。やり直すにはファイルを移動してください。
+- **署名付きベースライン。** 書き換えられた `tool-pins.json` に気づけるよう、自分で管理する Ed25519 鍵で
+  署名できます。鍵は `openssl genpkey -algorithm ed25519 -out pins.key` と
+  `openssl pkey -in pins.key -pubout -out pins.pub` で作ります。Skillshare は鍵を作成も保存もせず、`--json`
+  と操作ログにそのパスは出ません。秘密鍵ファイルには所有者だけがアクセスできるようにしてください（モード `600`
+  など）。
+  - *検証。* `skillshare mcp check --live --verify-key pins.pub` はサーバーを起動する前に署名を確認します。
+    ファイルが未署名、別の鍵で署名済み、または署名後に変更されている場合、コマンドは失敗し、サーバーは
+    起動しません。
+  - *受け入れ。* `--verify-key` を付けると、warning のコマンドの末尾に `--signing-key KEYFILE` が付きます。
+    `KEYFILE` を秘密鍵ファイルに置き換えて実行します。鍵の公開部分でまずファイルを確認し、1 回の書き込みで
+    承認と新しい署名を保存します。`--verify-key` は `--accept-tools` と併用できません。ファイルがまだない
+    場合、最初の受け入れで署名付きのファイルを書き込みます。
+  - *既存のファイルに署名する。* チェックと受け入れの両方に `--sign-unsigned` を付けます。それまでに確認した
+    サーバーはすべて未確認として表示され、すべてのツールが新規になります。受け入れたサーバーは署名され、
+    ほかのサーバーはそれぞれを確認して受け入れるまで未署名の記録のまま残ります。署名済みのファイルに
+    `--sign-unsigned` を使うと error です。
+  - *鍵なしの場合。* 署名済みのファイルでは、プローブした各サーバーに CLI で検証するよう伝える
+    `tool-signature` warning が出ます。比較は行われず、`--accept-tools` は失敗します。ダッシュボードはその
+    warning を表示し、**これらのツールを受け入れる** ボタンは表示せず、署名済みのファイルを変更しません。
+  - *制限。* 署名は、古い署名済みファイルが戻されることを防げず、ツールの裏でサーバーが何を実行するかも
+    保証しません。`--verify-key` なしのチェックは署名が削除されても気づきません。Windows では秘密鍵の
+    アクセス権を確認しません。
 
 `--live` なしではベースラインの読み取りも書き込みも行いません。`sync` と静的チェックはツールを承認しません。ダッシュボードの **Context** ページの **Check live** ボタンは `GET /api/mcp/check?live=1` を呼び、ツールを比較してトークン数を保存します。ツールの承認は CLI で行います。
 

@@ -54,6 +54,9 @@ skillshare sync --all
 | `--live` | `check`와 함께 사용: 각 로컬 서버를 시작하고 각 원격 서버를 호출하는 검사도 수행. [아래](#probe-servers-live) 참고 |
 | `--timeout DURATION` | `check --live`와 함께 사용: 서버별 프로브 제한 시간 (예: `30s`); 기본값 `10s` |
 | `--accept-tools` | `check --live`와 함께 사용: 프로브한 각 서버가 나열한 도구 정의를 새 기준선으로 기록. [아래](#pin-tool-definitions) 참고 |
+| `--verify-key FILE` | `check --live`와 함께 사용: 이 Ed25519 공개 키로 서명되지 않은 도구 기준선을 거부. [아래](#pin-tool-definitions) 참고 |
+| `--signing-key FILE` | `check --live --accept-tools`와 함께 사용: 이 Ed25519 개인 키로 도구 기준선에 서명. [아래](#pin-tool-definitions) 참고 |
+| `--sign-unsigned` | `--verify-key` 또는 `--signing-key`와 함께 사용: 아직 서명되지 않은 도구 기준선에 서명을 시작. [아래](#pin-tool-definitions) 참고 |
 | `--root PATH` | `check`와 함께 사용: 이 `mcp.projects` root의 서버만 검사. `''`는 전역 목록만 검사. `mcp.projects` root가 아닌 경로는 오류 |
 | `--http ADDR` | `serve`와 함께 사용: stdio 대신 `ADDR`에서 Streamable HTTP를 수신하고, [Executor skill index](#executor)도 제공. [아래](#serve-skills-over-mcp) 참고 |
 | `--http-allow-insecure` | `serve --http` 사용 시: 신뢰할 수 있는 사설 네트워크에서 평문 HTTP를 명시적으로 허용하고 시작 시 경고. 기본값: 꺼짐 |
@@ -935,6 +938,27 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   알려 줍니다. 수락하면 버전 2를 쓰고 이전 항목은 남겨 둡니다. 이전 Skillshare는 버전 2 파일을 읽을 수 없는
   파일로 취급하며 다시 쓰지 않습니다. 읽을 수 없는 파일은 프로브한 각 서버에 대한 warning이 되며,
   `--accept-tools`로도 다시 쓰지 않습니다. 처음부터 다시 하려면 파일을 옮기세요.
+- **서명된 기준선.** 누군가 `tool-pins.json`을 다시 쓴 것을 알아챌 수 있도록, 직접 보관하는 Ed25519 키로
+  서명할 수 있습니다. 키는 `openssl genpkey -algorithm ed25519 -out pins.key`와
+  `openssl pkey -in pins.key -pubout -out pins.pub`로 만듭니다. Skillshare는 키를 만들거나 저장하지 않으며,
+  `--json`과 작업 로그에 그 경로가 나오지 않습니다. 개인 키 파일은 소유자만 접근할 수 있어야 합니다(예: 모드
+  `600`).
+  - *검증.* `skillshare mcp check --live --verify-key pins.pub`는 서버를 시작하기 전에 서명을 확인합니다.
+    파일이 서명되지 않았거나, 다른 키로 서명되었거나, 서명 후 바뀌었으면 명령이 실패하고 서버는 시작되지
+    않습니다.
+  - *수락.* `--verify-key`를 주면 warning의 명령 끝에 `--signing-key KEYFILE`이 붙습니다. `KEYFILE`을 개인 키
+    파일로 바꿔 실행하세요. 키의 공개 부분으로 먼저 파일을 확인한 다음, 한 번의 쓰기로 승인과 새 서명을
+    저장합니다. `--verify-key`는 `--accept-tools`와 함께 쓸 수 없습니다. 파일이 아직 없으면 처음 수락할 때
+    서명된 파일을 씁니다.
+  - *기존 파일에 서명하기.* 검사와 수락 모두에 `--sign-unsigned`를 붙입니다. 이전에 검토한 모든 서버가 검토되지
+    않은 것으로 표시되고 모든 도구가 새 도구가 됩니다. 수락한 서버는 서명되고, 나머지는 각각 검토하고
+    수락할 때까지 서명되지 않은 기록으로 남습니다. 서명된 파일에 `--sign-unsigned`를 쓰면 error입니다.
+  - *키가 없을 때.* 서명된 파일이면 프로브한 각 서버에 CLI에서 검증하라는 `tool-signature` warning이
+    나옵니다. 비교는 하지 않으며 `--accept-tools`는 실패합니다. 대시보드는 그 warning을 보여 주되
+    **이 도구 수락** 버튼은 보여 주지 않으며, 서명된 파일을 바꾸지 않습니다.
+  - *한계.* 서명은 이전의 서명된 파일을 되돌려 놓는 것을 막지 못하고, 서버가 도구 뒤에서 무엇을 실행하는지도
+    보증하지 않습니다. `--verify-key` 없는 검사는 서명이 지워져도 알아채지 못합니다. Windows에서는 개인 키의
+    권한을 확인하지 않습니다.
 
 `--live` 없이는 기준선을 읽지도 쓰지도 않습니다. `sync`와 정적 검사는 도구를 승인하지 않습니다. 대시보드 **Context** 페이지의 **Check live** 버튼은 `GET /api/mcp/check?live=1`을 호출해 도구를 비교하고 토큰 수를 저장합니다. 도구는 CLI에서 승인하세요.
 

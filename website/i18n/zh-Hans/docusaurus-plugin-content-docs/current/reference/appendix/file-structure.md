@@ -69,7 +69,7 @@ skillshare 的目录布局与文件位置。
 │   └── backups/             # 每次写入替换的值（每个文件保留最新 20 个）
 ├── mcp/                     # MCP 同步状态（自动管理）
 │   ├── state.json           # 记录 Skillshare 拥有哪些原生条目
-│   ├── tool-pins.json       # mcp check --accept-tools 批准的工具哈希（v2）
+│   ├── tool-pins.json       # mcp check --accept-tools 批准的工具哈希（v2），用 --signing-key 签名
 │   ├── tool-costs.json      # mcp check --live 得到的工具 token 数（缓存）
 │   └── backups/             # 每次写入前的 agent 文件备份（每个文件保留最新 20 份）
 └── plugins/                 # 已审阅的插件来源本地副本

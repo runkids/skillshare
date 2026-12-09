@@ -69,7 +69,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 │   └── backups/             # 각 쓰기가 바꾼 값 (파일마다 최신 20개)
 ├── mcp/                     # MCP Sync 상태 (자동 관리)
 │   ├── state.json           # Skillshare가 소유한 네이티브 항목
-│   ├── tool-pins.json       # mcp check --accept-tools로 승인한 도구 해시(v2)
+│   ├── tool-pins.json       # mcp check --accept-tools로 승인한 도구 해시(v2), --signing-key로 서명
 │   ├── tool-costs.json      # mcp check --live의 도구 토큰 수 (캐시)
 │   └── backups/             # 매 작성 전 Agent 파일 백업 (파일당 최신 20개)
 └── plugins/                 # 검토된 플러그인 Source 로컬 사본
