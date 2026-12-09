@@ -39,4 +39,12 @@ describe('formatLogDetail', () => {
       ),
     ).toBe('all-skills, scanned=2, passed=2, 3 accepted');
   });
+
+  it('names the tracked repos a pull installed and failed to install', () => {
+    expect(
+      formatLogDetail(
+        entry('pull', { installed_skills: ['_team', '_tools'], failed_skills: ['_broken'] }),
+      ),
+    ).toBe('installed=_team, _tools, failed=_broken');
+  });
 });

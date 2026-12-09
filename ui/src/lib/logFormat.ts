@@ -139,6 +139,16 @@ function formatGenericDetail(args: Record<string, any>): string {
   return parts.join(' ');
 }
 
+// pull and push name the missing tracked repos they installed and failed to install.
+function formatRestoreDetail(args: Record<string, any>): string {
+  const parts = [formatGenericDetail(args)];
+  const installed = asStringArray(args.installed_skills);
+  if (installed.length > 0) parts.push(`installed=${summarizeNames(installed)}`);
+  const failed = asStringArray(args.failed_skills);
+  if (failed.length > 0) parts.push(`failed=${summarizeNames(failed)}`);
+  return parts.filter(Boolean).join(', ');
+}
+
 export function formatLogDetail(entry: LogEntry): string {
   const detail = entry.args
     ? entry.cmd === 'sync'
@@ -149,7 +159,9 @@ export function formatLogDetail(entry: LogEntry): string {
           ? formatAuditDetail(entry.args)
           : entry.cmd === 'project'
             ? formatProjectDetail(entry.args)
-            : formatGenericDetail(entry.args)
+            : entry.cmd === 'pull' || entry.cmd === 'push'
+              ? formatRestoreDetail(entry.args)
+              : formatGenericDetail(entry.args)
     : '';
   if (entry.msg && detail) return `${detail} — ${entry.msg}`;
   if (entry.msg) return entry.msg;

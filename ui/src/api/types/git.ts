@@ -58,15 +58,19 @@ export interface PullResponse {
   /** Targets whose include filter selects no skill, from the sync after the pull */
   unmatched?: UnmatchedInclude[];
   shared_names?: SharedName[];
-  /** Skill records the pull named that were missing here; absent when none installed or failed. */
+  /** Missing tracked repos the pull installed or failed to install; absent when none. */
   restore?: PullRestore;
-  /** Missing records a dry run would install; absent when none. */
+  /** Missing tracked repos a dry run would install; absent when none. */
   wouldInstall?: string[];
+  /** A dry run found a legacy registry the real pull migrates first, so its repos are not listed yet. */
+  legacy?: boolean;
 }
 
 export interface PullRestore {
   installed: string[];
   failed: { name: string; error: string }[];
+  /** A restore error not tied to one repo. */
+  error?: string;
 }
 
 export interface GitConflictVersion {

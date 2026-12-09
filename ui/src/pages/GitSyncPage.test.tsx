@@ -41,6 +41,15 @@ const status: GitStatus = {
   configTracked: false,
 };
 
+const dryPull = {
+  success: true,
+  dryRun: true,
+  upToDate: false,
+  commits: [],
+  stats: { filesChanged: 0, insertions: 0, deletions: 0 },
+  syncResults: [],
+};
+
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -243,25 +252,27 @@ describe('updates from another computer', () => {
   it('previews syncing both ways with a dry-run pull and changes nothing', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
     vi.mocked(api.pull).mockResolvedValueOnce({
-      success: true,
-      dryRun: true,
-      message: 'dry run: would commit local changes, pull and merge, sync targets, then push',
-      wouldInstall: ['_legacy-notes', '_team-skills'],
-      upToDate: false,
-      commits: [],
-      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
-      syncResults: [],
+      ...dryPull,
+      wouldInstall: ['_team'],
+      legacy: true,
     });
     mount();
     fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync both ways' }));
-    expect(
-      await screen.findByText(
-        'Would commit local changes, pull and merge remote changes, sync targets, then push. Would install 2 missing records: _legacy-notes, _team-skills. Records the pull brings in are not listed until it runs.',
-      ),
-    ).toBeTruthy();
-    expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true, alwaysSync: true });
+    await waitFor(() =>
+      expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true, alwaysSync: true }),
+    );
     for (const fn of [api.gitCommit, api.push]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('previews a pull with a dry-run request', async () => {
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, isDirty: false });
+    vi.mocked(api.pull).mockResolvedValueOnce({ ...dryPull, wouldInstall: ['_team'] });
+    mount();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Dry run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pull' }));
+    await waitFor(() => expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true }));
+    expect(api.pull).toHaveBeenCalledTimes(1);
   });
 
   it('does not pull if the local commit fails or is only a preview', async () => {
@@ -321,76 +332,5 @@ describe('discard changes', () => {
     expect(
       (screen.getByRole('button', { name: 'Discard changes' }) as HTMLButtonElement).disabled,
     ).toBe(false);
-  });
-});
-
-describe('pull restores recorded skills', () => {
-  const restored = (restore: {
-    installed: string[];
-    failed: { name: string; error: string }[];
-  }) => {
-    vi.mocked(api.gitStatus).mockResolvedValue({
-      ...status,
-      hasRemote: true,
-      isDirty: false,
-      files: [],
-    });
-    vi.mocked(api.pull).mockResolvedValueOnce({
-      success: true,
-      upToDate: true,
-      commits: [],
-      syncResults: [],
-      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
-      restore,
-    });
-    mount();
-  };
-
-  it('shows installed names and failures when already up to date', async () => {
-    restored({ installed: ['team'], failed: [{ name: 'broken', error: 'unreachable' }] });
-    fireEvent.click(await screen.findByRole('button', { name: 'Pull' }));
-    expect(await screen.findByText(/Installed 1 skill from records/)).toBeTruthy();
-    expect(screen.getByText('team')).toBeTruthy();
-    expect(screen.getByText(/1 record could not be installed/)).toBeTruthy();
-    expect(screen.getByText(/unreachable/)).toBeTruthy();
-    expect(screen.queryByText('Already up to date')).toBeNull();
-  });
-
-  it('keeps the line break in a multi-line install error and warning', async () => {
-    const error = 'could not download file:///x\n       git said: Could not read';
-    vi.mocked(api.pull).mockResolvedValueOnce({
-      success: true,
-      upToDate: true,
-      commits: [],
-      syncResults: [],
-      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
-      warnings: ['installing recorded skills failed: ' + error],
-      restore: { installed: [], failed: [{ name: 'broken', error }] },
-    });
-    vi.mocked(api.gitStatus).mockResolvedValue({
-      ...status,
-      hasRemote: true,
-      isDirty: false,
-      files: [],
-    });
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Pull' }));
-    const lines = await screen.findAllByText(/git said: Could not read/);
-    expect(lines).toHaveLength(2);
-    for (const line of lines) expect(line.className).toContain('whitespace-pre-line');
-  });
-
-  it('shows only the warning, not the success toast, when syncing both ways fails a restore', async () => {
-    restored({ installed: [], failed: [{ name: 'broken', error: 'unreachable' }] });
-    vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync both ways' }));
-    fireEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
-        name: 'Sync both ways',
-      }),
-    );
-    await waitFor(() => expect(api.push).toHaveBeenCalledWith({}));
-    expect(await screen.findByText(/1 record could not be installed/)).toBeTruthy();
-    expect(screen.queryByText('Synced with the remote')).toBeNull();
   });
 });

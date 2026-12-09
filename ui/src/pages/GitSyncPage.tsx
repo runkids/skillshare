@@ -45,17 +45,27 @@ import Switch from '../components/Switch';
 const SCOPES = ['skills', 'agents', 'extras', 'root'];
 const TONE = { New: 'ok', Changed: 'warn', Renamed: 'warn', Deleted: 'bad' } as const;
 const PULLED_SHOWN = 5;
+// The server's reason for a tracked repo the security audit kept out.
+const AUDIT_BLOCKED = 'blocked by security audit';
 // Gives the current user back files a sudo run left owned by root.
 const chownCommand = (path: string) =>
   `sudo chown -R "$(id -un)" '${path.replaceAll("'", `'\\''`)}'`;
 type Setup = { kind: 'init' | 'scope' | 'remote'; scope: string };
 
-// The localized Sync both ways preview, then the missing records it would install.
-function syncBothPreview(t: ReturnType<typeof useT>, names: string[] = []) {
-  const preview = t('gitSync.syncBoth.preview');
-  if (!names.length) return preview;
-  const count = names.length;
-  return `${preview} ${t(plural('gitSync.syncBoth.wouldInstall', count), { count, names: names.join(', ') })}`;
+// A dry-run pull's preview: the steps, then the missing tracked repos it would
+// install, and a note when a legacy registry hides them until the pull migrates it.
+function pullPreview(t: ReturnType<typeof useT>, steps: string, res: PullResponse) {
+  const parts = [steps];
+  const names = res.wouldInstall ?? [];
+  if (names.length > 0)
+    parts.push(
+      t(plural('gitSync.pull.wouldInstall', names.length), {
+        count: names.length,
+        names: names.join(', '),
+      }),
+    );
+  if (res.legacy) parts.push(t('gitSync.pull.legacy'));
+  return parts.join(' ');
 }
 
 export default function GitSyncPage() {
@@ -181,11 +191,10 @@ export default function GitSyncPage() {
     run('pull', async () => {
       setPulled(null);
       const res = await api.pull(resolution ? { resolution, dryRun } : { force, dryRun });
-      if (res.dryRun) return setNote(res.message ?? '');
+      if (res.dryRun) return setNote(pullPreview(t, t('gitSync.pull.preview'), res));
       setPulled(res);
-      // A failed restore shows only the result panel's warning.
-      if (res.upToDate && !res.restore?.installed.length && !res.restore?.failed.length)
-        toast(t('gitSync.pull.alreadyUpToDate'), 'info');
+      // A restore shows its result in the panel instead.
+      if (res.upToDate && !res.restore) toast(t('gitSync.pull.alreadyUpToDate'), 'info');
     });
   const commitAndPull = () =>
     run('commitPull', async () => {
@@ -202,7 +211,8 @@ export default function GitSyncPage() {
   const syncBoth = () =>
     run('syncBoth', async () => {
       const pullAndSync = (dryRun = false) => api.pull({ force: false, dryRun, alwaysSync: true });
-      if (dryRun) return setNote(syncBothPreview(t, (await pullAndSync(true)).wouldInstall));
+      if (dryRun)
+        return setNote(pullPreview(t, t('gitSync.syncBoth.preview'), await pullAndSync(true)));
       if (status?.isDirty) {
         await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
         setMessage('');
@@ -220,7 +230,8 @@ export default function GitSyncPage() {
         setPulled(res);
       }
       // A failed restore shows only the result panel's warning.
-      if (!res.restore?.failed.length) toast(t('gitSync.toast.syncedBoth'), 'success');
+      if (!res.restore?.failed.length && !res.restore?.error)
+        toast(t('gitSync.toast.syncedBoth'), 'success');
     });
   const checkout = (branch: string) =>
     run('branch', async () => {
@@ -302,6 +313,7 @@ export default function GitSyncPage() {
   const diverged = status.hasRemote && status.ahead > 0 && status.behind > 0;
   const installed = pulled?.restore?.installed ?? [];
   const installFailed = pulled?.restore?.failed ?? [];
+  const restoreError = pulled?.restore?.error;
   const pullLabel = diverged
     ? t('gitSync.actions.pullMerge')
     : status.behind > 0
@@ -531,10 +543,19 @@ export default function GitSyncPage() {
               </span>
               {installFailed.map((f) => (
                 <span key={f.name} className="break-words text-[13px] whitespace-pre-line">
-                  <span className="font-mono text-[12.5px]">{f.name}</span>: {f.error}
+                  <span className="font-mono text-[12.5px]">{f.name}</span>:{' '}
+                  {f.error === AUDIT_BLOCKED ? t('gitSync.pull.auditBlocked') : f.error}
                 </span>
               ))}
             </div>
+          </div>
+        )}
+        {restoreError && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <span className="flex-1 break-words whitespace-pre-line">
+              {t('gitSync.pull.restoreError', { error: restoreError })}
+            </span>
           </div>
         )}
         {pulled?.warnings?.map((w) => (
