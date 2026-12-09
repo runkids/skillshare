@@ -56,8 +56,8 @@ func cmdPull(args []string) error {
 }
 
 // pullFromRemote pulls from git remote and syncs to all targets
-func pullFromRemote(cfg *config.Config, dryRun, force, noInstall bool) (install.ConfigInstallResult, error) {
-	var result install.ConfigInstallResult
+func pullFromRemote(cfg *config.Config, dryRun, force, noInstall bool) (config.TrackedRestore, error) {
+	var result config.TrackedRestore
 	pullStart := time.Now()
 	spinner := ui.StartSpinner("Checking repository...")
 

@@ -10,7 +10,6 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
-	"skillshare/internal/install"
 )
 
 type gitStatusResponse struct {
@@ -683,8 +682,8 @@ type pullResponse struct {
 	SharedNames []sharedName       `json:"shared_names,omitempty"`
 	// WouldInstall names the missing tracked repos a dry run would install.
 	WouldInstall []string `json:"wouldInstall,omitempty"`
-	// Legacy is a registry.yaml the real pull migrates first, so a dry run
-	// cannot list its records yet.
+	// Legacy is a registry.yaml not yet migrated. A pull never migrates it, so
+	// it restores no tracked repos until a command that migrates has run.
 	Legacy bool `json:"legacy,omitempty"`
 }
 
@@ -735,7 +734,19 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.DryRun {
-		s.previewPull(w, body.AlwaysSync, dirty)
+		resp := pullResponse{Success: true, DryRun: true, Message: "dry run: would pull and sync"}
+		if !s.IsProjectMode() {
+			if resp.WouldInstall, resp.Legacy, err = config.PreviewTrackedRestore(s.cfg); err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+		}
+		s.writeOpsLog("pull", "ok", start, map[string]any{
+			"summary": "dry run",
+			"dry_run": true,
+			"scope":   "ui",
+		}, "")
+		writeJSON(w, resp)
 		return
 	}
 
@@ -814,9 +825,10 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		resp.Warnings = append(resp.Warnings, "The remote tracks config.yaml; kept this machine's copy. Push to remove it from the remote.")
 	}
 
+	var restored config.TrackedRestore
 	var restoreErr error
-	var restored install.ConfigInstallResult
 	resp.Restore, restored, restoreErr = s.restorePulled()
+	resp.Legacy = restored.Legacy
 
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
@@ -838,7 +850,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch scope := s.cfg.GitRoot; {
-	case info.UpToDate && !body.AlwaysSync && restored.Installed == 0:
+	case info.UpToDate && !body.AlwaysSync && len(restored.Repos) == 0:
 	case scope == "extras":
 		syncPulledExtras()
 	default:
@@ -869,7 +881,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		status, message = "error", restoreErr.Error()
 	} else if len(restored.FailedSkills) > 0 {
 		status = "partial"
-		if len(restored.InstalledSkills)+restored.Skipped == 0 {
+		if len(restored.Repos)+restored.Skipped == 0 {
 			status, message = "error", strings.Join(restored.FailedSkills, ", ")
 		}
 	}
@@ -881,8 +893,8 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		"targets_sync": len(resp.SyncResults),
 		"scope":        "ui",
 	}
-	if len(restored.InstalledSkills) > 0 {
-		args["installed_skills"] = restored.InstalledSkills
+	if len(restored.Repos) > 0 {
+		args["installed_skills"] = restored.Repos
 	}
 	if len(restored.FailedSkills) > 0 {
 		args["failed_skills"] = restored.FailedSkills
