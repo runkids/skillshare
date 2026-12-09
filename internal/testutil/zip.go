@@ -28,12 +28,18 @@ func ZIP(t testing.TB, files map[string]string) []byte {
 	return b.Bytes()
 }
 
-// ServeZIP serves *payload over HTTPS at every path and points
-// http.DefaultTransport at the server, trusting only its certificate, until
-// the test ends. It returns the server URL.
+// ServeZIP serves *payload over HTTPS at every path; see ServeHTTPS.
 func ServeZIP(t testing.TB, payload *[]byte) string {
 	t.Helper()
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(*payload) }))
+	return ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(*payload) }))
+}
+
+// ServeHTTPS serves h over HTTPS and points http.DefaultTransport at the
+// server, trusting only its certificate, until the test ends. It returns the
+// server URL.
+func ServeHTTPS(t testing.TB, h http.Handler) string {
+	t.Helper()
+	srv := httptest.NewTLSServer(h)
 	old := http.DefaultTransport
 	http.DefaultTransport = srv.Client().Transport
 	t.Cleanup(func() { http.DefaultTransport = old; srv.Close() })

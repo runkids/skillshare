@@ -7,10 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
@@ -36,116 +34,71 @@ func TestArchiveDashboardRoundTrip(t *testing.T) {
 	}
 }
 
+// PATCH sends ZIP source changes in either direction through
+// MetadataEntry.SetSource, which TestMetadataEntry_SetSource covers field by field.
 func TestArchiveSourceEdits(t *testing.T) {
-	payload := testutil.ZIP(t, map[string]string{"brief/SKILL.md": "# brief", "other/SKILL.md": "# other"})
-	url := testutil.ServeZIP(t, &payload)
-	archive := url + "/pack.zip#skill=brief"
-	repo := t.TempDir()
-	initGitRepo(t, repo)
-	addSkill(t, repo, "brief")
-	runGit(t, repo, "add", ".")
-	runGit(t, repo, "commit", "-m", "fixture")
-	gitSource := "file://" + repo + "//brief"
-	for _, tc := range []struct {
-		name, from, to string
-		project        bool
-	}{
-		{"same", archive, archive, false},
-		{"zip-url", archive, url + "/new.zip#skill=brief", false},
-		{"zip-member", archive, url + "/pack.zip#skill=other", true},
-		{"zip-git", archive, gitSource, false},
-		{"zip-local", archive, repo + "/brief", false},
-		{"git-zip", gitSource, archive, false},
-		{"local-zip", repo + "/brief", archive, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, src := newUpdateFollowServer(t, tc.project, false)
-			addSkill(t, src, "pack")
-			dir := filepath.Join(src, "pack")
-			parsed, err := install.ParseSource(tc.from)
-			if err != nil {
-				t.Fatal(err)
-			}
-			e := s.skillsStore.SetFromSource("pack", parsed)
-			e.InstalledAt = time.Unix(100, 0).UTC()
-			if parsed.IsGit() {
-				e.Version, e.Commit, e.TreeHash, e.Branch = "abcdef0", "abcdef0123456789abcdef0123456789abcdef0123", "old-tree", "main"
-			}
-			if parsed.Type == install.SourceTypeLocalPath {
-				e.Layout = install.LayoutDirectory
-			}
-			if parsed.Type == install.SourceTypeArchive {
-				if e.ArchiveSHA256, err = install.ArchiveHash(archive); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := e.ComputeEntryHashes(dir); err != nil {
-				t.Fatal(err)
-			}
-			before := *e
-			if err := s.skillsStore.Save(src); err != nil {
-				t.Fatal(err)
-			}
-			if tc.name == "zip-local" {
-				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# Mine"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			beforeContent, _ := os.ReadFile(filepath.Join(dir, "SKILL.md"))
-			body, _ := json.Marshal(patchSourceRequest{Source: tc.to})
-			rr := httptest.NewRecorder()
-			s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/pack/source", bytes.NewReader(body)))
-			entry := install.LoadMetadataOrNew(src).Get("pack")
-			if tc.name == "zip-local" {
-				afterContent, _ := os.ReadFile(filepath.Join(dir, "SKILL.md"))
-				if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "new folder outside this installation") || !strings.Contains(rr.Body.String(), "same --name, --into if grouped, and --force") {
-					t.Fatalf("ZIP-to-local refusal/guidance: %d %s", rr.Code, rr.Body)
-				}
-				if !bytes.Equal(beforeContent, afterContent) || !reflect.DeepEqual(entry, &before) {
-					t.Fatal("refused source edit changed installed state")
-				}
-				return
-			}
-			if rr.Code != http.StatusOK {
-				t.Fatalf("patch: %d %s", rr.Code, rr.Body)
-			}
-			if tc.name == "same" {
-				if !reflect.DeepEqual(entry, &before) {
-					t.Fatalf("identical edit changed provenance: %+v", entry)
-				}
-				return
-			}
-			target, err := install.ParseSource(tc.to)
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantRepo := ""
-			if target.IsGit() {
-				wantRepo = target.CloneURL
-			}
-			if entry.Source != tc.to || entry.Type != target.MetaType() || entry.RepoURL != wantRepo || entry.Subdir != target.Subdir || entry.ArchiveSHA256 != "" || entry.Version != "" || entry.TreeHash != "" || entry.Commit != target.Commit || entry.Branch != target.Branch || entry.Layout != "" {
-				t.Fatalf("source edit retained incompatible provenance: %+v", entry)
-			}
-			if !entry.InstalledAt.Equal(before.InstalledAt) || !reflect.DeepEqual(entry.FileHashes, before.FileHashes) {
-				t.Fatal("source edit reset installed baseline")
-			}
-		})
+	const zip, git = "https://host/pack.zip#skill=brief", "https://github.com/team/repo/brief"
+	for _, tc := range []struct{ from, to string }{{zip, git}, {git, zip}} {
+		s, src := newTestServer(t)
+		addSkill(t, src, "pack")
+		from, err := install.ParseSource(tc.from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.skillsStore = install.NewMetadataStore()
+		e := s.skillsStore.SetFromSource("pack", from)
+		e.Version, e.ArchiveSHA256 = "abcdef0", "old-digest"
+		if err := s.skillsStore.Save(src); err != nil {
+			t.Fatal(err)
+		}
+		body, _ := json.Marshal(patchSourceRequest{Source: tc.to})
+		rr := httptest.NewRecorder()
+		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/pack/source", bytes.NewReader(body)))
+		to, _ := install.ParseSource(tc.to)
+		entry := install.LoadMetadataOrNew(src).Get("pack")
+		if rr.Code != http.StatusOK || entry.Source != tc.to || entry.Type != to.MetaType() || entry.Version != "" || entry.ArchiveSHA256 != "" {
+			t.Errorf("%s -> %s: %d %s; entry %+v", tc.from, tc.to, rr.Code, rr.Body, entry)
+		}
 	}
 }
 
-func TestArchiveSourceEditRejectsAgent(t *testing.T) {
-	s, _ := newTestServer(t)
-	src := s.agentsSource()
-	addAgent(t, src, "helper.md")
-	addAgentMeta(t, src, "helper.md", "https://github.com/team/repo/helper.md")
-	s.agentsStore = install.LoadMetadataOrNew(src)
-	before, err := os.ReadFile(filepath.Join(src, install.MetadataFileName))
+// A refused source edit answers 400 before any metadata changes.
+func TestArchiveSourceEditRefusals(t *testing.T) {
+	const zip = "https://host/pack.zip#skill=brief"
+	s, src := newTestServer(t)
+	agents := s.agentsSource()
+	addSkill(t, src, "pack")
+	addSkill(t, src, "_team-repo/skill-a")
+	initGitRepo(t, filepath.Join(src, "_team-repo"))
+	addAgent(t, agents, "helper.md")
+	addAgentMeta(t, agents, "helper.md", "https://github.com/team/repo/helper.md")
+	s.agentsStore = install.LoadMetadataOrNew(agents)
+	s.skillsStore = install.NewMetadataStore()
+	archive, err := install.ParseSource(zip)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rr := httptest.NewRecorder()
-	s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/helper/source?kind=agent", strings.NewReader(`{"source":"https://host/pack.zip"}`)))
-	if after, _ := os.ReadFile(filepath.Join(src, install.MetadataFileName)); rr.Code != http.StatusBadRequest || !bytes.Equal(before, after) {
-		t.Fatalf("agent ZIP source: %d %s; metadata changed: %v", rr.Code, rr.Body, !bytes.Equal(before, after))
+	s.skillsStore.SetFromSource("pack", archive)
+	s.skillsStore.Set("_team-repo/skill-a", &install.MetadataEntry{Source: "https://github.com/old/repo/skill-a", RepoURL: "https://github.com/old/repo.git", Tracked: true})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	metadata := func() []byte {
+		skills, _ := os.ReadFile(filepath.Join(src, install.MetadataFileName))
+		agentMeta, _ := os.ReadFile(filepath.Join(agents, install.MetadataFileName))
+		return append(skills, agentMeta...)
+	}
+	before := metadata()
+	for _, tc := range []struct{ name, path, to, want string }{
+		{"ZIP to local", "/api/resources/pack/source", t.TempDir(), "new folder outside this installation"},
+		{"agent", "/api/resources/helper/source?kind=agent", zip, "skills only"},
+		{"tracked checkout", "/api/resources/_team-repo__skill-a/source", zip, "without Git tracking"},
+	} {
+		body, _ := json.Marshal(patchSourceRequest{Source: tc.to})
+		rr := httptest.NewRecorder()
+		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, tc.path, bytes.NewReader(body)))
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), tc.want) || !bytes.Equal(metadata(), before) {
+			t.Errorf("%s: %d %s; metadata changed: %v", tc.name, rr.Code, rr.Body, !bytes.Equal(metadata(), before))
+		}
 	}
 }

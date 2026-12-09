@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -61,23 +59,5 @@ func TestArchiveCLISelectionAndNoop(t *testing.T) {
 	summary, err := dispatchInstall(solo, cfg, install.InstallOptions{SourceDir: root, Update: true})
 	if err != nil || summary.SkillCount != 0 || !slices.Equal(summary.SkippedSkills, []string{"solo"}) {
 		t.Fatalf("unchanged single-root install = %+v %v", summary, err)
-	}
-}
-
-func TestArchiveUpdateMergeKeepsLocalEdit(t *testing.T) {
-	payload := testutil.ZIP(t, map[string]string{"SKILL.md": "# v1"})
-	source, _ := install.ParseSource(testutil.ServeZIP(t, &payload) + "/pack.zip")
-	root := t.TempDir()
-	if _, err := dispatchInstall(source, &config.Config{Source: root}, install.InstallOptions{SourceDir: root}); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(root, "pack", "SKILL.md")
-	if err := os.WriteFile(file, []byte("# Mine"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	payload = testutil.ZIP(t, map[string]string{"SKILL.md": "# v2"})
-	_, err := updateRegularSkill(&updateContext{sourcePath: root, opts: &updateOptions{merge: true}}, "pack")
-	if got, _ := os.ReadFile(file); err == nil || string(got) != "# Mine" {
-		t.Fatalf("update --merge on a ZIP skill: content %q, err %v", got, err)
 	}
 }

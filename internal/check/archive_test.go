@@ -3,28 +3,24 @@ package check
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/testutil"
 )
 
 func TestArchiveResolution(t *testing.T) {
 	var requests atomic.Int32
 	body := "archive bytes"
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	url := testutil.ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		if r.URL.RawQuery != "download=1" {
 			t.Errorf("query lost: %s", r.URL)
 		}
 		_, _ = w.Write([]byte(body))
 	}))
-	defer srv.Close()
-	old := http.DefaultTransport
-	http.DefaultTransport = srv.Client().Transport
-	defer func() { http.DefaultTransport = old }()
-	raw := srv.URL + "/pack.zip?download=1"
+	raw := url + "/pack.zip?download=1"
 	hash, err := install.ArchiveHash(raw)
 	if err != nil {
 		t.Fatal(err)

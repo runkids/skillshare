@@ -199,7 +199,7 @@ func TestUpstreamChanges_NoInstallRecord(t *testing.T) {
 	}
 }
 
-func TestLocalChanges_ArchiveListsHashesWithoutFetching(t *testing.T) {
+func TestLocalChanges_ArchiveReportsHashStatuses(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"SKILL.md", "removed.md"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("original"), 0600); err != nil {
@@ -210,8 +210,8 @@ func TestLocalChanges_ArchiveListsHashesWithoutFetching(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// No digest: identity comes from the type, and the unreachable URL proves nothing is fetched.
-	entry := &MetadataEntry{Source: "https://127.0.0.1:1/missing.zip", Type: "archive-subdir", FileHashes: hashes}
+	// An archive entry has file hashes but no RepoURL.
+	entry := &MetadataEntry{Source: "https://host/pack.zip#skill=brief", Type: "archive-subdir", FileHashes: hashes}
 	_ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("edited"), 0600)
 	_ = os.Remove(filepath.Join(dir, "removed.md"))
 	_ = os.WriteFile(filepath.Join(dir, "added.md"), []byte("new"), 0600)
