@@ -52,7 +52,7 @@ func (c *Config) SaveSharedPlacements(extras []SharedPlacement) error {
 	if err := checkSharedStateDir(path, root, names); err != nil {
 		return err
 	}
-	state.Extras = extras
+	state.Version, state.Extras = 2, extras
 	data, err := yaml.Marshal(state)
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func readSharedFileState(configPath string) (sharedFileState, error) {
 	var header struct {
 		Version int `yaml:"version"`
 	}
-	if yaml.Unmarshal(raw, &header) == nil && header.Version > 1 {
+	if yaml.Unmarshal(raw, &header) == nil && header.Version > 2 {
 		return state, fmt.Errorf("shared file state %s has newer version %d", path, header.Version)
 	}
 	if decodeStateYAML(raw, &state) != nil {

@@ -42,13 +42,47 @@ func TestSharedFileState(t *testing.T) {
 	if got, want := filepath.Dir(path), filepath.Join(projectStateDir(runtime.GOOS), "shared"); got != want {
 		t.Fatalf("state directory: got %s, want %s", got, want)
 	}
-	for content, want := range map[string]string{"version: 1\nunknown: true\n": "cannot read", "version: 2\nfuture: true\n": "newer version 2"} {
+	for content, want := range map[string]string{"version: 1\nunknown: true\n": "cannot read", "version: 3\nfuture: true\n": "newer version 3"} {
 		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := readSharedFileState(configPath); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%q: %v", content, err)
 		}
+	}
+}
+
+func TestSharedPlacementFormatVersion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	root := filepath.Join(home, "repo")
+	first, second := filepath.Join(root, "one.yaml"), filepath.Join(root, "two.yaml")
+	if _, err := rememberSharedNames(ConfigPath(), root, []string{first}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := readSharedFileState(ConfigPath())
+	if err != nil || state.Version != 1 {
+		t.Fatalf("expected version 1 path history: %+v, %v", state, err)
+	}
+	cfg := &Config{Source: root}
+	if err := cfg.SaveSharedPlacements([]SharedPlacement{{}}); err != nil {
+		t.Fatal(err)
+	}
+	state, err = readSharedFileState(ConfigPath())
+	if err != nil || state.Version != 2 || len(state.Extras) != 1 || !slices.Equal(state.Paths, []string{first}) {
+		t.Fatalf("expected version 2 with placements and path history: %+v, %v", state, err)
+	}
+	if _, err := rememberSharedNames(ConfigPath(), root, []string{second}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.SaveSharedPlacements(nil); err != nil {
+		t.Fatal(err)
+	}
+	state, err = readSharedFileState(ConfigPath())
+	if err != nil || state.Version != 2 || len(state.Extras) != 0 || !slices.Equal(state.Paths, []string{first, second}) {
+		t.Fatalf("expected version 2 retained after subsequent writes: %+v, %v", state, err)
 	}
 }
 
