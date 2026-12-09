@@ -109,8 +109,8 @@ Enable/disable 只會儲存選取結果。下一次 plugin sync 才會安裝已�
 | `backup --list` | 列出備份 |
 | `restore <target>` | 從備份還原 |
 | `commit [-m "msg"]` | 建立本機 git commit 但不 push |
-| `push [-m "msg"] [--pull]` | Commit 並 push 到 git remote；`--pull` 會先合併 remote 的變更，安裝缺少的已記錄 skills，然後 sync |
-| `pull` | 從 git pull，安裝缺少的已記錄 skills，然後 sync |
+| `push [-m "msg"] [--pull]` | Commit 並 push 到 git remote；`--pull` 會先合併 remote 的變更，安裝缺少的 tracked repo，然後 sync |
+| `pull` | 從 git pull，安裝缺少的 tracked repo，然後 sync |
 | `trash list` | 列出軟刪除的 skills |
 | `trash restore <name>` | 還原軟刪除的 skill |
 

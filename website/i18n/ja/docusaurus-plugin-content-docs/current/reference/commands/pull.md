@@ -4,12 +4,13 @@ sidebar_position: 2
 
 # pull
 
-git remote から pull して、すべての Target に同期します。
+git remote から pull し、このマシンにない追跡リポジトリをインストールして、すべての Target に同期します。
 
 ```bash
-skillshare pull              # pull して同期
+skillshare pull              # pull し、不足している追跡リポジトリをインストールして同期
 skillshare pull --dry-run    # プレビュー
 skillshare pull --force      # 初回 pull でローカルを remote で置き換える
+skillshare pull --no-install # 不足している追跡リポジトリをインストールせずに pull して同期
 ```
 
 ## 使うタイミング
@@ -25,27 +26,46 @@ flowchart TD
     CMD["skillshare pull"]
     CHECK["1. Check repository status"]
     PULL["2. Pull from remote"]
-    SYNC["3. Sync to all targets"]
-    CMD --> CHECK --> PULL --> SYNC
+    INSTALL["3. Install missing<br/>tracked repos"]
+    SYNC["4. Sync to all targets"]
+    CMD --> CHECK --> PULL --> INSTALL --> SYNC
 ```
 
-## 記録済み Skill のインストール {#installing-recorded-skills}
+## 不足している追跡リポジトリのインストール {#installing-tracked-repos}
 
-Skills リポジトリには、skillshare でインストールしたすべての Skill と追跡リポジトリの記録 `.metadata.json` が含まれます。マージ後、`pull` はフォルダーがこのマシンにない記録を、引数なしの [`skillshare install`](/docs/reference/commands/install) と同じ方法でインストールしてから同期します。新しいマシンでは、`pull` だけで別のマシンが記録した追跡リポジトリと Skill がそろいます。失敗した記録はそれぞれ表示され、残りはインストールされます。`pull` が 0 以外で終了するのは不足している記録がすべて失敗した場合だけで、`skillshare install -g` で再試行できます。`--no-install` はこの手順をスキップし、`--dry-run` はこのマシンにすでにある不足分の記録だけを表示します。この手順は `git_root` が `skills` または `root` のときだけ実行されます。
+通常の Skill は Skills リポジトリにコミットされているため、pull そのもので届きます。[追跡リポジトリ](/docs/understand/tracked-repositories)は Skills リポジトリが無視するネストされた Git checkout なので、届くのは `.metadata.json` 内の記録だけです。マージ後、`pull` はこのマシンに checkout がない追跡リポジトリを、引数なしの [`skillshare install`](/docs/reference/commands/install) と同じ方法でクローンしてから同期します。新しいマシンでは、`pull` だけで別のマシンがインストールした追跡リポジトリがそろいます。
+
+結果は、pull したコミットの後に 1 つの `Install` 行で表示されます:
+
+```bash
+✓ Install   Installed 1 tracked repo (3 skills)
+```
+
+- 不足している追跡リポジトリがなければ、`Install` 行は表示されません。
+- フォルダーがない通常の Skill はそのままです。削除した Skill を `pull` が再インストールすることはありません。
+- [監査のしきい値](/docs/reference/commands/audit)は、引数なしの `install` と同様に適用されます。監査でブロックされた追跡リポジトリは `blocked by security audit` で失敗します。ターミナルでは `pull` がインストール前に確認するため、ヒントに表示される `skillshare pull`（ターミナルで再試行）で先に進めます。`--force` は強制 pull であり、監査を無視するものではありません。
+- 一部の追跡リポジトリが失敗した場合（ソースに到達できない場合など）、それぞれが表示され、残りはインストールされ、target も sync され、`pull` は 0 で終了します。再試行するには `skillshare pull` をもう一度実行します。不足している追跡リポジトリだけをインストールし、何も削除しません。不足している追跡リポジトリがすべて失敗した場合、`pull` は 0 以外で終了します。
+- インストールできない追跡リポジトリ（ソースが削除された場合など）は、pull のたびに再試行され、表示されます。`--no-install` はこの手順をスキップします。
+- `--dry-run` は、このマシンの `.metadata.json` にすでにある不足分の追跡リポジトリを表示し（`would install 2 missing tracked repos: _a, _b`）、何も書き込みません。pull で新たに届く追跡リポジトリは実行するまで表示されず、レガシーの `registry.yaml` にある記録も pull が移行するまで表示されません。
+- インストール後も Skills リポジトリの `git status` はクリーンなままなので、次の `pull` は通常どおり実行されます。記録されたハッシュはそのままです。追跡リポジトリが upstream で進んでいた場合、[`skillshare audit`](/docs/reference/commands/audit) はそのリポジトリのファイルハッシュの不一致を報告します。別のマシンで `update` を実行した後と同じ状態です。
+- pull した Skills リポジトリにレガシーの `registry.yaml` があり `.metadata.json` がない場合、pull は `install` と同様に一度だけ移行し、その変更は `skillshare push` 用にコミットせずに残します。
+- この手順は `git_root` が `skills` または `root` のときに実行されます。`agents` または `extras` では、`pull` は Skills ストアを読みません。追跡 Agent リポジトリと extras はインストールされません。
+
+[`skillshare log`](/docs/reference/commands/log) は、`pull` または `push` のエントリにインストールした名前と失敗した名前を表示します（`installed=_team, failed=_broken`）。一部が失敗した場合、エントリは `partial` になります。
 
 ## オプション
 
 | フラグ | 説明 |
 |------|-------------|
-| `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--dry-run, -n` | 変更を加えずにプレビュー。このマシンにすでに記録されている不足分の追跡リポジトリだけを表示 |
 | `--force, -f` | 初回 pull のコンフリクト時、ローカルの Skill を remote で置き換える |
-| `--no-install` | このマシンにない記録済みの Skill をインストールしない。インストールできない記録を飛ばすときにも使う（[記録済み Skill のインストール](#installing-recorded-skills) を参照） |
+| `--no-install` | このマシンにない追跡リポジトリをインストールしない。インストールできないものを飛ばすときにも使う（[不足している追跡リポジトリのインストール](#installing-tracked-repos) を参照） |
 
 ## Git Root スコープ
 
 `pull` は `git_root` 設定フィールド（デフォルト: `skills` source）で選択されたディレクトリに対して動作します。スコープの一覧は [commit — Git Root スコープ](./commit.md#git-root-scope) を参照してください。`git_root` が変更されたものの、git リポジトリが別のスコープのディレクトリにまだ存在している場合、`pull` は修正に必要な正確な `git init` / `mv` コマンドとともに「Git root mismatch」エラーを表示します。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) も参照してください。
 
-pull 後、`pull` はそのスコープが保持するものを同期します。`skills` は `sync` を実行し、`agents` は `sync agents` を実行し、`extras` は `sync extras` を実行し、`root` は 3 つすべてを実行します。
+pull 後（`skills` と `root` では不足している追跡リポジトリのインストール後）、`pull` はそのスコープが保持するものを同期します。`skills` は `sync` を実行し、`agents` は `sync agents` を実行し、`extras` は `sync extras` を実行し、`root` は 3 つすべてを実行します。
 
 Plugins、MCP サーバー、hooks は `config.yaml` 内の設定で、どのスコープでも追跡されないため、`pull` はそれらを持ってくることも適用することもありません。[クロスマシン Sync — Plugins、MCP、Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) を参照してください。
 

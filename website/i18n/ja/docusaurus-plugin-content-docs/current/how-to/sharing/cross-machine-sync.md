@@ -132,7 +132,7 @@ skillshare push -m "Update my-skill"
 skillshare pull
 ```
 
-これだけです。`pull` は、pull した `.metadata.json` に記録されているがこのマシンにない Skill と追跡リポジトリをインストールしてから `sync` を実行します。インストールをスキップするには `--no-install` を使います。インストールに失敗した記録は一覧表示され、pull は止まりません（[記録済み Skill のインストール](/docs/reference/commands/pull#installing-recorded-skills) を参照）。同期されるのは [git root scope](/docs/reference/targets/configuration#git-root) に含まれるものです。デフォルトでは skills、agents / extras スコープではそのリソース、`git_root: root` では 3 つすべてを同期します。Plugins、MCP サーバー、hooks には以下の追加手順が必要です。
+これだけです。リポジトリにコミットされた Skill は pull で届き、そのあと `pull` は、pull した `.metadata.json` に記録されているがこのマシンにない追跡リポジトリをクローンしてから `sync` を実行します。インストールをスキップするには `--no-install` を使います。インストールに失敗した追跡リポジトリは一覧表示され、pull は止まりません（[不足している追跡リポジトリのインストール](/docs/reference/commands/pull#installing-tracked-repos) を参照）。同期されるのは [git root scope](/docs/reference/targets/configuration#git-root) に含まれるものです。デフォルトでは skills、agents / extras スコープではそのリソース、`git_root: root` では 3 つすべてを同期します。Plugins、MCP サーバー、hooks には以下の追加手順が必要です。
 
 ### 1つのコマンドで双方向に
 
@@ -142,7 +142,7 @@ skillshare pull
 skillshare push --pull -m "Update my-skill"
 ```
 
-変更をコミットし、他のマシンがプッシュした内容をマージしてからプッシュし、不足している記録済み Skill をインストールして target を sync します。競合が発生した場合は、何もプッシュされる前に停止します。[Push と Pull を同時に行う](/docs/reference/commands/push#push-and-pull-together) を参照してください。
+変更をコミットし、他のマシンがプッシュした内容をマージしてからプッシュし、不足している追跡リポジトリ をインストールして target を sync します。競合が発生した場合は、何もプッシュされる前に停止します。[Push と Pull を同時に行う](/docs/reference/commands/push#push-and-pull-together) を参照してください。
 
 ---
 

@@ -57,7 +57,7 @@ Then run the same `init --remote` on each other machine. From then on the usual 
 
 ```bash
 skillshare push    # on the machine where you changed skills
-skillshare pull    # on another machine; pull also installs missing recorded skills and syncs
+skillshare pull    # on another machine; pull also installs missing tracked repos and syncs
 ```
 
 To update another machine without logging in to it, run its `pull` over SSH:

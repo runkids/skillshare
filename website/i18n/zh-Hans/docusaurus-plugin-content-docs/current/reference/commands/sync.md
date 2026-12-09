@@ -38,7 +38,7 @@ Source 与仓库摘要将每个逻辑 skill 计算一次，另列实体变体，
 - `sync` = 从 Source 分发到 Targets
 - `collect` = 从 Targets 收集回 Source
 - `push` = 推送到 git remote
-- `pull` = 从 git remote 拉取，安装缺失的已记录 skills，然后同步
+- `pull` = 从 git remote 拉取，安装缺失的 tracked repo，然后同步
 
 ## 概览
 
@@ -67,7 +67,7 @@ flowchart TD
 | `sync` | Source → Targets | 把 skills 推送到所有 Target |
 | `collect <target>` | Target → Source | 把 skills 从 Target 收集回 Source |
 | `push` | Source → Remote | 提交并推送到 git |
-| `pull` | Remote → Source → Targets | 从 git 拉取，安装缺失的已记录 skills，然后同步 |
+| `pull` | Remote → Source → Targets | 从 git 拉取，安装缺失的 tracked repo，然后同步 |
 
 ---
 
@@ -294,7 +294,7 @@ skillshare sync  # ← 分发到其他 Target
 
 ## Pull
 
-从 git remote 拉取，安装本机缺少的已记录 skills，然后同步到所有 Target。
+从 git remote 拉取，安装本机缺少的 tracked repo，然后同步到所有 Target。
 
 ```bash
 skillshare pull              # 从 git remote 拉取
@@ -307,7 +307,7 @@ skillshare pull --dry-run    # 预览
 flowchart TD
     TITLE["skillshare pull"]
     S1["1. git pull"]
-    S2["2. Install missing<br/>recorded skills"]
+    S2["2. Install missing<br/>tracked repos"]
     S3["3. skillshare sync"]
     TITLE --> S1 --> S2 --> S3
 ```

@@ -10,7 +10,7 @@ Validates the two-way `skillshare push --pull` round trip between two machines s
 - Changes from another machine are merged, pushed back, and synced to targets.
 - A content conflict pushes nothing and keeps the local commit.
 - `--dry-run` changes neither the local repository nor the remote.
-- `pull` installs a recorded tracked repo whose checkout is missing, as on a second machine after its first pull; `--dry-run` lists it and `--no-install` skips it.
+- `pull` installs a recorded tracked repo whose checkout is missing, as on a second machine after its first pull, and leaves the source repo clean so the next `pull` runs; `--dry-run` lists it and `--no-install` skips it.
 - `commit --pull` is rejected instead of silently ignored.
 
 ## Environment
@@ -109,15 +109,19 @@ test -e "$SRC/_team" || echo NOT_INSTALLED_WITH_NO_INSTALL
 ss pull
 CLAUDE=$(ss status --json | jq -r '.targets[] | select(.name=="claude") | .path')
 test -d "$SRC/_team/.git" && test -e "$CLAUDE/_team/SKILL.md" && echo RESTORED_AND_SYNCED
+[ -z "$(git -C $SRC status --porcelain)" ] && echo CLEAN_AFTER_RESTORE
+ss pull && echo SECOND_PULL_OK
 ```
 
 **Expected**:
 - exit_code: 0
 - CLEAN_WITHOUT_CHECKOUT
-- would install 1 missing record: _team
+- would install 1 missing tracked repo: _team
 - NOT_INSTALLED_WITH_NO_INSTALL
 - Installed 1 tracked repo
 - RESTORED_AND_SYNCED
+- CLEAN_AFTER_RESTORE
+- SECOND_PULL_OK
 
 ### 6. A conflict pushes nothing and keeps the local commit
 

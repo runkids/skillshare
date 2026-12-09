@@ -39,7 +39,7 @@ Source 및 repository 요약은 논리 스킬을 한 번만 세고 `2 skills, 4 
 - `sync` = Source에서 Target으로 배포
 - `collect` = Target에서 Source로 수집
 - `push` = git remote로 push
-- `pull` = git remote에서 pull하고 누락된 기록된 skill을 설치한 뒤 sync
+- `pull` = git remote에서 pull하고 누락된 tracked repo를 설치한 뒤 sync
 
 ## 개요
 
@@ -68,7 +68,7 @@ flowchart TD
 | `sync` | Source → Targets | 모든 target에 skill을 push |
 | `collect <target>` | Target → Source | target에서 source로 skill을 수집 |
 | `push` | Source → Remote | git에 commit하고 push |
-| `pull` | Remote → Source → Targets | git에서 pull하고 누락된 기록된 skill을 설치한 뒤 sync |
+| `pull` | Remote → Source → Targets | git에서 pull하고 누락된 tracked repo를 설치한 뒤 sync |
 
 ---
 
@@ -278,7 +278,7 @@ skillshare sync  # ← 다른 target으로 배포
 
 ## Pull
 
-git remote에서 pull하고 이 머신에 없는 기록된 skill을 설치한 뒤 모든 target으로 sync합니다.
+git remote에서 pull하고 이 머신에 없는 tracked repo를 설치한 뒤 모든 target으로 sync합니다.
 
 ```bash
 skillshare pull              # git remote에서 pull
@@ -291,7 +291,7 @@ skillshare pull --dry-run    # 미리보기
 flowchart TD
     TITLE["skillshare pull"]
     S1["1. git pull"]
-    S2["2. Install missing<br/>recorded skills"]
+    S2["2. Install missing<br/>tracked repos"]
     S3["3. skillshare sync"]
     TITLE --> S1 --> S2 --> S3
 ```

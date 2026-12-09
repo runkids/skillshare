@@ -11,7 +11,7 @@ Commit 並將 source 推送到 git remote。
 ```bash
 skillshare push                  # Auto-generated message
 skillshare push -m "Add pdf"     # Custom message
-skillshare push --pull           # Merge remote changes, push, install missing recorded skills, then sync
+skillshare push --pull           # Merge remote changes, push, install missing tracked repos, then sync
 skillshare push --dry-run        # Preview
 ```
 
@@ -40,7 +40,7 @@ flowchart TD
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit message (default: "Update skills") |
-| `--pull` | Merge remote changes before pushing, then install missing recorded skills and sync targets (see [Push and Pull Together](#push-and-pull-together)) |
+| `--pull` | Merge remote changes before pushing, then install missing tracked repos and sync targets (see [Push and Pull Together](#push-and-pull-together)) |
 | `--dry-run, -n` | Preview without making changes |
 
 ## Git Root 範圍
@@ -116,9 +116,10 @@ skillshare push    # Push your changes
 1. Commit 你的本機變更（如果有的話）
 2. 合併 remote 的新 commits，方式和 [`pull`](/docs/reference/commands/pull) 相同
 3. Push 合併結果
-4. 和 `pull` 一樣，依照 git root 範圍涵蓋的內容 sync targets
+4. 和 [`pull`](/docs/reference/commands/pull#installing-tracked-repos) 一樣，安裝這台機器缺少的 tracked repo（僅限 `git_root` 為 `skills` 或 `root`）
+5. 和 `pull` 一樣，依照 git root 範圍涵蓋的內容 sync targets
 
-如果合併時發生衝突，就不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；解決衝突後，再執行一次 `skillshare push --pull`。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。
+如果合併時發生衝突，就不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；解決衝突後，再執行一次 `skillshare push --pull`。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。同樣地，tracked repo 安裝失敗不會撤銷 push，targets 仍會同步。用 `skillshare pull` 重試失敗的項目。只有缺少的 tracked repo 全部失敗時，`push --pull` 才會以非 0 結束。`push` 沒有 `--no-install`；要略過安裝步驟，先執行 `skillshare pull --no-install`，再執行 `skillshare push`。
 
 在 `git_root: root` 下，如果合併帶進了 remote 追蹤的 `config.yaml`，`push --pull` 會保留這台機器的副本，並在同一次 push 中把 `config.yaml` 從 remote 移除。
 
