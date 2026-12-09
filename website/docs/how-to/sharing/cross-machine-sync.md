@@ -149,7 +149,15 @@ It commits your changes, merges what the other machines pushed, pushes, and sync
 
 ## Share Extras Definitions {#shared-extras}
 
-The files of an [extra](/docs/reference/commands/extras) travel with `git_root: extras` or `root`, but which extras exist and where they go is set in each machine's `config.yaml`. To declare them once for every machine, list them in a shared settings file inside the repository and point each machine's `config.yaml` at it:
+The files of an [extra](/docs/reference/commands/extras) travel with `git_root: extras` or `root`, but which extras exist and where they go is set in each machine's `config.yaml`. To declare them once for every machine, keep them in a shared settings file inside the repository. On the first machine, create it with [`shared init`](/docs/reference/commands/shared#init) and push:
+
+```bash
+skillshare shared init --move extras --dry-run   # preview
+skillshare shared init --move extras
+skillshare push
+```
+
+`init` creates `config.shared.yaml` in the Git root, moves every extra from `config.yaml` into it, and points `config.yaml` at it. To publish extras one at a time, run `skillshare shared init` without `--move`, then [`skillshare shared add extras <name>`](/docs/reference/commands/shared#add) for each. A relative `source` keeps its text and its files are copied beside the shared file; other paths are rewritten for the shared file's folder, with nothing copied. A relative path is read from the current folder, as `sync` reads it, so run these from the folder you sync from; see [Paths and copies](/docs/reference/commands/shared#paths-and-copies). The result looks like this:
 
 ```yaml title="config.shared.yaml (in the repository)"
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
@@ -167,7 +175,7 @@ shared:
   path: ./config.shared.yaml
 ```
 
-With `git_root: root`, the repository is the folder that holds `config.yaml`, so the shared file is committed while `config.yaml` stays local. Push from the first machine. On each other machine, add the same `shared.path` once; from then on `skillshare pull` places the shared extras with no further command, and later changes to the file arrive the same way.
+With `git_root: root`, the repository is the folder that holds `config.yaml`, so the shared file is committed while `config.yaml` stays local. On each other machine, `pull`, then run `skillshare shared init` once: it adopts the file `pull` brought and writes the same `shared.path` (pass the same `--path` if the first machine used one). From then on `skillshare pull` places the shared extras with no further command, and later changes to the file arrive the same way.
 
 **What the file holds.** `version: 1` and `extras`, nothing else. An extra takes `name`, `source`, `file` and `targets`; a target takes `path`, `mode`, `flatten`, `extension`, `as`, `include` and `exclude`, with the meanings they have in [`extras`](/docs/reference/targets/configuration#extras).
 
@@ -175,8 +183,8 @@ With `git_root: root`, the repository is the folder that holds `config.yaml`, so
 
 **Differences per machine.** Both go in that machine's `config.yaml`:
 
-- An extra of the same name in `config.yaml` replaces the shared one whole on that machine.
-- `shared.skip.extras` lists shared extras not to apply here. Entries are glob patterns (`*`, `?`, `[...]`); `"*"` skips them all.
+- An extra of the same name in `config.yaml` replaces the shared one whole on that machine. [`skillshare shared localize extras <name>`](/docs/reference/commands/shared#localize) writes that copy for you.
+- `shared.skip.extras` lists shared extras not to apply here. Entries are glob patterns (`*`, `?`, `[...]`); `"*"` skips them all. [`skillshare shared skip extras <name>`](/docs/reference/commands/shared#skip) and `unskip` edit the list.
 
 ```yaml title="config.yaml (on a machine without Cursor)"
 shared:
@@ -185,9 +193,11 @@ shared:
     extras: [rules]
 ```
 
+[`skillshare shared status`](/docs/reference/commands/shared#status) lists every extra as `shared`, `local`, `overrides-shared` or `skipped`.
+
 **Detach.** An extras sync records, on this machine only, what it places from a shared extra: the target, the mode, each link it makes or finds already in place, and each file it copies, with that file's hash. When that extra is later skipped, removed from the shared file, moved to another target, or replaced by an extra in `config.yaml` that delivers somewhere else, the next full extras sync detaches the old placement. Only recorded entries are checked: a link that still points into the source (or is broken) and a copy whose hash still matches are removed, and a prepended, appended or copied single file goes back to how it was. This works even when the same `pull` deleted the extra's source folder. A full extras sync is `sync extras`, `sync --all`, `pull` (when the Git root includes extras, from the CLI or the dashboard), or **Sync** on the dashboard. `sync --all` detaches before it syncs agents. Syncing one extra from the dashboard or the `extras list` TUI detaches only that extra's own old placement, such as its previous target; other extras wait for the next full sync. Syncing one project from the dashboard records what it places but detaches nothing. Any other recorded entry, such as a copy you edited, a link or folder where a copy was, a file where a link was, or an entry inside a folder you replaced, stays in place and is listed as `Kept`. A single file you edited is saved as a drift backup, and the backup is what `Kept` lists. A file sync never placed, such as a different file it skipped without `--force`, is never touched, and neither is a file that was already identical to the source before the extra first synced. Narrowing the `include` or `exclude` of an extra that still delivers to the same target is not a departure: detach acts on a whole delivery that stopped or moved, not on single files a filter leaves out. `--dry-run` previews all of this; see [`sync extras`](/docs/reference/commands/sync#sync-extras).
 
-**Editing.** Shared extras sync, list and show in `status` like any other, but skillshare never writes them to `config.yaml` and never writes the shared file. Changing one that applies on this machine stops with `shared_owned` and changes nothing: `extras init`, `remove`, `add-target`, `remove-target`, `mode`, the `extras list` TUI, and dashboard edits of its entry. For a shared AGENTS.md, those are connecting or restoring targets, adding or removing other locations, changing a mode, and **Convert…** into it. The dashboard can still save a shared AGENTS.md's content and resolve a `modified` target or location (**Collect into**, **Overwrite with**, or their block versions), because neither changes the entry. Edit the shared file and push it, or copy the entry into `config.yaml` to override it on one machine.
+**Editing.** Shared extras sync, list and show in `status` like any other. Only [`shared`](/docs/reference/commands/shared) writes the shared file or copies a shared extra into `config.yaml`. Changing one that applies on this machine stops with `shared_owned` and changes nothing: `extras init`, `remove`, `add-target`, `remove-target`, `mode`, the `extras list` TUI, and dashboard edits of its entry. For a shared AGENTS.md, those are connecting or restoring targets, adding or removing other locations, changing a mode, and **Convert…** into it. The dashboard can still save a shared AGENTS.md's content and resolve a `modified` target or location (**Collect into**, **Overwrite with**, or their block versions), because neither changes the entry. Edit the shared file and push it, or run `shared localize` to override it on one machine.
 
 ### When the shared file cannot be used {#shared-file-unusable}
 
@@ -210,7 +220,7 @@ The file is not applied at all when it is missing or unreadable, is not valid YA
 
 **Trust.** These checks look only for secrets; they do not limit what a shared extra does. A target path can name any folder, `~/.ssh` included, and an `extension` path names a script that runs on the next `sync`. Treat the shared file like code you run: accept it only from a repository you control, and review incoming changes to it.
 
-**Other carriers.** Git is the only transport skillshare runs, but `shared.path` can name any file, so Syncthing, a dotfiles manager or a shared folder can carry it instead. Skillshare only reads the file. It cannot order edits made on two machines through another tool; resolving conflicting copies is that tool's job.
+**Other carriers.** Git is the only transport skillshare runs, but `shared.path` can name any file, so Syncthing, a dotfiles manager or a shared folder can carry it instead. Skillshare does not carry the file; `shared` writes it only on the machine where you run it. It cannot order edits made on two machines through another tool; resolving conflicting copies is that tool's job.
 
 :::caution Upgrade every machine first
 A skillshare release that predates shared settings ignores `shared:` and drops it from `config.yaml` the next time it saves. Upgrade every machine before adding the pointer.

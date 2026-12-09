@@ -91,12 +91,66 @@ skillshare extras remove app@rules --prune
 `extras` only) kept in the synced repository; its extras apply on every machine that points at it.
 They list, sync and show in `status` like others, but this machine cannot change them: `init`,
 `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, filters, the list TUI and the
-dashboard stop with `shared_owned` and change nothing. Edit the shared file and push, copy the
-entry into `extras:` in `config.yaml` (a same-named local extra replaces it here), or add its name
-to `shared.skip.extras`. When the file cannot be used (missing, invalid, or secret-looking),
+dashboard stop with `shared_owned` and change nothing. Edit the shared file and push, run
+`shared localize` (a same-named local extra replaces it here), or run `shared skip`. When the file cannot be used (missing, invalid, or secret-looking),
 `status` and `doctor` name the cause without the value, and global `sync extras` refuses until it
 is fixed. Skipping or removing a shared extra detaches what it placed on the next full sync; see
 [sync.md](sync.md).
+
+### The shared command
+
+`skillshare shared` writes the shared file and the `shared:` keys of `config.yaml`; it is global only
+(`-p` is refused) and handles only `extras` (`hooks`, `mcp`, `plugins` are refused).
+
+```bash
+skillshare shared status --json                    # origin of every extra
+skillshare shared init --move extras --dry-run     # create or adopt the file, publish every extra
+skillshare shared add extras rules --dry-run       # publish one local extra
+skillshare shared localize extras rules            # copy a shared extra into config.yaml
+skillshare shared skip extras 'draft-*'            # decline here; unskip takes it back
+```
+
+- `status --json`: `path`, `unavailable` (only when unusable), `entries` (`name`, `origin`: `shared`,
+  `local`, `overrides-shared`, `skipped`; one row per name, sorted without regard to case; a local
+  extra that the shared file also declares is `overrides-shared`, skipped or not), `skip`, `warnings`.
+  It works and exits 0 when the file is unusable, listing `config.yaml` extras as `local`.
+- `init` uses `config.shared.yaml` in the Git root (`--path` to choose) and sets `shared.path`; it
+  refuses when `shared.path` is already set. A valid file already there (a second machine after
+  `pull`) is adopted as it is; an invalid one is refused. `--move extras` (or `--all`) publishes every
+  local extra; one the file already declares identically is accepted, a different one stops with
+  `shared extra "<name>" already exists`.
+- `add` and `init --move` read relative paths from the current folder, as sync does, so run them
+  where you run sync. A relative `source` inside that folder keeps its text and its files are copied
+  beside the shared file. A `../`, `~/` or absolute `source` is written as `~/...` or absolute, with no
+  copy. Targets and path-valued extensions are rewritten relative to the shared file's folder when
+  inside it, else `~/...` or absolute, with no copy. Absolute paths outside home warn `not portable`.
+- `init --move` and `add` warn `files do not travel: <path>` for an extra whose files are not copied
+  and resolve outside the Git root (default layout, `extras_source` elsewhere, `source: ~/dotfiles/...`
+  or `../...`); not with `git_root: extras` for an extra without its own `source`.
+- Copies are exactly what sync reads: links followed, `.git` and `.metadata.json` skipped, only the
+  `file` of a single-file extra, an empty source folder created empty. An identical file (contents and
+  execute bit) is reused; a different one, or a folder or link where a file goes, stops the whole
+  command before any write with `destination collision: <from> and <to> differ`. Other files already
+  in the destination folder stay. Originals are never deleted.
+- When a single-file extra is copied, its old placement is taken back before `config.yaml` is
+  written; `sync extras` places it from the new path.
+- `localize` copies a relative `source` or path-valued `extension` beside `config.yaml` and writes the
+  copy's `~/...` or absolute path, so the override keeps its own files; other paths are written as
+  absolute paths. It never writes the shared file.
+- `add` refuses a skipped name (`shared extra "<name>" is skipped; unskip it first`), a missing local
+  name, a URL with credentials (`source contains credentials`), a result that fails the secret check
+  (`shared settings at <path> unavailable: privacy ...`, never the value), and a different shared
+  entry of the same name; an identical one is accepted, so a rerun finishes an interrupted `add`.
+- `skip`/`unskip` edit `shared.skip.extras` only and work while the shared file is unusable; names
+  are not checked against the shared file. Run `sync extras` after `add` of a folder extra before
+  skipping it, or what its local entry placed stays.
+- Every action stops with `file changed since it was read: <path>` when `config.yaml` or the shared
+  file changed underneath it; rerun it. Order is copy, shared file, take back old placement,
+  `config.yaml`; a rerun after an interruption reuses the copies and finishes.
+- Every change prints `Copy:`, `Shared file:` and `Config:` lines and does not sync: run
+  `skillshare sync extras`, and `push` only when the user asks. `--dry-run` writes nothing, not even
+  the operation log; otherwise each action logs `shared-<action>` with `kind`, `name`, `copies`, and
+  for `init` also `path` and `move`, failures included.
 
 ## extras list
 

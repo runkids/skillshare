@@ -148,7 +148,15 @@ skillshare push --pull -m "Update my-skill"
 
 ## 共享 Extras 定義 {#shared-extras}
 
-[extra](/docs/reference/commands/extras) 的檔案會隨 `git_root: extras` 或 `root` 同步，但有哪些 extra、放到哪裡，寫在每台機器自己的 `config.yaml` 中。要讓所有機器只宣告一次，請把它們列在儲存庫內的共享設定檔中，並讓每台機器的 `config.yaml` 指向它：
+[extra](/docs/reference/commands/extras) 的檔案會隨 `git_root: extras` 或 `root` 同步，但有哪些 extra、放到哪裡，寫在每台機器自己的 `config.yaml` 中。要讓所有機器只宣告一次，請把它們放在儲存庫內的共享設定檔中。在第一台機器上用 [`shared init`](/docs/reference/commands/shared#init) 建立它並 push：
+
+```bash
+skillshare shared init --move extras --dry-run   # 預覽
+skillshare shared init --move extras
+skillshare push
+```
+
+`init` 會在 Git root 中建立 `config.shared.yaml`，把 `config.yaml` 中的所有 extra 移進去，並讓 `config.yaml` 指向它。要逐一發布 extra，先執行不帶 `--move` 的 `skillshare shared init`，再對每個 extra 執行 [`skillshare shared add extras <name>`](/docs/reference/commands/shared#add)。相對的 `source` 保持原樣，其檔案會複製到共享檔案旁邊；其他路徑會依共享檔案所在的資料夾改寫，不複製任何檔案。相對路徑與 `sync` 一樣從目前資料夾讀取，所以請在執行 sync 的資料夾中執行；參見[路徑與複製](/docs/reference/commands/shared#paths-and-copies)。結果如下：
 
 ```yaml title="config.shared.yaml"
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
@@ -166,7 +174,7 @@ shared:
   path: ./config.shared.yaml
 ```
 
-在 `git_root: root` 下，儲存庫就是存放 `config.yaml` 的資料夾，因此共享檔案會被提交，而 `config.yaml` 留在本機。在第一台機器上 push；在其他每台機器上加入一次相同的 `shared.path`，之後 `skillshare pull` 就會放置共享 extra，不需其他指令，檔案之後的修改也以同樣方式送達。
+在 `git_root: root` 下，儲存庫就是存放 `config.yaml` 的資料夾，因此共享檔案會被提交，而 `config.yaml` 留在本機。在其他每台機器上先 `pull`，再執行一次 `skillshare shared init`：它會採用 `pull` 帶來的檔案，並寫入相同的 `shared.path`（若第一台機器用了 `--path`，請傳入相同的 `--path`）。之後 `skillshare pull` 就會放置共享 extra，不需其他指令，檔案之後的修改也以同樣方式送達。
 
 **檔案能包含什麼。** 只有 `version: 1` 與 `extras`。extra 可用 `name`、`source`、`file`、`targets`；target 可用 `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`，意義與 [`extras`](/docs/reference/targets/configuration#extras) 相同。
 
@@ -174,8 +182,8 @@ shared:
 
 **每台機器的差異。** 兩者都寫在該機器的 `config.yaml` 中：
 
-- `config.yaml` 中同名的 extra 會在該機器上整個取代共享的那個。
-- `shared.skip.extras` 列出在此不套用的共享 extra，可用 glob 模式（`*`、`?`、`[...]`）；`"*"` 會略過全部。
+- `config.yaml` 中同名的 extra 會在該機器上整個取代共享的那個。[`skillshare shared localize extras <name>`](/docs/reference/commands/shared#localize) 會替你寫入這份副本。
+- `shared.skip.extras` 列出在此不套用的共享 extra，可用 glob 模式（`*`、`?`、`[...]`）；`"*"` 會略過全部。[`skillshare shared skip extras <name>`](/docs/reference/commands/shared#skip) 與 `unskip` 用來編輯該清單。
 
 ```yaml title="config.yaml"
 shared:
@@ -184,9 +192,11 @@ shared:
     extras: [rules]
 ```
 
+[`skillshare shared status`](/docs/reference/commands/shared#status) 會把每個 extra 列為 `shared`、`local`、`overrides-shared` 或 `skipped`。
+
 **解除。** extras sync 會在本機（且僅在本機）記錄它從共享 extra 放置的內容：target、mode、它建立或發現已就位的每個連結，以及它複製的每個檔案及其雜湊。之後該 extra 被略過、從共享檔案中移除、移到另一個 target，或被 `config.yaml` 中投放到別處的 extra 取代時，下一次完整的 extras sync 會解除舊的放置。只檢查記錄過的項目：仍指向來源（或已失效）的連結和雜湊仍相符的副本會被移除，前置、附加或複製的單一檔案會恢復原狀。即使同一次 `pull` 刪除了該 extra 的來源資料夾也一樣。完整的 extras sync 指 `sync extras`、`sync --all`、`pull`（Git root 包含 extras 時，CLI 與儀表板皆然）以及儀表板的 **Sync**。`sync --all` 在同步 agents 之前解除。在儀表板或 `extras list` TUI 中同步一個 extra 時，只解除該 extra 自己的舊放置（例如之前的 target）；其他 extra 留給下一次完整同步。在儀表板中只同步一個專案時，會記錄放置的內容但不解除。其他記錄過的項目，例如你編輯過的副本、原為副本處的連結或資料夾、原為連結處的檔案，或你取代的資料夾中的項目，會留在原處並列為 `Kept`。你編輯過的單一檔案會保存為 drift 備份，`Kept` 列出的是該備份。sync 從未放置的檔案（例如未加 `--force` 時略過的內容不同的檔案）不會被改動；該 extra 首次同步前就已與來源完全相同的檔案也不會被改動。縮小仍投放到同一 target 的 extra 的 `include` 或 `exclude` 不算離開：解除針對的是整個停止或移動的投放，而不是被過濾掉的單一檔案。`--dry-run` 可以預覽這一切；參見 [`sync extras`](/docs/reference/commands/sync#sync-extras)。
 
-**編輯。** 共享 extra 與其他 extra 一樣會 sync、出現在清單與 `status` 中，但 skillshare 從不把它們寫入 `config.yaml`，也從不寫入共享檔案。修改在本機生效的共享 extra 會以 `shared_owned` 停止且不做任何變更，包括 `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，以及在儀表板中編輯其項目。對共用 AGENTS.md 來說，這指接上或還原 target、新增或移除其他位置、變更模式，以及 **Convert…** 到它。儀表板仍可儲存共用 AGENTS.md 的內容，並處理 `modified` 的 target 或位置（收回或覆蓋，含區塊版本），因為兩者都不改動項目。請編輯共享檔案並 push，或把項目複製到 `config.yaml` 以在單台機器上覆寫。
+**編輯。** 共享 extra 與其他 extra 一樣會 sync、出現在清單與 `status` 中。只有 [`shared`](/docs/reference/commands/shared) 會寫入共享檔案，或把共享 extra 複製到 `config.yaml`。修改在本機生效的共享 extra 會以 `shared_owned` 停止且不做任何變更，包括 `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，以及在儀表板中編輯其項目。對共用 AGENTS.md 來說，這指接上或還原 target、新增或移除其他位置、變更模式，以及 **Convert…** 到它。儀表板仍可儲存共用 AGENTS.md 的內容，並處理 `modified` 的 target 或位置（收回或覆蓋，含區塊版本），因為兩者都不改動項目。請編輯共享檔案並 push，或用 `shared localize` 在單台機器上覆寫。
 
 ### 共享檔案無法使用時 {#shared-file-unusable}
 
@@ -209,7 +219,7 @@ shared:
 
 **信任。** 這些檢查只尋找機密，並不限制共享 extra 能做什麼。目標路徑可以指向任何資料夾，包括 `~/.ssh`；`extension` 路徑指向的腳本會在下一次 `sync` 時執行。請像對待要執行的程式碼一樣對待共享檔案：只接受來自你自己控制的儲存庫的檔案，並審查傳入的變更。
 
-**其他傳輸方式。** skillshare 只執行 Git，但 `shared.path` 可以指向任何檔案，因此也能用 Syncthing、dotfiles 管理工具或共享資料夾傳遞。skillshare 只讀取該檔案；它無法為兩台機器透過其他工具所做的編輯排序，解決衝突副本是那個工具的工作。
+**其他傳輸方式。** skillshare 只執行 Git，但 `shared.path` 可以指向任何檔案，因此也能用 Syncthing、dotfiles 管理工具或共享資料夾傳遞。skillshare 不負責傳遞該檔案，`shared` 只在執行它的機器上寫入；它無法為兩台機器透過其他工具所做的編輯排序，解決衝突副本是那個工具的工作。
 
 :::caution 先升級所有機器
 早於共享設定支援的 skillshare 版本會忽略 `shared:`，並在下次儲存時把它從 `config.yaml` 中移除。加入指標之前，請先升級所有機器。

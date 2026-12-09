@@ -148,7 +148,15 @@ skillshare push --pull -m "Update my-skill"
 
 ## Extras 정의 공유하기 {#shared-extras}
 
-[extra](/docs/reference/commands/extras)의 파일은 `git_root: extras` 또는 `root`에서 함께 이동하지만, 어떤 extra가 있고 어디로 가는지는 각 머신의 `config.yaml`에 적혀 있습니다. 모든 머신에서 한 번만 선언하려면 저장소 안의 공유 설정 파일에 나열하고, 각 머신의 `config.yaml`이 그 파일을 가리키게 하세요.
+[extra](/docs/reference/commands/extras)의 파일은 `git_root: extras` 또는 `root`에서 함께 이동하지만, 어떤 extra가 있고 어디로 가는지는 각 머신의 `config.yaml`에 적혀 있습니다. 모든 머신에서 한 번만 선언하려면 저장소 안의 공유 설정 파일에 두세요. 첫 머신에서 [`shared init`](/docs/reference/commands/shared#init)으로 만들고 push합니다.
+
+```bash
+skillshare shared init --move extras --dry-run   # 미리 보기
+skillshare shared init --move extras
+skillshare push
+```
+
+`init`은 Git root에 `config.shared.yaml`을 만들고, `config.yaml`의 모든 extra를 그 파일로 옮긴 뒤 `config.yaml`이 그 파일을 가리키게 합니다. extra를 하나씩 공개하려면 `--move` 없이 `skillshare shared init`을 실행한 다음 각각 [`skillshare shared add extras <name>`](/docs/reference/commands/shared#add)을 실행하세요. 상대 `source`는 표기가 그대로 남고 그 파일이 공유 파일 옆으로 복사됩니다. 다른 경로는 공유 파일의 폴더에 맞게 다시 쓰이며 아무것도 복사되지 않습니다. 상대 경로는 `sync`와 마찬가지로 현재 폴더에서 읽으므로, sync를 실행하는 폴더에서 실행하세요. [경로와 복사](/docs/reference/commands/shared#paths-and-copies)를 참고하세요. 결과는 다음과 같습니다.
 
 ```yaml title="config.shared.yaml"
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
@@ -166,7 +174,7 @@ shared:
   path: ./config.shared.yaml
 ```
 
-`git_root: root`에서는 저장소가 `config.yaml`이 있는 폴더이므로, 공유 파일은 커밋되고 `config.yaml`은 로컬에 남습니다. 첫 머신에서 push하고, 다른 머신마다 같은 `shared.path`를 한 번만 추가하세요. 그 뒤로는 `skillshare pull`만으로 공유 extra가 배치되고, 파일의 이후 변경도 같은 방식으로 도착합니다.
+`git_root: root`에서는 저장소가 `config.yaml`이 있는 폴더이므로, 공유 파일은 커밋되고 `config.yaml`은 로컬에 남습니다. 다른 머신마다 `pull`한 뒤 `skillshare shared init`을 한 번 실행하세요. `pull`이 가져온 파일을 그대로 채택하고 같은 `shared.path`를 씁니다(첫 머신에서 `--path`를 썼다면 같은 `--path`를 넘기세요). 그 뒤로는 `skillshare pull`만으로 공유 extra가 배치되고, 파일의 이후 변경도 같은 방식으로 도착합니다.
 
 **담을 수 있는 것.** `version: 1`과 `extras`뿐입니다. extra는 `name`, `source`, `file`, `targets`를, target은 `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`를 받으며 의미는 [`extras`](/docs/reference/targets/configuration#extras)와 같습니다.
 
@@ -174,8 +182,8 @@ shared:
 
 **머신별 차이.** 둘 다 그 머신의 `config.yaml`에 씁니다.
 
-- `config.yaml`에 같은 이름의 extra가 있으면 그 머신에서는 공유 extra를 통째로 대체합니다.
-- `shared.skip.extras`에는 여기서 적용하지 않을 공유 extra를 glob 패턴(`*`, `?`, `[...]`)으로 나열합니다. `"*"`는 모두 건너뜁니다.
+- `config.yaml`에 같은 이름의 extra가 있으면 그 머신에서는 공유 extra를 통째로 대체합니다. [`skillshare shared localize extras <name>`](/docs/reference/commands/shared#localize)가 그 사본을 대신 써 줍니다.
+- `shared.skip.extras`에는 여기서 적용하지 않을 공유 extra를 glob 패턴(`*`, `?`, `[...]`)으로 나열합니다. `"*"`는 모두 건너뜁니다. [`skillshare shared skip extras <name>`](/docs/reference/commands/shared#skip)과 `unskip`으로 목록을 편집합니다.
 
 ```yaml title="config.yaml"
 shared:
@@ -184,9 +192,11 @@ shared:
     extras: [rules]
 ```
 
+[`skillshare shared status`](/docs/reference/commands/shared#status)는 모든 extra를 `shared`, `local`, `overrides-shared`, `skipped` 중 하나로 표시합니다.
+
 **분리.** extras sync는 공유 extra에서 배치한 것(target, mode, 만들었거나 이미 있던 각 링크, 복사한 각 파일과 그 해시)을 이 머신에만 기록합니다. 그 extra를 나중에 건너뛰거나, 공유 파일에서 제거하거나, 다른 target으로 옮기거나, 다른 곳에 전달하는 `config.yaml`의 extra로 대체하면 다음 전체 extras sync가 이전 배치를 분리합니다. 기록한 항목만 확인하며, 아직 source를 가리키는(또는 끊어진) 링크와 해시가 일치하는 복사본은 제거되고, 앞이나 뒤에 추가했거나 복사한 단일 파일은 원래 상태로 돌아갑니다. 같은 `pull`이 extra의 source 폴더를 삭제했더라도 동작합니다. 전체 extras sync는 `sync extras`, `sync --all`, `pull`(Git root에 extras가 포함된 경우, CLI와 대시보드 모두), 대시보드의 **Sync**입니다. `sync --all`은 agents를 동기화하기 전에 분리합니다. 대시보드나 `extras list` TUI에서 extra 하나를 동기화하면 그 extra 자신의 이전 배치(이전 target 등)만 분리하고, 다른 extra는 다음 전체 sync를 기다립니다. 대시보드에서 프로젝트 하나만 동기화하면 배치한 것은 기록하지만 분리하지 않습니다. 그 밖의 기록한 항목(수정한 복사본, 복사본 자리에 있는 링크나 폴더, 링크 자리에 있는 파일, 바꾼 폴더 안의 항목 등)은 그 자리에 남고 `Kept`로 표시됩니다. 수정한 단일 파일은 drift 백업에 저장되며 `Kept`에는 그 백업이 표시됩니다. sync가 배치하지 않은 파일(예: `--force` 없이 건너뛴, 내용이 다른 파일)은 건드리지 않으며, extra를 처음 동기화하기 전부터 source와 동일했던 파일도 건드리지 않습니다. 같은 target에 계속 전달하는 extra의 `include`나 `exclude`를 좁히는 것은 분리 대상이 아닙니다. 분리는 중단되거나 옮겨진 전달 전체에 적용되며, 필터에서 빠진 개별 파일에는 적용되지 않습니다. `--dry-run`으로 모두 미리 볼 수 있습니다. [`sync extras`](/docs/reference/commands/sync#sync-extras)를 참고하세요.
 
-**편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타나지만, skillshare는 이를 `config.yaml`에 쓰지 않으며 공유 파일에도 쓰지 않습니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. `extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 그리고 대시보드에서 항목을 편집하는 작업이 해당합니다. 공유 AGENTS.md라면 target 연결과 복원, 다른 위치 추가와 제거, 모드 변경, 그 파일로의 **Convert…**가 여기에 속합니다. 공유 AGENTS.md의 내용 저장과 `modified` 상태인 target이나 위치의 해결(반영 또는 덮어쓰기, 블록 버전 포함)은 항목을 바꾸지 않으므로 대시보드에서 계속할 수 있습니다. 공유 파일을 편집해 push하거나, 항목을 `config.yaml`에 복사해 한 머신에서만 덮어쓰세요.
+**편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타납니다. 공유 파일에 쓰거나 공유 extra를 `config.yaml`에 복사하는 것은 [`shared`](/docs/reference/commands/shared)뿐입니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. `extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 그리고 대시보드에서 항목을 편집하는 작업이 해당합니다. 공유 AGENTS.md라면 target 연결과 복원, 다른 위치 추가와 제거, 모드 변경, 그 파일로의 **Convert…**가 여기에 속합니다. 공유 AGENTS.md의 내용 저장과 `modified` 상태인 target이나 위치의 해결(반영 또는 덮어쓰기, 블록 버전 포함)은 항목을 바꾸지 않으므로 대시보드에서 계속할 수 있습니다. 공유 파일을 편집해 push하거나, `shared localize`로 한 머신에서만 덮어쓰세요.
 
 ### 공유 파일을 쓸 수 없을 때 {#shared-file-unusable}
 
@@ -209,7 +219,7 @@ shared:
 
 **신뢰.** 이 검사는 비밀 값만 찾으며, 공유 extra가 하는 일을 제한하지 않습니다. 대상 경로는 `~/.ssh`를 포함한 어떤 폴더든 가리킬 수 있고, `extension` 경로는 다음 `sync`에서 실행되는 스크립트를 가리킵니다. 공유 파일은 실행하는 코드처럼 다루세요. 직접 관리하는 저장소에서 온 것만 받아들이고, 들어오는 변경을 검토하세요.
 
-**다른 전송 수단.** skillshare가 실행하는 전송은 Git뿐이지만, `shared.path`는 어떤 파일이든 가리킬 수 있어 Syncthing, dotfiles 관리자, 공유 폴더로도 옮길 수 있습니다. skillshare는 파일을 읽기만 합니다. 다른 도구를 통해 두 머신에서 한 편집의 순서는 보장할 수 없으며, 충돌 사본 해결은 그 도구의 몫입니다.
+**다른 전송 수단.** skillshare가 실행하는 전송은 Git뿐이지만, `shared.path`는 어떤 파일이든 가리킬 수 있어 Syncthing, dotfiles 관리자, 공유 폴더로도 옮길 수 있습니다. skillshare는 파일을 옮기지 않으며, `shared`는 실행한 머신에서만 파일을 씁니다. 다른 도구를 통해 두 머신에서 한 편집의 순서는 보장할 수 없으며, 충돌 사본 해결은 그 도구의 몫입니다.
 
 :::caution 먼저 모든 머신을 업그레이드하세요
 공유 설정을 지원하기 전의 skillshare는 `shared:`를 무시하고 다음 저장 때 `config.yaml`에서 지웁니다. 포인터를 추가하기 전에 모든 머신을 업그레이드하세요.
