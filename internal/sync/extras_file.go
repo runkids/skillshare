@@ -713,6 +713,10 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 	updated, changed := f.removeImport(string(data))
 	_, remaining := splitImportBlock(updated)
 	if !changed {
+		if malformedImportBlock(string(data)) {
+			// Nothing was removed, so the import line may still be live.
+			return false, fmt.Errorf("%s has a damaged managed import block; restore or repair it before syncing", f.Target)
+		}
 		if len(remaining) == 0 {
 			clearExtraAttach(f.Target)
 		}
@@ -720,20 +724,16 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 	}
 	// Only the managed block was left: the file is what skillshare wrote, so
 	// put back the state recorded at attach time (no file, or the replaced one).
-	if strings.TrimSpace(updated) == "" && extraAttached(f.Target) {
+	restore := strings.TrimSpace(updated) == "" && extraAttached(f.Target)
+	if dest, err := os.ReadFile(filepath.Join(extraBackupDir(f.Target), attachRestoreLink)); !restore && err == nil {
+		original, err := os.ReadFile(resolveReadlink(string(dest), f.Target))
+		restore = err == nil && updated == string(original)
+	}
+	if restore {
 		if err := os.Remove(f.Target); err != nil {
 			return false, fmt.Errorf("failed to remove target: %w", err)
 		}
 		return true, putBackExtraRestorePoint(f.Target)
-	}
-	if dest, err := os.ReadFile(filepath.Join(extraBackupDir(f.Target), attachRestoreLink)); err == nil {
-		original, err := os.ReadFile(resolveReadlink(string(dest), f.Target))
-		if err == nil && updated == string(original) {
-			if err := os.Remove(f.Target); err != nil {
-				return false, err
-			}
-			return true, putBackExtraRestorePoint(f.Target)
-		}
 	}
 	info, err := os.Stat(f.Target)
 	if err != nil {

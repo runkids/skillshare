@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -18,6 +19,106 @@ func sharedTestHome(t *testing.T) string {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
 	return home
+}
+
+func TestSharedPlacements_NativeAgentsTakeOwnership(t *testing.T) {
+	home := sharedTestHome(t)
+	source, target := filepath.Join(home, "agents"), filepath.Join(home, "claude", "agents")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"helper.md", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extra := config.ExtraConfig{Name: "agents", Source: source, Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}
+	cfg := &config.Config{Source: filepath.Join(home, "skills")}
+	placements := &SharedPlacements{cfg: cfg, shared: map[string]bool{"agents": true}}
+	opts := runTestOptions()
+	opts.Placements = placements
+	run := RunExtraTargets(extra, source, opts)
+	if run.Targets[0].Result == nil || len(run.Targets[0].Result.Errors) != 0 {
+		t.Fatalf("initial delivery: %+v", run)
+	}
+	records, err := cfg.SharedPlacements()
+	if err != nil || len(records) != 1 || len(records[0].Placed) != 2 {
+		t.Fatalf("initial records: %+v, %v", records, err)
+	}
+	opts.AgentTargetPaths = AgentTargetPaths(source, []string{target})
+	run = RunExtraTargets(extra, source, opts)
+	if run.Targets[0].SkippedBy != "agents" || run.Targets[0].Err != nil {
+		t.Fatalf("native target skip: %+v", run)
+	}
+	if _, err := DetachSharedExtras(cfg, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "helper.md")); err != nil {
+		t.Errorf("native agent link removed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "notes.txt")); !os.IsNotExist(err) {
+		t.Errorf("extra-only link not detached: %v", err)
+	}
+}
+
+func TestDetachSharedExtras_RetriesDamagedImport(t *testing.T) {
+	home := sharedTestHome(t)
+	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("source"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(source, "rule.md", target, "", "import")
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(f.Target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := strings.Replace(string(data), importBlockBegin+"\n", "", 1)
+	if damaged == string(data) || !strings.Contains(damaged, f.ImportLine()) {
+		t.Fatal("import fixture missing opening marker or source line")
+	}
+	if err := os.WriteFile(f.Target, []byte(damaged), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Source: filepath.Join(home, "skills")}
+	extra := config.ExtraConfig{Name: "rules", Source: source, File: "rule.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "import"}}}
+	if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = DetachSharedExtras(cfg, false)
+	if err == nil || !strings.Contains(err.Error(), "damaged managed import block") {
+		t.Errorf("detach error = %v, want damaged import block", err)
+	}
+	data, err = os.ReadFile(f.Target)
+	if err != nil || !strings.Contains(string(data), f.ImportLine()) {
+		t.Errorf("import line missing after failed detach: %q, %v", data, err)
+	}
+	remaining, err := cfg.SharedPlacements()
+	if err != nil || len(remaining) != 1 || remaining[0].Extra.Name != extra.Name {
+		t.Errorf("placement not retained for retry: %+v, %v", remaining, err)
+	}
+	if t.Failed() {
+		return
+	}
+	if err := os.WriteFile(f.Target, []byte(importBlockBegin+"\n"+damaged), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DetachSharedExtras(cfg, false); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	remaining, err = cfg.SharedPlacements()
+	if err != nil || len(remaining) != 0 {
+		t.Errorf("placement after retry: %+v, %v", remaining, err)
+	}
+	data, err = os.ReadFile(f.Target)
+	if err != nil && !os.IsNotExist(err) || strings.Contains(string(data), f.ImportLine()) {
+		t.Errorf("import line remains after retry: %q, %v", data, err)
+	}
 }
 
 func TestDetachSharedExtras_RetriesFailedRemoval(t *testing.T) {

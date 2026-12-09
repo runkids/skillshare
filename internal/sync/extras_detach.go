@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 	"slices"
 	"strings"
@@ -355,6 +356,56 @@ func (p *SharedPlacements) Record(extra config.ExtraConfig, source string, tr Ex
 	records := slices.Clone(p.records)
 	if index < 0 {
 		records = append(records, next)
+	} else {
+		records[index] = next
+	}
+	if err := p.cfg.SaveSharedPlacements(records); err != nil {
+		return err
+	}
+	p.records = records
+	return nil
+}
+
+// yieldToAgents marks tr as skipped because the agents sync manages its folder,
+// and relinquishes the shared placements of the agents that sync delivers. A
+// failure to save the relinquished records fails the target instead.
+func (p *SharedPlacements) yieldToAgents(extra config.ExtraConfig, source string, tr ExtraTargetRun, dryRun bool) ExtraTargetRun {
+	tr.SkippedBy = config.AgentsExtraName
+	if err := p.relinquishAgents(extra, source, tr.Path, dryRun); err != nil {
+		tr.SkippedBy, tr.Err = "", fmt.Errorf("failed to release shared placements: %w", err)
+	}
+	return tr
+}
+
+// relinquishAgents drops the recorded placements the native agents sync
+// delivers into path, so detaching leaves them alone. Other recorded outputs
+// stay for detach.
+func (p *SharedPlacements) relinquishAgents(extra config.ExtraConfig, source, path string, dryRun bool) error {
+	if dryRun || !p.tracks(extra) {
+		return nil
+	}
+	extra.Source = source
+	extra.Targets = []config.ExtraTargetConfig{{Path: path}}
+	key := deliveries([]config.ExtraConfig{extra})[0].key
+	index := slices.IndexFunc(p.records, func(record config.SharedPlacement) bool {
+		ds := deliveries([]config.ExtraConfig{record.Extra})
+		return len(ds) == 1 && ds[0].key == key
+	})
+	agents, err := (resource.AgentKind{}).Discover(source)
+	if index < 0 || err != nil {
+		return err
+	}
+	next := p.records[index]
+	next.Placed = maps.Clone(next.Placed)
+	for _, agent := range agents {
+		delete(next.Placed, agent.FlatName)
+	}
+	if len(next.Placed) == len(p.records[index].Placed) {
+		return nil
+	}
+	records := slices.Clone(p.records)
+	if len(next.Placed) == 0 {
+		records = slices.Delete(records, index, index+1)
 	} else {
 		records[index] = next
 	}

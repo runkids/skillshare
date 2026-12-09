@@ -92,8 +92,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 	tr := ExtraTargetRun{Target: t, Path: opts.ResolvePath(t.Path), Mode: EffectiveMode(t.Mode)}
 
 	if extra.Name == config.AgentsExtraName && opts.AgentTargetPaths[filepath.Clean(tr.Path)] {
-		tr.SkippedBy = config.AgentsExtraName
-		return tr
+		return opts.Placements.yieldToAgents(extra, sourceDir, tr, opts.DryRun)
 	}
 
 	var spec *ExtensionSpec
