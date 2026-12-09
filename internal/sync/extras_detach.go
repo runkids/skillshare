@@ -164,7 +164,7 @@ func DetachSharedExtras(cfg *config.Config, dryRun bool, selected ...string) (De
 	}
 	var current []config.ExtraConfig
 	for _, e := range cfg.EffectiveExtras() {
-		e.Source = config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		e.Source, e.Targets = config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), slices.Clone(e.Targets)
 		for i := range e.Targets {
 			e.Targets[i].Path = config.ExpandPath(e.Targets[i].Path)
 		}

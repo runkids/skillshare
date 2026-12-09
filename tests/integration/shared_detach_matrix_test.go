@@ -326,3 +326,58 @@ func TestSharedDetach_BadStateStopsExtras(t *testing.T) {
 		})
 	}
 }
+
+func TestSharedDetach_SyncAllKeepsNativeAgentCopies(t *testing.T) {
+	for _, jsonOutput := range []bool{false, true} {
+		for _, operation := range []string{"remove", "skip"} {
+			t.Run(fmt.Sprintf("json=%t/%s", jsonOutput, operation), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				root := filepath.Dir(sb.ConfigPath)
+				source := filepath.Join(root, "agents")
+				target := filepath.Join(sb.Home, ".claude", "agents")
+				grWrite(t, filepath.Join(source, "helper.md"), "# Helper\n")
+				grWrite(t, filepath.Join(source, "notes.txt"), "extra only\n")
+				shared := filepath.Join(root, "team.yaml")
+				grWrite(t, shared, "version: 1\nextras:\n  - name: agents\n    source: ./agents\n    targets:\n      - path: "+target+"\n        mode: copy\n")
+				base := "source: " + sb.SourcePath + "\nagents_source: " + source + "\nshared: {path: ./team.yaml}\n"
+				sb.WriteConfig(base + "targets: {}\n")
+				sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+				for _, name := range []string{"helper.md", "notes.txt"} {
+					if _, err := os.Stat(filepath.Join(target, name)); err != nil {
+						t.Fatalf("initial %s: %v", name, err)
+					}
+				}
+				native := "targets:\n  claude:\n    agents:\n      path: " + target + "\n      mode: copy\n"
+				sb.WriteConfig(base + native)
+				args := []string{"sync", "--all", "-g"}
+				if jsonOutput {
+					args = append(args, "--json")
+				}
+				sb.RunCLI(args...).AssertSuccess(t)
+				if operation == "remove" {
+					grWrite(t, shared, "version: 1\nextras: []\n")
+				} else {
+					sb.WriteConfig(strings.Replace(base, "path: ./team.yaml", "path: ./team.yaml, skip: {extras: [agents]}", 1) + native)
+				}
+				sb.RunCLI(args...).AssertSuccess(t)
+				path := filepath.Join(target, "helper.md")
+				info, err := os.Lstat(path)
+				if err != nil || !info.Mode().IsRegular() {
+					t.Fatalf("native agent missing or not regular: %v", err)
+				}
+				got, err := os.ReadFile(path)
+				if err != nil || string(got) != "# Helper\n" {
+					t.Fatalf("native agent content: %q, %v", got, err)
+				}
+				if _, err := os.Lstat(filepath.Join(target, "notes.txt")); !os.IsNotExist(err) {
+					t.Fatalf("extra-only copy remains: %v", err)
+				}
+				records, err := (&config.Config{}).SharedPlacements()
+				if err != nil || len(records) != 0 {
+					t.Fatalf("shared placements remain: %+v, %v", records, err)
+				}
+			})
+		}
+	}
+}

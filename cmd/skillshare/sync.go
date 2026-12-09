@@ -556,6 +556,35 @@ func cmdSync(args []string) error {
 		DryRun:        dryRun,
 		Force:         force,
 	}
+	var extrasEntries []syncExtrasJSONEntry
+	var extrasErr error
+	if extras := cfg.EffectiveExtras(); hasAll && jsonOutput {
+		var runErr error
+		if unavailable := cfg.SharedFileErr(); unavailable != nil {
+			extrasErr = unavailable
+			linkWarnings = append(linkWarnings, unavailable.Error())
+		} else {
+			detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
+			placements, loadErr := sync.LoadSharedPlacements(cfg)
+			extrasErr = errors.Join(detachErr, loadErr)
+			for _, path := range detached.Retained {
+				linkWarnings = append(linkWarnings, "extra content kept: "+path)
+			}
+			if extrasErr != nil {
+				linkWarnings = append(linkWarnings, extrasErr.Error())
+			}
+			if loadErr == nil {
+				extrasEntries, runErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
+					return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+				}, dryRun, force, "", collectAgentTargetPathsGlobal(cfg), placements)
+				extrasErr = errors.Join(extrasErr, runErr)
+			}
+		}
+	} else if hasAll && !jsonOutput {
+		if extrasErr = syncExtras(append([]string{"-g"}, rest...), true); extrasErr != nil {
+			ui.Warning("Extras sync: %v", extrasErr)
+		}
+	}
 
 	// Agents are included in --all in both human-readable and JSON output.
 	var agentRows []syncJSONTargetDetail
@@ -576,29 +605,7 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if extras := cfg.EffectiveExtras(); hasAll {
-			var extrasEntries []syncExtrasJSONEntry
-			var extrasErr, runErr error
-			if unavailable := cfg.SharedFileErr(); unavailable != nil {
-				extrasErr = unavailable
-				linkWarnings = append(linkWarnings, unavailable.Error())
-			} else {
-				detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
-				placements, loadErr := sync.LoadSharedPlacements(cfg)
-				extrasErr = errors.Join(detachErr, loadErr)
-				for _, path := range detached.Retained {
-					linkWarnings = append(linkWarnings, "extra content kept: "+path)
-				}
-				if extrasErr != nil {
-					linkWarnings = append(linkWarnings, extrasErr.Error())
-				}
-				if loadErr == nil {
-					extrasEntries, runErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-						return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-					}, dryRun, force, "", collectAgentTargetPathsGlobal(cfg), placements)
-					extrasErr = errors.Join(extrasErr, runErr)
-				}
-			}
+		if hasAll {
 			syncErr = errors.Join(syncErr, extrasErr)
 			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 			syncErr = syncPluginsStep(syncErr)
@@ -607,13 +614,6 @@ func cmdSync(args []string) error {
 		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 		syncErr = syncPluginsStep(syncErr)
 		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows)
-	}
-
-	var extrasErr error
-	if hasAll {
-		if extrasErr = syncExtras(append([]string{"-g"}, rest...), true); extrasErr != nil {
-			ui.Warning("Extras sync: %v", extrasErr)
-		}
 	}
 
 	syncGitExclude(cfg, dryRun, false)

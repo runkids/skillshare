@@ -7,7 +7,6 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
-	"skillshare/internal/utils"
 )
 
 // ExtraRunOptions holds what differs between the callers of RunExtraTargets.
@@ -113,7 +112,6 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 	if !opts.DryRun {
 		if err := opts.Placements.Record(extra, sourceDir, tr); err != nil && tr.Result != nil {
 			tr.Result.Errors = append(tr.Result.Errors, fmt.Sprintf("failed to record shared placement: %v", err))
-			tr.Result.Errors = append(tr.Result.Errors, rollbackPlaced(tr.Path, sourceDir, tr.Result.created)...)
 		}
 	}
 	return tr
@@ -129,34 +127,4 @@ func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 		return nil, fmt.Errorf("extensions are not supported for single-file extras")
 	}
 	return SyncExtraFile(NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode), opts.DryRun, opts.ProjectRoot)
-}
-
-// rollbackPlaced removes only names this run placed when their record could not be saved.
-func rollbackPlaced(target, source string, names []string) []string {
-	placed := make(map[string]string, len(names))
-	var failures []string
-	for _, name := range names {
-		path := filepath.Join(target, name)
-		info, err := os.Lstat(path)
-		if err != nil {
-			failures = append(failures, fmt.Sprintf("rollback %s: %v", path, err))
-			continue
-		}
-		if info.Mode().IsRegular() {
-			hash, err := utils.FileHash(path)
-			if err != nil {
-				failures = append(failures, fmt.Sprintf("rollback %s: %v", path, err))
-				continue
-			}
-			placed[name] = hash
-		} else if info.Mode()&os.ModeSymlink != 0 {
-			placed[name] = ""
-		}
-	}
-	var report DetachReport
-	failures = append(failures, detachPlaced(target, source, placed, false, &report)...)
-	for _, path := range report.Retained {
-		failures = append(failures, fmt.Sprintf("rollback retained %s", path))
-	}
-	return failures
 }

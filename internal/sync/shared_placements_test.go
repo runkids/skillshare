@@ -22,6 +22,51 @@ func sharedTestHome(t *testing.T) string {
 	return home
 }
 
+func TestSharedPlacements_RecordFailureKeepsForcedCopy(t *testing.T) {
+	home := sharedTestHome(t)
+	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
+	for _, dir := range []string{source, target} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("replacement"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "rule.md"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	state, err := config.SharedFileStatePath(filepath.Join(home, "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(state, 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Source: filepath.Join(home, "repo")}
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
+	opts := ExtraRunOptions{ResolvePath: config.ExpandPath, Placements: &SharedPlacements{cfg: cfg, shared: map[string]bool{"rules": true}}, Force: true}
+	run := RunExtraTargets(extra, source, opts)
+	if len(run.Targets) != 1 || run.Targets[0].Result == nil || len(run.Targets[0].Result.Errors) == 0 {
+		t.Fatalf("expected record failure: %+v", run)
+	}
+	data, err := os.ReadFile(filepath.Join(target, "rule.md"))
+	if err != nil || string(data) != "replacement" {
+		t.Fatalf("forced replacement lost: %q, %v", data, err)
+	}
+}
+
+func TestDetachSharedExtras_DoesNotMutateTargets(t *testing.T) {
+	home := sharedTestHome(t)
+	cfg := &config.Config{Source: filepath.Join(home, "repo"), Extras: []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: "~/.claude/rules", Mode: "copy"}}}}}
+	if _, err := DetachSharedExtras(cfg, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Extras[0].Targets[0].Path; got != "~/.claude/rules" {
+		t.Fatalf("caller target changed to %q", got)
+	}
+}
+
 func TestSharedPlacements_DetachCopiedAgentsAfterNativeYield(t *testing.T) {
 	home := sharedTestHome(t)
 	source, target := filepath.Join(home, "agents"), filepath.Join(home, ".claude", "agents")
@@ -359,7 +404,7 @@ func TestDetachSharedExtras_DoesNotFollowRecordedParentLink(t *testing.T) {
 	}
 }
 
-func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
+func TestSharedPlacements_KeepOnRecordFailure(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			home := sharedTestHome(t)
@@ -401,8 +446,8 @@ func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
 			if _, err := os.Lstat(filepath.Join(target, "existing.md")); err != nil {
 				t.Fatalf("existing placement removed: %v", err)
 			}
-			if _, err := os.Lstat(filepath.Join(target, "new.md")); !os.IsNotExist(err) {
-				t.Fatalf("new placement not rolled back: %v", err)
+			if _, err := os.Lstat(filepath.Join(target, "new.md")); err != nil {
+				t.Fatalf("new placement removed: %v", err)
 			}
 			if mode == "copy" {
 				if err := os.Remove(state); err != nil {
@@ -413,7 +458,7 @@ func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
 					t.Fatalf("retry: %+v", run)
 				}
 				records, err := cfg.SharedPlacements()
-				if err != nil || len(records) != 1 || records[0].Placed["new.md"] == "" || records[0].Placed["existing.md"] != "" {
+				if err != nil || len(records) != 1 || len(records[0].Placed) != 0 {
 					t.Fatalf("records: %+v %v", records, err)
 				}
 			}
