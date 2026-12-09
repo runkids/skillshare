@@ -142,8 +142,12 @@ func TestSaveSharedPlacementsRefusesPublishedDirectory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := cfg.SaveSharedPlacements([]SharedPlacement{{}}); err == nil || !strings.Contains(err.Error(), "is inside "+folder+",") {
-			t.Errorf("expected refusal for %s: %v", folder, err)
+		resolvedFolder, err := resolvedAbsolutePath(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.SaveSharedPlacements([]SharedPlacement{{}}); err == nil || !strings.Contains(err.Error(), "is inside "+resolvedFolder+",") {
+			t.Errorf("expected refusal for %s: %v", resolvedFolder, err)
 		}
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("state written: %v", err)
