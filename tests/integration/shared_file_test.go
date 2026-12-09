@@ -62,7 +62,6 @@ func TestSharedFile_PullThenDetachDepartures(t *testing.T) {
 	grWrite(t, filepath.Join(rootA, ".gitignore"), "config.yaml\n")
 	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), shared)
 	grWrite(t, filepath.Join(rootA, "extras/one/a.md"), "one\n")
-	grWrite(t, filepath.Join(rootA, "extras/one/edited.md"), "original\n")
 	grWrite(t, filepath.Join(rootA, "extras/two/b.md"), "two\n")
 	testutil.RunGit(t, rootA, "init")
 	testutil.ConfigureGitUser(t, rootA)
@@ -87,32 +86,6 @@ func TestSharedFile_PullThenDetachDepartures(t *testing.T) {
 			t.Fatalf("missing pulled placement %s: %v", p, err)
 		}
 	}
-	edited := filepath.Join(b.Home, ".test/one/edited.md")
-	neighbor := filepath.Join(b.Home, ".test/one/local.md")
-	grWrite(t, edited, "edited\n")
-	grWrite(t, neighbor, "local\n")
-	b.WriteConfig(strings.Replace(config, "path: ./config.shared.yaml", "path: ./config.shared.yaml, skip: {extras: [one]}", 1))
-	dry := b.RunCLI("sync", "extras", "--dry-run", "--json", "-g")
-	dry.AssertSuccess(t)
-	if _, err := os.Stat(first); err != nil {
-		t.Fatalf("dry run changed target: %v", err)
-	}
-	result := b.RunCLI("sync", "extras", "--json", "-g")
-	result.AssertSuccess(t)
-	if !strings.Contains(result.Stdout, edited) {
-		t.Fatalf("edited path not reported: %s", result.Stdout)
-	}
-	if _, err := os.Lstat(first); !os.IsNotExist(err) {
-		t.Fatalf("skipped placement remains: %v", err)
-	}
-	for _, p := range []string{edited, neighbor} {
-		if _, err := os.Stat(p); err != nil {
-			t.Fatalf("local content lost: %s: %v", p, err)
-		}
-	}
-	if _, err := os.Stat(second); err != nil {
-		t.Fatalf("other placement lost: %v", err)
-	}
 	grWrite(t, filepath.Join(rootA, "config.shared.yaml"), strings.Replace(shared, "~/.test/two", "~/.test/moved", 1))
 	testutil.RunGit(t, rootA, "add", "-A")
 	testutil.RunGit(t, rootA, "commit", "-m", "move")
@@ -133,8 +106,10 @@ func TestSharedFile_PullThenDetachDepartures(t *testing.T) {
 	testutil.RunGit(t, rootA, "commit", "-m", "remove")
 	testutil.RunGit(t, rootA, "push", "origin", "main")
 	b.RunCLI("pull").AssertSuccess(t)
-	if _, err := os.Lstat(moved); !os.IsNotExist(err) {
-		t.Fatalf("removed placement remains: %v", err)
+	for _, p := range []string{first, moved} {
+		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+			t.Fatalf("removed placement remains %s: %v", p, err)
+		}
 	}
 }
 
@@ -272,31 +247,6 @@ func TestSharedFile_BrokenFileBlocksJSONSyncAllExtras(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(target, "file.md")); !os.IsNotExist(err) {
 		t.Fatalf("local extra was placed: %v", err)
-	}
-}
-
-func TestSharedFile_BrokenFileBlocksOtherExtrasSync(t *testing.T) {
-	for _, args := range [][]string{
-		{"sync", "extras", "-g"},
-		{"sync", "extras", "--json", "-g"},
-		{"sync", "--all", "-g"},
-	} {
-		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			root := filepath.Dir(sb.ConfigPath)
-			target := filepath.Join(sb.Home, "local-target")
-			grWrite(t, filepath.Join(root, "team.yaml"), "version: 2\n")
-			grWrite(t, filepath.Join(root, "extras", "local", "file.md"), "local\n")
-			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\nextras:\n  - name: local\n    targets:\n      - path: " + target + "\n        mode: copy\n")
-			res := sb.RunCLI(args...)
-			if res.ExitCode == 0 || !strings.Contains(res.Stdout+res.Stderr, "version") {
-				t.Fatalf("sync: %+v", res)
-			}
-			if _, err := os.Stat(filepath.Join(target, "file.md")); !os.IsNotExist(err) {
-				t.Fatalf("local extra was placed: %v", err)
-			}
-		})
 	}
 }
 

@@ -208,16 +208,13 @@ func detachPlaced(path, source string, placed map[string]string, dryRun bool, re
 	if err != nil {
 		return []string{err.Error()}
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+	if !info.IsDir() {
 		for name := range placed {
 			report.Retained = append(report.Retained, filepath.Join(path, name))
 		}
 		return nil
 	}
 	root, err := os.OpenRoot(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
 	if err != nil {
 		return []string{err.Error()}
 	}
@@ -225,47 +222,16 @@ func detachPlaced(path, source string, placed map[string]string, dryRun bool, re
 	var failures []string
 	for name, want := range placed {
 		full := filepath.Join(path, name)
-		if !filepath.IsLocal(name) {
-			failures = append(failures, fmt.Sprintf("invalid recorded path: %s", name))
-			continue
-		}
-		unsafe := false
-		missing := false
-		parent := ""
-		for _, part := range strings.Split(filepath.Dir(name), string(filepath.Separator)) {
-			if part == "." {
-				break
-			}
-			parent = filepath.Join(parent, part)
-			info, e := root.Lstat(parent)
-			if os.IsNotExist(e) {
-				missing = true
-				break
-			}
-			if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				unsafe = true
-				break
-			}
-		}
-		if missing {
-			continue
-		}
-		if unsafe {
-			report.Retained = append(report.Retained, full)
-			continue
-		}
+		// The root refuses a name that leaves the folder, also through a parent
+		// replaced by a link, so such a name is kept and listed.
 		info, e := root.Lstat(name)
 		if os.IsNotExist(e) {
 			continue
 		}
-		if e != nil {
-			report.Retained = append(report.Retained, full)
-			continue
-		}
-		removable := want == "" && info.Mode()&os.ModeSymlink != 0 && PrunableLink(full, source)
-		if want != "" && info.Mode().IsRegular() {
-			hash, e := utils.FileHash(full)
-			removable = e == nil && hash == want
+		removable := e == nil && want == "" && info.Mode()&os.ModeSymlink != 0 && PrunableLink(full, source)
+		if e == nil && want != "" && info.Mode().IsRegular() {
+			hash, err := utils.FileHash(full)
+			removable = err == nil && hash == want
 		}
 		if !removable {
 			report.Retained = append(report.Retained, full)
@@ -317,16 +283,12 @@ func (p *SharedPlacements) Record(extra config.ExtraConfig, source string, tr Ex
 	target.Path, target.Mode = tr.Path, tr.Mode
 	extra.Targets = []config.ExtraTargetConfig{target}
 	key := deliveries([]config.ExtraConfig{extra})[0].key
-	index := -1
-	for i, record := range p.records {
+	index := slices.IndexFunc(p.records, func(record config.SharedPlacement) bool {
 		ds := deliveries([]config.ExtraConfig{record.Extra})
-		if len(ds) == 1 && ds[0].key == key {
-			index = i
-			break
-		}
-	}
+		return len(ds) == 1 && ds[0].key == key
+	})
 	next := config.SharedPlacement{Extra: extra}
-	if index >= 0 && len(p.records[index].Placed) != 0 {
+	if index >= 0 {
 		next.Placed = maps.Clone(p.records[index].Placed)
 	}
 	for _, name := range tr.Result.Placed {

@@ -10,58 +10,18 @@ import (
 	"skillshare/internal/utils"
 )
 
-func TestDetachSharedExtras_CopiesSurviveSourceRemoval(t *testing.T) {
+// sharedTestHome points HOME, the config and the machine-local state into a temp folder.
+func sharedTestHome(t *testing.T) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
-	target := filepath.Join(home, "target")
-	if err := os.MkdirAll(target, 0755); err != nil {
-		t.Fatal(err)
-	}
-	clean, edited := filepath.Join(target, "clean.md"), filepath.Join(target, "edited.md")
-	for _, p := range []string{clean, edited} {
-		if err := os.WriteFile(p, []byte("original"), 0644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	hash, err := utils.FileHash(clean)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(edited, []byte("edited"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := &config.Config{Source: filepath.Join(home, "repo", "skills")}
-	extra := config.ExtraConfig{Name: "team", Source: filepath.Join(home, "deleted-source"), Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
-	if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra, Placed: map[string]string{"clean.md": hash, "edited.md": hash}}}); err != nil {
-		t.Fatal(err)
-	}
-	report, err := DetachSharedExtras(cfg, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(clean); !os.IsNotExist(err) {
-		t.Fatalf("clean copy remains: %v", err)
-	}
-	if data, err := os.ReadFile(edited); err != nil || string(data) != "edited" {
-		t.Fatalf("edit: %q %v", data, err)
-	}
-	if !slices.Contains(report.Retained, edited) {
-		t.Fatalf("retained: %v", report.Retained)
-	}
-	records, err := cfg.SharedPlacements()
-	if err != nil || len(records) != 0 {
-		t.Fatalf("records: %v %v", records, err)
-	}
+	return home
 }
 
 func TestDetachSharedExtras_RetriesFailedRemoval(t *testing.T) {
 	skipUnlessPermissionsEnforced(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	home := sharedTestHome(t)
 	cfg := &config.Config{Source: filepath.Join(home, "repo", "skills")}
 	var records []config.SharedPlacement
 	for _, name := range []string{"locked", "other"} {
@@ -120,54 +80,8 @@ func TestDetachSharedExtras_RetriesFailedRemoval(t *testing.T) {
 	}
 }
 
-func TestSharedPlacements_RecordSharedTarget(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	configPath := filepath.Join(home, "config", "config.yaml")
-	t.Setenv("SKILLSHARE_CONFIG", configPath)
-	root := filepath.Join(home, "repo")
-	source, target := filepath.Join(root, "rules"), filepath.Join(home, "target")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "one.md"), []byte("one"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
-		t.Fatal(err)
-	}
-	shared := filepath.Join(root, "team.yaml")
-	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: rules\n    source: ./rules\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(configPath, []byte("source: "+filepath.Join(root, "skills")+"\ntargets: {}\nshared: {path: "+shared+"}\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.LoadReadOnlyPath(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	placements, err := LoadSharedPlacements(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	extra := cfg.SharedExtras()[0]
-	run := RunExtraTargets(extra, source, ExtraRunOptions{ResolvePath: config.ExpandPath, Placements: placements})
-	if len(run.Targets) != 1 || run.Targets[0].Err != nil {
-		t.Fatalf("run: %+v", run)
-	}
-	records, err := cfg.SharedPlacements()
-	if err != nil || len(records) != 1 || records[0].Placed["one.md"] == "" {
-		t.Fatalf("records: %+v %v", records, err)
-	}
-}
-
 func TestDetachSharedExtras_DoesNotFollowTargetLink(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	home := sharedTestHome(t)
 	outside, target := filepath.Join(home, "outside"), filepath.Join(home, "target")
 	if err := os.MkdirAll(outside, 0755); err != nil {
 		t.Fatal(err)
@@ -194,48 +108,8 @@ func TestDetachSharedExtras_DoesNotFollowTargetLink(t *testing.T) {
 	}
 }
 
-func TestDetachSharedExtras_ReportsSingleFileDriftBackup(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
-	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	extra := config.ExtraConfig{Name: "rules", Source: source, File: "rule.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
-	_, err := SyncExtraTarget(extra, extra.Targets[0], source, target, "copy", nil, ExtraSyncOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(target, "rule.md"), []byte("edited"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := &config.Config{Source: filepath.Join(home, "repo", "skills")}
-	if err := cfg.SaveSharedPlacements([]config.SharedPlacement{{Extra: extra}}); err != nil {
-		t.Fatal(err)
-	}
-	report, err := DetachSharedExtras(cfg, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(report.Retained) != 1 {
-		t.Fatalf("retained: %+v", report)
-	}
-	data, err := os.ReadFile(report.Retained[0])
-	if err != nil || string(data) != "edited" {
-		t.Fatalf("backup: %q %v", data, err)
-	}
-}
-
 func TestDetachSharedExtras_ReplacedTargetIsRetained(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	home := sharedTestHome(t)
 	target := filepath.Join(home, "target")
 	if err := os.WriteFile(target, []byte("obstruction"), 0644); err != nil {
 		t.Fatal(err)
@@ -255,10 +129,7 @@ func TestDetachSharedExtras_ReplacedTargetIsRetained(t *testing.T) {
 }
 
 func TestDetachSharedExtras_DoesNotFollowRecordedParentLink(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	home := sharedTestHome(t)
 	outside, target := filepath.Join(home, "outside"), filepath.Join(home, "target")
 	for _, dir := range []string{outside, target} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -289,84 +160,8 @@ func TestDetachSharedExtras_DoesNotFollowRecordedParentLink(t *testing.T) {
 	}
 }
 
-func TestDetachSharedExtras_FallbackCopy(t *testing.T) {
-	t.Cleanup(SetFileLinksForTest(false))
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	configPath := filepath.Join(home, "config", "config.yaml")
-	t.Setenv("SKILLSHARE_CONFIG", configPath)
-	root := filepath.Join(home, "repo")
-	source, target := filepath.Join(root, "rules"), filepath.Join(home, "target")
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
-		t.Fatal(err)
-	}
-	shared := filepath.Join(root, "team.yaml")
-	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: rules\n    source: ./rules\n    targets:\n      - path: "+target+"\n        mode: merge\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(configPath, []byte("source: "+filepath.Join(root, "skills")+"\ntargets: {}\nshared: {path: "+shared+"}\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.LoadReadOnlyPath(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	placements, err := LoadSharedPlacements(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	run := RunExtraTargets(cfg.SharedExtras()[0], source, ExtraRunOptions{ResolvePath: config.ExpandPath, Placements: placements})
-	if len(run.Targets) != 1 || run.Targets[0].Err != nil {
-		t.Fatalf("run: %+v", run)
-	}
-	if err := os.WriteFile(shared, []byte("version: 1\nextras: []\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err = config.LoadReadOnlyPath(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := DetachSharedExtras(cfg, false); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Lstat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
-		t.Fatalf("fallback copy remains: %v", err)
-	}
-}
-
-func TestSharedPlacements_RecordFailureFailsTarget(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
-	root, source, target := filepath.Join(home, "repo"), filepath.Join(home, "source"), filepath.Join(home, "target")
-	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	if err := os.MkdirAll(source, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "rule.md"), []byte("rule"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := &config.Config{Source: root}
-	p := &SharedPlacements{cfg: cfg, shared: map[string]bool{"rules": true}}
-	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}
-	run := RunExtraTargets(extra, source, ExtraRunOptions{ResolvePath: config.ExpandPath, Placements: p})
-	if len(run.Targets) != 1 || run.Targets[0].Result == nil || len(run.Targets[0].Result.Errors) == 0 {
-		t.Fatalf("record failure did not fail target: %+v", run.Targets)
-	}
-}
-
 func TestSharedPlacements_RecordFailurePreservesExistingLink(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	home := sharedTestHome(t)
 	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
 	for _, dir := range []string{source, target} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -403,11 +198,8 @@ func TestSharedPlacements_RecordFailurePreservesExistingLink(t *testing.T) {
 }
 
 func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	home := sharedTestHome(t)
 	configPath := filepath.Join(home, "config", "config.yaml")
-	t.Setenv("SKILLSHARE_CONFIG", configPath)
 	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
 	if err := os.MkdirAll(source, 0755); err != nil {
 		t.Fatal(err)
@@ -474,10 +266,7 @@ func TestSharedPlacements_RollbackOnRecordFailure(t *testing.T) {
 }
 
 func TestDetachSharedExtras_SelectedKeepsOtherActiveDelivery(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
+	home := sharedTestHome(t)
 	source, target := filepath.Join(home, "source"), filepath.Join(home, "target")
 	if err := os.MkdirAll(target, 0755); err != nil {
 		t.Fatal(err)

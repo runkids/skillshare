@@ -68,13 +68,6 @@ func syncExtras(args []string, partOfAll bool) error {
 	return cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll, start)
 }
 
-func syncExtrasPlacementError(err error, jsonOutput bool) error {
-	if jsonOutput {
-		return writeJSONError(err)
-	}
-	return err
-}
-
 func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -94,8 +87,11 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 	detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
 	placements, placementErr := sync.LoadSharedPlacements(cfg)
-	if placementErr != nil {
-		return syncExtrasPlacementError(errors.Join(detachErr, placementErr), jsonOutput)
+	if err := errors.Join(detachErr, placementErr); placementErr != nil {
+		if jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
 	}
 	if !jsonOutput {
 		for _, p := range detached.Removed {
@@ -194,8 +190,6 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	e := oplog.NewEntry("sync-extras", status, time.Since(start))
 	e.Args = map[string]any{
 		"extras_count": len(extras),
-		"detached":     len(detached.Removed),
-		"retained":     len(detached.Retained),
 		"synced":       totals.synced,
 		"skipped":      totals.skipped,
 		"pruned":       totals.pruned,

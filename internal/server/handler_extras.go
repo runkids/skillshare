@@ -703,17 +703,9 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 	var detached syncpkg.DetachReport
 	var detachErr error
-	selectedExists := false
-	if body.Name != "" {
-		for _, extra := range s.syncedExtras() {
-			if match(extra.Name) {
-				selectedExists = true
-				break
-			}
-		}
-	}
 	if !s.IsProjectMode() {
-		if body.Project == "" && body.Name != "" && selectedExists {
+		// A name that matches no extra answers 404 below and must change nothing.
+		if body.Project == "" && body.Name != "" && slices.ContainsFunc(s.syncedExtras(), func(e config.ExtraConfig) bool { return match(e.Name) }) {
 			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun, body.Name)
 		} else if body.Name == "" && body.Project == "" {
 			detached, _, detachErr = s.detachSharedExtras(body.DryRun)
@@ -803,7 +795,8 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 
 // syncExtrasMatching syncs the extras whose name match accepts.
 func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
-	projectRoot, source := s.projectRoot, s.cfg.EffectiveSkillsSource()
+	projectRoot := s.projectRoot
+	source := s.cfg.EffectiveSkillsSource()
 	extrasSource := s.cfg.EffectiveExtrasSource()
 	var projectExtrasParent string
 	if s.IsProjectMode() {

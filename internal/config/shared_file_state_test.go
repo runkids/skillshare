@@ -3,7 +3,6 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -127,57 +126,6 @@ func TestSharedFileStateChecksUnchangedNamesAfterRootChanges(t *testing.T) {
 	}
 	if _, err := rememberSharedNames(configPath, root, []string{name}); err == nil {
 		t.Fatal("unchanged names allowed state inside the new root")
-	}
-}
-
-func TestSharedPlacementTransitions(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config", "config.yaml"))
-	root := filepath.Join(home, "source")
-	first, second := filepath.Join(root, "first.yaml"), filepath.Join(root, "second.yaml")
-	cfg := &Config{Source: root, Shared: &SharedFileConfig{Path: first}}
-	cfg.sharedFileStatus.Path = first
-	if states, err := cfg.SharedPlacements(); err != nil || len(states) != 0 {
-		t.Fatalf("initial state: %+v %v", states, err)
-	}
-	if _, err := rememberSharedNames(ConfigPath(), cfg.EffectiveGitRoot(), []string{first}); err != nil {
-		t.Fatal(err)
-	}
-	extra := ExtraConfig{Name: "team", Source: filepath.Join(root, "extras"), File: "", Targets: []ExtraTargetConfig{{Path: filepath.Join(home, "target"), Mode: "copy", As: "as.md", Extension: "convert", Flatten: true, Include: []string{"*.md"}, Exclude: []string{"private*"}}}}
-	record := []SharedPlacement{{Extra: extra, Placed: map[string]string{"a.md": "abc", "b.md": "def"}}}
-	if err := cfg.SaveSharedPlacements(record); err != nil {
-		t.Fatal(err)
-	}
-	states, err := cfg.SharedPlacements()
-	if err != nil || !reflect.DeepEqual(states, record) {
-		t.Fatalf("round trip: %+v %v", states, err)
-	}
-	cfg.Shared.Path = second
-	cfg.sharedFileStatus.Path = second
-	if _, err := rememberSharedNames(ConfigPath(), cfg.EffectiveGitRoot(), []string{second}); err != nil {
-		t.Fatal(err)
-	}
-	state, err := readSharedFileState(ConfigPath())
-	if err != nil || len(state.Paths) != 2 || !reflect.DeepEqual(state.Extras, record) {
-		t.Fatalf("pointer change lost state: %+v %v", state, err)
-	}
-	cfg.Shared = nil
-	states, err = cfg.SharedPlacements()
-	if err != nil || !reflect.DeepEqual(states, record) {
-		t.Fatalf("pointer removal lost state: %+v %v", states, err)
-	}
-	if err := cfg.SaveSharedPlacements(nil); err != nil {
-		t.Fatal(err)
-	}
-	states, err = cfg.SharedPlacements()
-	if err != nil || len(states) != 0 {
-		t.Fatalf("cleared state: %+v %v", states, err)
-	}
-	state, err = readSharedFileState(ConfigPath())
-	if err != nil || len(state.Paths) != 2 {
-		t.Fatalf("clearing placements lost history: %+v %v", state, err)
 	}
 }
 

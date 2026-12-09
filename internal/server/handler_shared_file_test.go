@@ -265,7 +265,7 @@ func TestSharedFileServerExtrasSyncDetach(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	s, source := newTestServer(t)
 	root := filepath.Dir(config.ConfigPath())
-	target := filepath.Join(t.TempDir(), "target")
+	old, target := filepath.Join(t.TempDir(), "old"), filepath.Join(t.TempDir(), "target")
 	extraSource := filepath.Join(root, "extra")
 	if err := os.MkdirAll(extraSource, 0755); err != nil {
 		t.Fatal(err)
@@ -274,13 +274,19 @@ func TestSharedFileServerExtrasSyncDetach(t *testing.T) {
 		t.Fatal(err)
 	}
 	shared := filepath.Join(root, "team.yaml")
-	if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
-		t.Fatal(err)
+	writeShared := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(shared, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.reloadConfig(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	declare := func(path string) string {
+		return "version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: " + path + "\n        mode: copy\n"
 	}
 	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nshared: {path: ./team.yaml}\nextras:\n  - name: local\n    source: ./local\n    targets: []\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.reloadConfig(); err != nil {
 		t.Fatal(err)
 	}
 	call := func(body string) *httptest.ResponseRecorder {
@@ -288,19 +294,22 @@ func TestSharedFileServerExtrasSyncDetach(t *testing.T) {
 		s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(body)))
 		return rr
 	}
+	writeShared(declare(old))
 	if rr := call(`{"name":"team"}`); rr.Code != 200 {
 		t.Fatalf("initial: %d %s", rr.Code, rr.Body.String())
+	}
+	writeShared(declare(target))
+	if rr := call(`{"name":"team"}`); rr.Code != 200 {
+		t.Fatalf("moved: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(old, "rule.md")); !os.IsNotExist(err) {
+		t.Fatalf("named sync left the old target: %v", err)
 	}
 	placed := filepath.Join(target, "rule.md")
 	if _, err := os.Stat(placed); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(shared, []byte("version: 1\nextras: []\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.reloadConfig(); err != nil {
-		t.Fatal(err)
-	}
+	writeShared("version: 1\nextras: []\n")
 	missing := call(`{"name":"team"}`)
 	if missing.Code != 404 {
 		t.Fatalf("missing: %d %s", missing.Code, missing.Body.String())
@@ -366,51 +375,5 @@ func TestSharedFileServerNamedSyncReportsBadState(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(target, "rule.md")); !os.IsNotExist(err) {
 		t.Fatalf("sync ran with bad state: %v", err)
-	}
-}
-
-func TestSharedFileServerNamedSyncDetachesMovedTarget(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	s, source := newTestServer(t)
-	root := filepath.Dir(config.ConfigPath())
-	extraSource := filepath.Join(root, "extra")
-	if err := os.MkdirAll(extraSource, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extraSource, "rule.md"), []byte("shared"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	old, next := filepath.Join(t.TempDir(), "old"), filepath.Join(t.TempDir(), "next")
-	shared := filepath.Join(root, "team.yaml")
-	writeShared := func(target string) {
-		t.Helper()
-		if err := os.WriteFile(shared, []byte("version: 1\nextras:\n  - name: team\n    source: ./extra\n    targets:\n      - path: "+target+"\n        mode: copy\n"), 0644); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.reloadConfig(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(config.ConfigPath(), []byte("source: "+source+"\ntargets: {}\nshared: {path: ./team.yaml}\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	call := func() *httptest.ResponseRecorder {
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, httptest.NewRequest("POST", "/api/extras/sync", strings.NewReader(`{"name":"team"}`)))
-		return rr
-	}
-	writeShared(old)
-	if rr := call(); rr.Code != 200 {
-		t.Fatalf("initial: %d %s", rr.Code, rr.Body.String())
-	}
-	writeShared(next)
-	if rr := call(); rr.Code != 200 {
-		t.Fatalf("moved: %d %s", rr.Code, rr.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(old, "rule.md")); !os.IsNotExist(err) {
-		t.Fatalf("old target remains: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(next, "rule.md")); err != nil {
-		t.Fatalf("new target missing: %v", err)
 	}
 }

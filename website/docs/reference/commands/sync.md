@@ -660,32 +660,24 @@ directory does not exist is skipped with a hint, not created. For single-file ex
 
 A global extras sync records, on this machine only, what it places from a
 [shared extra](/docs/how-to/sharing/cross-machine-sync#shared-extras), and first
-detaches what such an extra placed and no extra delivers any more: one that was
-removed from the shared file, skipped with `shared.skip.extras`, moved to another
-target, or replaced by a `config.yaml` extra that delivers elsewhere. Only the links
-and copies it recorded are checked: a link still into the source (or broken) and a copy
-whose hash matches are removed and a single file is restored; each is printed as
-`Detached <path>`. Any other recorded entry (an edited copy, a link or folder where a copy
-was, a file where a link was, or an entry under a replaced folder) stays in place and an
-edited single file is saved as a drift backup; each is
-printed as `Kept <path>`, with the backup's path
-for a single file. A file sync never placed is never touched. Narrowing a filter of
-an extra that still delivers to the same target detaches nothing. `--dry-run` lists
-the same rows, an edited single file at its own path, and changes nothing. With
-`--json`, `detached.removed` and `detached.retained` list those paths, and `error`
-names a detach failure; the other extras still sync, and the next run retries it.
-`sync --all --json` and the dashboard's pull report each kept path as
-`extra content kept: <path>` in `warnings`. `pull` and the dashboard's **Sync**
-detach the same way. Syncing one extra from the dashboard or the `extras list` TUI
-detaches only that extra's own departed deliveries, such as its old target after a
-move; other extras' departures wait for the next full extras sync. Syncing one
-project from the dashboard records what it places but detaches nothing. If the
-placement record cannot be saved, the entries that sync created or changed for that
-target are removed again (links already in place stay) and the target reports the error;
-the next sync places and records them again. If the record cannot be read, the global
-extras sync stops with the error and places no extra, shared or not: `sync extras` and
-`sync --all` exit non-zero (`sync --all` still syncs skills, agents, MCP and hooks), and
-the dashboard's extras sync reports the error.
+detaches what such an extra placed and no extra delivers any more: one removed from
+the shared file, skipped with `shared.skip.extras`, moved to another target, or
+replaced by a `config.yaml` extra that delivers elsewhere. Only the recorded links and
+copies are checked: a link still into the source (or broken) or a copy whose hash
+matches is removed and a single file is restored, each printed as `Detached <path>`.
+Any other recorded entry, such as an edited copy or an entry under a replaced folder,
+stays and is printed as `Kept <path>`; an edited single file is saved as a drift backup,
+and `Kept` names the backup. A file sync never placed is never touched, and narrowing a
+filter detaches nothing. `--dry-run` lists the same rows and changes nothing. With
+`--json`, `detached.removed` and `detached.retained` list those paths and `error` names
+a detach failure; the other extras still sync and the next run retries it.
+`sync --all --json` and the dashboard's pull warn `extra content kept: <path>`. `pull`
+and the dashboard's **Sync** detach the same way; syncing one extra from the dashboard
+or the `extras list` TUI detaches only that extra's departed deliveries, such as its old
+target, and syncing one project records but detaches nothing. If the record cannot be
+saved, what that sync created or changed for the target is removed again and the target
+reports the error. If it cannot be read, the global extras sync stops and places no
+extra; `sync --all` still syncs skills, agents, MCP and hooks but exits non-zero.
 
 :::info Both modes supported
 `sync extras` works in both global and project mode. Use `sync --all` to sync skills, agents, extras, MCP, and hooks together, or `sync extras` to sync extras only. In project mode, extras source is `.skillshare/extras/<name>/`. Global mode also syncs the extras declared inside [`projects:`](/docs/reference/targets/configuration#projects) entries, named `<project>@<extra>`.

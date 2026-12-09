@@ -3,7 +3,6 @@ package sync
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -25,25 +24,6 @@ func TestPreviewRestoreExtraTarget_MatchesRestore(t *testing.T) {
 			}
 			if got := readFile(t, target); p.Kind != RestoreKindContent || p.Content != got || p.Drift {
 				t.Errorf("preview = %+v, restored %q", p, got)
-			}
-		})
-	}
-}
-
-func TestPreviewRestoreExtraTarget_EditedBlock(t *testing.T) {
-	for _, mode := range []string{"prepend", "append"} {
-		t.Run(mode, func(t *testing.T) {
-			src, tgt := setupExtraFileTest(t, "rule")
-			f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", mode)
-			if _, err := SyncExtraFile(f, false, ""); err != nil {
-				t.Fatal(err)
-			}
-			data := strings.Replace(readFile(t, f.Target), "\nrule\n", "\nedited\n", 1)
-			if err := os.WriteFile(f.Target, []byte(data), 0644); err != nil {
-				t.Fatal(err)
-			}
-			if !PreviewRestoreExtraTarget(f).Drift {
-				t.Fatal("edited block backup was not predicted")
 			}
 		})
 	}

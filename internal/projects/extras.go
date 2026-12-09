@@ -420,7 +420,8 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 		return out, err
 	}
 	if !opts.Prune {
-		forgetDepartingFiles(out.Before, out.Result.Expanded.EffectiveExtras())
+		// A single-file target detached without clearing records afresh on a later attach.
+		ssync.ForgetDepartingExtras(out.Before, out.Result.Expanded.EffectiveExtras())
 	}
 	if opts.CreateSource {
 		want := config.ProjectTargetName(out.Project, opts.Extra)
@@ -431,12 +432,6 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 		}
 	}
 	return out, nil
-}
-
-// forgetDepartingFiles drops the restore point of each single-file target the
-// edit detached without clearing, so a later attach records afresh.
-func forgetDepartingFiles(before, after []config.ExtraConfig) {
-	ssync.ForgetDepartingExtras(before, after)
 }
 
 func wrapExtraDetach(err error) error {
