@@ -80,8 +80,9 @@ func TestLogMCPAcceptToolsRecordsFailedRevision(t *testing.T) {
 
 func TestMCPCheckKeyFlagParsing(t *testing.T) {
 	for _, args := range [][]string{{"--verify-key"}, {"--signing-key"}, {"--verify-key="}, {"--signing-key="}} {
-		if err := runMCPCheck(nil, args); err == nil || !strings.Contains(err.Error(), "requires a value") {
-			t.Fatalf("%v: %v", args, err)
+		want := strings.TrimSuffix(args[0], "=") + " requires a value"
+		if err := runMCPCheck(nil, args); err == nil || err.Error() != want {
+			t.Fatalf("%v: got %v, want %q", args, err, want)
 		}
 	}
 }
@@ -91,14 +92,18 @@ func TestMCPCheckKeyPathsStayOutOfJSONAndLog(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "config.yaml")
 	secretPath := filepath.Join(t.TempDir(), "sensitive-key.pem")
 	service := &mcp.Service{ConfigPath: cfg, StateDir: t.TempDir()}
+	var checkErr error
 	output := captureStdout(t, func() {
-		_ = runMCPCheck(service, []string{"fake", "--live", "--accept-tools", "--revision", "r", "--signing-key=" + secretPath, "--json"})
+		checkErr = runMCPCheck(service, []string{"fake", "--live", "--accept-tools", "--revision", "r", "--signing-key=" + secretPath, "--json"})
 	})
-	entries, err := oplog.Read(cfg, oplog.OpsFile, 1)
-	if err != nil {
-		t.Fatal(err)
+	if checkErr == nil || !strings.Contains(output, "readable regular key file") {
+		t.Fatalf("expected JSON key error, got %v: %s", checkErr, output)
 	}
-	if strings.Contains(output, secretPath) || strings.Contains(fmt.Sprint(entries), secretPath) {
+	entries, err := oplog.Read(cfg, oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Status != "error" {
+		t.Fatalf("expected failed operation log, got %+v: %v", entries, err)
+	}
+	if strings.Contains(fmt.Sprint(checkErr), secretPath) || strings.Contains(output, secretPath) || strings.Contains(fmt.Sprint(entries), secretPath) {
 		t.Fatalf("key path leaked: %s %+v", output, entries)
 	}
 }

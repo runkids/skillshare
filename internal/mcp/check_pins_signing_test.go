@@ -70,6 +70,17 @@ func TestSignedToolPinsAcceptAndTamper(t *testing.T) {
 	// Without a key the store is neither compared nor accepted, and a rerun would not help.
 	keyless := opts
 	keyless.VerifyKeyFile = ""
+	keylessReport, err := s.Check(keyless)
+	if err != nil || len(keylessReport.Servers) != 1 || keylessReport.Servers[0].Live == nil || keylessReport.Servers[0].Live.Review != nil {
+		t.Fatalf("keyless check: %+v %v", keylessReport, err)
+	}
+	found := false
+	for _, finding := range keylessReport.Servers[0].Findings {
+		found = found || finding.Check == "tool-signature"
+	}
+	if !found {
+		t.Fatalf("missing signature finding: %+v", keylessReport.Servers[0].Findings)
+	}
 	keyless.AcceptRevision = "any"
 	if _, err := s.Check(keyless); !errors.Is(err, ErrToolPinsSigned) || errors.Is(err, ErrStaleReview) {
 		t.Fatalf("keyless accept: %v", err)
@@ -78,13 +89,12 @@ func TestSignedToolPinsAcceptAndTamper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range data {
-		if data[i] == 'a' {
-			data[i] = 'b'
-			break
-		}
+	var pins toolPinFile
+	if err := json.Unmarshal(data, &pins); err != nil {
+		t.Fatal(err)
 	}
-	if err := os.WriteFile(s.toolPinsPath(), data, 0600); err != nil {
+	pins.Signature = "AAAA"
+	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Check(opts); err == nil {
@@ -214,7 +224,7 @@ func TestToolPinsSigningMigrationDropsV1Evidence(t *testing.T) {
 		t.Fatal(b.err)
 	}
 	if got := b.pins.Servers[""]["b"]["tool"]; got != "forged" {
-		t.Fatalf("v1 evidence for b lost: got %q", got)
+		t.Fatalf("v1 pins for b not retained in store: got %q", got)
 	}
 	review, findings := b.compare("", "b", p)
 	if review == nil || review.Status != "unreviewed" || len(review.Changes) != 1 || review.Changes[0].Change != "new" {
@@ -230,14 +240,19 @@ func TestToolPinsSigningMigrationDropsV1Evidence(t *testing.T) {
 func TestToolKeyOptionsAndFiles(t *testing.T) {
 	pub, priv := signingKeys(t)
 	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    disabled:\n      command: no-such-command\n      disabled: true\n")
-	cases := []CheckOptions{
-		{VerifyKeyFile: pub}, {Live: true, VerifyKeyFile: pub, SigningKeyFile: priv},
-		{Live: true, VerifyKeyFile: pub, AcceptRevision: "r"}, {Live: true, SigningKeyFile: priv},
-		{Live: true, SignUnsigned: true},
+	cases := []struct {
+		opts CheckOptions
+		want string
+	}{
+		{CheckOptions{VerifyKeyFile: pub}, "--verify-key, --signing-key and --sign-unsigned need --live"},
+		{CheckOptions{Live: true, VerifyKeyFile: pub, SigningKeyFile: priv}, "use --verify-key or --signing-key, not both"},
+		{CheckOptions{Live: true, VerifyKeyFile: pub, AcceptRevision: "r"}, "--accept-tools takes --signing-key, not --verify-key"},
+		{CheckOptions{Live: true, SigningKeyFile: priv}, "--signing-key requires --accept-tools"},
+		{CheckOptions{Live: true, SignUnsigned: true}, "--sign-unsigned needs --verify-key or --signing-key"},
 	}
-	for _, opts := range cases {
-		if _, err := s.Check(opts); err == nil {
-			t.Fatalf("accepted options %+v", opts)
+	for _, tc := range cases {
+		if _, err := s.Check(tc.opts); err == nil || err.Error() != tc.want {
+			t.Fatalf("options %+v: got %v, want %q", tc.opts, err, tc.want)
 		}
 	}
 	if err := os.Chmod(priv, 0644); err != nil {
@@ -250,7 +265,7 @@ func TestToolKeyOptionsAndFiles(t *testing.T) {
 	}
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(pub, link); err != nil {
-		t.Fatal(err)
+		t.Skipf("symlinks unavailable: %v", err)
 	}
 	if _, err := s.Check(CheckOptions{Live: true, VerifyKeyFile: link}); err == nil || strings.Contains(err.Error(), link) {
 		t.Fatalf("symlink: %v", err)
@@ -259,9 +274,10 @@ func TestToolKeyOptionsAndFiles(t *testing.T) {
 	if err := os.WriteFile(wrong, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("wrong")}), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Check(CheckOptions{Live: true, VerifyKeyFile: wrong}); err == nil {
-		t.Fatal("wrong PEM accepted")
+	if _, err := s.Check(CheckOptions{Live: true, VerifyKeyFile: wrong}); err == nil || err.Error() != "--verify-key is not an Ed25519 public key in PEM" {
+		t.Fatalf("malformed private PEM: %v", err)
 	}
+
 	pins := toolPinFile{Version: 2, Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}
 	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
 		t.Fatal(err)
@@ -282,7 +298,15 @@ func TestToolPinsForgedUnsignedRecordReportsClean(t *testing.T) {
 	}
 	review, _ := s.loadToolBaseline(toolKeys{}, false).compare("", "fake", p)
 	if review != nil {
-		t.Fatalf("forged unsigned baseline was not trusted: %+v", review)
+		t.Fatalf("matching unsigned baseline unexpectedly reported changes: %+v", review)
+	}
+	pub, _ := signingKeys(t)
+	keys, err := loadToolKeys(CheckOptions{VerifyKeyFile: pub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseline := s.loadToolBaseline(keys, false); baseline.err == nil {
+		t.Fatal("forged unsigned baseline accepted for verification")
 	}
 }
 
@@ -310,7 +334,7 @@ func TestToolKeysRefusedBeforeProbe(t *testing.T) {
 	}
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(pub, link); err != nil {
-		t.Fatal(err)
+		t.Skipf("symlinks unavailable: %v", err)
 	}
 	opts := []CheckOptions{{Live: true, VerifyKeyFile: wrong}, {Live: true, VerifyKeyFile: link}, {Live: true, VerifyKeyFile: priv}}
 	if runtime.GOOS != "windows" {
