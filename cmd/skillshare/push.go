@@ -224,7 +224,7 @@ func cmdPush(args []string) (err error) {
 
 	start := time.Now()
 	opts := parsePushArgs(args)
-	var restoreResult install.ConfigInstallResult
+	var restoreResult config.TrackedRestore
 
 	cfg, err := loadPullPushConfig(opts.dryRun)
 	if err != nil {

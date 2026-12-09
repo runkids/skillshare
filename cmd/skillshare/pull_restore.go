@@ -12,11 +12,15 @@ import (
 	"skillshare/internal/ui"
 )
 
+// legacyRestoreNote tells a pull that met an unmigrated registry.yaml how to
+// get its tracked repos. A pull never migrates it, which would dirty the tree.
+const legacyRestoreNote = "registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push"
+
 // restorePulledSkills clones the tracked repos whose checkout is missing, or
 // in a dry run lists them. It writes no committed file, so the next pull finds
 // the source repo clean.
-func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.ConfigInstallResult, error) {
-	var result install.ConfigInstallResult
+func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (config.TrackedRestore, error) {
+	var result config.TrackedRestore
 	if dryRun {
 		names, legacy, err := config.PreviewTrackedRestore(cfg)
 		if err != nil {
@@ -27,7 +31,7 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.Co
 			ui.Note("tracked repos the pull brings in are not listed until it runs")
 		}
 		if legacy {
-			ui.Note("legacy registry records will be listed after the pull migrates them")
+			ui.Note(legacyRestoreNote)
 		}
 		return result, nil
 	}
@@ -49,8 +53,11 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.Co
 	if spinner != nil {
 		spinner.Stop()
 	}
-	if len(result.InstalledSkills) > 0 || len(result.Failures) > 0 {
-		mark, summary := ui.MarkOK, buildConfigInstallSummary(result)
+	if result.Legacy {
+		ui.Note(legacyRestoreNote)
+	}
+	if len(result.Repos) > 0 || len(result.Failures) > 0 {
+		mark, summary := ui.MarkOK, buildConfigInstallSummary(result.ConfigInstallResult)
 		if err != nil || len(result.Failures) > 0 {
 			mark = ui.MarkWarn
 		}
@@ -63,16 +70,18 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (install.Co
 			ui.StepFail(failure.Name, reason)
 		}
 	}
-	return result, errors.Join(err, allFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures, "tracked repo"))
+	return result, errors.Join(err, allFailedError(len(result.Repos)+result.Skipped, result.Failures, "tracked repo"))
 }
 
 // restoreRetryHint is the Next pair that retries failed restores, empty when
 // none failed. A pull retries only the missing tracked repos and prunes
 // nothing; in a terminal it asks before installing a repo the audit blocks.
-func restoreRetryHint(res install.ConfigInstallResult) []string {
+func restoreRetryHint(res config.TrackedRestore) []string {
 	switch {
 	case len(res.Failures) == 0:
 		return nil
+	case anyAuditBlocked(res.Failures) && canAsk():
+		return []string{"skillshare pull", "retry and accept the audit prompt"}
 	case anyAuditBlocked(res.Failures):
 		return []string{"skillshare pull", "retry in a terminal, which asks before installing a blocked repo"}
 	}
@@ -83,7 +92,7 @@ func restoreRetryHint(res install.ConfigInstallResult) []string {
 // so it closes the output instead of sitting above the sync rows. A caller that
 // prints its own retry block when the sync fails passes ownRetry and folds the
 // restore hint into that block.
-func syncAfterRestore(cfg *config.Config, restored install.ConfigInstallResult, ownRetry bool) error {
+func syncAfterRestore(cfg *config.Config, restored config.TrackedRestore, ownRetry bool) error {
 	err := syncPulledScope(cfg)
 	if err == nil || !ownRetry {
 		ui.Next(restoreRetryHint(restored)...)
@@ -91,15 +100,17 @@ func syncAfterRestore(cfg *config.Config, restored install.ConfigInstallResult, 
 	return err
 }
 
-func addRestoreLog(e *oplog.Entry, res install.ConfigInstallResult) {
-	if len(res.InstalledSkills) == 0 && len(res.FailedSkills) == 0 {
+// addRestoreLog names the restored and failed tracked repos in a pull or push
+// entry; the keys keep the install command's names.
+func addRestoreLog(e *oplog.Entry, res config.TrackedRestore) {
+	if len(res.Repos) == 0 && len(res.FailedSkills) == 0 {
 		return
 	}
 	if e.Args == nil {
 		e.Args = map[string]any{}
 	}
-	if len(res.InstalledSkills) > 0 {
-		e.Args["installed_skills"] = res.InstalledSkills
+	if len(res.Repos) > 0 {
+		e.Args["installed_skills"] = res.Repos
 	}
 	if len(res.FailedSkills) > 0 {
 		e.Args["failed_skills"] = res.FailedSkills

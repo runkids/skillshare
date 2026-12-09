@@ -44,39 +44,71 @@ func missingTrackedRepos(sourceDir string, store *install.MetadataStore) []insta
 }
 
 // PreviewTrackedRestore names the tracked repos a pull would restore, writing
-// nothing. legacy reports a registry.yaml the real pull migrates first, so its
-// records cannot be listed yet.
+// nothing. legacy reports a registry.yaml not yet migrated: a pull never
+// migrates it, so it restores nothing until a command that migrates has run.
 func PreviewTrackedRestore(cfg *Config) (names []string, legacy bool, err error) {
 	if !ScopeHoldsSkills(cfg.GitRoot) {
 		return nil, false, nil
 	}
 	sourceDir := cfg.EffectiveSkillsSource()
 	store, legacy, err := install.ReadMetadata(sourceDir)
-	if err != nil {
-		return nil, false, fmt.Errorf("failed to load metadata: %w", err)
+	if err != nil || legacy {
+		return nil, legacy, wrapMetadataErr(err)
 	}
 	for _, entry := range missingTrackedRepos(sourceDir, store) {
 		names = append(names, entry.FullName())
 	}
-	return names, legacy, nil
+	return names, false, nil
+}
+
+// TrackedRestore is the outcome of RestoreTrackedRepos.
+type TrackedRestore struct {
+	install.ConfigInstallResult
+	// Repos names the tracked repos installed; InstalledSkills names the
+	// skills found inside them.
+	Repos []string
+	// Legacy is a registry.yaml not yet migrated, so nothing was restored.
+	Legacy bool
 }
 
 // RestoreTrackedRepos clones the tracked repos whose checkout is missing. It
-// writes no committed file, so the source repo stays clean: recorded hashes
-// stay as recorded (an audit reports a mismatch, as after another machine's
-// update), and a repo that fails keeps its record for the next pull.
-func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.InstallOptions) (install.ConfigInstallResult, error) {
+// writes no committed file, so the source repo stays clean: it never migrates
+// a legacy registry, recorded hashes stay as recorded (an audit reports a
+// mismatch, as after another machine's update), and a repo that fails keeps
+// its record for the next pull.
+func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.InstallOptions) (TrackedRestore, error) {
+	var res TrackedRestore
 	if !ScopeHoldsSkills(cfg.GitRoot) {
-		return install.ConfigInstallResult{}, nil
+		return res, nil
 	}
 	sourceDir := cfg.EffectiveSkillsSource()
-	store, err := install.LoadMetadataWithMigration(sourceDir, "")
-	if err != nil {
-		return install.ConfigInstallResult{}, fmt.Errorf("failed to load metadata: %w", err)
+	store, legacy, err := install.ReadMetadata(sourceDir)
+	if err != nil || legacy {
+		res.Legacy = legacy
+		return res, wrapMetadataErr(err)
 	}
 	missing := missingTrackedRepos(sourceDir, store)
 	if len(missing) == 0 {
-		return install.ConfigInstallResult{}, nil
+		return res, nil
 	}
-	return install.InstallFromConfig(entriesContext{ctx, missing}, opts)
+	res.ConfigInstallResult, err = install.InstallFromConfig(entriesContext{ctx, missing}, opts)
+	done := map[string]bool{}
+	for _, names := range [][]string{res.FailedSkills, res.SkippedSkills} {
+		for _, name := range names {
+			done[name] = true
+		}
+	}
+	for _, entry := range missing {
+		if name := entry.FullName(); !done[name] {
+			res.Repos = append(res.Repos, name)
+		}
+	}
+	return res, err
+}
+
+func wrapMetadataErr(err error) error {
+	if err != nil {
+		return fmt.Errorf("failed to load metadata: %w", err)
+	}
+	return nil
 }

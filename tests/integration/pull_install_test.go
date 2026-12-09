@@ -266,7 +266,9 @@ func TestPullInstall_Scope(t *testing.T) {
 	}
 }
 
-func TestPullInstall_LegacyRegistryDryRun(t *testing.T) {
+// A pull never migrates a legacy registry: that would leave the tree dirty and
+// stop the next pull. It names the command that migrates instead.
+func TestPullInstall_LegacyRegistry(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	target := sb.CreateTarget("claude")
@@ -278,9 +280,25 @@ func TestPullInstall_LegacyRegistryDryRun(t *testing.T) {
 	}
 	testutil.RunGit(t, sb.SourcePath, "add", "registry.yaml")
 	testutil.RunGit(t, sb.SourcePath, "commit", "-m", "legacy registry")
+	const note = "registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push"
 	before := treeSnapshot(t, sb.Home)
 	result := sb.RunCLIEnv(sb.MachineEnv(), "pull", "--dry-run", "-g")
 	result.AssertSuccess(t)
-	result.AssertOutputContains(t, "legacy registry records will be listed")
+	result.AssertOutputContains(t, note)
 	assertTreeUnchanged(t, before, sb.Home)
+
+	for i := range 2 {
+		result = sb.RunCLIEnv(sb.MachineEnv(), "pull", "-g")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, note)
+		if out := testutil.RunGit(t, sb.SourcePath, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+			t.Fatalf("pull %d left the source dirty:\n%s", i+1, out)
+		}
+	}
+
+	// The command the note names does migrate.
+	sb.RunCLIEnv(sb.MachineEnv(), "install", "-g")
+	if sb.FileExists(registry) || !sb.FileExists(filepath.Join(sb.SourcePath, install.MetadataFileName)) {
+		t.Fatal("install -g did not migrate the legacy registry")
+	}
 }
