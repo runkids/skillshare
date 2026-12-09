@@ -471,3 +471,23 @@ func TestProbeDraftTimesOut(t *testing.T) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
+
+func TestLiveRejectsControlCharactersInTool(t *testing.T) {
+	for name, page := range map[string]string{
+		"escape-name":  `{"tools":[{"name":"bad\u001bname"}]}`,
+		"newline-name": `{"tools":[{"name":"bad\nname"}]}`,
+		"escape-key":   `{"tools":[{"name":"tool","bad\u001bkey":1}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := checkService(t, liveConfig("raw", map[string]string{"MCP_LIVE_TOOLS": page}))
+			report, err := svc.Check(liveCheck(10*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, finding := liveOf(t, report)
+			if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "tools/list returned an invalid tool") {
+				t.Fatalf("control characters accepted: %+v %+v", live, finding)
+			}
+		})
+	}
+}

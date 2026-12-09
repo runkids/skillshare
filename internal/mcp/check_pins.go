@@ -224,8 +224,8 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 			fields[i] = p.redact(fields[i])
 		}
 		var pretty bytes.Buffer
-		_ = json.Indent(&pretty, tool.raw, "", "  ")
-		review.Changes = append(review.Changes, ToolChange{Tool: name, Change: change, Fields: fields, Definition: p.redactWhole(pretty.String())})
+		_ = json.Indent(&pretty, []byte(p.redactWhole(string(tool.raw))), "", "  ")
+		review.Changes = append(review.Changes, ToolChange{Tool: name, Change: change, Fields: fields, Definition: pretty.String()})
 	}
 	if status == "changed" {
 		for _, name := range sortedKeys(old.Tools) {

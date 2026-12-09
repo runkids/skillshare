@@ -167,7 +167,7 @@ func TestToolReviewConnectionAndRedaction(t *testing.T) {
 	}
 	p := newLiveProbe(a, "", time.Second, opts)
 	got := p.redactWhole(`{"x":"x","token":"y","version":"v1","number":1.5,"debug":"1","long":"rotated"}`)
-	if got != `{"x":"[redacted]","token":"[redacted]","version":"v1","number":1.5,"debug":"1","long":"[redacted]"}` {
+	if got != `{"[redacted]":"[redacted]","token":"[redacted]","version":"v1","number":1.5,"debug":"1","long":"[redacted]"}` {
 		t.Fatalf("redaction: %s", got)
 	}
 }
@@ -626,5 +626,73 @@ func TestToolReviewAuditDetectsInjectionInNameKeyAndDescription(t *testing.T) {
 		if !found {
 			t.Fatalf("injection was not detected for %+v", change)
 		}
+	}
+}
+
+func TestToolReviewEscapedCredential(t *testing.T) {
+	p := newLiveProbe(Server{BearerToken: &Value{Literal: `ab/c"d\e`}}, "", time.Second, offlineCheck())
+	p.tools = map[string]probedTool{"tool": {fields: map[string]string{}, raw: json.RawMessage(`{"name":"tool","description":"ab\/c\"d\\e","ab\u002fc\"d\\e":1,"[redacted]":2}`)}}
+	b := &toolBaseline{pins: toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{}}}
+	review, _ := b.compare("", "server", p)
+	definition := review.Changes[0].Definition
+	if strings.Contains(definition, `ab\/c`) || strings.Contains(definition, `ab\u002f`) || strings.Contains(definition, `ab/c`) {
+		t.Fatalf("credential exposed: %s", definition)
+	}
+	if strings.Count(definition, `"[redacted]"`) < 3 {
+		t.Fatalf("redacted key collision lost a field: %s", definition)
+	}
+}
+
+func TestToolReviewInvalidStoreAcceptError(t *testing.T) {
+	s := checkService(t, liveConfig("pinned", map[string]string{"MCP_LIVE_TOOLS": pinnedTools}))
+	opts := liveCheck(10*time.Second, tokenEnv)
+	report, err := s.Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.AcceptRevision = report.Servers[0].Live.Review.Revision
+	if err := os.MkdirAll(filepath.Dir(s.toolPinsPath()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.toolPinsPath(), []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Check(opts)
+	if err == nil || !strings.Contains(err.Error(), "tool-pins.json") || !strings.Contains(err.Error(), "invalid") {
+		t.Fatalf("store problem missing: %v", err)
+	}
+}
+
+func TestToolReviewAcceptKeepsAuditWarning(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root := t.TempDir()
+	config := fmt.Sprintf("mcp:\n  targets: [claude]\n  projects:\n    %q:\n      servers:\n        fake:\n          command: %q\n          args: [%q, \"--\", \"pinned\"]\n          env:\n            MCP_LIVE_HELPER: \"1\"\n            API_TOKEN: {fromEnv: LIVE_TOKEN}\n            MCP_LIVE_TOOLS: %q\n", root, os.Args[0], "-test.run=^TestMCPLiveHelperServer$", pinnedTools)
+	s := checkService(t, config)
+	opts := liveCheck(10*time.Second, tokenEnv)
+	report, err := s.Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.AcceptRevision = report.Servers[0].Live.Review.Revision
+	path := filepath.Join(root, ".skillshare", "audit-rules.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("rules: ["), 0600); err != nil {
+		t.Fatal(err)
+	}
+	revision := opts.AcceptRevision
+	opts.AcceptRevision = ""
+	report, err = s.Check(opts)
+	if err != nil || !strings.Contains(fmt.Sprint(report.Servers[0].Findings), "tool definitions were not audited") {
+		t.Fatalf("invalid rules did not produce warning: %+v %v", report, err)
+	}
+	opts.AcceptRevision = revision
+	report, err = s.Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fmt.Sprint(report.Servers[0].Findings), "tool definitions were not audited") {
+		t.Fatalf("audit warning lost: %+v", report.Servers[0].Findings)
 	}
 }

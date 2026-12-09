@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/tailscale/hujson"
 )
@@ -110,14 +111,14 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 				return err
 			}
 			result.Live.Review = nil
-			result.Findings = slices.DeleteFunc(result.Findings, func(f CheckFinding) bool { return f.Check == "tool-change" })
+			result.Findings = slices.DeleteFunc(result.Findings, dropAcceptedToolChange)
 			result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: "accepted tool definitions"})
 			return nil
 		}
 		var causes []string
 		for _, result := range report.Servers {
 			for _, f := range result.Findings {
-				if (f.Check == "live" && (f.Level != "info" || strings.HasPrefix(f.Message, "not probed"))) || f.Level == "error" {
+				if (f.Check == "live" && (f.Level != "info" || strings.HasPrefix(f.Message, "not probed"))) || f.Level == "error" || (f.Check == "tool-change" && strings.HasPrefix(f.Message, "tool definitions were not compared:")) {
 					causes = append(causes, result.Name+": "+f.Message)
 				}
 			}
@@ -128,6 +129,10 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		return fmt.Errorf("revision %s no longer matches; %w", opts.AcceptRevision, ErrStaleReview)
 	}
 	return nil
+}
+
+func dropAcceptedToolChange(f CheckFinding) bool {
+	return f.Check == "tool-change" && !strings.HasPrefix(f.Message, "tool definitions were not audited:")
 }
 
 func liveSkipReason(server Server, findings []CheckFinding) string {
@@ -213,43 +218,60 @@ func (p *liveProbe) redactName(name string) string {
 }
 
 func (p *liveProbe) redactWhole(text string) string {
-	text = p.redact(text)
-	var out strings.Builder
-	for i := 0; i < len(text); {
-		if text[i] != '"' {
-			out.WriteByte(text[i])
-			i++
-			continue
-		}
-		start := i
-		i++
-		for i < len(text) {
-			if text[i] == '\\' {
-				i += 2
-				continue
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.UseNumber()
+	var out bytes.Buffer
+	redactJSON(decoder, &out, p)
+	return out.String()
+}
+
+// redactJSON walks tokens to retain object order and redacted key collisions.
+func redactJSON(decoder *json.Decoder, out *bytes.Buffer, p *liveProbe) {
+	token, err := decoder.Token()
+	if err != nil {
+		return
+	}
+	if delim, ok := token.(json.Delim); ok {
+		out.WriteByte(byte(delim))
+		object := delim == '{'
+		first := true
+		for decoder.More() {
+			if !first {
+				out.WriteByte(',')
 			}
-			if text[i] == '"' {
-				i++
-				break
+			first = false
+			redactJSON(decoder, out, p)
+			if object {
+				out.WriteByte(':')
+				redactJSON(decoder, out, p)
 			}
-			i++
 		}
-		if i > len(text) {
-			i = len(text)
-		}
-		token := text[start:i]
-		next := i
-		for next < len(text) && (text[next] == ' ' || text[next] == '\n' || text[next] == '\r' || text[next] == '\t') {
-			next++
-		}
-		var value string
-		if (next == len(text) || text[next] != ':') && json.Unmarshal([]byte(token), &value) == nil && slices.Contains(p.exact, value) {
-			out.WriteString(`"[redacted]"`)
-		} else {
-			out.WriteString(token)
+		end, _ := decoder.Token()
+		out.WriteByte(byte(end.(json.Delim)))
+		return
+	}
+	if value, ok := token.(string); ok {
+		token = p.redactName(value)
+	} else if number, ok := token.(json.Number); ok && p.redact(string(number)) != string(number) {
+		token = p.redact(string(number))
+	}
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(token)
+	out.Write(bytes.TrimSuffix(encoded.Bytes(), []byte("\n")))
+}
+
+func invalidToolFields(name string, fields map[string]json.RawMessage) bool {
+	if strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return true
+	}
+	for key := range fields {
+		if strings.IndexFunc(key, unicode.IsControl) >= 0 {
+			return true
 		}
 	}
-	return out.String()
+	return false
 }
 
 // redact removes every configured value from text a server or the network produced.
@@ -299,7 +321,7 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 	live.ProtocolVersion = p.redact(live.ProtocolVersion)
 	live.ServerInfo.Name = p.redact(live.ServerInfo.Name)
 	live.ServerInfo.Version = p.redact(live.ServerInfo.Version)
-	// The pin file is keyed by the redacted name, so a configured value never reaches it.
+	// Tool names are redacted before storage; connection IDs hash literal configured values.
 	tools := map[string]probedTool{}
 	for i, name := range live.ToolNames {
 		live.ToolNames[i] = p.redactName(name)
@@ -575,7 +597,7 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 			var fields map[string]json.RawMessage
 			var tool liveTool
 			value, err := hujson.Parse(raw)
-			if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(raw, &tool) != nil || tool.Name == "" {
+			if err != nil || uniqueJSON(&value) != nil || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(raw, &tool) != nil || tool.Name == "" || invalidToolFields(tool.Name, fields) {
 				return nil, nil, 0, badReply("tools/list returned an invalid tool")
 			}
 			if _, ok := tools[tool.Name]; ok {
