@@ -130,7 +130,7 @@ func TestToolPinsSigningMigration(t *testing.T) {
 		t.Fatal("plain revision accepted after migration")
 	}
 	review, findings := b.compare("", "one", p)
-	if !strings.HasSuffix(findings[0].Message, "--signing-key KEYFILE --sign-unsigned; --sign-unsigned is needed only until the first accept, then leave it out") {
+	if !strings.HasSuffix(findings[0].Message, "--signing-key KEYFILE --sign-unsigned") {
 		t.Fatal(findings)
 	}
 	if err := b.accept(s, source, "", "one", p, review.Revision); err != nil {

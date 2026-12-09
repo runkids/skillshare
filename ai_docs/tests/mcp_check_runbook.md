@@ -563,7 +563,7 @@ cat "$CASE/unsigned.txt" "$CASE/tampered.txt"
 
 Expected:
 - exit_code: 0
-- jq: .status == "unreviewed" and (.migrate[0][1] | endswith("--signing-key KEYFILE --sign-unsigned; --sign-unsigned is needed only until the first accept, then leave it out"))
+- jq: .status == "unreviewed" and (.migrate[0][1] | endswith("--signing-key KEYFILE --sign-unsigned"))
 - jq: .signed == [["tool-change", "accepted tool definitions"]] and .verified == [] and .sig == true
 - jq: .nokey | length == 1 and .[0][0] == "tool-signature" and (.[0][1] | contains("--verify-key"))
 - the tool baseline is not signed; add --sign-unsigned to review and sign it
