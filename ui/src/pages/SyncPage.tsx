@@ -68,6 +68,7 @@ import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
 import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
+import PathOverlapNotice from '../components/sync/PathOverlapNotice';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
 import SyncError from '../components/sync/SyncError';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
@@ -665,18 +666,8 @@ export default function SyncPage() {
       outcome?.shared_names?.length ? (
         <SharedNameNotices key="shared" items={outcome.shared_names} />
       ) : null,
-      outcome?.path_overlap ? (
-        <div key="overlap" className="ss-note warn !items-center">
-          <TriangleAlert size={16} />
-          <span className="flex-1">
-            {t(plural('sync.pathOverlap', outcome.path_overlap), {
-              count: outcome.path_overlap,
-            })}
-          </span>
-          <Link to="/doctor" className="ss-btn sm">
-            {t('sync.openDoctor')}
-          </Link>
-        </div>
+      outcome?.path_overlaps?.length ? (
+        <PathOverlapNotice key="overlap" items={outcome.path_overlaps} />
       ) : null,
     ].filter(Boolean),
     agent: [],

@@ -321,7 +321,7 @@ func TestProject_SyncScopePreviewAndRetry(t *testing.T) {
 	if len(sync["failed"].([]any)) == 0 || len(sync["results"].([]any)) == 0 {
 		t.Fatal(sync)
 	}
-	for _, key := range []string{"warnings", "unmatched", "folder_conflicts", "path_overlap", "ignored_count", "ignored_skills", "ignore_root", "ignore_repos"} {
+	for _, key := range []string{"warnings", "unmatched", "folder_conflicts", "path_overlap", "path_overlaps", "ignored_count", "ignored_skills", "ignore_root", "ignore_repos"} {
 		if _, ok := sync[key]; !ok {
 			t.Fatalf("missing %s: %v", key, sync)
 		}

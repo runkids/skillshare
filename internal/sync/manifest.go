@@ -187,8 +187,12 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("broken link to %s that skillshare did not create, kept (delete it yourself, or sync with --force)", dest)}
 	case force:
 		return OrphanLinkVerdict{RemoveReason: "external symlink (force)"}
-	default:
+	case inManifest:
+		// skillshare synced this name, and something else put a link there since.
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("symlink to external location (%s), kept", dest)}
+	default:
+		// A live link another tool or the user made is theirs, like their folders.
+		return OrphanLinkVerdict{}
 	}
 }
 

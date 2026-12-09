@@ -78,8 +78,8 @@ export interface SyncResponse extends IgnoreSources {
   shared_names?: SharedName[] | null;
   failed?: SyncTargetFailure[];
   folder_conflicts?: FolderConflict[];
-  /** Targets whose skills path overlaps another's in a way folder_conflicts doesn't explain. */
-  path_overlap?: number;
+  /** How targets' skills folders overlap: who reads whose folder, or who shares one. */
+  path_overlaps?: PathOverlap[] | null;
   context_cost?: ContextCost;
   /** Agent settings that hold skill listing limits, when the sync planned or made changes to them. */
   listing_settings?: ListingSettings;
@@ -121,6 +121,21 @@ export interface SharedName {
   paths: string[];
   /** Their SKILL.md names match, so a tool that loads skills by name may load only one */
   same_name: boolean;
+}
+
+/** A target that also reads a folder other targets sync to, or (no scanner) targets syncing to one folder. */
+export interface PathOverlap {
+  scanner?: string;
+  targets: string[];
+  path: string;
+  /** What scanner loads from path that is not synced to it */
+  skills?: string[];
+  /** The skills it loads from there cannot be told */
+  unknown?: boolean;
+  /** scanner loses no skill with its skill sync off */
+  turn_off_skills?: boolean;
+  /** Doctor only: an environment variable that makes scanner's tool skip path */
+  skip_var?: string;
 }
 
 /** A skills folder two or more targets sync into with different settings, so each sync undoes the other. */

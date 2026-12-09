@@ -1,3 +1,5 @@
+import type { PathOverlap } from './sync';
+
 export interface VersionCheck {
   autoCheckEnabled?: boolean;
   autoCheckConfigured?: boolean;
@@ -28,6 +30,8 @@ export interface DoctorCheck {
   message: string;
   details?: string[];
   suggestions?: string[];
+  /** cross_target_discovery: the overlaps its details describe, one detail line each, last */
+  overlaps?: PathOverlap[];
 }
 
 export interface DoctorSummary {

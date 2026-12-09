@@ -847,9 +847,6 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			resp.Warnings = append(resp.Warnings, out.warnings...)
 			resp.Unmatched = out.unmatched
 			resp.SharedNames = out.sharedNames
-			if out.pathOverlap > 0 {
-				resp.Warnings = append(resp.Warnings, fmt.Sprintf("Skill path overlap across %d target(s) — see Health Check for details", out.pathOverlap))
-			}
 			if out.listingErr != nil {
 				resp.Warnings = append(resp.Warnings, out.listingErr.Error())
 			}

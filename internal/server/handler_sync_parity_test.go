@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
 )
 
 func TestHandleSync_KindParity(t *testing.T) {
@@ -131,6 +132,7 @@ func TestHandleSync_SelectedProjectKeepsDiagnosticsAndIgnoreEnvelope(t *testing.
 				Results         []syncTargetResult            `json:"results"`
 				FolderConflicts []config.SkillsFolderConflict `json:"folder_conflicts"`
 				PathOverlap     int                           `json:"path_overlap"`
+				PathOverlaps    []ssync.PathOverlap           `json:"path_overlaps"`
 				IgnoredCount    int                           `json:"ignored_count"`
 				IgnoredSkills   []string                      `json:"ignored_skills"`
 				IgnoreRoot      string                        `json:"ignore_root"`
@@ -138,11 +140,11 @@ func TestHandleSync_SelectedProjectKeepsDiagnosticsAndIgnoreEnvelope(t *testing.
 			if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			wantConflicts, wantOverlap := 0, 2
+			wantConflicts, wantOverlap, wantOverlaps := 0, 2, 1
 			if conflicting {
-				wantConflicts, wantOverlap = 1, 0
+				wantConflicts, wantOverlap, wantOverlaps = 1, 0, 0
 			}
-			if len(got.Results) != 2 || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@claude" }) || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@codex" }) || len(got.FolderConflicts) != wantConflicts || got.PathOverlap != wantOverlap || got.IgnoredCount != 1 || !slices.Equal(got.IgnoredSkills, []string{"ignored"}) || got.IgnoreRoot != filepath.Join(src, ".skillignore") {
+			if len(got.Results) != 2 || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@claude" }) || !slices.ContainsFunc(got.Results, func(row syncTargetResult) bool { return row.Target == "app@codex" }) || len(got.FolderConflicts) != wantConflicts || got.PathOverlap != wantOverlap || len(got.PathOverlaps) != wantOverlaps || got.IgnoredCount != 1 || !slices.Equal(got.IgnoredSkills, []string{"ignored"}) || got.IgnoreRoot != filepath.Join(src, ".skillignore") {
 				t.Fatalf("selected sync lost whole-config diagnostics or ignore fields: %+v", got)
 			}
 		})

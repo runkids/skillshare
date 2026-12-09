@@ -24,6 +24,7 @@ import { api, type DoctorCheck, type DuplicateSet } from '../api/client';
 import { joinList } from '../components/targets/targetView';
 import Button from '../components/Button';
 import CopyButton from '../components/CopyButton';
+import { PathOverlapItems } from '../components/sync/PathOverlapNotice';
 import PageHeader from '../components/PageHeader';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import { useAppContext } from '../context/AppContext';
@@ -378,7 +379,11 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
         ? t(plural('doctor.duplicates.summary', check.details.length), {
             count: check.details.length,
           })
-        : check.message;
+        : check.overlaps?.length
+          ? t(plural('doctor.overlap.summary', scannerCount(check.overlaps)), {
+              count: scannerCount(check.overlaps),
+            })
+          : check.message;
   // One check speaks for itself; several are summed up, and listed one by one below.
   const summary = single && files.length === 0 ? message(single) : counts;
 
@@ -481,13 +486,21 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
       })}
 
       {others.map((check, i) => {
-        const details = check.details ?? [];
-        const suggestions = check.suggestions ?? [];
+        // Overlaps word their detail lines and suggestions in the dashboard's language.
+        const overlaps = check.overlaps ?? [];
+        const details = (check.details ?? []).slice(
+          0,
+          (check.details?.length ?? 0) - overlaps.length,
+        );
+        // Without a fix of their own for every overlap, the CLI's suggestions stay.
+        const fixed = overlaps.length > 0 && overlaps.every((o) => o.turn_off_skills || o.skip_var);
+        const suggestions = fixed ? [] : (check.suggestions ?? []);
         const showMessage = !single;
         if (
           !showMessage &&
           details.length === 0 &&
           suggestions.length === 0 &&
+          overlaps.length === 0 &&
           check.name !== 'skillignore'
         )
           return null;
@@ -499,6 +512,7 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
             {showMessage && (
               <span className={`ss-st wrap ${ST[check.status]}`}>{message(check)}</span>
             )}
+            {overlaps.length > 0 && <PathOverlapItems items={overlaps} />}
             {check.name === 'duplicate_installs' && duplicates.length > 0 ? (
               <DuplicateDetails sets={duplicates} />
             ) : (
@@ -602,4 +616,9 @@ function DetailList({ name, details }: { name: string; details: string[] }) {
       ))}
     </ul>
   );
+}
+
+/** Targets that read another target's folder, each counted once. */
+function scannerCount(overlaps: { scanner?: string }[]) {
+  return new Set(overlaps.map((o) => o.scanner)).size;
 }

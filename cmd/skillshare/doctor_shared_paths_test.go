@@ -247,6 +247,22 @@ func TestCheckCrossTargetDiscovery_OpenCodeNamesLeakedSkills(t *testing.T) {
 	}
 }
 
+func TestCheckCrossTargetDiscovery_SuggestsSkillsOffWhenNothingIsLost(t *testing.T) {
+	// Every skill opencode receives also goes to claude's folder, which it reads.
+	r := &doctorResult{}
+	checkCrossTargetDiscovery(opencodeAndClaude(t), r, "", []sync.DiscoveredSkill{
+		{FlatName: "shared"},
+		{FlatName: "claude-only", Targets: []string{"claude"}},
+	})
+
+	if s := r.checks[0].Suggestions[0]; !strings.Contains(s, "`skillshare target opencode --skills=false`") {
+		t.Errorf("suggestion %q does not offer turning opencode's skill sync off", s)
+	}
+	if o := r.checks[0].Overlaps; len(o) != 1 || !o[0].TurnOffSkills || o[0].SkipVar != "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS" {
+		t.Errorf("overlaps = %+v, want one with TurnOffSkills and the skip variable", o)
+	}
+}
+
 func TestCheckCrossTargetDiscovery_ProjectOpenCodeNamesEnvSwitch(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()
