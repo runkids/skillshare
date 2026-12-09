@@ -577,7 +577,7 @@
   },
   {
     "file": "internal/install/meta.go",
-    "function": "ComputeFileHashes",
+    "function": "computeFileHashes",
     "callee": "filepath.Walk",
     "root": "skillPath",
     "reason": "skill-dir",
