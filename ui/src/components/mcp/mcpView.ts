@@ -274,17 +274,15 @@ const toolChangeKeys: Record<string, string> = {
 const toolChangeReview = '; review them, then run ';
 // An unreviewed server with pins from an older skillshare also counts them; its review lists each tool.
 const toolChangePins = '; previous pins: ';
-// A connection change on a server that lists no tools.
-const noTools = '(no tools)';
 
-/** The sentence key and tool names of a tool-change warning ('' for none); undefined for any other message. */
+/** The sentence key and tool names of a tool-change warning; undefined for any other message. */
 export const parseToolChange = (message: string) => {
   const prefix = Object.keys(toolChangeKeys).find((p) => message.startsWith(p));
   const pins = message.indexOf(toolChangePins);
   const end = pins >= 0 ? pins : message.indexOf(toolChangeReview);
-  if (!prefix || end < prefix.length) return undefined;
-  const tools = message.slice(prefix.length, end);
-  return { key: toolChangeKeys[prefix], tools: tools === noTools ? '' : tools };
+  return prefix && end > prefix.length
+    ? { key: toolChangeKeys[prefix], tools: message.slice(prefix.length, end) }
+    : undefined;
 };
 
 export const describeMessage = (t: (key: string) => string, message = '') => {

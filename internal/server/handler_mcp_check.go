@@ -62,8 +62,6 @@ func (s *Server) handleMCPCheckAccept(w http.ResponseWriter, r *http.Request) {
 		code := http.StatusInternalServerError
 		if errors.Is(err, mcp.ErrStaleReview) {
 			code = http.StatusConflict
-		} else if errors.Is(err, mcp.ErrUnknownServer) {
-			code = http.StatusBadRequest
 		}
 		writeError(w, code, err.Error())
 		return

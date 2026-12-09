@@ -71,15 +71,10 @@ type CheckOptions struct {
 // dnsTimeout bounds each host lookup, the only network access a check makes.
 const dnsTimeout = 3 * time.Second
 
-var ErrUnknownServer = errors.New("unknown MCP server")
-
 // Check verifies the source's servers, including those under each mcp.projects root, without
 // starting them or sending requests: referenced variables are set, commands resolve, hosts
 // resolve, and the plan has each entry in sync. Only opts.Live then probes the servers.
 func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
-	if opts.AcceptRevision != "" && !opts.Live {
-		return nil, fmt.Errorf("accepting tools requires a live check")
-	}
 	if opts.LookupEnv == nil {
 		opts.LookupEnv = os.LookupEnv
 	}
@@ -105,19 +100,15 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 	}
 	selected := all
 	if opts.Root != nil {
-		selected = nil
-		for _, k := range all {
-			if k.root == *opts.Root {
-				selected = append(selected, k)
-			}
-		}
+		selected = slices.DeleteFunc(slices.Clone(all), func(k checkKey) bool { return k.root != *opts.Root })
 	}
 	if len(opts.Names) > 0 {
+		pool := selected
 		selected = nil
 		for _, name := range opts.Names {
 			found := false
-			for _, k := range all {
-				if k.name == name && (opts.Root == nil || k.root == *opts.Root) {
+			for _, k := range pool {
+				if k.name == name {
 					found = true
 					if !slices.Contains(selected, k) {
 						selected = append(selected, k)
@@ -125,7 +116,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("%w %q; known servers: %s", ErrUnknownServer, name, knownNames(all))
+				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(all))
 			}
 		}
 	}

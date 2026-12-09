@@ -133,7 +133,6 @@
   "mcp.check.acceptTools": "Terima alat ini",
   "mcp.check.toolNew": "baru",
   "mcp.check.toolRemoved": "dihapus",
-  "mcp.check.noTools": "tanpa alat",
   "mcp.check.definition": "Definisi",
   "mcp.check.changedSince": "Berubah sejak Anda meninjaunya",
   "mcp.check.tag.error": "{count} error",

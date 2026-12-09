@@ -133,7 +133,6 @@
   "mcp.check.acceptTools": "接受這些工具",
   "mcp.check.toolNew": "新增",
   "mcp.check.toolRemoved": "已移除",
-  "mcp.check.noTools": "無工具",
   "mcp.check.definition": "定義",
   "mcp.check.changedSince": "審核後已變動",
   "mcp.check.tag.error": "{count} error",

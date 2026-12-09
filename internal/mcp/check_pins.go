@@ -54,36 +54,10 @@ func (s *Service) readToolPins() (toolPinFile, error) {
 		return empty, err
 	}
 	var p toolPinFile
-	invalid := func() (toolPinFile, error) { return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath()) }
 	if json.Unmarshal(data, &p) != nil || (p.Version != 1 && p.Version != 2) || p.Servers == nil || (p.Version == 2 && p.Records == nil) {
-		return invalid()
+		return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath())
 	}
-	for _, byName := range p.Servers {
-		if byName == nil {
-			return invalid()
-		}
-		for _, tools := range byName {
-			if tools == nil {
-				return invalid()
-			}
-		}
-	}
-	for _, byName := range p.Records {
-		if byName == nil {
-			return invalid()
-		}
-		for _, rec := range byName {
-			if rec.Connection == "" || rec.Tools == nil {
-				return invalid()
-			}
-			for _, fields := range rec.Tools {
-				if fields == nil {
-					return invalid()
-				}
-			}
-		}
-	}
-	if p.Version == 1 || p.Records == nil {
+	if p.Version == 1 {
 		p.Records = map[string]map[string]toolRecord{}
 	}
 	return p, nil
@@ -159,21 +133,6 @@ func (b *toolBaseline) scope(project string) string {
 	return project
 }
 func quoteShell(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-func collectStrings(v any, out *[]string) {
-	switch x := v.(type) {
-	case string:
-		*out = append(*out, x)
-	case []any:
-		for _, v := range x {
-			collectStrings(v, out)
-		}
-	case map[string]any:
-		for _, k := range sortedKeys(x) {
-			*out = append(*out, k)
-			collectStrings(x[k], out)
-		}
-	}
-}
 func fieldDiff(a, b map[string]string) []string {
 	var keys []string
 	for k, v := range a {
@@ -197,9 +156,6 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 	current := recordFor(p)
 	old, exists := b.pins.Records[scope][name]
 	v1 := b.pins.Servers[scope][name]
-	if !exists && len(current.Tools) == 0 && len(v1) == 0 {
-		return nil, nil
-	}
 	status := "changed"
 	if !exists {
 		status = "unreviewed"
@@ -227,49 +183,36 @@ func (b *toolBaseline) compare(root, name string, p *liveProbe) (*ToolReview, []
 		_ = json.Indent(&pretty, []byte(p.redactWhole(string(tool.raw))), "", "  ")
 		review.Changes = append(review.Changes, ToolChange{Tool: name, Change: change, Fields: fields, Definition: pretty.String()})
 	}
+	// A changed server lists the tools gone since its record; an unreviewed one those gone since its v1 pins.
+	var before []string
 	if status == "changed" {
-		for _, name := range sortedKeys(old.Tools) {
-			if _, ok := current.Tools[name]; !ok {
-				review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
-			}
+		before = sortedKeys(old.Tools)
+	} else if !exists {
+		before = sortedKeys(v1)
+	}
+	for _, name := range before {
+		if _, ok := current.Tools[name]; !ok {
+			review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
 		}
 	}
-	if !exists && len(v1) > 0 {
-		for _, name := range sortedKeys(v1) {
-			if _, ok := current.Tools[name]; !ok {
-				review.Changes = append(review.Changes, ToolChange{Tool: name, Change: "removed"})
-			}
-		}
-	}
-	if len(review.Changes) == 0 && status != "connection" {
+	if len(review.Changes) == 0 {
 		return nil, nil
 	}
-	var auditErr error
-	if scope == "" {
-		rules, err := audit.Rules()
-		auditErr = err
-		if err == nil {
-			auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) })
-		}
-	} else {
-		rules, err := audit.RulesWithProject(scope)
-		auditErr = err
-		if err == nil {
-			auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) })
-		}
+	rules, auditErr := audit.Rules()
+	if scope != "" {
+		rules, auditErr = audit.RulesWithProject(scope)
 	}
 	var warnings []CheckFinding
 	if auditErr != nil {
 		warnings = append(warnings, CheckFinding{Level: "warning", Check: "tool-change", Message: "tool definitions were not audited: " + p.redact(auditErr.Error())})
+	} else {
+		auditToolChanges(review, p, func(content []byte) []audit.Finding { return audit.ScanContentWithRules(content, "tool.md", rules) })
 	}
 
 	prefix := map[string]string{"unreviewed": "tools have not been reviewed: ", "changed": "tool definitions changed since they were reviewed: ", "connection": "server connection changed since tools were reviewed: "}[status]
 	var names []string
 	for _, change := range review.Changes {
 		names = append(names, change.Tool)
-	}
-	if len(names) == 0 {
-		prefix += "(no tools)"
 	}
 	prefix += strings.Join(names, ", ")
 	if !exists && len(v1) > 0 {
@@ -312,10 +255,14 @@ func auditToolChanges(review *ToolReview, p *liveProbe, scan func([]byte) []audi
 		if change.Change == "removed" {
 			continue
 		}
-		var value any
-		_ = json.Unmarshal(p.tools[change.Tool].raw, &value)
+		// Every key and string value, the name included, in the server's order.
 		var words []string
-		collectStrings(value, &words)
+		decoder := json.NewDecoder(bytes.NewReader(p.tools[change.Tool].raw))
+		for token, err := decoder.Token(); err == nil; token, err = decoder.Token() {
+			if word, ok := token.(string); ok {
+				words = append(words, word)
+			}
+		}
 		for _, finding := range scan([]byte(strings.Join(words, "\n"))) {
 			change.AuditFindings = append(change.AuditFindings, ToolAuditFinding{Severity: finding.Severity, Pattern: p.redact(finding.Pattern), RuleID: p.redact(finding.RuleID), Message: p.redact(finding.Message)})
 		}

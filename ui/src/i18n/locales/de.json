@@ -133,7 +133,6 @@
   "mcp.check.acceptTools": "Diese Tools übernehmen",
   "mcp.check.toolNew": "neu",
   "mcp.check.toolRemoved": "entfernt",
-  "mcp.check.noTools": "keine Tools",
   "mcp.check.definition": "Definition",
   "mcp.check.changedSince": "Seit deiner Prüfung geändert",
   "mcp.check.tag.error": "{count} error",

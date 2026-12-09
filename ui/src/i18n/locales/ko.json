@@ -133,7 +133,6 @@
   "mcp.check.acceptTools": "이 도구 수락",
   "mcp.check.toolNew": "새 도구",
   "mcp.check.toolRemoved": "제거됨",
-  "mcp.check.noTools": "도구 없음",
   "mcp.check.definition": "정의",
   "mcp.check.changedSince": "검토한 후 바뀌었습니다",
   "mcp.check.tag.error": "{count} error",

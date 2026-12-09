@@ -133,7 +133,6 @@
   "mcp.check.acceptTools": "پذیرفتن این ابزارها",
   "mcp.check.toolNew": "جدید",
   "mcp.check.toolRemoved": "حذف‌شده",
-  "mcp.check.noTools": "بدون ابزار",
   "mcp.check.definition": "تعریف",
   "mcp.check.changedSince": "پس از بررسی شما تغییر کرده است",
   "mcp.check.tag.error": "{count} error",

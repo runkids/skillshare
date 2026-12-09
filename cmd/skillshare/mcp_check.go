@@ -44,12 +44,6 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 				root := args[i]
 				opts.Root = &root
 			}
-		case strings.HasPrefix(arg, "--revision="):
-			revisions++
-			opts.AcceptRevision = strings.TrimPrefix(arg, "--revision=")
-		case strings.HasPrefix(arg, "--root="):
-			root := strings.TrimPrefix(arg, "--root=")
-			opts.Root = &root
 		case arg == "--timeout":
 			if i+1 >= len(args) {
 				return fmt.Errorf("--timeout requires a duration such as 10s")

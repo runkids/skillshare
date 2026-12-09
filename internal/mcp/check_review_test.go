@@ -370,8 +370,8 @@ func TestToolReviewConnectionIdentityChanges(t *testing.T) {
 	noTools := newLiveProbe(cases["args"].server, "/first", time.Second, offlineCheck())
 	noTools.tools = map[string]probedTool{}
 	noToolsPins := toolPinFile{Servers: map[string]map[string]map[string]string{}, Records: map[string]map[string]toolRecord{"": {"server": {Connection: old, Tools: map[string]map[string]string{}}}}}
-	if _, findings := (&toolBaseline{pins: noToolsPins}).compare("", "server", noTools); len(findings) != 1 || !strings.HasPrefix(findings[0].Message, "server connection changed since tools were reviewed: (no tools); review them") {
-		t.Fatalf("connection without tools: %+v", findings)
+	if review, findings := (&toolBaseline{pins: noToolsPins}).compare("", "server", noTools); review != nil || len(findings) != 0 {
+		t.Fatalf("connection without tools has nothing to approve: %+v %+v", review, findings)
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -586,7 +586,7 @@ func TestToolReviewLiteralValuesDoNotBlockAcceptance(t *testing.T) {
 
 func TestToolReviewRejectsInvalidPinStore(t *testing.T) {
 	s := checkService(t, "mcp: {}\n")
-	for _, contents := range []string{`not json`, `{"version":1,"servers":null}`, `{"version":2,"servers":{},"records":null}`, `{"version":2,"servers":{},"records":{"":{"fake":{"connection":"x","tools":null}}}}`} {
+	for _, contents := range []string{`not json`, `{"version":1,"servers":null}`, `{"version":2,"servers":{},"records":null}`} {
 		if err := os.MkdirAll(filepath.Dir(s.toolPinsPath()), 0700); err != nil {
 			t.Fatal(err)
 		}

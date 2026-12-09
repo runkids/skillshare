@@ -177,32 +177,29 @@ func newLiveProbe(server Server, root string, timeout time.Duration, opts CheckO
 		value, _ := opts.LookupEnv(v.FromEnv)
 		return value
 	}
-	// A value shorter than four characters is no credential, and hiding every "1" or
-	// "on" would garble the rest of the message.
-	keep := func(value string) {
+	// An env value shorter than four characters is no credential, and hiding every "1" or
+	// "on" would garble the rest of the message. A short header or bearer value is one, so it
+	// is hidden where it is a whole JSON string or tool name.
+	keep := func(value string, credential bool) {
 		if len(value) >= 4 && !slices.Contains(p.secrets, value) {
 			p.secrets = append(p.secrets, value)
+		} else if credential && len(value) > 0 && len(value) < 4 {
+			p.exact = append(p.exact, value)
 		}
 	}
 	for key, v := range server.Env {
 		p.env[key] = resolve(v)
-		keep(p.env[key])
+		keep(p.env[key], false)
 	}
 	for key, v := range server.Headers {
 		value := resolve(v)
 		p.headers.Set(key, value)
-		keep(value)
-		if len(value) > 0 && len(value) < 4 {
-			p.exact = append(p.exact, value)
-		}
+		keep(value, true)
 	}
 	if server.BearerToken != nil {
 		token := resolve(*server.BearerToken)
 		p.headers.Set("Authorization", "Bearer "+token)
-		keep(token)
-		if len(token) > 0 && len(token) < 4 {
-			p.exact = append(p.exact, token)
-		}
+		keep(token, true)
 	}
 	slices.SortFunc(p.secrets, func(a, b string) int { return len(b) - len(a) })
 	return p
@@ -262,16 +259,15 @@ func redactJSON(decoder *json.Decoder, out *bytes.Buffer, p *liveProbe) {
 	out.Write(bytes.TrimSuffix(encoded.Bytes(), []byte("\n")))
 }
 
+// invalidToolFields reports a control character in a tool's name or field names, which could
+// rewrite the review lines a terminal shows.
 func invalidToolFields(name string, fields map[string]json.RawMessage) bool {
-	if strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return true
-	}
 	for key := range fields {
 		if strings.IndexFunc(key, unicode.IsControl) >= 0 {
 			return true
 		}
 	}
-	return false
+	return strings.IndexFunc(name, unicode.IsControl) >= 0
 }
 
 // redact removes every configured value from text a server or the network produced.
