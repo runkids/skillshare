@@ -104,7 +104,7 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
 | Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
-| Pi | `~/.pi/agent/sessions/` | Pi が Skill の `SKILL.md` を読んだとき |
+| Pi | `~/.pi/agent/sessions/` と、`PI_CODING_AGENT_SESSION_DIR` が指すフォルダ（未設定なら Pi のグローバル `settings.json` にある絶対パスまたは `~` 始まりの `sessionDir`） | Pi が Skill の `SKILL.md` を読んだとき |
 | Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
 
 `analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
@@ -114,6 +114,7 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 - 使用は、その Skill がロードされたフォルダを持つ Target の分として数えられます。そのため、project の Target はその project の Skill フォルダからのロードを数え、global の Target は残りを数えます。1 回のロードが複数の Target に数えられることがあります。Codex は Target のフォルダではなく Skill の実際のフォルダを記録するため、同じ source にリンクしている 2 つの Codex Target はどちらもそのロードを数えます。`codex` と `universal`（どちらも `~/.agents/skills`）のようにフォルダを共有する Target も、そのフォルダからのロードをどちらも数えます。こうした Target はそれぞれ、ほかの Target を **Also counted for** に表示し、ターミナル UI の Skill の詳細とダッシュボードの表の下の注記にも表示されます。それらの数を足し合わせると、これらのロードを二重に数えることになります。
 - `universal`（`~/.agents/skills`）のように、ツール自身が読み取れるログを保持しない Target には、そのフォルダを読む上記のツールのロードが表示されます。`~/.agents/skills` を読むのは Codex、Pi、OMP で、Claude Code は読みません。それらのツールの 2 つ目のアカウントを独自の Target として設定している場合、そのログも数えられます。同じフォルダを読む Cursor などのツールは `analyze` が読み取れるログを保持しないため、そのロードは数えられず、そのツールだけが使う Skill は未使用と表示されます。このような Target では `by_user` と `by_agent` は区別されず、未使用の行には読み取ったログのツールが表示されます（`from omp, pi logs`）。ダッシュボードの **Context** ページでは、表の下の注記にそれらのロゴが表示されます。
 - ログは、ツールが保持している期間までしか遡れません。Claude Code はデフォルトで 30 日後にトランスクリプトを削除します。
+- `--session-dir`、または相対パスやプロジェクト側の `sessionDir` で保存された Pi のセッションは、Skillshare がそのフォルダを知る方法がないため読み取られません。
 - 直近 30 日間にセッションがない Target には、使用状況がまったく表示されません。「データなし」は「未使用」ではないためです。これらのツールのどれも読まない Target（Cursor の `~/.cursor/skills` など）は、表示がこれまでと変わりません。
 - `analyze` が読み取れないログは、データなしとして扱われます。そのためにコマンドが失敗することはありません。
 

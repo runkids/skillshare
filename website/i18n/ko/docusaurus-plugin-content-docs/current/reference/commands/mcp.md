@@ -380,7 +380,7 @@ Kilo Code는 프로젝트 구성을 신뢰할 수 없는 것으로 취급합니�
 OpenCode와 Kilo Code는 `local`/`remote` 유형과 `{env:VARIABLE}` 참조를 사용하며,
 Grok은 `${VARIABLE}` 참조를 사용합니다. Skillshare가 이를 자동으로 변환합니다.
 Claude의 `"type": "streamable-http"`는 HTTP로 import됩니다. 비활성화된 연결은
-import를 차단합니다. Codex의 `startup_timeout_sec`나 Claude Code의 `alwaysLoad`처럼 이식 가능한
+import를 차단합니다. `npx -y foo`처럼 인수를 포함한 `command`는 경고와 함께 `npx`로 import되고 나머지는 `args`에 들어갑니다. Agent는 `command`를 하나의 실행 파일로 시작하기 때문입니다(Windows의 Pi도 1.8.0부터 동일). 첫 단어가 경로이거나 따옴표가 있는 명령은 그대로 유지됩니다. Codex의 `startup_timeout_sec`나 Claude Code의 `alwaysLoad`처럼 이식 가능한
 대응 항목이 없는 다른 네이티브 옵션은 해당 Agent의 [`options`](#agent-options) 아래로 import되므로,
 sync가 이를 해당 Agent에만 다시 작성합니다. 일반 텍스트 자격 증명이나 `null`처럼 `options`가 담을 수 없는 필드는
 경고와 함께 import에서 제외되며, sync는 Agent의 기존 항목에 이를 유지합니다. Pi는 내장 MCP를 사용합니다.
@@ -1419,7 +1419,7 @@ Pi 1.0.4의 `--no-mcp`는 해당 실행에서 MCP를 비활성화합니다. `--t
 
 `piOptions`는 Pi 내장 MCP의 그 밖의 서버별 필드를 담습니다. Pi만 이를 받습니다.
 
-- `oauth.clientRegistration`은 `dcr`(Pi 기본값) 또는 `cimd`(Pi 1.0.1 이상)를 허용합니다. `cimd`에서는 `clientId`와 `clientName`을 지정할 수 없습니다. `callbackUrl`은 HTTP, 호스트는 `localhost` 또는 `127.0.0.1`, 경로는 `/callback`이어야 합니다. 인증 서버는 공개 클라이언트의 CIMD를 지원해야 합니다.
+- `oauth.clientRegistration`은 `auto`(Pi 1.5.0 이상의 기본값), `dcr`(1.5.0 이전 기본값) 또는 `cimd`(Pi 1.0.1 이상)를 허용합니다. `cimd`에서는 `clientId`와 `clientName`을 지정할 수 없습니다. `callbackUrl`은 HTTP, 호스트는 `localhost` 또는 `127.0.0.1`, 경로는 `/callback`이어야 합니다. 인증 서버는 공개 클라이언트의 CIMD를 지원해야 합니다.
 - `exposure`는 `codemode`(Pi 기본값), `codemode-deferred`(`codemode`의 이전 이름), `deferred`, `direct`,
   `hidden`을 받습니다. `toolExposure`는 도구 이름이나 와일드카드 패턴을 이 값 중 하나에
   대응시킵니다: 정확한 이름이 우선하고, 그다음 처음 일치하는 패턴이 적용됩니다.

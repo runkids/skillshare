@@ -376,6 +376,7 @@ mode 下，Skillshare 会拒绝使用了 `fromEnv` 或 `bearerToken` 的 Kilo Co
 OpenCode 和 Kilo Code 使用 `local`/`remote` 类型以及 `{env:VARIABLE}` 引用；Grok 使用
 `${VARIABLE}` 引用。Skillshare 会自动转换这些格式。Claude 的
 `"type": "streamable-http"` 会作为 HTTP 导入。已禁用的连接会阻止导入。
+像 `npx -y foo` 这样把参数写在 `command` 里的条目，会导入为 `npx`，其余部分放入 `args`，并附带警告：Agent 会把 `command` 当作单一可执行文件启动，Windows 上的 Pi 自 1.8.0 起也是如此。第一个词是路径、或含引号的命令保持原样。
 其他没有可移植等价形式的原生选项，例如 Codex 的
 `startup_timeout_sec` 或 Claude Code 的 `alwaysLoad`，会导入到该 Agent 的 [`options`](#agent-options) 下，
 因此 sync 会把它们写回该 Agent，而不会写入其他 Agent。`options` 无法容纳的字段，例如明文凭据或 `null`，
@@ -1359,7 +1360,7 @@ Pi 1.0.1 起，Pi 的 `/mcp` 可以在项目中添加只有 `enabled`、`exposur
 
 `piOptions` 保存 Pi 内置 MCP 的其他单个 server 字段。只有 Pi 会收到它们。
 
-- `oauth.clientRegistration` 接受 `dcr`（Pi 默认）或 `cimd`（Pi 1.0.1+）。使用 `cimd` 时不可设置 `clientId` 或 `clientName`；`callbackUrl` 必须使用 HTTP、主机为 `localhost` 或 `127.0.0.1`，路径为 `/callback`。授权服务器必须支持公开客户端的 CIMD。
+- `oauth.clientRegistration` 接受 `auto`（Pi 1.5.0+ 的默认值）、`dcr`（1.5.0 之前的默认值）或 `cimd`（Pi 1.0.1+）。使用 `cimd` 时不可设置 `clientId` 或 `clientName`；`callbackUrl` 必须使用 HTTP、主机为 `localhost` 或 `127.0.0.1`，路径为 `/callback`。授权服务器必须支持公开客户端的 CIMD。
 - `exposure` 接受 `codemode`（Pi 默认）、`codemode-deferred`（`codemode` 的旧名称）、
   `deferred`、`direct` 或 `hidden`。`toolExposure` 把工具名称或通配符映射到上述某个值：精确名称优先，
   其次是第一个匹配的通配符。导入和 JSON/YAML 转换会保留通配符的顺序。`exposure` 也决定

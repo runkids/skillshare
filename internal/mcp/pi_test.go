@@ -146,6 +146,7 @@ func TestPiOAuthClientRegistration(t *testing.T) {
 	}{
 		{`{"clientRegistration":"dcr","clientId":"registered"}`, true},
 		{`{"clientRegistration":"cimd"}`, true},
+		{`{"clientRegistration":"auto","clientName":"Pi"}`, true},
 		{`{"clientRegistration":"cimd","callbackUrl":"http://localhost:8765/callback"}`, true},
 		{`{"clientRegistration":"cimd","callbackUrl":"http://127.0.0.1/callback"}`, true},
 		{`{"clientRegistration":"other"}`, false},

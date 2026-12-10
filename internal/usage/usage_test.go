@@ -2,6 +2,7 @@ package usage
 
 import (
 	"bufio"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,7 +132,7 @@ func TestScan_CountsOnlyLoadsInsideTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report := Scan(Source{"claude", root}, since, t.TempDir(), false)
+	report := Scan(Source{Agent: "claude", ConfigDir: root}, since, t.TempDir(), false)
 
 	if report.Sessions != 1 {
 		t.Errorf("sessions = %d, want 1", report.Sessions)
@@ -146,7 +147,7 @@ func TestScan_CountsALoadCopiedIntoTwoLogsOnce(t *testing.T) {
 	write(t, filepath.Join(root, "projects", "p", "a.jsonl"), claudeNote("same", "/s/x", "", 1))
 	write(t, filepath.Join(root, "projects", "p", "b.jsonl"), claudeNote("same", "/s/x", "", 1))
 
-	report := Scan(Source{"claude", root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
+	report := Scan(Source{Agent: "claude", ConfigDir: root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
 
 	if len(report.Events) != 1 {
 		t.Fatalf("events = %+v", report.Events)
@@ -168,7 +169,7 @@ func TestScan_ReadsCompressedCodexLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report := Scan(Source{"codex", root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
+	report := Scan(Source{Agent: "codex", ConfigDir: root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
 
 	if len(report.Events) != 1 || report.Events[0].Dir != "/s/deploy" {
 		t.Fatalf("events = %+v", report.Events)
@@ -180,7 +181,7 @@ func TestScan_CacheOnlyAnswersFromTheLastScan(t *testing.T) {
 	since := now.AddDate(0, 0, -Days)
 	log := filepath.Join(root, "projects", "p", "s.jsonl")
 	write(t, log, claudeNote("a", "/s/x", "", 1))
-	src := Source{"claude", root}
+	src := Source{Agent: "claude", ConfigDir: root}
 
 	if before := Scan(src, since, cache, true); before.Sessions != 0 {
 		t.Fatalf("before any scan: %+v", before)
@@ -201,7 +202,7 @@ func TestScan_CacheOnlyAnswersFromTheLastScan(t *testing.T) {
 func TestScan_CacheOnlyIgnoresAScanTooOldToTrust(t *testing.T) {
 	root, cache := t.TempDir(), t.TempDir()
 	write(t, filepath.Join(root, "projects", "p", "s.jsonl"), claudeNote("a", "/s/x", "", 1))
-	src := Source{"claude", root}
+	src := Source{Agent: "claude", ConfigDir: root}
 	Scan(src, now.AddDate(0, 0, -Days), cache, false)
 
 	// The scan above ran at the machine's clock; ask as if much later.
@@ -247,7 +248,7 @@ func TestScan_UnreadableLogIsNoData(t *testing.T) {
 	write(t, filepath.Join(root, "sessions", "2026", "11", "20", "rollout-x.jsonl.zst"), "not zstd")
 	write(t, filepath.Join(root, "sessions", "2026", "11", "20", "rollout-y.jsonl"), "{not json\n{\"timestamp\":1}\n")
 
-	report := Scan(Source{"codex", root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
+	report := Scan(Source{Agent: "codex", ConfigDir: root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
 
 	// One file is not a log at all and counts for nothing; the other is a log
 	// with a damaged line.
@@ -441,7 +442,7 @@ func TestScan_ReadsOmpSessionsAndTheirSubagents(t *testing.T) {
 	write(t, filepath.Join(session, "Explore.jsonl"), ompRead(stamp(2), "skill://deploy", "/s/deploy/SKILL.md"))
 	write(t, session+".log", "not a session\n")
 
-	report := Scan(Source{"omp", root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
+	report := Scan(Source{Agent: "omp", ConfigDir: root}, now.AddDate(0, 0, -Days), t.TempDir(), false)
 
 	var dirs []string
 	for _, e := range report.Events {
@@ -541,6 +542,70 @@ func TestSourcesFor_FollowsOmpsAgentDirOverride(t *testing.T) {
 		if c.got != c.want {
 			t.Errorf("%s: omp logs in %q, want %q", name, c.got, c.want)
 		}
+	}
+}
+
+func TestReaderTarget_ReadsPisMovedSessionFolder(t *testing.T) {
+	home, moved := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	skills := filepath.Join(home, ".pi", "agent", "skills")
+	settings, _ := json.Marshal(map[string]string{"sessionDir": moved})
+	write(t, filepath.Join(home, ".pi", "agent", "settings.json"), string(settings))
+	// Logs from before the move stay in the default folder.
+	logAt(t, filepath.Join(home, ".pi", "agent", "sessions", "p", "a.jsonl"), recent(ompCall(stamp(1), "read", skills+"/review/SKILL.md")))
+	logAt(t, filepath.Join(moved, "b.jsonl"), recent(ompCall(stamp(1), "read", skills+"/review/SKILL.md")))
+
+	used := NewReader(false, nil).Target("pi", config.TargetConfig{Path: skills}, "")
+
+	if used == nil {
+		t.Fatal("pi has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 2 {
+		t.Errorf("review = %d, want 2 (one load before the move, one after)", got)
+	}
+}
+
+func TestReaderTarget_CountsASessionFolderEveryPiSharesOnce(t *testing.T) {
+	home, moved := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", moved)
+	shared := filepath.Join(home, ".agents", "skills")
+	logAt(t, filepath.Join(moved, "a.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
+	// The variable moves the sessions of every Pi, the second account's too.
+	reader := NewReader(false, map[string]config.TargetConfig{"pi-work": {Agent: "pi", ConfigDir: filepath.Join(home, ".pi-work")}})
+
+	used := reader.Target("universal", config.TargetConfig{Path: shared}, "")
+
+	if used == nil {
+		t.Fatal("universal has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 1 {
+		t.Errorf("review = %d, want 1", got)
+	}
+}
+
+func TestReaderTarget_CountsASessionFolderInsideSessionsOnce(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	project := filepath.Join(home, ".pi", "agent", "sessions", "--work-app--")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", project)
+	skills := filepath.Join(home, ".pi", "agent", "skills")
+	logAt(t, filepath.Join(project, "a.jsonl"), recent(ompCall(stamp(1), "read", skills+"/review/SKILL.md")))
+
+	used := NewReader(false, nil).Target("pi", config.TargetConfig{Path: skills}, "")
+
+	if used == nil {
+		t.Fatal("pi has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 1 {
+		t.Errorf("review = %d, want 1", got)
 	}
 }
 

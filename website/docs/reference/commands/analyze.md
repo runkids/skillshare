@@ -105,7 +105,7 @@ The counts come from the session logs these tools already keep on this computer:
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
 | Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/` | Pi reads the skill's `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/`, plus the folder `PI_CODING_AGENT_SESSION_DIR` names, or else an absolute or `~` `sessionDir` in Pi's global `settings.json` | Pi reads the skill's `SKILL.md` |
 | Oh My Pi | `~/.omp/agent/sessions/`, or the folder `PI_CODING_AGENT_DIR` names | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
 
 `analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
@@ -115,6 +115,7 @@ Things to know when reading the numbers:
 - A use counts for the target whose folder the skill was loaded from, so a project target counts the loads from that project's skill folder and the global target counts the rest. One load can count for more than one target. Codex names the skill's real folder instead of the target's, so two Codex targets linked to the same source both count it, and targets that share a folder, such as `codex` and `universal` (both `~/.agents/skills`), both count a load from it. Each such target names the others under **Also counted for**, as do the skill's details in the terminal UI and the note under the dashboard's table; adding their counts counts those loads twice.
 - A target whose tool keeps no readable log, such as `universal` (`~/.agents/skills`), shows the loads of the tools above that read its folder: Codex, Pi and OMP read `~/.agents/skills`, Claude Code does not. A second account of one of them, configured as its own target, counts too. Another tool that reads the folder, such as Cursor, keeps no log `analyze` can read, so its loads are not counted and a skill only it uses shows as not used. Such a target does not tell `by_user` from `by_agent`, and its unused line names the tools whose logs were read (`from omp, pi logs`). On the dashboard's **Context** page the note under the table shows their logos.
 - The logs go back only as far as the tool keeps them. Claude Code deletes transcripts after 30 days by default.
+- Pi sessions saved with `--session-dir`, or with a relative or project-level `sessionDir`, are not read: skillshare cannot know those folders.
 - A target with no session in the last 30 days shows no usage at all, because "no data" is not "not used". A target none of these tools read, such as Cursor's `~/.cursor/skills`, looks as before.
 - A log `analyze` cannot read counts as no data. It never makes the command fail.
 

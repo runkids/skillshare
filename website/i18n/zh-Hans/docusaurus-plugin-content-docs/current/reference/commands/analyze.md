@@ -104,7 +104,7 @@ token 估算使用 `chars / 4` 作为近似值。
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
 | Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/` | Pi 读取该 skill 的 `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/`，以及 `PI_CODING_AGENT_SESSION_DIR` 指向的文件夹（未设置时为 Pi 全局 `settings.json` 中绝对路径或以 `~` 开头的 `sessionDir`） | Pi 读取该 skill 的 `SKILL.md` |
 | Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的文件夹 | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
 
 `analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
@@ -114,6 +114,7 @@ token 估算使用 `chars / 4` 作为近似值。
 - 一次使用会算在加载该 skill 的文件夹所属的 target 上，因此 project target 统计的是从该项目 skill 文件夹加载的次数，global target 统计其余的。一次加载可能同时算在不止一个 target 上。Codex 记录的是 skill 实际所在的文件夹，而不是 target 的文件夹，因此链接到同一个 source 的两个 Codex target 都会计入它；共用同一个文件夹的 target，例如 `codex` 和 `universal`（两者都是 `~/.agents/skills`），也都会计入从该文件夹加载的次数。每个这样的 target 会在 **Also counted for** 下列出其他的 target，终端 UI 中该 skill 的详情和仪表板表格下方的说明也一样；把它们的次数相加，这些加载就会被重复计算。
 - 对于工具本身没有可读日志的 target，例如 `universal`（`~/.agents/skills`），会显示上述工具中读取其文件夹的那些加载：Codex、Pi 和 OMP 会读取 `~/.agents/skills`，Claude Code 不会。这些工具的第二个账号若配置成自己的 target，其日志也会计入。同样读取该文件夹的其他工具（例如 Cursor）没有 `analyze` 能读取的日志，所以它们的加载不会被统计，只有它们使用的 skill 会显示为未使用。这样的 target 不区分 `by_user` 和 `by_agent`，其未使用那一行会列出读取了哪些工具的日志（`from omp, pi logs`）。在仪表板的 **Context** 页面，表格下方的说明会显示这些工具的图标。
 - 日志能回溯多久，取决于工具保留多久。Claude Code 默认会在 30 天后删除对话记录。
+- 用 `--session-dir`，或用相对路径、项目级 `sessionDir` 保存的 Pi 会话，Skillshare 无从得知这些文件夹，因此不会读取。
 - 最近 30 天内没有任何会话的 target 完全不显示使用情况，因为“没有数据”不等于“未使用”。上述工具都不读取的 target（例如 Cursor 的 `~/.cursor/skills`）显示与以前相同。
 - `analyze` 无法读取的日志会被视为没有数据，绝不会让命令失败。
 

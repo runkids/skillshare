@@ -514,6 +514,7 @@ describe('parsePiOptions', () => {
     const valid = [
       { clientRegistration: 'dcr', clientId: 'registered' },
       { clientRegistration: 'cimd' },
+      { clientRegistration: 'auto', clientName: 'Pi' },
       { clientRegistration: 'cimd', callbackUrl: 'http://localhost:8765/callback' },
       { clientRegistration: 'cimd', callbackUrl: 'http://127.0.0.1/callback' },
     ];
