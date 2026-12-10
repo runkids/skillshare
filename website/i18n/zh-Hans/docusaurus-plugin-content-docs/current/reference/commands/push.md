@@ -119,7 +119,7 @@ skillshare push    # 推送你的更改
 4. 像 [`pull`](/docs/reference/commands/pull#installing-tracked-repos) 一样，安装本机缺少的 tracked repo（仅限 `git_root` 为 `skills` 或 `root`）
 5. 像 `pull` 一样，按 git root 作用域包含的内容 sync targets
 
-如果合并遇到冲突，不会推送任何内容，也不会 sync targets。你的更改仍以 commit 形式保留在本地；解决冲突后，再次运行 `skillshare push --pull`。如果推送成功但 sync targets 失败，remote 已经更新，请运行输出中给出的 `skillshare sync ... --global` 命令重试（按 `git_root` 对应的资源，每项一行）。如果 tracked repo 也安装失败，则改为输出 `skillshare pull`，它会同时重试两者。同样，tracked repo 安装失败不会撤销推送，targets 仍会同步。用 `skillshare pull` 重试失败的项目。只有缺失的 tracked repo 全部失败时，`push --pull` 才以非 0 退出。`push` 没有 `--no-install`；要跳过安装步骤，先运行 `skillshare pull --no-install`，再运行 `skillshare push`。
+如果合并遇到冲突，不会推送任何内容，也不会 sync targets。你的更改仍以 commit 形式保留在本地；解决冲突后，再次运行 `skillshare push --pull`。如果推送成功但 sync targets 失败，remote 已经更新，请运行输出中给出的 `skillshare sync ... --global` 命令重试（按 `git_root` 对应的资源，每项一行）。如果 tracked repo 也安装失败，则改为输出 [`pull`](/docs/reference/commands/pull#installing-tracked-repos) 会输出的命令：同时重试两者的 `skillshare pull`，以及对被审计阻止的 repo，仍要安装它的 `skillshare install … --force -g` 命令。同样，tracked repo 安装失败不会撤销推送，targets 仍会同步。用 `skillshare pull` 重试失败的项目；pull 无法绕过审计，所以被审计阻止的 repo 需要那条安装命令。只有缺失的 tracked repo 全部失败时，`push --pull` 才以非 0 退出。`push` 没有 `--no-install`；要跳过安装步骤，先运行 `skillshare pull --no-install`，再运行 `skillshare push`。
 
 在 `git_root: root` 下，如果合并带入了 remote 跟踪的 `config.yaml`，`push --pull` 会保留本机的副本，并在同一次推送中把 `config.yaml` 从 remote 移除。
 

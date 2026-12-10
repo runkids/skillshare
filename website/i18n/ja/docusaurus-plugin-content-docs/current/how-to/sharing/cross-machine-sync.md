@@ -142,7 +142,7 @@ skillshare pull
 skillshare push --pull -m "Update my-skill"
 ```
 
-変更をコミットし、他のマシンがプッシュした内容をマージしてからプッシュし、不足している追跡リポジトリ をインストールして target を sync します。競合が発生した場合は、何もプッシュされる前に停止します。[Push と Pull を同時に行う](/docs/reference/commands/push#push-and-pull-together) を参照してください。
+変更をコミットし、他のマシンがプッシュした内容をマージしてからプッシュし、不足している追跡リポジトリをインストールして target を sync します。競合が発生した場合は、何もプッシュされる前に停止します。[Push と Pull を同時に行う](/docs/reference/commands/push#push-and-pull-together) を参照してください。
 
 ---
 
