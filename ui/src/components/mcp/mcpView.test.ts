@@ -68,33 +68,17 @@ describe('MCP view helpers', () => {
   });
 
   it('reads the tools a tool-change warning names, and nothing else', () => {
-    const accept =
-      "; review them, then run skillshare mcp check 'docs' --live --accept-tools --revision abc --root '' -g";
     expect(
       parseToolChange(
-        `tool definitions changed since they were reviewed: read_file, search${accept}`,
+        'description or input schema changed since it was pinned: read_file, search; review it, then run skillshare mcp check docs --live --accept-tools to accept',
       ),
-    ).toEqual({ key: 'mcp.check.finding.toolsChanged', tools: 'read_file, search' });
-    expect(parseToolChange(`tools have not been reviewed: exfiltrate${accept}`)).toEqual({
-      key: 'mcp.check.finding.toolsUnreviewed',
-      tools: 'exfiltrate',
-    });
+    ).toEqual({ key: 'mcp.check.finding.toolChanged', tools: 'read_file, search' });
     expect(
       parseToolChange(
-        `tools have not been reviewed: read, write; previous pins: 1 match, changed: write${accept}`,
+        'new since it was pinned: exfiltrate; review it, then run skillshare mcp check docs --live --accept-tools to accept',
       ),
-    ).toEqual({ key: 'mcp.check.finding.toolsUnreviewed', tools: 'read, write' });
-    expect(
-      parseToolChange(`server connection changed since tools were reviewed: (no tools)${accept}`),
-    ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: '' });
-    expect(parseToolChange(`tools have not been reviewed: (no tools)${accept}`)).toEqual({
-      key: 'mcp.check.finding.toolsUnreviewed',
-      tools: '',
-    });
-    expect(
-      parseToolChange(`server connection changed since tools were reviewed: read${accept}`),
-    ).toEqual({ key: 'mcp.check.finding.toolsConnection', tools: 'read' });
-    expect(parseToolChange('tool definitions were not audited: bad rules')).toBeUndefined();
+    ).toEqual({ key: 'mcp.check.finding.toolAdded', tools: 'exfiltrate' });
+    expect(parseToolChange('could not save the tool baseline: permission denied')).toBeUndefined();
   });
 
   it('gives the agy skills target the MCP file it shares with Antigravity', () => {

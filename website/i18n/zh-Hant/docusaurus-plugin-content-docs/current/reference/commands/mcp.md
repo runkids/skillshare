@@ -53,7 +53,7 @@ skillshare sync --all
 | `--no-dns` | 搭配 `check` 使用：略過遠端 server 的主機名稱解析。參見[下方說明](#check-servers-before-an-agent-starts-them) |
 | `--live` | 搭配 `check` 使用：另外啟動每個本機 server，並呼叫每個遠端 server。參見[下方說明](#probe-servers-live) |
 | `--timeout DURATION` | 搭配 `check --live` 使用：每個 server 探測的時間上限，例如 `30s`；預設為 `10s` |
-| `--accept-tools` | 搭配 `check --live`、一個 server 與一個 `--revision` 使用：核准那次審核顯示的工具。參見[下方說明](#pin-tool-definitions) |
+| `--accept-tools` | 搭配 `check --live` 使用：把每個已探測 server 列出的工具定義記錄為新的基準。參見[下方說明](#pin-tool-definitions) |
 | `--root PATH` | 搭配 `check` 使用：只檢查這個 `mcp.projects` root 的 server；`''` 只檢查全域清單。不是 `mcp.projects` root 的路徑會回報錯誤 |
 | `--http ADDR` | 搭配 `serve` 使用：在 `ADDR` 上以 Streamable HTTP 監聽，而不使用 stdio，同時提供 [Executor skill 索引](#executor)。參見[下方說明](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | 使用 `serve --http` 時：明確允許可信任私有網路上的明文 HTTP，並在啟動時警告；預設關閉 |
@@ -832,9 +832,8 @@ skillshare mcp check docs --live --timeout 30s --json
 `serverInfo` 是 server 對自己的描述，沒有任何驗證。server 未被探測或探測失敗時，會省略 `live`。
 `live.review` 包含[等待核准的工具](#pin-tool-definitions)，沒有時會省略。
 
-dashboard 的 **檢查** 按鈕只執行靜態檢查。它下方的 **即時檢查工具** 會像 `--live` 一樣探測本頁的 server
-（MCP 頁面是全域清單，專案的 MCP 分頁是該 root 的 server）。server 對話框
-[工具區塊](#tool-policy-dashboard)中的 **載入工具** 會依對話框目前的欄位啟動 server 一次，
+dashboard 的 **檢查** 按鈕只執行靜態檢查。dashboard 只在一個地方探測 server：server 對話框
+[工具區塊](#tool-policy-dashboard)中的 **載入工具**，它會依對話框目前的欄位啟動 server 一次，
 列出它的工具。搭配 `--json` 時，`live` 也會包含 `toolNames`（`tools/list` 回傳的名稱）與 `toolTokens`（每個工具的名稱、描述與輸入 schema 的估計 tokens，參見[計算工具 tokens](#count-tool-tokens)）。
 
 ### 計算工具 tokens {#count-tool-tokens}
@@ -868,20 +867,15 @@ server 可以在你審核之後改變工具的說明或接受的輸入，而 Age
   `--root ''` 選擇全域 server，`--root PATH` 選擇某個 `mcp.projects` root 的 server，因此只會啟動那個
   server。探測會再執行一次，只有 revision 仍然相符時才記錄核准：工具、連線、設定與已儲存的基準都相同。
   否則不寫入任何內容，指令失敗；請重新執行即時檢查並審閱它回報的內容。核准一個 server 不會改變另一個
-  server 的 revision。`--accept-tools` 需要 `--live`、一個 server 名稱與一個 `--revision`；只給
-  `--revision` 是 error。每次接受都會把被接受的 server 或失敗記錄到操作日誌（`skillshare log`）。寫入失敗時
+  server 的 revision。省略 `--revision` 時，`--accept-tools` 仍會核准每個選定 server 在本次探測中回傳的工具。
+  若要核准已審核的清單，請指定一個 server 名稱與一個 revision。單獨使用 `--revision` 會出錯。每次接受都會把被接受的 server 或失敗記錄到操作日誌（`skillshare log`）。寫入失敗時
   不會記錄任何內容。
 - **舊的釘選。** 在這項審核之前寫入的 `tool-pins.json`（版本 1）會照原樣讀取：其中的 server 視為未審核，
   warning 會說明有多少工具與舊雜湊相符，以及哪些有變動、新增或消失。接受後寫入版本 2，並保留舊項目。
   較舊的 Skillshare 會把版本 2 檔案視為無法讀取，且永遠不會重寫它。無法讀取的檔案會在每個被探測的
   server 上產生 warning，連 `--accept-tools` 也不會重寫它：要重新開始，請把它移走。
 
-沒有 `--live` 時既不讀取也不寫入基準。`sync` 與靜態檢查永遠不會核准工具。
-`GET /api/mcp/check?live=1`（dashboard 的 **即時檢查工具**；`project=` 限定為全域清單，`project=PATH`
-限定為某個 root）會比較並儲存工具 token 數，但不核准任何內容。在每個有審核的 server 下方，dashboard 會列出
-變動、每個工具的 **定義** 切換，以及 **接受這些工具**，它會以該 server、其範圍與顯示的 revision 呼叫
-`POST /api/mcp/check/accept`。如果工具在這期間有變動，dashboard 會說明這一點並顯示新的審核。dashboard
-**Context** 頁面上的 **Check live** 按鈕也會呼叫 `GET /api/mcp/check?live=1`。
+沒有 `--live` 時既不讀取也不寫入基準。`sync` 與靜態檢查不會核准工具。dashboard **Context** 頁面的 **Check live** 按鈕會呼叫 `GET /api/mcp/check?live=1`，比較工具並儲存 token 數。請透過 CLI 核准工具。
 
 ## 停止管理某個 server {#stop-managing-a-server}
 

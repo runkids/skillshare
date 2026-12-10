@@ -53,7 +53,7 @@ skillshare sync --all
 | `--no-dns` | `check`와 함께 사용: 원격 서버의 호스트 조회를 건너뜀. [아래](#check-servers-before-an-agent-starts-them) 참고 |
 | `--live` | `check`와 함께 사용: 각 로컬 서버를 시작하고 각 원격 서버를 호출하는 검사도 수행. [아래](#probe-servers-live) 참고 |
 | `--timeout DURATION` | `check --live`와 함께 사용: 서버별 프로브 제한 시간 (예: `30s`); 기본값 `10s` |
-| `--accept-tools` | `check --live`, 서버 하나, `--revision` 하나와 함께 사용: 그 검토에서 보여 준 도구를 승인. [아래](#pin-tool-definitions) 참고 |
+| `--accept-tools` | `check --live`와 함께 사용: 프로브한 각 서버가 나열한 도구 정의를 새 기준선으로 기록. [아래](#pin-tool-definitions) 참고 |
 | `--root PATH` | `check`와 함께 사용: 이 `mcp.projects` root의 서버만 검사. `''`는 전역 목록만 검사. `mcp.projects` root가 아닌 경로는 오류 |
 | `--http ADDR` | `serve`와 함께 사용: stdio 대신 `ADDR`에서 Streamable HTTP를 수신하고, [Executor skill index](#executor)도 제공. [아래](#serve-skills-over-mcp) 참고 |
 | `--http-allow-insecure` | `serve --http` 사용 시: 신뢰할 수 있는 사설 네트워크에서 평문 HTTP를 명시적으로 허용하고 시작 시 경고. 기본값: 꺼짐 |
@@ -887,10 +887,9 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 않았거나 프로브가 실패하면 `live`는 생략됩니다. `live.review`에는 [승인을 기다리는 도구](#pin-tool-definitions)가
 들어가며, 없으면 생략됩니다.
 
-대시보드의 **검사** 버튼은 정적 검사만 실행합니다. 그 아래의 **도구 실시간 확인**은 그 페이지의 서버(MCP
-페이지에서는 전역 목록, 프로젝트의 MCP 탭에서는 그 root의 서버)를 `--live`처럼 프로브합니다. 서버 대화상자의
-[도구 섹션](#tool-policy-dashboard)에 있는 **도구 불러오기**는 대화상자의 현재 입력값으로 서버를 한 번 시작해
-도구 목록을 가져옵니다. `--json`을 사용하면 `live`에는
+대시보드의 **검사** 버튼은 정적 검사만 실행합니다. 대시보드가 서버를 프로브하는 곳은
+한 군데뿐입니다: 서버 대화상자의 [도구 섹션](#tool-policy-dashboard)에 있는 **도구 불러오기**로,
+대화상자의 현재 입력값으로 서버를 한 번 시작해 도구 목록을 가져옵니다. `--json`을 사용하면 `live`에는
 `tools/list`가 반환한 이름인 `toolNames`와, 모든 도구의 이름, description, 입력 스키마의 추정 토큰 수인 `toolTokens`도 들어갑니다([도구 토큰 세기](#count-tool-tokens) 참고).
 
 ### 도구 토큰 세기 {#count-tool-tokens}
@@ -927,7 +926,8 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   시작됩니다. 프로브를 다시 실행하고, revision이 여전히 일치할 때만 승인을 기록합니다: 같은 도구, 연결,
   설정, 저장된 기준선이어야 합니다. 그렇지 않으면 아무것도 쓰지 않고 명령이 실패합니다. live 검사를 다시
   실행하고 보고된 내용을 검토하세요. 한 서버를 승인해도 다른 서버의 revision은 바뀌지 않습니다.
-  `--accept-tools`에는 `--live`, 서버 이름 하나, `--revision` 하나가 필요하며, `--revision`만 쓰면 error입니다.
+  `--revision`을 생략하면 `--accept-tools`는 기존과 같이 선택한 서버마다 현재 프로브에서 반환한 도구를 승인합니다.
+  검토한 목록을 승인하려면 서버 이름과 revision을 하나씩 지정하세요. `--revision`만 쓰면 오류입니다.
   수락할 때마다 수락한 서버, 또는 실패했다는 사실이 작업 로그(`skillshare log`)에 기록됩니다. 쓰기에 실패하면
   아무것도 기록되지 않습니다.
 - **이전 고정.** 이 검토 이전에 쓰인 `tool-pins.json`(버전 1)은 그대로 읽습니다: 그 서버들은 검토되지 않은
@@ -936,13 +936,7 @@ Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, descripti
   파일로 취급하며 다시 쓰지 않습니다. 읽을 수 없는 파일은 프로브한 각 서버에 대한 warning이 되며,
   `--accept-tools`로도 다시 쓰지 않습니다. 처음부터 다시 하려면 파일을 옮기세요.
 
-`--live` 없이는 기준선을 읽지도 쓰지도 않습니다. `sync`와 정적 검사는 도구를 승인하지 않습니다.
-`GET /api/mcp/check?live=1`(대시보드의 **도구 실시간 확인**. `project=`는 전역 목록으로, `project=PATH`는
-한 root로 제한)은 비교하고 도구 토큰 수를 저장하지만 아무것도 승인하지 않습니다. 검토가 있는 각 서버 아래에
-대시보드는 변경 내용, 도구별 **정의** 토글, **이 도구 수락**을 보여 줍니다. 이 버튼은 서버, 그 범위, 보여 준
-revision으로 `POST /api/mcp/check/accept`를 호출합니다. 그 사이 도구가 바뀌었으면 대시보드가 그렇게 알리고
-새 검토를 보여 줍니다. 대시보드 **Context** 페이지의 **Check live** 버튼도 `GET /api/mcp/check?live=1`을
-호출합니다.
+`--live` 없이는 기준선을 읽지도 쓰지도 않습니다. `sync`와 정적 검사는 도구를 승인하지 않습니다. 대시보드 **Context** 페이지의 **Check live** 버튼은 `GET /api/mcp/check?live=1`을 호출해 도구를 비교하고 토큰 수를 저장합니다. 도구는 CLI에서 승인하세요.
 
 ## Stop managing a server {#stop-managing-a-server}
 

@@ -38,7 +38,6 @@ func TestMCPCheckReviewFlags(t *testing.T) {
 		{[]string{"--revision", "x"}, "--revision requires --accept-tools"},
 		{[]string{"--revision"}, "--revision requires a value"},
 		{[]string{"--root"}, "--root requires a value"},
-		{[]string{"--live", "--accept-tools", "fake"}, "--accept-tools requires --live"},
 		{[]string{"--live", "--accept-tools", "--revision", "", "fake"}, "--accept-tools requires --live"},
 		{[]string{"--live", "--accept-tools", "--revision", "x", "--revision", "y", "fake"}, "--accept-tools requires --live"},
 	}

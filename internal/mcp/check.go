@@ -59,7 +59,9 @@ type CheckOptions struct {
 	LookupHost func(context.Context, string) ([]string, error)
 	// Live starts each stdio server and sends requests to each remote one, after the
 	// static checks; nothing else in a check does either.
-	Live           bool
+	Live bool
+	// AcceptTools preserves approval of the current probe when no revision is supplied.
+	AcceptTools    bool
 	AcceptRevision string
 	Root           *string
 	// Timeout bounds each live probe; zero means DefaultLiveTimeout.
@@ -124,7 +126,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("%w %q; known servers: %s", ErrUnknownServer, name, knownNames(all))
+				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(pool))
 			}
 		}
 	}

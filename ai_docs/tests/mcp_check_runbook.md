@@ -523,7 +523,7 @@ Expected:
 - jq: .changed.r.status == "changed" and (.changed.r.changes | map([.tool, .change, .fields])) == [["read", "changed", ["description"]]]
 - jq: .changed.r.changes[0].definition | contains("id_rsa")
 - no longer matches; run the live check again and review what it reports
-- --accept-tools requires --live, one server and one --revision
+- --accept-tools requires --live
 
 ## Pass Criteria
 

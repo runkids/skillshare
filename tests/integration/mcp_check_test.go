@@ -232,6 +232,11 @@ func TestMCPCheckLiveToolPins(t *testing.T) {
 	stale.AssertFailure(t)
 	stale.AssertAnyOutputContains(t, "revision "+initialRevision+" no longer matches")
 
+	// Older scripts can still accept the tools returned by this probe without a revision.
+	sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "-g").AssertSuccess(t)
+	if got := check().Servers[0].Live.Review; got != nil {
+		t.Fatalf("after acceptance without a revision: %+v", got)
+	}
 }
 
 func TestMCPToolCostsReachAnalyzeAndSync(t *testing.T) {

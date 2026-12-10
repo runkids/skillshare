@@ -11,7 +11,7 @@ import (
 	"skillshare/internal/ui"
 )
 
-const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools --revision <id>]] [--root <path>]"
+const mcpCheckUsage = "skillshare mcp check [name...] [--json] [--no-dns] [--live [--timeout <duration>] [--accept-tools [--revision <id>]]] [--root <path>]"
 
 // runMCPCheck writes no config file. Only --live starts servers or sends requests to them, and
 // only --live probes and records token counts. Only --accept-tools writes a baseline and operation log entry.
@@ -19,7 +19,6 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 	opts := mcp.CheckOptions{ClientVersion: version}
 	asJSON := false
 	timeout := ""
-	accept := false
 	revisions := 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -31,7 +30,7 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 		case arg == "--live":
 			opts.Live = true
 		case arg == "--accept-tools":
-			accept = true
+			opts.AcceptTools = true
 		case arg == "--revision" || arg == "--root":
 			if i+1 >= len(args) {
 				return fmt.Errorf("%s requires a value", arg)
@@ -58,10 +57,13 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 			opts.Names = append(opts.Names, arg)
 		}
 	}
-	if accept && (!opts.Live || revisions != 1 || opts.AcceptRevision == "" || len(opts.Names) != 1) {
+	if opts.AcceptTools && !opts.Live {
+		return fmt.Errorf("--accept-tools requires --live")
+	}
+	if opts.AcceptTools && revisions != 0 && (revisions != 1 || opts.AcceptRevision == "" || len(opts.Names) != 1) {
 		return fmt.Errorf("--accept-tools requires --live, one server and one --revision")
 	}
-	if !accept && revisions != 0 {
+	if !opts.AcceptTools && revisions != 0 {
 		return fmt.Errorf("--revision requires --accept-tools")
 	}
 	if timeout != "" {
@@ -76,7 +78,7 @@ func runMCPCheck(service *mcp.Service, args []string) error {
 	}
 	start := time.Now()
 	report, err := service.Check(opts)
-	if accept {
+	if opts.AcceptTools {
 		logMCPAcceptTools(service.ConfigPath, start, report, err, opts.Names)
 	}
 	if err != nil {
@@ -189,7 +191,7 @@ func logMCPAcceptTools(path string, start time.Time, report *mcp.CheckReport, er
 			for _, f := range server.Findings {
 				pin := f.Check == "tool-change"
 				recorded = recorded || pin && strings.HasPrefix(f.Message, "accepted ")
-				ok = ok && f.Level != "error"
+				ok = ok && f.Level != "error" && !(pin && strings.HasPrefix(f.Message, "could not save the tool baseline"))
 			}
 			switch {
 			case !ok:

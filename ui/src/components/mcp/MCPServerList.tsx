@@ -21,7 +21,6 @@ import {
 import { TargetPill, TargetToggles } from './TargetPicker';
 import type { MCPCheckFinding } from '../../api/mcpCheck';
 import MCPCheckFindings, { MCPCheckTag } from './MCPCheckFindings';
-import type { MCPToolReviews } from './useMCPCheck';
 import MCPProjectPicker from './MCPProjectPicker';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -44,8 +43,6 @@ interface Props {
   disabled?: boolean;
   /** The last check's errors and warnings, by server name. */
   problems?: Record<string, MCPCheckFinding[]>;
-  /** The tools a live check found waiting for approval, by server name, and how to accept them. */
-  reviews?: MCPToolReviews;
   /** The projects that use each server that loads only in those (`global: false`). */
   users?: Record<string, string[]>;
   /** The mcp.projects roots such a server can be ticked for. */
@@ -79,7 +76,6 @@ export default function MCPServerList({
   offTargets = mcpOffTargets,
   disabled = false,
   problems = {},
-  reviews,
   users = {},
   roots = [],
   onProjects,
@@ -272,9 +268,7 @@ export default function MCPServerList({
                 </span>
               )}
             </div>
-            {problems[row.name] && (
-              <MCPCheckFindings findings={problems[row.name]} name={row.name} reviews={reviews} />
-            )}
+            {problems[row.name] && <MCPCheckFindings findings={problems[row.name]} />}
             <Reveal open={expanded && Boolean(row.server) && !owner} className="ss-rv">
               <div className="ss-r fold !min-h-0 flex-wrap gap-x-6 gap-y-3.5 !py-3.5">
                 <TargetToggles

@@ -101,20 +101,32 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 	}
 	wg.Wait()
 	s.saveToolCosts(report, costs)
-	if opts.AcceptRevision != "" {
+	if opts.AcceptTools || opts.AcceptRevision != "" {
 		for i := range report.Servers {
 			result := &report.Servers[i]
-			if result.Live == nil || result.Live.Review == nil || result.Live.Review.Revision != opts.AcceptRevision {
+			if result.Live == nil || result.Live.Review == nil {
 				continue
 			}
-			if err := baseline.accept(s, source, result.Project, result.Name, probes[i], opts.AcceptRevision); err != nil {
-				return err
+			revision := result.Live.Review.Revision
+			if opts.AcceptRevision != "" && opts.AcceptRevision != revision {
+				continue
+			}
+			if err := baseline.accept(s, source, result.Project, result.Name, probes[i], revision); err != nil {
+				if opts.AcceptRevision != "" {
+					return err
+				}
+				result.Findings = append(result.Findings, CheckFinding{Level: "warning", Check: "tool-change", Message: fmt.Sprintf("could not save the tool baseline: %v", err)})
+				continue
 			}
 			result.Live.Review = nil
 			result.Findings = slices.DeleteFunc(result.Findings, dropAcceptedToolChange)
 			result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "tool-change", Message: "accepted tool definitions"})
-			return nil
+			if opts.AcceptRevision != "" {
+				return nil
+			}
 		}
+	}
+	if opts.AcceptRevision != "" {
 		var causes []string
 		for _, result := range report.Servers {
 			for _, f := range result.Findings {

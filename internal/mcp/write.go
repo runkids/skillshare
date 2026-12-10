@@ -165,9 +165,6 @@ func (s *Service) ApplyResolved(revision string, resolutions []Resolution) (*Res
 // ErrUnknownProject is returned for a root that mcp.projects does not declare.
 var ErrUnknownProject = errors.New("unknown MCP project")
 
-// ErrUnknownServer is returned for a server name the selected lists do not declare.
-var ErrUnknownServer = errors.New("unknown MCP server")
-
 // ApplyProject is Apply for one mcp.projects root: only the files written for that
 // root change, and the global scope and other roots stay pending. The revision
 // still covers the whole plan, so any change anywhere asks for a new preview.

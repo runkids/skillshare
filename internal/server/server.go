@@ -716,7 +716,6 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/mcp", s.requireLocalMCP(s.handleMCPList))
 	s.mux.HandleFunc("POST /api/mcp", s.requireLocalMCP(s.handleMCPConfigure))
 	s.mux.HandleFunc("GET /api/mcp/check", withLongWriteDeadline(s.requireLocalMCP(s.handleMCPCheck)))
-	s.mux.HandleFunc("POST /api/mcp/check/accept", withLongWriteDeadline(s.requireLocalMCP(s.handleMCPCheckAccept)))
 	s.mux.HandleFunc("GET /api/mcp/costs", s.requireLocalMCP(s.handleMCPCosts))
 	s.mux.HandleFunc("POST /api/mcp/probe", s.requireLocalMCP(s.handleMCPProbe))
 	s.mux.HandleFunc("POST /api/mcp/preview", s.requireLocalMCP(s.handleMCPPreview))

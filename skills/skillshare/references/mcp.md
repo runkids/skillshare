@@ -23,7 +23,7 @@ skillshare mcp restore BACKUP_ID --dry-run --json     # Preview entry-level rest
 skillshare mcp restore BACKUP_ID --no-tui            # Apply restoration; source stays unchanged
 skillshare mcp check --json                          # Static check: variables, commands, version pins, DNS, sync state
 skillshare mcp check --live --timeout 30s --json     # Also start/call each server: serverInfo, protocol, tools
-skillshare mcp check docs --live --accept-tools      # Accept the tool definitions docs lists now as the baseline
+skillshare mcp check docs --live --accept-tools --revision REV  # Approve the tool definitions you reviewed
 skillshare mcp serve [--target NAME] [--http ADDR [--tls-cert F --tls-key F] [--http-allow-insecure]]  # Serve skills over MCP (SEP-2640)
 skillshare mcp serve --check [--target NAME]         # List skipped, editable and Executor-index skills, then exit
 ```
@@ -72,7 +72,8 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   list). It records the hashes in `mcp/tool-pins.json` (version 2; version 1 pins are kept and
   compared) only if the tools, connection, config and stored baseline still match; otherwise it
   writes nothing and fails, so check again. Each accept is in the operations log. `sync` and
-  static checks never approve tools. `--root PATH` limits any check to one list.
+  static checks never approve tools. `--root PATH` limits any check to one list. If you omit
+  `--revision`, `--accept-tools` approves the current probe for every selected server.
 - `mcp serve` serves skills to Agents that cannot reach the synced folders (VMs, MCP
   gateways): stdio by default, global unless `-p`. `--target NAME` applies that target's
   filters. `resources/list` lists served `SKILL.md` files with frontmatter name and description.

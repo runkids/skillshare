@@ -10,34 +10,13 @@ export interface MCPCheckFinding {
   subject?: string;
 }
 /** `project` is the mcp.projects root a server belongs to; absent for a global server. */
-/** An audit rule that matched a tool's text. */
-export interface MCPToolAuditFinding {
-  severity: string;
-  pattern: string;
-  ruleId?: string;
-  message: string;
-}
-/** One tool that differs from the reviewed baseline. `fields` names what changed; `definition` is the redacted JSON the server sent. */
-export interface MCPToolChange {
-  tool: string;
-  change: 'new' | 'changed' | 'removed';
-  fields?: string[];
-  definition?: string;
-  auditFindings?: MCPToolAuditFinding[];
-}
-/** Tools waiting for approval. Accepting sends `revision` back; the server refuses it if anything changed since. */
-export interface MCPToolReview {
-  status: 'unreviewed' | 'changed' | 'connection';
-  revision: string;
-  changes: MCPToolChange[];
-}
-/** `live`: what the server reported when probed, only with `?live=1`. `review` is absent when nothing waits for approval. */
+/** `live`: what the server reported when probed, only with `?live=1`. */
 export interface MCPCheckServer {
   name: string;
   project?: string;
   ok: boolean;
   findings: MCPCheckFinding[];
-  live?: { tools: number; toolNames?: string[]; toolTokens?: number; review?: MCPToolReview };
+  live?: { tools: number; toolNames?: string[]; toolTokens?: number };
 }
 export interface MCPCheckReport {
   servers: MCPCheckServer[];
@@ -73,23 +52,11 @@ export interface MCPToolCosts {
   groups: MCPToolCostGroup[];
 }
 
-/** `project` limits a check to one list: '' the global one, a root that project's; absent checks every list. */
-const checkQuery = (live: boolean, project?: string) => {
-  const query = new URLSearchParams();
-  if (live) query.set('live', '1');
-  if (project !== undefined) query.set('project', project);
-  const text = query.toString();
-  return text ? `/mcp/check?${text}` : '/mcp/check';
-};
-
 export const mcpCheckApi = {
   /** Read-only. Findings that are errors still resolve; only a check that cannot run rejects. */
-  run: (project?: string) => http.get<MCPCheckReport>(checkQuery(false, project)),
-  /** Starts the servers and counts their tools; records the counts `costs` reads, never approves tools. */
-  runLive: (project?: string) => http.get<MCPCheckReport>(checkQuery(true, project)),
-  /** Approves the tools one server's review showed; rejects with 409 when they changed since. */
-  acceptTools: (name: string, project: string, revision: string) =>
-    http.post<MCPCheckReport>('/mcp/check/accept', { name, project, revision }),
+  run: () => http.get<MCPCheckReport>('/mcp/check'),
+  /** Starts every server and counts its tools; records the counts `costs` reads. */
+  runLive: () => http.get<MCPCheckReport>('/mcp/check?live=1'),
   /** Per MCP target, the tool definitions the synced servers cost, as the last live check counted them. */
   costs: () => http.get<MCPToolCosts>('/mcp/costs'),
   /** Starts the server as the form describes it, saved or not, and asks for its tools. Saves nothing. */

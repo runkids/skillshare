@@ -139,7 +139,7 @@ export extern "skillshare mcp" [
     --json
     --no-dns # Skip host lookups
     --live # check: start or call each server
-    --accept-tools # check --live: accept the reviewed revision
+    --accept-tools # check --live: accept tools for the baseline
     --timeout: string # check --live: per-server timeout, such as 10s
     --http: string # serve: Streamable HTTP listen address
     --tls-cert: string # serve --http: TLS certificate file

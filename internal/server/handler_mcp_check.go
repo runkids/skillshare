@@ -1,31 +1,30 @@
 package server
 
 import (
-	"errors"
 	"net/http"
-	"time"
 
 	"skillshare/internal/mcp"
 	"skillshare/internal/version"
 )
 
-// handleMCPCheck probes only when requested and records token counts, not tool pins.
+// handleMCPCheck answers `skillshare mcp check --json` for the dashboard. It writes no
+// config and no operation log entry. Findings that are errors still return 200; only a
+// check that cannot run fails the request. ?dns=0 skips host lookups. ?live=1 also probes
+// the servers, as `mcp check --live` does, and each server's live result lists the tool
+// names it reported; it also pins and compares tool definitions as the CLI does, which
+// writes mcp/tool-pins.json, but never accepts a change, and records the tool token counts
+// in mcp/tool-costs.json. Repeated ?name= limits the check
+// to those servers.
 func (s *Server) handleMCPCheck(w http.ResponseWriter, r *http.Request) {
 	// Release s.mu before the lookups and probes: every other API request waits on it.
 	s.mu.RLock()
 	service := s.mcpService()
 	s.mu.RUnlock()
 	query := r.URL.Query()
-	var root *string
-	if values, ok := query["project"]; ok {
-		value := values[0]
-		root = &value
-	}
 	report, err := service.Check(mcp.CheckOptions{
 		SkipDNS:       query.Get("dns") == "0",
 		Live:          query.Get("live") == "1",
 		Names:         query["name"],
-		Root:          root,
 		ClientVersion: version.Version,
 	})
 	if err != nil {
@@ -33,48 +32,6 @@ func (s *Server) handleMCPCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, report)
-}
-
-func (s *Server) handleMCPCheckAccept(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Name     string  `json:"name"`
-		Project  *string `json:"project"`
-		Revision string  `json:"revision"`
-	}
-	if !decodeMCPRequest(w, r, &body) {
-		return
-	}
-	if body.Name == "" || body.Revision == "" {
-		writeError(w, 400, "name and revision are required")
-		return
-	}
-	s.mu.RLock()
-	service := s.mcpService()
-	s.mu.RUnlock()
-	start := time.Now()
-	report, err := service.Check(mcp.CheckOptions{Live: true, Names: []string{body.Name}, Root: body.Project, AcceptRevision: body.Revision, ClientVersion: version.Version})
-	status := "ok"
-	if err != nil {
-		status = "error"
-	}
-	s.writeOpsLog("mcp check --accept-tools", status, start, map[string]any{"name": body.Name, "project": body.Project, "scope": "ui"}, "")
-	if err != nil {
-		writeError(w, checkAcceptStatus(err), err.Error())
-		return
-	}
-	writeJSON(w, report)
-}
-
-// checkAcceptStatus answers 400 for a request naming no configured server, as the check does,
-// and 409 for a review that no longer matches.
-func checkAcceptStatus(err error) int {
-	switch {
-	case errors.Is(err, mcp.ErrStaleReview):
-		return http.StatusConflict
-	case errors.Is(err, mcp.ErrUnknownProject), errors.Is(err, mcp.ErrUnknownServer):
-		return http.StatusBadRequest
-	}
-	return http.StatusInternalServerError
 }
 
 // handleMCPCosts answers, per MCP target, what the synced servers' tool definitions cost as

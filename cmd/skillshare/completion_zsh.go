@@ -120,7 +120,7 @@ _skillshare() {
                         '--json[JSON output]' \
                         '--no-dns[Skip host lookups]' \
                         '--live[check: start or call each server]' \
-                        '--accept-tools[check --live: accept the reviewed revision]' \
+                        '--accept-tools[check --live: accept tools for the baseline]' \
                         '--root[check: server project root]:root:' \
                         '--timeout[check --live: per-server timeout]:duration:' \
                         '--http[serve: Streamable HTTP listen address]:address:' \

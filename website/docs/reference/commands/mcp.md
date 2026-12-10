@@ -54,7 +54,7 @@ skillshare sync --all
 | `--no-dns` | With `check`: skip the host lookup of remote servers. See [below](#check-servers-before-an-agent-starts-them) |
 | `--live` | With `check`: also start each local server and call each remote one. See [below](#probe-servers-live) |
 | `--timeout DURATION` | With `check --live`: time limit for each server's probe, such as `30s`; default `10s` |
-| `--accept-tools` | With `check --live`, one server and one `--revision`: approve the tools that review showed. See [below](#pin-tool-definitions) |
+| `--accept-tools` | With `check --live`: record the tool definitions each probed server lists as its new baseline. See [below](#pin-tool-definitions) |
 | `--root PATH` | With `check`: check only the servers of this `mcp.projects` root; `''` checks only the global list. A path that is not an `mcp.projects` root is an error |
 | `--http ADDR` | With `serve`: listen for Streamable HTTP on `ADDR` instead of using stdio, and also serve the [Executor skill index](#executor). See [below](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | With `serve --http`: allow the bearer token over plain HTTP off loopback on a trusted private network; logs a warning. Default: off |
@@ -1007,11 +1007,10 @@ With `--json`, a server that answered also gets a `live` object:
 omitted when the server was not probed or the probe failed. `live.review` holds the
 [tools waiting for approval](#pin-tool-definitions) and is omitted when there are none.
 
-The dashboard's **Check** button runs the static check only. **Check tools live**, below
-it, probes the page's own servers (the global list on the MCP page, one root's on a
-project's MCP tab), as `--live` does. **Load tools** in the server dialog's
-[Tools section](#tool-policy-dashboard) starts the server once, as the dialog's fields
-describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned, and `toolTokens`, the estimated tokens of every tool's name, description and input schema (see [Count tool tokens](#count-tool-tokens)).
+The dashboard's **Check** button runs the static check only. The dashboard probes a
+server in one place: **Load tools** in the server dialog's
+[Tools section](#tool-policy-dashboard), which starts the server once, as the dialog's
+fields describe it, to list its tools. With `--json`, `live` also holds `toolNames`, the names `tools/list` returned, and `toolTokens`, the estimated tokens of every tool's name, description and input schema (see [Count tool tokens](#count-tool-tokens)).
 
 ### Count tool tokens {#count-tool-tokens}
 
@@ -1054,8 +1053,9 @@ approved and asks you to review anything else; nothing is approved without you.
   when its revision still matches: the same tools, connection, configuration and stored
   baseline. Otherwise nothing is written and the command fails; run the live check again
   and review what it reports. Approving one server never changes another's revision.
-  `--accept-tools` needs `--live`, one server name and one `--revision`; `--revision`
-  alone is an error. Each acceptance is recorded in the operations log (`skillshare log`)
+  Without `--revision`, `--accept-tools` still approves the tools returned by the current
+  probe for every selected server. Pass a revision to approve the inventory you
+  reviewed. That form requires one server and one revision. A revision alone is an error. Each acceptance is recorded in the operations log (`skillshare log`)
   with the server it accepted, or as failed. A failed write records nothing.
 - **Older pins.** A `tool-pins.json` written before this review (version 1) is read as it
   is: its servers count as unreviewed, and the warning says how many tools match the old
@@ -1064,15 +1064,7 @@ approved and asks you to review anything else; nothing is approved without you.
   rewrites it. An unreadable file is a warning on each probed server and is never
   rewritten, not even by `--accept-tools`: move it away to start over.
 
-Without `--live` the baseline is neither read nor written. `sync` and the static check
-never approve tools. `GET /api/mcp/check?live=1` (the dashboard's **Check tools live**;
-`project=` limits it to the global list, `project=PATH` to one root) compares and saves
-the tool token counts but approves nothing. Under each server with a review, the
-dashboard lists the changes, a **Definition** toggle per tool and **Accept these tools**,
-which calls `POST /api/mcp/check/accept` with the server, its scope and the revision
-shown. If the tools changed since, the dashboard says so and shows the new review. The
-**Check live** button on the dashboard's **Context** page also calls
-`GET /api/mcp/check?live=1`.
+Without `--live` the baseline is neither read nor written. `sync` and the static check never approve tools. The dashboard Context page’s **Check live** button calls `GET /api/mcp/check?live=1` to compare tools and save token counts. Approve tools from the CLI.
 
 ## Stop managing a server {#stop-managing-a-server}
 

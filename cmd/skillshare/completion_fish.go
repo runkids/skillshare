@@ -105,7 +105,7 @@ complete -c skillshare -n '__fish_skillshare_using_command mcp' -l tools-deny -r
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l pi-options -r -d 'Other Pi built-in per-server fields as JSON'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l no-dns -d 'Skip host lookups'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l live -d 'check: start or call each server'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l accept-tools -d 'check --live: accept the reviewed revision'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l accept-tools -d 'check --live: accept tools for the baseline'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l revision -r -d 'Preview or tool review revision'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l root -r -d 'check: server project root'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l timeout -r -d 'check --live: per-server timeout'
