@@ -216,6 +216,15 @@ export default function SyncPage() {
   const extras = useExtrasDiffQuery();
   const mcp = useMcpQuery({ staleTime: staleTimes.extras });
   const hooks = useHooksQuery({ staleTime: staleTimes.extras });
+  // Only to name the projects MCP and hooks files belong to, so they are read once a change has one.
+  const projectList = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => api.listProjects(),
+    staleTime: staleTimes.targets,
+    enabled: [...(mcp.data?.plan?.changes ?? []), ...(hooks.data?.plan?.changes ?? [])].some(
+      (c) => c.root,
+    ),
+  });
   const log = useQuery({
     queryKey: queryKeys.log('ops', 20, { cmd: 'sync' }),
     queryFn: () => api.listLog('ops', 20, { cmd: 'sync' }),
@@ -334,7 +343,20 @@ export default function SyncPage() {
       ? formatTrackedRepoName(relPaths.get(r.name) ?? r.name.replace(/__/g, '/'))
       : r.name;
   // A filter narrows what is listed; Sync still writes every target.
-  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap((i) => i.targets)))]
+  // An MCP or hooks row names its Agent and keeps its project apart, as the root it is declared
+  // under; read it as that project's target, `<project>@<tool>`, so it shows and filters as one.
+  // A project's name defaults to its folder's.
+  const projectName = (root: string) =>
+    projectList.data?.projects.find((p) => p.root === root || p.path === root)?.name ??
+    rootName(root);
+  const targetsOf = (i: SyncItem) =>
+    i.group.root ? i.targets.map((n) => `${projectName(i.group.root!)}@${n}`) : i.targets;
+  // MCP files are named by client, which can differ from the target's name.
+  const mcpTarget = (name: string) => {
+    const at = name.lastIndexOf('@') + 1;
+    return name.slice(0, at) + mcpClient(name.slice(at));
+  };
+  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap(targetsOf)))]
     .filter((name) => targetList.some((x) => x.name === name))
     .sort();
   // With project targets the filter also offers each scope, valued '<project>@' ('@' for global)
@@ -350,9 +372,9 @@ export default function SyncPage() {
     !only ||
     (i.group.part !== 'extra' &&
       (only.endsWith('@')
-        ? i.targets.some((n) => `${projectOf(n)}@` === only)
-        : i.targets.includes(only) ||
-          (i.group.part === 'mcp' && i.targets.includes(mcpClient(only)))));
+        ? targetsOf(i).some((n) => `${projectOf(n)}@` === only)
+        : targetsOf(i).includes(only) ||
+          (i.group.part === 'mcp' && targetsOf(i).includes(mcpTarget(only)))));
   const isOpen = (key: string, byDefault: boolean) => expanded[key] ?? byDefault;
   const flip = (key: string, byDefault: boolean) =>
     setExpanded((e) => ({ ...e, [key]: !(e[key] ?? byDefault) }));
@@ -519,7 +541,7 @@ export default function SyncPage() {
             {shortenHome(g.path)}
           </span>
         )}
-        {g.part !== 'extra' && <SyncTargets targets={i.targets} />}
+        {g.part !== 'extra' && <SyncTargets targets={targetsOf(i)} />}
         <span className="flex w-4 shrink-0 justify-center text-ink-3">
           {changes && <ChevronRight size={16} />}
         </span>

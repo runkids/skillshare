@@ -14,6 +14,7 @@ vi.mock('../api/client', async (load) => ({
   ...(await load<typeof import('../api/client')>()),
   api: {
     listTargets: vi.fn(),
+    listProjects: vi.fn(() => Promise.resolve({ projects: [] })),
     listSkills: vi.fn(() => Promise.resolve({ resources: [] })),
     getSyncMatrix: vi.fn(() => Promise.resolve({ entries: [] })),
     diff: vi.fn(),
@@ -329,6 +330,60 @@ describe('Sync page last sync', () => {
     await user.click(screen.getByRole('option', { name: /^Global/ }));
     expect(screen.getByText('everywhere')).toBeInTheDocument();
     expect(screen.queryByText('web-only')).not.toBeInTheDocument();
+  });
+
+  it("keeps a project's MCP changes under that project, not under Global", async () => {
+    const user = userEvent.setup();
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('claude'), target('web@claude')],
+      sourceSkillCount: 1,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: ['claude', 'web@claude'].map((name) => ({
+        target: name,
+        items: [{ skill: `${name}-skill`, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    vi.mocked(api.listProjects).mockResolvedValue({
+      projects: [{ root: '~/code/site', path: '/home/me/code/site', name: 'web' }],
+    } as never);
+    const change = (name: string, path: string, root?: string) => ({
+      target: 'claude',
+      path,
+      name,
+      root,
+      action: 'add',
+    });
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+      plan: {
+        changes: [
+          change('global-server', '/home/me/.claude.json'),
+          change('site-server', '/home/me/code/site/.mcp.json', '~/code/site'),
+        ],
+        blocked: false,
+        revision: 'r',
+        sourcePath: 'config.yaml',
+      },
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(await screen.findByText('site-server')).toBeInTheDocument();
+    expect(screen.queryByText('global-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('global-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
   });
 
   it('does not offer Discard all for a skill a symlink-mode target already exposes', async () => {
