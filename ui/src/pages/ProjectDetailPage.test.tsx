@@ -125,4 +125,36 @@ describe('Project detail page', () => {
       ),
     );
   });
+
+  // The CLI's --no-skills --no-agents is allowed, so the page must be able to save it too.
+  it('saves a project with skills and agents both off', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listProjects).mockResolvedValue(list('shared', ['claude']));
+    vi.mocked(api.saveProject).mockResolvedValue({
+      success: true,
+      root: '/work/app',
+      origin: 'shared',
+      originPath: '',
+    });
+    render(
+      <MemoryRouter initialEntries={['/projects/%2Fwork%2Fapp']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <Routes>
+                <Route path="/projects/:root" element={<ProjectDetailPage />} />
+              </Routes>
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('switch', { name: 'Sync skills to this project' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.saveProject).toHaveBeenCalledWith(
+        expect.objectContaining({ skills: null, agents: null }),
+      ),
+    );
+  });
 });
