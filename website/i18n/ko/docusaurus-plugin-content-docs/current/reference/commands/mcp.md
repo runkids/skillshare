@@ -406,7 +406,7 @@ Project 대상은 선택한 프로젝트 루트를 기준으로 합니다. 프�
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`와 `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용)에 대해 MCP target이기도 합니다. 그 서버는 해당 Agent의 형식으로, 계정 자체의 파일에 작성됩니다. Claude는 `<config_dir>/.claude.json`, Codex는 `<config_dir>/config.toml`, OpenCode는 `<config_dir>/opencode.json`, Pi와 OMP는 `<config_dir>/mcp.json`입니다.
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`와 `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)에 대해 MCP target이기도 합니다. 그 서버는 해당 Agent의 형식으로, 계정 자체의 파일에 작성됩니다. Claude는 `<config_dir>/.claude.json`, Codex는 `<config_dir>/config.toml`, OpenCode는 `<config_dir>/opencode.json`, Pi와 OMP는 `<config_dir>/mcp.json`, Muse는 `<config_dir>/settings.json`입니다.
 
 ```yaml
 targets:

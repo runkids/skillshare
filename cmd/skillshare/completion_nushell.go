@@ -104,7 +104,7 @@ def "nu-complete skillshare mcp-target" [] {
 }
 
 def "nu-complete skillshare account-agent" [] {
-    [claude codex opencode pi omp]
+    [claude codex opencode pi omp muse]
 }
 
 def "nu-complete skillshare hooks" [] {

@@ -57,6 +57,21 @@ func TestAgentConfigDir_OpenCodeDerivesThePaths(t *testing.T) {
 	}
 }
 
+// Muse's config_dir is what it reads as $XDG_CONFIG_HOME/muse. Refs: #1274.
+func TestAgentConfigDir_MuseDerivesThePaths(t *testing.T) {
+	cfg, root, err := loadWithTargets(t, "  muse-work:\n    agent: muse\n    config_dir: $ROOT/.muse-work/muse\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := cfg.Targets["muse-work"]
+	if got := target.SkillsConfig().Path; got != filepath.Join(root, ".muse-work", "muse", "skills") {
+		t.Errorf("skills path %q", got)
+	}
+	if got := target.AgentsConfig().Path; got != filepath.Join(root, ".muse-work", "muse", "agents") {
+		t.Errorf("agents path %q", got)
+	}
+}
+
 func TestAgentConfigDir_AnExplicitPathWins(t *testing.T) {
 	cfg, root, err := loadWithTargets(t, "  claude-work:\n    agent: claude\n    config_dir: $ROOT/.claude-work\n    skills:\n      path: $ROOT/elsewhere\n")
 	if err != nil {

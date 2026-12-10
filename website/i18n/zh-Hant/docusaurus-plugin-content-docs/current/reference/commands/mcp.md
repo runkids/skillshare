@@ -369,7 +369,7 @@ server 核准與驗證仍屬於接收端 Agent 的責任。
 
 ### 某個 Agent 的另一個帳號 {#accounts}
 
-宣告為[某個 Agent 的另一個帳號](/docs/reference/targets/configuration#agent-config-dir)的 target 同時也是 MCP target，適用於 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`）。它的 servers 會以該 Agent 的格式寫入該帳號自己的檔案：Claude 是 `<config_dir>/.claude.json`，Codex 是 `<config_dir>/config.toml`，OpenCode 是 `<config_dir>/opencode.json`，Pi 與 OMP 是 `<config_dir>/mcp.json`。
+宣告為[某個 Agent 的另一個帳號](/docs/reference/targets/configuration#agent-config-dir)的 target 同時也是 MCP target，適用於 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`），以及 `muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄）。它的 servers 會以該 Agent 的格式寫入該帳號自己的檔案：Claude 是 `<config_dir>/.claude.json`，Codex 是 `<config_dir>/config.toml`，OpenCode 是 `<config_dir>/opencode.json`，Pi 與 OMP 是 `<config_dir>/mcp.json`，Muse 是 `<config_dir>/settings.json`。
 
 ```yaml
 targets:
