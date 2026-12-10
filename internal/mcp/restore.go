@@ -63,6 +63,10 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 			p.Blocked = true
 		}
 		if previous, ok := backup.Ownership[key]; ok {
+			// A respelled Muse entry Skillshare owned stays owned in the spelling it now has.
+			if previous.Hash == entryHash(managedEntry(backup.Target, backup.Before[name])) {
+				previous.Hash = entryHash(managedEntry(backup.Target, f.changes[name]))
+			}
 			p.state.Entries[key] = previous
 		} else {
 			delete(p.state.Entries, key)

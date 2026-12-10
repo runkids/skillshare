@@ -203,6 +203,30 @@ func TestMuseSyncNamesEmptyLegacyKey(t *testing.T) {
 	}
 }
 
+// Restoring a backup from before the repair writes the legacy entry as mcpServers spells it;
+// Skillshare still owns it, so a later config change applies. Refs: #1306 review.
+func TestMuseRestoreKeepsOwnership(t *testing.T) {
+	s, _ := museBothKeys(t, `{"mine": {"type": "stdio", "command": "mine"}}`)
+	museSync(t, s)
+	backups, err := s.Backups()
+	if err != nil || len(backups) == 0 {
+		t.Fatalf("backups: %+v %v", backups, err)
+	}
+	plan, err := s.PreviewRestore(backups[0].ID)
+	if err != nil || plan.Blocked {
+		t.Fatalf("restore preview: %+v %v", plan, err)
+	}
+	if _, err := s.Restore(backups[0].ID, plan.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ConfigPath, []byte("mcp:\n  targets: [muse]\n  servers:\n    docs:\n      url: https://example.com/v2\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := s.Preview(); err != nil || plan.Blocked || len(plan.Changes) != 1 || plan.Changes[0].Action != "update" {
+		t.Fatalf("sync after restore: %+v %v", plan, err)
+	}
+}
+
 // When mcpServers holds a different server of the same name, replace settles the conflict,
 // and the copy Skillshare wrote under mcp_servers goes with it.
 func TestMuseReplaceDropsOwnDuplicate(t *testing.T) {
