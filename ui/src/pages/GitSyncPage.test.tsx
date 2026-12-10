@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, type GitStatus } from '../api/client';
@@ -269,6 +270,30 @@ describe('updates from another computer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pull' }));
     await waitFor(() => expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: true }));
     expect(api.pull).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies the commands that install an audit-blocked repo and record moved repos', async () => {
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, isDirty: false });
+    const install = 'skillshare install file:///repo --track --name _bad --branch main --force -g';
+    vi.mocked(api.pull).mockResolvedValueOnce({
+      ...dryPull,
+      dryRun: false,
+      restore: {
+        installed: ['_team', '_tools'],
+        failed: [{ name: '_bad', error: 'blocked', blocked: true, installCommand: install }],
+        moved: ['_team', '_tools'],
+      },
+    });
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, 'writeText');
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Pull' }));
+    await waitFor(() => expect(api.pull).toHaveBeenCalledWith({ force: false, dryRun: false }));
+    for (const button of await screen.findAllByRole('button', { name: 'Copy' }))
+      await user.click(button);
+    expect(write.mock.calls.map(([text]) => text).sort()).toEqual(
+      [install, 'skillshare update _team _tools -g'].sort(),
+    );
   });
 
   it('does not pull if the local commit fails or is only a preview', async () => {
