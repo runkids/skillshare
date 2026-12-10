@@ -150,6 +150,17 @@ type filePlan struct {
 	mode          os.FileMode
 	section       string
 	changes       map[string]map[string]any
+	// museDrop names Skillshare's own copies under Muse's mcp_servers that go, a write of
+	// its own.
+	museDrop map[string]bool
+}
+
+// museNotice says why Muse has MCP off for a settings.json with both of its keys.
+func museNotice(path string, left []string) string {
+	if len(left) == 0 {
+		return fmt.Sprintf("%s has an empty mcp_servers beside mcpServers, so Muse Code turns MCP off; remove it", path)
+	}
+	return fmt.Sprintf("%s keeps %s under mcp_servers beside mcpServers, so Muse Code turns MCP off; move them into mcpServers", path, strings.Join(left, ", "))
 }
 
 // fileKey is one Agent file plus the native target that reads and edits it. Claude Code's
@@ -602,6 +613,14 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			}
 		}
 	}
+	// A Muse settings.json with both keys has MCP off even when no server goes there; say so.
+	if path, err := s.nativePath("muse"); err == nil && s.ProjectRoot == "" && desired[fileKey{path, "muse"}] == nil {
+		if data, _, _, err := safeRead(path); err == nil {
+			if native, err := ParseNative("muse", data); err == nil && native.museStale != nil {
+				p.Notices = append(p.Notices, museNotice(path, native.museStaleLeft(nil)))
+			}
+		}
+	}
 	// After the files are known, so stopping to manage a server keeps the revision of removing it.
 	source.forget(state, s.ProjectRoot)
 	maps.Copy(state.Entries, parked)
@@ -673,7 +692,20 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			if kept := managedEntry(target, current); target == "opencode" && len(want) == 1 && len(kept) == 3 && switchOnly(target, want) && switchOnly(target, kept) && managed && owned.Owner == source.ConfigPath && currentHash == owned.Hash {
 				want = kept
 			}
+			if target == "muse" {
+				want = museSpelled(want, native.museLegacy)
+			}
 			wantHash := entryHash(managedEntry(target, want))
+			// A server under both of Muse's keys, which turn its MCP off together: when the copy
+			// under mcp_servers is the one Skillshare owns, it goes whatever settles the copy in
+			// mcpServers, which is judged as an entry Skillshare does not manage.
+			shadowed, ownCopy := native.museShadowed[name]
+			ownCopy = ownCopy && managed && owned.Owner == source.ConfigPath && entryHash(managedEntry(target, shadowed)) == owned.Hash
+			if ownCopy {
+				managed = false
+				delete(p.state.Entries, key)
+				native.museDrop[name] = true
+			}
 			prune := map[string]bool{}
 			var changed []string
 			// Fields this config wrote earlier and no longer sets go, unless the Agent changed them since.
@@ -732,6 +764,11 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				// records the entry as owned at its current hash, which lets the cases below write
 				// over it.
 				change.Action, change.Message = "conflict", "existing entry is a Pi project override of a global server; replace it, or remove the override with /mcp in Pi"
+			case ownCopy && (want == nil || currentHash == wantHash):
+				change.Action, change.Message = "update", "removes the copy Skillshare wrote under mcp_servers, which turns Muse's MCP off"
+				if want != nil {
+					p.state.Entries[key] = ownership{Owner: source.ConfigPath, Target: target, Path: path, Name: name, Hash: currentHash}
+				}
 			case len(changed) > 0:
 				change.Action, change.Message = "conflict", "Agent setting changed since sync; import it before removing the cleared setting"
 			case managed && owned.Owner != source.ConfigPath:
@@ -791,6 +828,13 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				f.changes[name] = withAgentFields(target, current, want)
 				p.state.Entries[key] = ownership{Owner: source.ConfigPath, Target: target, Path: path, Name: name, Hash: wantHash}
 			}
+			if updated := f.changes[name]; updated != nil && target == "muse" {
+				// The config's own mode replaces a required the file has; museSpelled settles both.
+				if _, set := want["mode"]; set && want["required"] == nil {
+					delete(updated, "required")
+				}
+				f.changes[name] = museSpelled(updated, native.museLegacy)
+			}
 			if updated := f.changes[name]; updated != nil {
 				for field := range prune {
 					delete(updated, field)
@@ -817,6 +861,11 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			}
 			p.Changes = append(p.Changes, change)
 		}
+		// An edit of the file takes mcp_servers with it once nothing else is left there.
+		if left := native.museStaleLeft(f.changes); native.museStale != nil && (len(left) > 0 || len(f.changes)+len(native.museDrop) == 0) {
+			p.Notices = append(p.Notices, museNotice(path, left))
+		}
+		f.museDrop = native.museDrop
 		f.after, err = native.Edit(f.changes)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)

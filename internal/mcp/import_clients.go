@@ -36,6 +36,18 @@ func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
 			delete(entry, "transport")
 		}
 	}
+	if target == "muse" {
+		// mcp_servers entries name the transport the older way.
+		if kind, set := entry["transport"]; set {
+			if entry["type"] == nil {
+				entry["type"] = kind
+			}
+			delete(entry, "transport")
+		}
+		if entry["type"] == "streamable_http" {
+			entry["type"] = "http"
+		}
+	}
 	if target == "gemini" && entry["url"] != nil {
 		c.Problems = append(c.Problems, "Gemini url uses SSE; only httpUrl (Streamable HTTP) is supported")
 	}

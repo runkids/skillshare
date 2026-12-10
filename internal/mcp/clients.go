@@ -3,6 +3,7 @@ package mcp
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,12 +13,13 @@ import (
 )
 
 // Additional clients share the portable model but differ in file scope and
-// native field names. Empty refPrefix means interpolation is not verified.
+// native field names. Empty refPrefix means interpolation is not verified;
+// envRefsOnly means the client expands references only in env.
 // typeKey names the field that holds localType or remoteType; empty means "type".
 type clientFormat struct {
 	key, typeKey, localType, remoteType, urlKey, refPrefix string
 	globalPath, projectPath                                string
-	stdioOnly                                              bool
+	stdioOnly, envRefsOnly                                 bool
 }
 
 func (f clientFormat) typeField() string { return cmp.Or(f.typeKey, "type") }
@@ -42,8 +44,9 @@ var clientFormats = map[string]clientFormat{
 	"junie":          {key: "mcpServers", urlKey: "url", globalPath: ".junie/mcp/mcp.json", projectPath: ".junie/mcp/mcp.json"},
 	"kiro":           {key: "mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".kiro/settings/mcp.json", projectPath: ".kiro/settings/mcp.json"},
 	"lmstudio":       {key: "mcpServers", urlKey: "url", globalPath: ".lmstudio/mcp.json"},
-	// Muse documents servers only in its user settings.json; a project file is not documented.
-	"muse":     {key: "mcp_servers", typeKey: "transport", localType: "stdio", remoteType: "streamable_http", urlKey: "url", refPrefix: "${", globalPath: ".config/muse/settings.json"},
+	// Muse also reads a project .mcp.json, the file Claude Code uses; Skillshare writes only
+	// the user settings.json. A file that still keeps servers under mcp_servers keeps them there.
+	"muse":     {key: "mcpServers", localType: "stdio", remoteType: "streamable-http", urlKey: "url", refPrefix: "${", envRefsOnly: true, globalPath: ".config/muse/settings.json"},
 	"openclaw": {key: "mcp/servers", urlKey: "url", refPrefix: "${", globalPath: ".openclaw/openclaw.json"},
 	"warp":     {key: "mcpServers", urlKey: "url", globalPath: ".warp/.mcp.json", projectPath: ".warp/.mcp.json"},
 	"windsurf": {key: "mcpServers", urlKey: "serverUrl", refPrefix: "${env:", globalPath: ".codeium/windsurf/mcp_config.json"},
@@ -173,14 +176,19 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	if format.stdioOnly && s.URL != "" {
 		return nil, fmt.Errorf("%s supports stdio in its config file; configure remote connectors in the client", target)
 	}
-	if format.refPrefix == "" {
-		if s.BearerToken != nil {
-			return nil, fmt.Errorf("%s: fromEnv is not supported because native environment interpolation is not documented", target)
+	if format.refPrefix == "" || format.envRefsOnly {
+		reason, checked := "native environment interpolation is not documented", []map[string]Value{s.Env, s.Headers}
+		if format.envRefsOnly {
+			// The header would carry the text ${NAME}.
+			reason, checked = "it expands references only in env", checked[1:]
 		}
-		for _, values := range []map[string]Value{s.Env, s.Headers} {
+		if s.BearerToken != nil {
+			return nil, fmt.Errorf("%s: fromEnv is not supported because %s", target, reason)
+		}
+		for _, values := range checked {
 			for _, v := range values {
 				if v.FromEnv != "" {
-					return nil, fmt.Errorf("%s: fromEnv is not supported because native environment interpolation is not documented", target)
+					return nil, fmt.Errorf("%s: fromEnv is not supported because %s", target, reason)
 				}
 			}
 		}
@@ -288,8 +296,35 @@ func renderAdditionalClient(target string, format clientFormat, s Server) (map[s
 	return out, nil
 }
 
+// museSpelled spells a Muse entry for the key that holds it: mcpServers names the transport in
+// type, mcp_servers in transport, with streamable_http. Muse turns MCP off for an entry with a
+// legacy field beside its canonical one, so required replaces mode.
+func museSpelled(entry map[string]any, legacy bool) map[string]any {
+	if entry == nil {
+		return nil
+	}
+	out := maps.Clone(entry)
+	from, to, remote := "transport", "type", "streamable-http"
+	if legacy {
+		from, to, remote = "type", "transport", "streamable_http"
+	}
+	if kind, ok := out[from]; ok {
+		delete(out, from)
+		if kind == "streamable-http" || kind == "streamable_http" {
+			kind = remote
+		}
+		out[to] = kind
+	}
+	if _, ok := out["required"]; ok {
+		delete(out, "mode")
+	}
+	return out
+}
+
 func additionalManagedFields(target string) []string {
-	if target == "hermes" {
+	// Muse's transport is the legacy spelling of type: managing both keeps the hash of an entry
+	// Skillshare wrote with it, and a rewrite never carries both.
+	if target == "hermes" || target == "muse" {
 		return []string{"type", "transport", "command", "args", "env", "url", "headers", "enabled", "disabled"}
 	}
 	if target == "openclaw" {

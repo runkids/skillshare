@@ -47,6 +47,13 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 	}
 	p := &Plan{SourcePath: source.Path, source: source, state: state, stateBytes: stateBytes, Changes: []Change{}}
 	f := &filePlan{path: backup.Path, target: backup.Target, before: before, exists: exists, mode: mode, section: sectionDigest(native), changes: backup.Before}
+	if backup.Target == "muse" {
+		// A backup from before the servers moved to mcpServers holds them as mcp_servers did.
+		f.changes = map[string]map[string]any{}
+		for name, entry := range backup.Before {
+			f.changes[name] = museSpelled(entry, native.museLegacy)
+		}
+	}
 	for _, name := range sortedKeys(backup.Before) {
 		key := ownershipKey(backup.Target, backup.Path, name)
 		change := Change{Target: shownTarget(backup.Target), Path: backup.Path, Name: name, Action: "restore"}

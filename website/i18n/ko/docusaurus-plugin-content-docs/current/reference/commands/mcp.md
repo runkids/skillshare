@@ -237,7 +237,7 @@ client에서 동작합니다.
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | Global only | `mcpServers` |
-| [Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `~/.config/muse/settings.json` | Global only | `mcp_servers` |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/mcp-servers/) | `~/.config/muse/settings.json` | Global only | `mcpServers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | Global only | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | Global only | `mcpServers` |
@@ -336,7 +336,7 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
 - VS Code는 `User/profiles/` 아래의 기본이 아닌 각 프로필마다 별도의 `mcp.json`을
   유지합니다. Skillshare는 기본 프로필의 파일을 관리합니다.
 
-환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, Muse Code, OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
+환경 참조는 Amp, Copilot CLI, Factory, Gemini CLI, Hermes Agent, Kiro, Muse Code(`env`만), OpenClaw(대문자 이름만)에 대해 `${VARIABLE}`로,
 Cline과 Windsurf에 대해 `${env:VARIABLE}`로 내보내집니다. Claude Desktop, Goose,
 Junie, LM Studio, Warp는 네이티브 보간이 검증되지 않았기 때문에 현재 `fromEnv`와
 `bearerToken` export를 거부합니다. 사용자 정의 자격 증명이 없는 연결을 사용하거나,
@@ -344,10 +344,14 @@ Junie, LM Studio, Warp는 네이티브 보간이 검증되지 않았기 때문�
 않습니다.
 
 Muse Code는 다른 설정과 함께 `settings.json`에 서버를 보관하며, `$XDG_CONFIG_HOME`이
-설정되어 있으면 `$XDG_CONFIG_HOME/muse` 아래의 파일을 사용합니다. Skillshare는 `transport: stdio` 또는
-`streamable_http`를 작성하고, 파일에 `schema_version: 1`이 없으면 추가하며, 다른
-설정은 그대로 둡니다. Muse는 기본값인 `mode: required` 서버가 시작에 실패하면 실행을
-중단합니다. 해당 서버 없이 계속 진행하려면 `options: {muse: {mode: optional}}`을 설정하세요.
+설정되어 있으면 `$XDG_CONFIG_HOME/muse` 아래의 파일을 사용합니다. Skillshare는 서버를 `mcpServers` 아래에
+`type: stdio` 또는 `streamable-http`로 작성하고, 파일에 `schema_version: 1`이 없으면 추가하며, 다른
+설정은 그대로 둡니다. `mcpServers`와 이전의 `mcp_servers`가 모두 있는 파일에서는 Muse가 MCP를 끄므로,
+서버를 `mcp_servers`에 두는 파일은 그대로 `transport: stdio` 또는 `streamable_http`로 작성합니다.
+이미 둘 다 있는 파일에서는 sync가 Skillshare가 작성한 서버를 `mcpServers`로 옮기고, 파일을 쓸 때 비게 된 `mcp_servers`를 제거합니다.
+그곳에 남은 항목은 이름을 알려 주어 직접 옮기거나 삭제하게 합니다. Muse는 `${VARIABLE}`을 `env`에서만 확장하고 헤더에서는 텍스트 그대로 보내므로,
+Muse에서는 `fromEnv` 헤더와 `bearerToken`을 거부합니다. 서버는 기본적으로 선택 사항입니다. Muse가 해당 서버
+없이 실행되면 안 되는 경우 `options: {muse: {required: true}}`를 설정하세요. 둘 다 있는 항목에서는 Muse가 MCP를 끄므로 Skillshare는 `mode`와 `required`를 한 항목에 함께 쓰지 않습니다.
 
 Antigravity는 원격 연결용 `serverUrl`을 포함한 현재 [공식 MCP 구성](https://antigravity.google/docs/mcp)을
 사용합니다. Skillshare는 이식 가능한 `url`을 자동으로 변환합니다. 이전
