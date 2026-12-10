@@ -38,7 +38,7 @@ Source と repository の概要は論理スキルを一度だけ数え、`2 skil
 - `sync` = Source から Targets へ配布
 - `collect` = Targets から Source へ収集
 - `push` = git remote へプッシュ
-- `pull` = git remote からプルし、不足している追跡リポジトリ をインストールして sync
+- `pull` = git remote からプルし、不足している追跡リポジトリをインストールして sync
 
 ## 概要
 
@@ -67,7 +67,7 @@ flowchart TD
 | `sync` | Source → Targets | Skill をすべての targets にプッシュ |
 | `collect <target>` | Target → Source | target から source へ skill を収集 |
 | `push` | Source → Remote | git にコミットしてプッシュ |
-| `pull` | Remote → Source → Targets | git からプルし、不足している追跡リポジトリ をインストールしてから sync |
+| `pull` | Remote → Source → Targets | git からプルし、不足している追跡リポジトリをインストールしてから sync |
 
 ---
 
@@ -277,7 +277,7 @@ skillshare sync  # ← 他の targets に配布
 
 ## Pull
 
-git remote からプルし、このマシンにない追跡リポジトリ をインストールしてから、すべての targets に sync します。
+git remote からプルし、このマシンにない追跡リポジトリをインストールしてから、すべての targets に sync します。
 
 ```bash
 skillshare pull              # git remote からプル

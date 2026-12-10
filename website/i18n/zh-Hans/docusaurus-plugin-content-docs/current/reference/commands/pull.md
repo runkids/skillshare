@@ -43,11 +43,11 @@ flowchart TD
 
 - 没有缺失的 tracked repo 时，不会打印 `Install` 行。
 - 文件夹缺失的普通 skill 保持原样：`pull` 不会重新安装你删除的 skill。
-- [审计阈值](/docs/reference/commands/audit)与不带参数的 `install` 一样适用。被审计阻止的 tracked repo 会以 `blocked by security audit` 失败；在终端中，`pull` 会在安装前询问，所以按提示在终端中再次运行 `skillshare pull` 即可。`--force` 是强制拉取，不会绕过审计。
-- 部分 tracked repo 失败时（例如源无法访问），会逐个列出，其余照常安装，targets 照常同步，`pull` 以 0 退出。再次运行 `skillshare pull` 即可重试；它只安装缺失的 tracked repo，不会删除任何内容。缺失的 tracked repo 全部失败时，`pull` 以非 0 退出。
+- [审计阈值](/docs/reference/commands/audit)与不带参数的 `install` 一样适用。被审计阻止的 tracked repo 会以 `blocked by security audit` 失败，不会被安装：`pull` 无法绕过审计，它的 `--force` 是强制拉取。`Next` 区块会打印仍要安装它的命令 `skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`，提示为 `install <name> despite the audit, then push`。
+- 部分 tracked repo 失败时（例如源无法访问），会逐个列出，其余照常安装，targets 照常同步，`pull` 以 0 退出。按 `Next` 区块的提示再次运行 `skillshare pull` 即可重试；它只安装缺失的 tracked repo，不会删除任何内容。缺失的 tracked repo 全部失败时，`pull` 以非 0 退出。
 - 永远无法安装的 tracked repo（例如其源已被删除）每次 pull 都会重试并报告。`--no-install` 跳过这一步。
 - `--dry-run` 列出本机 `.metadata.json` 中已有的缺失 tracked repo（`would install 2 missing tracked repos: _a, _b`），不写入任何内容。拉取才会带来的 tracked repo 在运行前不会列出。
-- 安装后 skills 仓库的 `git status` 保持干净，所以下一次 `pull` 照常运行。记录的哈希保持不变：如果 tracked repo 在 upstream 有了新提交，[`skillshare audit`](/docs/reference/commands/audit) 会报告它的文件哈希不匹配，与另一台机器运行 `update` 之后的状态相同。
+- 安装后 skills 仓库的 `git status` 保持干净，所以下一次 `pull` 照常运行。如果 tracked repo 在记录之后于 upstream 有了变化，恢复的副本会与记录不同，[`skillshare audit`](/docs/reference/commands/audit) 会把它报告为已更改，直到你运行 `skillshare update <repo> -g` 并推送。`pull` 会在提示中列出这类 repo：`_team changed upstream since it was recorded; audit reports the difference until skillshare update _team -g records it and you push`。
 - `pull` 从不迁移旧版 `registry.yaml`。只要 skills 仓库仍有 `registry.yaml` 而没有 `.metadata.json`，`pull` 和 `push --pull`（及其 `--dry-run`）就不安装任何内容，并输出 `registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push`。`skillshare install -g` 会把它迁移到 `.metadata.json` 并安装缺失的 tracked repo，之后用 `skillshare push` 分享这次迁移。
 - 这一步在 `git_root` 为 `skills` 或 `root` 时运行。在 `agents` 或 `extras` 下，`pull` 不读取 skills 存储，也不会安装 tracked agent 仓库和 extras。
 

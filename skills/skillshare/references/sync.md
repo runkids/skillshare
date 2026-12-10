@@ -172,8 +172,16 @@ merging, with `git_root` `skills` or `root`, `pull` (and `push --pull`) clones
 every tracked repo recorded in `.metadata.json` whose checkout is missing, like
 a bare `skillshare install`, with the same audit threshold. A plain skill whose
 folder is missing is not reinstalled. A failed tracked repo is listed and does
-not fail the pull unless all failed; retry with `skillshare pull`. `agents` and `extras`
-scopes install nothing.
+not fail the pull unless all failed; retry with `skillshare pull`, which prunes
+nothing. A repo the audit blocks is not installed: `pull` cannot override the
+audit (its `--force` is force-pull), so `Next` prints
+`skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`
+to install it anyway, then push. The restore leaves the source repo clean. If a
+tracked repo changed upstream after it was recorded, the restored copy differs
+from its record and `skillshare audit` reports it as changed until you run
+`skillshare update <repo> -g` and push. `pull` never migrates a legacy `registry.yaml`: it
+installs nothing until `skillshare install -g` migrates it and `skillshare push`
+shares the result. `agents` and `extras` scopes install nothing.
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
 
