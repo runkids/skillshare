@@ -380,18 +380,31 @@ func cmdPush(args []string) (err error) {
 	if err := syncAfterRestore(cfg, restoreResult, true); err != nil {
 		fmt.Println()
 		ui.Row(ui.MarkWarn, "Sync", "remote updated, but syncing targets failed", width)
-		// A pull retries the failed restores and syncs again, so it replaces the
-		// per-scope sync retries and the block stays within three commands.
-		retry := restoreRetryHint(restoreResult)
-		if retry == nil {
-			for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-				retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
-			}
-		}
+		retry := syncFailedRetryHint(restoreRetryHint(restoreResult), cfg.GitRoot)
 		ui.Next(retry...)
 		return errors.Join(restoreErr, fmt.Errorf("pushed, but target sync failed: %w", err))
 	}
 	return restoreErr
+}
+
+// syncFailedRetryHint is the Next block after `push --pull` pushed but the
+// target sync failed. A pull retries the failed restores and syncs again, so
+// it replaces the per-scope sync retries and the block stays within three
+// commands. When only audit blocks failed, their install commands do not sync,
+// so the pull still leads the block.
+func syncFailedRetryHint(restoreHint []string, gitRoot string) []string {
+	if len(restoreHint) == 0 {
+		var retry []string
+		for _, args := range pulledScopeSyncArgs(gitRoot) {
+			retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
+		}
+		return retry
+	}
+	if restoreHint[0] == "skillshare pull" {
+		return restoreHint
+	}
+	retry := append([]string{"skillshare pull", "sync again"}, restoreHint...)
+	return retry[:min(len(retry), 6)]
 }
 
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
