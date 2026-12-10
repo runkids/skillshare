@@ -236,7 +236,7 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 		}
 	}
 	for _, f := range p.files {
-		if !inScope(f.target, f.path) || bytes.Equal(f.before, f.after) || len(f.changes) == 0 {
+		if !inScope(f.target, f.path) || bytes.Equal(f.before, f.after) || len(f.changes)+len(f.museDrop) == 0 {
 			continue
 		}
 		data, exists, mode, native, err := refreshFile(f)
@@ -247,6 +247,9 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 		// settings the Agent wrote since the preview.
 		// ponytail: the Agent can still write between this read and the rename;
 		// closing that window needs a lock that Agents do not take.
+		if native.museDrop != nil {
+			maps.Copy(native.museDrop, f.museDrop)
+		}
 		after, err := native.Edit(f.changes)
 		if err != nil {
 			return result, fmt.Errorf("%s: %w", f.path, err)

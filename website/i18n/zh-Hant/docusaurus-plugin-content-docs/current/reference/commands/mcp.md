@@ -206,7 +206,7 @@ skillshare mcp edit docs --target claude   # 恢復同步
 | [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | `mcpServers` |
 | [Kiro](https://kiro.dev/docs/mcp/configuration/) | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | `mcpServers` |
 | [LM Studio](https://lmstudio.ai/docs/app/mcp) | `~/.lmstudio/mcp.json` | 僅限 Global | `mcpServers` |
-| [Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `~/.config/muse/settings.json` | 僅限 Global | `mcp_servers` |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/mcp-servers/) | `~/.config/muse/settings.json` | 僅限 Global | `mcpServers` |
 | [OpenClaw](https://docs.openclaw.ai/tools/mcp) | `~/.openclaw/openclaw.json` | 僅限 Global | `mcp.servers` |
 | [Warp](https://docs.warp.dev/agents/capabilities/mcp/) | `~/.warp/.mcp.json` | `.warp/.mcp.json` | `mcpServers` |
 | [Windsurf (Cascade)](https://docs.devin.ai/desktop/cascade/mcp) | `~/.codeium/windsurf/mcp_config.json` | 僅限 Global | `mcpServers` |
@@ -299,17 +299,21 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
   `mcp.json`。Skillshare 管理的是預設 profile 的檔案。
 
 環境參照的匯出格式，對 Amp、Copilot CLI、
-Factory、Gemini CLI、Hermes Agent、Kiro、Muse Code 與 OpenClaw（僅限大寫名稱）為 `${VARIABLE}`，對 Cline 與 Windsurf 為 `${env:VARIABLE}`。
+Factory、Gemini CLI、Hermes Agent、Kiro、Muse Code（僅限 `env`）與 OpenClaw（僅限大寫名稱）為 `${VARIABLE}`，對 Cline 與 Windsurf 為 `${env:VARIABLE}`。
 Claude Desktop、Goose、Junie、LM Studio 與 Warp 目前拒絕 `fromEnv` 與
 `bearerToken` 的匯出，因為它們的原生插值行為尚未驗證。
 請使用不含自訂憑證的連線，或在支援的接收端 client 中自行驗證。
 Skillshare 絕不會將參照解析為明文。
 
 Muse Code 將 servers 與其他設定一起存放在 `settings.json`，若有設定 `$XDG_CONFIG_HOME`，
-則位於 `$XDG_CONFIG_HOME/muse` 下。Skillshare 會寫入 `transport: stdio` 或
-`streamable_http`，檔案缺少 `schema_version: 1` 時會補上，且不更動其他設定。
-使用預設 `mode: required` 的 server 啟動失敗時，Muse 會停止執行；設定
-`options: {muse: {mode: optional}}` 可讓它在少了該 server 的情況下繼續執行。
+則位於 `$XDG_CONFIG_HOME/muse` 下。Skillshare 會把它們寫在 `mcpServers` 底下，使用
+`type: stdio` 或 `streamable-http`，檔案缺少 `schema_version: 1` 時會補上，且不更動其他設定。
+檔案同時有 `mcpServers` 與較舊的 `mcp_servers` 時，Muse 會關閉 MCP，因此 servers 原本放在
+`mcp_servers` 的檔案會維持原樣，寫成 `transport: stdio` 或 `streamable_http`。檔案已經同時有兩者時，
+sync 會把 Skillshare 寫入的 servers 移到 `mcpServers`，寫入檔案時若 `mcp_servers` 已清空就移除它；留在那裡的項目會列出名稱，請你自行移動或刪除。
+Muse 只在 `env` 裡展開 `${VARIABLE}`，放在 header 裡會被當成文字送出，因此 Muse 會拒絕
+`fromEnv` header 與 `bearerToken`。Servers 預設為選用；若某個 server 是 Muse 執行時不可缺少的，
+請設定 `options: {muse: {required: true}}`。Skillshare 不會在同一個 entry 同時寫入 `mode` 與 `required`，因為那會讓 Muse 關閉 MCP。
 
 Antigravity 使用目前的[官方 MCP 設定格式](https://antigravity.google/docs/mcp)，
 包括遠端連線用的 `serverUrl`。Skillshare 會自動轉換可攜式 `url`。

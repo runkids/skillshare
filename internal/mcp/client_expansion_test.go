@@ -273,11 +273,11 @@ func TestClinePath(t *testing.T) {
 	}
 }
 
-// Muse names the transport in "transport" and fails every command on a settings file
-// without schema_version, which also holds its other settings.
+// Muse's canonical entries name the transport in "type", and Muse fails every command on a
+// settings file without schema_version, which also holds its other settings.
 func TestMuseSettings(t *testing.T) {
-	entry, err := Render("muse", Server{URL: "https://example.com/mcp", BearerToken: &Value{FromEnv: "KEY"}})
-	if err != nil || entry["transport"] != "streamable_http" || entry["type"] != nil || entry["headers"].(map[string]string)["Authorization"] != "Bearer ${KEY}" {
+	entry, err := Render("muse", Server{URL: "https://example.com/mcp"})
+	if err != nil || entry["type"] != "streamable-http" || entry["transport"] != nil {
 		t.Fatalf("remote: %v %v", entry, err)
 	}
 	n, err := ParseNative("muse", nil)
@@ -285,7 +285,7 @@ func TestMuseSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	created, err := n.Edit(map[string]map[string]any{"docs": entry})
-	if err != nil || !strings.HasPrefix(string(created), "{\n  \"schema_version\": 1,\n  \"mcp_servers\": {\n    \"docs\": {\n") {
+	if err != nil || !strings.HasPrefix(string(created), "{\n  \"schema_version\": 1,\n  \"mcpServers\": {\n    \"docs\": {\n") {
 		t.Fatalf("new file: %s %v", created, err)
 	}
 	n, err = ParseNative("muse", []byte(`{"schema_version": 1, "telemetry": {"enabled": false}}`))
@@ -294,7 +294,7 @@ func TestMuseSettings(t *testing.T) {
 	}
 	local, _ := Render("muse", Server{Command: "tool"})
 	updated, err := n.Edit(map[string]map[string]any{"tool": local})
-	if err != nil || strings.Count(string(updated), "schema_version") != 1 || !strings.Contains(string(updated), `"telemetry"`) || !strings.Contains(string(updated), `"transport": "stdio"`) {
+	if err != nil || strings.Count(string(updated), "schema_version") != 1 || !strings.Contains(string(updated), `"telemetry"`) || !strings.Contains(string(updated), `"type": "stdio"`) {
 		t.Fatalf("existing file: %s %v", updated, err)
 	}
 	n, err = ParseNative("muse", []byte(`{"telemetry": {"enabled": false}}`))
@@ -310,10 +310,27 @@ func TestMuseSettings(t *testing.T) {
 	}
 }
 
-// Muse's docs show mcp_servers without schema_version, and its entries name their transport.
+// Muse expands ${NAME} only in a stdio server's env; a header would carry the text ${NAME}.
+func TestMuseReferencesOnlyInEnv(t *testing.T) {
+	if entry, err := Render("muse", Server{Command: "tool", Env: map[string]Value{"TOKEN": {FromEnv: "KEY"}}}); err != nil || entry["env"].(map[string]string)["TOKEN"] != "${KEY}" {
+		t.Fatalf("env: %v %v", entry, err)
+	}
+	for _, server := range []Server{
+		{URL: "https://example.com/mcp", BearerToken: &Value{FromEnv: "KEY"}},
+		{URL: "https://example.com/mcp", Headers: map[string]Value{"X-Key": {FromEnv: "KEY"}}},
+	} {
+		if _, err := Render("muse", server); err == nil {
+			t.Errorf("%+v: rendered a reference Muse sends as text", server)
+		}
+	}
+}
+
+// Muse's settings.json has schema_version; its manual shows mcp_servers without it, and entries
+// there name their transport.
 func TestMuseDetectsPastedJSON(t *testing.T) {
 	for paste, want := range map[string]string{
 		`{"mcp_servers": {"my-tools": {"transport": "stdio", "command": "my-mcp-server", "args": []}}}`: "muse",
+		`{"schema_version": 1, "mcpServers": {"tools": {"type": "stdio", "command": "tool"}}}`:          "muse",
 		`{"transport": "streamable_http", "url": "https://example.com/mcp"}`:                            "muse",
 		`{"transport": "stdio", "command": "tool", "mode": "optional"}`:                                 "muse",
 		`{"transport": "stdio", "command": "tool"}`:                                                     "pi",

@@ -287,6 +287,14 @@ func (s *Service) RenderNative(name string, server Server) []Rendered {
 			}
 			n, err = ParseNative(native, nil)
 		}
+		// A Muse file that keeps its servers under mcp_servers gets the server there.
+		if err == nil && native == "muse" {
+			if data, _, _, readErr := safeRead(path); readErr == nil {
+				if current, parseErr := ParseNative(native, data); parseErr == nil && current.museLegacy {
+					n.museLegacy, entry = true, museSpelled(entry, true)
+				}
+			}
+		}
 		var data []byte
 		if err == nil {
 			data, err = n.Edit(map[string]map[string]any{name: entry})

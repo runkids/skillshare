@@ -114,7 +114,8 @@ func detectJSONFormat(data []byte) string {
 	var schema string
 	_ = json.Unmarshal(document["$schema"], &schema)
 	// mcp_servers in JSON is Muse's settings.json or the example in its docs; Hermes's file is YAML.
-	if document["mcp_servers"] != nil {
+	// Muse requires schema_version in settings.json, whose servers are now under mcpServers.
+	if document["mcp_servers"] != nil || document["schema_version"] != nil && document["mcpServers"] != nil {
 		return "muse"
 	}
 	if document["disabledServers"] != nil || document["enabledServers"] != nil || strings.Contains(schema, "/can1357/oh-my-pi/") {
