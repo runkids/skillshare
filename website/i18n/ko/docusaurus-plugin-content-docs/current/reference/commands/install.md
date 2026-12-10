@@ -233,7 +233,7 @@ skillshare sync
 `push`/`pull`은 git을 통해 실제 skill **파일**을 동기화합니다. `install`은 config에서 실행 시 **source URL**로부터 다시 다운로드합니다. 이 둘은 상호 보완적입니다 — 어떤 상황에 어느 것을 써야 하는지는 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)를 참고하세요.
 :::
 
-인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--update`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
+인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
 
 ### CI용 frozen 설치 {#frozen-install}
 

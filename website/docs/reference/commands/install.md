@@ -240,7 +240,7 @@ Skills with `tracked: true` are cloned with full git history (same as `--track`)
 `push`/`pull` syncs actual skill **files** via git. `install` from config re-downloads from **source URLs**. They're complementary — see [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) for when to use which.
 :::
 
-When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, and `--yes` are not supported (they require a source argument). `--dry-run`, `--update`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
+When using no-arg install, `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, and `--update` are not supported (they require a source argument). `--dry-run`, `--force`, `--skip-audit`, and threshold overrides (`--audit-threshold` / `--threshold` / `-T`) work as expected.
 
 ### Frozen install for CI {#frozen-install}
 

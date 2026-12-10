@@ -93,6 +93,13 @@ func TestInstallExtra_ProjectSubdir(t *testing.T) {
 	if pin := extraPin(t, sb, project, "cursor-rules"); !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(pin) {
 		t.Fatalf("invalid pin: %q", pin)
 	}
+	configBefore := sb.ReadFile(filepath.Join(root, "config.yaml"))
+	reset := sb.RunCLIInDir(project, "extras", "init", "cursor-rules", "--target", "rules-target", "--force", "-p")
+	reset.AssertFailure(t)
+	reset.AssertAnyOutputContains(t, "remove it and install again")
+	if got := sb.ReadFile(filepath.Join(root, "config.yaml")); got != configBefore {
+		t.Fatal("forced init changed the remote extra")
+	}
 	ignore := sb.ReadFile(filepath.Join(root, ".gitignore"))
 	for _, entry := range []string{"extras/cursor-rules/", "extras/.metadata.json"} {
 		if !strings.Contains(ignore, entry) {
@@ -221,6 +228,9 @@ func TestInstallExtra_GlobalInstallAndRestore(t *testing.T) {
 	if got, ok := output["skills"].([]any); ok && len(got) != 0 {
 		t.Errorf("extra reported as skill: %s", result.Stdout)
 	}
+	reset := sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Root, "rules-target"), "--force", "-g")
+	reset.AssertFailure(t)
+	reset.AssertAnyOutputContains(t, "remove it and install again")
 	skipped := sb.RunCLI("install", remote, "--kind", "extra", "--name", "rules", "-g")
 	skipped.AssertSuccess(t)
 	skipped.AssertAnyOutputContains(t, "already installed")
@@ -345,6 +355,33 @@ func TestInstallExtra_UpdateSkipsLocalMetadataFiles(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestInstallExtra_UpdateUsesDefaultBranchWhenBranchOmitted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rule.md"), "default\n")
+	initGitRepo(t, hub)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = hub
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	git("switch", "-c", "alternate")
+	commitHubFile(t, sb, hub, "rule.md", "alternate\n")
+	git("switch", "-")
+	project := sb.SetupProjectDir("claude")
+	args := []string{"install", "file://" + hub, "--kind", "extra", "--name", "rules", "-p"}
+	sb.RunCLIInDir(project, append(args, "--branch", "alternate")...).AssertSuccess(t)
+	sb.RunCLIInDir(project, append(args, "--update")...).AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(project, ".skillshare", "extras", "rules", "rule.md")); got != "default\n" {
+		t.Fatalf("install without --branch kept the alternate checkout: %q", got)
 	}
 }
 
