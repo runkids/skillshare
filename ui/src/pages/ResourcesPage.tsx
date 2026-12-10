@@ -1,5 +1,12 @@
 import { useResourceToggle } from '../hooks/useResourceToggle';
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -878,6 +885,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     ) : null;
   };
 
+  /**
+   * A group head's origin or link target and its counts. It takes only the room the name leaves:
+   * the origin gives way first, then the counts truncate.
+   */
+  const headDetail = (origin: ReactNode, target: string | undefined, counts: ReactNode) => (
+    <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+      {origin}
+      {target && (
+        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={target}>
+          {target}
+        </span>
+      )}
+      <span className="max-w-full shrink-0 truncate text-ink-3">{counts}</span>
+    </span>
+  );
+
   const groupToggle = (key: string, label: string, list: Skill[]) => {
     // A group with nothing to show, such as an unfollowed link, has nothing to open; the slot
     // stays so its icon lines up with the others.
@@ -925,29 +948,26 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
         {g.bundle ? (
-          <b>{g.bundle}</b>
+          <b className="min-w-0 truncate">{g.bundle}</b>
         ) : g.link ? (
-          <b className="font-mono">{g.link.name}</b>
+          <b className="min-w-0 truncate font-mono">{g.link.name}</b>
         ) : g.repo ? (
-          <b className="font-mono">{formatTrackedRepoName(g.repo)}</b>
+          <b className="min-w-0 truncate font-mono">{formatTrackedRepoName(g.repo)}</b>
         ) : g.upstream ? (
-          <b className="font-mono" title={g.upstream}>
+          <b className="min-w-0 truncate font-mono" title={g.upstream}>
             {name}
           </b>
         ) : (
-          <b>{SOURCE_LABEL[g.source]}</b>
+          <b className="min-w-0 truncate">{SOURCE_LABEL[g.source]}</b>
         )}
         {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-        {g.repo && !g.link && repoOrigin(g.repo, g.items)}
-        {g.link && (
-          <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-            {g.link.target}
-          </span>
-        )}
-        <span className="shrink-0 text-ink-3">{meta.filter(Boolean).join(' · ')}</span>
         {dupSets(g.items)}
-        <span className="flex-1" />
+        {headDetail(
+          g.repo && !g.link ? repoOrigin(g.repo, g.items) : null,
+          g.link?.target,
+          meta.filter(Boolean).join(' · '),
+        )}
         {!isAgent && asLabel && pool.length > 0 && (
           <GroupTargets name={name} pool={pool} align="end" />
         )}
@@ -993,36 +1013,24 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       ) : (
         <Folder size={15} className="shrink-0 text-ink-2" />
       )}
-      <b className={g.key ? 'font-mono' : ''}>{folderLabel(g)}</b>
+      <b className={`min-w-0 truncate ${g.key ? 'font-mono' : ''}`}>{folderLabel(g)}</b>
       {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-      {g.repo && !g.link && repoOrigin(g.key, g.items)}
-      {g.link && (
-        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-          {g.link.target}
-        </span>
-      )}
-      <span className="shrink-0 text-ink-3">
-        {g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length)}
-      </span>
       {dupSets(g.items)}
-      {g.link && !isAgent && (
-        <>
-          <span className="flex-1" />
-          {unlinkButton(g.link)}
-        </>
+      {headDetail(
+        g.repo && !g.link ? repoOrigin(g.key, g.items) : null,
+        g.link?.target,
+        g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length),
       )}
+      {g.link && !isAgent && unlinkButton(g.link)}
       {movable(g) && (
-        <>
-          <span className="flex-1" />
-          <button
-            type="button"
-            className="ss-ib"
-            aria-label={t('resources.table.actions')}
-            onClick={(e) => openFolderMenu(e, g.key)}
-          >
-            <Ellipsis size={16} />
-          </button>
-        </>
+        <button
+          type="button"
+          className="ss-ib"
+          aria-label={t('resources.table.actions')}
+          onClick={(e) => openFolderMenu(e, g.key)}
+        >
+          <Ellipsis size={16} />
+        </button>
       )}
     </div>
   );

@@ -401,7 +401,8 @@ export default function ExtrasList({
               <span className="ss-cat sm extra">
                 {extra.file ? <FileText size={14} /> : <FolderPlus size={14} />}
               </span>
-              <span className="font-mono font-semibold">
+              {/* One line: the source path beside it truncates instead. */}
+              <span className="whitespace-nowrap font-mono font-semibold">
                 {onProjectPage ? bareExtraName(extra) : extra.name}
               </span>
               {extra.project && !onProjectPage && (
