@@ -99,7 +99,7 @@ The draft is in English only: the text that would be pasted into GitHub, with no
 - PR that needs changes: say what has to change for it to merge, as work to finish together.
 - PR that does not follow `CONTRIBUTING.md`: quote the rule, state the fact that breaks it (for example, the issue has no `approved` label), and say what would bring it in line. No judgement of the contributor. Mention that this skill, `skillshare-contribution-check`, runs these checks before a PR is opened.
 - Never ask the contributor to test an unreleased branch or PR; say which release has the fix, or that it ships in the next one.
-- End the draft with this line, after a blank line, so readers know an agent helped write it. Put in the name of the tool that is writing it, such as Claude Code or Codex. `<sub>` renders it as small text on GitHub:
+- When the draft gives your assessment of an issue or PR, such as whether it follows `CONTRIBUTING.md` or should be built or merged, end it with this line after a blank line, so readers know the judgement came from an agent. Put in the name of the tool that is writing it, such as Claude Code or Codex. `<sub>` renders it as small text on GitHub. Other replies, such as the maintainer's own part in a design discussion, have no such line:
 
   ```
   <sub>Assisted-by: <agent></sub>
