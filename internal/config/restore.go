@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/install"
@@ -67,8 +69,25 @@ type TrackedRestore struct {
 	// Repos names the tracked repos installed; InstalledSkills names the
 	// skills found inside them.
 	Repos []string
+	// Records are the missing tracked repos it tried to install.
+	Records []install.SkillEntryDTO
+	// Moved names the installed repos whose content differs from their
+	// recorded hashes: upstream moved on after the record was made, and an
+	// audit reports the difference until an update records it.
+	Moved []string
 	// Legacy is a registry.yaml not yet migrated, so nothing was restored.
 	Legacy bool
+}
+
+// InstallCommand is the command that installs the tracked repo named name
+// despite the audit, built from its record; empty when it was not attempted.
+func (r TrackedRestore) InstallCommand(name string) string {
+	for _, e := range r.Records {
+		if e.FullName() == name {
+			return e.TrackedInstallCommand()
+		}
+	}
+	return ""
 }
 
 // RestoreTrackedRepos clones the tracked repos whose checkout is missing. It
@@ -91,6 +110,7 @@ func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.I
 	if len(missing) == 0 {
 		return res, nil
 	}
+	res.Records = missing
 	res.ConfigInstallResult, err = install.InstallFromConfig(entriesContext{ctx, missing}, opts)
 	done := map[string]bool{}
 	for _, names := range [][]string{res.FailedSkills, res.SkippedSkills} {
@@ -103,7 +123,30 @@ func RestoreTrackedRepos(cfg *Config, ctx install.InstallContext, opts install.I
 			res.Repos = append(res.Repos, name)
 		}
 	}
+	res.Moved = movedSinceRecorded(sourceDir, store, res.Repos, opts)
 	return res, err
+}
+
+// movedSinceRecorded lists the repos whose checkout no longer matches the
+// hashes recorded for it. Refreshing them would write the committed metadata.
+func movedSinceRecorded(sourceDir string, store *install.MetadataStore, repos []string, opts install.InstallOptions) []string {
+	installed := map[string]bool{}
+	for _, name := range repos {
+		installed[name] = true
+	}
+	var moved []string
+	for _, key := range store.TrackedDeclarations() {
+		entry := store.Get(key)
+		rel := filepath.ToSlash(install.KeyToRelPath(key, entry))
+		if !installed[rel] || len(entry.FileHashes) == 0 {
+			continue
+		}
+		if hashes, err := install.ComputeFileHashes(filepath.Join(sourceDir, filepath.FromSlash(rel)), opts.SourceFollow); err == nil && !maps.Equal(hashes, entry.FileHashes) {
+			moved = append(moved, rel)
+		}
+	}
+	slices.Sort(moved)
+	return moved
 }
 
 func wrapMetadataErr(err error) error {

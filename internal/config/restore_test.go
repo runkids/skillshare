@@ -61,6 +61,9 @@ func TestRestoreTrackedRepos_OnlyTrackedAndWritesNoMetadata(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "plain")); !os.IsNotExist(err) {
 		t.Fatalf("restored a plain record: %v", err)
 	}
+	if !reflect.DeepEqual(result.Moved, []string{"_team"}) {
+		t.Fatalf("moved = %v, want the advanced repo", result.Moved)
+	}
 	if after, err := os.ReadFile(filepath.Join(dir, install.MetadataFileName)); err != nil || string(after) != string(before) {
 		t.Fatalf("restore wrote metadata (%v):\n%s", err, after)
 	}

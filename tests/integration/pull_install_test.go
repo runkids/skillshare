@@ -32,7 +32,8 @@ func TestPullInstall_RestoreLeavesSourceClean(t *testing.T) {
 		}
 	}
 
-	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	result := b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
+	result.AssertSuccess(t)
 	if !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
 		t.Fatal("tracked repo was not restored")
 	}
@@ -52,6 +53,20 @@ func TestPullInstall_RestoreLeavesSourceClean(t *testing.T) {
 	if got := testutil.RunGit(t, b.SourcePath, "show", "HEAD:.metadata.json"); got != recorded {
 		t.Fatalf("records changed:\n%s\nwant:\n%s", got, recorded)
 	}
+
+	// The restored repo differs from its record, which the restore cannot
+	// refresh without dirtying the tree; it names the update that does.
+	const note = "_team changed upstream since it was recorded; audit reports the difference until skillshare update _team -g records it and you push"
+	result.AssertOutputContains(t, note)
+	if out := b.RunCLIEnv(b.MachineEnv(), "audit", "_team", "--format", "json", "-g"); !strings.Contains(out.Stdout, "content-tampered") {
+		t.Fatalf("audit does not report the restored difference:\n%s", out.Stdout)
+	}
+	b.RunCLIEnv(b.MachineEnv(), "update", "_team", "-g").AssertSuccess(t)
+	b.RunCLIEnv(b.MachineEnv(), "push", "-m", "Record team", "-g").AssertSuccess(t)
+	if out := b.RunCLIEnv(b.MachineEnv(), "audit", "_team", "--format", "json", "-g"); strings.Contains(out.Stdout, "content-tampered") {
+		t.Fatalf("audit still reports the update:\n%s", out.Stdout)
+	}
+	assertClean("update and push")
 }
 
 func pullInstallMachines(t *testing.T) (*testutil.Sandbox, *testutil.Sandbox, string, string) {
@@ -95,6 +110,9 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "Install", "Installed 1 tracked repo")
+	if strings.Contains(result.Stdout, "changed upstream") {
+		t.Fatalf("noted a repo that matches its record:\n%s", result.Stdout)
+	}
 	for _, path := range []string{filepath.Join(b.SourcePath, "_team", ".git"), filepath.Join(target, "_team", "SKILL.md")} {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("missing %s: %v", path, err)
@@ -136,12 +154,26 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 	result = b.RunCLIEnv(b.MachineEnv(), "pull", "-g")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "blocked by security audit")
-	result.AssertAnyOutputContains(t, "retry in a terminal, which asks before installing a blocked repo")
-	if strings.Contains(result.Stdout+result.Stderr, "--force") {
-		t.Fatalf("pull offered --force for a blocked restore:\n%s%s", result.Stdout, result.Stderr)
+	if strings.Contains(result.Stdout+result.Stderr, "use --force") {
+		t.Fatalf("pull offered its own --force for a blocked restore:\n%s%s", result.Stdout, result.Stderr)
 	}
 	if b.FileExists(filepath.Join(b.SourcePath, "_team")) {
 		t.Fatal("unsafe repo installed")
+	}
+	// A pull cannot override the audit; the hint names the install that does,
+	// and it keeps the record.
+	override := nextCommand(t, result.Stdout, "install _team despite the audit, then push")
+	b.RunCLIEnv(b.MachineEnv(), strings.Fields(strings.TrimPrefix(override, "skillshare "))...).AssertSuccess(t)
+	if store, err := install.LoadMetadata(b.SourcePath); err != nil || !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) || !store.Get("_team").Tracked {
+		t.Fatalf("%s did not install the tracked repo: %v", override, err)
+	}
+	b.RunCLIEnv(b.MachineEnv(), "push", "-m", "Accept team", "-g").AssertSuccess(t)
+	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)
+	if out := testutil.RunGit(t, b.SourcePath, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+		t.Fatalf("pull after the override left the source dirty:\n%s", out)
+	}
+	if err := os.RemoveAll(filepath.Join(b.SourcePath, "_team")); err != nil {
+		t.Fatal(err)
 	}
 	testutil.RunGit(t, work, "revert", "--no-edit", "HEAD")
 	testutil.RunGit(t, work, "push", "origin", "HEAD:main")
@@ -187,6 +219,18 @@ func TestPullInstall_SharedFixture(t *testing.T) {
 		t.Fatalf("missing failed names in oplog: %+v %v", entries, err)
 	}
 	assertRetryHintAfterSync(t, result.Stdout)
+}
+
+// nextCommand returns the Next-block command whose description is desc.
+func nextCommand(t *testing.T, stdout, desc string) string {
+	t.Helper()
+	for _, line := range strings.Split(stdout, "\n") {
+		if cmd, rest, ok := strings.Cut(strings.TrimSpace(line), "  "); ok && strings.TrimSpace(rest) == desc {
+			return cmd
+		}
+	}
+	t.Fatalf("no Next command %q:\n%s", desc, stdout)
+	return ""
 }
 
 // assertRetryHintAfterSync checks the install retry hint follows the sync output

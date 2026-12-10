@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
@@ -36,7 +37,7 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (config.Tra
 		return result, nil
 	}
 	start := time.Now()
-	opts := install.InstallOptions{Quiet: true, AuditThreshold: cfg.Audit.BlockThreshold, SourceFollow: cfg.SkillsWalk().Follow, AuditConfirm: interactiveAuditConfirm(false, "Install anyway?", "installed")}
+	opts := install.InstallOptions{Quiet: true, AuditThreshold: cfg.Audit.BlockThreshold, SourceFollow: cfg.SkillsWalk().Follow}
 	var spinner *ui.Spinner
 	if ui.IsTTY() {
 		opts.OnProgress = func(line string) {
@@ -70,22 +71,34 @@ func restorePulledSkills(cfg *config.Config, dryRun bool, width int) (config.Tra
 			ui.StepFail(failure.Name, reason)
 		}
 	}
+	if len(result.Moved) > 0 {
+		names := strings.Join(result.Moved, " ")
+		ui.Note(fmt.Sprintf("%s changed upstream since it was recorded; audit reports the difference until skillshare update %s -g records it and you push", names, names))
+	}
 	return result, errors.Join(err, allFailedError(len(result.Repos)+result.Skipped, result.Failures, "tracked repo"))
 }
 
-// restoreRetryHint is the Next pair that retries failed restores, empty when
-// none failed. A pull retries only the missing tracked repos and prunes
-// nothing; in a terminal it asks before installing a repo the audit blocks.
+// restoreRetryHint is the Next block for failed restores, empty when none
+// failed. A pull retries the missing tracked repos and prunes nothing, but it
+// cannot override the audit: a tracked install never asks, and accepting would
+// write the records. So a blocked repo gets the install that overrides it,
+// whose record change is then pushed. The block keeps to three commands.
 func restoreRetryHint(res config.TrackedRestore) []string {
-	switch {
-	case len(res.Failures) == 0:
-		return nil
-	case anyAuditBlocked(res.Failures) && canAsk():
-		return []string{"skillshare pull", "retry and accept the audit prompt"}
-	case anyAuditBlocked(res.Failures):
-		return []string{"skillshare pull", "retry in a terminal, which asks before installing a blocked repo"}
+	var hint []string
+	retry := false
+	for _, f := range res.Failures {
+		if !errors.Is(f.Err, audit.ErrBlocked) {
+			retry = true
+			continue
+		}
+		if cmd := res.InstallCommand(f.Name); cmd != "" {
+			hint = append(hint, cmd, "install "+f.Name+" despite the audit, then push")
+		}
 	}
-	return []string{"skillshare pull", "retry the failed tracked repos"}
+	if retry {
+		hint = append([]string{"skillshare pull", "retry the failed tracked repos"}, hint...)
+	}
+	return hint[:min(len(hint), 6)]
 }
 
 // syncAfterRestore syncs the pulled scope, then prints the restore retry hint
