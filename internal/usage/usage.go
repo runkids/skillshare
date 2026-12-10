@@ -115,12 +115,18 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 // that name the same folder, as every Pi does under PI_CODING_AGENT_SESSION_DIR, share
 // one entry, so a target reading several of them counts its logs once.
 func withPiSessionDirs(srcs []Source) []Source {
+	// A folder inside a Pi source's sessions/ is already read as one working directory's.
+	read := map[string]bool{}
+	for _, src := range srcs {
+		if src.Agent == "pi" && !src.SessionDir {
+			read[filepath.Join(src.ConfigDir, "sessions")] = true
+		}
+	}
 	for _, src := range srcs {
 		if src.Agent != "pi" || src.SessionDir {
 			continue
 		}
-		// A folder inside sessions/ is already read as one working directory's.
-		if dir := piSessionDir(src.ConfigDir); dir != "" && filepath.Dir(dir) != filepath.Join(src.ConfigDir, "sessions") {
+		if dir := piSessionDir(src.ConfigDir); dir != "" && !read[filepath.Dir(dir)] {
 			if moved := (Source{Agent: "pi", ConfigDir: dir, SessionDir: true}); !slices.Contains(srcs, moved) {
 				srcs = append(srcs, moved)
 			}

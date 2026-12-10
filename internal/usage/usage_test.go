@@ -609,6 +609,29 @@ func TestReaderTarget_CountsASessionFolderInsideSessionsOnce(t *testing.T) {
 	}
 }
 
+func TestReaderTarget_CountsASessionFolderAnotherPiReadsOnce(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	// Inside the default Pi's sessions/, which the default source already reads; the
+	// second account's source must not add it again.
+	project := filepath.Join(home, ".pi", "agent", "sessions", "--work-app--")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", project)
+	shared := filepath.Join(home, ".agents", "skills")
+	logAt(t, filepath.Join(project, "a.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
+	reader := NewReader(false, map[string]config.TargetConfig{"pi-work": {Agent: "pi", ConfigDir: filepath.Join(home, ".pi-work")}})
+
+	used := reader.Target("universal", config.TargetConfig{Path: shared}, "")
+
+	if used == nil {
+		t.Fatal("universal has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 1 {
+		t.Errorf("review = %d, want 1", got)
+	}
+}
+
 // A filtered list keeps saying whose logs a borrowed target was counted from.
 func TestSummarize_KeepsTheLogsItCameFrom(t *testing.T) {
 	got := Summarize(&TargetUsage{Days: Days, From: []string{"codex", "pi"}}, []*SkillUsage{{Count: 0}}, []int{10})
