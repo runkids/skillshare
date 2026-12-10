@@ -297,6 +297,40 @@ describe('Sync page last sync', () => {
     expect(dialog).not.toHaveTextContent('old');
   });
 
+  it('narrows the list to one project or to the global targets', async () => {
+    const user = userEvent.setup();
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const changes = { claude: 'everywhere', 'web@claude': 'web-only', 'api@claude': 'api-only' };
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: Object.keys(changes).map((name) => target(name)),
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: Object.entries(changes).map(([name, skill]) => ({
+        target: name,
+        items: [{ skill, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(screen.getByText('web-only')).toBeInTheDocument();
+    expect(screen.queryByText('api-only')).not.toBeInTheDocument();
+    expect(screen.queryByText('everywhere')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('everywhere')).toBeInTheDocument();
+    expect(screen.queryByText('web-only')).not.toBeInTheDocument();
+  });
+
   it('does not offer Discard all for a skill a symlink-mode target already exposes', async () => {
     const skill = (flatName: string) => ({
       name: flatName,
