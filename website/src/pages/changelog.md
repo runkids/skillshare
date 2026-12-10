@@ -9,6 +9,22 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.4] - 2026-12-10
+
+
+* **readme:** describe v0.38.4 ([8b41c39](https://github.com/runkids/skillshare/commit/8b41c399b08a7a9770e6adc1ba1c425694bc47e1))
+
+
+### New Features
+
+* **ui:** tell project targets apart from global ones on the Sync page ([#1297](https://github.com/runkids/skillshare/issues/1297)) ([cc89a77](https://github.com/runkids/skillshare/commit/cc89a77eb015fc86821e6705d6aa388adb790a63))
+
+
+### Bug Fixes
+
+* **mcp:** keep Pi 1.8 MCP entries and moved sessions working ([#1293](https://github.com/runkids/skillshare/issues/1293)) ([6088b59](https://github.com/runkids/skillshare/commit/6088b5938b0700ee81025b16f2b61cd0a5447096))
+* **ui:** save projects with skills and agents off, keep group head names on one line ([#1295](https://github.com/runkids/skillshare/issues/1295)) ([3e2b7f2](https://github.com/runkids/skillshare/commit/3e2b7f246ba18e476e1b9b1ebf744ad9ffdafd91))
+
 ## [0.38.3] - 2026-12-09
 
 ### New Features
