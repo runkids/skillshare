@@ -361,7 +361,15 @@ export default function SyncPage() {
     .sort();
   // With project targets the filter also offers each scope, valued '<project>@' ('@' for global)
   // as byTargetOrProject keys them; target names never end with '@', so the two cannot clash.
-  const filterScopes = [...new Set(filterNames.map(projectOf))].sort();
+  // Scopes come from every change the filter can show, not only from targets: a folder added for
+  // MCP alone has no target, and an MCP file is named by its client.
+  const filterScopes = [
+    ...new Set(
+      PARTS.filter((p) => p !== 'extra').flatMap((p) =>
+        items[p].flatMap((i) => targetsOf(i).map(projectOf)),
+      ),
+    ),
+  ].sort();
   const scoped = filterScopes.some(Boolean);
   // A target that no longer has changes (after a sync) drops out of the filter.
   const only =
@@ -802,7 +810,7 @@ export default function SyncPage() {
       <Tally marks={total} />
     </span>
   );
-  const filterSelect = filterNames.length > 1 && (
+  const filterSelect = filterNames.length + (scoped ? filterScopes.length : 0) > 1 && (
     <Select
       // Beside the pill buttons, the field takes their corners and padding, whatever the theme sets.
       className="min-w-36 [&_.ss-inp]:rounded-btn [&_.ss-inp]:px-3.5"
@@ -821,9 +829,10 @@ export default function SyncPage() {
                     label: s || t('resources.targets.global'),
                     mono: Boolean(s),
                     icon: s ? <Folder size={14} /> : <Globe size={14} />,
-                    trailing: t(plural('sync.localIn.targets', names.length), {
-                      count: names.length,
-                    }),
+                    trailing:
+                      names.length > 0
+                        ? t(plural('sync.localIn.targets', names.length), { count: names.length })
+                        : undefined,
                     separated: true,
                   },
                 ]

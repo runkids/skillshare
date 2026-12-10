@@ -332,7 +332,7 @@ describe('Sync page last sync', () => {
     expect(screen.queryByText('web-only')).not.toBeInTheDocument();
   });
 
-  it("keeps a project's MCP changes under that project, not under Global", async () => {
+  it("keeps a project's MCP changes under that project, even one with no skills, not under Global", async () => {
     const user = userEvent.setup();
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.mocked(api.listTargets).mockResolvedValue({
@@ -366,6 +366,8 @@ describe('Sync page last sync', () => {
         changes: [
           change('global-server', '/home/me/.claude.json'),
           change('site-server', '/home/me/code/site/.mcp.json', '~/code/site'),
+          // A folder added for MCP alone: no skills project, so no target names it.
+          change('blog-server', '/home/me/code/blog/.mcp.json', '~/code/blog'),
         ],
         blocked: false,
         revision: 'r',
@@ -383,6 +385,12 @@ describe('Sync page last sync', () => {
     await user.click(filter);
     await user.click(screen.getByRole('option', { name: /^Global/ }));
     expect(screen.getByText('global-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('blog-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^blog/ }));
+    expect(screen.getByText('blog-server')).toBeInTheDocument();
     expect(screen.queryByText('site-server')).not.toBeInTheDocument();
   });
 
