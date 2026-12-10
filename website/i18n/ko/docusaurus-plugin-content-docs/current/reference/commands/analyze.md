@@ -104,7 +104,7 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude가 skill을 로드하거나 사용자가 `/skill-name`을 입력함. 두 경우는 따로 집계됩니다 |
 | Codex | `~/.codex/sessions/` | Codex가 skill의 `SKILL.md`를 읽음 |
-| Pi | `~/.pi/agent/sessions/` | Pi가 skill의 `SKILL.md`를 읽음 |
+| Pi | `~/.pi/agent/sessions/`와, `PI_CODING_AGENT_SESSION_DIR`이 가리키는 폴더(없으면 Pi 전역 `settings.json`의 절대 경로 또는 `~`로 시작하는 `sessionDir`) | Pi가 skill의 `SKILL.md`를 읽음 |
 | Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더 | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
 
 `analyze`는 이 로그를 읽기만 합니다. hook을 설치하지 않고, 도구의 파일을 변경하지 않으며, 어디로도 아무것도 보내지 않습니다. 로그 파일 이름과 그 안에서 찾아낸 skill 폴더 및 시각을 skillshare의 cache 폴더(`usage/`)에 보관하므로, 다음 실행에서는 변경된 로그만 읽습니다. 이 폴더는 삭제해도 안전합니다. 두 번째 계정용 target은 자체 config 디렉터리에 있는 로그를 읽습니다.
@@ -114,6 +114,7 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 - 사용은 skill이 로드된 폴더가 속한 target에 집계됩니다. 따라서 project target은 그 project의 skill 폴더에서 로드된 횟수를 집계하고, global target은 나머지를 집계합니다. 한 번의 로드가 둘 이상의 target에 집계될 수 있습니다. Codex는 target의 폴더가 아니라 skill의 실제 폴더를 기록하므로, 같은 source에 연결된 두 Codex target은 모두 그 로드를 집계하고, `codex`와 `universal`(둘 다 `~/.agents/skills`)처럼 폴더를 공유하는 target도 그 폴더에서의 로드를 모두 집계합니다. 이런 target은 각각 다른 target을 **Also counted for** 아래에 표시하며, 터미널 UI의 skill 상세 정보와 대시보드 표 아래의 안내도 마찬가지입니다. 이들의 횟수를 더하면 해당 로드를 두 번 세게 됩니다.
 - `universal`(`~/.agents/skills`)처럼 도구 자체가 읽을 수 있는 로그를 보관하지 않는 target에는 그 폴더를 읽는 위 도구들의 로드가 표시됩니다. `~/.agents/skills`를 읽는 도구는 Codex, Pi, OMP이며 Claude Code는 읽지 않습니다. 이 도구들의 두 번째 계정을 별도의 target으로 설정했다면 그 로그도 집계됩니다. 같은 폴더를 읽는 Cursor 같은 도구는 `analyze`가 읽을 수 있는 로그를 보관하지 않으므로 그 로드는 집계되지 않고, 그 도구만 쓰는 skill은 사용하지 않은 것으로 표시됩니다. 이런 target은 `by_user`와 `by_agent`를 구분하지 않으며, 미사용 줄에는 로그를 읽은 도구가 표시됩니다(`from omp, pi logs`). 대시보드의 **Context** 페이지에서는 표 아래 안내에 그 도구들의 로고가 표시됩니다.
 - 로그는 도구가 보관하는 기간까지만 거슬러 올라갑니다. Claude Code는 기본적으로 30일이 지난 transcript를 삭제합니다.
+- `--session-dir`, 또는 상대 경로나 프로젝트 수준의 `sessionDir`로 저장된 Pi 세션은 Skillshare가 그 폴더를 알 수 없으므로 읽지 않습니다.
 - 지난 30일 동안 세션이 없는 target은 사용량을 전혀 표시하지 않습니다. "데이터 없음"은 "사용하지 않음"이 아니기 때문입니다. 이 도구들 중 어느 것도 읽지 않는 target(예: Cursor의 `~/.cursor/skills`)은 이전과 동일하게 표시됩니다.
 - `analyze`가 읽을 수 없는 로그는 데이터 없음으로 처리됩니다. 이 때문에 명령이 실패하는 일은 없습니다.
 

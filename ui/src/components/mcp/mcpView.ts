@@ -500,6 +500,7 @@ export const parsePiOptions = (
       const oauth = options.oauth;
       if (
         'clientRegistration' in oauth &&
+        oauth.clientRegistration !== 'auto' &&
         oauth.clientRegistration !== 'dcr' &&
         oauth.clientRegistration !== 'cimd'
       )

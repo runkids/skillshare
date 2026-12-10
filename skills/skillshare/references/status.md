@@ -98,7 +98,8 @@ the skill folder. `skillshare analyze --fail-on error` (or `warning`) exits 1 wh
 skill has lint issues at that severity or worse, for CI.
 
 For Claude Code, Codex, Pi and OMP targets (and targets they read, such as `universal`), `analyze` also reads the tool's own session logs
-(read-only) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
+(read-only; for Pi also the folder `PI_CODING_AGENT_SESSION_DIR`, or an absolute or `~` `sessionDir` in its global
+`settings.json`, names, but not `--session-dir` or a relative or project `sessionDir`) and adds `usage` to each skill (`count` in the last 30 days, `last_used`, and for
 Claude `by_user`/`by_agent`) and to the target (`unused_skills`, `unused_tokens`). A skill with
 `usage.count: 0` is a candidate to disable; a target or skill without `usage` has no data,
 which is not the same as unused. `usage.shared` (on a target and on each skill) names other targets that

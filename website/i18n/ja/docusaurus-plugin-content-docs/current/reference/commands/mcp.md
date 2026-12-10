@@ -284,6 +284,7 @@ mode では、Skillshare は `fromEnv` または `bearerToken` を使う Kilo Co
 OpenCode と Kilo Code は `local`/`remote` タイプと `{env:VARIABLE}` 参照を使用し、Grok は
 `${VARIABLE}` 参照を使用します。Skillshare はこれらを自動的に変換します。Claude の
 `"type": "streamable-http"` は HTTP としてインポートされます。無効化された接続はインポートをブロックします。
+`npx -y foo` のように引数を含む `command` は、警告付きで `npx` としてインポートされ、残りは `args` に入ります。Agent は `command` を 1 つの実行ファイルとして起動するためです（Windows の Pi も 1.8.0 から同様）。最初の語がパスのコマンドや、引用符を含むコマンドはそのまま保持されます。
 Codex の `startup_timeout_sec` や Claude Code の `alwaysLoad` のような、ポータブルな対応形式がないその他のネイティブオプションは、
 その Agent の [`options`](#agent-options) の下にインポートされるため、sync はそれを書き戻しますが、他の Agent には書き込みません。平文の認証情報や `null` のように `options` に保持できないフィールドは、警告付きでインポートから除外され、sync は Agent の既存エントリ内にそれを維持します。Pi は内蔵 MCP を使います。
 [下記](#pi)を参照してください。
@@ -1231,7 +1232,7 @@ Pi 1.0.4 の `--no-mcp` はその実行中の MCP を無効にします。`--too
 
 `piOptions` は、Pi の内蔵 MCP のその他のサーバー別フィールドを保持します。受け取るのは Pi だけです。
 
-- `oauth.clientRegistration` は `dcr`（Pi の既定値）または `cimd`（Pi 1.0.1 以降）を受け付けます。`cimd` では `clientId` と `clientName` を指定できません。`callbackUrl` は HTTP、ホストは `localhost` または `127.0.0.1`、パスは `/callback` が必要です。認可サーバーは公開クライアントの CIMD に対応している必要があります。
+- `oauth.clientRegistration` は `auto`（Pi 1.5.0 以降の既定値）、`dcr`（1.5.0 より前の既定値）、または `cimd`（Pi 1.0.1 以降）を受け付けます。`cimd` では `clientId` と `clientName` を指定できません。`callbackUrl` は HTTP、ホストは `localhost` または `127.0.0.1`、パスは `/callback` が必要です。認可サーバーは公開クライアントの CIMD に対応している必要があります。
 - `exposure` は `codemode`（Pi の既定）、`codemode-deferred`（`codemode` の旧名）、`deferred`、`direct`、`hidden` を
   受け付けます。`toolExposure` はツール名またはワイルドカードパターンをこれらの値のいずれかに対応付けます。
   完全一致の名前が優先され、次に最初に一致したパターンが採用されます。Skillshare はインポートと

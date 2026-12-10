@@ -106,6 +106,8 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   not discovery draft v0.2). It leaves out skills Executor would reject (non-text
   `metadata`/`license`/`allowed-tools`, a file over 2 MB or not UTF-8, a file name with `%` or `\`, a name used twice)
   and errors past 1,000 files, 20 MB, or a 2 MB `index.json`; narrow with `--target`. `--check` lists them.
+- Import moves arguments written into `command` (`npx -y foo`) to `args`, with a warning, unless the
+  first word is a path or the text has quotes: Agents start `command` as one executable.
 - Noninteractive `import` without a name only lists candidates. Use `--replace` only
   when replacing is intended.
 - An `update` with the message `same settings, laid out one field per line` is a
@@ -356,7 +358,7 @@ skillshare mcp add docs --url https://example.com/mcp --target pi --pi-options '
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-- `oauth.clientRegistration` accepts `dcr` (Pi default) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
+- `oauth.clientRegistration` accepts `auto` (Pi 1.5.0+, its default), `dcr` (the default before 1.5.0) or `cimd` (Pi 1.0.1+). With `cimd`, omit `clientId` and `clientName`; a `callbackUrl` must use HTTP on `localhost` or `127.0.0.1` with path `/callback`. The authorization server must support CIMD for public clients.
 - `exposure` sits next to `tools` and also sets how allowed tools are offered. Prefer
   `tools` over `toolExposure`; a server cannot set both.
 - JSON replaces the source options. A cleared field is removed from Pi's file when

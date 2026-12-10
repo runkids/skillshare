@@ -104,7 +104,7 @@ token 估算採用 `chars / 4` 作為近似值。
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude 載入該 skill，或你輸入 `/skill-name`。兩者分開計算 |
 | Codex | `~/.codex/sessions/` | Codex 讀取該 skill 的 `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/` | Pi 讀取該 skill 的 `SKILL.md` |
+| Pi | `~/.pi/agent/sessions/`，以及 `PI_CODING_AGENT_SESSION_DIR` 指向的資料夾（未設定時為 Pi 全域 `settings.json` 中絕對路徑或以 `~` 開頭的 `sessionDir`） | Pi 讀取該 skill 的 `SKILL.md` |
 | Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的資料夾 | OMP 讀取 `skill://<name>`，或該 skill 的 `SKILL.md`。subagent 的 session 也會計入 |
 
 `analyze` 只會讀取這些記錄。它不安裝任何 hook、不更動工具的任何檔案，也不會把任何資料傳到任何地方：它會把記錄檔的檔名，以及在其中找到的 skill 資料夾與時間，存在 skillshare 的快取資料夾（`usage/`），所以下一次執行只讀取有變動的記錄。這個資料夾可以放心刪除。第二個帳號的 target 會讀取它自己設定目錄中的記錄。
@@ -114,6 +114,7 @@ token 估算採用 `chars / 4` 作為近似值。
 - 一次使用會算在載入該 skill 的資料夾所屬的 target 上，所以 project target 計算的是從該 project 的 skill 資料夾載入的次數，其餘的算在 global target 上。一次載入可能同時算在不只一個 target 上。Codex 記錄的是 skill 實際所在的資料夾，而不是 target 的資料夾，所以連到同一個 source 的兩個 Codex target 都會計入它；共用同一個資料夾的 target，例如 `codex` 與 `universal`（兩者都是 `~/.agents/skills`），也都會計入從該資料夾載入的次數。每個這樣的 target 會在 **Also counted for** 下列出其他的 target，終端機 UI 中該 skill 的詳細資訊與儀表板表格下方的說明也一樣；把它們的次數相加，這些載入就會被重複計算。
 - 工具本身沒有可讀記錄的 target，例如 `universal`（`~/.agents/skills`），會顯示上述工具中讀取其資料夾的那些載入：Codex、Pi 與 OMP 會讀取 `~/.agents/skills`，Claude Code 不會。這些工具的第二個帳號若設定成自己的 target，它的記錄也會計入。同樣讀取該資料夾的其他工具（例如 Cursor）沒有 `analyze` 能讀取的記錄，所以它們的載入不會被計入，只有它們在用的 skill 會顯示為未使用。這類 target 不區分 `by_user` 與 `by_agent`，它的未使用那一行會列出讀了哪些工具的記錄（`from omp, pi logs`）。在儀表板的 **Context** 頁面，表格下方的說明會顯示這些工具的圖示。
 - 記錄只能回溯到工具保留的範圍。Claude Code 預設會在 30 天後刪除對話記錄。
+- 用 `--session-dir`，或用相對路徑、專案層級 `sessionDir` 儲存的 Pi session，Skillshare 無從得知這些資料夾，因此不會讀取。
 - 過去 30 天內沒有任何 session 的 target 完全不會顯示用量，因為「沒有資料」不等於「沒有使用」。上述工具都不讀取的 target（例如 Cursor 的 `~/.cursor/skills`），顯示方式與以前相同。
 - `analyze` 無法讀取的記錄會視為沒有資料，絕不會讓指令失敗。
 

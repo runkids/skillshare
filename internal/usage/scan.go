@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/zstd"
+
+	"skillshare/internal/config"
 )
 
 // cacheVersion changes whenever a parser reads logs differently.
@@ -45,6 +47,26 @@ var parsers = map[string]parser{
 		globs: []string{"sessions/*/*.jsonl", "sessions/*/*/*.jsonl"},
 		parse: parseOmp,
 	},
+}
+
+// piSessionDir is the folder Pi saves sessions in when it is moved, or "":
+// PI_CODING_AGENT_SESSION_DIR, else an absolute or ~ sessionDir in Pi's global settings.
+// --session-dir, a relative sessionDir and a project's own sessionDir name folders this
+// cannot know.
+func piSessionDir(configDir string) string {
+	dir := os.Getenv("PI_CODING_AGENT_SESSION_DIR")
+	if dir == "" {
+		var settings struct {
+			SessionDir string `json:"sessionDir"`
+		}
+		data, _ := os.ReadFile(filepath.Join(configDir, "settings.json"))
+		_ = json.Unmarshal(data, &settings)
+		dir = settings.SessionDir
+	}
+	if dir = config.ExpandPath(dir); !filepath.IsAbs(dir) {
+		return ""
+	}
+	return filepath.Clean(dir)
 }
 
 // maxCacheAge is how old a scan may be and still answer for a command that reads
@@ -79,7 +101,12 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 	if !ok {
 		return Report{}
 	}
-	sum := sha256.Sum256([]byte(src.ConfigDir))
+	key := src.ConfigDir
+	if src.SessionDir {
+		// Its own cache, apart from a config directory at the same path.
+		key += "\x00sessions"
+	}
+	sum := sha256.Sum256([]byte(key))
 	cachePath := filepath.Join(cacheDir, src.Agent+"-"+hex.EncodeToString(sum[:6])+".json")
 	old, scanned := readCache(cachePath)
 
@@ -96,7 +123,12 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 	} else {
 		home, _ := os.UserHomeDir()
 		changed := false
-		for _, pattern := range p.globs {
+		globs := p.globs
+		if src.SessionDir {
+			// A moved Pi session folder holds the logs directly, not by working directory.
+			globs = []string{"*.jsonl"}
+		}
+		for _, pattern := range globs {
 			paths, _ := filepath.Glob(filepath.Join(src.ConfigDir, filepath.FromSlash(pattern)))
 			for _, path := range paths {
 				info, err := os.Stat(path)

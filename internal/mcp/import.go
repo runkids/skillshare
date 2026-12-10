@@ -79,6 +79,19 @@ func importValue(key, value string, warnings *[]string) Value {
 	return Value{Literal: value}
 }
 
+// SplitCommandLine moves arguments written into command, such as "npx -y foo", into args
+// when args is empty. Agents start command as one executable, Pi on Windows too since
+// 1.8.0, so such a command fails to start. ok is false, and nothing changes, when the
+// first word names a path (C:\Program Files\nodejs\npx.cmd may be one whole path) or a
+// shell variable (FOO=1 npx), or the text holds quotes.
+func SplitCommandLine(command string, args []string) (string, []string, bool) {
+	words := strings.Fields(command)
+	if len(args) > 0 || len(words) < 2 || strings.ContainsAny(command, `"'`) || strings.ContainsAny(words[0], `/\=`) {
+		return command, args, false
+	}
+	return words[0], words[1:], true
+}
+
 // detectJSONFormat picks the client whose top-level MCP key pasted JSON uses.
 // A bare server object reads as Claude's single-entry shape. TOML is ambiguous
 // between Codex and Grok, so callers must name that format explicitly.
@@ -107,7 +120,8 @@ func detectJSONFormat(data []byte) string {
 	if document["disabledServers"] != nil || document["enabledServers"] != nil || strings.Contains(schema, "/can1357/oh-my-pi/") {
 		return "omp"
 	}
-	if document["exposure"] != nil || document["toolExposure"] != nil || document["directTools"] != nil {
+	// Pi 1.8.0 publishes the schema its mcp.json files name.
+	if document["exposure"] != nil || document["toolExposure"] != nil || document["directTools"] != nil || strings.Contains(schema, "//pi.dev/schemas/") {
 		return "pi"
 	}
 	if kind, ok := document["transport"]; ok {
@@ -419,6 +433,10 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 			if json.Unmarshal(data, &c.Server.Args) != nil {
 				c.Problems = append(c.Problems, "args must be an array of strings")
 			}
+		}
+		var split bool
+		if c.Server.Command, c.Server.Args, split = SplitCommandLine(c.Server.Command, c.Server.Args); split {
+			c.Warnings = append(c.Warnings, "command held its arguments; they were moved to args, since Agents start command as one executable")
 		}
 		for _, key := range []string{"env", "headers", "http_headers"} {
 			raw, ok := entry[key]

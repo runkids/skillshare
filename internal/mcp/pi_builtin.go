@@ -125,8 +125,9 @@ func validatePiBuiltinOptions(name string, options map[string]any) error {
 			}
 		}
 		if registration, exists := oauth["clientRegistration"]; exists {
-			if registration != "dcr" && registration != "cimd" {
-				return bad("oauth.clientRegistration (dcr or cimd)")
+			// auto is Pi 1.5.0's default; dcr was the default before it.
+			if registration != "auto" && registration != "dcr" && registration != "cimd" {
+				return bad("oauth.clientRegistration (auto, dcr or cimd)")
 			}
 			if registration == "cimd" {
 				for _, key := range []string{"clientId", "clientName"} {
