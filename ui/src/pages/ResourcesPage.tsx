@@ -342,9 +342,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [unlinking, setUnlinking] = useState<SourceLink | null>(null);
   const { matrix, getSkillTargets } = useSyncMatrix();
-  // The project count needs room, and the wider column fits more icons; without projects nothing changes.
+  // Room for eight icons, a "+N" and the project count; without projects nothing changes.
   const hasProjects = matrix.some((e) => projectOf(e.target));
-  const targetsCol = hasProjects ? 'w-[360px]' : 'w-[140px]';
+  const targetsCol = hasProjects ? 'w-[240px]' : 'w-[140px]';
   const { updating, update } = useRepoUpdate();
   const [checks] = useCheckStatuses();
   const [params, setParams] = useSearchParams();
