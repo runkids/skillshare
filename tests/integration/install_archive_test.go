@@ -20,8 +20,8 @@ import (
 func TestArchiveCLIEndToEnd(t *testing.T) {
 	var mu sync.Mutex
 	var payload []byte
-	serve := func(version string) {
-		zip := testutil.ZIP(t, map[string]string{"brief/SKILL.md": "# Brief " + version})
+	serve := func(member, version string) {
+		zip := testutil.ZIP(t, map[string]string{member + "/SKILL.md": "# Brief " + version})
 		mu.Lock()
 		payload = zip
 		mu.Unlock()
@@ -68,7 +68,7 @@ func init() {
 	}
 	for _, mode := range []string{"-g", "-p"} {
 		t.Run(mode, func(t *testing.T) {
-			serve("v1")
+			serve("brief", "v1")
 			sb := testutil.NewSandbox(t)
 			sb.BinaryPath = binary
 			defer sb.Cleanup()
@@ -91,7 +91,7 @@ func init() {
 			if err := json.Unmarshal([]byte(result.Stdout), &counts); err != nil || counts.Updated != 0 || counts.UpToDate != 2 {
 				t.Fatalf("no-op update = %s %v", result.Stdout, err)
 			}
-			serve("v2")
+			serve("brief", "v2")
 			run("check", "--json", "--exit-code").AssertExitCode(t, 1)
 			file := filepath.Join(source, "legal", "custom", "SKILL.md")
 			sb.WriteFile(file, "# Local edit")
@@ -103,10 +103,34 @@ func init() {
 				t.Fatalf("bulk update skipped an unmodified member: %s", got)
 			}
 			run("check", "legal/custom", "--diff").AssertOutputContains(t, "modified SKILL.md")
+			direct := run("install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal", "--update")
+			direct.AssertFailure(t)
+			direct.AssertAnyOutputContains(t, "local changes")
+			if got := sb.ReadFile(file); got != "# Local edit" {
+				t.Fatalf("install --update overwrote local edits: %s", got)
+			}
 			run("update", "--all", "--json", "--force").AssertSuccess(t)
 			if got := sb.ReadFile(file); got != "# Brief v2" {
 				t.Fatalf("force did not restore the archive: %s", got)
 			}
 		})
 	}
+
+	t.Run("wrapped-default-config-reinstall", func(t *testing.T) {
+		serve("brief-1.0.0", "v1")
+		sb := testutil.NewSandbox(t)
+		sb.BinaryPath = binary
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		project := sb.SetupProjectDir("claude")
+		sb.RunCLIInDir(project, "install", srv.URL+"/pack.zip", "-p").AssertSuccess(t)
+		skills := filepath.Join(project, ".skillshare", "skills")
+		if err := os.RemoveAll(skills); err != nil {
+			t.Fatal(err)
+		}
+		sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+		if got := sb.ReadFile(filepath.Join(skills, "brief-1-0-0", "SKILL.md")); got != "# Brief v1" {
+			t.Fatalf("config reinstall restored %q", got)
+		}
+	})
 }

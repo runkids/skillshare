@@ -41,7 +41,7 @@ func parseArchiveSource(u *url.URL, source *Source) (*Source, error) {
 	if err := validateSourceName(name); err != nil {
 		return nil, err
 	}
-	source.Name = archiveSkillName(name)
+	source.Name = ArchiveSkillName(name)
 	return source, nil
 }
 
@@ -52,8 +52,8 @@ func archiveSourceName(u *url.URL, member string) string {
 	return strings.TrimSuffix(path.Base(u.Path), path.Ext(u.Path))
 }
 
-// Archive defaults must also be valid names in generated config declarations.
-func archiveSkillName(name string) string {
+// ArchiveSkillName makes a default name valid in generated config declarations.
+func ArchiveSkillName(name string) string {
 	name = strings.Map(func(r rune) rune {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
 			return r

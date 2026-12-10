@@ -411,7 +411,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
-	if !opts.Update {
+	if !opts.Update && source.Type != install.SourceTypeArchive {
 		return nil
 	}
 	names := make(map[string]bool)
@@ -422,6 +422,9 @@ func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source,
 		}
 		key := strings.ToLower(name)
 		if names[key] {
+			if source.Type == install.SourceTypeArchive {
+				return fmt.Errorf("selected ZIP skills share the install name %q; select each member separately with --name", name)
+			}
 			return fmt.Errorf("skill name collision after resolving installed names: %s; update each installed skill by name instead", name)
 		}
 		names[key] = true
