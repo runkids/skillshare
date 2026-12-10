@@ -1,12 +1,4 @@
-import {
-  type CSSProperties,
-  Fragment,
-  type MouseEvent,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, Fragment, type MouseEvent, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -38,6 +30,7 @@ import { resourceHref } from '../lib/resourceNames';
 import { segSlide } from '../lib/segSlide';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import { useStuck } from '../hooks/useStuck';
+import { useMeasure } from '../hooks/useMeasure';
 import { doctorFromChecks, doctorWithUpdatePolicy, withStreamedCheck } from '../lib/doctorUpdates';
 import {
   DOCTOR_CATEGORIES,
@@ -84,13 +77,7 @@ export default function DoctorPage() {
   const [streamed, setStreamed] = useState<DoctorCheck[]>([]);
   // The filter bar sticks to the top; its height places the panes and the file heads under it.
   const [sentinel, stuck] = useStuck();
-  const [barHeight, setBarHeight] = useState(0);
-  const bar = useCallback((el: HTMLElement | null) => {
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [bar, barHeight] = useMeasure<HTMLDivElement>('offsetHeight');
 
   const overview = useOverviewQuery();
   const policy = useUpdatePolicy();

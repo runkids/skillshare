@@ -24,7 +24,7 @@ export default function AgentStack({
   className,
   ...props
 }: Props) {
-  const { shown, rest } = splitStack(targets, max);
+  const { shown, rest } = splitStack(targets, max, showRest);
   return (
     <span {...props} className={className ? `ss-stack ${className}` : 'ss-stack'}>
       {shown.map((target) => (
