@@ -9,6 +9,21 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.4] - 2026-12-10
+
+### New Features
+
+#### Dashboard
+
+- **Project targets stand apart on the Sync page** — a project's target is named `<project>@<tool>`, but the Sync page showed only each target's logo, so `web@claude` looked the same as the global `claude`. Each change now lists the logos of the global targets it goes to, then a pill behind a folder icon that holds the project targets; it draws each tool once and, when several projects get the change, shows how many. Hovering either side names its targets, project by project. The target filter groups the targets under Global and each project, and picking Global or a project narrows the list to it without changing what **Sync** writes. MCP and hooks changes written into a project folder count as that project's, even for a project that syncs no skills; a folder skillshare does not manage shows its folder name, with parent folders added when two would share a name, such as `client-a/web`. See [Web dashboard](https://skillshare.runkids.cc/docs/reference/commands/ui). Refs: #1297.
+
+### Bug Fixes
+
+- **Pi 1.8 MCP entries keep starting** — Pi 1.8 starts an MCP command as one executable on Windows too, so a command such as `npx -y foo` no longer started. MCP import and the TUI editor now move the arguments into `args`, with a warning on import, and keep a command whose first word is a path or a shell variable, or that has quotes, as written. Pasted JSON that names Pi 1.8's `mcp.json` schema is read as Pi's format instead of Claude's, and a server with `oauth.clientRegistration: "auto"`, Pi's default since 1.5, can be saved again. See [mcp](https://skillshare.runkids.cc/docs/reference/commands/mcp). Refs: #1293.
+- **`analyze` counts moved Pi sessions** — `analyze` read Pi's usage only under its agent folder's `sessions/`. Sessions moved with `PI_CODING_AGENT_SESSION_DIR`, or with an absolute or `~` `sessionDir` in Pi's global settings, now count too, once, even when several Pi accounts share the folder. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1293.
+- **A project saves with skills and agents both off** — turning off the only enabled resource on a project's Skills or Agents tab greyed out **Save** with no explanation, though `skillshare project edit --no-skills --no-agents` already accepts it: the project keeps its extras, MCP and hooks. Its **Analyze context** link now shows only while skills are on. Refs: #1295.
+- **Group names stay on one line** — a tracked repo's group heading on the Skills list wrapped its name onto two lines while the origin beside it still had room. The origin and counts now shorten first, and the name only when nothing else is left; an extra's name on the Extras list stays on one line the same way. Refs: #1295.
+
 ## [0.38.3] - 2026-12-09
 
 ### New Features
