@@ -517,8 +517,10 @@ targets:
   # Source: https://dev.meta.ai/docs/muse-code/extending (skills),
   # https://dev.meta.ai/docs/muse-code/agents and
   # https://dev.meta.ai/docs/muse-code/configuration (checked 2026-12-09).
-  # Project skills live only in the shared .agents/skills.
+  # Project skills live only in the shared .agents/skills. config_dir is what Muse reads
+  # as $XDG_CONFIG_HOME/muse; Muse has no variable of its own.
   - name: muse
+    config_dir: "~/.config/muse"
     skills:
       global: "~/.config/muse/skills"
       project: ".agents/skills"

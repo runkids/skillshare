@@ -209,7 +209,8 @@ setups usually go wrong.
   name, and `mcp import --from <name>` reads that file. `claude` (`CLAUDE_CONFIG_DIR`) writes
   `<dir>/.claude.json`, `codex` (`CODEX_HOME`) writes `<dir>/config.toml`, `opencode` (`OPENCODE_CONFIG_DIR`)
   writes `<dir>/opencode.json`, `pi` and `omp`
-  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`. Global scope only; a project
+  (`PI_CODING_AGENT_DIR`) write `<dir>/mcp.json`, `muse` (`$XDG_CONFIG_HOME/muse`) writes
+  `<dir>/settings.json`. Global scope only; a project
   uses the Agent's own name, and a project's off switch goes to every account that has the
   server.
 - Account shell overrides: when `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or

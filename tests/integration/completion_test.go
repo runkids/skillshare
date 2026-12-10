@@ -152,6 +152,12 @@ func TestCompletion_MCPCheck_AllShells(t *testing.T) {
 			result.AssertOutputContains(t, "goose hermes junie")
 			result.AssertOutputContains(t, "lmstudio muse openclaw warp")
 		}
+		// The Agents target add --agent takes, Muse included.
+		if shell == "powershell" {
+			result.AssertOutputContains(t, "'pi', 'omp', 'muse')")
+		} else {
+			result.AssertOutputContains(t, "opencode pi omp muse")
+		}
 		result.AssertOutputContains(t, "timeout")
 		for _, flag := range []string{"tools-allow", "tools-deny", "http-allow-insecure"} {
 			result.AssertOutputContains(t, flag)

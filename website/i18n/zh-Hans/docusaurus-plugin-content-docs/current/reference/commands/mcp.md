@@ -402,7 +402,7 @@ server 批准和身份验证仍是接收方 Agent 自身的责任。
 
 ### 某个 Agent 的另一个账号 {#accounts}
 
-声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 MCP target，适用于 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）。它的 server 会以该 Agent 的格式，写入这个账号自己的文件：Claude 为 `<config_dir>/.claude.json`，Codex 为 `<config_dir>/config.toml`，OpenCode 为 `<config_dir>/opencode.json`，Pi 和 OMP 为 `<config_dir>/mcp.json`。
+声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 MCP target，适用于 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。它的 server 会以该 Agent 的格式，写入这个账号自己的文件：Claude 为 `<config_dir>/.claude.json`，Codex 为 `<config_dir>/config.toml`，OpenCode 为 `<config_dir>/opencode.json`，Pi 和 OMP 为 `<config_dir>/mcp.json`，Muse 为 `<config_dir>/settings.json`。
 
 ```yaml
 targets:

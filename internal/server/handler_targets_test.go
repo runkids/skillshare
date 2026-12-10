@@ -644,7 +644,7 @@ func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 		Targets []struct{ Name, ConfigDir string } `json:"targets"`
 	}
 	json.Unmarshal(rr.Body.Bytes(), &resp)
-	accounts := map[string]bool{"claude": true, "codex": true, "opencode": true, "pi": true, "omp": true}
+	accounts := map[string]bool{"claude": true, "codex": true, "opencode": true, "pi": true, "omp": true, "muse": true}
 	for _, target := range resp.Targets {
 		if accounts[target.Name] != (target.ConfigDir != "") {
 			t.Errorf("%s: configDir = %q", target.Name, target.ConfigDir)
@@ -666,7 +666,7 @@ func TestHandleAvailableTargets_ConfigDirFollowsXDG(t *testing.T) {
 	}
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	for _, target := range resp.Targets {
-		if target.Name == "opencode" && target.ConfigDir != filepath.Join(xdg, "opencode") {
+		if (target.Name == "opencode" || target.Name == "muse") && target.ConfigDir != filepath.Join(xdg, target.Name) {
 			t.Errorf("configDir = %q", target.ConfigDir)
 		}
 	}

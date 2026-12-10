@@ -299,6 +299,28 @@ func TestMuseSyncConfigModeBeatsFileRequired(t *testing.T) {
 	museUnchanged(t, s)
 }
 
+// A second Muse home is a target with agent muse; its servers go to that home's settings.json.
+func TestMuseAccountSyncsIntoItsConfigDir(t *testing.T) {
+	s := testService(t)
+	work := filepath.Join(s.Home, ".muse-work", "muse")
+	config := "targets:\n  muse-work:\n    agent: muse\n    config_dir: " + work + "\nmcp:\n  targets: [muse, muse-work]\n  servers:\n    docs:\n      url: https://example.com/mcp\n"
+	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	plan := museSync(t, s)
+	got := map[string]string{}
+	for _, change := range plan.Changes {
+		got[change.Target] = change.Path
+	}
+	workFile := filepath.Join(work, "settings.json")
+	if len(got) != 2 || got["muse"] != filepath.Join(s.Home, ".config", "muse", "settings.json") || got["muse-work"] != workFile {
+		t.Fatalf("changes: %+v", plan.Changes)
+	}
+	if docs := museSettings(t, workFile)["mcpServers"]["docs"]; docs == nil {
+		t.Fatalf("the account's file has no docs")
+	}
+}
+
 // The dashboard preview puts the server where sync would: under mcp_servers for a file that
 // keeps its servers there.
 func TestMusePreviewFollowsServersKey(t *testing.T) {
