@@ -68,8 +68,10 @@ export interface PullResponse {
 
 export interface PullRestore {
   installed: string[];
-  /** blocked: the security audit kept the repo out. */
-  failed: { name: string; error: string; blocked?: boolean }[];
+  /** blocked: the security audit kept the repo out; installCommand installs it anyway. */
+  failed: { name: string; error: string; blocked?: boolean; installCommand?: string }[];
+  /** Installed repos that changed upstream since they were recorded; absent when none. */
+  moved?: string[];
   /** A restore error not tied to one repo. */
   error?: string;
 }

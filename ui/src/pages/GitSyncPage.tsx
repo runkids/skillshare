@@ -48,6 +48,16 @@ const PULLED_SHOWN = 5;
 // Gives the current user back files a sudo run left owned by root.
 const chownCommand = (path: string) =>
   `sudo chown -R "$(id -un)" '${path.replaceAll("'", `'\\''`)}'`;
+
+// A shell command the user runs themselves, with a button to copy it.
+function CommandLine({ command, copyLabel }: { command: string; copyLabel: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className="min-w-0 break-all font-mono text-[12.5px]">{command}</span>
+      <CopyButton value={command} size={14} title={copyLabel} copiedLabel="" />
+    </span>
+  );
+}
 type Setup = { kind: 'init' | 'scope' | 'remote'; scope: string };
 
 // A dry-run pull's preview: the steps, then the missing tracked repos it would
@@ -312,6 +322,7 @@ export default function GitSyncPage() {
   const installed = pulled?.restore?.installed ?? [];
   const installFailed = pulled?.restore?.failed ?? [];
   const restoreError = pulled?.restore?.error;
+  const moved = pulled?.restore?.moved ?? [];
   const pullLabel = diverged
     ? t('gitSync.actions.pullMerge')
     : status.behind > 0
@@ -426,17 +437,7 @@ export default function GitSyncPage() {
               {lockedPath && (
                 <>
                   <span>{t('gitSync.pull.permission.hint')}</span>
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 break-all font-mono text-[12.5px]">
-                      {chownCommand(lockedPath)}
-                    </span>
-                    <CopyButton
-                      value={chownCommand(lockedPath)}
-                      size={14}
-                      title={t('common.copy')}
-                      copiedLabel=""
-                    />
-                  </span>
+                  <CommandLine command={chownCommand(lockedPath)} copyLabel={t('common.copy')} />
                 </>
               )}
             </div>
@@ -540,11 +541,37 @@ export default function GitSyncPage() {
                 })}
               </span>
               {installFailed.map((f) => (
-                <span key={f.name} className="break-words text-[13px] whitespace-pre-line">
-                  <span className="font-mono text-[12.5px]">{f.name}</span>:{' '}
-                  {f.blocked ? t('gitSync.pull.auditBlocked') : f.error}
+                <span key={f.name} className="flex flex-col gap-1">
+                  <span className="break-words text-[13px] whitespace-pre-line">
+                    <span className="font-mono text-[12.5px]">{f.name}</span>:{' '}
+                    {!f.blocked
+                      ? f.error
+                      : f.installCommand
+                        ? t('gitSync.pull.auditBlockedCommand')
+                        : t('gitSync.pull.auditBlocked')}
+                  </span>
+                  {f.blocked && f.installCommand && (
+                    <CommandLine command={f.installCommand} copyLabel={t('common.copy')} />
+                  )}
                 </span>
               ))}
+            </div>
+          </div>
+        )}
+        {moved.length > 0 && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="break-words">
+                {t(plural('gitSync.pull.moved', moved.length), {
+                  count: moved.length,
+                  names: moved.join(', '),
+                })}
+              </span>
+              <CommandLine
+                command={`skillshare update ${moved.join(' ')} -g`}
+                copyLabel={t('common.copy')}
+              />
             </div>
           </div>
         )}
