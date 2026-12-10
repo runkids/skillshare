@@ -14,6 +14,7 @@ vi.mock('../api/client', async (load) => ({
   ...(await load<typeof import('../api/client')>()),
   api: {
     listTargets: vi.fn(),
+    listProjects: vi.fn(() => Promise.resolve({ projects: [] })),
     listSkills: vi.fn(() => Promise.resolve({ resources: [] })),
     getSyncMatrix: vi.fn(() => Promise.resolve({ entries: [] })),
     diff: vi.fn(),
@@ -295,6 +296,110 @@ describe('Sync page last sync', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('fresh');
     expect(dialog).not.toHaveTextContent('old');
+  });
+
+  it('narrows the list to one project or to the global targets', async () => {
+    const user = userEvent.setup();
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const changes = { claude: 'everywhere', 'web@claude': 'web-only', 'api@claude': 'api-only' };
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: Object.keys(changes).map((name) => target(name)),
+      sourceSkillCount: 3,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: Object.entries(changes).map(([name, skill]) => ({
+        target: name,
+        items: [{ skill, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(screen.getByText('web-only')).toBeInTheDocument();
+    expect(screen.queryByText('api-only')).not.toBeInTheDocument();
+    expect(screen.queryByText('everywhere')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('everywhere')).toBeInTheDocument();
+    expect(screen.queryByText('web-only')).not.toBeInTheDocument();
+  });
+
+  it("keeps a project's MCP changes under that project, even one with no skills, not under Global", async () => {
+    const user = userEvent.setup();
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('claude'), target('web@claude')],
+      sourceSkillCount: 1,
+    });
+    vi.mocked(api.diff).mockResolvedValue({
+      diffs: ['claude', 'web@claude'].map((name) => ({
+        target: name,
+        items: [{ skill: `${name}-skill`, action: 'link', reason: 'new' }],
+      })),
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+    } as never);
+    vi.mocked(api.listProjects).mockResolvedValue({
+      projects: [{ root: '~/code/site', path: '/home/me/code/site', name: 'web' }],
+    } as never);
+    const change = (name: string, path: string, root?: string) => ({
+      target: 'claude',
+      path,
+      name,
+      root,
+      action: 'add',
+    });
+    vi.mocked(mcpApi.list).mockResolvedValue({
+      paths: {},
+      source: { targets: [], servers: {} },
+      plan: {
+        changes: [
+          change('global-server', '/home/me/.claude.json'),
+          change('site-server', '/home/me/code/site/.mcp.json', '~/code/site'),
+          // A folder added for MCP alone: no skills project, so no target names it.
+          change('blog-server', '/home/me/code/blog/.mcp.json', '~/code/blog'),
+          // Another folder named web: its own scope, not the web project's.
+          change('other-web-server', '/home/me/other/web/.mcp.json', '~/other/web'),
+        ],
+        blocked: false,
+        revision: 'r',
+        sourcePath: 'config.yaml',
+      },
+    } as never);
+    renderPage();
+
+    const [filter] = await screen.findAllByRole('combobox');
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^web/ }));
+    expect(await screen.findByText('site-server')).toBeInTheDocument();
+    expect(screen.queryByText('global-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('other-web-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^other\/web/ }));
+    expect(screen.getByText('other-web-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^Global/ }));
+    expect(screen.getByText('global-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('blog-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^blog/ }));
+    expect(screen.getByText('blog-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
   });
 
   it('does not offer Discard all for a skill a symlink-mode target already exposes', async () => {

@@ -22,7 +22,7 @@ export interface SelectOption {
   mono?: boolean;
   /** Draws a line above the option, to set it apart from the ones before it. */
   separated?: boolean;
-  /** Trigger text when this option is chosen, if shorter than the label. */
+  /** Trigger text when this option is chosen, if the label alone would not say enough there. */
   triggerLabel?: string;
   /** A monospace line under the description, e.g. a file path. */
   detail?: string;
@@ -126,7 +126,7 @@ export function Select({
   const chosen = options.filter((o) => isOn(o.value));
   const selectedLabel = values
     ? (summary ?? chosen.map((o) => o.label).join(', '))
-    : (chosen[0]?.label ?? value);
+    : (chosen[0]?.triggerLabel ?? chosen[0]?.label ?? value);
   // Options with descriptions need room to read; widen the popup to ~15rem
   // (matching the dropdownWidth estimate below) so descriptions wrap nicely.
   const hasDescriptions = options.some((o) => o.description);
@@ -472,7 +472,7 @@ export function Select({
           aria-expanded={open}
           aria-haspopup="listbox"
         >
-          <span className="truncate">{chosen[0]?.triggerLabel ?? selectedLabel}</span>
+          <span className="truncate">{selectedLabel}</span>
           <ChevronDown
             size={14}
             className={`shrink-0 text-ink-2 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}

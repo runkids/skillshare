@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { api, formatTokenK, type SyncResponse } from '../api/client';
 import AgentIcon from '../components/AgentIcon';
-import AgentStack from '../components/AgentStack';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
 import SyncChangesDialog, { type SyncChangesTarget } from '../components/sync/SyncChangesDialog';
@@ -36,7 +35,7 @@ import { useStuck } from '../hooks/useStuck';
 import Spinner from '../components/Spinner';
 import Tooltip from '../components/Tooltip';
 import { useToast } from '../components/Toast';
-import { hookMessage, rootName } from '../components/hooks/hooksView';
+import { hookMessage } from '../components/hooks/hooksView';
 import MCPNotices from '../components/mcp/MCPNotices';
 import MCPBudgetWarnings from '../components/context/MCPBudgetWarnings';
 import { describeMessage, mcpClient } from '../components/mcp/mcpView';
@@ -52,6 +51,7 @@ import {
   reviewSyncConfig,
   MCP_CHANGED,
   otherWarnings,
+  projectLabels,
   resourceGroups,
   runSync,
   skippedHintKeys,
@@ -66,6 +66,7 @@ import {
 } from '../components/sync/syncView';
 import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
+import SyncTargets from '../components/sync/SyncTargets';
 import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import PathOverlapNotice from '../components/sync/PathOverlapNotice';
@@ -77,6 +78,7 @@ import { joinList } from '../components/targets/targetView';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { formatAgentDisplayName, formatTrackedRepoName } from '../lib/resourceNames';
+import { projectOf } from '../lib/resourceGrouping';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import {
   useDiffQuery,
@@ -215,6 +217,15 @@ export default function SyncPage() {
   const extras = useExtrasDiffQuery();
   const mcp = useMcpQuery({ staleTime: staleTimes.extras });
   const hooks = useHooksQuery({ staleTime: staleTimes.extras });
+  // Only to name the projects MCP and hooks files belong to, so they are read once a change has one.
+  const projectList = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => api.listProjects(),
+    staleTime: staleTimes.targets,
+    enabled: [...(mcp.data?.plan?.changes ?? []), ...(hooks.data?.plan?.changes ?? [])].some(
+      (c) => c.root,
+    ),
+  });
   const log = useQuery({
     queryKey: queryKeys.log('ops', 20, { cmd: 'sync' }),
     queryFn: () => api.listLog('ops', 20, { cmd: 'sync' }),
@@ -333,16 +344,47 @@ export default function SyncPage() {
       ? formatTrackedRepoName(relPaths.get(r.name) ?? r.name.replace(/__/g, '/'))
       : r.name;
   // A filter narrows what is listed; Sync still writes every target.
-  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap((i) => i.targets)))]
+  // An MCP or hooks row names its Agent and keeps its project apart, as the root it is declared
+  // under; read it as that project's target, `<project>@<tool>`, so it shows and filters as one.
+  // Each root's label is unique, so two folders of the same name stay two scopes.
+  const labels = projectLabels(
+    PARTS.flatMap((p) => items[p].flatMap((i) => (i.group.root ? [i.group.root] : []))),
+    projectList.data?.projects ?? [],
+  );
+  const targetsOf = (i: SyncItem) =>
+    i.group.root ? i.targets.map((n) => `${labels.get(i.group.root!)}@${n}`) : i.targets;
+  // MCP files are named by client, which can differ from the target's name.
+  const mcpTarget = (name: string) => {
+    const at = name.lastIndexOf('@') + 1;
+    return name.slice(0, at) + mcpClient(name.slice(at));
+  };
+  const filterNames = [...new Set(PARTS.flatMap((p) => items[p].flatMap(targetsOf)))]
     .filter((name) => targetList.some((x) => x.name === name))
     .sort();
+  // With project targets the filter also offers each scope, valued '<project>@' ('@' for global)
+  // as byTargetOrProject keys them; target names never end with '@', so the two cannot clash.
+  // Scopes come from every change the filter can show, not only from targets: a folder added for
+  // MCP alone has no target, and an MCP file is named by its client.
+  const filterScopes = [
+    ...new Set(
+      PARTS.filter((p) => p !== 'extra').flatMap((p) =>
+        items[p].flatMap((i) => targetsOf(i).map(projectOf)),
+      ),
+    ),
+  ].sort();
+  const scoped = filterScopes.some(Boolean);
   // A target that no longer has changes (after a sync) drops out of the filter.
-  const only = filterNames.includes(filter) ? filter : '';
+  const only =
+    filterNames.includes(filter) || (scoped && filterScopes.some((s) => `${s}@` === filter))
+      ? filter
+      : '';
   const visible = (i: SyncItem) =>
     !only ||
     (i.group.part !== 'extra' &&
-      (i.targets.includes(only) ||
-        (i.group.part === 'mcp' && i.targets.includes(mcpClient(only)))));
+      (only.endsWith('@')
+        ? targetsOf(i).some((n) => `${projectOf(n)}@` === only)
+        : targetsOf(i).includes(only) ||
+          (i.group.part === 'mcp' && targetsOf(i).includes(mcpTarget(only)))));
   const isOpen = (key: string, byDefault: boolean) => expanded[key] ?? byDefault;
   const flip = (key: string, byDefault: boolean) =>
     setExpanded((e) => ({ ...e, [key]: !(e[key] ?? byDefault) }));
@@ -497,7 +539,7 @@ export default function SyncPage() {
         {g.project && (
           <span className="ss-tag shrink-0" title={g.project}>
             {g.part === 'hooks'
-              ? rootName(g.project)
+              ? labels.get(g.project)
               : t('sync.mcp.offList', { project: shortenHome(g.project) })}
           </span>
         )}
@@ -509,9 +551,7 @@ export default function SyncPage() {
             {shortenHome(g.path)}
           </span>
         )}
-        {g.part !== 'extra' && (
-          <AgentStack targets={i.targets} max={5} showRest iconSize={14} className="shrink-0" />
-        )}
+        {g.part !== 'extra' && <SyncTargets targets={targetsOf(i)} />}
         <span className="flex w-4 shrink-0 justify-center text-ink-3">
           {changes && <ChevronRight size={16} />}
         </span>
@@ -573,13 +613,7 @@ export default function SyncPage() {
                 <span className="flex-1 truncate text-ink-2">
                   <Tally marks={tally(inFolder.map(({ i }) => i.row))} />
                 </span>
-                <AgentStack
-                  targets={[...new Set(inFolder.flatMap(({ i }) => i.targets))]}
-                  max={5}
-                  showRest
-                  iconSize={14}
-                  className="shrink-0"
-                />
+                <SyncTargets targets={[...new Set(inFolder.flatMap(({ i }) => i.targets))]} />
                 <span className="w-4 shrink-0" />
               </button>
               <Reveal open={isOpenNow}>
@@ -778,7 +812,7 @@ export default function SyncPage() {
       <Tally marks={total} />
     </span>
   );
-  const filterSelect = filterNames.length > 1 && (
+  const filterSelect = filterNames.length + (scoped ? filterScopes.length : 0) > 1 && (
     <Select
       // Beside the pill buttons, the field takes their corners and padding, whatever the theme sets.
       className="min-w-36 [&_.ss-inp]:rounded-btn [&_.ss-inp]:px-3.5"
@@ -787,11 +821,32 @@ export default function SyncPage() {
       onChange={setFilter}
       options={[
         { value: '', label: t('sync.filter.all') },
-        ...filterNames.map((name) => ({
-          value: name,
-          label: name,
-          icon: <AgentIcon target={name} size={14} />,
-        })),
+        ...filterScopes.flatMap((s) => {
+          const names = filterNames.filter((name) => projectOf(name) === s);
+          return [
+            ...(scoped
+              ? [
+                  {
+                    value: `${s}@`,
+                    label: s || t('resources.targets.global'),
+                    mono: Boolean(s),
+                    icon: s ? <Folder size={14} /> : <Globe size={14} />,
+                    trailing:
+                      names.length > 0
+                        ? t(plural('sync.localIn.targets', names.length), { count: names.length })
+                        : undefined,
+                    separated: true,
+                  },
+                ]
+              : []),
+            ...names.map((name) => ({
+              value: name,
+              label: s ? name.slice(s.length + 1) : name,
+              triggerLabel: name,
+              icon: <AgentIcon target={name} size={14} />,
+            })),
+          ];
+        }),
       ]}
     />
   );
@@ -1132,9 +1187,7 @@ export default function SyncPage() {
                       })}
                     </b>
                     <span className="flex-1" />
-                    {!open.has('inSync') && (
-                      <AgentStack targets={resources.inSync} max={6} showRest iconSize={14} />
-                    )}
+                    {!open.has('inSync') && <SyncTargets targets={resources.inSync} max={6} />}
                   </button>
                   <Reveal open={open.has('inSync')}>
                     <div className="flex flex-col px-[18px] pb-[18px] pt-4 [border-top:var(--sep)] [&>*+*]:mt-3.5 [&>*+*]:pt-3.5 [&>*+*]:[border-top:var(--sep)]">

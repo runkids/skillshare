@@ -27,6 +27,28 @@
     font: 600 12px/1 var(--f);
     color: var(--ink-2);
   }
+  /* SyncTargets.tsx: a project pill that holds logos, each ringed in the pill's own colour. */
+  .ss-pj.logos {
+    height: 28px;
+    gap: 6px;
+    padding: 0 3px 0 8px;
+  }
+  /* Playful tiles carry a border, so the pill needs room around their ring. */
+  :root[data-theme='playful'] .ss-pj.logos {
+    height: 30px;
+    padding-right: 4px;
+  }
+  .ss-pj.logos .ss-stack .ss-at {
+    width: 22px;
+    height: 22px;
+    box-shadow: 0 0 0 2px var(--sunken);
+  }
+  .ss-pj.logos:hover {
+    background: var(--line-soft);
+  }
+  .ss-pj.logos:hover .ss-stack .ss-at {
+    box-shadow: 0 0 0 2px var(--line-soft);
+  }
   :root[data-theme='playful'] .ss-stack .ss-at {
     border-radius: 99px;
   }
