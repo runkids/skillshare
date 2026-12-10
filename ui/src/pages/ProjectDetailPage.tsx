@@ -149,7 +149,8 @@ function ProjectEditor({
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const canSave = dirty && draft.targets.length > 0 && Boolean(draft.skills || draft.agents);
+  // Skills and agents may both be off: the project still holds its extras, MCP and hooks.
+  const canSave = dirty && draft.targets.length > 0;
 
   const agent = tab === 'agents';
   const resource = agent ? draft.agents : draft.skills;
@@ -180,7 +181,7 @@ function ProjectEditor({
         filters.agents?.exclude ?? [],
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(previewTool) && !OTHER_TABS.includes(tab),
+    enabled: Boolean(previewTool) && Boolean(resource) && !OTHER_TABS.includes(tab),
   });
   const entries = (preview.data?.entries ?? []).filter(
     (e) => (e.kind === 'agent') === agent && e.status !== 'na',
@@ -301,7 +302,7 @@ function ProjectEditor({
                 />
               )}
             </Button>
-            {tab === 'skills' && previewTool && (
+            {tab === 'skills' && project.skills && previewTool && (
               <Link
                 to={`/context?target=${encodeURIComponent(`${project.name}@${previewTool}`)}`}
                 className="ss-btn ghost"

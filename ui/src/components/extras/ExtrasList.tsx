@@ -401,37 +401,45 @@ export default function ExtrasList({
               <span className="ss-cat sm extra">
                 {extra.file ? <FileText size={14} /> : <FolderPlus size={14} />}
               </span>
-              <span className="font-mono font-semibold">
+              {/* One line, truncated only when the actions would not fit: the source beside it
+                  takes just the room left over, so it gives way first. */}
+              <span className="min-w-0 truncate font-mono font-semibold">
                 {onProjectPage ? bareExtraName(extra) : extra.name}
               </span>
               {extra.project && !onProjectPage && (
                 <ProjectTag name={extra.project} projects={projects} />
               )}
-              {extra.file ? (
-                <>
-                  <span
-                    className="min-w-0 truncate font-mono text-ink-3"
-                    title={joinFile(extra.source_dir, extra.file)}
-                  >
-                    {joinFile(shortenHome(extra.source_dir), '')}
-                    <span className="font-semibold text-ink">{extra.file}</span>
-                  </span>
-                  <span className="shrink-0 text-ink-3">· {t('extras.singleFile')}</span>
-                  {!extra.source_exists && (
-                    <span className="ss-tag bad shrink-0">{t('extras.sourceFileMissing')}</span>
-                  )}
-                </>
-              ) : (
-                <>
-                  <span className="min-w-0 truncate font-mono text-ink-3" title={extra.source_dir}>
-                    {shortenHome(extra.source_dir)}
-                  </span>
-                  <span className="shrink-0 text-ink-3">
-                    · {t(plural('extras.files', extra.file_count), { count: extra.file_count })}
-                  </span>
-                </>
+              {extra.file && !extra.source_exists && (
+                <span className="ss-tag bad shrink-0">{t('extras.sourceFileMissing')}</span>
               )}
-              <span className="flex-1" />
+              <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+                {extra.file ? (
+                  <>
+                    <span
+                      className="min-w-0 truncate font-mono text-ink-3"
+                      title={joinFile(extra.source_dir, extra.file)}
+                    >
+                      {joinFile(shortenHome(extra.source_dir), '')}
+                      <span className="font-semibold text-ink">{extra.file}</span>
+                    </span>
+                    <span className="max-w-full shrink-0 truncate text-ink-3">
+                      · {t('extras.singleFile')}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="min-w-0 truncate font-mono text-ink-3"
+                      title={extra.source_dir}
+                    >
+                      {shortenHome(extra.source_dir)}
+                    </span>
+                    <span className="max-w-full shrink-0 truncate text-ink-3">
+                      · {t(plural('extras.files', extra.file_count), { count: extra.file_count })}
+                    </span>
+                  </>
+                )}
+              </span>
               <button
                 type="button"
                 className="ss-ib"
