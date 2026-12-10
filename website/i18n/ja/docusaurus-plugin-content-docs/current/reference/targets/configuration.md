@@ -347,7 +347,7 @@ Codex は共有の `~/.agents/skills` も読み込みますが、アカウント
 
 | フィールド | 説明 |
 |-------|-------------|
-| `agent` | 組み込みの Agent。`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` または `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ） |
+| `agent` | 組み込みの Agent。`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` または `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ。そのため `~/.muse-work/muse` のように `muse` という名前のフォルダ） |
 | `config_dir` | そのアカウントの Config ディレクトリ。絶対パスか `~` で始まること、Agent のデフォルトのディレクトリではないこと、1 つの Target だけが使うこと |
 | `cli` | 任意。このアカウントの [plugin コマンド](/docs/reference/commands/plugin#accounts)を、Agent 本体ではなく互換 CLI で実行します（Pi なら `omo` など）。`PATH` 上の名前か、絶対パス（`~` で始めても可）。引数なしの実行ファイル 1 つだけで、shell alias は使えません |
 

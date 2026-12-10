@@ -345,7 +345,7 @@ Codex 也会读取共享的 `~/.agents/skills`，但一个账号只拥有它自�
 
 | 字段 | 说明 |
 |-------|-------------|
-| `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录） |
+| `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录，因此是名为 `muse` 的文件夹，例如 `~/.muse-work/muse`） |
 | `config_dir` | 该账号的配置目录。绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，且只能被一个 Target 使用 |
 | `cli` | 可选。用兼容的 CLI 代替 Agent 本身来运行这个账号的 [plugin 命令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填写 `PATH` 中的名称，或绝对路径（可以以 `~` 开头）。只能是一个可执行文件、不带参数；shell alias 不会生效 |
 

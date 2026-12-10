@@ -32,6 +32,14 @@ const available = [
     installed: true,
     detected: false,
   },
+  {
+    name: 'muse',
+    path: '/home/me/.config/muse/skills',
+    agentPath: '/home/me/.config/muse/agents',
+    configDir: '/home/me/.config/muse',
+    installed: true,
+    detected: false,
+  },
   { name: 'cursor', path: '/home/me/.cursor/skills', installed: false, detected: true },
 ];
 
@@ -124,6 +132,32 @@ describe('Add target dialog', () => {
       '~/.claude-work',
       undefined,
     );
+  });
+
+  // Muse reads $XDG_CONFIG_HOME/muse, so its folder is named muse and the name comes from above it.
+  it('names a Muse account after the folder that holds its muse folder', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AddTargetDialog
+            available={available}
+            existing={[]}
+            onClose={vi.fn()}
+            onAdded={vi.fn()}
+          />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Another account/ }));
+    await user.click(screen.getByRole('radio', { name: 'muse' }));
+    expect(screen.getByLabelText('Config folder')).toHaveAttribute(
+      'placeholder',
+      '~/.muse-work/muse',
+    );
+    await user.type(screen.getByLabelText('Config folder'), '~/.muse-work/muse');
+    expect(screen.getByLabelText('Name')).toHaveValue('muse-work');
+    expect(screen.getByText('~/.muse-work/muse/skills')).toBeInTheDocument();
   });
 
   // A compatible CLI such as omo can run an account's plugin commands.

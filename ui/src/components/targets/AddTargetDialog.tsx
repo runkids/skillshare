@@ -200,19 +200,19 @@ export default function AddTargetDialog({
     setInstructions({ path: '', import: false });
     setAccount({ agent: accountAgents[0]?.name ?? '', dir: '', named: false, cli: '' });
   };
-  // The name follows the folder (~/.claude-work gives claude-work) until it is typed.
+  // The name follows the folder (~/.claude-work gives claude-work) until it is typed. A
+  // folder named like the Agent's own (Muse's muse) takes the name of the one above it.
   const setDir = (value: string) => {
     setAccount({ ...account, dir: value });
-    if (!account.named)
-      setDraft({
-        ...draft,
-        name: value
-          .trim()
-          .replace(/[\\/]+$/, '')
-          .split(/[\\/]/)
-          .pop()!
-          .replace(/^\.+/, ''),
-      });
+    if (!account.named) {
+      const parts = value
+        .trim()
+        .replace(/[\\/]+$/, '')
+        .split(/[\\/]/);
+      const own = accountAgent?.configDir?.split(/[\\/]/).pop();
+      if (parts.length > 1 && parts[parts.length - 1] === own) parts.pop();
+      setDraft({ ...draft, name: parts.pop()!.replace(/^\.+/, '') });
+    }
   };
 
   const readsHint = (a: AvailableTarget) => {
@@ -490,7 +490,14 @@ export default function AddTargetDialog({
               label={t('targets.add.accountFolder')}
               value={account.dir}
               onChange={setDir}
-              placeholder={accountAgent ? `${shortenHome(accountAgent.configDir!)}-work` : ''}
+              placeholder={
+                // Muse reads only a folder named muse, under $XDG_CONFIG_HOME.
+                accountAgent?.name === 'muse'
+                  ? '~/.muse-work/muse'
+                  : accountAgent
+                    ? `${shortenHome(accountAgent.configDir!)}-work`
+                    : ''
+              }
               hint={t('targets.add.accountFolderHint', { name: account.agent })}
               disabled={busy}
             />

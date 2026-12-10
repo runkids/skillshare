@@ -345,7 +345,7 @@ Codex 也會讀取共用的 `~/.agents/skills`，但一個帳號只擁有自己�
 
 | 欄位 | 說明 |
 |-------|-------------|
-| `agent` | 內建的 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄） |
+| `agent` | 內建的 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄，因此是名為 `muse` 的資料夾，例如 `~/.muse-work/muse`） |
 | `config_dir` | 該帳號的 config 目錄。必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，且只能由一個 Target 使用 |
 | `cli` | 選填。用相容的 CLI 取代 Agent 本身來執行這個帳號的 [plugin 指令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填 `PATH` 上的名稱，或絕對路徑（可以用 `~` 開頭）。只能是一個執行檔、不帶參數；shell alias 不會生效 |
 

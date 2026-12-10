@@ -95,6 +95,11 @@ func AgentConfigDirPaths(agent, dir string) (skills, agents string, err error) {
 	if !filepath.IsAbs(dir) {
 		return "", "", fmt.Errorf("config_dir %q must be an absolute path or start with ~", dir)
 	}
+	// Muse has no variable of its own and reads $XDG_CONFIG_HOME/muse, so it reads no
+	// other folder name.
+	if spec.Name == "muse" && filepath.Base(filepath.Clean(dir)) != "muse" {
+		return "", "", fmt.Errorf("config_dir %s: Muse reads $XDG_CONFIG_HOME/muse, so the folder must be named muse, such as ~/.muse-work/muse", dir)
+	}
 	base := normalizeTargetPath(spec.ConfigDir)
 	if filepath.Clean(dir) == filepath.Clean(base) {
 		return "", "", fmt.Errorf("config_dir %s is where %s already keeps its files; use the %s target", dir, spec.Name, spec.Name)

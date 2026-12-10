@@ -345,7 +345,7 @@ Codex는 공유되는 `~/.agents/skills`도 읽지만, 계정은 자기 디렉�
 
 | Field | Description |
 |-------|-------------|
-| `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리) |
+| `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리이므로 `~/.muse-work/muse`처럼 이름이 `muse`인 폴더) |
 | `config_dir` | 해당 계정의 config 디렉터리. 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리가 아니어야 하며, 하나의 target만 사용 |
 | `cli` | 선택 사항. 이 계정의 [plugin 명령](/docs/reference/commands/plugin#accounts)을 Agent 자체 대신 호환 CLI로 실행합니다(예: Pi의 `omo`). `PATH`에 있는 이름이나 절대 경로(`~`로 시작 가능). 인수 없는 실행 파일 하나만 가능하며, shell alias는 인식되지 않음 |
 

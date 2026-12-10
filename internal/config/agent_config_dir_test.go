@@ -112,6 +112,7 @@ func TestAgentConfigDir_Rejected(t *testing.T) {
 		"the Agent's own default directory": "  x:\n    agent: claude\n    config_dir: " + filepath.Join(home, ".claude") + "\n",
 		"two targets on one directory":      "  x:\n    agent: claude\n    config_dir: $ROOT/x\n  y:\n    agent: claude\n    config_dir: $ROOT/x\n",
 		"the name of a built-in Agent":      "  claude:\n    agent: claude\n    config_dir: $ROOT/x\n",
+		"a Muse folder Muse would not read": "  x:\n    agent: muse\n    config_dir: $ROOT/.muse-work\n",
 	} {
 		if _, _, err := loadWithTargets(t, body); err == nil {
 			t.Errorf("%s was accepted", name)

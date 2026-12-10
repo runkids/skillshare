@@ -23,7 +23,7 @@ skillshare target remove myapp                # Remove target (safe)
 
 Another account (`agent` + `config_dir` in config.yaml): `--agent` accepts `claude`
 (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use
-`PI_CODING_AGENT_DIR`), and `muse` (what Muse reads as `$XDG_CONFIG_HOME/muse`). The skills path follows the directory (`<config_dir>/skills`
+`PI_CODING_AGENT_DIR`), and `muse` (what Muse reads as `$XDG_CONFIG_HOME/muse`, a folder named `muse`). The skills path follows the directory (`<config_dir>/skills`
 for Codex, OpenCode, Pi, OMP and Muse, even though Codex also
 reads the shared `~/.agents/skills`); Claude, OpenCode and Muse also have an agents directory. Any number of
 accounts can be added, and the target name is also valid in `mcp.targets` and a server's

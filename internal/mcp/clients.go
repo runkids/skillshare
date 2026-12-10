@@ -157,14 +157,16 @@ func (s *Service) additionalClientPath(target string, format clientFormat) (stri
 			}
 			return filepath.Join(dir, "mcp-config.json"), nil
 		}
-	case "amp", "muse":
+	case "muse":
 		// A Muse account's config_dir is what that Muse reads as $XDG_CONFIG_HOME/muse.
-		if dir, _ := s.configDir(target); target == "muse" && dir != "" {
+		if dir, _ := s.configDir(target); dir != "" {
 			if !filepath.IsAbs(dir) {
 				return "", fmt.Errorf("muse config directory must be absolute")
 			}
 			return filepath.Join(dir, "settings.json"), nil
 		}
+		return filepath.Join(xdg, target, "settings.json"), nil
+	case "amp":
 		return filepath.Join(xdg, target, "settings.json"), nil
 	case "goose":
 		// Goose keeps its config under an absolute GOOSE_PATH_ROOT on every platform.
