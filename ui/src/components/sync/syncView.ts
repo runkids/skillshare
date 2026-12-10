@@ -14,6 +14,7 @@ import {
 import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import { formatAgentDisplayName } from '../../lib/resourceNames';
+import { shortenHome } from '../../lib/paths';
 import { groupByFile as hookFiles } from '../hooks/hooksView';
 import { groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
 
@@ -361,6 +362,50 @@ const SAME_CHANGE: Record<string, string> = {
 /** A synced plugin skill is named synced__<ids>__<name>; the ids say nothing to a reader. */
 export const shortSkillName = (name: string) =>
   name.startsWith('synced__') ? `synced__…${name.slice(name.lastIndexOf('__'))}` : name;
+
+/**
+ * A label for each MCP or hooks root, which stands for its project in target names
+ * (`<label>@<tool>`). A managed project's root, as stored or resolved, takes the project's name;
+ * any other root takes its folder's name, with as many parent folders as it needs to differ from
+ * the projects' names and the other roots' labels. One folder written two ways is one root.
+ */
+export function projectLabels(
+  roots: string[],
+  projects: readonly { root: string; path: string; name: string }[],
+): Map<string, string> {
+  // A root may be written from home (~/…) or in full, with or without a trailing separator.
+  const key = (path: string) => shortenHome(path).replace(/[\\/]+$/, '');
+  const labels = new Map<string, string>();
+  const names = new Set(projects.map((p) => p.name));
+  const others = new Map<string, { roots: string[]; parts: string[]; depth: number }>();
+  for (const root of roots) {
+    const project = projects.find((p) => key(p.root) === key(root) || key(p.path) === key(root));
+    if (project) labels.set(root, project.name);
+    else {
+      const other = others.get(key(root)) ?? {
+        roots: [],
+        parts: key(root)
+          .split(/[\\/]+/)
+          .filter(Boolean),
+        depth: 1,
+      };
+      other.roots.push(root);
+      others.set(key(root), other);
+    }
+  }
+  const label = (o: { parts: string[]; depth: number }) => o.parts.slice(-o.depth).join('/');
+  for (;;) {
+    const seen = new Map<string, number>();
+    for (const o of others.values()) seen.set(label(o), (seen.get(label(o)) ?? 0) + 1);
+    const clashing = [...others.values()].filter(
+      (o) => (names.has(label(o)) || seen.get(label(o))! > 1) && o.depth < o.parts.length,
+    );
+    if (clashing.length === 0) break;
+    for (const o of clashing) o.depth++;
+  }
+  for (const o of others.values()) for (const root of o.roots) labels.set(root, label(o));
+  return labels;
+}
 
 /** One thing sync changes: a row, with every target that gets exactly that change. */
 export interface SyncItem {

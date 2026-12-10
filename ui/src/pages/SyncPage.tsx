@@ -35,7 +35,7 @@ import { useStuck } from '../hooks/useStuck';
 import Spinner from '../components/Spinner';
 import Tooltip from '../components/Tooltip';
 import { useToast } from '../components/Toast';
-import { hookMessage, rootName } from '../components/hooks/hooksView';
+import { hookMessage } from '../components/hooks/hooksView';
 import MCPNotices from '../components/mcp/MCPNotices';
 import MCPBudgetWarnings from '../components/context/MCPBudgetWarnings';
 import { describeMessage, mcpClient } from '../components/mcp/mcpView';
@@ -51,6 +51,7 @@ import {
   reviewSyncConfig,
   MCP_CHANGED,
   otherWarnings,
+  projectLabels,
   resourceGroups,
   runSync,
   skippedHintKeys,
@@ -345,12 +346,13 @@ export default function SyncPage() {
   // A filter narrows what is listed; Sync still writes every target.
   // An MCP or hooks row names its Agent and keeps its project apart, as the root it is declared
   // under; read it as that project's target, `<project>@<tool>`, so it shows and filters as one.
-  // A project's name defaults to its folder's.
-  const projectName = (root: string) =>
-    projectList.data?.projects.find((p) => p.root === root || p.path === root)?.name ??
-    rootName(root);
+  // Each root's label is unique, so two folders of the same name stay two scopes.
+  const labels = projectLabels(
+    PARTS.flatMap((p) => items[p].flatMap((i) => (i.group.root ? [i.group.root] : []))),
+    projectList.data?.projects ?? [],
+  );
   const targetsOf = (i: SyncItem) =>
-    i.group.root ? i.targets.map((n) => `${projectName(i.group.root!)}@${n}`) : i.targets;
+    i.group.root ? i.targets.map((n) => `${labels.get(i.group.root!)}@${n}`) : i.targets;
   // MCP files are named by client, which can differ from the target's name.
   const mcpTarget = (name: string) => {
     const at = name.lastIndexOf('@') + 1;
@@ -537,7 +539,7 @@ export default function SyncPage() {
         {g.project && (
           <span className="ss-tag shrink-0" title={g.project}>
             {g.part === 'hooks'
-              ? rootName(g.project)
+              ? labels.get(g.project)
               : t('sync.mcp.offList', { project: shortenHome(g.project) })}
           </span>
         )}

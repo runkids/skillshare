@@ -18,6 +18,7 @@ import {
   MCP_CHANGED,
   mcpGroups,
   otherWarnings,
+  projectLabels,
   pendingCount,
   reviewSyncConfig,
   receivesSkill,
@@ -988,5 +989,25 @@ describe('listingFailure', () => {
     ['a plain error', new Error('disk full')],
   ])('is null for %s', (_, err) => {
     expect(listingFailure(err)).toBeNull();
+  });
+});
+
+describe('projectLabels', () => {
+  const managed = [{ root: '~/code/site', path: '/home/me/code/site', name: 'web' }];
+
+  it("names a managed project's root, written either way, by the project's name", () => {
+    const labels = projectLabels(
+      ['~/code/site', '/home/me/code/site/'],
+      [{ ...managed[0], root: '/home/me/code/site' }],
+    );
+    expect([...labels.values()]).toEqual(['web', 'web']);
+  });
+
+  it('names another root by its folder, with parent folders while names would clash', () => {
+    const labels = projectLabels(
+      ['~/a/blog', '/home/me/a/blog/', '/client-a/web', '/client-b/web', '/x/web'],
+      managed,
+    );
+    expect([...labels.values()]).toEqual(['blog', 'blog', 'client-a/web', 'client-b/web', 'x/web']);
   });
 });

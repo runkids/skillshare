@@ -368,6 +368,8 @@ describe('Sync page last sync', () => {
           change('site-server', '/home/me/code/site/.mcp.json', '~/code/site'),
           // A folder added for MCP alone: no skills project, so no target names it.
           change('blog-server', '/home/me/code/blog/.mcp.json', '~/code/blog'),
+          // Another folder named web: its own scope, not the web project's.
+          change('other-web-server', '/home/me/other/web/.mcp.json', '~/other/web'),
         ],
         blocked: false,
         revision: 'r',
@@ -381,6 +383,12 @@ describe('Sync page last sync', () => {
     await user.click(screen.getByRole('option', { name: /^web/ }));
     expect(await screen.findByText('site-server')).toBeInTheDocument();
     expect(screen.queryByText('global-server')).not.toBeInTheDocument();
+    expect(screen.queryByText('other-web-server')).not.toBeInTheDocument();
+
+    await user.click(filter);
+    await user.click(screen.getByRole('option', { name: /^other\/web/ }));
+    expect(screen.getByText('other-web-server')).toBeInTheDocument();
+    expect(screen.queryByText('site-server')).not.toBeInTheDocument();
 
     await user.click(filter);
     await user.click(screen.getByRole('option', { name: /^Global/ }));
