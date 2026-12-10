@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.3 — 在 dashboard 編輯、用 dashboard 的目標設定修改，或透過 MCP 編輯的 skill 與 agent 檔案，現在會先把舊內容存進檔案歷史，存錯了可以用 `skillshare backup files restore` 或「設定 > 備份 > 檔案」還原。OpenCode、Kilo Code、Goose 和 Crush 目標會像各工具一樣依照 `OPENCODE_CONFIG_DIR`、`KILO_CONFIG_DIR`、`GOOSE_PATH_ROOT` 和 `CRUSH_SKILLS_DIR` 找資料夾。dashboard 的同步頁面用一行說明每個沒動到的項目；某個目標也會讀另一個目標的 skill 資料夾時，會列出因此多載入的 skill 和處理方式。`plugin add --place` 現在能把 Herdr 面板放在 sheet-tabs 分頁列旁邊，`install` 也不會再因 clone 進度更新而偶爾當掉。 [檔案歷史 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/backup#file-history) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.4 — dashboard 的同步頁面現在會分開顯示專案目標和全域目標：每項變更先列全域目標的 logo，再用一個資料夾標籤裝專案的工具；目標篩選可以只看全域或單一專案，連同該專案的 MCP 和 hooks 變更。MCP 匯入和 TUI 編輯器會把 `npx -y foo` 這類指令拆成指令和參數，這是 Pi 1.8 現在的要求；設了 `oauth.clientRegistration: "auto"` 的 Pi 伺服器也能再次儲存，`analyze` 也會讀取用 `PI_CODING_AGENT_SESSION_DIR` 搬走的 Pi 工作階段。專案現在可以在 skill 和 agent 都關閉時儲存。 [dashboard 參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/ui) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

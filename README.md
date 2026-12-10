@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.3 — skill and agent files you edit in the dashboard, change with the dashboard's target setting, or edit over MCP now keep their old content in the file history, so `skillshare backup files restore` or Settings > Backup > Files can bring back a bad save. OpenCode, Kilo Code, Goose and Crush targets follow `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT` and `CRUSH_SKILLS_DIR` the way each tool does. The dashboard's Sync page says in one line what it leaves alone, and when a target also reads another target's skill folder, it names the skills that loads and how to stop it. `plugin add --place` now puts the Herdr panel beside the sheet-tabs tab bar, and `install` no longer crashes now and then on a clone progress update. [File history →](https://skillshare.runkids.cc/docs/reference/commands/backup#file-history) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.4 — the dashboard's Sync page tells project targets apart from global ones: each change shows the global targets' logos, then a folder pill with the project's tools, and the target filter narrows the list to Global or to one project, its MCP and hooks changes included. MCP import and the TUI editor split a command such as `npx -y foo` into the command and its arguments, which Pi 1.8 now needs; Pi servers set to `oauth.clientRegistration: "auto"` can be saved again, and `analyze` reads Pi sessions moved with `PI_CODING_AGENT_SESSION_DIR`. A project can now be saved with skills and agents both off. [Dashboard reference →](https://skillshare.runkids.cc/docs/reference/commands/ui) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 

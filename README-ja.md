@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.3 — dashboard で編集した、dashboard のターゲット設定で変えた、または MCP で編集した skill と agent のファイルは、古い内容をファイル履歴に残すようになり、保存を誤っても `skillshare backup files restore` か「設定 > バックアップ > ファイル」で戻せます。OpenCode、Kilo Code、Goose、Crush のターゲットは、各ツールと同じように `OPENCODE_CONFIG_DIR`、`KILO_CONFIG_DIR`、`GOOSE_PATH_ROOT`、`CRUSH_SKILLS_DIR` に従います。dashboard の同期ページは、触れない項目をそれぞれ一行で説明し、あるターゲットが別のターゲットの skill フォルダーも読むときは、それで読み込まれる skill と止め方を示します。`plugin add --place` は Herdr パネルを sheet-tabs のタブバーの横に置けるようになり、`install` が clone の進捗更新でまれに落ちることもなくなりました。 [ファイル履歴 →](https://skillshare.runkids.cc/ja/docs/reference/commands/backup#file-history) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.4 — dashboard の同期ページで、プロジェクトのターゲットとグローバルのターゲットを見分けられるようになりました。各変更はグローバルのターゲットのロゴの後に、プロジェクトのツールをまとめたフォルダーのバッジを表示し、ターゲットの絞り込みでグローバルか一つのプロジェクトに絞れます。そのプロジェクトの MCP と hooks の変更も含まれます。MCP のインポートと TUI エディターは、Pi 1.8 で必要になったとおり、`npx -y foo` のようなコマンドをコマンドと引数に分けます。`oauth.clientRegistration: "auto"` の Pi サーバーも再び保存でき、`analyze` は `PI_CODING_AGENT_SESSION_DIR` で移した Pi のセッションも読みます。skill と agent の両方をオフにしたプロジェクトも保存できるようになりました。 [dashboard リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/ui) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

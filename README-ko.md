@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.3 — dashboard에서 편집하거나, dashboard의 타깃 설정으로 바꾸거나, MCP로 편집한 skill과 agent 파일은 이제 이전 내용을 파일 기록에 남기므로, 잘못 저장해도 `skillshare backup files restore`나 "설정 > 백업 > 파일"에서 되돌릴 수 있습니다. OpenCode, Kilo Code, Goose, Crush 타깃은 각 도구처럼 `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR`를 따릅니다. dashboard의 동기화 페이지는 건드리지 않는 항목을 각각 한 줄로 설명하고, 어떤 타깃이 다른 타깃의 skill 폴더도 읽으면 그 때문에 불러오는 skill과 막는 방법을 알려 줍니다. `plugin add --place`는 이제 Herdr 패널을 sheet-tabs 탭 바 옆에 두며, `install`이 clone 진행 상황 업데이트 중 가끔 비정상 종료되던 문제도 고쳤습니다. [파일 기록 →](https://skillshare.runkids.cc/ko/docs/reference/commands/backup#file-history) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.4 — dashboard의 동기화 페이지에서 프로젝트 타깃과 전역 타깃을 구분할 수 있습니다. 각 변경은 전역 타깃의 로고 뒤에 프로젝트의 도구를 담은 폴더 배지를 보여 주고, 타깃 필터로 목록을 전역 또는 한 프로젝트로 좁힐 수 있으며 그 프로젝트의 MCP와 hooks 변경도 포함됩니다. MCP 가져오기와 TUI 편집기는 Pi 1.8이 요구하는 대로 `npx -y foo` 같은 명령을 명령과 인수로 나눕니다. `oauth.clientRegistration: "auto"`인 Pi 서버도 다시 저장할 수 있고, `analyze`는 `PI_CODING_AGENT_SESSION_DIR`로 옮긴 Pi 세션도 읽습니다. 이제 skill과 agent를 모두 끈 프로젝트도 저장할 수 있습니다. [dashboard 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/ui) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
