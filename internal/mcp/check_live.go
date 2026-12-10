@@ -66,7 +66,8 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 	}
 	slots := make(chan struct{}, liveConcurrency)
 	baseline := s.loadToolBaseline(keys, opts.SignUnsigned)
-	if len(keys.verify) > 0 && baseline.err != nil {
+	accepting := opts.AcceptTools || opts.AcceptRevision != ""
+	if baseline.err != nil && (len(keys.verify) > 0 || accepting && errors.Is(baseline.err, ErrToolPinsSigned)) {
 		return baseline.err
 	}
 	probes := make([]*liveProbe, len(report.Servers))
@@ -104,7 +105,7 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 	}
 	wg.Wait()
 	s.saveToolCosts(report, costs)
-	if opts.AcceptTools || opts.AcceptRevision != "" {
+	if accepting {
 		for i := range report.Servers {
 			result := &report.Servers[i]
 			if result.Live == nil || result.Live.Review == nil {
@@ -130,9 +131,6 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 		}
 	}
 	if opts.AcceptRevision != "" {
-		if errors.Is(baseline.err, ErrToolPinsSigned) {
-			return baseline.err
-		}
 		var causes []string
 		for _, result := range report.Servers {
 			for _, f := range result.Findings {

@@ -919,11 +919,10 @@ server 的工具与你批准过的进行比较，其余的都请你审核；没�
     就会为文件签名，之后不要再加 `--sign-unsigned`：对已签名的文件使用 `--sign-unsigned` 是 error。
   - *更换密钥。* 没有密钥轮换功能。把 `tool-pins.json` 移到别处，然后用新密钥检查，并重新逐一审核并接受每个
     server。
-  - *没有密钥时。* 已签名的文件会让每个被探测的 server 产生一个 `tool-signature` warning，提示从 CLI 验证；
-    不会进行比较，`--accept-tools` 会失败。仪表盘会显示这个 warning，不显示 **接受这些工具** 按钮，也绝不会
-    修改已签名的文件。
-  - *限制。* 签名无法阻止有人放回较旧的已签名文件，也不能说明 server 在工具背后运行什么。不带
-    `--verify-key` 的检查不会发现签名被删除。在 Windows 上不检查私钥的权限。
+  - *没有密钥时。* 已签名的文件会让每个被探测的 server 产生一个 `tool-signature` warning，提示从 CLI 验证。
+    批准需要签名密钥和 revision。已签名的文件使用版本 3，旧版 Skillshare 无法读取。
+  - *限制。* 对必须使用已签名基线的检查，请始终提供可信公钥。签名用于验证保存的基线。
+    回滚防护和工具执行验证不在其范围内。Windows 上不检查私钥的权限。
 
 不带 `--live` 时既不读取也不写入基线。`sync` 和静态检查不会批准工具。仪表盘 **Context** 页面的 **Check live** 按钮调用 `GET /api/mcp/check?live=1`，比较工具并保存 token 数。请通过 CLI 批准工具。
 

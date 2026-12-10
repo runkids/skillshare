@@ -891,11 +891,10 @@ server 可以在你審核之後改變工具的說明或接受的輸入，而 Age
     就會簽署檔案，之後不要再加 `--sign-unsigned`：對已簽署的檔案使用 `--sign-unsigned` 是 error。
   - *更換金鑰。* 沒有金鑰輪替功能。把 `tool-pins.json` 移到別處，然後用新金鑰檢查，並重新逐一審核並接受每個
     server。
-  - *沒有金鑰時。* 已簽署的檔案會讓每個被探測的 server 產生一個 `tool-signature` warning，提示從 CLI 驗證；
-    不會進行比較，`--accept-tools` 會失敗。dashboard 會顯示這個 warning，不顯示 **接受這些工具** 按鈕，也絕不
-    會修改已簽署的檔案。
-  - *限制。* 簽章無法阻止有人放回較舊的已簽署檔案，也無法說明 server 在工具背後執行什麼。不帶
-    `--verify-key` 的檢查不會發現簽章被移除。在 Windows 上不檢查私鑰的權限。
+  - *沒有金鑰時。* 已簽署的檔案會讓每個被探測的 server 產生一個 `tool-signature` warning，提示從 CLI 驗證。
+    核准需要簽署金鑰與 revision。已簽署的檔案使用版本 3，舊版 Skillshare 無法讀取。
+  - *限制。* 若檢查必須使用已簽署的基準，請一律提供可信的公開金鑰。回復舊版的防護和工具執行驗證不在
+    簽章的範圍內。Windows 上不檢查私密金鑰的權限。
 
 沒有 `--live` 時既不讀取也不寫入基準。`sync` 與靜態檢查不會核准工具。dashboard **Context** 頁面的 **Check live** 按鈕會呼叫 `GET /api/mcp/check?live=1`，比較工具並儲存 token 數。請透過 CLI 核准工具。
 

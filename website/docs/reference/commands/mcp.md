@@ -1087,13 +1087,12 @@ approved and asks you to review anything else; nothing is approved without you.
   - *Replace the key.* There is no key rotation. Move `tool-pins.json` away, then check
     with the new key and review and accept each server again.
   - *Without a key.* A signed file gives each probed server a `tool-signature` warning
-    to verify it from the CLI; nothing is compared and `--accept-tools` fails. The
-    dashboard shows that warning with no **Accept these tools** button and never changes
-    a signed file.
-  - *Limits.* A signature does not stop an older signed file from being put back, and
-    says nothing about what a server runs behind its tools. A check without
-    `--verify-key` does not notice a removed signature. On Windows the private key's
-    permissions are not checked.
+    to verify it from the CLI. Acceptance requires the signing key and a revision.
+    Signed files use version 3, which older Skillshare versions refuse.
+  - *Limits.* Keep supplying the trusted public key on checks that require a signed
+    baseline. Signatures authenticate the saved baseline. They leave rollback
+    prevention and tool execution outside their scope. Windows private key permissions
+    are outside the file checks.
 
 Without `--live` the baseline is neither read nor written. `sync` and the static check never approve tools. The dashboard Context page’s **Check live** button calls `GET /api/mcp/check?live=1` to compare tools and save token counts. Approve tools from the CLI.
 

@@ -54,7 +54,7 @@ var ErrToolPinsSigned = errors.New("the tool baseline is signed; verify it with 
 func pinBytes(p toolPinFile) []byte {
 	p.Signature = ""
 	data, _ := json.Marshal(p)
-	return append([]byte("skillshare-mcp-tool-pins-v2\n"), data...)
+	return append([]byte("skillshare-mcp-tool-pins-v3\n"), data...)
 }
 
 var ErrStaleReview = errors.New("run the live check again and review what it reports")
@@ -70,10 +70,13 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 		return empty, err
 	}
 	var p toolPinFile
-	if json.Unmarshal(data, &p) != nil || (p.Version != 1 && p.Version != 2) || p.Servers == nil || (p.Version == 2 && p.Records == nil) {
+	if json.Unmarshal(data, &p) != nil || p.Version < 1 || p.Version > 3 || p.Servers == nil || (p.Version >= 2 && p.Records == nil) {
 		return toolPinFile{}, fmt.Errorf("%s is invalid", s.toolPinsPath())
 	}
-	if p.Signature != "" {
+	if p.Version == 3 {
+		if p.Signature == "" {
+			return toolPinFile{}, errToolPins
+		}
 		if migrate {
 			return toolPinFile{}, fmt.Errorf("the tool baseline is already signed; leave out --sign-unsigned")
 		}
@@ -84,6 +87,8 @@ func (s *Service) readToolPins(keys toolKeys, migrate bool) (toolPinFile, error)
 		if err != nil || !ed25519.Verify(keys.verify, pinBytes(p), sig) {
 			return toolPinFile{}, errToolPins
 		}
+	} else if p.Signature != "" {
+		return toolPinFile{}, errToolPins
 	} else if len(keys.verify) > 0 && !migrate {
 		return toolPinFile{}, fmt.Errorf("the tool baseline is not signed; add --sign-unsigned to review and sign it")
 	}
@@ -358,6 +363,8 @@ func (b *toolBaseline) accept(s *Service, source *Source, root, name string, p *
 	}
 	pins.Version = 2
 	if len(b.keys.sign) > 0 {
+		// Older readers reject version 3 before they can use an unverified record.
+		pins.Version = 3
 		pins.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(b.keys.sign, pinBytes(pins)))
 	}
 	return writeJSONFile(s.toolPinsPath(), pins)

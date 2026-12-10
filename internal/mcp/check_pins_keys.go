@@ -21,11 +21,11 @@ func validateKeyOptions(o CheckOptions) error {
 	if o.VerifyKeyFile != "" && o.SigningKeyFile != "" {
 		return fmt.Errorf("use --verify-key or --signing-key, not both")
 	}
-	if o.VerifyKeyFile != "" && o.AcceptRevision != "" {
+	if o.VerifyKeyFile != "" && (o.AcceptTools || o.AcceptRevision != "") {
 		return fmt.Errorf("--accept-tools takes --signing-key, not --verify-key")
 	}
 	if o.SigningKeyFile != "" && o.AcceptRevision == "" {
-		return fmt.Errorf("--signing-key requires --accept-tools")
+		return fmt.Errorf("--signing-key requires --accept-tools with --revision")
 	}
 	if o.SignUnsigned && o.VerifyKeyFile == "" && o.SigningKeyFile == "" {
 		return fmt.Errorf("--sign-unsigned needs --verify-key or --signing-key")

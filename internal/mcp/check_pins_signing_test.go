@@ -81,6 +81,11 @@ func TestSignedToolPinsAcceptAndTamper(t *testing.T) {
 	if !found {
 		t.Fatalf("missing signature finding: %+v", keylessReport.Servers[0].Findings)
 	}
+	legacyAccept := keyless
+	legacyAccept.AcceptTools = true
+	if _, err := s.Check(legacyAccept); !errors.Is(err, ErrToolPinsSigned) {
+		t.Errorf("keyless accept without a revision: %v", err)
+	}
 	keyless.AcceptRevision = "any"
 	if _, err := s.Check(keyless); !errors.Is(err, ErrToolPinsSigned) || errors.Is(err, ErrStaleReview) {
 		t.Fatalf("keyless accept: %v", err)
@@ -92,6 +97,16 @@ func TestSignedToolPinsAcceptAndTamper(t *testing.T) {
 	var pins toolPinFile
 	if err := json.Unmarshal(data, &pins); err != nil {
 		t.Fatal(err)
+	}
+	if pins.Version != 3 {
+		t.Errorf("signed pins use version %d, want version 3", pins.Version)
+	}
+	pins.Signature = ""
+	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.readToolPins(toolKeys{}, false); err == nil {
+		t.Error("read a signed-format baseline with no signature")
 	}
 	pins.Signature = "AAAA"
 	if err := writeJSONFile(s.toolPinsPath(), pins); err != nil {
@@ -252,7 +267,9 @@ func TestToolKeyOptionsAndFiles(t *testing.T) {
 		{CheckOptions{VerifyKeyFile: pub}, "--verify-key, --signing-key and --sign-unsigned need --live"},
 		{CheckOptions{Live: true, VerifyKeyFile: pub, SigningKeyFile: priv}, "use --verify-key or --signing-key, not both"},
 		{CheckOptions{Live: true, VerifyKeyFile: pub, AcceptRevision: "r"}, "--accept-tools takes --signing-key, not --verify-key"},
-		{CheckOptions{Live: true, SigningKeyFile: priv}, "--signing-key requires --accept-tools"},
+		{CheckOptions{Live: true, VerifyKeyFile: pub, AcceptTools: true}, "--accept-tools takes --signing-key, not --verify-key"},
+		{CheckOptions{Live: true, SigningKeyFile: priv}, "--signing-key requires --accept-tools with --revision"},
+		{CheckOptions{Live: true, SigningKeyFile: priv, AcceptTools: true}, "--signing-key requires --accept-tools with --revision"},
 		{CheckOptions{Live: true, SignUnsigned: true}, "--sign-unsigned needs --verify-key or --signing-key"},
 	}
 	for _, tc := range cases {
