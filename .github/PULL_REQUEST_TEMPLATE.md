@@ -5,7 +5,8 @@
 - [ ] Bug fix
 - [ ] Small improvement (docs, typo, minor refactor)
 - [ ] Feature proposal (`proposals/` only — see [CONTRIBUTING.md](../CONTRIBUTING.md))
-- [ ] Approved feature or large change (the linked issue has the `approved` label)
+- [ ] Small feature (see [CONTRIBUTING.md](../CONTRIBUTING.md#small-features))
+- [ ] Larger feature or design change (the linked issue has the `approved` label)
 
 ## Linked Issue
 

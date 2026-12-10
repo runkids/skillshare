@@ -6,7 +6,7 @@ Use when opening a pull request or handling its review comments, including Codex
 
 Open a pull request only when explicitly asked; a push alone does not authorize one.
 
-- Use `gh` with the `runkids` account: `gh auth switch --user runkids` before any PR, issue, or review call.
+- Maintainer: use `gh` with the `runkids` account: `gh auth switch --user runkids` before any PR, issue, or review call.
 - Branch as `runkids/<topic>` from the current commit (`git switch -c`), which keeps the working tree as it is.
 - Before each commit, run `git diff --cached --name-only` and stage only task-owned files. Changes another session left in the tree stay unstaged unless the user asks to include them; name any you do include in the PR body.
 - Fill `.github/PULL_REQUEST_TEMPLATE.md`. Leave a checklist box unticked when it is not true, and say why next to it.
@@ -54,3 +54,7 @@ Stop requesting reviews, and report to the user, when any of these holds:
 - Fixing a finding would widen the change beyond the pull request's scope. Say so in the thread and leave it for a follow-up issue.
 
 The user decides whether a fourth fixing round happens; do not start one on your own.
+
+## Contributor Pull Requests
+
+The steps above for opening a pull request and following Codex are for the maintainer's own pull requests. On a pull request an outside contributor opened, do not comment `@codex review` or otherwise request a Codex review: Codex runs on the maintainer's quota, and the maintainer starts it. A reply an agent drafts for the maintainer ends with `<sub>Assisted-by: <agent></sub>`, naming the tool. The `skillshare-contribution-check` skill reviews these pull requests against `CONTRIBUTING.md`.
