@@ -23,12 +23,13 @@ skillshare install example-org/ai-hub/targets/cursor/rules --kind extra --name c
 ```
 
 This fetches that directory into `<effective extras root>/cursor-rules`
-through the existing `internal/install` path: sparse checkout, then the
-Contents API, then clone. A whole repository is also a valid source. The
-config entry gets a new `remote:` field and an optional `branch:`. It has no
-`source:`, so the existing source resolution finds the files and sync modes
-stay as they are. `remote:` and `source:` cannot both be set, and `remote:`
-is allowed only on top-level extras, not in `projects[].extras`.
+through the existing Git installer. For a directory, the installer tries
+sparse checkout, the Contents API where supported, then a full clone. An
+explicit ref, a saved pin and a whole repository all use Git directly. The
+config entry gets a new `remote:` field and an optional `branch:`. With
+`source:` unset, existing source resolution finds the files and sync modes
+stay as they are. `remote:` and `source:` are mutually exclusive. Declare
+remote extras only in the top-level `extras` list.
 
 Then the existing commands choose delivery and sync:
 
@@ -37,14 +38,15 @@ skillshare extras cursor-rules --add-target .cursor/rules -p
 skillshare sync extras -p
 ```
 
-Install does not sync or run the fetched files. It adds no server, transport,
-bidirectional sync or Go dependency.
+Install fetches the files for later sync. Git submodule contents are
+skipped. To use a submodule's files, install from that repository directly.
 
 **Pins.** The fetch resolves a full commit first. When the Contents API
 fallback is used, it downloads at that commit, so the pin names the bytes that
 were audited. A provider whose API cannot take a ref falls through to Git.
-Full 40-hex and 64-hex (SHA-256) commits are valid pins. The commit, tree hash
-and file hashes go in the extras root's `.metadata.json`. In a project the pin
+Full 40-hex and 64-hex (SHA-256) commits are valid pins. The commit and file
+hashes go in the extras root's `.metadata.json`, along with a tree hash
+when available for a checked-out subdirectory. In a project the pin
 also goes in a new `.skillshare/extras.lock.json`:
 
 ```json
@@ -52,23 +54,28 @@ also goes in a new `.skillshare/extras.lock.json`:
 ```
 
 Its reader refuses a version above 1. Global mode has no lock, as for global
-skills; the commit stays in metadata. In a project, `.skillshare/.gitignore`
-ignores the fetched directory and `extras/.metadata.json`; the config and the
-lock reproduce them. If the extras root is outside the project, no ignore rule
-is written.
+skills; the commit stays in metadata. With the default project layout,
+`.skillshare/.gitignore` ignores the fetched directory and
+`extras/.metadata.json`. A custom extras root inside the project uses the
+corresponding relative ignore paths. An extras root outside the project
+gets no ignore rule.
 
 **Restore and follow.** A plain `skillshare install -p` restores missing
-remote extras at their pins. It also moves an existing, unmodified extra to a
-pin that changed, the same rule skills use. A project that declares only
-remote extras is restored too. Global `skillshare install` restores missing
-extras at the branch tip. Local edits or an unrecorded directory at the
-destination need `--force`. `--frozen` checks skills only and does not
-restore or verify extras.
+remote extras at their pins, including projects that declare only extras.
+A missing extra without a matching pin is fetched at the branch tip and
+pinned there. The command also moves an existing, unmodified extra to a
+changed pin. With
+`--json`, moving an existing extra requires `--force`. Global
+`skillshare install` restores missing extras at the branch tip. Following
+a changed project pin over local edits or an unrecorded directory requires
+`--force`. The `--frozen` check covers skills only.
 
 **Update.** `skillshare update extras [names... | --all]` works in global and
 project mode, like `update agents`. It fetches the branch tip, runs the audit,
-replaces the files and moves the pin. It skips an extra with local edits
-unless `--force` is given. It supports `--dry-run`, `--skip-audit`,
+replaces the files and records the revision. When Git reports an unchanged
+subdirectory tree, the previous pin still identifies the same files. The
+update skips an extra with local edits unless `--force` is given. It
+supports `--dry-run`, `--skip-audit`,
 `--threshold` and `--json`. With several extras, it continues past a failed
 or blocked one, reports it and exits non-zero. `update <name>` that finds no
 skill but names a remote extra points to `update extras <name>`. A skill
@@ -76,14 +83,13 @@ named `extras` is updated with `update skills extras`.
 
 **Change detection.** An extra's recorded and checked hashes include files
 named `.skillshare-meta.json` and `.metadata.json` inside it. For extras these
-are content, not bookkeeping: sync can deliver them and a symlinked target can
-edit them. Skills keep their current hashing.
+are content, and edits made through a symlinked target count as local
+changes. Skills keep their current hashing.
 
 **Audit.** Fetched files go through the existing audit gate with the same
 threshold. A scan that cannot run blocks, and `--force` does not override
 that. `--skip-audit` and `--force` mean what they mean for skills. The scanner
-now also reads `.mdc` and `.cursorrules` files, as markdown. This applies to
-skills too. Passing a scan does not prove content is safe.
+now also scans `.mdc` and `.cursorrules` files in extras and skills.
 
 **Credentials.** A remote that carries URL credentials is refused, because
 the remote is stored in config and the lock. A username-only SSH remote such
@@ -92,12 +98,12 @@ the existing token variables. Skill sources keep their current behavior.
 
 **Names and removal.** `--name` names the extra; without it the name comes
 from the source. A same-named local extra blocks the install. Repeating an
-install on a recorded directory reports it as installed and adds any missing
-config entry. A remote extra cannot be renamed in place; the error says to
-remove it and install again. `extras remove -p` drops the config entry and
-the pin, and keeps the downloaded files, as it does for local extras.
-Installing it again fetches the current commit over those kept files when
-they are unchanged; edited files need `--force`.
+install with the matching remote declaration reports it as installed. To
+rename a remote extra or replace its declaration with a local extra, remove
+the declaration and install or initialize it again. `extras remove -p` drops
+the config entry and pin and keeps the downloaded files. Reinstalling from
+the same source fetches the current commit if those files are unchanged.
+Replacing edited files requires `--force`.
 
 **Copy targets.** After an update, copy-mode targets keep their existing
 conflict rule: a changed file needs `sync extras --force`, as for any local
@@ -105,9 +111,10 @@ extra whose source changed.
 
 **Older binaries.** Released binaries never open `extras.lock.json`, so their
 skill installs cannot drop extras pins. They ignore `remote:` and `branch:` on
-read and drop them on their next config save. The extra then looks local with
-a missing source; it does not land on a wrong revision. Upgrade every machine
-that writes the config before using remote extras.
+read and drop them on their next config save. An older binary treats the
+extra as local and can sync existing files. A clean checkout needs a binary
+that can restore the pinned source. Upgrade every machine that writes the
+config before using remote extras.
 
 ## Alternatives Considered
 
@@ -128,8 +135,8 @@ that writes the config before using remote extras.
   checkout. #434 names the Contents API as part of the existing chain, and
   some hosts reach it more easily than Git. Resolving the commit first and
   downloading at that ref gives the same guarantee. Providers that cannot take
-  a ref fall through to Git. The API path still writes files as 0644; the
-  lost executable bit is tracked separately.
+  a ref fall through to Git. The API marks files with a shebang executable.
+  Use a Git checkout when exact file modes matter.
 
 ## Scope
 
@@ -138,10 +145,9 @@ that writes the config before using remote extras.
 - [x] Large (10+ files, 500+ lines)
 
 This is one acquisition behavior with its config, lock, restore, update,
-audit, completion, schema, documentation and translation work. The reference
-implementation is about 860 production lines, 1,150 test lines and 110
-documentation lines. Its final diff and CI results should be stated on any
-reference implementation PR.
+audit, completion, schema, documentation and translation work. See
+[#892](https://github.com/runkids/skillshare/pull/892) for the reference
+implementation and its verification.
 
 Excluded: a dashboard install or update flow, a separate check command for
 extras, single-file acquisition, hub catalog selection, URL credential rules
