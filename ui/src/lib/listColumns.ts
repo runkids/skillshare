@@ -4,6 +4,7 @@ const PAD = 32;
 const FIXED = 16 + 120 + 30 + 4 * 12;
 const SOURCE = 150 + 12;
 const NAME_MIN = 200;
+const NAME_FLOOR = 160;
 const TILE = 24;
 const STEP = 18;
 const REST = 30;
@@ -28,11 +29,12 @@ export function listColumns(width: number, hasProjects: boolean): ListColumns {
   if (width <= 0)
     return { source: true, targets: hasProjects ? 240 : 140, icons: hasProjects ? 8 : 4 };
   const reserve = REST + (hasProjects ? PROJECTS : 0);
-  // At its narrowest the column keeps one logo and the "+N", so the name keeps what room is left.
-  const min = TILE + reserve;
+  const four = TILE + 3 * STEP + reserve;
   const inner = width - PAD;
-  const source = inner - FIXED - min - SOURCE >= NAME_MIN;
-  const room = inner - FIXED - (source ? SOURCE : 0) - NAME_MIN;
-  const targets = Math.max(min, Math.min(Math.round(inner * SHARE), MAX, room));
+  const source = inner - FIXED - four - SOURCE >= NAME_MIN;
+  const left = inner - FIXED - (source ? SOURCE : 0);
+  // Four logos until the name would drop under NAME_FLOOR; then fewer, down to one and the "+N".
+  const min = Math.max(TILE + reserve, Math.min(four, left - NAME_FLOOR));
+  const targets = Math.max(min, Math.min(Math.round(inner * SHARE), MAX, left - NAME_MIN));
   return { source, targets, icons: 1 + Math.floor((targets - TILE - reserve) / STEP) };
 }

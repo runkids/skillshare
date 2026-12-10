@@ -18,12 +18,19 @@ describe('listColumns', () => {
     expect(listColumns(1080, false).source).toBe(true);
   });
 
-  it('keeps four logos in a 560px list', () => {
-    expect(listColumns(560, false).icons).toBe(4);
+  it.each([544, 560])('keeps four logos in a %ipx list', (width) => {
+    expect(listColumns(width, false).icons).toBe(4);
   });
 
-  it.each([false, true])('leaves the name room in a 400px list (projects: %s)', (projects) => {
-    expect(listColumns(400, projects).targets).toBeLessThan(400 - 32 - 214);
+  it('keeps the source column out until four logos fit beside it', () => {
+    expect(listColumns(670, false).source).toBe(false);
+  });
+
+  it.each([
+    [480, false],
+    [520, true],
+  ])('leaves the name 160px in a %ipx list (projects: %s)', (width, projects) => {
+    expect(listColumns(width, projects).targets).toBeLessThanOrEqual(width - 32 - 214 - 160);
   });
 
   it.each([false, true])('keeps one logo in a 300px list (projects: %s)', (projects) => {
