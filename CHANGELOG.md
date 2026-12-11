@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.38.5](https://github.com/runkids/skillshare/compare/v0.38.4...v0.38.5) (2026-12-11)
+
+
+* **readme:** announce v0.38.5 and credit sebb3 ([53599e6](https://github.com/runkids/skillshare/commit/53599e6cf05cac8159219bab47e5518dbf1901a2))
+
+
+### New Features
+
+* **hooks:** sync hooks to Muse Code ([#1310](https://github.com/runkids/skillshare/issues/1310)) ([c130f53](https://github.com/runkids/skillshare/commit/c130f53361a4623ab1d35228b86f66be0dce0521)), closes [#1308](https://github.com/runkids/skillshare/issues/1308)
+* **plugins:** install plugins in Muse Code ([#1311](https://github.com/runkids/skillshare/issues/1311)) ([d5c56a1](https://github.com/runkids/skillshare/commit/d5c56a1230ed610cb1a25e65d2ce211e41e000c5))
+* **targets:** let a Muse Code target be another config directory ([#1309](https://github.com/runkids/skillshare/issues/1309)) ([41559f4](https://github.com/runkids/skillshare/commit/41559f4a648357cbcfd306af3a6d91901b550672))
+
+
+### Bug Fixes
+
+* **mcp:** write Muse Code servers under mcpServers ([#1306](https://github.com/runkids/skillshare/issues/1306)) ([cb92080](https://github.com/runkids/skillshare/commit/cb920803386090b9aeda2b1a9d8876e8e9cb4d49))
+* **ui:** keep four target logos until the name runs short ([9d9d92e](https://github.com/runkids/skillshare/commit/9d9d92e42e5c561fff26f2fa89c9954fdb8458ac))
+* **ui:** size the resource list's targets column to the window ([610a970](https://github.com/runkids/skillshare/commit/610a970064adc48ada228b288f8140b08b1b2d1b))
+
 ## [0.38.4] - 2026-12-10
 
 ### New Features
