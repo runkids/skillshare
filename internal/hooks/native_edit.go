@@ -162,7 +162,7 @@ func (s *Service) PreviewNativeEdits(edits []NativeEdit) (*Plan, error) {
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	for _, f := range p.files {
 		if file := files[f.path]; file != nil {
-			after, _, err := file.doc.edit(f.ops, nil, false)
+			after, _, err := file.doc.edit(f.path, f.ops, nil, false)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", f.path, err)
 			}

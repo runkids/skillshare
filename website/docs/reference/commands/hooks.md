@@ -67,7 +67,7 @@ retiring it. Import only reads configuration or code and never runs it.
 `hooks list` also shows sources an Agent loads that import never reads: Codex
 inline `[hooks]` tables in `config.toml`, OMP's `hooks/pre` and `hooks/post`,
 Droid's legacy `hooks/hooks.json`, Claude's `settings.local.json` in a project,
-and Git config hooks. They show as `left as is` instead of `not managed`, carry
+the managed file Muse's `managed_hooks_path` names, and Git config hooks. They show as `left as is` instead of `not managed`, carry
 `"importable": false` in `--json`, and appear in the dashboard without a Review
 button.
 
@@ -75,7 +75,7 @@ The dashboard's **Hooks in targets** dialog opens with no hook selected; tick th
 import. It can also edit or remove a hook in its Agent's
 settings file without importing it. This works for every Agent whose hooks are
 configuration: events in one settings file (Claude, Codex, Gemini, Cursor, Qwen,
-and Droid's `hooks.json`), an Antigravity named block, or a Copilot hooks file,
+Muse, and Droid's `hooks.json`), an Antigravity named block, or a Copilot hooks file,
 where removing the hook deletes that file. Hooks that are code (Pi, Oh My Pi,
 Amp, OpenCode) must be imported first. The dialog shows the file diff before
 anything is written and backs the file up; the hook stays unmanaged.
@@ -233,7 +233,7 @@ stay on one line.
 | `bindings.AGENT.files` | Optional UTF-8 script files for command bindings, keyed by relative filename; a value is the contents or `{from: path}`, read like `codeFile` |
 
 Agent IDs are `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `pi`, `omp`, `amp`, `opencode` and `git`. `factory` is accepted as an alias for
+`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode` and `git`. `factory` is accepted as an alias for
 `droid`, and `antigravity-cli` and `agy` for `antigravity`. A binding may also
 name an account target declared under `targets` in global mode.
 Keep event names, matchers, handler types, commands, timeout units and payloads
@@ -300,7 +300,7 @@ Script files are stored under the Agent config directory's
 `hooks/skillshare/NAME/`; commands retain the native macros or explicit paths
 you provide. Inspect the exact paths in the preview.
 
-## Native destinations
+## Native destinations {#native-destinations}
 
 | Agent | Global default | Project default | Native shape |
 |---|---|---|---|
@@ -313,6 +313,7 @@ you provide. Inspect the exact paths in the preview.
 | [Factory Droid](https://docs.factory.com/harness/hooks) | `~/.factory/hooks.json` | `.factory/hooks.json` | Unwrapped event map |
 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) | `~/.qwen/settings.json` | `.qwen/settings.json` | `hooks` event map |
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | Named hook blocks, one per hook |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json` (default `~/.config/muse/…`) | `.muse/hooks.json` | `hooks` event map with matcher groups |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
@@ -331,6 +332,16 @@ its handlers listed directly; the dashboard applies that fix after you confirm.
 Until the entry is fixed or removed, every hooks write and `sync --all` stop,
 leaving target files unchanged. Hooks in the CLI's
 `~/.gemini/antigravity-cli/settings.json` stay separate.
+Muse Code keeps user hooks in `settings.json` beside its MCP servers and its own
+`hooks.state`, which stay as they are. Muse refuses a settings file without
+`schema_version`, so sync adds `"schema_version": 1` to one that lacks it. Muse
+skips a handler with a field it does not list and ignores every hook in a file
+when a field has the wrong type, so such a binding is an error: a handler takes
+`type: command`, `command` or `commandWindows` (also `command_windows`), a
+whole-number `timeout` in seconds, `statusMessage`, `async`, `onFailure`,
+`outputCapabilities`, `silent`, and `if` on `PreToolUse`, `PermissionRequest`
+and `PostToolUse`. `UserPromptSubmit` and `Stop` take no matcher. Muse loads
+hooks when a session starts, and project hooks only in a trusted folder.
 Copilot loads project hooks from `.github/hooks` only in a trusted folder.
 Sync refuses to create a Droid standalone file while active inline hooks exist.
 Import them first, review and remove the original inline hooks, then sync; this
@@ -339,7 +350,7 @@ avoids silently changing which native source Droid loads.
 ## Another account of an Agent {#accounts}
 
 A target declared with `agent` and `config_dir` can receive hooks under its
-own name. Claude, Codex, Pi and OMP accounts use their Agent's native binding format.
+own name. Claude, Codex, Pi, OMP and Muse accounts use their Agent's native binding format.
 The `git` key always means [Git config hooks](#git-hooks), so an account named `git`
 receives no hooks, and the plan warns once an entry uses the `git` binding; give it
 another name:
@@ -368,6 +379,7 @@ hooks:
 | `codex` | `<config_dir>/hooks.json` |
 | `pi` | `<config_dir>/extensions/skillshare-NAME.ts` |
 | `omp` | `<config_dir>/extensions/skillshare-NAME.ts` |
+| `muse` | `<config_dir>/settings.json` |
 
 Command scripts go to `<config_dir>/hooks/skillshare/NAME/`. Accounts are
 global only: project configs and `hooks.projects` bind the Agent itself, because
@@ -377,8 +389,12 @@ with a warning; sync never creates an account home.
 If `CODEX_HOME`, `CLAUDE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` points at a declared
 account's directory, the plain Agent binding uses its built-in default home.
 The plan warns and each account still uses its own `config_dir`. Other native
-directory overrides keep their existing behavior. Directories that resolve to
-the same location, including symlinks, cannot receive two binding keys in one sync.
+directory overrides keep their existing behavior. Muse has no variable of its
+own: when `XDG_CONFIG_HOME` makes `$XDG_CONFIG_HOME/muse` an account's
+`config_dir`, the plain `muse` binding writes into that account's
+`settings.json`, so run skillshare from a shell where it does not. Directories
+that resolve to the same location, including symlinks, cannot receive two
+binding keys in one sync.
 
 Owned outputs whose target was removed, whose home moved, or whose account home
 is missing are left in place with their ownership records and a warning. Restore

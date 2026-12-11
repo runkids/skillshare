@@ -46,6 +46,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PreToolUse',
     qwen: 'PreToolUse',
     antigravity: 'PreToolUse',
+    muse: 'PreToolUse',
   },
   {
     claude: 'PostToolUse',
@@ -56,6 +57,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'PostToolUse',
     qwen: 'PostToolUse',
     antigravity: 'PostToolUse',
+    muse: 'PostToolUse',
   },
   {
     claude: 'UserPromptSubmit',
@@ -65,6 +67,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'beforeSubmitPrompt',
     droid: 'UserPromptSubmit',
     qwen: 'UserPromptSubmit',
+    muse: 'UserPromptSubmit',
   },
   {
     claude: 'Stop',
@@ -75,6 +78,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     droid: 'Stop',
     qwen: 'Stop',
     antigravity: 'Stop',
+    muse: 'Stop',
   },
   {
     claude: 'SessionStart',
@@ -84,6 +88,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionStart',
     droid: 'SessionStart',
     qwen: 'SessionStart',
+    muse: 'SessionStart',
   },
   {
     claude: 'SessionEnd',
@@ -93,6 +98,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'sessionEnd',
     droid: 'SessionEnd',
     qwen: 'SessionEnd',
+    muse: 'SessionEnd',
   },
   {
     claude: 'SubagentStop',
@@ -101,6 +107,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'subagentStop',
     droid: 'SubagentStop',
     qwen: 'SubagentStop',
+    muse: 'SubagentStop',
   },
   {
     claude: 'PreCompact',
@@ -110,6 +117,7 @@ const EQUIVALENTS: Record<string, string>[] = [
     cursor: 'preCompact',
     droid: 'PreCompact',
     qwen: 'PreCompact',
+    muse: 'PreCompact',
   },
   {
     claude: 'Notification',
@@ -117,7 +125,10 @@ const EQUIVALENTS: Record<string, string>[] = [
     copilot: 'notification',
     droid: 'Notification',
     qwen: 'Notification',
+    muse: 'Notification',
   },
+  { gemini: 'BeforeModel', antigravity: 'PreInvocation', muse: 'PreLLMCall' },
+  { gemini: 'AfterModel', antigravity: 'PostInvocation', muse: 'PostLLMCall' },
 ];
 
 /** `same`: the target has this event; `closest`: another name for the same moment; `none`: nothing close. */

@@ -67,7 +67,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP に対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
+`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
 

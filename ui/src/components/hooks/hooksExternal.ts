@@ -52,16 +52,17 @@ function handlers(item: unknown): Obj[] {
   return Object.values(item).flatMap((v) => (Array.isArray(v) ? v.flatMap(handlers) : []));
 }
 
-/** Mirrors the server: what a command handler runs; other handler types run none. */
+/** Mirrors the server: what a command handler runs, with a Muse handler's Windows command and onFailure handler; other handler types run none. */
 function handlerCommands(h: Obj): string[] {
   if ('type' in h && h.type !== 'command') return [];
-  const out = ['command', 'bash', 'powershell'].flatMap((k) =>
+  const out = ['command', 'bash', 'powershell', 'commandWindows', 'command_windows'].flatMap((k) =>
     typeof h[k] === 'string' ? [h[k] as string] : [],
   );
   if (typeof h.exec === 'string') {
     const args = Array.isArray(h.args) ? h.args.filter((a) => typeof a === 'string') : [];
     out.push([h.exec, ...args].join(' '));
   }
+  if (isObj(h.onFailure)) out.push(...handlerCommands(h.onFailure));
   return out;
 }
 

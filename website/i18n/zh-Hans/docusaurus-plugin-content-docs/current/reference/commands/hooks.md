@@ -39,7 +39,7 @@ skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
-没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 的「目标里的 hook」对话框打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
+没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 的「目标里的 hook」对话框打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
 
 | Option | Meaning |
 |---|---|
@@ -132,7 +132,7 @@ Skillshare 以缩进的 block 格式写入 `hooks` 区段；每次保存也会�
 | `bindings.AGENT.codeFile` | 代替 `code`：相对于 config 所在文件夹的路径，文件内容作为 `code` 使用，每次读取 config 时重新读取；路径必须位于该文件夹内 |
 | `bindings.AGENT.files` | 可选 UTF-8 脚本文件，以相对文件名为 key；值为文件内容，或按 `codeFile` 相同规则读取的 `{from: path}` |
 
-Agent ID 为 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`pi`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的别名，`antigravity-cli` 和 `agy` 是 `antigravity` 的别名。event、matcher、handler type、command、timeout 单位和 payload 均保留原生格式，不自动跨 Agent 转换。event 名称会对照各 command Agent 文档列出的事件检查：未知名称（例如拼错的 `Stopp`）在预览和 plan 的 `warnings` 中显示警告，但不阻止同步，因为 Agent 会陆续新增事件。Pi、OMP、Amp、OpenCode 的代码不检查。Pi、OMP、Amp、OpenCode 的代码及 imports 须匹配已安装版本，发布为独立的 `skillshare-NAME.ts` 文件（OpenCode v1）或 OpenCode v2 目录包，不生成共享执行引擎。
+Agent ID 为 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`muse`、`pi`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的别名，`antigravity-cli` 和 `agy` 是 `antigravity` 的别名。event、matcher、handler type、command、timeout 单位和 payload 均保留原生格式，不自动跨 Agent 转换。event 名称会对照各 command Agent 文档列出的事件检查：未知名称（例如拼错的 `Stopp`）在预览和 plan 的 `warnings` 中显示警告，但不阻止同步，因为 Agent 会陆续新增事件。Pi、OMP、Amp、OpenCode 的代码不检查。Pi、OMP、Amp、OpenCode 的代码及 imports 须匹配已安装版本，发布为独立的 `skillshare-NAME.ts` 文件（OpenCode v1）或 OpenCode v2 目录包，不生成共享执行引擎。
 
 较长的代码和脚本可以用 `codeFile` 或 `files` 的 `{from: path}` 从独立文件读取。路径以持有该 entry 的 config 所在文件夹为准（项目是 `.skillshare/`，global 的 `hooks.projects` 则是 global config 文件夹）；`hooks add|edit --file` 也以选定的 config 为准，而不是 entry 文件所在位置。路径必须位于该文件夹内，不能经过 symlink；文件缺失会使该 entry 无效：`hooks list` 和 dashboard 仍会列出它，但在修正或移除之前，hooks 写入和 `sync --all` 都会停止，与其他无效 entry 相同。每次读取 config 都会重新读取文件，预览后内容有变化就会拒绝应用。
 
@@ -163,7 +163,7 @@ Pi 和 OMP 都遵循 `PI_CODING_AGENT_DIR`。如果 binding 解析到同一个�
 
 command binding 的脚本位于 Agent 配置目录的 `hooks/skillshare/NAME/`；command 保留你提供的原生 macro 或明确路径。请在预览中确认完整路径。 global binding 也可以使用在 `targets` 下声明的账号 target 名称。
 
-## 原生目标路径
+## 原生目标路径 {#native-destinations}
 
 | Agent | Global | Project | Format |
 |---|---|---|---|
@@ -176,19 +176,20 @@ command binding 的脚本位于 Agent 配置目录的 `hooks/skillshare/NAME/`�
 | [Factory Droid](https://docs.factory.com/harness/hooks) | `~/.factory/hooks.json` | `.factory/hooks.json` | Unwrapped event map |
 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) | `~/.qwen/settings.json` | `.qwen/settings.json` | `hooks` event map |
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | 具名 hook block，每个 hook 一个 |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（默认 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map，带 matcher group |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-global scope 使用原生配置目录的环境变量 override，但指向账号 `config_dir` 时除外；项目同步将原生 hook 文件写入项目目录。确认 `--trust` 后，信任会另行写入各个已验证的 Codex 账号目录。Codex inline TOML 等其他来源仍独立存在。Antigravity 及其 CLI（`agy`）读取同一份 `hooks.json`；每个 hook 是一个以其名称命名的 block，导入时保留原名。只有 `PreToolUse` 和 `PostToolUse` 使用 matcher group（`matcher` 加上 `hooks` 列表），其他事件直接列出 handler。其他事件下若有 `hooks` group，Antigravity 会忽略整个文件，因此这样的 entry 会被视为错误。`hooks list` 和 dashboard 仍会列出它并标注需要修正，附上改为直接列出 handler 的写法；dashboard 会在你确认后应用这个修正。在修正或移除这个 entry 之前，所有 hooks 写入和 `sync --all` 都会停止，目标文件保持不变。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持独立。Droid 发布独立 hooks 文件会影响原生加载来源，请先检查已有 inline hooks。Copilot 只在受信任的文件夹中加载 `.github/hooks` 的项目 hooks。
+global scope 使用原生配置目录的环境变量 override，但指向账号 `config_dir` 时除外；项目同步将原生 hook 文件写入项目目录。确认 `--trust` 后，信任会另行写入各个已验证的 Codex 账号目录。Codex inline TOML 等其他来源仍独立存在。Antigravity 及其 CLI（`agy`）读取同一份 `hooks.json`；每个 hook 是一个以其名称命名的 block，导入时保留原名。只有 `PreToolUse` 和 `PostToolUse` 使用 matcher group（`matcher` 加上 `hooks` 列表），其他事件直接列出 handler。其他事件下若有 `hooks` group，Antigravity 会忽略整个文件，因此这样的 entry 会被视为错误。`hooks list` 和 dashboard 仍会列出它并标注需要修正，附上改为直接列出 handler 的写法；dashboard 会在你确认后应用这个修正。在修正或移除这个 entry 之前，所有 hooks 写入和 `sync --all` 都会停止，目标文件保持不变。CLI 的 `~/.gemini/antigravity-cli/settings.json` 中的 hooks 保持独立。Droid 发布独立 hooks 文件会影响原生加载来源，请先检查已有 inline hooks。Muse Code 把用户 hooks 放在 `settings.json` 中，与它的 MCP 服务器和自己的 `hooks.state` 同处一处，这两者保持不变。Muse 会拒绝没有 `schema_version` 的配置文件，因此同步会给缺少它的文件加上 `"schema_version": 1`。Muse 会跳过带有未列出字段的 handler，字段类型错误时则会忽略该文件中的所有 hook，因此这样的 binding 会报错：handler 可使用 `type: command`、`command` 或 `commandWindows`（也可写作 `command_windows`）、以秒为单位的整数 `timeout`、`statusMessage`、`async`、`onFailure`、`outputCapabilities`、`silent`，以及 `PreToolUse`、`PermissionRequest` 和 `PostToolUse` 上的 `if`。`UserPromptSubmit` 和 `Stop` 不接受 matcher。Muse 在会话开始时加载 hooks，项目 hooks 只在受信任的文件夹中加载。Copilot 只在受信任的文件夹中加载 `.github/hooks` 的项目 hooks。
 
 
 Droid 存在有效 inline hooks 时，同步会拒绝创建独立文件。先导入并检查，移除原 inline hooks 后再同步。
 
 ## 某个 Agent 的另一个账号 {#accounts}
 
-声明了 `agent` 和 `config_dir` 的 target 可以用自己的名称接收 hooks。Claude、Codex、Pi 和 OMP 账号使用其 Agent 的原生 binding 格式。`git` 这个 key 始终表示 Git config hooks，名为 `git` 的账号不会收到 hooks；只要有 entry 使用 `git` binding，计划就会显示警告；请改用其他名称。
+声明了 `agent` 和 `config_dir` 的 target 可以用自己的名称接收 hooks。Claude、Codex、Pi、OMP 和 Muse 账号使用其 Agent 的原生 binding 格式。`git` 这个 key 始终表示 Git config hooks，名为 `git` 的账号不会收到 hooks；只要有 entry 使用 `git` binding，计划就会显示警告；请改用其他名称。
 
 ```yaml
 targets:
@@ -214,10 +215,11 @@ hooks:
 | `codex` | `<config_dir>/hooks.json` |
 | `pi` | `<config_dir>/extensions/skillshare-NAME.ts` |
 | `omp` | `<config_dir>/extensions/skillshare-NAME.ts` |
+| `muse` | `<config_dir>/settings.json` |
 
 command 脚本写入 `<config_dir>/hooks/skillshare/NAME/`。账号仅用于 global 配置；project 配置与 `hooks.projects` 应绑定 Agent 本身，因为所有账号都会读取相同的项目文件。`config_dir` 不存在时会警告并跳过，不会创建账号目录。
 
-当 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR` 指向已声明账号的目录时，普通 Agent binding 使用内置默认目录，plan 会显示警告。各账号仍使用自己的 `config_dir`，其他 override 保留现有行为。包括 symlink 在内，解析为同一目录的两个 binding key 不能在一次同步中写入。
+当 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR` 指向已声明账号的目录时，普通 Agent binding 使用内置默认目录，plan 会显示警告。各账号仍使用自己的 `config_dir`，其他 override 保留现有行为。Muse 没有自己的变量：当 `XDG_CONFIG_HOME` 使 `$XDG_CONFIG_HOME/muse` 成为某个账号的 `config_dir` 时，普通的 `muse` binding 会写入该账号的 `settings.json`，因此请在不是这种情况的 shell 中运行 skillshare。包括 symlink 在内，解析为同一目录的两个 binding key 不能在一次同步中写入。
 
 如果 target 已移除、目录移动或账号目录不存在，已管理的输出及其所有权记录会保留，并显示警告。恢复 target 或目录即可继续管理。要释放某个条目暂存的所有权而不修改文件，请先预览再执行 `skillshare hooks sync NAME --replace -g`。移除 target 时若 binding 仍使用该名称会显示警告；下次 hooks 同步前也要移除这些 binding。
 

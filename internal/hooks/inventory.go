@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+	"github.com/tailscale/hujson"
 )
 
 // List reads the source, ownership and native files without writing. A plan that
@@ -125,6 +126,14 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 				addFiles(t.Name, factories, sc.unownedFiles(agent, factories, state), false)
 			}
 		}
+		if agent == "muse" && s.ProjectRoot == "" {
+			// Muse also runs the managed hooks file its settings name; Skillshare never writes it.
+			if managed := museManagedHooks(path); managed != "" {
+				if doc, _, err := sc.readDoc(agent, managed); err == nil && doc != nil {
+					addEvents(t.Name, managed, doc, none, false)
+				}
+			}
+		}
 		switch {
 		case agent == "copilot":
 			plain, owned := ext.copilotFiles(path, sc.unownedFiles(agent, path, state))
@@ -159,6 +168,30 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 		}
 	}
 	return out, external
+}
+
+// museManagedHooks is the managed hooks file a Muse settings file names, resolved
+// against the settings file's folder, or "" when it names none.
+func museManagedHooks(settings string) string {
+	data, exists, _, err := safeRead(settings)
+	if err != nil || !exists {
+		return ""
+	}
+	v, err := hujson.Parse(data)
+	if err != nil {
+		return ""
+	}
+	v.Standardize()
+	var doc struct {
+		Path string `json:"managed_hooks_path"`
+	}
+	if json.Unmarshal(v.Pack(), &doc) != nil || doc.Path == "" {
+		return ""
+	}
+	if filepath.IsAbs(doc.Path) {
+		return filepath.Clean(doc.Path)
+	}
+	return filepath.Join(filepath.Dir(settings), doc.Path)
 }
 
 func (s *Service) readDoc(target, path string) (*nativeDoc, bool, error) {

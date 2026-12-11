@@ -39,7 +39,7 @@ skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
 ```
 
-하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
+하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Muse의 `managed_hooks_path`가 가리키는 managed 파일, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, Muse, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
 
 | Option | Meaning |
 |---|---|
@@ -132,7 +132,7 @@ Skillshare는 `hooks` 섹션을 들여쓴 block 형식으로 쓰며, 저장할 �
 | `bindings.AGENT.codeFile` | `code` 대신 config 폴더 기준 상대 경로. 파일 내용을 `code`로 사용하며 config를 읽을 때마다 다시 읽습니다. 경로는 그 폴더 안이어야 합니다 |
 | `bindings.AGENT.files` | 상대 파일명을 key로 하는 선택 UTF-8 스크립트. 값은 내용 또는 `codeFile`과 같은 규칙으로 읽는 `{from: path}` |
 
-Agent ID는 `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`, `antigravity`, `pi`, `omp`, `amp`, `opencode`, `git`입니다. `factory`는 `droid`, `antigravity-cli`와 `agy`는 `antigravity`의 별칭입니다. event, matcher, handler type, command, timeout 단위와 payload는 원래 형식을 유지하고 자동 변환하지 않습니다. event 이름은 각 command Agent 문서의 event와 대조합니다. 알 수 없는 이름(예: 철자가 틀린 `Stopp`)은 미리보기와 plan의 `warnings`에 경고로 표시되지만, Agent가 event를 계속 추가하므로 동기화를 막지 않습니다. Pi, OMP, Amp, OpenCode 코드는 확인하지 않습니다. Pi, OMP, Amp, OpenCode의 코드와 imports는 설치된 버전에 맞춰 제공하며 전용 `skillshare-NAME.ts` 파일(OpenCode v1) 또는 OpenCode v2 디렉터리 패키지에 기록됩니다. 공통 실행 엔진을 생성하지 않습니다. command binding 스크립트는 Agent 설정 디렉터리의 `hooks/skillshare/NAME/`에 저장하며 command의 macro／명시 경로를 변경하지 않습니다. 미리보기에서 전체 경로를 확인하세요. global binding에는 `targets` 아래 선언한 계정 target 이름도 사용할 수 있습니다.
+Agent ID는 `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`, `antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode`, `git`입니다. `factory`는 `droid`, `antigravity-cli`와 `agy`는 `antigravity`의 별칭입니다. event, matcher, handler type, command, timeout 단위와 payload는 원래 형식을 유지하고 자동 변환하지 않습니다. event 이름은 각 command Agent 문서의 event와 대조합니다. 알 수 없는 이름(예: 철자가 틀린 `Stopp`)은 미리보기와 plan의 `warnings`에 경고로 표시되지만, Agent가 event를 계속 추가하므로 동기화를 막지 않습니다. Pi, OMP, Amp, OpenCode 코드는 확인하지 않습니다. Pi, OMP, Amp, OpenCode의 코드와 imports는 설치된 버전에 맞춰 제공하며 전용 `skillshare-NAME.ts` 파일(OpenCode v1) 또는 OpenCode v2 디렉터리 패키지에 기록됩니다. 공통 실행 엔진을 생성하지 않습니다. command binding 스크립트는 Agent 설정 디렉터리의 `hooks/skillshare/NAME/`에 저장하며 command의 macro／명시 경로를 변경하지 않습니다. 미리보기에서 전체 경로를 확인하세요. global binding에는 `targets` 아래 선언한 계정 target 이름도 사용할 수 있습니다.
 
 긴 코드나 스크립트는 `codeFile` 또는 `files`의 `{from: path}`로 별도 파일에서 읽을 수 있습니다. 경로는 entry를 가진 config 폴더 기준입니다(project에서는 `.skillshare/`, global의 `hooks.projects`에서는 global config 폴더). `hooks add|edit --file`도 entry 파일 위치가 아닌 선택한 config가 기준입니다. 경로는 그 폴더 안에 있어야 하며 symlink를 거칠 수 없습니다. 파일이 없으면 그 entry는 무효가 됩니다. `hooks list`와 dashboard에는 그대로 나오지만, 고치거나 지울 때까지 hooks 쓰기와 `sync --all`이 멈춥니다(다른 무효 entry와 같습니다). config를 읽을 때마다 다시 읽으며 미리보기 후 바뀌면 적용을 거부합니다.
 
@@ -161,7 +161,7 @@ OMP의 `hooks/pre`와 `hooks/post` factory는 관리되지 않는 추가 소스�
 
 Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출력 파일로 해석되면 Skillshare는 쓰기 전에 계획을 차단합니다. 둘 다 관리할 때는 서로 다른 명시적 계정 디렉터리를 사용하세요.
 
-## 네이티브 저장 위치
+## 네이티브 저장 위치 {#native-destinations}
 
 | Agent | Global | Project | Format |
 |---|---|---|---|
@@ -174,19 +174,20 @@ Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출
 | [Factory Droid](https://docs.factory.com/harness/hooks) | `~/.factory/hooks.json` | `.factory/hooks.json` | Unwrapped event map |
 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) | `~/.qwen/settings.json` | `.qwen/settings.json` | `hooks` event map |
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | hook마다 하나의 이름 있는 블록 |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（기본값 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map, matcher 그룹 포함 |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
 
-계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. 프로젝트의 네이티브 hook 파일은 프로젝트 안에 기록됩니다. `--trust`를 확인하면 검증된 각 Codex 홈에 신뢰가 별도로 기록됩니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. matcher group(`matcher`와 `hooks` 목록)은 `PreToolUse`와 `PostToolUse`만 사용하며, 다른 이벤트는 handler를 바로 나열합니다. 다른 이벤트 아래에 `hooks` group이 있으면 Antigravity가 파일 전체를 무시하므로 그런 entry는 오류가 됩니다. `hooks list`와 dashboard에는 수정이 필요하다는 표시와 함께 그대로 나오며, handler를 바로 나열한 형태도 함께 보여 줍니다. dashboard에서는 확인 후 그 수정을 적용할 수 있습니다. entry를 고치거나 지울 때까지 모든 hooks 쓰기와 `sync --all`이 멈추며 대상 파일은 바뀌지 않습니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
+계정 target의 `config_dir`을 가리키는 경우를 제외하고 global scope는 네이티브 설정 디렉터리 환경 변수 override를 사용합니다. 프로젝트의 네이티브 hook 파일은 프로젝트 안에 기록됩니다. `--trust`를 확인하면 검증된 각 Codex 홈에 신뢰가 별도로 기록됩니다. Codex inline TOML 같은 다른 소스는 별도로 유지됩니다. Antigravity와 CLI(`agy`)는 같은 `hooks.json`을 읽습니다. 각 hook은 이름이 붙은 블록 하나이며 가져와도 이름이 유지됩니다. matcher group(`matcher`와 `hooks` 목록)은 `PreToolUse`와 `PostToolUse`만 사용하며, 다른 이벤트는 handler를 바로 나열합니다. 다른 이벤트 아래에 `hooks` group이 있으면 Antigravity가 파일 전체를 무시하므로 그런 entry는 오류가 됩니다. `hooks list`와 dashboard에는 수정이 필요하다는 표시와 함께 그대로 나오며, handler를 바로 나열한 형태도 함께 보여 줍니다. dashboard에서는 확인 후 그 수정을 적용할 수 있습니다. entry를 고치거나 지울 때까지 모든 hooks 쓰기와 `sync --all`이 멈추며 대상 파일은 바뀌지 않습니다. CLI의 `~/.gemini/antigravity-cli/settings.json`에 있는 hooks는 별도로 유지됩니다. Droid의 독립 hooks 파일은 로딩 소스를 바꿀 수 있으므로 기존 inline hooks를 먼저 확인하세요. Muse Code는 사용자 hooks를 MCP 서버와 Muse 자체의 `hooks.state`가 있는 `settings.json`에 보관하며, 이 둘은 그대로 유지됩니다. Muse는 `schema_version`이 없는 설정 파일을 거부하므로, 동기화는 이 값이 없는 파일에 `"schema_version": 1`을 추가합니다. Muse는 목록에 없는 필드가 있는 handler를 건너뛰고, 필드 타입이 잘못되면 그 파일의 모든 hook을 무시하므로 이런 binding은 오류입니다. handler는 `type: command`, `command` 또는 `commandWindows`(`command_windows`도 가능), 초 단위 정수 `timeout`, `statusMessage`, `async`, `onFailure`, `outputCapabilities`, `silent`, 그리고 `PreToolUse`, `PermissionRequest`, `PostToolUse`의 `if`를 사용할 수 있습니다. `UserPromptSubmit`과 `Stop`은 matcher를 받지 않습니다. Muse는 세션이 시작될 때 hooks를 불러오며, 프로젝트 hooks는 신뢰된 폴더에서만 불러옵니다. Copilot은 신뢰된 폴더에서만 `.github/hooks`의 프로젝트 hooks를 불러옵니다.
 
 
 Droid inline hooks가 활성화된 경우 독립 파일 생성을 거부합니다. 가져와서 검토하고 원래 inline hooks를 제거한 뒤 동기화하세요.
 
 ## Agent의 다른 계정 {#accounts}
 
-`agent`와 `config_dir`을 선언한 target은 자기 이름으로 hooks를 받을 수 있습니다. Claude, Codex, Pi, OMP 계정은 해당 Agent의 네이티브 binding 형식을 사용합니다. `git` 키는 항상 Git config hooks를 뜻하므로 `git`이라는 이름의 계정은 hooks를 받지 않으며, `git` binding을 사용하는 entry가 있으면 계획에 경고가 표시됩니다. 다른 이름을 사용하세요.
+`agent`와 `config_dir`을 선언한 target은 자기 이름으로 hooks를 받을 수 있습니다. Claude, Codex, Pi, OMP, Muse 계정은 해당 Agent의 네이티브 binding 형식을 사용합니다. `git` 키는 항상 Git config hooks를 뜻하므로 `git`이라는 이름의 계정은 hooks를 받지 않으며, `git` binding을 사용하는 entry가 있으면 계획에 경고가 표시됩니다. 다른 이름을 사용하세요.
 
 ```yaml
 targets:
@@ -212,10 +213,11 @@ hooks:
 | `codex` | `<config_dir>/hooks.json` |
 | `pi` | `<config_dir>/extensions/skillshare-NAME.ts` |
 | `omp` | `<config_dir>/extensions/skillshare-NAME.ts` |
+| `muse` | `<config_dir>/settings.json` |
 
 command 스크립트는 `<config_dir>/hooks/skillshare/NAME/`에 기록됩니다. 계정은 global에서만 지원합니다. 모든 계정이 같은 프로젝트 파일을 읽으므로 project 설정과 `hooks.projects`에서는 Agent 자체를 지정합니다. `config_dir`이 없으면 경고하고 건너뛰며 계정 홈을 만들지 않습니다.
 
-`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`이 선언한 계정 디렉터리를 가리키면 일반 Agent binding은 내장 기본 홈을 사용하고 plan에 경고를 표시합니다. 각 계정은 자기 `config_dir`을 사용합니다. 다른 override는 기존대로 적용됩니다. symlink를 포함해 같은 디렉터리로 해석되는 두 binding key를 한 번에 동기화할 수 없습니다.
+`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`이 선언한 계정 디렉터리를 가리키면 일반 Agent binding은 내장 기본 홈을 사용하고 plan에 경고를 표시합니다. 각 계정은 자기 `config_dir`을 사용합니다. 다른 override는 기존대로 적용됩니다. Muse에는 전용 변수가 없습니다. `XDG_CONFIG_HOME` 때문에 `$XDG_CONFIG_HOME/muse`가 계정의 `config_dir`이 되면 일반 `muse` binding이 그 계정의 `settings.json`에 기록하므로, 그렇지 않은 shell에서 skillshare를 실행하세요. symlink를 포함해 같은 디렉터리로 해석되는 두 binding key를 한 번에 동기화할 수 없습니다.
 
 target이 삭제되거나 홈이 이동하거나 계정 홈이 없으면 관리 중인 출력과 소유권 기록을 그대로 두고 경고합니다. target이나 디렉터리를 복원하면 다시 관리할 수 있습니다. 파일을 바꾸지 않고 특정 항목의 보류된 소유권을 해제하려면 `skillshare hooks sync NAME --replace -g`를 미리 보고 실행하세요. target 제거 시 binding이 여전히 그 이름을 쓰면 경고합니다. 다음 hooks 동기화 전에 binding도 제거하세요.
 

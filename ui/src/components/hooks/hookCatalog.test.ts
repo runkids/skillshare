@@ -26,7 +26,12 @@ const catalog: HookCatalog = {
     events: [
       { name: 'BeforeTool', description: 'Before a tool runs', matcher: true },
       { name: 'AfterAgent', description: 'After the agent replies', matcher: false },
+      { name: 'BeforeModel', description: 'Before a request goes to the model', matcher: false },
     ],
+  },
+  muse: {
+    timeoutUnit: 'seconds',
+    events: [{ name: 'PreLLMCall', description: 'Before a model request', matcher: true }],
   },
   cursor: {
     timeoutUnit: 'seconds',
@@ -60,6 +65,16 @@ describe('copyDraft', () => {
       { from: 'PreToolUse', to: 'BeforeTool', kind: 'closest' },
       { from: 'Stop', to: 'AfterAgent', kind: 'closest' },
     ]);
+  });
+
+  it('maps the moment before a model call to Muse', () => {
+    const source = {
+      ...emptyBinding('gemini'),
+      rows: [{ ...newRow('gemini', 'BeforeModel'), command: './trace.sh', timeout: '5000' }],
+    };
+    const { draft, notes } = copyDraft(catalog, 'gemini', 'muse', source);
+    expect(draft.rows.map((r) => [r.event, r.timeout])).toEqual([['PreLLMCall', '5']]);
+    expect(notes).toEqual([{ from: 'BeforeModel', to: 'PreLLMCall', kind: 'closest' }]);
   });
 
   it('leaves an event the target has nothing close to empty and says so', () => {

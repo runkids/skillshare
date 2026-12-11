@@ -19,6 +19,7 @@ var adapterEntry = map[string]string{
 	"cursor":      `{"events":{"beforeShellExecution":[{"command":"./hooks/skillshare/demo/guard.sh"}]},"files":{"guard.sh":"#!/bin/sh\necho cursor\n"}}`,
 	"copilot":     `{"events":{"preToolUse":[{"type":"command","bash":"echo copilot","timeoutSec":10}]}}`,
 	"antigravity": `{"events":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"echo agy","timeout":10}]}],"Stop":[{"command":"echo stop"}]}}`,
+	"muse":        `{"events":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo muse","timeout":5}]}]}}`,
 	"pi":          `{"code":"export default function (pi) {\n  pi.on(\"tool_call\", async () => {});\n}\n"}`,
 	"omp":         `{"code":"export default function (pi) {\n  pi.on(\"tool_call\", async () => {});\n}\n"}`,
 	"amp":         `{"code":"export default function (amp) {\n  amp.on(\"tool.call\", async () => ({ action: \"allow\" }));\n}\n"}`,
@@ -31,7 +32,7 @@ func TestAdapters_GlobalPathsAndNativeShape(t *testing.T) {
 		"qwen": ".qwen/settings.json", "droid": ".factory/hooks.json", "cursor": ".cursor/hooks.json",
 		"copilot": ".copilot/hooks/skillshare-demo.json", "pi": ".pi/agent/extensions/skillshare-demo.ts", "omp": ".omp/agent/extensions/skillshare-demo.ts",
 		"amp": ".config/amp/plugins/skillshare-demo.ts", "opencode": ".config/opencode/plugins/skillshare-demo.ts",
-		"antigravity": ".gemini/config/hooks.json",
+		"antigravity": ".gemini/config/hooks.json", "muse": ".config/muse/settings.json",
 	}
 	for target, binding := range adapterEntry {
 		t.Run(target, func(t *testing.T) {
@@ -92,7 +93,7 @@ func TestAdapters_ProjectPathsNeverFallBackToGlobal(t *testing.T) {
 		"qwen": ".qwen/settings.json", "droid": ".factory/hooks.json", "cursor": ".cursor/hooks.json",
 		"copilot": ".github/hooks/skillshare-demo.json", "pi": ".pi/extensions/skillshare-demo.ts", "omp": ".omp/extensions/skillshare-demo.ts",
 		"amp": ".amp/plugins/skillshare-demo.ts", "opencode": ".opencode/plugins/skillshare-demo.ts",
-		"antigravity": ".agents/hooks.json",
+		"antigravity": ".agents/hooks.json", "muse": ".muse/hooks.json",
 	}
 	e := newEnv(t)
 	root := filepath.Join(filepath.Dir(e.home), "repo")
@@ -118,7 +119,7 @@ func TestAdapters_ConfigDirOverrides(t *testing.T) {
 	dir := filepath.Join(e.home, "custom-claude")
 	e.service.ConfigDirs = map[string]string{"claude": dir, "pi": filepath.Join(e.home, "pi-home"), "xdg": filepath.Join(e.home, "xdg")}
 	paths := e.service.Paths()
-	if paths["claude"] != filepath.Join(dir, "settings.json") || paths["pi"] != filepath.Join(e.home, "pi-home", "extensions") || paths["opencode"] != filepath.Join(e.home, "xdg", "opencode", "plugins") {
+	if paths["claude"] != filepath.Join(dir, "settings.json") || paths["pi"] != filepath.Join(e.home, "pi-home", "extensions") || paths["opencode"] != filepath.Join(e.home, "xdg", "opencode", "plugins") || paths["muse"] != filepath.Join(e.home, "xdg", "muse", "settings.json") {
 		t.Fatalf("overrides ignored: %v", paths)
 	}
 }
