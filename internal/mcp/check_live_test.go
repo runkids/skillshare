@@ -217,7 +217,7 @@ func TestLiveStdioReportsToolListCutByTimeLimit(t *testing.T) {
 	for _, mode := range []string{"paged", "paged-legacy"} {
 		t.Run(mode, func(t *testing.T) {
 			config := liveConfig(mode, map[string]string{"MCP_LIVE_PAGES": "endless"})
-			report, err := checkService(t, config).Check(liveCheck(time.Second, tokenEnv))
+			report, err := checkService(t, config).Check(liveCheck(2*time.Second, tokenEnv))
 			if err != nil {
 				t.Fatal(err)
 			}
