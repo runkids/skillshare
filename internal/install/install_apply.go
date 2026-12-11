@@ -636,7 +636,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			shown, _ := RedactRepoURL(archiveURL(fullSource))
 			result.Warnings = append(result.Warnings, fmt.Sprintf("source not recorded: %s has a query, which can hold a token, so check and update skip this skill; install the URL again with --force and the same --name and --into to update it", shown))
 		}
-		if archiveUnchanged(opts, destPath, fullSource, discovery.Source.ArchiveSHA256) {
+		if archiveUnchanged(opts, destPath, fullSource, discovery) {
 			result.SkillPath, result.Action = destPath, "up-to-date"
 			return result, nil
 		}
@@ -688,6 +688,43 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		workDest = filepath.Join(tempDir, "skill")
 	}
 
+	if err := copyDiscoveredSkill(discovery, skill, workDest); err != nil {
+		return nil, err
+	}
+
+	// Security audit — on block, cleanup only touches workDest, so a staged
+	// update leaves the existing install untouched.
+	auditOpts := opts
+	if auditOpts.AuditAcceptPath == "" {
+		auditOpts.AuditAcceptRoot, auditOpts.AuditAcceptPath = opts.SourceDir, destPath
+	}
+	if err := auditInstalledSkill(workDest, result, auditOpts); err != nil {
+		return nil, err
+	}
+
+	if stage {
+		if err := swapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
+			return nil, err
+		}
+	}
+
+	if writeMeta {
+		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
+			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
+		}
+		if !opts.noBaseline && !opts.NoMetadata && opts.SourceDir != "" {
+			if paths, ok := discovery.upstreamPaths(); ok {
+				_, _ = RecordUpstream(opts.SourceDir, discovery.Source.CloneURL, discovery.Source.Branch, paths)
+			}
+		}
+	}
+
+	result.Action = "installed"
+	return result, nil
+}
+
+// copyDiscoveredSkill copies the files of skill that install keeps into dest.
+func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest string) error {
 	// Determine source path in temp repo
 	sourceRoot := discoverySourceRoot(discovery)
 	var srcPath string
@@ -724,48 +761,19 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		if boundary != "" {
 			// Checked before creating the destination, so a refusal writes nothing.
 			if err := resolveWithin(boundary, filepath.Join(srcPath, "SKILL.md")); err != nil {
-				return nil, fmt.Errorf("failed to copy SKILL.md: %w", err)
+				return fmt.Errorf("failed to copy SKILL.md: %w", err)
 			}
 		}
-		if err := os.MkdirAll(workDest, 0755); err != nil {
-			return nil, fmt.Errorf("failed to create destination: %w", err)
+		if err := os.MkdirAll(dest, 0755); err != nil {
+			return fmt.Errorf("failed to create destination: %w", err)
 		}
-		if err := copyFileWithin(filepath.Join(srcPath, "SKILL.md"), filepath.Join(workDest, "SKILL.md"), boundary); err != nil {
-			return nil, fmt.Errorf("failed to copy SKILL.md: %w", err)
+		if err := copyFileWithin(filepath.Join(srcPath, "SKILL.md"), filepath.Join(dest, "SKILL.md"), boundary); err != nil {
+			return fmt.Errorf("failed to copy SKILL.md: %w", err)
 		}
-	} else if err := copyDirWithin(srcPath, workDest, boundary, excludes); err != nil {
-		return nil, fmt.Errorf("failed to copy skill: %w", err)
+	} else if err := copyDirWithin(srcPath, dest, boundary, excludes); err != nil {
+		return fmt.Errorf("failed to copy skill: %w", err)
 	}
-
-	// Security audit — on block, cleanup only touches workDest, so a staged
-	// update leaves the existing install untouched.
-	auditOpts := opts
-	if auditOpts.AuditAcceptPath == "" {
-		auditOpts.AuditAcceptRoot, auditOpts.AuditAcceptPath = opts.SourceDir, destPath
-	}
-	if err := auditInstalledSkill(workDest, result, auditOpts); err != nil {
-		return nil, err
-	}
-
-	if stage {
-		if err := swapStagedIntoSource(opts.SourceDir, workDest, destPath, opts.SourceFollow); err != nil {
-			return nil, err
-		}
-	}
-
-	if writeMeta {
-		if err := writeDiscoveredSkillMetadata(discovery, skill, destPath, opts.SourceDir, fullSource, fullSubdir, opts.SourceFollow); err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
-		}
-		if !opts.noBaseline && !opts.NoMetadata && opts.SourceDir != "" {
-			if paths, ok := discovery.upstreamPaths(); ok {
-				_, _ = RecordUpstream(opts.SourceDir, discovery.Source.CloneURL, discovery.Source.Branch, paths)
-			}
-		}
-	}
-
-	result.Action = "installed"
-	return result, nil
+	return nil
 }
 
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, sourceDir, fullSource, fullSubdir string, follow ...*sourcewalk.Follow) error {
@@ -781,7 +789,6 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
-	meta.ArchiveSHA256 = discovery.Source.ArchiveSHA256
 	sourceRoot := discoverySourceRoot(discovery)
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
@@ -794,10 +801,13 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	if discovery.Source.Type == SourceTypeArchive && !ArchiveURLRecordable(fullSource) {
 		// A record without a source is not live, so reconcile drops it and any
 		// declaration for this path: the copy is left unmanaged.
-		meta.Source, meta.Type, meta.Subdir, meta.ArchiveSHA256 = "", "local", "", ""
+		meta.Source, meta.Type, meta.Subdir = "", "local", ""
 	}
 	if hashes, hashErr := ComputeFileHashes(destPath, follow...); hashErr == nil {
 		meta.FileHashes = hashes
+	}
+	if meta.Type != "local" && discovery.Source.Type == SourceTypeArchive {
+		meta.ContentHash, _ = memberContentHash(fullSource, sourceRoot)
 	}
 	return WriteMetaToStore(sourceDir, destPath, meta)
 }

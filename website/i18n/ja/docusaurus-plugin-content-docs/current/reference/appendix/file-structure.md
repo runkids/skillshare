@@ -180,6 +180,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `kind`、`tracked`、`group` | `kind` は Agent のエントリでは `agent`、Skill では省略されます。`tracked` は Tracked repo（`_` プレフィックス付き）を示し、`group` はエントリのインストール先フォルダです |
 | `version`、`commit`、`tree_hash` | インストール済みのリビジョン。`commit` は完全な SHA で、Project モードでは `skills.lock.json` に固定されます |
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
+| `content_hash` | HTTPS ZIP の Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
 | `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
 | `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |

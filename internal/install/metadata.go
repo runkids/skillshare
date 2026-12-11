@@ -68,8 +68,9 @@ type MetadataEntry struct {
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
 	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
 	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
-	// ArchiveSHA256 is the SHA256 of a ZIP source's downloaded bytes.
-	ArchiveSHA256 string `json:"archive_sha256,omitempty"`
+	// ContentHash digests a ZIP skill's installed file hashes. Carried
+	// FileHashes may change; this stays the upstream baseline.
+	ContentHash string `json:"content_hash,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -247,7 +248,7 @@ func (e *MetadataEntry) AgentLocallyModified(file string) bool {
 	return err != nil || hash != e.FileHashes[filepath.Base(file)]
 }
 
-// IsArchive identifies the source kind independently of its remote byte baseline.
+// IsArchive reports whether the entry was installed from an HTTPS ZIP.
 func (e *MetadataEntry) IsArchive() bool {
 	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
 }
@@ -591,8 +592,8 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		Layout:      meta.Layout,
 		Branch:      meta.Branch,
 		Commit:      meta.Commit,
+		ContentHash: meta.ContentHash,
 	}
-	entry.ArchiveSHA256 = meta.ArchiveSHA256
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
 		return nil
 	}
@@ -755,8 +756,8 @@ func (e *MetadataEntry) SetSource(src *Source) {
 		e.RepoURL = src.CloneURL
 	}
 	e.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
-	e.Branch, e.Commit, e.ArchiveSHA256 = src.Branch, src.Commit, src.ArchiveSHA256
-	e.Version, e.TreeHash, e.Layout = "", "", ""
+	e.Branch, e.Commit = src.Branch, src.Commit
+	e.Version, e.TreeHash, e.Layout, e.ContentHash = "", "", "", ""
 }
 
 // ComputeEntryHashes walks skillPath and populates FileHashes with sha256 digests.

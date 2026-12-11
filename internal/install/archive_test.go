@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
 
@@ -85,7 +86,7 @@ func TestArchiveInstallUpdate(t *testing.T) {
 				t.Fatalf("ordinary .gitignore lost: %q %v", got, err)
 			}
 			e := LoadMetadataOrNew(root).GetByPath("legal/custom")
-			if e == nil || e.Source != raw || e.Subdir != member || e.RepoURL != "" || e.Version != "" || len(e.FileHashes) == 0 || e.ArchiveSHA256 == "" {
+			if e == nil || e.Source != raw || e.Subdir != member || e.RepoURL != "" || e.Version != "" || len(e.FileHashes) == 0 || e.ContentHash != contentHash(e.FileHashes) {
 				t.Fatalf("invalid archive metadata: %+v", e)
 			}
 			recorded, err := RecordedSource(e, ParseOptions{})
@@ -101,6 +102,32 @@ func TestArchiveInstallUpdate(t *testing.T) {
 			after, _ := os.ReadFile(filepath.Join(root, MetadataFileName))
 			if res.Action != "up-to-date" || !bytes.Equal(before, after) {
 				t.Fatalf("unchanged ZIP rewrote install: %+v", res)
+			}
+			repacked := testutil.StoredZIP(t, files)
+			if bytes.Equal(repacked, payload) {
+				t.Fatal("repacked ZIP has the same bytes")
+			}
+			payload = repacked
+			res, err = Install(recorded, dest, opts)
+			after, _ = os.ReadFile(filepath.Join(root, MetadataFileName))
+			if err != nil || res.Action != "up-to-date" || !bytes.Equal(before, after) {
+				t.Fatalf("repacked ZIP with the same files rewrote install: %+v %v", res, err)
+			}
+			// Setting targets in the dashboard rewrites SKILL.md and carries its hash.
+			skillMD := filepath.Join(dest, "SKILL.md")
+			old, _ := utils.FileHashFormatted(skillMD)
+			retargeted := "---\nmetadata:\n  targets: [claude]\n---\n# Selected v1"
+			if err := os.WriteFile(skillMD, []byte(retargeted), 0644); err != nil {
+				t.Fatal(err)
+			}
+			now, _ := utils.FileHashFormatted(skillMD)
+			store := LoadMetadataOrNew(root)
+			if !store.CarryFileHash("legal/custom", "SKILL.md", old, now) || store.Save(root) != nil {
+				t.Fatal("carry hash")
+			}
+			res, err = Install(recorded, dest, opts)
+			if got, _ := os.ReadFile(skillMD); err != nil || res.Action != "up-to-date" || string(got) != retargeted {
+				t.Fatalf("unchanged ZIP replaced a retargeted skill: %+v %v %q", res, err, got)
 			}
 			files[prefix+"SKILL.md"] = "# Selected v2"
 			payload = testutil.ZIP(t, files)
@@ -305,7 +332,11 @@ func TestArchiveDownloadRejects(t *testing.T) {
 					}
 				}
 			}))
-			_, err := ArchiveHash(url + "/pack.zip")
+			source, err := ParseSource(url + "/pack.zip")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = DiscoverArchive(source, nil)
 			if err == nil || mode == "size" && !strings.Contains(err.Error(), "exceeds the maximum size (10 MB)") || strings.Contains(err.Error(), "fixture-private-query") {
 				t.Fatalf("download error = %v", err)
 			}
@@ -337,5 +368,40 @@ func TestArchiveSelectsBesideSimilarNames(t *testing.T) {
 	}
 	if got, err := os.ReadFile(filepath.Join(root, "other", "SKILL.md")); err != nil || string(got) != "# Other" {
 		t.Fatalf("selected member = %q %v", got, err)
+	}
+}
+
+// A whole-archive install reads the root .skillignore, a member's update its
+// own; both compare the member's files the same way.
+func TestArchiveContentHashIgnoresDiscoveryScope(t *testing.T) {
+	payload := testutil.ZIP(t, map[string]string{".skillignore": "a/b\n", "a/SKILL.md": "# A", "a/b/SKILL.md": "# B"})
+	source, err := ParseSource(testutil.ServeZIP(t, &payload) + "/pack.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := DiscoverArchive(source, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer CleanupDiscovery(d)
+	skill, ok := matchDiscoveredSkillBySubdir(d, "a")
+	if !ok {
+		t.Fatal("member not discovered")
+	}
+	root := t.TempDir()
+	dest := filepath.Join(root, "a")
+	if _, err := InstallFromDiscovery(d, skill, dest, InstallOptions{SourceDir: root}); err != nil {
+		t.Fatal(err)
+	}
+	entry := LoadMetadataOrNew(root).GetByPath("a")
+	if hashes, errs := ArchiveContentHashes(source.Raw, []*MetadataEntry{entry}); errs[0] != nil || hashes[0] != entry.ContentHash {
+		t.Fatalf("check sees an update of an unchanged archive: %v", errs[0])
+	}
+	recorded, err := RecordedSource(entry, ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := Install(recorded, dest, InstallOptions{SourceDir: root, Update: true}); err != nil || res.Action != "up-to-date" {
+		t.Fatalf("update of an unchanged archive = %+v %v", res, err)
 	}
 }

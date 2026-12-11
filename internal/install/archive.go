@@ -2,13 +2,17 @@ package install
 
 import (
 	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,17 +119,17 @@ func archiveSkillSource(source *Source, member string) string {
 
 // downloadArchive owns its temporary directory; callers remove it after all
 // readers are closed. It never changes installed state or extracts content.
-func downloadArchive(raw string, progress ProgressCallback) (file, digest string, err error) {
+func downloadArchive(raw string, progress ProgressCallback) (file string, err error) {
 	source, err := ParseSource(raw)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if source.Type != SourceTypeArchive {
-		return "", "", fmt.Errorf("not an HTTPS ZIP source")
+		return "", fmt.Errorf("not an HTTPS ZIP source")
 	}
 	dir, err := os.MkdirTemp("", "skillshare-archive-*")
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	defer func() {
 		if err != nil {
@@ -135,7 +139,7 @@ func downloadArchive(raw string, progress ProgressCallback) (file, digest string
 	file = filepath.Join(dir, "download.zip")
 	f, err := os.Create(file)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	client := &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if req.URL.Scheme != "https" {
@@ -159,22 +163,76 @@ func downloadArchive(raw string, progress ProgressCallback) (file, digest string
 			message = redact.Replace(message)
 		}
 		_, redact := RedactRepoURL(archiveURL(raw))
-		return "", "", fmt.Errorf("archive download failed: %s", redact.Replace(message))
+		return "", fmt.Errorf("archive download failed: %s", redact.Replace(message))
 	}
 	if closeErr != nil {
-		return "", "", closeErr
+		return "", closeErr
 	}
-	digest, err = utils.FileHash(file)
-	return file, digest, err
+	return file, nil
 }
 
-// ArchiveHash fingerprints downloaded bytes without extracting or installing.
-func ArchiveHash(raw string) (string, error) {
-	file, digest, err := downloadArchive(raw, nil)
+// ArchiveContentHashes downloads raw once and returns, for each entry
+// installed from it, the ContentHash its member would be installed with now.
+// errs[i] says why the member of entries[i] could not be read.
+func ArchiveContentHashes(raw string, entries []*MetadataEntry) (hashes []string, errs []error) {
+	hashes, errs = make([]string, len(entries)), make([]error, len(entries))
+	file, err := downloadArchive(raw, nil)
+	var root string
 	if err == nil {
 		defer os.RemoveAll(filepath.Dir(file))
+		root, err = extractDownloadedArchive(file)
 	}
-	return digest, err
+	for i, entry := range entries {
+		if err != nil {
+			errs[i] = err
+		} else {
+			hashes[i], errs[i] = memberContentHash(entry.Source, root)
+		}
+	}
+	return hashes, errs
+}
+
+// memberContentHash hashes the files an update from raw, a URL with its
+// #skill= member, would install from the extracted tree at root. Install,
+// check and update all use it, so a whole-archive install, which reads the
+// archive's root .skillignore, agrees with an update scoped to the member.
+func memberContentHash(raw, root string) (string, error) {
+	source, err := ParseSource(raw)
+	if err != nil {
+		return "", err
+	}
+	discovery, err := discoverExtractedArchive(source, root)
+	if err != nil {
+		return "", err
+	}
+	skill, err := selectArchiveSkill(discovery, source)
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp("", "skillshare-archive-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	dest := filepath.Join(dir, "skill")
+	if err := copyDiscoveredSkill(discovery, skill, dest); err != nil {
+		return "", err
+	}
+	hashes, err := ComputeFileHashes(dest)
+	if err != nil {
+		return "", err
+	}
+	return contentHash(hashes), nil
+}
+
+// contentHash digests a skill's file hashes, so files with the same paths and
+// contents give the same value however the archive was packed.
+func contentHash(hashes map[string]string) string {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(hashes)) {
+		fmt.Fprintf(h, "%s\x00%s\x00", name, hashes[name])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func extractArchive(file, root string, expandedLimit int64, entryLimit int) error {
@@ -263,23 +321,29 @@ func extractArchive(file, root string, expandedLimit int64, entryLimit int) erro
 // DiscoverArchive prepares an owned tree, then uses local discovery's naming,
 // ignore and nested-skill rules. ZIP sources expose skills only.
 func DiscoverArchive(source *Source, progress ProgressCallback) (*DiscoveryResult, error) {
-	file, digest, err := downloadArchive(source.Raw, progress)
+	file, err := downloadArchive(source.Raw, progress)
 	if err != nil {
 		return nil, err
 	}
-	discovery, err := discoverDownloadedArchive(source, file, digest)
+	root, err := extractDownloadedArchive(file)
+	var discovery *DiscoveryResult
+	if err == nil {
+		discovery, err = discoverExtractedArchive(source, root)
+	}
 	if err != nil {
 		_ = os.RemoveAll(filepath.Dir(file))
 	}
 	return discovery, err
 }
 
-func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryResult, error) {
+// extractDownloadedArchive extracts file beside itself and returns the tree.
+func extractDownloadedArchive(file string) (string, error) {
 	root := filepath.Join(filepath.Dir(file), "repo")
 	expanded, entries := archiveLimit("SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES", archiveExpandedLimit), archiveLimit("SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES", archiveEntryLimit)
-	if err := extractArchive(file, root, expanded, int(entries)); err != nil {
-		return nil, err
-	}
+	return root, extractArchive(file, root, expanded, int(entries))
+}
+
+func discoverExtractedArchive(source *Source, root string) (*DiscoveryResult, error) {
 	local := &Source{Type: SourceTypeLocalPath, Path: root, Name: source.Name}
 	if source.Subdir != "" {
 		local.Path = filepath.Join(root, filepath.FromSlash(source.Subdir))
@@ -291,34 +355,39 @@ func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryR
 	if err != nil {
 		return nil, err
 	}
-	source.ArchiveSHA256 = digest
-	discovery.RepoPath, discovery.Source, discovery.Agents = filepath.Dir(file), source, nil
+	discovery.RepoPath, discovery.Source, discovery.Agents = filepath.Dir(root), source, nil
 	return discovery, nil
 }
 
-func installArchive(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
-	file, digest, err := downloadArchive(source.Raw, opts.OnProgress)
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(filepath.Dir(file))
-	discovery, err := discoverDownloadedArchive(source, file, digest)
-	if err != nil {
-		return nil, err
-	}
+// selectArchiveSkill picks the skill a recorded or typed archive source names.
+func selectArchiveSkill(discovery *DiscoveryResult, source *Source) (SkillInfo, error) {
 	if source.Subdir != "" {
 		if skill, ok := matchDiscoveredSkillBySubdir(discovery, "."); ok {
-			return InstallFromDiscovery(discovery, skill, destPath, opts)
+			return skill, nil
 		}
 	}
 	if len(discovery.Skills) != 1 {
-		return nil, fmt.Errorf("archive contains %d skills; select one with --skill", len(discovery.Skills))
+		return SkillInfo{}, fmt.Errorf("archive contains %d skills; select one with --skill", len(discovery.Skills))
 	}
-	return InstallFromDiscovery(discovery, discovery.Skills[0], destPath, opts)
+	return discovery.Skills[0], nil
 }
 
-// archiveUnchanged lets an update of identical bytes leave the install untouched.
-func archiveUnchanged(opts InstallOptions, dest, raw, digest string) bool {
+func installArchive(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
+	discovery, err := DiscoverArchive(source, opts.OnProgress)
+	if err != nil {
+		return nil, err
+	}
+	defer CleanupDiscovery(discovery)
+	skill, err := selectArchiveSkill(discovery, source)
+	if err != nil {
+		return nil, err
+	}
+	return InstallFromDiscovery(discovery, skill, destPath, opts)
+}
+
+// archiveUnchanged lets an update whose files match what was installed leave
+// the install untouched, however the archive was packed.
+func archiveUnchanged(opts InstallOptions, dest, raw string, discovery *DiscoveryResult) bool {
 	if !opts.Update || opts.Reinstall {
 		return false
 	}
@@ -327,9 +396,12 @@ func archiveUnchanged(opts InstallOptions, dest, raw, digest string) bool {
 		return false
 	}
 	entry := LoadMetadataOrNew(opts.SourceDir).GetByPath(filepath.ToSlash(rel))
-	if entry == nil || entry.Source != raw || entry.ArchiveSHA256 != digest {
+	if entry == nil || entry.Source != raw || entry.ContentHash == "" {
 		return false
 	}
-	_, err = os.Stat(filepath.Join(dest, "SKILL.md"))
-	return err == nil
+	if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); err != nil {
+		return false
+	}
+	hash, err := memberContentHash(raw, discoverySourceRoot(discovery))
+	return err == nil && hash == entry.ContentHash
 }

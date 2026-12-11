@@ -62,11 +62,6 @@
           "format": "date-time",
           "description": "ISO 8601 timestamp of when the resource was installed."
         },
-        "archive_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$",
-          "description": "SHA256 of the downloaded ZIP bytes; source records the HTTPS URL and optional skill selector."
-        },
         "repo_url": {
           "type": "string",
           "description": "Git clone URL for the source repository.",
@@ -91,6 +86,11 @@
             "type": "string",
             "pattern": "^sha256:[0-9a-f]{64}$"
           }
+        },
+        "content_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "HTTPS ZIP skills: SHA256 over the paths and file hashes installed from the archive, which check and update compare with the member's files now."
         },
         "layout": {
           "type": "string",
