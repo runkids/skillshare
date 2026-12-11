@@ -365,6 +365,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	}
 	for _, t := range standaloneSkills {
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
+		if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
+			modifiedNames = append(modifiedNames, t.name)
+			result.skipped++
+			result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: modifiedSkillReason})
+			progressBar.Increment()
+			continue
+		}
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
 			if isStaleError(err) {
@@ -385,6 +392,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			} else {
 				result.skipped++
 			}
+		} else if installRes != nil && installRes.Action == "up-to-date" {
+			result.upToDate++
 		} else if updated {
 			result.updated++
 		} else {

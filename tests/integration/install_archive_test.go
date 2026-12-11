@@ -1,0 +1,136 @@
+//go:build !online
+
+package integration
+
+import (
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"skillshare/internal/testutil"
+)
+
+func TestArchiveCLIEndToEnd(t *testing.T) {
+	var mu sync.Mutex
+	var payload []byte
+	serve := func(member, version string) {
+		zip := testutil.ZIP(t, map[string]string{member + "/SKILL.md": "# Brief " + version})
+		mu.Lock()
+		payload = zip
+		mu.Unlock()
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	// SSL_CERT_FILE is not used by Go's macOS platform verifier. Build a
+	// fixture-only CLI with explicit roots, keeping normal TLS verification.
+	projectRoot := findProjectRoot(t)
+	fixtureDir := t.TempDir()
+	binary := filepath.Join(fixtureDir, "skillshare.exe")
+	initFile := filepath.Join(fixtureDir, "tls.go")
+	initSource := fmt.Sprintf(`package main
+import ("crypto/tls"; "crypto/x509"; "net/http")
+func init() {
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM([]byte(%q)) { panic("invalid fixture certificate") }
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{RootCAs: roots}
+	http.DefaultTransport = transport
+}
+`, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}))
+	if err := os.WriteFile(initFile, []byte(initSource), 0600); err != nil {
+		t.Fatal(err)
+	}
+	overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{
+		filepath.Join(projectRoot, "cmd", "skillshare", "archive_tls_fixture.go"): initFile,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlayFile := filepath.Join(fixtureDir, "overlay.json")
+	if err := os.WriteFile(overlayFile, overlay, 0600); err != nil {
+		t.Fatal(err)
+	}
+	build := exec.Command("go", "build", "-overlay", overlayFile, "-o", binary, "./cmd/skillshare")
+	build.Dir = projectRoot
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build fixture CLI: %v\n%s", err, out)
+	}
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			serve("brief", "v1")
+			sb := testutil.NewSandbox(t)
+			sb.BinaryPath = binary
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			cwd, source := sb.Root, sb.SourcePath
+			if mode == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+			}
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(cwd, append(args, mode)...) }
+			run("install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal").AssertSuccess(t)
+			run("install", srv.URL+"/pack.zip", "--name", "other", "--into", "legal").AssertSuccess(t)
+			run("check", "--json", "--exit-code").AssertSuccess(t)
+			result := run("update", "--all", "--json")
+			result.AssertSuccess(t)
+			var counts struct {
+				Updated  int
+				UpToDate int `json:"up_to_date"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &counts); err != nil || counts.Updated != 0 || counts.UpToDate != 2 {
+				t.Fatalf("no-op update = %s %v", result.Stdout, err)
+			}
+			serve("brief", "v2")
+			run("check", "--json", "--exit-code").AssertExitCode(t, 1)
+			file := filepath.Join(source, "legal", "custom", "SKILL.md")
+			sb.WriteFile(file, "# Local edit")
+			run("update", "--all", "--json").AssertSuccess(t)
+			if got := sb.ReadFile(file); got != "# Local edit" {
+				t.Fatalf("bulk update overwrote local edits: %s", got)
+			}
+			if got := sb.ReadFile(filepath.Join(source, "legal", "other", "SKILL.md")); got != "# Brief v2" {
+				t.Fatalf("bulk update skipped an unmodified member: %s", got)
+			}
+			run("check", "legal/custom", "--diff").AssertOutputContains(t, "modified SKILL.md")
+			direct := run("install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal", "--update")
+			direct.AssertFailure(t)
+			direct.AssertAnyOutputContains(t, "local changes")
+			if got := sb.ReadFile(file); got != "# Local edit" {
+				t.Fatalf("install --update overwrote local edits: %s", got)
+			}
+			run("update", "--all", "--json", "--force").AssertSuccess(t)
+			if got := sb.ReadFile(file); got != "# Brief v2" {
+				t.Fatalf("force did not restore the archive: %s", got)
+			}
+		})
+	}
+
+	t.Run("wrapped-default-config-reinstall", func(t *testing.T) {
+		serve("brief-1.0.0", "v1")
+		sb := testutil.NewSandbox(t)
+		sb.BinaryPath = binary
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		project := sb.SetupProjectDir("claude")
+		sb.RunCLIInDir(project, "install", srv.URL+"/pack.zip", "-p").AssertSuccess(t)
+		skills := filepath.Join(project, ".skillshare", "skills")
+		if err := os.RemoveAll(skills); err != nil {
+			t.Fatal(err)
+		}
+		sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+		if got := sb.ReadFile(filepath.Join(skills, "brief-1-0-0", "SKILL.md")); got != "# Brief v1" {
+			t.Fatalf("config reinstall restored %q", got)
+		}
+	})
+}

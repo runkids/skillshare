@@ -6,6 +6,10 @@ Use when deciding which layer should own a change, tracing CLI or Web API data f
 
 skillshare's source of truth is either the global configuration directory (`~/.config/skillshare/` by default on macOS/Linux) or project-local `.skillshare/` state. The CLI transforms or synchronizes skills, agents, extras, MCP servers, hooks, and plugins into each AI tool's native locations. Never infer runtime behavior from README files or documentation alone; verify the current implementation and embedded configuration.
 
+## HTTPS ZIP Sources
+
+`install/archive.go` downloads, hashes and extracts `.zip` URLs (`SourceTypeArchive`) into a temporary tree, then hands it to local discovery and the shared audited install. Metadata records the URL with a `#skill=` member selector and `archive_sha256`; `check.Plan` hashes each URL once, and an update of identical bytes changes nothing. `MetadataEntry.IsArchive` recognizes these entries without the digest, and `SetSource` resets remote baselines when the dashboard edits a source.
+
 ## Repository Map
 
 | Path | Responsibility |

@@ -107,6 +107,9 @@ func (s *Server) checkInstallInto(w http.ResponseWriter, into, kind string) bool
 }
 
 func discoverInstallSource(source *install.Source) (*install.DiscoveryResult, error) {
+	if source.Type == install.SourceTypeArchive {
+		return install.DiscoverArchive(source, nil)
+	}
 	if source.IsGit() {
 		if source.HasSubdir() {
 			return install.DiscoverFromGitSubdir(source)
@@ -293,10 +296,19 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		installOpts.SourceDir, installOpts.SourceFollow = s.agentsSource(), nil
 	}
 
+	archiveNames := make(map[string]bool)
 	for _, sel := range body.Skills {
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
 			skillName = body.Name
+		} else if source.Type == install.SourceTypeArchive && !isAgent {
+			skillName = install.ArchiveSkillName(skillName)
+			key := strings.ToLower(skillName)
+			if archiveNames[key] {
+				results = append(results, batchResultItem{Name: skillName, Error: "selected ZIP skills share an install name; install each member separately with a custom name"})
+				continue
+			}
+			archiveNames[key] = true
 		}
 
 		if isAgent {

@@ -1,0 +1,52 @@
+package check
+
+import (
+	"context"
+	"net/http"
+	"sync/atomic"
+	"testing"
+
+	"skillshare/internal/install"
+	"skillshare/internal/testutil"
+)
+
+func TestArchiveResolution(t *testing.T) {
+	var requests atomic.Int32
+	body := "archive bytes"
+	url := testutil.ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.RawQuery != "download=1" {
+			t.Errorf("query lost: %s", r.URL)
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	raw := url + "/pack.zip?download=1"
+	hash, err := install.ArchiveHash(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Plan([]Skill{
+		{Name: "a", Entry: &install.MetadataEntry{Source: raw + "#skill=a", Type: "archive-subdir", ArchiveSHA256: hash}},
+		{Name: "b", Entry: &install.MetadataEntry{Source: raw + "#skill=b", Type: "archive-subdir", ArchiveSHA256: hash}},
+		{Name: "no-baseline", Entry: &install.MetadataEntry{Source: raw, Type: "archive"}},
+	}, "")
+	for _, want := range []string{"up_to_date", "update_available"} {
+		requests.Store(0)
+		if want == "update_available" {
+			body = "changed archive bytes"
+		}
+		results, err := r.Run(context.Background(), Options{})
+		if err != nil || requests.Load() != 1 {
+			t.Fatalf("downloaded %d times: %v", requests.Load(), err)
+		}
+		for _, result := range results {
+			expected := want
+			if result.Name == "no-baseline" {
+				expected = "update_available"
+			}
+			if result.Local || result.Status != expected {
+				t.Fatalf("got %+v, want remote %s", result, expected)
+			}
+		}
+	}
+}

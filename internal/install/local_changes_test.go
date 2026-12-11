@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -86,9 +87,9 @@ func TestLocalChanges_NoRecordedCommit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# a\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := LocalChanges(&MetadataEntry{Source: "file:///nonexistent/repo", RepoURL: "file:///nonexistent/repo", FileHashes: map[string]string{"SKILL.md": "sha256:old"}}, ParseOptions{}, dir)
-	if err == nil || !strings.Contains(err.Error(), "no recorded commit") {
-		t.Errorf("err = %v, want no recorded commit", err)
+	changes, err := LocalChanges(&MetadataEntry{Source: "file:///nonexistent/repo", RepoURL: "file:///nonexistent/repo", FileHashes: map[string]string{"SKILL.md": "sha256:old"}}, ParseOptions{}, dir)
+	if err != nil || len(changes) != 1 || changes[0] != (FileChange{Path: "SKILL.md", Status: "modified"}) {
+		t.Errorf("LocalChanges = %+v, %v; want hash-only modified status", changes, err)
 	}
 }
 
@@ -195,5 +196,28 @@ func TestUpstreamChanges_NoInstallRecord(t *testing.T) {
 		if _, err := UpstreamChanges(e, ParseOptions{}, "abc1234"); !errors.Is(err, ErrNoInstallRecord) {
 			t.Errorf("entry %+v: err = %v, want ErrNoInstallRecord", e, err)
 		}
+	}
+}
+
+func TestLocalChanges_ArchiveReportsHashStatuses(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"SKILL.md", "removed.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("original"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hashes, err := ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An archive entry has file hashes but no RepoURL.
+	entry := &MetadataEntry{Source: "https://host/pack.zip#skill=brief", Type: "archive-subdir", FileHashes: hashes}
+	_ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("edited"), 0600)
+	_ = os.Remove(filepath.Join(dir, "removed.md"))
+	_ = os.WriteFile(filepath.Join(dir, "added.md"), []byte("new"), 0600)
+	changes, err := LocalChanges(entry, ParseOptions{}, dir)
+	want := []FileChange{{Path: "SKILL.md", Status: "modified"}, {Path: "added.md", Status: "added"}, {Path: "removed.md", Status: "deleted"}}
+	if err != nil || !slices.Equal(changes, want) || !entry.LocallyModified(dir) {
+		t.Fatalf("hash-only archive changes = %+v %v", changes, err)
 	}
 }

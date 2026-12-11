@@ -8,6 +8,12 @@ sidebar_position: 3
 
 Tracked repo 的 Agent 專屬副本代表較少的邏輯 Skill 時，安裝會顯示 `Found N skills, M variants`。所有實體變體都會保留在 Source；merge/copy Sync 會選擇符合 Agent 的指令。
 
+### HTTPS ZIP
+
+URL 路徑必須以 `.zip` 結尾。ZIP 沿用一般的技能探索、選取（`-s`、`--name`、`--into`）和安全稽核。下載上限為 100 MiB，解壓縮上限為 250 MiB 和 10,000 個項目；含有不安全路徑、連結或 `.git` 項目的封存會被拒絕。取自 URL 或封存成員的預設名稱會轉換為有效的技能名稱（`brief-1.0.0` 變為 `brief-1-0-0`）。
+
+中繼資料記錄含查詢參數的 URL、以 `#skill=<path>` 表示的選取成員，以及下載位元組的 SHA256，[`check`](./check.md) 和 [`update`](./update.md) 會比對它。含私密查詢參數的 URL 應作為私密設定處理。ZIP 來源僅安裝技能，不支援 Git 追蹤或參照；以新檔名發布的版本需從其新 URL 安裝。
+
 ## 總覽
 
 ```mermaid

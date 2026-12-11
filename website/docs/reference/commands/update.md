@@ -63,6 +63,10 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### For HTTPS ZIP Skills
+
+`update` downloads the recorded URL and reinstalls the selected member only when the SHA256 of its bytes changed. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into a ZIP skill, and `--force` restores the upstream copy.
+
 ## Options
 
 | Flag | Description |

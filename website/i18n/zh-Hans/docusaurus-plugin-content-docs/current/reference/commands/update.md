@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # Keep your edits and merge upstream change
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
 
+### HTTPS ZIP 更新
+
+`update` 下载记录的 URL，仅当字节的 SHA256 改变时才重新安装所选成员。下载、解压或审计失败时，已安装的内容保持不变。本地修改照常受保护；ZIP 技能无法用 `--merge` 合并修改，`--force` 会恢复上游内容。
+
 ## 何时使用
 
 - 某个 tracked repository 有新的 commit（可通过 `check` 发现）
