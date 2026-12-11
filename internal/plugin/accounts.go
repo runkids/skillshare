@@ -33,7 +33,7 @@ func (a Account) env() []string {
 	// Muse reads $XDG_CONFIG_HOME/muse and $XDG_DATA_HOME/muse, and config_dir and data_dir
 	// are those folders, so the variables are the folders above them.
 	if a.Agent == "muse" {
-		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(a.Dir), "XDG_DATA_HOME=" + filepath.Dir(a.DataDir)}
+		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(filepath.Clean(a.Dir)), "XDG_DATA_HOME=" + filepath.Dir(filepath.Clean(a.DataDir))}
 	}
 	env := []string{accountEnv[a.Agent] + "=" + a.Dir}
 	if a.Agent == "pi" {

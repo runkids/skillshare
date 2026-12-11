@@ -277,6 +277,15 @@ func TestMuseAccountUsesItsOwnStore(t *testing.T) {
 	}
 }
 
+// A config_dir written with a trailing slash still sets XDG_CONFIG_HOME to the folder above it.
+func TestMuseAccountEnvIgnoresATrailingSlash(t *testing.T) {
+	a := Account{Agent: "muse", Dir: filepath.Join("/w", "muse") + string(filepath.Separator), DataDir: filepath.Join("/d", "muse") + string(filepath.Separator)}
+	want := []string{"XDG_CONFIG_HOME=" + filepath.Clean("/w"), "XDG_DATA_HOME=" + filepath.Clean("/d")}
+	if got := a.env(); !slices.Equal(got, want) {
+		t.Fatalf("env = %v, want %v", got, want)
+	}
+}
+
 func TestMuseAccountBlocksAPluginFromAnotherDataDir(t *testing.T) {
 	s, _, root := museAccount(t)
 	applyPluginRequest(t, s, Request{Action: "add", Source: fixture(t), Targets: []string{"muse-work"}})
