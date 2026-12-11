@@ -39,6 +39,8 @@ func validTargetID(target, id string) bool {
 		return validID(id)
 	case "claude", "codex", "omp":
 		return validID(id)
+	case "muse":
+		return museID.MatchString(id)
 	case "herdr-app", "cursor", "antigravity", "antigravity-cli", "grok", "kimi", "hermes", "devin":
 		return namePattern.MatchString(id)
 	case "copilot":

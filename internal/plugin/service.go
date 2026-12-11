@@ -393,7 +393,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
-				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "kimi", "hermes", "devin":
+				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
 				case "herdr-app":
 					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
@@ -691,7 +691,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.Cleanup && (r.Action == "sync" || r.Action == "update" || r.Action == "remove") {
 					action := "remove"
-					if _, exists := find(target, b.ID); !exists && host(target).Error == "" && !mayOwnMarket(target, b) {
+					if item, exists := find(target, b.ID); (!exists || s.museForeign(target, b, item)) && host(target).Error == "" && !mayOwnMarket(target, b) {
 						action = "forget"
 					}
 					old := b
@@ -741,7 +741,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				c := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: r.Action}
-				_, exists := find(target, b.ID)
+				item, exists := find(target, b.ID)
+				// A Muse plugin the user installed again from their own folder is not this binding's.
+				exists = exists && !s.museForeign(target, b, item)
 				action := r.Action
 				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (b.SourceRef != decl.SourceRef || b.Pending == "update") {
 					action = "update"

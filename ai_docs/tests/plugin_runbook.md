@@ -93,7 +93,7 @@ runtime activation claims are outside this test.
 
 ```bash
 cd /workspace
-go test ./internal/plugin -run 'TestSource|TestUnsafe|TestManifest|TestBrokenCatalog|TestExplicitOpenCode|TestOpenCodeProject|TestNativePackage|TestFailedUpdate|TestDroidPluginTargetNotSupported' -count=1
+go test ./internal/plugin -run 'TestSource|TestUnsafe|TestManifest|TestBrokenCatalog|TestExplicitOpenCode|TestOpenCodeProject|TestNativePackage|TestFailedUpdate|TestDroidPluginTargetNotSupported|TestMuse|TestParseMuseInventory' -count=1
 PATH=/tmp/skillshare-plugin-clients/node_modules/.bin:$PATH SKILLSHARE_PLUGIN_EXPANDED_E2E=1 go test ./internal/plugin -run TestExpandedNativeLifecycle -count=1 -v
 ```
 
@@ -105,6 +105,10 @@ PATH=/tmp/skillshare-plugin-clients/node_modules/.bin:$PATH SKILLSHARE_PLUGIN_EX
 - Antigravity CLI uses `agy`, separate from the desktop alias. Native 1.2.6
   install/list/remove was checked separately with isolated HOME/XDG directories.
 - Kimi/Hermes/Devin remain discovery-only. Grok install/update requires native trust.
+- Muse Code (fake CLI) installs the snapshot, rebinds only a moved Skillshare snapshot,
+  never replaces or removes a plugin installed from the user's own folder, keeps a disabled plugin
+  disabled through update and `manage`, and removes without `--delete-data`. Skillshare
+  never runs `muse plugins approve`. No real Muse binary is exercised; record that.
 - Factory Droid is not offered as a plugin target.
 - OpenCode project imported update never runs a global native command.
 - A failed native update restores the previous managed source snapshot.

@@ -2,7 +2,7 @@
 
 Plugins are complete native packages, not standalone skills. Keep their components
 together. Install targets: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias),
-`antigravity-cli`, `copilot`, `pi`, `opencode`, `omp`, and `herdr-app`. Grok supports native import/removal,
+`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, and `herdr-app`. Grok supports native import/removal,
 with trust/install handled in Grok. Kimi, Hermes, and Devin are discovery-only.
 Read `targetDefinitions` from JSON output instead of assuming every format supports
 all operations. `targetInfo` reports per-target components, version, and problems.
@@ -173,7 +173,7 @@ no Agent holds it, drops the package from Skillshare entirely.
 Claude supports native updates; Codex re-adds the reviewed snapshot unless the plugin is disabled in Codex. Cursor/Antigravity replace managed
 local copies; Pi/OpenCode refresh reviewed source snapshots; OMP removes its scoped registration and reinstalls the reviewed commit. Imported Codex plugins update by upgrading their marketplace; imported Pi packages through `pi update`, global only. Imported OpenCode v1 packages must be updated natively. OpenCode v2 global
 package imports may use native update, retried while OpenCode is still loading its plugins (it then reports `Plugin is not configured`; packages its settings no longer list are skipped); imported local directories and project imports may not. Copilot and Antigravity CLI source updates
-require known native enabled state; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
+require known native enabled state; Muse reinstalls the reviewed snapshot and keeps a plugin disabled in Muse disabled; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
 OMP and OpenCode, never falling back to global scope. An update reports failed targets and continues healthy targets; intentional skips remain pending. Dry runs print the complete plan and exit nonzero on failure; isolated failures include `failed: true` in JSON.
 
 ## Additional formats and scopes
@@ -340,6 +340,11 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
   updates require known native enabled state (`agy plugin list --json`); disabled or
   imported installations must be updated in agy.
 - Grok install/update requires native trust; never add `--trust` automatically.
+- Muse (global only) reads an Agent Plugins root manifest, `.muse-plugin`, `.claude-plugin`
+  or `.codex-plugin`, in that order. Hooks, MCP servers and agent definitions wait for
+  `muse plugins approve`; never run it for the user. Muse accounts are not plugin targets.
+  A Muse plugin of the same name installed from the user's own folder blocks install and
+  update; import it, or remove it in Muse first. Skillshare never removes it.
 - A Claude Code mod (`hooks/hooks.json` with `modules` and no hook events) runs only in
   Claude Code; other Agents that read Claude manifests are not offered its hooks.
 - Kimi, Hermes, and Devin discovery does not authorize native installation,

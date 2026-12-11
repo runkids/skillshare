@@ -70,10 +70,10 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`pi`、`omp`、`opencode`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
+| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
 | `--plugin NAME` | 從 source marketplace 選擇一個 plugin |
 | `--name NAME` | 新增或匯入時使用的邏輯套件名稱 |
-| `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
+| `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
 | `--share` | 把匯入 plugin 的[原生 ID 與 marketplace](#native-ids) 記錄到共用設定，讓其他機器從 Agent 的 marketplace 安裝（從 Claude 或 Codex `import`） |
 | `--accept-native` | 允許 `sync` 或 `update` 從 Agent 自己的 marketplace 安裝共用設定宣告的[原生 ID](#native-ids)；當沒有終端機或 dashboard 審核核准時需要 |
 | `--machine-local` | 把 `enable` 或 `disable` 儲存到[僅限這台機器](#machine-local)的 plugin 狀態，而不是共用設定 |
@@ -175,6 +175,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、根目錄的 `plugin.json`，或 `agy` 接受的 Claude manifest | Yes | No | 重新整理已檢視的 source，僅在原生啟用狀態已知且為啟用時 |
 | GitHub Copilot CLI | `.plugin/plugin.json`、`.github/plugin/plugin.json`、Claude manifest，或 Agent Plugins 根目錄 manifest | Yes | No | 重新整理已檢視的 source，僅在原生啟用狀態已知且為啟用時 |
 | Grok Build | `.grok-plugin/plugin.json` 或 Claude manifest | 僅限匯入/移除；安裝需要原生信任 | No | 以原生方式更新 |
+| Muse Code | `.muse-plugin/plugin.json`、Claude 或 Codex manifest，或 Agent Plugins 根目錄 manifest | Yes | No | 重新安裝重新整理後的快照；在 Muse 中停用的 plugin 維持停用 |
 | Kimi Code | `kimi.plugin.json` 或 `.kimi-plugin/plugin.json` | 僅限探索 | No | 未自動化 |
 | Hermes | `.hermes-plugin/plugin.yaml` | 僅限探索 | No | 未自動化 |
 | Devin | `.devin-plugin/plugin.json` | 僅限探索 | No | 未自動化 |
@@ -205,6 +206,8 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 設定了 [`cli`](/docs/reference/targets/configuration#agent-config-dir) 的帳號會改用那個相容的 CLI，例如 Pi 帳號用 `omo`，並針對同一個 config 目錄執行。Pi 帳號還會設定 `SENPI_CODING_AGENT_DIR` 與 `OMO_CODING_AGENT_DIR`，因為 Pi 的 fork 會先讀這兩個變數，再讀 `PI_CODING_AGENT_DIR`。找不到 CLI 時操作會失敗；Skillshare 不會改用 Agent 本身的 CLI。
+
+Muse 帳號目前還不是 plugin target：Muse 把已安裝的 plugin 存放在 `$XDG_DATA_HOME/muse` 底下，而帳號的 `config_dir` 並未涵蓋這個位置。
 
 該帳號沿用它所屬 Agent 的操作方式，並以自己的名稱保存自己的綁定，因此同一個 plugin 可以只裝在其中一個帳號。帳號只存在於 global 範圍：專案的 plugin 屬於該專案，而不屬於某個帳號。`--target` 與 `--from` 都接受帳號名稱，終端機選單與 dashboard 的 Plugins 頁面也會把它列在 Agents 旁邊。
 
@@ -481,6 +484,8 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 Copilot 與 Antigravity CLI 的安裝使用已檢視過的本機快照。匯入沒有可供重新安裝的已檢視 source：
 移除後，請在原生用戶端中安裝並再次 sync。Grok 也需要原生信任才能安裝/重新安裝。Skillshare
 絕不會提供原生信任核准旗標。
+
+Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plugins remove` 移除，移除時會保留 plugin 的資料目錄。Muse 只讀取一份 manifest，順序為：Agent Plugins 根目錄的 `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`，最後是 `.codex-plugin/plugin.json`。對於 Claude 或 Codex 套件，它會執行 skills、commands、hooks 與 MCP server，因此一個都沒有的套件不會提供給 Muse。skills 與 commands 在 plugin 安裝後即可使用。hooks、MCP server 與 agent 定義在你執行 `muse plugins approve` 之前維持關閉，Skillshare 絕不會執行這個指令；套件的任何變更都會讓已核准的項目回到待檢視狀態。Muse 會拒絕 MCP server 不是 stdio 或設定了 `env` 的 plugin；錯誤訊息會指出可查看原因的 `muse plugins validate` 指令。Muse 的 plugin 名稱為小寫，因此名稱不符的套件會被阻止。當 Muse 中已有同名、且從你自己的資料夾安裝的 plugin 時，Skillshare 不會覆蓋安裝或移除它，會保持其不動。你在 Muse 中停用的 plugin，在更新後，或在 `manage` 或來源變更取代它之後，仍保持停用。Muse 的 plugin 僅限 global，因為 Muse 的 project 範圍仍會安裝到你自己的 plugin store。
 
 ## Compatibility and boundaries
 

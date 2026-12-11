@@ -65,10 +65,10 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | オプション | 意味 |
 |---|---|
-| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`pi`、`omp`、`opencode`、`herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
+| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
 | `--plugin NAME` | source のマーケットプレイスから 1 つの plugin を選択 |
 | `--name NAME` | 追加またはインポート時の論理的な package 名 |
-| `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
+| `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
 | `--share` | インポートした plugin の[ネイティブ ID と marketplace](#native-ids) を共有設定に記録し、他のマシンが Agent の marketplace からインストールできるようにします（Claude または Codex からの `import`） |
 | `--accept-native` | 共有設定が宣言する[ネイティブ ID](#native-ids) を、Agent 自身の marketplace から `sync` または `update` でインストールすることを許可します。ターミナルやダッシュボードで承認できない場合に必要です |
 | `--machine-local` | `enable` または `disable` を共有設定ではなく、[このマシンだけ](#machine-local)の plugin 状態に保存 |
@@ -168,6 +168,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、ルートの `plugin.json`、または `agy` が受け付ける Claude マニフェスト | Yes | No | reviewed された source を更新（ネイティブな enabled 状態がわかっており enabled の場合のみ） |
 | GitHub Copilot CLI | `.plugin/plugin.json`、`.github/plugin/plugin.json`、Claude マニフェスト、または Agent Plugins ルートマニフェスト | Yes | No | reviewed された source を更新（ネイティブな enabled 状態がわかっており enabled の場合のみ） |
 | Grok Build | `.grok-plugin/plugin.json` または Claude マニフェスト | インポート/削除のみ。インストールにはネイティブな trust が必要 | No | ネイティブに update |
+| Muse Code | `.muse-plugin/plugin.json`、Claude または Codex マニフェスト、または Agent Plugins ルートマニフェスト | Yes | No | 更新後のスナップショットを再インストール。Muse で無効にしたプラグインは無効のまま |
 | Kimi Code | `kimi.plugin.json` または `.kimi-plugin/plugin.json` | 検出のみ | No | 自動化されていない |
 | Hermes | `.hermes-plugin/plugin.yaml` | 検出のみ | No | 自動化されていない |
 | Devin | `.devin-plugin/plugin.json` | 検出のみ | No | 自動化されていない |
@@ -194,6 +195,8 @@ skillshare plugin import demo@market --from claude-work
 ```
 
 [`cli`](/docs/reference/targets/configuration#agent-config-dir) を設定したアカウントは、代わりにその互換 CLI（Pi アカウントなら `omo` など）を同じ Config ディレクトリに対して実行します。Pi のアカウントでは `SENPI_CODING_AGENT_DIR` と `OMO_CODING_AGENT_DIR` も設定します。Pi の fork は `PI_CODING_AGENT_DIR` より先にこの 2 つを読むためです。CLI が見つからない場合、操作は失敗します。Skillshare が Agent 本体の CLI に切り替えることはありません。
+
+Muse のアカウントは、まだ plugin の Target ではありません。Muse はインストール済みの plugin を `$XDG_DATA_HOME/muse` に保存しますが、アカウントの `config_dir` はそこをカバーしないためです。
 
 アカウントは、所属する Agent の操作をそのまま引き継ぎ、自分の名前で独自のバインディングを保持します。そのため、一方のアカウントにだけ plugin をインストールすることもできます。アカウントは global スコープにのみ存在します。project の plugin は、1 つのアカウントではなく project に属します。`--target` と `--from` はアカウント名を受け付け、ターミナルのピッカーとダッシュボードの Plugins ページでは Agent と並んで一覧表示されます。
 
@@ -474,6 +477,8 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 共有バインディングには `source_ref` を記録し、解決済みの `commit` はローカルの記録に保存します。インストールには reviewed されたコミットが使われます。`check` と `update` は設定された ref を再度解決するため、コミットが固定されたままブランチが進むことがあります。ref を設定していない場合、`check` はまずリモートのデフォルトブランチが指す commit を問い合わせ、インストール済みの commit と異なるときだけソースをダウンロードします。`--revision` は Git ref ではなくプレビュートークンです。`--entry` は各候補の package ルートからの相対パスであり、既に存在している必要があります。ビルドや package manager のインストールをトリガーすることはありません。
 
 Copilot と Antigravity CLI のインストールは、reviewed されたローカルスナップショットを使用します。インポートには再インストール用の reviewed source がありません。削除後は、ネイティブクライアントでインストールしてから再度 sync してください。Grok もインストール/再インストール前にネイティブな trust が必要です。Skillshare はネイティブな trust の承認フラグを提供しません。
+
+Muse Code は、レビュー済みのスナップショットを `muse plugins install` でインストールし、`muse plugins remove` で削除します。remove ではプラグインのデータフォルダは残ります。Muse が読み込むマニフェストは 1 つで、優先順位は Agent Plugins ルートの `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` の順です。Claude または Codex のパッケージでは skills、commands、hooks、MCP サーバーを実行するため、これらのいずれも持たないパッケージは Muse の対象として提示されません。skills と commands はプラグインのインストール後すぐに動作します。hooks、MCP サーバー、agent 定義は、`muse plugins approve` を実行するまで無効のままです。Skillshare がこのコマンドを実行することはなく、パッケージに変更があると、承認済みのものもレビューに戻ります。Muse は、MCP サーバーが stdio でない、または `env` を設定しているプラグインを拒否します。エラーには、理由を確認できる `muse plugins validate` コマンドが示されます。Muse のプラグイン名は小文字のため、それ以外の名前のパッケージはブロックされます。Muse に、ご自身のフォルダからインストールした同名の plugin がすでにある場合、Skillshare はそれを上書きも削除もせず、そのまま残します。Muse で無効にした plugin は、更新後、または `manage` やソースの変更で置き換えられた後も無効のままです。Muse の plugin は global のみです。Muse の project スコープは、依然としてご自身の plugin ストアにインストールするためです。
 
 ## 互換性と制約
 

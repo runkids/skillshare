@@ -206,6 +206,8 @@ type Installed struct {
 	Installed    bool   `json:"installed"`
 	Filtered     bool   `json:"filtered,omitempty"`
 	Importable   bool   `json:"importable,omitempty"`
+	// path is the folder Muse installed the plugin from.
+	path string
 }
 
 // What a caller would do about a host, so the dashboard can group Agents by the
@@ -287,6 +289,9 @@ type Change struct {
 	piSettingsHash string
 	piRestores     map[string]piRestoreReceipt
 	ompRemoval     *ompRemoval
+	// keepDisabled installs a Muse plugin that replaces one the user disabled, and
+	// disables it again.
+	keepDisabled   bool
 	ompRuntimePath string
 	// nativeMarket is where a declared native ID's marketplace is added from.
 	nativeMarket string

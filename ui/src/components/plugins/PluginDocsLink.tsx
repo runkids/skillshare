@@ -14,6 +14,7 @@ const docs: Record<string, string> = {
   copilot:
     'https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing',
   grok: 'https://docs.x.ai/build/features/skills-plugins-marketplaces',
+  muse: 'https://meta-models.github.io/muse-code-sdk/1.4/guides/plugins/',
   kimi: 'https://www.kimi.com/code/docs/en/kimi-code-cli/customization/plugins',
   hermes: 'https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins',
   devin: 'https://docs.devin.ai/cli/extensibility/plugins/overview',
