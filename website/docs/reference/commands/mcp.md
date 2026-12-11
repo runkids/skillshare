@@ -975,7 +975,7 @@ an error.
 | The server answered: its name and version, protocol version, number of tools and their estimated tokens | info |
 | A remote server needs sign-in (HTTP 401) | warning |
 | The command could not start, exited early, or did not answer in time | error |
-| A protocol error, an unsupported protocol version, a tool list that still continues after 50 pages, or any other HTTP status | error |
+| A protocol error, an unsupported protocol version, a tool list that repeats a page cursor or is still paging when the time limit runs out, or any other HTTP status | error |
 | First successful probe of a server: its tool definitions are pinned | info |
 | A tool's description or input schema differs from the pin, or the server lists a tool that was not pinned | warning |
 | A pinned tool is no longer listed | info |

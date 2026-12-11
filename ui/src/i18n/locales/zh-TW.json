@@ -3752,7 +3752,7 @@
   "mcp.tools.probeError.timeout": "MCP 沒有及時回應。",
   "mcp.tools.probeError.auth": "MCP 需要憑證，或拒絕了提供的憑證。請確認 Token、Headers 和對應的環境變數。",
   "mcp.tools.probeError.protocol": "回應不是有效的 MCP 格式。請確認網址或指令。",
-  "mcp.tools.probeError.incomplete": "MCP 的工具清單超過 50 頁，超出 skillshare 讀取的範圍，清單會不完整。",
+  "mcp.tools.probeError.incomplete": "MCP 的工具清單一直沒有結束：重複回傳同一頁，或到時間限制時仍在傳送下一頁。",
   "mcp.tools.probeError.command": "找不到這個指令。請確認已經安裝，而且在 PATH 中。",
   "mcp.tools.probeError.unknown": "無法載入 MCP 的工具。",
   "mcp.tools.denyRules": "排除規則",

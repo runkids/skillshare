@@ -804,7 +804,7 @@ skillshare mcp check docs --live --timeout 30s --json
 | server 有回應：它的名稱與版本、protocol 版本、工具數量與估計的 tokens | info |
 | 遠端 server 需要登入（HTTP 401） | warning |
 | 指令無法啟動、提早結束，或未在時限內回應 | error |
-| protocol error、不支援的 protocol 版本、超過 50 頁仍未結束的工具清單，或任何其他 HTTP 狀態 | error |
+| protocol error、不支援的 protocol 版本、重複同一個分頁 cursor 或到時間上限仍未結束的工具清單，或任何其他 HTTP 狀態 | error |
 | server 的首次成功探測：它的工具定義被釘選 | info |
 | 某個工具的 description 或輸入 schema 與釘選不同，或 server 列出了未被釘選的工具 | warning |
 | 已釘選的工具不再被列出 | info |

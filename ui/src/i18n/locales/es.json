@@ -3752,7 +3752,7 @@
   "mcp.tools.probeError.timeout": "El MCP no respondió a tiempo.",
   "mcp.tools.probeError.auth": "El MCP pide credenciales o las rechazó. Revisa el token, los Headers y sus variables de entorno.",
   "mcp.tools.probeError.protocol": "La respuesta del MCP no es una respuesta MCP válida. Revisa la URL o el comando.",
-  "mcp.tools.probeError.incomplete": "El MCP lista más de 50 páginas de herramientas, más de las que lee skillshare, así que la lista quedaría incompleta.",
+  "mcp.tools.probeError.incomplete": "La lista de herramientas del MCP nunca terminó: repitió una página o seguía enviando páginas cuando se acabó el tiempo.",
   "mcp.tools.probeError.command": "No se encontró el comando. Revisa que esté instalado y en el PATH.",
   "mcp.tools.probeError.unknown": "No se pudieron cargar las herramientas del MCP.",
   "mcp.tools.denyRules": "Reglas de exclusión",
