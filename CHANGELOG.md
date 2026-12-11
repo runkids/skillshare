@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.38.5](https://github.com/runkids/skillshare/compare/v0.38.4...v0.38.5) (2026-12-11)
+## [0.38.5] - 2026-12-11
 
 
 * **readme:** announce v0.38.5 and credit sebb3 ([53599e6](https://github.com/runkids/skillshare/commit/53599e6cf05cac8159219bab47e5518dbf1901a2))
