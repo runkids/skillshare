@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -115,6 +116,39 @@ func init() {
 			}
 		})
 	}
+
+	t.Run("query-url-not-recorded", func(t *testing.T) {
+		serve("brief", "v1")
+		sb := testutil.NewSandbox(t)
+		sb.BinaryPath = binary
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		project := sb.SetupProjectDir("claude")
+		skills := filepath.Join(project, ".skillshare", "skills")
+		query := srv.URL + "/pack.zip?token=fixture-secret"
+		sb.RunCLIInDir(project, "install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal", "-p").AssertSuccess(t)
+		// Replacing a declared skill from a query URL leaves no record or declaration.
+		install := sb.RunCLIInDir(project, "install", query, "--name", "custom", "--into", "legal", "--force", "-p")
+		install.AssertSuccess(t)
+		install.AssertAnyOutputContains(t, "not recorded")
+		for _, line := range strings.Split(install.Stdout+install.Stderr, "\n") {
+			if strings.Contains(line, "not recorded") && strings.Contains(line, "fixture-secret") {
+				t.Fatalf("warning shows the query: %s", line)
+			}
+		}
+		for _, file := range []string{filepath.Join(project, ".skillshare", "config.yaml"), filepath.Join(skills, ".metadata.json")} {
+			if got := sb.ReadFile(file); strings.Contains(got, "pack.zip") || strings.Contains(got, "legal/custom") {
+				t.Fatalf("%s still records the skill:\n%s", file, got)
+			}
+		}
+		sb.RunCLIInDir(project, "check", "--json", "-p").AssertOutputContains(t, `"skills": []`)
+		sb.RunCLIInDir(project, "update", "--all", "--json", "-p").AssertOutputNotContains(t, "custom")
+		serve("brief", "v2")
+		sb.RunCLIInDir(project, "install", query, "--name", "custom", "--into", "legal", "--force", "-p").AssertSuccess(t)
+		if got := sb.ReadFile(filepath.Join(skills, "legal", "custom", "SKILL.md")); got != "# Brief v2" {
+			t.Fatalf("reinstall with --force kept %q", got)
+		}
+	})
 
 	t.Run("wrapped-default-config-reinstall", func(t *testing.T) {
 		serve("brief-1.0.0", "v1")

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,11 +17,30 @@ import (
 	"skillshare/internal/validate"
 )
 
+// Archive limits match Vercel's skills CLI; the SKILLSHARE_ARCHIVE_*
+// variables let a larger pack through.
 const (
-	archiveDownloadLimit = 100 << 20
-	archiveExpandedLimit = 250 << 20
-	archiveEntryLimit    = 10000
+	archiveDownloadLimit = 10 << 20
+	archiveExpandedLimit = 25 << 20
+	archiveEntryLimit    = 1000
 )
+
+// archiveLimit returns a positive integer from the environment variable name,
+// or def.
+func archiveLimit(name string, def int64) int64 {
+	if n, err := strconv.ParseInt(os.Getenv(name), 10, 64); err == nil && n > 0 {
+		return n
+	}
+	return def
+}
+
+// ArchiveURLRecordable reports whether an archive URL can be written to
+// metadata and config. A query can carry a signature or token, so such a URL
+// installs an unmanaged copy that check and update skip, as Vercel's skills
+// CLI does. Userinfo is refused when the source is parsed.
+func ArchiveURLRecordable(raw string) bool {
+	return !strings.Contains(archiveURL(raw), "?")
+}
 
 func parseArchiveSource(u *url.URL, source *Source) (*Source, error) {
 	if u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
@@ -129,7 +149,7 @@ func downloadArchive(raw string, progress ProgressCallback) (file, digest string
 	if progress != nil {
 		progress("Downloading archive...")
 	}
-	err = utils.DownloadToFile(client, archiveURL(raw), f, archiveDownloadLimit, nil)
+	err = utils.DownloadToFile(client, archiveURL(raw), f, archiveLimit("SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES", archiveDownloadLimit), nil)
 	closeErr := f.Close()
 	if err != nil {
 		// net/http errors include the request URL, whose query may be private.
@@ -256,7 +276,8 @@ func DiscoverArchive(source *Source, progress ProgressCallback) (*DiscoveryResul
 
 func discoverDownloadedArchive(source *Source, file, digest string) (*DiscoveryResult, error) {
 	root := filepath.Join(filepath.Dir(file), "repo")
-	if err := extractArchive(file, root, archiveExpandedLimit, archiveEntryLimit); err != nil {
+	expanded, entries := archiveLimit("SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES", archiveExpandedLimit), archiveLimit("SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES", archiveEntryLimit)
+	if err := extractArchive(file, root, expanded, int(entries)); err != nil {
 		return nil, err
 	}
 	local := &Source{Type: SourceTypeLocalPath, Path: root, Name: source.Name}

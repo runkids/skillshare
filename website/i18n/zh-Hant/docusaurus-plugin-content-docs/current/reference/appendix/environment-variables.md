@@ -522,6 +522,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS ZIP 封存 {#archive-limits}
+
+[從 HTTPS ZIP URL 安裝的技能](/docs/reference/commands/install#https-zip-archives)的上限。每個變數都接受正整數；其他值會沿用預設值。預設值與 Vercel 的 `skills` CLI 相同。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+ZIP 下載的最大大小，以位元組為單位。預設 `10485760`（10 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+解壓縮後檔案的總大小上限，以位元組為單位。預設 `26214400`（25 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+一個 ZIP 最多可包含的項目數。預設 `1000`。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 這些標準 Git 環境變數會被傳遞給所有 git 操作。對於使用自簽憑證或內部 CA 的自架 Git 伺服器（GitLab、Gitea 等）非常實用。
@@ -664,6 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 驗證（備援） | 無 |
 | `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
 | `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS ZIP 下載的最大大小（位元組） | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS ZIP 解壓縮後的大小上限（位元組） | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS ZIP 最多可包含的項目數 | `1000` |
 | `GIT_SSL_CAINFO` | 自訂 CA 憑證組合檔路徑 | 系統預設值 |
 | `GIT_SSL_NO_VERIFY` | 停用 SSL 憑證驗證 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 指令 | Git 的預設值；`init --remote` 檢查使用 batch 模式 |

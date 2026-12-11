@@ -65,7 +65,7 @@ flowchart TD
 
 ### For HTTPS ZIP Skills
 
-`update` downloads the recorded URL and reinstalls the selected member only when the SHA256 of its bytes changed. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into a ZIP skill, and `--force` restores the upstream copy.
+`update` downloads the recorded URL and reinstalls the selected member only when the SHA256 of its bytes changed. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into a ZIP skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
 
 ## Options
 

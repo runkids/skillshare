@@ -632,6 +632,10 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		if opts.Track || opts.Branch != "" || discovery.Source.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
 			return nil, fmt.Errorf("ZIP sources support skills only, without Git tracking or refs")
 		}
+		if writeMeta && !ArchiveURLRecordable(fullSource) {
+			shown, _ := RedactRepoURL(archiveURL(fullSource))
+			result.Warnings = append(result.Warnings, fmt.Sprintf("source not recorded: %s has a query, which can hold a token, so check and update skip this skill; install the URL again with --force and the same --name and --into to update it", shown))
+		}
 		if archiveUnchanged(opts, destPath, fullSource, discovery.Source.ArchiveSHA256) {
 			result.SkillPath, result.Action = destPath, "up-to-date"
 			return result, nil
@@ -786,6 +790,11 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
 		meta.TreeHash = getSubdirTreeHash(sourceRoot, fullSubdir)
+	}
+	if discovery.Source.Type == SourceTypeArchive && !ArchiveURLRecordable(fullSource) {
+		// A record without a source is not live, so reconcile drops it and any
+		// declaration for this path: the copy is left unmanaged.
+		meta.Source, meta.Type, meta.Subdir, meta.ArchiveSHA256 = "", "local", "", ""
 	}
 	if hashes, hashErr := ComputeFileHashes(destPath, follow...); hashErr == nil {
 		meta.FileHashes = hashes

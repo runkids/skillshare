@@ -182,6 +182,10 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "ZIP sources support skills only, without Git tracking")
 		return
 	}
+	if parsed.Type == install.SourceTypeArchive && !install.ArchiveURLRecordable(parsed.Raw) {
+		writeError(w, http.StatusBadRequest, "A ZIP URL with a query can hold a token, so it is not saved as a source")
+		return
+	}
 
 	// For tracked repos with missing metadata, infer RepoURL from git remote.
 	oldRepoURL := entry.RepoURL

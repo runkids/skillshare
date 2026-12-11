@@ -51,7 +51,7 @@ func TestArchiveInstallUpdate(t *testing.T) {
 				files[prefix+"child/SKILL.md"] = "# Child"
 			}
 			payload := testutil.ZIP(t, files)
-			raw := testutil.ServeZIP(t, &payload) + "/pack.zip?download=1"
+			raw := testutil.ServeZIP(t, &payload) + "/pack.zip"
 			if member == "pack/brief" {
 				raw += "#skill=pack%2Fbrief"
 			}
@@ -168,6 +168,53 @@ func TestArchiveFailedUpdatePreservesInstall(t *testing.T) {
 	}
 }
 
+// A query can carry a signature or token, so the URL must stay out of metadata.
+func TestArchiveQueryURLIsNotRecorded(t *testing.T) {
+	payload := testutil.ZIP(t, map[string]string{"brief/SKILL.md": "# Brief"})
+	source, err := ParseSource(testutil.ServeZIP(t, &payload) + "/pack.zip?token=fixture-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if res, err := Install(source, filepath.Join(root, "brief"), InstallOptions{SourceDir: root, DryRun: true}); err != nil || len(res.Warnings) == 0 {
+		t.Fatalf("dry run gave no warning: %+v %v", res, err)
+	}
+	res, err := Install(source, filepath.Join(root, "brief"), InstallOptions{SourceDir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _ := os.ReadFile(filepath.Join(root, MetadataFileName))
+	if strings.Contains(string(stored), "fixture-secret") || strings.Contains(string(stored), "pack.zip") {
+		t.Fatalf("metadata recorded the URL: %s", stored)
+	}
+	warning := strings.Join(res.Warnings, "\n")
+	if !strings.Contains(warning, "/pack.zip") || strings.Contains(warning, "fixture-secret") {
+		t.Fatalf("warning must name the redacted URL: %q", warning)
+	}
+}
+
+func TestArchiveLimitsFromEnvironment(t *testing.T) {
+	payload := testutil.ZIP(t, map[string]string{"brief/SKILL.md": "# Brief", "brief/notes.md": "notes"})
+	raw := testutil.ServeZIP(t, &payload) + "/pack.zip"
+	source, err := ParseSource(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{
+		"SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES": "10",
+		"SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES":  "5",
+		"SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES":  "1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			if d, err := DiscoverArchive(source, nil); err == nil {
+				CleanupDiscovery(d)
+				t.Fatalf("%s=%s not enforced", name, value)
+			}
+		})
+	}
+}
+
 func extractBytes(t *testing.T, data []byte, size int64, entries int) (string, error) {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "pack.zip")
@@ -244,7 +291,7 @@ func TestArchiveDownloadRejects(t *testing.T) {
 			url := testutil.ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
 				case mode == "size":
-					w.Header().Set("Content-Range", "bytes 0-0/104857601")
+					w.Header().Set("Content-Range", "bytes 0-0/10485761")
 					w.WriteHeader(http.StatusPartialContent)
 				case mode == "downgrade":
 					http.Redirect(w, r, plain.URL, http.StatusFound)
@@ -259,7 +306,7 @@ func TestArchiveDownloadRejects(t *testing.T) {
 				}
 			}))
 			_, err := ArchiveHash(url + "/pack.zip")
-			if err == nil || mode == "size" && !strings.Contains(err.Error(), "exceeds the maximum size (100 MB)") || strings.Contains(err.Error(), "fixture-private-query") {
+			if err == nil || mode == "size" && !strings.Contains(err.Error(), "exceeds the maximum size (10 MB)") || strings.Contains(err.Error(), "fixture-private-query") {
 				t.Fatalf("download error = %v", err)
 			}
 			if left, _ := filepath.Glob(filepath.Join(tmp, "skillshare-archive-*")); len(left) != 0 {
