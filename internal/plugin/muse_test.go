@@ -374,3 +374,23 @@ func TestMuseUpdateReportsAFailedDisable(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 }
+
+// A plugin the user installed again from their own folder under the same id is theirs:
+// deselecting or removing the Skillshare binding never removes it from Muse.
+func TestMuseNeverRemovesTheUsersOwnInstall(t *testing.T) {
+	for _, r := range []Request{{Action: "disable", Name: "demo"}, {Action: "remove", Name: "demo"}} {
+		t.Run(r.Action, func(t *testing.T) {
+			s, f := museService(t)
+			applyPluginRequest(t, s, Request{Action: "add", Source: fixture(t), Targets: []string{"muse"}})
+			own := filepath.Join(t.TempDir(), "my-demo")
+			f.path = own
+			applyPluginRequest(t, s, r)
+			if r.Action == "disable" {
+				applyPluginRequest(t, s, Request{Action: "sync"})
+			}
+			if removes := f.called("plugins remove"); len(removes) != 0 || f.id != "demo" || f.path != own {
+				t.Fatalf("removed the user's own install: %v", f.calls)
+			}
+		})
+	}
+}

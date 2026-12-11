@@ -106,7 +106,7 @@ PATH=/tmp/skillshare-plugin-clients/node_modules/.bin:$PATH SKILLSHARE_PLUGIN_EX
   install/list/remove was checked separately with isolated HOME/XDG directories.
 - Kimi/Hermes/Devin remain discovery-only. Grok install/update requires native trust.
 - Muse Code (fake CLI) installs the snapshot, rebinds only a moved Skillshare snapshot,
-  never replaces a plugin installed from the user's own folder, keeps a disabled plugin
+  never replaces or removes a plugin installed from the user's own folder, keeps a disabled plugin
   disabled through update and `manage`, and removes without `--delete-data`. Skillshare
   never runs `muse plugins approve`. No real Muse binary is exercised; record that.
 - Factory Droid is not offered as a plugin target.

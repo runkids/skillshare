@@ -691,7 +691,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.Cleanup && (r.Action == "sync" || r.Action == "update" || r.Action == "remove") {
 					action := "remove"
-					if _, exists := find(target, b.ID); !exists && host(target).Error == "" && !mayOwnMarket(target, b) {
+					if item, exists := find(target, b.ID); (!exists || s.museForeign(target, b, item)) && host(target).Error == "" && !mayOwnMarket(target, b) {
 						action = "forget"
 					}
 					old := b
@@ -741,7 +741,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				c := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: r.Action}
-				_, exists := find(target, b.ID)
+				item, exists := find(target, b.ID)
+				// A Muse plugin the user installed again from their own folder is not this binding's.
+				exists = exists && !s.museForeign(target, b, item)
 				action := r.Action
 				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (b.SourceRef != decl.SourceRef || b.Pending == "update") {
 					action = "update"

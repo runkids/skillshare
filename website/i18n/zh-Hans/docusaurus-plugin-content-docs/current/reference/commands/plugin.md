@@ -485,7 +485,7 @@ Copilot 和 Antigravity CLI 的安装使用已审阅的本地快照。Imports �
 移除后，需要在原生客户端中安装，然后再次 sync。Grok 也需要在安装/重新安装前建立原生信任。
 Skillshare 从不提供原生信任的批准 flags。
 
-Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugins remove` 移除，移除时会保留 plugin 的数据文件夹。Muse 只读取一个 manifest，顺序为：Agent Plugins 根目录的 `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`，然后是 `.codex-plugin/plugin.json`。对于 Claude 或 Codex 套件，它会运行 skills、commands、hooks 和 MCP server，因此一个都没有的套件不会提供给 Muse。skills 和 commands 在 plugin 安装后即可使用。hooks、MCP server 和 agent 定义在你运行 `muse plugins approve` 之前保持关闭，Skillshare 从不运行该命令；套件的任何变更都会让已批准的项目回到待审核状态。Muse 会拒绝 MCP server 不是 stdio 或设置了 `env` 的 plugin；错误信息会指出可查看原因的 `muse plugins validate` 命令。Muse 的 plugin 名称为小写，因此名称不符的套件会被阻止。当 Muse 中已有同名、且从你自己的文件夹安装的 plugin 时，Skillshare 会停止并保持其不动。你在 Muse 中停用的 plugin，在更新后，或在 `manage` 或来源变更替换它之后，仍保持停用。Muse 的 plugins 仅限 global，因为 Muse 的 project 作用域仍会安装到你自己的 plugin store 中。
+Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugins remove` 移除，移除时会保留 plugin 的数据文件夹。Muse 只读取一个 manifest，顺序为：Agent Plugins 根目录的 `plugin.json`、`.muse-plugin/plugin.json`、`.claude-plugin/plugin.json`，然后是 `.codex-plugin/plugin.json`。对于 Claude 或 Codex 套件，它会运行 skills、commands、hooks 和 MCP server，因此一个都没有的套件不会提供给 Muse。skills 和 commands 在 plugin 安装后即可使用。hooks、MCP server 和 agent 定义在你运行 `muse plugins approve` 之前保持关闭，Skillshare 从不运行该命令；套件的任何变更都会让已批准的项目回到待审核状态。Muse 会拒绝 MCP server 不是 stdio 或设置了 `env` 的 plugin；错误信息会指出可查看原因的 `muse plugins validate` 命令。Muse 的 plugin 名称为小写，因此名称不符的套件会被阻止。当 Muse 中已有同名、且从你自己的文件夹安装的 plugin 时，Skillshare 不会覆盖安装或移除它，会保持其不动。你在 Muse 中停用的 plugin，在更新后，或在 `manage` 或来源变更替换它之后，仍保持停用。Muse 的 plugins 仅限 global，因为 Muse 的 project 作用域仍会安装到你自己的 plugin store 中。
 
 ## 兼容性与边界
 

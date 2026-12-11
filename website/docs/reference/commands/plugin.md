@@ -787,7 +787,7 @@ sends approved ones back to review. Muse refuses a plugin whose MCP server is no
 stdio or sets `env`; the error names the `muse plugins validate` command that shows
 why. Muse plugin names are lowercase, so a package named otherwise is blocked. When
 Muse already has a plugin of that name installed from a folder of your own, Skillshare
-stops and leaves it alone. A plugin you disabled in Muse stays disabled after an update,
+leaves it alone: it neither installs over it nor removes it. A plugin you disabled in Muse stays disabled after an update,
 or after `manage` or a source change replaces it. Muse plugins are global only, because Muse's project scope still installs into
 your own plugin store.
 

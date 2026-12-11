@@ -344,7 +344,7 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
   or `.codex-plugin`, in that order. Hooks, MCP servers and agent definitions wait for
   `muse plugins approve`; never run it for the user. Muse accounts are not plugin targets.
   A Muse plugin of the same name installed from the user's own folder blocks install and
-  update; import it, or remove it in Muse first.
+  update; import it, or remove it in Muse first. Skillshare never removes it.
 - A Claude Code mod (`hooks/hooks.json` with `modules` and no hook events) runs only in
   Claude Code; other Agents that read Claude manifests are not offered its hooks.
 - Kimi, Hermes, and Devin discovery does not authorize native installation,

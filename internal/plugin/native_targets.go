@@ -264,8 +264,8 @@ func (s *Service) museInstallArgs(ctx context.Context, target, id, root string, 
 			continue
 		}
 		// Muse may record the folder with its symlinks resolved, so both sides are compared that way.
-		if path := sourcewalk.Canonical(item.path); !utils.PathsEqual(path, sourcewalk.Canonical(root)) {
-			if item.path == "" || !utils.PathHasPrefix(path, sourcewalk.Canonical(s.managedRoot())+string(filepath.Separator)) {
+		if !utils.PathsEqual(sourcewalk.Canonical(item.path), sourcewalk.Canonical(root)) {
+			if !s.museSnapshot(item) {
 				return nil, false, fmt.Errorf("Muse already has a plugin named %s installed from %s; remove it in Muse first", id, item.path)
 			}
 			args = append(args, "--scope", "user")
@@ -273,6 +273,17 @@ func (s *Service) museInstallArgs(ctx context.Context, target, id, root string, 
 		return args, museDisabled(h.Installed, id), nil
 	}
 	return args, false, nil
+}
+
+// museSnapshot reports whether Muse installed item from one of Skillshare's snapshots.
+func (s *Service) museSnapshot(item Installed) bool {
+	return item.path != "" && utils.PathHasPrefix(sourcewalk.Canonical(item.path), sourcewalk.Canonical(s.managedRoot())+string(filepath.Separator))
+}
+
+// museForeign reports whether Muse now holds a source-managed binding's id from a folder of
+// the user's own, which Skillshare must not remove. An imported binding is that folder.
+func (s *Service) museForeign(target string, b Binding, item Installed) bool {
+	return s.agentOf(target) == "muse" && b.Source != "" && !s.museSnapshot(item)
 }
 
 // museDisabled reports whether Muse lists id as disabled; an unknown state is not.
