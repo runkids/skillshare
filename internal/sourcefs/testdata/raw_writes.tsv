@@ -174,9 +174,9 @@ internal/install/archive.go	DiscoverArchive	os.RemoveAll	filepath.Dir(file)	tmp
 internal/install/archive.go	downloadArchive	os.Create	file	tmp
 internal/install/archive.go	downloadArchive	os.MkdirTemp	""	tmp
 internal/install/archive.go	downloadArchive	os.RemoveAll	dir	tmp
-internal/install/archive.go	extractArchive	os.MkdirAll	dest	tmp
-internal/install/archive.go	extractArchive	os.MkdirAll	filepath.Dir(dest)	tmp
-internal/install/archive.go	extractArchive	os.OpenFile	dest	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	dest	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	filepath.Dir(dest)	tmp
+internal/install/archive.go	(*archiveExtractor).add	os.OpenFile	dest	tmp
 internal/install/archive.go	memberContentHash	os.MkdirTemp	""	tmp
 internal/install/archive.go	memberContentHash	os.RemoveAll	dir	tmp
 internal/install/copy.go	copyDirWithState	os.MkdirAll	dstPath	source-unmigrated

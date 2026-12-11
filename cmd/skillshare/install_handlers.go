@@ -423,7 +423,7 @@ func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source,
 		key := strings.ToLower(name)
 		if names[key] {
 			if source.Type == install.SourceTypeArchive {
-				return fmt.Errorf("selected ZIP skills share the install name %q; select each member separately with --name", name)
+				return fmt.Errorf("selected archive skills share the install name %q; select each member separately with --name", name)
 			}
 			return fmt.Errorf("skill name collision after resolving installed names: %s; update each installed skill by name instead", name)
 		}

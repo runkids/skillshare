@@ -522,13 +522,13 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
-## HTTPS ZIP 归档 {#archive-limits}
+## HTTPS 归档 {#archive-limits}
 
-[从 HTTPS ZIP URL 安装 skill](/docs/reference/commands/install#https-zip-archives) 时的上限。每个变量都接受正整数；其他值会保留默认值。默认值与 Vercel `skills` CLI 相同。
+[从 HTTPS 归档 URL 安装 skill](/docs/reference/commands/install#https-zip-archives) 时的上限。每个变量都接受正整数；其他值会保留默认值，大于 `1099511627776`（1 TiB）的值按该值处理。默认值与 Vercel `skills` CLI 相同。
 
 ### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
 
-ZIP 下载的最大大小，单位为字节。默认 `10485760`（10 MiB）。
+归档下载的最大大小，单位为字节。默认 `10485760`（10 MiB）。
 
 ### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
 
@@ -536,7 +536,7 @@ ZIP 下载的最大大小，单位为字节。默认 `10485760`（10 MiB）。
 
 ### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
 
-ZIP 可包含的最大条目数。默认 `1000`。
+归档可包含的最大条目数。默认 `1000`。
 
 ```bash
 SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
@@ -686,9 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 认证（回退） | 无 |
 | `SKILLSHARE_CODEX_CLI` | 这台机器上 plugin 命令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安装位置 |
 | `SKILLSHARE_OPENCODE_CLI` | 这台机器上 plugin 命令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
-| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS ZIP 下载的最大大小，单位为字节 | `10485760`（10 MiB） |
-| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS ZIP 解压后的最大大小，单位为字节 | `26214400`（25 MiB） |
-| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS ZIP 的最大条目数 | `1000` |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 归档下载的最大大小，单位为字节 | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 归档解压后的最大大小，单位为字节 | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 归档的最大条目数 | `1000` |
 | `GIT_SSL_CAINFO` | 自定义 CA 证书包路径 | 系统默认 |
 | `GIT_SSL_NO_VERIFY` | 禁用 SSL 证书验证 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 命令 | Git 的默认值；`init --remote` 检查使用 batch 模式 |

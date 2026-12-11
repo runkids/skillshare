@@ -373,7 +373,7 @@ func (e *TrackKindAmbiguousError) Error() string {
 // returned error is a *TrackKindAmbiguousError carrying the discovered counts.
 func InferTrackedKind(source *Source, explicitKind string) (string, error) {
 	if source.Type == SourceTypeArchive {
-		return "", fmt.Errorf("ZIP sources cannot be tracked")
+		return "", fmt.Errorf("archive sources cannot be tracked")
 	}
 	if err := normalizeTrackSource(source); err != nil {
 		return "", err

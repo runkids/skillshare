@@ -68,7 +68,7 @@ type MetadataEntry struct {
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
 	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
 	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
-	// ContentHash digests a ZIP skill's installed file hashes. Carried
+	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
 	ContentHash string `json:"content_hash,omitempty"`
 }
@@ -248,7 +248,7 @@ func (e *MetadataEntry) AgentLocallyModified(file string) bool {
 	return err != nil || hash != e.FileHashes[filepath.Base(file)]
 }
 
-// IsArchive reports whether the entry was installed from an HTTPS ZIP.
+// IsArchive reports whether the entry was installed from an HTTPS archive.
 func (e *MetadataEntry) IsArchive() bool {
 	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
 }

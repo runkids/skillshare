@@ -179,11 +179,11 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	repoRoot := findRepoRoot(m.SourcePath, m.StoreDir)
 	isTracked := repoRoot != ""
 	if parsed.Type == install.SourceTypeArchive && (m.Kind == "agent" || isTracked) {
-		writeError(w, http.StatusBadRequest, "ZIP sources support skills only, without Git tracking")
+		writeError(w, http.StatusBadRequest, "Archive sources support skills only, without Git tracking")
 		return
 	}
 	if parsed.Type == install.SourceTypeArchive && !install.ArchiveURLRecordable(parsed.Raw) {
-		writeError(w, http.StatusBadRequest, "A ZIP URL with a query can hold a token, so it is not saved as a source")
+		writeError(w, http.StatusBadRequest, "An archive URL with a query can hold a token, so it is not saved as a source")
 		return
 	}
 

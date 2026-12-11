@@ -6,8 +6,8 @@ see [native-agents.md](native-agents.md). These examples use skills unless speci
 ## install
 
 Install skills from local paths, Git repositories or HTTPS URLs whose path ends in
-`.zip`. ZIP skills use the normal discovery, selection and audit; `check` and
-`update` compare the files each skill was installed with to its member in the archive. ZIPs support skills only,
+`.zip`, `.tar`, `.tar.gz` or `.tgz`. Archive skills use the normal discovery, selection and audit; `check` and
+`update` compare the files each skill was installed with to its member in the archive. Archives support skills only,
 without Git tracking or refs. A URL with a query is never recorded: the skill
 installs with a warning as an unmanaged copy, `check` and `update` skip it, and
 installing the URL again with `--force` and the same `--name`/`--into` updates it.

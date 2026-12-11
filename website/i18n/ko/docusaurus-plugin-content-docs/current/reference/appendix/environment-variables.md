@@ -522,13 +522,13 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
-## HTTPS ZIP 아카이브 {#archive-limits}
+## HTTPS 아카이브 {#archive-limits}
 
-[HTTPS ZIP URL에서 설치한 skill](/docs/reference/commands/install#https-zip-archives)에 적용되는 제한입니다. 각 값은 양의 정수를 받으며, 그 밖의 값이면 기본값을 유지합니다. 기본값은 Vercel `skills` CLI와 같습니다.
+[HTTPS 아카이브 URL에서 설치한 skill](/docs/reference/commands/install#https-zip-archives)에 적용되는 제한입니다. 각 값은 양의 정수를 받으며, 그 밖의 값이면 기본값을 유지하고, `1099511627776`(1 TiB)보다 큰 값은 그 값으로 취급합니다. 기본값은 Vercel `skills` CLI와 같습니다.
 
 ### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
 
-ZIP 다운로드의 최대 크기(바이트)입니다. 기본값은 `10485760`(10 MiB)입니다.
+아카이브 다운로드의 최대 크기(바이트)입니다. 기본값은 `10485760`(10 MiB)입니다.
 
 ### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
 
@@ -536,7 +536,7 @@ ZIP 다운로드의 최대 크기(바이트)입니다. 기본값은 `10485760`(1
 
 ### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
 
-ZIP 하나에 들어갈 수 있는 최대 항목 수입니다. 기본값은 `1000`입니다.
+아카이브 하나에 들어갈 수 있는 최대 항목 수입니다. 기본값은 `1000`입니다.
 
 ```bash
 SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
@@ -686,9 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 범용 git clone 인증 (대체 값) | 없음 |
 | `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
 | `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령과 hooks가 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
-| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS ZIP 다운로드의 최대 크기(바이트) | `10485760` (10 MiB) |
-| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS ZIP 압축 해제 결과의 최대 크기(바이트) | `26214400` (25 MiB) |
-| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS ZIP의 최대 항목 수 | `1000` |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 아카이브 다운로드의 최대 크기(바이트) | `10485760` (10 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 아카이브 압축 해제 결과의 최대 크기(바이트) | `26214400` (25 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 아카이브의 최대 항목 수 | `1000` |
 | `GIT_SSL_CAINFO` | 커스텀 CA 인증서 번들 경로 | 시스템 기본값 |
 | `GIT_SSL_NO_VERIFY` | SSL 인증서 검증 비활성화 | `false` |
 | `GIT_SSH_COMMAND` | git용 SSH 명령 | git 기본값, `init --remote` 확인에는 배치 모드 |

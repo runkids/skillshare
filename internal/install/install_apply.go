@@ -627,10 +627,10 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		Source:    fullSource,
 	}
 
-	// Validate ZIP-only options at the shared application boundary too.
+	// Validate archive-only options at the shared application boundary too.
 	if discovery.Source.Type == SourceTypeArchive {
 		if opts.Track || opts.Branch != "" || discovery.Source.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
-			return nil, fmt.Errorf("ZIP sources support skills only, without Git tracking or refs")
+			return nil, fmt.Errorf("archive sources support skills only, without Git tracking or refs")
 		}
 		if writeMeta && !ArchiveURLRecordable(fullSource) {
 			shown, _ := RedactRepoURL(archiveURL(fullSource))
@@ -641,7 +641,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			return result, nil
 		}
 		if opts.MergeBase != nil {
-			return nil, fmt.Errorf("ZIP skills cannot merge local changes; use --force to replace them")
+			return nil, fmt.Errorf("archive skills cannot merge local changes; use --force to replace them")
 		}
 	}
 	// Check if destination exists
@@ -656,7 +656,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			meta := store.GetByPath(key)
 			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
 			if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
-				return nil, fmt.Errorf("local changes in ZIP skill %q; use --force to replace them", skill.Name)
+				return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
 			}
 			if !knownUpdate {
 				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir, hint); err != nil {

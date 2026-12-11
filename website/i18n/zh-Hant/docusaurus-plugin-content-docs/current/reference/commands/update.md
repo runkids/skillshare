@@ -16,9 +16,9 @@ skillshare update my-skill --merge   # 保留你的編輯，並把 upstream 變�
 skillshare update agents --all       # 更新所有 tracked/可更新的 agents
 ```
 
-### HTTPS ZIP 更新
+### HTTPS 封存檔更新
 
-`update` 下載記錄的 URL，僅在其檔案與安裝時的不同時才重新安裝選取的成員。下載、解壓縮或稽核失敗時，已安裝的內容維持不變。本機修改照常受保護；ZIP 技能無法用 `--merge` 合併修改，`--force` 會還原上游內容。從含查詢參數的 URL 安裝的技能沒有記錄的 URL，因此 `update` 會略過它；請改用 `--force` 並帶上相同的 `--name` 和 `--into` 重新安裝該 URL。
+`update` 下載記錄的 URL，僅在其檔案與安裝時的不同時才重新安裝選取的成員。下載、解壓縮或稽核失敗時，已安裝的內容維持不變。本機修改照常受保護；封存檔技能無法用 `--merge` 合併修改，`--force` 會還原上游內容。從含查詢參數的 URL 安裝的技能沒有記錄的 URL，因此 `update` 會略過它；請改用 `--force` 並帶上相同的 `--name` 和 `--into` 重新安裝該 URL。
 
 ## 使用時機
 

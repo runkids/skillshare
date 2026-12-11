@@ -16,9 +16,9 @@ skillshare update my-skill --merge   # 내 편집을 유지한 채 upstream 변�
 skillshare update agents --all       # 모든 tracked/updatable agent 업데이트
 ```
 
-### HTTPS ZIP 업데이트
+### HTTPS 아카이브 업데이트
 
-`update`는 기록된 URL을 다운로드하고 설치할 때의 파일과 다른 경우에만 선택한 멤버를 다시 설치합니다. 다운로드, 압축 해제, 감사가 실패하면 설치된 내용은 그대로 남습니다. 로컬 수정은 평소처럼 보호되지만 ZIP skill에서는 `--merge`로 병합할 수 없으며, `--force`는 upstream 내용으로 복원합니다. 쿼리가 있는 URL로 설치한 skill은 기록된 URL이 없으므로 `update`가 건너뜁니다. 대신 `--force`와 같은 `--name`, `--into`를 붙여 해당 URL을 다시 설치하세요.
+`update`는 기록된 URL을 다운로드하고 설치할 때의 파일과 다른 경우에만 선택한 멤버를 다시 설치합니다. 다운로드, 압축 해제, 감사가 실패하면 설치된 내용은 그대로 남습니다. 로컬 수정은 평소처럼 보호되지만 아카이브 skill에서는 `--merge`로 병합할 수 없으며, `--force`는 upstream 내용으로 복원합니다. 쿼리가 있는 URL로 설치한 skill은 기록된 URL이 없으므로 `update`가 건너뜁니다. 대신 `--force`와 같은 `--name`, `--into`를 붙여 해당 URL을 다시 설치하세요.
 
 ## 사용 시점
 

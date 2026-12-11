@@ -26,8 +26,9 @@ func TestArchiveCLIEndToEnd(t *testing.T) {
 		payload = zip
 		mu.Unlock()
 	}
+	pack := func(files map[string]string) []byte { return testutil.ZIP(t, files) }
 	serve := func(member, version string) {
-		servePayload(testutil.ZIP(t, map[string]string{member + "/SKILL.md": "# Brief " + version}))
+		servePayload(pack(map[string]string{member + "/SKILL.md": "# Brief " + version}))
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
@@ -69,7 +70,13 @@ func init() {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fixture CLI: %v\n%s", err, out)
 	}
+	// Project mode runs on a tar.gz, so each format crosses both modes' records.
 	for _, mode := range []string{"-g", "-p"} {
+		url := srv.URL + "/pack.zip"
+		if mode == "-p" {
+			url = srv.URL + "/pack.tar.gz"
+			pack = func(files map[string]string) []byte { return testutil.Tar(t, files, true) }
+		}
 		t.Run(mode, func(t *testing.T) {
 			serve("brief", "v1")
 			sb := testutil.NewSandbox(t)
@@ -82,8 +89,8 @@ func init() {
 				source = filepath.Join(cwd, ".skillshare", "skills")
 			}
 			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(cwd, append(args, mode)...) }
-			run("install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal").AssertSuccess(t)
-			run("install", srv.URL+"/pack.zip", "--name", "other", "--into", "legal").AssertSuccess(t)
+			run("install", url, "--name", "custom", "--into", "legal").AssertSuccess(t)
+			run("install", url, "--name", "other", "--into", "legal").AssertSuccess(t)
 			run("check", "--json", "--exit-code").AssertSuccess(t)
 			result := run("update", "--all", "--json")
 			result.AssertSuccess(t)
@@ -106,7 +113,7 @@ func init() {
 				t.Fatalf("bulk update skipped an unmodified member: %s", got)
 			}
 			run("check", "legal/custom", "--diff").AssertOutputContains(t, "modified SKILL.md")
-			direct := run("install", srv.URL+"/pack.zip", "--name", "custom", "--into", "legal", "--update")
+			direct := run("install", url, "--name", "custom", "--into", "legal", "--update")
 			direct.AssertFailure(t)
 			direct.AssertAnyOutputContains(t, "local changes")
 			if got := sb.ReadFile(file); got != "# Local edit" {
@@ -118,32 +125,42 @@ func init() {
 			}
 		})
 	}
+	pack = func(files map[string]string) []byte { return testutil.ZIP(t, files) }
 
-	t.Run("compares-files-per-skill", func(t *testing.T) {
-		files := map[string]string{"a/SKILL.md": "# A", "b/SKILL.md": "# B"}
-		servePayload(testutil.ZIP(t, files))
-		sb := testutil.NewSandbox(t)
-		sb.BinaryPath = binary
-		defer sb.Cleanup()
-		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-		sb.RunCLI("install", srv.URL+"/pack.zip", "-s", "a,b").AssertSuccess(t)
-		servePayload(testutil.StoredZIP(t, files))
-		sb.RunCLI("check", "--json", "--exit-code").AssertSuccess(t)
-		files["b/SKILL.md"] = "# B v2"
-		servePayload(testutil.ZIP(t, files))
-		result := sb.RunCLI("update", "--all", "--json")
-		result.AssertSuccess(t)
-		var counts struct {
-			Updated  int
-			UpToDate int `json:"up_to_date"`
-		}
-		if err := json.Unmarshal([]byte(result.Stdout), &counts); err != nil || counts.Updated != 1 || counts.UpToDate != 1 {
-			t.Fatalf("update after one member changed = %s %v", result.Stdout, err)
-		}
-		if got := sb.ReadFile(filepath.Join(sb.SourcePath, "b", "SKILL.md")); got != "# B v2" {
-			t.Fatalf("changed member not updated: %s", got)
-		}
-	})
+	// A repack serves the same files in other bytes; for tar.gz, an uncompressed tar.
+	for _, format := range []struct {
+		ext          string
+		pack, repack func(map[string]string) []byte
+	}{
+		{".zip", func(f map[string]string) []byte { return testutil.ZIP(t, f) }, func(f map[string]string) []byte { return testutil.StoredZIP(t, f) }},
+		{".tar.gz", func(f map[string]string) []byte { return testutil.Tar(t, f, true) }, func(f map[string]string) []byte { return testutil.Tar(t, f, false) }},
+	} {
+		t.Run("compares-files-per-skill"+format.ext, func(t *testing.T) {
+			files := map[string]string{"a/SKILL.md": "# A", "b/SKILL.md": "# B"}
+			servePayload(format.pack(files))
+			sb := testutil.NewSandbox(t)
+			sb.BinaryPath = binary
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			sb.RunCLI("install", srv.URL+"/pack"+format.ext, "-s", "a,b").AssertSuccess(t)
+			servePayload(format.repack(files))
+			sb.RunCLI("check", "--json", "--exit-code").AssertSuccess(t)
+			files["b/SKILL.md"] = "# B v2"
+			servePayload(format.pack(files))
+			result := sb.RunCLI("update", "--all", "--json")
+			result.AssertSuccess(t)
+			var counts struct {
+				Updated  int
+				UpToDate int `json:"up_to_date"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &counts); err != nil || counts.Updated != 1 || counts.UpToDate != 1 {
+				t.Fatalf("update after one member changed = %s %v", result.Stdout, err)
+			}
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, "b", "SKILL.md")); got != "# B v2" {
+				t.Fatalf("changed member not updated: %s", got)
+			}
+		})
+	}
 
 	t.Run("query-url-not-recorded", func(t *testing.T) {
 		serve("brief", "v1")
