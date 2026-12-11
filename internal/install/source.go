@@ -100,6 +100,7 @@ const (
 	SourceTypeGitHub
 	SourceTypeGitHTTPS
 	SourceTypeGitSSH
+	SourceTypeArchive
 )
 
 func (t SourceType) String() string {
@@ -112,6 +113,8 @@ func (t SourceType) String() string {
 		return "git-https"
 	case SourceTypeGitSSH:
 		return "git-ssh"
+	case SourceTypeArchive:
+		return "archive"
 	default:
 		return "unknown"
 	}
@@ -133,6 +136,8 @@ type Source struct {
 	// Locked is set when Commit came from a lockfile, so the install records
 	// that commit even when the files match what is installed.
 	Locked bool
+	// ArchiveSHA256 is the SHA256 of the downloaded ZIP bytes.
+	ArchiveSHA256 string
 	// CNBHosts contains configured CNB hostnames for platform-specific auth/API behavior.
 	CNBHosts []string
 	// GiteaHosts contains configured Gitea hostnames for platform-specific auth/API behavior.
@@ -252,6 +257,9 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	// Check for local path first (starts with /, ~, or .)
 	if isLocalPath(input) {
 		return parseLocalPath(input, source)
+	}
+	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.HasSuffix(strings.ToLower(u.Path), ".zip") {
+		return parseArchiveSource(u, source)
 	}
 
 	// Try Azure DevOps patterns (before generic HTTPS to avoid misparse)

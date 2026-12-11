@@ -5,7 +5,10 @@ see [native-agents.md](native-agents.md). These examples use skills unless speci
 
 ## install
 
-Install skills from local path or git repository.
+Install skills from local paths, Git repositories or HTTPS URLs whose path ends in
+`.zip`. ZIP skills use the normal discovery, selection and audit; `check` and
+`update` compare the SHA256 of the downloaded bytes. ZIPs support skills only,
+without Git tracking or refs.
 
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens

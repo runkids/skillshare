@@ -302,7 +302,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	spinner.Stop()
 	uc.noteNewUpstream(result.NewUpstream)
 	if result.Action == "up-to-date" {
-		printUpdateRow(ui.MarkOK, skillName, "no upstream changes to merge", time.Since(startUpdate))
+		printUpdateRow(ui.MarkOK, skillName, "no upstream changes", time.Since(startUpdate))
 		return updateResult{upToDate: 1}, nil
 	}
 	if modified {

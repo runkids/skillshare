@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 	"time"
@@ -335,6 +336,41 @@ func TestMetadataStore_SetFromSource(t *testing.T) {
 	}
 	if !store.Has("review") {
 		t.Error("entry not stored")
+	}
+}
+
+// SetSource drops every baseline of the old source and keeps the installed copy's.
+func TestMetadataEntry_SetSource(t *testing.T) {
+	const zip = "https://host/pack.zip#skill=brief"
+	installed := time.Unix(100, 0).UTC()
+	for _, to := range []string{zip, "https://host/new.zip#skill=brief", "https://github.com/team/repo/brief", t.TempDir()} {
+		e := &MetadataEntry{Source: zip, Type: "archive-subdir", Subdir: "brief", ArchiveSHA256: "old-digest",
+			RepoURL: "https://old/repo.git", Version: "abcdef0", Commit: "abcdef0123456789abcdef0123456789abcdef01",
+			TreeHash: "old-tree", Branch: "main", Layout: LayoutDirectory, InstalledAt: installed,
+			FileHashes: map[string]string{"SKILL.md": "sha256:1"}}
+		before := *e
+		target, err := ParseSource(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.SetSource(target)
+		if to == zip {
+			if !reflect.DeepEqual(*e, before) {
+				t.Errorf("same source changed the entry: %+v", e)
+			}
+			continue
+		}
+		wantRepo := ""
+		if target.IsGit() {
+			wantRepo = target.CloneURL
+		}
+		if e.Source != to || e.Type != target.MetaType() || e.RepoURL != wantRepo || e.Subdir != target.Subdir || e.ArchiveSHA256 != "" ||
+			e.Version != "" || e.TreeHash != "" || e.Commit != target.Commit || e.Branch != target.Branch || e.Layout != "" {
+			t.Errorf("%s: kept the old source's provenance: %+v", to, e)
+		}
+		if !e.InstalledAt.Equal(installed) || !reflect.DeepEqual(e.FileHashes, before.FileHashes) {
+			t.Errorf("%s: reset the installed baseline", to)
+		}
 	}
 }
 

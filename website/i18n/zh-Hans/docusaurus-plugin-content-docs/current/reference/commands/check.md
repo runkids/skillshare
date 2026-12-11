@@ -55,6 +55,7 @@ result=$(skillshare check --json)
 6. **本地 skills**——将没有安装 metadata 的 skill 标记为 "local source"（没有可比较的对象）
 7. **Skill 级别的 `targets` 校验**——对 SKILL.md `targets` frontmatter 字段中的未知 target 名称发出警告
 8. **上游新增的 skills** —— 列出自你上次安装或更新后才加入来源仓库的 skills（参见[上游新增的 Skills](#new-skills-upstream)）
+9. **HTTPS ZIP skills**——每个记录的 URL 只下载一次并比较其字节的 SHA256；`check <name> --diff` 列出变更的文件，不含逐行差异
 
 与 `update` 不同，`check` 绝不会修改任何文件。
 

@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # 自分の編集を残したまま upstrea
 skillshare update agents --all       # すべての tracked/updatable agent を更新
 ```
 
+### HTTPS ZIP の更新
+
+`update` は記録した URL をダウンロードし、バイト列の SHA256 が変わった場合にのみ選択したメンバーを再インストールします。ダウンロード・展開・監査に失敗しても、インストール済みの内容は変わりません。ローカル編集は通常どおり保護されますが、ZIP Skill では `--merge` で編集をマージできず、`--force` は upstream の内容に戻します。
+
 ## 使うタイミング
 
 - tracked repository に新しいコミットがある（`check` で発見）
