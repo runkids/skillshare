@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.38.6](https://github.com/runkids/skillshare/compare/v0.38.5...v0.38.6) (2026-12-11)
+
+
+### New Features
+
+* **install:** accept tar and gzip-compressed tar archive sources ([#1316](https://github.com/runkids/skillshare/issues/1316)) ([c04d9ed](https://github.com/runkids/skillshare/commit/c04d9eddd9a3554082e0a44934ae5d061d600367)), closes [#883](https://github.com/runkids/skillshare/issues/883)
+* **install:** support HTTPS ZIP skill sources ([#885](https://github.com/runkids/skillshare/issues/885)) ([a219419](https://github.com/runkids/skillshare/commit/a2194190e8d4549090e3eb94e5395b21544611d6)), closes [#883](https://github.com/runkids/skillshare/issues/883)
+* **plugins:** install plugins in Muse Code accounts with data_dir ([#1312](https://github.com/runkids/skillshare/issues/1312)) ([0e84649](https://github.com/runkids/skillshare/commit/0e84649f63fbea16199d0f5836bcd1c8f1b79c09))
+
+
+### Bug Fixes
+
+* **install:** compare ZIP skills by content instead of archive bytes ([#1315](https://github.com/runkids/skillshare/issues/1315)) ([002418c](https://github.com/runkids/skillshare/commit/002418c01f9fe62a7eac250016fa77a11c655328)), closes [#883](https://github.com/runkids/skillshare/issues/883)
+* **install:** keep ZIP URLs with a query out of metadata and config ([#1314](https://github.com/runkids/skillshare/issues/1314)) ([907a65d](https://github.com/runkids/skillshare/commit/907a65da25eb0445e517f3259985c3df802a8a26)), closes [#883](https://github.com/runkids/skillshare/issues/883)
+* **mcp:** fail a live probe whose tool list outlasts the page limit ([#1317](https://github.com/runkids/skillshare/issues/1317)) ([c08d545](https://github.com/runkids/skillshare/commit/c08d54570304af0940cd22a3f9ddf2b1f4382766))
+* **mcp:** read every tool page and accept an empty cursor ([#1318](https://github.com/runkids/skillshare/issues/1318)) ([3f7cedc](https://github.com/runkids/skillshare/commit/3f7cedc0da63a16744a42a13165256d4aa1fda99))
+
 ## [0.38.5] - 2026-12-11
 
 ### New Features
