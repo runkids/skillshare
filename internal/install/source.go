@@ -256,7 +256,7 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	if isLocalPath(input) {
 		return parseLocalPath(input, source)
 	}
-	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.HasSuffix(strings.ToLower(u.Path), ".zip") {
+	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") && archiveExtension(u.Path) != "" {
 		return parseArchiveSource(u, source)
 	}
 

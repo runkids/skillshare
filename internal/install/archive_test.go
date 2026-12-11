@@ -1,9 +1,11 @@
 package install
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +26,11 @@ func TestArchiveSource(t *testing.T) {
 			if source, err := ParseSource(raw); err != nil || validate.SkillName(source.Name) != nil {
 				t.Errorf("%s: default name cannot be reinstalled from config: %+v %v", raw, source, err)
 			}
+		}
+	}
+	for _, ext := range []string{".zip", ".tar", ".tar.gz", ".tgz", ".TAR.GZ"} {
+		if s, err := ParseSource("https://host/brief-1.0.0" + ext); err != nil || s.Type != SourceTypeArchive || s.Name != "brief-1-0-0" {
+			t.Errorf("%s: %+v %v, want archive named brief-1-0-0", ext, s, err)
 		}
 	}
 	for _, raw := range []string{
@@ -244,6 +251,29 @@ func TestArchiveLimitsFromEnvironment(t *testing.T) {
 			}
 		})
 	}
+	// The largest values lift the limits; they must not overflow into refusing
+	// every archive or writing empty files.
+	files := map[string]string{"brief/SKILL.md": "# Brief"}
+	for ext, payload := range map[string][]byte{".zip": testutil.ZIP(t, files), ".tgz": testutil.Tar(t, files, true)} {
+		source, err := ParseSource(testutil.ServeZIP(t, &payload) + "/pack" + ext)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Run("largest values "+ext, func(t *testing.T) {
+			for _, name := range []string{"SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES", "SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES", "SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES"} {
+				t.Setenv(name, "9223372036854775807")
+			}
+			d, err := DiscoverArchive(source, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer CleanupDiscovery(d)
+			got, err := os.ReadFile(filepath.Join(discoverySourceRoot(d), "brief", "SKILL.md"))
+			if err != nil || string(got) != "# Brief" {
+				t.Fatalf("SKILL.md = %q, %v", got, err)
+			}
+		})
+	}
 }
 
 func extractBytes(t *testing.T, data []byte, size int64, entries int) (string, error) {
@@ -257,6 +287,11 @@ func extractBytes(t *testing.T, data []byte, size int64, entries int) (string, e
 }
 
 func TestArchiveExtract(t *testing.T) {
+	formats := map[string]func(map[string]string) []byte{
+		"zip": func(files map[string]string) []byte { return testutil.ZIP(t, files) },
+		"tar": func(files map[string]string) []byte { return testutil.Tar(t, files, false) },
+		"tgz": func(files map[string]string) []byte { return testutil.Tar(t, files, true) },
+	}
 	var link bytes.Buffer
 	w := zip.NewWriter(&link)
 	h := &zip.FileHeader{Name: "link"}
@@ -268,43 +303,76 @@ func TestArchiveExtract(t *testing.T) {
 	badCRC := append([]byte(nil), valid...)
 	i := bytes.Index(badCRC, []byte{'P', 'K', 1, 2})
 	binary.LittleEndian.PutUint32(badCRC[i+16:i+20], 123)
-	reject := map[string][]byte{"symlink": link.Bytes(), "not a zip": []byte("not a zip"), "CRC": badCRC}
-	for _, name := range []string{"../evil", "safe/../evil", "./../evil", "brief/./../../evil", "./C:/evil", "./safe\x00bad", "/evil", "C:/evil", `C:\evil`, `\\host\evil`, `safe\evil`,
-		".git", "nested/.git", "nested/.GiT", ".git.", ".git ", ".git/config", ".git... /config",
-	} {
-		content := "bad"
-		if strings.HasSuffix(name, "/") {
-			content = ""
+	safe := map[string]string{"SKILL.md": "# Safe"}
+	reject := map[string][]byte{"zip symlink": link.Bytes(), "not an archive": []byte("not an archive"), "zip CRC": badCRC}
+	for _, gz := range []bool{false, true} {
+		for kind, h := range map[string]*tar.Header{
+			"symlink":   {Name: "link", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
+			"hardlink":  {Name: "link", Typeflag: tar.TypeLink, Linkname: "SKILL.md"},
+			"character": {Name: "tty", Typeflag: tar.TypeChar, Devmajor: 5},
+			"fifo":      {Name: "pipe", Typeflag: tar.TypeFifo},
+		} {
+			reject[fmt.Sprintf("tar %s gz=%v", kind, gz)] = testutil.Tar(t, safe, gz, h)
 		}
-		reject[name] = testutil.ZIP(t, map[string]string{"SKILL.md": "# Safe", name: content})
 	}
-	// Dot components normalize, so a root file or a duplicate name must still fail.
-	reject["root file"] = testutil.ZIP(t, map[string]string{".": "not a directory"})
-	reject["duplicate"] = testutil.ZIP(t, map[string]string{"./SKILL.md": "# One", "SKILL.md": "# Two"})
-	reject["file and directory"] = testutil.ZIP(t, map[string]string{"./brief": "file", "brief/SKILL.md": "# Brief"})
+	// PAX records count toward the stream, not the files, so they need a bound too.
+	var padded []*tar.Header
+	for i := range 5 {
+		padded = append(padded, &tar.Header{Name: fmt.Sprintf("dir%d/", i), Typeflag: tar.TypeDir, Mode: 0755,
+			PAXRecords: map[string]string{"comment": strings.Repeat("x", 900<<10)}})
+	}
+	reject["tgz stream larger than its files"] = testutil.Tar(t, safe, true, padded...)
+	for format, pack := range formats {
+		for _, name := range []string{"../evil", "safe/../evil", "./../evil", "brief/./../../evil", "./C:/evil", "./safe\x00bad", "/evil", "C:/evil", `C:\evil`, `\\host\evil`, `safe\evil`,
+			".git", "nested/.git", "nested/.GiT", ".git.", ".git ", ".git/config", ".git... /config",
+		} {
+			if format != "zip" && strings.ContainsRune(name, 0) {
+				continue // tar cannot encode it
+			}
+			reject[format+" "+name] = pack(map[string]string{"SKILL.md": "# Safe", name: "bad"})
+		}
+		// Dot components normalize, so a root file or a duplicate name must still fail.
+		reject[format+" root file"] = pack(map[string]string{".": "not a directory"})
+		reject[format+" duplicate"] = pack(map[string]string{"./SKILL.md": "# One", "SKILL.md": "# Two"})
+		reject[format+" file and directory"] = pack(map[string]string{"./brief": "file", "brief/SKILL.md": "# Brief"})
+		two := pack(map[string]string{"SKILL.md": "# Brief", "asset": "12345678"})
+		if _, err := extractBytes(t, two, 10, 100); err == nil {
+			t.Errorf("%s: expanded size limit not enforced", format)
+		}
+		if _, err := extractBytes(t, two, 100, 1); err == nil {
+			t.Errorf("%s: entry limit not enforced", format)
+		}
+	}
 	for name, data := range reject {
 		if _, err := extractBytes(t, data, 1024, 10); err == nil {
-			t.Errorf("unsafe ZIP %q accepted", name)
+			t.Errorf("unsafe archive %q accepted", name)
 		}
 	}
-	if _, err := extractBytes(t, valid, 10, 100); err == nil {
-		t.Error("expanded size limit not enforced")
-	}
-	if _, err := extractBytes(t, valid, 100, 1); err == nil {
-		t.Error("entry limit not enforced")
-	}
 	accept := map[string][]byte{
-		"dot root":   testutil.ZIP(t, map[string]string{"./": "", "./SKILL.md": "# Root"}),
-		"dot member": testutil.ZIP(t, map[string]string{"./brief/": "", "./brief/./SKILL.md": "# Brief"}),
 		// Self-extracting archives put a stub before the ZIP.
-		"prefixed": append([]byte("#!/bin/sh\nexit 0\n"), valid...),
+		"zip prefixed": append([]byte("#!/bin/sh\nexit 0\n"), valid...),
+		// git archive and GitHub tarballs start with a PAX global header.
+		"tgz global header": testutil.Tar(t, map[string]string{"brief/SKILL.md": "# Brief"}, true,
+			&tar.Header{Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{"comment": "abc123"}}),
+	}
+	for format, pack := range formats {
+		accept[format+" dot root"] = pack(map[string]string{"./": "", "./SKILL.md": "# Root"})
+		accept[format+" dot member"] = pack(map[string]string{"./brief/": "", "./brief/./SKILL.md": "# Brief"})
 	}
 	for name, data := range accept {
 		root, err := extractBytes(t, data, 1024, 10)
 		atRoot, _ := filepath.Glob(filepath.Join(root, "SKILL.md"))
 		nested, _ := filepath.Glob(filepath.Join(root, "*", "SKILL.md"))
-		if err != nil || len(atRoot)+len(nested) != 1 {
-			t.Errorf("safe ZIP %q: %v", name, err)
+		_, header := os.Stat(filepath.Join(root, "pax_global_header"))
+		if err != nil || len(atRoot)+len(nested) != 1 || !os.IsNotExist(header) {
+			t.Errorf("safe archive %q: %v", name, err)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		script := testutil.Tar(t, map[string]string{"SKILL.md": "# Brief"}, true, &tar.Header{Name: "run.sh", Typeflag: tar.TypeReg, Mode: 0755})
+		root, err := extractBytes(t, script, 1024, 10)
+		if info, statErr := os.Stat(filepath.Join(root, "run.sh")); err != nil || statErr != nil || info.Mode()&0100 == 0 {
+			t.Errorf("tar executable bit lost: %v %v", err, statErr)
 		}
 	}
 }
@@ -447,5 +515,20 @@ func TestArchiveExecutableBitIsAnUpdate(t *testing.T) {
 	info, statErr := os.Stat(filepath.Join(dest, "run.sh"))
 	if err != nil || statErr != nil || res.Action != "installed" || info.Mode()&0100 == 0 {
 		t.Fatalf("update ignored an executable bit: %+v %v %v", res, err, statErr)
+	}
+}
+
+// The URL's extension picks archive sources; the bytes pick the format.
+func TestArchiveFormatFromContent(t *testing.T) {
+	files := map[string]string{"brief/SKILL.md": "# Brief"}
+	for ext, payload := range map[string][]byte{".zip": testutil.Tar(t, files, true), ".tgz": testutil.ZIP(t, files), ".tar": testutil.Tar(t, files, false)} {
+		source, err := ParseSource(testutil.ServeZIP(t, &payload) + "/pack" + ext + "#skill=brief")
+		if err != nil {
+			t.Fatal(err)
+		}
+		root := t.TempDir()
+		if _, err := Install(source, filepath.Join(root, "brief"), InstallOptions{SourceDir: root}); err != nil {
+			t.Errorf("%s: %v", ext, err)
+		}
 	}
 }

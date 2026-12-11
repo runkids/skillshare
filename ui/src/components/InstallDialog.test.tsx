@@ -87,6 +87,7 @@ describe('InstallDialog', () => {
       'legal(v1)/pdf',
     ],
     ['https://host/pack.zip?dl=1', 'https://host/pack.zip?dl=1#skill=.', '.'],
+    ['https://host/pack.tar.gz', 'https://host/pack.tar.gz#skill=legal%2Fpdf', 'legal/pdf'],
     [
       'https://host/pack.zip?dl=1#skill=.',
       'https://host/pack.zip?dl=1#skill=legal%2Fpdf',

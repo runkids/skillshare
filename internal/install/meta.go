@@ -29,7 +29,7 @@ type SkillMeta struct {
 	Branch      string            `json:"branch,omitempty"`      // Git branch (when non-default)
 	Commit      string            `json:"commit,omitempty"`      // Full commit SHA, what the lockfile records
 	Layout      string            `json:"layout,omitempty"`      // Files a local install copied
-	// ContentHash digests a ZIP skill's installed file hashes. Carried
+	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
 	ContentHash string `json:"content_hash,omitempty"`
 

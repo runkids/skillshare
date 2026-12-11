@@ -1,7 +1,10 @@
 package install
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -30,10 +33,11 @@ const (
 )
 
 // archiveLimit returns a positive integer from the environment variable name,
-// or def.
+// or def. Values cap at 1 TiB, which lifts the limit without overflowing the
+// sums that enforce it.
 func archiveLimit(name string, def int64) int64 {
 	if n, err := strconv.ParseInt(os.Getenv(name), 10, 64); err == nil && n > 0 {
-		return n
+		return min(n, 1<<40)
 	}
 	return def
 }
@@ -73,7 +77,20 @@ func archiveSourceName(u *url.URL, member string) string {
 	if member != "" && member != "." {
 		return path.Base(member)
 	}
-	return strings.TrimSuffix(path.Base(u.Path), path.Ext(u.Path))
+	base := path.Base(u.Path)
+	return base[:len(base)-len(archiveExtension(base))]
+}
+
+// archiveExtension returns the archive suffix path ends with, in its own case,
+// or "".
+func archiveExtension(p string) string {
+	lower := strings.ToLower(p)
+	for _, ext := range []string{".zip", ".tar.gz", ".tgz", ".tar"} {
+		if strings.HasSuffix(lower, ext) {
+			return p[len(p)-len(ext):]
+		}
+	}
+	return ""
 }
 
 // ArchiveSkillName makes a default name valid in generated config declarations.
@@ -125,7 +142,7 @@ func downloadArchive(raw string, progress ProgressCallback) (file string, err er
 		return "", err
 	}
 	if source.Type != SourceTypeArchive {
-		return "", fmt.Errorf("not an HTTPS ZIP source")
+		return "", fmt.Errorf("not an HTTPS archive source")
 	}
 	dir, err := os.MkdirTemp("", "skillshare-archive-*")
 	if err != nil {
@@ -136,7 +153,7 @@ func downloadArchive(raw string, progress ProgressCallback) (file string, err er
 			_ = os.RemoveAll(dir)
 		}
 	}()
-	file = filepath.Join(dir, "download.zip")
+	file = filepath.Join(dir, "download")
 	f, err := os.Create(file)
 	if err != nil {
 		return "", err
@@ -240,91 +257,167 @@ func contentHash(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// extractArchive extracts a ZIP, tar or gzip-compressed tar, told apart by
+// their first bytes, into root. Each entry goes through one set of checks.
 func extractArchive(file, root string, expandedLimit int64, entryLimit int) error {
 	f, err := os.Open(file)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+	head := make([]byte, 262)
+	n, _ := io.ReadFull(f, head)
+	head = head[:n]
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	x := &archiveExtractor{root: root, expandedLimit: expandedLimit, entryLimit: entryLimit}
+	switch {
+	case bytes.HasPrefix(head, []byte{0x1f, 0x8b}):
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return fmt.Errorf("invalid gzip: %w", err)
+		}
+		defer gz.Close()
+		// Headers, padding and PAX records inflate too; bound the whole stream.
+		budget := expandedLimit + int64(entryLimit+1)*4096 + 1<<20
+		return x.tar(&boundedReader{r: gz, left: budget})
+	case len(head) == 262 && string(head[257:262]) == "ustar":
+		return x.tar(f)
+	}
+	// Self-extracting ZIPs put a stub before the archive, so anything else is
+	// read as a ZIP.
 	info, err := f.Stat()
 	if err != nil {
 		return err
 	}
 	z, err := zip.NewReader(f, info.Size())
 	if err != nil {
-		return fmt.Errorf("invalid ZIP: %w", err)
+		return fmt.Errorf("not a ZIP, tar or gzip-compressed tar archive: %w", err)
 	}
-	if len(z.File) > entryLimit {
-		return fmt.Errorf("ZIP exceeds %d entries", entryLimit)
-	}
-	var expanded int64
 	for _, f := range z.File {
-		// Validate literal names before cleaning: dots are harmless, dot-dot is not.
-		name := f.Name
-		if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, ":") {
-			return fmt.Errorf("unsafe archive path %q", name)
-		}
-		for _, part := range strings.Split(name, "/") {
-			if strings.EqualFold(strings.TrimRight(part, ". "), ".git") {
-				return fmt.Errorf("ZIP contains Git administrative path %q", name)
-			}
-			if part != "." {
-				if err := checkSubdirSafety(part); err != nil {
-					return err
-				}
-			}
-		}
-		name = path.Clean(name)
-		mode := f.Mode()
-		if name == "." && !mode.IsDir() {
-			return fmt.Errorf("ZIP root must be a directory")
-		}
-		if !mode.IsRegular() && !mode.IsDir() {
-			return fmt.Errorf("ZIP contains special file %q", f.Name)
-		}
-		if f.UncompressedSize64 > uint64(expandedLimit-expanded) {
-			return fmt.Errorf("ZIP exceeds expanded size limit")
-		}
-		dest := filepath.Join(root, filepath.FromSlash(name))
-		if mode.IsDir() {
-			if err := os.MkdirAll(dest, 0755); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+		if err := x.add(f.Name, f.Mode(), f.UncompressedSize64, f.Open); err != nil {
 			return err
-		}
-		r, err := f.Open()
-		if err != nil {
-			return err
-		}
-		w, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600|mode.Perm()&0111)
-		if err != nil {
-			_ = r.Close()
-			return err
-		}
-		n, copyErr := io.Copy(w, io.LimitReader(r, expandedLimit-expanded+1))
-		readErr, writeErr := r.Close(), w.Close()
-		if copyErr != nil {
-			return copyErr
-		}
-		if readErr != nil {
-			return readErr
-		}
-		if writeErr != nil {
-			return writeErr
-		}
-		expanded += n
-		if expanded > expandedLimit {
-			return fmt.Errorf("ZIP exceeds expanded size limit")
 		}
 	}
 	return nil
 }
 
+func (x *archiveExtractor) tar(r io.Reader) error {
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("invalid tar: %w", err)
+		}
+		mode := os.FileMode(h.Mode).Perm()
+		switch h.Typeflag {
+		case tar.TypeXGlobalHeader:
+			continue // git archive's commit comment, not a file
+		case tar.TypeDir:
+			mode |= os.ModeDir
+		case tar.TypeReg:
+		default:
+			mode |= os.ModeIrregular
+		}
+		open := func() (io.ReadCloser, error) { return io.NopCloser(tr), nil }
+		if err := x.add(h.Name, mode, uint64(max(h.Size, 0)), open); err != nil {
+			return err
+		}
+	}
+}
+
+type archiveExtractor struct {
+	root          string
+	expandedLimit int64
+	entryLimit    int
+	entries       int
+	expanded      int64
+}
+
+// add checks one entry and writes it under root.
+func (x *archiveExtractor) add(name string, mode os.FileMode, size uint64, open func() (io.ReadCloser, error)) error {
+	if x.entries++; x.entries > x.entryLimit {
+		return fmt.Errorf("archive exceeds %d entries", x.entryLimit)
+	}
+	// Validate literal names before cleaning: dots are harmless, dot-dot is not.
+	literal := name
+	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, ":") {
+		return fmt.Errorf("unsafe archive path %q", name)
+	}
+	for _, part := range strings.Split(name, "/") {
+		if strings.EqualFold(strings.TrimRight(part, ". "), ".git") {
+			return fmt.Errorf("archive contains Git administrative path %q", name)
+		}
+		if part != "." {
+			if err := checkSubdirSafety(part); err != nil {
+				return err
+			}
+		}
+	}
+	name = path.Clean(name)
+	if name == "." && !mode.IsDir() {
+		return fmt.Errorf("archive root must be a directory")
+	}
+	if !mode.IsRegular() && !mode.IsDir() {
+		return fmt.Errorf("archive contains special file %q", literal)
+	}
+	if size > uint64(x.expandedLimit-x.expanded) {
+		return fmt.Errorf("archive exceeds expanded size limit")
+	}
+	dest := filepath.Join(x.root, filepath.FromSlash(name))
+	if mode.IsDir() {
+		return os.MkdirAll(dest, 0755)
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+		return err
+	}
+	r, err := open()
+	if err != nil {
+		return err
+	}
+	w, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600|mode.Perm()&0111)
+	if err != nil {
+		_ = r.Close()
+		return err
+	}
+	n, copyErr := io.Copy(w, io.LimitReader(r, x.expandedLimit-x.expanded+1))
+	readErr, writeErr := r.Close(), w.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if readErr != nil {
+		return readErr
+	}
+	if writeErr != nil {
+		return writeErr
+	}
+	x.expanded += n
+	if x.expanded > x.expandedLimit {
+		return fmt.Errorf("archive exceeds expanded size limit")
+	}
+	return nil
+}
+
+// boundedReader fails once more than left bytes have been read.
+type boundedReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (b *boundedReader) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if b.left -= int64(n); b.left < 0 {
+		return n, fmt.Errorf("archive exceeds expanded size limit")
+	}
+	return n, err
+}
+
 // DiscoverArchive prepares an owned tree, then uses local discovery's naming,
-// ignore and nested-skill rules. ZIP sources expose skills only.
+// ignore and nested-skill rules. Archive sources expose skills only.
 func DiscoverArchive(source *Source, progress ProgressCallback) (*DiscoveryResult, error) {
 	file, err := downloadArchive(source.Raw, progress)
 	if err != nil {

@@ -96,7 +96,7 @@ const WIDTH: Record<Tab | View, string> = {
 
 function isGitSource(s: string) {
   const v = s.trim();
-  if (/^https?:\/\/[^#?]+\.zip(?:[?#]|$)/i.test(v)) return false;
+  if (/^https?:\/\/[^#?]+\.(?:zip|tar|tar\.gz|tgz)(?:[?#]|$)/i.test(v)) return false;
   if (!v || /^[/~.]/.test(v) || /^[a-zA-Z]:\\/.test(v)) return false;
   return v.includes('/') || v.startsWith('git@') || v.includes('://');
 }
@@ -116,7 +116,7 @@ function sourceKey(source: string): string {
 // with "/", "//" (SSH, file://) or ".git/" (GitLab, Bitbucket), and joined
 // every non-SSH source with "/" before #859.
 function discoveredSources(source: string, path: string): string[] {
-  if (/^https:\/\/[^#?]+\.zip(?:[?#]|$)/i.test(source)) {
+  if (/^https:\/\/[^#?]+\.(?:zip|tar|tar\.gz|tgz)(?:[?#]|$)/i.test(source)) {
     const [base, fragment = ''] = source.split('#');
     const selected = new URLSearchParams(fragment).get('skill');
     const member =

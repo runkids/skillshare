@@ -305,7 +305,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 			skillName = install.ArchiveSkillName(skillName)
 			key := strings.ToLower(skillName)
 			if archiveNames[key] {
-				results = append(results, batchResultItem{Name: skillName, Error: "selected ZIP skills share an install name; install each member separately with a custom name"})
+				results = append(results, batchResultItem{Name: skillName, Error: "selected archive skills share an install name; install each member separately with a custom name"})
 				continue
 			}
 			archiveNames[key] = true
