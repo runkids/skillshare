@@ -70,7 +70,7 @@ Directory layout and file locations for skillshare.
 │   └── backups/             # Values each write replaced (newest 20 per file)
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
-│   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
+│   ├── tool-pins.json       # Approved tool hashes (v2/v3) from mcp check --accept-tools, signed with --signing-key
 │   ├── tool-costs.json      # Tool token counts from mcp check --live (cache)
 │   └── backups/             # Agent files before each write (newest 20 per file)
 └── plugins/                 # Reviewed local copies of plugin sources

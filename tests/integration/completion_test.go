@@ -144,6 +144,14 @@ func TestCompletion_MCPCheck_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, "no-dns")
 		result.AssertOutputContains(t, "live")
 		result.AssertOutputContains(t, "accept-tools")
+		result.AssertOutputContains(t, "verify-key")
+		result.AssertOutputContains(t, "signing-key")
+		result.AssertOutputContains(t, "sign-unsigned")
+		if shell == "fish" {
+			// Fish turns file completion off for skillshare, so a key-file flag needs -F.
+			result.AssertOutputContains(t, "-l verify-key -r -F")
+			result.AssertOutputContains(t, "-l signing-key -r -F")
+		}
 		// Match the MCP client list, rather than Hermes's and OpenClaw's independent skill/plugin target lists.
 		if shell == "powershell" {
 			result.AssertOutputContains(t, "'goose', 'hermes', 'junie'")

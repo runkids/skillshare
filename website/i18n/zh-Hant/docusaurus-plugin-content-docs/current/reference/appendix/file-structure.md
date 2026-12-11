@@ -69,7 +69,7 @@ skillshare 的目錄配置與檔案位置。
 │   └── backups/             # 每次寫入取代的值（每個檔案保留最新 20 個）
 ├── mcp/                     # MCP sync 狀態（自動管理）
 │   ├── state.json           # Skillshare 擁有哪些原生項目
-│   ├── tool-pins.json       # mcp check --live 記錄的工具定義雜湊
+│   ├── tool-pins.json       # mcp check --accept-tools 核准的工具雜湊(v2/v3)，以 --signing-key 簽署
 │   ├── tool-costs.json      # mcp check --live 記錄的工具 token 數（快取）
 │   └── backups/             # 每次寫入前的 agent 檔案（每個檔案保留最新 20 份）
 └── plugins/                 # Plugin 來源經審查後的本機副本

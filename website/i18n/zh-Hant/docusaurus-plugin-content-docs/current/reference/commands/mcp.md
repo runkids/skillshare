@@ -22,7 +22,7 @@ skillshare mcp list --json
 skillshare mcp check
 skillshare mcp check docs --json --no-dns
 skillshare mcp check --live --timeout 30s
-skillshare mcp check docs --live --accept-tools
+skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g
 skillshare mcp remove docs --sync
 skillshare mcp remove docs --keep-files
 skillshare mcp restore BACKUP_ID --dry-run
@@ -54,12 +54,16 @@ skillshare sync --all
 | `--live` | 搭配 `check` 使用：另外啟動每個本機 server，並呼叫每個遠端 server。參見[下方說明](#probe-servers-live) |
 | `--timeout DURATION` | 搭配 `check --live` 使用：每個 server 探測的時間上限，例如 `30s`；預設為 `10s` |
 | `--accept-tools` | 搭配 `check --live` 使用：把每個已探測 server 列出的工具定義記錄為新的基準。參見[下方說明](#pin-tool-definitions) |
+| `--verify-key FILE` | 搭配 `check --live` 使用：拒絕不是由這個 Ed25519 公鑰簽署的工具基準。參見[下方說明](#pin-tool-definitions) |
+| `--signing-key FILE` | 搭配 `check --live --accept-tools` 使用：用這個 Ed25519 私鑰簽署工具基準。參見[下方說明](#pin-tool-definitions) |
+| `--sign-unsigned` | 搭配 `--verify-key` 或 `--signing-key` 使用：開始簽署尚未簽署的工具基準。參見[下方說明](#pin-tool-definitions) |
+| `--root PATH` | 搭配 `check` 使用：只檢查這個 `mcp.projects` root 的 server；`''` 只檢查全域清單。不是 `mcp.projects` root 的路徑會回報錯誤 |
 | `--http ADDR` | 搭配 `serve` 使用：在 `ADDR` 上以 Streamable HTTP 監聽，而不使用 stdio，同時提供 [Executor skill 索引](#executor)。參見[下方說明](#serve-skills-over-mcp) |
 | `--http-allow-insecure` | 使用 `serve --http` 時：明確允許可信任私有網路上的明文 HTTP，並在啟動時警告；預設關閉 |
 | `--tls-cert FILE`, `--tls-key FILE` | 搭配 `serve --http` 使用：以這組 PEM 憑證與金鑰提供 HTTPS；未明確允許時，非 loopback 位址必須設定 |
 | `--check` | 搭配 `serve` 使用：列出會被跳過的 skills 及原因、可編輯的數量，以及 Executor 索引會提供的內容，然後結束，不啟動服務 |
 | `--no-tui` | 停用互動選單；`tui: false`、`--json` 或非終端機輸入/輸出時也會停用 |
-| `--revision ID` | 要求 add、import、remove 或 `sync mcp` 使用相符的 preview |
+| `--revision ID` | 要求 add、import、remove 或 `sync mcp` 使用相符的 preview；搭配 `check --accept-tools` 時，是要核准的工具審核 |
 | `--replace-entry TARGET:SERVER` | 搭配 `sync mcp` 使用：備份後，以 source 定義取代該 Agent 中該 server 的衝突項目，涵蓋每個發生衝突的 `mcp.projects` root。可重複指定。參見[下方說明](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 設定 |
 | `--project`, `-p` | 使用 project Skillshare 設定 |
@@ -761,7 +765,7 @@ skillshare mcp check --no-dns
 }
 ```
 
-`check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 其中之一。
+`check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change`、`tool-signature` 或 `live` 其中之一。
 `target` 表示 Agent 或帳號；當該項發現是針對 server 本身時則為空。
 `subject` 在 `env`、`command`、`pin` 與 `dns` 發現中表示變數、指令、套件、映像或主機；在成功的 `live` 探測中表示 server
 回報的名稱；在 `live` 登入 warning 中表示 resource metadata URL；其他情況下省略。
@@ -805,14 +809,15 @@ skillshare mcp check docs --live --timeout 30s --json
 | 遠端 server 需要登入（HTTP 401） | warning |
 | 指令無法啟動、提早結束，或未在時限內回應 | error |
 | protocol error、不支援的 protocol 版本，或任何其他 HTTP 狀態 | error |
-| server 的首次成功探測：它的工具定義被釘選 | info |
-| 某個工具的 description 或輸入 schema 與釘選不同，或 server 列出了未被釘選的工具 | warning |
-| 已釘選的工具不再被列出 | info |
+| `tools/list` 不完整或格式錯誤：某頁沒有 `tools` 陣列、某個工具不是帶字串 `name` 的物件、工具名稱或頂層欄位名稱含控制字元、工具名稱或 JSON 鍵重複，或 50 頁之後仍回傳 cursor | error |
+| server 的工具從未被核准、核准後有變動，或核准後連線有變動 | warning |
 
 本機 server 失敗時，訊息結尾會附上最多五行它的 stderr。`env`、`headers` 與 `bearerToken` 的值會從每則
-訊息中移除；短於四個字元的值則維持原樣。值會照原樣傳遞：Skillshare 永遠不會執行 Pi 的 `!command` 值，
+訊息中移除。短於四個字元的 `env` 值不視為憑證，維持原樣；更短的 `headers` 或 `bearerToken` 值只在它是完整
+的 JSON 字串或完整的工具名稱時才會遮蔽。值會照原樣傳遞：Skillshare 永遠不會執行 Pi 的 `!command` 值，
 也不會讀取 `piOptions`。結束代碼遵循相同規則，只要發現任何 error 就是 1。`--live` 不會寫入任何設定檔，
-也不會留下操作紀錄項目；它只會在 state 目錄中保存[工具釘選](#pin-tool-definitions)與[工具 token 數](#count-tool-tokens)。
+也不會留下操作紀錄項目；它只會在 state 目錄中保存[工具 token 數](#count-tool-tokens)。只有
+`--accept-tools` 會寫入[工具基準](#pin-tool-definitions)。
 
 使用 `--json` 時，有回應的 server 還會多一個 `live` 物件：
 
@@ -828,6 +833,7 @@ skillshare mcp check docs --live --timeout 30s --json
 ```
 
 `serverInfo` 是 server 對自己的描述，沒有任何驗證。server 未被探測或探測失敗時，會省略 `live`。
+`live.review` 包含[等待核准的工具](#pin-tool-definitions)，沒有時會省略。
 
 dashboard 的 **檢查** 按鈕只執行靜態檢查。dashboard 只在一個地方探測 server：server 對話框
 [工具區塊](#tool-policy-dashboard)中的 **載入工具**，它會依對話框目前的欄位啟動 server 一次，
@@ -839,31 +845,58 @@ Agent 在呼叫任何工具之前，就會把每個工具的名稱、描述與�
 
 每次成功的探測，都會把工具數量、tokens 與檢查時間，依範圍與 server 名稱存進 state 目錄的 `mcp/tool-costs.json`，與 `tool-pins.json` 放在一起。它是快取，下一次即時檢查會重寫；無法讀取的檔案視為空。[`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions)、`sync` 與 dashboard 的 **Context** 頁面會依 MCP target 加總這些數字，超過 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget) 時發出警告；它們不會啟動任何 server。尚未被即時檢查計算過的 server 會顯示為未計算。沒有 `--live` 時，`mcp check` 既不讀取也不寫入這些數字。編輯過的 server 會沿用同名的數字，直到下一次即時檢查。
 
-### 釘選工具定義 {#pin-tool-definitions}
+### 審核工具定義 {#pin-tool-definitions}
 
-server 可能在你審閱之後修改某個工具的描述或它接受的輸入，而 Agent 會不經詢問就照做。因此 `--live` 會在
-server 第一次回應時釘選每個工具，並把之後每次探測都與該釘選比較。
+server 可以在你審核之後改變工具的說明或接受的輸入，而 Agent 會不經詢問照做。`--live` 會把每個 server
+的工具與你核准過的比較，其餘的都請你審核；沒有你，什麼都不會被核准。
 
-- **釘選的內容。** 每個工具一個 SHA-256 雜湊，涵蓋它的 `name`、`description` 與 `inputSchema`，
-  依正規化 JSON 計算：鍵的順序與空白不影響結果。雜湊依範圍（global、`mcp.projects` root，或 `-p` 選定
-  的 project）與 server 名稱存放在 Skillshare state 目錄的 `mcp/tool-pins.json`，位於 `state.json`
-  旁邊。不會儲存 description 或 schema 的文字。
-- **首次探測。** 記錄基準，並由一則 check 為 `tool-change` 的 `info` 發現說明。沒有 warning。
-- **之後的探測。** description 或輸入 schema 有變化的工具，以及釘選之後新增的工具，各會得到一則列出工具
-  名稱的 `tool-change` `warning`。不再被列出的工具是 `info`。基準維持不變，因此在你接受之前同樣的 warning
-  會一直出現。warning 不會讓結束代碼變成 1。
-- **接受。** 審閱這些工具後，執行 `skillshare mcp check docs --live --accept-tools`。每個被探測的已選
-  server 會把它現在列出的內容記錄為基準，並由一則 `info` 發現列出被變更、新增或移除的工具。
-  未搭配 `--live` 使用 `--accept-tools` 會是 error。每次接受都會連同被接受的 server 記錄到操作日誌
-  （`skillshare log`）。名稱會選到全域和每個 `mcp.projects` root 中的同名
-  server，並全部接受，所以請逐一審閱報告列出的每一個。無法讀取的 `tool-pins.json`（包含較新版本寫入的）
-  會在每個被探測的 server 上產生 warning，而且因為它可能含有其他 server 的釘選，連 `--accept-tools`
-  也不會改寫它；要重新釘選，請把檔案移開。
+- **記錄什麼。** 每個工具欄位（除了 `name` 以外的每個頂層鍵，例如 `description`、`inputSchema`、
+  `outputSchema` 與 `annotations`）一個 SHA-256 雜湊，依正規化 JSON 計算：鍵的順序與空白不影響結果。
+  同時記錄 server 連線的雜湊：照原樣寫入的 `command`、`args`、`url`、`env`、`headers` 與 `bearerToken`
+  （`fromEnv` 參照以名稱而非值計算），本機 server 還包括它啟動的資料夾。它們依範圍（全域、
+  `mcp.projects` root，或 `-p` 選擇的 project）與 server 名稱存放在 Skillshare state 目錄的
+  `mcp/tool-pins.json`，位於 `state.json` 旁邊。不會儲存任何 description 或 schema 文字。
+- **審核。** 工具從未被核准的 server 為未審核，每個工具都列為新增。有變動的 server 會列出每個新增、變動或
+  移除的工具，以及變動欄位的名稱。核准後連線有變動的 server 會把每個工具都列為新增，不與舊工具比較。每個
+  新增或變動的工具會顯示 server 送出的原樣定義（已遮蔽設定的值），以及
+  [audit 規則](/docs/reference/commands/audit)對其文字的發現（project 的 server 也套用 project 規則）。
+  如果無法讀取規則，第二則 warning 會說明這些工具未經 audit；審核仍會顯示。server 會得到一則名為
+  `tool-change` 的 `warning`，結尾附上接受它的指令。`--json` 中審核位於 `live.review`：`status`
+  （`unreviewed`、`changed` 或 `connection`）、`revision` 與 `changes`，每項包含 `tool`、`change`
+  （`new`、`changed` 或 `removed`），以及適用時的 `fields`、`definition` 與 `auditFindings`。warning
+  不會讓結束代碼變成 1。沒有列出任何工具的 server 也像其他 server 一樣審閱並接受。
+- **接受。** 審閱這些工具後，執行 warning 給出的指令，例如
+  `skillshare mcp check docs --live --accept-tools --revision REVISION --root '' -g`。
+  `--root ''` 選擇全域 server，`--root PATH` 選擇某個 `mcp.projects` root 的 server，因此只會啟動那個
+  server。探測會再執行一次，只有 revision 仍然相符時才記錄核准：工具、連線、設定與已儲存的基準都相同。
+  否則不寫入任何內容，指令失敗；請重新執行即時檢查並審閱它回報的內容。核准一個 server 不會改變另一個
+  server 的 revision。省略 `--revision` 時，`--accept-tools` 仍會核准每個選定 server 在本次探測中回傳的工具。
+  若要核准已審核的清單，請指定一個 server 名稱與一個 revision。單獨使用 `--revision` 會出錯。每次接受都會把被接受的 server 或失敗記錄到操作日誌（`skillshare log`）。寫入失敗時
+  不會記錄任何內容。
+- **舊的釘選。** 在這項審核之前寫入的 `tool-pins.json`（版本 1）會照原樣讀取：其中的 server 視為未審核，
+  warning 會說明有多少工具與舊雜湊相符，以及哪些有變動、新增或消失。接受後寫入版本 2，並保留舊項目。
+  較舊的 Skillshare 會把版本 2 檔案視為無法讀取，且永遠不會重寫它。無法讀取的檔案會在每個被探測的
+  server 上產生 warning，連 `--accept-tools` 也不會重寫它：要重新開始，請把它移走。
+- **簽署的基準。** 為了發現被改寫的 `tool-pins.json`，可以用你自己保管的 Ed25519 金鑰簽署它。用
+  `openssl genpkey -algorithm ed25519 -out pins.key` 與 `openssl pkey -in pins.key -pubout -out pins.pub`
+  產生金鑰。Skillshare 從不建立或儲存金鑰，`--json` 與操作日誌也不會顯示它的路徑。私鑰檔案應只允許其擁有者
+  存取（例如模式 `600`）。
+  - *驗證。* `skillshare mcp check --live --verify-key pins.pub` 會在啟動任何 server 之前檢查簽章。如果檔案
+    未簽署、由別的金鑰簽署，或簽署後有變動，命令會失敗，不會啟動任何 server。
+  - *接受。* 使用 `--verify-key` 時，warning 給出的命令結尾會加上 `--signing-key KEYFILE`。把 `KEYFILE` 換成
+    私鑰檔案後執行。它先用金鑰的公鑰部分檢查檔案，再以一次寫入儲存核准與新簽章。`--verify-key` 不能與
+    `--accept-tools` 一起使用。如果檔案還不存在，第一次接受會寫入已簽署的檔案。
+  - *簽署既有檔案。* 在檢查與第一次接受時加上 `--sign-unsigned`。先前審核過的每個 server 都會顯示為未審核，
+    每個工具都列為新增。你接受的 server 會被簽署；其餘的保留未簽署的紀錄，直到你逐一審核並接受。第一次接受
+    就會簽署檔案，之後不要再加 `--sign-unsigned`：對已簽署的檔案使用 `--sign-unsigned` 是 error。
+  - *更換金鑰。* 沒有金鑰輪替功能。把 `tool-pins.json` 移到別處，然後用新金鑰檢查，並重新逐一審核並接受每個
+    server。
+  - *沒有金鑰時。* 已簽署的檔案會讓每個被探測的 server 產生一個 `tool-signature` warning，提示從 CLI 驗證。
+    核准需要簽署金鑰與 revision。已簽署的檔案使用版本 3，舊版 Skillshare 無法讀取。
+  - *限制。* 若檢查必須使用已簽署的基準，請一律提供可信的公開金鑰。回復舊版的防護和工具執行驗證不在
+    簽章的範圍內。Windows 上不檢查私密金鑰的權限。
 
-未搭配 `--live` 時既不會讀取也不會寫入釘選。你編輯過的 server（換了指令或 URL），或刪除後再新增的
-server，會以同一名稱保留它的釘選：如果它的工具確實有變化，接受一次新定義即可。
-`GET /api/mcp/check?live=1`（dashboard **檢查** 按鈕呼叫的端點，按鈕不會送出 `live`）
-也會釘選、比較並儲存工具 tokens 數，但不能接受。dashboard **Context** 頁面的 **Check live** 按鈕會呼叫它。
+沒有 `--live` 時既不讀取也不寫入基準。`sync` 與靜態檢查不會核准工具。dashboard **Context** 頁面的 **Check live** 按鈕會呼叫 `GET /api/mcp/check?live=1`，比較工具並儲存 token 數。請透過 CLI 核准工具。
 
 ## 停止管理某個 server {#stop-managing-a-server}
 
@@ -1145,7 +1178,7 @@ export default defineApp({ app: { accounts: { skillshare } } }, async (ctx) => (
   會以未解析的原始值送達 server。
 - 本機操作紀錄存放在 Skillshare state 目錄的 `mcp/` 下：
   `state.json`、寫入期間的 `pending.json`、`tool-pins.json`（`mcp check --live` 的
-  [工具釘選](#pin-tool-definitions)）、`tool-costs.json`（其
+  [已核准的工具定義](#pin-tool-definitions)）、`tool-costs.json`（其
   [工具 tokens 數](#count-tool-tokens)），以及 `backups/`（每個
   Agent 檔案保留最新 20 份）。請勿把這個
   目錄當作可攜式清單分享出去。
