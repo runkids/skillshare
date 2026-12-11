@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.4 — dashboard の同期ページで、プロジェクトのターゲットとグローバルのターゲットを見分けられるようになりました。各変更はグローバルのターゲットのロゴの後に、プロジェクトのツールをまとめたフォルダーのバッジを表示し、ターゲットの絞り込みでグローバルか一つのプロジェクトに絞れます。そのプロジェクトの MCP と hooks の変更も含まれます。MCP のインポートと TUI エディターは、Pi 1.8 で必要になったとおり、`npx -y foo` のようなコマンドをコマンドと引数に分けます。`oauth.clientRegistration: "auto"` の Pi サーバーも再び保存でき、`analyze` は `PI_CODING_AGENT_SESSION_DIR` で移した Pi のセッションも読みます。skill と agent の両方をオフにしたプロジェクトも保存できるようになりました。 [dashboard リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/ui) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.5 — Muse Code で hooks と plugins が使えるようになりました。hooks は Muse の `settings.json` とプロジェクトの `.muse/hooks.json` に同期されます。plugins は `muse plugins install` でグローバルにインストールし、Skillshare がその hooks や MCP サーバーを代わりに承認することはありません。Muse のターゲットを 2 つ目の設定ディレクトリにできるようになり、Muse の MCP サーバーは Muse が読む `mcpServers` の下に書き込まれます。 [plugin リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/plugin) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

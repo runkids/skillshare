@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.4 — dashboard 的同步頁面現在會分開顯示專案目標和全域目標：每項變更先列全域目標的 logo，再用一個資料夾標籤裝專案的工具；目標篩選可以只看全域或單一專案，連同該專案的 MCP 和 hooks 變更。MCP 匯入和 TUI 編輯器會把 `npx -y foo` 這類指令拆成指令和參數，這是 Pi 1.8 現在的要求；設了 `oauth.clientRegistration: "auto"` 的 Pi 伺服器也能再次儲存，`analyze` 也會讀取用 `PI_CODING_AGENT_SESSION_DIR` 搬走的 Pi 工作階段。專案現在可以在 skill 和 agent 都關閉時儲存。 [dashboard 參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/ui) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.5 — Muse Code 現在支援 hooks 和 plugins。hooks 會同步到 Muse 的 `settings.json` 和專案的 `.muse/hooks.json`；plugins 用 `muse plugins install` 以全域方式安裝，Skillshare 不會替你核准它們的 hooks 或 MCP 伺服器。Muse 目標現在可以是第二個設定目錄，Muse 的 MCP 伺服器也會寫在 Muse 讀取的 `mcpServers` 底下。 [plugin 參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/plugin) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

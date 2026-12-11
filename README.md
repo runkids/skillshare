@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.4 — the dashboard's Sync page tells project targets apart from global ones: each change shows the global targets' logos, then a folder pill with the project's tools, and the target filter narrows the list to Global or to one project, its MCP and hooks changes included. MCP import and the TUI editor split a command such as `npx -y foo` into the command and its arguments, which Pi 1.8 now needs; Pi servers set to `oauth.clientRegistration: "auto"` can be saved again, and `analyze` reads Pi sessions moved with `PI_CODING_AGENT_SESSION_DIR`. A project can now be saved with skills and agents both off. [Dashboard reference →](https://skillshare.runkids.cc/docs/reference/commands/ui) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.5 — Muse Code gets hooks and plugins. Hooks sync to Muse's `settings.json` and to a project's `.muse/hooks.json`; plugins install with `muse plugins install`, globally, and Skillshare never approves their hooks or MCP servers for you. A Muse target can now be a second config directory, and Muse MCP servers are written under `mcpServers`, where Muse reads them. [Plugin reference →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -447,6 +447,7 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/garysassano"><img src="https://github.com/garysassano.png" width="50" style="border-radius:50%" alt="garysassano"></a>
 <a href="https://github.com/ajanderson1"><img src="https://github.com/ajanderson1.png" width="50" style="border-radius:50%" alt="ajanderson1"></a>
 <a href="https://github.com/horobryh22"><img src="https://github.com/horobryh22.png" width="50" style="border-radius:50%" alt="horobryh22"></a>
+<a href="https://github.com/sebb3"><img src="https://github.com/sebb3.png" width="50" style="border-radius:50%" alt="sebb3"></a>
 
 ---
 

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Última versión**: v0.38.4 — la página Sync del dashboard distingue ahora los destinos de proyecto de los globales: cada cambio muestra los logos de los destinos globales y luego una píldora de carpeta con las herramientas del proyecto, y el filtro de destinos reduce la lista a Global o a un proyecto, incluidos sus cambios de MCP y hooks. La importación de MCP y el editor TUI separan un comando como `npx -y foo` en el comando y sus argumentos, como ahora exige Pi 1.8; los servidores de Pi con `oauth.clientRegistration: "auto"` vuelven a guardarse, y `analyze` lee las sesiones de Pi movidas con `PI_CODING_AGENT_SESSION_DIR`. Un proyecto ya puede guardarse con skills y agents desactivados. [Referencia del dashboard →](https://skillshare.runkids.cc/docs/reference/commands/ui) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
+> **Última versión**: v0.38.5 — Muse Code incorpora hooks y plugins. Los hooks se sincronizan con el `settings.json` de Muse y con el `.muse/hooks.json` de un proyecto; los plugins se instalan con `muse plugins install`, de forma global, y Skillshare nunca aprueba por ti sus hooks ni sus servidores MCP. Un destino Muse ahora puede ser un segundo directorio de configuración, y los servidores MCP de Muse se escriben bajo `mcpServers`, donde Muse los lee. [Referencia de plugins →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
 
 ## Por qué skillshare
 

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.4 — dashboard의 동기화 페이지에서 프로젝트 타깃과 전역 타깃을 구분할 수 있습니다. 각 변경은 전역 타깃의 로고 뒤에 프로젝트의 도구를 담은 폴더 배지를 보여 주고, 타깃 필터로 목록을 전역 또는 한 프로젝트로 좁힐 수 있으며 그 프로젝트의 MCP와 hooks 변경도 포함됩니다. MCP 가져오기와 TUI 편집기는 Pi 1.8이 요구하는 대로 `npx -y foo` 같은 명령을 명령과 인수로 나눕니다. `oauth.clientRegistration: "auto"`인 Pi 서버도 다시 저장할 수 있고, `analyze`는 `PI_CODING_AGENT_SESSION_DIR`로 옮긴 Pi 세션도 읽습니다. 이제 skill과 agent를 모두 끈 프로젝트도 저장할 수 있습니다. [dashboard 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/ui) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.5 — Muse Code에서 hooks와 plugins를 쓸 수 있습니다. hooks는 Muse의 `settings.json`과 프로젝트의 `.muse/hooks.json`으로 동기화됩니다. plugins는 `muse plugins install`로 전역 설치하며, Skillshare는 그 hooks나 MCP 서버를 대신 승인하지 않습니다. 이제 Muse 타깃을 두 번째 설정 디렉터리로 지정할 수 있고, Muse MCP 서버는 Muse가 읽는 `mcpServers` 아래에 기록됩니다. [plugin 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/plugin) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
