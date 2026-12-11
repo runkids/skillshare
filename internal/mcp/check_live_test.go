@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
-	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -77,24 +77,28 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case slices.Contains([]string{"modern", "pinned", "endless", "loop", "many", "empty"}, mode) && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "paged") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
-		case slices.Contains([]string{"endless", "loop", "loop-legacy", "many", "empty", "empty-legacy"}, mode) && msg.Method == "tools/list":
-			// "endless" and "many" grow the cursor by one byte a page, and "many" ends on page 120;
-			// "loop" repeats one cursor; "empty" sends an empty cursor, then ends.
+		case (mode == "paged" || mode == "paged-legacy") && msg.Method == "tools/list":
+			// MCP_LIVE_PAGES is endless, loop (one cursor again and again), empty (an empty
+			// cursor, then the end), or a page count. A cursor grows by one byte a page.
 			cursor := ""
 			if msg.Params.Cursor != nil {
 				cursor = *msg.Params.Cursor
 			}
 			result := map[string]any{"resultType": "complete", "tools": []map[string]string{{"name": "a" + cursor}}}
+			pages := os.Getenv("MCP_LIVE_PAGES")
+			count, _ := strconv.Atoi(pages)
 			switch {
-			case mode == "endless" || mode == "many" && len(cursor) < 119:
-				result["nextCursor"] = cursor + "x"
-			case mode == "loop" || mode == "loop-legacy":
+			case pages == "loop":
 				result["nextCursor"] = "same"
-			case mode == "empty-legacy" || mode == "empty" && msg.Params.Cursor == nil:
-				result["nextCursor"] = ""
+			case pages == "empty":
+				if msg.Params.Cursor == nil {
+					result["nextCursor"] = ""
+				}
+			case pages == "endless" || len(cursor)+1 < count:
+				result["nextCursor"] = cursor + "x"
 			}
 			reply(msg.ID, result)
 		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == nil:
@@ -171,24 +175,33 @@ func TestLiveStdioDiscover(t *testing.T) {
 }
 
 func TestLiveStdioListsEveryToolPage(t *testing.T) {
-	for mode, want := range map[string]int{"many": 120, "empty": 2, "empty-legacy": 1} {
-		t.Run(mode, func(t *testing.T) {
-			report, err := checkService(t, liveConfig(mode, nil)).Check(liveCheck(10*time.Second, tokenEnv))
+	for name, tc := range map[string]struct {
+		mode, pages string
+		want        int
+	}{
+		"120 pages":           {"paged", "120", 120},
+		"empty cursor":        {"paged", "empty", 2},
+		"legacy empty cursor": {"paged-legacy", "empty", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := liveConfig(tc.mode, map[string]string{"MCP_LIVE_PAGES": tc.pages})
+			report, err := checkService(t, config).Check(liveCheck(10*time.Second, tokenEnv))
 			if err != nil {
 				t.Fatal(err)
 			}
 			live, f := liveOf(t, report)
-			if live == nil || f.Level != "info" || live.Tools != want {
-				t.Fatalf("live = %+v, finding = %+v; want %d tools", live, f, want)
+			if live == nil || f.Level != "info" || live.Tools != tc.want {
+				t.Fatalf("live = %+v, finding = %+v; want %d tools", live, f, tc.want)
 			}
 		})
 	}
 }
 
 func TestLiveStdioRejectsRepeatedToolCursor(t *testing.T) {
-	for _, mode := range []string{"loop", "loop-legacy"} {
+	for _, mode := range []string{"paged", "paged-legacy"} {
 		t.Run(mode, func(t *testing.T) {
-			report, err := checkService(t, liveConfig(mode, nil)).Check(liveCheck(10*time.Second, tokenEnv))
+			config := liveConfig(mode, map[string]string{"MCP_LIVE_PAGES": "loop"})
+			report, err := checkService(t, config).Check(liveCheck(10*time.Second, tokenEnv))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -201,13 +214,18 @@ func TestLiveStdioRejectsRepeatedToolCursor(t *testing.T) {
 }
 
 func TestLiveStdioReportsToolListCutByTimeLimit(t *testing.T) {
-	report, err := checkService(t, liveConfig("endless", nil)).Check(liveCheck(time.Second, tokenEnv))
-	if err != nil {
-		t.Fatal(err)
-	}
-	live, f := liveOf(t, report)
-	if live != nil || f.Level != "error" || !strings.HasPrefix(f.Message, "live probe failed: tools/list: the time limit ran out after ") {
-		t.Fatalf("live = %+v, finding = %+v", live, f)
+	for _, mode := range []string{"paged", "paged-legacy"} {
+		t.Run(mode, func(t *testing.T) {
+			config := liveConfig(mode, map[string]string{"MCP_LIVE_PAGES": "endless"})
+			report, err := checkService(t, config).Check(liveCheck(time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live != nil || f.Level != "error" || !strings.HasPrefix(f.Message, "live probe failed: tools/list: the time limit ran out after ") {
+				t.Fatalf("live = %+v, finding = %+v", live, f)
+			}
+		})
 	}
 }
 

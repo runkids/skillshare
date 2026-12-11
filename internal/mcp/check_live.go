@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -472,15 +473,15 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) map[string]any, emptyEnds bool) ([]string, map[string]string, int, error) {
 	names, hashes, tokens := []string{}, map[string]string{}, 0
 	var cursor *string
-	seen := map[string]bool{}
-	for pages := 0; ; pages++ {
+	seen := map[[sha256.Size]byte]bool{} // a digest, so a server's long cursors are not all kept
+	for {
 		var page struct {
 			Tools      []liveTool `json:"tools"`
 			NextCursor *string    `json:"nextCursor"`
 		}
 		if err := callResult(ctx, conn, "tools/list", params(cursor), &page); err != nil {
-			if pages > 0 && ctx.Err() != nil {
-				return nil, nil, 0, toolListIncompleteError{fmt.Sprintf("the time limit ran out after %d pages", pages)}
+			if cursor != nil && ctx.Err() != nil {
+				return nil, nil, 0, toolListIncompleteError{fmt.Sprintf("the time limit ran out after %d pages", len(seen))}
 			}
 			return nil, nil, 0, fmt.Errorf("tools/list: %w", err)
 		}
@@ -493,10 +494,11 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) ma
 		if next == nil || emptyEnds && *next == "" {
 			return names, hashes, tokens, nil
 		}
-		if seen[*next] {
+		key := sha256.Sum256([]byte(*next))
+		if seen[key] {
 			return nil, nil, 0, toolListIncompleteError{"the server sent the same page cursor twice"}
 		}
-		seen[*next] = true
+		seen[key] = true
 		cursor = next
 	}
 }
