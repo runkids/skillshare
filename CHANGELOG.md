@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.38.6] - 2026-12-12
+
+### New Features
+
+#### Install
+
+- **Skills from HTTPS archives** — `skillshare install` takes a URL whose path ends in `.zip`, `.tar`, `.tar.gz` or `.tgz`, for publishers that ship skills as a download instead of a Git repository. The downloaded bytes decide the format, so a mislabelled URL still installs. The archive goes through the usual skill discovery, selection (`-s`, `--name`, `--into`) and security audit; unsafe paths, links, devices and `.git` entries are refused, and downloads are limited to 10 MiB and extraction to 25 MiB and 1,000 entries, which `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES`, `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` and `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` raise. Metadata records the URL, the member as `#skill=<path>` and a hash of the files installed, so `check` and `update` report an update only when that skill's own files change, not when the archive is repacked or another member changes.
+
+  ```bash
+  skillshare install https://host/pack.zip -s brief --into legal
+  skillshare install https://host/release-1.2.0.tar.gz
+  ```
+
+  A URL with a query, such as a signed download link, can carry a token, so it is never written to metadata or project config: the skill installs as an unmanaged copy with a warning, `check` and `update` skip it, and the dashboard will not save it as a skill's source. Archive sources install skills only, without Git tracking or refs. See [install](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives). Refs: #883, #885, #1314, #1315, #1316.
+
+#### Muse Code
+
+- **Plugins in Muse accounts** — Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which an account's `config_dir` does not cover, so 0.38.5 left Muse accounts off the plugin targets. A Muse account now takes `data_dir`, the folder its Muse reads as `$XDG_DATA_HOME/muse`, and becomes a plugin target; Skillshare runs `muse` for it with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders above `config_dir` and `data_dir`. An account without `data_dir` still gets no plugins, and its target page in the dashboard says why. When `XDG_DATA_HOME` in your shell points at an account's store, the plain `muse` target is blocked, so neither replaces the other's plugins.
+
+  ```bash
+  skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+  ```
+
+  See [plugin](https://skillshare.runkids.cc/docs/reference/commands/plugin#accounts). Refs: #1307, #1312.
+
+### Bug Fixes
+
+- **`mcp check --live` reads every page of a tool list** — the live probe stopped after 50 pages of `tools/list` and pinned what it had as the complete list, so tools past page 50 were never compared, though an Agent still reads them. The probe now reads until the list ends, within its time limit. A server that sends the same page cursor twice, or is still paging when the time limit runs out, fails with that reason, nothing is pinned, and an earlier baseline stays as it was; `--timeout` gives a long list more time. For servers on MCP 2026-07-28, an empty `nextCursor` is followed as that version requires instead of ending the list after the first page. In the dashboard's tool picker these failures say the list never ended instead of asking you to check the server's URL or command. See [mcp](https://skillshare.runkids.cc/docs/reference/commands/mcp). Refs: #1317, #1318.
+
 ## [0.38.5] - 2026-12-11
 
 ### New Features
