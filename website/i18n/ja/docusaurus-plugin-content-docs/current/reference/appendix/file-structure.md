@@ -69,7 +69,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   └── backups/             # 各書き込みが置き換えた値（ファイルごとに最新 20 件）
 ├── mcp/                     # MCP sync state (auto-managed)
 │   ├── state.json           # Which native entries Skillshare owns
-│   ├── tool-pins.json       # Tool definition hashes recorded by mcp check --live
+│   ├── tool-pins.json       # mcp check --accept-tools で承認したツールのハッシュ（v2）
 │   ├── tool-costs.json      # mcp check --live が数えたツールのトークン数（キャッシュ）
 │   └── backups/             # Agent files before each write (newest 20 per file)
 └── plugins/                 # Reviewed local copies of plugin sources

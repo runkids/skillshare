@@ -129,7 +129,8 @@ export extern "skillshare mcp" [
     --from: string@"nu-complete skillshare mcp-target"
     --url: string
     --file: string
-    --revision: string
+    --revision: string # Preview or tool review revision
+    --root: string # check: server project root
     --sync
     --replace
     --disabled # add: turn off the server in the project
@@ -138,7 +139,7 @@ export extern "skillshare mcp" [
     --json
     --no-dns # Skip host lookups
     --live # check: start or call each server
-    --accept-tools # check --live: accept the tools a server lists as the new baseline
+    --accept-tools # check --live: accept tools for the baseline
     --timeout: string # check --live: per-server timeout, such as 10s
     --http: string # serve: Streamable HTTP listen address
     --tls-cert: string # serve --http: TLS certificate file

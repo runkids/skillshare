@@ -59,6 +59,7 @@ func TestMCPLiveHelperServer(t *testing.T) {
 		_ = out.Encode(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 	}
 	initialized := false
+	pageNumber := 0
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		var msg struct {
@@ -72,11 +73,16 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			os.Exit(6)
 		}
 		switch {
+		case mode == "raw" && msg.Method == "tools/list":
+			reply(msg.ID, json.RawMessage(os.Getenv("MCP_LIVE_TOOLS")))
+		case mode == "endless" && msg.Method == "tools/list":
+			pageNumber++
+			reply(msg.ID, map[string]any{"tools": []map[string]string{{"name": fmt.Sprintf("a%d", pageNumber)}}, "nextCursor": "more"})
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "endless" || mode == "raw") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
 		case mode == "modern" && msg.Method == "tools/list" && msg.Params.Cursor == "":
@@ -140,14 +146,62 @@ func assertNoSecret(t *testing.T, report *CheckReport) {
 
 var tokenEnv = map[string]string{"LIVE_TOKEN": liveSecret}
 
+func TestLiveRejectsPartialToolList(t *testing.T) {
+	svc := checkService(t, liveConfig("endless", nil))
+	report, err := svc.Check(liveCheck(10*time.Second, tokenEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, finding := liveOf(t, report)
+	if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "returned more than 50 pages; a partial tool list is not used") {
+		t.Fatalf("partial list accepted: live = %+v, finding = %+v", live, finding)
+	}
+}
+
+func TestLiveRejectsInvalidToolLists(t *testing.T) {
+	cases := map[string]string{
+		"missing":            `{}`,
+		"null":               `{"tools":null}`,
+		"non-object":         `{"tools":[1]}`,
+		"missing-name":       `{"tools":[{}]}`,
+		"duplicate-name":     `{"tools":[{"name":"x"},{"name":"x"}]}`,
+		"duplicate-key":      `{"tools":[{"name":"x","name":"y"}]}`,
+		"escape-name":        `{"tools":[{"name":"bad\u001bname"}]}`,
+		"newline-name":       `{"tools":[{"name":"bad\nname"}]}`,
+		"escape-key":         `{"tools":[{"name":"tool","bad\u001bkey":1}]}`,
+		"redacted-duplicate": `{"tools":[{"name":"s3cr3t-live-value"},{"name":"[redacted]"}]}`,
+	}
+	for name, page := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc := checkService(t, liveConfig("raw", map[string]string{"MCP_LIVE_TOOLS": page}))
+			report, err := svc.Check(liveCheck(10*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, finding := liveOf(t, report)
+			if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "tools/list returned") {
+				t.Fatalf("invalid list accepted: %+v %+v", live, finding)
+			}
+			if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {
+				t.Fatalf("invalid list wrote pins: %v", err)
+			}
+		})
+	}
+}
+
 func TestLiveStdioDiscover(t *testing.T) {
 	report, err := checkService(t, liveConfig("modern", nil)).Check(liveCheck(10*time.Second, tokenEnv))
 	if err != nil {
 		t.Fatal(err)
 	}
 	live, f := liveOf(t, report)
+	if live == nil {
+		t.Fatalf("missing live result: %+v", live)
+	}
+	got := *live
+	got.Review = nil
 	want := CheckLive{ProtocolVersion: "2026-07-28", ServerInfo: LiveServerInfo{Name: "helper", Version: "1.2.3"}, Tools: 2, ToolNames: []string{"a", "b"}}
-	if f.Level != "info" || live == nil || !reflect.DeepEqual(*live, want) || !report.Servers[0].OK {
+	if f.Level != "info" || live == nil || !reflect.DeepEqual(got, want) || !report.Servers[0].OK {
 		t.Fatalf("live = %+v, finding = %+v", live, f)
 	}
 }
@@ -158,8 +212,13 @@ func TestLiveStdioFallsBackToInitialize(t *testing.T) {
 		t.Fatal(err)
 	}
 	live, f := liveOf(t, report)
+	if live == nil {
+		t.Fatalf("missing live result: %+v", live)
+	}
+	got := *live
+	got.Review = nil
 	want := CheckLive{ProtocolVersion: "2025-11-25", ServerInfo: LiveServerInfo{Name: "legacy", Version: "0.9"}, Tools: 3, ToolNames: []string{"a", "b", "c"}}
-	if live == nil || !reflect.DeepEqual(*live, want) {
+	if live == nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("live = %+v, finding = %+v", live, f)
 	}
 }
@@ -297,8 +356,14 @@ func TestLiveHTTPDiscoverJSON(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
 	})
 	want := CheckLive{ProtocolVersion: "2026-07-28", ServerInfo: LiveServerInfo{Name: "remote", Version: "2"}, Tools: 1, ToolNames: []string{"x"}}
-	if f.Level != "info" || report.Servers[0].Live == nil || !reflect.DeepEqual(*report.Servers[0].Live, want) {
-		t.Fatalf("live = %+v, finding = %+v", report.Servers[0].Live, f)
+	live := report.Servers[0].Live
+	if live == nil {
+		t.Fatalf("missing live result: %+v", live)
+	}
+	got := *live
+	got.Review = nil
+	if f.Level != "info" || !reflect.DeepEqual(got, want) {
+		t.Fatalf("live = %+v, finding = %+v", live, f)
 	}
 }
 
@@ -338,8 +403,14 @@ func TestLiveHTTPFallsBackToInitialize(t *testing.T) {
 		}
 	})
 	want := CheckLive{ProtocolVersion: "2025-06-18", ServerInfo: LiveServerInfo{Name: "old", Version: "1"}, Tools: 2, ToolNames: []string{"x", "y"}}
-	if report.Servers[0].Live == nil || !reflect.DeepEqual(*report.Servers[0].Live, want) {
-		t.Fatalf("live = %+v, finding = %+v", report.Servers[0].Live, f)
+	live := report.Servers[0].Live
+	if live == nil {
+		t.Fatalf("missing live result: %+v", live)
+	}
+	got := *live
+	got.Review = nil
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("live = %+v, finding = %+v", live, f)
 	}
 }
 

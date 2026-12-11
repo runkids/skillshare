@@ -60,9 +60,10 @@ type CheckOptions struct {
 	// Live starts each stdio server and sends requests to each remote one, after the
 	// static checks; nothing else in a check does either.
 	Live bool
-	// AcceptTools, with Live, records the tool definitions a probe returns as the new baseline
-	// instead of reporting how they differ from the old one.
-	AcceptTools bool
+	// AcceptTools preserves approval of the current probe when no revision is supplied.
+	AcceptTools    bool
+	AcceptRevision string
+	Root           *string
 	// Timeout bounds each live probe; zero means DefaultLiveTimeout.
 	Timeout time.Duration
 	// ClientVersion is the clientInfo version a live probe sends.
@@ -100,11 +101,23 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		}
 	}
 	selected := all
+	if opts.Root != nil {
+		// mcp.projects keys are cleaned absolute paths; any other root would select nothing.
+		root := *opts.Root
+		if root != "" {
+			root = filepath.Clean(root)
+			if _, ok := source.Projects[root]; !ok {
+				return nil, fmt.Errorf("%w: %s is not an mcp.projects root; use '' for the global list", ErrUnknownProject, *opts.Root)
+			}
+		}
+		selected = slices.DeleteFunc(slices.Clone(all), func(k checkKey) bool { return k.root != root })
+	}
 	if len(opts.Names) > 0 {
+		pool := selected
 		selected = nil
 		for _, name := range opts.Names {
 			found := false
-			for _, k := range all {
+			for _, k := range pool {
 				if k.name == name {
 					found = true
 					if !slices.Contains(selected, k) {
@@ -113,7 +126,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(all))
+				return nil, fmt.Errorf("unknown MCP server %q; known servers: %s", name, knownNames(pool))
 			}
 		}
 	}
@@ -242,7 +255,9 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result.Findings = append(result.Findings, f)
 	}
 	if opts.Live {
-		s.checkLive(source, report, opts)
+		if err := s.checkLive(source, report, opts); err != nil {
+			return nil, err
+		}
 	}
 	for i := range report.Servers {
 		result := &report.Servers[i]
