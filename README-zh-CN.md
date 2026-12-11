@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.5 — Muse Code 现在支持 hooks 和 plugins。hooks 会同步到 Muse 的 `settings.json` 和项目的 `.muse/hooks.json`；plugins 用 `muse plugins install` 以全局方式安装，Skillshare 不会替你批准它们的 hooks 或 MCP 服务器。Muse 目标现在可以是第二个配置目录，Muse 的 MCP 服务器也会写在 Muse 读取的 `mcpServers` 下面。 [plugin 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/plugin) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.6 — `skillshare install` 现在可以从 HTTPS 上的归档安装 skills：以 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 结尾的 URL 会经过平常的 skill 选择和安全审计，`check` 和 `update` 会把已安装的文件和重新下载的内容比较。带查询参数的 URL（例如签名下载链接）可能含有 token，因此会安装为不受管理的副本，且绝不会被保存。设置了 `data_dir` 的 Muse 账户现在是 plugin 目标，`mcp check --live` 也会读完 server 工具列表的每一页。 [install 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/install#https-zip-archives) · [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

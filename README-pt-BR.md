@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.5 — o Muse Code ganha hooks e plugins. Os hooks são sincronizados com o `settings.json` do Muse e com o `.muse/hooks.json` de um projeto; os plugins são instalados com `muse plugins install`, globalmente, e o Skillshare nunca aprova por você os hooks ou servidores MCP deles. Um alvo Muse agora pode ser um segundo diretório de configuração, e os servidores MCP do Muse são gravados em `mcpServers`, onde o Muse os lê. [Referência de plugins →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.6 — o `skillshare install` instala skills de arquivos compactados via HTTPS: uma URL terminada em `.zip`, `.tar`, `.tar.gz` ou `.tgz` passa pela seleção de skills e pela auditoria de segurança de sempre, e `check` e `update` comparam os arquivos instalados com um novo download. Uma URL com query, como um link de download assinado, é instalada como cópia não gerenciada e nunca é salva, pois pode conter um token. Uma conta do Muse com `data_dir` agora é um alvo de plugins, e o `mcp check --live` lê todas as páginas da lista de ferramentas de um servidor. [Referência do install →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

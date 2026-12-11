@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.5 — Muse Code artık hook'lar ve plugin'ler alıyor. Hook'lar Muse'un `settings.json` dosyasına ve bir projenin `.muse/hooks.json` dosyasına senkronize edilir; plugin'ler global olarak `muse plugins install` ile kurulur ve Skillshare onların hook'larını ya da MCP sunucularını asla senin yerine onaylamaz. Bir Muse hedefi artık ikinci bir yapılandırma dizini olabilir ve Muse MCP sunucuları, Muse'un okuduğu `mcpServers` altına yazılır. [Plugin başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.6 — `skillshare install` artık HTTPS üzerinden arşivlerden skill kurabiliyor: `.zip`, `.tar`, `.tar.gz` veya `.tgz` ile biten bir URL olağan skill seçiminden ve güvenlik denetiminden geçer; `check` ve `update` kurulu dosyaları yeni bir indirmeyle karşılaştırır. İmzalı bir indirme bağlantısı gibi sorgu içeren bir URL token taşıyabileceği için yönetilmeyen bir kopya olarak kurulur ve asla kaydedilmez. `data_dir` tanımlı bir Muse hesabı artık bir plugin hedefidir ve `mcp check --live` bir sunucunun araç listesinin tüm sayfalarını okur. [Install başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

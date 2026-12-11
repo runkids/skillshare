@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.5 — Muse Code에서 hooks와 plugins를 쓸 수 있습니다. hooks는 Muse의 `settings.json`과 프로젝트의 `.muse/hooks.json`으로 동기화됩니다. plugins는 `muse plugins install`로 전역 설치하며, Skillshare는 그 hooks나 MCP 서버를 대신 승인하지 않습니다. 이제 Muse 타깃을 두 번째 설정 디렉터리로 지정할 수 있고, Muse MCP 서버는 Muse가 읽는 `mcpServers` 아래에 기록됩니다. [plugin 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/plugin) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.6 — `skillshare install`로 HTTPS의 아카이브에서 skills를 설치할 수 있습니다. `.zip`, `.tar`, `.tar.gz`, `.tgz`로 끝나는 URL은 평소의 skill 선택과 보안 감사를 거치고, `check`와 `update`는 설치된 파일을 새로 내려받은 파일과 비교합니다. 서명된 다운로드 링크처럼 쿼리가 있는 URL은 토큰을 담을 수 있어 관리되지 않는 복사본으로 설치되며 저장되지 않습니다. `data_dir`가 있는 Muse 계정은 이제 plugin 타깃이 되고, `mcp check --live`는 서버 도구 목록의 모든 페이지를 읽습니다. [install 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/install#https-zip-archives) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 
