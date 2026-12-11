@@ -11,10 +11,22 @@ import (
 // ZIP returns an archive holding files; names ending in "/" are directories.
 func ZIP(t testing.TB, files map[string]string) []byte {
 	t.Helper()
+	return zipWith(t, files, zip.Deflate)
+}
+
+// StoredZIP is ZIP without compression: the same files in different bytes,
+// as a repacked archive would be.
+func StoredZIP(t testing.TB, files map[string]string) []byte {
+	t.Helper()
+	return zipWith(t, files, zip.Store)
+}
+
+func zipWith(t testing.TB, files map[string]string, method uint16) []byte {
+	t.Helper()
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
 	for name, content := range files {
-		f, err := w.Create(name)
+		f, err := w.CreateHeader(&zip.FileHeader{Name: name, Method: method})
 		if err == nil && content != "" {
 			_, err = f.Write([]byte(content))
 		}

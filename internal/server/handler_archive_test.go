@@ -47,7 +47,7 @@ func TestArchiveSourceEdits(t *testing.T) {
 		}
 		s.skillsStore = install.NewMetadataStore()
 		e := s.skillsStore.SetFromSource("pack", from)
-		e.Version, e.ArchiveSHA256 = "abcdef0", "old-digest"
+		e.Version, e.ContentHash = "abcdef0", "old-content"
 		if err := s.skillsStore.Save(src); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestArchiveSourceEdits(t *testing.T) {
 		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/pack/source", bytes.NewReader(body)))
 		to, _ := install.ParseSource(tc.to)
 		entry := install.LoadMetadataOrNew(src).Get("pack")
-		if rr.Code != http.StatusOK || entry.Source != tc.to || entry.Type != to.MetaType() || entry.Version != "" || entry.ArchiveSHA256 != "" {
+		if rr.Code != http.StatusOK || entry.Source != tc.to || entry.Type != to.MetaType() || entry.Version != "" || entry.ContentHash != "" {
 			t.Errorf("%s -> %s: %d %s; entry %+v", tc.from, tc.to, rr.Code, rr.Body, entry)
 		}
 	}

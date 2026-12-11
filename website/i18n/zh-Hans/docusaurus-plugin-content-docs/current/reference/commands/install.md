@@ -16,7 +16,7 @@ skillshare install https://host/pack.zip -s brief --into legal
 
 URL 路径必须以 `.zip` 结尾。ZIP 沿用常规的技能发现、选择（`-s`、`--name`、`--into`）和安全审计。下载上限为 10 MiB，解压上限为 25 MiB 和 1,000 个条目；可用[环境变量](../appendix/environment-variables.md#archive-limits)提高这些上限。包含不安全路径、链接或 `.git` 条目的归档会被拒绝。取自 URL 或归档成员的默认名称会转换为有效的技能名称（`brief-1.0.0` 变为 `brief-1-0-0`）。
 
-元数据记录 URL、以 `#skill=<path>` 表示的所选成员，以及下载字节的 SHA256，[`check`](./check.md) 和 [`update`](./update.md) 会比较它。ZIP 源仅安装技能，不支持 Git 跟踪或引用；以新文件名发布的版本需从其新 URL 安装。
+元数据记录 URL、以 `#skill=<path>` 表示的所选成员，以及所安装文件的整体哈希。[`check`](./check.md) 和 [`update`](./update.md) 会对重新下载的成员文件计算同样的哈希并比较，因此重新打包的归档或其他成员的变更不算更新。ZIP 源仅安装技能，不支持 Git 跟踪或引用；以新文件名发布的版本需从其新 URL 安装。
 
 含查询参数（`?…`）的 URL，例如签名下载链接，可能带有令牌，因此绝不会写入元数据或项目配置。技能仍会安装并显示警告，成为不受管理的副本：该路径原有的记录或项目配置条目会被移除，`check` 和 `update` 会跳过它，dashboard 也不会把这类 URL 保存为技能的来源。要更新时，请用 `--force` 并带上相同的 `--name` 和 `--into` 重新安装该 URL。
 

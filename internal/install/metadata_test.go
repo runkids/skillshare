@@ -344,7 +344,7 @@ func TestMetadataEntry_SetSource(t *testing.T) {
 	const zip = "https://host/pack.zip#skill=brief"
 	installed := time.Unix(100, 0).UTC()
 	for _, to := range []string{zip, "https://host/new.zip#skill=brief", "https://github.com/team/repo/brief", t.TempDir()} {
-		e := &MetadataEntry{Source: zip, Type: "archive-subdir", Subdir: "brief", ArchiveSHA256: "old-digest",
+		e := &MetadataEntry{Source: zip, Type: "archive-subdir", Subdir: "brief", ContentHash: "old-content",
 			RepoURL: "https://old/repo.git", Version: "abcdef0", Commit: "abcdef0123456789abcdef0123456789abcdef01",
 			TreeHash: "old-tree", Branch: "main", Layout: LayoutDirectory, InstalledAt: installed,
 			FileHashes: map[string]string{"SKILL.md": "sha256:1"}}
@@ -364,7 +364,7 @@ func TestMetadataEntry_SetSource(t *testing.T) {
 		if target.IsGit() {
 			wantRepo = target.CloneURL
 		}
-		if e.Source != to || e.Type != target.MetaType() || e.RepoURL != wantRepo || e.Subdir != target.Subdir || e.ArchiveSHA256 != "" ||
+		if e.Source != to || e.Type != target.MetaType() || e.RepoURL != wantRepo || e.Subdir != target.Subdir || e.ContentHash != "" ||
 			e.Version != "" || e.TreeHash != "" || e.Commit != target.Commit || e.Branch != target.Branch || e.Layout != "" {
 			t.Errorf("%s: kept the old source's provenance: %+v", to, e)
 		}

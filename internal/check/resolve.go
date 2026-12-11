@@ -239,13 +239,10 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 		results[i] = baseResult(s)
 	}
 
-	var remoteHash, defaultBranch string
-	var err error
 	if g.archive {
-		remoteHash, err = install.ArchiveHash(g.url)
-	} else {
-		remoteHash, defaultBranch, err = remote.Hash(g.url, g.branch)
+		return g.resolveArchive(results), nil
 	}
+	remoteHash, defaultBranch, err := remote.Hash(g.url, g.branch)
 	for i := range results {
 		results[i].DefaultBranch = defaultBranch
 	}
@@ -257,15 +254,6 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 		return results, nil
 	}
 
-	if g.archive {
-		for i, s := range g.skills {
-			results[i].Status = "update_available"
-			if s.Entry.ArchiveSHA256 == remoteHash {
-				results[i].Status = "up_to_date"
-			}
-		}
-		return results, nil
-	}
 	// Tree hashes cost a fetch, so they are skipped when every skill is at the
 	// remote commit and when no skill recorded one, unless the source has a
 	// baseline to compare its skill list with.
@@ -284,6 +272,28 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
 	}
 	return results, g.newSkills(store, trees)
+}
+
+// resolveArchive compares each skill's ContentHash with the files its member
+// holds now, so a repacked archive or a change to another member does not
+// count as an update.
+func (g remoteGroup) resolveArchive(results []SkillResult) []SkillResult {
+	entries := make([]*install.MetadataEntry, len(g.skills))
+	for i, s := range g.skills {
+		entries[i] = s.Entry
+	}
+	upstream, errs := install.ArchiveContentHashes(g.url, entries)
+	for i, s := range g.skills {
+		switch {
+		case errs[i] != nil:
+			results[i].Status, results[i].Message = "error", errs[i].Error()
+		case s.Entry.ContentHash != "" && upstream[i] == s.Entry.ContentHash:
+			results[i].Status = "up_to_date"
+		default:
+			results[i].Status = "update_available"
+		}
+	}
+	return results
 }
 
 // newSkills lists the skills the fetched tree holds that were added upstream.

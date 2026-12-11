@@ -29,8 +29,9 @@ type SkillMeta struct {
 	Branch      string            `json:"branch,omitempty"`      // Git branch (when non-default)
 	Commit      string            `json:"commit,omitempty"`      // Full commit SHA, what the lockfile records
 	Layout      string            `json:"layout,omitempty"`      // Files a local install copied
-	// ArchiveSHA256 is the SHA256 of a ZIP source's downloaded bytes.
-	ArchiveSHA256 string `json:"archive_sha256,omitempty"`
+	// ContentHash digests a ZIP skill's installed file hashes. Carried
+	// FileHashes may change; this stays the upstream baseline.
+	ContentHash string `json:"content_hash,omitempty"`
 
 	// Locked is set when Commit came from a lockfile; that commit is recorded
 	// even when the files match what is installed.

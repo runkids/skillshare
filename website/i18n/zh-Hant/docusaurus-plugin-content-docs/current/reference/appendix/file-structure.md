@@ -175,6 +175,7 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 項目中為 `agent`，skill 項目則省略；`tracked` 標示 tracked repo（以 `_` 為前綴）；`group` 是項目安裝到的資料夾 |
 | `version`、`commit`、`tree_hash` | 已安裝的版本；`commit` 是完整 SHA，project 模式會把它鎖定在 `skills.lock.json` |
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
+| `content_hash` | HTTPS ZIP skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |

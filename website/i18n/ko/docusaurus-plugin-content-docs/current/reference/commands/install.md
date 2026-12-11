@@ -16,7 +16,7 @@ skillshare install https://host/pack.zip -s brief --into legal
 
 URL 경로는 `.zip`으로 끝나야 합니다. ZIP은 일반 skill 탐색, 선택(`-s`, `--name`, `--into`), 보안 감사를 거칩니다. 다운로드는 10 MiB, 압축 해제는 25 MiB와 항목 1,000개로 제한되며, [환경 변수](../appendix/environment-variables.md#archive-limits)로 이 제한을 늘릴 수 있습니다. 안전하지 않은 경로, 링크 또는 `.git` 항목이 있는 아카이브는 거부합니다. URL 또는 아카이브 멤버에서 가져온 기본 이름은 유효한 skill 이름으로 바꿉니다(`brief-1.0.0`은 `brief-1-0-0`).
 
-메타데이터에는 URL, `#skill=<path>` 형식의 선택 멤버, 다운로드한 바이트의 SHA256을 기록하며 [`check`](./check.md)와 [`update`](./update.md)가 이를 비교합니다. ZIP 소스는 skill만 설치하며 Git 추적이나 참조는 지원하지 않습니다. 새 파일명으로 게시된 버전은 새 URL로 설치합니다.
+메타데이터에는 URL, `#skill=<path>` 형식의 선택 멤버, 설치한 파일 전체의 해시를 기록합니다. [`check`](./check.md)와 [`update`](./update.md)는 새로 다운로드한 멤버의 파일로 같은 해시를 구해 비교하므로, 아카이브를 다시 패킹하거나 다른 멤버가 바뀐 것은 업데이트로 보지 않습니다. ZIP 소스는 skill만 설치하며 Git 추적이나 참조는 지원하지 않습니다. 새 파일명으로 게시된 버전은 새 URL로 설치합니다.
 
 서명된 다운로드 링크처럼 쿼리(`?…`)가 있는 URL은 토큰을 담을 수 있으므로 메타데이터나 프로젝트 설정에 기록하지 않습니다. skill은 경고와 함께 관리되지 않는 복사본으로 설치됩니다. 해당 경로에 있던 이전 기록이나 프로젝트 설정 항목은 제거되고, `check`와 `update`는 이를 건너뛰며, 대시보드도 이 URL을 skill의 소스로 저장하지 않습니다. 업데이트하려면 `--force`와 같은 `--name`, `--into`를 붙여 해당 URL을 다시 설치하세요.
 

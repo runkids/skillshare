@@ -21,11 +21,13 @@ import (
 func TestArchiveCLIEndToEnd(t *testing.T) {
 	var mu sync.Mutex
 	var payload []byte
-	serve := func(member, version string) {
-		zip := testutil.ZIP(t, map[string]string{member + "/SKILL.md": "# Brief " + version})
+	servePayload := func(zip []byte) {
 		mu.Lock()
 		payload = zip
 		mu.Unlock()
+	}
+	serve := func(member, version string) {
+		servePayload(testutil.ZIP(t, map[string]string{member + "/SKILL.md": "# Brief " + version}))
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
@@ -116,6 +118,32 @@ func init() {
 			}
 		})
 	}
+
+	t.Run("compares-files-per-skill", func(t *testing.T) {
+		files := map[string]string{"a/SKILL.md": "# A", "b/SKILL.md": "# B"}
+		servePayload(testutil.ZIP(t, files))
+		sb := testutil.NewSandbox(t)
+		sb.BinaryPath = binary
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		sb.RunCLI("install", srv.URL+"/pack.zip", "-s", "a,b").AssertSuccess(t)
+		servePayload(testutil.StoredZIP(t, files))
+		sb.RunCLI("check", "--json", "--exit-code").AssertSuccess(t)
+		files["b/SKILL.md"] = "# B v2"
+		servePayload(testutil.ZIP(t, files))
+		result := sb.RunCLI("update", "--all", "--json")
+		result.AssertSuccess(t)
+		var counts struct {
+			Updated  int
+			UpToDate int `json:"up_to_date"`
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &counts); err != nil || counts.Updated != 1 || counts.UpToDate != 1 {
+			t.Fatalf("update after one member changed = %s %v", result.Stdout, err)
+		}
+		if got := sb.ReadFile(filepath.Join(sb.SourcePath, "b", "SKILL.md")); got != "# B v2" {
+			t.Fatalf("changed member not updated: %s", got)
+		}
+	})
 
 	t.Run("query-url-not-recorded", func(t *testing.T) {
 		serve("brief", "v1")
