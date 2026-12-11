@@ -222,7 +222,7 @@ A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs 
 
 ### Another account of an Agent {#accounts}
 
-A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
+A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir` (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
 
 ```yaml
 targets:
@@ -238,7 +238,19 @@ skillshare plugin import demo@market --from claude-work
 
 An account with [`cli`](/docs/reference/targets/configuration#agent-config-dir) runs that compatible CLI instead, such as `omo` for a Pi account, against the same config directory. A Pi account also sets `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`, which Pi forks read before `PI_CODING_AGENT_DIR`. If the CLI cannot be found, the operation fails; Skillshare does not fall back to the Agent's own.
 
-A Muse account is not a plugin target yet: Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which the account's `config_dir` does not cover.
+A Muse account is a plugin target when it has [`data_dir`](/docs/reference/targets/configuration#agent-config-dir). Muse keeps installed plugins under `$XDG_DATA_HOME/muse`, which `config_dir` does not cover, so Skillshare runs `muse` with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders above `config_dir` and `data_dir`. A Muse account without `data_dir` gets no plugins, because its Muse would share your own plugin store.
+
+```yaml
+targets:
+  muse-work:
+    agent: muse
+    config_dir: ~/.muse-work/muse
+    data_dir: ~/.local/share/muse-work/muse
+```
+
+If you start that Muse with `XDG_CONFIG_HOME=~/muse-config` and `XDG_DATA_HOME=~/muse-data`, set `config_dir: ~/muse-config/muse` and `data_dir: ~/muse-data/muse`.
+
+When `XDG_DATA_HOME` in the shell running Skillshare points at an account's store, the `muse` target is blocked, since it would manage the account's plugins as yours. Run Skillshare from a shell without it to manage your own Muse plugins.
 
 The account takes the operations of the Agent it belongs to and keeps its own bindings under its own name, so a plugin can be installed in one account and not in the other. Accounts exist in global scope only: a project's plugins belong to the project, not to one account. `--target` and `--from` accept the account name, and the terminal picker and the dashboard's Plugins page list it next to the Agents.
 

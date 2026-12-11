@@ -590,7 +590,7 @@ skillshare가 동기화하는 대상 도구에 속한 변수입니다. 각 도�
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage)는 이 절대 경로 폴더에 있는 Pi 세션 로그의 skill 로드도 집계합니다 |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR`과 마찬가지로 OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다 |
 | `PI_CONFIG_FILES` | Oh My Pi | 설정 오버레이가 바꿀 수 있으므로 활성화된 OMP 확장을 알 수 없음으로 보고합니다 |
-| `XDG_DATA_HOME` | Muse Code | Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관합니다. Skillshare는 그곳에 설치한 [plugin](/docs/reference/commands/plugin)을 해당 폴더에 묶어 두므로, 변수가 바뀌면 원래대로 되돌릴 때까지 이를 차단합니다 |
+| `XDG_DATA_HOME` | Muse Code | Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관합니다. Skillshare는 그곳에 설치한 [plugin](/docs/reference/commands/plugin)을 해당 폴더에 묶어 두므로, 변수가 바뀌면 원래대로 되돌릴 때까지 이를 차단합니다. Muse 계정의 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)는 그 계정에만 `XDG_DATA_HOME`으로 설정됩니다. 변수가 계정의 저장소를 가리키는 동안에는 일반 `muse` target이 차단됩니다 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target의 홈으로, `~/.config/herdr-app` 대신 사용됩니다 |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | 전역 skills, agents, 지침 파일과 Goose의 MCP `config.yaml`은 도구가 읽는 위치에 들어갑니다. [각 도구 자체의 폴더 변수](/docs/reference/targets/supported-targets#tool-folder-variables)를 참고하세요 |
 | `CLAW_CONFIG_HOME` | Claw Code | 전역 skills는 `<CLAW_CONFIG_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |

@@ -615,6 +615,7 @@ export extern "skillshare target" [
     --agent: string@"nu-complete skillshare account-agent" # With add: the Agent this is another account of
     --config-dir: string     # With add: that account's config directory
     --cli: string            # With add: the executable that runs its plugin commands
+    --data-dir: path         # With add: the folder a Muse account reads as $XDG_DATA_HOME/muse
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target
     --all(-a)                # With remove: remove all targets

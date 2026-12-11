@@ -43,6 +43,14 @@ const SHARED_ICONS = 5;
 const cliProblem = (cli: string) =>
   /[\\/]/.test(cli) ? !/^(\/|~[\\/]|[A-Za-z]:[\\/])/.test(cli) : /\s/.test(cli);
 
+// Muse reads its plugins from $XDG_DATA_HOME/muse, so the folder is absolute (or under ~) and named muse.
+const dataDirProblem = (dir: string) =>
+  !/^(\/|~[\\/]|[A-Za-z]:[\\/])/.test(dir) ||
+  dir
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop() !== 'muse';
+
 function FolderField({
   id,
   label,
@@ -112,6 +120,7 @@ export default function AddTargetDialog({
     dir: '',
     named: false,
     cli: '',
+    dataDir: '',
   });
   const [draft, setDraft] = useState(() => {
     const first =
@@ -162,12 +171,15 @@ export default function AddTargetDialog({
   const accountSkills = dir && accountAgent ? moved(accountAgent.path) || `${dir}/skills` : '';
   const cli = account.cli.trim();
   const cliInvalid = mode === 'account' && cliProblem(cli);
+  const isMuse = mode === 'account' && account.agent === 'muse';
+  const dataDir = isMuse ? account.dataDir.trim() : '';
+  const dataDirInvalid = Boolean(dataDir) && dataDirProblem(dataDir);
   const canAdd =
     Boolean(draft.name.trim()) &&
     !taken &&
     !instructionsProblem &&
     (mode === 'account'
-      ? Boolean(dir && accountAgent) && !cliInvalid
+      ? Boolean(dir && accountAgent) && !cliInvalid && !dataDirInvalid
       : Boolean(draft.path.trim()) && (custom || Boolean(known)));
   const add = async () => {
     const name = draft.name.trim();
@@ -175,7 +187,13 @@ export default function AddTargetDialog({
     setError('');
     try {
       if (mode === 'account')
-        await api.addAgentConfigDir(name, account.agent, dir, cli || undefined);
+        await api.addAgentConfigDir(
+          name,
+          account.agent,
+          dir,
+          cli || undefined,
+          dataDir || undefined,
+        );
       else
         await api.addTarget(
           name,
@@ -198,7 +216,13 @@ export default function AddTargetDialog({
     setDraft({ name: '', path: '', agentPath: '' });
     setSkills(true);
     setInstructions({ path: '', import: false });
-    setAccount({ agent: accountAgents[0]?.name ?? '', dir: '', named: false, cli: '' });
+    setAccount({
+      agent: accountAgents[0]?.name ?? '',
+      dir: '',
+      named: false,
+      cli: '',
+      dataDir: '',
+    });
   };
   // The name follows the folder (~/.claude-work gives claude-work) until it is typed. A
   // folder named like the Agent's own (Muse's muse) takes the name of the one above it.
@@ -522,6 +546,29 @@ export default function AddTargetDialog({
                   : t('targets.add.accountCliHint', { name: account.agent })}
               </span>
             </div>
+            {isMuse && (
+              <div className="ss-fld">
+                <label htmlFor="target-data-dir">{t('targets.add.accountDataDir')}</label>
+                <span className={`ss-inp ${dataDirInvalid ? 'err' : ''}`}>
+                  <Folder size={15} className="shrink-0 text-ink-3" />
+                  <input
+                    id="target-data-dir"
+                    className="font-mono"
+                    value={account.dataDir}
+                    onChange={(e) => setAccount({ ...account, dataDir: e.target.value })}
+                    placeholder={`~/.local/share/${draft.name || 'muse-work'}/muse`}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={busy}
+                  />
+                </span>
+                <span className={`hp ${dataDirInvalid ? '!text-bad' : ''}`}>
+                  {dataDirInvalid
+                    ? t('targets.add.accountDataDirInvalid')
+                    : t('targets.add.accountDataDirHint')}
+                </span>
+              </div>
+            )}
             {nameField}
             {dir && (
               <div className="ss-note inf">
@@ -536,6 +583,12 @@ export default function AddTargetDialog({
                     <>
                       <span className="mt-1">{t('targets.add.accountCliRuns')}</span>
                       <span className="break-all font-mono text-[12px]">{cli}</span>
+                    </>
+                  )}
+                  {dataDir && !dataDirInvalid && (
+                    <>
+                      <span className="mt-1">{t('targets.add.accountPluginsIn')}</span>
+                      <span className="break-all font-mono text-[12px]">{dataDir}</span>
                     </>
                   )}
                 </span>

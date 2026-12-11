@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"sort"
 )
@@ -14,6 +15,9 @@ type Account struct {
 	// CLI runs the plugin commands instead of the Agent's own executable, for a compatible
 	// CLI such as omo for Pi. Empty means the Agent's.
 	CLI string
+	// DataDir is what a Muse account's Muse reads as $XDG_DATA_HOME/muse, where it installs
+	// plugins. A Muse account without one is not a plugin target, so it never shares yours.
+	DataDir string
 }
 
 // accountEnv names, for each Agent whose plugins follow its config directory, the
@@ -26,6 +30,11 @@ var piForkEnv = []string{"SENPI_CODING_AGENT_DIR", "OMO_CODING_AGENT_DIR"}
 
 // env points an account's CLI at the account's directory.
 func (a Account) env() []string {
+	// Muse reads $XDG_CONFIG_HOME/muse and $XDG_DATA_HOME/muse, and config_dir and data_dir
+	// are those folders, so the variables are the folders above them.
+	if a.Agent == "muse" {
+		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(filepath.Clean(a.Dir)), "XDG_DATA_HOME=" + filepath.Dir(filepath.Clean(a.DataDir))}
+	}
 	env := []string{accountEnv[a.Agent] + "=" + a.Dir}
 	if a.Agent == "pi" {
 		for _, name := range piForkEnv {
@@ -45,8 +54,17 @@ func (s *Service) account(target string) (Account, bool) {
 	if !ok || s.ProjectRoot != "" || a.Dir == "" {
 		return Account{}, false
 	}
-	_, supported := accountEnv[a.Agent]
-	return a, supported
+	return a, a.plugins()
+}
+
+// plugins reports whether Skillshare can point the account's CLI at the account's own
+// plugins: through its Agent's variable, or for Muse, only once data_dir names its store.
+func (a Account) plugins() bool {
+	if a.Agent == "muse" {
+		return a.DataDir != ""
+	}
+	_, ok := accountEnv[a.Agent]
+	return ok
 }
 
 // agentOf is the Agent that runs a target: an account's Agent, or the target itself.

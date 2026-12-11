@@ -68,7 +68,13 @@ If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plu
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
 ```
 
-`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
+A Muse account keeps its plugins apart from yours only with `--data-dir`, the folder that account's Muse reads as `$XDG_DATA_HOME/muse`. With it, the account is also a [plugin target](./plugin.md#accounts):
+
+```bash
+skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
+```
+
+`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
 
 Removing such a target never fails because of MCP: if `mcp.targets` or a server's `targets` still names it, `skillshare target remove` removes the target and warns you to take the name out there too.
 
@@ -302,6 +308,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
 | `--cli <executable>` | Runs that account's plugin commands with this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
+| `--data-dir <dir>` | For a Muse account: the folder its Muse reads as `$XDG_DATA_HOME/muse`, named `muse`. Makes the account a plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
 ### target remove

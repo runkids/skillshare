@@ -349,6 +349,7 @@ Codex reads the shared `~/.agents/skills` as well, but an account owns only its 
 | `agent` | The built-in Agent: `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` or `omp` (both use `PI_CODING_AGENT_DIR`), `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`, so a folder named `muse`, such as `~/.muse-work/muse`) |
 | `config_dir` | That account's config directory. Absolute or starting with `~`, not the Agent's default one, and used by one target only |
 | `cli` | Optional. Runs the account's [plugin commands](/docs/reference/commands/plugin#accounts) with a compatible CLI instead of the Agent's own, such as `omo` for Pi. A name found on `PATH`, or an absolute path that may start with `~`. One executable without arguments; shell aliases are not seen |
+| `data_dir` | Muse accounts only, optional. The folder that account's Muse reads as `$XDG_DATA_HOME/muse`, where it installs [plugins](/docs/reference/commands/plugin#accounts): a folder named `muse`, such as `~/.local/share/muse-work/muse`, not `~/.local/share/muse`, and used by one target only. Without it, the account gets no plugins |
 
 A compatible CLI that keeps the Agent's commands can run the account's plugins. For example, omo is built on Pi:
 

@@ -74,7 +74,7 @@ func (s *Service) readHost(ctx context.Context, target string) Host {
 	}
 	// An account edited since a read started is another Agent to ask, though its name is the same.
 	account, _ := s.account(target)
-	key := strings.Join([]string{s.ProjectRoot, target, account.Agent, account.Dir, account.CLI}, "\x00")
+	key := strings.Join([]string{s.ProjectRoot, target, account.Agent, account.Dir, account.CLI, account.DataDir}, "\x00")
 	h, ok := s.HostReads.read(ctx, key, func(ctx context.Context) Host { return s.host(ctx, target) })
 	if !ok {
 		h = Host{Target: target}

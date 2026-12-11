@@ -347,6 +347,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l remove-age
 complete -c skillshare -n '__fish_skillshare_using_command target' -l agent -r -a 'claude codex opencode pi omp muse' -d 'With add: the Agent this is another account of'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l config-dir -r -F -d 'With add: the config directory of that account'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l cli -r -d 'With add: the executable that runs its plugin commands'
+complete -c skillshare -n '__fish_skillshare_using_command target' -l data-dir -r -a '(__fish_complete_directories)' -d 'With add: the folder a Muse account reads as $XDG_DATA_HOME/muse'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l skills -r -a 'true false' -d 'Sync skills to this target'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l no-skills -d 'With add: do not sync skills'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l dry-run -s n -d 'Preview changes'

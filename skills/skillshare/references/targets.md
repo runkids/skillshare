@@ -29,7 +29,9 @@ reads the shared `~/.agents/skills`); Claude, OpenCode and Muse also have an age
 accounts can be added, and the target name is also valid in `mcp.targets` and a server's
 `targets`. Optional `--cli <executable>` (`cli:` in config.yaml) runs the account's plugin
 commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absolute path, no
-arguments, shell aliases not seen. It affects plugins only. OMP accounts support
+arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
+with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
+named `muse`, never `~/.local/share/muse`. OMP accounts support
 skills, instructions, files, MCP and native code hooks; plugin sync is not supported.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no

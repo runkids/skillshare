@@ -163,6 +163,9 @@ type TargetConfig struct {
 	// CLI replaces the Agent's executable for plugin commands, for a compatible CLI such
 	// as omo for Pi: a name found on PATH or an absolute path.
 	CLI string `yaml:"cli,omitempty"`
+	// DataDir is the folder a Muse account's Muse reads as $XDG_DATA_HOME/muse, where it
+	// installs plugins. A Muse account without one gets no plugins.
+	DataDir string `yaml:"data_dir,omitempty"`
 
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`
@@ -997,6 +1000,7 @@ func (c *Config) cloneForSave() *Config {
 			tc.Path = fold(tc.Path)
 			tc.ConfigDir = fold(tc.ConfigDir)
 			tc.CLI = fold(tc.CLI)
+			tc.DataDir = fold(tc.DataDir)
 			if tc.Skills != nil {
 				skills := *tc.Skills
 				skills.Path = fold(skills.Path)

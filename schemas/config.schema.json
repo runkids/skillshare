@@ -395,7 +395,7 @@
       "type": "object",
       "description": "Configuration for a single sync target. Supports both legacy flat format (path/mode/include/exclude) and new resource sub-keys (skills/agents). Legacy flat fields are auto-migrated to skills: on load.",
       "additionalProperties": false,
-      "dependentRequired": { "agent": ["config_dir"], "config_dir": ["agent"], "cli": ["agent", "config_dir"] },
+      "dependentRequired": { "agent": ["config_dir"], "config_dir": ["agent"], "cli": ["agent", "config_dir"], "data_dir": ["agent", "config_dir"] },
       "properties": {
         "agent": {
           "type": "string",
@@ -411,6 +411,11 @@
           "type": "string",
           "description": "Runs this account's plugin commands with a compatible CLI instead of the Agent's own, such as omo for Pi. A name found on PATH, or an absolute path that may start with ~. One executable, without arguments; shell aliases are not seen. Goes with agent and config_dir.",
           "examples": ["omo", "~/bin/omo"]
+        },
+        "data_dir": {
+          "type": "string",
+          "description": "For a Muse account only: the folder its Muse reads as $XDG_DATA_HOME/muse, where it installs plugins, which is named muse. Absolute or starting with ~, and not ~/.local/share/muse. A Muse account without it gets no plugins. Goes with agent and config_dir.",
+          "examples": ["~/.local/share/muse-work/muse"]
         },
         "path": {
           "type": "string",

@@ -496,6 +496,7 @@ _skillshare() {
                         '--agent[With add: the Agent this is another account of]:agent:(claude codex opencode pi omp muse)' \
                         '--config-dir[With add: the config directory of that account]:dir:_files -/' \
                         '--cli[With add: the executable that runs its plugin commands]:executable:_command_names' \
+                        '--data-dir[With add: the folder a Muse account reads as $XDG_DATA_HOME/muse]:directory:_files -/' \
                         '--skills=[Sync skills to this target]:enabled:(true false)' \
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \

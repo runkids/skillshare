@@ -133,6 +133,8 @@ export interface Target {
   configDir?: string;
   /** The executable that runs its plugin commands, when not the Agent's own */
   cli?: string;
+  /** A Muse account's plugin data folder, read as $XDG_DATA_HOME/muse */
+  dataDir?: string;
   path: string;
   mode: string;
   targetNaming: string;

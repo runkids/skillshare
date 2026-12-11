@@ -2,10 +2,13 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
+
+	"skillshare/internal/utils"
 )
 
 // globalSpec finds a built-in target by name or alias.
@@ -97,8 +100,10 @@ func AgentConfigDirPaths(agent, dir string) (skills, agents string, err error) {
 	}
 	// Muse has no variable of its own and reads $XDG_CONFIG_HOME/muse, so it reads no
 	// other folder name.
-	if spec.Name == "muse" && filepath.Base(filepath.Clean(dir)) != "muse" {
-		return "", "", fmt.Errorf("config_dir %s: Muse reads $XDG_CONFIG_HOME/muse, so the folder must be named muse, such as ~/.muse-work/muse", dir)
+	if spec.Name == "muse" {
+		if err := museFolder("config_dir", "XDG_CONFIG_HOME", "~/.muse-work/muse", dir); err != nil {
+			return "", "", err
+		}
 	}
 	base := normalizeTargetPath(spec.ConfigDir)
 	if filepath.Clean(dir) == filepath.Clean(base) {
@@ -121,6 +126,37 @@ func AgentConfigDirPaths(agent, dir string) (skills, agents string, err error) {
 		}
 	}
 	return skills, move(spec.Agents.Global), nil
+}
+
+// museFolder checks a folder Muse finds as $<variable>/muse, so one named muse.
+func museFolder(field, variable, example, dir string) error {
+	if filepath.Base(filepath.Clean(dir)) != "muse" {
+		return fmt.Errorf("%s %s: Muse reads $%s/muse, so the folder must be named muse, such as %s", field, dir, variable, example)
+	}
+	return nil
+}
+
+// museAccountDataDir checks a Muse account's data_dir. Muse reads $XDG_DATA_HOME/muse, so
+// the folder is named muse, and Muse's own one would mix the account's plugins with yours.
+func museAccountDataDir(agent, dir string) (string, error) {
+	if agent != "muse" {
+		return "", fmt.Errorf("data_dir is only for a Muse account, where it is what Muse reads as $XDG_DATA_HOME/muse")
+	}
+	dir = filepath.Clean(expandPath(dir))
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("data_dir %q must be an absolute path or start with ~", dir)
+	}
+	if err := museFolder("data_dir", "XDG_DATA_HOME", "~/.local/share/muse-work/muse", dir); err != nil {
+		return "", err
+	}
+	// Only the default folder is refused here: XDG_DATA_HOME can differ from shell to shell,
+	// and a shell that points it at an account must still load the config. The plugin
+	// commands block the muse target in such a shell instead.
+	home, _ := os.UserHomeDir()
+	if utils.PathsEqual(dir, filepath.Join(home, ".local", "share", "muse")) {
+		return "", fmt.Errorf("data_dir %s is where Muse already keeps your plugins; choose another folder", dir)
+	}
+	return dir, nil
 }
 
 // agentCLI checks the executable an account runs instead of its Agent's. A name is looked
@@ -147,14 +183,25 @@ func (c *Config) expandAgentConfigDirs() error {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	dirs := map[string]string{}
+	dirs, dataDirs := map[string]string{}, map[string]string{}
 	for _, name := range names {
 		target := c.Targets[name]
-		if target.Agent == "" && target.ConfigDir == "" && target.CLI == "" {
+		if target.Agent == "" && target.ConfigDir == "" && target.CLI == "" && target.DataDir == "" {
 			continue
 		}
 		if target.Agent == "" || target.ConfigDir == "" {
-			return fmt.Errorf("targets: %s: agent and config_dir go together, and cli needs both", name)
+			return fmt.Errorf("targets: %s: agent and config_dir go together, and cli and data_dir need both", name)
+		}
+		if target.DataDir != "" {
+			dir, err := museAccountDataDir(target.Agent, target.DataDir)
+			if err != nil {
+				return fmt.Errorf("targets: %s: %w", name, err)
+			}
+			if other, taken := dataDirs[dir]; taken {
+				return fmt.Errorf("targets: %s and %s share data_dir %s", other, name, target.DataDir)
+			}
+			dataDirs[dir] = name
+			target.DataDir = dir
 		}
 		if target.CLI != "" {
 			cli, err := agentCLI(target.CLI)
@@ -188,15 +235,16 @@ func (c *Config) expandAgentConfigDirs() error {
 }
 
 // AddAgentConfigDirTarget adds a target that is another config directory of a built-in
-// Agent and returns the skills path it syncs to. cli is optional; see TargetConfig.CLI.
-func (c *Config) AddAgentConfigDirTarget(name, agent, dir, cli string) (string, error) {
+// Agent and returns the skills path it syncs to. cli and dataDir are optional; see
+// TargetConfig.CLI and TargetConfig.DataDir.
+func (c *Config) AddAgentConfigDirTarget(name, agent, dir, cli, dataDir string) (string, error) {
 	if _, exists := c.Targets[name]; exists {
 		return "", fmt.Errorf("target '%s' already exists", name)
 	}
 	if c.Targets == nil {
 		c.Targets = map[string]TargetConfig{}
 	}
-	tc := TargetConfig{Agent: agent, ConfigDir: dir, CLI: cli, defaultTargetNaming: c.TargetNaming}
+	tc := TargetConfig{Agent: agent, ConfigDir: dir, CLI: cli, DataDir: dataDir, defaultTargetNaming: c.TargetNaming}
 	if mode := NewTargetSkillsMode(c.TargetNaming, c.Mode); mode != "" {
 		tc.Skills = &ResourceTargetConfig{Mode: mode}
 	}

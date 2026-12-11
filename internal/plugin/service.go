@@ -99,6 +99,9 @@ func (s *Service) validate(r Request) error {
 	targets := s.targets()
 	for _, t := range r.Targets {
 		if !slices.Contains(targets, t) {
+			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
+			}
 			return fmt.Errorf("unsupported plugin target %q", t)
 		}
 		if seen[t] {
