@@ -585,6 +585,12 @@ export default function AddTargetDialog({
                       <span className="break-all font-mono text-[12px]">{cli}</span>
                     </>
                   )}
+                  {dataDir && !dataDirInvalid && (
+                    <>
+                      <span className="mt-1">{t('targets.add.accountPluginsIn')}</span>
+                      <span className="break-all font-mono text-[12px]">{dataDir}</span>
+                    </>
+                  )}
                 </span>
               </div>
             )}
