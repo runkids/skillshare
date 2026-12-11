@@ -108,6 +108,8 @@ func (s *Service) storeIdentity(target string) string {
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":
 			dir = herdrHome()
+		case "muse":
+			dir = museDataDir()
 		default:
 			dir = home
 		}
@@ -543,6 +545,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		if c.Failed {
 			return []Change{c}, nil
 		}
+		c.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, removal.ID)
 		changes = append(changes, c)
 	}
 	return changes, nil
@@ -588,6 +591,7 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 			return nil, err
 		}
 		install = s.prepareChange(ctx, r, d, host, install, removal.ompRemoval)
+		install.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, b.ID)
 		if install.Action != "blocked" && install.Action != "skip" {
 			changes = append(changes, removal)
 		}

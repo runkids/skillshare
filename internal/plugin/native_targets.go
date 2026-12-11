@@ -3,8 +3,14 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+
+	"skillshare/internal/sourcewalk"
+	"skillshare/internal/utils"
 )
 
 // These clients do not yet expose a verified non-interactive lifecycle contract.
@@ -22,7 +28,23 @@ func automationProblem(target string) string {
 }
 
 func commandTarget(target string) bool {
-	return target == "copilot" || target == "antigravity-cli" || target == "grok"
+	return target == "copilot" || target == "antigravity-cli" || target == "grok" || target == "muse"
+}
+
+// nativeVerb is the command group a command target's CLI files its plugin commands under.
+func nativeVerb(agent string) string {
+	if agent == "muse" {
+		return "plugins"
+	}
+	return "plugin"
+}
+
+// nativeRemove is the subcommand that uninstalls a plugin.
+func nativeRemove(agent string) string {
+	if agent == "muse" {
+		return "remove"
+	}
+	return "uninstall"
 }
 
 func (s *Service) commandHost(ctx context.Context, target string) Host {
@@ -39,7 +61,11 @@ func (s *Service) commandHost(ctx context.Context, target string) Host {
 	}
 	{
 		agent := s.agentOf(target)
-		args := []string{"plugin", "list", "--json"}
+		if agent == "muse" {
+			h.NoteKey = "plugins.note.muse"
+			h.Note = "Muse runs a plugin's skills and commands once it is installed. Its hooks, MCP servers and agent definitions stay off until you approve them with muse plugins approve; Skillshare never approves them."
+		}
+		args := []string{nativeVerb(agent), "list", "--json"}
 		var data []byte
 		data, err = s.run(ctx, target, args...)
 		if err == nil {
@@ -54,6 +80,9 @@ func (s *Service) commandHost(ctx context.Context, target string) Host {
 }
 
 func parseCommandInventory(target string, data []byte) ([]Installed, error) {
+	if target == "muse" {
+		return parseMuseInventory(data)
+	}
 	if target == "antigravity-cli" {
 		trimmed := strings.TrimSpace(string(data))
 		if trimmed == "" || trimmed == "[]" || trimmed == "No imported plugins." || trimmed == "No plugins installed." {
@@ -110,13 +139,14 @@ func (s *Service) verifyNativeTarget(ctx context.Context, target, action, id str
 	}
 	command := action
 	if action == "remove" || action == "uninstall" {
-		command = "uninstall"
+		command = nativeRemove(agent)
 	}
-	if action == "update" && agent == "antigravity-cli" {
+	// Muse updates by installing the managed snapshot again, as agy does.
+	if action == "update" && (agent == "antigravity-cli" || agent == "muse") {
 		command = "install"
 	}
 	// agy handles --help on subcommands as ordinary arguments; its parent help is safe.
-	args := []string{"plugin", command, "--help"}
+	args := []string{nativeVerb(agent), command, "--help"}
 	if agent == "antigravity-cli" {
 		args = []string{"plugin", "--help"}
 	}
@@ -125,17 +155,18 @@ func (s *Service) verifyNativeTarget(ctx context.Context, target, action, id str
 }
 
 func (s *Service) applyNativeTarget(ctx context.Context, c Change, b Binding, root string) error {
+	agent := s.agentOf(c.Target)
 	remove := c.Action == "remove" || c.Action == "uninstall"
-	command, argument := "install", root
+	args := []string{nativeVerb(agent), "install", root}
 	if remove {
-		command, argument = "uninstall", b.ID
+		args = []string{nativeVerb(agent), nativeRemove(agent), b.ID}
 	}
 	if !remove && root == "" {
 		return fmt.Errorf("this imported plugin has no reviewed reinstall source; install in the native client and import again")
 	}
 	// Reinstallation may reset a disabled native plugin. Require the native client
 	// to update those installations rather than silently changing enablement.
-	if c.Action == "update" {
+	if c.Action == "update" && agent != "muse" {
 		enabled := false
 		for _, item := range s.host(ctx, c.Target).Installed {
 			if item.ID == b.ID && item.EnabledKnown && item.Enabled {
@@ -147,8 +178,27 @@ func (s *Service) applyNativeTarget(ctx context.Context, c Change, b Binding, ro
 			return fmt.Errorf("update this plugin in the native client to preserve its native enabled state")
 		}
 	}
-	if _, err := s.run(ctx, c.Target, "plugin", command, argument); err != nil {
+	disabled := false
+	if agent == "muse" && !remove {
+		var err error
+		if args, disabled, err = s.museInstallArgs(ctx, c.Target, b.ID, root, args); err != nil {
+			return err
+		}
+		disabled = disabled || c.keepDisabled
+	}
+	if _, err := s.run(ctx, c.Target, args...); err != nil {
+		// The generic failure would point at authentication; Muse's own check says what it refused.
+		var failed agentError
+		if agent == "muse" && !remove && errors.As(err, &failed) && failed.key == "plugins.error.commandFailed" {
+			return agentError{cause: err, key: "plugins.error.museInstall", args: map[string]string{"path": root},
+				message: fmt.Sprintf("Muse did not install the plugin; run muse plugins validate %s to see why. Muse refuses a plugin with an MCP server that is not stdio or sets env", root)}
+		}
 		return err
+	}
+	if agent == "muse" && disabled {
+		if _, err := s.run(ctx, c.Target, nativeVerb(agent), "disable", b.ID); err != nil {
+			return fmt.Errorf("Muse updated the plugin but did not keep it disabled: %w", err)
+		}
 	}
 	h := s.host(ctx, c.Target)
 	if h.Error != "" {
@@ -166,4 +216,81 @@ func (s *Service) applyNativeTarget(ctx context.Context, c Change, b Binding, ro
 		return nil
 	}
 	return fmt.Errorf("plugin was not found after native installation")
+}
+
+// parseMuseInventory reads muse plugins list --json: each entry wraps the installed record.
+func parseMuseInventory(data []byte) ([]Installed, error) {
+	var envelope struct {
+		Plugins []struct {
+			Record struct {
+				ID      string `json:"id"`
+				Version string `json:"version"`
+				Enabled *bool  `json:"enabled"`
+				Source  struct {
+					Path string `json:"path"`
+				} `json:"source"`
+			} `json:"record"`
+		} `json:"plugins"`
+	}
+	if json.Unmarshal(data, &envelope) != nil || envelope.Plugins == nil {
+		return nil, fmt.Errorf("unrecognized muse plugin inventory")
+	}
+	result := []Installed{}
+	for _, row := range envelope.Plugins {
+		if !validTargetID("muse", row.Record.ID) {
+			return nil, fmt.Errorf("invalid native plugin identifier")
+		}
+		item := Installed{ID: row.Record.ID, Name: row.Record.ID, Version: row.Record.Version, Installed: true, Scope: "user", EnabledKnown: row.Record.Enabled != nil, path: row.Record.Source.Path}
+		if row.Record.Enabled != nil {
+			item.Enabled = *row.Record.Enabled
+		}
+		result = append(result, item)
+	}
+	return result, nil
+}
+
+// museInstallArgs checks what Muse already holds under id before installing root. Muse
+// refuses an id installed from another folder unless the user scope is named, so the
+// scope is added only when that folder is one of Skillshare's own snapshots; a plugin
+// the user installed from their own folder is left alone. disabled reports a plugin
+// Muse lists as disabled, which Skillshare disables again after the install.
+func (s *Service) museInstallArgs(ctx context.Context, target, id, root string, args []string) ([]string, bool, error) {
+	h := s.host(ctx, target)
+	if h.Error != "" {
+		return nil, false, fmt.Errorf("could not read Muse's plugins: %s", h.Error)
+	}
+	for _, item := range h.Installed {
+		if item.ID != id {
+			continue
+		}
+		// Muse may record the folder with its symlinks resolved, so both sides are compared that way.
+		if path := sourcewalk.Canonical(item.path); !utils.PathsEqual(path, sourcewalk.Canonical(root)) {
+			if item.path == "" || !utils.PathHasPrefix(path, sourcewalk.Canonical(s.managedRoot())+string(filepath.Separator)) {
+				return nil, false, fmt.Errorf("Muse already has a plugin named %s installed from %s; remove it in Muse first", id, item.path)
+			}
+			args = append(args, "--scope", "user")
+		}
+		return args, museDisabled(h.Installed, id), nil
+	}
+	return args, false, nil
+}
+
+// museDisabled reports whether Muse lists id as disabled; an unknown state is not.
+func museDisabled(installed []Installed, id string) bool {
+	for _, item := range installed {
+		if item.ID == id {
+			return item.EnabledKnown && !item.Enabled
+		}
+	}
+	return false
+}
+
+// museDataDir is where Muse keeps installed plugins: $XDG_DATA_HOME/muse, by default
+// ~/.local/share/muse. A relative XDG_DATA_HOME is ignored, as the XDG spec says.
+func museDataDir() string {
+	if xdg := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(xdg) {
+		return filepath.Join(xdg, "muse")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "muse")
 }

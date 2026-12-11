@@ -590,6 +590,7 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) 也会统计这个绝对路径文件夹中 Pi 会话日志里的 skill 加载 |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 与 `PI_CODING_AGENT_DIR` 一样，会阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
 | `PI_CONFIG_FILES` | Oh My Pi | 由于配置叠加层可能改变它，会把已启用的 OMP 扩展报告为未知 |
+| `XDG_DATA_HOME` | Muse Code | Muse 把已安装的 plugin 保存在 `$XDG_DATA_HOME/muse` 下。Skillshare 会把它安装到那里的 [plugin](/docs/reference/commands/plugin) 绑定到该文件夹，因此变量改变后，在你改回之前会阻止它们 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，代替 `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全局 skills、agents、指示文件以及 Goose 的 MCP `config.yaml` 放入该工具读取它们的位置；参见[各工具自己的文件夹变量](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全局 skills 放入 `<CLAW_CONFIG_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |

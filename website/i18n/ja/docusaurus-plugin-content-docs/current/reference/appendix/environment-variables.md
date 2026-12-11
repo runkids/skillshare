@@ -621,6 +621,7 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) は、この絶対パスのフォルダにある Pi のセッションログからも Skill のロードを数えます |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
 | `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
+| `XDG_DATA_HOME` | Muse Code | Muse はインストールした plugin を `$XDG_DATA_HOME/muse` の下に保存します。Skillshare は、そこにインストールした [plugin](/docs/reference/commands/plugin) をそのフォルダに紐付けるため、この変数が変わると、元に戻すまでそれらをブロックします |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | グローバルな skills、agents、指示ファイル、および Goose の MCP `config.yaml` は、ツールが読み込む場所に置かれます。[各ツール独自のフォルダ変数](/docs/reference/targets/supported-targets#tool-folder-variables)を参照 |
 | `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |

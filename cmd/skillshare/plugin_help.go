@@ -54,7 +54,7 @@ func printPluginHelp() {
 			{"-p, --project", "Project configuration (supported targets only)"},
 		}},
 		helpGroup{title: "Targets", rows: []helpRow{
-			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, pi, opencode, omp, herdr-app"},
+			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app"},
 			{"Discovery only", "kimi, hermes, devin (native automation not yet verified)"},
 			{"Project", "claude, antigravity, pi, opencode, omp"},
 		}},
@@ -72,6 +72,7 @@ func printPluginHelp() {
 			"Sync alias: skillshare sync plugins [name] [--dry-run] [--json]",
 			"sync --all includes plugins only with --plugins. Complete plugin trees stay together.",
 			"Grok requires native trust: install there first, then import.",
+			"Muse runs hooks and MCP servers only after muse plugins approve; Skillshare never approves.",
 			"A native: binding installs from the Agent's marketplace; without a terminal, sync needs --accept-native.",
 			"Cursor/Antigravity sync whole local folders; OpenCode syncs registrations.",
 			"Pi project operations require native project trust.",

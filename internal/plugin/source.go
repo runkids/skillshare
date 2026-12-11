@@ -22,6 +22,9 @@ import (
 )
 
 var namePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// museID is the plugin id Muse accepts.
+var museID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,79}$`)
 var githubPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$`)
 
 // Codex accepts only ASCII letters, digits, `_`, and `-` in marketplace names.
