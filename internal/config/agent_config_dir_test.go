@@ -166,6 +166,44 @@ func TestAgentConfigDir_SaveKeepsCLIUnderHome(t *testing.T) {
 	}
 }
 
+// data_dir is the folder a Muse account's Muse reads as $XDG_DATA_HOME/muse.
+func TestAgentConfigDir_MuseDataDir(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	cfg, _, err := loadWithTargets(t, "  muse-work:\n    agent: muse\n    config_dir: $ROOT/.muse-work/muse\n    data_dir: ~/.local/share/muse-work/muse\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Targets["muse-work"].DataDir; got != filepath.Join(home, ".local", "share", "muse-work", "muse") {
+		t.Errorf("data_dir %q", got)
+	}
+}
+
+func TestAgentConfigDir_MuseDataDirRejected(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	account := "  x:\n    agent: muse\n    config_dir: $ROOT/x/muse\n"
+	for name, body := range map[string]string{
+		"data_dir on an account of another Agent": "  x:\n    agent: claude\n    config_dir: $ROOT/x\n    data_dir: $ROOT/d/muse\n",
+		"data_dir on a target that is no account": "  x:\n    path: $ROOT/x\n    data_dir: $ROOT/d/muse\n",
+		"a relative data_dir":                     account + "    data_dir: d/muse\n",
+		"a folder Muse would not read":            account + "    data_dir: $ROOT/d\n",
+		"Muse's own data directory":               account + "    data_dir: " + filepath.Join(home, ".local", "share", "muse") + "\n",
+		"two accounts on one data_dir":            account + "    data_dir: $ROOT/d/muse\n  y:\n    agent: muse\n    config_dir: $ROOT/y/muse\n    data_dir: $ROOT/d/muse\n",
+	} {
+		if _, _, err := loadWithTargets(t, body); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+// A shell whose XDG_DATA_HOME is set as a Muse account sets it still loads the config.
+func TestAgentConfigDir_MuseDataDirInTheAccountsShell(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	t.Setenv("XDG_DATA_HOME", data)
+	if _, _, err := loadWithTargets(t, "  muse-work:\n    agent: muse\n    config_dir: $ROOT/w/muse\n    data_dir: "+filepath.Join(data, "muse")+"\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The config editor validates what it is about to save without loading it.
 func TestAgentConfigDir_ConfigEditorValidation(t *testing.T) {
 	source := t.TempDir()

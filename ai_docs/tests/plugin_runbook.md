@@ -108,7 +108,11 @@ PATH=/tmp/skillshare-plugin-clients/node_modules/.bin:$PATH SKILLSHARE_PLUGIN_EX
 - Muse Code (fake CLI) installs the snapshot, rebinds only a moved Skillshare snapshot,
   never replaces or removes a plugin installed from the user's own folder, keeps a disabled plugin
   disabled through update and `manage`, and removes without `--delete-data`. Skillshare
-  never runs `muse plugins approve`. No real Muse binary is exercised; record that.
+  never runs `muse plugins approve`. A Muse account with `data_dir` runs muse with
+  `XDG_CONFIG_HOME`/`XDG_DATA_HOME` set to the folders above `config_dir`/`data_dir` and never
+  touches your own store; one without `data_dir` gets no plugins; the plain `muse` target is
+  blocked while `XDG_DATA_HOME` points at an account's store. No real Muse binary is
+  exercised; record that.
 - Factory Droid is not offered as a plugin target.
 - OpenCode project imported update never runs a global native command.
 - A failed native update restores the previous managed source snapshot.

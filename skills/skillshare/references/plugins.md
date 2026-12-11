@@ -285,7 +285,7 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   be available. The CLI version selects the schema; do not guess from docs alone.
 - Another account of an Agent (a target with `agent:` and `config_dir:` in the global
   config) is a plugin target under its own name: `--target claude-work`, `--from
-  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`. Skillshare runs that Agent's CLI
+  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir`. Skillshare runs that Agent's CLI
   against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
   `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`, and the account keeps its own bindings. Global scope only. With
   `cli:` it runs that compatible CLI instead (such as `omo` for Pi); a Pi account also sets
@@ -342,7 +342,10 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
 - Grok install/update requires native trust; never add `--trust` automatically.
 - Muse (global only) reads an Agent Plugins root manifest, `.muse-plugin`, `.claude-plugin`
   or `.codex-plugin`, in that order. Hooks, MCP servers and agent definitions wait for
-  `muse plugins approve`; never run it for the user. Muse accounts are not plugin targets.
+  `muse plugins approve`; never run it for the user. A Muse account is a plugin target only
+  with `data_dir`; Skillshare then sets `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to the folders
+  above `config_dir` and `data_dir`. If `XDG_DATA_HOME` points at an account's store, the
+  `muse` target is blocked; run from a shell without it.
   A Muse plugin of the same name installed from the user's own folder blocks install and
   update; import it, or remove it in Muse first. Skillshare never removes it.
 - A Claude Code mod (`hooks/hooks.json` with `modules` and no hook events) runs only in

@@ -53,6 +53,11 @@ func (s *Service) commandHost(ctx context.Context, target string) Host {
 		h.block("plugins.error.globalScopeOnly", "This plugin adapter supports global scope only; project operations never fall back to global.")
 		return h
 	}
+	if name := s.museAccountStore(target); name != "" {
+		h.block("plugins.error.museAccountStore", fmt.Sprintf("XDG_DATA_HOME points Muse at the plugin store of the %s account; run Skillshare from a shell without it to manage your own Muse plugins", name))
+		h.ErrorArgs = map[string]string{"account": name}
+		return h
+	}
 	version, err := s.run(ctx, target, "--version")
 	h.Version = strings.TrimSpace(string(version))
 	if err != nil {
@@ -294,6 +299,22 @@ func museDisabled(installed []Installed, id string) bool {
 		}
 	}
 	return false
+}
+
+// museAccountStore names the Muse account whose data_dir is the store the plain muse target
+// would use, which happens when XDG_DATA_HOME is set as that account sets it. Each would then
+// replace or remove the other's plugins.
+func (s *Service) museAccountStore(target string) string {
+	if _, account := s.account(target); account || target != "muse" {
+		return ""
+	}
+	own := sourcewalk.Canonical(museDataDir())
+	for _, name := range s.accountNames() {
+		if a := s.Accounts[name]; a.Agent == "muse" && utils.PathsEqual(sourcewalk.Canonical(a.DataDir), own) {
+			return name
+		}
+	}
+	return ""
 }
 
 // museDataDir is where Muse keeps installed plugins: $XDG_DATA_HOME/muse, by default

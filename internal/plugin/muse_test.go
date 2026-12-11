@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"skillshare/internal/sourcewalk"
 )
@@ -205,20 +207,124 @@ func TestMuseIsGlobalOnly(t *testing.T) {
 	}
 }
 
-// A Muse account needs its own plugin store, which this target cannot point at yet, so it
-// is not a plugin target and never falls back to the default store.
-func TestMuseAccountIsNotAPluginTarget(t *testing.T) {
+// A Muse account without data_dir would share your own plugin store, so it gets no plugins.
+func TestMuseAccountWithoutDataDirIsNotAPluginTarget(t *testing.T) {
 	s, f := museService(t)
-	s.Accounts = map[string]Account{"muse-work": {Agent: "muse", Dir: t.TempDir()}}
+	s.Accounts = map[string]Account{"muse-work": {Agent: "muse", Dir: filepath.Join(t.TempDir(), "muse")}}
 	if _, ok := s.account("muse-work"); ok {
-		t.Fatal("a Muse account must not resolve as a plugin account")
+		t.Fatal("a Muse account without data_dir must not resolve as a plugin account")
 	}
-	p, err := s.Preview(context.Background(), Request{Action: "add", Source: fixture(t), Targets: []string{"muse-work"}})
-	if err == nil && !p.Blocked {
-		t.Fatalf("a Muse account must not receive plugins: %+v", p.Changes)
+	// The error says what to set, since such an account is otherwise a target like any other.
+	if _, err := s.Preview(context.Background(), Request{Action: "add", Source: fixture(t), Targets: []string{"muse-work"}}); err == nil || !strings.Contains(err.Error(), "data_dir") {
+		t.Fatalf("err = %v", err)
 	}
 	if len(f.called("plugins install")) != 0 {
 		t.Fatalf("muse ran for an account: %v", f.calls)
+	}
+}
+
+// museStores answers muse for each plugin store, picked by the XDG_DATA_HOME a call sets;
+// "" is your own store.
+type museStores struct {
+	stores map[string]*fakeMuse
+	envs   map[string][]string // the XDG variables each store's calls set
+}
+
+func (m *museStores) run(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+	store, xdg := "", []string{}
+	for _, e := range env {
+		if strings.HasPrefix(e, "XDG_") {
+			xdg = append(xdg, e)
+		}
+		if v, ok := strings.CutPrefix(e, "XDG_DATA_HOME="); ok {
+			store = v
+		}
+	}
+	if m.stores[store] == nil {
+		m.stores[store] = &fakeMuse{}
+	}
+	m.envs[store] = xdg
+	return m.stores[store].run(ctx, dir, env, bin, args...)
+}
+
+// museAccount is a Skillshare with the plain muse target and a Muse account with data_dir.
+func museAccount(t *testing.T) (*Service, *museStores, string) {
+	t.Helper()
+	s, _ := museService(t)
+	root := t.TempDir()
+	s.Accounts = map[string]Account{"muse-work": {Agent: "muse", Dir: filepath.Join(root, "work", "muse"), DataDir: filepath.Join(root, "data", "muse")}}
+	m := &museStores{stores: map[string]*fakeMuse{}, envs: map[string][]string{}}
+	s.Run = m.run
+	return s, m, root
+}
+
+// A Muse account runs muse with XDG_CONFIG_HOME and XDG_DATA_HOME above its config_dir and
+// data_dir, so its plugins go to its own store and never touch yours.
+func TestMuseAccountUsesItsOwnStore(t *testing.T) {
+	s, m, root := museAccount(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: fixture(t), Targets: []string{"muse", "muse-work"}})
+	account, own := m.stores[filepath.Join(root, "data")], m.stores[""]
+	if account == nil || account.id != "demo" || own == nil || own.id != "demo" {
+		t.Fatalf("stores = %+v", m.stores)
+	}
+	want := []string{"XDG_CONFIG_HOME=" + filepath.Join(root, "work"), "XDG_DATA_HOME=" + filepath.Join(root, "data")}
+	if got := m.envs[filepath.Join(root, "data")]; !slices.Equal(got, want) || len(m.envs[""]) != 0 {
+		t.Fatalf("env = %v, own %v", got, m.envs[""])
+	}
+	applyPluginRequest(t, s, Request{Action: "remove", Name: "demo", Targets: []string{"muse-work"}})
+	if account.id != "" || own.id != "demo" || len(own.called("plugins remove")) != 0 {
+		t.Fatalf("removing the account's plugin touched yours: account %+v, own %v", account, own.calls)
+	}
+}
+
+func TestMuseAccountBlocksAPluginFromAnotherDataDir(t *testing.T) {
+	s, _, root := museAccount(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: fixture(t), Targets: []string{"muse-work"}})
+	a := s.Accounts["muse-work"]
+	a.DataDir = filepath.Join(root, "other", "muse")
+	s.Accounts["muse-work"] = a
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "demo"})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != "blocked" || p.Changes[0].MessageKey != "plugins.note.accountChanged" {
+		t.Fatalf("plan = %+v, %v", p.Changes, err)
+	}
+}
+
+// An account whose data_dir changed reads another store, so it never joins a read of the old one.
+func TestMuseAccountReadIsNotSharedAcrossDataDirs(t *testing.T) {
+	s, m, root := museAccount(t)
+	s.HostReads = &HostReads{}
+	other := *s
+	other.Accounts = map[string]Account{"muse-work": {Agent: "muse", Dir: s.Accounts["muse-work"].Dir, DataDir: filepath.Join(root, "other", "muse")}}
+	started, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	var once sync.Once
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		once.Do(func() { close(started) })
+		<-release
+		return m.run(ctx, dir, env, bin, args...)
+	}
+	go s.readHost(t.Context(), "muse-work")
+	<-started
+	done := make(chan Host, 1)
+	go func() { done <- other.readHost(t.Context(), "muse-work") }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the read for another data_dir joined the running one")
+	}
+}
+
+// With XDG_DATA_HOME above an account's data_dir, the plain muse target would share the
+// account's store, and each would replace or remove the other's plugins.
+func TestMuseIsBlockedInAnAccountsStore(t *testing.T) {
+	s, m, root := museAccount(t)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
+	h := s.host(context.Background(), "muse")
+	if h.Status != HostBlocked || h.ErrorKey != "plugins.error.museAccountStore" || h.ErrorArgs["account"] != "muse-work" {
+		t.Fatalf("host = %+v", h)
+	}
+	if len(m.stores) != 0 {
+		t.Fatalf("muse ran: %+v", m.stores)
 	}
 }
 

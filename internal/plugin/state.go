@@ -94,6 +94,9 @@ func (s *Service) storeIdentity(target string) string {
 	home, _ := os.UserHomeDir()
 	dir := a.Dir
 	agent := s.agentOf(target)
+	if account && agent == "muse" {
+		dir = a.DataDir
+	}
 	if !account {
 		switch agent {
 		case "pi":

@@ -440,7 +440,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         crumbs={[{ label: t('targets.title'), to: '/targets' }, { label: target.name }]}
         title={target.name}
         subtitle={
-          (subtitle || target.cli) && (
+          (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
               {subtitle && <span className="font-mono">{shortenHome(subtitle)}</span>}
               {subtitle && target.cli && <span aria-hidden>·</span>}
@@ -448,6 +448,13 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                 <span>
                   {t('targets.add.accountCli')}{' '}
                   <span className="font-mono">{shortenHome(target.cli)}</span>
+                </span>
+              )}
+              {(subtitle || target.cli) && target.dataDir && <span aria-hidden>·</span>}
+              {target.dataDir && (
+                <span>
+                  {t('targets.add.accountDataDir')}{' '}
+                  <span className="font-mono">{shortenHome(target.dataDir)}</span>
                 </span>
               )}
             </span>
