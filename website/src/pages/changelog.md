@@ -11,22 +11,25 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ## [0.38.5] - 2026-12-11
 
-
-* **readme:** announce v0.38.5 and credit sebb3 ([53599e6](https://github.com/runkids/skillshare/commit/53599e6cf05cac8159219bab47e5518dbf1901a2))
-
-
 ### New Features
 
-* **hooks:** sync hooks to Muse Code ([#1310](https://github.com/runkids/skillshare/issues/1310)) ([c130f53](https://github.com/runkids/skillshare/commit/c130f53361a4623ab1d35228b86f66be0dce0521)), closes [#1308](https://github.com/runkids/skillshare/issues/1308)
-* **plugins:** install plugins in Muse Code ([#1311](https://github.com/runkids/skillshare/issues/1311)) ([d5c56a1](https://github.com/runkids/skillshare/commit/d5c56a1230ed610cb1a25e65d2ce211e41e000c5))
-* **targets:** let a Muse Code target be another config directory ([#1309](https://github.com/runkids/skillshare/issues/1309)) ([41559f4](https://github.com/runkids/skillshare/commit/41559f4a648357cbcfd306af3a6d91901b550672))
+#### Muse Code
 
+- **Hooks sync to Muse Code** — a `muse` hooks binding writes Muse's matcher-group shape to `$XDG_CONFIG_HOME/muse/settings.json` (default `~/.config/muse/settings.json`), to `.muse/hooks.json` in a project, and to `<config_dir>/settings.json` for a Muse account. The settings file also holds MCP servers and Muse's own `hooks.state`, so sync keeps every other member as it is and adds the `"schema_version": 1` Muse requires when the file lacks it. Muse skips a handler with a field it does not list and ignores a whole file when a field has the wrong type, so a binding with any other field is refused. `hooks list` shows the file `managed_hooks_path` names as left as is. In the dashboard, copying a Gemini `BeforeModel`/`AfterModel` binding maps it to `PreLLMCall`/`PostLLMCall`. See [hooks](https://skillshare.runkids.cc/docs/reference/commands/hooks). Refs: #1308, #1310.
+- **Plugins install in Muse Code** — the `muse` plugin target installs the reviewed snapshot with `muse plugins install`, imports plugins Muse already has, and removes with `muse plugins remove`, keeping the plugin's data. Skillshare picks the manifest Muse reads (an Agent Plugins root `plugin.json`, `.muse-plugin`, `.claude-plugin`, then `.codex-plugin`) and offers a Claude or Codex package only when it has something Muse runs. A plugin you disabled in Muse stays disabled after an update, `manage` or a source change, and a plugin of the same name you installed from your own folder is never replaced or removed. Skillshare never runs `muse plugins approve`, so a plugin's hooks, MCP servers and agent definitions stay off until you approve them. Muse plugins are global only, and Muse accounts are not plugin targets yet.
+
+  ```bash
+  skillshare plugin add ./my-plugin --target muse -g
+  muse plugins approve my-plugin   # when you want its hooks or MCP servers on
+  ```
+
+  See [plugin](https://skillshare.runkids.cc/docs/reference/commands/plugin). Refs: #1307, #1311.
+- **A Muse target can be a second config directory** — Muse reads only `$XDG_CONFIG_HOME/muse`, so a second Muse home means starting Muse with another `XDG_CONFIG_HOME`. A target with `agent: muse` and a `config_dir` ending in `muse`, such as `~/.muse-work/muse`, now gets skills, agents and MCP servers in that folder; the add dialog suggests that path. See [Target configuration](https://skillshare.runkids.cc/docs/reference/targets/configuration). Refs: #1309.
 
 ### Bug Fixes
 
-* **mcp:** write Muse Code servers under mcpServers ([#1306](https://github.com/runkids/skillshare/issues/1306)) ([cb92080](https://github.com/runkids/skillshare/commit/cb920803386090b9aeda2b1a9d8876e8e9cb4d49))
-* **ui:** keep four target logos until the name runs short ([9d9d92e](https://github.com/runkids/skillshare/commit/9d9d92e42e5c561fff26f2fa89c9954fdb8458ac))
-* **ui:** size the resource list's targets column to the window ([610a970](https://github.com/runkids/skillshare/commit/610a970064adc48ada228b288f8140b08b1b2d1b))
+- **Muse MCP servers are written under `mcpServers`** — Muse turns MCP off for a `settings.json` that has both `mcpServers` and the older `mcp_servers`, and Skillshare wrote `mcp_servers`, so on a file where `muse mcp add` had written `mcpServers`, every MCP server stopped working. Sync now moves the entries it wrote into `mcpServers` and drops the old key once it is empty; a file that uses `mcp_servers` alone keeps it. Bearer-token and `fromEnv` headers are refused for Muse, which expands `${VAR}` only in `env`. See [mcp](https://skillshare.runkids.cc/docs/reference/commands/mcp). Refs: #1306.
+- **The resource list's targets column follows the window** — the column was a fixed width that showed at most four logos, so a narrow window squeezed the name and a wide one still showed "+1". It now takes a share of the list width, keeps four logos until the name would get narrow, and hides the source column before it squeezes the name.
 
 ## [0.38.4] - 2026-12-10
 
