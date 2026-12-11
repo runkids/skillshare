@@ -8,7 +8,7 @@ skillshare's source of truth is either the global configuration directory (`~/.c
 
 ## HTTPS ZIP Sources
 
-`install/archive.go` downloads, hashes and extracts `.zip` URLs (`SourceTypeArchive`) into a temporary tree, then hands it to local discovery and the shared audited install. Metadata records the URL with a `#skill=` member selector and `archive_sha256`; `check.Plan` hashes each URL once, and an update of identical bytes changes nothing. `MetadataEntry.IsArchive` recognizes these entries without the digest, and `SetSource` resets remote baselines when the dashboard edits a source.
+`install/archive.go` downloads, hashes and extracts `.zip` URLs (`SourceTypeArchive`) into a temporary tree, then hands it to local discovery and the shared audited install. Metadata records the URL with a `#skill=` member selector and `archive_sha256`, except a URL with a query (`ArchiveURLRecordable`): its record is written without a source, which reconcile drops along with any declaration for that path, so the copy stays unmanaged and the dashboard refuses it as an edited source; `check.Plan` hashes each URL once, and an update of identical bytes changes nothing. `MetadataEntry.IsArchive` recognizes these entries without the digest, and `SetSource` resets remote baselines when the dashboard edits a source.
 
 ## Repository Map
 

@@ -528,6 +528,28 @@ An account target with its own `cli`, for [plugins](/docs/reference/commands/plu
 
 ---
 
+## HTTPS ZIP Archives {#archive-limits}
+
+Limits for [skills installed from HTTPS ZIP URLs](/docs/reference/commands/install#https-zip-archives). Each takes a positive whole number; any other value keeps the default. The defaults match those of Vercel's `skills` CLI.
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+Largest ZIP download, in bytes. Default `10485760` (10 MiB).
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+Largest total size of the extracted files, in bytes. Default `26214400` (25 MiB).
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+Most entries a ZIP may hold. Default `1000`.
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 These standard Git environment variables are passed through to all git operations. They are useful for self-hosted Git servers (GitLab, Gitea, etc.) with self-signed certificates or internal CAs.
@@ -670,6 +692,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | Generic git clone auth (fallback) | None |
 | `SKILLSHARE_CODEX_CLI` | Codex CLI for plugin commands on this machine | `codex` on `PATH`, then known install places |
 | `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI for plugin commands and hooks on this machine | `opencode` on `PATH`, then OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | Largest HTTPS ZIP download, in bytes | `10485760` (10 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | Largest extracted size of an HTTPS ZIP, in bytes | `26214400` (25 MiB) |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | Most entries in an HTTPS ZIP | `1000` |
 | `GIT_SSL_CAINFO` | Custom CA certificate bundle path | System default |
 | `GIT_SSL_NO_VERIFY` | Disable SSL certificate verification | `false` |
 | `GIT_SSH_COMMAND` | SSH command for git | Git's default; batch mode for the `init --remote` check |

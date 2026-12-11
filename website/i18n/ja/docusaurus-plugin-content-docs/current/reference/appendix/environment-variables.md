@@ -549,6 +549,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS ZIP アーカイブ {#archive-limits}
+
+[HTTPS ZIP URL からインストールした Skill](/docs/reference/commands/install#https-zip-archives) の上限です。それぞれ正の整数を指定します。それ以外の値ではデフォルトのままになります。デフォルトは Vercel の `skills` CLI と同じです。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+ZIP ダウンロードの最大サイズ（バイト）です。デフォルトは `10485760`（10 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+展開したファイルの合計サイズの上限（バイト）です。デフォルトは `26214400`（25 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+ZIP に含められるエントリ数の上限です。デフォルトは `1000` です。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 これらの標準的な Git 環境変数は、すべての git 操作にそのまま渡されます。自己署名証明書や内部 CA を
@@ -695,6 +717,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
 | `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
 | `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS ZIP ダウンロードの最大サイズ（バイト） | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS ZIP の展開後の最大サイズ（バイト） | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS ZIP のエントリ数の上限 | `1000` |
 | `GIT_SSL_CAINFO` | カスタム CA 証明書バンドルのパス | システムデフォルト |
 | `GIT_SSL_NO_VERIFY` | SSL 証明書の検証を無効化する | `false` |
 | `GIT_SSH_COMMAND` | git が使う SSH コマンド | git のデフォルト。`init --remote` の確認ではバッチモード |

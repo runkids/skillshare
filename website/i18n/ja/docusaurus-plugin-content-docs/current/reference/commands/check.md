@@ -55,7 +55,7 @@ result=$(skillshare check --json)
 6. **ローカルの Skill** — インストールメタデータのない Skill を「local source」としてマーク（比較対象がない）
 7. **Skill レベルの `targets` 検証** — SKILL.md の `targets` フロントマターフィールドにある未知の Target 名について警告
 8. **upstream で追加された skill** — 前回インストールまたは更新した後にソースリポジトリへ追加された skill を一覧表示します（[upstream で追加された Skill](#new-skills-upstream) を参照）
-9. **HTTPS ZIP の Skill** — 記録した URL ごとに一度だけダウンロードし、バイト列の SHA256 を比較。`check <name> --diff` は行単位の差分なしで変更ファイルを一覧表示します
+9. **HTTPS ZIP の Skill** — 記録した URL ごとに一度だけダウンロードし、バイト列の SHA256 を比較。`check <name> --diff` は行単位の差分なしで変更ファイルを一覧表示します。クエリを含む URL からインストールした Skill には記録された URL がないため、チェックしません
 
 `update` とは異なり、`check` はファイルを一切変更しません。
 

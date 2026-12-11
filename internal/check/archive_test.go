@@ -13,14 +13,11 @@ import (
 func TestArchiveResolution(t *testing.T) {
 	var requests atomic.Int32
 	body := "archive bytes"
-	url := testutil.ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	url := testutil.ServeHTTPS(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
-		if r.URL.RawQuery != "download=1" {
-			t.Errorf("query lost: %s", r.URL)
-		}
 		_, _ = w.Write([]byte(body))
 	}))
-	raw := url + "/pack.zip?download=1"
+	raw := url + "/pack.zip"
 	hash, err := install.ArchiveHash(raw)
 	if err != nil {
 		t.Fatal(err)

@@ -93,6 +93,7 @@ func TestArchiveSourceEditRefusals(t *testing.T) {
 		{"ZIP to local", "/api/resources/pack/source", t.TempDir(), "new folder outside this installation"},
 		{"agent", "/api/resources/helper/source?kind=agent", zip, "skills only"},
 		{"tracked checkout", "/api/resources/_team-repo__skill-a/source", zip, "without Git tracking"},
+		{"query URL", "/api/resources/pack/source", "https://host/pack.zip?token=secret#skill=brief", "query"},
 	} {
 		body, _ := json.Marshal(patchSourceRequest{Source: tc.to})
 		rr := httptest.NewRecorder()

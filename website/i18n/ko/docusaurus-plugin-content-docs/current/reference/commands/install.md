@@ -8,11 +8,17 @@ GitHub repo, git URL, 또는 로컬 경로에서 skill을 추가합니다.
 
 Tracked repo의 Agent별 복사본이 더 적은 논리 Skill을 나타내면 `Found N skills, M variants`를 표시합니다. 모든 물리 변형은 Source에 유지되며 merge/copy Sync는 일치하는 Agent의 지침을 선택합니다.
 
-### HTTPS ZIP
+### HTTPS ZIP {#https-zip-archives}
 
-URL 경로는 `.zip`으로 끝나야 합니다. ZIP은 일반 skill 탐색, 선택(`-s`, `--name`, `--into`), 보안 감사를 거칩니다. 다운로드는 100 MiB, 압축 해제는 250 MiB와 항목 10,000개로 제한되며, 안전하지 않은 경로, 링크 또는 `.git` 항목이 있는 아카이브는 거부합니다. URL 또는 아카이브 멤버에서 가져온 기본 이름은 유효한 skill 이름으로 바꿉니다(`brief-1.0.0`은 `brief-1-0-0`).
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
 
-메타데이터에는 쿼리를 포함한 URL, `#skill=<path>` 형식의 선택 멤버, 다운로드한 바이트의 SHA256을 기록하며 [`check`](./check.md)와 [`update`](./update.md)가 이를 비교합니다. 비공개 쿼리가 있는 URL은 비공개 설정으로 취급하세요. ZIP 소스는 skill만 설치하며 Git 추적이나 참조는 지원하지 않습니다. 새 파일명으로 게시된 버전은 새 URL로 설치합니다.
+URL 경로는 `.zip`으로 끝나야 합니다. ZIP은 일반 skill 탐색, 선택(`-s`, `--name`, `--into`), 보안 감사를 거칩니다. 다운로드는 10 MiB, 압축 해제는 25 MiB와 항목 1,000개로 제한되며, [환경 변수](../appendix/environment-variables.md#archive-limits)로 이 제한을 늘릴 수 있습니다. 안전하지 않은 경로, 링크 또는 `.git` 항목이 있는 아카이브는 거부합니다. URL 또는 아카이브 멤버에서 가져온 기본 이름은 유효한 skill 이름으로 바꿉니다(`brief-1.0.0`은 `brief-1-0-0`).
+
+메타데이터에는 URL, `#skill=<path>` 형식의 선택 멤버, 다운로드한 바이트의 SHA256을 기록하며 [`check`](./check.md)와 [`update`](./update.md)가 이를 비교합니다. ZIP 소스는 skill만 설치하며 Git 추적이나 참조는 지원하지 않습니다. 새 파일명으로 게시된 버전은 새 URL로 설치합니다.
+
+서명된 다운로드 링크처럼 쿼리(`?…`)가 있는 URL은 토큰을 담을 수 있으므로 메타데이터나 프로젝트 설정에 기록하지 않습니다. skill은 경고와 함께 관리되지 않는 복사본으로 설치됩니다. 해당 경로에 있던 이전 기록이나 프로젝트 설정 항목은 제거되고, `check`와 `update`는 이를 건너뛰며, 대시보드도 이 URL을 skill의 소스로 저장하지 않습니다. 업데이트하려면 `--force`와 같은 `--name`, `--into`를 붙여 해당 URL을 다시 설치하세요.
 
 ## 개요
 

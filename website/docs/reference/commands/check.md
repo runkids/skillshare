@@ -56,7 +56,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
 7. **Skill-level `targets` validation** — Warns about unknown target names in SKILL.md `targets` frontmatter fields
 8. **New skills upstream** — Lists skills added to a source repository since you last installed or updated from it (see [New Skills Upstream](#new-skills-upstream))
-9. **HTTPS ZIP skills** — Downloads each recorded URL once and compares the SHA256 of its bytes; `check <name> --diff` lists the changed files without line diffs
+9. **HTTPS ZIP skills** — Downloads each recorded URL once and compares the SHA256 of its bytes; `check <name> --diff` lists the changed files without line diffs. A skill installed from a URL with a query has no recorded URL and is not checked
 
 Unlike `update`, `check` never modifies any files.
 

@@ -8,11 +8,17 @@ GitHub リポジトリ、git URL、またはローカルパスから Skill を�
 
 Tracked repo の Agent 別コピーが少数の論理 Skill を表す場合、`Found N skills, M variants` と表示します。すべての物理バリアントを Source に保持し、merge/copy Sync は一致する Agent の指示を選択します。
 
-### HTTPS ZIP
+### HTTPS ZIP {#https-zip-archives}
 
-URL のパスは `.zip` で終わる必要があります。ZIP は通常の Skill 探索・選択（`-s`、`--name`、`--into`）・セキュリティ監査を通ります。ダウンロードは 100 MiB、展開は 250 MiB と 10,000 エントリが上限で、安全でないパス、リンク、`.git` エントリを含むアーカイブは拒否します。URL またはアーカイブ内のメンバーから取った既定名は有効な Skill 名に変換します（`brief-1.0.0` は `brief-1-0-0`）。
+```bash
+skillshare install https://host/pack.zip -s brief --into legal
+```
 
-メタデータには URL（クエリを含む）、`#skill=<path>` 形式の選択メンバー、ダウンロードしたバイト列の SHA256 を記録し、[`check`](./check.md) と [`update`](./update.md) がそれを比較します。機密クエリを含む URL は非公開設定として扱ってください。ZIP ソースは Skill のみをインストールし、Git の追跡や参照指定には対応しません。新しいファイル名で公開されたバージョンは、その新しい URL からインストールします。
+URL のパスは `.zip` で終わる必要があります。ZIP は通常の Skill 探索・選択（`-s`、`--name`、`--into`）・セキュリティ監査を通ります。ダウンロードは 10 MiB、展開は 25 MiB と 1,000 エントリが上限で、[環境変数](../appendix/environment-variables.md#archive-limits)でこれらの上限を引き上げられます。安全でないパス、リンク、`.git` エントリを含むアーカイブは拒否します。URL またはアーカイブ内のメンバーから取った既定名は有効な Skill 名に変換します（`brief-1.0.0` は `brief-1-0-0`）。
+
+メタデータには URL、`#skill=<path>` 形式の選択メンバー、ダウンロードしたバイト列の SHA256 を記録し、[`check`](./check.md) と [`update`](./update.md) がそれを比較します。ZIP ソースは Skill のみをインストールし、Git の追跡や参照指定には対応しません。新しいファイル名で公開されたバージョンは、その新しい URL からインストールします。
+
+署名付きダウンロードリンクのようにクエリ（`?…`）を含む URL はトークンを含むことがあるため、メタデータにもプロジェクト設定にも書き込みません。Skill は警告付きで、管理対象外のコピーとしてインストールされます。そのパスにあった以前の記録やプロジェクト設定のエントリは削除され、`check` と `update` はスキップし、ダッシュボードもこの URL を Skill のソースとして保存しません。更新するには、その URL を `--force` と同じ `--name`・`--into` を付けて再インストールしてください。
 
 ## 概要
 
