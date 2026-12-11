@@ -41,7 +41,7 @@ func TestRender_AllAdaptersNativeShapesWithoutWriting(t *testing.T) {
 		".cursor/hooks/skillshare/demo/guard.sh": "cursor",
 		".copilot/hooks/skillshare-demo.json":    "copilot", ".pi/agent/extensions/skillshare-demo.ts": "pi", ".omp/agent/extensions/skillshare-demo.ts": "omp",
 		".config/amp/plugins/skillshare-demo.ts": "amp", ".config/opencode/plugins/skillshare-demo.ts": "opencode",
-		".gemini/config/hooks.json": "antigravity",
+		".gemini/config/hooks.json": "antigravity", ".config/muse/settings.json": "muse",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("rendered %d files: %+v", len(got), got)

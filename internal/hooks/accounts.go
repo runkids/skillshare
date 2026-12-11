@@ -16,7 +16,7 @@ type Account struct {
 	Dir   string `json:"configDir"`
 }
 
-var accountAgents = []string{"claude", "codex", "opencode", "pi", "omp"}
+var accountAgents = []string{"claude", "codex", "opencode", "pi", "omp", "muse"}
 
 func (s *Service) lookupAccount(target string) (Account, bool) {
 	if target == "git" {

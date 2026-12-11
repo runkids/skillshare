@@ -285,6 +285,7 @@ var Targets = []TargetDef{
 	{Name: "droid", Kind: KindCommand, Note: "Factory Droid reads hooks.json, and settings.json hooks only while hooks.json is absent, so Skillshare never creates hooks.json over inline hooks. Droid snapshots hooks at startup; review changes in /hooks."},
 	{Name: "qwen", Kind: KindCommand, Note: "Qwen Code reads hooks from settings.json; project hooks load only in trusted folders. Opening /hooks reloads the definitions."},
 	{Name: "antigravity", Kind: KindCommand, Note: "Antigravity and its CLI (agy) share hooks.json: ~/.gemini/config/hooks.json globally and .agents/hooks.json in a project, where hooks load only in a trusted folder. Each hook is a named block; Skillshare writes one block per hook, named after it. The CLI can also read hooks from ~/.gemini/antigravity-cli/settings.json, which Skillshare leaves untouched."},
+	{Name: "muse", Kind: KindCommand, Note: "Muse Code reads user hooks from settings.json, which also holds its MCP servers, and project hooks from .muse/hooks.json, which run only once the folder is trusted. Hooks load when a session starts; start a new session after sync."},
 	{Name: "pi", Kind: KindCode, Note: "Pi discovers extensions at startup; project extensions load only after project trust is granted. The code must use the extension API of your installed Pi version."},
 	{Name: "omp", Kind: KindCode, Note: "Oh My Pi discovers extensions at startup from its agent directory (~/.omp/agent/extensions, or PI_CODING_AGENT_DIR, which Pi reads too) and from .omp/extensions in a project. OMP has no project trust gate, so the next startup can execute the code. Its own hooks/pre and hooks/post factories are left untouched and listed as additional sources. The code must use the extension API of your installed OMP version."},
 	{Name: "amp", Kind: KindCode, Note: "Amp runs plugins from its plugins folder with Bun; run 'plugins: reload' after sync. The code must use your Amp version's plugin API."},
@@ -485,6 +486,9 @@ func validateEvents(target string, events map[string]any) error {
 		if target == "cursor" && (event[0] < 'a' || event[0] > 'z') {
 			return fmt.Errorf("event %q: Cursor uses lowerCamelCase event names", event)
 		}
+		if target == "muse" && event == "state" {
+			return fmt.Errorf("Muse reserves hooks.state for its own hook settings; it is not an event")
+		}
 		items, ok := events[event].([]any)
 		if !ok || len(items) == 0 {
 			return fmt.Errorf("event %s must be a non-empty array", event)
@@ -529,10 +533,14 @@ func validateElement(target, event string, obj map[string]any) error {
 	case "antigravity":
 		return validateAntigravity(event, obj)
 	}
-	// Matcher groups: Claude, Codex, Gemini, Qwen and Droid.
+	// Matcher groups: Claude, Codex, Gemini, Qwen, Droid and Muse.
 	if matcher, set := obj["matcher"]; set {
 		if _, ok := matcher.(string); !ok {
 			return fmt.Errorf("matcher must be a string")
+		}
+		// Muse matches nothing on these events and skips a group with a matcher other than *.
+		if target == "muse" && (event == "UserPromptSubmit" || event == "Stop") && matcher != "*" {
+			return fmt.Errorf("%s has nothing to match; drop the matcher", event)
 		}
 	}
 	handlers, ok := obj["hooks"].([]any)
@@ -540,6 +548,12 @@ func validateElement(target, event string, obj map[string]any) error {
 		return fmt.Errorf("requires a non-empty hooks array")
 	}
 	for i, h := range handlers {
+		if target == "muse" {
+			if err := validateMuseHandler(event, h, 0); err != nil {
+				return fmt.Errorf("hooks[%d]: %w", i, err)
+			}
+			continue
+		}
 		handler, ok := h.(map[string]any)
 		if !ok {
 			return fmt.Errorf("hooks[%d] must be an object", i)
@@ -597,6 +611,79 @@ func validateAntigravity(event string, obj map[string]any) error {
 			if n, ok := timeout.(float64); !ok || n <= 0 {
 				return fmt.Errorf("hooks[%d]: timeout must be a positive number", i)
 			}
+		}
+	}
+	return nil
+}
+
+// museFields are the handler fields Muse documents, with the JSON type each must have:
+// Muse skips a handler with any other field and ignores the whole file when a field
+// has the wrong type.
+var museFields = map[string]string{
+	"type": "string", "command": "string", "commandWindows": "string", "command_windows": "string",
+	"timeout": "integer", "statusMessage": "string", "async": "boolean", "onFailure": "object",
+	"outputCapabilities": "array", "if": "string", "silent": "boolean",
+}
+
+// validateMuseHandler checks one handler, or at depth > 0 an onFailure handler, which
+// Muse nests at most three deep.
+func validateMuseHandler(event string, h any, depth int) error {
+	handler, ok := h.(map[string]any)
+	if !ok {
+		return fmt.Errorf("must be an object")
+	}
+	for _, key := range sortedKeys(handler) {
+		want, known := museFields[key]
+		if !known {
+			return fmt.Errorf("Muse does not support the handler field %q", key)
+		}
+		value := handler[key]
+		var fits bool
+		switch want {
+		case "string":
+			_, fits = value.(string)
+		case "boolean":
+			_, fits = value.(bool)
+		case "object":
+			_, fits = value.(map[string]any)
+		case "array":
+			_, fits = value.([]any)
+		case "integer":
+			n, number := value.(float64)
+			fits = number && n >= 0 && n == float64(int64(n))
+		}
+		if !fits {
+			if want == "integer" {
+				return fmt.Errorf("%s must be a whole number of seconds", key)
+			}
+			return fmt.Errorf("%s must be a %s", key, want)
+		}
+	}
+	if handler["type"] != "command" {
+		return fmt.Errorf(`type must be "command"`)
+	}
+	if requireString(handler, "command") != nil && requireString(handler, "commandWindows") != nil && requireString(handler, "command_windows") != nil {
+		return fmt.Errorf("command must be a non-empty string")
+	}
+	_, async := handler["async"]
+	_, condition := handler["if"]
+	if depth > 0 && (async || condition) {
+		return fmt.Errorf("an onFailure handler cannot set async or if")
+	}
+	if condition && event != "PreToolUse" && event != "PermissionRequest" && event != "PostToolUse" {
+		return fmt.Errorf("Muse reads if only on a PreToolUse, PermissionRequest or PostToolUse handler")
+	}
+	if capabilities, set := handler["outputCapabilities"].([]any); set {
+		if handler["async"] == true || event != "UserPromptSubmit" && event != "PostToolUse" || len(capabilities) != 1 || capabilities[0] != "skills.v1" {
+			return fmt.Errorf(`outputCapabilities must be ["skills.v1"], on a UserPromptSubmit or PostToolUse handler that is not async`)
+		}
+	}
+	if next, set := handler["onFailure"]; set {
+		if depth == 3 {
+			return fmt.Errorf("Muse nests onFailure at most three deep")
+		}
+		if err := validateMuseHandler(event, next, depth+1); err != nil {
+			return fmt.Errorf("onFailure: %w", err)
 		}
 	}
 	return nil

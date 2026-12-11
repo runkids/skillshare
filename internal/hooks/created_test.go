@@ -46,7 +46,7 @@ func TestRemove_DeletesFilesAndFoldersSkillshareCreated(t *testing.T) {
 			shared++
 		}
 	}
-	if shared != 7 {
+	if shared != 8 {
 		t.Fatalf("every created shared hooks file must be a delete in the preview, got %d: %+v", shared, p.Files())
 	}
 	save(t, e.service, Mutation{Name: "demo", Remove: true})

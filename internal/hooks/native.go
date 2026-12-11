@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -39,6 +40,9 @@ func skeleton(target string, data []byte) bool {
 	}
 	if target == "cursor" && doc["version"] == float64(1) {
 		delete(doc, "version")
+	}
+	if target == "muse" && doc["schema_version"] == float64(1) {
+		delete(doc, "schema_version")
 	}
 	return len(doc) == 0
 }
@@ -145,6 +149,9 @@ func parseNative(target string, data []byte) (*nativeDoc, error) {
 		}
 	}
 	for event, raw := range section {
+		if target == "muse" && event == "state" {
+			continue // Muse's own per-hook settings, not an event
+		}
 		items, ok := raw.([]any)
 		if !ok {
 			return nil, fmt.Errorf("hooks event %q must be an array", event)
@@ -180,12 +187,12 @@ type elementOp struct {
 	Twins int `json:"twins,omitempty"`
 }
 
-// edit applies ops and returns the new bytes plus the final index of each op key
-// and each tracked key (event -> original index -> key). With drop, a hooks key the
-// edit leaves empty is removed. The output keeps the file's style: a single-line file
+// edit applies ops to the file at path and returns the new bytes plus the final index
+// of each op key and each tracked key (event -> original index -> key). With drop, a
+// hooks key the edit leaves empty is removed. The output keeps the file's style: a single-line file
 // stays compact, an indented one keeps its indent unit. It fails when an op no longer
 // fits the file, which callers have already ruled out by comparing section digests.
-func (n *nativeDoc) edit(ops []elementOp, track map[string]map[int]string, drop bool) ([]byte, map[string]int, error) {
+func (n *nativeDoc) edit(path string, ops []elementOp, track map[string]map[int]string, drop bool) ([]byte, map[string]int, error) {
 	positions := map[string]int{}
 	if len(ops) == 0 {
 		return append([]byte(nil), n.data...), positions, nil
@@ -209,6 +216,10 @@ func (n *nativeDoc) edit(ops []elementOp, track map[string]map[int]string, drop 
 	if wrapped(n.target) {
 		if n.target == "cursor" && member(root, "version") == nil {
 			addMember(root, "version", hujson.Value{Value: hujson.Int(1)}, indent)
+		}
+		// Muse refuses every command on a settings file without schema_version.
+		if n.target == "muse" && filepath.Base(path) == "settings.json" && member(root, "schema_version") == nil {
+			addMember(root, "schema_version", hujson.Value{Value: hujson.Int(1)}, indent)
 		}
 		m := member(root, "hooks")
 		if m == nil {

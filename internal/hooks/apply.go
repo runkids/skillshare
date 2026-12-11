@@ -559,7 +559,7 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 		after, remove := f.write, f.remove
 		if f.kind == kindJSON {
 			// Edit the file as it is now, keeping settings the Agent wrote since the preview.
-			if after, _, err = doc.edit(f.ops, nil, f.created); err != nil {
+			if after, _, err = doc.edit(f.path, f.ops, nil, f.created); err != nil {
 				return result, fmt.Errorf("%s: %w", f.path, err)
 			}
 			// Settings added since the preview keep a file the plan deletes.
@@ -1164,7 +1164,7 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 			restoreOwnership(op.Key)
 		}
 		if !p.Blocked {
-			after, positions, err := doc.edit(f.ops, nil, false)
+			after, positions, err := doc.edit(f.path, f.ops, nil, false)
 			if err != nil {
 				return nil, err
 			}

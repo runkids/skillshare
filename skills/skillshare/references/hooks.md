@@ -16,8 +16,8 @@ next OMP startup, never during Skillshare management. Use OMP's installed
 extension API; Pi compatibility is not guaranteed. Native `hooks/pre` and
 `hooks/post` factories are listed as additional unmanaged sources, not imported.
 `hooks list --json` marks such list-only sources (also Codex inline TOML,
-Droid's legacy `hooks/hooks.json`, Claude's project `settings.local.json` and
-Git config) with `"importable": false`.
+Droid's legacy `hooks/hooks.json`, Claude's project `settings.local.json`, the
+file Muse's `managed_hooks_path` names, and Git config) with `"importable": false`.
 Hooks another tool installs and rewrites go in `hooks.external` as
 `- command: '*/tool-hook *'` (settings-file hooks; every handler must match) or
 `- file: tool-hooks*` (code file or folder name); `*` matches anything. They list
@@ -72,10 +72,12 @@ require a specific one). Unrelated native settings and unowned hooks survive.
 are, sync no longer touches them, and import offers them again (not with `--sync`).
 
 Agent IDs: `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `pi`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
-`antigravity-cli`/`agy` alias `antigravity`. Code must match the native
-Agent's installed API version. Check actual destination paths in the inventory
-and preview; global config-directory overrides do not apply to project paths.
+`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
+`antigravity-cli`/`agy` alias `antigravity`. Muse writes `settings.json` globally
+(adding `schema_version`) and `.muse/hooks.json` in a project; its handlers take
+only the fields Muse documents, and `UserPromptSubmit`/`Stop` take no matcher.
+Code must match the native Agent's installed API version. Check actual
+destination paths in the inventory and preview; global config-directory overrides do not apply to project paths.
 
 Global `hooks.projects` can manage absolute project roots with their own entries
 from one config. Roots with their own `.skillshare/config.yaml` belong in project
@@ -89,7 +91,7 @@ the Agent: a successful sync is configuration-generation evidence only.
 ## Accounts
 
 A global binding key can name a target declared with `agent` and `config_dir`,
-for example `codex-2: {events: ...}` for a Codex account. Claude, Codex, Pi and OMP
+for example `codex-2: {events: ...}` for a Codex account. Claude, Codex, Pi, OMP and Muse
 accounts keep their Agent's native format and write into that account home.
 Accounts are global only; project configs and `hooks.projects` bind the Agent.
 Missing account homes are skipped with warnings and never created.

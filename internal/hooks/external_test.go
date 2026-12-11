@@ -393,3 +393,14 @@ func TestHookHandlersWalksAnAntigravityBlockInEventOrder(t *testing.T) {
 		}
 	}
 }
+
+// A Muse handler runs commandWindows on Windows and its onFailure handler when it
+// fails, so a rule must match those commands too.
+func TestHandlerCommandsIncludesWindowsAndOnFailure(t *testing.T) {
+	h := map[string]any{"type": "command", "command": "moshi-hook stop", "command_windows": "moshi-hook.exe stop",
+		"onFailure": map[string]any{"type": "command", "commandWindows": "echo cleanup"}}
+	want := []string{"moshi-hook stop", "moshi-hook.exe stop", "echo cleanup"}
+	if got := handlerCommands(h); !slices.Equal(got, want) {
+		t.Fatalf("commands = %v, want %v", got, want)
+	}
+}

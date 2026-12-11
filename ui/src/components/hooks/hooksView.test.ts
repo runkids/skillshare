@@ -131,6 +131,13 @@ describe('command events editor', () => {
     expect(rowsToEvents(rows)).toEqual(claudeEvents);
   });
 
+  it('writes no matcher for a blank one, which Muse refuses on Stop', () => {
+    const rows = [{ ...newRow('muse', 'Stop'), command: './done.sh' }];
+    expect(rowsToEvents(rows)).toEqual({
+      Stop: [{ hooks: [{ type: 'command', command: './done.sh' }] }],
+    });
+  });
+
   it('keeps the timeout key of the Agent instead of translating units', () => {
     const copilot = { preToolUse: [{ type: 'command', bash: './x.sh', timeoutSec: 5 }] };
     const rows = eventsToRows(copilot)!;
