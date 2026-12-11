@@ -3752,7 +3752,7 @@
   "mcp.tools.probeError.timeout": "MCP tidak menjawab tepat waktu.",
   "mcp.tools.probeError.auth": "MCP meminta kredensial atau menolaknya. Periksa token, Headers, dan variabel lingkungannya.",
   "mcp.tools.probeError.protocol": "Balasan MCP bukan respons MCP yang valid. Periksa URL atau perintahnya.",
-  "mcp.tools.probeError.incomplete": "MCP mencantumkan lebih dari 50 halaman alat, lebih banyak dari yang dibaca skillshare, sehingga daftarnya tidak lengkap.",
+  "mcp.tools.probeError.incomplete": "Daftar alat MCP tidak pernah selesai: MCP mengulang satu halaman atau masih mengirim halaman saat waktu habis.",
   "mcp.tools.probeError.command": "Perintah tidak ditemukan. Pastikan sudah terpasang dan ada di PATH.",
   "mcp.tools.probeError.unknown": "Tidak dapat memuat alat MCP.",
   "mcp.tools.denyRules": "Aturan pengecualian",

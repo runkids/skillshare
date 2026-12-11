@@ -33,7 +33,6 @@ const (
 	// liveGrace is how long a stopped server gets before the next, harder signal.
 	liveGrace       = 500 * time.Millisecond
 	liveMaxMessage  = 16 << 20
-	liveMaxPages    = 50
 	liveStderrLines = 5
 )
 
@@ -223,7 +222,7 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 type DraftProbe struct {
 	Live *CheckLive `json:"live,omitempty"`
 	// ErrorKind classifies a failure for a client to phrase: connect, timeout, auth,
-	// protocol, incomplete (more tools than a probe reads), command, or unknown. Error is its detail, with configured values redacted.
+	// protocol, incomplete (the tool list never ended), command, or unknown. Error is its detail, with configured values redacted.
 	ErrorKind string `json:"errorKind,omitempty"`
 	Error     string `json:"error,omitempty"`
 }
@@ -273,13 +272,13 @@ func liveErrorKind(err error) string {
 	var op *net.OpError
 	var rpc *rpcError
 	var bad *protocolError
-	var limit toolListLimitError
+	var incomplete toolListIncompleteError
 	switch {
 	case errors.As(err, &auth), errors.As(err, &status) && (status.code == http.StatusUnauthorized || status.code == http.StatusForbidden):
 		return "auth"
 	case errors.As(err, &timeout):
 		return "timeout"
-	case errors.As(err, &limit):
+	case errors.As(err, &incomplete):
 		return "incomplete"
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		return "command"
@@ -334,14 +333,15 @@ func rpcRequest(id int, method string, params any) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}
 }
 
-func (p *liveProbe) modernParams(cursor string) map[string]any {
+// modernParams carries the client's identity in _meta, and cursor when a next page is asked for.
+func (p *liveProbe) modernParams(cursor *string) map[string]any {
 	params := map[string]any{"_meta": map[string]any{
 		"io.modelcontextprotocol/protocolVersion":    liveProtocolVersion,
 		"io.modelcontextprotocol/clientInfo":         p.client,
 		"io.modelcontextprotocol/clientCapabilities": map[string]any{},
 	}}
-	if cursor != "" {
-		params["cursor"] = cursor
+	if cursor != nil {
+		params["cursor"] = *cursor
 	}
 	return params
 }
@@ -375,7 +375,8 @@ func (p *liveProbe) handshake(ctx context.Context, conn rpcConn, discoverWait ti
 	if err == nil && live == nil {
 		live, err = p.initialize(ctx, conn)
 	}
-	if err != nil && ctx.Err() != nil {
+	var incomplete toolListIncompleteError
+	if err != nil && ctx.Err() != nil && !errors.As(err, &incomplete) {
 		return nil, &liveTimeoutError{p.timeout}
 	}
 	return live, err
@@ -396,7 +397,7 @@ func (p *liveProbe) discover(ctx context.Context, conn rpcConn, wait time.Durati
 			ServerInfo LiveServerInfo `json:"io.modelcontextprotocol/serverInfo"`
 		} `json:"_meta"`
 	}
-	err := callResult(dctx, conn, "server/discover", p.modernParams(""), &result)
+	err := callResult(dctx, conn, "server/discover", p.modernParams(nil), &result)
 	var rerr *rpcError
 	switch {
 	case err == nil:
@@ -420,7 +421,7 @@ func (p *liveProbe) discover(ctx context.Context, conn rpcConn, wait time.Durati
 	}
 	live := &CheckLive{ProtocolVersion: liveProtocolVersion, ServerInfo: result.Meta.ServerInfo}
 	if _, ok := result.Capabilities["tools"]; ok {
-		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, p.modernParams)
+		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, p.modernParams, false)
 		live.Tools = len(live.ToolNames)
 	}
 	return live, err
@@ -448,12 +449,13 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 	live := &CheckLive{ProtocolVersion: result.ProtocolVersion, ServerInfo: result.ServerInfo}
 	if _, ok := result.Capabilities["tools"]; ok {
 		var err error
-		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, func(cursor string) map[string]any {
-			if cursor == "" {
+		// 2025-11-25 servers may end a list with an empty nextCursor.
+		live.ToolNames, p.toolHashes, live.ToolTokens, err = listTools(ctx, conn, func(cursor *string) map[string]any {
+			if cursor == nil {
 				return map[string]any{}
 			}
-			return map[string]any{"cursor": cursor}
-		})
+			return map[string]any{"cursor": *cursor}
+		}, true)
 		if err != nil {
 			return nil, err
 		}
@@ -463,15 +465,23 @@ func (p *liveProbe) initialize(ctx context.Context, conn rpcConn) (*CheckLive, e
 }
 
 // listTools returns the tool names, by name a hash of each tool's definition, and the tokens
-// all the definitions cost together.
-func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map[string]any) ([]string, map[string]string, int, error) {
-	names, hashes, tokens, cursor := []string{}, map[string]string{}, 0, ""
-	for range liveMaxPages {
+// all the definitions cost together. It reads every page until the probe's time limit: a list
+// cut short would pin only part of the tools, while an Agent reads the rest. A null or missing
+// nextCursor ends the list; an empty one ends it only when emptyEnds is set, since MCP
+// 2026-07-28 makes an empty string a valid cursor.
+func listTools(ctx context.Context, conn rpcConn, params func(cursor *string) map[string]any, emptyEnds bool) ([]string, map[string]string, int, error) {
+	names, hashes, tokens := []string{}, map[string]string{}, 0
+	var cursor *string
+	seen := map[string]bool{}
+	for pages := 0; ; pages++ {
 		var page struct {
 			Tools      []liveTool `json:"tools"`
-			NextCursor string     `json:"nextCursor"`
+			NextCursor *string    `json:"nextCursor"`
 		}
 		if err := callResult(ctx, conn, "tools/list", params(cursor), &page); err != nil {
+			if pages > 0 && ctx.Err() != nil {
+				return nil, nil, 0, toolListIncompleteError{fmt.Sprintf("the time limit ran out after %d pages", pages)}
+			}
 			return nil, nil, 0, fmt.Errorf("tools/list: %w", err)
 		}
 		for _, tool := range page.Tools {
@@ -479,21 +489,22 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 			hashes[tool.Name] = tool.hash()
 			tokens += tool.tokens()
 		}
-		if page.NextCursor == "" {
+		next := page.NextCursor
+		if next == nil || emptyEnds && *next == "" {
 			return names, hashes, tokens, nil
 		}
-		cursor = page.NextCursor
+		if seen[*next] {
+			return nil, nil, 0, toolListIncompleteError{"the server sent the same page cursor twice"}
+		}
+		seen[*next] = true
+		cursor = next
 	}
-	// A list cut off here would pin only part of the tools, and an Agent reads the rest.
-	return nil, nil, 0, toolListLimitError{}
 }
 
-// toolListLimitError is a tools/list that still has a next page after liveMaxPages pages.
-type toolListLimitError struct{}
+// toolListIncompleteError is a tools/list that never reached its last page.
+type toolListIncompleteError struct{ reason string }
 
-func (toolListLimitError) Error() string {
-	return fmt.Sprintf("tools/list: more tools remain after %d pages", liveMaxPages)
-}
+func (e toolListIncompleteError) Error() string { return "tools/list: " + e.reason }
 
 // stdio starts the server, probes it over stdin/stdout, and always stops it again.
 func (p *liveProbe) stdio(ctx context.Context) (*CheckLive, error) {

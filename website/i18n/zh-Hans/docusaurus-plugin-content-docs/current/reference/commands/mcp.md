@@ -832,7 +832,7 @@ skillshare mcp check docs --live --timeout 30s --json
 | server 已响应：它的名称和版本、协议版本、工具数量及其估算 token 数 | info |
 | 远程 server 需要登录（HTTP 401） | warning |
 | 命令无法启动、提前退出，或未及时响应 | error |
-| 协议错误、不支持的协议版本、超过 50 页仍未结束的工具列表，或其他任何 HTTP 状态 | error |
+| 协议错误、不支持的协议版本、重复同一个分页 cursor 或到时间限制仍未结束的工具列表，或其他任何 HTTP 状态 | error |
 | server 的首次成功探测：它的工具定义被固定（pin） | info |
 | 某个工具的 description 或输入 schema 与固定值不同，或 server 列出了未被固定的工具 | warning |
 | 已固定的工具不再被列出 | info |
