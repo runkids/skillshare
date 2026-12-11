@@ -218,21 +218,26 @@ func memberContentHash(raw, root string) (string, error) {
 	if err := copyDiscoveredSkill(discovery, skill, dest); err != nil {
 		return "", err
 	}
-	hashes, err := ComputeFileHashes(dest)
+	return contentHash(dest)
+}
+
+// contentHash digests the paths, contents and executable bits of the files in
+// dir, which extraction and install keep, so the same files give the same
+// value however the archive was packed.
+func contentHash(dir string) (string, error) {
+	hashes, err := ComputeFileHashes(dir)
 	if err != nil {
 		return "", err
 	}
-	return contentHash(hashes), nil
-}
-
-// contentHash digests a skill's file hashes, so files with the same paths and
-// contents give the same value however the archive was packed.
-func contentHash(hashes map[string]string) string {
 	h := sha256.New()
 	for _, name := range slices.Sorted(maps.Keys(hashes)) {
-		fmt.Fprintf(h, "%s\x00%s\x00", name, hashes[name])
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "%s\x00%s\x00%o\x00", name, hashes[name], info.Mode().Perm()&0111)
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func extractArchive(file, root string, expandedLimit int64, entryLimit int) error {

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -86,8 +87,11 @@ func TestArchiveInstallUpdate(t *testing.T) {
 				t.Fatalf("ordinary .gitignore lost: %q %v", got, err)
 			}
 			e := LoadMetadataOrNew(root).GetByPath("legal/custom")
-			if e == nil || e.Source != raw || e.Subdir != member || e.RepoURL != "" || e.Version != "" || len(e.FileHashes) == 0 || e.ContentHash != contentHash(e.FileHashes) {
+			if e == nil || e.Source != raw || e.Subdir != member || e.RepoURL != "" || e.Version != "" || len(e.FileHashes) == 0 || e.ContentHash == "" {
 				t.Fatalf("invalid archive metadata: %+v", e)
+			}
+			if hash, err := contentHash(dest); err != nil || e.ContentHash != hash {
+				t.Fatalf("content_hash %s does not match the installed files: %s %v", e.ContentHash, hash, err)
 			}
 			recorded, err := RecordedSource(e, ParseOptions{})
 			if err != nil || recorded.Raw != raw || recorded.Subdir != member {
@@ -403,5 +407,45 @@ func TestArchiveContentHashIgnoresDiscoveryScope(t *testing.T) {
 	}
 	if res, err := Install(recorded, dest, InstallOptions{SourceDir: root, Update: true}); err != nil || res.Action != "up-to-date" {
 		t.Fatalf("update of an unchanged archive = %+v %v", res, err)
+	}
+}
+
+// Extraction keeps executable bits, so a ZIP that only fixes one is an update.
+func TestArchiveExecutableBitIsAnUpdate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	pack := func(mode os.FileMode) []byte {
+		var b bytes.Buffer
+		w := zip.NewWriter(&b)
+		for name, m := range map[string]os.FileMode{"brief/SKILL.md": 0644, "brief/run.sh": mode} {
+			h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+			h.SetMode(m)
+			f, err := w.CreateHeader(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = f.Write([]byte("# " + name))
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	payload := pack(0644)
+	source, err := ParseSource(testutil.ServeZIP(t, &payload) + "/pack.zip#skill=brief")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	dest := filepath.Join(root, "brief")
+	if _, err := Install(source, dest, InstallOptions{SourceDir: root}); err != nil {
+		t.Fatal(err)
+	}
+	payload = pack(0755)
+	res, err := Install(source, dest, InstallOptions{SourceDir: root, Update: true})
+	info, statErr := os.Stat(filepath.Join(dest, "run.sh"))
+	if err != nil || statErr != nil || res.Action != "installed" || info.Mode()&0100 == 0 {
+		t.Fatalf("update ignored an executable bit: %+v %v %v", res, err, statErr)
 	}
 }

@@ -90,7 +90,7 @@
         "content_hash": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
-          "description": "HTTPS ZIP skills: SHA256 over the paths and file hashes installed from the archive, which check and update compare with the member's files now."
+          "description": "HTTPS ZIP skills: SHA256 over the paths, file hashes and executable bits installed from the archive, which check and update compare with the member's files now."
         },
         "layout": {
           "type": "string",
