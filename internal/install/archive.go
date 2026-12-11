@@ -281,7 +281,15 @@ func extractArchive(file, root string, expandedLimit int64, entryLimit int) erro
 		defer gz.Close()
 		// Headers, padding and PAX records inflate too; bound the whole stream.
 		budget := expandedLimit + int64(entryLimit+1)*4096 + 1<<20
-		return x.tar(&boundedReader{r: gz, left: budget})
+		stream := &boundedReader{r: gz, left: budget}
+		if err := x.tar(stream); err != nil {
+			return err
+		}
+		// tar stops at its end marker; read on so gzip checks its checksum.
+		if _, err := io.Copy(io.Discard, stream); err != nil {
+			return fmt.Errorf("invalid gzip: %w", err)
+		}
+		return nil
 	case len(head) == 262 && string(head[257:262]) == "ustar":
 		return x.tar(f)
 	}

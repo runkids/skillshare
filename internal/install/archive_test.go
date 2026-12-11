@@ -322,6 +322,10 @@ func TestArchiveExtract(t *testing.T) {
 			PAXRecords: map[string]string{"comment": strings.Repeat("x", 900<<10)}})
 	}
 	reject["tgz stream larger than its files"] = testutil.Tar(t, safe, true, padded...)
+	// tar stops at its end marker, before the gzip trailer that holds the checksum.
+	badSum := testutil.Tar(t, safe, true)
+	badSum[len(badSum)-8] ^= 0xff
+	reject["tgz checksum"] = badSum
 	for format, pack := range formats {
 		for _, name := range []string{"../evil", "safe/../evil", "./../evil", "brief/./../../evil", "./C:/evil", "./safe\x00bad", "/evil", "C:/evil", `C:\evil`, `\\host\evil`, `safe\evil`,
 			".git", "nested/.git", "nested/.GiT", ".git.", ".git ", ".git/config", ".git... /config",
