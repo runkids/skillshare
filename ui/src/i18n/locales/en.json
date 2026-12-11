@@ -3752,6 +3752,7 @@
   "mcp.tools.probeError.timeout": "The MCP did not answer in time.",
   "mcp.tools.probeError.auth": "The MCP needs credentials or rejected them. Check the token, Headers, and their environment variables.",
   "mcp.tools.probeError.protocol": "The reply is not a valid MCP response. Check the URL or command.",
+  "mcp.tools.probeError.incomplete": "The MCP lists more than 50 pages of tools, more than skillshare reads, so the list would be incomplete.",
   "mcp.tools.probeError.command": "The command was not found. Check that it is installed and on PATH.",
   "mcp.tools.probeError.unknown": "Could not load the MCP's tools.",
   "mcp.tools.denyRules": "Exclude rules",

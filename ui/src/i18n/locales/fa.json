@@ -3752,6 +3752,7 @@
   "mcp.tools.probeError.timeout": "MCP به‌موقع پاسخ نداد.",
   "mcp.tools.probeError.auth": "MCP اطلاعات ورود می‌خواهد یا آن را رد کرد. توکن، Headers و متغیرهای محیطی آن‌ها را بررسی کنید.",
   "mcp.tools.probeError.protocol": "پاسخ دریافتی یک پاسخ معتبر MCP نیست. URL یا فرمان را بررسی کنید.",
+  "mcp.tools.probeError.incomplete": "MCP بیش از 50 صفحه ابزار فهرست می‌کند، بیشتر از آنچه skillshare می‌خواند؛ بنابراین فهرست ناقص می‌ماند.",
   "mcp.tools.probeError.command": "فرمان پیدا نشد. مطمئن شوید نصب شده و در PATH است.",
   "mcp.tools.probeError.unknown": "بارگذاری ابزارهای MCP ممکن نشد.",
   "mcp.tools.denyRules": "قوانین حذف",

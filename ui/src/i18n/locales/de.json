@@ -3752,6 +3752,7 @@
   "mcp.tools.probeError.timeout": "Das MCP hat nicht rechtzeitig geantwortet.",
   "mcp.tools.probeError.auth": "Das MCP verlangt Zugangsdaten oder hat sie abgelehnt. Prüfe Token, Headers und ihre Umgebungsvariablen.",
   "mcp.tools.probeError.protocol": "Die Antwort des MCP ist keine gültige MCP-Antwort. Prüfe die URL oder den Befehl.",
+  "mcp.tools.probeError.incomplete": "Das MCP listet mehr als 50 Seiten Tools auf, mehr als skillshare liest. Die Liste wäre daher unvollständig.",
   "mcp.tools.probeError.command": "Der Befehl wurde nicht gefunden. Prüfe, ob er installiert ist und im PATH liegt.",
   "mcp.tools.probeError.unknown": "Die Tools des MCP konnten nicht geladen werden.",
   "mcp.tools.denyRules": "Ausschlussregeln",
