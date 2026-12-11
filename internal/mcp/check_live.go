@@ -223,7 +223,7 @@ func (p *liveProbe) probe() (*CheckLive, error) {
 type DraftProbe struct {
 	Live *CheckLive `json:"live,omitempty"`
 	// ErrorKind classifies a failure for a client to phrase: connect, timeout, auth,
-	// protocol, command, or unknown. Error is its detail, with configured values redacted.
+	// protocol, incomplete (more tools than a probe reads), command, or unknown. Error is its detail, with configured values redacted.
 	ErrorKind string `json:"errorKind,omitempty"`
 	Error     string `json:"error,omitempty"`
 }
@@ -273,11 +273,14 @@ func liveErrorKind(err error) string {
 	var op *net.OpError
 	var rpc *rpcError
 	var bad *protocolError
+	var limit toolListLimitError
 	switch {
 	case errors.As(err, &auth), errors.As(err, &status) && (status.code == http.StatusUnauthorized || status.code == http.StatusForbidden):
 		return "auth"
 	case errors.As(err, &timeout):
 		return "timeout"
+	case errors.As(err, &limit):
+		return "incomplete"
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		return "command"
 	case errors.As(err, &dns), errors.As(err, &op):
@@ -477,11 +480,19 @@ func listTools(ctx context.Context, conn rpcConn, params func(cursor string) map
 			tokens += tool.tokens()
 		}
 		if page.NextCursor == "" {
-			break
+			return names, hashes, tokens, nil
 		}
 		cursor = page.NextCursor
 	}
-	return names, hashes, tokens, nil
+	// A list cut off here would pin only part of the tools, and an Agent reads the rest.
+	return nil, nil, 0, toolListLimitError{}
+}
+
+// toolListLimitError is a tools/list that still has a next page after liveMaxPages pages.
+type toolListLimitError struct{}
+
+func (toolListLimitError) Error() string {
+	return fmt.Sprintf("tools/list: more tools remain after %d pages", liveMaxPages)
 }
 
 // stdio starts the server, probes it over stdin/stdout, and always stops it again.

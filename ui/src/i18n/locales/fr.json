@@ -3752,6 +3752,7 @@
   "mcp.tools.probeError.timeout": "Le MCP n'a pas répondu à temps.",
   "mcp.tools.probeError.auth": "Le MCP demande des identifiants ou les a refusés. Vérifiez le jeton, les Headers et leurs variables d'environnement.",
   "mcp.tools.probeError.protocol": "La réponse du MCP n'est pas une réponse MCP valide. Vérifiez l'URL ou la commande.",
+  "mcp.tools.probeError.incomplete": "Le MCP liste plus de 50 pages d'outils, plus que ce que skillshare lit. La liste serait donc incomplète.",
   "mcp.tools.probeError.command": "Commande introuvable. Vérifiez qu'elle est installée et dans le PATH.",
   "mcp.tools.probeError.unknown": "Impossible de charger les outils du MCP.",
   "mcp.tools.denyRules": "Règles d'exclusion",

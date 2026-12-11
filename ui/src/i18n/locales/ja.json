@@ -3752,6 +3752,7 @@
   "mcp.tools.probeError.timeout": "MCP が時間内に応答しませんでした。",
   "mcp.tools.probeError.auth": "MCP が認証情報を求めているか、拒否しました。トークン、Headers、その環境変数を確認してください。",
   "mcp.tools.probeError.protocol": "返ってきた応答が正しい MCP の応答ではありません。URL かコマンドを確認してください。",
+  "mcp.tools.probeError.incomplete": "MCP のツール一覧が 50 ページを超えており、skillshare が読み込める量を超えています。一覧は不完全になります。",
   "mcp.tools.probeError.command": "コマンドが見つかりません。インストール済みで PATH にあるか確認してください。",
   "mcp.tools.probeError.unknown": "MCP のツールを読み込めませんでした。",
   "mcp.tools.denyRules": "除外ルール",
