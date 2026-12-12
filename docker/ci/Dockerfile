@@ -7,6 +7,8 @@ ARG GO_VERSION=1.26.10
 FROM golang:${GO_VERSION}-bookworm AS go-builder
 WORKDIR /src
 COPY go.mod go.sum ./
+# go.mod replaces bubbletea with this local copy.
+COPY third_party ./third_party
 RUN go mod download
 COPY . .
 ARG TARGETARCH=amd64

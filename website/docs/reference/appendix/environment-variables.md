@@ -257,7 +257,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-The palette of CLI and TUI output: `light`, `dark` or `auto`. With `auto`, an unknown value, or nothing set, skillshare asks the terminal for its background color and uses `dark` when it cannot ask or gets no answer. [`doctor`](/docs/reference/commands/doctor) reports the theme in use.
+The palette of CLI and TUI output: `light`, `dark` or `auto`. With `auto`, an unknown value, or nothing set, skillshare asks the terminal for its background color and waits up to 300 milliseconds for the answer. Without an answer it reads the background from `COLORFGBG` when that is set, and otherwise uses `dark`. With `light` or `dark` set, it does not ask. [`doctor`](/docs/reference/commands/doctor) reports the theme in use.
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -275,7 +275,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Outside Windows, skillshare asks the terminal for its background color only when stdin and stdout are terminals, `CI` is not set, and `TERM` is neither empty nor `dumb`. Otherwise, without `SKILLSHARE_THEME`, it uses the `dark` palette.
+Outside Windows, skillshare asks the terminal for its background color only when stdin and stdout are terminals, `CI` is not set, and `TERM` is neither empty nor `dumb`. Otherwise, without `SKILLSHARE_THEME`, it uses the `dark` palette. Under screen or tmux (`TERM` starting with `screen` or `tmux`) it does not ask, and reads only `COLORFGBG`.
 
 ---
 
