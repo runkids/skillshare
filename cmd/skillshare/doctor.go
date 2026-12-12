@@ -236,6 +236,15 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		return nil
 	}
 
+	if status := cfg.SharedFileStatus(); status != nil {
+		printSharedFileStatus(cfg)
+		state := checkPass
+		if status.Unavailable != nil || len(status.Warnings) > 0 {
+			state = checkWarning
+			result.addWarning()
+		}
+		result.addCheck("shared_settings", state, sharedFileStatusText(cfg), status.Warnings)
+	}
 	runDoctorChecks(cfg, result, false)
 	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
 	checkNativeResources(cfg, "", result)

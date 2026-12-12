@@ -436,20 +436,24 @@ type Config struct {
 	projectOverlay *projectOverlay
 	// projectExtras are the extras of existing project folders, resolved by
 	// expandProjects. Save never writes them; EffectiveExtras adds them.
-	projectExtras []ExtraConfig
-	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
-	Ignore        []string            `yaml:"ignore,omitempty"`
-	Audit         AuditConfig         `yaml:"audit,omitempty"`
-	Hub           HubConfig           `yaml:"hub,omitempty"`
-	Log           LogConfig           `yaml:"log,omitempty"`
-	Backup        BackupConfig        `yaml:"backup,omitempty"`
-	Updates       UpdatesConfig       `yaml:"updates,omitempty"`
-	ContextBudget ContextBudgetConfig `yaml:"context_budget,omitempty"`
-	TUI           *bool               `yaml:"tui,omitempty"` // nil = default true
-	GitLabHosts   []string            `yaml:"gitlab_hosts,omitempty"`
-	AzureHosts    []string            `yaml:"azure_hosts,omitempty"`
-	CNBHosts      []string            `yaml:"cnb_hosts,omitempty"`
-	GiteaHosts    []string            `yaml:"gitea_hosts,omitempty"`
+	projectExtras    []ExtraConfig
+	Shared           *SharedFileConfig `yaml:"shared,omitempty"`
+	sharedFileExtras []ExtraConfig
+	sharedFileStatus SharedFileStatus
+	sharedFileErr    *SharedFileUnavailable
+	Extras           []ExtraConfig       `yaml:"extras,omitempty"`
+	Ignore           []string            `yaml:"ignore,omitempty"`
+	Audit            AuditConfig         `yaml:"audit,omitempty"`
+	Hub              HubConfig           `yaml:"hub,omitempty"`
+	Log              LogConfig           `yaml:"log,omitempty"`
+	Backup           BackupConfig        `yaml:"backup,omitempty"`
+	Updates          UpdatesConfig       `yaml:"updates,omitempty"`
+	ContextBudget    ContextBudgetConfig `yaml:"context_budget,omitempty"`
+	TUI              *bool               `yaml:"tui,omitempty"` // nil = default true
+	GitLabHosts      []string            `yaml:"gitlab_hosts,omitempty"`
+	AzureHosts       []string            `yaml:"azure_hosts,omitempty"`
+	CNBHosts         []string            `yaml:"cnb_hosts,omitempty"`
+	GiteaHosts       []string            `yaml:"gitea_hosts,omitempty"`
 
 	// ProjectsStorage is where a new project is saved: "shared" (config.yaml,
 	// the default) or "machine-local" (this machine's project registry).
@@ -796,7 +800,13 @@ func loadConfig(path string, persist bool) (*Config, error) {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
 
-	return decodeConfig(path, data, persist)
+	cfg, err := decodeConfig(path, data, persist)
+	if err == nil && persist && cfg.Shared != nil {
+		if names, nameErr := sharedNames(cfg.SharedFileStatus().Path); nameErr == nil {
+			_, _ = rememberSharedNames(path, cfg.EffectiveGitRoot(), names)
+		}
+	}
+	return cfg, err
 }
 
 // decodeConfig shares normalization and expansion with prepared saves. Only a
@@ -928,6 +938,8 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		}
 	}
 
+	cfg.loadSharedFile(path)
+
 	// Cache SourceRoot so callers don't re-walk .git/ on every LoadRegistry call.
 	// Use EffectiveSkillsSource so configs using the new sources.skills field
 	// (without a legacy source: top-level) still resolve a registry root.
@@ -986,6 +998,12 @@ func (c *Config) cloneForSave() *Config {
 	}
 
 	fold := func(p string) string { return utils.FoldHomePathWith(p, home) }
+
+	if c.Shared != nil {
+		shared := *c.Shared
+		shared.Path = fold(shared.Path)
+		out.Shared = &shared
+	}
 
 	out.Source = fold(out.Source)
 	out.AgentsSource = fold(out.AgentsSource)

@@ -40,7 +40,7 @@ func (s *Server) piExtensionsService(w http.ResponseWriter, name string) (*plugi
 		return nil, "", false
 	}
 	service.ExtrasSources = map[string]string{}
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		service.ExtrasSources[extra.Name] = s.extrasSourceDir(extra)
 	}
 	return service, target, true

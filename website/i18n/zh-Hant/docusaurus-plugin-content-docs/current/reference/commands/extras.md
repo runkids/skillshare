@@ -331,6 +331,20 @@ skillshare extras remove app@rules --prune
 - `remove` 與 `--remove-target` 上的 **`--prune`** 會清除不再投放的內容：單一檔案恢復原狀，目錄 extra 會失去 sync 放入的檔案，extension target 會清除其產生的檔案。不加時檔案會保留。資料夾不存在的專案也可以編輯。
 - 在 dashboard 中，專案的 extras 在其頁面的 **Extras** 分頁編輯：**Add extra**、**Edit target**、**Edit extra**（僅重新命名；磁碟上不會移動任何東西）與 **Remove**（會詢問是否把已投放的檔案從專案資料夾中取走）。**Extras** 頁面會列出它們，並連結到該分頁。
 
+## 來自共享設定的 extras {#shared-extras}
+
+extra 也可以來自 `config.yaml` 中 [`shared.path`](/docs/reference/targets/configuration#shared) 指向的共享設定檔，讓使用同一儲存庫的每台機器都得到它們。參見[共享 Extras 定義](/docs/how-to/sharing/cross-machine-sync#shared-extras)。
+
+它們和 `config.yaml` 中的 extra 一樣會出現在清單、sync、`status` 與 `doctor` 中，但在本機是唯讀的。對共享檔案擁有的名稱執行 `extras init`、`remove`、`--add-target`、`--remove-target`、`--mode`、`--flatten`、`--include`/`--exclude`、`extras list` TUI 操作或儀表板編輯時，會以下列訊息停止，且不做任何變更：
+
+```
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+```
+
+要在所有機器上修改，請編輯共享檔案並 push。只想在一台機器上修改，可把項目複製到 `config.yaml` 的 `extras:`（同名 extra 會取代共享的那個），或把名稱加入 `shared.skip.extras`。被略過或被覆寫的共享 extra 不會被拒絕。
+
+共享檔案無法使用時，`sync extras` 會在放置任何內容之前說明原因並停止。
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -597,7 +611,7 @@ extras:
 - 把 target 從 `merge`、`symlink` 或 `copy` 切換為 `import` 時，會放回上次在 `import` mode
   的自有內容（包括空內容）；若未用過則使用連接前的內容，再加上 import 區塊。修改過的複本會先保存為 drift backup。
 - `extras remove` 與 `--remove-target --prune` 會還原每個 target 檔案：移除連結、複本或 import 那一行，
-  並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`modified` 的 target
+  並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`copy` target 只有在由 sync 寫入時才算是該 extra 的檔案，因此原本就與 source 相同的檔案會保留，dashboard 的還原預覽也會顯示保留。`modified` 的 target
   會先保存為 drift backup。不加 `--prune` 的 `--remove-target` 會保留單一檔案 target，停止管理並忘掉還原點。之後的 sync 不會清理它；重新連接才會記錄新的還原點。
 - 不支援 `extras collect`。若要保留在 target 中做的修改，請把它複製回 source 檔案。若是共用的 `AGENTS.md`，
   dashboard 的 **AGENTS.md** 分頁中的 **收進** 會替你完成這件事。

@@ -8,6 +8,16 @@ import (
 	"skillshare/internal/utils"
 )
 
+func matchingRules(line string, rules []rule, match func(rule)) {
+	var lower string
+	ready := false
+	for _, r := range rules {
+		if rulePrefilterAllows(r, line, &lower, &ready) && r.matchesLine(line) {
+			match(r)
+		}
+	}
+}
+
 // ScanContent scans raw content for security issues and returns findings.
 // filename is used for reporting (e.g. "SKILL.md").
 func ScanContent(content []byte, filename string) []Finding {
@@ -59,29 +69,15 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 			line = text[start : start+end]
 			start = start + end + 1
 		}
-		lineLower := ""
-		lineLowerReady := false
-		for _, r := range activeRules {
-			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) {
-				continue
-			}
-			if r.matchesLine(line) {
-				sev, sevContext := r.inertSeverity(r.findingSeverity(line, filename, codeContext), &inert, filename, text, lineNum)
-				findings = append(findings, Finding{
-					Severity:        sev,
-					SeverityContext: sevContext,
-					Pattern:         r.Pattern,
-					Message:         r.Message,
-					File:            filename,
-					Line:            lineNum,
-					Snippet:         strings.TrimSpace(line),
-					RuleID:          r.ID,
-					Analyzer:        AnalyzerStatic,
-					Category:        categoryForPattern(r.Pattern),
-					Confidence:      r.Confidence,
-				})
-			}
-		}
+		matchingRules(line, activeRules, func(r rule) {
+			sev, sevContext := r.inertSeverity(r.findingSeverity(line, filename, codeContext), &inert, filename, text, lineNum)
+			findings = append(findings, Finding{
+				Severity: sev, SeverityContext: sevContext, Pattern: r.Pattern,
+				Message: r.Message, File: filename, Line: lineNum,
+				Snippet: strings.TrimSpace(line), RuleID: r.ID, Analyzer: AnalyzerStatic,
+				Category: categoryForPattern(r.Pattern), Confidence: r.Confidence,
+			})
+		})
 	}
 
 	return findings

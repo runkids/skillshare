@@ -247,7 +247,7 @@ func (s *Server) editTargetProjectExtra(w http.ResponseWriter, r *http.Request, 
 		resp["pruned"] = len(res.Detach.Removed)
 		results := s.syncExtras(fullName, false, false)
 		resp["extras"] = results
-		status, _ = extrasSyncStatus(results)
+		status, _ = extrasSyncStatus(results, nil)
 	}
 	s.logProjectExtra("extras-target", status, start, project, map[string]any{"name": fullName, "target": stored, "from": path, "action": "edit"}, msg)
 	writeJSON(w, resp)

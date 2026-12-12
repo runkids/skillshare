@@ -3,11 +3,13 @@ import type {
   AgentignoreResponse,
   AvailableTarget,
   ConfigSaveResponse,
+  SharedFileStatus,
   SkillignoreResponse,
 } from './types/config';
 
 export const configApi = {
-  getConfig: () => http.get<{ config: unknown; raw: string }>('/config'),
+  getConfig: () =>
+    http.get<{ config: unknown; raw: string; sharedFile?: SharedFileStatus | null }>('/config'),
   /** Settings the Settings page owns; the rest of config.yaml stays untouched. */
   patchConfig: (body: {
     mode?: string;

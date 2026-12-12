@@ -182,3 +182,42 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 		t.Fatalf("mode not saved:\n%s", data)
 	}
 }
+
+func TestExtrasDoSync_GlobalAgentsYieldsNativeTarget(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	source := filepath.Join(home, "agents")
+	target := filepath.Join(home, ".claude", "agents")
+	if err := os.MkdirAll(source, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "helper.md"), []byte("# Helper"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	shared := "version: 1\nextras:\n  - name: agents\n    targets:\n      - path: " + target + "\n        mode: merge\n"
+	if err := os.WriteFile(filepath.Join(home, "team.yaml"), []byte(shared), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfgText := "source: " + filepath.Join(home, "skills") + "\nagents_source: " + source + "\ntargets:\n  claude: {}\nshared: {path: team.yaml}\n"
+	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(cfgText), 0644); err != nil {
+		t.Fatal(err)
+	}
+	m := extrasListTUIModel{sourceFunc: func(config.ExtraConfig) string { return source }}
+	if _, err := m.doSync("agents", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "helper.md")); !os.IsNotExist(err) {
+		t.Errorf("TUI synced native agent target: %v", err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	placements, err := cfg.SharedPlacements()
+	if err != nil || len(placements) != 0 {
+		t.Errorf("native target placements = %+v, err = %v; want none", placements, err)
+	}
+}

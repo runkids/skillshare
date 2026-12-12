@@ -15,6 +15,8 @@ import (
 
 // ExtraResult holds the result of an extras sync operation.
 type ExtraResult struct {
+	Placed       []string      // Target-relative files and links placed when tracking is enabled
+	created      []string      // Placements created or changed during this run
 	Preserved    int           // Skipped files whose identical local content was kept
 	Synced       int           // Files synced (new + already correct)
 	Skipped      int           // Files skipped (local conflict, no --force)
@@ -24,6 +26,13 @@ type ExtraResult struct {
 	FileWarnings []FileWarning // Structured single-file warnings for API consumers
 
 	planned *string // a dry run of a block or import: the target's new content, nil when unchanged
+}
+
+func (r *ExtraResult) recordPlacement(name string, changed bool) {
+	r.Placed = append(r.Placed, name)
+	if changed {
+		r.created = append(r.created, name)
+	}
 }
 
 // reservedMetadataFile is skillshare's per-directory install-tracking store
@@ -79,6 +88,7 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 
 // ExtraSyncOptions holds the run flags of one extras sync or collect.
 type ExtraSyncOptions struct {
+	Track  bool
 	DryRun bool
 	Force  bool
 	// ProjectRoot decides relative links; empty in global mode.
@@ -107,7 +117,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 		if mode != "" && mode != "copy" {
 			return nil, fmt.Errorf("extension %q requires copy mode, got %q", spec.Name, mode)
 		}
-		return syncExtraTransform(sourcePath, targetPath, target, spec, opts.DryRun, opts.Force)
+		return syncExtraTransform(sourcePath, targetPath, target, spec, opts.DryRun, opts.Force, opts.Track)
 	}
 	if mode == "" {
 		mode = "merge"
@@ -123,7 +133,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 	case "symlink":
 		return syncExtraSymlinkMode(sourcePath, targetPath, opts.DryRun, opts.Force, opts.ProjectRoot)
 	case "merge", "copy":
-		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts.DryRun, opts.Force, opts.ProjectRoot)
+		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts.DryRun, opts.Force, opts.ProjectRoot, opts.Track)
 	default:
 		return nil, fmt.Errorf("unsupported extras sync mode: %q", mode)
 	}
@@ -133,7 +143,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 // transformed output into targetPath using copy semantics. Output files are
 // renamed per spec.OutputExt. It does not prune output-looking orphans because
 // copy targets do not carry ownership metadata.
-func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTargetConfig, spec *ExtensionSpec, dryRun, force bool) (*ExtraResult, error) {
+func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTargetConfig, spec *ExtensionSpec, dryRun, force, track bool) (*ExtraResult, error) {
 	result := &ExtraResult{}
 
 	files, warnings, err := DiscoverExtraTargetFiles(sourcePath, "", target)
@@ -257,6 +267,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		copies.record(tgtRel)
 		copies.recordSource(tgtRel, srcFile)
 		copies.recordSourceDir(tgtRel, sourcePath)
+		if track {
+			result.recordPlacement(tgtRel, true)
+		}
 		result.Synced++
 	}
 
@@ -428,7 +441,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 // syncExtraPerFile handles merge (symlink) and copy modes on a per-file basis.
 // Merge copies instead when file links are unavailable; those copies are
 // tracked so later syncs keep them updated and pruned like links.
-func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, dryRun, force bool, projectRoot string) (*ExtraResult, error) {
+func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, dryRun, force bool, projectRoot string, track bool) (*ExtraResult, error) {
 	result := &ExtraResult{}
 
 	var copies *copyTracker
@@ -472,7 +485,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
-		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, mode, dryRun, force, relative, copies, tgtRel)
+		synced, skipped, placed, changed, syncErr := syncOneExtraFile(srcFile, tgtFile, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
 			continue
@@ -483,6 +496,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			if info, err := os.Lstat(tgtFile); err == nil && info.Mode().IsRegular() && contentEqual(srcFile, tgtFile) {
 				result.Preserved += skipped
 			}
+		}
+		if track && !dryRun && placed {
+			result.recordPlacement(tgtRel, changed)
 		}
 	}
 
@@ -531,14 +547,14 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
+// syncOneExtraFile syncs a single file. Returns synced, skipped, placed, changed, and error.
 // copies, when set, tracks copies made in place of merge-mode links under
 // the target-relative name tgtRel.
-func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, error) {
+func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, bool, bool, error) {
 	// Ensure parent directory exists
 	if !dryRun {
 		if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
-			return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
+			return 0, 0, false, false, fmt.Errorf("failed to create parent dir: %w", err)
 		}
 	}
 
@@ -554,15 +570,15 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 				absDest := resolveReadlink(dest, tgtFile)
 				if absDest == srcFile {
 					if !linkNeedsReformat(dest, relative) {
-						return 1, 0, nil
+						return 1, 0, true, false, nil
 					}
 					// Correct target but wrong format — recreate
 					if !dryRun {
 						if err := reformatLink(tgtFile, srcFile, relative); err != nil {
-							return 0, 0, fmt.Errorf("failed to reformat symlink: %w", err)
+							return 0, 0, false, false, fmt.Errorf("failed to reformat symlink: %w", err)
 						}
 					}
-					return 1, 0, nil
+					return 1, 0, true, true, nil
 				}
 			}
 		}
@@ -570,9 +586,9 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 			srcInfo, srcErr := os.Stat(srcFile)
 			if srcErr == nil && srcInfo.Size() == info.Size() && contentEqual(srcFile, tgtFile) {
 				if copies != nil && !copies.owns(tgtRel) {
-					return 0, 1, nil
+					return 0, 1, false, false, nil
 				}
-				return 1, 0, nil
+				return 1, 0, false, false, nil
 			}
 		}
 
@@ -580,38 +596,38 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 		// are unedited copies made in place of merge-mode links.
 		autoReplace := isSymlink || (copies != nil && !info.IsDir() && copies.owns(tgtRel))
 		if !autoReplace && !force {
-			return 0, 1, nil
+			return 0, 1, false, false, nil
 		}
 
 		if !dryRun {
 			if err := os.Remove(tgtFile); err != nil {
-				return 0, 0, fmt.Errorf("failed to remove conflicting file: %w", err)
+				return 0, 0, false, false, fmt.Errorf("failed to remove conflicting file: %w", err)
 			}
 		}
 	}
 
 	if dryRun {
-		return 1, 0, nil
+		return 1, 0, true, true, nil
 	}
 
 	switch mode {
 	case "merge":
 		if err := createLink(tgtFile, srcFile, relative); err != nil {
-			return 0, 0, fmt.Errorf("failed to create symlink: %w", err)
+			return 0, 0, false, false, fmt.Errorf("failed to create symlink: %w", err)
 		}
 		if copies != nil {
 			copies.forget(tgtRel)
 		}
 	case "copy":
 		if err := copyFile(srcFile, tgtFile); err != nil {
-			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
+			return 0, 0, false, false, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
 			copies.record(tgtRel)
 		}
 	}
 
-	return 1, 0, nil
+	return 1, 0, true, true, nil
 }
 
 // pruneExtraOrphans walks the target directory and removes files that have no

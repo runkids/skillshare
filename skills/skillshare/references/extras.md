@@ -85,6 +85,19 @@ skillshare extras app@rules --add-target docs/rules
 skillshare extras remove app@rules --prune
 ```
 
+## Extras from a shared settings file
+
+`shared.path` in global `config.yaml` can point at a shared settings file (`version: 1`,
+`extras` only) kept in the synced repository; its extras apply on every machine that points at it.
+They list, sync and show in `status` like others, but this machine cannot change them: `init`,
+`remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, filters, the list TUI and the
+dashboard stop with `shared_owned` and change nothing. Edit the shared file and push, copy the
+entry into `extras:` in `config.yaml` (a same-named local extra replaces it here), or add its name
+to `shared.skip.extras`. When the file cannot be used (missing, invalid, or secret-looking),
+`status` and `doctor` name the cause without the value, and global `sync extras` refuses until it
+is fixed. Skipping or removing a shared extra detaches what it placed on the next full sync; see
+[sync.md](sync.md).
+
 ## extras list
 
 Show all configured extras with sync status per target. In global mode it also lists the
@@ -224,7 +237,8 @@ previous mode wrote (block, `@` line, or copy), so the file never holds the sour
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
-`extras <name> --remove-target <path> --prune` put that state back; in `import`
+`extras <name> --remove-target <path> --prune` put that state back (a `copy` target
+counts only if sync wrote it, so an identical file that was already there stays); in `import`
 mode they only drop the managed line when the file has other content, and in
 `prepend`/`append` mode only that source's block (an edited block is kept as a
 drift backup first). Later edits

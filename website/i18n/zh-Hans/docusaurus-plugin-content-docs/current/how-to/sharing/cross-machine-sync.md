@@ -146,6 +146,77 @@ skillshare push --pull -m "Update my-skill"
 
 ---
 
+## 共享 Extras 定义 {#shared-extras}
+
+[extra](/docs/reference/commands/extras) 的文件会随 `git_root: extras` 或 `root` 同步，但有哪些 extra、放到哪里，写在每台机器自己的 `config.yaml` 中。要让所有机器只声明一次，请把它们列在仓库内的共享设置文件里，并让每台机器的 `config.yaml` 指向它：
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+      - path: ~/.cursor/rules
+```
+
+```yaml title="config.yaml"
+git_root: root
+shared:
+  path: ./config.shared.yaml
+```
+
+在 `git_root: root` 下，仓库就是存放 `config.yaml` 的文件夹，因此共享文件会被提交，而 `config.yaml` 留在本地。在第一台机器上 push；在其他每台机器上添加一次相同的 `shared.path`，之后 `skillshare pull` 就会放置共享 extra，无需其他命令，文件之后的修改也以同样方式到达。
+
+**文件能包含什么。** 只有 `version: 1` 和 `extras`。extra 可用 `name`、`source`、`file`、`targets`；target 可用 `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude`，含义与 [`extras`](/docs/reference/targets/configuration#extras) 相同。
+
+**路径。** `shared.path` 相对于存放 `config.yaml` 的文件夹，或以 `~` 开头，或为绝对路径。共享文件中相对的 `source`、`targets[].path`，以及路径形式的 `extension`（包含 `/` 或以 `.` 开头）相对于共享文件所在文件夹解析。家目录路径请写成 `~/...`。家目录以外的绝对路径仍会生效，但 `status` 和 `doctor` 会报告为 `not portable`。没有 `source` 的 extra 使用每台机器自己的 extras 文件夹。
+
+**每台机器的差异。** 两者都写在该机器的 `config.yaml` 中：
+
+- `config.yaml` 中同名的 extra 会在该机器上整体替换共享的那个。
+- `shared.skip.extras` 列出在此不应用的共享 extra，可用 glob 模式（`*`、`?`、`[...]`）；`"*"` 跳过全部。
+
+```yaml title="config.yaml"
+shared:
+  path: ./config.shared.yaml
+  skip:
+    extras: [rules]
+```
+
+**解除。** extras sync 会在本机（且仅在本机）记录它从共享 extra 放置的内容：target、mode、它创建或发现已就位的每个链接，以及它复制的每个文件及其哈希。之后该 extra 被跳过、从共享文件中删除、移到另一个 target，或被 `config.yaml` 中投放到别处的 extra 取代时，下一次完整的 extras sync 会解除旧的放置。只检查记录过的条目：仍指向源（或已失效）的链接和哈希仍匹配的副本被移除，前置、追加或复制的单文件恢复原状。即使同一次 `pull` 删除了该 extra 的源文件夹也一样。完整的 extras sync 指 `sync extras`、`sync --all`、`pull`（Git root 包含 extras 时，CLI 和仪表盘都是）以及仪表盘的 **Sync**。`sync --all` 在同步 agents 之前解除。在仪表盘或 `extras list` TUI 中同步一个 extra 时，只解除该 extra 自己的旧放置（例如之前的 target）；其他 extra 留给下一次完整同步。在仪表盘中只同步一个项目时，会记录放置的内容但不解除。其他记录过的条目，例如你编辑过的副本、原为副本处的链接或文件夹、原为链接处的文件，或你替换掉的文件夹中的条目，会留在原处并列为 `Kept`。你编辑过的单文件会保存为 drift 备份，`Kept` 列出的是该备份。sync 从未放置的文件（例如未加 `--force` 时跳过的内容不同的文件）不会被改动；该 extra 首次同步前就已与源完全相同的文件也不会被改动。缩小仍投放到同一 target 的 extra 的 `include` 或 `exclude` 不算离开：解除针对的是整个停止或移动的投放，而不是被过滤掉的单个文件。`--dry-run` 可以预览这一切；参见 [`sync extras`](/docs/reference/commands/sync#sync-extras)。
+
+**编辑。** 共享 extra 和其他 extra 一样会 sync、出现在列表和 `status` 中，但 skillshare 从不把它们写入 `config.yaml`，也从不写共享文件。修改在本机生效的共享 extra 会以 `shared_owned` 停止且不做任何更改，包括 `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` TUI，以及在仪表盘中编辑其条目。对共享 AGENTS.md 来说，这指连接或恢复 target、添加或移除其他位置、更改模式，以及 **Convert…** 到它。仪表盘仍可保存共享 AGENTS.md 的内容，并处理 `modified` 的 target 或位置（收进或覆盖，含区块版本），因为两者都不改动条目。请编辑共享文件并 push，或把条目复制到 `config.yaml` 以在单台机器上覆盖。
+
+### 共享文件无法使用时 {#shared-file-unusable}
+
+当文件不存在或不可读、不是有效的 YAML（锚点、别名和重复键都算）、`version` 不是 `1`、含有只有更新版本 skillshare 才读取的部分、含有只应放在 `config.yaml` 的键（`targets`、`sources`、`projects`、`shared`、`git_root` 等）、含有未知键或无效 extra，或看起来含有密钥时，整个文件都不会应用。此时：
+
+- 不合并任何共享 extra，也不 sync 任何 extra：`sync extras` 会在放置任何内容之前给出原因并停止（包括 `config.yaml` 中的 extra）。`sync --all` 会 sync 其余内容、报告原因并以非零状态退出。在 dashboard 中修改 `config.yaml` 里某个 extra 的目标或来源，仍会保存并 sync 该 extra。
+- `status`、`doctor` 以及仪表盘的 **Git Sync** 和 **Config** 页面会给出原因和位置（行、键、extra 或 audit 规则），绝不显示值。
+- 在 `git_root: root` 或 `extras` 下（`pull` 会运行 `sync extras`），`pull` 仍会 fetch 并合并，然后以非零状态退出。在发布该文件的机器上修好并 push，下一次 `pull` 就会应用。
+
+**密钥。** 共享文件随仓库一起发布。应用前，skillshare 会用 [`audit`](/docs/reference/commands/audit) 的内置 `hardcoded-secret` 规则检查其字节（包括注释；自定义 audit 规则不影响此检查），把每个 `key: value` 再按赋值检查一次，并拒绝带有 `user:password@` 的 URL。这是模式匹配：检查通过并不能证明文件中没有密钥，请不要放入凭据。
+
+**发布之前。** `commit` 和 `push`（CLI 与仪表盘均如此）会对该文件执行同样的检查；文件不可用或看起来含有密钥时，不暂存任何内容。`push` 还会在暂存和任何 `--pull` 之前、并在上传前一刻再次，检查该文件以及即将上传的提交中该文件的每个版本，因为在后续提交中删除的密钥仍留在历史里；早先名称下的版本和以符号链接保存的版本只做密钥检查。拒绝信息会列出提交和原因（密钥会附规则和行号），绝不显示值，并给出改写这些提交的 `git rebase -i` 命令，参见 [`push`](/docs/reference/commands/push)。此检查有以下局限：
+
+- 只在 `config.yaml` 含有 `shared.path` 的机器上运行。没有它的机器会不经检查地推送该文件。
+- 在历史中，它查找 `config.shared.yaml` 以及 skillshare 在本机每次读取 `config.yaml` 时 `shared.path` 或其链接目标指向的、位于 Git 根目录内的每个名称。以本机指针从未用过的名称提交的文件不会被发现。
+- 这些早先的名称以绝对路径保存在 skillshare 的状态目录中，因此移动仓库后，`push` 不再查找它们。只有在 skillshare 读取 `config.yaml` 时该状态目录可写，名称才会被保存。
+- 位于 Git 根目录之外的共享文件不由 skillshare 发布，因此 `push` 不检查它；什么离开本机由传递它的工具决定。
+- `push --dry-run` 检查该文件和已有的提交，不检查将要提交的更改。
+- `push` 自己的提交和任何 `--pull` 合并只在上传前一刻检查，因此若在这时被拒绝，该提交会留在本地历史中，不会发送。
+
+**信任。** 这些检查只查找密钥，并不限制共享 extra 能做什么。目标路径可以指向任何文件夹，包括 `~/.ssh`；`extension` 路径指向的脚本会在下一次 `sync` 时运行。请像对待要运行的代码一样对待共享文件：只接受来自你自己控制的仓库的文件，并审查传入的修改。
+
+**其他传输方式。** skillshare 只运行 Git，但 `shared.path` 可以指向任何文件，因此也可以用 Syncthing、dotfiles 管理器或共享文件夹来传递。skillshare 只读取该文件；它无法为两台机器通过其他工具所做的编辑排序，解决冲突副本是那个工具的事。
+
+:::caution 先升级所有机器
+早于共享设置支持的 skillshare 版本会忽略 `shared:`，并在下次保存时把它从 `config.yaml` 中删除。添加指针之前，请先升级所有机器。
+:::
+
+---
+
 ## Plugins, MCP and Hooks {#plugins-mcp-hooks}
 
 `push` 和 `pull` 只对 git root 目录中的文件做版本控制。Plugins、hooks 和 MCP server 是 `config.yaml` 中的设置，而 `config.yaml` 永远不在这个 repository 中：默认的 `skills` scope 把它放在 repo 之外，`root` scope 则会 ignore 它。每台机器都保留自己的 `config.yaml`，以及自己的 targets 和路径。
@@ -155,6 +226,7 @@ skillshare push --pull -m "Update my-skill"
 | Skills | Skills source | 是 |
 | Agents | Agents source | `git_root: agents` 或 `root` 时 |
 | Extras | Extras source | `git_root: extras` 或 `root` 时 |
+| Extras 定义 | `config.yaml` 中的 `extras:`，或[共享文件](#shared-extras) | 仅当共享文件位于仓库内时 |
 | MCP servers | `config.yaml`，或 `sources.mcp` 指定的文件 | 仅当该文件位于 repository 内时 |
 | Plugins | `config.yaml` 中的 `plugins:` | 否 |
 | Hooks | `config.yaml` 中的 `hooks:` | 否 |

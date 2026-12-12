@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSyncToast, sumAll, sumEntry } from './extrasSyncToast';
+import { buildSyncToast, namedSyncToast, sumAll, sumEntry } from './extrasSyncToast';
 import type { ExtrasSyncResult } from '../api/client';
 import type { TranslationParams } from '../i18n';
 
@@ -9,12 +9,50 @@ const t = (key: string, params?: TranslationParams, fallback?: string) => {
       return `${params?.errors ?? 0} error(s)`;
     case 'extras.toast.syncedNFiles':
       return `${params?.synced ?? 0} file(s) to ${params?.targets ?? 0} target(s)`;
+    case 'extras.toast.syncOne':
+      return `Synced ${params?.name}`;
+    case 'extras.sync.contentKept':
+      return `Extra content kept: ${params?.path}`;
     default:
       return fallback ?? key;
   }
 };
 
 describe('extras sync toast helpers', () => {
+  const syncedExtra: ExtrasSyncResult = {
+    name: 'rules',
+    targets: [{ target: '/target', mode: 'copy', synced: 2, skipped: 0, pruned: 0 }],
+  };
+
+  it('appends a warning line for each retained path in a named sync', () => {
+    const toast = namedSyncToast(
+      {
+        extras: [syncedExtra],
+        detached: { removed: [], copiedBack: [], retained: ['/old/one.md', '/old/two.md'] },
+      },
+      'rules',
+      false,
+      t,
+    );
+
+    expect(toast).toEqual({
+      message:
+        'Synced rules — 2 file(s) to 1 target(s)\nExtra content kept: /old/one.md\nExtra content kept: /old/two.md',
+      type: 'warning',
+    });
+  });
+
+  it('leaves a named sync success toast unchanged when no content was kept', () => {
+    const toast = namedSyncToast(
+      { extras: [syncedExtra], detached: { removed: [], copiedBack: [], retained: [] } },
+      'rules',
+      false,
+      t,
+    );
+
+    expect(toast).toEqual({ message: 'Synced rules — 2 file(s) to 1 target(s)', type: 'success' });
+  });
+
   it('includes the first per-file extension error in a failed sync toast', () => {
     const entry: ExtrasSyncResult = {
       name: 'codex-agents',

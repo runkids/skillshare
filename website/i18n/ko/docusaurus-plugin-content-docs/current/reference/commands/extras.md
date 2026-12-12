@@ -331,6 +331,20 @@ skillshare extras remove app@rules --prune
 - `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 파일을 지웁니다. 이 옵션이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
 - 대시보드에서는 프로젝트의 extra를 그 프로젝트 페이지의 **Extras** 탭에서 편집합니다. **Add extra**, **Edit target**, **Edit extra**(이름 변경만 하며 디스크에서는 아무것도 옮기지 않음), **Remove**를 쓸 수 있고, Remove는 배치된 파일을 프로젝트 폴더에서 꺼낼지 묻습니다. **Extras** 페이지는 이들을 나열하고 그 탭으로 연결합니다.
 
+## 공유 설정의 extra {#shared-extras}
+
+extra는 `config.yaml`의 [`shared.path`](/docs/reference/targets/configuration#shared)가 가리키는 공유 설정 파일에서도 올 수 있어, 같은 저장소를 쓰는 모든 머신이 같은 extra를 받습니다. [Extras 정의 공유하기](/docs/how-to/sharing/cross-machine-sync#shared-extras)를 참고하세요.
+
+`config.yaml`의 extra처럼 목록, sync, `status`, `doctor`에 나타나지만 이 머신에서는 읽기 전용입니다. 공유 파일이 소유한 이름에 대한 `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, `extras list` TUI 작업, 대시보드 편집은 다음 메시지로 중단되고 아무것도 바뀌지 않습니다.
+
+```
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+```
+
+모든 머신에서 바꾸려면 공유 파일을 편집해 push하세요. 한 머신에서만 바꾸려면 항목을 `config.yaml`의 `extras:`에 복사하거나(같은 이름의 extra가 공유 extra를 대체), 이름을 `shared.skip.extras`에 추가하세요. 건너뛰거나 덮어쓴 공유 extra는 거부되지 않습니다.
+
+공유 파일을 쓸 수 없으면 `sync extras`는 아무것도 배치하기 전에 이유와 함께 중단합니다.
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -619,7 +633,7 @@ extras:
   편집된 복사본은 먼저 drift 백업으로 보관합니다.
 - `extras remove`와 `--remove-target --prune`은 각 target 파일을 복원합니다. 링크,
   복사본 또는 import 줄이 사라지고, 첫 sync 전에 있던 파일이나 symlink가 돌아옵니다
-  (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.
+  (원래 없었다면 파일도 없습니다). `copy` target은 sync가 쓴 경우에만 그 extra의 것으로 보므로, source와 같은 내용의 파일이 원래 있었다면 그대로 남고 대시보드의 복원 미리보기에도 남는다고 표시됩니다. `modified` target은 먼저 drift 백업으로 보관됩니다.
   `--prune` 없는 `--remove-target`은 single-file target을 그대로 두고 관리를 중단하며 복원 지점을 잊습니다. 이후 sync는 이를 정리하지 않으며, 다시 연결할 때 새 복원 지점을 기록합니다.
 - `extras collect`는 지원하지 않습니다. target에서 한 편집을 유지하려면 source 파일에 다시
   복사하세요. 공유 `AGENTS.md`의 경우 대시보드 **AGENTS.md** 탭의 **공유 파일에 반영**이

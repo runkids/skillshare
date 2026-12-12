@@ -1,14 +1,12 @@
 package projects
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 
 	"skillshare/internal/config"
 	ssync "skillshare/internal/sync"
@@ -397,7 +395,7 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 	if out.After, err = cfg.ProjectExtras(root, entry); err != nil {
 		return out, err
 	}
-	out.Moved = len(departing(out.Before, out.After)) > 0
+	out.Moved = ssync.DepartingExtraCount(out.Before, out.After) > 0
 
 	var focus []string
 	if opts.Extra != "" {
@@ -411,7 +409,7 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 		if opts.Prune {
 			// Compared with every extra left, so what another extra still
 			// delivers to the same place stays.
-			return clearDepartingDeliveries(out.Before, expanded.EffectiveExtras(), opts.DryRun, &report)
+			return wrapExtraDetach(ssync.ClearDepartingExtras(out.Before, expanded.EffectiveExtras(), opts.DryRun, &report))
 		}
 		return nil
 	}})
@@ -422,7 +420,8 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 		return out, err
 	}
 	if !opts.Prune {
-		forgetDepartingFiles(out.Before, out.Result.Expanded.EffectiveExtras())
+		// A single-file target detached without clearing records afresh on a later attach.
+		ssync.ForgetDepartingExtras(out.Before, out.Result.Expanded.EffectiveExtras())
 	}
 	if opts.CreateSource {
 		want := config.ProjectTargetName(out.Project, opts.Extra)
@@ -435,62 +434,9 @@ func (s *Service) EditExtras(project string, opts ExtrasOptions, edit ExtrasEdit
 	return out, nil
 }
 
-type delivery struct {
-	extra  config.ExtraConfig
-	target config.ExtraTargetConfig
-	key    string
-}
-
-// deliveries lists what each target puts in the folder. The key is the source
-// it comes from and the path it lands on, so a rename that keeps both is no
-// departure, and an extra sharing a folder with another is not mistaken for it.
-func deliveries(extras []config.ExtraConfig) []delivery {
-	var out []delivery
-	for _, extra := range extras {
-		for _, t := range extra.Targets {
-			path := t.Path
-			if extra.File != "" {
-				path = filepath.Join(path, cmp.Or(t.As, extra.File))
-			}
-			out = append(out, delivery{extra, t, strings.Join([]string{filepath.Clean(extra.Source), extra.File, filepath.Clean(path)}, "\x00")})
-		}
-	}
-	return out
-}
-
-func departing(before, after []config.ExtraConfig) []delivery {
-	kept := map[string]bool{}
-	for _, d := range deliveries(after) {
-		kept[d.key] = true
-	}
-	var out []delivery
-	for _, d := range deliveries(before) {
-		if !kept[d.key] {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
-// clearDepartingDeliveries takes out what the extras in before delivered and
-// no extra in after delivers, as extras remove-target --prune does.
-func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
-	var errs []string
-	for _, d := range departing(before, after) {
-		errs = append(errs, clearExtraDelivery(d.extra, d.target, dryRun, report)...)
-	}
-	if len(errs) > 0 {
-		return fmt.Errorf("%w: extras: %s", ErrDetach, strings.Join(errs, "; "))
+func wrapExtraDetach(err error) error {
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrDetach, err)
 	}
 	return nil
-}
-
-// forgetDepartingFiles drops the restore point of each single-file target the
-// edit detached without clearing, so a later attach records afresh.
-func forgetDepartingFiles(before, after []config.ExtraConfig) {
-	for _, d := range departing(before, after) {
-		if d.extra.File != "" {
-			ssync.ForgetExtraTarget(ssync.NewExtraFile(d.extra.Source, d.extra.File, d.target.Path, d.target.As, d.target.Mode))
-		}
-	}
 }

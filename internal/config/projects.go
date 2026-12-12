@@ -49,7 +49,7 @@ func (c *Config) ProjectGitExclude(root string) bool {
 // those of each existing project folder, named <project>@<extra>, with their
 // source and target paths absolute. Commands that edit extras use c.Extras.
 func (c *Config) EffectiveExtras() []ExtraConfig {
-	return append(slices.Clone(c.Extras), c.projectExtras...)
+	return append(c.TopLevelExtras(), c.projectExtras...)
 }
 
 // ProjectExtras returns the extras of project p, declared under root, as

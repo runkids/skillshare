@@ -56,7 +56,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			if err := memory.Init(root); err != nil {
 				return err
 			}
-			extra, found, err := memory.Extra(cfg.Extras)
+			extra, found, err := memory.Extra(cfg.TopLevelExtras())
 			if err != nil || found {
 				return err
 			}
