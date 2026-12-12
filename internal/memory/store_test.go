@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -342,5 +343,20 @@ func TestMoveRejectsConflictAndUnsafeDestination(t *testing.T) {
 	same, err := Move(root, note.Path, note.Path, note.Version)
 	if err != nil || same.Version != note.Version {
 		t.Fatalf("same path: %+v %v", same, err)
+	}
+}
+
+func TestGlobalRootRefusesUnavailableSharedFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("source: "+filepath.Join(dir, "skills")+"\ntargets: {}\nshared: {path: missing.yaml}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GlobalRoot(cfg); err == nil || err != cfg.SharedFileErr() {
+		t.Fatalf("expected shared file error, got %v", err)
 	}
 }

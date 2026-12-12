@@ -76,7 +76,7 @@ func extrasCollectGlobal(name, fromPath string, dryRun, force bool, start time.T
 		return err
 	}
 
-	extra, target, err := resolveCollectExtra(cfg.Extras, name, fromPath, modeGlobal, "")
+	extra, target, err := resolveCollectExtra(cfg.TopLevelExtras(), name, fromPath, modeGlobal, "")
 	if err != nil {
 		return err
 	}

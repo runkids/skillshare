@@ -13,21 +13,22 @@ import (
 )
 
 type gitStatusResponse struct {
-	GitInstalled   bool     `json:"gitInstalled"`
-	IsRepo         bool     `json:"isRepo"`
-	HasRemote      bool     `json:"hasRemote"`
-	Branch         string   `json:"branch"`
-	IsDirty        bool     `json:"isDirty"`
-	Files          []string `json:"files"`
-	SourceDir      string   `json:"sourceDir"`
-	Scope          string   `json:"scope"`
-	ScopeMismatch  bool     `json:"scopeMismatch"`
-	MismatchScope  string   `json:"mismatchScope,omitempty"`
-	MismatchDir    string   `json:"mismatchDir,omitempty"`
-	RemoteURL      string   `json:"remoteURL,omitempty"`
-	HeadHash       string   `json:"headHash,omitempty"`
-	HeadMessage    string   `json:"headMessage,omitempty"`
-	TrackingBranch string   `json:"trackingBranch,omitempty"`
+	SharedFile     *config.SharedFileStatus `json:"sharedFile"`
+	GitInstalled   bool                     `json:"gitInstalled"`
+	IsRepo         bool                     `json:"isRepo"`
+	HasRemote      bool                     `json:"hasRemote"`
+	Branch         string                   `json:"branch"`
+	IsDirty        bool                     `json:"isDirty"`
+	Files          []string                 `json:"files"`
+	SourceDir      string                   `json:"sourceDir"`
+	Scope          string                   `json:"scope"`
+	ScopeMismatch  bool                     `json:"scopeMismatch"`
+	MismatchScope  string                   `json:"mismatchScope,omitempty"`
+	MismatchDir    string                   `json:"mismatchDir,omitempty"`
+	RemoteURL      string                   `json:"remoteURL,omitempty"`
+	HeadHash       string                   `json:"headHash,omitempty"`
+	HeadMessage    string                   `json:"headMessage,omitempty"`
+	TrackingBranch string                   `json:"trackingBranch,omitempty"`
 	// Ahead counts commits no remote-tracking branch has yet, i.e. what a push uploads.
 	Ahead int `json:"ahead"`
 	// Behind counts upstream commits HEAD lacks as of the last fetch, i.e. what a pull brings in.
@@ -48,6 +49,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		s.mu.RUnlock()
 		return
 	}
+	sharedFile := s.cfg.SharedFileStatus()
 	scope := s.cfg.GitRoot
 	mScope, mDir, mismatch := s.cfg.GitRootMismatch()
 	s.mu.RUnlock()
@@ -55,6 +57,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		scope = "skills"
 	}
 	resp := gitStatusResponse{
+		SharedFile:    sharedFile,
 		GitInstalled:  git.IsInstalled(),
 		SourceDir:     src,
 		Scope:         scope,
@@ -796,6 +799,11 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.reloadConfig(); err != nil {
+		writeError(w, http.StatusInternalServerError, "pulled, but config reload failed: "+err.Error())
+		return
+	}
+
 	resp := pullResponse{
 		Success:     true,
 		UpToDate:    info.UpToDate,
@@ -813,6 +821,14 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
 	syncPulledExtras := func() {
+		if !resp.Success {
+			return
+		}
+		if err := s.cfg.ValidateExtras(); err != nil {
+			resp.Warnings = append(resp.Warnings, err.Error())
+			resp.Success = false
+			return
+		}
 		for _, extra := range s.syncExtras("", false, false) {
 			for _, msg := range extra.Warnings {
 				resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))
@@ -820,6 +836,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			for _, t := range extra.Targets {
 				for _, msg := range append([]string{t.Error}, t.Errors...) {
 					if msg != "" {
+						resp.Success = false
 						resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras sync failed for %s (%s): %s", extra.Name, t.Target, msg))
 					}
 				}
@@ -829,8 +846,15 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if (s.cfg.GitRoot == "root" || s.cfg.GitRoot == "extras") && s.cfg.SharedFileErr() != nil {
+		resp.Success = false
+		resp.Warnings = append(resp.Warnings, s.cfg.SharedFileErr().Error())
+	}
 	switch scope := s.cfg.GitRoot; {
 	case info.UpToDate && !body.AlwaysSync:
+		if (scope == "root" || scope == "extras") && s.cfg.Shared != nil {
+			syncPulledExtras()
+		}
 	case scope == "extras":
 		syncPulledExtras()
 	default:
@@ -856,7 +880,11 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.writeOpsLog("pull", "ok", start, map[string]any{
+	status := "ok"
+	if !resp.Success {
+		status = "error"
+	}
+	s.writeOpsLog("pull", status, start, map[string]any{
 		"dry_run":      false,
 		"up_to_date":   resp.UpToDate,
 		"commits":      len(resp.Commits),

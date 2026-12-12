@@ -3,6 +3,26 @@ export interface ConfigSaveResponse {
   warnings?: string[];
 }
 
+/** Where a finding in the shared settings file sits; never the value itself. */
+export interface SharedFileFinding {
+  line?: number;
+  column?: number;
+  entry?: string;
+  key?: string;
+  rule?: string;
+}
+
+/** The shared settings file `shared.path` points at, as this machine loaded it. */
+export interface SharedFileStatus {
+  path: string;
+  applied: number;
+  skipped: number;
+  overridden: number;
+  warnings?: string[];
+  /** Set when the file is not applied at all. */
+  unavailable?: { path: string; reason: string; findings?: SharedFileFinding[] };
+}
+
 export interface AvailableTarget {
   name: string;
   path: string;
