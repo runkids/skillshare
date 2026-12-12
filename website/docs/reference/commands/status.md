@@ -105,6 +105,22 @@ Extras
 
 Each row shows the extra, its target folder, the file count, and the mode files are synced with: on Windows without Developer Mode, a target that links files shows `copy`.
 
+### Shared settings
+
+When `config.yaml` sets [`shared.path`](/docs/reference/targets/configuration#shared), one row shows the shared settings file and how many of its extras apply, are skipped by `shared.skip`, or are overridden by an extra of the same name in `config.yaml`:
+
+```
+✓ Shared settings  /home/me/.config/skillshare/config.shared.yaml: 2 applied, 1 skipped, 0 overridden
+```
+
+A path outside the home directory adds a `not portable` warning. When the file cannot be used, the row is a warning naming the reason and where it is (extra, key, audit rule, line), never the value, and `sync extras` refuses until it is fixed:
+
+```
+! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
+```
+
+The reasons are `missing`, `unreadable`, `parse`, `version`, `newer-section`, `machine-key`, `unknown-key`, `privacy` and `entry`. See [When the shared file cannot be used](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable).
+
 ### Audit
 
 One line with the active audit policy (from CLI flags, project config, or global config): the profile (`default`, `strict` or `permissive`) and the lowest severity that blocks an install (`critical` by default). The dedupe mode and the analyzers are named only when they differ from the defaults (`global` and all analyzers).
@@ -182,6 +198,8 @@ skillshare status --json
 A target can have a `warning` string for a configuration error, such as `prefixed` naming outside copy mode, or for the symlink-mode agent-routing limitation. The text explains how to address it.
 
 A target in `targets` or `agents.targets` can have `filter_warnings`, the include/exclude problems `sync` reports for it: an include filter that matches nothing in the source, or an exclude filter that removes everything the include filter selects. Text output prints them under the targets table. They are left out in symlink mode, which ignores filters, and when the source could not be read in full. An `include` list with an `exclude` made only of `*` is invalid config that sync skips; it is reported here in any mode, as `invalid config, sync skips this target: ...`.
+
+`shared_file` is present when `config.yaml` sets `shared.path`: `path` (resolved), the `applied`, `skipped` and `overridden` counts, and `warnings`. When the file cannot be used, the counts are 0 and `unavailable` holds `path`, `reason` and `findings` (each with `line`, `column`, `entry`, `key` or `rule` as known, never the value).
 
 A tracked repo whose git status cannot be read has `"status": "unknown"` and `message` holding the error; `dirty` is then false and not meaningful.
 

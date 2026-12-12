@@ -53,6 +53,9 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 	it, found, ok := s.targetInstructions(target)
 	if !found {
 		writeCodedError(w, http.StatusNotFound, "instructions_target_not_found", "target not found: "+target, map[string]string{"target": target})
@@ -179,12 +182,13 @@ func (s *Server) handleSharedInstructionsRestorePreview(w http.ResponseWriter, r
 		return
 	}
 	res := s.instructionsResolver()
-	i, j := instructions.Find(s.cfg.Extras, name, it.Path, res)
+	extras := s.instructionReadExtras()
+	i, j := instructions.Find(extras, name, it.Path, res)
 	if j == -1 {
 		writeCodedError(w, http.StatusNotFound, "instructions_not_attached", name+" is not attached to "+target, map[string]string{"name": name, "target": target})
 		return
 	}
-	f := instructions.ExtraFile(s.cfg.Extras[i], j, res)
+	f := instructions.ExtraFile(extras[i], j, res)
 	writeJSON(w, restorePreview(f))
 }
 

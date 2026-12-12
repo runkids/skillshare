@@ -174,10 +174,10 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | PATCH | `/api/targets/{name}` | 更新 target 的设置和 filter；`listing_budget` 设置 `skills.listing_budget`，`0` 表示清除 |
 | POST | `/api/targets/exclude` | 把 skill 加入一个或多个 target 的 `exclude` 列表，或从中移除（`targets`、`names`、`exclude`）。每个名称会以字面 pattern 写入，也只会移除这些条目；打开时还会加入 `include` 列表中没有的名称。写入同一个 skills 文件夹的 target 会一起写入。`kept` 按 target 统计指定的 skill 中仍被 pattern 排除的数量。symlink 模式的 target、skill 已关闭的 target 和 project target 会被拒绝 |
 | POST | `/api/sync` | 运行 sync（支持 `dryRun`、`force`、`kind`，以及 `project`：一个已声明的项目根目录，用于将 sync 限定在该项目的 targets）。除非设置了 `dryRun`，否则会先备份 targets。无法读取或写入的 skill 列表键会返回 500，响应体中包含 sync 的结果和 `listing_error` |
-| POST | `/api/git/commit` | 从 source 仓库创建一个本地 git commit，但不推送 |
+| POST | `/api/git/commit` | 从 source 仓库创建一个本地 git commit，但不推送。当共享文件位于 Git 根目录内且含有不可用的设置或密钥模式时，会以 `409` 和错误码 `shared_unavailable` 失败 |
 | POST | `/api/git/discard` | 放弃配置的 Git 范围内尚未提交的更改（仅限全局模式，仓库必须已有第一次提交）。支持 `dryRun`；保留被 Git 忽略的文件、嵌套 Git 仓库，以及 `root` 范围的 `config.yaml` |
 | GET | `/api/git/status` | source 仓库状态，包括尚未推送的提交（`ahead`），以及截至上次 fetch 尚未拉取的 upstream 提交（`behind`）。不会执行 fetch |
-| POST | `/api/push` | 提交任何变更，然后推送。首次推送时会设置 upstream。当 remote 有本仓库没有的提交时，会以 `409` 和错误码 `push_rejected` 失败；先 pull，再重新 push |
+| POST | `/api/push` | 提交任何变更，然后推送。首次推送时会设置 upstream。当 remote 有本仓库没有的提交时，会以 `409` 和错误码 `push_rejected` 失败；先 pull，再重新 push。共享文件未通过与 `/api/git/commit` 相同的检查时，以 `409` 和 `shared_unavailable` 失败；即将上传的 commit 中含有不安全的共享文件版本时，以 `409` 和 `unpushed_shared_history` 失败 |
 | POST | `/api/pull` | 拉取，然后同步该仓库 scope 所涵盖的内容。分歧的历史会被合并；`.metadata.json` 的冲突会自动解决，其他冲突会失败并撤销合并。当首次 pull 无法合并时，会以错误码 `merge_failed` 失败；用 `force: true` 重试可用 remote 分支替换本地文件。`alwaysSync: true` 时即使没有拉取到新内容也会同步 targets。remote 没有任何分支时返回 `400 remote_empty` |
 | GET | `/api/diff` | source 与 targets 之间的差异 |
 | GET | `/api/diff/changes?kind=&name=&target=&file=` | 复制的 skill、agent 或 extra 文件（`kind`；extra 的 `target` 是它的路径，`file` 是它的其中一个文件）的逐文件差异：各目标副本与同步写入内容之间；差异相同的目标合为一组 |

@@ -147,6 +147,77 @@ It commits your changes, merges what the other machines pushed, pushes, and sync
 
 ---
 
+## Share Extras Definitions {#shared-extras}
+
+The files of an [extra](/docs/reference/commands/extras) travel with `git_root: extras` or `root`, but which extras exist and where they go is set in each machine's `config.yaml`. To declare them once for every machine, list them in a shared settings file inside the repository and point each machine's `config.yaml` at it:
+
+```yaml title="config.shared.yaml (in the repository)"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+      - path: ~/.cursor/rules
+```
+
+```yaml title="config.yaml (on each machine)"
+git_root: root
+shared:
+  path: ./config.shared.yaml
+```
+
+With `git_root: root`, the repository is the folder that holds `config.yaml`, so the shared file is committed while `config.yaml` stays local. Push from the first machine. On each other machine, add the same `shared.path` once; from then on `skillshare pull` places the shared extras with no further command, and later changes to the file arrive the same way.
+
+**What the file holds.** `version: 1` and `extras`, nothing else. An extra takes `name`, `source`, `file` and `targets`; a target takes `path`, `mode`, `flatten`, `extension`, `as`, `include` and `exclude`, with the meanings they have in [`extras`](/docs/reference/targets/configuration#extras).
+
+**Paths.** `shared.path` is relative to the folder holding `config.yaml`, starts with `~`, or is absolute. Inside the shared file, a relative `source`, `targets[].path`, or `extension` path (one containing `/` or starting with `.`) resolves against the shared file's folder. Write home paths as `~/...`. An absolute path outside the home directory still applies, and `status` and `doctor` report it as `not portable`. An extra without `source` uses each machine's own extras folder and needs no path at all.
+
+**Differences per machine.** Both go in that machine's `config.yaml`:
+
+- An extra of the same name in `config.yaml` replaces the shared one whole on that machine.
+- `shared.skip.extras` lists shared extras not to apply here. Entries are glob patterns (`*`, `?`, `[...]`); `"*"` skips them all.
+
+```yaml title="config.yaml (on a machine without Cursor)"
+shared:
+  path: ./config.shared.yaml
+  skip:
+    extras: [rules]
+```
+
+Skillshare does not yet detach an extra this machine already placed: when it is later skipped, removed from the shared file, or overridden in `config.yaml`, the links, copies and prepended or appended blocks it placed stay in the tool folders, except where the local entry writes over them. `sync extras` (with or without `--force`) and `extras remove` no longer see it, so delete those files or blocks by hand.
+
+**Editing.** Shared extras sync, list and show in `status` like any other, but skillshare never writes them to `config.yaml` and never writes the shared file. Changing one that applies on this machine stops with `shared_owned` and changes nothing: `extras init`, `remove`, `add-target`, `remove-target`, `mode`, the `extras list` TUI, and dashboard edits of its entry. For a shared AGENTS.md, those are connecting or restoring targets, adding or removing other locations, changing a mode, and **Convert…** into it. The dashboard can still save a shared AGENTS.md's content and resolve a `modified` target or location (**Collect into**, **Overwrite with**, or their block versions), because neither changes the entry. Edit the shared file and push it, or copy the entry into `config.yaml` to override it on one machine.
+
+### When the shared file cannot be used {#shared-file-unusable}
+
+The file is not applied at all when it is missing or unreadable, is not valid YAML (anchors, aliases and duplicate keys count), has a `version` other than `1`, has a section only a newer skillshare reads, has a key that belongs only in `config.yaml` (`targets`, `sources`, `projects`, `shared`, `git_root`, …), has an unknown key or an invalid extra, or looks like it contains a secret. Then:
+
+- No shared extra is merged, and no extra syncs: `sync extras` stops with the cause before placing anything, the extras in `config.yaml` included. `sync --all` syncs everything else, reports the cause and exits non-zero. A dashboard edit of the target or source of an extra in `config.yaml` still saves and syncs that extra.
+- `status`, `doctor`, and the dashboard's **Git Sync** and **Config** pages name the cause and where it is (line, key, extra, or audit rule), never the value.
+- With `git_root: root` or `extras`, where `pull` runs `sync extras`, `pull` still fetches and merges, then exits non-zero. Fix the file on the machine that published it and push; the next `pull` applies it.
+
+**Secrets.** The shared file is published with the repository. Before applying it, skillshare checks its bytes, comments included, with the built-in `hardcoded-secret` rules of [`audit`](/docs/reference/commands/audit) (custom audit rules do not change this check), checks each `key: value` pair again as an assignment, and rejects URLs that carry `user:password@`. This is pattern matching: a clean result does not prove the file is free of secrets, so keep credentials out of it.
+
+**Before publishing.** `commit` and `push`, in the CLI and the dashboard, run the same check on the file and stage nothing if it is unusable or looks like it holds a secret. Before staging and any `--pull`, and again right before uploading, `push` checks the file and every version of it in the commits it is about to send, because a secret removed by a later commit stays in history; versions under an earlier name, and versions stored as a symlink, get only the secret check. The refusal names the commits and reasons, with a secret's rule and line but never the value, and gives the `git rebase -i` command that rewrites them; see [`push`](/docs/reference/commands/push). The check has limits:
+
+- It runs only on a machine whose `config.yaml` has `shared.path`. A machine without one pushes the file unchecked.
+- In history it looks for `config.shared.yaml` and each name inside the Git root that `shared.path`, or the file it linked to, had whenever skillshare read `config.yaml` on this machine. A file committed under a name no pointer on this machine ever used is not found.
+- Those earlier names are kept as absolute paths in skillshare's state directory, so after you move the repository, `push` no longer looks for them. A name is kept only if that state directory was writable when skillshare read `config.yaml`.
+- A shared file outside the Git root is not published by skillshare, so `push` does not check it; whatever carries it decides what leaves the machine.
+- `push --dry-run` checks the file and the commits already made, not the changes it would commit.
+- `push`'s own commit and any `--pull` merge are checked only right before uploading, so if that check refuses them, the commit stays in local history, unsent.
+
+**Trust.** These checks look only for secrets; they do not limit what a shared extra does. A target path can name any folder, `~/.ssh` included, and an `extension` path names a script that runs on the next `sync`. Treat the shared file like code you run: accept it only from a repository you control, and review incoming changes to it.
+
+**Other carriers.** Git is the only transport skillshare runs, but `shared.path` can name any file, so Syncthing, a dotfiles manager or a shared folder can carry it instead. Skillshare only reads the file. It cannot order edits made on two machines through another tool; resolving conflicting copies is that tool's job.
+
+:::caution Upgrade every machine first
+A skillshare release that predates shared settings ignores `shared:` and drops it from `config.yaml` the next time it saves. Upgrade every machine before adding the pointer.
+:::
+
+---
+
 ## Plugins, MCP and Hooks {#plugins-mcp-hooks}
 
 `push` and `pull` version the files in the git root directory. Plugins, hooks and MCP servers are settings in `config.yaml`, and `config.yaml` is never part of that repository: the default `skills` scope keeps it outside the repo, and the `root` scope ignores it. Each machine keeps its own `config.yaml`, with its own targets and paths.
@@ -156,6 +227,7 @@ It commits your changes, merges what the other machines pushed, pushes, and sync
 | Skills | Skills source | Yes |
 | Agents | Agents source | With `git_root: agents` or `root` |
 | Extras | Extras source | With `git_root: extras` or `root` |
+| Extras definitions | `extras:` in `config.yaml`, or a [shared file](#shared-extras) | Only the shared file, when it is inside the repository |
 | MCP servers | `config.yaml`, or the file named by `sources.mcp` | Only when that file is inside the repository |
 | Plugins | `plugins:` in `config.yaml` | No |
 | Hooks | `hooks:` in `config.yaml` | No |

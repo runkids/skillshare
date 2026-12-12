@@ -26,9 +26,10 @@ import (
 
 // statusJSONOutput is the JSON representation for status --json output.
 type statusJSONOutput struct {
-	Source       statusJSONSource `json:"source"`
-	SkillCount   int              `json:"skill_count"`
-	VariantCount int              `json:"variant_count"`
+	SharedFile   *config.SharedFileStatus `json:"shared_file,omitempty"`
+	Source       statusJSONSource         `json:"source"`
+	SkillCount   int                      `json:"skill_count"`
+	VariantCount int                      `json:"variant_count"`
 	// DuplicateCount is how many skills are installed more than once from the same repo path.
 	DuplicateCount int                `json:"duplicate_count"`
 	TrackedRepos   []statusJSONRepo   `json:"tracked_repos"`
@@ -151,6 +152,7 @@ func cmdStatus(args []string) error {
 			})
 		}
 
+		printSharedFileStatus(cfg)
 		printAuditStatus(cfg.Audit)
 		checkSkillVersion(cfg)
 		return nil
@@ -158,7 +160,8 @@ func cmdStatus(args []string) error {
 
 	// JSON mode
 	output := statusJSONOutput{
-		Version: version,
+		SharedFile: cfg.SharedFileStatus(),
+		Version:    version,
 	}
 
 	discovered, stats, discoverErr := sync.DiscoverSourceSkillsWithStats(cfg.EffectiveSkillsSource(), walk)
@@ -533,4 +536,29 @@ func printStatusHelp() {
 			helpRow{"skillshare status -p", "Show project status"},
 		),
 	)
+}
+
+func sharedFileStatusText(cfg *config.Config) string {
+	status := cfg.SharedFileStatus()
+	if status == nil {
+		return ""
+	}
+	if status.Unavailable != nil {
+		return status.Unavailable.Error()
+	}
+	return fmt.Sprintf("%s: %d applied, %d skipped, %d overridden", status.Path, status.Applied, status.Skipped, status.Overridden)
+}
+func printSharedFileStatus(cfg *config.Config) {
+	status := cfg.SharedFileStatus()
+	if status == nil {
+		return
+	}
+	mark := ui.MarkOK
+	if status.Unavailable != nil {
+		mark = ui.MarkWarn
+	}
+	ui.Row(mark, "Shared settings", sharedFileStatusText(cfg), ui.RowWidth("Shared settings"))
+	for _, warning := range status.Warnings {
+		ui.Warning("%s", warning)
+	}
 }

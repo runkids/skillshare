@@ -246,7 +246,7 @@ func LoadSource(configPath string) (*Source, error) {
 			if servers != nil {
 				return nil, fmt.Errorf("choose sources.mcp or mcp.servers, not both")
 			}
-			if s.Path, err = externalPath(path, external.Value); err != nil {
+			if s.Path, err = ExternalPath(path, external.Value); err != nil {
 				return nil, err
 			}
 			if s.Path == path {
@@ -294,8 +294,8 @@ func LoadSource(configPath string) (*Source, error) {
 	return s, s.check()
 }
 
-// externalPath is where sources.mcp points: from home, or beside config.yaml.
-func externalPath(configPath, value string) (string, error) {
+// ExternalPath resolves a config-relative or home-relative external file path.
+func ExternalPath(configPath, value string) (string, error) {
 	path, err := expandHome(value)
 	if err != nil || filepath.IsAbs(path) {
 		return path, err
@@ -306,7 +306,7 @@ func externalPath(configPath, value string) (string, error) {
 // ExternalServers reads the servers of a sources.mcp file, as LoadSource does, so the config
 // editor can check what mcp.projects uses against them before the config is saved.
 func ExternalServers(configPath, value string) (map[string]Server, error) {
-	path, err := externalPath(configPath, value)
+	path, err := ExternalPath(configPath, value)
 	if err != nil {
 		return nil, err
 	}

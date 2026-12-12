@@ -51,7 +51,7 @@ func (s *Server) sharedLocations(extra config.ExtraConfig, tools []sharedInstruc
 // stored as path (compared after expanding ~ or, in project mode, joining the
 // project root), or -1. Callers must hold s.mu.
 func (s *Server) findLocation(name, path string) (int, int) {
-	for i, extra := range *s.sharedExtras() {
+	for i, extra := range s.instructionReadExtras() {
 		if extra.Name != name || extra.File == "" {
 			continue
 		}
@@ -113,6 +113,9 @@ func (s *Server) handleAddSharedInstructionsLocation(w http.ResponseWriter, r *h
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 	i, j := s.findLocation(name, stored)
 	if i == -1 {
 		writeCodedError(w, http.StatusNotFound, "instructions_shared_not_found", "shared instruction file not found: "+name, map[string]string{"name": name})
@@ -248,6 +251,9 @@ func (s *Server) handlePutSharedInstructionsLocationMode(w http.ResponseWriter, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 	i, j, ok := s.lookupLocation(w, name, body.Path)
 	if !ok {
 		return
@@ -265,6 +271,9 @@ func (s *Server) handleDeleteSharedInstructionsLocation(w http.ResponseWriter, r
 	name, path := r.PathValue("name"), r.URL.Query().Get("path")
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 	i, j, ok := s.lookupLocation(w, name, path)
 	if !ok {
 		return
@@ -295,5 +304,5 @@ func (s *Server) handleSharedInstructionsLocationRestorePreview(w http.ResponseW
 	if !ok {
 		return
 	}
-	writeJSON(w, restorePreview(instructions.ExtraFile((*s.sharedExtras())[i], j, s.instructionsResolver())))
+	writeJSON(w, restorePreview(instructions.ExtraFile(s.instructionReadExtras()[i], j, s.instructionsResolver())))
 }

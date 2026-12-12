@@ -33,7 +33,7 @@ func (s *Server) handleExtrasPreview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.RLock()
-	extras := s.extrasConfig()
+	extras := s.instructionReadExtras()
 	idx := slices.IndexFunc(extras, func(e config.ExtraConfig) bool { return e.Name == r.PathValue("name") })
 	if idx < 0 {
 		s.mu.RUnlock()
@@ -92,6 +92,9 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := slices.IndexFunc(extras, func(e config.ExtraConfig) bool { return e.Name == name })
@@ -193,6 +196,9 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := slices.IndexFunc(extras, func(e config.ExtraConfig) bool { return e.Name == name })
@@ -205,6 +211,9 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	next := extra
 
 	if body.Name != "" && body.Name != name {
+		if s.refuseSharedFileExtra(w, body.Name) {
+			return
+		}
 		if err := config.ValidateExtraRename(name, body.Name); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return

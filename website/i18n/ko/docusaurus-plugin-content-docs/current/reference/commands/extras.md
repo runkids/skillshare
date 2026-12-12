@@ -331,6 +331,20 @@ skillshare extras remove app@rules --prune
 - `remove`와 `--remove-target`의 **`--prune`**은 더 이상 배치되지 않는 것을 정리합니다. 단일 파일은 원래대로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃으며, extension target은 생성된 파일을 지웁니다. 이 옵션이 없으면 파일은 그대로 남습니다. 폴더가 없는 프로젝트도 편집할 수 있습니다.
 - 대시보드에서는 프로젝트의 extra를 그 프로젝트 페이지의 **Extras** 탭에서 편집합니다. **Add extra**, **Edit target**, **Edit extra**(이름 변경만 하며 디스크에서는 아무것도 옮기지 않음), **Remove**를 쓸 수 있고, Remove는 배치된 파일을 프로젝트 폴더에서 꺼낼지 묻습니다. **Extras** 페이지는 이들을 나열하고 그 탭으로 연결합니다.
 
+## 공유 설정의 extra {#shared-extras}
+
+extra는 `config.yaml`의 [`shared.path`](/docs/reference/targets/configuration#shared)가 가리키는 공유 설정 파일에서도 올 수 있어, 같은 저장소를 쓰는 모든 머신이 같은 extra를 받습니다. [Extras 정의 공유하기](/docs/how-to/sharing/cross-machine-sync#shared-extras)를 참고하세요.
+
+`config.yaml`의 extra처럼 목록, sync, `status`, `doctor`에 나타나지만 이 머신에서는 읽기 전용입니다. 공유 파일이 소유한 이름에 대한 `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, `extras list` TUI 작업, 대시보드 편집은 다음 메시지로 중단되고 아무것도 바뀌지 않습니다.
+
+```
+shared_owned: extra "rules" comes from the shared file; to change it on this machine only, copy its entry into the extras list in config.yaml
+```
+
+모든 머신에서 바꾸려면 공유 파일을 편집해 push하세요. 한 머신에서만 바꾸려면 항목을 `config.yaml`의 `extras:`에 복사하거나(같은 이름의 extra가 공유 extra를 대체), 이름을 `shared.skip.extras`에 추가하세요. 건너뛰거나 덮어쓴 공유 extra는 거부되지 않습니다.
+
+공유 파일을 쓸 수 없으면 `sync extras`는 아무것도 배치하기 전에 이유와 함께 중단합니다.
+
 ## Sync Modes
 
 | Mode | Behavior |

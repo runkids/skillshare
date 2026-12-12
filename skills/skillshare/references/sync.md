@@ -135,6 +135,9 @@ Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`
 `extras`, or `root`. Inspect the configured repository rather than assuming it is
 always the skills directory. A Git-root mismatch is an error; do not relocate `.git`
 or initialize a replacement repository as an automatic recovery step.
+If the shared extras file (`shared.path`) is inside the Git root, `commit` and its
+`--dry-run` first check it for unusable settings and secret patterns, and stage
+nothing if the check fails.
 
 ## push
 
@@ -155,6 +158,14 @@ commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
 
+When the shared file is inside the Git root, `push` checks it as `commit` does,
+with each outgoing version under `config.shared.yaml`, `shared.path` and its link
+target (fully), and under earlier in-root names this machine recorded for them
+(secret patterns only), before staging and any `--pull` and again right before
+uploading. It refuses with each commit, file and reason, never the value, and the
+`git rebase -i` command; a commit refused only by the final check stays local.
+`--dry-run` checks the file and existing commits, not what it would commit.
+
 **Project mode:** Use `git push` directly on the project repo.
 
 ## pull
@@ -167,6 +178,8 @@ skillshare pull --dry-run      # Preview
 ```
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
+
+With `shared.path` set, the `sync extras` a `root` or `extras` pull runs also applies the shared extras. If the shared file cannot be used, `pull` still fetches and merges, then exits non-zero naming the cause; fix the file on the machine that published it and push.
 
 **Project mode:** Use `git pull` directly, then `skillshare sync`.
 

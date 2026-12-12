@@ -51,7 +51,7 @@ func (s *Server) fileBackupInScope(path string) bool {
 			return true
 		}
 	}
-	if _, found, err := memory.Extra(s.extrasConfig()); !found || err != nil {
+	if _, found, err := memory.Extra(s.instructionReadExtras()); !found || err != nil {
 		return false
 	}
 	root, err := s.memoryRoot()
@@ -77,7 +77,7 @@ func (s *Server) fileBackupOwners() (targets, extras map[string]string, sources 
 		}
 	}
 	resolver := s.instructionsResolver()
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		if extra.File == "" {
 			continue
 		}

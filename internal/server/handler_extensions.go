@@ -29,7 +29,7 @@ type extensionInfo struct {
 // reference it, so the UI can warn before removing an in-use extension.
 func (s *Server) extensionUsage() map[string][]string {
 	usage := make(map[string][]string)
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		seen := make(map[string]bool)
 		for _, t := range extra.Targets {
 			if t.Extension == "" || seen[t.Extension] {
