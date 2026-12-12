@@ -378,7 +378,9 @@ func parseRulesFile(data []byte) (*rulesFile, error) {
 
 // compileRules validates and compiles yamlRule slice into rule slice.
 func compileRules(yr []yamlRule) ([]rule, error) {
-	var rules []rule
+	// Never nil: scanners read a nil rule set as "load the global rules", so a
+	// project that switches every rule off must still get an empty set.
+	rules := make([]rule, 0, len(yr))
 	for _, y := range yr {
 		if err := validateRuleFiles(y.Files); err != nil {
 			return nil, fmt.Errorf("rule %q: %w", y.ID, err)
