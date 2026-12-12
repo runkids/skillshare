@@ -74,7 +74,7 @@ export XDG_DATA_HOME=~/my-data
 
 ### XDG_STATE_HOME
 
-상태 디렉터리(작업 로그, 머신 로컬 프로젝트 등록 및 변경 잠금)를 재정의합니다.
+상태 디렉터리(작업 로그, 머신 로컬 프로젝트 등록 및 변경 잠금, 이 머신에서 본 공유 파일 이름, 공유 extra가 이 머신에 배치한 항목)를 재정의합니다.
 
 ```bash
 export XDG_STATE_HOME=~/my-state

@@ -174,10 +174,10 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | PATCH | `/api/targets/{name}` | target의 설정과 필터 업데이트. `listing_budget`은 `skills.listing_budget`을 설정하고 `0`이면 해제 |
 | POST | `/api/targets/exclude` | skill을 하나 이상의 target의 `exclude` 목록에 추가하거나 거기서 제거합니다(`targets`, `names`, `exclude`). 각 이름은 리터럴 패턴으로 기록되며 그 항목만 제거됩니다. 켤 때는 `include` 목록에 없는 이름도 추가합니다. 같은 skills 폴더에 쓰는 target은 함께 기록됩니다. `kept`는 이름을 지정한 skill 중 패턴이 여전히 제외하는 것의 수를 target별로 셉니다. symlink 모드 target, skill이 꺼진 target, project target은 거부됩니다 |
 | POST | `/api/sync` | sync 실행(`dryRun`, `force`, `kind`, 그리고 sync를 해당 프로젝트의 target으로 제한하는 선언된 프로젝트 루트인 `project` 지원). `dryRun`이 설정되지 않은 한 먼저 target을 백업합니다. 읽거나 쓸 수 없는 skill 목록 키가 있으면 500으로 응답하며, 본문에 sync 결과와 `listing_error`가 담깁니다 |
-| POST | `/api/git/commit` | push 없이 source repo에서 로컬 git commit 생성 |
+| POST | `/api/git/commit` | push 없이 source repo에서 로컬 git commit 생성. 공유 파일이 Git 루트 안에 있고 쓸 수 없는 설정이나 비밀 값 패턴이 있으면 `409`와 오류 코드 `shared_unavailable`로 실패합니다 |
 | POST | `/api/git/discard` | 설정된 Git 범위 내의 커밋되지 않은 변경 사항을 버립니다(전역 모드 전용, 저장소에 첫 번째 커밋 필요). `dryRun`을 지원합니다. Git에서 무시한 파일, 중첩된 Git 저장소 및 `root` 범위의 `config.yaml`을 유지합니다 |
 | GET | `/api/git/status` | 아직 push되지 않은 커밋(`ahead`)과 마지막 fetch 기준으로 아직 pull하지 않은 upstream 커밋(`behind`)을 포함한 source repo 상태. fetch는 하지 않습니다 |
-| POST | `/api/push` | 변경 사항을 commit한 후 push합니다. 첫 push 시 upstream을 설정합니다. remote에 이 repo에 없는 커밋이 있으면 `409`와 오류 코드 `push_rejected`로 실패합니다. pull한 후 다시 push하세요 |
+| POST | `/api/push` | 변경 사항을 commit한 후 push합니다. 첫 push 시 upstream을 설정합니다. remote에 이 repo에 없는 커밋이 있으면 `409`와 오류 코드 `push_rejected`로 실패합니다. pull한 후 다시 push하세요. 공유 파일이 `/api/git/commit`과 같은 검사에 실패하면 `409`와 `shared_unavailable`로, 보낼 commit에 안전하지 않은 공유 파일 버전이 들어 있으면 `409`와 `unpushed_shared_history`로 실패합니다 |
 | POST | `/api/pull` | pull한 후 repo scope가 담고 있는 것을 sync합니다. 갈라진 히스토리는 병합되며, `.metadata.json` 충돌은 자동으로 해결되고, 그 외의 충돌은 병합을 되돌린 채 실패합니다. 첫 pull이 병합에 실패하면 오류 코드 `merge_failed`로 실패합니다. 로컬 파일을 remote 브랜치로 교체하려면 `force: true`로 재시도하세요. `alwaysSync: true`를 지정하면 새로 가져온 것이 없어도 target을 sync합니다. 브랜치가 없는 remote에서는 `400 remote_empty`를 반환합니다 |
 | GET | `/api/diff` | source와 target 간의 diff |
 | GET | `/api/diff/changes?kind=&name=&target=&file=` | 복사된 skill, agent 또는 extra 파일(`kind`; extra의 `target`은 그 경로, `file`은 그 파일 중 하나)의 파일별 diff: 각 target 사본과 동기화가 쓸 내용 사이; 차이가 같은 target은 한 그룹으로 묶음 |

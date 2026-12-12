@@ -146,6 +146,87 @@ skillshare push --pull -m "Update my-skill"
 
 ---
 
+## Extras の定義を共有する {#shared-extras}
+
+[extra](/docs/reference/commands/extras) のファイルは `git_root: extras` または `root` で移動しますが、どの extra があり、どこへ置くかは各マシンの `config.yaml` に書かれています。すべてのマシンで一度だけ宣言するには、リポジトリ内の共有設定ファイルに置きます。最初のマシンで [`shared init`](/docs/reference/commands/shared#init) を使って作成し、push します。
+
+```bash
+skillshare shared init --move extras --dry-run   # プレビュー
+skillshare shared init --move extras
+skillshare push
+```
+
+`init` は Git root に `config.shared.yaml` を作成し、`config.yaml` のすべての extra をそこへ移して、`config.yaml` からそのファイルを指します。extra を 1 つずつ公開するには、`--move` なしで `skillshare shared init` を実行してから、それぞれに [`skillshare shared add extras <name>`](/docs/reference/commands/shared#add) を実行します。相対の `source` は表記がそのまま残り、そのファイルが共有ファイルの隣へコピーされます。ほかのパスは共有ファイルのフォルダーに合わせて書き換えられ、何もコピーされません。相対パスは `sync` と同じく現在のフォルダーから読まれるので、sync を実行するフォルダーで実行してください。[パスとコピー](/docs/reference/commands/shared#paths-and-copies) を参照してください。結果は次のようになります。
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+      - path: ~/.cursor/rules
+```
+
+```yaml title="config.yaml"
+git_root: root
+shared:
+  path: ./config.shared.yaml
+```
+
+`git_root: root` ではリポジトリが `config.yaml` のあるフォルダーなので、共有ファイルはコミットされ、`config.yaml` はローカルに残ります。他のマシンでは `pull` してから `skillshare shared init` を一度実行します。`pull` が持ってきたファイルをそのまま採用し、同じ `shared.path` を書き込みます（最初のマシンで `--path` を使った場合は同じ `--path` を渡します）。以後は `skillshare pull` だけで共有 extra が配置され、ファイルの変更も同じように届きます。
+
+**書けるもの。** `version: 1` と `extras` のみです。extra は `name`、`source`、`file`、`targets`、target は `path`、`mode`、`flatten`、`extension`、`as`、`include`、`exclude` を取り、意味は [`extras`](/docs/reference/targets/configuration#extras) と同じです。
+
+**パス。** `shared.path` は `config.yaml` のあるフォルダーからの相対パス、`~` から始まるパス、または絶対パスです。共有ファイル内の相対 `source`、`targets[].path`、パス形式の `extension`（`/` を含むか `.` で始まるもの）は共有ファイルのフォルダーを基準に解決されます。ホームのパスは `~/...` と書いてください。ホーム外の絶対パスも適用されますが、`status` と `doctor` が `not portable` と報告します。`source` のない extra は各マシン自身の extras フォルダーを使います。
+
+**マシンごとの違い。** どちらもそのマシンの `config.yaml` に書きます。
+
+- `config.yaml` にある同名の extra は、そのマシンでは共有のものを丸ごと置き換えます。[`skillshare shared localize extras <name>`](/docs/reference/commands/shared#localize) がそのコピーを書き込みます。
+- `shared.skip.extras` には、ここで適用しない共有 extra を glob パターン（`*`、`?`、`[...]`）で列挙します。`"*"` ですべてをスキップします。[`skillshare shared skip extras <name>`](/docs/reference/commands/shared#skip) と `unskip` でこの一覧を編集できます。
+
+```yaml title="config.yaml"
+shared:
+  path: ./config.shared.yaml
+  skip:
+    extras: [rules]
+```
+
+[`skillshare shared status`](/docs/reference/commands/shared#status) は、すべての extra を `shared`、`local`、`overrides-shared`、`skipped` のいずれかとして一覧表示します。
+
+**切り離し。** extras の sync は、共有 extra から配置したもの（target、mode、作成した、またはすでにあったリンク、コピーした各ファイルとそのハッシュ）をこのマシンだけに記録します。その extra をあとでスキップしたり、共有ファイルから削除したり、別の target に移したり、別の場所に配置する `config.yaml` の extra で置き換えたりすると、次の全体の extras sync が古い配置を切り離します。確認するのは記録したエントリーだけです。ソースを指したままの（または切れた）リンクと、ハッシュが一致するコピーは削除され、先頭や末尾に追加した単一ファイルやコピーした単一ファイルは元の状態に戻ります。同じ `pull` で extra のソースフォルダーが削除されていても動作します。全体の extras sync とは、`sync extras`、`sync --all`、`pull`（Git root に extras が含まれる場合。CLI でもダッシュボードでも）、ダッシュボードの **Sync** です。`sync --all` は agents を同期する前に切り離します。ダッシュボードや `extras list` の TUI から 1 つの extra を同期すると、その extra 自身の古い配置（以前の target など）だけが切り離され、ほかの extra は次の全体の sync を待ちます。ダッシュボードで 1 つのプロジェクトだけを同期すると、配置したものは記録されますが切り離しは行われません。それ以外の記録したエントリー（編集したコピー、コピーがあった場所のリンクやフォルダー、リンクがあった場所のファイル、置き換えたフォルダー内のエントリーなど）はその場に残り、`Kept` として表示されます。編集した単一ファイルは drift バックアップに保存され、`Kept` にはそのバックアップが表示されます。sync が配置していないファイル（`--force` なしでスキップした内容の異なるファイルなど）には触れません。extra を初めて同期する前からソースと同一だったファイルにも触れません。同じ target に配置し続けている extra の `include` や `exclude` を狭めても切り離しにはなりません。切り離しの対象は停止または移動した配置全体で、フィルターで外れた個々のファイルではありません。`--dry-run` ですべてをプレビューできます。[`sync extras`](/docs/reference/commands/sync#sync-extras) を参照してください。
+
+**編集。** 共有 extra は他の extra と同じく sync、一覧表示、`status` に現れます。共有ファイルへの書き込みと、共有 extra の `config.yaml` へのコピーは [`shared`](/docs/reference/commands/shared) だけが行います。このマシンで適用中の共有 extra を変更する操作は `shared_owned` で停止し、何も変更しません。対象は `extras init`、`remove`、`add-target`、`remove-target`、`mode`、`extras list` の TUI、そしてダッシュボードでのエントリーの編集です。共有 AGENTS.md の場合は、Target の接続と復元、ほかの場所の追加と削除、モードの変更、そこへの **Convert…** がこれに当たります。共有 AGENTS.md の内容の保存と、`modified` になった Target や場所の解決（取り込みまたは上書き、ブロック版を含む）はエントリーを変更しないため、ダッシュボードで引き続き行えます。共有ファイルを編集して push するか、`shared localize` でそのマシンだけ上書きしてください。
+
+### 共有ファイルを使えないとき {#shared-file-unusable}
+
+ファイルが存在しないか読めない、有効な YAML でない（アンカー、エイリアス、重複キーを含む）、`version` が `1` でない、新しい skillshare だけが読むセクションがある、`config.yaml` にのみ置くキー（`targets`、`sources`、`projects`、`shared`、`git_root` など）がある、不明なキーや無効な extra がある、シークレットらしきものを含む、のいずれかの場合、ファイルはまったく適用されません。このとき:
+
+- 共有 extra はマージされず、extra は一つも sync されません。`sync extras` は何も配置する前に原因を示して停止します（`config.yaml` の extra も含む）。`sync --all` はそれ以外を sync し、原因を報告して非ゼロで終了します。dashboard で `config.yaml` にある extra のターゲットやソースを編集した場合は、引き続き保存され、その extra は sync されます。
+- `status`、`doctor`、ダッシュボードの **Git Sync** と **Config** ページは原因と場所（行、キー、extra、audit ルール）を示し、値は決して表示しません。
+- `pull` が `sync extras` を実行する `git_root: root` または `extras` では、`pull` は fetch とマージを行ったうえで非ゼロで終了します。公開したマシンでファイルを直して push すれば、次の `pull` で適用されます。
+
+**シークレット。** 共有ファイルはリポジトリと一緒に公開されます。適用前に skillshare は、コメントを含むバイト列を [`audit`](/docs/reference/commands/audit) の組み込み `hardcoded-secret` ルールで検査し（カスタム audit ルールはこの検査を変えません）、各 `key: value` を代入としてもう一度検査し、`user:password@` を含む URL を拒否します。これはパターンマッチであり、問題なしという結果はシークレットがないことを保証しません。認証情報は入れないでください。
+
+**公開する前に。** `commit` と `push` は、CLI でもダッシュボードでも、ファイルに同じ検査を行い、使えないかシークレットを含むように見える場合は何もステージしません。`push` はさらにステージングと `--pull` の前、そしてアップロードの直前にも、ファイルと、送信しようとしているコミットに含まれるこのファイルのすべてのバージョンを検査します。後のコミットで削除したシークレットも履歴には残るからです。以前の名前のバージョンとシンボリックリンクとして保存されたバージョンにはシークレット検査だけを行います。拒否メッセージはコミットと理由（シークレットならルールと行）を示し、値は表示せず、それらを書き換える `git rebase -i` コマンドを示します。[`push`](/docs/reference/commands/push) を参照してください。この検査には限界があります。
+
+- `config.yaml` に `shared.path` があるマシンでのみ実行されます。ないマシンは検査せずにファイルを push します。
+- 履歴では `config.shared.yaml` と、このマシンで skillshare が `config.yaml` を読んだときに `shared.path` またはそのリンク先が指していた、Git ルート内のすべての名前を探します。このマシンのポインターが一度も使っていない名前でコミットされたファイルは見つかりません。
+- 以前の名前は skillshare の状態ディレクトリに絶対パスで保存されるため、リポジトリを移動すると `push` はそれらを探さなくなります。名前が保存されるのは、skillshare が `config.yaml` を読んだときにその状態ディレクトリへ書き込めた場合だけです。
+- Git ルートの外にある共有ファイルは skillshare が公開しないため、`push` は検査しません。何がマシンの外に出るかは、それを運ぶ手段が決めます。
+- `push --dry-run` はファイルと作成済みのコミットを検査しますが、これからコミットする変更は検査しません。
+- `push` 自身のコミットと `--pull` のマージはアップロードの直前にだけ検査されるため、そこで拒否されたコミットは送信されないままローカルの履歴に残ります。
+
+**信頼。** これらの検査が探すのはシークレットだけで、共有 extra ができることは制限しません。ターゲットパスは `~/.ssh` を含む任意のフォルダーを指せ、`extension` のパスは次の `sync` で実行されるスクリプトを指します。共有ファイルは実行するコードと同じように扱い、自分が管理するリポジトリからのものだけを受け入れ、届いた変更を確認してください。
+
+**他の転送手段。** skillshare が動かす転送は Git だけですが、`shared.path` は任意のファイルを指せるので、Syncthing、dotfiles マネージャー、共有フォルダーでも運べます。skillshare はファイルを運びません。`shared` が書き込むのは、それを実行したマシンだけです。別ツール経由で 2 台のマシンが行った編集の順序は保証できず、競合コピーの解決はそのツールの役割です。
+
+:::caution 先にすべてのマシンをアップグレードする
+共有設定に対応する前の skillshare は `shared:` を無視し、次に保存するときに `config.yaml` から削除します。ポインターを追加する前に、すべてのマシンをアップグレードしてください。
+:::
+
+---
+
 ## Plugins、MCP、Hooks {#plugins-mcp-hooks}
 
 `push` と `pull` がバージョン管理するのは git root ディレクトリ内のファイルです。Plugins、hooks、MCP サーバーは `config.yaml` 内の設定であり、`config.yaml` がこの repository に含まれることはありません。デフォルトの `skills` scope では repo の外に置かれ、`root` scope では ignore されます。各マシンは独自の `config.yaml` を持ち、targets とパスもマシンごとに異なります。
@@ -155,6 +236,7 @@ skillshare push --pull -m "Update my-skill"
 | Skills | Skills source | はい |
 | Agents | Agents source | `git_root: agents` または `root` の場合 |
 | Extras | Extras source | `git_root: extras` または `root` の場合 |
+| Extras の定義 | `config.yaml` の `extras:`、または[共有ファイル](#shared-extras) | 共有ファイルがリポジトリ内にある場合のみ |
 | MCP サーバー | `config.yaml`、または `sources.mcp` で指定したファイル | そのファイルが repository 内にある場合のみ |
 | Plugins | `config.yaml` の `plugins:` | いいえ |
 | Hooks | `config.yaml` の `hooks:` | いいえ |

@@ -591,6 +591,61 @@ describe('runSync', () => {
     expect(mcpApi.configure).toHaveBeenCalled();
   });
 
+  it('returns the edited content the extras sync kept while detaching', async () => {
+    vi.mocked(mcpApi.preview).mockResolvedValue(plan);
+    vi.mocked(api.syncExtras).mockResolvedValueOnce({
+      extras: [],
+      detached: {
+        removed: ['/home/u/.cursor/rules/old.md'],
+        copiedBack: null,
+        retained: ['/home/u/.cursor/rules/style.md'],
+      },
+    });
+    const { failures, kept } = await runSync(run);
+    expect(kept).toEqual(['/home/u/.cursor/rules/style.md']);
+    expect(failures).toEqual([]);
+  });
+
+  it('continues MCP and hooks after a detach failure while keeping extras results', async () => {
+    const hooks: HookPlan = {
+      revision: 'h1',
+      fingerprint: 'fp',
+      sourcePath: '',
+      blocked: false,
+      changes: [],
+    };
+    vi.mocked(mcpApi.preview).mockResolvedValue(plan);
+    vi.mocked(hooksApi.preview).mockResolvedValue(hooks);
+    vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
+    vi.mocked(api.syncExtras).mockRejectedValueOnce(
+      new ApiError(500, 'detach failed', {
+        code: 'extras_detach_failed',
+        data: {
+          error: 'damaged marker',
+          extras: [{ name: 'rules', targets: [{ target: 'codex', error: 'denied' }] }],
+          detached: { retained: ['/kept'] },
+        },
+      }),
+    );
+    const { failures, kept } = await runSync({ ...run, hooks });
+    expect(failures).toEqual([
+      { target: '', part: 'extra', error: 'damaged marker' },
+      { target: 'codex', part: 'extra', extra: 'rules', error: 'denied' },
+    ]);
+    expect(kept).toEqual(['/kept']);
+    expect(mcpApi.configure).toHaveBeenCalled();
+    expect(hooksApi.configure).toHaveBeenCalled();
+  });
+
+  it('rethrows other extras failures', async () => {
+    vi.mocked(mcpApi.preview).mockResolvedValue(plan);
+    vi.mocked(api.syncExtras).mockRejectedValueOnce(
+      new ApiError(500, 'unexpected', { code: 'internal' }),
+    );
+    await expect(runSync(run)).rejects.toThrow('unexpected');
+    expect(mcpApi.configure).not.toHaveBeenCalled();
+  });
+
   it('reports the targets the server failed to sync', async () => {
     vi.mocked(mcpApi.preview).mockResolvedValue(plan);
     vi.mocked(api.sync).mockResolvedValueOnce({

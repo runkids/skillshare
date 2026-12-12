@@ -76,6 +76,7 @@ import SkillsOffDialog from '../components/targets/SkillsOffDialog';
 import { UninstallDialog } from '../components/resources/UninstallDialog';
 import { joinList } from '../components/targets/targetView';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
+import { keptLines } from '../lib/extrasSyncToast';
 import { shortenHome } from '../lib/paths';
 import { formatAgentDisplayName, formatTrackedRepoName } from '../lib/resourceNames';
 import { projectOf } from '../lib/resourceGrouping';
@@ -246,6 +247,8 @@ export default function SyncPage() {
   const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  // Edited content the extras sync kept while detaching a shared extra that no longer applies.
+  const [kept, setKept] = useState<string[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
   const [written, setWritten] = useState(0);
   const [stopping, setStopping] = useState('');
@@ -402,11 +405,13 @@ export default function SyncPage() {
     setListingError('');
     setOutcome(null);
     setFailures([]);
+    setKept([]);
     setWritten(0);
     try {
       const {
         resources: result,
         failures: failed,
+        kept: keptPaths,
         listingError: listingFailed = '',
       } = await runSync({
         resources:
@@ -417,12 +422,13 @@ export default function SyncPage() {
               : parts.has('agent')
                 ? 'agent'
                 : null,
-        extras: parts.has('extra') && !!extras.data?.extras.length,
+        extras: parts.has('extra'),
         ...config.run,
         force,
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setKept(keptPaths);
       setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
@@ -1006,7 +1012,7 @@ export default function SyncPage() {
       <div className="ss-calm contents">
         <SyncResult
           failures={failures}
-          warnings={otherWarnings(outcome)}
+          warnings={[...otherWarnings(outcome), ...keptLines(kept, t)]}
           synced={syncedTargets}
           force={force}
           onForce={() => setForce(true)}

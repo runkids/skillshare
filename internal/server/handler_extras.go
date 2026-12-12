@@ -480,6 +480,17 @@ type extraCreateBody struct {
 }
 
 // handleExtrasCreate — POST /api/extras
+// refuseSharedFileExtra is called with s.mu held after project dispatch.
+func (s *Server) refuseSharedFileExtra(w http.ResponseWriter, name string) bool {
+	if !s.IsProjectMode() && s.cfg != nil {
+		if err := s.cfg.RefuseSharedOwned(name); err != nil {
+			writeCodedError(w, http.StatusConflict, "shared_owned", err.Error(), map[string]string{"name": name})
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
@@ -529,6 +540,10 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if s.refuseSharedFileExtra(w, body.Name) {
+		return
+	}
 
 	// Check for duplicate
 	if err := config.ValidateExtraNameUnique(body.Name, s.extrasConfig()); err != nil {
@@ -654,7 +669,13 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.RLock()
+	s.mu.Lock()
+	if !s.IsProjectMode() && s.cfg.SharedFileErr() != nil {
+		err := s.cfg.SharedFileErr()
+		s.mu.Unlock()
+		writeCodedError(w, http.StatusConflict, "shared_unavailable", err.Error(), nil)
+		return
+	}
 	var validationErr error
 	if s.IsProjectMode() {
 		validationErr = s.projectCfg.ValidateExtras(s.projectRoot)
@@ -662,7 +683,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		validationErr = s.cfg.ValidateExtras()
 	}
 	if validationErr != nil {
-		s.mu.RUnlock()
+		s.mu.Unlock()
 		if !writeExtraTargetConflict(w, validationErr, body.Name) {
 			writeError(w, http.StatusBadRequest, validationErr.Error())
 		}
@@ -672,7 +693,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	if body.Project != "" && !s.IsProjectMode() {
 		root, err := lookupProjectRoot(s.cfg.Projects, body.Project)
 		if err != nil {
-			s.mu.RUnlock()
+			s.mu.Unlock()
 			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
 			return
 		}
@@ -680,15 +701,27 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		byName := match
 		match = func(name string) bool { return strings.HasPrefix(name, prefix) && byName(name) }
 	}
+	var detached syncpkg.DetachReport
+	var detachErr error
+	if !s.IsProjectMode() {
+		// A name that matches no extra answers 404 below and must change nothing.
+		if body.Project == "" && body.Name != "" && slices.ContainsFunc(s.syncedExtras(), func(e config.ExtraConfig) bool { return match(e.Name) }) {
+			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun, body.Name)
+		} else if body.Name == "" && body.Project == "" {
+			detached, detachErr = syncpkg.DetachSharedExtras(s.cfg, body.DryRun)
+		} else {
+			_, detachErr = syncpkg.LoadSharedPlacements(s.cfg)
+		}
+	}
 	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
-	s.mu.RUnlock()
+	s.mu.Unlock()
 
 	if body.Name != "" && len(results) == 0 {
 		writeError(w, http.StatusNotFound, "extra not found: "+body.Name)
 		return
 	}
 
-	status, errCount := extrasSyncStatus(results)
+	status, errCount := extrasSyncStatus(results, detachErr)
 	project := body.Project
 	if p, _, ok := config.SplitProjectTarget(body.Name); ok && project == "" {
 		project = p
@@ -703,14 +736,20 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		"scope":   "ui",
 	}, "")
 
-	writeJSON(w, map[string]any{"extras": results})
+	if detachErr != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		writeJSON(w, map[string]any{"error": detachErr.Error(), "error_code": "extras_detach_failed", "extras": results, "detached": detached})
+		return
+	}
+	writeJSON(w, map[string]any{"extras": results, "detached": detached})
 }
 
 // extrasSyncStatus counts errors like `sync extras` (one per failed target plus
-// each per-file error) and returns the oplog status: "ok" without errors,
-// "error" when every target that ran failed, else "partial". Skipped targets
-// and extras with a missing source are not failures.
-func extrasSyncStatus(results []extraSyncResult) (string, int) {
+// each per-file error) and returns the oplog status: "ok" without errors or
+// detachErr, "error" when every target that ran failed, else "partial". Skipped
+// targets and extras with a missing source are not failures.
+func extrasSyncStatus(results []extraSyncResult, detachErr error) (string, int) {
 	var ran, failed, errCount int
 	for _, extra := range results {
 		for _, t := range extra.Targets {
@@ -729,9 +768,9 @@ func extrasSyncStatus(results []extraSyncResult) (string, int) {
 		}
 	}
 	switch {
-	case errCount == 0:
+	case errCount == 0 && detachErr == nil:
 		return "ok", 0
-	case failed == ran:
+	case failed == ran && failed > 0:
 		return "error", errCount
 	default:
 		return "partial", errCount
@@ -760,6 +799,13 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 		ProjectRoot:      projectRoot,
 		ResolvePath:      func(path string) string { return resolveExtrasTargetPath(projectRoot, path) },
 		ResolveExtension: s.resolveExtensionSpec,
+	}
+	if !s.IsProjectMode() {
+		placements, err := syncpkg.LoadSharedPlacements(s.cfg)
+		if err != nil {
+			return []extraSyncResult{{Targets: []extraTargetSyncResult{{Error: err.Error()}}}}
+		}
+		opts.Placements = placements
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()
@@ -903,6 +949,9 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 
@@ -1007,6 +1056,9 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	// Find the extra
 	extras := s.extrasConfig()
@@ -1099,6 +1151,9 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := -1
@@ -1190,6 +1245,9 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 
 	extras := s.extrasConfig()
 	idx := -1

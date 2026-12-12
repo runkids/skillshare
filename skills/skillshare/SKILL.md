@@ -179,6 +179,20 @@ below DIR with the same settings and only adds; rerun it after a new clone or wo
 Read [targets.md](references/targets.md)
 for saved-then-sync failures, retries, and partial removal results.
 
+### Extras shared across machines
+
+```bash
+skillshare shared status --json
+skillshare shared add extras rules --dry-run
+skillshare shared add extras rules
+skillshare sync extras
+```
+
+`shared` creates or adopts the shared settings file in the synced repository (`init`), publishes
+global extras into it (`init --move extras`, `add`), copies one back into `config.yaml` (`localize`),
+or declines one on this machine (`skip`, `unskip`). Publishing places extras, and localizing a copied source re-places it. It does not push. Read
+[extras.md](references/extras.md#the-shared-command) before using it.
+
 ### MCP settings
 
 ```bash
@@ -235,7 +249,7 @@ references for a single task.
 | Trash | [trash.md](references/trash.md) |
 | Operation log | [log.md](references/log.md) |
 | Targets | [targets.md](references/targets.md) |
-| Extras (rules/commands/prompts) | [extras.md](references/extras.md) |
+| Extras (rules/commands/prompts) and the shared settings file | [extras.md](references/extras.md) |
 | Session retrospectives and Dreaming over saved notes | [memory-review.md](references/memory-review.md) |
 | Backup/restore | [backup.md](references/backup.md) |
 | Troubleshooting | [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) |

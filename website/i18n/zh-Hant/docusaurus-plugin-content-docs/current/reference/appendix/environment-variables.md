@@ -74,7 +74,7 @@ export XDG_DATA_HOME=~/my-data
 
 ### XDG_STATE_HOME
 
-覆寫 state 目錄（操作記錄、本機專案註冊及其修改鎖定）。
+覆寫 state 目錄（操作記錄、本機專案註冊及其修改鎖定，本機見過的共享檔案名稱，以及共享 extra 在本機放置的內容）。
 
 ```bash
 export XDG_STATE_HOME=~/my-state

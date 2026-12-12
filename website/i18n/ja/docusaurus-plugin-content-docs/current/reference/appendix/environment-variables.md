@@ -76,7 +76,7 @@ export XDG_DATA_HOME=~/my-data
 
 ### XDG_STATE_HOME
 
-状態ディレクトリ（操作ログ、マシンローカルのプロジェクト登録と変更用ロック）を上書きします。
+状態ディレクトリ（操作ログ、マシンローカルのプロジェクト登録と変更用ロック、このマシンで見た共有ファイル名、共有 extras がこのマシンに配置したもの）を上書きします。
 
 ```bash
 export XDG_STATE_HOME=~/my-state

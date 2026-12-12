@@ -13,6 +13,9 @@ func MigrateExtrasDir(configDir string, extras []ExtraConfig) []string {
 	var warnings []string
 
 	for _, extra := range extras {
+		if extra.Source != "" {
+			continue
+		}
 		name := extra.Name
 		oldPath := filepath.Join(configDir, name)
 		newPath := filepath.Join(configDir, "extras", name)

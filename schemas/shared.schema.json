@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json",
+  "title": "Skillshare Shared Settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"const": 1},
+    "extras": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "description": "An extra shared across machines.",
+        "properties": {
+          "name": {"type": "string", "description": "Name of the shared extra."},
+          "source": {"type": "string", "description": "Custom source directory. Relative paths resolve against the shared file's folder; supports ~ for home. If omitted, the default is <extras source>/<name>."},
+          "file": {"$ref": "config.schema.json#/$defs/projectExtraConfig/properties/file"},
+          "targets": {
+            "type": "array",
+            "description": "Target directories for this extra.",
+            "items": {
+              "type": "object",
+              "required": ["path"],
+              "additionalProperties": false,
+              "properties": {
+                "path": {"type": "string", "description": "Target directory. Relative paths resolve against the shared file's folder; supports ~ for home."},
+                "extension": {"type": "string", "description": "Transform files in copy mode. A bare name resolves under the extensions directory; a path resolves against the shared file's folder."},
+                "mode": {"$ref": "config.schema.json#/$defs/extraTargetConfig/properties/mode"},
+                "as": {"$ref": "config.schema.json#/$defs/extraTargetConfig/properties/as"},
+                "flatten": {"$ref": "config.schema.json#/$defs/extraTargetConfig/properties/flatten"},
+                "include": {"$ref": "config.schema.json#/$defs/extraTargetConfig/properties/include"},
+                "exclude": {"$ref": "config.schema.json#/$defs/extraTargetConfig/properties/exclude"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

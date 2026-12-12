@@ -216,6 +216,52 @@ describe('updates from another computer', () => {
     expect(api.push).not.toHaveBeenCalled();
   });
 
+  describe('stops when syncing both ways and the pull fails', () => {
+    const failedPull = {
+      success: false,
+      upToDate: false,
+      commits: [],
+      stats: { filesChanged: 0, insertions: 0, deletions: 0 },
+      syncResults: [],
+      warnings: ['shared settings file is unusable'],
+    };
+    const syncBothWays = async () => {
+      vi.mocked(api.gitStatus).mockResolvedValue({
+        ...status,
+        hasRemote: true,
+        isDirty: false,
+        files: [],
+      });
+      vi.mocked(api.push).mockResolvedValue({ success: true, message: 'pushed successfully' });
+      mount();
+      const button = await screen.findByRole('button', { name: 'Sync both ways' });
+      fireEvent.click(button);
+      fireEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Sync both ways?' })).getByRole('button', {
+          name: 'Sync both ways',
+        }),
+      );
+      expect(await screen.findByText('shared settings file is unusable')).toBeTruthy();
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    };
+
+    it('does not push', async () => {
+      vi.mocked(api.pull).mockResolvedValueOnce(failedPull);
+      await syncBothWays();
+      expect(api.push).not.toHaveBeenCalled();
+      expect(screen.queryByText('Synced with the remote')).toBeNull();
+    });
+
+    it('does not report success after pushing to an empty remote', async () => {
+      vi.mocked(api.pull)
+        .mockRejectedValueOnce(new ApiError(409, 'remote is empty', { code: 'remote_empty' }))
+        .mockResolvedValueOnce(failedPull);
+      await syncBothWays();
+      expect(api.push).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Synced with the remote')).toBeNull();
+    });
+  });
+
   it('asks before syncing both ways, explaining each step, and does nothing when cancelled', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({
       ...status,

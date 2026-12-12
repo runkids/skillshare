@@ -63,6 +63,7 @@ import {
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 import { bulkGhost } from '../../lib/exitGhost';
+import { keptLines, throwFirstError } from '../../lib/extrasSyncToast';
 import Switch from '../Switch';
 
 const PREVIEW_LINES = 8;
@@ -477,8 +478,7 @@ function FilePanel({
   const sync = () =>
     act(async () => {
       const res = await api.syncExtras({ name });
-      const failed = res.extras.flatMap((e) => e.targets).find((r) => r.error);
-      if (failed) throw new Error(failed.error);
+      throwFirstError(res);
       toast(
         t('instructions.shared.synced', {
           name,
@@ -489,6 +489,7 @@ function FilePanel({
         }),
         'success',
       );
+      keptLines(res.detached?.retained, t).forEach((w) => toast(w, 'warning'));
     });
 
   const remove = () =>
