@@ -278,6 +278,22 @@ func TestValidateProjectConfig_SourceNestsTargetPath(t *testing.T) {
 	}
 }
 
+func TestValidateProjectConfig_TildeTargetNestsSource(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	os.MkdirAll(filepath.Join(home, "shared", "nested"), 0755)
+	cfg := &ProjectConfig{
+		Sources: ProjectSources{Skills: filepath.Join(home, "shared")},
+		Targets: []ProjectTargetEntry{
+			{Name: "custom", Skills: &ResourceTargetConfig{Path: "~/shared/nested", Mode: "merge"}},
+		},
+	}
+	if _, err := ValidateProjectConfig(cfg, t.TempDir()); err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("expected overlap error, got: %v", err)
+	}
+}
+
 func TestValidateProjectConfig_BuiltinTarget_NoPath_OK(t *testing.T) {
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, ".skillshare", "skills"), 0755)

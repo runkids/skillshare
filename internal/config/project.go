@@ -362,6 +362,7 @@ func ProjectGitignoreTarget(projectRoot, sourcePath string) (gitignoreDir, entry
 }
 
 func resolveProjectSourcePath(projectRoot, path string) string {
+	path = expandPath(path)
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
 	}
@@ -559,13 +560,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 			continue
 		}
 
-		absPath := targetPath
-		if utils.HasTildePrefix(absPath) {
-			absPath = expandPath(absPath)
-		}
-		if !filepath.IsAbs(targetPath) {
-			absPath = filepath.Join(projectRoot, filepath.FromSlash(targetPath))
-		}
+		absPath := resolveProjectTargetPath(projectRoot, targetPath, "")
 
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
@@ -594,13 +589,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 			}
 		}
 		if agentPath != "" {
-			absAgentPath := agentPath
-			if utils.HasTildePrefix(absAgentPath) {
-				absAgentPath = expandPath(absAgentPath)
-			}
-			if !filepath.IsAbs(agentPath) {
-				absAgentPath = filepath.Join(projectRoot, filepath.FromSlash(agentPath))
-			}
+			absAgentPath := resolveProjectTargetPath(projectRoot, agentPath, "")
 			tc.Agents = &ResourceTargetConfig{
 				Path:      absAgentPath,
 				Mode:      ac.Mode,
