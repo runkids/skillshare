@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # strict プロファイ�
 | `global` | すべての findings に対する完全な composite-key 重複排除（デフォルト） |
 | `legacy` | analyzer 単位のみの重複排除（v0.16.9 以前の動作） |
 
-### Analyzer の選択
+### Analyzer の選択 {#analyzer-selection}
 
 デフォルトではすべての analyzer が実行されます。特定の analyzer のみを実行するには `--analyzer` を使用します。
 
@@ -330,6 +330,7 @@ Web ダッシュボードには、ブラウザ上で直接カスタムルール�
 - **作成**: `audit-rules.yaml` が存在しない場合、「Create Rules File」をクリックしてスキャフォールドする
 - **編集**: シンタックスハイライトと検証機能付きの YAML エディタ
 - **保存**: 保存前に YAML フォーマットと正規表現パターンを検証する
+- **組み込みルール**: ルール一覧の上のスイッチは、確認する警告の後にすべての [built-in ルール](/docs/reference/commands/audit-rules#builtin-rules) をオフにし、警告なしでオンに戻す
 
 Audit ページの「Custom Rules」ボタンからアクセスできます。
 

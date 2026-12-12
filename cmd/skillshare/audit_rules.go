@@ -31,6 +31,8 @@ func cmdAuditRules(mode runMode, args []string) error {
 			return cmdAuditRulesReset(mode)
 		case "init":
 			return cmdAuditRulesInit(mode)
+		case "builtin":
+			return cmdAuditRulesBuiltin(mode, args[1:])
 		case "--help", "-h":
 			printAuditRulesHelp()
 			return nil
@@ -59,11 +61,16 @@ func cmdAuditRulesList(mode runMode, args []string) error {
 	rules = filterCompiledRules(rules, opts)
 
 	if opts.Format == "json" {
+		builtin, err := auditBuiltinState(mode, cwd)
+		if err != nil {
+			return err
+		}
 		patterns := audit.PatternSummary(rules)
 		out, _ := json.MarshalIndent(struct {
-			Rules    []audit.CompiledRule `json:"rules"`
-			Patterns []audit.PatternGroup `json:"patterns"`
-		}{rules, patterns}, "", "  ")
+			Rules    []audit.CompiledRule    `json:"rules"`
+			Patterns []audit.PatternGroup    `json:"patterns"`
+			Builtin  audit.BuiltinRulesState `json:"builtin"`
+		}{rules, patterns, builtin}, "", "  ")
 		fmt.Println(string(out))
 		return nil
 	}
@@ -104,7 +111,9 @@ func printAuditRulesTable(rules []audit.CompiledRule) error {
 	}
 	width := ui.RowWidth(ids...)
 	disabledCount := 0
+	builtinOff := false
 	for _, r := range rules {
+		builtinOff = builtinOff || r.BuiltinOff
 		pad := strings.Repeat(" ", max(0, len("CRITICAL")-len(r.Severity)))
 		value := formatSeverity(r.Severity) + pad + "  " + ui.DimText(r.Pattern)
 		if !r.Enabled {
@@ -125,6 +134,9 @@ func printAuditRulesTable(rules []audit.CompiledRule) error {
 	}
 	fmt.Println()
 	ui.Done(ui.MarkNone, text, 0)
+	if builtinOff {
+		ui.Note(builtinOffHint)
+	}
 	return nil
 }
 
@@ -212,6 +224,13 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 	}
 	for _, id := range ids {
 		ui.Row(ui.MarkOK, verb, id, ui.RowWidth(verb))
+	}
+	if enabled {
+		// The rule's own entry is saved, but a built-in rule stays off
+		// until the built-in rules are turned back on.
+		if state, err := auditBuiltinState(mode, cwd); err == nil && !state.Enabled {
+			ui.Note(builtinOffHint)
+		}
 	}
 	return nil
 }
@@ -301,6 +320,9 @@ func printAuditRulesHelp() {
 			{"enable --pattern <p>", "Re-enable all rules in a pattern group"},
 			{"severity <id> <level>", "Override severity for a rule"},
 			{"severity --pattern <p> <level>", "Override severity for a pattern group"},
+			{"builtin", "Show whether the built-in rules run"},
+			{"builtin off", "Turn off all built-in rules, also ones added later (asks first)"},
+			{"builtin on", "Turn built-in rules back on, with their overrides"},
 			{"reset", "Remove all custom rules (restore built-in defaults)"},
 			{"init", "Create a starter audit-rules.yaml"},
 		}},
@@ -310,11 +332,13 @@ func printAuditRulesHelp() {
 			{"--disabled", "Only show disabled rules"},
 			{"--format json", "Output as JSON"},
 			{"--no-tui", "Plain text table (no interactive TUI)"},
+			{"-y, --yes", "Turn off built-in rules without asking"},
 			{"-p, --project", "Use project-level rules"},
 			{"-g, --global", "Use global rules"},
 		}},
 		helpNotes("Notes",
 			"Severity levels: critical (c), high (h), medium (m), low (l), info (i)",
+			"builtin off keeps your own rules; analyzers follow audit.enabled_analyzers",
 		),
 	)
 }

@@ -21,20 +21,16 @@ func ToggleRule(path, id string, enabled bool) error {
 
 // ToggleRules enables or disables multiple rules by ID in a single read/write cycle.
 func ToggleRules(path string, ids []string, enabled bool) error {
-	rules, err := loadUserRules(path)
-	if err != nil {
-		return err
-	}
-
-	for _, id := range ids {
-		if enabled {
-			rules = removeEntryByID(rules, id)
-		} else {
-			rules = upsertDisableByID(rules, id)
+	return editRulesFile(path, func(rules []yamlRule) []yamlRule {
+		for _, id := range ids {
+			if enabled {
+				rules = removeEntryByID(rules, id)
+			} else {
+				rules = upsertDisableByID(rules, id)
+			}
 		}
-	}
-
-	return writeRulesFile(path, rules)
+		return rules
+	})
 }
 
 // TogglePattern enables or disables all rules matching a pattern.
@@ -42,30 +38,37 @@ func ToggleRules(path string, ids []string, enabled bool) error {
 // If enabled=true, removes any pattern-level disable entry for that pattern.
 // Creates the file (with parent dirs) if it doesn't exist.
 func TogglePattern(path, pattern string, enabled bool) error {
-	rules, err := loadUserRules(path)
+	return editRulesFile(path, func(rules []yamlRule) []yamlRule {
+		if enabled {
+			rules = removePatternEntry(rules, pattern)
+			return clearDisableForPattern(rules, pattern)
+		}
+		return upsertPatternDisable(rules, pattern)
+	})
+}
+
+// editRulesFile rewrites the rules of the audit-rules.yaml at path, keeping
+// its other keys such as `builtin`. Creates the file if it doesn't exist.
+func editRulesFile(path string, edit func([]yamlRule) []yamlRule) error {
+	f, err := loadUserRulesFile(path)
 	if err != nil {
 		return err
 	}
-
-	if enabled {
-		rules = removePatternEntry(rules, pattern)
-		rules = clearDisableForPattern(rules, pattern)
-	} else {
-		rules = upsertPatternDisable(rules, pattern)
+	if f == nil {
+		f = &rulesFile{}
 	}
-
-	return writeRulesFile(path, rules)
+	f.Rules = edit(f.Rules)
+	return writeRulesFile(path, f)
 }
 
-// writeRulesFile writes rules back to YAML file with a header comment.
+// writeRulesFile writes an audit-rules.yaml with a header comment.
 // Creates parent directories if they don't exist.
-func writeRulesFile(path string, rules []yamlRule) error {
+func writeRulesFile(path string, f *rulesFile) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
 
-	f := rulesFile{Rules: rules}
-	data, err := utils.MarshalYAML(&f)
+	data, err := utils.MarshalYAML(f)
 	if err != nil {
 		return fmt.Errorf("marshal YAML: %w", err)
 	}
@@ -144,15 +147,12 @@ func SetSeverityBatch(path string, ids []string, severity string) error {
 		return fmt.Errorf("invalid severity %q (use CRITICAL, HIGH, MEDIUM, LOW, INFO)", severity)
 	}
 
-	rules, err := loadUserRules(path)
-	if err != nil {
-		return err
-	}
-
-	for _, id := range ids {
-		rules = upsertSeverityByID(rules, id, sev)
-	}
-	return writeRulesFile(path, rules)
+	return editRulesFile(path, func(rules []yamlRule) []yamlRule {
+		for _, id := range ids {
+			rules = upsertSeverityByID(rules, id, sev)
+		}
+		return rules
+	})
 }
 
 // SetPatternSeverity overrides the severity for all rules matching a pattern.
@@ -162,16 +162,14 @@ func SetPatternSeverity(path, pattern, severity string) error {
 		return fmt.Errorf("invalid severity %q (use CRITICAL, HIGH, MEDIUM, LOW, INFO)", severity)
 	}
 
-	rules, err := loadUserRules(path)
-	if err != nil {
-		return err
-	}
-
-	rules = upsertPatternSeverity(rules, pattern, sev)
-	return writeRulesFile(path, rules)
+	return editRulesFile(path, func(rules []yamlRule) []yamlRule {
+		return upsertPatternSeverity(rules, pattern, sev)
+	})
 }
 
-// ResetRules deletes the audit-rules.yaml file, restoring all rules to built-in defaults.
+// ResetRules deletes the audit-rules.yaml file, restoring all rules to built-in
+// defaults. This also drops its `builtin` key, so built-in rules it turned off
+// run again unless an outer layer turns them off.
 // Returns nil if the file doesn't exist.
 func ResetRules(path string) error {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {

@@ -753,13 +753,74 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
 	}
+	builtin, err := builtinRulesState(projectRoot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
 
 	patterns := audit.PatternSummary(rules)
 	writeJSON(w, map[string]any{
 		"rules":    rules,
 		"patterns": patterns,
 		"profile":  string(policy.Profile),
+		"builtin":  builtin,
 	})
+}
+
+// builtinRulesState reports whether the built-in rules run, in project mode
+// when projectRoot is set.
+func builtinRulesState(projectRoot string) (audit.BuiltinRulesState, error) {
+	if projectRoot != "" {
+		return audit.BuiltinRulesForProject(projectRoot)
+	}
+	return audit.BuiltinRules()
+}
+
+// handleSetBuiltinRules turns every built-in rule off or back on in the
+// audit-rules.yaml of the current mode. The dashboard asks before turning
+// them off; this endpoint does not.
+func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := decodeJSON(w, r, &req, defaultJSONBodyLimit); err != nil {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+		}
+		return
+	}
+	if req.Enabled == nil {
+		writeError(w, http.StatusBadRequest, "enabled required")
+		return
+	}
+
+	// A project file records the switch only where it differs from the
+	// global choice, so it keeps following that choice otherwise.
+	inherited := true
+	if s.IsProjectMode() {
+		global, err := audit.BuiltinRules()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+			return
+		}
+		inherited = global.Enabled
+	}
+	if err := audit.SetBuiltinRules(s.auditRulesPath(), *req.Enabled, inherited); err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	audit.ResetGlobalCache()
+
+	state, err := builtinRulesState(s.projectRoot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"success": true, "builtin": state})
 }
 
 func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {

@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # strict 프로파일이�
 | `global` | 모든 findings에 대한 전체 composite-key 중복 제거 (기본값) |
 | `legacy` | 분석기별 중복 제거만 수행 (v0.16.9 이전 동작) |
 
-### 분석기 선택
+### 분석기 선택 {#analyzer-selection}
 
 기본적으로 모든 분석기가 실행됩니다. 특정 분석기만 실행하려면 `--analyzer`를 사용하십시오:
 
@@ -330,6 +330,7 @@ web dashboard에는 브라우저에서 직접 커스텀 규칙을 생성하고 �
 - **생성**: `audit-rules.yaml`이 없으면 "Create Rules File"을 클릭하여 새로 생성
 - **편집**: 구문 강조와 검증 기능이 있는 YAML 에디터
 - **저장**: 저장하기 전에 YAML 형식과 정규식 패턴을 검증
+- **내장 규칙**: 규칙 목록 위의 스위치는 확인하는 경고 후에 모든 [내장 규칙](/docs/reference/commands/audit-rules#builtin-rules)을 끄고, 경고 없이 다시 켬
 
 Audit 페이지의 "Custom Rules" 버튼에서 접근할 수 있습니다.
 

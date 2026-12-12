@@ -153,7 +153,7 @@ When the same finding is detected by multiple analyzers (e.g., both static and d
 | `global` | Full composite-key dedup across all findings (default) |
 | `legacy` | Per-analyzer dedup only (pre-v0.16.9 behavior) |
 
-### Analyzer Selection
+### Analyzer Selection {#analyzer-selection}
 
 By default all analyzers run. Use `--analyzer` to run only specific ones:
 
@@ -331,6 +331,7 @@ The web dashboard includes a dedicated **Audit Rules** page at `/audit/rules` fo
 - **Create**: If no `audit-rules.yaml` exists, click "Create Rules File" to scaffold one
 - **Edit**: YAML editor with syntax highlighting and validation
 - **Save**: Validates YAML format and regex patterns before saving
+- **Built-in rules**: The switch above the rule list turns all [built-in rules](/docs/reference/commands/audit-rules#builtin-rules) off after a warning you confirm, and back on without one
 
 Access it from the Audit page via the "Custom Rules" button.
 

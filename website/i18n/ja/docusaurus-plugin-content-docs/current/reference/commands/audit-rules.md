@@ -23,6 +23,10 @@ skillshare audit rules severity destructive-commands-2 medium      # 単一ル�
 skillshare audit rules severity --pattern destructive-commands low  # グループ全体を引き下げ
 skillshare audit rules reset                    # カスタムルールをすべて削除し、デフォルトに戻す
 
+skillshare audit rules builtin                  # built-in ルールが実行されるか表示する
+skillshare audit rules builtin off              # すべての built-in ルールをオフにする（確認あり）
+skillshare audit rules builtin on               # built-in ルールをオンに戻す
+
 skillshare audit rules init                     # スターター用の audit-rules.yaml を作成
 skillshare audit rules init -p                  # project レベルのルールファイルを作成
 ```
@@ -47,6 +51,45 @@ rules:
 ```
 
 パターン単位のエントリは `id` なしで `pattern` を使用します。マージ順序: まずパターン単位のルールが適用され、その後 id 単位のルールが、無効化されたグループ内の個々のエントリを上書きできます。
+
+## Built-in ルールをオフにする {#builtin-rules}
+
+独自のルールだけでスキャンするには、すべての built-in ルールをオフにします:
+
+```bash
+skillshare audit rules builtin off          # グローバル。オフにする前に確認する
+skillshare audit rules builtin off -p       # このプロジェクトのみ
+skillshare audit rules builtin off --yes    # 確認なし（スクリプト向け）
+skillshare audit rules builtin on           # オンに戻す
+```
+
+`off` は `audit-rules.yaml` の先頭、ルールの隣に `builtin: false` を書き込みます:
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- `audit rules` がソース `builtin` として表示するすべてのルールが停止します。`bundled-*` チェックや、今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
+- built-in ルールへの上書き（`severity`、`confidence`、`files`、`enabled`）はファイルに残り、`builtin on` の後に再び適用されます。オフの間、`audit rules enable <id>` はエントリを保存しますが、ルールはオフのままです。
+- `builtin` を設定した最も内側のファイルが優先されるため、プロジェクトのファイルがグローバルのファイルを上書きします。グローバルのファイルでオフにしているプロジェクトで `builtin on` を実行すると、プロジェクトのファイルに `builtin: true` が書き込まれます。グローバルと同じ選択をすると、プロジェクトのキーは削除されます。
+- ルールを使わずに analyzer が生成する検出結果は引き続き報告されます: 構造、tier、cross-skill、ヘッダー、analyzability、integrity、metadata の検出結果です。analyzer は [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) で選ぶか、その ID を無効にします。
+- `audit rules reset` はファイルとその `builtin` キーを削除します。
+
+`audit rules builtin --format json` は状態を出力し、`audit rules --format json` は同じ内容を `builtin` に含めます:
+
+| フィールド | 説明 |
+|-------|-------------|
+| `enabled` | built-in ルールがオフの間は `false` |
+| `source` | `default`、`global`、`project`: 決定したファイル |
+| `count` | built-in ルールの数 |
+
+スイッチでオフになった各ルールには `"builtinOff": true` が付きます。`--format json` でオフにするには `--yes` が必要です。ダッシュボードでは、Audit Rules ページの **組み込みルール** スイッチが同じ操作を行い、オフにする前に確認します。
 
 ## カスタムルール {#custom-rules}
 
@@ -127,6 +170,7 @@ rules:
 - **`pattern` のみ**（`id` なし）+ `enabled: false` → そのパターンに一致するすべてのルールを無効化する
 - **`pattern` のみ** + `severity` または `confidence` → 一致するすべてのルールの該当フィールドを上書きする
 - **パターンの後に id** → id 単位のエントリは、無効化されたパターングループ内の個々のルールを再有効化できる
+- **ファイル先頭の `builtin: false`** → すべての built-in ルールをオフにする。[Built-in ルールをオフにする](#builtin-rules) を参照
 
 ### 実用的なテンプレート
 
@@ -170,6 +214,12 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off every rule skillshare ships, including rules added
+# by later releases; only the rules below run. Remove it or set builtin: true
+# to turn them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -442,6 +492,9 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `rules severity <id> <level>` | 単一ルールの重大度を上書き |
 | `rules severity --pattern <p> <level>` | パターングループ内のすべてのルールの重大度を上書き |
 | `rules reset` | すべてのカスタムルールを削除（built-in のデフォルトに戻す） |
+| `rules builtin` | built-in ルールが実行されるかと、それを決めたファイルを表示 |
+| `rules builtin off` | 今後追加されるものも含め、すべての built-in ルールをオフにする。`--yes` がなければ確認する |
+| `rules builtin on` | built-in ルールを上書きごとオンに戻す |
 | `rules init` | スターター用の `audit-rules.yaml` を作成（`audit --init-rules` と同じ） |
 
 ## 関連項目

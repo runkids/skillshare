@@ -303,6 +303,7 @@ def "nu-complete skillshare audit-rules" [] {
         { value: "severity", description: "Override rule severity" }
         { value: "reset", description: "Reset rule overrides" }
         { value: "init", description: "Create rules file" }
+        { value: "builtin", description: "Turn built-in rules on or off" }
     ]
 }
 
@@ -732,6 +733,7 @@ export extern "skillshare audit rules" [
     --disabled               # Only show disabled rules
     --format: string         # Output format (json)
     --no-tui                 # Skip interactive TUI
+    --yes(-y)                # Turn off built-in rules without asking
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help

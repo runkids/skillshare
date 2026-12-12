@@ -23,6 +23,10 @@ skillshare audit rules severity destructive-commands-2 medium      # 단일 규�
 skillshare audit rules severity --pattern destructive-commands low  # 그룹 전체 하향 조정
 skillshare audit rules reset                    # 모든 커스텀 규칙 제거, 기본값 복원
 
+skillshare audit rules builtin                  # 내장 규칙 실행 여부 표시
+skillshare audit rules builtin off              # 모든 내장 규칙 끄기 (먼저 확인)
+skillshare audit rules builtin on               # 내장 규칙 다시 켜기
+
 skillshare audit rules init                     # 시작용 audit-rules.yaml 생성
 skillshare audit rules init -p                  # project 수준 규칙 파일 생성
 ```
@@ -47,6 +51,45 @@ rules:
 ```
 
 패턴 수준 항목은 `id` 없이 `pattern`을 사용합니다. 병합 순서: 패턴 수준 규칙이 먼저 적용되고, 그 다음 id 수준 규칙이 비활성화된 그룹 내 개별 항목을 재정의할 수 있습니다.
+
+## 내장 규칙 끄기 {#builtin-rules}
+
+직접 만든 규칙만으로 스캔하려면 모든 내장 규칙을 끕니다:
+
+```bash
+skillshare audit rules builtin off          # 전역, 끄기 전에 확인
+skillshare audit rules builtin off -p       # 이 프로젝트만
+skillshare audit rules builtin off --yes    # 확인 없이, 스크립트용
+skillshare audit rules builtin on           # 다시 켜기
+```
+
+`off`는 `audit-rules.yaml` 맨 위, 규칙 옆에 `builtin: false`를 기록합니다:
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- `audit rules`가 출처 `builtin`으로 표시하는 모든 규칙이 실행을 멈춥니다. `bundled-*` 검사와 이후 릴리스에서 추가되는 규칙도 포함됩니다. 직접 만든 규칙과, 직접 만든 `regex`로 대체한 내장 ID는 계속 실행됩니다.
+- 내장 규칙에 대한 재정의(`severity`, `confidence`, `files`, `enabled`)는 파일에 남아 `builtin on` 후에 다시 적용됩니다. 꺼져 있는 동안 `audit rules enable <id>`는 항목을 저장하지만 규칙은 꺼진 채로 남습니다.
+- `builtin`을 설정한 가장 안쪽 파일이 결정하므로 프로젝트 파일이 전역 파일을 재정의합니다. 전역 파일이 규칙을 끈 프로젝트에서 `builtin on`을 실행하면 프로젝트 파일에 `builtin: true`가 기록됩니다. 전역 파일과 같은 선택을 하면 프로젝트의 키가 대신 제거됩니다.
+- 규칙 없이 분석기가 만드는 결과는 계속 보고됩니다: 구조, tier, cross-skill, 헤더, analyzability, integrity, metadata 결과입니다. 분석기는 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection)로 선택하거나 해당 ID를 비활성화합니다.
+- `audit rules reset`은 파일과 그 `builtin` 키를 삭제합니다.
+
+`audit rules builtin --format json`은 상태를 출력하고, `audit rules --format json`은 같은 내용을 `builtin` 아래에 포함합니다:
+
+| 필드 | 설명 |
+|-------|-------------|
+| `enabled` | 내장 규칙이 꺼져 있는 동안 `false` |
+| `source` | `default`, `global`, `project`: 결정한 파일 |
+| `count` | 내장 규칙 수 |
+
+스위치로 꺼진 각 규칙에는 `"builtinOff": true`가 붙습니다. `--format json`으로 규칙을 끄려면 `--yes`가 필요합니다. 대시보드에서는 Audit Rules 페이지의 **내장 규칙** 스위치가 같은 작업을 하며, 끄기 전에 확인합니다.
 
 ## 커스텀 규칙 {#custom-rules}
 
@@ -127,6 +170,7 @@ rules:
 - **`pattern`만** (id 없음) + `enabled: false` → 해당 패턴에 일치하는 모든 규칙 비활성화
 - **`pattern`만** + `severity` 또는 `confidence` → 일치하는 모든 규칙의 해당 필드를 재정의
 - **패턴 다음 id** → id 수준 항목이 비활성화된 패턴 그룹 내 개별 규칙을 재활성화할 수 있음
+- **파일 맨 위의 `builtin: false`** → 모든 내장 규칙을 끔. [내장 규칙 끄기](#builtin-rules) 참조
 
 ### 실전 템플릿
 
@@ -170,6 +214,12 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off every rule skillshare ships, including rules added
+# by later releases; only the rules below run. Remove it or set builtin: true
+# to turn them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -442,6 +492,9 @@ skillshare audit --json | jq '.skills[].findings'  # findings를 프로그래밍
 | `rules severity <id> <level>` | 단일 규칙의 severity 재정의 |
 | `rules severity --pattern <p> <level>` | 패턴 그룹 내 모든 규칙의 severity 재정의 |
 | `rules reset` | 모든 커스텀 규칙 제거 (내장 기본값 복원) |
+| `rules builtin` | 내장 규칙 실행 여부와 이를 결정한 파일 표시 |
+| `rules builtin off` | 이후 추가되는 규칙을 포함해 모든 내장 규칙 끄기. `--yes`가 없으면 먼저 확인 |
+| `rules builtin on` | 내장 규칙을 재정의와 함께 다시 켜기 |
 | `rules init` | 시작용 `audit-rules.yaml` 생성 (`audit --init-rules`와 동일) |
 
 ## 참고

@@ -609,12 +609,13 @@ _skillshare() {
                     if (( CURRENT > 2 )) && [[ ${words[2]} == rules ]]; then
                         shift words; (( CURRENT-- ))
                         _arguments \
-                            '1:rules command:(disable enable severity reset init)' \
+                            '1:rules command:(disable enable severity reset init builtin)' \
                             '--pattern[Filter by pattern name]:pattern:' \
                             '--severity[Filter by minimum severity]:level:(critical high medium low info)' \
                             '--disabled[Only show disabled rules]' \
                             '--format[Output format]:format:(json)' \
                             '--no-tui[Skip interactive TUI]' \
+                            '(-y --yes)'{-y,--yes}'[Turn off built-in rules without asking]' \
                             $global_flags \
                             '--help[Show help]' \
                             '-h[Show help]'

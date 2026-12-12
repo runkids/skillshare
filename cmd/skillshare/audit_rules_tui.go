@@ -520,6 +520,12 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 
 // toggleRule toggles a single rule.
 func (m *arModel) toggleRule(item arRuleItem) {
+	if item.rule.BuiltinOff {
+		// Its own override would not apply while the switch is off.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	newEnabled := !item.rule.Enabled
 	action := "Enabled"
 	if !newEnabled {
@@ -784,6 +790,9 @@ func (m arModel) renderRuleDetail(item arRuleItem) string {
 	statusStr := theme.Success().Render("enabled")
 	if !r.Enabled {
 		statusStr = theme.Danger().Render("disabled")
+	}
+	if r.BuiltinOff {
+		statusStr = theme.Danger().Render("disabled") + " " + theme.Dim().Render("(built-in rules off)")
 	}
 	sourceLabel := r.Source
 	switch r.Source {
