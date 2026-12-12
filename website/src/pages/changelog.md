@@ -9,6 +9,14 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.7] - 2026-12-12
+
+
+### Bug Fixes
+
+* **config:** expand ~ in project source and target paths ([#1325](https://github.com/runkids/skillshare/issues/1325)) ([41be242](https://github.com/runkids/skillshare/commit/41be242745a2a1005016de427991a5e517f3ea0d)), closes [#1324](https://github.com/runkids/skillshare/issues/1324)
+* **theme:** stop waiting 5 seconds for a terminal that never answers ([#1322](https://github.com/runkids/skillshare/issues/1322)) ([2d6ec4d](https://github.com/runkids/skillshare/commit/2d6ec4d6839fdc7d2f5659e1bd0adcdece93a319)), closes [#1321](https://github.com/runkids/skillshare/issues/1321)
+
 ## [0.38.6] - 2026-12-12
 
 ### New Features
