@@ -699,6 +699,9 @@ func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to write rules: "+err.Error())
 		return
 	}
+	// The raw file can set any rule or the builtin switch, so scans must
+	// reload it.
+	audit.ResetGlobalCache()
 
 	writeJSON(w, map[string]any{"success": true})
 }
@@ -753,7 +756,7 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
 	}
-	builtin, err := builtinRulesState(projectRoot)
+	builtin, err := audit.BuiltinRulesFor(projectRoot)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
@@ -770,17 +773,11 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 
 // builtinRulesState reports whether the built-in rules run, in project mode
 // when projectRoot is set.
-func builtinRulesState(projectRoot string) (audit.BuiltinRulesState, error) {
-	if projectRoot != "" {
-		return audit.BuiltinRulesForProject(projectRoot)
-	}
-	return audit.BuiltinRules()
-}
-
 // handleSetBuiltinRules turns every built-in rule off or back on in the
 // audit-rules.yaml of the current mode. The dashboard asks before turning
 // them off; this endpoint does not.
 func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -798,27 +795,18 @@ func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A project file records the switch only where it differs from the
-	// global choice, so it keeps following that choice otherwise.
-	inherited := true
-	if s.IsProjectMode() {
-		global, err := audit.BuiltinRules()
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
-			return
-		}
-		inherited = global.Enabled
-	}
-	if err := audit.SetBuiltinRules(s.auditRulesPath(), *req.Enabled, inherited); err != nil {
-		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
-		return
-	}
-	audit.ResetGlobalCache()
-
-	state, err := builtinRulesState(s.projectRoot)
+	before, err := audit.BuiltinRulesFor(s.projectRoot)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
 		return
+	}
+	state, err := audit.SetBuiltinRulesFor(s.projectRoot, *req.Enabled)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	if state.Enabled != before.Enabled {
+		s.writeOpsLog("audit-builtin", "ok", start, map[string]any{"builtin": state.Enabled, "scope": "ui"}, "")
 	}
 	writeJSON(w, map[string]any{"success": true, "builtin": state})
 }

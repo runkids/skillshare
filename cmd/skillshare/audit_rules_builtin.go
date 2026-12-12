@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
 )
 
@@ -27,9 +30,10 @@ func cmdAuditRulesBuiltin(mode runMode, args []string) error {
 		return err
 	}
 	cwd, _ := os.Getwd()
+	projectRoot := auditProjectRoot(mode, cwd)
 	path := auditRulesPathForMode(mode, cwd)
 
-	state, err := auditBuiltinState(mode, cwd)
+	state, err := audit.BuiltinRulesFor(projectRoot)
 	if err != nil {
 		return err
 	}
@@ -38,7 +42,7 @@ func cmdAuditRulesBuiltin(mode runMode, args []string) error {
 	}
 
 	enabled := opts.Action == "on"
-	if state.Enabled != enabled && !enabled && !opts.Yes {
+	if state.Enabled && !enabled && !opts.Yes {
 		if opts.Format == "json" {
 			return fmt.Errorf("turning built-in rules off with --format json needs --yes")
 		}
@@ -52,24 +56,37 @@ func cmdAuditRulesBuiltin(mode runMode, args []string) error {
 		}
 	}
 
-	if state.Enabled != enabled {
-		inherited := true
-		if mode == modeProject {
-			global, err := audit.BuiltinRules()
-			if err != nil {
-				return err
-			}
-			inherited = global.Enabled
+	start := time.Now()
+	newState, err := audit.SetBuiltinRulesFor(projectRoot, enabled)
+	if newState.Enabled != state.Enabled || err != nil {
+		e := oplog.NewEntry("audit-builtin", statusFromErr(err), time.Since(start))
+		e.Args = map[string]any{"builtin": opts.Action}
+		if err != nil {
+			e.Message = err.Error()
 		}
-		if err := audit.SetBuiltinRules(path, enabled, inherited); err != nil {
-			return err
-		}
-		audit.ResetGlobalCache()
-		if state, err = auditBuiltinState(mode, cwd); err != nil {
-			return err
-		}
+		oplog.Write(auditConfigPath(mode, cwd), oplog.OpsFile, e) //nolint:errcheck
 	}
-	return printAuditBuiltinState(state, path, opts.Format)
+	if err != nil {
+		return err
+	}
+	return printAuditBuiltinState(newState, path, opts.Format)
+}
+
+// auditProjectRoot is the project root the audit rules of the mode follow,
+// empty in global mode.
+func auditProjectRoot(mode runMode, cwd string) string {
+	if mode == modeProject {
+		return cwd
+	}
+	return ""
+}
+
+// auditConfigPath is the config.yaml whose folder keeps the operation log.
+func auditConfigPath(mode runMode, cwd string) string {
+	if mode == modeProject {
+		return config.ProjectConfigPath(cwd)
+	}
+	return config.ConfigPath()
 }
 
 func parseAuditRulesBuiltinArgs(args []string) (opts auditRulesBuiltinOptions, help bool, err error) {
@@ -99,13 +116,6 @@ func parseAuditRulesBuiltinArgs(args []string) (opts auditRulesBuiltinOptions, h
 		return opts, false, fmt.Errorf("unsupported format %q (use json)", opts.Format)
 	}
 	return opts, false, nil
-}
-
-func auditBuiltinState(mode runMode, cwd string) (audit.BuiltinRulesState, error) {
-	if mode == modeProject {
-		return audit.BuiltinRulesForProject(cwd)
-	}
-	return audit.BuiltinRules()
 }
 
 func confirmBuiltinRulesOff(state audit.BuiltinRulesState, path string) (bool, error) {

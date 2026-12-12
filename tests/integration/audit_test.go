@@ -1433,73 +1433,49 @@ func TestAuditRules_Init(t *testing.T) {
 	}
 }
 
+// builtinSwitchState decodes `audit rules builtin --format json`.
+func builtinSwitchState(t *testing.T, result *testutil.Result) (state struct {
+	Enabled bool   `json:"enabled"`
+	Source  string `json:"source"`
+}) {
+	t.Helper()
+	result.AssertSuccess(t)
+	if err := json.Unmarshal([]byte(result.Stdout), &state); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	return state
+}
+
+// The rule semantics are tested in internal/audit; these cover the command:
+// its confirmation, its JSON output and the file of each mode.
 func TestAuditRules_BuiltinSwitch(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-
-	sb.CreateSkill("todo-skill", map[string]string{
-		"SKILL.md": "---\nname: todo-skill\n---\n# Install\nsudo apt install something\nTODO: implement this",
-	})
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 	rulesPath := filepath.Join(filepath.Dir(sb.ConfigPath), "audit-rules.yaml")
-	os.WriteFile(rulesPath, []byte(`rules:
-  - id: custom-todo
-    severity: MEDIUM
-    pattern: custom-todo
-    message: "TODO found in skill"
-    regex: 'TODO'
-  - id: shell-chain-0
-    enabled: false
-`), 0644)
-
-	result := sb.RunCLI("audit", "rules", "builtin")
-	result.AssertSuccess(t)
-	result.AssertRowContains(t, "Built-in rules", "on")
+	os.WriteFile(rulesPath, []byte("rules:\n  - id: shell-chain-0\n    enabled: false\n"), 0644)
 
 	// Declining the warning changes nothing.
-	result = sb.RunCLIWithInput("n\n", "audit", "rules", "builtin", "off")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "Turn off built-in rules?")
-	result.AssertAnyOutputContains(t, "Cancelled")
+	sb.RunCLIWithInput("n\n", "audit", "rules", "builtin", "off").AssertSuccess(t)
 	if strings.Contains(sb.ReadFile(rulesPath), "builtin:") {
 		t.Fatal("declined confirmation must not write the switch")
 	}
 
-	result = sb.RunCLIWithInput("y\n", "audit", "rules", "builtin", "off")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "only your own rules run")
+	sb.RunCLIWithInput("y\n", "audit", "rules", "builtin", "off").AssertSuccess(t)
 	if !strings.Contains(sb.ReadFile(rulesPath), "builtin: false") {
 		t.Fatalf("expected builtin: false, got:\n%s", sb.ReadFile(rulesPath))
 	}
-
-	// Only the own rule reports while built-in rules are off.
-	result = sb.RunCLI("audit", "todo-skill", "--no-tui")
-	result.AssertAnyOutputContains(t, "TODO found")
-	result.AssertOutputNotContains(t, "Sudo")
-
-	result = sb.RunCLI("audit", "rules", "builtin", "--format", "json")
-	result.AssertSuccess(t)
-	var state struct {
-		Enabled bool   `json:"enabled"`
-		Source  string `json:"source"`
-	}
-	if err := json.Unmarshal([]byte(result.Stdout), &state); err != nil {
-		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
-	}
-	if state.Enabled || state.Source != "global" {
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "--format", "json")); state.Enabled || state.Source != "global" {
 		t.Fatalf("state = %+v, want off from global", state)
 	}
 
-	// Turning back on asks nothing and keeps the own rule and overrides.
-	result = sb.RunCLI("audit", "rules", "builtin", "on")
-	result.AssertSuccess(t)
-	content := sb.ReadFile(rulesPath)
-	if strings.Contains(content, "builtin:") || !strings.Contains(content, "custom-todo") || !strings.Contains(content, "shell-chain-0") {
+	// Turning back on asks nothing; JSON without --yes is fine here.
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "on", "--format", "json")); !state.Enabled {
+		t.Fatalf("state = %+v, want on", state)
+	}
+	if content := sb.ReadFile(rulesPath); strings.Contains(content, "builtin:") || !strings.Contains(content, "shell-chain-0") {
 		t.Fatalf("turning back on lost an override:\n%s", content)
 	}
-	result = sb.RunCLI("audit", "todo-skill", "--no-tui")
-	result.AssertAnyOutputContains(t, "Sudo")
-	result.AssertAnyOutputContains(t, "TODO found")
 }
 
 func TestAuditRules_BuiltinSwitch_JSONNeedsYes(t *testing.T) {
@@ -1507,13 +1483,11 @@ func TestAuditRules_BuiltinSwitch_JSONNeedsYes(t *testing.T) {
 	defer sb.Cleanup()
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
-	result := sb.RunCLI("audit", "rules", "builtin", "off", "--format", "json")
-	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "--yes")
+	sb.RunCLI("audit", "rules", "builtin", "off", "--format", "json").AssertFailure(t)
 
-	result = sb.RunCLI("audit", "rules", "builtin", "off", "--yes", "--format", "json")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, `"enabled": false`)
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "off", "--yes", "--format", "json")); state.Enabled {
+		t.Fatalf("state = %+v, want off", state)
+	}
 }
 
 func TestAuditRules_BuiltinSwitch_ProjectOverridesGlobal(t *testing.T) {
@@ -1521,24 +1495,18 @@ func TestAuditRules_BuiltinSwitch_ProjectOverridesGlobal(t *testing.T) {
 	defer sb.Cleanup()
 	projectRoot := sb.SetupProjectDir("claude")
 
-	result := sb.RunCLI("audit", "-g", "rules", "builtin", "off", "--yes")
-	result.AssertSuccess(t)
-
-	result = sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, `"source": "global"`)
-
-	result = sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "on")
-	result.AssertSuccess(t)
-	projectRules := sb.ReadFile(filepath.Join(projectRoot, ".skillshare", "audit-rules.yaml"))
-	if !strings.Contains(projectRules, "builtin: true") {
-		t.Fatalf("project should turn built-in rules back on, got:\n%s", projectRules)
+	sb.RunCLI("audit", "-g", "rules", "builtin", "off", "--yes").AssertSuccess(t)
+	if state := builtinSwitchState(t, sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")); state.Source != "global" {
+		t.Fatalf("state = %+v, want the global choice", state)
 	}
 
-	result = sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")
-	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, `"source": "project"`)
-	result.AssertAnyOutputContains(t, `"enabled": true`)
+	sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "on").AssertSuccess(t)
+	if !strings.Contains(sb.ReadFile(filepath.Join(projectRoot, ".skillshare", "audit-rules.yaml")), "builtin: true") {
+		t.Fatal("the project file should turn built-in rules back on")
+	}
+	if state := builtinSwitchState(t, sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")); !state.Enabled || state.Source != "project" {
+		t.Fatalf("state = %+v, want on from the project", state)
+	}
 }
 
 func TestAuditRules_SeverityThenScan(t *testing.T) {

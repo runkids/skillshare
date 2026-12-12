@@ -75,11 +75,12 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- `audit rules` がソース `builtin` として表示するすべてのルールが停止します。`bundled-*` チェックや、今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
+- skillshare に同梱されたすべてのルールが停止します。`bundled-*` チェックや、今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
 - built-in ルールへの上書き（`severity`、`confidence`、`files`、`enabled`）はファイルに残り、`builtin on` の後に再び適用されます。オフの間、`audit rules enable <id>` はエントリを保存しますが、ルールはオフのままです。
 - `builtin` を設定した最も内側のファイルが優先されるため、プロジェクトのファイルがグローバルのファイルを上書きします。グローバルのファイルでオフにしているプロジェクトで `builtin on` を実行すると、プロジェクトのファイルに `builtin: true` が書き込まれます。グローバルと同じ選択をすると、プロジェクトのキーは削除されます。
-- ルールを使わずに analyzer が生成する検出結果は引き続き報告されます: 構造、tier、cross-skill、ヘッダー、analyzability、integrity、metadata の検出結果です。analyzer は [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) で選ぶか、その ID を無効にします。
+- ルールを使わずに analyzer が生成する検出結果は引き続き報告されます: 構造、dataflow、tier、cross-skill、ヘッダー、analyzability、integrity、metadata の検出結果です。analyzer は [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) で選ぶか、その ID を無効にします。
 - `audit rules reset` はファイルとその `builtin` キーを削除します。
+- 他の `audit rules` の変更と同じく、`builtin on` と `builtin off` はファイルを書き直すため、ファイル内のコメントは失われます。
 
 `audit rules builtin --format json` は状態を出力し、`audit rules --format json` は同じ内容を `builtin` に含めます:
 
@@ -89,7 +90,7 @@ rules:
 | `source` | `default`、`global`、`project`: 決定したファイル |
 | `count` | built-in ルールの数 |
 
-スイッチでオフになった各ルールには `"builtinOff": true` が付きます。`--format json` でオフにするには `--yes` が必要です。ダッシュボードでは、Audit Rules ページの **組み込みルール** スイッチが同じ操作を行い、オフにする前に確認します。
+スイッチでオフになった各ルールには `"builtinOff": true` が付きます。`--format json` でオフにするには `--yes` が必要です。端末がない場合、`off` は標準入力から回答を読み取り、回答がなければ何も変更せずに取り消します。ダッシュボードでは、Audit Rules ページの **組み込みルール** スイッチが同じ操作を行い、オフにする前に確認します。
 
 ## カスタムルール {#custom-rules}
 

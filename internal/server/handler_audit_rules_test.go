@@ -150,88 +150,50 @@ func TestHandleAuditPolicy_SavesProfile(t *testing.T) {
 	}
 }
 
-func postBuiltinRules(s *Server, body string) *httptest.ResponseRecorder {
+// postBuiltinRules posts to the switch and decodes the state it returns.
+func postBuiltinRules(t *testing.T, s *Server, body string) (int, audit.BuiltinRulesState) {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/audit/rules/builtin", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
-	return rr
-}
-
-func TestHandleSetBuiltinRules_TurnsOffAndBackOn(t *testing.T) {
-	s, _ := newTestServer(t)
-	t.Cleanup(audit.ResetGlobalCache)
-
-	if rr := postBuiltinRules(s, `{}`); rr.Code != http.StatusBadRequest {
-		t.Fatalf("missing enabled: expected 400, got %d: %s", rr.Code, rr.Body.String())
+	var resp struct {
+		Builtin audit.BuiltinRulesState `json:"builtin"`
 	}
-
-	rr := postBuiltinRules(s, `{"enabled":false}`)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("turn off: %d: %s", rr.Code, rr.Body.String())
-	}
-
-	compiled := func() (resp struct {
-		Rules []audit.CompiledRule    `json:"rules"`
-		State audit.BuiltinRulesState `json:"builtin"`
-	}) {
-		req := httptest.NewRequest(http.MethodGet, "/api/audit/rules/compiled", nil)
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("compiled rules: %d: %s", rr.Code, rr.Body.String())
-		}
+	if rr.Code == http.StatusOK {
 		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 			t.Fatal(err)
 		}
-		return resp
 	}
-
-	off := compiled()
-	if off.State.Enabled || off.State.Source != audit.BuiltinSourceGlobal {
-		t.Fatalf("state = %+v, want off from the global file", off.State)
-	}
-	for _, r := range off.Rules {
-		if r.Enabled || !r.BuiltinOff {
-			t.Fatalf("rule %s should be switched off", r.ID)
-		}
-	}
-
-	if rr := postBuiltinRules(s, `{"enabled":true}`); rr.Code != http.StatusOK {
-		t.Fatalf("turn on: %d: %s", rr.Code, rr.Body.String())
-	}
-	on := compiled()
-	if !on.State.Enabled || on.State.Source != audit.BuiltinSourceDefault {
-		t.Fatalf("state = %+v, want the default", on.State)
-	}
-	for _, r := range on.Rules {
-		if r.BuiltinOff {
-			t.Fatalf("rule %s still marked as switched off", r.ID)
-		}
-	}
+	return rr.Code, resp.Builtin
 }
 
-func TestHandleSetBuiltinRules_ProjectFollowsGlobal(t *testing.T) {
+// The rule semantics are tested in internal/audit; this covers the request,
+// the mode it applies to and the state the dashboard reads back.
+func TestHandleSetBuiltinRules(t *testing.T) {
 	s, _ := newTestServer(t)
 	t.Cleanup(audit.ResetGlobalCache)
-	if rr := postBuiltinRules(s, `{"enabled":false}`); rr.Code != http.StatusOK {
-		t.Fatalf("global off: %d: %s", rr.Code, rr.Body.String())
+
+	if code, _ := postBuiltinRules(t, s, `{}`); code != http.StatusBadRequest {
+		t.Fatalf("missing enabled: expected 400, got %d", code)
+	}
+
+	code, state := postBuiltinRules(t, s, `{"enabled":false}`)
+	if code != http.StatusOK || state.Enabled || state.Source != audit.BuiltinSourceGlobal {
+		t.Fatalf("turn off: %d, %+v", code, state)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/rules/compiled", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	var compiled struct {
+		Builtin audit.BuiltinRulesState `json:"builtin"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &compiled); err != nil || compiled.Builtin != state {
+		t.Fatalf("compiled builtin = %+v, %v; want %+v", compiled.Builtin, err, state)
 	}
 
 	s.projectRoot = t.TempDir()
-	if rr := postBuiltinRules(s, `{"enabled":true}`); rr.Code != http.StatusOK {
-		t.Fatalf("project on: %d: %s", rr.Code, rr.Body.String())
-	}
-	state, err := audit.BuiltinRulesForProject(s.projectRoot)
-	if err != nil || !state.Enabled || state.Source != audit.BuiltinSourceProject {
-		t.Fatalf("state = %+v, %v; want on from the project file", state, err)
-	}
-
-	// Matching the global choice again drops the project's own key.
-	if rr := postBuiltinRules(s, `{"enabled":false}`); rr.Code != http.StatusOK {
-		t.Fatalf("project off: %d: %s", rr.Code, rr.Body.String())
-	}
-	state, err = audit.BuiltinRulesForProject(s.projectRoot)
-	if err != nil || state.Enabled || state.Source != audit.BuiltinSourceGlobal {
-		t.Fatalf("state = %+v, %v; want off from the global file", state, err)
+	code, state = postBuiltinRules(t, s, `{"enabled":true}`)
+	if code != http.StatusOK || !state.Enabled || state.Source != audit.BuiltinSourceProject {
+		t.Fatalf("project on: %d, %+v", code, state)
 	}
 }

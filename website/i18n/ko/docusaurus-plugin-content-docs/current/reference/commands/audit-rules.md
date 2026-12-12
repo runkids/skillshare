@@ -75,11 +75,12 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- `audit rules`가 출처 `builtin`으로 표시하는 모든 규칙이 실행을 멈춥니다. `bundled-*` 검사와 이후 릴리스에서 추가되는 규칙도 포함됩니다. 직접 만든 규칙과, 직접 만든 `regex`로 대체한 내장 ID는 계속 실행됩니다.
+- skillshare에 포함된 모든 규칙이 실행을 멈춥니다. `bundled-*` 검사와 이후 릴리스에서 추가되는 규칙도 포함됩니다. 직접 만든 규칙과, 직접 만든 `regex`로 대체한 내장 ID는 계속 실행됩니다.
 - 내장 규칙에 대한 재정의(`severity`, `confidence`, `files`, `enabled`)는 파일에 남아 `builtin on` 후에 다시 적용됩니다. 꺼져 있는 동안 `audit rules enable <id>`는 항목을 저장하지만 규칙은 꺼진 채로 남습니다.
 - `builtin`을 설정한 가장 안쪽 파일이 결정하므로 프로젝트 파일이 전역 파일을 재정의합니다. 전역 파일이 규칙을 끈 프로젝트에서 `builtin on`을 실행하면 프로젝트 파일에 `builtin: true`가 기록됩니다. 전역 파일과 같은 선택을 하면 프로젝트의 키가 대신 제거됩니다.
-- 규칙 없이 분석기가 만드는 결과는 계속 보고됩니다: 구조, tier, cross-skill, 헤더, analyzability, integrity, metadata 결과입니다. 분석기는 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection)로 선택하거나 해당 ID를 비활성화합니다.
+- 규칙 없이 분석기가 만드는 결과는 계속 보고됩니다: 구조, dataflow, tier, cross-skill, 헤더, analyzability, integrity, metadata 결과입니다. 분석기는 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection)로 선택하거나 해당 ID를 비활성화합니다.
 - `audit rules reset`은 파일과 그 `builtin` 키를 삭제합니다.
+- 다른 `audit rules` 변경과 마찬가지로 `builtin on`과 `builtin off`는 파일을 다시 쓰므로 파일 안의 주석이 사라집니다.
 
 `audit rules builtin --format json`은 상태를 출력하고, `audit rules --format json`은 같은 내용을 `builtin` 아래에 포함합니다:
 
@@ -89,7 +90,7 @@ rules:
 | `source` | `default`, `global`, `project`: 결정한 파일 |
 | `count` | 내장 규칙 수 |
 
-스위치로 꺼진 각 규칙에는 `"builtinOff": true`가 붙습니다. `--format json`으로 규칙을 끄려면 `--yes`가 필요합니다. 대시보드에서는 Audit Rules 페이지의 **내장 규칙** 스위치가 같은 작업을 하며, 끄기 전에 확인합니다.
+스위치로 꺼진 각 규칙에는 `"builtinOff": true`가 붙습니다. `--format json`으로 규칙을 끄려면 `--yes`가 필요합니다. 터미널이 없으면 `off`는 표준 입력에서 답을 읽고, 답이 없으면 아무것도 바꾸지 않고 취소합니다. 대시보드에서는 Audit Rules 페이지의 **내장 규칙** 스위치가 같은 작업을 하며, 끄기 전에 확인합니다.
 
 ## 커스텀 규칙 {#custom-rules}
 

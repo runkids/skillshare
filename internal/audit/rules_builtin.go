@@ -1,11 +1,5 @@
 package audit
 
-import (
-	"path/filepath"
-
-	"skillshare/internal/projectdir"
-)
-
 // Layers that can decide whether the rules skillshare ships run.
 const (
 	BuiltinSourceDefault = "default"
@@ -67,64 +61,82 @@ func mergeRuleLayers(base []yamlRule, global, project *rulesFile) (merged []yaml
 		return merged, nil
 	}
 
-	shipped := make(map[string]bool, len(base))
-	for _, r := range base {
-		shipped[r.ID] = true
-	}
-	merged = append([]yamlRule(nil), merged...)
+	// A layer sets the switch, so merged is a copy that keeps the base
+	// rules at their positions and appends the user's new rules.
 	off := false
 	switchedOff = make(map[string]bool)
-	for i, r := range merged {
-		if shipped[r.ID] && !replaced[r.ID] {
+	for i := range base {
+		if !replaced[merged[i].ID] {
 			merged[i].Enabled = &off
-			switchedOff[r.ID] = true
+			switchedOff[merged[i].ID] = true
 		}
 	}
 	return merged, switchedOff
 }
 
-// BuiltinRules reports whether the built-in rules run in global mode.
-func BuiltinRules() (BuiltinRulesState, error) {
-	global, err := loadUserRulesFile(globalAuditRulesPath())
-	if err != nil {
-		return BuiltinRulesState{}, err
+// loadRuleLayers reads the global audit-rules.yaml and, for a non-empty
+// projectRoot, the project one.
+func loadRuleLayers(projectRoot string) (global, project *rulesFile, err error) {
+	if global, err = loadUserRulesFile(globalAuditRulesPath()); err != nil {
+		return nil, nil, err
 	}
-	return builtinState(global, nil), nil
+	if projectRoot != "" {
+		if project, err = loadUserRulesFile(ProjectAuditRulesPath(projectRoot)); err != nil {
+			return nil, nil, err
+		}
+	}
+	return global, project, nil
 }
 
-// BuiltinRulesForProject reports whether the built-in rules run in project
-// mode, where the project audit-rules.yaml can override the global choice.
-func BuiltinRulesForProject(projectRoot string) (BuiltinRulesState, error) {
-	global, err := loadUserRulesFile(globalAuditRulesPath())
-	if err != nil {
-		return BuiltinRulesState{}, err
-	}
-	project, err := loadUserRulesFile(filepath.Join(projectdir.Resolve(projectRoot), auditRulesFileName))
+// BuiltinRulesFor reports whether the built-in rules run in global mode
+// (empty projectRoot) or in the project at projectRoot, where the project
+// audit-rules.yaml can override the global choice.
+func BuiltinRulesFor(projectRoot string) (BuiltinRulesState, error) {
+	global, project, err := loadRuleLayers(projectRoot)
 	if err != nil {
 		return BuiltinRulesState{}, err
 	}
 	return builtinState(global, project), nil
 }
 
-// SetBuiltinRules turns the built-in rules on or off in the audit-rules.yaml
-// at path, keeping its rules. inherited is what the layers outside path decide
-// (on for the global file, the global choice for a project file): the file
-// records `builtin` only when it differs, so turning the rules back on in a
-// project returns it to the global choice.
-func SetBuiltinRules(path string, enabled, inherited bool) error {
-	f, err := loadUserRulesFile(path)
+// SetBuiltinRulesFor turns the built-in rules on or off in the audit-rules.yaml
+// of the mode (global for an empty projectRoot) and returns the new state. The
+// file keeps its rules and records `builtin` only where it differs from what
+// the outer layers decide (on for the global file, the global choice for a
+// project file), so turning the rules back on in a project returns it to the
+// global choice. It writes only when the key changes and resets the cached
+// rules after a write. Like the other rule edits, a rewrite drops comments.
+func SetBuiltinRulesFor(projectRoot string, enabled bool) (BuiltinRulesState, error) {
+	global, project, err := loadRuleLayers(projectRoot)
 	if err != nil {
-		return err
+		return BuiltinRulesState{}, err
 	}
-	if f == nil {
-		if enabled == inherited {
-			return nil
-		}
-		f = &rulesFile{}
+	path, file, inherited := globalAuditRulesPath(), global, true
+	if projectRoot != "" {
+		path, file, inherited = ProjectAuditRulesPath(projectRoot), project, builtinState(global, nil).Enabled
 	}
-	f.Builtin = nil
+
+	var want *bool
 	if enabled != inherited {
-		f.Builtin = &enabled
+		want = &enabled
 	}
-	return writeRulesFile(path, f)
+	var have *bool
+	if file != nil {
+		have = file.Builtin
+	}
+	if (have == nil) != (want == nil) || (have != nil && *have != *want) {
+		if file == nil {
+			file = &rulesFile{}
+		}
+		file.Builtin = want
+		if err := writeRulesFile(path, file); err != nil {
+			return BuiltinRulesState{}, err
+		}
+		ResetGlobalCache()
+	}
+
+	if projectRoot != "" {
+		return builtinState(global, file), nil
+	}
+	return builtinState(file, nil), nil
 }

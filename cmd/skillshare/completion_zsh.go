@@ -608,6 +608,10 @@ _skillshare() {
                 audit)
                     if (( CURRENT > 2 )) && [[ ${words[2]} == rules ]]; then
                         shift words; (( CURRENT-- ))
+                        if (( CURRENT == 3 )) && [[ ${words[2]} == builtin ]]; then
+                            _values 'built-in rules' on off
+                            return
+                        fi
                         _arguments \
                             '1:rules command:(disable enable severity reset init builtin)' \
                             '--pattern[Filter by pattern name]:pattern:' \

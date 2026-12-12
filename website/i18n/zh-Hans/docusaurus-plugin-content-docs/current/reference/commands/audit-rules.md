@@ -75,11 +75,12 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- `audit rules` 以来源 `builtin` 列出的所有规则都会停止运行，包括 `bundled-*` 检查和后续版本新增的规则。你自己的规则会继续运行，用你自己的 `regex` 替换的内置 ID 也会继续运行。
+- skillshare 自带的所有规则都会停止运行，包括 `bundled-*` 检查和后续版本新增的规则。你自己的规则会继续运行，用你自己的 `regex` 替换的内置 ID 也会继续运行。
 - 对内置规则的覆盖（`severity`、`confidence`、`files`、`enabled`）会保留在文件中，`builtin on` 之后再次生效。关闭期间，`audit rules enable <id>` 会保存该条目，但规则仍保持关闭。
 - 由设置了 `builtin` 的最内层文件决定，因此项目文件会覆盖全局文件。如果全局文件关闭了规则，在项目中执行 `builtin on` 会向项目文件写入 `builtin: true`。选择与全局文件相同的值时，会改为删除项目中的该键。
-- 分析器不经规则产生的发现仍会报告：结构、tier、cross-skill、文件头、analyzability、integrity 和 metadata 发现。用 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) 选择分析器，或禁用它们的 ID。
+- 分析器不经规则产生的发现仍会报告：结构、dataflow、tier、cross-skill、文件头、analyzability、integrity 和 metadata 发现。用 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) 选择分析器，或禁用它们的 ID。
 - `audit rules reset` 会删除该文件及其 `builtin` 键。
+- 与其他 `audit rules` 修改一样，`builtin on` 和 `builtin off` 会重写文件，因此文件中的注释会丢失。
 
 `audit rules builtin --format json` 输出状态，`audit rules --format json` 也在 `builtin` 下包含相同内容：
 
@@ -89,7 +90,7 @@ rules:
 | `source` | `default`、`global` 或 `project`：做出决定的文件 |
 | `count` | 内置规则的数量 |
 
-被开关关闭的每条规则都带有 `"builtinOff": true`。使用 `--format json` 关闭规则时需要 `--yes`。在仪表盘中，Audit Rules 页面上的 **内置规则** 开关执行同样的操作，并在关闭前确认。
+被开关关闭的每条规则都带有 `"builtinOff": true`。使用 `--format json` 关闭规则时需要 `--yes`。没有终端时，`off` 从标准输入读取回答，没有回答则取消且不做任何更改。在仪表盘中，Audit Rules 页面上的 **内置规则** 开关执行同样的操作，并在关闭前确认。
 
 ## 自定义规则 {#custom-rules}
 

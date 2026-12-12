@@ -61,7 +61,7 @@ func cmdAuditRulesList(mode runMode, args []string) error {
 	rules = filterCompiledRules(rules, opts)
 
 	if opts.Format == "json" {
-		builtin, err := auditBuiltinState(mode, cwd)
+		builtin, err := audit.BuiltinRulesFor(auditProjectRoot(mode, cwd))
 		if err != nil {
 			return err
 		}
@@ -213,6 +213,7 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 			return err
 		}
 		ui.Row(ui.MarkOK, verb, "all rules in "+pattern, ui.RowWidth(verb))
+		noteBuiltinOff(mode, cwd, enabled)
 		return nil
 	}
 
@@ -225,14 +226,19 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 	for _, id := range ids {
 		ui.Row(ui.MarkOK, verb, id, ui.RowWidth(verb))
 	}
-	if enabled {
-		// The rule's own entry is saved, but a built-in rule stays off
-		// until the built-in rules are turned back on.
-		if state, err := auditBuiltinState(mode, cwd); err == nil && !state.Enabled {
-			ui.Note(builtinOffHint)
-		}
-	}
+	noteBuiltinOff(mode, cwd, enabled)
 	return nil
+}
+
+// noteBuiltinOff tells that an enable is saved, but built-in rules stay off
+// until the built-in rules are turned back on.
+func noteBuiltinOff(mode runMode, cwd string, enabled bool) {
+	if !enabled {
+		return
+	}
+	if state, err := audit.BuiltinRulesFor(auditProjectRoot(mode, cwd)); err == nil && !state.Enabled {
+		ui.Note(builtinOffHint)
+	}
 }
 
 func cmdAuditRulesSeverity(mode runMode, args []string) error {

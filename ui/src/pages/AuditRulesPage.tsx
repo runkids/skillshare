@@ -21,7 +21,7 @@ import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
-import { useT } from '../i18n';
+import { plural, useT } from '../i18n';
 import { getCachedAuditResult } from '../lib/auditCache';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import AuditRulesYaml from './AuditRulesYaml';
@@ -284,9 +284,12 @@ export default function AuditRulesPage() {
             {t('auditRules.builtin.label')}
           </span>
           <span className="min-w-0 flex-1 text-[13px] text-ink-3">
-            {t(builtin.enabled ? 'auditRules.builtin.hintOn' : 'auditRules.builtin.hintOff', {
-              count: builtin.count,
-            })}
+            {t(
+              builtin.enabled
+                ? plural('auditRules.builtin.hintOn', builtin.count)
+                : 'auditRules.builtin.hintOff',
+              { count: builtin.count },
+            )}
             {isProjectMode && builtin.source === 'global' && (
               <> · {t('auditRules.builtin.fromGlobal')}</>
             )}
@@ -417,7 +420,9 @@ export default function AuditRulesPage() {
         open={confirmBuiltinOff}
         variant="danger"
         title={t('auditRules.builtin.confirm.title')}
-        message={t('auditRules.builtin.confirm.message', { count: builtin?.count ?? 0 })}
+        message={t(plural('auditRules.builtin.confirm.message', builtin?.count), {
+          count: builtin?.count ?? 0,
+        })}
         confirmText={t('auditRules.builtin.confirm.confirmText')}
         cancelText={t('auditRules.confirm.cancel')}
         onCancel={() => setConfirmBuiltinOff(false)}

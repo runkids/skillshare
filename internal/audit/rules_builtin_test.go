@@ -15,14 +15,6 @@ func layerFile(rules []yamlRule) *rulesFile {
 	return &rulesFile{Rules: rules}
 }
 
-func builtinIDs() map[string]bool {
-	ids := make(map[string]bool)
-	for _, r := range builtinYAML() {
-		ids[r.ID] = true
-	}
-	return ids
-}
-
 func ruleByID(rules []yamlRule, id string) (yamlRule, bool) {
 	for _, r := range rules {
 		if r.ID == id {
@@ -127,7 +119,7 @@ func TestMergeRuleLayers_InnerLayerDecides(t *testing.T) {
 	}
 }
 
-func TestSetBuiltinRules_TurningBackOnRestoresOverrides(t *testing.T) {
+func TestSetBuiltinRulesFor_TurningBackOnRestoresOverrides(t *testing.T) {
 	path := writeTestRules(t, `rules:
   - id: insecure-http-0
     severity: LOW
@@ -135,11 +127,12 @@ func TestSetBuiltinRules_TurningBackOnRestoresOverrides(t *testing.T) {
     enabled: false
 `)
 
-	if err := SetBuiltinRules(path, false, true); err != nil {
+	if _, err := SetBuiltinRulesFor("", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetBuiltinRules(path, true, true); err != nil {
-		t.Fatal(err)
+	state, err := SetBuiltinRulesFor("", true)
+	if err != nil || !state.Enabled {
+		t.Fatalf("state = %+v, %v", state, err)
 	}
 
 	data, _ := os.ReadFile(path)
@@ -165,38 +158,67 @@ func TestSetBuiltinRules_TurningBackOnRestoresOverrides(t *testing.T) {
 	}
 }
 
-func TestSetBuiltinRules_WritesOnlyADifference(t *testing.T) {
-	dir := t.TempDir()
-	missing := filepath.Join(dir, "missing", "audit-rules.yaml")
-	if err := SetBuiltinRules(missing, true, true); err != nil {
+func TestSetBuiltinRulesFor_RecordsOnlyADifference(t *testing.T) {
+	globalPath := writeTestRules(t, "")
+	projectRoot := t.TempDir()
+	projectPath := ProjectAuditRulesPath(projectRoot)
+	builtinKey := func(path string) *bool {
+		t.Helper()
+		f, err := loadUserRulesFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f == nil {
+			return nil
+		}
+		return f.Builtin
+	}
+
+	if _, err := SetBuiltinRulesFor("", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(missing); !os.IsNotExist(err) {
-		t.Error("matching the inherited value must not create a file")
+	if _, err := os.Stat(globalPath); !os.IsNotExist(err) {
+		t.Error("matching the default must not create a file")
 	}
 
 	// A project that turns the rules off while the global file already did
 	// records nothing, so it follows the global choice later on.
-	project := filepath.Join(dir, "project.yaml")
-	if err := SetBuiltinRules(project, false, false); err != nil {
+	if _, err := SetBuiltinRulesFor("", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(project); !os.IsNotExist(err) {
+	state, err := SetBuiltinRulesFor(projectRoot, false)
+	if err != nil || state.Enabled || state.Source != BuiltinSourceGlobal {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+	if _, err := os.Stat(projectPath); !os.IsNotExist(err) {
 		t.Error("matching the global choice must not create a project file")
 	}
 
-	if err := SetBuiltinRules(project, true, false); err != nil {
+	state, err = SetBuiltinRulesFor(projectRoot, true)
+	if err != nil || !state.Enabled || state.Source != BuiltinSourceProject {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+
+	// Once the global file turns them back on, the project key is redundant
+	// and setting the same value again removes it.
+	if _, err := SetBuiltinRulesFor("", true); err != nil {
 		t.Fatal(err)
 	}
-	f, err := loadUserRulesFile(project)
-	if err != nil || f == nil || f.Builtin == nil || !*f.Builtin {
-		t.Fatalf("project should record builtin: true, got %+v, %v", f, err)
+	if key := builtinKey(projectPath); key == nil || !*key {
+		t.Fatalf("project key = %v, want true before it is normalized", key)
+	}
+	state, err = SetBuiltinRulesFor(projectRoot, true)
+	if err != nil || !state.Enabled || state.Source != BuiltinSourceDefault {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+	if key := builtinKey(projectPath); key != nil {
+		t.Errorf("project key = %v, want none", *key)
 	}
 }
 
 func TestRuleMutations_KeepBuiltinKey(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "audit-rules.yaml")
-	if err := SetBuiltinRules(path, false, true); err != nil {
+	path := writeTestRules(t, "")
+	if _, err := SetBuiltinRulesFor("", false); err != nil {
 		t.Fatal(err)
 	}
 	mutations := map[string]func() error{
@@ -237,9 +259,9 @@ rules:
 	// Analyzers check their rule IDs against the disabled set; bundled
 	// configuration rules are built-in rules too.
 	disabled := DisabledRuleIDs()
-	for id := range builtinIDs() {
-		if !disabled[id] {
-			t.Errorf("built-in rule %s missing from the disabled set", id)
+	for _, r := range builtinYAML() {
+		if !disabled[r.ID] {
+			t.Errorf("built-in rule %s missing from the disabled set", r.ID)
 		}
 	}
 	if disabled["own-rule"] {
@@ -250,9 +272,9 @@ rules:
 func TestRulesWithProject_ProjectTurnsBuiltinBackOn(t *testing.T) {
 	writeTestRules(t, "builtin: false\nrules: []\n")
 	projectRoot := t.TempDir()
-	projectPath := ProjectAuditRulesPath(projectRoot)
-	if err := SetBuiltinRules(projectPath, true, false); err != nil {
-		t.Fatal(err)
+	state, err := SetBuiltinRulesFor(projectRoot, true)
+	if err != nil || !state.Enabled || state.Source != BuiltinSourceProject {
+		t.Fatalf("state = %+v, %v", state, err)
 	}
 
 	rules, err := RulesWithProject(projectRoot)
@@ -261,10 +283,6 @@ func TestRulesWithProject_ProjectTurnsBuiltinBackOn(t *testing.T) {
 	}
 	if len(rules) != len(builtinYAML()) {
 		t.Errorf("got %d rules, want all %d built-in rules", len(rules), len(builtinYAML()))
-	}
-	state, err := BuiltinRulesForProject(projectRoot)
-	if err != nil || !state.Enabled || state.Source != BuiltinSourceProject {
-		t.Errorf("state = %+v, %v", state, err)
 	}
 	if len(DisabledRuleIDsForProject(projectRoot)) != 0 {
 		t.Error("project should disable no built-in rule")
@@ -296,7 +314,7 @@ rules:
 			t.Errorf("override hidden while off: %+v", r)
 		}
 	}
-	state, err := BuiltinRules()
+	state, err := BuiltinRulesFor("")
 	if err != nil || state.Enabled || state.Source != BuiltinSourceGlobal {
 		t.Errorf("state = %+v, %v", state, err)
 	}

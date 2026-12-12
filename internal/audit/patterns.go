@@ -444,10 +444,7 @@ func compileRules(yr []yamlRule) ([]rule, error) {
 // Returns nil, nil if the file does not exist.
 func loadUserRules(path string) ([]yamlRule, error) {
 	f, err := loadUserRulesFile(path)
-	if f == nil || err != nil {
-		return nil, err
-	}
-	return f.Rules, nil
+	return f.rules(), err
 }
 
 // loadUserRulesFile reads an optional user audit-rules.yaml file, the
@@ -682,13 +679,9 @@ var (
 // Result is cached; call ResetGlobalCache() after mutating audit-rules.yaml.
 func disabledIDsGlobal() map[string]bool {
 	disabledGlobalOnce.Do(func() {
-		base := builtinYAML()
-		global, err := loadUserRulesFile(globalAuditRulesPath())
-		if err != nil || global == nil {
-			disabledGlobalResult = extractDisabledIDs(base)
-			return
-		}
-		merged, _ := mergeRuleLayers(base, global, nil)
+		// An unreadable file counts as no file, as in disabledIDsForProject.
+		global, _ := loadUserRulesFile(globalAuditRulesPath())
+		merged, _ := mergeRuleLayers(builtinYAML(), global, nil)
 		disabledGlobalResult = extractDisabledIDs(merged)
 	})
 	return disabledGlobalResult

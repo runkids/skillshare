@@ -238,6 +238,8 @@ _skillshare() {
                     rules)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "${audit_rules_subcmds} ${audit_rules_flags} ${global_flags}" -- "${cur}"))
+                        elif [[ ${cword} -eq 4 && "${words[3]}" == builtin ]]; then
+                            COMPREPLY=($(compgen -W "on off ${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         else
                             COMPREPLY=($(compgen -W "${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         fi

@@ -76,11 +76,12 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- Every rule that `audit rules` lists with source `builtin` stops running, including the `bundled-*` checks and rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
+- Every rule skillshare ships stops running, including the `bundled-*` checks and rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
 - Overrides of built-in rules (`severity`, `confidence`, `files`, `enabled`) stay in the file and apply again after `builtin on`. While the rules are off, `audit rules enable <id>` saves the entry, but the rule stays off.
 - The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. Choosing what the global file already says removes the project's key instead.
-- Findings that analyzers produce without a rule keep coming: structural, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
+- Findings that analyzers produce without a rule keep coming: structural, dataflow, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
 - `audit rules reset` deletes the file and its `builtin` key.
+- Like the other `audit rules` changes, `builtin on` and `builtin off` rewrite the file, so comments in it are lost.
 
 `audit rules builtin --format json` prints the state, and `audit rules --format json` includes it under `builtin`:
 
@@ -90,7 +91,7 @@ rules:
 | `source` | `default`, `global` or `project`: the file that decided |
 | `count` | Number of built-in rules |
 
-Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. In the dashboard, the **Built-in rules** switch on the Audit Rules page does the same and asks before turning them off.
+Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page does the same and asks before turning them off.
 
 ## Custom Rules {#custom-rules}
 

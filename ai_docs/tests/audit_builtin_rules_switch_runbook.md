@@ -46,7 +46,7 @@ rules:
 YAML
 printf 'n\n' | ss audit rules builtin off -g > "$fixture/declined.txt"
 grep -q Cancelled "$fixture/declined.txt"
-! grep -q 'builtin:' "$fixture/audit-rules.yaml"
+if grep -q 'builtin:' "$fixture/audit-rules.yaml"; then echo 'unexpected builtin key'; exit 1; fi
 printf 'y\n' | ss audit rules builtin off -g > /dev/null
 grep -q 'builtin: false' "$fixture/audit-rules.yaml"
 ss audit rules builtin -g --format json > "$fixture/state-off.json"
@@ -54,7 +54,7 @@ ss audit -g "$fixture/notes.md" --format json > "$fixture/off.json" || true
 ss audit rules builtin on -g > /dev/null
 ss audit -g "$fixture/notes.md" --format json > "$fixture/on.json" || true
 grep -q 'shell-chain-0' "$fixture/audit-rules.yaml"
-! grep -q 'builtin:' "$fixture/audit-rules.yaml"
+if grep -q 'builtin:' "$fixture/audit-rules.yaml"; then echo 'unexpected builtin key'; exit 1; fi
 jq -n --slurpfile s "$fixture/state-off.json" --slurpfile f "$fixture/off.json" \
   --slurpfile n "$fixture/on.json" '{state:$s[0], off:$f[0], on:$n[0]}'
 ```

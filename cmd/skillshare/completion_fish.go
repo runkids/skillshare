@@ -436,6 +436,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l pa
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l severity -r -a 'critical high medium low info' -d 'Filter by minimum severity'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l disabled -d 'Only show disabled rules'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l yes -s y -d 'Turn off built-in rules without asking'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules; and __fish_seen_subcommand_from builtin' -a 'on off' -d 'Turn built-in rules on or off'
 
 # hub subcommands
 complete -c skillshare -n '__fish_skillshare_using_command hub' -a add -d 'Add hub'

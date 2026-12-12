@@ -503,6 +503,13 @@ func (m *arModel) execMutation(fn func() error, successMsg string) {
 
 // togglePattern toggles all rules in the selected pattern.
 func (m *arModel) togglePattern(item arHeaderItem) {
+	if m.patternBuiltinOff(item.group.Pattern) {
+		// Its rules only look disabled, so a toggle would "enable" them
+		// and drop the disables saved for when the switch is back on.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	allEnabled := item.group.Disabled == 0
 	action := "Enabled"
 	if allEnabled {
@@ -516,6 +523,17 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 		func() error { return audit.TogglePattern(m.rulesPath, item.group.Pattern, !allEnabled) },
 		fmt.Sprintf("%s %s (%s)", action, item.group.Pattern, countStr),
 	)
+}
+
+// patternBuiltinOff reports whether the built-in rules switch keeps a rule
+// of the pattern off.
+func (m *arModel) patternBuiltinOff(pattern string) bool {
+	for _, r := range m.allRules {
+		if r.Pattern == pattern && r.BuiltinOff {
+			return true
+		}
+	}
+	return false
 }
 
 // toggleRule toggles a single rule.
