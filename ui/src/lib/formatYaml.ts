@@ -9,6 +9,7 @@ const CONFIG_SECTIONS = [
   'mode',
   'target_naming',
   'targets',
+  'profiles',
   'skills',
   'agents',
   'extras',
