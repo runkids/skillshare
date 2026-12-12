@@ -150,12 +150,14 @@ func TestHandleAuditPolicy_SavesProfile(t *testing.T) {
 	}
 }
 
-// postBuiltinRules posts to the switch and decodes the state it returns.
+// postBuiltinRules posts to the switch handler and decodes the state it
+// returns. It calls the handler directly, as other project-mode tests do,
+// because the router reloads a project config the temporary root lacks.
 func postBuiltinRules(t *testing.T, s *Server, body string) (int, audit.BuiltinRulesState) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/audit/rules/builtin", strings.NewReader(body))
 	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
+	s.handleSetBuiltinRules(rr, req)
 	var resp struct {
 		Builtin audit.BuiltinRulesState `json:"builtin"`
 	}
@@ -163,6 +165,8 @@ func postBuiltinRules(t *testing.T, s *Server, body string) (int, audit.BuiltinR
 		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 			t.Fatal(err)
 		}
+	} else {
+		t.Logf("%d: %s", rr.Code, rr.Body.String())
 	}
 	return rr.Code, resp.Builtin
 }
