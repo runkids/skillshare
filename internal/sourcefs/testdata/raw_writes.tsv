@@ -228,6 +228,8 @@ internal/install/merge.go	mergeFile	os.MkdirTemp	""	tmp
 internal/install/merge.go	mergeFile	os.RemoveAll	tmp	tmp
 internal/install/merge.go	mergeFile	os.WriteFile	filepath.Join(tmp, names[i])	tmp
 internal/install/merge.go	mergeLocalEdits	os.RemoveAll	tmp	tmp
+internal/install/extras_lock.go	(*ExtrasLock).Save	os.Remove	path	project
+internal/install/extras_lock.go	(*ExtrasLock).Save	os.WriteFile	path	project
 internal/install/lock.go	(*Lock).Save	os.Remove	path	project
 internal/install/lock.go	(*Lock).Save	os.WriteFile	path	project
 internal/install/meta.go	WriteMeta	os.WriteFile	metaPath	source-unmigrated

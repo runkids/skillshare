@@ -74,3 +74,39 @@ func TestExtraTargetNormalize_SymlinkDropsFilters(t *testing.T) {
 		t.Errorf("got include %v exclude %v, want both dropped", target.Include, target.Exclude)
 	}
 }
+
+func TestValidateExtraRemote(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		extra           ExtraConfig
+		config, wantErr bool
+	}{
+		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, true, true},
+		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, true, true},
+		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, true, true},
+		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, true, false},
+		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true},
+		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true},
+		{"ssh", ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var err error
+			if tc.config {
+				err = ValidateExtraConfig(tc.extra)
+			} else {
+				err = ValidateExtraRemote(tc.extra)
+			}
+			if (err != nil) != tc.wantErr {
+				t.Errorf("error = %v, want error %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestProjectExtraRejectsRemote(t *testing.T) {
+	c := &Config{}
+	_, err := c.resolveProjectExtras("/tmp/project", "/tmp/project", "project", []ExtraConfig{{Name: "rules", Remote: "owner/repo"}})
+	if err == nil {
+		t.Fatal("project extra accepted remote")
+	}
+}

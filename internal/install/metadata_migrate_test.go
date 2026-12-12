@@ -307,3 +307,21 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 		t.Fatalf("write sidecar: %v", err)
 	}
 }
+
+func TestWriteExtraMetadataPreservesSidecars(t *testing.T) {
+	root := t.TempDir()
+	existing := filepath.Join(root, "existing")
+	if err := os.MkdirAll(existing, 0755); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := filepath.Join(existing, MetaFileName)
+	if err := os.WriteFile(sidecar, []byte(`{"source":"file content"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMetaToStore(root, filepath.Join(root, "new"), &SkillMeta{Kind: "extra", Source: "owner/repo"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(sidecar); err != nil {
+		t.Fatalf("extra's file lost: %v", err)
+	}
+}

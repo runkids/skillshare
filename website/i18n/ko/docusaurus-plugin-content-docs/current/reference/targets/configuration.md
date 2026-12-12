@@ -1331,6 +1331,9 @@ targets:
 
 ---
 
+
+원격 extra는 Git 소스인 `remote`와 선택 사항인 `branch`를 사용합니다. `source`와 `remote`는 함께 쓸 수 없습니다. 원격 extra는 extras 소스 디렉터리에 저장되며 최상위 항목에서만 지원됩니다 (`projects[].extras` 제외).
+
 ## Related
 
 - [Source & Targets](/docs/understand/source-and-targets) — 핵심 개념

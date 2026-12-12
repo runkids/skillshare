@@ -521,7 +521,9 @@
     "extraConfig": {
       "type": "object",
       "description": "Configuration for a non-skill resource type (rules, commands, etc.).",
-      "required": ["name", "targets"],
+      "required": ["name"],
+      "if": {"required": ["remote"]},
+      "else": {"required": ["targets"]},
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -533,6 +535,14 @@
           "type": "string",
           "description": "Custom source directory for this extra, relative to the project root (absolute paths and paths outside the project are rejected). Several single-file extras can share one directory. Default: <extras source>/<name>.",
           "examples": [".skillshare/extras/prompts"]
+        },
+        "remote": {
+          "type": "string",
+          "description": "Git origin of a remote extra. Mutually exclusive with source."
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch to follow; requires remote."
         },
         "file": {
           "type": "string",

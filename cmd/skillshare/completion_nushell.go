@@ -321,6 +321,9 @@ def "nu-complete skillshare kind" [] {
     ["agents"]
 }
 
+def "nu-complete skillshare install-kind" [] { ["skill" "agent" "extra"] }
+def "nu-complete skillshare update-kind" [] { ["agents" "extras"] }
+
 def "nu-complete skillshare kind-flag" [] {
     ["skill" "agent"]
 }
@@ -409,7 +412,7 @@ export extern "skillshare install" [
     --threshold(-T): string@"nu-complete skillshare audit-threshold"
     --branch(-b): string     # Checkout specific branch
     --track(-t)              # Track the repository
-    --kind: string           # Filter by kind (skill or agent)
+    --kind: string@"nu-complete skillshare install-kind" # Install kind
     --agent(-a): string      # Install specific agents
     --skill(-s): string      # Install specific skills
     --exclude: string        # Exclude items
@@ -636,7 +639,7 @@ export extern "skillshare upgrade" [
 
 # Update
 export extern "skillshare update" [
-    name?: string@"nu-complete skillshare kind" # agents or a skill/agent name
+    name?: string@"nu-complete skillshare update-kind" # agents or a skill/agent name
     --all(-a)                # Update all
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force update

@@ -49,7 +49,7 @@ func cmdStatusProject(root string) error {
 	if len(runtime.config.Extras) > 0 {
 		printExtrasStatus(runtime.config.Extras, func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDirProject(extra, runtime.config.EffectiveExtrasSource(root), root)
-		})
+		}, true)
 	}
 
 	printAuditStatus(runtime.config.Audit)

@@ -152,6 +152,9 @@ func cmdUpdate(args []string) error {
 
 	applyModeLabel(mode)
 
+	if len(rest) > 0 && (rest[0] == "extras" || rest[0] == "extra") {
+		return cmdUpdateExtras(rest[1:], cwd, mode == modeProject, start)
+	}
 	// Extract kind filter (e.g. "skillshare update agents")
 	kind, rest := parseKindArg(rest)
 
@@ -348,7 +351,11 @@ func cmdUpdate(args []string) error {
 
 			match, err := resolveByBasename(sourcePath, name, walk)
 			if err != nil {
-				resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames))
+				message := notFoundOrBundleHint("update", name, fmt.Sprintf("%s: %v", name, err), bundleNames)
+				if _, extra := findExtraByName(cfg.Extras, name); extra.Remote != "" {
+					message += "; run: skillshare update extras " + name
+				}
+				resolveWarnings = append(resolveWarnings, message)
 				continue
 			}
 			if !seen[match.name] {
@@ -563,7 +570,7 @@ func logUpdateOp(cfgPath string, names []string, opts *updateOptions, mode strin
 }
 
 func printUpdateHelp() {
-	printHelp("skillshare update <name>... [options]\n       skillshare update [agents] <name|--all> [options]\n       skillshare update --group <group> [options]\n       skillshare update --all [options]", "Update one or more skills or tracked repositories.\n\nFor tracked repos (_repo-name): runs git pull\nFor regular skills: reinstalls from stored source metadata\n(--all, --group, and several names with -p skip skills already at the\nupstream commit)\n\nIf a positional name matches a group directory (not a repo or skill), it is\nautomatically expanded to all updatable skills in that group.\n\nSafety: Tracked repos with uncommitted changes and skills edited since\ninstall are skipped by default, and updates with audit findings at/above\nthe block threshold are blocked before publication. Use --force to override\nboth, or --merge to keep a skill's edits and merge upstream changes into it;\n--skip-audit skips scanning entirely.",
+	printHelp("skillshare update <name>... [options]\n       skillshare update [agents|extras] <name|--all> [options]\n       skillshare update --group <group> [options]\n       skillshare update --all [options]", "Update one or more skills or tracked repositories.\n\nFor tracked repos (_repo-name): runs git pull\nFor regular skills: reinstalls from stored source metadata\n(--all, --group, and several names with -p skip skills already at the\nupstream commit)\n\nIf a positional name matches a group directory (not a repo or skill), it is\nautomatically expanded to all updatable skills in that group.\n\nSafety: Tracked repos with uncommitted changes and skills edited since\ninstall are skipped by default, and updates with audit findings at/above\nthe block threshold are blocked before publication. Use --force to override\nboth, or --merge to keep a skill's edits and merge upstream changes into it;\n--skip-audit skips scanning entirely.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"name...", "Skill name(s) or tracked repo name(s)\nSupports glob patterns (e.g. \"core-*\", \"_team-?\")"},
 		}},
@@ -599,6 +606,7 @@ func printUpdateHelp() {
 			helpRow{"skillshare update _team --force", "Discard changes and update"},
 			helpRow{"skillshare update --all --prune", "Update all + remove stale skills"},
 			helpRow{"skillshare update --all --discover", "Update all + install skills added upstream"},
+			helpRow{"skillshare update skills extras", "Update a skill named extras"},
 			helpRow{"skillshare update agents --all", "Update all agents"},
 			helpRow{"skillshare update agents tutor", "Update a single agent"},
 			helpRow{"skillshare update agents -G demo", "Update all agents in demo/"},

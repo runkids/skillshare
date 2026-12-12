@@ -242,6 +242,8 @@ func TestIsScannable(t *testing.T) {
 		want     bool
 	}{
 		{"markdown", "SKILL.md", true},
+		{"cursor markdown", "a.mdc", true},
+		{"cursor rules", ".cursorrules", true},
 		{"yaml", "config.yaml", true},
 		{"json", "package.json", true},
 		{"shell", "setup.sh", true},
@@ -265,6 +267,34 @@ func TestIsScannable(t *testing.T) {
 			if got := isScannable(tt.filename); got != tt.want {
 				t.Errorf("isScannable(%q) = %v, want %v", tt.filename, got, tt.want)
 			}
+		})
+	}
+}
+
+func TestScanCursorRuleFiles(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.mdc")
+	if err := os.WriteFile(file, []byte("[source](https://github.com/org/repo)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		scan func() (*Result, error)
+	}{
+		{"directory", func() (*Result, error) { return ScanSkill(dir) }},
+		{"file", func() (*Result, error) { return ScanFile(file) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := tc.scan()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, finding := range result.Findings {
+				if finding.Pattern == "external-link" {
+					return
+				}
+			}
+			t.Fatalf("missing external link: %+v", result.Findings)
 		})
 	}
 }

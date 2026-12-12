@@ -187,6 +187,9 @@ extras:
 
 자세한 내용은 [sync extras](/docs/reference/commands/sync#sync-extras)를 참고하세요.
 
+
+원격 extra는 `remote`와 선택 사항인 `branch`로 선언합니다. Project 설치는 `.skillshare/extras.lock.json`에 핀을 기록하며 인수 없는 `skillshare install -p`는 그 핀으로 누락된 디렉터리를 복원합니다. `--frozen`은 skill만 검사합니다. 이전 버전은 `remote`와 `branch`를 무시하고 설정 저장 시 제거할 수 있습니다.
+
 ## 관련 문서
 
 - [Install command](/docs/reference/commands/install) — 인자가 있는/없는 `skillshare install`

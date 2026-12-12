@@ -1326,6 +1326,9 @@ targets:
 
 ---
 
+
+远程 extra 使用 `remote` 指定 Git 来源，可选 `branch`。`source` 与 `remote` 互斥；远程 extra 位于 extras 来源目录中。远程条目只支持顶层，不支持 `projects[].extras`。
+
 ## 相关内容
 
 - [Source & Targets](/docs/understand/source-and-targets) — 核心概念

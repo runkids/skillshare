@@ -71,10 +71,25 @@ func downloadGiteaDir(owner, repo, path, destDir string, source *Source, onProgr
 
 	client := ghclient.NewClient()
 	client.Timeout = 30 * time.Second
-	if err := giteaDownloadDirRecursive(client, source.GiteaHosts, apiBase, owner, repo, strings.Trim(path, "/"), destDir, onProgress); err != nil {
+	ref := ""
+	if source.RequireCommit {
+		commit, err := giteaFetchLatestCommitHash(apiBase, owner, repo, source)
+		if err != nil {
+			return "", err
+		}
+		if (len(commit) != 40 && len(commit) != 64) || !IsCommitSHA(commit) {
+			return "", fmt.Errorf("failed to resolve full commit")
+		}
+		ref = commit
+		source.Commit = commit
+	}
+	if err := giteaDownloadDirRecursive(client, source.GiteaHosts, apiBase, owner, repo, strings.Trim(path, "/"), destDir, onProgress, ref); err != nil {
 		return "", err
 	}
 
+	if ref != "" {
+		return shortHash(ref), nil
+	}
 	commitHash, err := giteaFetchLatestCommitHash(apiBase, owner, repo, source)
 	if err != nil {
 		return "", nil
@@ -88,8 +103,11 @@ func giteaAPIBase(source *Source) string {
 }
 
 // giteaDownloadDirRecursive recursively downloads a directory via the Gitea Contents API.
-func giteaDownloadDirRecursive(client *http.Client, hosts []string, apiBase, owner, repo, path, destDir string, onProgress ProgressCallback) error {
+func giteaDownloadDirRecursive(client *http.Client, hosts []string, apiBase, owner, repo, path, destDir string, onProgress ProgressCallback, refs ...string) error {
 	contentsURL := buildGiteaContentsURL(apiBase, owner, repo, path)
+	if len(refs) > 0 && refs[0] != "" {
+		contentsURL += "?ref=" + url.QueryEscape(refs[0])
+	}
 
 	req, err := giteaNewRequest(contentsURL, hosts)
 	if err != nil {
@@ -153,7 +171,7 @@ func giteaDownloadDirRecursive(client *http.Client, hosts []string, apiBase, own
 				if err := os.MkdirAll(childDir, 0755); err != nil {
 					return err
 				}
-				if err := giteaDownloadDirRecursive(client, hosts, apiBase, owner, repo, item.Path, childDir, onProgress); err != nil {
+				if err := giteaDownloadDirRecursive(client, hosts, apiBase, owner, repo, item.Path, childDir, onProgress, refs...); err != nil {
 					return err
 				}
 			case "file":

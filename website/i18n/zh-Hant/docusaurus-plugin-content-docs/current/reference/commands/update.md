@@ -548,6 +548,12 @@ skillshare sync
 git add .skillshare/ && git commit -m "Update remote skills"
 ```
 
+
+要更新名為 `extras` 的 skill，請使用 `skillshare update skills extras`。
+
+
+執行 `skillshare update extras cursor-rules -p` 或 `skillshare update extras --all -p` 取得最新版本。除非使用 `--force`，否則會略過本機修改。支援 `--dry-run`、`--skip-audit`、`--threshold` 和 `--json`。
+
 ## 另請參閱
 
 - [install](/docs/reference/commands/install) — 安裝 skills

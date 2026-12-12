@@ -245,8 +245,13 @@ func TestSchema_ExtrasAllowSingleFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", file, err)
 		}
+		type required struct {
+			Required []string `json:"required"`
+		}
 		var schema struct {
 			Defs map[string]struct {
+				If         required `json:"if"`
+				Else       required `json:"else"`
 				Properties map[string]struct {
 					Enum []string `json:"enum"`
 				} `json:"properties"`
@@ -257,6 +262,10 @@ func TestSchema_ExtrasAllowSingleFile(t *testing.T) {
 		}
 		if _, ok := schema.Defs["extraConfig"].Properties["file"]; !ok {
 			t.Errorf("%s: extraConfig missing 'file' property", file)
+		}
+		// A remote extra needs no targets at install; a local one still does.
+		if extra := schema.Defs["extraConfig"]; !slices.Equal(extra.If.Required, []string{"remote"}) || !slices.Equal(extra.Else.Required, []string{"targets"}) {
+			t.Errorf("%s: remote exception or local target requirement missing", file)
 		}
 		target := schema.Defs["extraTargetConfig"].Properties
 		if _, ok := target["as"]; !ok {

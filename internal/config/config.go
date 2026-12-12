@@ -387,6 +387,8 @@ type ExtraTargetConfig struct {
 type ExtraConfig struct {
 	Name   string `yaml:"name"`
 	Source string `yaml:"source,omitempty"`
+	Remote string `yaml:"remote,omitempty"`
+	Branch string `yaml:"branch,omitempty"`
 	// File makes this a single-file extra: a plain filename inside the
 	// resolved source directory, synced to <target path>/<as or file>.
 	File    string              `yaml:"file,omitempty"`

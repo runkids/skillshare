@@ -24,7 +24,7 @@ targets: {}
 	// --kind with invalid value should error
 	result := sb.RunCLI("install", "--kind", "invalid", "test")
 	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "must be 'skill' or 'agent'")
+	result.AssertAnyOutputContains(t, "--kind must be 'skill', 'agent', or 'extra', got \"invalid\"")
 }
 
 func TestInstall_AgentFlagShort_ParsesCorrectly(t *testing.T) {

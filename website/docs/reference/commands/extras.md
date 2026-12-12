@@ -889,3 +889,7 @@ skillshare extras source ~/company-shared/extras
 - [sync](/docs/reference/commands/sync#sync-extras) — Sync extras to targets
 - [status](/docs/reference/commands/status) — Show extras file and target counts
 - [Configuration](/docs/reference/targets/configuration#extras) — Extras config reference
+
+## Remote extras
+
+Install a remote directory with `skillshare install owner/ai-hub/rules --kind extra --name rules -p`, then configure targets and sync as usual. Update it with `skillshare update extras rules -p`. Removing its configuration keeps the downloaded files.

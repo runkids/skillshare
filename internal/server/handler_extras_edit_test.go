@@ -168,3 +168,18 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 		t.Errorf("target should link to the new folder, got %q, %v", dest, err)
 	}
 }
+
+func TestHandleExtrasEdit_RemoteRenameRejected(t *testing.T) {
+	s, _, _ := newDocsExtraServer(t, config.ExtraTargetConfig{})
+	s.cfg.Extras[0].Remote = "owner/repo/rules"
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := serveExtras(s, http.MethodPatch, "/api/extras/docs", `{"name":"notes"}`)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "remove it and install again to rename") {
+		t.Fatalf("missing rename error: %s", rr.Body.String())
+	}
+}

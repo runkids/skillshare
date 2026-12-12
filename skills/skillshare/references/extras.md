@@ -384,3 +384,5 @@ path-keyed backup history are not rewritten; keep the root `INDEX.md` in place
 because reading guidance references it. CLI commands and flags are unchanged.
 Automatic learning, native automatic memory, and Obsidian integration are not
 implemented.
+
+Remote extras can be installed with `skillshare install owner/ai-hub/rules --kind extra --name rules -p` and updated with `skillshare update extras rules -p`. Configure and sync their targets as for local extras.

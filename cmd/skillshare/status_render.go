@@ -247,7 +247,7 @@ func printTrackedReposStatus(sourcePath string, discovered []sync.DiscoveredSkil
 }
 
 // printExtrasStatus prints each extra's targets and how many files they get.
-func printExtrasStatus(extras []config.ExtraConfig, sourceDirFn func(config.ExtraConfig) string) {
+func printExtrasStatus(extras []config.ExtraConfig, sourceDirFn func(config.ExtraConfig) string, project bool) {
 	ui.Section("Extras")
 	width := extrasRowWidth(extras)
 	pathW := 0
@@ -259,7 +259,7 @@ func printExtrasStatus(extras []config.ExtraConfig, sourceDirFn func(config.Extr
 	for _, extra := range extras {
 		sourceDir := sourceDirFn(extra)
 		if _, err := sync.DiscoverExtraSource(sourceDir, extra.File); err != nil {
-			ui.Row(ui.MarkWarn, extra.Name, "source not found", width)
+			ui.Row(ui.MarkWarn, extra.Name, "source not found"+missingExtraRestoreHint(extra, project), width)
 			continue
 		}
 		if len(extra.Targets) == 0 {

@@ -17,7 +17,7 @@ import (
 	"skillshare/internal/utils"
 )
 
-var commitSHAPattern = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+var commitSHAPattern = regexp.MustCompile(`^([0-9a-f]{7,40}|[0-9a-f]{64})$`)
 
 // IsCommitSHA reports whether ref looks like an abbreviated or full commit hash
 // rather than a branch or tag name.

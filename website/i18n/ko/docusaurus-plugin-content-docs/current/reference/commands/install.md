@@ -900,6 +900,12 @@ skillshare install anthropics/skills/skills/pdf
 skillshare sync  # ← 잊지 마세요!
 ```
 
+
+원격 extra의 이름은 `--name`으로 지정합니다. `extras` 명령의 `--as`는 대상 파일 이름을 지정합니다.
+
+
+`skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p`로 Git 디렉터리를 설치합니다. `skillshare extras`로 target을 설정하고 `skillshare sync extras -p`를 실행하세요. `--branch`로 브랜치를 지정합니다. 일반 audit가 적용되며 `--skip-audit`와 `--force`는 skill과 같은 의미입니다. 인수 없는 `skillshare install -p`는 `.skillshare/extras.lock.json`의 핀으로 누락된 extra를 복원하고, global 설치는 브랜치 최신 버전을 사용합니다. `--frozen`은 skill만 검사합니다. 일반 프로젝트 설치는 로컬 수정이 없는 기존 extra도 고정된 커밋으로 이동합니다.
+
 ## 참고 항목
 
 - [list](/docs/reference/commands/list) — 설치된 skill 보기

@@ -187,6 +187,9 @@ extras:
 
 詳細は [sync extras](/docs/reference/commands/sync#sync-extras) を参照してください。
 
+
+リモート extra は `remote` と任意の `branch` で宣言します。Project install は `.skillshare/extras.lock.json` にピンを記録し、引数なしの `skillshare install -p` はそのピンで欠けたディレクトリを復元します。`--frozen` は Skill のみを確認します。古いバージョンは `remote` と `branch` を無視し、設定保存時に削除することがあります。
+
 ## 関連項目
 
 - [Install command](/docs/reference/commands/install) — 引数あり・なしの `skillshare install`
