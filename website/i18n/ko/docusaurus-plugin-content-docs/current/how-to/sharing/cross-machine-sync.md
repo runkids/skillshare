@@ -132,7 +132,7 @@ skillshare push -m "Update my-skill"
 skillshare pull
 ```
 
-이게 전부입니다. `pull`은 pull 이후 자동으로 `sync`를 실행합니다. [git root scope](/docs/reference/targets/configuration#git-root)에 포함된 것만 sync합니다. 기본값은 skills, agents / extras scope에서는 해당 리소스, `git_root: root`에서는 세 가지 모두입니다. Plugins, MCP 서버, hooks는 아래의 추가 단계가 필요합니다.
+이게 전부입니다. 저장소에 커밋된 skill은 pull로 도착하고, 이어서 `pull`은 pull한 `.metadata.json`에 기록되어 있지만 이 머신에 없는 tracked repo를 clone한 다음 `sync`를 실행합니다. 설치를 건너뛰려면 `--no-install`을 사용하세요. 설치에 실패한 tracked repo는 표시되며 pull을 멈추지 않습니다([누락된 Tracked Repo 설치](/docs/reference/commands/pull#installing-tracked-repos) 참고). [git root scope](/docs/reference/targets/configuration#git-root)에 포함된 것만 sync합니다. 기본값은 skills, agents / extras scope에서는 해당 리소스, `git_root: root`에서는 세 가지 모두입니다. Plugins, MCP 서버, hooks는 아래의 추가 단계가 필요합니다.
 
 ### 명령 하나로 양방향 처리
 
@@ -142,7 +142,7 @@ skillshare pull
 skillshare push --pull -m "Update my-skill"
 ```
 
-변경 사항을 커밋하고, 다른 머신이 push한 내용을 병합한 뒤 push하고, target을 sync합니다. 충돌이 발생하면 아무것도 push되기 전에 중단됩니다. [Push와 Pull 함께 하기](/docs/reference/commands/push#push-and-pull-together)를 참고하세요.
+변경 사항을 커밋하고, 다른 머신이 push한 내용을 병합한 뒤 push하고, 누락된 tracked repo를 설치하고, target을 sync합니다. 충돌이 발생하면 아무것도 push되기 전에 중단됩니다. [Push와 Pull 함께 하기](/docs/reference/commands/push#push-and-pull-together)를 참고하세요.
 
 ---
 

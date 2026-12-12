@@ -5,12 +5,13 @@ description: Reference for skillshare pull, which pulls the skills source from i
 
 # pull
 
-Pull from git remote and sync to all targets.
+Pull from git remote, install the tracked repos that are missing here, and sync to all targets.
 
 ```bash
-skillshare pull              # Pull and sync
+skillshare pull              # Pull, install missing tracked repos, and sync
 skillshare pull --dry-run    # Preview
 skillshare pull --force      # Replace local with remote on first pull
+skillshare pull --no-install # Pull and sync without installing missing tracked repos
 ```
 
 ## When to Use
@@ -26,22 +27,46 @@ flowchart TD
     CMD["skillshare pull"]
     CHECK["1. Check repository status"]
     PULL["2. Pull from remote"]
-    SYNC["3. Sync to all targets"]
-    CMD --> CHECK --> PULL --> SYNC
+    INSTALL["3. Install missing<br/>tracked repos"]
+    SYNC["4. Sync to all targets"]
+    CMD --> CHECK --> PULL --> INSTALL --> SYNC
 ```
+
+## Installing Missing Tracked Repos {#installing-tracked-repos}
+
+Plain skills are committed to the skills repository, so they arrive with the pull itself. A [tracked repository](/docs/understand/tracked-repositories) is a nested Git checkout that the skills repository ignores: only its record in `.metadata.json` arrives. After merging, `pull` clones each tracked repo whose checkout is missing on this machine, the same way a bare [`skillshare install`](/docs/reference/commands/install) does, then syncs. On a new machine, `pull` is all it takes to get the tracked repos another machine installed.
+
+It reports the result in one `Install` row after the pulled commits:
+
+```bash
+✓ Install   Installed 1 tracked repo (3 skills)
+```
+
+- A repository with no missing tracked repo prints no `Install` row.
+- A plain skill whose folder is missing is left alone: `pull` does not reinstall a skill you deleted.
+- The [audit threshold](/docs/reference/commands/audit) applies as in a bare `install`. A tracked repo the audit blocks fails with `blocked by security audit` and is not installed: `pull` cannot override the audit, and its `--force` is force-pull. The `Next` block prints the command that installs it anyway, `skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`, with the hint `install <name> despite the audit, then push`.
+- When some tracked repos fail (an unreachable source, for example), each is listed, the others are still installed, targets still sync, and `pull` exits 0. Run `skillshare pull` again to retry them, as the `Next` block suggests; it installs only missing tracked repos and removes nothing. When every missing tracked repo fails, `pull` exits non-zero.
+- A tracked repo that can never install (its source was deleted, for example) is retried and reported on every pull. `--no-install` skips this step.
+- `--dry-run` lists the missing tracked repos already in this machine's `.metadata.json` (`would install 2 missing tracked repos: _a, _b`) and writes nothing. Tracked repos the pull would bring in are not listed until it runs.
+- Installing leaves `git status` of the skills repository clean, so the next `pull` runs as usual. If a tracked repo changed upstream after it was recorded, the restored copy differs from its record and [`skillshare audit`](/docs/reference/commands/audit) reports it as changed until you run `skillshare update <repo> -g` and push. `pull` names such repos in a note: `_team changed upstream since it was recorded; audit reports the difference until skillshare update _team -g records it and you push`.
+- `pull` never migrates a legacy `registry.yaml`. While the skills repository still has one and no `.metadata.json`, `pull` and `push --pull` (and their `--dry-run`) install nothing and print `registry.yaml is legacy: run skillshare install -g to migrate it and restore tracked repos, then push`. `skillshare install -g` migrates it to `.metadata.json` and installs the missing tracked repos; then `skillshare push` shares the migration.
+- This step runs when `git_root` is `skills` or `root`. At `agents` or `extras`, `pull` does not read the skills store. Tracked agent repositories and extras are not installed.
+
+[`skillshare log`](/docs/reference/commands/log) shows the installed and failed names on the `pull` or `push` entry (`installed=_team, failed=_broken`); some failures mark it `partial`.
 
 ## Options
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes; lists only the missing tracked repos already recorded on this machine |
 | `--force, -f` | On first pull conflict, replace local skills with remote |
+| `--no-install` | Do not install tracked repos that are missing on this machine, for example to get past one that can never install (see [Installing Missing Tracked Repos](#installing-tracked-repos)) |
 
 ## Git Root Scope
 
 `pull` operates on the directory selected by the `git_root` config field (default: `skills` source). See [commit — Git Root Scope](./commit.md#git-root-scope) for the scope table. If `git_root` was changed but the git repo still lives in another scope's directory, `pull` prints a "Git root mismatch" error with the exact `git init` / `mv` commands to fix it. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
 
-After pulling, `pull` syncs what the scope holds: `skills` runs `sync`, `agents` runs `sync agents`, `extras` runs `sync extras`, and `root` runs all three.
+After pulling (and, for `skills` and `root`, installing missing tracked repos), `pull` syncs what the scope holds: `skills` runs `sync`, `agents` runs `sync agents`, `extras` runs `sync extras`, and `root` runs all three.
 
 Plugins, MCP servers and hooks are settings in `config.yaml`, which no scope tracks, so `pull` neither brings nor applies them. See [Cross-Machine Sync — Plugins, MCP and Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks).
 

@@ -148,7 +148,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a diff -d 'Show diffe
 complete -c skillshare -n __fish_skillshare_no_subcommand -a backup -d 'Create backup of targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a restore -d 'Restore target from backup'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a collect -d 'Collect local skills/agents from targets'
-complete -c skillshare -n __fish_skillshare_no_subcommand -a pull -d 'Pull from git remote and sync'
+complete -c skillshare -n __fish_skillshare_no_subcommand -a pull -d 'Pull, install missing tracked repos, and sync'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a push -d 'Commit and push source to git remote'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a commit -d 'Create local git commit without pushing'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a doctor -d 'Check environment and diagnose issues'
@@ -308,13 +308,14 @@ complete -c skillshare -n '__fish_skillshare_using_command collect' -l json -d '
 complete -c skillshare -n '__fish_skillshare_using_command collect' -l help -s h -d 'Show help'
 
 # pull
+complete -c skillshare -n '__fish_skillshare_using_command pull' -l no-install -d 'Skip installing missing tracked repos'
 complete -c skillshare -n '__fish_skillshare_using_command pull' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command pull' -l force -s f -d 'Force pull'
 complete -c skillshare -n '__fish_skillshare_using_command pull' -l help -s h -d 'Show help'
 
 # push
 complete -c skillshare -n '__fish_skillshare_using_command push' -l dry-run -s n -d 'Preview changes'
-complete -c skillshare -n '__fish_skillshare_using_command push' -l pull -d 'Merge remote changes before pushing, then sync'
+complete -c skillshare -n '__fish_skillshare_using_command push' -l pull -d 'Merge remote changes, push, install missing tracked repos, then sync'
 complete -c skillshare -n '__fish_skillshare_using_command push' -l message -s m -r -d 'Commit message'
 complete -c skillshare -n '__fish_skillshare_using_command push' -l help -s h -d 'Show help'
 

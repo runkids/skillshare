@@ -36,6 +36,29 @@ func (s SkillEntryDTO) EffectiveParts() (group, name string) {
 	return "", s.Name
 }
 
+// TrackedInstallCommand is the install --track command that installs the
+// tracked repo recorded in s despite audit findings. It uses only what the
+// record holds, each value shell-quoted when needed.
+func (s SkillEntryDTO) TrackedInstallCommand() string {
+	group, name := s.EffectiveParts()
+	cmd := "skillshare install " + shellArg(s.Source) + " --track --name " + shellArg(name)
+	if group != "" {
+		cmd += " --into " + shellArg(group)
+	}
+	if s.Branch != "" {
+		cmd += " --branch " + shellArg(s.Branch)
+	}
+	return cmd + " --force -g"
+}
+
+// shellArg single-quotes value unless every byte is safe unquoted.
+func shellArg(value string) string {
+	if value != "" && strings.Trim(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_~-") == "" {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
 // InstallContext abstracts the behavioral differences between global and
 // project install modes so that InstallFromConfig can be written once.
 type InstallContext interface {

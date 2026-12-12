@@ -103,7 +103,7 @@ skillshare 所有指令的完整參考。
 | [trash](./trash.md) | 管理已移除的 skills（trash） |
 | [commit](./commit.md) | 建立本地 git commit 而不推送 |
 | [push](./push.md) | Commit 並推送到 git remote |
-| [pull](./pull.md) | 從 git remote 拉取並同步 |
+| [pull](./pull.md) | 從 git remote 拉取，安裝缺少的 tracked repo，然後同步 |
 
 ## 安全與工具
 

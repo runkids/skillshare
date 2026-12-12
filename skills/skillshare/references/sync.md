@@ -143,7 +143,7 @@ Git commit and push source to remote. **Global mode only.**
 ```bash
 skillshare push                # Default message
 skillshare push -m "message"   # Custom message
-skillshare push --pull         # Merge remote changes, push, then sync targets
+skillshare push --pull         # Merge remote changes, push, install missing tracked repos, sync
 skillshare push --dry-run      # Preview
 ```
 
@@ -159,12 +159,29 @@ removal does not erase earlier contents. Removal-only commits remain pushable.
 
 ## pull
 
-Git pull from remote and sync to all targets. **Global mode only.**
+Git pull from remote, install missing tracked repos, and sync to all targets. **Global mode only.**
 
 ```bash
-skillshare pull                # Pull + sync
-skillshare pull --dry-run      # Preview
+skillshare pull                # Pull + install missing tracked repos + sync
+skillshare pull --dry-run      # Preview, listing missing tracked repos already recorded here
+skillshare pull --no-install   # Pull + sync, install nothing
 ```
+
+Plain skills are committed to the source repo, so the pull brings them. After
+merging, with `git_root` `skills` or `root`, `pull` (and `push --pull`) clones
+every tracked repo recorded in `.metadata.json` whose checkout is missing, like
+a bare `skillshare install`, with the same audit threshold. A plain skill whose
+folder is missing is not reinstalled. A failed tracked repo is listed and does
+not fail the pull unless all failed; retry with `skillshare pull`, which prunes
+nothing. A repo the audit blocks is not installed: `pull` cannot override the
+audit (its `--force` is force-pull), so `Next` prints
+`skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`
+to install it anyway, then push. The restore leaves the source repo clean. If a
+tracked repo changed upstream after it was recorded, the restored copy differs
+from its record and `skillshare audit` reports it as changed until you run
+`skillshare update <repo> -g` and push. `pull` never migrates a legacy `registry.yaml`: it
+installs nothing until `skillshare install -g` migrates it and `skillshare push`
+shares the result. `agents` and `extras` scopes install nothing.
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
 

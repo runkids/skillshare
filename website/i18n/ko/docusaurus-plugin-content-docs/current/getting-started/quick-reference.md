@@ -110,8 +110,8 @@ enable/disable은 선택 상태만 저장합니다. 다음 플러그인 Sync에�
 | `backup --list` | 백업 목록 표시 |
 | `restore <target>` | 백업에서 복원 |
 | `commit [-m "msg"]` | push 없이 로컬 git 커밋 생성 |
-| `push [-m "msg"] [--pull]` | 커밋 후 git 원격 저장소로 push. `--pull`은 먼저 remote 변경 사항을 병합한 뒤 Sync |
-| `pull` | git에서 pull한 뒤 Sync |
+| `push [-m "msg"] [--pull]` | 커밋 후 git 원격 저장소로 push. `--pull`은 먼저 remote 변경 사항을 병합하고 누락된 tracked repo를 설치한 뒤 Sync |
+| `pull` | git에서 pull하고 누락된 tracked repo를 설치한 뒤 Sync |
 | `trash list` | 소프트 삭제된 Skill 목록 표시 |
 | `trash restore <name>` | 소프트 삭제된 Skill 복원 |
 

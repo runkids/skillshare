@@ -132,7 +132,7 @@ skillshare push -m "Update my-skill"
 skillshare pull
 ```
 
-就這樣。`pull` 在拉取後會自動執行 `sync`。它會依照 [git root scope](/docs/reference/targets/configuration#git-root) 涵蓋的內容執行 sync：預設是 skills，agents / extras scope 同步對應資源，`git_root: root` 則三者都同步。Plugins、MCP server 和 hooks 需要下面的額外步驟。
+就這樣。commit 到 repo 的 skills 會隨 pull 一起到達，接著 `pull` 會 clone 拉取下來的 `.metadata.json` 有記錄、但這台機器缺少的 tracked repo，然後執行 `sync`。用 `--no-install` 可略過安裝；安裝失敗的 tracked repo 會被列出，不會中斷 pull（參見[安裝缺少的 Tracked Repo](/docs/reference/commands/pull#installing-tracked-repos)）。它會依照 [git root scope](/docs/reference/targets/configuration#git-root) 涵蓋的內容執行 sync：預設是 skills，agents / extras scope 同步對應資源，`git_root: root` 則三者都同步。Plugins、MCP server 和 hooks 需要下面的額外步驟。
 
 ### 一個指令雙向同步
 
@@ -142,7 +142,7 @@ skillshare pull
 skillshare push --pull -m "Update my-skill"
 ```
 
-它會 commit 你的變更、合併其他機器 push 的內容，接著 push 並 sync targets。遇到衝突時，它會在 push 任何內容之前停止。參見[同時 Push 與 Pull](/docs/reference/commands/push#push-and-pull-together)。
+它會 commit 你的變更、合併其他機器 push 的內容，接著 push、安裝缺少的 tracked repo，並 sync targets。遇到衝突時，它會在 push 任何內容之前停止。參見[同時 Push 與 Pull](/docs/reference/commands/push#push-and-pull-together)。
 
 ---
 

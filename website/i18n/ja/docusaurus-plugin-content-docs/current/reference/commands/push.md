@@ -11,7 +11,7 @@ Source を git remote にコミットしてプッシュします。
 ```bash
 skillshare push                  # 自動生成メッセージ
 skillshare push -m "Add pdf"     # カスタムメッセージ
-skillshare push --pull           # remote の変更をマージしてプッシュし、その後 sync
+skillshare push --pull           # remote の変更をマージしてプッシュし、不足している追跡リポジトリをインストールしてから sync
 skillshare push --dry-run        # プレビュー
 ```
 
@@ -40,7 +40,7 @@ flowchart TD
 | フラグ | 説明 |
 |------|-------------|
 | `-m, --message <msg>` | コミットメッセージ（デフォルト: "Update skills"） |
-| `--pull` | プッシュ前に remote の変更をマージし、その後 target を sync（[Push と Pull を同時に行う](#push-and-pull-together) を参照） |
+| `--pull` | プッシュ前に remote の変更をマージし、その後不足している追跡リポジトリをインストールして target を sync（[Push と Pull を同時に行う](#push-and-pull-together) を参照） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 
 ## Git Root スコープ
@@ -116,9 +116,10 @@ skillshare push    # 自分の変更をプッシュ
 1. ローカルの変更をコミット（変更がある場合）
 2. [`pull`](/docs/reference/commands/pull) と同じ方法で remote の新しいコミットをマージ
 3. 結果をプッシュ
-4. `pull` と同様に、git root スコープに含まれるものについて target を sync
+4. [`pull`](/docs/reference/commands/pull#installing-tracked-repos) と同様に、このマシンにない追跡リポジトリをインストール（`git_root` が `skills` または `root` の場合のみ）
+5. `pull` と同様に、git root スコープに含まれるものについて target を sync
 
-マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。
+マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。追跡リポジトリのインストールにも失敗した場合は、代わりに [`pull`](/docs/reference/commands/pull#installing-tracked-repos) が表示するコマンドが表示されます。両方を再試行する `skillshare pull` と、監査でブロックされたリポジトリについてはそれでもインストールする `skillshare install … --force -g` コマンドです。同様に、追跡リポジトリのインストールに失敗してもプッシュは取り消されず、target も sync されます。失敗したものは `skillshare pull` で再試行できます。pull は監査を無視できないため、監査でブロックされたリポジトリにはそのインストールコマンドが必要です。不足している追跡リポジトリがすべて失敗した場合にのみ、`push --pull` は 0 以外で終了します。`push` には `--no-install` がありません。インストール手順をスキップするには、`skillshare pull --no-install` を実行してから `skillshare push` を実行してください。
 
 `git_root: root` では、マージによって remote が追跡している `config.yaml` が取り込まれた場合、`push --pull` はこのマシンのコピーを保持し、同じプッシュで remote から `config.yaml` を取り除きます。
 

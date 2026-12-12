@@ -48,7 +48,33 @@ const PULLED_SHOWN = 5;
 // Gives the current user back files a sudo run left owned by root.
 const chownCommand = (path: string) =>
   `sudo chown -R "$(id -un)" '${path.replaceAll("'", `'\\''`)}'`;
+
+// A shell command the user runs themselves, with a button to copy it.
+function CommandLine({ command, copyLabel }: { command: string; copyLabel: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className="min-w-0 break-all font-mono text-[12.5px]">{command}</span>
+      <CopyButton value={command} size={14} title={copyLabel} copiedLabel="" />
+    </span>
+  );
+}
 type Setup = { kind: 'init' | 'scope' | 'remote'; scope: string };
+
+// A dry-run pull's preview: the steps, then the missing tracked repos it would
+// install, or the note that a legacy registry keeps the pull from restoring any.
+function pullPreview(t: ReturnType<typeof useT>, steps: string, res: PullResponse) {
+  const parts = [steps];
+  const names = res.wouldInstall ?? [];
+  if (names.length > 0)
+    parts.push(
+      t(plural('gitSync.pull.wouldInstall', names.length), {
+        count: names.length,
+        names: names.join(', '),
+      }),
+    );
+  if (res.legacy) parts.push(t('gitSync.pull.legacy'));
+  return parts.join(' ');
+}
 
 export default function GitSyncPage() {
   const t = useT();
@@ -173,9 +199,10 @@ export default function GitSyncPage() {
     run('pull', async () => {
       setPulled(null);
       const res = await api.pull(resolution ? { resolution, dryRun } : { force, dryRun });
-      if (res.dryRun) return setNote(res.message ?? '');
+      if (res.dryRun) return setNote(pullPreview(t, t('gitSync.pull.preview'), res));
       setPulled(res);
-      if (res.upToDate) toast(t('gitSync.pull.alreadyUpToDate'), 'info');
+      // A restore shows its result in the panel instead.
+      if (res.upToDate && !res.restore) toast(t('gitSync.pull.alreadyUpToDate'), 'info');
     });
   const commitAndPull = () =>
     run('commitPull', async () => {
@@ -191,22 +218,28 @@ export default function GitSyncPage() {
   // review; sync again after applying.
   const syncBoth = () =>
     run('syncBoth', async () => {
-      if (dryRun) return setNote(t('gitSync.syncBoth.preview'));
+      const pullAndSync = (dryRun = false) => api.pull({ force: false, dryRun, alwaysSync: true });
+      if (dryRun)
+        return setNote(pullPreview(t, t('gitSync.syncBoth.preview'), await pullAndSync(true)));
       if (status?.isDirty) {
         await api.gitCommit({ message: message.trim() || undefined, dryRun: false });
         setMessage('');
       }
       setPulled(null);
-      const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
+      let res: PullResponse;
       try {
-        setPulled(await pullAndSync());
+        res = await pullAndSync();
+        setPulled(res);
         await api.push({});
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
         await api.push({});
-        setPulled(await pullAndSync());
+        res = await pullAndSync();
+        setPulled(res);
       }
-      toast(t('gitSync.toast.syncedBoth'), 'success');
+      // A failed restore shows only the result panel's warning.
+      if (!res.restore?.failed.length && !res.restore?.error)
+        toast(t('gitSync.toast.syncedBoth'), 'success');
     });
   const checkout = (branch: string) =>
     run('branch', async () => {
@@ -286,6 +319,10 @@ export default function GitSyncPage() {
     : [status.branch];
   const writing = busy !== null;
   const diverged = status.hasRemote && status.ahead > 0 && status.behind > 0;
+  const installed = pulled?.restore?.installed ?? [];
+  const installFailed = pulled?.restore?.failed ?? [];
+  const restoreError = pulled?.restore?.error;
+  const moved = pulled?.restore?.moved ?? [];
   const pullLabel = diverged
     ? t('gitSync.actions.pullMerge')
     : status.behind > 0
@@ -400,17 +437,7 @@ export default function GitSyncPage() {
               {lockedPath && (
                 <>
                   <span>{t('gitSync.pull.permission.hint')}</span>
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 break-all font-mono text-[12.5px]">
-                      {chownCommand(lockedPath)}
-                    </span>
-                    <CopyButton
-                      value={chownCommand(lockedPath)}
-                      size={14}
-                      title={t('common.copy')}
-                      copiedLabel=""
-                    />
-                  </span>
+                  <CommandLine command={chownCommand(lockedPath)} copyLabel={t('common.copy')} />
                 </>
               )}
             </div>
@@ -454,35 +481,118 @@ export default function GitSyncPage() {
             </button>
           </div>
         )}
-        {pulled && !pulled.upToDate && (
+        {pulled && (!pulled.upToDate || installed.length > 0) && (
           <div className="ss-note inf">
             <CircleCheck size={16} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span>
-                {pulled.commits.length > 0
-                  ? t(plural('gitSync.pull.pulled', pulled.commits.length), {
-                      count: pulled.commits.length,
-                    })
-                  : t('gitSync.pull.pulledNone')}{' '}
-                {t('gitSync.pull.synced')}
-              </span>
-              {pulled.commits.slice(0, PULLED_SHOWN).map((c) => (
-                <span key={c.hash} className="truncate text-[13px]">
-                  <span className="font-mono text-[12.5px] text-ink-3">{c.hash}</span> {c.message}
-                </span>
-              ))}
-              {pulled.commits.length > PULLED_SHOWN && (
-                <span className="text-[13px] text-ink-3">
-                  {t('gitSync.pull.more', { count: pulled.commits.length - PULLED_SHOWN })}
-                </span>
+              {!pulled.upToDate && (
+                <>
+                  <span>
+                    {pulled.commits.length > 0
+                      ? t(plural('gitSync.pull.pulled', pulled.commits.length), {
+                          count: pulled.commits.length,
+                        })
+                      : t('gitSync.pull.pulledNone')}{' '}
+                    {t('gitSync.pull.synced')}
+                  </span>
+                  {pulled.commits.slice(0, PULLED_SHOWN).map((c) => (
+                    <span key={c.hash} className="truncate text-[13px]">
+                      <span className="font-mono text-[12.5px] text-ink-3">{c.hash}</span>{' '}
+                      {c.message}
+                    </span>
+                  ))}
+                  {pulled.commits.length > PULLED_SHOWN && (
+                    <span className="text-[13px] text-ink-3">
+                      {t('gitSync.pull.more', { count: pulled.commits.length - PULLED_SHOWN })}
+                    </span>
+                  )}
+                </>
+              )}
+              {installed.length > 0 && (
+                <>
+                  <span className={pulled.upToDate ? undefined : 'mt-1.5'}>
+                    {t(plural('gitSync.pull.installed', installed.length), {
+                      count: installed.length,
+                    })}{' '}
+                    {pulled.upToDate && t('gitSync.pull.synced')}
+                  </span>
+                  {installed.slice(0, PULLED_SHOWN).map((name) => (
+                    <span key={name} className="truncate font-mono text-[12.5px] text-ink-3">
+                      {name}
+                    </span>
+                  ))}
+                  {installed.length > PULLED_SHOWN && (
+                    <span className="text-[13px] text-ink-3">
+                      {t('gitSync.pull.more', { count: installed.length - PULLED_SHOWN })}
+                    </span>
+                  )}
+                </>
               )}
             </div>
+          </div>
+        )}
+        {installFailed.length > 0 && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span>
+                {t(plural('gitSync.pull.installFailed', installFailed.length), {
+                  count: installFailed.length,
+                })}
+              </span>
+              {installFailed.map((f) => (
+                <span key={f.name} className="flex flex-col gap-1">
+                  <span className="break-words text-[13px] whitespace-pre-line">
+                    <span className="font-mono text-[12.5px]">{f.name}</span>:{' '}
+                    {!f.blocked
+                      ? f.error
+                      : f.installCommand
+                        ? t('gitSync.pull.auditBlockedCommand')
+                        : t('gitSync.pull.auditBlocked')}
+                  </span>
+                  {f.blocked && f.installCommand && (
+                    <CommandLine command={f.installCommand} copyLabel={t('common.copy')} />
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {moved.length > 0 && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="break-words">
+                {t(plural('gitSync.pull.moved', moved.length), {
+                  count: moved.length,
+                  names: moved.join(', '),
+                })}
+              </span>
+              <CommandLine
+                command={`skillshare update ${moved.join(' ')} -g`}
+                copyLabel={t('common.copy')}
+              />
+            </div>
+          </div>
+        )}
+        {pulled?.legacy && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <span className="flex-1 break-words">{t('gitSync.pull.legacy')}</span>
+          </div>
+        )}
+        {restoreError && (
+          <div className="ss-note warn">
+            <AlertTriangle size={16} />
+            <span className="flex-1 break-words whitespace-pre-line">
+              {t('gitSync.pull.restoreError', { error: restoreError })}
+            </span>
           </div>
         )}
         {pulled?.warnings?.map((w) => (
           <div key={w} className="ss-note warn">
             <AlertTriangle size={16} />
-            <span className="flex-1 break-words">{w}</span>
+            <span className="flex-1 break-words whitespace-pre-line">{w}</span>
           </div>
         ))}
         <UnmatchedNotices items={pulled?.unmatched} />

@@ -78,7 +78,7 @@ manifest는 실제 skill 컬렉션과 동기화 상태를 유지합니다:
 
 project mode에서는 `config.yaml`과 `skills.lock.json`이 업데이트됩니다. global mode에서는 `.metadata.json`이 업데이트됩니다. manifest를 수동으로 편집할 필요는 없습니다 (물론 할 수는 있습니다).
 
-Global tracked 선언과 감사 승인 기록은 checkout이 없어도 유지되며, checkout을 수동으로 삭제해도 사라지지 않습니다. 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install`을 실행하세요. 경로를 차지한 폴더는 먼저 옮기세요. 경로를 비우기 위해 `unlink`를 사용하면 해당 global tracked 기록도 제거됩니다.
+Global tracked 선언과 감사 승인 기록은 checkout이 없어도 유지되며, checkout을 수동으로 삭제해도 사라지지 않습니다. 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install`을 실행하세요. 경로를 차지한 폴더는 먼저 옮기세요. [`skillshare pull`](/docs/reference/commands/pull#installing-tracked-repos)도 병합 후 같은 작업을 하므로, 두 번째 머신에서는 다른 머신이 기록한 checkout이 pull과 함께 도착합니다. 경로를 비우기 위해 `unlink`를 사용하면 해당 global tracked 기록도 제거됩니다.
 
 선언을 제거하려면 `skillshare uninstall _team-skills -g`(또는 `devops/_team-skills` 같은 기록된 전체 경로)를 실행하세요. checkout이나 소스 연결이 필요하지 않습니다. checkout이 없는 tracked 선언인 동안에는 기록과 감사 승인 기록만 제거합니다. 해당 경로의 일반 폴더나 Git checkout이 아닌 대상을 가리키는 링크와 그 대상, `.gitignore`는 그대로 유지됩니다. 휴지통으로 옮기지 않으므로 `trash restore`로 되돌릴 수 없습니다. 경로가 사용 중이면 `_`가 포함된 정식 이름을 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다.
 

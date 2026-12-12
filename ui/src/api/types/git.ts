@@ -58,6 +58,22 @@ export interface PullResponse {
   /** Targets whose include filter selects no skill, from the sync after the pull */
   unmatched?: UnmatchedInclude[];
   shared_names?: SharedName[];
+  /** Missing tracked repos (repo names) the pull installed or failed to install; absent when none. */
+  restore?: PullRestore;
+  /** Missing tracked repos a dry run would install; absent when none. */
+  wouldInstall?: string[];
+  /** The source still has a legacy registry.yaml, so the pull restores no tracked repos (dry run or real). */
+  legacy?: boolean;
+}
+
+export interface PullRestore {
+  installed: string[];
+  /** blocked: the security audit kept the repo out; installCommand installs it anyway. */
+  failed: { name: string; error: string; blocked?: boolean; installCommand?: string }[];
+  /** Installed repos that changed upstream since they were recorded; absent when none. */
+  moved?: string[];
+  /** A restore error not tied to one repo. */
+  error?: string;
 }
 
 export interface GitConflictVersion {
