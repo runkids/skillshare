@@ -251,7 +251,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI와 TUI 출력의 팔레트로, `light`, `dark`, `auto` 중 하나입니다. `auto`이거나 알 수 없는 값이거나 설정하지 않으면 skillshare는 터미널에 배경색을 물어보고, 물어볼 수 없거나 응답이 없으면 `dark`를 사용합니다. 사용 중인 테마는 [`doctor`](/docs/reference/commands/doctor)가 보고합니다.
+CLI와 TUI 출력의 팔레트로, `light`, `dark`, `auto` 중 하나입니다. `auto`이거나 알 수 없는 값이거나 설정하지 않으면 skillshare는 터미널에 배경색을 물어보고 응답을 최대 300밀리초 기다립니다. 응답이 없으면 `COLORFGBG`가 설정된 경우 그 값에서 배경색을 읽고, 아니면 `dark`를 사용합니다. `light`나 `dark`로 설정하면 물어보지 않습니다. 사용 중인 테마는 [`doctor`](/docs/reference/commands/doctor)가 보고합니다.
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -269,7 +269,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정되어 있지 않으며, `TERM`이 비어 있지도 `dumb`이지도 않을 때만 skillshare가 터미널에 배경색을 묻습니다. 그 외에는 `SKILLSHARE_THEME`가 없으면 `dark` 팔레트를 사용합니다.
+Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정되어 있지 않으며, `TERM`이 비어 있지도 `dumb`이지도 않을 때만 skillshare가 터미널에 배경색을 묻습니다. 그 외에는 `SKILLSHARE_THEME`가 없으면 `dark` 팔레트를 사용합니다. screen이나 tmux 안에서는(`TERM`이 `screen` 또는 `tmux`로 시작하면) 묻지 않고 `COLORFGBG`만 읽습니다.
 
 ---
 

@@ -262,7 +262,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、問い合わせができない場合や応答がない場合は `dark` を使います。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
+CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、応答を最大 300 ミリ秒待ちます。応答がない場合は、`COLORFGBG` が設定されていればそこから背景色を読み取り、なければ `dark` を使います。`light` または `dark` を設定した場合は問い合わせません。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -280,7 +280,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。
+Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。screen や tmux の中（`TERM` が `screen` または `tmux` で始まる場合）では問い合わせず、`COLORFGBG` だけを読みます。
 
 ---
 

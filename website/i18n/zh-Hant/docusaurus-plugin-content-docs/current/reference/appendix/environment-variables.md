@@ -251,7 +251,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI 與 TUI 輸出的配色：`light`、`dark` 或 `auto`。值為 `auto`、未知值或未設定時，skillshare 會向終端機查詢背景色，無法查詢或沒有回應就使用 `dark`。[`doctor`](/docs/reference/commands/doctor) 會回報目前使用的主題。
+CLI 與 TUI 輸出的配色：`light`、`dark` 或 `auto`。值為 `auto`、未知值或未設定時，skillshare 會向終端機查詢背景色，最多等待 300 毫秒。沒有回應時，若有設定 `COLORFGBG` 就從中讀取背景色，否則使用 `dark`。設為 `light` 或 `dark` 時不會查詢。[`doctor`](/docs/reference/commands/doctor) 會回報目前使用的主題。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -269,7 +269,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-在 Windows 以外，只有 stdin 和 stdout 都是終端機、未設定 `CI`，且 `TERM` 既不為空也不是 `dumb` 時，skillshare 才會向終端機查詢背景色。其他情況下，未設定 `SKILLSHARE_THEME` 時，使用 `dark` 配色。
+在 Windows 以外，只有 stdin 和 stdout 都是終端機、未設定 `CI`，且 `TERM` 既不為空也不是 `dumb` 時，skillshare 才會向終端機查詢背景色。其他情況下，未設定 `SKILLSHARE_THEME` 時，使用 `dark` 配色。在 screen 或 tmux 中（`TERM` 以 `screen` 或 `tmux` 開頭）不會查詢，只讀取 `COLORFGBG`。
 
 ---
 
