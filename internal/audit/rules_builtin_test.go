@@ -52,13 +52,22 @@ func TestMergeRuleLayers_BuiltinOffCoversRulesAddedLater(t *testing.T) {
 
 	merged, off := mergeRuleLayers(base, global, nil)
 
+	detectors := 0
 	for _, r := range merged {
+		if detectorRule(r) {
+			// Code-based checks have no regex replacement, so they keep running.
+			detectors++
+			if isOff(r) || off[r.ID] {
+				t.Errorf("code-based check %s should keep running", r.ID)
+			}
+			continue
+		}
 		if !isOff(r) || !off[r.ID] {
 			t.Errorf("rule %s should be switched off", r.ID)
 		}
 	}
-	if len(off) != len(base) {
-		t.Errorf("switched off %d rules, want %d", len(off), len(base))
+	if len(off) != len(base)-detectors {
+		t.Errorf("switched off %d rules, want %d", len(off), len(base)-detectors)
 	}
 }
 
@@ -81,8 +90,14 @@ func TestMergeRuleLayers_BuiltinOffKeepsOwnRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(compiled) != 2 {
-		t.Errorf("compiled %d rules, want only the 2 own rules", len(compiled))
+	want := 2
+	for _, r := range merged {
+		if detectorRule(r) {
+			want++
+		}
+	}
+	if len(compiled) != want {
+		t.Errorf("compiled %d rules, want the 2 own rules and the code-based checks (%d)", len(compiled), want)
 	}
 }
 
