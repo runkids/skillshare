@@ -12,7 +12,7 @@ const (
 type BuiltinRulesState struct {
 	Enabled bool   `json:"enabled"`
 	Source  string `json:"source"`
-	// Count is the number of rules skillshare ships.
+	// Count is the number of built-in rules the switch turns off.
 	Count int `json:"count"`
 }
 
@@ -27,7 +27,7 @@ func (f *rulesFile) rules() []yamlRule {
 // builtinState resolves the `builtin` key of the user layers. The innermost
 // layer that sets it wins; without one the built-in rules run.
 func builtinState(global, project *rulesFile) BuiltinRulesState {
-	state := BuiltinRulesState{Enabled: true, Source: BuiltinSourceDefault, Count: len(builtinYAML())}
+	state := BuiltinRulesState{Enabled: true, Source: BuiltinSourceDefault, Count: switchableBuiltinCount()}
 	switch {
 	case project != nil && project.Builtin != nil:
 		state.Enabled, state.Source = *project.Builtin, BuiltinSourceProject
@@ -37,12 +37,40 @@ func builtinState(global, project *rulesFile) BuiltinRulesState {
 	return state
 }
 
+// detectorRule reports whether a built-in entry names a check that skillshare
+// runs in code rather than with a line regex: the bundled-* configuration
+// checks and whitespace padding. A user rule cannot take their place, so the
+// switch leaves them to their own enabled setting.
+func detectorRule(r yamlRule) bool {
+	if r.ID == ruleWhitespacePadding {
+		return true
+	}
+	for _, b := range bundledRules {
+		if b.ID == r.ID {
+			return true
+		}
+	}
+	return false
+}
+
+// switchableBuiltinCount is the number of built-in rules the switch turns off.
+func switchableBuiltinCount() int {
+	n := 0
+	for _, r := range builtinYAML() {
+		if !detectorRule(r) {
+			n++
+		}
+	}
+	return n
+}
+
 // mergeRuleLayers merges the global and project layers (either may be nil)
 // over base. When the layers turn the built-in rules off, every base rule that
 // no layer replaced with its own regex is disabled and returned in
-// switchedOff. The switch covers every rule in base rather than a stored list
-// of IDs, so rules a later release adds stay off as well. Per-rule overrides
-// stay in the layers and apply again once the built-in rules are back on.
+// switchedOff, except detector rules (see detectorRule). The switch covers
+// every rule in base rather than a stored list of IDs, so rules a later
+// release adds stay off as well. Per-rule overrides stay in the layers and
+// apply again once the built-in rules are back on.
 func mergeRuleLayers(base []yamlRule, global, project *rulesFile) (merged []yamlRule, switchedOff map[string]bool) {
 	merged = base
 	replaced := make(map[string]bool)
@@ -66,7 +94,7 @@ func mergeRuleLayers(base []yamlRule, global, project *rulesFile) (merged []yaml
 	off := false
 	switchedOff = make(map[string]bool)
 	for i := range base {
-		if !replaced[merged[i].ID] {
+		if !replaced[merged[i].ID] && !detectorRule(merged[i]) {
 			merged[i].Enabled = &off
 			switchedOff[merged[i].ID] = true
 		}

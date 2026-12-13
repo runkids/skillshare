@@ -76,7 +76,8 @@ rules:
     regex: 'DANGEROUS_PATTERN'
 ```
 
-- Every rule skillshare ships stops running, including the `bundled-*` checks and rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
+- Every built-in regex rule stops running, including rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
+- The `bundled-*` configuration checks and `whitespace-padding` keep running, because they are checks in code that no `regex` can replace. Turn them off by ID with `enabled: false` if you do not want them.
 - Overrides of built-in rules (`severity`, `confidence`, `files`, `enabled`) stay in the file and apply again after `builtin on`. While the rules are off, `audit rules enable <id>` saves the entry, but the rule stays off.
 - The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. Choosing what the global file already says removes the project's key instead.
 - Findings that analyzers produce without a rule keep coming: structural, dataflow, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
@@ -89,7 +90,7 @@ rules:
 |-------|-------------|
 | `enabled` | `false` while built-in rules are off |
 | `source` | `default`, `global` or `project`: the file that decided |
-| `count` | Number of built-in rules |
+| `count` | Number of built-in rules the switch turns off |
 
 Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page does the same and asks before turning them off.
 

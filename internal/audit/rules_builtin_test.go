@@ -112,8 +112,11 @@ func TestMergeRuleLayers_InnerLayerDecides(t *testing.T) {
 			if (len(off) == 0) != tc.wantEnabled {
 				t.Errorf("switched off %d rules with enabled=%v", len(off), tc.wantEnabled)
 			}
-			if state.Count != len(builtinYAML()) {
-				t.Errorf("count = %d, want %d", state.Count, len(builtinYAML()))
+			if state.Count != switchableBuiltinCount() {
+				t.Errorf("count = %d, want %d", state.Count, switchableBuiltinCount())
+			}
+			if !tc.wantEnabled && len(off) != state.Count {
+				t.Errorf("switched off %d rules, count says %d", len(off), state.Count)
 			}
 		})
 	}
@@ -252,16 +255,26 @@ rules:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rules) != 1 || rules[0].ID != "own-rule" {
-		t.Fatalf("got %d rules, want only own-rule", len(rules))
+	ownFound := false
+	for _, r := range rules {
+		switch {
+		case r.ID == "own-rule":
+			ownFound = true
+		case !detectorRule(yamlRule{ID: r.ID}):
+			t.Errorf("built-in rule %s still runs", r.ID)
+		}
+	}
+	if !ownFound {
+		t.Error("own-rule must run")
 	}
 
-	// Analyzers check their rule IDs against the disabled set; bundled
-	// configuration rules are built-in rules too.
+	// Analyzers check their rule IDs against the disabled set. Detector rules
+	// (bundled-* configuration checks, whitespace padding) have no line regex
+	// a user rule could replace, so they keep running.
 	disabled := DisabledRuleIDs()
 	for _, r := range builtinYAML() {
-		if !disabled[r.ID] {
-			t.Errorf("built-in rule %s missing from the disabled set", r.ID)
+		if detectorRule(r) == disabled[r.ID] {
+			t.Errorf("built-in rule %s: disabled = %v, detector = %v", r.ID, disabled[r.ID], detectorRule(r))
 		}
 	}
 	if disabled["own-rule"] {
@@ -341,8 +354,8 @@ rules:
 		t.Fatal(err)
 	}
 	for _, r := range listed {
-		own := r.ID == "own-rule"
-		if r.Enabled != own || r.BuiltinOff == own {
+		on := r.ID == "own-rule" || detectorRule(yamlRule{ID: r.ID})
+		if r.Enabled != on || r.BuiltinOff == on {
 			t.Errorf("%s: enabled=%v builtinOff=%v", r.ID, r.Enabled, r.BuiltinOff)
 		}
 		if r.ID == "insecure-http-0" && (r.Severity != SeverityLow || r.Source != "global") {
