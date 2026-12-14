@@ -39,13 +39,13 @@ every other environment variable alone. TOML edits would preserve comments.
 
 1. On A, I import `codex.model` into the shared file and explicitly adopt
    the existing pin. Skillshare keeps a local record of the path, key and value.
-2. On B, I review the incoming change. If the key is absent, sync writes it
-   and records ownership on B. If the pin already matches, I must explicitly
-   adopt it on B before Skillshare can manage it. A different pin is a conflict.
-3. I remove `codex.model` from the source. Sync can update or remove a key
-   only if it owns it and the value still matches its record. If I changed
-   the pin on B, sync removes it on A and reports a conflict on B, keeping my edit.
-4. On A, `restore` previews and recovers just the pin and its ownership from
+2. B has no pin or ownership record. Once I approve, sync adds and tracks the pin.
+   A matching pin requires explicit adoption. A different pin is a conflict.
+3. If I delete the managed pin on B, sync reports drift and leaves it absent
+   until I explicitly reapply it or remove it from the source.
+4. Removing `codex.model` from the source clears the pin on A. Sync updates or
+   removes only unchanged, owned keys and flags local edits as conflicts.
+5. On A, `restore` previews and recovers just the pin and its ownership from
    a local backup. It refuses to overwrite later edits to that key. The source
    stays unchanged, so the next sync proposes removal again.
 
@@ -58,9 +58,9 @@ Invalid input stops settings sync before any writes.
 - Allow only supported, non-secret keys and types on set, import and sync. Reserve
   agent state and keys managed by hooks, MCP, plugins and skill listing limits.
   Plugin options and secrets belong to [#1249](https://github.com/runkids/skillshare/issues/1249).
-- Require local approval of incoming changes before applying them, including
-  changes to security settings such as `approval_policy`. Unreviewed changes
-  stay pending during unattended sync.
+- Review each incoming change in `.skillshare.json`, including changes to
+  `approval_policy`. Sync requires local approval for the exact change reviewed.
+  New or revised changes stay pending during unattended sync.
 - Use one comparison for `sync --dry-run`, `diff` and `doctor`. Report the
   agent, key and action or conflict without printing values. If two targets
   request different values for the same key in one file, leave it untouched.
