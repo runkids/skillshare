@@ -14,7 +14,7 @@ _skillshare() {
         cword=$COMP_CWORD
     fi
 
-    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect pull push commit doctor target project upgrade updates update check new trash analyze audit hub log ui tui extras enable disable completion version help"
+    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect shared pull push commit doctor target project upgrade updates update check new trash analyze audit hub log ui tui extras enable disable completion version help"
 
     local global_flags="--project -p --global -g"
 
@@ -73,7 +73,7 @@ _skillshare() {
     local disable_flags="--dry-run -n --kind --json --help -h"
     local analyze_flags="--verbose -v --filter --fail-on --no-tui --json --help -h"
     local extras_flags="--mode --target --flatten --no-flatten --add-include --add-exclude --remove-include --remove-exclude --add-target --as --remove-target --prune --help -h"
-    local extras_init_flags="--target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
+    local extras_init_flags="--machine-local --target --mode --source --file --as --flatten --include --exclude --force --no-tui --help -h"
     local extras_list_flags="--json --no-tui --help -h"
     local extras_remove_flags="--force -f --prune --help -h"
     local extras_collect_flags="--from --dry-run --force -f --help -h"
@@ -124,6 +124,19 @@ _skillshare() {
 
     if [[ "${cmd}" == plugin && "${prev}" == --target ]]; then
         COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app" -- "${cur}"))
+        return
+    fi
+
+    if [[ "${cmd}" == shared ]]; then
+        local choices="--global -g --help -h"
+        if [[ ${cword} -eq 2 ]]; then
+            choices+=" list publish disable enable review"
+        elif [[ "${prev}" == list ]]; then
+            choices+=" --json"
+        elif [[ ${cword} -eq 3 ]]; then
+            choices+=" extras mcp hooks plugins"
+        fi
+        COMPREPLY=($(compgen -W "${choices}" -- "${cur}"))
         return
     fi
 

@@ -910,3 +910,15 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, want)
 	}
 }
+
+func TestCompletion_Shared_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, shell := range []string{"bash", "fish", "zsh", "powershell", "nushell"} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, value := range []string{"shared", "publish", "review", "machine-local"} {
+			result.AssertOutputContains(t, value)
+		}
+	}
+}

@@ -36,6 +36,7 @@ var commands = map[string]func([]string) error{
 	"restore":      cmdRestore,
 	"collect":      cmdCollect,
 	"pull":         cmdPull,
+	"shared":       cmdShared,
 	"push":         cmdPush,
 	"commit":       cmdCommit,
 	"doctor":       cmdDoctor,
@@ -246,6 +247,7 @@ func printUsage() {
 			{"commit", "Commit source changes without pushing"},
 			{"push", "Commit and push the source to its remote"},
 			{"pull", "Pull the source and sync every Target"},
+			{"shared", "Publish and review shared definitions"},
 		}},
 		helpGroup{title: "CLI", rows: []helpRow{
 			{"upgrade", "Upgrade the CLI and the built-in skill"},

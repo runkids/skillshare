@@ -148,6 +148,10 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a diff -d 'Show diffe
 complete -c skillshare -n __fish_skillshare_no_subcommand -a backup -d 'Create backup of targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a restore -d 'Restore target from backup'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a collect -d 'Collect local skills/agents from targets'
+complete -c skillshare -n __fish_skillshare_no_subcommand -a shared -d 'Manage shared definitions'
+complete -c skillshare -n '__fish_skillshare_using_command shared; and not __fish_seen_subcommand_from list publish disable enable review' -a 'list publish disable enable review'
+complete -c skillshare -n '__fish_skillshare_using_command shared; and __fish_seen_subcommand_from publish disable enable review' -a 'extras mcp hooks plugins'
+complete -c skillshare -n '__fish_skillshare_using_subcommand shared list' -l json -d 'List as JSON'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a pull -d 'Pull from git remote and sync'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a push -d 'Commit and push source to git remote'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a commit -d 'Create local git commit without pushing'
@@ -172,7 +176,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a version -d 'Show ve
 complete -c skillshare -n __fish_skillshare_no_subcommand -a help -d 'Show help'
 
 # Global flags
-complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit project' -l project -s p -d 'Use project-level config'
+complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit project shared' -l project -s p -d 'Use project-level config'
 complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit' -l global -s g -d 'Use global config'
 
 # init
@@ -507,6 +511,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l as
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l include -r -d 'Sync only matching files'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l exclude -r -d 'Skip matching files'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l flatten -d 'Flatten subdirectory files'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l machine-local -d 'Keep this extra on this machine'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l force -d 'Overwrite existing extra'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l json -d 'JSON output'

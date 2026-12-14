@@ -22,6 +22,7 @@ _skillshare() {
         'backup:Create backup of targets'
         'restore:Restore target from backup'
         'collect:Collect local skills/agents from targets'
+        'shared:Manage shared definitions'
         'pull:Pull from git remote and sync'
         'push:Commit and push source to git remote'
         'commit:Create local git commit without pushing'
@@ -401,6 +402,9 @@ _skillshare() {
                         '--help[Show help]' \
                         '-h[Show help]'
                     ;;
+                shared)
+                    _arguments '1:command:(list publish disable enable review)' '2:kind:(extras mcp hooks plugins)' '--json[List as JSON]' '--global[Global scope]' '-g[Global scope]' '--help[Show help]' '-h[Show help]'
+                    ;;
                 pull)
                     _arguments \
                         '--dry-run[Preview changes]' \
@@ -772,6 +776,7 @@ _skillshare() {
                                     '--flatten[Flatten subdirectory files]'
                                     '*--include[Sync only matching files]:pattern:'
                                     '*--exclude[Skip matching files]:pattern:'
+                                    '--machine-local[Keep this extra on this machine]'
                                     '--force[Overwrite existing extra]'
                                     '--no-tui[Skip interactive TUI]'
                                 )

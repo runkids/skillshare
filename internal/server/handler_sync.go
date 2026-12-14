@@ -16,6 +16,7 @@ import (
 	"skillshare/internal/listing"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
+	"skillshare/internal/shared"
 	"skillshare/internal/skillignore"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
@@ -74,12 +75,31 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		body.Project = root
 	}
 
+	var notes []string
+	var managed map[string]bool
+	if body.Kind == "" && body.Project == "" && !s.IsProjectMode() {
+		if body.DryRun {
+			original := *s.cfg
+			defer func() { *s.cfg = original }()
+		}
+		var err error
+		notes, managed, err = shared.ReconcileSync(s.cfg, body.DryRun, nil)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
 	if err != nil {
 		writeError(w, code, err.Error())
 		return
 	}
 
+	out.warnings = append(out.warnings, notes...)
+	if body.Kind == "" && len(managed) > 0 {
+		extras := s.syncExtrasMatching(func(name string) bool { return managed[name] }, body.DryRun, body.Force)
+		out.warnings = append(out.warnings, extraSyncWarnings(extras)...)
+	}
 	resp := map[string]any{
 		"results":          out.results,
 		"warnings":         out.warnings,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -16,6 +17,7 @@ import (
 	"skillshare/internal/listing"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
@@ -86,7 +88,10 @@ type syncModeStats struct {
 	linked, local, updated, pruned int
 }
 
-func cmdSync(args []string) error {
+func cmdSync(args []string) error { return syncWithConfig(args, nil) }
+
+// Pull has already reconciled the global config before selecting categories.
+func syncWithConfig(args []string, cfg *config.Config) error {
 	if i := slices.Index(args, "plugins"); i >= 0 {
 		return cmdPlugin(append([]string{"sync"}, slices.Delete(slices.Clone(args), i, i+1)...))
 	}
@@ -148,6 +153,7 @@ func cmdSync(args []string) error {
 	}); i > 0 {
 		rest = append([]string{rest[i]}, slices.Delete(slices.Clone(rest), i, i+1)...)
 	}
+	plainSync := !slices.Contains(rest, "skills") && !slices.Contains(rest, "skill") && !slices.Contains(rest, "agents") && !slices.Contains(rest, "agent")
 	kind, rest := parseKindArg(rest)
 
 	dryRun, force, jsonOutput, quiet := parseSyncFlags(rest)
@@ -161,7 +167,10 @@ func cmdSync(args []string) error {
 	var mcpService *mcp.Service
 	var hooksResult *hooks.Result
 	var hooksService *hooks.Service
-	if hasAll {
+	preflight := func(data []byte) error {
+		if !hasAll {
+			return nil
+		}
 		preflightErr := func(err error) error {
 			if jsonOutput {
 				return writeJSONError(err)
@@ -172,8 +181,6 @@ func cmdSync(args []string) error {
 		// existing normalization before fingerprinting the MCP source.
 		if mode == modeProject {
 			_, err = config.LoadProject(cwd)
-		} else {
-			_, err = config.Load()
 		}
 		if err != nil {
 			return preflightErr(err)
@@ -186,7 +193,13 @@ func cmdSync(args []string) error {
 		if err != nil {
 			return preflightErr(err)
 		}
-		plan, planErr := mcpService.Preview()
+		var plan *mcp.Plan
+		var planErr error
+		if data == nil {
+			plan, planErr = mcpService.Preview()
+		} else {
+			plan, planErr = mcpService.PreviewConfig(data)
+		}
 		if planErr != nil {
 			return preflightErr(fmt.Errorf("MCP preflight: %w", planErr))
 		}
@@ -204,7 +217,12 @@ func cmdSync(args []string) error {
 		if err != nil {
 			return preflightErr(err)
 		}
-		hooksPlan, planErr := hooksService.Preview()
+		var hooksPlan *hooks.Plan
+		if data == nil {
+			hooksPlan, planErr = hooksService.Preview()
+		} else {
+			hooksPlan, planErr = hooksService.PreviewConfig(data)
+		}
 		if planErr != nil {
 			return preflightErr(fmt.Errorf("hooks preflight: %w", planErr))
 		}
@@ -215,6 +233,32 @@ func cmdSync(args []string) error {
 				return writeJSONResult(map[string]any{"error": err.Error(), "hooks": hooksResult}, err)
 			}
 			printHooksPlan(hooksPlan)
+			return err
+		}
+		return nil
+	}
+	var sharedNotes []string
+	var managed map[string]bool
+	if mode != modeProject && cfg == nil {
+		cfg, err = config.Load()
+		if err == nil && (plainSync || hasAll) {
+			sharedNotes, managed, err = shared.ReconcileSync(cfg, dryRun, preflight)
+		}
+		if err != nil {
+			var silent *jsonSilentError
+			if jsonOutput && !errors.As(err, &silent) {
+				return writeJSONError(err)
+			}
+			return err
+		}
+		if !jsonOutput {
+			for _, note := range sharedNotes {
+				ui.Note(note)
+			}
+		}
+	}
+	if hasAll && mcpResult == nil {
+		if err := preflight(nil); err != nil {
 			return err
 		}
 	}
@@ -339,7 +383,7 @@ func cmdSync(args []string) error {
 				projCfg, loadErr := config.LoadProject(cwd)
 				if loadErr == nil && len(projCfg.Extras) > 0 {
 					agentPaths := collectAgentTargetPathsProject(cwd)
-					extrasEntries, extrasErr := runExtrasSyncEntries(projCfg.Extras, func(extra config.ExtraConfig) string {
+					extrasEntries, extrasErr := runExtrasSyncEntries(nil, projCfg.Extras, func(extra config.ExtraConfig) string {
 						return config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
 					}, dryRun, force, cwd, agentPaths)
 					if err == nil {
@@ -365,12 +409,15 @@ func cmdSync(args []string) error {
 		return syncPluginsStep(err)
 	}
 
-	cfg, err := config.Load()
-	if err != nil {
-		if jsonOutput {
-			return writeJSONError(err)
+	var extras []config.ExtraConfig
+	if hasAll {
+		extras = cfg.EffectiveExtras()
+	} else if plainSync {
+		for _, extra := range cfg.Extras {
+			if managed[extra.Name] {
+				extras = append(extras, extra)
+			}
 		}
-		return err
 	}
 
 	// Validate config before sync. A target with invalid settings fails alone:
@@ -444,6 +491,7 @@ func cmdSync(args []string) error {
 	linkWarnings := append(metaWarnings, sync.SourceLinkWarnings(walk, sourceIncomplete)...)
 	if jsonOutput {
 		// Text output reports shared names above, with how to fix them.
+		linkWarnings = append(linkWarnings, sharedNotes...)
 		linkWarnings = append(linkWarnings, sync.SharedNameWarnings(discoveredSkills, syncCfg.Targets, cfg.Mode)...)
 	} else {
 		for _, w := range linkWarnings {
@@ -575,9 +623,9 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
+		if len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
+			extrasEntries, extrasErr := runExtrasSyncEntries(cfg, extras, func(extra config.ExtraConfig) string {
 				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 			}, dryRun, force, "", agentPaths)
 			if syncErr == nil {
@@ -593,8 +641,8 @@ func cmdSync(args []string) error {
 	}
 
 	var extrasErr error
-	if hasAll {
-		if extrasErr = syncExtras(append([]string{"-g"}, rest...), true); extrasErr != nil {
+	if len(extras) > 0 {
+		if extrasErr = syncGlobalExtras(cfg, extras, dryRun, force, false, true, time.Now(), nil); extrasErr != nil {
 			ui.Warning("Extras sync: %v", extrasErr)
 		}
 	}
@@ -979,7 +1027,7 @@ func printSyncHelp() {
 			{"extras", "Sync only extras (see: skillshare sync extras --help)"},
 		}},
 		helpExamples(
-			helpRow{"skillshare sync", "Sync skills to all targets"},
+			helpRow{"skillshare sync", "Sync skills and refresh global shared definitions"},
 			helpRow{"skillshare sync --dry-run", "Preview sync changes"},
 			helpRow{"skillshare sync --all", "Sync skills, agents, extras, MCP and hooks"},
 			helpRow{"skillshare sync --all --plugins", "Also sync plugins, after everything else"},
@@ -989,6 +1037,8 @@ func printSyncHelp() {
 			helpRow{"skillshare sync plugins --dry-run --json", "Preview plugin changes"},
 		),
 		helpNotes("Notes",
+			"Global sync reads .skillshare.json and delivers shared extras. Inspect pending",
+			"definitions with skillshare shared list -g. Explicit kinds keep their scope.",
 			"Plugins are not included in --all unless you add --plugins: plugin sync runs each",
 			"Agent's native installer (network, source snapshots, slower, more ways to fail),",
 			"while the other kinds only write files. With --all --plugins it runs last, as",
