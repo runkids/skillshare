@@ -1,0 +1,237 @@
+package shared
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"skillshare/internal/config"
+	"skillshare/internal/sync"
+)
+
+func extraMachine(t *testing.T, scope string, tools ...string) (*config.Config, string) {
+	t.Helper()
+	home := t.TempDir()
+	for _, key := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(key, home)
+	}
+	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(key, filepath.Join(home, key))
+	}
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(config.BaseDir(), "config.yaml"))
+	cfg := &config.Config{GitRoot: scope, Targets: map[string]config.TargetConfig{}}
+	for _, tool := range tools {
+		cfg.Targets[tool] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, tool, "skills")}}
+	}
+	mustExtra(t, cfg.Save())
+	mustExtra(t, os.MkdirAll(cfg.EffectiveGitRoot(), 0755))
+	return cfg, home
+}
+
+func mustExtra(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeExtra(t *testing.T, path, text string) {
+	t.Helper()
+	mustExtra(t, os.MkdirAll(filepath.Dir(path), 0755))
+	mustExtra(t, os.WriteFile(path, []byte(text), 0644))
+}
+
+func readExtra(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	mustExtra(t, err)
+	return string(b)
+}
+
+func deliverExtra(t *testing.T, cfg *config.Config) {
+	t.Helper()
+	for _, e := range cfg.Extras {
+		run := RunExtraTargets(cfg, e, resolvedExtra(cfg, e).Source, sync.ExtraRunOptions{ResolvePath: config.ExpandPath})
+		if run.SourceMissing {
+			t.Fatal("missing fixture source")
+		}
+		for _, tr := range run.Targets {
+			if tr.Err != nil || tr.Result == nil || len(tr.Result.Errors) != 0 {
+				t.Fatalf("delivery: %+v, result %#v", tr, tr.Result)
+			}
+		}
+	}
+}
+
+func TestSharedExtrasTwoMachines(t *testing.T) {
+	a, home := extraMachine(t, "extras", "alpha", "beta")
+	a.Extras = []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{
+		{Path: filepath.Join(home, "alpha", "rules"), Mode: "copy", Flatten: true, Include: []string{"*.md"}, Exclude: []string{"other.md"}},
+		{Path: filepath.Join(home, "beta", "commands")},
+	}}}
+	mustExtra(t, SaveExtra(a, "", "rules", false))
+	raw := readExtra(t, filepath.Join(a.EffectiveGitRoot(), filename))
+	if strings.Contains(raw, home) || !strings.Contains(raw, `"tool": "beta"`) {
+		t.Fatalf("not portable: %s", raw)
+	}
+	b, home := extraMachine(t, "extras", "alpha")
+	dir := filepath.Join(b.EffectiveGitRoot(), "rules")
+	manifest := filepath.Join(b.EffectiveGitRoot(), filename)
+	writeExtra(t, manifest, raw)
+	for _, name := range []string{"keep.md", "owned.md", "same.md", "other.md", "note.txt"} {
+		writeExtra(t, filepath.Join(dir, "sub", name), name)
+	}
+	target := filepath.Join(home, "alpha", "rules")
+	writeExtra(t, filepath.Join(target, "same.md"), "same.md")
+	preview := *b
+	_, err := Reconcile(&preview, true)
+	mustExtra(t, err)
+	if len(preview.Extras) != 1 || strings.Contains(readExtra(t, config.ConfigPath()), "rules") {
+		t.Fatal("dry-run failed")
+	}
+	notices, err := Reconcile(b, false)
+	mustExtra(t, err)
+	if len(b.Extras) != 1 || len(b.Extras[0].Targets) != 1 || !strings.Contains(strings.Join(notices, " "), "beta") {
+		t.Fatalf("wrong resolution: %+v %v", b.Extras, notices)
+	}
+	deliverExtra(t, b)
+	if entries, err := os.ReadDir(target); err != nil || len(entries) != 3 {
+		t.Fatalf("filter/flatten: %v, %v", entries, err)
+	}
+	writeExtra(t, filepath.Join(target, "keep.md"), "edited")
+	writeExtra(t, filepath.Join(dir, "sub", "owned.md"), "updated")
+	deliverExtra(t, b)
+	if readExtra(t, filepath.Join(target, "owned.md")) != "updated" {
+		t.Fatal("owned copy did not update")
+	}
+	b.Extras[0].Targets[0].Exclude = append(b.Extras[0].Targets[0].Exclude, "other2.md")
+	mustExtra(t, SaveExtra(b, "rules", "rules", false))
+	if !strings.Contains(readExtra(t, manifest), `"tool": "beta"`) {
+		t.Fatal("edit lost absent tool")
+	}
+	b.Targets["beta"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, "beta", "skills")}}
+	mustExtra(t, b.Save())
+	_, err = Reconcile(b, false)
+	mustExtra(t, err)
+	if len(b.Extras[0].Targets) != 2 {
+		t.Fatal("newly configured tool skipped")
+	}
+	deliverExtra(t, b)
+	mustExtra(t, os.Rename(dir, dir+"-removed"))
+	writeExtra(t, manifest, `{"version":1}`)
+	_, err = Reconcile(b, true)
+	mustExtra(t, err)
+	if readExtra(t, filepath.Join(target, "owned.md")) != "updated" {
+		t.Fatal("preview detached file")
+	}
+	_, err = Reconcile(b, false)
+	mustExtra(t, err)
+	if len(b.Extras) != 0 {
+		t.Fatal("removed extra remained")
+	}
+	for _, path := range []string{filepath.Join(target, "owned.md"), filepath.Join(home, "beta", "commands", "sub", "keep.md")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Errorf("stale delivery %s", path)
+		}
+	}
+	if readExtra(t, filepath.Join(target, "keep.md")) != "edited" || readExtra(t, filepath.Join(target, "same.md")) != "same.md" {
+		t.Fatal("lost user's files")
+	}
+}
+
+func TestSharedExtrasHomeAndAgentsSource(t *testing.T) {
+	a, home := extraMachine(t, "root", "alpha")
+	a.Extras = []config.ExtraConfig{{Name: "instructions", Source: filepath.Join(a.EffectiveGitRoot(), "agents", "notes"), File: "AGENTS.md", Targets: []config.ExtraTargetConfig{
+		{Path: filepath.Join(home, "alpha"), As: "CLAUDE.md", Mode: "import"},
+		{Path: filepath.Join(home, ".config", "herdr", "ssh"), Mode: "append"},
+	}}}
+	mustExtra(t, SaveExtra(a, "", "instructions", false))
+	raw := readExtra(t, filepath.Join(a.EffectiveGitRoot(), filename))
+	b, home := extraMachine(t, "root", "alpha")
+	writeExtra(t, filepath.Join(b.EffectiveGitRoot(), filename), raw)
+	source := filepath.Join(b.EffectiveGitRoot(), "agents", "notes", "AGENTS.md")
+	writeExtra(t, source, "shared")
+	target := filepath.Join(home, ".config", "herdr", "ssh", "AGENTS.md")
+	tool := filepath.Join(home, "alpha", "CLAUDE.md")
+	for _, path := range []string{target, tool} {
+		writeExtra(t, path, "local\n")
+	}
+	_, err := Reconcile(b, false)
+	mustExtra(t, err)
+	if len(b.Extras) > 0 {
+		t.Fatal("unapproved home write")
+	}
+	_, err = Change(b, "review", "extras", "instructions", func(raw json.RawMessage) (bool, error) { return true, nil })
+	mustExtra(t, err)
+	_, err = Reconcile(b, false)
+	mustExtra(t, err)
+	deliverExtra(t, b)
+	if !strings.Contains(readExtra(t, target), "shared") || !strings.Contains(readExtra(t, tool), "@") {
+		t.Fatal("missing managed block/import")
+	}
+	_, err = Change(b, "disable", "extras", "instructions", nil)
+	mustExtra(t, err)
+	mustExtra(t, os.Remove(source))
+	_, err = Reconcile(b, false)
+	mustExtra(t, err)
+	if len(b.Extras) != 0 {
+		t.Fatal("off extra active")
+	}
+	for _, path := range []string{target, tool} {
+		if strings.TrimSpace(readExtra(t, path)) != "local" {
+			t.Errorf("did not detach %s", path)
+		}
+	}
+}
+
+func TestSharedExtrasLocalAndExisting(t *testing.T) {
+	cfg, home := extraMachine(t, "extras", "alpha")
+	cfg.Extras = []config.ExtraConfig{{Name: "local", Targets: []config.ExtraTargetConfig{{Path: filepath.Join(home, "alpha", "rules")}}}}
+	mustExtra(t, SaveExtra(cfg, "", "local", true))
+	cfg.Extras[0].Targets[0].Mode = "copy"
+	mustExtra(t, SaveExtra(cfg, "local", "local", false))
+	path := filepath.Join(cfg.EffectiveGitRoot(), filename)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("local edit published: %v", err)
+	}
+	_, err := Change(cfg, "publish", "extras", "local", nil)
+	mustExtra(t, err)
+	cfg.Extras[0].Targets[0].Mode = "merge"
+	mustExtra(t, cfg.Save())
+	writeExtra(t, path, `{"version":1}`)
+	_, err = Reconcile(cfg, false)
+	mustExtra(t, err)
+	if len(cfg.Extras) != 1 || cfg.Extras[0].Targets[0].Mode != "merge" {
+		t.Fatal("overrode local edit")
+	}
+}
+
+func TestSharedExtrasUntrusted(t *testing.T) {
+	cfg, home := extraMachine(t, "extras", "alpha")
+	for _, raw := range []string{
+		`{"source":"../private","targets":[]}`,
+		`{"source":"rules","targets":[{"tool":"missing","path":"../outside"}]}`,
+		`{"source":"rules","targets":[{"tool":"alpha","path":"C:\\private"}]}`,
+		`{"source":"rules","targets":[{"path":"/outside"}]}`,
+		`{"source":"rules","file":"a","targets":[{"path":"rules","as":"../local"}]}`,
+		`{"source":"rules","targets":[{"path":"rules","extension":"evil"}]}`,
+	} {
+		if _, _, err := decodeExtra(cfg, "rules", json.RawMessage(raw)); err == nil {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+	outside := t.TempDir()
+	for _, link := range []string{filepath.Join(home, "alpha"), filepath.Join(home, "alpha", "rules"), filepath.Join(cfg.EffectiveGitRoot(), "rules", "sub", "link")} {
+		mustExtra(t, os.MkdirAll(filepath.Dir(link), 0755))
+		if err := os.Symlink(outside, link); err != nil {
+			t.Skip(err)
+		}
+		writeExtra(t, filepath.Join(cfg.EffectiveGitRoot(), filename), `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules"}]}}}`)
+		if _, err := Reconcile(cfg, false); err == nil {
+			t.Fatalf("followed %s", link)
+		}
+		mustExtra(t, os.Remove(link))
+	}
+}

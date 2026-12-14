@@ -1040,6 +1040,14 @@
     "note": "List extra backup names"
   },
   {
+    "file": "internal/sync/extras_shared.go",
+    "function": "checkSharedTree",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "extras",
+    "note": "Reject links and special files nested inside a shared extra source"
+  },
+  {
     "file": "internal/sync/file_backups.go",
     "function": "ListFileBackups",
     "callee": "os.ReadDir",

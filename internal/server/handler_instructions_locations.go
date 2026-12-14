@@ -174,7 +174,7 @@ func (s *Server) handleAddSharedInstructionsLocation(w http.ResponseWriter, r *h
 		fail(http.StatusConflict, "instructions_location_directory", file+" is a directory", map[string]string{"path": file})
 		return
 	}
-	if err := s.saveConfig(); err != nil {
+	if err := s.persistExtra(name, name, false); err != nil {
 		// The file is already written: put back what it held, so no location is left
 		// on disk that the config does not know about.
 		err = fmt.Errorf("failed to save config: %w", err)
@@ -277,7 +277,7 @@ func (s *Server) handleDeleteSharedInstructionsLocation(w http.ResponseWriter, r
 		return
 	}
 	extras[i].Targets = slices.Delete(slices.Clone(extras[i].Targets), j, j+1)
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, name, false); err != nil {
 		s.writeOpsLog("instructions-location", "error", start, args, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), map[string]string{"name": name, "detail": err.Error()})
 		return

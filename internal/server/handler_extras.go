@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/shared"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -466,11 +467,12 @@ func filesEqual(a, b string) bool {
 // <project>@<extra> creates an extra declared inside that project; its target
 // paths are relative to the project folder.
 type extraCreateBody struct {
-	Name    string `json:"name"`
-	Source  string `json:"source,omitempty"`
-	Folder  string `json:"folder,omitempty"` // a folder in the extras directory, shared by several single-file extras
-	File    string `json:"file,omitempty"`   // single-file extra: the file in the source dir
-	Targets []struct {
+	MachineLocal bool   `json:"machine_local,omitempty"`
+	Name         string `json:"name"`
+	Source       string `json:"source,omitempty"`
+	Folder       string `json:"folder,omitempty"` // a folder in the extras directory, shared by several single-file extras
+	File         string `json:"file,omitempty"`   // single-file extra: the file in the source dir
+	Targets      []struct {
 		Path      string `json:"path"`
 		Mode      string `json:"mode"`
 		Flatten   bool   `json:"flatten"`
@@ -591,7 +593,7 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.saveConfig(); err != nil {
+	if err := s.saveExtra("", body.Name, body.MachineLocal); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save config: "+err.Error())
 		return
 	}
@@ -600,11 +602,6 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	sourceDir := s.extrasSourceDir(extra)
 	if err := os.MkdirAll(sourceDir, 0755); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create source directory: "+err.Error())
-		return
-	}
-
-	if err := s.reloadConfig(); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to reload config: "+err.Error())
 		return
 	}
 
@@ -654,7 +651,24 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.RLock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var notices []string
+	_, _, projectExtra := config.SplitProjectTarget(body.Name)
+	if !s.IsProjectMode() && body.Project == "" && !projectExtra {
+		if body.DryRun {
+			old := s.cfg
+			preview := *old
+			s.cfg = &preview
+			defer func() { s.cfg = old }()
+		}
+		var err error
+		notices, err = shared.Reconcile(s.cfg, body.DryRun, "extras")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	var validationErr error
 	if s.IsProjectMode() {
 		validationErr = s.projectCfg.ValidateExtras(s.projectRoot)
@@ -662,7 +676,6 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		validationErr = s.cfg.ValidateExtras()
 	}
 	if validationErr != nil {
-		s.mu.RUnlock()
 		if !writeExtraTargetConflict(w, validationErr, body.Name) {
 			writeError(w, http.StatusBadRequest, validationErr.Error())
 		}
@@ -672,7 +685,6 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	if body.Project != "" && !s.IsProjectMode() {
 		root, err := lookupProjectRoot(s.cfg.Projects, body.Project)
 		if err != nil {
-			s.mu.RUnlock()
 			writeError(w, http.StatusBadRequest, "unknown project: "+body.Project)
 			return
 		}
@@ -681,7 +693,6 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		match = func(name string) bool { return strings.HasPrefix(name, prefix) && byName(name) }
 	}
 	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
-	s.mu.RUnlock()
 
 	if body.Name != "" && len(results) == 0 {
 		writeError(w, http.StatusNotFound, "extra not found: "+body.Name)
@@ -703,7 +714,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 		"scope":   "ui",
 	}, "")
 
-	writeJSON(w, map[string]any{"extras": results})
+	writeJSON(w, map[string]any{"extras": results, "notices": notices})
 }
 
 // extrasSyncStatus counts errors like `sync extras` (one per failed target plus
@@ -783,7 +794,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
 		}
 
-		run := syncpkg.RunExtraTargets(extra, sourceDir, opts)
+		run := shared.RunExtraTargets(s.cfg, extra, sourceDir, opts)
 		result := extraSyncResult{
 			Name:    extra.Name,
 			Targets: make([]extraTargetSyncResult, 0, len(extra.Targets)),
@@ -934,7 +945,7 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, name, false); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1038,7 +1049,7 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 			s.cfg.Extras = append(s.cfg.Extras[:idx], s.cfg.Extras[idx+1:]...)
 		}
 
-		if err := s.saveAndReloadConfig(); err != nil {
+		if err := s.saveExtra(name, "", false); err != nil {
 			writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), map[string]string{"name": name, "detail": err.Error()})
 			return
 		}
@@ -1150,7 +1161,7 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, name, false); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1230,7 +1241,7 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 
 	extras[idx].Targets = append(extras[idx].Targets[:tIdx], extras[idx].Targets[tIdx+1:]...)
 
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, name, false); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1240,4 +1251,27 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}, "")
 
 	writeJSON(w, map[string]any{"success": true, "name": name, "target": body.Path})
+}
+
+// saveExtra mirrors saveAndReloadConfig for the global extras editor.
+func (s *Server) saveExtra(old, name string, machineLocal bool) error {
+	if s.IsProjectMode() {
+		return s.saveAndReloadConfig()
+	}
+	err := s.persistExtra(old, name, machineLocal)
+	// Discard in-memory edits if the shared definition was rejected.
+	reloadErr := s.reloadConfig()
+	if err != nil || reloadErr != nil {
+		return errors.Join(err, reloadErr)
+	}
+	s.reconcileGitExclude(false)
+	return nil
+}
+
+func (s *Server) persistExtra(old, name string, machineLocal bool) error {
+	if s.IsProjectMode() {
+		return s.saveConfig()
+	}
+	s.snapshotFollow()
+	return shared.SaveExtra(s.cfg, old, name, machineLocal)
 }

@@ -11,8 +11,10 @@ import (
 
 // ExtraRunOptions holds what differs between the callers of RunExtraTargets.
 type ExtraRunOptions struct {
-	DryRun bool
-	Force  bool
+	// Placements records deliveries for shared extras only.
+	Placements map[string]string
+	DryRun     bool
+	Force      bool
 	// ProjectRoot is passed to the sync; empty in global mode.
 	ProjectRoot string
 	// ResolvePath turns a configured target path into the path to sync.
@@ -107,7 +109,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, placements: opts.Placements})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
 	return tr
 }
@@ -121,5 +123,9 @@ func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 	if spec != nil {
 		return nil, fmt.Errorf("extensions are not supported for single-file extras")
 	}
-	return SyncExtraFile(NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode), opts.DryRun, opts.ProjectRoot)
+	f := NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode)
+	if opts.placements != nil {
+		return syncSharedFile(f, opts)
+	}
+	return SyncExtraFile(f, opts.DryRun, opts.ProjectRoot)
 }

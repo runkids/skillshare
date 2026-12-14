@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
@@ -86,7 +87,7 @@ func removeExtraFromGlobalConfig(cfg *config.Config, name string) (string, error
 	restored, restoreErr := restoreExtraFileTargets(removed, sourceDir, modeGlobal, "")
 	if restoreErr == nil {
 		cfg.Extras = append(cfg.Extras[:idx], cfg.Extras[idx+1:]...)
-		if err := cfg.Save(); err != nil {
+		if err := shared.SaveExtra(cfg, name, "", false); err != nil {
 			return "", fmt.Errorf("failed to save config: %w", err)
 		}
 	}

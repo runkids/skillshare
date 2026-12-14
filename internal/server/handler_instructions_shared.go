@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
+	"skillshare/internal/shared"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -193,7 +194,7 @@ func (s *Server) handleCreateSharedInstructions(w http.ResponseWriter, r *http.R
 		fail(status, err)
 		return
 	}
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra("", body.Name, false); err != nil {
 		fail(http.StatusInternalServerError, err)
 		return
 	}
@@ -243,7 +244,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 	s.cfg.Extras = append(s.cfg.Extras, *extra)
 	if err := s.assignTarget(target, []string{extra.Name}); err != nil {
 		// The shared file exists; keep it in the config so it is not orphaned.
-		if saveErr := s.saveAndReloadConfig(); saveErr != nil {
+		if saveErr := s.saveExtra("", extra.Name, false); saveErr != nil {
 			err = fmt.Errorf("%w; %v", err, saveErr)
 		}
 		return http.StatusInternalServerError, err
@@ -439,8 +440,14 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 // saveSharedAfterChange saves the config (files on disk already changed),
 // logs, and answers with the per-target errors.
 func (s *Server) saveSharedAfterChange(w http.ResponseWriter, start time.Time, cmd string, args map[string]any, errs []string, warnings ...[]syncpkg.FileWarning) {
-	if err := s.saveAndReloadConfig(); err != nil {
+	s.snapshotFollow()
+	if err := shared.SaveInstructionTargets(s.cfg); err != nil {
 		errs = append(errs, err.Error())
+	}
+	if err := s.reloadConfig(); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		s.reconcileGitExclude(false)
 	}
 	status, msg := "ok", ""
 	if len(errs) > 0 {

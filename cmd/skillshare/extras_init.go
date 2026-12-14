@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
@@ -36,7 +37,7 @@ func cmdExtrasInit(args []string) error {
 	var sourceOverride string
 	var file, as string
 	var include, exclude []string
-	var force bool
+	var force, machineLocal bool
 	var noTUI bool
 	var flatten bool
 	for i := 0; i < len(rest); i++ {
@@ -83,6 +84,8 @@ func cmdExtrasInit(args []string) error {
 			i++
 		case "--flatten":
 			flatten = true
+		case "--machine-local":
+			machineLocal = true
 		case "--force":
 			force = true
 		case "--no-tui":
@@ -101,7 +104,7 @@ func cmdExtrasInit(args []string) error {
 
 	// No arguments at all → ask for each setting
 	if name == "" && len(targets) == 0 && syncMode == "" && file == "" && as == "" && shouldLaunchTUI(noTUI, nil) {
-		return cmdExtrasInitPrompt(mode, cwd)
+		return cmdExtrasInitPrompt(mode, cwd, machineLocal)
 	}
 	if name == "" {
 		return fmt.Errorf("extras name is required: skillshare extras init <name> --target <path>")
@@ -123,7 +126,7 @@ func cmdExtrasInit(args []string) error {
 	for _, t := range targets {
 		initTargets = append(initTargets, extrasInitTarget{path: t, mode: syncMode, flatten: flatten, as: as, include: include, exclude: exclude})
 	}
-	opts := extrasInitOptions{name: name, source: sourceOverride, file: file, targets: initTargets, force: force}
+	opts := extrasInitOptions{name: name, source: sourceOverride, file: file, targets: initTargets, force: force, machineLocal: machineLocal}
 	if err := validateExtrasInit(opts); err != nil {
 		return err
 	}
@@ -152,11 +155,12 @@ func initProjectExtra(project, name string, targets []string, syncMode, source, 
 // extrasInitOptions describes the extra that init creates. A non-empty file
 // makes it a single-file extra.
 type extrasInitOptions struct {
-	name    string
-	source  string // relative to the project root in project mode
-	file    string
-	targets []extrasInitTarget
-	force   bool
+	name         string
+	source       string // relative to the project root in project mode
+	file         string
+	targets      []extrasInitTarget
+	force        bool
+	machineLocal bool
 }
 
 func (o extrasInitOptions) extra() config.ExtraConfig {
@@ -212,7 +216,11 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return err
 	}
 
+	oldName := ""
 	if o.force {
+		if idx, _ := findExtraByName(cfg.Extras, o.name); idx >= 0 {
+			oldName = o.name
+		}
 		cfg.Extras = removeExtraByName(cfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, cfg.Extras); err != nil {
 		return err
@@ -233,7 +241,7 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return fmt.Errorf("failed to create extras source directory: %w", err)
 	}
 
-	if err := cfg.Save(); err != nil {
+	if err := shared.SaveExtra(cfg, oldName, o.name, o.machineLocal); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 
@@ -368,6 +376,7 @@ func printExtrasInitHelp() {
 			{"--flatten", "Flatten files from subdirectories into target root (folder extras only)"},
 			{"--include <pattern>", "Sync only files matching this .gitignore pattern (repeatable; folder extras only)"},
 			{"--exclude <pattern>", "Skip files matching this .gitignore pattern (repeatable; folder extras only)"},
+			{"--machine-local", "Keep this global definition out of .skillshare.json"},
 			{"--force", "Overwrite if extra already exists"},
 			{"-p, --project", "Create in project mode (.skillshare/)"},
 			{"-g, --global", "Create in global mode (~/.config/skillshare/)"},
