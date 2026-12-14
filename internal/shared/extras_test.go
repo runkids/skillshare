@@ -241,48 +241,62 @@ func TestSharedExtrasUntrusted(t *testing.T) {
 }
 
 func TestSharedExtrasRenamePreservesOwnership(t *testing.T) {
-	a, home := extraMachine(t, "extras", "alpha")
-	a.Extras = []config.ExtraConfig{{Name: "old", Targets: []config.ExtraTargetConfig{{Path: filepath.Join(home, "alpha", "rules"), Mode: "copy"}, {Path: filepath.Join(home, "alpha", "commands")}}}}
-	mustExtra(t, SaveExtra(a, "", "old", false))
-	path := filepath.Join(a.EffectiveGitRoot(), filename)
-	first := readExtra(t, path)
-	a.Extras[0].Source = filepath.Join(a.EffectiveGitRoot(), "old")
-	a.Extras[0].Name = "new"
-	mustExtra(t, SaveExtra(a, "old", "new", false))
-	renamed := readExtra(t, path)
-	b, home := extraMachine(t, "extras", "alpha")
-	path = filepath.Join(b.EffectiveGitRoot(), filename)
-	for _, file := range []string{"changed", "stable"} {
-		writeExtra(t, filepath.Join(b.EffectiveGitRoot(), "old", file), "body")
-	}
-	changed := filepath.Join(home, "alpha", "rules", "changed")
-	for _, raw := range []string{first, renamed} {
-		writeExtra(t, path, raw)
-		_, err := Reconcile(b, false)
-		mustExtra(t, err)
-		deliverExtra(t, b)
-		if raw == first {
+	for _, tc := range []struct{ old, next, scope string }{
+		{"old", "new", ""},
+		{"rules", "Rules", ""}, {"rules", "Rules", "rules"}, {"rules", "Rules", "Rules"},
+		{"Rules", "rules", ""}, {"Rules", "rules", "Rules"}, {"Rules", "rules", "rules"},
+	} {
+		t.Run(tc.old+"-to-"+tc.next+"/selected-"+tc.scope, func(t *testing.T) {
+			a, home := extraMachine(t, "extras", "alpha")
+			a.Extras = []config.ExtraConfig{{Name: tc.old, Targets: []config.ExtraTargetConfig{{Path: filepath.Join(home, "alpha", "rules"), Mode: "copy"}, {Path: filepath.Join(home, "alpha", "commands")}}}}
+			mustExtra(t, SaveExtra(a, "", tc.old, false))
+			path := filepath.Join(a.EffectiveGitRoot(), filename)
+			first := readExtra(t, path)
+			a.Extras[0].Source = filepath.Join(a.EffectiveGitRoot(), tc.old)
+			a.Extras[0].Name = tc.next
+			mustExtra(t, SaveExtra(a, tc.old, tc.next, false))
+			renamed := readExtra(t, path)
+			b, home := extraMachine(t, "extras", "alpha")
+			path = filepath.Join(b.EffectiveGitRoot(), filename)
+			for _, file := range []string{"changed", "stable"} {
+				writeExtra(t, filepath.Join(b.EffectiveGitRoot(), tc.old, file), "body")
+			}
+			changed := filepath.Join(home, "alpha", "rules", "changed")
+			writeExtra(t, path, first)
+			_, err := Reconcile(b, false)
+			mustExtra(t, err)
+			deliverExtra(t, b)
+			if readExtra(t, changed) != "body" {
+				t.Fatal("missing initial delivery")
+			}
 			writeExtra(t, changed, "local")
-		}
-	}
-	if len(b.Extras) != 1 || b.Extras[0].Name != "new" {
-		t.Fatal("rename missed")
-	}
-	for _, dir := range []string{"rules", "commands"} {
-		if readExtra(t, filepath.Join(home, "alpha", dir, "stable")) != "body" {
-			t.Fatalf("missing %s delivery after rename", dir)
-		}
-	}
-	writeExtra(t, path, `{"version":1}`)
-	_, err := Reconcile(b, false)
-	mustExtra(t, err)
-	if readExtra(t, changed) != "local" {
-		t.Fatal("lost edited copy")
-	}
-	for _, dir := range []string{"rules", "commands"} {
-		if _, err := os.Lstat(filepath.Join(home, "alpha", dir, "stable")); !os.IsNotExist(err) {
-			t.Errorf("left %s delivery after rename", dir)
-		}
+			writeExtra(t, path, renamed)
+			notes, current, err := ReconcileExtra(b, false, tc.scope)
+			mustExtra(t, err)
+			if len(b.Extras) != 1 || b.Extras[0].Name != tc.next || tc.scope != "" && current != tc.next {
+				t.Fatalf("rename to %s missed: %+v %v", tc.next, b.Extras, notes)
+			}
+			deliverExtra(t, b)
+			if readExtra(t, changed) != "local" {
+				t.Fatal("rename lost local edit")
+			}
+			for _, dir := range []string{"rules", "commands"} {
+				if readExtra(t, filepath.Join(home, "alpha", dir, "stable")) != "body" {
+					t.Fatalf("missing %s delivery after rename", dir)
+				}
+			}
+			writeExtra(t, path, `{"version":1}`)
+			_, err = Reconcile(b, false)
+			mustExtra(t, err)
+			if readExtra(t, changed) != "local" {
+				t.Fatal("lost edited copy")
+			}
+			for _, dir := range []string{"rules", "commands"} {
+				if _, err := os.Lstat(filepath.Join(home, "alpha", dir, "stable")); !os.IsNotExist(err) {
+					t.Errorf("left %s delivery after rename", dir)
+				}
+			}
+		})
 	}
 }
 
@@ -375,9 +389,14 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 	}
 }
 
-func TestSharedExtrasRepublishSourceLinks(t *testing.T) {
-	for _, file := range []string{"", "rule.md"} {
-		t.Run("link-"+file, func(t *testing.T) {
+func TestSharedExtrasRepublishSource(t *testing.T) {
+	for _, tc := range []struct{ name, file, mode string }{
+		{"directory-link", "", "symlink"},
+		{"file-link", "rule.md", "symlink"},
+		{"merge", "", "merge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := tc.file
 			if file != "" && !sync.CanCreateFileLink() {
 				t.Skip("file links unavailable")
 			}
@@ -387,11 +406,17 @@ func TestSharedExtrasRepublishSourceLinks(t *testing.T) {
 			for _, src := range []string{old, next} {
 				writeExtra(t, filepath.Join(src, "rule.md"), filepath.Base(src))
 			}
-			cfg.Extras = []config.ExtraConfig{{Name: "rules", Source: old, File: file, Targets: []config.ExtraTargetConfig{{Path: dest, Mode: "symlink"}}}}
+			writeExtra(t, filepath.Join(old, "removed"), "old")
+			cfg.Extras = []config.ExtraConfig{{Name: "rules", Source: old, File: file, Targets: []config.ExtraTargetConfig{{Path: dest, Mode: tc.mode}}}}
 			mustExtra(t, SaveExtra(cfg, "", "rules", false))
 			deliverExtra(t, cfg)
 			link := filepath.Join(dest, file)
-			if !sync.LinksTo(link, filepath.Join(old, file)) {
+			if tc.mode == "merge" {
+				if readExtra(t, filepath.Join(dest, "removed")) != "old" || readExtra(t, filepath.Join(dest, "rule.md")) != "old" {
+					t.Fatal("missing initial delivery")
+				}
+				writeExtra(t, filepath.Join(dest, "local"), "mine")
+			} else if !sync.LinksTo(link, filepath.Join(old, file)) {
 				t.Fatal("initial link missing")
 			}
 			cfg.Extras[0].Source = next
@@ -399,7 +424,16 @@ func TestSharedExtrasRepublishSourceLinks(t *testing.T) {
 			_, err := Reconcile(cfg, false)
 			mustExtra(t, err)
 			deliverExtra(t, cfg)
-			if !sync.LinksTo(link, filepath.Join(next, file)) || readExtra(t, filepath.Join(dest, "rule.md")) != "new" {
+			if readExtra(t, filepath.Join(dest, "rule.md")) != "new" {
+				t.Fatal("replacement source not delivered")
+			}
+			if tc.mode == "merge" {
+				if _, err := os.Lstat(filepath.Join(dest, "removed")); !os.IsNotExist(err) || readExtra(t, filepath.Join(dest, "local")) != "mine" {
+					t.Fatal("stale merge delivery or lost local file after source change")
+				}
+				return
+			}
+			if !sync.LinksTo(link, filepath.Join(next, file)) {
 				t.Fatal("old link still active after republishing")
 			}
 			cfg.Extras[0].Source = old
@@ -413,68 +447,5 @@ func TestSharedExtrasRepublishSourceLinks(t *testing.T) {
 				t.Fatalf("foreign replacement not protected: %v", err)
 			}
 		})
-	}
-}
-
-func TestSharedExtrasCaseOnlyRename(t *testing.T) {
-	for _, scope := range []string{"", "rules", "Rules"} {
-		t.Run("selected-"+scope, func(t *testing.T) {
-			cfg, home := extraMachine(t, "extras", "alpha")
-			path := filepath.Join(cfg.EffectiveGitRoot(), filename)
-			for _, file := range []string{"stable", "changed"} {
-				writeExtra(t, filepath.Join(cfg.EffectiveGitRoot(), "src", file), "body")
-			}
-			dest := filepath.Join(home, "alpha", "rules")
-			local := filepath.Join(dest, "changed")
-			for i, name := range []string{"rules", "Rules", "rules"} {
-				writeExtra(t, path, `{"version":1,"extras":{"`+name+`":{"source":"src","targets":[{"tool":"alpha","path":"rules","mode":"copy"}]}}}`)
-				selected := scope
-				if i == 0 {
-					selected = ""
-				}
-				notes, current, err := ReconcileExtra(cfg, false, selected)
-				mustExtra(t, err)
-				if len(cfg.Extras) != 1 || cfg.Extras[0].Name != name || selected != "" && current != name {
-					t.Fatalf("rename to %s missed: %+v %v", name, cfg.Extras, notes)
-				}
-				deliverExtra(t, cfg)
-				if i == 0 {
-					writeExtra(t, local, "edited")
-				}
-				if readExtra(t, local) != "edited" || readExtra(t, filepath.Join(dest, "stable")) != "body" {
-					t.Fatal("rename lost edits or delivery")
-				}
-			}
-			writeExtra(t, path, `{"version":1}`)
-			_, err := Reconcile(cfg, false)
-			mustExtra(t, err)
-			if _, err := os.Lstat(filepath.Join(dest, "stable")); !os.IsNotExist(err) || readExtra(t, local) != "edited" {
-				t.Fatal("lost receipts on rename")
-			}
-		})
-	}
-}
-
-func TestSharedExtrasRepublishSourceMerge(t *testing.T) {
-	cfg, home := extraMachine(t, "extras", "alpha")
-	old, next := filepath.Join(cfg.EffectiveGitRoot(), "old"), filepath.Join(cfg.EffectiveGitRoot(), "new")
-	dest := filepath.Join(home, "alpha", "rules")
-	writeExtra(t, filepath.Join(old, "stable"), "before")
-	writeExtra(t, filepath.Join(old, "removed"), "old")
-	writeExtra(t, filepath.Join(next, "stable"), "after")
-	cfg.Extras = []config.ExtraConfig{{Name: "rules", Source: old, Targets: []config.ExtraTargetConfig{{Path: dest}}}}
-	mustExtra(t, SaveExtra(cfg, "", "rules", false))
-	deliverExtra(t, cfg)
-	if readExtra(t, filepath.Join(dest, "removed")) != "old" {
-		t.Fatal("missing initial delivery")
-	}
-	writeExtra(t, filepath.Join(dest, "local"), "mine")
-	cfg.Extras[0].Source = next
-	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
-	_, err := Reconcile(cfg, false)
-	mustExtra(t, err)
-	deliverExtra(t, cfg)
-	if _, err := os.Lstat(filepath.Join(dest, "removed")); !os.IsNotExist(err) || readExtra(t, filepath.Join(dest, "stable")) != "after" || readExtra(t, filepath.Join(dest, "local")) != "mine" {
-		t.Fatal("stale merge delivery after source change")
 	}
 }
