@@ -1,6 +1,6 @@
 # Feature Proposal: Unpack selected target-specific hook bindings
 
-Related issue: [#1341](https://github.com/runkids/skillshare/issues/1341). The issue starts with a Claude command hook. This proposal asks for OpenCode, Codex and Claude Code as the minimum release scope.
+Related issue: [#1341](https://github.com/runkids/skillshare/issues/1341). The issue starts with a Claude command hook. This proposal covers every Skillshare target and uses OpenCode, Codex and Claude Code to test one complete cross-client workflow.
 
 ## Problem
 
@@ -21,7 +21,20 @@ The task-journal events below are a release test, not an event allowlist. For ea
 
 Preserve the handler's native payload, ordering, conditions, inputs, outputs, blocking behavior and timeouts. Never flatten a callback, prompt, HTTP handler or agent hook into a shell command. If the same binding is already active through a native plugin, identify the conflict and refuse the duplicate before writing. Native installation remains a separate option for unsupported bindings.
 
-### One bundle, three native bindings
+### Which targets must work?
+
+Build the coverage matrix from the union of the [built-in target catalog](../internal/config/targets.yaml), the [hook destinations](../internal/hooks/model.go) and the [plugin target definitions](../internal/plugin/targets.go). For example, Git is a hook destination and Herdr app is a plugin destination. Neither would appear in a skills-only inventory. Include configured custom targets and [account destinations](../internal/hooks/accounts.go) in preview. Resolve aliases for the operation and scope: Antigravity and its CLI share a hook destination, but have distinct plugin capabilities. Separate account homes remain separately selectable.
+
+| What the target can do | Required result |
+|---|---|
+| Accept the binding through a documented native hook or extension interface | Offer managed unpack for every faithfully representable, author-supplied binding. If Skillshare lacks the adapter, record an implementation gap and add it before claiming coverage. If a bundle omits this target's binding, report it as "not supplied". |
+| Preserve the behavior only with the whole plugin installed | Identify the compatible native installation and its prerequisites. Report it as a separate option only where verified for that plugin, version and scope. |
+| Receive skills but provide no applicable execution interface | Keep skill-only unpack available. Explain why the binding cannot run. A shared skills directory such as `universal` or a custom folder alone does not identify a hook runtime. |
+| Capability not yet verified | Report the target as unverified, with the missing evidence. Neither discovery-only support nor an untested client counts as a working import. |
+
+Use the target's own lifecycle to prove execution. For example, a Gemini command hook must retain its timeout units, a Pi extension must load through Pi, and a Git binding must fire once on the selected Git event in a disposable repository. Git does not need a session-resume event. Verify startup behavior explicitly for code targets without a project trust prompt, such as OMP. Preview must disclose when the next client startup can run selected code.
+
+### Example: one task-journal bundle, three native bindings
 
 An author can ship one skill, its scripts and a separately selectable native binding for each target in one Agent Plugin. For example, `task-journal` needs two command-event maps and an OpenCode server plugin package. The author supplies the three bindings. The importer does not infer a Codex event from a Claude event or generate OpenCode callbacks. The existing [hook entry and binding types](../internal/hooks/model.go) distinguish native event maps with script files from an OpenCode v2 package.
 
@@ -33,13 +46,13 @@ Execution must not depend on the author's checkout or the unpack cache. Preview 
 | Codex | Native `SessionStart` and `PreCompact` command handlers and their scripts. | An untrusted binding does not run. After native trust, resuming a bound session restores its record. Compaction runs the pre-compaction handler and the subsequent `SessionStart` with source `compact` restores the same record. |
 | Claude Code | Native `SessionStart` and `PreCompact` command handlers and their scripts. | In a trusted interactive workspace, resume and compaction preserve the bound record. An untrusted interactive workspace follows Claude Code's native trust rules. |
 
-These are minimum working imports for the first release. Listing a binding, skipping it or retaining the whole native plugin does not satisfy a row. Other skills use the same selection and asset rules without depending on `task-journal` or a particular event.
+These three end-to-end cases are mandatory in addition to the target-wide checks. Listing a binding, skipping it or retaining the whole native plugin does not satisfy a row. Other skills use the same selection and asset rules without depending on `task-journal` or a particular event.
 
 ### Acceptance cases for implementation
 
 Use a fixture for each kind and event a source adapter claims to import, and a negative fixture for each unsupported combination. Include an unknown kind with an extra field, a relative script, multiple ordered handlers, a managed command and a native code binding. Use harmless local endpoints and invocation records. Compare the behavior before and after unpack, not just serialized manifests.
 
-For the three required targets, use the same self-contained task-journal bundle in isolated client homes. Seed two distinct records and bind one to a session. Verify the record's contents reach that session after resume and compaction, and a fresh unbound session receives the list without inheriting the binding. Exercise each target alone and all three together after removing access to the source checkout and unpack cache. Record the client versions used. A generated hook file or invocation counter alone cannot prove restoration.
+For the task-journal scenario, use the same self-contained bundle in isolated OpenCode, Codex and Claude Code homes. Seed two distinct records and bind one to a session. Verify the record's contents reach that session after resume and compaction, and a fresh unbound session receives the list without inheriting the binding. Exercise each target alone and all three together after removing access to the source checkout and unpack cache. Record the client versions used. A generated hook file or invocation counter alone cannot prove restoration.
 
 | Case | Expected observation |
 |---|---|
@@ -48,6 +61,8 @@ For the three required targets, use the same self-contained task-journal bundle 
 | Unknown kind, unsupported target or unresolved dependency | Discovery accounts for the complete input and explains each omission. Explicit selection fails before any write. Native retention is reported separately. |
 | Managed script or native handler with dependencies | After a cache move, update and removal, ownership and execution context remain correct; no asset escapes the managed root. |
 | Adapter coverage | Every declared kind and event is represented in the matrix; every claimed import has a behavioral test, including ordering, returned decisions and trust. |
+| Target inventory changes | Compare the matrix against all three catalogs in CI. A new target without a classification fails the check. For each importable destination, an authored fixture must run through unpack, sync, native execution, update and removal. For a target without a usable hook, explicit selection reports why and writes nothing. |
+| Aliases, accounts and custom paths | Selecting two names for one native destination must not register the same binding twice. Selecting one account must not write to or grant trust in another. A path-only custom target must not acquire hook support from a neighboring client. |
 | Source changes since preview, or a foreign entry owns the name | Apply refuses the stale or conflicting selection. Existing skills, hooks and receipts stay intact. |
 | Update changes event, matcher, command, helper or package contents | Check shows the change. The previously accepted revision remains active until the new selection is reviewed. After approval, handlers and assets switch together. Removal leaves no runnable owned binding and preserves task records. |
 | Local edit, removal or interruption during apply | Removing an unchanged owned binding removes only that binding. Preserve local edits and unrelated hooks. A retry reconciles the receipt and binding without duplication. |
@@ -63,7 +78,7 @@ Native installation is the fallback where the plugin works unchanged. A separate
 
 - [x] Large (discovery, bundle selection and receipts, hook management, CLI/dashboard preview, documentation and tests).
 
-Out of scope: reverse packing, auto-enabling hooks and inventing equivalent events on incompatible clients. Adapters may land incrementally. The feature is complete only when all three required targets pass their behavioral cases. Additional clients can extend the same matrix.
+Out of scope: reverse packing, auto-enabling hooks and inventing equivalent events on incompatible clients. Adapters may land incrementally. All-target coverage is complete only when every cataloged destination has a verified classification, each viable managed import passes its native behavioral tests and all three task-journal cases pass. Until then, publish the remaining gaps by target.
 
 ## Open Questions
 
