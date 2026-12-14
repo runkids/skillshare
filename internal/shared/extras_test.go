@@ -316,31 +316,60 @@ func TestSharedExtrasRejectChangedToolResolution(t *testing.T) {
 }
 
 func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
-	cfg, home := extraMachine(t, "extras", "alpha")
-	src := filepath.Join(cfg.EffectiveGitRoot(), "rules")
-	dest := filepath.Join(home, "alpha", "rules")
-	path := filepath.Join(cfg.EffectiveGitRoot(), filename)
-	writeExtra(t, filepath.Join(src, "a.md"), "body")
-	for _, mode := range []string{"copy", "symlink"} {
-		writeExtra(t, path, `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules","mode":"`+mode+`"}]}}}`)
-		_, err := Reconcile(cfg, false)
-		mustExtra(t, err)
-		deliverExtra(t, cfg)
-		if sync.LinksTo(dest, src) != (mode == "symlink") || readExtra(t, filepath.Join(dest, "a.md")) != "body" {
-			t.Fatalf("missing remote %s delivery", mode)
+	for _, edited := range []bool{false, true} {
+		cfg, home := extraMachine(t, "extras", "alpha")
+		src := filepath.Join(cfg.EffectiveGitRoot(), "rules")
+		dest := filepath.Join(home, "alpha", "rules")
+		path := filepath.Join(cfg.EffectiveGitRoot(), filename)
+		a, b := filepath.Join(dest, "sub", "a.md"), filepath.Join(dest, "b.md")
+		writeExtra(t, filepath.Join(src, "sub", "a.md"), "first")
+		writeExtra(t, filepath.Join(src, "b.md"), "second")
+		remote := func(mode string) {
+			writeExtra(t, path, `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules","mode":"`+mode+`"}]}}}`)
+			_, err := Reconcile(cfg, false)
+			mustExtra(t, err)
 		}
-	}
-	cfg.Extras[0].Targets[0].Mode = "copy"
-	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
-	deliverExtra(t, cfg)
-	if sync.LinksTo(dest, src) || readExtra(t, filepath.Join(dest, "a.md")) != "body" {
-		t.Fatal("failed to return to copy mode")
-	}
-	writeExtra(t, filepath.Join(dest, "a.md"), "edited")
-	cfg.Extras[0].Targets[0].Mode = "symlink"
-	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
-	deliverExtra(t, cfg)
-	if sync.LinksTo(dest, src) || readExtra(t, filepath.Join(dest, "a.md")) != "edited" {
-		t.Fatal("replaced edited target")
+		run := func(dry, force bool) sync.ExtraTargetRun {
+			return RunExtraTargets(cfg, cfg.Extras[0], src, sync.ExtraRunOptions{ResolvePath: config.ExpandPath, DryRun: dry, Force: force}).Targets[0]
+		}
+		remote("copy")
+		deliverExtra(t, cfg)
+		want := "second"
+		if edited {
+			want = "edited"
+			writeExtra(t, b, want)
+		}
+		remote("symlink")
+		for _, dry := range []bool{true, false} {
+			tr := run(dry, false)
+			if tr.Err != nil || tr.Result.Skipped != 1 || sync.LinksTo(dest, src) || readExtra(t, a) != "first" || readExtra(t, b) != want {
+				t.Fatalf("unforced switch changed delivery (dry=%t): %+v", dry, tr)
+			}
+			tr = run(dry, true)
+			if edited {
+				if tr.Err == nil || !strings.Contains(tr.Err.Error(), "b.md") || readExtra(t, a) != "first" || readExtra(t, b) != want {
+					t.Fatalf("failed to preserve mixed folder: %+v", tr)
+				}
+			} else if tr.Err != nil || tr.Result.Synced != 1 || sync.LinksTo(dest, src) == dry {
+				t.Fatalf("forced switch (dry=%t): %+v", dry, tr)
+			}
+		}
+		if edited {
+			writeExtra(t, path, `{"version":1}`)
+			_, err := Reconcile(cfg, false)
+			mustExtra(t, err)
+			if _, err := os.Lstat(a); !os.IsNotExist(err) || readExtra(t, b) != want {
+				t.Fatal("withdrawal after skipped switch lost ownership")
+			}
+			continue
+		}
+		cfg.Extras[0].Targets[0].Mode = "copy"
+		mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+		for _, dry := range []bool{true, false} {
+			tr := run(dry, false)
+			if tr.Err != nil || tr.Result.Synced != 2 || sync.LinksTo(dest, src) != dry || readExtra(t, a) != "first" || readExtra(t, b) != want {
+				t.Fatalf("return to copy mode (dry=%t): %+v, %+v", dry, tr, tr.Result)
+			}
+		}
 	}
 }

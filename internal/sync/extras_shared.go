@@ -173,6 +173,63 @@ func syncSharedFile(f ExtraFile, opts ExtraSyncOptions) (*ExtraResult, error) {
 	return result, err
 }
 
+// clearSharedFolder checks the entire folder before removing any entry.
+// Only directories containing a verified delivery and the explicitly
+// requested target itself may be removed, and only once they are empty.
+func (p extraPlacements) clearSharedFolder(dir string, dryRun bool) error {
+	var paths []string
+	var inspect func(string) error
+	inspect = func(path string) error {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if info.IsDir() && !utils.IsLinkMode(path, info.Mode()) {
+			entries, err := os.ReadDir(path)
+			if err != nil {
+				return err
+			}
+			if len(entries) == 0 && path != dir {
+				return fmt.Errorf("%s holds files skillshare did not place (%s)", dir, path)
+			}
+			for _, entry := range entries {
+				if err := inspect(filepath.Join(path, entry.Name())); err != nil {
+					return err
+				}
+			}
+		} else {
+			owned, err := p.owns(path)
+			if err != nil {
+				return err
+			}
+			if path == dir || !owned || p[path] == "managed" {
+				return fmt.Errorf("%s holds files skillshare did not place (%s); move them out, then sync again", dir, path)
+			}
+		}
+		paths = append(paths, path)
+		return nil
+	}
+	if err := inspect(dir); err != nil || dryRun {
+		return err
+	}
+	root, err := os.OpenRoot(filepath.Dir(dir))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, path := range paths {
+		rel, err := filepath.Rel(filepath.Dir(dir), path)
+		if err != nil {
+			return err
+		}
+		if err := root.Remove(rel); err != nil {
+			return err
+		}
+		delete(p, path)
+	}
+	return nil
+}
+
 // ClearSharedExtra detaches only recorded outputs of targets that went
 // away. A changed or replaced file stays local, even after its source is gone.
 func ClearSharedExtra(cfg *config.Config, old config.ExtraConfig, records map[string]string) error {
@@ -192,12 +249,10 @@ func ClearSharedExtra(cfg *config.Config, old config.ExtraConfig, records map[st
 				if path != single.Target {
 					continue
 				}
-			case target.Mode == "symlink":
-				if path != target.Path {
-					continue
-				}
 			default:
-				if rel, err := filepath.Rel(target.Path, path); err != nil || !filepath.IsLocal(rel) || rel == "." {
+				// A switch to symlink may still be waiting for --force,
+				// leaving per-file placements under the same target.
+				if rel, err := filepath.Rel(target.Path, path); err != nil || !filepath.IsLocal(rel) || rel == "." && target.Mode != "symlink" {
 					continue
 				}
 			}
@@ -262,6 +317,11 @@ func stillDelivered(cfg *config.Config, old config.ExtraConfig, target config.Ex
 				continue
 			}
 			if e.Name == old.Name {
+				// A whole-folder replacement needs explicit force. Keep the
+				// existing delivery until sync can check every file together.
+				if old.File == "" && e.File == "" && target.Mode != "symlink" && other.Mode == "symlink" {
+					return nil, true
+				}
 				if old.Source == config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()) && old.File == e.File && reflect.DeepEqual(other, target) {
 					return nil, true
 				}

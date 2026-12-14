@@ -1048,6 +1048,14 @@
     "note": "Reject links and special files nested inside a shared extra source"
   },
   {
+    "file": "internal/sync/extras_shared.go",
+    "function": "(extraPlacements).clearSharedFolder",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "extras",
+    "note": "Verify all shared extra deliveries before replacing a target directory"
+  },
+  {
     "file": "internal/sync/file_backups.go",
     "function": "ListFileBackups",
     "callee": "os.ReadDir",

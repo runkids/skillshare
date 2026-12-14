@@ -124,36 +124,27 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 		if err := CheckSharedParents(targetPath); err != nil {
 			return nil, err
 		}
-		if (mode == "merge" || mode == "copy") && utils.IsSymlinkOrJunction(targetPath) {
-			if opts.placements[targetPath] != "link:"+sourcePath || !LinksTo(targetPath, sourcePath) {
-				return nil, fmt.Errorf("refusing linked shared target %s", targetPath)
+	}
+	switch mode {
+	case "symlink":
+		if opts.placements != nil && opts.Force && ExtraDirLinkState(sourcePath, targetPath) == ExtraLinkNotLink {
+			if err := opts.placements.clearSharedFolder(targetPath, opts.DryRun); err != nil {
+				return nil, err
 			}
 			if opts.DryRun {
 				return &ExtraResult{Synced: 1}, nil
 			}
-			if _, errs := pruneExtraSymlinkTarget(targetPath); len(errs) != 0 {
-				return nil, fmt.Errorf("%s", errs[0])
-			}
-			delete(opts.placements, targetPath)
 		}
-		if mode == "symlink" && !opts.DryRun {
-			if info, err := os.Lstat(targetPath); err == nil && info.IsDir() && !utils.IsLinkMode(targetPath, info.Mode()) {
-				// Remote edits already detached old files during reconciliation.
-				// A local mode change may still have per-file receipts to clear.
-				if len(opts.placements) > 0 {
-					if _, errs := pruneExtraOrphans(targetPath, sourcePath, nil, "copy", opts.placements); len(errs) != 0 {
-						return nil, fmt.Errorf("%s", errs[0])
-					}
-				}
-				cleanEmptyParents(targetPath, filepath.Dir(targetPath))
-			}
-		}
-	}
-	switch mode {
-	case "symlink":
 		created := opts.placements != nil && ExtraDirLinkState(sourcePath, targetPath) == ExtraLinkMissing
 		result, err := syncExtraSymlinkMode(sourcePath, targetPath, opts.DryRun, opts.Force && opts.placements == nil, opts.ProjectRoot)
 		if created && !opts.DryRun && err == nil && result.Synced > 0 {
+			// Forget receipts for files removed before the switch too.
+			// No future cleanup may inspect children through this link.
+			for path := range opts.placements {
+				if strings.HasPrefix(path, targetPath+string(filepath.Separator)) {
+					delete(opts.placements, path)
+				}
+			}
 			err = opts.placements.record(targetPath, sourcePath, mode)
 		}
 		return result, err
@@ -490,6 +481,19 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		return nil, fmt.Errorf("failed to resolve source path: %w", err)
 	}
 
+	replacingLink := opts.placements != nil && utils.IsSymlinkOrJunction(targetPath)
+	if replacingLink {
+		if opts.placements[targetPath] != "link:"+sourcePath || !LinksTo(targetPath, sourcePath) {
+			return nil, fmt.Errorf("refusing linked shared target %s", targetPath)
+		}
+		if !dryRun {
+			if _, errs := pruneExtraSymlinkTarget(targetPath); len(errs) != 0 {
+				return nil, fmt.Errorf("%s", errs[0])
+			}
+			delete(opts.placements, targetPath)
+		}
+	}
+
 	seen := make(map[string]string) // basename → original rel path (flatten only)
 
 	// Compute once for entire batch — all files share the same source/target root.
@@ -508,6 +512,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 			seen[base] = rel
 			tgtRel = base
+		}
+		if dryRun && replacingLink {
+			// The destination will be empty after unlinking. Never inspect
+			// files through the still-active link during a preview.
+			result.Synced++
+			continue
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
