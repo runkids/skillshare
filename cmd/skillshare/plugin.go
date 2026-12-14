@@ -20,6 +20,7 @@ import (
 )
 
 type pluginOptions struct {
+	sharedPlan                    *plugin.Plan
 	request                       plugin.Request
 	json, dryRun, noTUI, noPlace  bool
 	force, skipAudit, acceptAudit bool
@@ -223,7 +224,23 @@ func runPluginCommand(args []string) error {
 		return err
 	}
 	if o.request.Action == "sync" && s.ProjectRoot == "" {
-		if err := refreshSharedNative("plugins", o.dryRun, o.json); err != nil {
+		if err := refreshSharedNative("plugins", o.dryRun, o.json, func(data []byte) error {
+			plan, err := s.PreviewConfig(context.Background(), o.request, data)
+			if err != nil {
+				return err
+			}
+			if o.revision != "" && plan.Revision != o.revision {
+				return fmt.Errorf("plugin state changed; preview again")
+			}
+			if !o.dryRun && plan.Blocked {
+				if !o.json {
+					printPluginPlan(plan)
+				}
+				return fmt.Errorf("plugin changes are blocked")
+			}
+			o.sharedPlan = plan
+			return nil
+		}); err != nil {
 			return err
 		}
 	}
@@ -564,7 +581,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			})
 		}
 	}
-	p, err := s.Preview(ctx, r)
+	p := o.sharedPlan
+	var err error
+	if p == nil {
+		p, err = s.Preview(ctx, r)
+	}
 	if err != nil {
 		return err
 	}

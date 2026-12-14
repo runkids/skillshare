@@ -139,11 +139,6 @@ func cmdSyncHooks(args []string) error {
 }
 
 func runHooksCommand(service *hooks.Service, sub string, o hooksOptions) error {
-	if sub == "sync" && service.ProjectRoot == "" {
-		if err := refreshSharedNative("hooks", o.dryRun, o.json); err != nil {
-			return hooksJSONError(err, o)
-		}
-	}
 	if sub == "sync" && service.ProjectRoot != "" {
 		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
 			return err

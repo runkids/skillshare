@@ -129,9 +129,6 @@ func publishNative(cfg *config.Config, m *Manifest, s *State, kind, name string)
 		return err
 	}
 	key := kind + "/" + name
-	if current := m.Section(kind)[name]; current != nil && digest(current) != s.Applied[key] && digest(current) != digest(raw) {
-		return fmt.Errorf("%s changed in the repository; sync before publishing", key)
-	}
 	m.Section(kind)[name] = raw
 	s.Applied[key] = digest(raw)
 	s.Approved[key] = s.Applied[key]

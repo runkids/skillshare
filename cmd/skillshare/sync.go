@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"skillshare/internal/listing"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
+	"skillshare/internal/plugin"
 	"skillshare/internal/shared"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
@@ -167,6 +169,7 @@ func syncWithConfig(args []string, cfg *config.Config) error {
 	var mcpService *mcp.Service
 	var hooksResult *hooks.Result
 	var hooksService *hooks.Service
+	var pluginPlan *plugin.Plan
 	preflight := func(data []byte) error {
 		if !hasAll {
 			return nil
@@ -234,6 +237,19 @@ func syncWithConfig(args []string, cfg *config.Config) error {
 			}
 			printHooksPlan(hooksPlan)
 			return err
+		}
+		if data != nil && withPlugins {
+			svc, _, err := pluginContext([]string{scope})
+			if err != nil {
+				return preflightErr(err)
+			}
+			pluginPlan, err = svc.PreviewConfig(context.Background(), plugin.Request{Action: "sync"}, data)
+			if err != nil {
+				return preflightErr(err)
+			}
+			if !dryRun && pluginPlan.Blocked {
+				return preflightErr(fmt.Errorf("plugin changes are blocked"))
+			}
 		}
 		return nil
 	}
@@ -341,7 +357,7 @@ func syncWithConfig(args []string, cfg *config.Config) error {
 			return previous
 		}
 		var stepErr error
-		pluginsResult, stepErr = runSyncPlugins(mode, dryRun, jsonOutput)
+		pluginsResult, stepErr = runSyncPlugins(mode, dryRun, jsonOutput, pluginPlan)
 		return stepErr
 	}
 

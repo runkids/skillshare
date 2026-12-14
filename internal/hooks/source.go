@@ -156,7 +156,7 @@ func readSource(configPath string, accounts map[string]string) (*Source, error) 
 
 // PreviewConfig preflights a proposed config against this service's native
 // destinations without saving the file or changing its ownership identity.
-func (s *Service) PreviewConfig(data []byte) (*Plan, error) {
+func (s *Service) PreviewConfig(data []byte, replaceNames ...string) (*Plan, error) {
 	path, err := filepath.Abs(s.ConfigPath)
 	if err != nil {
 		return nil, err
@@ -171,7 +171,14 @@ func (s *Service) PreviewConfig(data []byte) (*Plan, error) {
 	if err := source.problem(); err != nil {
 		return nil, err
 	}
-	return s.previewSource(source, nil, nil)
+	replace := map[string]bool{}
+	for _, name := range replaceNames {
+		if strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("hook name is required")
+		}
+		replace["\x00"+name] = true
+	}
+	return s.previewSource(source, replace, nil)
 }
 
 func parseSource(path string, data []byte, accounts map[string]string, project bool) (*Source, error) {

@@ -102,12 +102,15 @@ func cmdShared(args []string) error {
 	return err
 }
 
-func refreshSharedNative(kind string, dryRun, jsonOutput bool) error {
+func refreshSharedNative(kind string, dryRun, jsonOutput bool, preflight func([]byte) error) error {
 	cfg, err := config.LoadReadOnly()
 	if err != nil {
 		return err
 	}
-	notes, err := shared.Reconcile(cfg, dryRun, kind)
+	notes, err := shared.ReconcileNative(cfg, dryRun, kind, preflight)
+	if err != nil {
+		return err
+	}
 	for _, n := range notes {
 		if jsonOutput {
 			fmt.Fprintln(os.Stderr, n)

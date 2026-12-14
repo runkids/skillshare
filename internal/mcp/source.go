@@ -147,7 +147,7 @@ func LoadSource(configPath string) (*Source, error) {
 
 // PreviewConfig preflights a proposed config against this service's native
 // destinations without saving the file or changing its ownership identity.
-func (s *Service) PreviewConfig(data []byte) (*Plan, error) {
+func (s *Service) PreviewConfig(data []byte, resolutions ...Resolution) (*Plan, error) {
 	path, err := filepath.Abs(s.ConfigPath)
 	if err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func (s *Service) PreviewConfig(data []byte) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.previewSource(source)
+	return s.previewResolved(source, resolutions)
 }
 
 func parseSource(path string, data []byte) (*Source, error) {

@@ -178,6 +178,14 @@ func (s *Service) validate(r Request) error {
 	return nil
 }
 
+// PreviewConfig plans a sync against proposed declarations without replacing
+// the local config or changing which native installation receipts it owns.
+func (s *Service) PreviewConfig(ctx context.Context, r Request, data []byte) (*Plan, error) {
+	draft := *s
+	draft.previewConfig = data
+	return draft.Preview(ctx, r)
+}
+
 func (s *Service) Preview(ctx context.Context, r Request) (*Plan, error) {
 	if r.Action == "check" && r.Name == "" {
 		return s.checkAll(ctx, r)
