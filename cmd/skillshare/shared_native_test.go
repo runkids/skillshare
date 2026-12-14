@@ -72,9 +72,16 @@ func TestSharedNativePreviewAndStaleRevision(t *testing.T) {
 				t.Fatalf("missing candidate in preview: %s", output)
 			}
 			if kind != "all" {
+				if preview.Revision == "" {
+					t.Fatal("preview returned no revision")
+				}
 				captureStdout(t, func() { err = cmdSync(append(args, "--revision", "stale")) })
-				if err == nil {
-					t.Error("accepted stale revision")
+				diagnostic := "configuration changed since preview"
+				if kind == "plugins" {
+					diagnostic = "plugin state changed; preview again"
+				}
+				if err == nil || !strings.Contains(err.Error(), diagnostic) {
+					t.Fatalf("expected stale revision diagnostic, got %v", err)
 				}
 			}
 			after, _ := os.ReadFile(config.ConfigPath())
@@ -91,6 +98,14 @@ func TestSharedNativePreviewAndStaleRevision(t *testing.T) {
 			captureStdout(t, func() { err = cmdSync(append(args, "--revision", preview.Revision)) })
 			if err != nil {
 				t.Fatalf("approved revision: %v", err)
+			}
+			_, s, err = shared.Read(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			key := kind + "/" + want
+			if len(s.Applied) != 1 || s.Applied[key] == "" || s.Applied[key] != s.Approved[key] {
+				t.Fatalf("expected only the approved %s revision, got %v", key, s.Applied)
 			}
 			if _, err := shared.Change(cfg, "disable", kind, want, nil); err != nil {
 				t.Fatal(err)

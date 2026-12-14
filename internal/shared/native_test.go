@@ -46,8 +46,12 @@ func TestNativeReview(t *testing.T) {
 				if _, err := reconcileNative(cfg, m, s, false); err != nil {
 					t.Fatal(err)
 				}
-				data, _ := yaml.Marshal(cfg)
-				if err := yaml.Unmarshal(data, &cfg); err != nil {
+				data, err := yaml.Marshal(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cfg = &config.Config{}
+				if err := yaml.Unmarshal(data, cfg); err != nil {
 					t.Fatal(err)
 				}
 				copy := &Manifest{}
@@ -71,6 +75,13 @@ func TestNativeReview(t *testing.T) {
 			delete(s.Off, key)
 			if _, err := reconcileNative(cfg, m, s, false); err != nil {
 				t.Fatal(err)
+			}
+			restored := &Manifest{}
+			if err := publishNative(cfg, restored, nativeState(), kind, "demo"); err != nil {
+				t.Fatalf("re-enable: %v", err)
+			}
+			if digest(restored.Section(kind)["demo"]) != digest(m.Section(kind)["demo"]) {
+				t.Fatal("re-enable did not restore the approved definition")
 			}
 			delete(m.Section(kind), "demo")
 			if _, err := reconcileNative(cfg, m, s, false); err != nil {
@@ -144,13 +155,23 @@ func TestNativeServiceEdits(t *testing.T) {
 		}
 	}
 	// The publisher must refuse the edit before either config or manifest changes.
-	before, _ := os.ReadFile(config.ConfigPath())
+	read := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	before, previous := read(config.ConfigPath()), read(path)
 	if _, err := mc.Mutate(mcp.Mutation{Name: "demo", Replace: true, Server: &mcp.Server{Command: "two", Env: map[string]mcp.Value{"REGION": {Literal: "private-fixture"}}}}, "", false); err == nil || strings.Contains(err.Error(), "private-fixture") {
 		t.Fatal("private edit was allowed or echoed")
 	}
-	after, _ := os.ReadFile(config.ConfigPath())
-	if string(before) != string(after) {
+	if read(config.ConfigPath()) != before {
 		t.Fatal("unsafe edit changed local config")
+	}
+	if read(path) != previous {
+		t.Fatal("unsafe edit changed the manifest")
 	}
 	if _, err := mc.MutateBatch([]mcp.Mutation{
 		{Name: "demo", Replace: true, Server: &mcp.Server{Command: "two"}},
