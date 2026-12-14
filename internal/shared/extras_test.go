@@ -321,9 +321,10 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 		src := filepath.Join(cfg.EffectiveGitRoot(), "rules")
 		dest := filepath.Join(home, "alpha", "rules")
 		path := filepath.Join(cfg.EffectiveGitRoot(), filename)
-		a, b := filepath.Join(dest, "sub", "a.md"), filepath.Join(dest, "b.md")
+		// Visit the owned sub/a.md before the edited file so a partial deletion fails the test.
+		a, z := filepath.Join(dest, "sub", "a.md"), filepath.Join(dest, "z.md")
 		writeExtra(t, filepath.Join(src, "sub", "a.md"), "first")
-		writeExtra(t, filepath.Join(src, "b.md"), "second")
+		writeExtra(t, filepath.Join(src, "z.md"), "second")
 		remote := func(mode string) {
 			writeExtra(t, path, `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules","mode":"`+mode+`"}]}}}`)
 			_, err := Reconcile(cfg, false)
@@ -337,17 +338,17 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 		want := "second"
 		if edited {
 			want = "edited"
-			writeExtra(t, b, want)
+			writeExtra(t, z, want)
 		}
 		remote("symlink")
 		for _, dry := range []bool{true, false} {
 			tr := run(dry, false)
-			if tr.Err != nil || tr.Result.Skipped != 1 || sync.LinksTo(dest, src) || readExtra(t, a) != "first" || readExtra(t, b) != want {
+			if tr.Err != nil || tr.Result.Skipped != 1 || sync.LinksTo(dest, src) || readExtra(t, a) != "first" || readExtra(t, z) != want {
 				t.Fatalf("unforced switch changed delivery (dry=%t): %+v", dry, tr)
 			}
 			tr = run(dry, true)
 			if edited {
-				if tr.Err == nil || !strings.Contains(tr.Err.Error(), "b.md") || readExtra(t, a) != "first" || readExtra(t, b) != want {
+				if tr.Err == nil || !strings.Contains(tr.Err.Error(), "z.md") || readExtra(t, a) != "first" || readExtra(t, z) != want {
 					t.Fatalf("failed to preserve mixed folder: %+v", tr)
 				}
 			} else if tr.Err != nil || tr.Result.Synced != 1 || sync.LinksTo(dest, src) == dry {
@@ -358,7 +359,7 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 			writeExtra(t, path, `{"version":1}`)
 			_, err := Reconcile(cfg, false)
 			mustExtra(t, err)
-			if _, err := os.Lstat(a); !os.IsNotExist(err) || readExtra(t, b) != want {
+			if _, err := os.Lstat(a); !os.IsNotExist(err) || readExtra(t, z) != want {
 				t.Fatal("withdrawal after skipped switch lost ownership")
 			}
 			continue
@@ -367,7 +368,7 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 		mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
 		for _, dry := range []bool{true, false} {
 			tr := run(dry, false)
-			if tr.Err != nil || tr.Result.Synced != 2 || sync.LinksTo(dest, src) != dry || readExtra(t, a) != "first" || readExtra(t, b) != want {
+			if tr.Err != nil || tr.Result.Synced != 2 || sync.LinksTo(dest, src) != dry || readExtra(t, a) != "first" || readExtra(t, z) != want {
 				t.Fatalf("return to copy mode (dry=%t): %+v, %+v", dry, tr, tr.Result)
 			}
 		}

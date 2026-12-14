@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -146,7 +147,10 @@ func TestRunExtraTargetsSharedSymlinkProtectsExistingDirectory(t *testing.T) {
 	for _, dry := range []bool{true, false} {
 		opts.DryRun = dry
 		tr := RunExtraTargets(extra, src, opts).Targets[0]
-		if tr.Err == nil || !isRegularFile(t, local) || ExtraDirLinkState(src, tgt) != ExtraLinkNotLink {
+		if tr.Err == nil || !strings.Contains(tr.Err.Error(), "holds files skillshare did not place") || !strings.Contains(tr.Err.Error(), local) {
+			t.Fatalf("expected ownership error naming %s (dry=%t): %v", local, dry, tr.Err)
+		}
+		if !isRegularFile(t, local) || ExtraDirLinkState(src, tgt) != ExtraLinkNotLink {
 			t.Fatalf("unowned identical file replaced (dry=%t): %+v", dry, tr)
 		}
 	}
