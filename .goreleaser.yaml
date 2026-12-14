@@ -61,5 +61,6 @@ brews:
     license: MIT
     install: |
       bin.install "skillshare"
+      generate_completions_from_executable(bin/"skillshare", "completion")
     test: |
       system "#{bin}/skillshare", "version"

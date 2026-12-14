@@ -27,6 +27,10 @@ skillshare completion bash
 skillshare completion zsh > ~/.zsh/completions/_skillshare
 ```
 
+## Homebrew
+
+Homebrew の formula は bash、zsh、fish の補完をインストールします。これらのシェルでは `--install` は不要です。シェルの設定方法は [Homebrew Shell Completion](https://docs.brew.sh/Shell-Completion) を参照してください。
+
 ## 対応シェル
 
 | シェル | インストールパス |
