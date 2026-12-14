@@ -80,7 +80,7 @@ skillshare push --pull
 - **ホスト型 Git なし**: リポジトリを自分のマシンの 1 台に置いて SSH 経由で接続し、別のマシンは `ssh <host> skillshare pull` で更新する。[プライベートネットワーク上のマシン](/docs/how-to/sharing/private-network) を参照
 - **選択的な Sync**: `config.yaml` の Target ごとの `include` / `exclude` フィルターを使い、
   各マシンに Sync される Skill を制御する
-- **Plugins、MCP、hooks**: これらは `config.yaml` にあり、`push` / `pull` では移動しません。[Plugins、MCP、Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) を参照してください
+- グローバルの `sync` と `pull` はリポジトリ直下の [`.skillshare.json`](/docs/reference/commands/shared) を読みます。受け取った plugins、MCP サーバー、hooks は、このマシンで内容を確認してから同期します。
 
 ## 関連項目
 

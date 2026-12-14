@@ -104,6 +104,7 @@ skillshare 全部命令的完整参考。
 | [commit](./commit.md) | 创建本地 git commit 而不推送 |
 | [push](./push.md) | 提交并推送到 git 远程仓库 |
 | [pull](./pull.md) | 从 git 远程仓库拉取并同步 |
+| [shared](/docs/reference/commands/shared) | 跨机器共享 extras、MCP 服务器、hooks 和插件 |
 
 ## 安全与实用工具
 

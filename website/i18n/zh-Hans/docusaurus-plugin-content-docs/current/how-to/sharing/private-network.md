@@ -123,7 +123,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 100.101.102.103:8765 
 
 ## Limits {#limits}
 
-- `push` 和 `pull` 会带走 skills、agents 和 extras，但不包括每台机器的 `config.yaml`。Plugins、MCP server 和 hooks 需要在每台机器上各自设置；请参阅 [Plugins, MCP and Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)。
+- 全局 `sync` 和 `pull` 会读取仓库根目录的 [`.skillshare.json`](/docs/reference/commands/shared)。请先在本机审核收到的插件、MCP 服务器和 hooks，再进行同步。
 - 用户名不同的机器会保存不同的家目录路径。如果你用其他方式共享 `config.yaml`，请开启 `preserve_tilde_on_save`（参见 [Configuration](/docs/reference/targets/configuration)）。
 - 在 macOS 上，通过 SSH 启动的命令可能无法访问登录钥匙串。如果 `ssh you@laptop skillshare pull` 因 HTTPS remote 的凭据而失败，请为那台机器改用 SSH remote 或 token 环境变量。
 

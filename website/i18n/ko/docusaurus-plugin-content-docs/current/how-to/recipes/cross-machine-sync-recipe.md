@@ -77,7 +77,7 @@ skillshare push --pull
 - **충돌 해결**: `pull`은 두 기기의 커밋을 병합하고 `.metadata.json` 충돌은 스스로 해결합니다. 두 기기가 같은 Skill 파일을 수정한 경우 `pull`은 중단되고, 병합을 되돌리며, 해당 파일을 표시합니다 — Source 디렉터리에서 git으로 해결하세요
 - **호스팅 Git 없이 사용**: 내 머신 중 하나에 저장소를 두고 SSH로 접근하며, 다른 머신은 `ssh <host> skillshare pull`로 업데이트합니다. [Machines on a Private Network](/docs/how-to/sharing/private-network) 참고
 - **선택적 동기화**: 각 Target에 동기화될 Skill을 제어하려면 `config.yaml`에서 Target별 `include` / `exclude` 필터 사용
-- **Plugins, MCP, hooks**: 이들은 `config.yaml`에 있으며 `push` / `pull`로 이동하지 않습니다. [Plugins, MCP, Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) 참고
+- 전역 `sync`와 `pull`은 저장소 루트의 [`.skillshare.json`](/docs/reference/commands/shared)을 읽습니다. 받은 plugins, MCP 서버, hooks는 이 머신에서 검토한 후 동기화하세요.
 
 ## 관련 문서
 

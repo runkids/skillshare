@@ -45,7 +45,7 @@ Complete reference for all skillshare commands.
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
-| **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
+| **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull`, `shared` |
 | **Security & Utilities** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
 
 ---
@@ -109,6 +109,7 @@ Complete reference for all skillshare commands.
 | [commit](./commit.md) | Create a local git commit without pushing |
 | [push](./push.md) | Commit and push to git remote |
 | [pull](./pull.md) | Pull from git remote and sync |
+| [shared](/docs/reference/commands/shared) | Share extras, MCP servers, hooks and plugins across machines |
 
 ## Security & Utilities
 

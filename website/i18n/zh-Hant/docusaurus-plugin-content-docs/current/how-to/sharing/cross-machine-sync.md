@@ -148,16 +148,16 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins、MCP 與 Hooks {#plugins-mcp-hooks}
 
-`push` 和 `pull` 只會版本控制 git root 目錄裡的檔案。Plugins、hooks 和 MCP server 是 `config.yaml` 裡的設定，而 `config.yaml` 永遠不在這個 repository 裡：預設的 `skills` scope 把它放在 repo 之外，`root` scope 則會 ignore 它。每台機器都保有自己的 `config.yaml`，以及自己的 targets 和路徑。
+全域 `sync` 與 `pull` 會讀取儲存庫根目錄的 [`.skillshare.json`](/docs/reference/commands/shared)。請先在本機審查收到的外掛、MCP 伺服器與 hooks，再進行同步。 每台機器的 `config.yaml` 保留本機安裝的工具和本機路徑。
 
 | 資源 | 存放位置 | 是否隨 `push` / `pull` 移動 |
 |---|---|---|
 | Skills | Skills source | 是 |
 | Agents | Agents source | `git_root: agents` 或 `root` 時 |
-| Extras | Extras source | `git_root: extras` 或 `root` 時 |
-| MCP servers | `config.yaml`，或 `sources.mcp` 指定的檔案 | 只有該檔案位於 repository 內時 |
-| Plugins | `config.yaml` 的 `plugins:` | 否 |
-| Hooks | `config.yaml` 的 `hooks:` | 否 |
+| Extras | Extras source + `.skillshare.json` | `git_root: extras` 或 `root` 時 |
+| MCP servers | `.skillshare.json` / `sources.mcp` | 共用後 |
+| Plugins | `.skillshare.json` | 共用後 |
+| Hooks | `.skillshare.json` | 共用後 |
 
 在另一台機器 pull 之後，其餘部分要自己套用：
 
@@ -200,7 +200,7 @@ native-only 宣告顯示**此機器需要匯入**，sync 會略過。請在每�
 
 ### Hooks {#hooks}
 
-Hooks 沒有獨立的檔案。把 `config.yaml` 的 `hooks:` 區段複製到另一台機器，然後執行 `skillshare sync hooks`。
+收到名為 `lint` 的 hook 後，執行 `skillshare shared review hooks lint` 查看命令。確認後再執行 `skillshare sync hooks -g`。
 
 ### 留在各台機器上的部分 {#per-machine}
 

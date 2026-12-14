@@ -5,6 +5,8 @@ description: Reference for skillshare sync, which pushes skills from source to a
 
 # sync
 
+Global `sync` and `pull` read [`.skillshare.json`](/docs/reference/commands/shared) at the repository root. Review incoming plugins, MCP servers and hooks on this machine before syncing them.
+
 Push skills from source to all targets.
 
 Use `skillshare sync hooks` for native hooks (see [hooks](./hooks.md)).

@@ -111,6 +111,8 @@ For the scoped preview → apply → update → sync workflow, read
 [install.md](references/install.md#track-a-collection-without-a-picker). It covers
 following the latest upstream branch, rejected flag combinations, and target filters.
 
+For cross-machine sharing, review and local opt-outs with `skillshare shared`, see [sync.md](references/sync.md).
+
 For project setup, use `init -p`, then `install -p` and `sync -p`. Rehydrate configured
 remote dependencies with `install` without a source. For full flag details and agents,
 read [install.md](references/install.md) and [sync.md](references/sync.md).

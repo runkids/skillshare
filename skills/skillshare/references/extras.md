@@ -39,9 +39,10 @@ skillshare extras init rules --no-tui ... # Skip prompts
 | `--flatten` | Sync subdirectory files into the target root; not with `symlink` or `--file` |
 | `--include` / `--exclude <pattern>` | Sync only / skip matching files (`.gitignore` syntax on the path inside the source; repeatable); not with `symlink` or `--file` |
 | `--no-tui` | Skip interactive prompts |
+| `--machine-local` | Keep the new global definition local. Files inside the repository still travel. |
 | `-p` / `-g` | Force project / global mode |
 
-`extras init` writes config only: it does not create the source file or sync. The interactive prompts ask Folder or Single file after the name.
+With `git_root: extras` or `root`, `extras init -g` shares new portable definitions through `.skillshare.json`. Use `skillshare shared publish extras NAME -g` to share an existing one. Create the source file and run sync separately. The interactive prompts ask Folder or Single file after the name.
 
 ## Existing extras
 

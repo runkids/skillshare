@@ -81,6 +81,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--exclude <pattern>` | 일치하는 파일 건너뛰기 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
 | `--source <path>` | 이 extra에 대한 사용자 지정 source 디렉터리 (`extras_source` 및 기본값을 재정의; 프로젝트 모드에서는 프로젝트 루트 기준 상대 경로) |
 | `--force` | extra가 이미 존재하면 덮어쓰기 |
+| `--machine-local` | 이 전역 extra의 정의를 이 머신에만 저장합니다. 파일은 Git 범위를 따릅니다. |
 | `--no-tui` | interactive wizard 생략, CLI 플래그만 사용 |
 | `--project, -p` | 프로젝트 config(`.skillshare/`)에 생성 |
 | `--global, -g` | 전역 config에 생성 |
@@ -112,7 +113,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init`는 config만 작성합니다. source 파일을 만들지 않으며 동기화하지도 않습니다. single-file extra의 경우 source와 target 파일의 전체 경로를 출력합니다:
+`extras init`는 정의를 저장합니다. 파일 생성과 동기화는 별도 단계입니다. 단일 파일의 경우 소스와 대상 파일의 전체 경로를 표시합니다.
 
 ```
   Source    ~/dotfiles/prompts/system.md

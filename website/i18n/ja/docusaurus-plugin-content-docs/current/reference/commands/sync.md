@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+グローバルの `sync` と `pull` はリポジトリ直下の [`.skillshare.json`](/docs/reference/commands/shared) を読みます。受け取った plugins、MCP サーバー、hooks は、このマシンで内容を確認してから同期します。
+
 Skill を source からすべての targets にプッシュします。
 
 MCP 接続設定には `skillshare sync mcp` を、skills、agents、extras、MCP、hooks をまとめて含めるには

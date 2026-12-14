@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+전역 `sync`와 `pull`은 저장소 루트의 [`.skillshare.json`](/docs/reference/commands/shared)을 읽습니다. 받은 plugins, MCP 서버, hooks는 이 머신에서 검토한 후 동기화하세요.
+
 Source에서 모든 Target으로 skill을 push합니다.
 
 MCP + hooks 연결 설정은 `skillshare sync mcp`를 사용하고, skill, agent, extras, MCP + hooks를

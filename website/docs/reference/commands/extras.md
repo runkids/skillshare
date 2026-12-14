@@ -144,6 +144,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--exclude <pattern>` | Skip files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
 | `--source <path>` | Custom source directory for this extra (overrides `extras_source` and default; relative to the project root in project mode) |
 | `--force` | Overwrite if extra already exists |
+| `--machine-local` | Keep this global extra on this machine. Its source files still follow the Git scope. |
 | `--no-tui` | Skip interactive wizard, use CLI flags only |
 | `--project, -p` | Create in project config (`.skillshare/`) |
 | `--global, -g` | Create in global config |
@@ -175,7 +176,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` only writes the config. It does not create the source file and does not sync. For a single-file extra it prints the full source and target file paths:
+`extras init` saves the definition and leaves file creation and sync to you. For a single-file extra it prints the full source and target file paths:
 
 ```
   Source    ~/dotfiles/prompts/system.md

@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+全局 `sync` 和 `pull` 会读取仓库根目录的 [`.skillshare.json`](/docs/reference/commands/shared)。请先在本机审核收到的插件、MCP 服务器和 hooks，再进行同步。
+
 把 skills 从 Source 推送到所有 Target。
 
 使用 `skillshare sync mcp` 处理 MCP 连接设置，或使用 `skillshare sync --all`

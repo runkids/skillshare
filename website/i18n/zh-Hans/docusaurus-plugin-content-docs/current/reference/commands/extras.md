@@ -81,6 +81,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--exclude <pattern>` | 跳过匹配的文件（[文件筛选](#choosing-files)），可重复。不能与 `symlink` mode 或 `--file` 一起使用 |
 | `--source <path>` | 该 extra 的自定义 source 目录（覆盖 `extras_source` 和默认值；project mode 下为相对于项目根目录的路径） |
 | `--force` | 如果 extra 已存在则覆盖 |
+| `--machine-local` | 仅在本机保存此全局 extra 的定义。源文件仍按 Git 范围同步。 |
 | `--no-tui` | 跳过交互式向导，仅使用 CLI flags |
 | `--project, -p` | 在 project 配置（`.skillshare/`）中创建 |
 | `--global, -g` | 在 global 配置中创建 |
@@ -112,7 +113,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` 只写入配置，不会创建 source 文件，也不会执行同步。对于单文件 extra，它会打印完整的 source 与 target 文件路径：
+`extras init` 会保存定义。创建文件和同步是单独的步骤。对于单文件 extra，它会显示源文件和目标文件的完整路径。
 
 ```
   Source    ~/dotfiles/prompts/system.md

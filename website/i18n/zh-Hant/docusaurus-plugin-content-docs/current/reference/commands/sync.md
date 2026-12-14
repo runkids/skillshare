@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+全域 `sync` 與 `pull` 會讀取儲存庫根目錄的 [`.skillshare.json`](/docs/reference/commands/shared)。請先在本機審查收到的外掛、MCP 伺服器與 hooks，再進行同步。
+
 把 skills 從 source 推送到所有 targets。
 
 MCP 連線設定請用 `skillshare sync mcp`，或用 `skillshare sync --all`
