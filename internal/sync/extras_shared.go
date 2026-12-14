@@ -118,6 +118,36 @@ func (p extraPlacements) record(path, source, mode string) error {
 	return nil
 }
 
+// RecordInstructionPlacement records a dashboard delivery only when
+// restore's own attachment record or a source-specific marker proves it.
+func RecordInstructionPlacement(f ExtraFile, placements map[string]string) error {
+	if err := CheckSharedParents(f.Target); err != nil {
+		return err
+	}
+	if config.ManagedExtraMode(f.Mode) {
+		if utils.IsSymlinkOrJunction(f.Target) {
+			return nil
+		}
+		data, err := os.ReadFile(f.Target)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if f.Mode == "import" {
+			if !f.hasImport(string(data)) {
+				return nil
+			}
+		} else if block, err := f.findContentBlock(strings.Split(string(data), "\n")); err != nil || block == nil {
+			return err
+		}
+	} else if !extraAttached(f.Target) || (f.Mode == "copy" && (!isOurExtraCopy(f.Target) || !contentEqual(f.Source, f.Target))) || (f.Mode != "copy" && !f.isOurLink()) {
+		return nil
+	}
+	return extraPlacements(placements).record(f.Target, f.Source, f.Mode)
+}
+
 func syncSharedFile(f ExtraFile, opts ExtraSyncOptions) (*ExtraResult, error) {
 	if err := CheckSharedParents(f.Target); err != nil {
 		return nil, err

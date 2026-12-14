@@ -346,6 +346,9 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 			r.Target = f.Target
 		}
 		result, err := syncpkg.SyncExtraFile(f, false, s.projectRoot)
+		if err == nil && result.Synced > 0 && !s.IsProjectMode() {
+			err = shared.RecordInstruction(s.cfg, extra.Name, f)
+		}
 		if err != nil {
 			r.Error = err.Error()
 		} else {
@@ -565,6 +568,9 @@ func (s *Server) handleResolveSharedInstructions(w http.ResponseWriter, r *http.
 		err = syncpkg.CollectBackExtraFile(f, s.projectRoot)
 	} else {
 		err = syncpkg.ReapplyExtraFile(f, s.projectRoot)
+	}
+	if err == nil && !s.IsProjectMode() {
+		err = shared.RecordInstruction(s.cfg, name, f)
 	}
 	args := map[string]any{"name": name, "target": body.Target, "path": body.Path, "action": body.Action, "scope": "ui"}
 	if err != nil {

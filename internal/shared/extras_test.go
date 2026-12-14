@@ -235,3 +235,44 @@ func TestSharedExtrasUntrusted(t *testing.T) {
 		mustExtra(t, os.Remove(link))
 	}
 }
+
+func TestSharedExtrasRenamePreservesOwnership(t *testing.T) {
+	a, home := extraMachine(t, "extras", "alpha")
+	a.Extras = []config.ExtraConfig{{Name: "old", Targets: []config.ExtraTargetConfig{{Path: filepath.Join(home, "alpha", "rules"), Mode: "copy"}, {Path: filepath.Join(home, "alpha", "commands")}}}}
+	mustExtra(t, SaveExtra(a, "", "old", false))
+	path := filepath.Join(a.EffectiveGitRoot(), filename)
+	first := readExtra(t, path)
+	a.Extras[0].Source = filepath.Join(a.EffectiveGitRoot(), "old")
+	a.Extras[0].Name = "new"
+	mustExtra(t, SaveExtra(a, "old", "new", false))
+	renamed := readExtra(t, path)
+	b, home := extraMachine(t, "extras", "alpha")
+	path = filepath.Join(b.EffectiveGitRoot(), filename)
+	for _, file := range []string{"changed", "stable"} {
+		writeExtra(t, filepath.Join(b.EffectiveGitRoot(), "old", file), "body")
+	}
+	changed := filepath.Join(home, "alpha", "rules", "changed")
+	for _, raw := range []string{first, renamed} {
+		writeExtra(t, path, raw)
+		_, err := Reconcile(b, false)
+		mustExtra(t, err)
+		deliverExtra(t, b)
+		if raw == first {
+			writeExtra(t, changed, "local")
+		}
+	}
+	if len(b.Extras) != 1 || b.Extras[0].Name != "new" {
+		t.Fatal("rename missed")
+	}
+	writeExtra(t, path, `{"version":1}`)
+	_, err := Reconcile(b, false)
+	mustExtra(t, err)
+	if readExtra(t, changed) != "local" {
+		t.Fatal("lost edited copy")
+	}
+	for _, dir := range []string{"rules", "commands"} {
+		if _, err := os.Lstat(filepath.Join(home, "alpha", dir, "stable")); !os.IsNotExist(err) {
+			t.Errorf("left %s delivery after rename", dir)
+		}
+	}
+}

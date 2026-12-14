@@ -187,15 +187,33 @@ func decodeExtra(cfg *config.Config, name string, raw json.RawMessage) (config.E
 				return e, nil, fmt.Errorf("shared target overlaps private state, configuration or source")
 			}
 		}
-		if utils.IsSymlinkOrJunction(dest) && !sync.LinksTo(dest, filepath.Join(e.Source, e.File)) {
-			return e, nil, fmt.Errorf("refusing linked shared target %s", dest)
-		}
 		if err := sync.CheckSharedParents(dest); err != nil {
 			return e, nil, err
 		}
 		e.Targets = append(e.Targets, et)
 	}
 	return e, missing, nil
+}
+
+// A source change is checked before the old delivery is detached. Accept
+// that link only when the private receipt still matches its destination.
+func checkExtraDelivery(e config.ExtraConfig, records map[string]string) error {
+	if err := sync.CheckSharedSource(e.Source, e.File); err != nil {
+		return err
+	}
+	for _, t := range e.Targets {
+		dest := t.Path
+		if e.File != "" {
+			dest = filepath.Join(dest, cmp.Or(t.As, e.File))
+		}
+		if !utils.IsSymlinkOrJunction(dest) || sync.LinksTo(dest, filepath.Join(e.Source, e.File)) {
+			continue
+		}
+		if src, ok := strings.CutPrefix(records[dest], "link:"); !ok || !sync.LinksTo(dest, src) {
+			return fmt.Errorf("refusing linked shared target %s", dest)
+		}
+	}
+	return nil
 }
 
 func validateExtras(cfg *config.Config, m *Manifest) error {
@@ -245,14 +263,43 @@ func publishExtra(cfg *config.Config, m *Manifest, s *State, name string) error 
 	if _, _, err := decodeExtra(cfg, name, raw); err != nil {
 		return err
 	}
-	if err := sync.CheckSharedSource(e.Source, e.File); err != nil {
+	if err := checkExtraDelivery(e, s.Placements[name]); err != nil {
 		return err
+	}
+	if e.File != "" {
+		for _, t := range e.Targets {
+			f := sync.NewExtraFile(e.Source, e.File, t.Path, t.As, t.Mode)
+			if err := rememberInstruction(s, name, f); err != nil {
+				return err
+			}
+		}
 	}
 	m.Section("extras")[name] = raw
 	s.Extras[name] = e
 	s.Approved[key] = digest(raw)
 	s.Applied[key] = digest(raw)
 	return nil
+}
+
+// RecordInstruction refreshes a placement after an explicit dashboard
+// write that did not change the extra definition.
+func RecordInstruction(cfg *config.Config, name string, f sync.ExtraFile) error {
+	if !extraScope(cfg) {
+		return nil
+	}
+	return Update(cfg, func(_ *Manifest, s *State) error {
+		if _, ok := s.Extras[name]; !ok {
+			return nil
+		}
+		return rememberInstruction(s, name, f)
+	})
+}
+
+func rememberInstruction(s *State, name string, f sync.ExtraFile) error {
+	if s.Placements[name] == nil {
+		s.Placements[name] = map[string]string{}
+	}
+	return sync.RecordInstructionPlacement(f, s.Placements[name])
 }
 
 // SaveExtra persists one global edit. An empty old name denotes creation.
@@ -342,7 +389,7 @@ func SaveInstructionTargets(cfg *config.Config) error {
 	}, candidate.Write)
 }
 
-func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool) ([]string, error) {
+func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool, selected ...string) ([]string, error) {
 	var notices []string
 
 	names := map[string]bool{}
@@ -354,6 +401,9 @@ func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool) ([]
 	}
 	cfg.Extras = slices.Clone(cfg.Extras)
 	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if len(selected) > 0 && selected[0] != "" && selected[0] != name {
+			continue
+		}
 		raw, key := m.Extras[name], "extras/"+name
 		old, owned := s.Extras[name]
 		idx := extraIndex(cfg, name)
@@ -384,7 +434,7 @@ func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool) ([]
 		if err != nil {
 			return nil, err
 		}
-		if err := sync.CheckSharedSource(e.Source, e.File); err != nil {
+		if err := checkExtraDelivery(e, s.Placements[name]); err != nil {
 			return nil, err
 		}
 		for _, t := range missing {
@@ -416,6 +466,21 @@ func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool) ([]
 
 func cleanupExtras(cfg *config.Config, s *State, before map[string]config.ExtraConfig) error {
 	for name, e := range before {
+		// A dashboard rename changes only the key. Keep the original hashes,
+		// including those of copies edited locally since delivery.
+		if _, present := s.Extras[name]; !present && len(s.Placements[name]) > 0 {
+			for next, after := range s.Extras {
+				if _, existing := before[next]; existing {
+					continue
+				}
+				after.Name = name
+				if reflect.DeepEqual(e, after) {
+					s.Placements[next] = s.Placements[name]
+					delete(s.Placements, name)
+					break
+				}
+			}
+		}
 		if reflect.DeepEqual(e, s.Extras[name]) || len(s.Placements[name]) == 0 {
 			continue
 		}
