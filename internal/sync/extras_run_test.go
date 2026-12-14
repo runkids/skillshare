@@ -90,3 +90,38 @@ func TestRunExtraTargets_ReportsModeAndExtensionErrors(t *testing.T) {
 		t.Fatalf("expected both errors, no sync and configured mode, got %+v", got)
 	}
 }
+
+func TestRunExtraTargetsSharedMergeFallbackPrunesOwnedCopies(t *testing.T) {
+	withoutFileLinks(t)
+	src, tgt := setupExtrasTest(t, map[string]string{"owned.md": "body", "edited.md": "body"})
+	opts := runTestOptions()
+	opts.Placements = map[string]string{}
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
+	run := RunExtraTargets(extra, src, opts).Targets[0]
+	if run.Err != nil || run.Result.Synced != 2 {
+		t.Fatalf("first delivery: %+v", run)
+	}
+	for _, name := range []string{"owned.md", "edited.md"} {
+		if !isRegularFile(t, filepath.Join(tgt, name)) {
+			t.Fatal("missing fallback copy")
+		}
+		if err := os.Remove(filepath.Join(src, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"edited.md", "local.md"} {
+		if err := os.WriteFile(filepath.Join(tgt, name), []byte("local"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run = RunExtraTargets(extra, src, opts).Targets[0]
+	owned := filepath.Join(tgt, "owned.md")
+	if _, err := os.Lstat(owned); !os.IsNotExist(err) || run.Err != nil || run.Result.Pruned != 1 || opts.Placements[owned] != "" {
+		t.Fatalf("owned fallback copy not pruned: %+v", run)
+	}
+	for _, name := range []string{"edited.md", "local.md"} {
+		if readFile(t, filepath.Join(tgt, name)) != "local" {
+			t.Fatal("lost local changes")
+		}
+	}
+}

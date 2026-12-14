@@ -108,7 +108,7 @@ func TestSharedExtrasTwoMachines(t *testing.T) {
 	}
 	b.Extras[0].Targets[0].Exclude = append(b.Extras[0].Targets[0].Exclude, "other2.md")
 	mustExtra(t, SaveExtra(b, "rules", "rules", false))
-	if !strings.Contains(readExtra(t, manifest), `"tool": "beta"`) {
+	if raw := readExtra(t, manifest); !strings.Contains(raw, `"tool": "beta"`) || !strings.Contains(raw, "other2.md") {
 		t.Fatal("edit lost absent tool")
 	}
 	b.Targets["beta"] = config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, "beta", "skills")}}
@@ -119,6 +119,10 @@ func TestSharedExtrasTwoMachines(t *testing.T) {
 		t.Fatal("newly configured tool skipped")
 	}
 	deliverExtra(t, b)
+	betaFile := filepath.Join(home, "beta", "commands", "sub", "keep.md")
+	if readExtra(t, betaFile) != "keep.md" || sync.CanCreateFileLink() && !sync.LinksTo(betaFile, filepath.Join(dir, "sub", "keep.md")) {
+		t.Fatal("newly configured tool did not receive content")
+	}
 	mustExtra(t, os.Rename(dir, dir+"-removed"))
 	writeExtra(t, manifest, `{"version":1}`)
 	_, err = Reconcile(b, true)
@@ -264,6 +268,11 @@ func TestSharedExtrasRenamePreservesOwnership(t *testing.T) {
 	if len(b.Extras) != 1 || b.Extras[0].Name != "new" {
 		t.Fatal("rename missed")
 	}
+	for _, dir := range []string{"rules", "commands"} {
+		if readExtra(t, filepath.Join(home, "alpha", dir, "stable")) != "body" {
+			t.Fatalf("missing %s delivery after rename", dir)
+		}
+	}
 	writeExtra(t, path, `{"version":1}`)
 	_, err := Reconcile(b, false)
 	mustExtra(t, err)
@@ -274,5 +283,64 @@ func TestSharedExtrasRenamePreservesOwnership(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(home, "alpha", dir, "stable")); !os.IsNotExist(err) {
 			t.Errorf("left %s delivery after rename", dir)
 		}
+	}
+}
+
+func TestSharedExtrasRejectChangedToolResolution(t *testing.T) {
+	for _, removing := range []bool{false, true} {
+		cfg, home := extraMachine(t, "extras", "alpha")
+		beta := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, "beta", "skills")}}
+		if removing {
+			cfg.Targets["beta"] = beta
+			mustExtra(t, cfg.Save())
+		}
+		path := filepath.Join(cfg.EffectiveGitRoot(), filename)
+		raw := `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules"},{"tool":"beta","path":"rules"}]}}}`
+		writeExtra(t, path, raw)
+		_, err := Reconcile(cfg, false)
+		mustExtra(t, err)
+		name := "rules"
+		if removing {
+			delete(cfg.Targets, "beta")
+			name = "renamed"
+		} else {
+			cfg.Targets["beta"] = beta
+		}
+		mustExtra(t, cfg.Save())
+		cfg.Extras[0].Name = name
+		cfg.Extras[0].Targets[0].Mode = "copy"
+		if err := SaveExtra(cfg, "rules", name, false); err == nil || !strings.Contains(err.Error(), "sync first") || readExtra(t, path) != raw {
+			t.Fatalf("stale tool mapping (removing=%v): %v", removing, err)
+		}
+	}
+}
+
+func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
+	cfg, home := extraMachine(t, "extras", "alpha")
+	src := filepath.Join(cfg.EffectiveGitRoot(), "rules")
+	dest := filepath.Join(home, "alpha", "rules")
+	path := filepath.Join(cfg.EffectiveGitRoot(), filename)
+	writeExtra(t, filepath.Join(src, "a.md"), "body")
+	for _, mode := range []string{"copy", "symlink"} {
+		writeExtra(t, path, `{"version":1,"extras":{"rules":{"source":"rules","targets":[{"tool":"alpha","path":"rules","mode":"`+mode+`"}]}}}`)
+		_, err := Reconcile(cfg, false)
+		mustExtra(t, err)
+		deliverExtra(t, cfg)
+		if sync.LinksTo(dest, src) != (mode == "symlink") || readExtra(t, filepath.Join(dest, "a.md")) != "body" {
+			t.Fatalf("missing remote %s delivery", mode)
+		}
+	}
+	cfg.Extras[0].Targets[0].Mode = "copy"
+	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+	deliverExtra(t, cfg)
+	if sync.LinksTo(dest, src) || readExtra(t, filepath.Join(dest, "a.md")) != "body" {
+		t.Fatal("failed to return to copy mode")
+	}
+	writeExtra(t, filepath.Join(dest, "a.md"), "edited")
+	cfg.Extras[0].Targets[0].Mode = "symlink"
+	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+	deliverExtra(t, cfg)
+	if sync.LinksTo(dest, src) || readExtra(t, filepath.Join(dest, "a.md")) != "edited" {
+		t.Fatal("replaced edited target")
 	}
 }

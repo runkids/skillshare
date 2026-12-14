@@ -124,8 +124,29 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 		if err := CheckSharedParents(targetPath); err != nil {
 			return nil, err
 		}
-		if mode != "symlink" && utils.IsSymlinkOrJunction(targetPath) {
-			return nil, fmt.Errorf("refusing linked shared target %s", targetPath)
+		if (mode == "merge" || mode == "copy") && utils.IsSymlinkOrJunction(targetPath) {
+			if opts.placements[targetPath] != "link:"+sourcePath || !LinksTo(targetPath, sourcePath) {
+				return nil, fmt.Errorf("refusing linked shared target %s", targetPath)
+			}
+			if opts.DryRun {
+				return &ExtraResult{Synced: 1}, nil
+			}
+			if _, errs := pruneExtraSymlinkTarget(targetPath); len(errs) != 0 {
+				return nil, fmt.Errorf("%s", errs[0])
+			}
+			delete(opts.placements, targetPath)
+		}
+		if mode == "symlink" && !opts.DryRun {
+			if info, err := os.Lstat(targetPath); err == nil && info.IsDir() && !utils.IsLinkMode(targetPath, info.Mode()) {
+				// Remote edits already detached old files during reconciliation.
+				// A local mode change may still have per-file receipts to clear.
+				if len(opts.placements) > 0 {
+					if _, errs := pruneExtraOrphans(targetPath, sourcePath, nil, "copy", opts.placements); len(errs) != 0 {
+						return nil, fmt.Errorf("%s", errs[0])
+					}
+				}
+				cleanEmptyParents(targetPath, filepath.Dir(targetPath))
+			}
 		}
 	}
 	switch mode {
@@ -447,6 +468,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	result := &ExtraResult{}
 
 	var copies *copyTracker
+	sharedMerge := mode == "merge" && opts.placements != nil
 	if mode == "merge" {
 		if opts.placements == nil {
 			copies = loadCopyTracker(targetPath)
@@ -524,9 +546,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 
-	// Prune merge-mode symlink orphans (only when not dry-run). Copy targets do
-	// not carry ownership metadata, so sync must not delete local files that are
-	// absent from the current source set.
+	// Merge still prunes its recorded copies when file links are unavailable.
 	if !dryRun {
 		sourceSet := make(map[string]bool, len(files))
 		if target.Flatten {
@@ -538,7 +558,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 				sourceSet[f] = true
 			}
 		}
-		if mode == "merge" {
+		if mode == "merge" || sharedMerge {
 			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode, opts.placements)
 			result.Pruned = pruned
 			result.Errors = append(result.Errors, pruneErrors...)

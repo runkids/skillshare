@@ -241,21 +241,26 @@ func publishExtra(cfg *config.Config, m *Manifest, s *State, name string) error 
 		return fmt.Errorf("unknown extra %q", name)
 	}
 	e := resolvedExtra(cfg, cfg.Extras[idx])
-	d, err := encodeExtra(cfg, e)
-	if err != nil {
-		return err
-	}
+	var missing []extraTarget
 	key := "extras/" + name
 	if prev := m.Extras[name]; prev != nil {
 		if s.Applied[key] != digest(prev) {
 			return fmt.Errorf("shared extra %q changed or belongs to another machine; sync first", name)
 		}
-		_, missing, err := decodeExtra(cfg, name, prev)
+		resolved, skipped, err := decodeExtra(cfg, name, prev)
 		if err != nil {
 			return err
 		}
-		d.Targets = append(d.Targets, missing...)
+		if !reflect.DeepEqual(resolved.Targets, s.Extras[name].Targets) {
+			return fmt.Errorf("configured tools for shared extra %q changed; sync first", name)
+		}
+		missing = skipped
 	}
+	d, err := encodeExtra(cfg, e)
+	if err != nil {
+		return err
+	}
+	d.Targets = append(d.Targets, missing...)
 	raw, err := json.Marshal(d)
 	if err != nil {
 		return err
@@ -341,6 +346,7 @@ func SaveExtra(cfg *config.Config, old, name string, machineLocal bool) error {
 					m.Section("extras")[name] = m.Extras[old]
 					s.Applied["extras/"+name] = s.Applied[key]
 					s.Placements[name] = s.Placements[old]
+					s.Extras[name] = s.Extras[old]
 				}
 				if !machineLocal {
 					delete(m.Extras, old)
