@@ -306,17 +306,30 @@ func transact(cfg *config.Config, dryRun, requireManifest bool, fn edit, save fu
 // Reconcile refreshes cfg for the current sync. Preview uses the same
 // in-memory edits but never saves config, state, or the source document.
 func Reconcile(cfg *config.Config, dryRun bool, selected ...string) ([]string, error) {
-	notes, _, err := reconcile(cfg, dryRun, selected, nil)
+	notes, _, err := reconcile(cfg, dryRun, selected, "", nil)
 	return notes, err
 }
 
 // ReconcileSync also returns the extras owned by this revision, so plain
 // sync can deliver them without opting in unrelated local or project extras.
 func ReconcileSync(cfg *config.Config, dryRun bool, preflight func([]byte) error) ([]string, map[string]bool, error) {
-	return reconcile(cfg, dryRun, nil, preflight)
+	return reconcile(cfg, dryRun, nil, "", preflight)
 }
 
-func reconcile(cfg *config.Config, dryRun bool, selected []string, preflight func([]byte) error) ([]string, map[string]bool, error) {
+// ReconcileExtra restricts import and cleanup to the requested extra.
+// An empty name selects all global extras.
+func ReconcileExtra(cfg *config.Config, dryRun bool, name string) ([]string, error) {
+	notes, _, err := reconcile(cfg, dryRun, []string{"extras"}, name, nil)
+	return notes, err
+}
+
+// ReconcileNative previews a scoped sync against the proposed config before saving it.
+func ReconcileNative(cfg *config.Config, dryRun bool, kind string, preflight func([]byte) error) ([]string, error) {
+	notes, _, err := reconcile(cfg, dryRun, []string{kind}, "", preflight)
+	return notes, err
+}
+
+func reconcile(cfg *config.Config, dryRun bool, selected []string, onlyExtra string, preflight func([]byte) error) ([]string, map[string]bool, error) {
 	var managed map[string]bool
 	if _, err := os.Lstat(filepath.Join(cfg.EffectiveGitRoot(), filename)); os.IsNotExist(err) {
 		return nil, nil, nil
@@ -349,7 +362,7 @@ func reconcile(cfg *config.Config, dryRun bool, selected []string, preflight fun
 		if len(selected) == 0 || slices.Contains(selected, "extras") {
 			beforeExtras = maps.Clone(s.Extras)
 			state = s
-			notes, err = reconcileExtras(next, m, s, dryRun)
+			notes, err = reconcileExtras(next, m, s, dryRun, onlyExtra)
 			if err != nil {
 				return err
 			}

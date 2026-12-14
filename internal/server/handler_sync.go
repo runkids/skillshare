@@ -75,30 +75,24 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		body.Project = root
 	}
 
-	var notes []string
-	var managed map[string]bool
-	if body.Kind == "" && body.Project == "" && !s.IsProjectMode() {
-		if body.DryRun {
-			original := *s.cfg
-			defer func() { *s.cfg = original }()
-		}
-		var err error
-		notes, managed, err = shared.ReconcileSync(s.cfg, body.DryRun, nil)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-	}
 	out, code, err := s.syncResources(start, body.DryRun, body.Force, body.Kind, body.Project)
 	if err != nil {
 		writeError(w, code, err.Error())
 		return
 	}
 
-	out.warnings = append(out.warnings, notes...)
-	if body.Kind == "" && len(managed) > 0 {
-		extras := s.syncExtrasMatching(func(name string) bool { return managed[name] }, body.DryRun, body.Force)
-		out.warnings = append(out.warnings, extraSyncWarnings(extras)...)
+	// The dashboard submits extras separately. Report pending definitions
+	// without importing, pruning or delivering anything outside this request.
+	if body.Kind == "" && body.Project == "" && !s.IsProjectMode() {
+		entries, err := shared.List(s.cfg)
+		if err != nil {
+			out.warnings = append(out.warnings, err.Error())
+		}
+		for _, entry := range entries {
+			if entry.Status == "pending" {
+				out.warnings = append(out.warnings, "pending review: skillshare shared review "+entry.Kind+" "+entry.Name)
+			}
+		}
 	}
 	resp := map[string]any{
 		"results":          out.results,

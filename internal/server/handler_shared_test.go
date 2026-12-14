@@ -20,7 +20,7 @@ func TestHandleSync_SharedManifest(t *testing.T) {
 		code int
 		want string
 	}{
-		{`{"version":2}`, http.StatusBadRequest, "unsupported"},
+		{`{"version":2}`, http.StatusOK, "unsupported"},
 		{`{"version":1,"mcp":{"demo":{"command":"fixture-command","targets":[]}}}`, http.StatusOK, "pending review"},
 	} {
 		if err := os.WriteFile(path, []byte(tc.body), 0644); err != nil {
@@ -35,5 +35,36 @@ func TestHandleSync_SharedManifest(t *testing.T) {
 		if err != nil || cfg.MCP != nil || s.cfg.MCP != nil {
 			t.Fatal("dashboard applied an unreviewed server")
 		}
+	}
+}
+
+func TestHandleSync_SharedExtrasSelection(t *testing.T) {
+	s, home, call := extrasManifestServer(t)
+	root := s.cfg.EffectiveGitRoot()
+	for _, name := range []string{"first", "second"} {
+		call("POST", "/api/extras", `{"name":"`+name+`","targets":[{"path":"~/`+name+`","mode":"copy"}]}`)
+		if err := os.WriteFile(filepath.Join(root, name, "file"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call("POST", "/api/extras/sync", `{}`)
+	if err := os.WriteFile(filepath.Join(root, ".skillshare.json"), []byte(`{"version":1}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string, exists bool) {
+		t.Helper()
+		_, err := os.Stat(filepath.Join(home, name, "file"))
+		if (exists && err != nil) || (!exists && !os.IsNotExist(err)) {
+			t.Fatalf("%s: want exists=%t, got %v", name, exists, err)
+		}
+	}
+	call("POST", "/api/sync", `{}`)
+	check("first", true)
+	check("second", true)
+	call("POST", "/api/extras/sync", `{"name":"first"}`)
+	check("first", false)
+	check("second", true)
+	if rr := serveExtras(s, "POST", "/api/extras/sync", `{"name":"unknown"}`); rr.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for an unknown name, got %d", rr.Code)
 	}
 }

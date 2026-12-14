@@ -182,3 +182,43 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 		t.Fatalf("mode not saved:\n%s", data)
 	}
 }
+
+func TestExtrasDoSync_SharedSelection(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(home, "config.yaml"))
+	root := filepath.Join(home, "extras")
+	cfg := &config.Config{GitRoot: "extras", ExtrasSource: root, Targets: map[string]config.TargetConfig{"demo": {Skills: &config.ResourceTargetConfig{Path: filepath.Join(home, "demo", "skills")}}}}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "guide"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "guide", "file"), []byte("fixture"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(root, ".skillshare.json")
+	if err := os.WriteFile(manifest, []byte(`{"version":1,"extras":{"guide":{"source":"guide","targets":[{"tool":"demo","path":"rules","mode":"copy"}]}}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	model := extrasListTUIModel{cfg: cfg}
+	if _, err := model.doSync("guide", ""); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(home, "demo", "rules", "file")
+	if _, err := os.Stat(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, []byte(`{"version":1}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.doSync("guide", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("removed definition still delivered: %v", err)
+	}
+}

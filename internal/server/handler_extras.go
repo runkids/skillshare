@@ -663,7 +663,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 			defer func() { s.cfg = old }()
 		}
 		var err error
-		notices, err = shared.Reconcile(s.cfg, body.DryRun, "extras")
+		notices, err = shared.ReconcileExtra(s.cfg, body.DryRun, body.Name)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -694,7 +694,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 	results := s.syncExtrasMatching(match, body.DryRun, body.Force)
 
-	if body.Name != "" && len(results) == 0 {
+	if body.Name != "" && len(results) == 0 && len(notices) == 0 {
 		writeError(w, http.StatusNotFound, "extra not found: "+body.Name)
 		return
 	}

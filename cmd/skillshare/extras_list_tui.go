@@ -1054,7 +1054,7 @@ func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*c
 			return extra, []config.ExtraTargetConfig{t}, nil
 		}
 	}
-	return extra, extra.Targets, nil
+	return nil, nil, fmt.Errorf("target %q no longer belongs to extra %q", targetPath, name)
 }
 
 func (m extrasListTUIModel) projectRoot() string {
@@ -1065,7 +1065,27 @@ func (m extrasListTUIModel) projectRoot() string {
 }
 
 func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
+	var notices []string
+	if _, _, projectExtra := config.SplitProjectTarget(name); m.projCfg == nil && !projectExtra {
+		// Execute against a fresh snapshot, without mutating the TUI's copy
+		// while the background command runs.
+		cfg, err := config.Load()
+		if err != nil {
+			return "", err
+		}
+		notices, err = shared.ReconcileExtra(cfg, false, name)
+		if err != nil {
+			return "", err
+		}
+		m.cfg = cfg
+		m.sourceFunc = func(e config.ExtraConfig) string {
+			return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		}
+	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
+	if err != nil && len(notices) > 0 {
+		return strings.Join(notices, ", "), nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -1105,7 +1125,8 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		}
 		synced++
 	}
-	return fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced), nil
+	notices = append(notices, fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced))
+	return strings.Join(notices, ", "), nil
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
