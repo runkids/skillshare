@@ -43,7 +43,7 @@ flowchart TD
 |------|--------|
 | Targets | 감지된 모든 AI CLI |
 | Import | 그 도구들에 이미 있는 모든 skill |
-| Git | 켜짐. skill만 버전 관리하며, remote를 연결하면 skills, agents, extras를 버전 관리합니다. Plugins, MCP servers, hooks는 각 머신의 `config.yaml`에 남습니다 |
+| Git | 켜짐. skill만 버전 관리하며, remote를 연결하면 skills, agents, extras를 버전 관리합니다. 플러그인, MCP 서버, hooks는 `shared publish`로 개별 공유할 수 있습니다 |
 | Built-in skill | 설치 |
 | Sync | 예 |
 

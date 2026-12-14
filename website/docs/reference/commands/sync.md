@@ -130,7 +130,7 @@ Setting an explicit `path:` for a target opts it out of the cleanup, and
 Push skills from source to all targets.
 
 ```bash
-skillshare sync              # Sync skills to all targets
+skillshare sync              # Sync skills and enabled shared extras globally
 skillshare sync agents       # Sync agents only
 skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 skillshare sync --dry-run    # Preview changes
@@ -593,7 +593,7 @@ flowchart TD
 Agents are synced separately from skills. Use `sync agents` for agent-only sync, or `sync --all` to include skills, agents, extras, MCP, and hooks:
 
 ```bash
-skillshare sync              # Sync skills only (default)
+skillshare sync              # Sync skills and enabled shared extras globally
 skillshare sync agents       # Sync agents only
 skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 ```

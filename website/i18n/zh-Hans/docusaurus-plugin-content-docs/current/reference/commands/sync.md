@@ -126,7 +126,7 @@ skillshare 留在 `.claude/skills` 里的链接。`target remove` 则会把这�
 把 skills 从 Source 推送到所有 Target。
 
 ```bash
-skillshare sync              # 把 skills 同步到所有 Target
+skillshare sync              # 全局模式下同步 skills 和已启用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 skillshare sync --dry-run    # 预览变更
@@ -608,7 +608,7 @@ Agents 与 skills 分开同步。使用 `sync agents` 只同步 agents，或使�
 以包含 skills、agents、extras 和 MCP + hooks：
 
 ```bash
-skillshare sync              # 只同步 skills（默认）
+skillshare sync              # 全局模式下同步 skills 和已启用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```

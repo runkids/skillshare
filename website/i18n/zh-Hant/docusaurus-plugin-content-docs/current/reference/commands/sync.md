@@ -113,7 +113,7 @@ Project sync 會把它們清掉。對於每個沒有明確指定 `path:` 的 tar
 把 skills 從 source 推送到所有 targets。
 
 ```bash
-skillshare sync              # 同步 skills 到所有 targets
+skillshare sync              # 全域模式下同步 skills 和已啟用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 skillshare sync --dry-run    # 預覽變更
@@ -574,7 +574,7 @@ flowchart TD
 Agents 與 skills 是分開同步的。用 `sync agents` 只同步 agents，或用 `sync --all` 一併包含 skills、agents、extras 與 MCP + hooks：
 
 ```bash
-skillshare sync              # 只同步 skills（預設）
+skillshare sync              # 全域模式下同步 skills 和已啟用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```
