@@ -127,15 +127,24 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 	}
 	switch mode {
 	case "symlink":
-		if opts.placements != nil && opts.Force && ExtraDirLinkState(sourcePath, targetPath) == ExtraLinkNotLink {
-			if err := opts.placements.clearSharedFolder(targetPath, opts.DryRun); err != nil {
-				return nil, err
+		created := false
+		if opts.placements != nil {
+			state := ExtraDirLinkState(sourcePath, targetPath)
+			if state == ExtraLinkElsewhere || opts.Force && state == ExtraLinkNotLink {
+				clear := opts.placements.detachLink
+				if state == ExtraLinkNotLink {
+					clear = opts.placements.clearSharedFolder
+				}
+				if err := clear(targetPath, opts.DryRun); err != nil {
+					return nil, err
+				}
+				if opts.DryRun {
+					return &ExtraResult{Synced: 1}, nil
+				}
+				state = ExtraDirLinkState(sourcePath, targetPath)
 			}
-			if opts.DryRun {
-				return &ExtraResult{Synced: 1}, nil
-			}
+			created = state == ExtraLinkMissing
 		}
-		created := opts.placements != nil && ExtraDirLinkState(sourcePath, targetPath) == ExtraLinkMissing
 		result, err := syncExtraSymlinkMode(sourcePath, targetPath, opts.DryRun, opts.Force && opts.placements == nil, opts.ProjectRoot)
 		if created && !opts.DryRun && err == nil && result.Synced > 0 {
 			// Forget receipts for files removed before the switch too.
@@ -483,14 +492,8 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 
 	replacingLink := opts.placements != nil && utils.IsSymlinkOrJunction(targetPath)
 	if replacingLink {
-		if opts.placements[targetPath] != "link:"+sourcePath || !LinksTo(targetPath, sourcePath) {
-			return nil, fmt.Errorf("refusing linked shared target %s", targetPath)
-		}
-		if !dryRun {
-			if _, errs := pruneExtraSymlinkTarget(targetPath); len(errs) != 0 {
-				return nil, fmt.Errorf("%s", errs[0])
-			}
-			delete(opts.placements, targetPath)
+		if err := opts.placements.detachLink(targetPath, dryRun); err != nil {
+			return nil, err
 		}
 	}
 
@@ -729,8 +732,8 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 		// Source doesn't exist — candidate for pruning
 		if mode == "merge" {
-			// In merge mode, only prune symlinks (don't delete user's local files)
-			if !utils.IsLinkMode(path, info.Mode()) || !PrunableLink(path, sourcePath) {
+			// A verified receipt also covers a link to the previous source.
+			if !utils.IsLinkMode(path, info.Mode()) || placements == nil && !PrunableLink(path, sourcePath) {
 				return nil
 			}
 		}

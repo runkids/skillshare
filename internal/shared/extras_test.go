@@ -374,3 +374,107 @@ func TestSharedExtrasChangeDirectoryMode(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedExtrasRepublishSourceLinks(t *testing.T) {
+	for _, file := range []string{"", "rule.md"} {
+		t.Run("link-"+file, func(t *testing.T) {
+			if file != "" && !sync.CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
+			cfg, home := extraMachine(t, "extras", "alpha")
+			dest := filepath.Join(home, "alpha", "rules")
+			old, next := filepath.Join(cfg.EffectiveGitRoot(), "old"), filepath.Join(cfg.EffectiveGitRoot(), "new")
+			for _, src := range []string{old, next} {
+				writeExtra(t, filepath.Join(src, "rule.md"), filepath.Base(src))
+			}
+			cfg.Extras = []config.ExtraConfig{{Name: "rules", Source: old, File: file, Targets: []config.ExtraTargetConfig{{Path: dest, Mode: "symlink"}}}}
+			mustExtra(t, SaveExtra(cfg, "", "rules", false))
+			deliverExtra(t, cfg)
+			link := filepath.Join(dest, file)
+			if !sync.LinksTo(link, filepath.Join(old, file)) {
+				t.Fatal("initial link missing")
+			}
+			cfg.Extras[0].Source = next
+			mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+			_, err := Reconcile(cfg, false)
+			mustExtra(t, err)
+			deliverExtra(t, cfg)
+			if !sync.LinksTo(link, filepath.Join(next, file)) || readExtra(t, filepath.Join(dest, "rule.md")) != "new" {
+				t.Fatal("old link still active after republishing")
+			}
+			cfg.Extras[0].Source = old
+			mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+			mustExtra(t, os.Remove(link))
+			foreign := filepath.Join(home, "local")
+			writeExtra(t, filepath.Join(foreign, "rule.md"), "local")
+			_, err = sync.SyncExtraTarget(cfg.Extras[0], cfg.Extras[0].Targets[0], foreign, dest, "symlink", nil, sync.ExtraSyncOptions{})
+			mustExtra(t, err)
+			if _, err := Reconcile(cfg, false); err == nil || !strings.Contains(err.Error(), "refusing linked shared target") || !sync.LinksTo(link, filepath.Join(foreign, file)) {
+				t.Fatalf("foreign replacement not protected: %v", err)
+			}
+		})
+	}
+}
+
+func TestSharedExtrasCaseOnlyRename(t *testing.T) {
+	for _, scope := range []string{"", "rules", "Rules"} {
+		t.Run("selected-"+scope, func(t *testing.T) {
+			cfg, home := extraMachine(t, "extras", "alpha")
+			path := filepath.Join(cfg.EffectiveGitRoot(), filename)
+			for _, file := range []string{"stable", "changed"} {
+				writeExtra(t, filepath.Join(cfg.EffectiveGitRoot(), "src", file), "body")
+			}
+			dest := filepath.Join(home, "alpha", "rules")
+			local := filepath.Join(dest, "changed")
+			for i, name := range []string{"rules", "Rules", "rules"} {
+				writeExtra(t, path, `{"version":1,"extras":{"`+name+`":{"source":"src","targets":[{"tool":"alpha","path":"rules","mode":"copy"}]}}}`)
+				selected := scope
+				if i == 0 {
+					selected = ""
+				}
+				notes, current, err := ReconcileExtra(cfg, false, selected)
+				mustExtra(t, err)
+				if len(cfg.Extras) != 1 || cfg.Extras[0].Name != name || selected != "" && current != name {
+					t.Fatalf("rename to %s missed: %+v %v", name, cfg.Extras, notes)
+				}
+				deliverExtra(t, cfg)
+				if i == 0 {
+					writeExtra(t, local, "edited")
+				}
+				if readExtra(t, local) != "edited" || readExtra(t, filepath.Join(dest, "stable")) != "body" {
+					t.Fatal("rename lost edits or delivery")
+				}
+			}
+			writeExtra(t, path, `{"version":1}`)
+			_, err := Reconcile(cfg, false)
+			mustExtra(t, err)
+			if _, err := os.Lstat(filepath.Join(dest, "stable")); !os.IsNotExist(err) || readExtra(t, local) != "edited" {
+				t.Fatal("lost receipts on rename")
+			}
+		})
+	}
+}
+
+func TestSharedExtrasRepublishSourceMerge(t *testing.T) {
+	cfg, home := extraMachine(t, "extras", "alpha")
+	old, next := filepath.Join(cfg.EffectiveGitRoot(), "old"), filepath.Join(cfg.EffectiveGitRoot(), "new")
+	dest := filepath.Join(home, "alpha", "rules")
+	writeExtra(t, filepath.Join(old, "stable"), "before")
+	writeExtra(t, filepath.Join(old, "removed"), "old")
+	writeExtra(t, filepath.Join(next, "stable"), "after")
+	cfg.Extras = []config.ExtraConfig{{Name: "rules", Source: old, Targets: []config.ExtraTargetConfig{{Path: dest}}}}
+	mustExtra(t, SaveExtra(cfg, "", "rules", false))
+	deliverExtra(t, cfg)
+	if readExtra(t, filepath.Join(dest, "removed")) != "old" {
+		t.Fatal("missing initial delivery")
+	}
+	writeExtra(t, filepath.Join(dest, "local"), "mine")
+	cfg.Extras[0].Source = next
+	mustExtra(t, SaveExtra(cfg, "rules", "rules", false))
+	_, err := Reconcile(cfg, false)
+	mustExtra(t, err)
+	deliverExtra(t, cfg)
+	if _, err := os.Lstat(filepath.Join(dest, "removed")); !os.IsNotExist(err) || readExtra(t, filepath.Join(dest, "stable")) != "after" || readExtra(t, filepath.Join(dest, "local")) != "mine" {
+		t.Fatal("stale merge delivery after source change")
+	}
+}

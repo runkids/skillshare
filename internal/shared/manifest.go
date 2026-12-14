@@ -317,10 +317,16 @@ func ReconcileSync(cfg *config.Config, dryRun bool, preflight func([]byte) error
 }
 
 // ReconcileExtra restricts import and cleanup to the requested extra.
+// Return the current spelling for callers selecting a renamed entry.
 // An empty name selects all global extras.
-func ReconcileExtra(cfg *config.Config, dryRun bool, name string) ([]string, error) {
-	notes, _, err := reconcile(cfg, dryRun, []string{"extras"}, name, nil)
-	return notes, err
+func ReconcileExtra(cfg *config.Config, dryRun bool, name string) ([]string, string, error) {
+	notes, managed, err := reconcile(cfg, dryRun, []string{"extras"}, name, nil)
+	if name != "" && err == nil {
+		if idx := extraIndex(cfg, name); idx >= 0 && managed[cfg.Extras[idx].Name] {
+			name = cfg.Extras[idx].Name
+		}
+	}
+	return notes, name, err
 }
 
 // ReconcileNative previews a scoped sync against the proposed config before saving it.

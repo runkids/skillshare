@@ -148,12 +148,36 @@ func RecordInstructionPlacement(f ExtraFile, placements map[string]string) error
 	return extraPlacements(placements).record(f.Target, f.Source, f.Mode)
 }
 
+// A local reinitialization can publish a new source before the next sync.
+// Only detach a link that still matches the previous delivery receipt.
+func (p extraPlacements) detachLink(path string, dryRun bool) error {
+	source, ok := strings.CutPrefix(p[path], "link:")
+	if !ok || !LinksTo(path, source) {
+		return fmt.Errorf("refusing linked shared target %s", path)
+	}
+	if !dryRun {
+		if _, errs := pruneExtraSymlinkTarget(path); len(errs) != 0 {
+			return fmt.Errorf("%s", errs[0])
+		}
+		delete(p, path)
+	}
+	return nil
+}
+
 func syncSharedFile(f ExtraFile, opts ExtraSyncOptions) (*ExtraResult, error) {
 	if err := CheckSharedParents(f.Target); err != nil {
 		return nil, err
 	}
 	if utils.IsSymlinkOrJunction(f.Target) && (!f.isOurLink() || config.ManagedExtraMode(f.Mode)) {
-		return nil, fmt.Errorf("refusing linked shared target %s", f.Target)
+		if config.ManagedExtraMode(f.Mode) || !f.sourceExists() {
+			return nil, fmt.Errorf("refusing linked shared target %s", f.Target)
+		}
+		if err := opts.placements.detachLink(f.Target, opts.DryRun); err != nil {
+			return nil, err
+		}
+		if opts.DryRun {
+			return &ExtraResult{Synced: 1}, nil
+		}
 	}
 	if _, recorded := opts.placements[f.Target]; recorded {
 		if _, err := os.Lstat(f.Target); err == nil {

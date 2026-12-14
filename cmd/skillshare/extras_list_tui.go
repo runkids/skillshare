@@ -1073,7 +1073,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		notices, err = shared.ReconcileExtra(cfg, false, name)
+		notices, name, err = shared.ReconcileExtra(cfg, false, name)
 		if err != nil {
 			return "", err
 		}

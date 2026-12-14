@@ -398,16 +398,18 @@ func SaveInstructionTargets(cfg *config.Config) error {
 func reconcileExtras(cfg *config.Config, m *Manifest, s *State, dryRun bool, selected ...string) ([]string, error) {
 	var notices []string
 
-	names := map[string]bool{}
+	// A case-only rename shares a single local config slot. Release old
+	// names first so the new spelling cannot look like a local conflict.
+	var withdrawn []string
 	for name := range s.Extras {
-		names[name] = true
+		if m.Extras[name] == nil {
+			withdrawn = append(withdrawn, name)
+		}
 	}
-	for name := range m.Extras {
-		names[name] = true
-	}
+	slices.Sort(withdrawn)
 	cfg.Extras = slices.Clone(cfg.Extras)
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		if len(selected) > 0 && selected[0] != "" && selected[0] != name {
+	for _, name := range append(withdrawn, slices.Sorted(maps.Keys(m.Extras))...) {
+		if len(selected) > 0 && selected[0] != "" && !strings.EqualFold(selected[0], name) {
 			continue
 		}
 		raw, key := m.Extras[name], "extras/"+name
