@@ -1,5 +1,7 @@
 # Feature Proposal: Unpack selected target-specific hook bindings
 
+Related issue: [#1341](https://github.com/runkids/skillshare/issues/1341).
+
 ## Problem
 
 An Agent Plugin can contain skills and a native hook that makes them work together. For example, a task-record skill can ship a session-start hook that resumes unfinished work. Installing the native plugin keeps this behavior on a compatible target. Unpacking its skill leaves a usable `SKILL.md` but loses automatic resume.
@@ -15,7 +17,23 @@ Start with one explicitly supported source format and target: a Claude command h
 - Record bundle ownership independently of a user's hook of the same name. Preflight all selections before modifying resources. On update show changed execution details for renewed review. On removal preserve foreign entries and local edits, and identify any manual cleanup in the result. Retrying an interrupted apply must not register the same binding twice.
 - Use the existing bundle lifecycle and hook services. No additional runtime dependency or custom translator is proposed.
 
-Acceptance checks: a skill-only unpack remains byte-for-byte equivalent for its managed resources. A reviewed binding appears once on its selected target after ordinary hook sync and consent. The client can fire a harmless test event. Other targets stay unchanged. Unsupported bindings remain visible in preview. An existing name conflict, stale review or unsupported selection writes nothing. Updating, retrying and removing the bundle preserve user-owned state. Global and project scopes retain their own trust and ownership.
+Finding an interpreter on `PATH` is not enough: its arguments may still depend on a file that unpack will not install. For this first version, support only a command form whose complete dependencies and semantics the importer can establish. An unrecognized field or unresolved dependency skips the whole binding, with its reason. Report a possible duplicate if the same native plugin is installed for that target.
+
+### Acceptance cases for implementation
+
+Use a local plugin with one skill and one Claude `SessionStart` binding. The fixture executable is installed separately and only records an invocation in the isolated test directory. Assertions check the managed receipts and effective target configuration as well as that record.
+
+| Case | Expected observation |
+|---|---|
+| Default selection, preview, or cancelled review | Skill-only selection produces the existing managed resources. Preview and cancellation change no resources. None fires the hook. |
+| Explicit binding, supported target | After apply, normal sync and native consent, a fresh session fires the fixture exactly once. A second apply or sync does not add a second binding. Other targets are unchanged. |
+| Unsupported target, field or plugin-relative dependency | Discovery explains the omission. Requesting the unsupported binding explicitly fails before any selected resource is written. |
+| Source changes since preview, or a foreign entry owns the name | Apply refuses the stale or conflicting selection. Existing skills, hooks and receipts stay intact. |
+| Update changes event, matcher or command | Check shows the change. The previously accepted behavior remains active until the new selection is reviewed. |
+| Local edit, removal or interruption during apply | Removing an unchanged owned binding removes only that binding. Preserve local edits and unrelated hooks. A retry reconciles the receipt and binding without duplication. |
+| Global and project configurations exist | The selected scope's trust still applies. No entry, approval or invocation leaks to the other scope. |
+
+The [bundle tests](../internal/bundle/bundle_test.go) cover analogous selection, stale-review and local-edit scenarios for existing resources. They establish the baseline, not that any hook acceptance case already passes.
 
 ## Alternatives Considered
 
