@@ -44,11 +44,14 @@ its own target selection, account and approval.
    [sensitive](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration) in the installed schema qualifies.
 2. If Claude says `api_token` is missing, ask for local approval to send `DEPLOY_TOKEN` to that key.
    Show the installed source and revision, full ID and account for each write.
+   Warn the user to avoid editing settings or updating the plugin until sync finishes.
    A pull, install approval, dry run or unattended sync grants no access to the variable.
 3. On apply, recheck the recipient, reference, schema and missing status. Leave the write
    pending if anything changed or cannot be verified. If all checks pass, read the local
    variable. Leave the key untouched if the variable is absent, empty or multiline.
 4. Pipe the approved key-value pairs as in-memory JSON to `claude plugin configure ID --values-stdin`.
+   The final check and write are separate calls. If another process fills the key
+   between them, Claude can overwrite that value.
    Enable this only on client and OS combinations where an isolated test confirms
    protected storage, preservation of other keys and presence reporting without values.
    Otherwise leave the write pending and direct the user to Claude's `/plugin configure`.
@@ -63,7 +66,7 @@ Discard raw command output on failure, since it could echo the input.
 
 `plugin inspect`, its JSON output, `plugin check` and the dashboard would report each key as
 `set` (Claude lists it as configured), `missing` (explicitly unconfigured) or `unknown`
-(no reliable answer). These checks never resolve the variable. Only `missing` allows a write.
+(no reliable answer). These checks never resolve the variable. Only `missing` prompts for approval.
 
 A second sync skips a configured key even if `DEPLOY_TOKEN` changed. Claude cannot tell us
 if the values match or who last set the key. Removing a reference stops management.
@@ -84,6 +87,7 @@ Rotation and deletion stay in Claude Code.
 This PR adds only the proposal. The estimate covers future binding validation, sync, native
 delivery, CLI and dashboard status, documentation and tests. Use a fake native client to test
 denied approval, a changed schema, missing input and errors that echo a dummy token.
+Have the fake client fill the key during review and verify the recheck stops the write.
 Verify repeat sync and reference removal leave existing credentials alone.
 
 No new dependency, secret store, shared file implementation or MCP change.
