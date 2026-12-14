@@ -33,8 +33,12 @@ func TestSharedManifestPullAndPlainSync(t *testing.T) {
 	if got, err := os.ReadFile(target); err != nil || string(got) != "guide" {
 		t.Fatalf("first pull missed rules: %v", err)
 	}
-	sb.RunCLIWithInput("yes\n", "shared", "review", "mcp", "demo", "-g").AssertFailure(t)
-	sb.RunCLI("shared", "review", "mcp", "demo", "--force", "-g").AssertFailure(t)
+	result = sb.RunCLIWithInput("yes\n", "shared", "review", "mcp", "demo", "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "approval requires an interactive terminal")
+	result = sb.RunCLI("shared", "review", "mcp", "demo", "--force", "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "expected shared list or shared <publish|disable|enable|review> KIND NAME")
 	sb.RunCLI("shared", "disable", "extras", "guide", "-g").AssertSuccess(t)
 	sb.RunCLI("sync", "skills", "-g").AssertSuccess(t)
 	sb.RunCLI("sync", "-g", "--dry-run").AssertSuccess(t)

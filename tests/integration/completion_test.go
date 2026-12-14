@@ -344,6 +344,8 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 
 	for shell, subcommands := range map[string][]string{
 		"bash": {
+			`choices+=" list publish disable enable review"`,
+			`extras_init_flags="--machine-local `,
 			`backup_subcmds="files agents"`,
 			`backup_files_subcmds="list show restore"`,
 			`extras_subcmds="init list remove collect source memory"`,
@@ -352,6 +354,8 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			"--base-path -b --trusted-origin",
 		},
 		"zsh": {
+			`'1:command:(list publish disable enable review)'`,
+			`'--machine-local[Keep this extra on this machine]'`,
 			"'files:Versions of single files skillshare rewrote'",
 			"'1:files command:(list show restore)'",
 			"'1:rules command:(disable enable severity reset init)'",
@@ -359,6 +363,8 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			"'*--trusted-origin[Also answer at this origin]:origin:'",
 		},
 		"fish": {
+			`-a 'list publish disable enable review'`,
+			`extras init' -l machine-local`,
 			"backup' -a files",
 			"backup files' -a 'list show restore'",
 			"audit rules' -a 'disable enable severity reset init'",
@@ -366,6 +372,13 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			"ui' -l trusted-origin -r",
 		},
 		"powershell": {
+			`'shared' = @(`,
+			`Name = 'list'; Desc = 'List shared definitions'`,
+			`Name = 'publish'; Desc = 'Share a local definition'`,
+			`Name = 'disable'; Desc = 'Disable locally'`,
+			`Name = 'enable'; Desc = 'Enable locally'`,
+			`Name = 'review'; Desc = 'Review this revision'`,
+			`'extras' = '--machine-local'`,
 			"'backup files' = @(",
 			"'audit rules' = @(",
 			"@{ Name = 'start'; Desc = 'Start a background UI server' }",
@@ -373,6 +386,8 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			"'-b', '--trusted-origin'",
 		},
 		"nushell": {
+			`command?: string@[list publish disable enable review]`,
+			`--machine-local          # init: keep this extra on this machine`,
 			`export extern "skillshare backup files"`,
 			`export extern "skillshare audit rules"`,
 			`export extern "skillshare status"`,
@@ -908,17 +923,5 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
 		result.AssertOutputContains(t, want)
-	}
-}
-
-func TestCompletion_Shared_AllShells(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	for _, shell := range []string{"bash", "fish", "zsh", "powershell", "nushell"} {
-		result := sb.RunCLI("completion", shell)
-		result.AssertSuccess(t)
-		for _, value := range []string{"shared", "publish", "review", "machine-local"} {
-			result.AssertOutputContains(t, value)
-		}
 	}
 }

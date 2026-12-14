@@ -9,21 +9,11 @@ import (
 )
 
 func TestExtrasManifestDashboard(t *testing.T) {
-	s, source := newTestServerWithExtras(t, nil, "")
-	home := filepath.Dir(source)
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	s.cfg.GitRoot = "extras"
-	if err := s.cfg.Save(); err != nil {
-		t.Fatal(err)
-	}
+	s, home, request := extrasManifestServer(t)
 	path := filepath.Join(s.cfg.EffectiveGitRoot(), ".skillshare.json")
 	call := func(method, route, body string) string {
 		t.Helper()
-		rr := serveExtras(s, method, route, body)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("%s %s: %s", method, route, rr.Body.String())
-		}
+		request(method, route, body)
 		b, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -102,11 +92,21 @@ func TestExtrasManifestInstructionCopies(t *testing.T) {
 	call("PUT", "/api/instructions/guide/locations/mode", `{"path":"~/other","mode":"copy"}`)
 	call("PUT", "/api/instructions/guide/content", `{"content":"second"}`)
 	call("POST", "/api/instructions/guide/locations", `{"path":"~/last","mode":"copy"}`)
+	names := []string{"docs", "other", "last"}
+	for _, name := range names {
+		path := filepath.Join(home, name, "AGENTS.md")
+		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+			t.Fatalf("expected regular copy at %s: %v", path, err)
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) != "second" {
+			t.Fatalf("edited copy at %s: %q %v", path, b, err)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(s.cfg.EffectiveGitRoot(), ".skillshare.json"), []byte(`{"version":1}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	call("POST", "/api/extras/sync", `{}`)
-	for _, name := range []string{"docs", "other", "last"} {
+	for _, name := range names {
 		if _, err := os.Lstat(filepath.Join(home, name, "AGENTS.md")); !os.IsNotExist(err) {
 			t.Errorf("stale instruction copy in %s", name)
 		}

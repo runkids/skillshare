@@ -97,11 +97,13 @@ func TestManifestReviewAndPreflight(t *testing.T) {
 		}
 	}
 	write("one")
+	reviewed := false
 	if _, err := Change(cfg, "review", "mcp", "demo", func(json.RawMessage) (bool, error) {
+		reviewed = true
 		write("two")
 		return true, nil
-	}); err == nil {
-		t.Fatal("approved a different revision")
+	}); !reviewed || err == nil || err.Error() != "definition changed, review it again" {
+		t.Fatalf("reviewed=%t, expected revision mismatch, got %v", reviewed, err)
 	}
 	if _, err := Reconcile(cfg, false); err != nil {
 		t.Fatal(err)
@@ -112,13 +114,14 @@ func TestManifestReviewAndPreflight(t *testing.T) {
 	if ok, err := Change(cfg, "review", "mcp", "demo", func(json.RawMessage) (bool, error) { return true, nil }); err != nil || !ok {
 		t.Fatalf("approve: %v", err)
 	}
+	conflict := errors.New("conflict")
 	if _, _, err := ReconcileSync(cfg, false, func(data []byte) error {
 		if !bytes.Contains(data, []byte("two")) {
 			t.Fatal("preflight saw stale config")
 		}
-		return errors.New("conflict")
-	}); err == nil {
-		t.Fatal("ignored preflight")
+		return conflict
+	}); !errors.Is(err, conflict) {
+		t.Fatalf("expected preflight conflict, got %v", err)
 	}
 	if _, err := Reconcile(cfg, true); err != nil {
 		t.Fatal(err)
@@ -128,6 +131,10 @@ func TestManifestReviewAndPreflight(t *testing.T) {
 	}
 	if got, err := os.ReadFile(config.ConfigPath()); err != nil || !bytes.Equal(initial, got) {
 		t.Fatal("blocked sync or preview saved config")
+	}
+	cfg, err = config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err := Reconcile(cfg, false); err != nil {
 		t.Fatal(err)
