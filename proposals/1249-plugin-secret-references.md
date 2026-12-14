@@ -51,10 +51,13 @@ its own target selection, account and approval.
    variable. Leave the key untouched if the variable is absent, empty or multiline.
 4. Pipe the approved key-value pairs as in-memory JSON to `claude plugin configure ID --values-stdin`.
    The final check and write are separate calls. If another process fills the key
-   between them, Claude can overwrite that value.
-   Enable this only on client and OS combinations where an isolated test confirms
-   protected storage, preservation of other keys and presence reporting without values.
-   Otherwise leave the write pending and direct the user to Claude's `/plugin configure`.
+   between them, Claude can overwrite that value. A plugin update could also remove
+   `sensitive` from the same key and send the token to `settings.json` in plain text.
+   Enable automatic delivery only if the native command guarantees protected storage
+   through the write or refuses to save. A separate schema read cannot prove this.
+   Also require isolated tests on each client and OS for protected storage, preservation
+   of other keys and presence reporting without values. Until these conditions hold,
+   leave the write pending and direct the user to Claude's `/plugin configure`.
 
 The [native runner](../internal/plugin/native.go) inherits ambient variables through `gitenv.Environ`.
 Exclude referenced variables from child environments throughout the operation, including
@@ -88,6 +91,8 @@ This PR adds only the proposal. The estimate covers future binding validation, s
 delivery, CLI and dashboard status, documentation and tests. Use a fake native client to test
 denied approval, a changed schema, missing input and errors that echo a dummy token.
 Have the fake client fill the key during review and verify the recheck stops the write.
+In an isolated native test, remove `sensitive` after the final check and verify the
+dummy token stays out of `settings.json`.
 Verify repeat sync and reference removal leave existing credentials alone.
 
 No new dependency, secret store, shared file implementation or MCP change.
