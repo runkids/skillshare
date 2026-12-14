@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	"skillshare/internal/shared"
 )
 
 type hooksOptions struct {
@@ -76,7 +77,7 @@ func hooksContext(args []string) (*hooks.Service, []string, error) {
 			mode = modeProject
 		}
 	}
-	service := &hooks.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
+	service := &hooks.Service{SaveShared: shared.NativeSave("hooks"), ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
 	if mode == modeProject {
 		service.ConfigPath = config.ProjectConfigPath(cwd)
 		service.ProjectRoot = cwd
@@ -138,6 +139,11 @@ func cmdSyncHooks(args []string) error {
 }
 
 func runHooksCommand(service *hooks.Service, sub string, o hooksOptions) error {
+	if sub == "sync" && service.ProjectRoot == "" {
+		if err := refreshSharedNative("hooks", o.dryRun, o.json); err != nil {
+			return hooksJSONError(err, o)
+		}
+	}
 	if sub == "sync" && service.ProjectRoot != "" {
 		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
 			return err

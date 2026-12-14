@@ -310,7 +310,11 @@ func (s *Source) save(projectRoot string) error {
 		}
 	}
 	inlineOrphanAliases(doc)
-	return writeYAML(s.ConfigPath, projectRoot, doc, mcp)
+	write := func() error { return writeYAML(s.ConfigPath, projectRoot, doc, mcp) }
+	if s.saveShared != nil {
+		return s.saveShared(s.configBytes, doc, write)
+	}
+	return write()
 }
 
 // NeedsMigration reports settings 0.23.0 retired that loading converted in memory only.
@@ -486,6 +490,9 @@ func (s *Service) MutateBatch(mutations []Mutation, revision string, sync bool) 
 		changed = changed || m.Server != nil || m.Remove || m.Settings != nil || m.Using != nil || m.Override != nil
 	}
 	if changed {
+		if s.ProjectRoot == "" && source.serversChanged && source.Path == source.ConfigPath {
+			source.saveShared = s.SaveShared
+		}
 		if err := source.save(s.configProjectRoot()); err != nil {
 			return nil, err
 		}

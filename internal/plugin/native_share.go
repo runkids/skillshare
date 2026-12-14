@@ -161,3 +161,19 @@ func (s *Service) addNativeMarketplace(ctx context.Context, target string, c Cha
 	}
 	return s.addMarketplace(ctx, target, c.nativeMarket)
 }
+
+// PortableSource reports a remote package or marketplace a second machine
+// can fetch without carrying a local checkout path or embedded credentials.
+func PortableSource(source string, marketplace bool) bool {
+	if strings.ContainsAny(source, "?#") {
+		return false
+	}
+	if marketplace {
+		return validMarketplaceSource(source)
+	}
+	if isNpmSource(source) {
+		return validNpmSource(source)
+	}
+	_, err := remoteURL(source)
+	return err == nil && validMarketplaceSource(source)
+}

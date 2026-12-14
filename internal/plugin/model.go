@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+
+	"gopkg.in/yaml.v3"
 )
 
 var Targets = func() []string {
@@ -350,6 +352,8 @@ type Result struct {
 type Runner func(context.Context, string, []string, string, ...string) ([]byte, error)
 
 type Service struct {
+	// SaveShared wraps global declaration edits when a repository owns them.
+	SaveShared  func(before []byte, after *yaml.Node, write func() error) error
 	ConfigPath  string
 	StateDir    string
 	ProjectRoot string

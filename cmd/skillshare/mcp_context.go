@@ -5,6 +5,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/mcp"
+	"skillshare/internal/shared"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -29,7 +30,7 @@ func mcpContext(args []string) (*mcp.Service, []string, error) {
 			mode = modeProject
 		}
 	}
-	service := &mcp.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: backupMCPSource}
+	service := &mcp.Service{SaveShared: shared.NativeSave("mcp"), ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: backupMCPSource}
 	if mode == modeProject {
 		service.ConfigPath = config.ProjectConfigPath(cwd)
 		service.ProjectRoot = cwd

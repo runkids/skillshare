@@ -18,6 +18,7 @@ import (
 
 // Source is the hooks section of one Skillshare config.
 type Source struct {
+	saveShared func([]byte, *yaml.Node, func() error) error
 	ConfigPath string
 	Entries    map[string]Entry
 	// Projects are hooks.projects roots, keyed by absolute clean path.
@@ -151,6 +152,26 @@ func readSource(configPath string, accounts map[string]string) (*Source, error) 
 		return nil, fmt.Errorf("read hooks config: %w", err)
 	}
 	return parseSource(path, data, accounts, false)
+}
+
+// PreviewConfig preflights a proposed config against this service's native
+// destinations without saving the file or changing its ownership identity.
+func (s *Service) PreviewConfig(data []byte) (*Plan, error) {
+	path, err := filepath.Abs(s.ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	source, err := parseSource(path, data, s.accountAgents(), false)
+	if err != nil {
+		return nil, err
+	}
+	if s.ProjectRoot != "" && len(source.Projects) > 0 {
+		return nil, fmt.Errorf("hooks.projects belongs in the global config")
+	}
+	if err := source.problem(); err != nil {
+		return nil, err
+	}
+	return s.previewSource(source, nil, nil)
 }
 
 func parseSource(path string, data []byte, accounts map[string]string, project bool) (*Source, error) {
@@ -472,6 +493,9 @@ func (s *Source) save(project bool) error {
 	// Empty mappings are encoded in flow style, and entries added to one would inherit it,
 	// so the section is expanded like the MCP section to stay readable in the editor.
 	blockStyle(section)
+	if s.saveShared != nil {
+		return s.saveShared(s.bytes, &s.doc, func() error { return s.write(project) })
+	}
 	return s.write(project)
 }
 

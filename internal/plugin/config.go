@@ -334,8 +334,15 @@ func (s *Service) save(d *document) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err = os.Rename(f.Name(), path); err == nil {
+	write := func() error {
+		if err := os.Rename(f.Name(), path); err != nil {
+			return err
+		}
 		d.raw = data
+		return nil
 	}
-	return err
+	if s.ProjectRoot == "" && s.SaveShared != nil {
+		return s.SaveShared(current, &d.node, write)
+	}
+	return write()
 }

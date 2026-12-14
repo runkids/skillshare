@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
 	"skillshare/internal/plugin"
+	"skillshare/internal/shared"
 	"skillshare/internal/ui"
 )
 
@@ -180,7 +181,7 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 			mode = modeProject
 		}
 	}
-	s := &plugin.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir()}
+	s := &plugin.Service{SaveShared: shared.NativeSave("plugins"), ConfigPath: config.ConfigPath(), StateDir: config.StateDir()}
 	if mode == modeProject {
 		s.ConfigPath = config.ProjectConfigPath(cwd)
 		s.ProjectRoot = cwd
@@ -220,6 +221,11 @@ func runPluginCommand(args []string) error {
 	o, err := parsePluginOptions(rest)
 	if err != nil {
 		return err
+	}
+	if o.request.Action == "sync" && s.ProjectRoot == "" {
+		if err := refreshSharedNative("plugins", o.dryRun, o.json); err != nil {
+			return err
+		}
 	}
 	if o.request.Action == "sync" && s.ProjectRoot != "" {
 		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {
