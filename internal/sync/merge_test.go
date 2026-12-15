@@ -110,6 +110,25 @@ func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.
 	}
 }
 
+func TestSyncTargetMerge_ProjectRelativeLinkThroughSourceAlias(t *testing.T) {
+	root := t.TempDir()
+	store, source, target := filepath.Join(root, "store"), filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeSkillMD(t, filepath.Join(store, "alpha"), "---\nname: alpha\n---\n# Alpha")
+	if err := os.MkdirAll(target, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(store, source); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink("../source/alpha", filepath.Join(target, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := SyncTargetMerge("test", config.TargetConfig{Path: target, Mode: "merge"}, source, false, false, root)
+	if err != nil || len(result.Linked) != 1 || len(result.Updated) != 0 {
+		t.Fatalf("existing link should stay linked: %+v, %v", result, err)
+	}
+}
+
 func TestSyncTargetMerge_FixesBrokenLink(t *testing.T) {
 	tmp := t.TempDir()
 	src := filepath.Join(tmp, "source")

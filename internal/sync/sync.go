@@ -567,6 +567,24 @@ func IsSymlinkToSource(targetPath, sourcePath string) bool {
 	return utils.PathsEqual(canonLink, canonSource)
 }
 
+// MergeLinkMatches compares relative links by filesystem identity, while
+// preserving the lexical comparison used for absolute links and junctions.
+func MergeLinkMatches(targetPath, sourcePath string) (bool, error) {
+	raw, err := os.Readlink(targetPath)
+	if err == nil && !filepath.IsAbs(raw) {
+		return utils.SameDir(targetPath, sourcePath), nil
+	}
+	if err != nil {
+		raw, err = utils.ResolveLinkTarget(targetPath)
+		if err != nil {
+			return false, err
+		}
+	}
+	raw = filepath.Clean(raw)
+	source, _ := filepath.Abs(sourcePath)
+	return utils.PathsEqual(raw, source), nil
+}
+
 // ensureRealTargetDir handles symlink→merge/copy conversion and verifies the
 // target directory exists. Returns an error if the directory is missing or
 // inaccessible (never auto-creates to catch typos).
@@ -694,19 +712,12 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 			// Something exists at target path
 			if utils.IsSymlinkOrJunction(targetSkillPath) {
 				// It's a symlink/junction - check if it points to source
-				absLink, err := utils.ResolveLinkTarget(targetSkillPath)
+				matches, err := MergeLinkMatches(targetSkillPath, skill.SourcePath)
 				if err != nil {
 					return nil, fmt.Errorf("failed to resolve link target for %s: %w", activeName, err)
 				}
-				absSource, _ := filepath.Abs(skill.SourcePath)
-				rawDest, _ := os.Readlink(targetSkillPath)
-				if rawDest != "" && !filepath.IsAbs(rawDest) {
-					parent := utils.ResolveSymlink(filepath.Dir(targetSkillPath))
-					absLink, _ = filepath.Abs(filepath.Join(parent, rawDest))
-					absSource, _ = filepath.Abs(linkSourcePath(skill.SourcePath, []string{sourcePath}))
-				}
-
-				if utils.PathsEqual(absLink, absSource) {
+				if matches {
+					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
 						result.Linked = append(result.Linked, activeName)
