@@ -499,7 +499,7 @@ internal/sync/symlink_windows.go	canCreateRelativeLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	canCreateRelativeLink	os.Symlink	"t", link	tmp
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
 internal/sync/symlink_windows.go	createLink	os.Symlink	absSource, absTarget	target
-internal/sync/symlink_windows.go	createLink	os.Symlink	rel, linkPath	target
+internal/sync/symlink_windows.go	createLink	os.Symlink	rel, filepath.Join(linkDir, filepath.Base(absTarget))	target
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.MkdirTemp	""	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.RemoveAll	dir	tmp
 internal/sync/symlink_windows.go	platformCanCreateFileLink	os.Symlink	target, filepath.Join(dir, "l")	tmp
