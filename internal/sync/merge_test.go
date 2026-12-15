@@ -73,16 +73,11 @@ func TestSyncTargetMerge_AlreadyLinked(t *testing.T) {
 }
 
 func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.T) {
-	root := t.TempDir()
-	real := filepath.Join(root, "real")
-	physical := filepath.Join(real, "physical", "nested")
-	writeSkillMD(t, filepath.Join(real, "source", "alpha"), "---\nname: alpha\n---\n# Alpha")
+	project := evalOrClean(t.TempDir())
+	physical := filepath.Join(project, "physical", "nested")
+	writeSkillMD(t, filepath.Join(project, "source", "alpha"), "---\nname: alpha\n---\n# Alpha")
 	if err := os.MkdirAll(physical, 0755); err != nil {
 		t.Fatal(err)
-	}
-	project := filepath.Join(root, "project")
-	if err := os.Symlink(real, project); err != nil {
-		t.Skipf("directory symlinks unavailable: %v", err)
 	}
 	source := filepath.Join(project, "source")
 	alias := filepath.Join(project, "target")
@@ -98,6 +93,9 @@ func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.
 	raw, err := os.Readlink(link)
 	if err != nil || filepath.IsAbs(raw) {
 		t.Fatalf("expected relative link, got %q, %v", raw, err)
+	}
+	if got, want := resolveReadlink(raw, filepath.Join(physical, "alpha")), filepath.Join(source, "alpha"); got != want {
+		t.Fatalf("link resolves to %q, want %q", got, want)
 	}
 	got, err := os.Stat(link)
 	want, wantErr := os.Stat(filepath.Join(source, "alpha"))
