@@ -133,10 +133,10 @@ func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectR
 	}
 	if dir, prefix := config.ProjectGitignoreTarget(projectRoot, root); dir != "" {
 		if err := install.UpdateGitIgnore(dir, path.Join(prefix, name)+"/"); err != nil {
-			return "", err
+			ui.Warning("Failed to update .gitignore; fetched files may be tracked: %v", err)
 		}
 		if err := install.UpdateGitIgnoreFiles(dir, []string{path.Join(prefix, ".metadata.json")}); err != nil {
-			return "", err
+			ui.Warning("Failed to update .gitignore; fetched files may be tracked: %v", err)
 		}
 	}
 	return commit, nil

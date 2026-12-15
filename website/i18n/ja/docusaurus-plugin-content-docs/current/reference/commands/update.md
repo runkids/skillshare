@@ -16,10 +16,6 @@ skillshare update my-skill --merge   # 自分の編集を残したまま upstrea
 skillshare update agents --all       # すべての tracked/updatable agent を更新
 ```
 
-### HTTPS アーカイブの更新
-
-`update` は記録した URL をダウンロードし、インストール時のファイルと異なる場合にのみ選択したメンバーを再インストールします。ダウンロード・展開・監査に失敗しても、インストール済みの内容は変わりません。ローカル編集は通常どおり保護されますが、アーカイブ Skill では `--merge` で編集をマージできず、`--force` は upstream の内容に戻します。クエリを含む URL からインストールした Skill には記録された URL がないため、`update` はスキップします。代わりに、その URL を `--force` と同じ `--name`・`--into` を付けて再インストールしてください。
-
 ## 使うタイミング
 
 - tracked repository に新しいコミットがある（`check` で発見）

@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -68,7 +69,7 @@ func TestExtraModeBaseline(t *testing.T) {
 	if err := os.Chmod(file, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if !entry.LocallyModified(dir) {
+	if runtime.GOOS != "windows" && !entry.LocallyModified(dir) {
 		t.Fatal("mode edit not protected")
 	}
 	old, err := ComputeFileHashes(dir)

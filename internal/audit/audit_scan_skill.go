@@ -187,9 +187,9 @@ func scanDirectory(skillPath string, activeRules []rule, disabled map[string]boo
 
 		normalizedRel := filepath.ToSlash(relPath)
 		// Header traversal may enter hidden directories, but the existing text
-		// and integrity scans retain their upstream hidden-directory boundary,
+		// and integrity scans for skills retain their hidden-directory boundary,
 		// measured inside the skill that holds the file.
-		headerOnly := hiddenParent(roots.within(normalizedRel))
+		headerOnly := !cursorRules && hiddenParent(roots.within(normalizedRel))
 		skipped := fi.Size() > maxScanFileSize || !(isScannable(fi.Name()) || cursorRules && isCursorRule(fi.Name()))
 		special := isSpecialMode(fi.Mode())
 		var data []byte

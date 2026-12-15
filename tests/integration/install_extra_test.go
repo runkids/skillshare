@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -567,7 +568,7 @@ func TestRemoteExtraRemoveReinstallUsesLatestCommit(t *testing.T) {
 func TestInstallExtra_ExecutableEdit(t *testing.T) {
 	sb, hub, project := installRulesExtra(t, map[string]string{"rules/script.sh": "#!/bin/sh\n"})
 	file := filepath.Join(project, ".skillshare/extras/rules/script.sh")
-	if err := os.Chmod(file, 0755); err != nil {
+	if err := chmodExtraExecutable(t, file); err != nil {
 		t.Fatal(err)
 	}
 	commitHubFile(t, sb, hub, "rules/new.md", "new\n")
@@ -631,4 +632,59 @@ func TestInstallExtra_CursorRulesBlocked(t *testing.T) {
 	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p")
 	r.AssertFailure(t)
 	r.AssertAnyOutputContains(t, "security audit failed")
+}
+
+func TestReviewExtraRestoreIntegrity(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/script.sh"), "#!/bin/sh\necho safe\n")
+	initGitRepo(t, hub)
+	testutil.RunGit(t, hub, "update-index", "--chmod=+x", "rules/script.sh")
+	testutil.RunGit(t, hub, "commit", "-m", "executable fixture")
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(project, ".skillshare/extras/rules")); err != nil {
+		t.Fatal(err)
+	}
+	r := sb.RunCLIInDir(project, "install", "-p")
+	r.AssertSuccess(t)
+	if strings.Contains(r.Stdout+r.Stderr, "file hash mismatch") {
+		t.Fatal("restored content reported as tampered")
+	}
+}
+
+func TestReviewExtraIgnoreWarning(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	hub := filepath.Join(sb.Root, "hub")
+	sb.WriteFile(filepath.Join(hub, "rules/a.md"), "safe\n")
+	initGitRepo(t, hub)
+	project := sb.SetupProjectDir("claude")
+	ignore := filepath.Join(project, ".skillshare/.gitignore")
+	if err := os.Remove(ignore); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(ignore, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := sb.RunCLIInDir(project, "install", "file://"+hub+"//rules", "--kind", "extra", "--name", "rules", "-p")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, ".gitignore")
+	if _, err := os.Stat(filepath.Join(project, ".skillshare/extras/rules/a.md")); err != nil {
+		t.Fatal(err)
+	}
+	if extraPin(t, sb, project, "rules") == "" {
+		t.Fatal("missing pin")
+	}
+}
+
+func chmodExtraExecutable(t *testing.T, file string) error {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not support Unix executable mode bits")
+	}
+	return os.Chmod(file, 0755)
 }
