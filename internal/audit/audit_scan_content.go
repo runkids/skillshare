@@ -89,7 +89,7 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 
 // ScanMarkdownContentWithRules scans markdown content, suppresses selected
 // tutorial patterns, and downgrades SDK-style system parameters and
-// object-literal root properties in code fences.
+// root object properties and struct fields in code fences.
 func ScanMarkdownContentWithRules(content []byte, filename string, activeRules []rule) []Finding {
 	if activeRules == nil {
 		var err error
@@ -107,20 +107,39 @@ func ScanMarkdownContentWithRules(content []byte, filename string, activeRules [
 // still scan the entire line and retain their configured severity.
 var mdSystemValueRe = regexp.MustCompile("^(?:[\"'`\\[]|[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*\\(|[|>][+-]?$|[A-Za-z_][A-Za-z0-9_]*,[ \\t]*(?://.*)?$)")
 
-// Match JS/TS object-property values for lowercase `root:` inside code fences:
-// comma-terminated identifiers/members, or single-line calls whose arguments
-// are limited to quoted strings, identifiers/members, or numbers. Bare words,
+// Match object-property and struct-field values for lowercase `root:` inside
+// code fences: comma-terminated identifiers/members, comma-terminated generic
+// types up to three levels deep (Rust `Option<Rc<OnceCell<T>>>,`) whose names
+// are capitalized or primitive, so a list of words is not a type, or
+// single-line calls whose arguments are quoted strings, identifiers/members,
+// numbers, or one level of such calls (`Some(cell.clone())`). Bare words,
 // commands, prose, regex/template literals, comments inside parens, and
 // unclosed calls are rejected by construction.
 const (
-	mdRootIdentExpr = `[A-Za-z_$][A-Za-z0-9_$]*(?:\??\.[A-Za-z_$][A-Za-z0-9_$]*)*`
-	mdRootArgExpr   = `(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?[0-9]+(?:\.[0-9]+)?|` + mdRootIdentExpr + `)`
-	mdRootArgsExpr  = `\([ \t]*(?:` + mdRootArgExpr + `(?:[ \t]*,[ \t]*` + mdRootArgExpr + `)*(?:[ \t]*,)?)?[ \t]*\)`
+	mdRootIdentExpr      = `[A-Za-z_$][A-Za-z0-9_$]*(?:\??\.[A-Za-z_$][A-Za-z0-9_$]*)*`
+	mdRootSimpleArgExpr  = `(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?[0-9]+(?:\.[0-9]+)?|` + mdRootIdentExpr + `)`
+	mdRootSimpleArgsExpr = `\([ \t]*(?:` + mdRootSimpleArgExpr + `(?:[ \t]*,[ \t]*` + mdRootSimpleArgExpr + `)*(?:[ \t]*,)?)?[ \t]*\)`
+	mdRootArgExpr        = `(?:` + mdRootIdentExpr + mdRootSimpleArgsExpr + `(?:` + mdRootSimpleArgsExpr + `|\??\.[A-Za-z_$][A-Za-z0-9_$]*)*|` + mdRootSimpleArgExpr + `)`
+	mdRootArgsExpr       = `\([ \t]*(?:` + mdRootArgExpr + `(?:[ \t]*,[ \t]*` + mdRootArgExpr + `)*(?:[ \t]*,)?)?[ \t]*\)`
+	mdRootTypeHead       = `[A-Z][A-Za-z0-9_]*`
+	mdRootTypePrimitive  = `(?:[iu](?:8|16|32|64|128|size)|f32|f64|bool|char|str)`
 )
+
+// mdRootGenericExpr returns a type name with generic arguments nested up to
+// depth levels; RE2 has no recursion, so each level is spelled out.
+func mdRootGenericExpr(depth int) string {
+	arg := `(?:` + mdRootTypeHead + `|` + mdRootTypePrimitive + `)`
+	for i := 1; i < depth; i++ {
+		arg = `(?:` + mdRootTypeHead + `(?:<` + arg + `(?:[ \t]*,[ \t]*` + arg + `)*>)?|` + mdRootTypePrimitive + `)`
+	}
+	return mdRootTypeHead + `<` + arg + `(?:[ \t]*,[ \t]*` + arg + `)*>`
+}
 
 var mdRootPropertyRe = regexp.MustCompile(
 	`^(?:` +
 		mdRootIdentExpr + `,` +
+		`|` +
+		mdRootGenericExpr(3) + `,` +
 		`|` +
 		mdRootIdentExpr + mdRootArgsExpr + `(?:` + mdRootArgsExpr + `|\??\.[A-Za-z_$][A-Za-z0-9_$]*)*,?` +
 		`)$`,
