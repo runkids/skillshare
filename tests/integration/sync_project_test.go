@@ -151,3 +151,30 @@ func TestSyncProject_RelativeSymlinks(t *testing.T) {
 		t.Errorf("resolved symlink = %q, want %q", resolved, expected)
 	}
 }
+
+func TestSyncProject_RelativeSymlinkThroughTargetAlias(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectRoot := sb.SetupProjectDir("claude")
+	const content = "# My Skill\n\nDescription here."
+	sb.CreateProjectSkill(projectRoot, "my-skill", map[string]string{"SKILL.md": content})
+
+	alias := filepath.Join(projectRoot, ".claude", "skills")
+	physical := filepath.Join(projectRoot, "physical", "nested")
+	if err := os.MkdirAll(physical, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(physical, alias); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+		got, err := os.ReadFile(filepath.Join(alias, "my-skill", "SKILL.md"))
+		if err != nil || string(got) != content {
+			t.Fatalf("sync %d: skill content = %q, error = %v", i+1, got, err)
+		}
+	}
+}
