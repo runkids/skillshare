@@ -29,7 +29,7 @@ skillshare completion zsh > ~/.zsh/completions/_skillshare
 
 ## Homebrew
 
-Homebrew formula는 bash, zsh, fish 자동 완성을 설치합니다. 이 셸에서는 `--install`이 필요하지 않습니다. 셸 설정 방법은 [Homebrew Shell Completion](https://docs.brew.sh/Shell-Completion)을 참고하세요.
+Homebrew formula는 Bash, Zsh, Fish의 자동 완성 스크립트를 설치하므로 이 셸에서는 `--install`이 필요하지 않습니다. 셸이 아직 Homebrew 자동 완성을 불러오지 않는다면 [Homebrew Shell Completion](https://docs.brew.sh/Shell-Completion)을 참고해 설정하세요.
 
 ## 지원되는 Shell
 

@@ -64,3 +64,6 @@ brews:
       generate_completions_from_executable(bin/"skillshare", "completion")
     test: |
       system "#{bin}/skillshare", "version"
+      assert_match(/\A#!.*\bbash\b/, (bash_completion/"skillshare").read)
+      assert_match(/\A#compdef skillshare\b/, (zsh_completion/"_skillshare").read)
+      assert_match(/^complete -c skillshare\b/, (fish_completion/"skillshare.fish").read)
