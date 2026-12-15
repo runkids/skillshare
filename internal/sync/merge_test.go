@@ -97,7 +97,7 @@ func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.
 	if got, want := resolveReadlink(raw, filepath.Join(physical, "alpha")), filepath.Join(source, "alpha"); got != want {
 		t.Fatalf("link resolves to %q, want %q", got, want)
 	}
-	got, err := os.Stat(filepath.Join(physical, "alpha"))
+	got, err := os.Stat(link)
 	want, wantErr := os.Stat(filepath.Join(source, "alpha"))
 	if err != nil || wantErr != nil || !os.SameFile(got, want) {
 		t.Fatalf("link does not reach source: %v, %v", err, wantErr)
