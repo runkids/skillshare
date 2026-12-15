@@ -14,9 +14,8 @@ func ReconcileGlobalSkills(cfg *Config, store *install.MetadataStore) error {
 	return reconcileGlobalSkills(cfg, store, true)
 }
 
-// AdoptMovedGlobalSkills is ReconcileGlobalSkills without the prune: a record
-// follows its moved copy, but a record whose skill is gone stays. sync runs it,
-// since sync must never drop audit acceptances.
+// AdoptMovedGlobalSkills follows moved plain skills during sync. It keeps
+// missing records and leaves tracked checkouts and their audit hashes alone.
 func AdoptMovedGlobalSkills(cfg *Config, store *install.MetadataStore) error {
 	return reconcileGlobalSkills(cfg, store, false)
 }
@@ -30,7 +29,7 @@ func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool
 		return nil
 	}
 
-	result, err := reconcileSkillsWalk(sourcePath, cfg.SkillsWalk(), store, nil, nil)
+	result, err := reconcileSkillsWalk(sourcePath, cfg.SkillsWalk(), store, prune, nil, nil)
 	if err != nil {
 		return fmt.Errorf("failed to scan global skills: %w", err)
 	}

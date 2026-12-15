@@ -17,6 +17,15 @@ import (
 // next pull runs, even when the tracked repo moved on after it was recorded.
 func TestPullInstall_RestoreLeavesSourceClean(t *testing.T) {
 	a, b, _, _ := pullInstallMachines(t)
+	// A deleted plain skill leaves a hashed record. That makes sync look for
+	// moved skills even when the only checkout it finds is the restored repo.
+	plain := filepath.Join(a.Root, "plain")
+	a.WriteFile(filepath.Join(plain, "SKILL.md"), "---\nname: plain\n---\n# Plain\n")
+	a.RunCLIEnv(a.MachineEnv(), "install", plain, "-g").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(a.SourcePath, "plain")); err != nil {
+		t.Fatal(err)
+	}
+	a.RunCLIEnv(a.MachineEnv(), "push", "-m", "Keep the deleted skill's record", "-g").AssertSuccess(t)
 	work := filepath.Join(a.Root, "fixture", "seed-main")
 	if err := os.WriteFile(filepath.Join(work, "SKILL.md"), []byte("---\nname: team\n---\n# Updated team\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -36,6 +45,12 @@ func TestPullInstall_RestoreLeavesSourceClean(t *testing.T) {
 	result.AssertSuccess(t)
 	if !b.FileExists(filepath.Join(b.SourcePath, "_team", ".git")) {
 		t.Fatal("tracked repo was not restored")
+	}
+	if b.FileExists(filepath.Join(b.SourcePath, "plain")) {
+		t.Fatal("pull reinstalled the deleted plain skill")
+	}
+	if entry := install.LoadMetadataOrNew(b.SourcePath).Get("plain"); entry == nil || len(entry.FileHashes) == 0 {
+		t.Fatal("missing the deleted plain skill's recorded hashes")
 	}
 	assertClean("pull")
 	b.RunCLIEnv(b.MachineEnv(), "pull", "-g").AssertSuccess(t)

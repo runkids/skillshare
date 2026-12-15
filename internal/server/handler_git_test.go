@@ -962,7 +962,16 @@ func TestHandlePull_RestoresTrackedReposAndLeavesTreeClean(t *testing.T) {
 	addTrackedMeta(t, src, "_team", trackedRemote(t, ""))
 	fixture := filepath.Join(t.TempDir(), "fixture")
 	addSkill(t, fixture, "plain")
-	addSkillMeta(t, src, "plain", filepath.Join(fixture, "plain"))
+	// A real plain install has hashes, so sync will look for its missing folder.
+	plain := &install.MetadataEntry{Source: filepath.Join(fixture, "plain")}
+	if err := plain.ComputeEntryHashes(plain.Source); err != nil {
+		t.Fatal(err)
+	}
+	store := install.LoadMetadataOrNew(src)
+	store.Set("plain", plain)
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
 	pushRecords(t, src)
 
 	dry := postPull(s, `{"dryRun":true}`)

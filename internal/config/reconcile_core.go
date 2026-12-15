@@ -31,7 +31,7 @@ type reconcileResult struct {
 // or tracked repos) and ensures they are present in the MetadataStore.
 // onFound is called for each discovered installed skill; pass nil to skip.
 // canMove limits which gone records may follow a moved copy; nil allows all.
-func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *install.MetadataStore, onFound func(fullPath string), canMove func(key string) bool) (reconcileResult, error) {
+func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *install.MetadataStore, includeTracked bool, onFound func(fullPath string), canMove func(key string) bool) (reconcileResult, error) {
 	result := reconcileResult{live: map[string]bool{}}
 	moves := map[string][]string{} // gone record key -> candidate destinations
 	walkFailed := false            // an unreadable directory may hide a copy
@@ -69,6 +69,12 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 
 		var source string
 		tracked := install.IsTrackedCheckout(path)
+		// A missing plain skill makes global sync look for a moved copy.
+		// Refreshing an unrelated restored repo here would dirty the source
+		// and accept upstream changes before the user runs update.
+		if tracked && !includeTracked {
+			return filepath.SkipDir
+		}
 
 		// A basename key is this skill's record only when its group matches. A
 		// top-level record found under another folder is a move candidate, and
