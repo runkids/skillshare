@@ -42,7 +42,8 @@ func ResolveLinkTarget(path string) (string, error) {
 	link, err := os.Readlink(path)
 	if err == nil {
 		if !filepath.IsAbs(link) {
-			link = filepath.Join(filepath.Dir(path), link)
+			// Relative links are interpreted from the actual parent directory.
+			link = filepath.Join(ResolveSymlink(filepath.Dir(path)), link)
 		}
 		return filepath.Abs(link)
 	}
