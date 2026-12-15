@@ -902,3 +902,5 @@ skillshare sync  # ← 잊지 마세요!
 - [uninstall](/docs/reference/commands/uninstall) — skill 제거
 - [sync](/docs/reference/commands/sync) — skill을 target에 동기화
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — tracked repo를 이용한 조직 공유
+
+원격 extra를 업데이트하려면 원래 install 명령에 `--update`와 선택한 `--branch`를 추가합니다. 소스에 ref가 없으면 브랜치를 생략할 때 원격 기본 브랜치를 사용합니다. 실행 비트 기록이 없는 이전 기준은 첫 업데이트에 `--force`가 필요합니다. copy 모드에서 다른 대상 파일은 `skillshare sync extras --force`로 교체할 수 있습니다. 강제 로컬 init은 선언된 원격 extra를 거부하고 선언을 유지합니다.

@@ -902,3 +902,5 @@ Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules 
 - [uninstall](/docs/reference/commands/uninstall) — Skill を削除
 - [sync](/docs/reference/commands/sync) — Skill をターゲットへ sync
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — トラック対象リポジトリによる組織共有
+
+リモート extra の更新時は、元の install コマンドに `--update` と選択した `--branch` を付けます。ソースに ref がない場合、ブランチを省略するとリモートのデフォルトブランチを使用します。実行ビットを記録していない古いベースラインは、初回更新に `--force` が必要です。copy モードでは、異なるターゲットファイルは `skillshare sync extras --force` で置き換えられます。強制ローカル init は宣言済みのリモート extra を拒否し、宣言を維持します。

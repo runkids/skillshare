@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"skillshare/internal/install"
 )
@@ -217,9 +216,6 @@ func ValidateExtraRemote(e ExtraConfig) error {
 		return fmt.Errorf("extra %q: a remote extra lives in the extras folder; remove it and install again to rename", e.Name)
 	}
 	r := strings.TrimSpace(e.Remote)
-	if r == "" || !strings.HasPrefix(strings.ToLower(r), "file://") && (strings.HasPrefix(r, "/") || strings.HasPrefix(r, "~") || strings.HasPrefix(r, ".") || strings.HasPrefix(r, `\`) || len(r) >= 2 && unicode.IsLetter(rune(r[0])) && r[1] == ':') {
-		return fmt.Errorf("extra %q: remote must not be a filesystem path", e.Name)
-	}
 	checked := r
 	if u, err := url.Parse(r); err == nil && (u.RawQuery != "" || u.Fragment != "") {
 		return fmt.Errorf("extra %q: remote must not contain a query or fragment", e.Name)

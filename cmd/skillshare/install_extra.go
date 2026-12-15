@@ -94,7 +94,11 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 
 	if skipped {
 		ui.Note(fmt.Sprintf("Extra %s already installed", name))
-		ui.Next("skillshare install "+raw+" --kind extra --name "+name+" --update", "update to the latest revision")
+		hint := "skillshare install " + raw + " --kind extra --name " + name + " --update"
+		if opts.Branch != "" {
+			hint += " --branch " + opts.Branch
+		}
+		ui.Next(hint, "update to the latest revision")
 	} else {
 		ui.Note(fmt.Sprintf("Extra %s installed", name))
 		ui.Next("skillshare extras "+name+" --add-target <path>", "add a target")
@@ -117,7 +121,7 @@ func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectR
 		return "", err
 	}
 	commit := install.InstalledCommit(filepath.Join(root, name), store.GetByPath(name))
-	if len(commit) != 40 || !install.IsCommitSHA(commit) {
+	if (len(commit) != 40 && len(commit) != 64) || !install.IsCommitSHA(commit) {
 		return "", fmt.Errorf("extra %q installed but its commit could not be recorded", name)
 	}
 	if lock == nil {

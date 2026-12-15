@@ -63,10 +63,6 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-### For HTTPS Archive Skills
-
-`update` downloads the recorded URL and reinstalls the selected member only when its files differ from those it was installed with. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into an archive skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
-
 ## Options
 
 | Flag | Description |

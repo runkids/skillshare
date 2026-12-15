@@ -356,7 +356,7 @@ func classifyHeader(data []byte, path string) ([]Finding, bool) {
 }
 
 // inspectHeader keeps collection accounting independent of analyzer policy.
-func (r *Result) inspectHeader(path, classifyPath, displayPath string, size int64, enabled bool, disabled map[string]bool, content ...[]byte) (bool, error) {
+func (r *Result) inspectHeader(path, classifyPath, displayPath string, size int64, enabled bool, disabled map[string]bool, cursorRules bool, content ...[]byte) (bool, error) {
 	var data []byte
 	if len(content) > 0 {
 		data = normalizePEData(content[0])
@@ -383,7 +383,7 @@ func (r *Result) inspectHeader(path, classifyPath, displayPath string, size int6
 	if size > maxScanFileSize {
 		r.OversizedFiles++
 	}
-	skipped := opaque || size > maxScanFileSize || !isScannable(filepath.Base(displayPath))
+	skipped := opaque || size > maxScanFileSize || !(isScannable(filepath.Base(displayPath)) || cursorRules && isCursorRule(filepath.Base(displayPath)))
 	if skipped {
 		r.SkippedFiles++
 	}

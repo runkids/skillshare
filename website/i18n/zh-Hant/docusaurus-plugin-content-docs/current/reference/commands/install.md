@@ -902,3 +902,5 @@ skillshare sync  # ← 別忘了！
 - [uninstall](/docs/reference/commands/uninstall) — 移除 skills
 - [sync](/docs/reference/commands/sync) — 把 skills 同步到 targets
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — 用 tracked repos 進行組織共享
+
+更新遠端 extra 時，重複原 install 命令並加上 `--update` 和選定的 `--branch`。若 source 沒有指定 ref，省略分支會使用遠端預設分支。沒有執行位元紀錄的舊基準首次更新需要 `--force`。copy 模式會保留不同的目標檔案；使用 `skillshare sync extras --force` 取代。強制本地 init 會拒絕已宣告的遠端 extra，並保留其宣告。

@@ -11,12 +11,15 @@ import (
 func TestIsCommitSHA(t *testing.T) {
 	cases := map[string]bool{
 		"8f14e45fceea167a5a36dedd4bea2543ce848564": true,
-		"8f14e45":   true,
-		"main":      false,
-		"v1.2.3":    false,
-		"8f14e4":    false, // too short
-		"deadbeefg": false, // non-hex
-		"":          false,
+		"8f14e45":               true,
+		strings.Repeat("a", 64): true,
+		strings.Repeat("a", 41): false,
+		strings.Repeat("a", 63): false,
+		"main":                  false,
+		"v1.2.3":                false,
+		"8f14e4":                false, // too short
+		"deadbeefg":             false, // non-hex
+		"":                      false,
 	}
 	for ref, want := range cases {
 		if got := IsCommitSHA(ref); got != want {

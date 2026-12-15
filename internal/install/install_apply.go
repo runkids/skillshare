@@ -927,7 +927,9 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
-	result.upstream = listUpstream(source, tempRepoPath)
+	if opts.Kind != "extra" {
+		result.upstream = listUpstream(source, tempRepoPath)
+	}
 
 	// Check for SKILL.md
 	if opts.Kind != "extra" {

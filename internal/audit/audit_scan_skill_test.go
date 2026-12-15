@@ -242,8 +242,8 @@ func TestIsScannable(t *testing.T) {
 		want     bool
 	}{
 		{"markdown", "SKILL.md", true},
-		{"cursor markdown", "a.mdc", true},
-		{"cursor rules", ".cursorrules", true},
+		{"cursor markdown", "a.mdc", false},
+		{"cursor rules", ".cursorrules", false},
 		{"yaml", "config.yaml", true},
 		{"json", "package.json", true},
 		{"shell", "setup.sh", true},
@@ -280,21 +280,25 @@ func TestScanCursorRuleFiles(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		scan func() (*Result, error)
+		want bool
 	}{
-		{"directory", func() (*Result, error) { return ScanSkill(dir) }},
-		{"file", func() (*Result, error) { return ScanFile(file) }},
+		{"skill", func() (*Result, error) { return ScanSkill(dir) }, false},
+		{"extra", func() (*Result, error) { return ScanExtra(dir, "", nil) }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := tc.scan()
 			if err != nil {
 				t.Fatal(err)
 			}
+			found := false
 			for _, finding := range result.Findings {
 				if finding.Pattern == "external-link" {
-					return
+					found = true
 				}
 			}
-			t.Fatalf("missing external link: %+v", result.Findings)
+			if found != tc.want {
+				t.Fatalf("external link found = %v: %+v", found, result.Findings)
+			}
 		})
 	}
 }
