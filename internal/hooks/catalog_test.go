@@ -48,4 +48,20 @@ func TestPlan_UnknownEventWarnsWithoutBlocking(t *testing.T) {
 	if w := EventWarnings("c", Entry{Bindings: map[string]Binding{"copilot": {Events: map[string]any{"PreToolUse": []any{}, "sessionStart": []any{}}}}}); len(w) != 0 {
 		t.Fatalf("copilot aliases: %v", w)
 	}
+	// Claude Code documents Interrupt (v2.1.335+), filtered by its source.
+	if w := EventWarnings("c", Entry{Bindings: map[string]Binding{"claude": {Events: map[string]any{"Interrupt": []any{}}}}}); len(w) != 0 {
+		t.Fatalf("claude Interrupt: %v", w)
+	}
+	if e := catalogEvent("claude", "Interrupt"); e == nil || !e.Matcher {
+		t.Fatalf("claude Interrupt catalog entry: %+v", e)
+	}
+}
+
+func catalogEvent(agent, name string) *CatalogEvent {
+	for i, e := range Catalog[agent].Events {
+		if e.Name == name {
+			return &Catalog[agent].Events[i]
+		}
+	}
+	return nil
 }

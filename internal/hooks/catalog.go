@@ -80,6 +80,7 @@ var Catalog = map[string]AgentCatalog{
 		ev("TaskCompleted", false, "A task is marked completed."),
 		ev("Stop", false, "Claude finishes responding."),
 		ev("StopFailure", true, "A turn ends because of an API error."),
+		ev("Interrupt", true, "An interrupt ends the main conversation's turn."),
 		ev("TeammateIdle", false, "An agent-team teammate is about to go idle."),
 		ev("InstructionsLoaded", true, "CLAUDE.md or a rules file is loaded into context."),
 		ev("ConfigChange", true, "A config file changes during a session."),
