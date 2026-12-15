@@ -160,7 +160,7 @@ func TestSyncProject_RelativeSymlinkThroughTargetAlias(t *testing.T) {
 	sb.CreateProjectSkill(projectRoot, "my-skill", map[string]string{"SKILL.md": content})
 
 	alias := filepath.Join(projectRoot, ".claude", "skills")
-	physical := filepath.Join(projectRoot, "physical", "nested")
+	physical := filepath.Join(projectRoot, "storage", "nested", "skills")
 	if err := os.MkdirAll(physical, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +170,21 @@ func TestSyncProject_RelativeSymlinkThroughTargetAlias(t *testing.T) {
 	if err := os.Symlink(physical, alias); err != nil {
 		t.Fatal(err)
 	}
+	var firstLink os.FileInfo
 	for i := 0; i < 2; i++ {
 		sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+		link, err := os.Lstat(filepath.Join(physical, "my-skill"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if link.Mode()&os.ModeSymlink == 0 {
+			t.Fatal("skill is not a symlink")
+		}
+		if i == 0 {
+			firstLink = link
+		} else if !os.SameFile(firstLink, link) {
+			t.Fatal("second sync replaced the skill link")
+		}
 		got, err := os.ReadFile(filepath.Join(alias, "my-skill", "SKILL.md"))
 		if err != nil || string(got) != content {
 			t.Fatalf("sync %d: skill content = %q, error = %v", i+1, got, err)
