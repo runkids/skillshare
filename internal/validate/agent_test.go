@@ -64,6 +64,32 @@ func TestAgentFile_NotExist(t *testing.T) {
 	}
 }
 
+func TestAgentFile_StatError(t *testing.T) {
+	dir := t.TempDir()
+	notADir := filepath.Join(dir, "not-a-dir")
+	if err := os.WriteFile(notADir, []byte("file"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := AgentFile(filepath.Join(notADir, "tutor.md"))
+	if r.Valid {
+		t.Error("expected invalid when parent path is not a directory")
+	}
+	if len(r.Errors) == 0 {
+		t.Error("expected an error message when os.Stat fails")
+	}
+
+	loop := filepath.Join(dir, "loop.md")
+	if err := os.Symlink(loop, loop); err == nil {
+		lr := AgentFile(loop)
+		if lr.Valid {
+			t.Error("expected invalid for circular symlink")
+		}
+		if len(lr.Errors) == 0 || !strings.Contains(lr.Errors[0], "cannot access agent file") {
+			t.Errorf("expected access error for circular symlink, got: %v", lr.Errors)
+		}
+	}
+}
+
 func TestAgentFile_Directory(t *testing.T) {
 	dir := t.TempDir()
 	r := AgentFile(dir)
