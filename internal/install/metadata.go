@@ -550,13 +550,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		group = rel[:idx]
 	}
 
-	var store *MetadataStore
-	var loadErr error
-	if meta.Kind == "extra" {
-		store, _, loadErr = ReadMetadata(sourceDir)
-	} else {
-		store, loadErr = LoadMetadata(sourceDir)
-	}
+	store, loadErr := loadMetadataForKind(sourceDir, meta.Kind)
 	if loadErr != nil {
 		store = NewMetadataStore()
 	}
@@ -640,6 +634,14 @@ func (s *MetadataStore) dropOSMetadataHashes() {
 			maps.DeleteFunc(e.FileHashes, func(file, _ string) bool { return utils.IsOSMetadataFile(filepath.Base(file)) })
 		}
 	}
+}
+
+func loadMetadataForKind(dir, kind string) (*MetadataStore, error) {
+	if kind == "extra" {
+		store, _, err := ReadMetadata(dir)
+		return store, err
+	}
+	return LoadMetadata(dir)
 }
 
 // LoadMetadata reads .metadata.json and cleans up any lingering sidecar files.

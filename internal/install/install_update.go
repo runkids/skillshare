@@ -265,13 +265,7 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 }
 
 func readTempUpdateMeta(tempDir, kind string) *SkillMeta {
-	var store *MetadataStore
-	var err error
-	if kind == "extra" {
-		store, _, err = ReadMetadata(tempDir)
-	} else {
-		store, err = LoadMetadata(tempDir)
-	}
+	store, err := loadMetadataForKind(tempDir, kind)
 	if err != nil {
 		return nil
 	}
@@ -392,7 +386,9 @@ func repoRootOrchestratorRoot(discovery *DiscoveryResult) (SkillInfo, bool) {
 	return SkillInfo{}, false
 }
 
-// checkoutOnBranch reports whether a pull keeps the requested checkout.
+// checkoutOnBranch reports whether a pull keeps a checkout on branch. An empty
+// branch is the remote default the clone tracks, and a commit pin is checked
+// out detached on purpose; any other branch needs a fresh clone.
 func checkoutOnBranch(repoPath, branch string) bool {
 	if branch == "" || IsCommitSHA(branch) {
 		return true

@@ -424,12 +424,8 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			hint := buildForceHint(source.Raw, opts.Into)
 			var recorded *MetadataEntry
 			if rel, err := filepath.Rel(opts.SourceDir, destPath); err == nil {
-				if opts.Kind == "extra" {
-					if store, _, err := ReadMetadata(opts.SourceDir); err == nil {
-						recorded = store.GetExact(rel)
-					}
-				} else {
-					recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
+				if store, err := loadMetadataForKind(opts.SourceDir, opts.Kind); err == nil {
+					recorded = store.GetExact(rel)
 				}
 			}
 			if err := checkExistingConflict(destPath, recorded, source.CloneURL, source.Subdir, hint); err != nil {

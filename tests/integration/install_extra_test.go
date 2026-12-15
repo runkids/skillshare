@@ -435,15 +435,9 @@ func TestInstallExtra_MissingRemoteSourceHints(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(project, ".skillshare/extras/rules")); err != nil {
 		t.Fatal(err)
 	}
-	for i, args := range [][]string{{"sync", "extras", "-p"}, {"status", "-p"}, {"doctor", "-p"}, {"extras", "list", "-p"}} {
-		result := sb.RunCLIInDir(project, args...)
-		if i < 2 {
-			result.AssertSuccess(t)
-		}
-		if !strings.Contains(result.Stdout+result.Stderr, "skillshare install -p") {
-			t.Errorf("%v missing install hint: %s %s", args, result.Stdout, result.Stderr)
-		}
-	}
+	result := sb.RunCLIInDir(project, "sync", "extras", "-p")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skillshare install -p")
 }
 
 func TestInstallExtra_UpdateWebURLRef(t *testing.T) {

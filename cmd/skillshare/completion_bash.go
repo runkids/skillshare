@@ -88,11 +88,6 @@ _skillshare() {
 
     local cmd="${words[1]}"
 
-    if [[ "${cmd}" == install && "${prev}" == --kind ]]; then
-        COMPREPLY=($(compgen -W "skill agent extra" -- "${cur}"))
-        return
-    fi
-
     # Project command
     if [[ "${cmd}" == project ]]; then
         local project_subcmds="list show add edit sync remove localize share"

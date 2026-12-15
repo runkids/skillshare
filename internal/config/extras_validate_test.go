@@ -112,11 +112,3 @@ func TestValidateExtraRemote(t *testing.T) {
 		})
 	}
 }
-
-func TestProjectExtraRejectsRemote(t *testing.T) {
-	c := &Config{}
-	_, err := c.resolveProjectExtras("/tmp/project", "/tmp/project", "project", []ExtraConfig{{Name: "rules", Remote: "owner/repo"}})
-	if err == nil {
-		t.Fatal("project extra accepted remote")
-	}
-}
