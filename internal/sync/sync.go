@@ -699,9 +699,14 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 					return nil, fmt.Errorf("failed to resolve link target for %s: %w", activeName, err)
 				}
 				absSource, _ := filepath.Abs(skill.SourcePath)
+				rawDest, _ := os.Readlink(targetSkillPath)
+				if rawDest != "" && !filepath.IsAbs(rawDest) {
+					parent := utils.ResolveSymlink(filepath.Dir(targetSkillPath))
+					absLink, _ = filepath.Abs(filepath.Join(parent, rawDest))
+					absSource, _ = filepath.Abs(linkSourcePath(skill.SourcePath, []string{sourcePath}))
+				}
 
 				if utils.PathsEqual(absLink, absSource) {
-					rawDest, _ := os.Readlink(targetSkillPath)
 					if !linkNeedsReformat(rawDest, relative) {
 						// Already correctly linked with correct format
 						result.Linked = append(result.Linked, activeName)

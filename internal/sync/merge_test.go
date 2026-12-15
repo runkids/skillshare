@@ -74,18 +74,23 @@ func TestSyncTargetMerge_AlreadyLinked(t *testing.T) {
 
 func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.T) {
 	root := t.TempDir()
-	source := filepath.Join(root, "source")
-	physical := filepath.Join(root, "physical", "nested")
-	writeSkillMD(t, filepath.Join(source, "alpha"), "---\nname: alpha\n---\n# Alpha")
+	real := filepath.Join(root, "real")
+	physical := filepath.Join(real, "physical", "nested")
+	writeSkillMD(t, filepath.Join(real, "source", "alpha"), "---\nname: alpha\n---\n# Alpha")
 	if err := os.MkdirAll(physical, 0755); err != nil {
 		t.Fatal(err)
 	}
-	alias := filepath.Join(root, "target")
+	project := filepath.Join(root, "project")
+	if err := os.Symlink(real, project); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	source := filepath.Join(project, "source")
+	alias := filepath.Join(project, "target")
 	if err := os.Symlink(physical, alias); err != nil {
 		t.Skipf("directory symlinks unavailable: %v", err)
 	}
 	target := config.TargetConfig{Path: alias, Mode: "merge"}
-	first, err := SyncTargetMerge("test", target, source, false, false, root)
+	first, err := SyncTargetMerge("test", target, source, false, false, project)
 	if err != nil || len(first.Linked) != 1 {
 		t.Fatalf("first sync: %+v, %v", first, err)
 	}
@@ -99,7 +104,7 @@ func TestSyncTargetMerge_ProjectRelativeLinkThroughDeeperTargetAlias(t *testing.
 	if err != nil || wantErr != nil || !os.SameFile(got, want) {
 		t.Fatalf("link does not reach source: %v, %v", err, wantErr)
 	}
-	second, err := SyncTargetMerge("test", target, source, false, false, root)
+	second, err := SyncTargetMerge("test", target, source, false, false, project)
 	if err != nil || len(second.Linked) != 1 || len(second.Updated) != 0 || len(second.Skipped) != 0 {
 		t.Fatalf("second sync should recognize existing link: %+v, %v", second, err)
 	}
