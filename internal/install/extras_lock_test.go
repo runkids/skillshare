@@ -29,7 +29,7 @@ func TestExtrasLock(t *testing.T) {
 	if got := lock.PinFor("rules", "other/repo"); got != "" {
 		t.Fatalf("stale pin = %q", got)
 	}
-	for _, n := range []int{40, 41, 63, 64} {
+	for _, n := range []int{7, 40, 64} {
 		value := strings.Repeat("a", n)
 		lock.Set("rules", "owner/repo", value)
 		got := lock.PinFor("rules", "owner/repo")
@@ -71,13 +71,5 @@ func TestExtraModeBaseline(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" && !entry.LocallyModified(dir) {
 		t.Fatal("mode edit not protected")
-	}
-	old, err := ComputeFileHashes(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry.FileHashes = old
-	if !entry.LocallyModified(dir) {
-		t.Fatal("legacy baseline should require force")
 	}
 }

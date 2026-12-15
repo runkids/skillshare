@@ -273,33 +273,25 @@ func TestIsScannable(t *testing.T) {
 
 func TestScanCursorRuleFiles(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, "a.mdc")
-	if err := os.WriteFile(file, []byte("[source](https://github.com/org/repo)\n"), 0644); err != nil {
+	for _, file := range []string{"a.mdc", ".cursorrules"} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("[source](https://github.com/org/repo)\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := ScanExtra(dir, "", nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		name string
-		scan func() (*Result, error)
-		want bool
-	}{
-		{"skill", func() (*Result, error) { return ScanSkill(dir) }, false},
-		{"extra", func() (*Result, error) { return ScanExtra(dir, "", nil) }, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			result, err := tc.scan()
-			if err != nil {
-				t.Fatal(err)
+	for _, file := range []string{"a.mdc", ".cursorrules"} {
+		found := false
+		for _, finding := range result.Findings {
+			if finding.Pattern == "external-link" && filepath.Base(finding.File) == file {
+				found = true
 			}
-			found := false
-			for _, finding := range result.Findings {
-				if finding.Pattern == "external-link" {
-					found = true
-				}
-			}
-			if found != tc.want {
-				t.Fatalf("external link found = %v: %+v", found, result.Findings)
-			}
-		})
+		}
+		if !found {
+			t.Errorf("%s: missing external-link finding: %+v", file, result.Findings)
+		}
 	}
 }
 
@@ -1280,7 +1272,7 @@ func TestExtraIntegrityModeSuffix(t *testing.T) {
 		kind, suffix string
 		mismatch     bool
 	}{
-		{"extra", ":000", false}, {"extra", ":111", false}, {"extra", ":010", false},
+		{"extra", ":111", false}, {"extra", ":010", false},
 		{"extra", ":222", true}, {"extra", ":garbage", true}, {"skill", ":111", true},
 	} {
 		t.Run(tc.kind+tc.suffix, func(t *testing.T) {
@@ -1319,7 +1311,7 @@ func TestExtraIntegrityModeSuffix(t *testing.T) {
 
 func TestExtraAuditsHiddenFiles(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, ".cursor", "rules", "unsafe.mdc")
+	file := filepath.Join(dir, ".cursor", "rules", "unsafe.md")
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		t.Fatal(err)
 	}

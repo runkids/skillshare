@@ -42,15 +42,6 @@ func TestValidateExtraName(t *testing.T) {
 	}
 }
 
-func TestValidateExtraRemoteQueryAndFragment(t *testing.T) {
-	for _, suffix := range []string{"?token=x", "#fragment"} {
-		err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo" + suffix})
-		if err == nil || !strings.Contains(err.Error(), "query or fragment") {
-			t.Fatalf("%s: %v", suffix, err)
-		}
-	}
-}
-
 func TestValidateExtraName_NoDuplicate(t *testing.T) {
 	existing := []ExtraConfig{{Name: "rules"}}
 
@@ -90,14 +81,18 @@ func TestValidateExtraRemote(t *testing.T) {
 		name            string
 		extra           ExtraConfig
 		config, wantErr bool
+		message         string
 	}{
-		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, true, true},
-		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, true, true},
-		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, true, true},
-		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, true, false},
-		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true},
-		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true},
-		{"ssh", ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}, false, false},
+		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, false, true, ""},
+		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, false, true, ""},
+		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, false, true, ""},
+		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, false, false, ""},
+		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true, ""},
+		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true, ""},
+		{"query", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo?token=x"}, false, true, "query or fragment"},
+		{"fragment", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo#fragment"}, false, true, "query or fragment"},
+		{"config entry point", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, true, true, ""},
+		{"ssh", ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}, false, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
@@ -105,6 +100,9 @@ func TestValidateExtraRemote(t *testing.T) {
 				err = ValidateExtraConfig(tc.extra)
 			} else {
 				err = ValidateExtraRemote(tc.extra)
+			}
+			if tc.message != "" && (err == nil || !strings.Contains(err.Error(), tc.message)) {
+				t.Errorf("error = %v, want %q", err, tc.message)
 			}
 			if (err != nil) != tc.wantErr {
 				t.Errorf("error = %v, want error %v", err, tc.wantErr)
