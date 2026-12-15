@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -276,6 +277,15 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 
 	extra := o.extra()
 	sourceDir := config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
+	if sourceDir == filepath.Join(projCfg.EffectiveExtrasSource(cwd), o.name) {
+		store, _, err := install.ReadMetadata(projCfg.EffectiveExtrasSource(cwd))
+		if err != nil {
+			return err
+		}
+		if entry := store.GetByPath(o.name); entry != nil && entry.Kind == "extra" {
+			return fmt.Errorf("extra %q has a retained remote source; remove its files, metadata and ignore entry before initializing a local extra", o.name)
+		}
+	}
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
 	}

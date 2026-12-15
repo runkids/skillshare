@@ -185,7 +185,6 @@ $_skillshareCompleter = {
         )
         'update' = @(
             @{ Name = 'agents'; Desc = 'Update agents' }
-            @{ Name = 'extras'; Desc = 'Update extras' }
         )
         'updates' = @(
             @{ Name = 'on'; Desc = 'Enable automatic version checks' }

@@ -122,13 +122,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 			continue
 		}
 
-		message := notFoundOrBundleHint("update", name, fmt.Sprintf("skill '%s' not found", name), bundleNames)
-		if cfg, err := config.LoadProject(projectRoot); err == nil {
-			if _, extra := findExtraByName(cfg.Extras, name); extra.Remote != "" {
-				message += "; run: skillshare update extras " + name
-			}
-		}
-		resolveWarnings = append(resolveWarnings, message)
+		resolveWarnings = append(resolveWarnings, notFoundOrBundleHint("update", name, fmt.Sprintf("skill '%s' not found", name), bundleNames))
 	}
 
 	for _, group := range opts.groups {

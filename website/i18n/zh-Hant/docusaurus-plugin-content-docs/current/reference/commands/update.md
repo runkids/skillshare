@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # 保留你的編輯，並把 upstream 變�
 skillshare update agents --all       # 更新所有 tracked/可更新的 agents
 ```
 
+### HTTPS 封存檔更新
+
+`update` 下載記錄的 URL，僅在其檔案與安裝時的不同時才重新安裝選取的成員。下載、解壓縮或稽核失敗時，已安裝的內容維持不變。本機修改照常受保護；封存檔技能無法用 `--merge` 合併修改，`--force` 會還原上游內容。從含查詢參數的 URL 安裝的技能沒有記錄的 URL，因此 `update` 會略過它；請改用 `--force` 並帶上相同的 `--name` 和 `--into` 重新安裝該 URL。
+
 ## 使用時機
 
 - 某個 tracked 儲存庫有新的 commits（透過 `check` 發現）
@@ -543,12 +547,6 @@ skillshare update --all -p
 skillshare sync
 git add .skillshare/ && git commit -m "Update remote skills"
 ```
-
-
-要更新名為 `extras` 的 skill，請使用 `skillshare update skills extras`。
-
-
-執行 `skillshare update extras cursor-rules -p` 或 `skillshare update extras --all -p` 取得最新版本。除非使用 `--force`，否則會略過本機修改。支援 `--dry-run`、`--skip-audit`、`--threshold` 和 `--json`。
 
 ## 另請參閱
 

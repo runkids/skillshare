@@ -754,7 +754,7 @@ skillshare extras source ~/company-shared/extras
 ---
 
 
-使用 `skillshare install owner/ai-hub/rules --kind extra --name rules -p` 安裝遠端目錄，接著設定 target 並同步。使用 `skillshare update extras rules -p` 更新。移除設定會保留下載的檔案。
+使用 `skillshare install owner/ai-hub/rules --kind extra --name rules -p` 安裝遠端目錄，接著設定 target 並同步。使用 `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p` 更新。移除設定會保留下載的檔案。 使用相同名稱初始化本機 extra 前，請先清除保留的檔案、中繼資料和忽略項目。
 
 ## See Also
 

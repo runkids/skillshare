@@ -897,11 +897,11 @@ func TestCompletion_RemoteExtras_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, want := range map[string][]string{
-		"bash":       {"skill agent extra", "agents extras ${update_flags}"},
-		"zsh":        {"kind:(skill agent extra)", "1:scope:(agents extras)"},
-		"fish":       {"skill agent extra", "agents extras"},
-		"powershell": {"'skill', 'agent', 'extra'", "Name = 'extras'; Desc = 'Update extras'"},
-		"nushell":    {`["skill" "agent" "extra"]`, `["agents" "extras"]`},
+		"bash":       {"skill agent extra", "agents ${update_flags}"},
+		"zsh":        {"kind:(skill agent extra)", "1:scope:(agents)"},
+		"fish":       {"skill agent extra", "Update agents"},
+		"powershell": {"'skill', 'agent', 'extra'", "Name = 'agents'; Desc = 'Update agents'"},
+		"nushell":    {`["skill" "agent" "extra"]`, `["agents"]`},
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)

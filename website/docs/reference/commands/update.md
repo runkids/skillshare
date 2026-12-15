@@ -63,6 +63,10 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### For HTTPS Archive Skills
+
+`update` downloads the recorded URL and reinstalls the selected member only when its files differ from those it was installed with. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into an archive skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
+
 ## Options
 
 | Flag | Description |
@@ -551,9 +555,3 @@ git add .skillshare/ && git commit -m "Update remote skills"
 - [upgrade](/docs/reference/commands/upgrade) — Upgrade CLI and built-in skill
 - [sync](/docs/reference/commands/sync) — Sync to targets
 - [Project Skills](/docs/understand/project-skills) — Project mode concepts
-
-## Update remote extras
-
-To update a skill named `extras`, use `skillshare update skills extras`.
-
-Run `skillshare update extras cursor-rules -p` or `skillshare update extras --all -p` to fetch the latest revision. Local edits are skipped unless `--force` is used. `--dry-run`, `--skip-audit`, `--threshold`, and `--json` are supported.

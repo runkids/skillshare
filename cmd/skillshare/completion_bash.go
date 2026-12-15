@@ -179,7 +179,7 @@ _skillshare() {
             diff)      COMPREPLY=($(compgen -W "agents ${diff_flags} ${global_flags}" -- "${cur}")); return ;;
             restore)   COMPREPLY=($(compgen -W "agents ${restore_flags} ${global_flags}" -- "${cur}")); return ;;
             collect)   COMPREPLY=($(compgen -W "agents ${collect_flags} ${global_flags}" -- "${cur}")); return ;;
-            update)    COMPREPLY=($(compgen -W "agents extras ${update_flags} ${global_flags}" -- "${cur}")); return ;;
+            update)    COMPREPLY=($(compgen -W "agents ${update_flags} ${global_flags}" -- "${cur}")); return ;;
             check)     COMPREPLY=($(compgen -W "agents ${check_flags} ${global_flags}" -- "${cur}")); return ;;
         esac
     fi

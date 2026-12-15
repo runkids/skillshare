@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -38,6 +39,15 @@ func TestValidateExtraName(t *testing.T) {
 				t.Errorf("ValidateExtraName(%q) = %v, want nil", tc.name, err)
 			}
 		})
+	}
+}
+
+func TestValidateExtraRemoteQueryAndFragment(t *testing.T) {
+	for _, suffix := range []string{"?token=x", "#fragment"} {
+		err := ValidateExtraRemote(ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo" + suffix})
+		if err == nil || !strings.Contains(err.Error(), "query or fragment") {
+			t.Fatalf("%s: %v", suffix, err)
+		}
 	}
 }
 

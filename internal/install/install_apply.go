@@ -826,7 +826,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Fast path 2: GitHub/GHE Contents API
 	// Fallback for when sparse checkout is unavailable or fails.
-	if subdirPath == "" && !hasRef && isGitHubAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isGitHubAPISource(source) {
 		owner, repo := source.GitHubOwner(), source.GitHubRepo()
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -841,7 +841,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Fast path 2b: CNB Contents API
-	if subdirPath == "" && !hasRef && !source.RequireCommit && isCNBAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isCNBAPISource(source) {
 		repo := cnbRepoPath(source.CloneURL)
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -856,7 +856,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Fast path 2b: Gitea Contents API
-	if subdirPath == "" && !hasRef && isGiteaAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isGiteaAPISource(source) {
 		owner, repo := giteaOwnerRepo(source.CloneURL)
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)

@@ -95,7 +95,7 @@ func TestHandleUpdate_ExtraPullSelection(t *testing.T) {
 		pull     bool
 	}{
 		{name: "pinned", commit: sha},
-		{name: "tracking default", pull: true},
+		{name: "tracking default"},
 		{name: "detached default", detached: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

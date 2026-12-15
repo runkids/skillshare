@@ -19,8 +19,8 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// installs. Legacy installs of repo-root orchestrators (root SKILL.md plus
 	// child skills) used to be full repository clones; migrate those through the
 	// discovery installer so the root skill becomes SKILL.md-only.
-	pullInPlace := (opts.Kind != "extra" || source.Commit == "") && source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) &&
-		((opts.Kind != "extra" && source.Branch == "") || checkoutOnBranch(destPath, source.Branch, opts.Kind))
+	pullInPlace := opts.Kind != "extra" && source.IsGit() && !source.HasSubdir() && IsGitRepo(destPath) &&
+		checkoutOnBranch(destPath, source.Branch)
 	if pullInPlace && opts.MergeBase != nil {
 		// A merge stages the new version and swaps it in like a reinstall, which
 		// would replace a followed checkout: the user's own clone.
@@ -392,22 +392,13 @@ func repoRootOrchestratorRoot(discovery *DiscoveryResult) (SkillInfo, bool) {
 	return SkillInfo{}, false
 }
 
-// checkoutOnBranch reports whether a pull keeps the requested checkout. An
-// extra without a branch follows the remote default, which can differ from
-// the last branch passed to install.
-func checkoutOnBranch(repoPath, branch, kind string) bool {
-	if IsCommitSHA(branch) {
-		return kind != "extra"
+// checkoutOnBranch reports whether a pull keeps the requested checkout.
+func checkoutOnBranch(repoPath, branch string) bool {
+	if branch == "" || IsCommitSHA(branch) {
+		return true
 	}
 	current, err := currentBranch(repoPath)
-	if err != nil || current == "HEAD" {
-		return false
-	}
-	if branch == "" {
-		out, err := gitenv.Command("-C", repoPath, "symbolic-ref", "-q", "refs/remotes/origin/HEAD").Output()
-		return err == nil && strings.TrimSpace(string(out)) == "refs/remotes/origin/"+current
-	}
-	return current == branch
+	return err == nil && current == branch
 }
 
 // currentBranch returns the branch repoPath has checked out, or "HEAD" when

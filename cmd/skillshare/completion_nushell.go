@@ -322,7 +322,6 @@ def "nu-complete skillshare kind" [] {
 }
 
 def "nu-complete skillshare install-kind" [] { ["skill" "agent" "extra"] }
-def "nu-complete skillshare update-kind" [] { ["agents" "extras"] }
 
 def "nu-complete skillshare kind-flag" [] {
     ["skill" "agent"]
@@ -638,7 +637,7 @@ export extern "skillshare upgrade" [
 
 # Update
 export extern "skillshare update" [
-    name?: string@"nu-complete skillshare update-kind" # agents or a skill/agent name
+    name?: string@"nu-complete skillshare kind" # agents or a skill/agent name
     --all(-a)                # Update all
     --dry-run(-n)            # Preview changes
     --force(-f)              # Force update

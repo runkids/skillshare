@@ -524,7 +524,7 @@ _skillshare() {
                     ;;
                 update)
                     _arguments \
-                        '1:scope:(agents extras)' \
+                        '1:scope:(agents)' \
                         '--all[Update all]' \
                         '-a[Update all]' \
                         '--dry-run[Preview changes]' \

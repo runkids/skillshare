@@ -51,26 +51,13 @@ func downloadGitHubDirWithAPIBase(owner, repo, path, destDir, apiBase string, so
 	}
 
 	client := ghclient.NewClient()
-	ref := ""
-	if source != nil && source.RequireCommit {
-		if _, err := fetchLatestCommitHash(owner, repo, apiBase, source); err != nil {
-			return "", err
-		}
-		ref = source.Commit
-		if ref == "" {
-			return "", fmt.Errorf("failed to resolve full commit")
-		}
-	}
-	if err := checkGitHubTreeLinks(client, owner, repo, apiBase, strings.Trim(path, "/"), ref); err != nil {
+	if err := checkGitHubTreeLinks(client, owner, repo, apiBase, strings.Trim(path, "/")); err != nil {
 		return "", err
 	}
-	if err := downloadDirRecursive(client, owner, repo, apiBase, strings.Trim(path, "/"), destDir, onProgress, ref); err != nil {
+	if err := downloadDirRecursive(client, owner, repo, apiBase, strings.Trim(path, "/"), destDir, onProgress); err != nil {
 		return "", err
 	}
 
-	if ref != "" {
-		return shortCommitHash(ref), nil
-	}
 	commitHash, err := fetchLatestCommitHash(owner, repo, apiBase, source)
 	if err != nil {
 		return "", nil
@@ -82,11 +69,8 @@ func downloadGitHubDirWithAPIBase(owner, repo, path, destDir, apiBase string, so
 // back to a git clone. The contents listing reports a link to a file as a
 // plain file and serves the link text as its content; only the tree shows
 // the link mode.
-func checkGitHubTreeLinks(client *http.Client, owner, repo, apiBase, path, ref string) error {
-	treeish := ref
-	if treeish == "" {
-		treeish = "HEAD"
-	}
+func checkGitHubTreeLinks(client *http.Client, owner, repo, apiBase, path string) error {
+	treeish := "HEAD"
 	if path != "" {
 		treeish += ":" + escapeGitHubPath(path)
 	}
@@ -128,11 +112,8 @@ func checkGitHubTreeLinks(client *http.Client, owner, repo, apiBase, path, ref s
 	return nil
 }
 
-func downloadDirRecursive(client *http.Client, owner, repo, apiBase, path, destDir string, onProgress ProgressCallback, ref string) error {
+func downloadDirRecursive(client *http.Client, owner, repo, apiBase, path, destDir string, onProgress ProgressCallback) error {
 	apiURL := buildGitHubContentsURL(apiBase, owner, repo, path)
-	if ref != "" {
-		apiURL += "?ref=" + url.QueryEscape(ref)
-	}
 
 	req, err := ghclient.NewRequest(apiURL)
 	if err != nil {
@@ -199,7 +180,7 @@ func downloadDirRecursive(client *http.Client, owner, repo, apiBase, path, destD
 				if err := os.MkdirAll(childDir, 0755); err != nil {
 					return err
 				}
-				if err := downloadDirRecursive(client, owner, repo, apiBase, item.Path, childDir, onProgress, ref); err != nil {
+				if err := downloadDirRecursive(client, owner, repo, apiBase, item.Path, childDir, onProgress); err != nil {
 					return err
 				}
 			case "file":
@@ -292,9 +273,6 @@ func fetchLatestCommitHash(owner, repo, apiBase string, source *Source) (string,
 		if resp.StatusCode == http.StatusOK {
 			var commits []gitHubCommit
 			if decodeErr := json.NewDecoder(resp.Body).Decode(&commits); decodeErr == nil && len(commits) > 0 {
-				if source != nil && source.RequireCommit && (len(commits[0].SHA) == 40 || len(commits[0].SHA) == 64) && IsCommitSHA(commits[0].SHA) {
-					source.Commit = commits[0].SHA
-				}
 				return shortCommitHash(commits[0].SHA), nil
 			}
 		}

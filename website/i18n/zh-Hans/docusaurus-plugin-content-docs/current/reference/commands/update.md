@@ -16,6 +16,10 @@ skillshare update my-skill --merge   # Keep your edits and merge upstream change
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
 
+### HTTPS 归档更新
+
+`update` 下载记录的 URL，仅当其文件与安装时的不同时才重新安装所选成员。下载、解压或审计失败时，已安装的内容保持不变。本地修改照常受保护；归档技能无法用 `--merge` 合并修改，`--force` 会恢复上游内容。从含查询参数的 URL 安装的技能没有记录的 URL，因此 `update` 会跳过它；请改用 `--force` 并带上相同的 `--name` 和 `--into` 重新安装该 URL。
+
 ## 何时使用
 
 - 某个 tracked repository 有新的 commit（可通过 `check` 发现）
@@ -543,12 +547,6 @@ skillshare update --all -p
 skillshare sync
 git add .skillshare/ && git commit -m "Update remote skills"
 ```
-
-
-要更新名为 `extras` 的 skill，请使用 `skillshare update skills extras`。
-
-
-运行 `skillshare update extras cursor-rules -p` 或 `skillshare update extras --all -p` 获取最新版本。除非使用 `--force`，否则会跳过本地修改。支持 `--dry-run`、`--skip-audit`、`--threshold` 和 `--json`。
 
 ## 另请参阅
 

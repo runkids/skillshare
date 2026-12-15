@@ -46,7 +46,7 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 			return summary, err
 		}
 	}
-	source.Name, source.RequireCommit = name, true
+	source.Name = name
 	if opts.Branch != "" {
 		source.Branch = opts.Branch
 	}
@@ -67,6 +67,9 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 		return summary, err
 	}
 	if skipped {
+		if idx, existing := findExtraByName(*extras, name); idx >= 0 && existing.Branch != opts.Branch {
+			return summary, fmt.Errorf("extra %q is installed with a different branch; use --update to change it", name)
+		}
 		summary.SkippedExtras = append(summary.SkippedExtras, name)
 	} else {
 		renderInstallWarningsWithResult("", result.Warnings, opts.AuditVerbose, result)
@@ -91,7 +94,7 @@ func installExtra(raw string, opts install.InstallOptions, root, projectRoot str
 
 	if skipped {
 		ui.Note(fmt.Sprintf("Extra %s already installed", name))
-		ui.Next("skillshare update extras "+name, "update to the latest revision")
+		ui.Next("skillshare install "+raw+" --kind extra --name "+name+" --update", "update to the latest revision")
 	} else {
 		ui.Note(fmt.Sprintf("Extra %s installed", name))
 		ui.Next("skillshare extras "+name+" --add-target <path>", "add a target")
@@ -103,7 +106,7 @@ func extraHasLocalChanges(dest string, entry *install.MetadataEntry) bool {
 	if _, err := os.Stat(dest); os.IsNotExist(err) {
 		return false
 	}
-	return entry == nil || entry.LocallyModified(dest)
+	return entry == nil || entry.RepoURL == "" || len(entry.FileHashes) == 0 || entry.LocallyModified(dest)
 }
 
 // recordInstalledExtra returns the full commit an installed extra is at and,
@@ -114,7 +117,7 @@ func recordInstalledExtra(lock *install.ExtrasLock, name, remote, root, projectR
 		return "", err
 	}
 	commit := install.InstalledCommit(filepath.Join(root, name), store.GetByPath(name))
-	if (len(commit) != 40 && len(commit) != 64) || !install.IsCommitSHA(commit) {
+	if len(commit) != 40 || !install.IsCommitSHA(commit) {
 		return "", fmt.Errorf("extra %q installed but its commit could not be recorded", name)
 	}
 	if lock == nil {
@@ -180,7 +183,7 @@ func restoreOneExtra(e config.ExtraConfig, previous []config.ExtraConfig, root, 
 			return false, err
 		}
 		entry := store.GetByPath(e.Name)
-		if (!opts.Force && !opts.Update) || pin == "" || install.InstalledCommit(dest, entry) == pin {
+		if !opts.Force && (pin == "" || install.InstalledCommit(dest, entry) == pin) {
 			return false, nil
 		}
 		if !opts.Force && extraHasLocalChanges(dest, entry) {
@@ -219,7 +222,7 @@ func remoteExtraSource(e config.ExtraConfig, parseOpts install.ParseOptions) (*i
 	if err != nil || source == nil || !source.IsGit() {
 		return nil, fmt.Errorf("invalid remote for extra %q", e.Name)
 	}
-	source.Name, source.RequireCommit = e.Name, true
+	source.Name = e.Name
 	if e.Branch != "" {
 		source.Branch = e.Branch
 	}
@@ -245,4 +248,14 @@ func installExtraWithRetainedSource(source *install.Source, dest, root string, o
 	}
 	opts.Update = true
 	return install.Install(source, dest, opts)
+}
+
+func missingExtraRestoreHint(extra config.ExtraConfig, project bool) string {
+	if extra.Remote == "" {
+		return ""
+	}
+	if project {
+		return " · run skillshare install -p"
+	}
+	return " · run skillshare install -g"
 }

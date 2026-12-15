@@ -221,6 +221,9 @@ func ValidateExtraRemote(e ExtraConfig) error {
 		return fmt.Errorf("extra %q: remote must not be a filesystem path", e.Name)
 	}
 	checked := r
+	if u, err := url.Parse(r); err == nil && (u.RawQuery != "" || u.Fragment != "") {
+		return fmt.Errorf("extra %q: remote must not contain a query or fragment", e.Name)
+	}
 	if u, err := url.Parse(r); err == nil && u.Scheme == "ssh" && u.User != nil {
 		if _, hasPassword := u.User.Password(); !hasPassword {
 			checked = strings.Replace(r, u.User.String()+"@", "", 1)
