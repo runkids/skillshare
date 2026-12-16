@@ -43,7 +43,7 @@ flowchart TD
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -442,7 +442,9 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge` does not apply here: the repo is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through.
+`--merge` does not apply here: a repo with changes of its own is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through.
+
+Uncommitted changes that already are the upstream files do not stop the update. This happens when a file sync such as Syncthing carries the repo's files to another machine but not its `.git`. `update` fetches and compares the whole checkout with upstream. If every file matches, nothing is staged, and the checkout has no commits of its own, it audits the new commit, moves the branch to it without writing any file, and reports the repo as updated. Otherwise the refusal lists your own changes first and marks the rest `(already matches upstream)`. `--dry-run` does not fetch, so it reports such a repo as having uncommitted changes. If the audit blocks, the files stay in the checkout, because the other tool put them there.
 
 If skillshare cannot read the repo's git status, the update fails for that repo with `failed to check git status`; `--force` skips the check.
 
@@ -527,7 +529,7 @@ The `_` prefix is optional, on the last path segment too — `skillshare update 
 
 ### Handling Conflicts
 
-Tracked repos with uncommitted changes are blocked by default:
+Tracked repos with uncommitted changes are blocked by default, unless every file already matches upstream, as in global mode:
 
 ```bash
 # Option 1: Commit changes first

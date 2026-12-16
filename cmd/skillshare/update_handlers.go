@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"skillshare/internal/audit"
@@ -33,6 +35,9 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 			return
 		}
 		printBlockingFindings(res.Audit, res.AcceptedSkipped, res.Threshold, trackedRepoName(uc, repoPath))
+		if res.InPlace && res.Audit.HasSeverityAtOrAbove(res.Threshold) {
+			ui.Note("These files are already in the checkout; another tool put them there, so blocking the update does not remove them")
+		}
 	}
 
 	opts := update.TrackedRepoOptions{
@@ -83,6 +88,37 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 		return res, &gitStatusError{err: opErr.Err}
 	}
 	return res, err
+}
+
+// maxLocalChanges caps the paths a refused update lists.
+const maxLocalChanges = 20
+
+// printLocalChanges lists the uncommitted paths that stopped an update, real
+// changes before those that already are the upstream files.
+func printLocalChanges(res *update.TrackedRepoResult) {
+	var edits, same []string
+	for _, c := range res.LocalChanges {
+		path := c.Path
+		if quoted := strconv.QuoteToGraphic(path); quoted != `"`+path+`"` {
+			path = quoted // a name with control characters must not reach the terminal
+		}
+		line := strings.TrimSpace(c.Code) + " " + path
+		if c.AtUpstream {
+			same = append(same, line+" (already matches upstream)")
+		} else {
+			edits = append(edits, line)
+		}
+	}
+	lines := append(edits, same...)
+	for _, line := range lines[:min(len(lines), maxLocalChanges)] {
+		ui.Note(line)
+	}
+	if more := len(lines) - maxLocalChanges; more > 0 {
+		ui.Note(fmt.Sprintf("and %d more", more))
+	}
+	if res.DirtyReason != "" {
+		ui.Note("Not updated: " + res.DirtyReason)
+	}
 }
 
 // trackedRepoName is the repository's path under the source, as the batch
@@ -154,17 +190,16 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		ui.Next("git switch "+res.TrackedBranch, "run it in "+repoPath+", then update again")
 		return updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: err.reason}}}, err
 	case update.StatusDirty:
-		files, _ := git.GetDirtyFiles(repoPath)
 		printUpdateRow(ui.MarkFail, repoName, "uncommitted changes", 0)
-		for _, f := range files {
-			ui.Note(f)
-		}
+		printLocalChanges(res)
 		fmt.Println()
 		ui.Next("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
+		reason := &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
+		result := updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: reason.Error()}}}
 		if uc.opts.merge {
-			return updateResult{skipped: 1}, errMergeTrackedRepo
+			return result, errMergeTrackedRepo
 		}
-		return updateResult{skipped: 1}, fmt.Errorf("uncommitted changes in repository")
+		return result, fmt.Errorf("uncommitted changes in repository") // the detail is listed above
 	case update.StatusDryRun:
 		printUpdateRow(ui.MarkNone, repoName, "would run git pull", 0)
 		fmt.Println()
@@ -360,8 +395,8 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if res.Status == update.StatusOffBranch {
 		return false, nil, &offBranchError{reason: install.OffBranchReason(res.Branch, res.TrackedBranch)}
 	}
-	if res.Status == update.StatusDirty && uc.opts.merge {
-		return false, nil, errMergeTrackedRepo
+	if res.Status == update.StatusDirty {
+		return false, nil, &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 	}
 	return res.Status == update.StatusUpdated, res.Audit, nil
 }
@@ -369,6 +404,23 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 // errMergeTrackedRepo is --merge on a tracked repo with uncommitted changes.
 // Only an installed skill or agent has a recorded base to merge from (#1350).
 var errMergeTrackedRepo = errors.New("uncommitted changes in repository; --merge does not apply to tracked repositories, commit the changes and update again")
+
+// dirtyRepoError is a tracked repo that a batch update skipped because of its
+// uncommitted changes. merge marks a run with --merge.
+type dirtyRepoError struct {
+	detail string
+	merge  bool
+}
+
+func (e *dirtyRepoError) Error() string {
+	switch {
+	case e.merge:
+		return errMergeTrackedRepo.Error()
+	case e.detail != "":
+		return "uncommitted changes in repository; " + e.detail
+	}
+	return "uncommitted changes in repository"
+}
 
 // offBranchError is a tracked repo that update skipped because its checkout
 // is not on the branch it tracks (#1172). Pulling would merge upstream into

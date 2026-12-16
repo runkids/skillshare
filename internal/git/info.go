@@ -283,18 +283,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
-	}
-
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+	return finishUpdateInfo(repoPath, info), nil
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
@@ -501,6 +490,105 @@ func GetDirtyFiles(repoPath string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+// LocalChange is one path that git status reports.
+type LocalChange struct {
+	Code       string // porcelain status code, such as " M" or "??"
+	Path       string
+	AtUpstream bool // the path already is what upstream has; see AdoptUpstream
+}
+
+// Staged reports whether the index holds part of the change.
+func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?' }
+
+// LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
+func LocalChanges(repoPath string) ([]LocalChange, error) {
+	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var changes []LocalChange
+	for _, entry := range strings.Split(string(out), "\x00") {
+		if len(entry) > 3 {
+			changes = append(changes, LocalChange{Code: entry[:2], Path: entry[3:]})
+		}
+	}
+	return changes, nil
+}
+
+// ErrUnpushed is a checkout with commits that upstream does not have.
+var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
+
+// AdoptUpstream fetches in a candidate checkout, moves its branch and index to
+// the upstream commit, and lists in differing the files, local changes included,
+// that are not the files of that commit. ErrUnpushed means they all are, but the
+// branch had commits of its own. It drops what is staged, so it must never run
+// in a checkout the user works in.
+func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = candidatePath
+		out, err := cmd.Output()
+		if err != nil {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+				err = errors.New(strings.TrimSpace(string(exitErr.Stderr)))
+			}
+			return "", fmt.Errorf("git %s: %w", args[0], err)
+		}
+		return strings.TrimSpace(string(out)), nil
+	}
+	progress := "--quiet"
+	if onProgress != nil {
+		progress = "--progress"
+	}
+	if err := runGitWithProgress(candidatePath, []string{"fetch", progress}, extraEnv, onProgress); err != nil {
+		return nil, nil, err
+	}
+	info = &UpdateInfo{}
+	if info.BeforeHash, err = GetCurrentFullHash(candidatePath); err != nil {
+		return nil, nil, err
+	}
+	if info.AfterHash, err = run("rev-parse", "--verify", "@{upstream}^{commit}"); err != nil {
+		return nil, nil, err
+	}
+	own, err := run("rev-list", "--max-count=1", info.AfterHash+"..HEAD")
+	if err != nil {
+		return nil, nil, err
+	}
+	// As PublishInPlace does, so Git applies the sparse-checkout rules once for
+	// both: a path outside them is no difference.
+	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
+		return nil, nil, err
+	}
+	changes, err := LocalChanges(candidatePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range changes {
+		differing = append(differing, c.Path)
+	}
+	switch {
+	case len(differing) > 0:
+		return nil, differing, nil
+	case own != "":
+		return nil, nil, ErrUnpushed
+	}
+	return finishUpdateInfo(candidatePath, info), nil, nil
+}
+
+// finishUpdateInfo fills in what changed between the two commits of info.
+func finishUpdateInfo(repoPath string, info *UpdateInfo) *UpdateInfo {
+	if info.BeforeHash == info.AfterHash {
+		info.UpToDate = true
+		return info
+	}
+	info.Commits, _ = GetCommitsBetween(repoPath, info.BeforeHash, info.AfterHash)
+	info.Stats, _ = GetDiffStats(repoPath, info.BeforeHash, info.AfterHash)
+	return info
 }
 
 // Restore discards all local changes
@@ -1078,18 +1166,7 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	}
 	info.AfterHash = afterHash
 
-	if beforeHash == afterHash {
-		info.UpToDate = true
-		return info, nil
-	}
-
-	commits, _ := GetCommitsBetween(repoPath, beforeHash, afterHash)
-	info.Commits = commits
-
-	stats, _ := GetDiffStats(repoPath, beforeHash, afterHash)
-	info.Stats = stats
-
-	return info, nil
+	return finishUpdateInfo(repoPath, info), nil
 }
 
 // ForcePullWithEnv fetches and resets to origin with additional env vars.

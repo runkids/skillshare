@@ -181,6 +181,16 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			},
 		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
+		var dirtyRepo *dirtyRepoError
+		if errors.As(err, &dirtyRepo) {
+			for _, m := range members {
+				items = append(items, agentUpdateItem{Name: m.Name, Source: m.Source, Status: "skipped", Message: err.Error()})
+				if verbose {
+					ui.Warning("%s: %v", m.Name, err)
+				}
+			}
+			continue
+		}
 		if err != nil {
 			for _, m := range members {
 				items = append(items, agentUpdateItem{
