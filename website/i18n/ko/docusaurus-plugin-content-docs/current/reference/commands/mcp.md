@@ -1248,7 +1248,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 `tools`를 설정할 수 없습니다. 두 flag는 `mcp add`, `mcp edit`, `mcp import`에서
 동작합니다. 목록은 쉼표로 구분하며, 빈 값은 해당 부분을 지웁니다. Pi가 도구를 어떻게
 제공하는지는 정책에 포함되지 않습니다. 이는 Pi의 `exposure`이며 [`piOptions`](#pi-options)에서
-설정합니다.
+설정합니다. 대시보드의 MCP 목록은 기본값이 아닌 exposure를 `Pi: 직접 호출` 같은 태그로 표시합니다.
 
 ### 각 Agent가 받는 내용 {#tool-policy-agents}
 

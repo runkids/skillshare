@@ -1420,7 +1420,8 @@ A `deny` list that removes every tool `allow` keeps is an error. `tools` cannot 
 on a `disabled` entry. The two flags work with `mcp add`, `mcp edit` and
 `mcp import`; lists are separated by commas, and an empty value clears that part.
 How Pi offers the tools is not part of the policy: it is Pi's `exposure`, set in
-[`piOptions`](#pi-options).
+[`piOptions`](#pi-options). The dashboard's MCP list tags a server whose exposure is not
+the default, such as `Pi: direct`.
 
 ### What each Agent receives {#tool-policy-agents}
 

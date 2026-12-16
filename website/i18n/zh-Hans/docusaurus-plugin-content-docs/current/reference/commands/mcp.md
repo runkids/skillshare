@@ -1207,7 +1207,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 如果 `deny` 列表移除了 `allow` 保留的所有工具，就会报错。`disabled` 条目不能设置
 `tools`。这两个标志可用于 `mcp add`、`mcp edit` 和 `mcp import`；列表用逗号分隔，
 空值会清除对应的部分。Pi 如何提供工具不属于策略：那是 Pi 的 `exposure`，在
-[`piOptions`](#pi-options) 中设置。
+[`piOptions`](#pi-options) 中设置。仪表盘的 MCP 列表会用标签显示非默认的 exposure，例如 `Pi：直接`。
 
 ### 各 Agent 收到的内容 {#tool-policy-agents}
 

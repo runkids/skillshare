@@ -165,6 +165,11 @@ export default function MCPServerList({
           text: t(`mcp.piExposureShort.${exposure}`, undefined, exposure),
           title: t(`mcp.piExposure.${exposure}`, undefined, exposure),
         };
+        // The default, also under its old name, needs no tag on the row.
+        const showsExposure =
+          selected.includes('pi') &&
+          !row.server?.disabled &&
+          !['codemode', 'codemode-deferred'].includes(exposure);
         // A plugin's server changes from Plugins, its targets too.
         const owner = row.server ? bundleOf?.(row.name) : undefined;
         const targetPill = owner ? (
@@ -198,7 +203,7 @@ export default function MCPServerList({
               <span className="flex min-w-0 items-center gap-2">
                 <span
                   title={row.name}
-                  className={`max-w-[45%] shrink-0 truncate font-mono font-semibold ${row.server ? '' : 'text-ink-3 line-through'}`}
+                  className={`max-w-[45%] truncate font-mono font-semibold ${row.server ? '' : 'text-ink-3 line-through'}`}
                 >
                   {row.name}
                 </span>
@@ -239,6 +244,11 @@ export default function MCPServerList({
                     {t('mcp.tools.chip', { summary: toolSummary(t, row.server.tools) })}
                   </span>
                 )}
+                {showsExposure && (
+                  <span className="ss-tag" title={pi.title}>
+                    {t('mcp.override.partExposure', { value: pi.text })}
+                  </span>
+                )}
                 {!row.server && <span className="ss-st bad">{t('mcp.removedFromSource')}</span>}
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
                   {row.server && !row.server.disabled && describeEndpoint(row.server)}
@@ -247,7 +257,7 @@ export default function MCPServerList({
                 {row.server && (
                   <button
                     type="button"
-                    className="ss-ib -my-1.5 -mr-2"
+                    className="ss-ib -my-1.5 -mr-2 shrink-0"
                     aria-label={t('mcp.moreActions', { name: row.name })}
                     onClick={(e) => onMenu(e, row.name)}
                   >
