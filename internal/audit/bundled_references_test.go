@@ -69,6 +69,7 @@ func TestBundledReferences(t *testing.T) {
 		{"explicit directory", "Read `path:references/`.", ""},
 		{"explicit directory escape", "Read `path:../`.", "reference-escapes-root"},
 		{"explicit extensionless", "Read `path:missing`.", "dangling-link"},
+		{"quoted path field", "Returns `path: \"xtest_core_grab\"`, `path:\"keys\"` or `path:'keys'`.", ""},
 		{"code benign twin", "Use `missing.md` or `some.identifier`.", ""},
 		{"path fence", "```skillshare-paths\nreferences/missing.md\n```", "dangling-link"},
 		{"ordinary fence", "```sh\n./missing.md\n```", ""},

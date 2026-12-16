@@ -137,7 +137,7 @@ Markdown（`.md`）ファイルでは、フェンス付き・インデントさ�
 | `publisher-mismatch` | HIGH | skill の description が主張する公開者（例：「by Acme Corp」）が実際のリポジトリ所有者と一致しない |
 | `authority-language` | MEDIUM | skill が権威を示す言葉（"official"、"verified"、"trusted"、"authorized"、"endorsed"、"certified"）を使用しているが、Source が認識されていない組織のものである |
 
-Publisher mismatch の検出は、`from`、`by`、`made by`、`created by`、`published by`、`maintained by` という接頭辞、および `@handle` の言及に対応しています。主張された名前はリポジトリ所有者と比較され、（部分文字列を含む）一致は許容されます。
+Publisher mismatch の検出は、`from`、`by`、`made by`、`created by`、`published by`、`maintained by` という接頭辞、および `@handle` の言及に対応しています。主張された名前はリポジトリ所有者と比較され、（部分文字列を含む）一致は許容されます。`from` の後が 1 語だけの場合は、よく知られた組織の名前であるか、description に権威を示す語が含まれるときだけ主張とみなします。そのため「hitches from Instantiate」は報告されません。
 
 Authority language のチェックは、よく知られた組織（Anthropic、OpenAI、Google、Microsoft、Vercel など）およびリポジトリ URL を持たないローカル skill に対してはスキップされます。
 
@@ -159,7 +159,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 
 #### バンドル参照のチェック
 
-構造アナライザーはローカルの Markdown リンクと画像（参照形式も含む）を検査します。インラインコードでは、空白・glob・テンプレート構文を含まず、ファイル拡張子があり `./`、`../`、`scripts/`、`references/`、`assets/` で始まるパスと、明示的な `path:<target>` を検査します。`skillshare-paths` と指定したフェンスでは、1 行につき 1 パスを検査します。暗黙の拡張子なしのコード例、通常の識別子、その他のコードフェンス、明示指定のない絶対パスのコード例、URL（`file:` URI を含む）、アンカーのみの参照は意図的に除外します。必須の絶対パスは Markdown リンクまたは `path:` 宣言で指定します。 Markdown リンクと画像は記載された文書のディレクトリを基準に解決します。インラインコードのパス、`path:` 宣言、`skillshare-paths` の項目も、`./` または `../` で始まる場合は記載された文書を基準に解決します。その他の相対コードパスは、ネストした Markdown ファイルでも skill ルートを基準に解決します。 ネストした skill（独自の `SKILL.md` を持つサブディレクトリ）はそれ自体がルートです。参照はそのディレクトリ内で解決・制限されるため、親 skill を監査しても、子 skill を直接監査した場合と同じ結果が報告されます。
+構造アナライザーはローカルの Markdown リンクと画像（参照形式も含む）を検査します。インラインコードでは、空白・glob・テンプレート構文を含まず、ファイル拡張子があり `./`、`../`、`scripts/`、`references/`、`assets/` で始まるパスと、明示的な `path:<target>` を検査します。`skillshare-paths` と指定したフェンスでは、1 行につき 1 パスを検査します。暗黙の拡張子なしのコード例、通常の識別子、その他のコードフェンス、明示指定のない絶対パスのコード例、URL（`file:` URI を含む）、アンカーのみの参照は意図的に除外します。`path:"keys"` のように引用符付きの値が続く `path:` も、JSON や YAML のフィールドとみなして除外します。必須の絶対パスは Markdown リンクまたは `path:` 宣言で指定します。 Markdown リンクと画像は記載された文書のディレクトリを基準に解決します。インラインコードのパス、`path:` 宣言、`skillshare-paths` の項目も、`./` または `../` で始まる場合は記載された文書を基準に解決します。その他の相対コードパスは、ネストした Markdown ファイルでも skill ルートを基準に解決します。 ネストした skill（独自の `SKILL.md` を持つサブディレクトリ）はそれ自体がルートです。参照はそのディレクトリ内で解決・制限されるため、親 skill を監査しても、子 skill を直接監査した場合と同じ結果が報告されます。
 
 存在しない対象は従来どおり LOW の `dangling-link` です。親への移動、ホームパス、Windows ドライブパス、シンボリックリンクの構成要素が skill ディレクトリの外へ出る場合は HIGH の `reference-escapes-root` になります。バンドル内の絶対パスは許可され、宣言されたルートとそのシンボリックリンクを含む親から導出した同等の表記（macOS の `/var` と `/private/var` など）も認識します。宣言されたルート内で回数を制限した `lstat`/`readlink` を使用し、参照先ファイルの内容は読みません。未対応のパス、読み取れないメタデータ、リンクの循環、解決回数の上限は LOW の `reference-check-incomplete` として報告し、不在や安全とは判断しません。上限はパスあたり 4,096 バイト、256 構成要素ステップ、40 リンクホップです。Windows の区切り文字は正規化します。他のホストでは、認識可能な Windows ドライブの脱出を除き、バックスラッシュのパスは未対応です。元の行番号とスニペットを保持します。 暗黙のインラインコード例が外へ出る場合は無視し、末尾の `:line` は除去します。
 
