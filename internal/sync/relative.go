@@ -18,6 +18,12 @@ func shouldUseRelative(projectRoot, sourcePath, targetPath string) bool {
 	if projectRoot == "" {
 		return false
 	}
+	// Windows junctions require absolute link targets. A relative symlink
+	// request beneath a junction falls back to an absolute junction, which
+	// would otherwise be reformatted on every subsequent sync.
+	if hasJunctionAncestor(targetPath) || hasJunctionAncestor(sourcePath) {
+		return false
+	}
 	cleaned := evalOrClean(projectRoot)
 	prefix := cleaned
 	if prefix != string(filepath.Separator) {
@@ -29,6 +35,18 @@ func shouldUseRelative(projectRoot, sourcePath, targetPath string) bool {
 	srcUnder := utils.PathHasPrefix(src, prefix) || utils.PathsEqual(src, cleaned)
 	tgtUnder := utils.PathHasPrefix(tgt, prefix) || utils.PathsEqual(tgt, cleaned)
 	return srcUnder && tgtUnder
+}
+
+func hasJunctionAncestor(path string) bool {
+	for current := filepath.Clean(path); ; current = filepath.Dir(current) {
+		if utils.IsJunction(current) {
+			return true
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return false
+		}
+	}
 }
 
 // evalOrClean resolves symlinks in path. When the full path does not exist yet
