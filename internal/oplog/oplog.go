@@ -162,6 +162,7 @@ func readAllEntries(path string) ([]Entry, error) {
 
 	var all []Entry
 	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := scanner.Bytes()
 		if len(line) == 0 {
@@ -215,27 +216,9 @@ func rewriteEntries(path string, entries []Entry) error {
 func Read(configPath, filename string, limit int) ([]Entry, error) {
 	path := filepath.Join(LogDir(configPath), filename)
 
-	f, err := os.Open(path)
+	all, err := readAllEntries(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
-	}
-	defer f.Close()
-
-	var all []Entry
-	dec := json.NewDecoder(f)
-	for dec.More() {
-		var e Entry
-		if err := dec.Decode(&e); err != nil {
-			// Skip malformed entries — advance past the bad line
-			if dec.More() {
-				continue
-			}
-			break
-		}
-		all = append(all, e)
 	}
 
 	// Reverse to newest-first

@@ -109,6 +109,40 @@ func TestReadEmptyFile(t *testing.T) {
 	}
 }
 
+func TestReadSkipsMalformedLine(t *testing.T) {
+	cfgPath := tempConfigPath(t)
+	e1 := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "install", Status: "ok"}
+	e2 := Entry{Timestamp: "2026-01-01T10:02:00Z", Command: "update", Status: "ok"}
+
+	if err := Write(cfgPath, OpsFile, e1); err != nil {
+		t.Fatalf("Write e1: %v", err)
+	}
+	logPath := filepath.Join(LogDir(cfgPath), OpsFile)
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		t.Fatalf("open log: %v", err)
+	}
+	if _, err := f.WriteString("{corrupted json line\n"); err != nil {
+		f.Close()
+		t.Fatalf("write corrupt line: %v", err)
+	}
+	f.Close()
+	if err := Write(cfgPath, OpsFile, e2); err != nil {
+		t.Fatalf("Write e2: %v", err)
+	}
+
+	entries, err := Read(cfgPath, OpsFile, 0)
+	if err != nil {
+		t.Fatalf("Read() error: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("Read() got %d entries, want 2: %+v", len(entries), entries)
+	}
+	if entries[0].Command != "update" || entries[1].Command != "install" {
+		t.Errorf("Read() order = [%s, %s], want [update, install]", entries[0].Command, entries[1].Command)
+	}
+}
+
 func TestClear(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 
