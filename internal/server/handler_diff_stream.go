@@ -227,13 +227,12 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 		}
 
 		if utils.IsSymlinkOrJunction(targetSkillPath) {
-			absLink, linkErr := utils.ResolveLinkTarget(targetSkillPath)
+			matches, linkErr := ssync.MergeLinkMatches(targetSkillPath, skill.SourcePath)
 			if linkErr != nil {
 				dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "link target unreadable", Kind: kindSkill})
 				continue
 			}
-			absSource, _ := filepath.Abs(skill.SourcePath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !matches {
 				if manifest.OwnsLink(resolved.TargetName, targetSkillPath, source) {
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "symlink points elsewhere", Kind: kindSkill})
 				} else {
