@@ -119,6 +119,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var statusFailedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
+	var unmergedRepos []string // dirty tracked repos --merge does not apply to
 	var fetchFailedEntries []batchBlockedEntry
 
 	// Group skills by RepoURL to optimize updates
@@ -195,6 +196,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else {
+				if errors.Is(err, errMergeTrackedRepo) {
+					unmergedRepos = append(unmergedRepos, t.name)
+				}
 				result.skipped++
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: updateTrackedRepoErrorMessage(t, err, uc.isProject())})
 			}
@@ -426,6 +430,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		}
 		for _, e := range offBranchEntries {
 			ui.Error("%s: %s; switch back to update it", e.name, e.errMsg)
+		}
+		for _, name := range unmergedRepos {
+			ui.Warning("%s: %v", name, errMergeTrackedRepo)
 		}
 		displayPrunedSection(prunedNames)
 		displayStaleWarning(staleNames)

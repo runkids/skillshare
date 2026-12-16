@@ -570,7 +570,7 @@ func printUpdateHelp() {
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-a, --all", "Update all tracked repos + skills with metadata"},
 			{"-G, --group <name>", "Update all updatable skills in a group (repeatable)"},
-			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged"},
+			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged.\nDoes not apply to tracked repos"},
 			{"-f, --force", "Discard local changes, proceed despite audit findings,\nand reinstall skills already at the upstream commit"},
 			{"-n, --dry-run", "Preview without making changes"},
 			{"--skip-audit", "Skip security audit"},

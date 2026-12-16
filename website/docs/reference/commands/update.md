@@ -442,6 +442,8 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` does not apply here: the repo is left as it is and `update` says so, also with `--all`. `--force` discards every uncommitted change in the repo and also lets audit findings through.
+
 If skillshare cannot read the repo's git status, the update fails for that repo with `failed to check git status`; `--force` skips the check.
 
 A tracked repo records the branch it was cloned on: the one named with `--branch`, or the remote's default branch. When its checkout is on another branch or a detached HEAD, `update` does not pull, because the pull would merge upstream into the branch you have checked out. It skips the repo with the reason, such as `checked out feature, tracking main`, and exits with an error. This holds with `--all` and with `--force`, and `--dry-run` reports the repo the same way. Switch back and update again:
