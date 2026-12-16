@@ -140,6 +140,8 @@ The `metadata` analyzer cross-references SKILL.md metadata against the actual gi
 
 Publisher mismatch detection supports `from`, `by`, `made by`, `created by`, `published by`, `maintained by` prefixes, as well as `@handle` mentions. The claimed name is compared against the repo owner — matches (including substring) are allowed. A single word after a bare `from` counts as a claim only when it names a well-known organization or the description uses an authority word, so "hitches from Instantiate" is not reported.
 
+Both checks run during `install`, `update`, and `plugin unpack` too, against the repository the skill is coming from, so a finding at or above the block threshold stops it before anything is kept. Accepting one covers only the claims and repository owner you saw: a different claim, or the same claim from another owner, blocks again. Tracked repositories and agents are not checked.
+
 Authority language checks are skipped for well-known organizations (Anthropic, OpenAI, Google, Microsoft, Vercel, etc.) and for local skills without a repo URL.
 
 > **Why this matters:** A skill claiming to be "Official Claude Helper by Anthropic" that's actually published by an unknown user is a social-engineering attack. The metadata analyzer catches this mismatch automatically during audit.
@@ -410,6 +412,8 @@ After all per-skill scans complete, the audit engine runs **cross-skill analysis
 **Deduplication**: Rules only fire when each skill in the pair _lacks_ the other's capability (complementary pair). If a single skill already has both credential access and network commands, the per-skill scan catches it — no cross-skill finding is generated.
 
 Cross-skill findings appear under the synthetic skill name `_cross-skill` in all output formats (text, JSON, SARIF, TUI).
+
+When accepted findings apply (`audit --respect-accepted` and the dashboard), a skill whose `tier-stealth` finding you accepted no longer counts as stealth, and accepted findings do not make a skill high-risk, so the two do not raise `cross-skill-stealth`. Credential rules still count accepted findings, because accepting what one skill does is not accepting how it combines with another.
 
 ```bash
 # Example output

@@ -751,10 +751,7 @@ func (e *MetadataEntry) SetSource(src *Source) {
 		return
 	}
 	e.Source, e.Type = src.Raw, src.MetaType()
-	e.RepoURL = ""
-	if src.IsGit() {
-		e.RepoURL = src.CloneURL
-	}
+	e.RepoURL = src.recordedRepoURL()
 	e.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
 	e.Branch, e.Commit = src.Branch, src.Commit
 	e.Version, e.TreeHash, e.Layout, e.ContentHash = "", "", "", ""

@@ -477,7 +477,7 @@ func (s *Service) applyPluginToWorkspace(
 		return prev, items, warnings, fmt.Errorf("%w: %s", ErrMCPChangeUnconfirmed, strings.Join(unconfirmed, ", "))
 	}
 
-	staged, auditItems, auditWarnings, auditErr := s.stageAndAuditSkills(plannedSkills, opts)
+	staged, auditItems, auditWarnings, auditErr := s.stageAndAuditSkills(plannedSkills, acq.CloneURL, opts)
 	defer func() {
 		for _, stg := range staged {
 			stg.cleanup()
@@ -814,7 +814,9 @@ func orNone(s string) string {
 	return s
 }
 
-func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBundleOptions) ([]stagedSkill, []ItemAction, []string, error) {
+// stageAndAuditSkills audits copies of the planned skills. repoURL is the
+// repository they come from, as their metadata will record it.
+func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, repoURL string, opts applyBundleOptions) ([]stagedSkill, []ItemAction, []string, error) {
 	threshold := s.effectiveThreshold(opts.auditThreshold)
 	var staged []stagedSkill
 	var items []ItemAction
@@ -838,7 +840,7 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, opts applyBu
 		}
 		var accepted []string
 		if !opts.skipAudit {
-			scanRes, scanErr := s.scanSkill(stageDir)
+			scanRes, scanErr := audit.ScanSkillFrom(stageDir, repoURL, s.ProjectRoot, nil)
 			if scanErr != nil {
 				cleanup()
 				return staged, items, warnings, fmt.Errorf("audit skill %q: %w", ps.relPath, scanErr)
@@ -1077,13 +1079,6 @@ func (s *Service) applyBundleMCPMutations(
 		}
 	}
 	return owned, items, warnings, nil
-}
-
-func (s *Service) scanSkill(skillDir string) (*audit.Result, error) {
-	if s.ProjectRoot != "" {
-		return audit.ScanSkillForProject(skillDir, s.ProjectRoot)
-	}
-	return audit.ScanSkill(skillDir)
 }
 
 func formatBlockedAudit(skillName string, res *audit.Result, threshold string) string {

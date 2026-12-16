@@ -139,6 +139,8 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 
 게시자 불일치 탐지는 `from`, `by`, `made by`, `created by`, `published by`, `maintained by` 접두사와 `@handle` 언급을 지원합니다. 주장된 이름은 repo 소유자와 비교되며 — 일치(부분 문자열 포함)는 허용됩니다. `from` 뒤에 한 단어만 있으면 잘 알려진 조직의 이름이거나 설명에 권위를 나타내는 단어가 있을 때만 주장으로 봅니다. 따라서 "hitches from Instantiate"는 보고되지 않습니다.
 
+두 검사는 `install`, `update`, `plugin unpack` 중에도 skill을 가져오는 저장소를 기준으로 실행됩니다. 차단 임계값 이상의 발견 사항이 있으면 아무것도 저장하기 전에 중단합니다. 수락은 확인한 주장과 저장소 소유자에만 적용됩니다. 다른 주장이나 다른 소유자의 같은 주장은 다시 차단됩니다. Tracked 저장소와 agent는 검사하지 않습니다.
+
 권위 언어 검사는 잘 알려진 조직(Anthropic, OpenAI, Google, Microsoft, Vercel 등)과 repo URL이 없는 로컬 skill에 대해서는 건너뜁니다.
 
 > **왜 중요한가?** 실제로는 알려지지 않은 사용자가 게시했지만 "Official Claude Helper by Anthropic"이라고 주장하는 skill은 사회공학적 공격입니다. 메타데이터 분석기는 audit 중 이 불일치를 자동으로 잡아냅니다.
@@ -410,6 +412,8 @@ JSON 출력에서 `tierProfile` 필드는 카운트 배열(T0–T6로 인덱싱�
 **중복 제거**: 규칙은 쌍의 각 skill이 상대방의 능력을 _갖고 있지 않을_ 때만 발동됩니다(상호 보완적인 쌍). 단일 skill이 이미 자격 증명 접근과 네트워크 명령을 모두 가지고 있다면, skill별 스캔이 이를 잡아냅니다 — skill 간 발견 사항은 생성되지 않습니다.
 
 Skill 간 발견 사항은 모든 출력 형식(text, JSON, SARIF, TUI)에서 합성된 skill 이름 `_cross-skill` 아래에 나타납니다.
+
+수락한 발견 사항이 적용될 때(`audit --respect-accepted`와 대시보드)는 `tier-stealth` 발견 사항을 수락한 skill을 stealth로 세지 않으며, 수락한 발견 사항 때문에 skill이 고위험이 되지도 않습니다. 따라서 이 조합으로 `cross-skill-stealth`가 보고되지 않습니다. 자격 증명 규칙은 수락한 발견 사항도 계속 셉니다. 한 skill의 동작을 수락한 것이 다른 skill과의 조합까지 수락한 것은 아니기 때문입니다.
 
 ```bash
 # Example output

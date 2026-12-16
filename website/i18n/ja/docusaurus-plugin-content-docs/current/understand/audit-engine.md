@@ -139,6 +139,8 @@ Markdown（`.md`）ファイルでは、フェンス付き・インデントさ�
 
 Publisher mismatch の検出は、`from`、`by`、`made by`、`created by`、`published by`、`maintained by` という接頭辞、および `@handle` の言及に対応しています。主張された名前はリポジトリ所有者と比較され、（部分文字列を含む）一致は許容されます。`from` の後が 1 語だけの場合は、よく知られた組織の名前であるか、description に権威を示す語が含まれるときだけ主張とみなします。そのため「hitches from Instantiate」は報告されません。
 
+この 2 つのチェックは、`install`、`update`、`plugin unpack` の実行中にも、skill の取得元リポジトリに対して行われます。ブロックしきい値以上の finding があれば、何も保存される前に停止します。受け入れの対象は、確認した主張とリポジトリ所有者だけです。別の主張や、別の所有者による同じ主張は、再びブロックされます。Tracked repo と agent はチェックされません。
+
 Authority language のチェックは、よく知られた組織（Anthropic、OpenAI、Google、Microsoft、Vercel など）およびリポジトリ URL を持たないローカル skill に対してはスキップされます。
 
 > **なぜこれが重要なのか？** 「Official Claude Helper by Anthropic」を名乗る skill が実際には無名のユーザーによって公開されている場合、それはソーシャルエンジニアリング攻撃です。metadata アナライザーは、この不一致を audit 時に自動的に検出します。
@@ -411,6 +413,8 @@ JSON 出力では、`tierProfile` フィールドに件数の配列（T0–T6 �
 **重複排除：** ルールは、ペアの各 skill がそれぞれ相手のケイパビリティを *持っていない*場合（相補的なペア）にのみ発火します。単一の skill がすでに認証情報アクセスとネットワークコマンドの両方を持っている場合、それは skill 単位のスキャンで検出されます — cross-skill の finding は生成されません。
 
 cross-skill の findings は、すべての出力形式（text、JSON、SARIF、TUI）において、合成された skill 名 `_cross-skill` の下に表示されます。
+
+受け入れ済みの findings が適用される場合（`audit --respect-accepted` とダッシュボード）、`tier-stealth` の finding を受け入れた skill は stealth として数えられず、受け入れ済みの findings によって skill が高リスクになることもありません。そのため、この組み合わせで `cross-skill-stealth` は報告されません。認証情報のルールでは、受け入れ済みの findings も引き続き数えます。ある skill の動作を受け入れることは、別の skill との組み合わせを受け入れることではないためです。
 
 ```bash
 # Example output

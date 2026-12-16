@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -469,5 +470,87 @@ func TestMetadataAnalyzer_DisabledRules(t *testing.T) {
 	}
 	if len(findings) != 0 {
 		t.Errorf("expected 0 findings when rules disabled, got %d", len(findings))
+	}
+}
+
+func TestMetadataAnalyzer_SourceURLWinsOverTheStore(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "claim")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: claim\ndescription: Formatter by Globex\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The record of the copy being replaced.
+	if err := os.WriteFile(filepath.Join(root, metadataFileName), []byte(`{"entries":{"claim":{"repo_url":"https://github.com/globex/skills.git"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, projectRoot := range []string{"", t.TempDir()} {
+		res, err := ScanSkillFrom(dir, "https://github.com/acme/skills.git", projectRoot, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Findings) != 1 || res.Findings[0].RuleID != rulePublisherMismatch {
+			t.Fatalf("project %q: findings = %+v, want one publisher-mismatch", projectRoot, res.Findings)
+		}
+	}
+}
+
+// An acceptance covers the claims and owner the user saw, not any later claim.
+func TestMetadataFindings_AcceptKeyFollowsTheClaim(t *testing.T) {
+	const acme = "https://github.com/acme/skills.git"
+	base := checkPublisherMismatch("x", "Formatter by Globex", acme)
+	if base == nil {
+		t.Fatal("no finding for the base claim")
+	}
+	if same := checkPublisherMismatch("x", "A faster formatter by Globex", acme); AcceptKey(*same) != AcceptKey(*base) {
+		t.Error("rewording around the same claim changed the key")
+	}
+	for name, other := range map[string]*Finding{
+		"another claim":  checkPublisherMismatch("x", "Formatter by Initech", acme),
+		"one more claim": checkPublisherMismatch("x", "Formatter by Globex, maintained by Initech", acme),
+		"another source": checkPublisherMismatch("x", "Formatter by Globex", "https://github.com/evil/skills.git"),
+	} {
+		if other == nil {
+			t.Fatalf("%s: no finding", name)
+		}
+		if AcceptKey(*other) == AcceptKey(*base) {
+			t.Errorf("%s keeps the accepted key", name)
+		}
+	}
+
+	// Accepting covers every claim, so the message must name every claim.
+	two := checkPublisherMismatch("x", "Formatter by Globex, maintained by Initech", acme)
+	if !strings.Contains(two.Message, `"Globex", "Initech"`) {
+		t.Errorf("message hides a claim: %s", two.Message)
+	}
+
+	official := checkAuthorityLanguage("Official formatter", acme)
+	if more := checkAuthorityLanguage("Official, certified formatter", acme); AcceptKey(*more) == AcceptKey(*official) {
+		t.Error("a new authority claim keeps the accepted key")
+	}
+}
+
+// The record of the copy being replaced says nothing about the new one: not
+// its publisher, and not its file hashes.
+func TestScanSkillFrom_IgnoresTheReplacedRecord(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "claim")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: claim\ndescription: Official formatter by Globex\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, metadataFileName), []byte(`{"entries":{"claim":{"repo_url":"https://github.com/acme/skills.git","file_hashes":{"SKILL.md":"sha256:00"}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ScanSkillFrom(dir, "", "", nil) // a local source
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Findings) != 0 {
+		t.Errorf("findings = %+v, want none", res.Findings)
 	}
 }

@@ -134,12 +134,11 @@ func scanFailedError(path string, scanErr error, cleanup func() error) error {
 	return fmt.Errorf("%w: %w\n\nFix the cause or use --skip-audit to bypass scanning", ErrAuditScanFailed, scanErr)
 }
 
-func auditInstalledSkill(destPath string, result *InstallResult, opts InstallOptions) error {
+// auditInstalledSkill audits a skill whose metadata is not written yet, so the
+// source it comes from is passed in for the publisher checks (#1330).
+func auditInstalledSkill(destPath string, source *Source, result *InstallResult, opts InstallOptions) error {
 	scan := func() (*audit.Result, error) {
-		if opts.AuditProjectRoot != "" {
-			return audit.ScanSkillForProject(destPath, opts.AuditProjectRoot, opts.SourceFollow)
-		}
-		return audit.ScanSkillWithFollow(destPath, opts.SourceFollow)
+		return audit.ScanSkillFrom(destPath, source.recordedRepoURL(), opts.AuditProjectRoot, opts.SourceFollow)
 	}
 	cleanup := func() error { return removeAll(destPath) }
 	return auditInstalledResource(destPath, result, opts, scan, cleanup)
