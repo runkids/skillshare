@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"skillshare/internal/utils"
 )
@@ -19,11 +18,6 @@ func shouldUseRelative(projectRoot, sourcePath, targetPath string) bool {
 	if projectRoot == "" {
 		return false
 	}
-	// A project target reached through a Windows junction needs absolute links
-	// to avoid repeatedly reformatting junction fallbacks on later syncs.
-	if runtime.GOOS == "windows" && hasJunctionAncestor(targetPath) {
-		return false
-	}
 	cleaned := evalOrClean(projectRoot)
 	prefix := cleaned
 	if prefix != string(filepath.Separator) {
@@ -35,17 +29,6 @@ func shouldUseRelative(projectRoot, sourcePath, targetPath string) bool {
 	srcUnder := utils.PathHasPrefix(src, prefix) || utils.PathsEqual(src, cleaned)
 	tgtUnder := utils.PathHasPrefix(tgt, prefix) || utils.PathsEqual(tgt, cleaned)
 	return srcUnder && tgtUnder
-}
-
-func hasJunctionAncestor(path string) bool {
-	for current := filepath.Clean(path); ; current = filepath.Dir(current) {
-		if utils.IsJunction(current) {
-			return true
-		}
-		if filepath.Dir(current) == current {
-			return false
-		}
-	}
 }
 
 // evalOrClean resolves symlinks in path. When the full path does not exist yet
@@ -77,12 +60,12 @@ func evalOrClean(p string) string {
 }
 
 // resolveReadlink converts a raw os.Readlink result to an absolute path,
-// resolving relative targets against the link's parent directory (not CWD).
+// resolving relative targets from the link's real parent directory (not CWD).
 func resolveReadlink(dest, linkPath string) string {
 	if filepath.IsAbs(dest) {
 		return dest
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(linkPath), dest))
+	return utils.ResolveRelativeLink(linkPath, dest)
 }
 
 // linkNeedsReformat returns true if dest (the raw os.Readlink result)

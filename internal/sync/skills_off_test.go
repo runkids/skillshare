@@ -124,21 +124,35 @@ func TestDetachSkills_RootLinkUnlinkedNotFollowed(t *testing.T) {
 	}
 }
 
-func TestDetachSkills_ExternalRootLinkKept(t *testing.T) {
+func TestDetachSkills_ExternalRootLinkCleanedThrough(t *testing.T) {
 	f := newSkillsOffFixture(t)
 	other := filepath.Join(filepath.Dir(f.source), "other")
 	mustLink(t, filepath.Join(f.source, "alpha"), filepath.Join(other, "alpha"))
+	mustWrite(t, filepath.Join(other, "mine", "SKILL.md"), "# mine")
 	mustLink(t, other, f.target)
 
 	res, err := DetachSkills(onlyTarget(f.target), "gemini", f.source, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Removed) != 0 || !slices.Equal(res.Kept, []string{f.target}) {
+	if !slices.Equal(res.Removed, []string{"alpha"}) || !slices.Equal(res.Kept, []string{"mine"}) {
 		t.Errorf("res = %+v", res)
 	}
-	if !exists(filepath.Join(other, "alpha")) {
-		t.Error("must not descend into an external root link")
+	if exists(filepath.Join(other, "alpha")) || !exists(f.target) || !exists(filepath.Join(other, "mine", "SKILL.md")) {
+		t.Error("only the link into the source should go")
+	}
+}
+
+func TestDetachSkills_BrokenExternalRootLinkKept(t *testing.T) {
+	f := newSkillsOffFixture(t)
+	mustLink(t, filepath.Join(filepath.Dir(f.source), "gone"), f.target)
+
+	res, err := DetachSkills(onlyTarget(f.target), "gemini", f.source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Removed) != 0 || !slices.Equal(res.Kept, []string{f.target}) || !exists(f.target) {
+		t.Errorf("res = %+v", res)
 	}
 }
 
@@ -159,6 +173,46 @@ func TestDetachSkills_SharedWithEnabledTargetIsNoop(t *testing.T) {
 	}
 	if !exists(filepath.Join(f.target, "alpha")) {
 		t.Error("shared folder must stay untouched")
+	}
+}
+
+func TestDetachSkills_SharedThroughLinkWithEnabledTargetIsNoop(t *testing.T) {
+	f := newSkillsOffFixture(t)
+	agents := filepath.Join(filepath.Dir(f.source), "agents")
+	mustLink(t, filepath.Join(f.source, "alpha"), filepath.Join(agents, "alpha"))
+	mustLink(t, agents, f.target)
+	targets := map[string]config.TargetConfig{
+		"claude":    {Skills: &config.ResourceTargetConfig{Path: f.target}},
+		"universal": {Skills: &config.ResourceTargetConfig{Path: agents}},
+	}
+
+	for name, keeper := range map[string]string{"claude": "universal", "universal": "claude"} {
+		res, err := DetachSkills(targets, name, f.source, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.SharedWith != keeper || len(res.Removed) != 0 || !exists(filepath.Join(agents, "alpha")) {
+			t.Errorf("%s off: the folder is %s's too, res = %+v", name, keeper, res)
+		}
+	}
+}
+
+func TestDetachSkills_OwnLinkIntoSourceIsNotShared(t *testing.T) {
+	f := newSkillsOffFixture(t)
+	other := filepath.Join(filepath.Dir(f.source), "other")
+	mustLink(t, filepath.Join(f.source, "alpha"), f.target)
+	mustLink(t, filepath.Join(f.source, "alpha"), other)
+	targets := map[string]config.TargetConfig{
+		"claude": {Skills: &config.ResourceTargetConfig{Path: f.target}},
+		"codex":  {Skills: &config.ResourceTargetConfig{Path: other}},
+	}
+
+	res, err := DetachSkills(targets, "claude", f.source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Removed, []string{f.target}) || exists(f.target) || !exists(other) {
+		t.Errorf("each target has its own link, res = %+v", res)
 	}
 }
 

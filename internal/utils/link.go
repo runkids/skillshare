@@ -37,12 +37,31 @@ func IsJunction(path string) bool {
 // A variable so tests on other platforms can simulate one.
 var isJunction = platformIsJunction
 
+// ResolveRelativeLink returns the path the relative link text dest names for a
+// link at path. The OS starts from the link's real parent, so when that parent
+// is reached through a symlink, joining dest to the path as written can name
+// another place. The path as written is kept whenever both agree, so callers
+// can still compare it with other paths written the same way.
+func ResolveRelativeLink(path, dest string) string {
+	parent := filepath.Dir(path)
+	written := filepath.Join(parent, dest)
+	realParent := ResolveSymlink(parent)
+	if PathsEqual(realParent, parent) {
+		return written
+	}
+	reached := filepath.Join(realParent, dest)
+	if PathsEqual(resolveExisting(written), resolveExisting(reached)) {
+		return written
+	}
+	return reached
+}
+
 // ResolveLinkTarget resolves the target path of a symlink or junction.
 func ResolveLinkTarget(path string) (string, error) {
 	link, err := os.Readlink(path)
 	if err == nil {
 		if !filepath.IsAbs(link) {
-			link = filepath.Join(filepath.Dir(path), link)
+			link = ResolveRelativeLink(path, link)
 		}
 		return filepath.Abs(link)
 	}

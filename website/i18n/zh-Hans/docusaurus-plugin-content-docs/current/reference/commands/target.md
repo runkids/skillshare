@@ -293,7 +293,8 @@ skillshare target pi --skills=false
     Agents, MCP servers and instructions are still managed
   ```
 
-- **共享文件夹：**如果有已启用的 target 写入同一个文件夹，则不会移除任何内容。
+- **链接的文件夹：**如果 skills 文件夹本身是你自己指向其他目录的 symlink，该 symlink 会保留，只从那个目录中移除指向 source 的链接。
+- **共享文件夹：**如果有已启用的 target 直接或通过 symlink 写入同一个文件夹，则不会移除任何内容。
 
 此后，`sync`、`diff`、`status` 和 `doctor` 都会跳过该 target 的 skills；`status` 和 `sync` 会将它显示为 `skills off`。使用 `--skills=true` 重新开启 skills，下一次 `skillshare sync` 会再次同步它们。
 

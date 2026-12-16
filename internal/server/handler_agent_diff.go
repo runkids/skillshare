@@ -94,8 +94,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
 				continue
 			}
-			absLink, err := utils.ResolveLinkTarget(targetPath)
-			if err != nil {
+			if _, err := utils.ResolveLinkTarget(targetPath); err != nil {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",
@@ -104,8 +103,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				})
 				continue
 			}
-			absSource, _ := filepath.Abs(agent.AbsPath)
-			if !utils.PathsEqual(absLink, absSource) {
+			if !sync.IsSymlinkToSource(targetPath, agent.AbsPath) {
 				items = append(items, diffItem{
 					Skill:  flatName,
 					Action: "update",

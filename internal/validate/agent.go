@@ -44,9 +44,11 @@ func AgentFile(filePath string) AgentValidationResult {
 	// Check file exists and size
 	info, err := os.Stat(filePath)
 	if err != nil {
+		result.Valid = false
 		if os.IsNotExist(err) {
-			result.Valid = false
 			result.Errors = append(result.Errors, "agent file does not exist")
+		} else {
+			result.Errors = append(result.Errors, fmt.Sprintf("cannot access agent file: %v", err))
 		}
 		return result
 	}

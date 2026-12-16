@@ -291,7 +291,8 @@ Turning skills off saves `skills.enabled: false` in the config, then cleans the 
     Agents, MCP servers and instructions are still managed
   ```
 
-- **Shared folder:** if an enabled target writes to the same folder, nothing is removed.
+- **Linked folder:** if the skills folder is your own symlink to another directory, the symlink stays and the links into the source are removed from that directory.
+- **Shared folder:** if an enabled target writes to the same folder, directly or through a symlink, nothing is removed.
 
 From then on, `sync`, `diff`, `status` and `doctor` skip the target's skills; `status` and `sync` show it as `skills off`. Turn skills back on with `--skills=true`; the next `skillshare sync` syncs them again.
 

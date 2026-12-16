@@ -290,7 +290,8 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
     Agents, MCP servers and instructions are still managed
   ```
 
-- **공유 폴더:** skills가 켜진 다른 target이 같은 폴더에 쓰고 있으면 아무것도 제거하지 않습니다.
+- **링크된 폴더:** skills 폴더 자체가 다른 디렉터리를 가리키는 사용자의 symlink이면, 그 symlink는 남기고 해당 디렉터리에서 source를 가리키는 링크를 제거합니다.
+- **공유 폴더:** skills가 켜진 다른 target이 직접 또는 symlink를 통해 같은 폴더에 쓰고 있으면 아무것도 제거하지 않습니다.
 
 이후 `sync`, `diff`, `status`, `doctor`는 해당 target의 skills를 건너뛰며, `status`와 `sync`는 이를 `skills off`로 표시합니다. `--skills=true`로 skills를 다시 켜면 다음 `skillshare sync`에서 다시 동기화됩니다.
 

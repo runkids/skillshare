@@ -15,7 +15,10 @@ origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 The hook dialog lists its sections on the left, each with what it holds now:
 **Name and description**, **Targets**, then one per ticked target for what it
 runs. While a command target is empty and another ticked target has commands,
-it offers to copy them.
+it offers to copy them. If a `matcher` filter cannot carry over to the receiving
+target, the dialog names the affected events and offers to copy without those filters.
+Claude Code's `Interrupt` filter matches the source (`user`, `session`, or
+`system`), not a tool name. Codex does not use a filter for `Interrupt`.
 
 Use a hook row's menu to view the native configuration or code for each target,
 including script files and destination paths. This read-only preview shows that
