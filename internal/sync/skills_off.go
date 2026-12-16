@@ -13,7 +13,8 @@ import (
 
 // SkillsOffResult is what switching skills off for a target does to its skills
 // folder. Removed and Kept are entry names in the folder, or the folder path
-// itself when the whole folder is a link. Copies are the entries copy mode
+// itself when the folder is a link into the source (removed) or a link that
+// leads to no directory (kept). Copies are the entries copy mode
 // made: kept like the user's own, but the tool loads them next to wherever it
 // now reads skills from, so they show up twice until deleted. SharedWith names
 // an enabled target writing to the same folder; the folder is then left alone.
@@ -26,8 +27,9 @@ type SkillsOffResult struct {
 
 // DetachSkills removes the links target name's skills folder holds into the
 // skills source: the folder itself when it is such a link (the link, never what
-// it points at), else each entry linking into the source. Copies, local files
-// and links elsewhere are kept and reported. Content is never copied back. The
+// it points at), else each entry linking into the source, also when the folder
+// is the user's own link to a directory. Copies, local files and links
+// elsewhere are kept and reported. Content is never copied back. The
 // manifest loses only the removed entries. dryRun reports without writing.
 func DetachSkills(targets map[string]config.TargetConfig, name, sourcePath string, dryRun bool) (*SkillsOffResult, error) {
 	res := &SkillsOffResult{Removed: []string{}, Kept: []string{}, Copies: []string{}}
@@ -58,20 +60,29 @@ func DetachSkills(targets map[string]config.TargetConfig, name, sourcePath strin
 	}
 
 	if utils.IsLinkMode(folder, info.Mode()) {
-		if !linksIntoSource(folder, absSource) {
+		if linksIntoSource(folder, absSource) {
+			if !dryRun {
+				if err := os.Remove(folder); err != nil {
+					return nil, fmt.Errorf("remove link %s: %w", folder, err)
+				}
+			}
+			res.Removed = append(res.Removed, folder)
+			return res, nil
+		}
+		// The user's own link stays; the links into the source behind it go.
+		if info, err = os.Stat(folder); err != nil {
 			res.Kept = append(res.Kept, folder)
 			return res, nil
 		}
-		if !dryRun {
-			if err := os.Remove(folder); err != nil {
-				return nil, fmt.Errorf("remove link %s: %w", folder, err)
-			}
-		}
-		res.Removed = append(res.Removed, folder)
-		return res, nil
 	}
 	if !info.IsDir() {
 		res.Kept = append(res.Kept, folder)
+		return res, nil
+	}
+
+	// Another target may reach the same directory through a symlink.
+	if keeper := SkillsFolderKeptBy(targets, name, nil, sourcePath); keeper != "" {
+		res.SharedWith = keeper
 		return res, nil
 	}
 

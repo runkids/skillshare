@@ -290,7 +290,8 @@ Skill をオフにすると、config に `skills.enabled: false` が保存され
     Agents, MCP servers and instructions are still managed
   ```
 
-- **共有フォルダー:** 有効な Target が同じフォルダーに書き込んでいる場合は、何も削除しない。
+- **リンクされたフォルダー:** Skill フォルダー自体が別のディレクトリを指す自分の symlink の場合、その symlink は残し、リンク先のディレクトリから source を指すリンクを削除する。
+- **共有フォルダー:** 有効な Target が同じフォルダーに直接または symlink 経由で書き込んでいる場合は、何も削除しない。
 
 以降、`sync`、`diff`、`status`、`doctor` はその Target の Skill をスキップし、`status` と `sync` では `skills off` と表示されます。`--skills=true` で Skill を再びオンにすると、次の `skillshare sync` で再び同期されます。
 

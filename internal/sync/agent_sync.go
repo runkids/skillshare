@@ -107,15 +107,8 @@ func PrunableLink(path, sourceDir string) bool {
 	under := func(p string) bool {
 		return utils.PathHasPrefix(p, absDir+sep) || utils.PathHasPrefix(p, utils.ResolveSymlink(absDir)+sep)
 	}
-	if absLink, err := utils.ResolveLinkTarget(path); err == nil && (under(absLink) || under(utils.ResolveSymlink(absLink))) {
-		return true
-	}
-	// createLink writes relative links from the real parent directory, which
-	// differs from the lexical one when a parent is itself a symlink.
-	if dest, err := os.Readlink(path); err == nil && !filepath.IsAbs(dest) {
-		return under(filepath.Join(utils.ResolveSymlink(filepath.Dir(path)), dest))
-	}
-	return false
+	absLink, err := utils.ResolveLinkTarget(path)
+	return err == nil && (under(absLink) || under(utils.ResolveSymlink(absLink)))
 }
 
 // syncAgentsMerge creates per-file symlinks in targetDir for each discovered agent.

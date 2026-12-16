@@ -115,8 +115,8 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				switch mode {
 				case "merge":
 					if utils.IsLinkMode(targetFile, tInfo.Mode()) {
-						link, _ := os.Readlink(targetFile)
-						if link != sourceFile {
+						link, err := utils.ResolveLinkTarget(targetFile)
+						if err != nil || link != filepath.Clean(sourceFile) {
 							r.items = append(r.items, extraDiffItem{
 								action: "modify",
 								file:   rel,
