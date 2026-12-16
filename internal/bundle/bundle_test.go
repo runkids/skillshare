@@ -630,6 +630,27 @@ func TestUnpack_AcceptAuditRecorded(t *testing.T) {
 	}
 }
 
+// A bundle skill is audited before its metadata exists, so the publisher check
+// needs the repository passed in, as install does (#1330).
+func TestUnpack_AuditChecksThePublisher(t *testing.T) {
+	svc, tmp := newTestService(t)
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	writeFile(t, filepath.Join(repo, "plugins/aws-core/skills/claim/SKILL.md"),
+		"---\nname: claim\ndescription: Formatter published by Globex\n---\nFormats code.\n")
+	runGitTest(t, repo, "add", "-A")
+	runGitTest(t, repo, "commit", "-m", "add claim skill")
+	const url = "https://github.com/acme/toolkit.git"
+	gitconfig := filepath.Join(tmp, "gitconfig")
+	writeFile(t, gitconfig, "[url \"file://"+filepath.ToSlash(repo)+"\"]\n  insteadOf = "+url+"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", gitconfig)
+
+	_, err := svc.Unpack(context.Background(), UnpackRequest{Source: url, Plugin: "aws-core",
+		Skills: &SkillSelection{Include: StringList{"claim"}}, AuditThreshold: "HIGH"})
+	if err == nil || !strings.Contains(err.Error(), `claims origin "Globex" but sourced from "acme"`) {
+		t.Fatalf("Unpack error = %v, want the publisher mismatch to block", err)
+	}
+}
+
 func TestUnpack_RejectsUnportableMCPSelection(t *testing.T) {
 	svc, _ := newTestService(t)
 	repo := makeAWSCoreFixture(t, "2.0.0")

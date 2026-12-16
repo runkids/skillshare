@@ -139,6 +139,8 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 
 發布者不符的偵測支援 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前綴，以及 `@handle` 提及。宣稱的名稱會與 repo 擁有者比對 — 相符（含子字串相符）則視為合格。`from` 後面只有一個字時，只有該字是知名組織名稱，或描述含有權威字眼，才視為宣稱來源，因此「hitches from Instantiate」不會被回報。
 
+這兩項檢查在 `install`、`update` 和 `plugin unpack` 時也會針對 skill 的來源 repo 執行，因此達到阻擋門檻的發現會在保留任何內容之前中止操作。接受只涵蓋你看到的宣稱與 repo 擁有者：不同的宣稱，或來自其他擁有者的相同宣稱，會再次被阻擋。追蹤 repo 與 agent 不做這兩項檢查。
+
 對於知名組織（Anthropic、OpenAI、Google、Microsoft、Vercel 等）以及沒有 repo URL 的本機 skills，會略過權威字眼檢查。
 
 > **為什麼這很重要：** 一個宣稱是「Official Claude Helper by Anthropic」，但實際上是由不明使用者發布的 skill，就是一種社交工程攻擊。Metadata 分析器會在稽核時自動抓出這種不符情形。
@@ -410,6 +412,8 @@ label = worse_of(score_label(score), floor_from_max_severity(max_finding_severit
 **去重複：** 只有當配對中的每個 skill 都_缺少_對方的能力時（互補配對），規則才會觸發。如果單一 skill 本身就同時具備憑證存取與網路命令，單一 skill 掃描就會抓到 — 不會產生 cross-skill 發現。
 
 Cross-skill 發現會在所有輸出格式（文字、JSON、SARIF、TUI）中，以合成的 skill 名稱 `_cross-skill` 呈現。
+
+套用已接受的發現時（`audit --respect-accepted` 與儀表板），已接受 `tier-stealth` 發現的 skill 不再算隱匿，已接受的發現也不會讓 skill 成為高風險，因此這組搭配不會產生 `cross-skill-stealth`。憑證規則仍會計入已接受的發現，因為接受某個 skill 的行為，不等於接受它與其他 skill 的搭配。
 
 ```bash
 # Example output

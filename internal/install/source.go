@@ -871,6 +871,15 @@ func (s *Source) IsGit() bool {
 		s.Type == SourceTypeGitSSH
 }
 
+// recordedRepoURL is the repository URL metadata records for s: "" unless s is
+// a git source.
+func (s *Source) recordedRepoURL() string {
+	if !s.IsGit() {
+		return ""
+	}
+	return s.CloneURL
+}
+
 // GitHubOwner returns the repository owner for GitHub/GHE sources.
 // Returns empty string for non-GitHub hosts or unparsable URLs.
 func (s *Source) GitHubOwner() string {

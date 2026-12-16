@@ -139,6 +139,8 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 
 发布者不匹配检测支持 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前缀，以及 `@handle` 提及。声称的名称会与仓库所有者进行比较——匹配（包括子字符串匹配）会被允许通过。`from` 后只有一个词时，只有该词是知名组织名称，或描述中含有权威性字词，才视为声称来源，因此 "hitches from Instantiate" 不会被报告。
 
+这两项检查在 `install`、`update` 和 `plugin unpack` 时也会针对 skill 的来源仓库执行，因此达到阻止阈值的发现结果会在保存任何内容之前中止操作。接受只涵盖你看到的声称和仓库所有者：不同的声称，或来自其他所有者的相同声称，会再次被阻止。跟踪仓库和 agent 不做这两项检查。
+
 对于知名组织（Anthropic、OpenAI、Google、Microsoft、Vercel 等）以及没有仓库 URL 的本地 skill，会跳过权威性字词检查。
 
 > **为什么这很重要：** 声称是 "Official Claude Helper by Anthropic"，但实际上由未知用户发布的 skill 属于社会工程攻击。metadata 分析器会在 audit 期间自动捕获这种不匹配。
@@ -410,6 +412,8 @@ label = worse_of(score_label(score), floor_from_max_severity(max_finding_severit
 **去重：** 只有当每个 skill 都**缺少**对方的能力（互补对）时，规则才会触发。如果单个 skill 已经同时具有凭证访问和网络命令，单个 skill 的扫描就会捕获它——不会生成跨 skill 发现结果。
 
 跨 skill 发现结果会在所有输出格式（text、JSON、SARIF、TUI）中显示在合成 skill 名称 `_cross-skill` 下。
+
+套用已接受的发现结果时（`audit --respect-accepted` 和仪表板），已接受 `tier-stealth` 发现结果的 skill 不再算作隐匿，已接受的发现结果也不会使 skill 成为高风险，因此这一组合不会产生 `cross-skill-stealth`。凭证规则仍会计入已接受的发现结果，因为接受某个 skill 的行为，并不等于接受它与其他 skill 的组合。
 
 ```bash
 # Example output
