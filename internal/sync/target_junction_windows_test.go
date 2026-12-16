@@ -14,6 +14,8 @@ import (
 func TestSyncTargetMerge_ProjectTargetJunction(t *testing.T) {
 	project := t.TempDir()
 	source := filepath.Join(project, ".skillshare", "skills")
+	// The two paths have different depths. Check both reads on the first
+	// sync before checking whether the second sync preserves the link.
 	physical := filepath.Join(project, "storage", "nested", "target-skills")
 	alias := filepath.Join(project, ".claude", "skills")
 	const content = "---\nname: junction-demo\ndescription: fixture\n---\n# Junction demo\n"
@@ -56,6 +58,26 @@ func TestSyncTargetMerge_ProjectTargetJunction(t *testing.T) {
 			if err != nil || string(got) != content {
 				t.Fatalf("sync %d: read %s = %q, %v", run, path, got, err)
 			}
+		}
+	}
+}
+
+func TestShouldUseRelative_ProjectUnderJunction(t *testing.T) {
+	root := t.TempDir()
+	physical := filepath.Join(root, "storage", "dev")
+	if err := os.MkdirAll(filepath.Join(physical, "project"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "dev")
+	if err := utils.CreateJunction(alias, physical); err != nil {
+		t.Fatalf("create parent junction: %v", err)
+	}
+
+	for _, project := range []string{alias, filepath.Join(alias, "project")} {
+		source := filepath.Join(project, ".skillshare", "skills")
+		target := filepath.Join(project, ".claude", "skills")
+		if !shouldUseRelative(project, source, target) {
+			t.Fatalf("expected relative links for project %s", project)
 		}
 	}
 }
