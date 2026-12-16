@@ -120,3 +120,15 @@ func TestScrub_HidesCurlUserPasswordInEveryForm(t *testing.T) {
 		t.Errorf("diff hides the user name:\n%s", got)
 	}
 }
+
+func TestScrubbed_DoesNotMarkAddedNonSecretDuplicateLines(t *testing.T) {
+	before := "#!/bin/sh\nif [ -f a ]; then\n  echo a\nfi\n\necho done\n"
+	after := "#!/bin/sh\nif [ -f a ]; then\n  echo a\nfi\n\nif [ -f b ]; then\n  echo b\nfi\n\necho done\n"
+	got := Scrubbed(before, after)
+	if strings.Contains(got, changedMark) {
+		t.Fatalf("non-secret duplicate lines must not be marked with %q:\n%s", changedMark, got)
+	}
+	if !strings.Contains(got, "+ fi\n") {
+		t.Fatalf("want plain added fi line, got:\n%s", got)
+	}
+}
