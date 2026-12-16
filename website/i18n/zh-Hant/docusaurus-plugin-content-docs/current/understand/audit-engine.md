@@ -137,7 +137,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | `publisher-mismatch` | HIGH | Skill 描述宣稱的發布者（例如「by Acme Corp」）與實際的 repo 擁有者不符 |
 | `authority-language` | MEDIUM | Skill 使用了權威性字眼（「official」、「verified」、「trusted」、「authorized」、「endorsed」、「certified」），但來源來自無法辨識的組織 |
 
-發布者不符的偵測支援 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前綴，以及 `@handle` 提及。宣稱的名稱會與 repo 擁有者比對 — 相符（含子字串相符）則視為合格。
+發布者不符的偵測支援 `from`、`by`、`made by`、`created by`、`published by`、`maintained by` 前綴，以及 `@handle` 提及。宣稱的名稱會與 repo 擁有者比對 — 相符（含子字串相符）則視為合格。`from` 後面只有一個字時，只有該字是知名組織名稱，或描述含有權威字眼，才視為宣稱來源，因此「hitches from Instantiate」不會被回報。
 
 對於知名組織（Anthropic、OpenAI、Google、Microsoft、Vercel 等）以及沒有 repo URL 的本機 skills，會略過權威字眼檢查。
 
@@ -159,7 +159,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 
 #### 套件參照檢查
 
-結構分析器會檢查本機 Markdown 連結與圖片，包括參照式連結。行內程式碼會檢查具有副檔名、不含空白或 glob／範本語法且以 `./`、`../`、`scripts/`、`references/` 或 `assets/` 開頭的路徑，以及明確的 `path:<target>` 宣告。標記為 `skillshare-paths` 的程式碼圍欄每行檢查一個路徑。未明確宣告的無副檔名範例、一般識別字、其他程式碼圍欄、未明確宣告的絕對路徑程式碼範例、URL（包括 `file:` URI）與純錨點均為刻意排除的例外。必要的絕對路徑應使用 Markdown 連結或明確的 `path:` 宣告。 Markdown 連結與圖片相對於所在文件的目錄解析。行內程式碼路徑、`path:` 宣告與 `skillshare-paths` 項目以 `./` 或 `../` 開頭時也相對於所在文件解析；其他相對程式碼路徑相對於 skill 根目錄解析，巢狀 Markdown 檔案中也一樣。 巢狀 skill（自帶 `SKILL.md` 的子目錄）以自己為根目錄：它的參照在該目錄內解析與限制，因此稽核上層 skill 時，對子 skill 回報的結果與直接稽核子 skill 相同。
+結構分析器會檢查本機 Markdown 連結與圖片，包括參照式連結。行內程式碼會檢查具有副檔名、不含空白或 glob／範本語法且以 `./`、`../`、`scripts/`、`references/` 或 `assets/` 開頭的路徑，以及明確的 `path:<target>` 宣告。標記為 `skillshare-paths` 的程式碼圍欄每行檢查一個路徑。未明確宣告的無副檔名範例、一般識別字、其他程式碼圍欄、未明確宣告的絕對路徑程式碼範例、URL（包括 `file:` URI）與純錨點均為刻意排除的例外。`path:` 後面接帶引號的值（例如 `path:"keys"`）屬於 JSON 或 YAML 欄位，同樣排除。必要的絕對路徑應使用 Markdown 連結或明確的 `path:` 宣告。 Markdown 連結與圖片相對於所在文件的目錄解析。行內程式碼路徑、`path:` 宣告與 `skillshare-paths` 項目以 `./` 或 `../` 開頭時也相對於所在文件解析；其他相對程式碼路徑相對於 skill 根目錄解析，巢狀 Markdown 檔案中也一樣。 巢狀 skill（自帶 `SKILL.md` 的子目錄）以自己為根目錄：它的參照在該目錄內解析與限制，因此稽核上層 skill 時，對子 skill 回報的結果與直接稽核子 skill 相同。
 
 遺失的目標保留 LOW `dangling-link` 識別。父目錄遍歷、家目錄路徑、Windows 磁碟機路徑或符號連結元件離開 skill 目錄時，會產生 HIGH `reference-escapes-root`。允許套件目錄內的絕對路徑，也辨識從宣告的根目錄及其符號連結父目錄導出的等價寫法（例如 macOS 的 `/var` 與 `/private/var`）。檢查在宣告的根目錄內使用有上限的 `lstat`/`readlink`，不會讀取參照檔案的內容。不支援的路徑、無法讀取的中繼資料、符號連結循環或解析超過上限會產生 LOW `reference-check-incomplete`，不會宣稱目標遺失或安全。上限為每個路徑 4,096 位元組、256 個元件步驟與 40 次符號連結跳躍。Windows 原生分隔符會正規化；在其他主機上，除了可辨識的 Windows 磁碟機逸出，不支援反斜線路徑。保留原始行號與片段。 離開套件目錄的隱含行內程式碼範例會被忽略，末尾的 `:line` 會被移除。
 

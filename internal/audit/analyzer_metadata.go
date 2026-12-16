@@ -232,6 +232,9 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 	}
 
 	for _, m := range matches {
+		if isFromProse(m[0], m[1], description) {
+			continue
+		}
 		claimed := ""
 		if m[1] != "" {
 			claimed = m[1]
@@ -264,20 +267,38 @@ func checkPublisherMismatch(name, description, repoURL string) *Finding {
 	return nil
 }
 
-// checkAuthorityLanguage detects authority claims ("official", "verified")
-// from sources that aren't well-known or verifiable.
-func checkAuthorityLanguage(description, repoURL string) *Finding {
-	if description == "" {
-		return nil
+// isFromProse reports whether a match is ordinary text such as "hitches from
+// Instantiate": a bare "from" and one word, with nothing else to suggest a
+// publisher. A well-known organization or authority language still makes it a claim.
+func isFromProse(match, claimed, description string) bool {
+	if !strings.HasPrefix(strings.ToLower(match), "from") || len(strings.Fields(claimed)) != 1 {
+		return false
 	}
-	lower := strings.ToLower(description)
+	if isWellKnownOrg(claimed) || strings.EqualFold(claimed, "anthropic") {
+		return false
+	}
+	return len(authorityWordsIn(description)) == 0
+}
 
+// authorityWordsIn returns the authority words the text contains.
+func authorityWordsIn(text string) []string {
+	lower := strings.ToLower(text)
 	var found []string
 	for _, w := range authorityWords {
 		if strings.Contains(lower, w) {
 			found = append(found, w)
 		}
 	}
+	return found
+}
+
+// checkAuthorityLanguage detects authority claims ("official", "verified")
+// from sources that aren't well-known or verifiable.
+func checkAuthorityLanguage(description, repoURL string) *Finding {
+	if description == "" {
+		return nil
+	}
+	found := authorityWordsIn(description)
 	if len(found) == 0 {
 		return nil
 	}
