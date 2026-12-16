@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CompletionSource } from '@codemirror/autocomplete';
@@ -44,6 +44,7 @@ import {
   lineOf,
   lintNative,
   timeoutUnit,
+  usesInterruptSource,
 } from './hookCatalog';
 import type { HookCatalog, HookDiagnostic } from './hookCatalog';
 import { dialogGhost } from '../../lib/exitGhost';
@@ -104,7 +105,10 @@ function useCompletions(agent: string, catalog: HookCatalog | undefined): Comple
             ? (
                 catalog?.[agent]?.events ??
                 eventSuggestions(agent).map((name) => ({ name, description: '' }))
-              ).map((e) => ({ label: e.name, detail: eventDescription(t, e.name, e.description) }))
+              ).map((e) => ({
+                label: e.name,
+                detail: eventDescription(t, agent, e.name, e.description),
+              }))
             : fieldNames(agent).map((label) => ({ label }));
       if (labels.length === 0) return null;
       return {
@@ -138,8 +142,10 @@ function useRowFields(agent: string, catalog: HookCatalog | undefined) {
       ...documented.map((e) => ({
         value: e.name,
         label: e.name,
-        description: eventDescription(t, e.name, e.description),
-        badge: e.matcher ? t('hooks.matcherBadge') : undefined,
+        description: eventDescription(t, agent, e.name, e.description),
+        badge: !e.matcher
+          ? undefined
+          : t(usesInterruptSource(agent, e.name) ? 'hooks.interruptSource' : 'hooks.matcherBadge'),
         group: t('hooks.eventsOf', { agent: hookLabel(agent) }),
       })),
     ],
@@ -149,7 +155,10 @@ function useRowFields(agent: string, catalog: HookCatalog | undefined) {
     pickEvent: (r: Row, event: string): Partial<Row> => ({
       event,
       shape: agent === 'antigravity' ? rowShape(agent, event) : r.shape,
-      ...(!eventHasMatcher(catalog, agent, event) && { matcher: '' }),
+      ...((!eventHasMatcher(catalog, agent, event) ||
+        usesInterruptSource(agent, r.event) !== usesInterruptSource(agent, event)) && {
+        matcher: '',
+      }),
     }),
   };
 }
@@ -167,6 +176,7 @@ function CommandCards({
   catalog,
 }: Pick<Props, 'agent' | 'draft' | 'onChange' | 'disabled' | 'catalog'>) {
   const t = useT();
+  const sourceHintId = useId();
   const [open, setOpen] = useState(draft.rows[0]?.id ?? '');
   const patch = (id: string, change: Partial<Row>) =>
     onChange({ ...draft, rows: draft.rows.map((r) => (r.id === id ? { ...r, ...change } : r)) });
@@ -184,6 +194,10 @@ function CommandCards({
         const shown = (key: 'event' | 'command' | 'timeout') => !rowBlank(r) && problems[key];
         const on = open === r.id;
         const title = t('hooks.commandN', { n: String(i + 1) });
+        const hasMatcher = fields.hasMatcher(r);
+        const interruptSource = hasMatcher && usesInterruptSource(agent, r.event);
+        const matcherLabel = t(interruptSource ? 'hooks.interruptSource' : 'hooks.matcher');
+        const hintId = interruptSource ? `${sourceHintId}-${r.id}` : undefined;
         return (
           <div key={r.id} className="[border-top:var(--sep)]">
             <div className="flex min-h-12 items-center gap-2 pl-4 pr-3">
@@ -224,7 +238,13 @@ function CommandCards({
             </div>
             <Reveal open={on}>
               <div className="flex flex-col gap-4 px-4 pb-[18px]">
-                <div className="flex items-end gap-2.5">
+                <div
+                  className={
+                    interruptSource
+                      ? 'grid grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_130px]'
+                      : 'flex items-end gap-2.5'
+                  }
+                >
                   <div className="ss-fld min-w-0 flex-1">
                     <span className="text-xs font-semibold text-ink-2">{t('hooks.event')}</span>
                     <Select
@@ -238,15 +258,16 @@ function CommandCards({
                       onChange={(event) => patch(r.id, fields.pickEvent(r, event))}
                     />
                   </div>
-                  {fields.hasMatcher(r) && (
+                  {hasMatcher && (
                     <div className="ss-fld min-w-0 flex-1">
-                      <span className="text-xs font-semibold text-ink-2">{t('hooks.matcher')}</span>
+                      <span className="text-xs font-semibold text-ink-2">{matcherLabel}</span>
                       <span className="ss-inp font-mono">
                         <input
                           value={r.matcher}
                           onChange={(e) => patch(r.id, { matcher: e.target.value })}
-                          placeholder={t('hooks.matcherPlaceholder')}
-                          aria-label={`${t('hooks.matcher')} ${i + 1}`}
+                          placeholder={interruptSource ? 'user' : t('hooks.matcherPlaceholder')}
+                          aria-label={`${matcherLabel} ${i + 1}`}
+                          aria-describedby={hintId}
                           disabled={disabled}
                         />
                       </span>
@@ -265,6 +286,14 @@ function CommandCards({
                       <span className="shrink-0 font-sans text-xs text-ink-3">{fields.unit}</span>
                     </span>
                   </div>
+                  {interruptSource && (
+                    <p
+                      id={hintId}
+                      className="col-span-2 row-start-2 text-xs text-ink-2 sm:col-span-3"
+                    >
+                      {t('hooks.interruptSourceHint')}
+                    </p>
+                  )}
                 </div>
                 <Expandable
                   title={`${title} · ${t('hooks.command')}`}

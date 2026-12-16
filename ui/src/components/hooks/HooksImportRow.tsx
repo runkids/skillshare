@@ -5,7 +5,7 @@ import { Checkbox } from '../Checkbox';
 import IconButton from '../IconButton';
 import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
-import { bindingLines } from './hookCatalog';
+import { bindingLines, usesInterruptSource } from './hookCatalog';
 import { commandSummary, describeChange, rowEvents, rowTitle } from './hooksImport';
 import type { ImportRow, NativeChange } from './hooksImport';
 import { hookMessage } from './hooksView';
@@ -16,6 +16,7 @@ const ADOPT_WARNING =
 
 interface Props {
   row: ImportRow;
+  agent: string;
   /** The target's name, for saying whose file a removal changes. */
   targetLabel: string;
   change?: NativeChange;
@@ -43,6 +44,7 @@ interface Props {
  */
 export default function HooksImportRow({
   row,
+  agent,
   targetLabel,
   change,
   checked,
@@ -236,7 +238,12 @@ export default function HooksImportRow({
                   {l.event !== title && <span className="font-mono text-ink">{l.event}</span>}
                   {l.matcher && (
                     <span>
-                      {t('hooks.matcher')} <span className="font-mono text-ink">{l.matcher}</span>
+                      {t(
+                        usesInterruptSource(agent, l.event)
+                          ? 'hooks.interruptSource'
+                          : 'hooks.matcher',
+                      )}{' '}
+                      <span className="font-mono text-ink">{l.matcher}</span>
                     </span>
                   )}
                 </span>
