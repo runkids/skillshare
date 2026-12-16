@@ -247,9 +247,7 @@ func readSkillDescription(skillPath string) (string, error) {
 			continue
 		}
 		if strings.HasPrefix(strings.ToLower(line), "description:") {
-			desc := strings.TrimSpace(strings.TrimPrefix(line, "description:"))
-			desc = strings.TrimPrefix(desc, "Description:")
-			desc = strings.TrimSpace(desc)
+			desc := strings.TrimSpace(line[len("description:"):])
 			desc = strings.Trim(desc, `"'`)
 			// Skip YAML block scalar indicators (| or >).
 			if desc == "|" || desc == ">" || desc == "|+" || desc == "|-" || desc == ">+" || desc == ">-" {
