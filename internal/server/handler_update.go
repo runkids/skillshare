@@ -406,6 +406,9 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 	case errors.As(err, &blocked):
 		item.Action = "blocked"
 		item.Message = trackedBlockMessage(blocked)
+		if res.InPlace {
+			item.Message += "; the files are already in the checkout, put there by another tool"
+		}
 		return item
 	case errors.As(err, &opErr) && opErr.Stage == update.StagePull:
 		item.Action = "error"
@@ -439,6 +442,9 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 	case update.StatusDirty:
 		item.Action, item.repoSkip = "skipped", "dirty"
 		item.Message = "has uncommitted changes (use force to discard)"
+		if detail := res.DirtyDetail(); detail != "" {
+			item.Message += "; " + detail
+		}
 	case update.StatusUpToDate:
 		item.Action = "up-to-date"
 	default:

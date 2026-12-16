@@ -2,8 +2,11 @@
 package update
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
+	"unicode"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/git"
@@ -17,7 +20,8 @@ type Status string
 const (
 	StatusUpdated  Status = "updated"
 	StatusUpToDate Status = "up-to-date"
-	// StatusDirty means uncommitted changes stopped the update before the pull.
+	// StatusDirty means uncommitted changes stopped the update. Changes that
+	// already are the upstream files do not stop it; see TrackedRepo.
 	StatusDirty Status = "dirty"
 	// StatusOffBranch means the checkout is not on the branch the repo tracks,
 	// so the update did not pull. Force does not change this.
@@ -86,11 +90,18 @@ type TrackedRepoResult struct {
 	// when detached) and the branch its metadata records; set with StatusOffBranch.
 	Branch        string
 	TrackedBranch string
-	Discarded     bool             // Force discarded uncommitted changes (in a dry run: would)
-	Info          *git.UpdateInfo  // set once the candidate pull succeeded
-	Changes       []git.FileChange // candidate diff, also available before publication
-	Audit         *audit.Result    // nil when the audit was skipped or could not scan
-	Threshold     string           // normalized block threshold of the audit
+	Discarded     bool // Force discarded uncommitted changes (in a dry run: would)
+	// LocalChanges lists the uncommitted paths and DirtyReason says what beside
+	// them stopped the update, if anything; set with StatusDirty.
+	LocalChanges []git.LocalChange
+	DirtyReason  string
+	// InPlace means the new files were in the checkout before the update, so a
+	// blocked audit does not keep them out of it.
+	InPlace   bool
+	Info      *git.UpdateInfo  // set once the candidate pull succeeded
+	Changes   []git.FileChange // candidate diff, also available before publication
+	Audit     *audit.Result    // nil when the audit was skipped or could not scan
+	Threshold string           // normalized block threshold of the audit
 
 	AcceptedSkipped int      // findings ignored because they were accepted earlier
 	Overridden      bool     // blocking findings were let through by Force or Confirm
@@ -101,9 +112,22 @@ type TrackedRepoResult struct {
 	Warnings        []string // git submodules the pulled checkout leaves empty
 }
 
+// ChangesAtUpstream counts the local changes that already are the upstream files.
+func (r *TrackedRepoResult) ChangesAtUpstream() int {
+	n := 0
+	for _, c := range r.LocalChanges {
+		if c.AtUpstream {
+			n++
+		}
+	}
+	return n
+}
+
 // TrackedRepo updates one tracked repo: it refuses or discards uncommitted
 // changes, pulls and audits in isolation, publishes the approved revision,
-// and refreshes the repo's metadata.
+// and refreshes the repo's metadata. A checkout whose files another tool, such
+// as a file sync, already brought to the upstream commit has nothing to lose,
+// so it is audited and published like a clean one (#1350).
 func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, error) {
 	res := &TrackedRepoResult{}
 
@@ -127,9 +151,13 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	if err != nil && !opts.Force {
 		return res, &Error{Stage: StageStatus, Err: err}
 	}
-	if dirty {
-		if !opts.Force {
-			res.Status = StatusDirty
+	compare := dirty && !opts.Force
+	if compare {
+		if res.LocalChanges, err = git.LocalChanges(repoPath); err != nil {
+			return res, &Error{Stage: StageStatus, Err: err}
+		}
+		if opts.DryRun {
+			res.Status, res.DirtyReason = StatusDirty, "a dry run does not compare them with upstream"
 			return res, nil
 		}
 	}
@@ -141,17 +169,30 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 
 	candidate, err := install.StageGitUpdate(repoPath, opts.Force, opts.ParseOptions)
 	if err != nil {
+		if compare {
+			res.Status, res.DirtyReason = StatusDirty, notCompared(err)
+			return res, nil
+		}
 		return res, &Error{Stage: StagePull, Err: err}
 	}
 	defer candidate.Close()
 
-	pull := git.PullWithProgress
-	if opts.Force {
-		pull = git.ForcePullWithProgress
-	}
-	info, err := pull(candidate.Path, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
-	if err != nil {
-		return res, &Error{Stage: StagePull, Err: err}
+	publish := candidate.Publish
+	var info *git.UpdateInfo
+	if compare {
+		if info = adoptUpstream(candidate.Path, repoPath, res, opts); info == nil {
+			res.Status = StatusDirty
+			return res, nil
+		}
+		res.InPlace, publish = true, candidate.PublishInPlace
+	} else {
+		pull := git.PullWithProgress
+		if opts.Force {
+			pull = git.ForcePullWithProgress
+		}
+		if info, err = pull(candidate.Path, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress); err != nil {
+			return res, &Error{Stage: StagePull, Err: err}
+		}
 	}
 	res.Info = info
 	if !info.UpToDate {
@@ -175,7 +216,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		}
 	}
 
-	if err := candidate.Publish(info.AfterHash); err != nil {
+	if err := publish(info.AfterHash); err != nil {
 		return res, &Error{Stage: StagePull, Err: err}
 	}
 	res.Discarded = dirty && opts.Force
@@ -193,6 +234,65 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		res.Status = StatusUpToDate
 	}
 	return res, nil
+}
+
+// adoptUpstream compares res.LocalChanges with upstream in the candidate. It
+// returns nil, with the reason in res, unless the whole checkout already is the
+// upstream commit and moving to it loses nothing.
+func adoptUpstream(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
+	info, differing, err := git.AdoptUpstream(candidatePath, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
+	if err != nil && !errors.Is(err, git.ErrUnpushed) {
+		res.DirtyReason = notCompared(err)
+		return nil
+	}
+	differs := make(map[string]bool, len(differing))
+	for _, path := range differing {
+		differs[path] = true
+	}
+	staged := false
+	for i := range res.LocalChanges {
+		c := &res.LocalChanges[i]
+		c.AtUpstream = !differs[c.Path]
+		staged = staged || c.Staged()
+	}
+	switch {
+	case err != nil:
+		res.DirtyReason = err.Error()
+		return nil
+	case res.ChangesAtUpstream() < len(res.LocalChanges):
+		return nil // the listed edits are the reason
+	case len(differing) > 0:
+		res.DirtyReason = "other files here still differ from upstream"
+		return nil
+	case staged:
+		res.DirtyReason = "some of them are staged"
+		return nil
+	}
+	return info
+}
+
+// DirtyDetail says in one line how the local changes compare with upstream and
+// why they stopped the update, or "" when they are plain edits.
+func (r *TrackedRepoResult) DirtyDetail() string {
+	var parts []string
+	if n := r.ChangesAtUpstream(); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d of %d already match upstream", n, len(r.LocalChanges)))
+	}
+	if r.DirtyReason != "" {
+		parts = append(parts, r.DirtyReason)
+	}
+	return strings.Join(parts, "; ")
+}
+
+func notCompared(err error) string {
+	// The error can quote file names and several lines of Git output.
+	text := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, err.Error())
+	return "could not compare them with upstream: " + strings.TrimSpace(text)
 }
 
 func auditPulled(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) error {

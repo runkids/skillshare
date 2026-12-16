@@ -119,7 +119,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var statusFailedEntries []batchBlockedEntry
 	var linkRefusedEntries []batchBlockedEntry
 	var offBranchEntries []batchBlockedEntry
-	var unmergedRepos []string // dirty tracked repos --merge does not apply to
+	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
 
 	// Group skills by RepoURL to optimize updates
@@ -180,6 +180,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		updated, auditResult, err := updateTrackedRepoQuick(uc, t.path)
 		var statusErr *gitStatusError
 		var offBranch *offBranchError
+		var dirtyRepo *dirtyRepoError
 		if err != nil {
 			if isSecurityError(err) {
 				result.securityFailed++
@@ -196,8 +197,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				statusFailedEntries = append(statusFailedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
 			} else {
-				if errors.Is(err, errMergeTrackedRepo) {
-					unmergedRepos = append(unmergedRepos, t.name)
+				if errors.As(err, &dirtyRepo) {
+					dirtyEntries = append(dirtyEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				}
 				result.skipped++
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: updateTrackedRepoErrorMessage(t, err, uc.isProject())})
@@ -431,8 +432,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range offBranchEntries {
 			ui.Error("%s: %s; switch back to update it", e.name, e.errMsg)
 		}
-		for _, name := range unmergedRepos {
-			ui.Warning("%s: %v", name, errMergeTrackedRepo)
+		for _, e := range dirtyEntries {
+			ui.Warning("%s: %s", e.name, e.errMsg)
 		}
 		displayPrunedSection(prunedNames)
 		displayStaleWarning(staleNames)
@@ -455,9 +456,15 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range offBranchEntries {
 			offBranch[e.name] = e.errMsg
 		}
+		dirty := make(map[string]string, len(dirtyEntries))
+		for _, e := range dirtyEntries {
+			dirty[e.name] = e.errMsg
+		}
 		repos := 0
 		for _, t := range targets {
-			if reason, ok := offBranch[t.name]; ok && t.isRepo {
+			if reason, ok := dirty[t.name]; ok && t.isRepo {
+				printUpdateRow(ui.MarkFail, t.name, reason, 0)
+			} else if reason, ok := offBranch[t.name]; ok && t.isRepo {
 				printUpdateRow(ui.MarkFail, t.name, reason+"; would skip", 0)
 			} else if t.isRepo {
 				repos++
@@ -470,7 +477,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		if skills := total - repos - len(offBranchEntries); skills > 0 {
+		if skills := total - repos - len(offBranchEntries) - len(dirtyEntries); skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
 		fmt.Println()

@@ -88,7 +88,8 @@ func StageGitUpdate(repoPath string, discard bool, opts ParseOptions) (_ *GitUpd
 		return nil, err
 	}
 	// Sparse state must be copied before checkout, including per-worktree config.
-	for _, name := range []string{"config.worktree", "info/sparse-checkout"} {
+	// Excludes keep the candidate's git status the same as the checkout's.
+	for _, name := range []string{"config.worktree", "info/sparse-checkout", "info/exclude"} {
 		path, e := gitOutput(repoPath, "rev-parse", "--git-path", name)
 		if e != nil {
 			return nil, e
@@ -291,35 +292,17 @@ func (c *GitUpdateCandidate) LinksWithin() error {
 // Publish imports precisely revision from the local candidate, not upstream.
 // The active checkout must still match the state used to prepare the candidate.
 func (c *GitUpdateCandidate) Publish(revision string) error {
-	// Checked here, not in the audit, so an update with the audit skipped
-	// cannot publish a link that leaves the repository either. An update with
-	// nothing new publishes nothing, so it is not checked.
-	if revision != c.BeforeHash {
-		if err := c.LinksWithin(); err != nil {
-			return err
-		}
-	}
-	head, err := getGitFullHash(c.repoPath)
-	if err != nil {
+	if err := c.importRevision(revision); err != nil {
 		return err
-	}
-	state, err := gitCandidateState(c.repoPath)
-	if err != nil && !c.discard {
-		return err
-	}
-	if head != c.BeforeHash || state != c.state {
-		return fmt.Errorf("checkout changed while auditing; update aborted, retry after committing or stashing changes")
 	}
 	var localEdits string
+	var err error
 	if c.discard && (c.state[1] != "" || c.state[2] != "") {
 		// Create an immutable snapshot without changing the worktree or stash ref.
 		localEdits, err = gitOutput(c.repoPath, "-c", "user.name=skillshare", "-c", "user.email=skillshare@localhost", "stash", "create")
 		if err != nil {
 			return fmt.Errorf("cannot preserve local edits before force update: %w", err)
 		}
-	}
-	if err := runGitCommandEnv([]string{"fetch", "--quiet", "--no-tags", c.Path, revision, "+refs/remotes/*:refs/remotes/*"}, c.repoPath, c.env); err != nil {
-		return err
 	}
 	restoreCheckout := GitCheckoutRecovery(c.repoPath, revision)
 	if c.discard || c.state[0] == "" {
@@ -345,6 +328,41 @@ func (c *GitUpdateCandidate) Publish(revision string) error {
 		}
 	}
 	return err
+}
+
+// PublishInPlace is Publish for a checkout whose files already are revision's
+// (git.AdoptUpstream). It moves only the branch and the index and writes no
+// file, so an edit made since the comparison stays as a local change.
+func (c *GitUpdateCandidate) PublishInPlace(revision string) error {
+	if err := c.importRevision(revision); err != nil {
+		return err
+	}
+	return runGitCommandEnv([]string{"reset", "--quiet", "--mixed", revision}, c.repoPath, nil)
+}
+
+// importRevision checks that revision may be published and the active checkout
+// is still the one the candidate was made from, then fetches it there.
+func (c *GitUpdateCandidate) importRevision(revision string) error {
+	// Checked here, not in the audit, so an update with the audit skipped
+	// cannot publish a link that leaves the repository either. An update with
+	// nothing new publishes nothing, so it is not checked.
+	if revision != c.BeforeHash {
+		if err := c.LinksWithin(); err != nil {
+			return err
+		}
+	}
+	head, err := getGitFullHash(c.repoPath)
+	if err != nil {
+		return err
+	}
+	state, err := gitCandidateState(c.repoPath)
+	if err != nil && !c.discard {
+		return err
+	}
+	if head != c.BeforeHash || state != c.state {
+		return fmt.Errorf("checkout changed while auditing; update aborted, retry after committing or stashing changes")
+	}
+	return runGitCommandEnv([]string{"fetch", "--quiet", "--no-tags", c.Path, revision, "+refs/remotes/*:refs/remotes/*"}, c.repoPath, c.env)
 }
 
 func (c *GitUpdateCandidate) Close() {

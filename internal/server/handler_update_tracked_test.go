@@ -162,6 +162,19 @@ func TestUpdateTrackedRepo_DirtySkippedUnlessForced(t *testing.T) {
 	}
 }
 
+func TestUpdateTrackedRepo_DirtyCountsChangesAlreadyUpstream(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.push(t, trackedCleanSkill+"More help.\n")
+	for rel, content := range map[string]string{"child/SKILL.md": trackedCleanSkill + "More help.\n", "notes.md": "mine\n"} {
+		if err := os.WriteFile(filepath.Join(f.repo, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.s.updateSingle("_team", false, false); got.repoSkip != "dirty" || !strings.HasSuffix(got.Message, "; 1 of 2 already match upstream") {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	f := newTrackedUpdateFixture(t)
 	if err := os.RemoveAll(f.remote); err != nil {

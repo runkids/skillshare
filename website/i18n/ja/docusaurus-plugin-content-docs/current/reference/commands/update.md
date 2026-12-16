@@ -46,7 +46,7 @@ flowchart TD
     S2["2. Pull into isolated candidate"]
     S3["3. Security audit gate"]
     S4["4. Publish audited commit"]
-    TITLE --> S1 -- clean --> S2 --> S3
+    TITLE --> S1 -- "clean, or already upstream files" --> S2 --> S3
     S3 -- pass --> S4
     S3 -- "At/above threshold" --> RB["Reject; checkout unchanged"]
 
@@ -443,6 +443,8 @@ skillshare update _team-skills --force
 
 `--merge` はここでは使えません。付けてもリポジトリはそのまま残り、`--all` の場合も含めてその旨が表示されます。`--force` はリポジトリの未コミットの変更をすべて破棄し、監査の検出結果があっても更新を進めます。
 
+未コミットの変更がすでに upstream のファイルと同じであれば、更新は止まりません。これは、Syncthing などのファイル同期がリポジトリのファイルだけを別のマシンに運び、`.git` を運ばない場合に起こります。`update` は fetch してから checkout 全体を upstream と比較します。すべてのファイルが一致し、stage された変更がなく、checkout に独自の commit もなければ、新しい commit を監査し、ファイルを書き換えずに branch をその commit に進めて、更新済みとして報告します。それ以外の場合は更新を拒否し、自分で加えた変更を先に、残りを `(already matches upstream)` 付きで表示します。`--dry-run` は fetch しないため、このようなリポジトリも未コミットの変更ありとして報告します。監査でブロックされた場合も、ファイルは別のツールが置いたものなので checkout に残ります。
+
 skillshare がリポジトリの git status を読み取れない場合、そのリポジトリの更新は `failed to check git status` で失敗します。`--force` を使うとこのチェックをスキップします。
 
 tracked repo は、クローンしたブランチを記録します。`--branch` で指定したブランチ、または指定しなかった場合はリモートのデフォルトブランチです。チェックアウトが別のブランチや detached HEAD になっているとき、pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` は pull しません。`checked out feature, tracking main` のような理由を示してそのリポジトリをスキップし、エラーで終了します。これは `--all` や `--force` を使っても同じで、`--dry-run` でも同じように報告されます。元のブランチに切り替えてから、もう一度更新してください:
@@ -526,7 +528,7 @@ skillshare update --all -p --skip-audit  # security audit gate をスキップ
 
 ### コンフリクトの処理
 
-未コミットの変更がある tracked repos はデフォルトでブロックされます。
+未コミットの変更がある tracked repos はデフォルトでブロックされます。ただしグローバルモードと同じく、すべてのファイルがすでに upstream と一致していれば更新されます。
 
 ```bash
 # オプション 1: まず変更をコミットする
