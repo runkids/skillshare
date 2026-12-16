@@ -160,7 +160,10 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 			ui.Note(f)
 		}
 		fmt.Println()
-		ui.Next("skillshare update "+repoName+" --force", "discard them and update")
+		ui.Next("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
+		if uc.opts.merge {
+			return updateResult{skipped: 1}, errMergeTrackedRepo
+		}
 		return updateResult{skipped: 1}, fmt.Errorf("uncommitted changes in repository")
 	case update.StatusDryRun:
 		printUpdateRow(ui.MarkNone, repoName, "would run git pull", 0)
@@ -357,8 +360,15 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if res.Status == update.StatusOffBranch {
 		return false, nil, &offBranchError{reason: install.OffBranchReason(res.Branch, res.TrackedBranch)}
 	}
+	if res.Status == update.StatusDirty && uc.opts.merge {
+		return false, nil, errMergeTrackedRepo
+	}
 	return res.Status == update.StatusUpdated, res.Audit, nil
 }
+
+// errMergeTrackedRepo is --merge on a tracked repo with uncommitted changes.
+// Only an installed skill or agent has a recorded base to merge from (#1350).
+var errMergeTrackedRepo = errors.New("uncommitted changes in repository; --merge does not apply to tracked repositories, commit the changes and update again")
 
 // offBranchError is a tracked repo that update skipped because its checkout
 // is not on the branch it tracks (#1172). Pulling would merge upstream into

@@ -441,6 +441,8 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` はここでは使えません。付けてもリポジトリはそのまま残り、`--all` の場合も含めてその旨が表示されます。`--force` はリポジトリの未コミットの変更をすべて破棄し、監査の検出結果があっても更新を進めます。
+
 skillshare がリポジトリの git status を読み取れない場合、そのリポジトリの更新は `failed to check git status` で失敗します。`--force` を使うとこのチェックをスキップします。
 
 tracked repo は、クローンしたブランチを記録します。`--branch` で指定したブランチ、または指定しなかった場合はリモートのデフォルトブランチです。チェックアウトが別のブランチや detached HEAD になっているとき、pull すると upstream がチェックアウト中のブランチにマージされてしまうため、`update` は pull しません。`checked out feature, tracking main` のような理由を示してそのリポジトリをスキップし、エラーで終了します。これは `--all` や `--force` を使っても同じで、`--dry-run` でも同じように報告されます。元のブランチに切り替えてから、もう一度更新してください:

@@ -441,6 +441,8 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` 在這裡不適用：儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。
+
 如果 skillshare 無法讀取該儲存庫的 git status，該儲存庫的更新會以 `failed to check git status` 失敗；`--force` 會略過此檢查。
 
 tracked 儲存庫會記錄它 clone 時所在的分支：用 `--branch` 指定的分支，未指定時則是 remote 的預設分支。當它的檢出處於其他分支或 detached HEAD 時，`update` 不會 pull，因為 pull 會把 upstream 合併進你目前檢出的分支。它會略過該儲存庫並給出原因，例如 `checked out feature, tracking main`，然後以錯誤結束。使用 `--all` 或 `--force` 時同樣如此，`--dry-run` 也會以同樣方式回報該儲存庫。切換回原分支後再更新：

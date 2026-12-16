@@ -441,6 +441,8 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge` 在这里不适用：仓库会保持原样，`update` 会说明原因，使用 `--all` 时也一样。`--force` 会丢弃该仓库所有未提交的更改，并且即使审计有发现也会继续更新。
+
 如果 skillshare 无法读取该仓库的 git status，该仓库的更新会以 `failed to check git status` 失败；`--force` 会跳过此检查。
 
 tracked repo 会记录它克隆时所在的分支：用 `--branch` 指定的分支，未指定时则是远程的默认分支。当它的检出处于其他分支或 detached HEAD 时，`update` 不会 pull，因为 pull 会把 upstream 合并进你当前检出的分支。它会跳过该仓库并给出原因，例如 `checked out feature, tracking main`，然后以错误退出。使用 `--all` 或 `--force` 时同样如此，`--dry-run` 也会以同样方式报告该仓库。切换回原分支后再更新：

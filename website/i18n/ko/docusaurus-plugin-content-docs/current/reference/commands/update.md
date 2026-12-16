@@ -441,6 +441,8 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
+`--merge`는 여기에 적용되지 않습니다. 함께 사용해도 repo는 그대로 유지되며, `--all`을 사용할 때도 그 사실을 알려 줍니다. `--force`는 repo의 커밋되지 않은 변경 사항을 모두 버리고, 감사 결과가 있어도 업데이트를 진행합니다.
+
 skillshare가 repo의 git status를 읽을 수 없으면 해당 repo의 업데이트는 `failed to check git status`로 실패합니다. `--force`를 사용하면 이 확인을 건너뜁니다.
 
 tracked 저장소는 clone한 브랜치를 기록합니다. `--branch`로 지정한 브랜치이며, 지정하지 않았다면 remote의 기본 브랜치입니다. 체크아웃이 다른 브랜치나 detached HEAD 상태이면 pull할 때 upstream이 현재 체크아웃한 브랜치에 병합되므로 `update`는 pull하지 않습니다. `checked out feature, tracking main`과 같은 이유를 표시하며 해당 저장소를 건너뛰고 오류로 종료합니다. `--all`이나 `--force`를 사용해도 마찬가지이며, `--dry-run`도 같은 방식으로 보고합니다. 원래 브랜치로 되돌린 뒤 다시 업데이트하세요:
