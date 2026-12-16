@@ -74,7 +74,7 @@ func RecordAcceptedFindings(sourceDir, path string, res *audit.Result, threshold
 	if !ok {
 		return 0, nil
 	}
-	store, err := LoadMetadata(dir)
+	store, _, err := ReadMetadata(dir)
 	if err != nil {
 		return 0, err
 	}

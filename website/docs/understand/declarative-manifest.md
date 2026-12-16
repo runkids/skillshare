@@ -194,3 +194,5 @@ See [sync extras](/docs/reference/commands/sync#sync-extras) for details.
 - [Install command](/docs/reference/commands/install) — `skillshare install` with and without arguments
 - [Push/Pull](/docs/reference/commands/push) — backup and restore config via git
 - [Project Skills](./project-skills.md) — project-level manifests
+
+Remote extras are declared with `remote` and an optional `branch`. Project installs pin them in `.skillshare/extras.lock.json`; bare `skillshare install -p` restores missing directories at those pins. `--frozen` checks skills only. Older skillshare versions ignore `remote` and `branch` and can drop them on a config save, after which the extra looks local.

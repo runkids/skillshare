@@ -33,18 +33,25 @@ type LockEntry struct {
 
 // LoadLock reads the lockfile in dir. A missing file is an empty lock.
 func LoadLock(dir string) (*Lock, error) {
-	data, err := os.ReadFile(filepath.Join(dir, LockFileName))
-	if os.IsNotExist(err) {
-		return &Lock{}, nil
-	}
-	if err != nil {
+	lock := &Lock{}
+	if err := loadPinFile(dir, LockFileName, lock); err != nil {
 		return nil, err
 	}
-	lock := &Lock{}
-	if err := json.Unmarshal(data, lock); err != nil {
-		return nil, fmt.Errorf("invalid %s: %w", LockFileName, err)
-	}
 	return lock, nil
+}
+
+func loadPinFile(dir, name string, lock any) error {
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, lock); err != nil {
+		return fmt.Errorf("invalid %s: %w", name, err)
+	}
+	return nil
 }
 
 // CommitFor returns the pinned commit for name, or "" when there is none, the
@@ -92,16 +99,20 @@ func MoveLockPins(dir string, moves map[string]string) error {
 // Save writes the lockfile, leaving it untouched when nothing changed and
 // removing it when there is nothing to pin.
 func (l *Lock) Save(dir string) error {
-	path := filepath.Join(dir, LockFileName)
-	if len(l.Skills) == 0 {
+	l.Version = 1
+	return savePinFile(dir, LockFileName, l, len(l.Skills) == 0)
+}
+
+func savePinFile(dir, name string, lock any, empty bool) error {
+	path := filepath.Join(dir, name)
+	if empty {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		return nil
 	}
-	l.Version = 1
 	// encoding/json sorts map keys, so the file diffs cleanly.
-	data, err := json.MarshalIndent(l, "", "  ")
+	data, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {
 		return err
 	}

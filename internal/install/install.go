@@ -85,6 +85,9 @@ func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 	if o.NoMetadata {
 		return nil
 	}
+	if o.Kind == "extra" {
+		meta.Kind = "extra"
+	}
 	return WriteMetaToStore(o.SourceDir, destPath, meta)
 }
 
@@ -326,7 +329,7 @@ func cleanupTempRepo(path string) {
 // This file is intentionally a thin facade; implementation lives in split files.
 func Install(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	result, err := installImpl(source, destPath, opts)
-	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
+	if err == nil && result != nil && result.upstream != nil && opts.Kind != "extra" && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
 		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
 	}
 	return result, err

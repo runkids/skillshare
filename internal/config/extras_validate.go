@@ -2,10 +2,13 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"skillshare/internal/install"
 )
 
 var extraNameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
@@ -120,6 +123,9 @@ func ValidateExtraRename(oldName, newName string) error {
 // file and as must be plain filenames; as, import mode, and the absence of
 // flatten are tied to file; an extension cannot transform a single file.
 func ValidateExtraConfig(extra ExtraConfig) error {
+	if err := ValidateExtraRemote(extra); err != nil {
+		return err
+	}
 	if extra.File != "" {
 		if err := validateExtraFilename("file", extra.File); err != nil {
 			return fmt.Errorf("extra %q: %w", extra.Name, err)
@@ -194,6 +200,38 @@ func validateExtraPatterns(field string, patterns []string) error {
 				return fmt.Errorf("invalid %s pattern %q: %w", field, p, err)
 			}
 		}
+	}
+	return nil
+}
+
+// ValidateExtraRemote validates the remote origin of an extra.
+func ValidateExtraRemote(e ExtraConfig) error {
+	if e.Remote == "" {
+		if e.Branch != "" {
+			return fmt.Errorf("extra %q: branch requires remote", e.Name)
+		}
+		return nil
+	}
+	if e.Source != "" {
+		return fmt.Errorf("extra %q: a remote extra lives in the extras folder; remove it and install again to rename", e.Name)
+	}
+	r := strings.TrimSpace(e.Remote)
+	checked := r
+	if u, err := url.Parse(r); err == nil && (u.RawQuery != "" || u.Fragment != "") {
+		return fmt.Errorf("extra %q: remote must not contain a query or fragment", e.Name)
+	}
+	if u, err := url.Parse(r); err == nil && u.Scheme == "ssh" && u.User != nil {
+		if _, hasPassword := u.User.Password(); !hasPassword {
+			checked = strings.Replace(r, u.User.String()+"@", "", 1)
+		}
+	}
+	clean, _ := install.RedactRepoURL(checked)
+	if clean != checked {
+		return fmt.Errorf("extra %q: remote must not contain credentials", e.Name)
+	}
+	source, err := install.ParseSource(r)
+	if err != nil || source == nil || !source.IsGit() {
+		return fmt.Errorf("extra %q: unsupported remote source form", e.Name)
 	}
 	return nil
 }

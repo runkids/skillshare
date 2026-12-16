@@ -900,6 +900,12 @@ skillshare install anthropics/skills/skills/pdf
 skillshare sync  # ← 忘れずに！
 ```
 
+
+リモート extra の名前には `--name` を使います。`extras` コマンドの `--as` はターゲットのファイル名です。
+
+
+Git ディレクトリは `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` でインストールできます。`skillshare extras` でターゲットを設定し、`skillshare sync extras -p` を実行します。`--branch` でブランチを指定できます。通常の監査が適用され、`--skip-audit` と `--force` の意味は Skill と同じです。引数なしの `skillshare install -p` は `.skillshare/extras.lock.json` のピンで欠けた extra を復元します。グローバルではブランチの先端を使います。`--frozen` は Skill のみを確認します。 通常のプロジェクト install は、ローカル編集のない既存の extra もピンされたコミットに移動します。
+
 ## 関連項目
 
 - [list](/docs/reference/commands/list) — インストール済み Skill を表示
@@ -908,3 +914,5 @@ skillshare sync  # ← 忘れずに！
 - [uninstall](/docs/reference/commands/uninstall) — Skill を削除
 - [sync](/docs/reference/commands/sync) — Skill をターゲットへ sync
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — トラック対象リポジトリによる組織共有
+
+リモート extra の更新時は、元の install コマンドに `--update` と選択した `--branch` を付けます。ソースに ref がない場合、ブランチを省略するとリモートのデフォルトブランチを使用します。実行ビットを記録していない古いベースラインは、初回更新に `--force` が必要です。copy モードでは、異なるターゲットファイルは `skillshare sync extras --force` で置き換えられます。強制ローカル init は宣言済みのリモート extra を拒否し、宣言を維持します。

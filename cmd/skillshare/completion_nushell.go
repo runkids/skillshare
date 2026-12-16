@@ -321,6 +321,8 @@ def "nu-complete skillshare kind" [] {
     ["agents"]
 }
 
+def "nu-complete skillshare install-kind" [] { ["skill" "agent" "extra"] }
+
 def "nu-complete skillshare kind-flag" [] {
     ["skill" "agent"]
 }
@@ -409,7 +411,7 @@ export extern "skillshare install" [
     --threshold(-T): string@"nu-complete skillshare audit-threshold"
     --branch(-b): string     # Checkout specific branch
     --track(-t)              # Track the repository
-    --kind: string           # Filter by kind (skill or agent)
+    --kind: string@"nu-complete skillshare install-kind" # Install kind
     --agent(-a): string      # Install specific agents
     --skill(-s): string      # Install specific skills
     --exclude: string        # Exclude items

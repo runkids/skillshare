@@ -910,3 +910,21 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, want)
 	}
 }
+
+func TestCompletion_RemoteExtras_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"zsh":     {"kind:(skill agent extra)"},
+		"fish":    {"skill agent extra"},
+		"nushell": {`["skill" "agent" "extra"]`},
+	} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			for _, text := range want {
+				result.AssertOutputContains(t, text)
+			}
+		})
+	}
+}

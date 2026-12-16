@@ -74,6 +74,9 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 		return installFromProjectConfig(runtime, parsed.opts)
 	}
 
+	if parsed.opts.Kind == "extra" {
+		return installExtra(parsed.sourceArg, parsed.opts, runtime.config.EffectiveExtrasSource(root), root, &runtime.config.Extras, func() error { return runtime.config.Save(root) }, parseOptsFromProjectConfig(runtime.config))
+	}
 	// A forced reinstall moves a skill that is already pinned.
 	if !parsed.opts.DryRun {
 		defer trackProjectLock(runtime)()
@@ -112,17 +115,22 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		DryRun: opts.DryRun,
 	}
 
+	restored, extraErr := restoreMissingExtras(runtime.config.Extras, runtime.config.EffectiveExtrasSource(runtime.root), runtime.root, opts, parseOptsFromProjectConfig(runtime.config))
+	if extraErr != nil {
+		ui.StepFail("extras", extraErr.Error())
+	}
+	summary.InstalledExtras = restored
 	ctx := &projectInstallContext{runtime: runtime}
 
 	lock, err := install.LoadLock(projectdir.Resolve(runtime.root))
 	if err != nil {
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 	opts.Lock = lock
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
-		return summary, nil
+		return summary, extraErr
 	}
 
 	total := len(ctx.ConfigSkills())
@@ -135,7 +143,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		summary.FailedSkills = result.FailedSkills
 		summary.SkippedSkills = result.SkippedSkills
 		summary.SkillCount = len(result.InstalledSkills)
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 
 	summary.InstalledSkills = result.InstalledSkills
@@ -145,16 +153,16 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
-		return summary, nil
+		return summary, extraErr
 	}
 
 	spinner.Stop()
 	fmt.Println()
 	if err := allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures); err != nil {
-		return summary, err
+		return summary, errors.Join(extraErr, err)
 	}
 	ui.Done(ui.MarkOK, buildConfigInstallSummary(result), time.Since(spinner.Started()))
 	ui.Next("skillshare sync", "link them into your targets")
 
-	return summary, nil
+	return summary, extraErr
 }

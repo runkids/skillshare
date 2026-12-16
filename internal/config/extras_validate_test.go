@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -72,5 +73,40 @@ func TestExtraTargetNormalize_SymlinkDropsFilters(t *testing.T) {
 	target.Normalize()
 	if target.Include != nil || target.Exclude != nil {
 		t.Errorf("got include %v exclude %v, want both dropped", target.Include, target.Exclude)
+	}
+}
+
+func TestValidateExtraRemote(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		extra           ExtraConfig
+		config, wantErr bool
+		message         string
+	}{
+		{"source", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, false, true, ""},
+		{"branch without remote", ExtraConfig{Name: "rules", Branch: "main"}, false, true, ""},
+		{"local remote", ExtraConfig{Name: "rules", Remote: "/tmp/rules"}, false, true, ""},
+		{"valid config", ExtraConfig{Name: "rules", Remote: "owner/repo", Branch: "main"}, false, false, ""},
+		{"password", ExtraConfig{Name: "rules", Remote: "https://" + "user:password@" + "github.com/owner/repo"}, false, true, ""},
+		{"token", ExtraConfig{Name: "rules", Remote: "https://" + "token@" + "github.com/owner/repo"}, false, true, ""},
+		{"query", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo?token=x"}, false, true, "query or fragment"},
+		{"fragment", ExtraConfig{Name: "rules", Remote: "https://github.com/owner/repo#fragment"}, false, true, "query or fragment"},
+		{"config entry point", ExtraConfig{Name: "rules", Remote: "owner/repo", Source: "rules"}, true, true, ""},
+		{"ssh", ExtraConfig{Name: "rules", Remote: "git@github.com:owner/repo.git"}, false, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var err error
+			if tc.config {
+				err = ValidateExtraConfig(tc.extra)
+			} else {
+				err = ValidateExtraRemote(tc.extra)
+			}
+			if tc.message != "" && (err == nil || !strings.Contains(err.Error(), tc.message)) {
+				t.Errorf("error = %v, want %q", err, tc.message)
+			}
+			if (err != nil) != tc.wantErr {
+				t.Errorf("error = %v, want error %v", err, tc.wantErr)
+			}
+		})
 	}
 }

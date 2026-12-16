@@ -83,7 +83,23 @@ func ScanSkillFilteredForProject(skillPath, projectRoot string, registry *Regist
 	return scanSkillImpl(skillPath, rules, disabled, registry, follow...)
 }
 
+// ScanExtra scans fetched extras with Cursor rule files enabled.
+func ScanExtra(skillPath, projectRoot string, follow *sourcewalk.Follow) (*Result, error) {
+	if projectRoot != "" {
+		rules, err := RulesWithProject(projectRoot)
+		if err != nil {
+			return nil, fmt.Errorf("load project rules: %w", err)
+		}
+		return scanDirectory(skillPath, rules, disabledIDsForProject(projectRoot), nil, true, follow)
+	}
+	return scanDirectory(skillPath, nil, disabledIDsGlobal(), nil, true, follow)
+}
+
 func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
+	return scanDirectory(skillPath, activeRules, disabled, registry, false, follow...)
+}
+
+func scanDirectory(skillPath string, activeRules []rule, disabled map[string]bool, registry *Registry, cursorRules bool, follow ...*sourcewalk.Follow) (*Result, error) {
 	logicalPath := skillPath
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -171,10 +187,10 @@ func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]boo
 
 		normalizedRel := filepath.ToSlash(relPath)
 		// Header traversal may enter hidden directories, but the existing text
-		// and integrity scans retain their upstream hidden-directory boundary,
+		// and integrity scans for skills retain their hidden-directory boundary,
 		// measured inside the skill that holds the file.
-		headerOnly := hiddenParent(roots.within(normalizedRel))
-		skipped := fi.Size() > maxScanFileSize || !isScannable(fi.Name())
+		headerOnly := !cursorRules && hiddenParent(roots.within(normalizedRel))
+		skipped := fi.Size() > maxScanFileSize || !(isScannable(fi.Name()) || cursorRules && isCursorRule(fi.Name()))
 		special := isSpecialMode(fi.Mode())
 		var data []byte
 		if fi.Mode().IsRegular() && fi.Name() != ".git" && !utils.IsOSMetadataFile(fi.Name()) {
@@ -182,10 +198,10 @@ func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]boo
 			if !headerOnly && !skipped {
 				data, headerErr = os.ReadFile(path)
 				if headerErr == nil {
-					skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, data)
+					skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, cursorRules, data)
 				}
 			} else {
-				skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled)
+				skipped, headerErr = result.inspectHeader(path, normalizedRel, normalizedRel, fi.Size(), hasStatic, disabled, cursorRules)
 			}
 			if headerErr != nil {
 				// Retain upstream's per-file read failure boundary: one locked
@@ -260,7 +276,7 @@ func scanSkillImpl(skillPath string, activeRules []rule, disabled map[string]boo
 		// Cache content for content-integrity check reuse.
 		fileCache[normalizedRel] = data
 
-		isMarkdown := strings.EqualFold(filepath.Ext(fi.Name()), ".md")
+		isMarkdown := strings.EqualFold(filepath.Ext(fi.Name()), ".md") || cursorRules && strings.EqualFold(filepath.Ext(fi.Name()), ".mdc")
 		if isMarkdown {
 			mdFiles = append(mdFiles, mdFileInfo{
 				relPath:  relPath,
@@ -573,9 +589,9 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 			if err != nil {
 				return nil, fmt.Errorf("read file: %w", err)
 			}
-			skipped, err = result.inspectHeader(filePath, filepath.Base(filePath), filepath.Base(filePath), fileSize, true, disabled, data)
+			skipped, err = result.inspectHeader(filePath, filepath.Base(filePath), filepath.Base(filePath), fileSize, true, disabled, false, data)
 		} else {
-			skipped, err = result.inspectHeader(filePath, filepath.Base(filePath), filepath.Base(filePath), fileSize, true, disabled)
+			skipped, err = result.inspectHeader(filePath, filepath.Base(filePath), filepath.Base(filePath), fileSize, true, disabled, false)
 		}
 		if err != nil {
 			return nil, err
@@ -719,4 +735,9 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 
 func isSpecialMode(m fs.FileMode) bool {
 	return m&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice) != 0
+}
+
+func isCursorRule(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return ext == ".mdc" || ext == ".cursorrules"
 }

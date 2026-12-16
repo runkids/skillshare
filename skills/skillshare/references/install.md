@@ -379,3 +379,7 @@ Without `-P`, a terminal may offer pattern selection. Available patterns: `tool-
 `generator`, `reviewer`, `inversion`, `pipeline`, `none`.
 
 **After create:** Edit SKILL.md → `skillshare sync`
+
+Remote extras: `skillshare install owner/ai-hub/rules --kind extra --name rules -p`. `--name` names the extra; `--as` in extras commands names a target file. Bare install restores missing extras; project pins live in `.skillshare/extras.lock.json`. `--frozen` checks skills only.
+
+For remote extras, repeat the install with `--update` and the selected `--branch`; if the source has no ref, omitting the branch switches to the remote default. Older baselines without executable-bit records require `--force` for the first update. Copy-mode sync keeps differing target files unless forced. Forced local init refuses a declared remote extra.

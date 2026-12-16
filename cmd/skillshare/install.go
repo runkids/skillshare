@@ -28,17 +28,19 @@ type installArgs struct {
 
 // installJSONOutput is the JSON representation for install --json output.
 type installJSONOutput struct {
-	Source   string                 `json:"source"`
-	Tracked  bool                   `json:"tracked"`
-	DryRun   bool                   `json:"dry_run"`
-	Into     string                 `json:"into,omitempty"`
-	Skills   []string               `json:"skills"`
-	Skipped  []string               `json:"skipped"`
-	Failed   []string               `json:"failed"`
-	Duration string                 `json:"duration"`
-	Error    string                 `json:"error,omitempty"`
-	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
-	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
+	Source        string                 `json:"source"`
+	Tracked       bool                   `json:"tracked"`
+	DryRun        bool                   `json:"dry_run"`
+	Into          string                 `json:"into,omitempty"`
+	Skills        []string               `json:"skills"`
+	Extras        []string               `json:"extras,omitempty"`
+	SkippedExtras []string               `json:"skipped_extras,omitempty"`
+	Skipped       []string               `json:"skipped"`
+	Failed        []string               `json:"failed"`
+	Duration      string                 `json:"duration"`
+	Error         string                 `json:"error,omitempty"`
+	Planned       *[]installPlannedSkill `json:"planned,omitempty"`
+	Frozen        []install.FrozenCheck  `json:"frozen,omitempty"`
 }
 
 type installLogSummary struct {
@@ -46,6 +48,8 @@ type installLogSummary struct {
 	Mode            string
 	SkillCount      int
 	InstalledSkills []string
+	InstalledExtras []string
+	SkippedExtras   []string
 	SkippedSkills   []string
 	FailedSkills    []string
 	PlannedSkills   []installPlannedSkill
@@ -174,17 +178,20 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			result.opts.Track = true
 		case arg == "--kind":
 			if i+1 >= len(args) {
-				return nil, false, fmt.Errorf("--kind requires a value (skill or agent)")
+				return nil, false, fmt.Errorf("--kind requires a value (skill, agent, or extra)")
 			}
 			i++
 			kind := strings.ToLower(args[i])
-			if kind != "skill" && kind != "agent" {
-				return nil, false, fmt.Errorf("--kind must be 'skill' or 'agent', got %q", args[i])
+			if kind != "skill" && kind != "agent" && kind != "extra" {
+				return nil, false, fmt.Errorf("--kind must be 'skill', 'agent', or 'extra', got %q", args[i])
 			}
 			result.opts.Kind = kind
 		case arg == "--agent" || arg == "-a":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
+			}
+			if result.opts.Kind == "extra" {
+				return nil, false, fmt.Errorf("--agent cannot be used with --kind extra")
 			}
 			i++
 			result.opts.AgentNames = strings.Split(args[i], ",")
@@ -268,6 +275,9 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 		}
 	}
 
+	if result.opts.Kind == "extra" && (result.opts.Track || result.opts.Into != "" || result.opts.HasSkillFilter() || result.opts.HasAgentFilter() || len(result.opts.Exclude) > 0 || result.opts.All || result.opts.Yes) {
+		return nil, false, fmt.Errorf("--kind extra cannot be used with --track, --into, --skill, --agent, --exclude, --all, or --yes")
+	}
 	// Validate mutual exclusion
 	if result.opts.HasSkillFilter() && result.opts.All {
 		return nil, false, fmt.Errorf("--skill and --all cannot be used together")
@@ -315,7 +325,7 @@ func applyInstallJSONDefaults(parsed *installArgs) {
 		return
 	}
 	// Output format grants neither overwrite consent nor an audit override.
-	if !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
+	if parsed.opts.Kind != "extra" && !parsed.opts.HasSkillFilter() && !parsed.opts.HasAgentFilter() {
 		parsed.opts.All = true
 	}
 }
@@ -573,6 +583,15 @@ func cmdInstall(args []string) error {
 		return err
 	}
 
+	if parsed.opts.Kind == "extra" {
+		summary, err := installExtra(parsed.sourceArg, parsed.opts, cfg.EffectiveExtrasSource(), "", &cfg.Extras, cfg.Save, parseOptsFromConfig(cfg))
+		summary.Mode = "global"
+		logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
+		if parsed.jsonOutput {
+			return jsonWriteResult(summary, err)
+		}
+		return err
+	}
 	parsed.opts.SourceDir = cfg.EffectiveSkillsSource()
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
@@ -656,14 +675,16 @@ func cmdInstall(args []string) error {
 // installOutputJSON converts an install summary to JSON and writes to stdout.
 func installOutputJSON(summary installLogSummary, start time.Time, installErr error) error {
 	output := installJSONOutput{
-		Source:   summary.Source,
-		Tracked:  summary.Tracked,
-		DryRun:   summary.DryRun,
-		Into:     summary.Into,
-		Skills:   summary.InstalledSkills,
-		Skipped:  summary.SkippedSkills,
-		Failed:   summary.FailedSkills,
-		Duration: formatDuration(start),
+		Source:        summary.Source,
+		Tracked:       summary.Tracked,
+		DryRun:        summary.DryRun,
+		Into:          summary.Into,
+		Skills:        summary.InstalledSkills,
+		Extras:        summary.InstalledExtras,
+		SkippedExtras: summary.SkippedExtras,
+		Skipped:       summary.SkippedSkills,
+		Failed:        summary.FailedSkills,
+		Duration:      formatDuration(start),
 	}
 	if summary.PlannedSkills != nil {
 		output.Planned = &summary.PlannedSkills
@@ -679,7 +700,7 @@ func installOutputJSON(summary installLogSummary, start time.Time, installErr er
 // none was given.
 func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summary installLogSummary) {
 	status := statusFromErr(cmdErr)
-	if len(summary.InstalledSkills) > 0 && len(summary.FailedSkills) > 0 {
+	if (len(summary.InstalledSkills) > 0 || len(summary.InstalledExtras) > 0) && len(summary.FailedSkills) > 0 {
 		status = "partial"
 	}
 	e := oplog.NewEntry("install", status, time.Since(start))
@@ -727,6 +748,13 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 			fields["skill_count"] = len(summary.InstalledSkills)
 		}
 	}
+	if len(summary.InstalledExtras) > 0 {
+		fields["installed_extras"] = summary.InstalledExtras
+		fields["extra_count"] = len(summary.InstalledExtras)
+	}
+	if len(summary.SkippedExtras) > 0 {
+		fields["skipped_extras"] = summary.SkippedExtras
+	}
 	if len(summary.SkippedSkills) > 0 {
 		fields["skipped_skills"] = summary.SkippedSkills
 	}
@@ -755,7 +783,7 @@ func printInstallHelp() {
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Override installed name when exactly one skill is installed"},
-			{"--kind <kind>", "Restrict discovery/install to skill or agent"},
+			{"--kind <kind>", "Install a skill, agent, or extra"},
 			{"--into <dir>", "Install into subdirectory (e.g. \"frontend\" or \"frontend/react\")"},
 			{"-f, --force", "Overwrite existing skill; also continue if audit findings would block"},
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},

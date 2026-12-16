@@ -758,6 +758,9 @@ skillshare extras source ~/company-shared/extras
 
 ---
 
+
+リモートディレクトリを `skillshare install owner/ai-hub/rules --kind extra --name rules -p` でインストールし、ターゲットを設定して sync します。`skillshare install owner/ai-hub/rules --kind extra --name rules --update -p` で更新します。設定を削除してもダウンロードしたファイルは残ります。 同じ名前でローカルの extra を初期化する前に、残ったファイル、メタデータ、ignore エントリを削除してください。
+
 ## 関連項目
 
 - [sync](/docs/reference/commands/sync#sync-extras) — Extras を Target へ sync

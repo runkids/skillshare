@@ -900,6 +900,12 @@ skillshare install anthropics/skills/skills/pdf
 skillshare sync  # ← 別忘了！
 ```
 
+
+使用 `--name` 指定遠端 extra 的名稱；`extras` 命令中的 `--as` 指定目標檔名。
+
+
+使用 `skillshare install owner/ai-hub/targets/cursor/rules --kind extra --name cursor-rules -p` 安裝 Git 目錄。透過 `skillshare extras` 設定 target，再執行 `skillshare sync extras -p`。使用 `--branch` 指定分支。安裝會經過一般稽核；`--skip-audit` 與 `--force` 的意思與 skill 相同。不帶參數的 `skillshare install -p` 依 `.skillshare/extras.lock.json` 中的 pin 還原缺少的 extra；全域安裝使用分支最新版本。`--frozen` 只檢查 skill。 一般專案安裝也會將沒有本機修改的現有 extra 移至鎖定的 commit。
+
 ## 另見
 
 - [list](/docs/reference/commands/list) — 查看已安裝的 skills
@@ -908,3 +914,5 @@ skillshare sync  # ← 別忘了！
 - [uninstall](/docs/reference/commands/uninstall) — 移除 skills
 - [sync](/docs/reference/commands/sync) — 把 skills 同步到 targets
 - [Organization-Wide Skills](/docs/how-to/sharing/organization-sharing) — 用 tracked repos 進行組織共享
+
+更新遠端 extra 時，重複原 install 命令並加上 `--update` 和選定的 `--branch`。若 source 沒有指定 ref，省略分支會使用遠端預設分支。沒有執行位元紀錄的舊基準首次更新需要 `--force`。copy 模式會保留不同的目標檔案；使用 `skillshare sync extras --force` 取代。強制本地 init 會拒絕已宣告的遠端 extra，並保留其宣告。

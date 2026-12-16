@@ -187,6 +187,9 @@ extras:
 
 詳見 [sync extras](/docs/reference/commands/sync#sync-extras)。
 
+
+遠端 extra 透過 `remote` 和可選的 `branch` 宣告。專案安裝將 pin 記錄在 `.skillshare/extras.lock.json`；不帶參數的 `skillshare install -p` 依 pin 還原缺少的目錄。`--frozen` 只檢查 skill。舊版會忽略 `remote` 和 `branch`，儲存設定時可能移除這些欄位。
+
 ## 相關文件
 
 - [Install command](/docs/reference/commands/install) — 有無參數的 `skillshare install`

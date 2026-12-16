@@ -14,6 +14,8 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -789,7 +791,15 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 			Targets: make([]extraTargetSyncResult, 0, len(extra.Targets)),
 		}
 		if run.SourceMissing {
-			result.Warnings = []string{fmt.Sprintf("Source directory does not exist: %s. Create it to start syncing %s", sourceDir, extra.Name)}
+			hint := "Create it to start syncing " + extra.Name
+			if extra.Remote != "" {
+				command := "skillshare install"
+				if projectRoot != "" {
+					command += " -p"
+				}
+				hint = "Run " + command + " to restore " + extra.Name
+			}
+			result.Warnings = []string{fmt.Sprintf("Source directory does not exist: %s. %s", sourceDir, hint)}
 		}
 
 		for _, tr := range run.Targets {
@@ -1023,6 +1033,15 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	removed := extras[idx]
+	var lock *install.ExtrasLock
+	if s.IsProjectMode() {
+		var err error
+		lock, err = install.LoadExtrasLock(projectdir.Resolve(s.projectRoot))
+		if err != nil {
+			writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), nil)
+			return
+		}
+	}
 	sourceDir := s.extrasSourceDir(removed)
 
 	// A single-file extra's targets go back to how they were (as the CLI does).
@@ -1042,7 +1061,13 @@ func (s *Server) handleExtrasDelete(w http.ResponseWriter, r *http.Request) {
 			writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), map[string]string{"name": name, "detail": err.Error()})
 			return
 		}
-
+		if lock != nil {
+			lock.Drop(name)
+			if err := lock.Save(projectdir.Resolve(s.projectRoot)); err != nil {
+				writeCodedError(w, http.StatusInternalServerError, "instructions_save_failed", err.Error(), nil)
+				return
+			}
+		}
 	}
 
 	status, msg := "ok", ""

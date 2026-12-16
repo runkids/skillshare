@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
@@ -213,13 +215,21 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	}
 
 	if o.force {
-		cfg.Extras = removeExtraByName(cfg.Extras, o.name)
+		cfg.Extras, err = replaceableExtras(cfg.Extras, o.name)
+		if err != nil {
+			return err
+		}
 	} else if err := config.ValidateExtraNameUnique(o.name, cfg.Extras); err != nil {
 		return err
 	}
 
 	extra := o.extra()
 	sourceDir := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	if sourceDir == filepath.Join(cfg.EffectiveExtrasSource(), o.name) {
+		if err := checkRetainedRemoteExtra(cfg.EffectiveExtrasSource(), o.name); err != nil {
+			return err
+		}
+	}
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
 	}
@@ -262,13 +272,21 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 	}
 
 	if o.force {
-		projCfg.Extras = removeExtraByName(projCfg.Extras, o.name)
+		projCfg.Extras, err = replaceableExtras(projCfg.Extras, o.name)
+		if err != nil {
+			return err
+		}
 	} else if err := config.ValidateExtraNameUnique(o.name, projCfg.Extras); err != nil {
 		return err
 	}
 
 	extra := o.extra()
 	sourceDir := config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
+	if sourceDir == filepath.Join(projCfg.EffectiveExtrasSource(cwd), o.name) {
+		if err := checkRetainedRemoteExtra(projCfg.EffectiveExtrasSource(cwd), o.name); err != nil {
+			return err
+		}
+	}
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
 	}
@@ -342,16 +360,29 @@ func singleFileTargetPath(extra config.ExtraConfig, t config.ExtraTargetConfig) 
 	return filepath.Join(config.ExpandPath(t.Path), name)
 }
 
-// removeExtraByName returns a new slice with the named extra removed.
-// If no extra matches, the original slice is returned unchanged.
-func removeExtraByName(extras []config.ExtraConfig, name string) []config.ExtraConfig {
+func checkRetainedRemoteExtra(root, name string) error {
+	store, _, err := install.ReadMetadata(root)
+	if err != nil {
+		return err
+	}
+	if entry := store.GetByPath(name); entry != nil && entry.Kind == "extra" {
+		return fmt.Errorf("extra %q has a retained remote source; remove its files, metadata and ignore entry before initializing a local extra", name)
+	}
+	return nil
+}
+
+// replaceableExtras removes a local declaration before forced initialization.
+func replaceableExtras(extras []config.ExtraConfig, name string) ([]config.ExtraConfig, error) {
 	result := make([]config.ExtraConfig, 0, len(extras))
 	for _, e := range extras {
+		if strings.EqualFold(e.Name, name) && e.Remote != "" {
+			return nil, fmt.Errorf("extra %q is installed from a remote source; remove it and its retained files before initializing a local extra", e.Name)
+		}
 		if e.Name != name {
 			result = append(result, e)
 		}
 	}
-	return result
+	return result, nil
 }
 
 func printExtrasInitHelp() {

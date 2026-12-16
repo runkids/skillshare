@@ -11,12 +11,15 @@ import (
 func TestIsCommitSHA(t *testing.T) {
 	cases := map[string]bool{
 		"8f14e45fceea167a5a36dedd4bea2543ce848564": true,
-		"8f14e45":   true,
-		"main":      false,
-		"v1.2.3":    false,
-		"8f14e4":    false, // too short
-		"deadbeefg": false, // non-hex
-		"":          false,
+		"8f14e45":               true,
+		strings.Repeat("a", 64): true,
+		strings.Repeat("a", 41): false,
+		strings.Repeat("a", 63): false,
+		"main":                  false,
+		"v1.2.3":                false,
+		"8f14e4":                false, // too short
+		"deadbeefg":             false, // non-hex
+		"":                      false,
 	}
 	for ref, want := range cases {
 		if got := IsCommitSHA(ref); got != want {
@@ -83,5 +86,24 @@ func TestCloneRepo_PinnedRef(t *testing.T) {
 				t.Errorf("HEAD = %s, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestHandleUpdate_ExtraPullSelection(t *testing.T) {
+	repo, _, _ := setupPinRemote(t)
+	dest := filepath.Join(t.TempDir(), "repo")
+	if err := cloneRepo(repo, dest, "", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ParseSource(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := handleUpdate(source, dest, &InstallResult{}, InstallOptions{DryRun: true, Kind: "extra"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Action == "would update (git pull)" {
+		t.Fatalf("action = %q", result.Action)
 	}
 }

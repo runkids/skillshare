@@ -434,7 +434,9 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			hint := buildForceHint(source.Raw, opts.Into)
 			var recorded *MetadataEntry
 			if rel, err := filepath.Rel(opts.SourceDir, destPath); err == nil {
-				recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
+				if store, err := loadMetadataForKind(opts.SourceDir, opts.Kind); err == nil {
+					recorded = store.GetExact(rel)
+				}
 			}
 			if err := checkExistingConflict(destPath, recorded, source.CloneURL, source.Subdir, hint); err != nil {
 				return nil, err
@@ -519,7 +521,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	if opts.skillFileOnly {
 		meta.Layout = LayoutSkillFile
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {
@@ -527,7 +529,9 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	}
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 
 	result.Action = "copied"
 	return result, nil
@@ -566,7 +570,9 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	}
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(destPath, source.authEnv())...)
 
 	// Security audit
@@ -580,7 +586,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {
@@ -866,7 +872,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Fast path 2: GitHub/GHE Contents API
 	// Fallback for when sparse checkout is unavailable or fails.
-	if subdirPath == "" && !hasRef && isGitHubAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isGitHubAPISource(source) {
 		owner, repo := source.GitHubOwner(), source.GitHubRepo()
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -881,7 +887,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Fast path 2b: CNB Contents API
-	if subdirPath == "" && !hasRef && isCNBAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isCNBAPISource(source) {
 		repo := cnbRepoPath(source.CloneURL)
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -896,7 +902,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	}
 
 	// Fast path 2b: Gitea Contents API
-	if subdirPath == "" && !hasRef && isGiteaAPISource(source) {
+	if subdirPath == "" && !hasRef && opts.Kind != "extra" && isGiteaAPISource(source) {
 		owner, repo := giteaOwnerRepo(source.CloneURL)
 		resolved = source.Subdir
 		subdirPath = filepath.Join(tempRepoPath, resolved)
@@ -941,7 +947,11 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Copy subdirectory to destination
 	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
-		return nil, fmt.Errorf("failed to copy skill: %w", err)
+		kind := "skill"
+		if opts.Kind == "extra" {
+			kind = "extra"
+		}
+		return nil, fmt.Errorf("failed to copy %s: %w", kind, err)
 	}
 
 	// Security audit
@@ -957,16 +967,20 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 	if resolved != "" {
 		meta.TreeHash = getSubdirTreeHash(tempRepoPath, resolved)
 	}
-	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
+	if hashes, hashErr := computeFileHashes(destPath, opts.Kind, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
 	if err := opts.recordMeta(destPath, meta); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
-	result.upstream = listUpstream(source, tempRepoPath)
+	if opts.Kind != "extra" {
+		result.upstream = listUpstream(source, tempRepoPath)
+	}
 
 	// Check for SKILL.md
-	checkSkillFile(destPath, result)
+	if opts.Kind != "extra" {
+		checkSkillFile(destPath, result)
+	}
 
 	result.Action = "cloned and extracted"
 	return result, nil

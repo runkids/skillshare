@@ -889,3 +889,7 @@ skillshare extras source ~/company-shared/extras
 - [sync](/docs/reference/commands/sync#sync-extras) — Sync extras to targets
 - [status](/docs/reference/commands/status) — Show extras file and target counts
 - [Configuration](/docs/reference/targets/configuration#extras) — Extras config reference
+
+## Remote extras
+
+Install a remote directory with `skillshare install owner/ai-hub/rules --kind extra --name rules -p`, then configure targets and sync as usual. Update it with `skillshare install owner/ai-hub/rules --kind extra --name rules --update -p`. Removing a remote declaration keeps its downloaded files and ignore entry; local initialization with the same name requires clearing the retained files, metadata, and ignore entry first.

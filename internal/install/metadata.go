@@ -229,7 +229,7 @@ func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow
 	if _, err := os.Stat(dir); err != nil {
 		return false
 	}
-	hashes, err := ComputeFileHashes(dir, follow...)
+	hashes, err := computeFileHashes(dir, e.Kind, follow...)
 	return err != nil || !maps.Equal(hashes, e.FileHashes)
 }
 
@@ -563,7 +563,7 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		group = rel[:idx]
 	}
 
-	store, loadErr := LoadMetadata(sourceDir)
+	store, loadErr := loadMetadataForKind(sourceDir, meta.Kind)
 	if loadErr != nil {
 		store = NewMetadataStore()
 	}
@@ -648,6 +648,14 @@ func (s *MetadataStore) dropOSMetadataHashes() {
 			maps.DeleteFunc(e.FileHashes, func(file, _ string) bool { return utils.IsOSMetadataFile(filepath.Base(file)) })
 		}
 	}
+}
+
+func loadMetadataForKind(dir, kind string) (*MetadataStore, error) {
+	if kind == "extra" {
+		store, _, err := ReadMetadata(dir)
+		return store, err
+	}
+	return LoadMetadata(dir)
 }
 
 // LoadMetadata reads .metadata.json and cleans up any lingering sidecar files.
@@ -761,9 +769,8 @@ func (e *MetadataEntry) SetSource(src *Source) {
 }
 
 // ComputeEntryHashes walks skillPath and populates FileHashes with sha256 digests.
-// Delegates to ComputeFileHashes in meta.go.
 func (e *MetadataEntry) ComputeEntryHashes(skillPath string, follow ...*sourcewalk.Follow) error {
-	hashes, err := ComputeFileHashes(skillPath, follow...)
+	hashes, err := computeFileHashes(skillPath, e.Kind, follow...)
 	if err != nil {
 		return err
 	}
@@ -778,7 +785,7 @@ func (s *MetadataStore) RefreshHashes(relPath, skillPath string, follow ...*sour
 	if entry == nil || entry.FileHashes == nil {
 		return
 	}
-	hashes, err := ComputeFileHashes(skillPath, follow...)
+	hashes, err := computeFileHashes(skillPath, entry.Kind, follow...)
 	if err != nil {
 		return
 	}

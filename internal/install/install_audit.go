@@ -136,6 +136,9 @@ func scanFailedError(path string, scanErr error, cleanup func() error) error {
 
 func auditInstalledSkill(destPath string, result *InstallResult, opts InstallOptions) error {
 	scan := func() (*audit.Result, error) {
+		if opts.Kind == "extra" {
+			return audit.ScanExtra(destPath, opts.AuditProjectRoot, opts.SourceFollow)
+		}
 		if opts.AuditProjectRoot != "" {
 			return audit.ScanSkillForProject(destPath, opts.AuditProjectRoot, opts.SourceFollow)
 		}

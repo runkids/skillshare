@@ -692,3 +692,31 @@ func TestCopyDirWithin_RefusesDanglingLinkOutside(t *testing.T) {
 		t.Fatalf("dest stat = %v; want nothing written", statErr)
 	}
 }
+
+func TestInstallExtra_CopyErrorNamesExtra(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(filepath.Join(repo, "rules"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(root, "outside")
+	if err := os.WriteFile(outside, []byte("fixture"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repo, "rules", "escape")); err != nil {
+		t.Skip(err)
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "config", "user.email", "test@test.com")
+	runGit(t, repo, "config", "user.name", "test")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "fixture")
+	source, err := ParseSource("file://" + repo + "//rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Install(source, filepath.Join(root, "installed"), InstallOptions{Kind: "extra", SourceDir: root})
+	if err == nil || !strings.Contains(err.Error(), "failed to copy extra") {
+		t.Fatalf("error = %v", err)
+	}
+}
