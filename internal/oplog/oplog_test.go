@@ -143,6 +143,32 @@ func TestReadSkipsMalformedLine(t *testing.T) {
 	}
 }
 
+func TestReadLargeRecordOver1MiB(t *testing.T) {
+	cfgPath := tempConfigPath(t)
+	largeMsg := strings.Repeat("x", 1100*1024)
+	e1 := Entry{Timestamp: "2026-01-01T10:00:00Z", Command: "install", Status: "ok", Message: largeMsg}
+	e2 := Entry{Timestamp: "2026-01-01T10:01:00Z", Command: "sync", Status: "ok"}
+
+	if err := Write(cfgPath, OpsFile, e1); err != nil {
+		t.Fatalf("Write e1: %v", err)
+	}
+	if err := Write(cfgPath, OpsFile, e2); err != nil {
+		t.Fatalf("Write e2: %v", err)
+	}
+
+	entries, err := Read(cfgPath, OpsFile, 0)
+	if err != nil {
+		t.Fatalf("Read() error: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("Read() got %d entries, want 2", len(entries))
+	}
+	if entries[0].Command != "sync" || entries[1].Command != "install" || len(entries[1].Message) != len(largeMsg) {
+		t.Errorf("Read() got [%s, %s (msg len %d)], want [sync, install (msg len %d)]",
+			entries[0].Command, entries[1].Command, len(entries[1].Message), len(largeMsg))
+	}
+}
+
 func TestClear(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 

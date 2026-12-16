@@ -4,7 +4,10 @@ package oplog
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -161,20 +164,22 @@ func readAllEntries(path string) ([]Entry, error) {
 	defer f.Close()
 
 	var all []Entry
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if len(line) == 0 {
-			continue
+	reader := bufio.NewReader(f)
+	for {
+		line, err := reader.ReadBytes('\n')
+		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
+			var e Entry
+			if jsonErr := json.Unmarshal(trimmed, &e); jsonErr == nil {
+				all = append(all, e)
+			}
 		}
-		var e Entry
-		if err := json.Unmarshal(line, &e); err != nil {
-			continue // skip malformed lines
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return all, nil
+			}
+			return all, err
 		}
-		all = append(all, e)
 	}
-	return all, scanner.Err()
 }
 
 // rewriteEntries atomically replaces the log file with the given entries.
