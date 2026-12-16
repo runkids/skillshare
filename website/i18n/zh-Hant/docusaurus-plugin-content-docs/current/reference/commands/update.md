@@ -441,7 +441,7 @@ skillshare update _team-skills
 skillshare update _team-skills --force
 ```
 
-`--merge` 在這裡不適用：儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。
+`--merge` 在這裡不適用：有自己變更的儲存庫會維持原樣，`update` 會說明原因，使用 `--all` 時也一樣。`--force` 會捨棄該儲存庫所有未 commit 的變更，而且即使稽核有發現也會繼續更新。
 
 如果未 commit 的變更已經與 upstream 的檔案相同，就不會擋下更新。當 Syncthing 之類的檔案同步工具把儲存庫的檔案帶到另一台機器，卻沒有帶上 `.git` 時，就會出現這種情況。`update` 會先 fetch，再將整個 checkout 與 upstream 比對。如果所有檔案都一致、沒有已 stage 的變更，且 checkout 沒有自己的 commit，就會稽核新的 commit，在不寫入任何檔案的情況下將 branch 移到該 commit，並回報為已更新。否則會拒絕更新，先列出你自己的變更，其餘標示為 `(already matches upstream)`。`--dry-run` 不會 fetch，因此仍會回報這類儲存庫有未 commit 的變更。如果稽核擋下更新，檔案仍會留在 checkout 中，因為它們是由其他工具放入的。
 

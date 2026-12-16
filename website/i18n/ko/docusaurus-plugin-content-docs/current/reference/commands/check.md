@@ -101,7 +101,7 @@ skill을 설치하거나 업데이트할 때마다 그 시점에 저장소에 �
 ```
 $ skillshare check
 ! _shared-rules   3 commits behind
-! _design-system  uncommitted changes
+! _design-system  uncommitted changes · 2 commits behind
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 

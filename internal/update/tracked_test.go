@@ -485,6 +485,10 @@ func TestTrackedRepo_RealEditsBesideUpstreamFilesAreRefused(t *testing.T) {
 		{"unpushed commit", func(t *testing.T, f *fixture) {
 			testutil.RunGit(t, f.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "mine")
 		}, "", "commits that upstream does not"},
+		{"unpushed commit and an edited file", func(t *testing.T, f *fixture) {
+			testutil.RunGit(t, f.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "mine")
+			f.write(t, "notes.md", "mine\n")
+		}, "notes.md", ""},
 		{"ignored file upstream now tracks", func(t *testing.T, f *fixture) {
 			if err := os.WriteFile(filepath.Join(f.seed, "local.env"), []byte("theirs\n"), 0o644); err != nil {
 				t.Fatal(err)
@@ -542,6 +546,43 @@ func (f *fixture) files(t *testing.T) string {
 		b.WriteString(e.Name() + "=" + string(data))
 	}
 	return b.String()
+}
+
+// Upstream's changes outside a sparse checkout are not this checkout's edits.
+func TestTrackedRepo_FilesAlreadyAtUpstreamInSparseCheckout(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v1\n")
+	for _, dir := range []string{"in", "out"} {
+		if err := os.Mkdir(filepath.Join(f.seed, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed := func(content string) {
+		for _, rel := range []string{"in/a.md", "out/b.md"} {
+			if err := os.WriteFile(filepath.Join(f.seed, rel), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.push(t, cleanSkill+content)
+	}
+	seed("v2\n")
+	if _, err := TrackedRepo(f.repo, f.opts()); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "in")
+	seed("v3\n")
+	f.copied(t)
+	f.write(t, "in/a.md", "v3\n")
+
+	res, err := TrackedRepo(f.repo, f.opts())
+	if err != nil || res.Status != StatusUpdated {
+		t.Fatalf("status = %s (%s), err %v", res.Status, res.DirtyDetail(), err)
+	}
+	if status := testutil.RunGit(t, f.repo, "status", "--porcelain"); status != "" {
+		t.Errorf("dirty after the update: %s", status)
+	}
+	if _, err := os.Stat(filepath.Join(f.repo, "out")); !os.IsNotExist(err) {
+		t.Errorf("out/ was checked out: %v", err)
+	}
 }
 
 func TestTrackedRepo_FilesAlreadyAtUpstreamAreAudited(t *testing.T) {

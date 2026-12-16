@@ -102,7 +102,7 @@ Every install and update of a skill records the skills its repository held at th
 ```
 $ skillshare check
 ! _shared-rules   3 commits behind
-! _design-system  uncommitted changes
+! _design-system  uncommitted changes · 2 commits behind
 ! commit          update available · github.com/anthropics/skills
 ! old-helper      stale — no longer in the upstream repository
 

@@ -522,12 +522,11 @@ func LocalChanges(repoPath string) ([]LocalChange, error) {
 // ErrUnpushed is a checkout with commits that upstream does not have.
 var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
 
-// AdoptUpstream fetches in a candidate checkout and moves its branch to the
-// upstream commit if its files, local changes included, already are the files
-// of that commit. differing lists the paths that are not; when there are any,
-// or on an error, the branch stays. ErrUnpushed means the files match but the
-// branch has commits of its own. It stages every file, so it must never run in
-// a checkout the user works in.
+// AdoptUpstream fetches in a candidate checkout, moves its branch and index to
+// the upstream commit, and lists in differing the files, local changes included,
+// that are not the files of that commit. ErrUnpushed means they all are, but the
+// branch had commits of its own. It drops what is staged, so it must never run
+// in a checkout the user works in.
 func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
@@ -540,7 +539,7 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 			}
 			return "", fmt.Errorf("git %s: %w", args[0], err)
 		}
-		return string(out), nil
+		return strings.TrimSpace(string(out)), nil
 	}
 	progress := "--quiet"
 	if onProgress != nil {
@@ -553,32 +552,30 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 	if info.BeforeHash, err = GetCurrentFullHash(candidatePath); err != nil {
 		return nil, nil, err
 	}
-	upstream, err := run("rev-parse", "--verify", "@{upstream}^{commit}")
-	if err != nil {
+	if info.AfterHash, err = run("rev-parse", "--verify", "@{upstream}^{commit}"); err != nil {
 		return nil, nil, err
-	}
-	info.AfterHash = strings.TrimSpace(upstream)
-	// Staged, so that a file upstream added compares equal to the same file
-	// arriving untracked.
-	if _, err := run("add", "--all"); err != nil {
-		return nil, nil, err
-	}
-	diff, err := run("diff", "--cached", "--name-only", "--no-renames", "-z", info.AfterHash)
-	if err != nil {
-		return nil, nil, err
-	}
-	if diff != "" {
-		return nil, strings.Split(strings.TrimSuffix(diff, "\x00"), "\x00"), nil
 	}
 	own, err := run("rev-list", "--max-count=1", info.AfterHash+"..HEAD")
 	if err != nil {
 		return nil, nil, err
 	}
-	if own != "" {
-		return nil, nil, ErrUnpushed
-	}
-	if _, err := run("reset", "--soft", info.AfterHash); err != nil {
+	// As PublishInPlace does, so Git applies the sparse-checkout rules once for
+	// both: a path outside them is no difference.
+	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
 		return nil, nil, err
+	}
+	changes, err := LocalChanges(candidatePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range changes {
+		differing = append(differing, c.Path)
+	}
+	switch {
+	case len(differing) > 0:
+		return nil, differing, nil
+	case own != "":
+		return nil, nil, ErrUnpushed
 	}
 	return finishUpdateInfo(candidatePath, info), nil, nil
 }

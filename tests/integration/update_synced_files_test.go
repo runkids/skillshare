@@ -33,6 +33,10 @@ func TestUpdate_TrackedRepoSeparatesRealEdits(t *testing.T) {
 	before := testutil.RunGit(t, repo, "rev-parse", "HEAD")
 	sb.WriteFile(filepath.Join(repo, "notes.md"), "mine")
 
+	check := sb.RunCLI("check", "_synced")
+	check.AssertOutputContains(t, "uncommitted changes · 1 commit behind")
+	check.AssertOutputContains(t, "skillshare update _synced")
+
 	result := sb.RunCLI("update", "_synced")
 	result.AssertFailure(t)
 	result.AssertOutputContains(t, "?? notes.md\n")
