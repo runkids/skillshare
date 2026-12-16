@@ -396,8 +396,8 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		switch mode {
 		case "merge":
 			if utils.IsLinkMode(targetFile, info.Mode()) {
-				link, readErr := os.Readlink(targetFile)
-				if readErr != nil || filepath.Clean(resolveExtrasTargetPath(filepath.Dir(targetFile), link)) != filepath.Clean(sourceFile) {
+				link, readErr := utils.ResolveLinkTarget(targetFile)
+				if readErr != nil || link != filepath.Clean(sourceFile) {
 					items = append(items, extrasDiffItem{
 						Action: "update",
 						File:   rel,
