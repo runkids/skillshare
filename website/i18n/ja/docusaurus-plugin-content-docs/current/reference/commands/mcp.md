@@ -1079,7 +1079,8 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 `allow` で残したツールを `deny` がすべて除外する場合はエラーです。`disabled` エントリには `tools` を
 設定できません。2 つのフラグは `mcp add`、`mcp edit`、`mcp import` で使えます。リストはカンマ区切りで、
 空の値を渡すとその部分がクリアされます。Pi がツールをどう提供するかはポリシーに含まれません。それは
-Pi の `exposure` で、[`piOptions`](#pi-options) で設定します。
+Pi の `exposure` で、[`piOptions`](#pi-options) で設定します。ダッシュボードの MCP 一覧では、既定値以外の
+exposure が `Pi：直接` のようなタグで表示されます。
 
 ### 各 Agent が受け取る内容 {#tool-policy-agents}
 
