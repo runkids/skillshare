@@ -9,49 +9,48 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
-## [0.38.7] - 2026-12-17
-
-
-* **readme:** describe v0.38.7 and thank its contributors ([4466f3f](https://github.com/runkids/skillshare/commit/4466f3f28df479263aacf9849b38993947a852e1))
-
+## [0.38.7] - 2026-12-18
 
 ### New Features
 
-* **release:** install shell completions with the Homebrew formula ([#1345](https://github.com/runkids/skillshare/issues/1345)) ([1530941](https://github.com/runkids/skillshare/commit/1530941aede6b7f70bad758be258c44f60f20f5a))
-* **ui:** show Pi's tool exposure on the MCP list ([#1356](https://github.com/runkids/skillshare/issues/1356)) ([75b151f](https://github.com/runkids/skillshare/commit/75b151f446f3cc3f66a8e182e22b9e67811110d0)), refs [#1333](https://github.com/runkids/skillshare/issues/1333)
-
+- **Homebrew installs shell completions** — the Homebrew formula now installs completion scripts for Bash, Zsh and Fish, so `skillshare completion <shell> --install` is no longer needed for those shells. A shell that does not load Homebrew completions yet still needs [Homebrew's own setup](https://docs.brew.sh/Shell-Completion). See [completion](https://skillshare.runkids.cc/docs/reference/commands/completion#homebrew). Thanks to @arbourd. Refs: #1344, #1345.
+- **The MCP list shows Pi's tool exposure** — how Pi offers a server's tools was visible only after opening the server. The dashboard's MCP list now tags a server whose exposure is not the default, such as `Pi: direct`, and a long server name shortens instead of pushing the buttons out of the card. Refs: #1333, #1356.
 
 ### Bug Fixes
 
-* **audit:** check links inside other links ([#1375](https://github.com/runkids/skillshare/issues/1375)) ([ffd36c1](https://github.com/runkids/skillshare/commit/ffd36c1f4ee4b01e386910c12faf63467865ac86))
-* **audit:** check the publisher before a skill is kept ([#1360](https://github.com/runkids/skillshare/issues/1360)) ([00d8858](https://github.com/runkids/skillshare/commit/00d8858e83291b2f3d3fdd25d86bb540dc9a07bb)), refs [#1330](https://github.com/runkids/skillshare/issues/1330)
-* **audit:** downgrade fenced Rust root fields to HIGH ([#1327](https://github.com/runkids/skillshare/issues/1327)) ([4ffc588](https://github.com/runkids/skillshare/commit/4ffc5885966fb276945c04ea8919bbd8f8e87ef6)), refs [#1326](https://github.com/runkids/skillshare/issues/1326)
-* **audit:** inspect inline markdown links nested inside brackets ([#1373](https://github.com/runkids/skillshare/issues/1373)) ([45fbf2b](https://github.com/runkids/skillshare/commit/45fbf2bb55b4460ee487f0d88fc6829ec5146f63))
-* **audit:** stop reporting prose and data fields as findings ([#1354](https://github.com/runkids/skillshare/issues/1354)) ([ca841c5](https://github.com/runkids/skillshare/commit/ca841c5ec19d925fd9d2b280bf1dbbfeb0995ec1)), refs [#1320](https://github.com/runkids/skillshare/issues/1320) [#1330](https://github.com/runkids/skillshare/issues/1330)
-* **config:** expand ~ in project source and target paths ([#1325](https://github.com/runkids/skillshare/issues/1325)) ([41be242](https://github.com/runkids/skillshare/commit/41be242745a2a1005016de427991a5e517f3ea0d)), refs [#1324](https://github.com/runkids/skillshare/issues/1324)
-* **hooks:** clarify interrupt matchers and warn before dropping filters ([#1348](https://github.com/runkids/skillshare/issues/1348)) ([29ac659](https://github.com/runkids/skillshare/commit/29ac6592bc94190b01c0cd1d090f4c382db85c0b))
-* **hooks:** know Claude Code's Interrupt event ([#1331](https://github.com/runkids/skillshare/issues/1331)) ([fb8c109](https://github.com/runkids/skillshare/commit/fb8c1095b6191d3d5219347cce8d6ec1ed7856a4))
-* **hub:** strip description key case-insensitively in readSkillDescription ([#1363](https://github.com/runkids/skillshare/issues/1363)) ([7f1b954](https://github.com/runkids/skillshare/commit/7f1b954094d6d4cc447916c68f876076eab10981))
-* **install:** apply MoveLockPins in two phases to avoid swap and chain corruption ([#1378](https://github.com/runkids/skillshare/issues/1378)) ([577babe](https://github.com/runkids/skillshare/commit/577babed21d05a9530125d99840d3f9907bdd43e))
-* **install:** handle trailing slashes in GitHub URLs and shorthands ([#1377](https://github.com/runkids/skillshare/issues/1377)) ([ba019eb](https://github.com/runkids/skillshare/commit/ba019eba8ed26360cec228b836b600ce38f5f0d7))
-* **install:** keep Git progress out of error messages ([#1342](https://github.com/runkids/skillshare/issues/1342)) ([c2e56a9](https://github.com/runkids/skillshare/commit/c2e56a9c3c3b77b6eed38bb657db0409acedfb30))
-* **install:** re-key target overrides and handle overlaps in MovePath ([#1379](https://github.com/runkids/skillshare/issues/1379)) ([9fde691](https://github.com/runkids/skillshare/commit/9fde691bbb92e2d1c5274f084784a1f57ddab664))
-* **install:** skip a reinstall from a URL ending in a slash ([#1380](https://github.com/runkids/skillshare/issues/1380)) ([cbde3b2](https://github.com/runkids/skillshare/commit/cbde3b2ff43ad2a8ceeb36f5eb09e04a2ac3fd12))
-* **listing:** compare with the window current models run with ([#1367](https://github.com/runkids/skillshare/issues/1367)) ([af41742](https://github.com/runkids/skillshare/commit/af41742ec9cbcae2645daa439f2faaa3491c0ec0))
-* **oplog:** skip malformed JSONL lines in Read instead of hanging ([#1362](https://github.com/runkids/skillshare/issues/1362)) ([a598594](https://github.com/runkids/skillshare/commit/a5985945ad6f346c96f59ce7acfe0ba02e8c67ab))
-* **server:** preserve inherited Pi plugin names on named project targets ([#1366](https://github.com/runkids/skillshare/issues/1366)) ([c2631fd](https://github.com/runkids/skillshare/commit/c2631fd59d688c64db613c7804421cda5ec67626)), refs [#1365](https://github.com/runkids/skillshare/issues/1365)
-* **sync:** keep links stable through target junctions ([#1352](https://github.com/runkids/skillshare/issues/1352)) ([286886a](https://github.com/runkids/skillshare/commit/286886a499f1053ba2c37812a36fb0fde1b63243)), refs [#893](https://github.com/runkids/skillshare/issues/893)
-* **sync:** keep relative links when a merge target is symlinked deeper ([#1351](https://github.com/runkids/skillshare/issues/1351)) ([a625f5d](https://github.com/runkids/skillshare/commit/a625f5d05170546e662972de9e3ccbed8cf0bf22)), refs [#893](https://github.com/runkids/skillshare/issues/893)
-* **sync:** read relative links from the target's real folder ([#1353](https://github.com/runkids/skillshare/issues/1353)) ([bb27ffd](https://github.com/runkids/skillshare/commit/bb27ffd85d53e42acaf3788df4466fededdabfbd)), refs [#1351](https://github.com/runkids/skillshare/issues/1351)
-* **textdiff:** stop marking non-secret duplicate lines in Scrubbed ([#1358](https://github.com/runkids/skillshare/issues/1358)) ([8ad1185](https://github.com/runkids/skillshare/commit/8ad1185d2950445928870c47a599c417d6d266d2))
-* **theme:** stop waiting 5 seconds for a terminal that never answers ([#1322](https://github.com/runkids/skillshare/issues/1322)) ([2d6ec4d](https://github.com/runkids/skillshare/commit/2d6ec4d6839fdc7d2f5659e1bd0adcdece93a319)), refs [#1321](https://github.com/runkids/skillshare/issues/1321)
-* **update:** accept a tracked repo that already holds upstream's files ([#1361](https://github.com/runkids/skillshare/issues/1361)) ([4cdcb3e](https://github.com/runkids/skillshare/commit/4cdcb3e2f6bc7ca2b2a6292987c1d2ad26256643)), refs [#1350](https://github.com/runkids/skillshare/issues/1350)
-* **update:** include security-blocked items in --json output ([#1374](https://github.com/runkids/skillshare/issues/1374)) ([caea8cd](https://github.com/runkids/skillshare/commit/caea8cd63933843388206975cedccc67dfd93407)), refs [#1369](https://github.com/runkids/skillshare/issues/1369)
-* **update:** say that --merge does not apply to tracked repos ([#1355](https://github.com/runkids/skillshare/issues/1355)) ([108e114](https://github.com/runkids/skillshare/commit/108e11420915be9487ee349928f66b5592cd217e)), refs [#1350](https://github.com/runkids/skillshare/issues/1350)
-* **update:** stop calling a lock failure a security block ([#1376](https://github.com/runkids/skillshare/issues/1376)) ([efe9702](https://github.com/runkids/skillshare/commit/efe9702bb2feae9e2fd89667b11b2cf6a3df0b29))
-* **utils:** keep separator space when replacing empty block frontmatter values ([#1368](https://github.com/runkids/skillshare/issues/1368)) ([5d9c7fe](https://github.com/runkids/skillshare/commit/5d9c7fe9d2e7400d35f7fcc65fb6345eabf71176))
-* **validate:** mark AgentFile invalid on non-ENOENT os.Stat errors ([#1349](https://github.com/runkids/skillshare/issues/1349)) ([d4eae53](https://github.com/runkids/skillshare/commit/d4eae53207f167259f3ff01b6c810da2962029dc))
-* **version:** keep fresh update cache when already on latest version ([#1359](https://github.com/runkids/skillshare/issues/1359)) ([4b4f2a7](https://github.com/runkids/skillshare/commit/4b4f2a71bfee98ff902785b3c7f6cfe58f77099e))
+#### Security audit
+
+- **Publisher checks run before a skill is kept** — `install`, `update` and `plugin unpack` skipped `publisher-mismatch` and `authority-language`, so a false publisher claim showed up only in a later `audit`, where nothing could accept it. They now run against the repository the skill comes from, and a finding at or above your block threshold stops the install or update. `publisher-mismatch` is HIGH, so it warns at the default threshold and blocks under `strict`. Accepting one with `--force` covers only the claims and the owner you saw. A skill whose `tier-stealth` finding you accepted no longer raises `cross-skill-stealth`. See [Audit engine](https://skillshare.runkids.cc/docs/understand/audit-engine). Refs: #1330, #1360.
+- **Links inside brackets and other links are checked** — the audit skipped a link written inside square brackets, such as `[Note: see [docs](url)]`, or inside the text of another link. Both now go through the external-link and missing-file checks, so an `audit` may list links it did not list before. Refs: #1373, #1375.
+- **Fewer false positives** — "hitches from Instantiate" no longer counts as a publisher claim, a quoted field such as `path:"keys"` no longer counts as a missing file, and a Rust field such as `root: Option<usize>,` in a code fence is HIGH instead of CRITICAL. Refs: #1320, #1326, #1327, #1330, #1354.
+
+#### Install and update
+
+- **`update` accepts a tracked repo that already has upstream's files** — a file sync such as Syncthing can carry a repo's files to another machine without its `.git`. `update` then refused the repo for uncommitted changes, and only a manual reset or `--force` got past it. When every file matches upstream, nothing is staged and the repo has no commits of its own, `update` now audits the new commit and moves the branch to it without writing a file. Any other refusal lists your own edits first and says why, also with `--all` and `--json`, and `check` shows how many commits such a repo is behind. See [update](https://skillshare.runkids.cc/docs/reference/commands/update). Refs: #1350, #1361.
+- **`update --json` names what the audit blocked** — blocked updates were counted in `security_failed`, but most were missing from `items`, so a scheduled job could not tell which skill to look at. Each one now has an item with the status `security_blocked`. A tracked repo that another skillshare process is already updating is `skipped` with the reason, instead of counting as a security failure. Refs: #1369, #1374, #1376.
+- **`update --merge` says when it does not apply** — `--merge` was ignored without a word for a tracked repo with uncommitted changes. `update` now names the repo and the reason. Refs: #1350, #1355.
+- **GitHub URLs may end in a slash** — `user/repo/` and `github.com/user/repo/` failed as an unrecognized source, and a slash after a longer path stayed in the skill's path or branch. Installing the same skill again from a URL with the slash is skipped like any reinstall. Refs: #1377, #1380.
+- **Git errors are readable again** — a failed clone or checkout could bury the reason, such as a Git LFS hint, under progress output. Refs: #1342.
+
+#### Sync
+
+- **Skill listing warnings use the window current models have** — `sync` compared Claude Code and Codex with a 200K context window, so it warned about listings Claude Code shows in full. It now uses 1M for Claude Code, where 1% is 30,000 characters, and 272K for Codex, where 2% is 5,440 tokens. A 200K Claude Code session gets only 6,000 characters and can still hide descriptions without a warning. In the `skill_listing` JSON of `sync` and `analyze`, Claude Code's `unit` is now `chars` instead of `tokens`. See [Skill listing limits](https://skillshare.runkids.cc/docs/reference/commands/sync#skill-listing-limits). Refs: #1367.
+- **Project links work through a symlinked or junctioned target folder** — with `.claude` linked to a folder at another depth, `sync` replaced working links on every run, `status` counted synced skills as missing, `diff` reported them as out of date, and turning skills off left their links behind. All of them now read a link from the real folder. On Windows, a target reached through a junction gets absolute links, which work from both paths. Refs: #893, #1351, #1352, #1353.
+- **`~` works in a project's source and target paths** — `sources.skills: ~/my-skills` in a project became a folder named `~` inside the project, and sync failed. Refs: #1324, #1325.
+- **A skill with an empty `name:` keeps its frontmatter** — copying such a skill under another name wrote `name:value` without the space, which is invalid YAML. Refs: #1368.
+
+#### Hooks
+
+- **Claude Code's `Interrupt` event is known** — a correct `Interrupt` binding was reported as a misspelled event, and the audit did not inspect one bundled with a skill. The dashboard explains that its matcher is the source of the interruption (`user`, `session` or `system`), and asks before it copies a hook to a target that cannot keep its filter. See [hooks](https://skillshare.runkids.cc/docs/reference/commands/hooks). Refs: #1331, #1348.
+- **Hook previews mark only hidden secrets** — a plain line that also appeared earlier in the file, such as `fi` or `}`, was shown with a `*`, as if a secret had changed. Refs: #1358.
+
+#### Other fixes
+
+- **No five-second wait in a silent terminal** — every command waited five seconds when the terminal did not answer a question about its background color, as in one a script opens. skillshare now waits at most 300 milliseconds, and does not ask when `SKILLSHARE_THEME` is `light` or `dark`. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1321, #1322.
+- **`skillshare log` survives a damaged line** — a log line cut short by an interrupted write made `log` and the dashboard's log page hang forever. Such lines are now skipped. Refs: #1362.
+- **A project's Pi page names inherited plugins** — the Extensions page of `<project>@pi` showed an installation path instead of the plugin's name. Refs: #1365, #1366.
+- **The update check runs once a day again** — on the latest version, the cached result was thrown away on every run and fetched again. Refs: #1359.
+- **Hub index descriptions drop the key in any casing** — `DESCRIPTION: text` kept the key in the description, and one that starts with "Description:" lost that word. Refs: #1363.
 
 ## [0.38.6] - 2026-12-12
 
