@@ -185,7 +185,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			if isSecurityError(err) {
 				result.securityFailed++
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "security_blocked", Error: err.Error()})
+				result.items = append(result.items, securityBlockedItem(t.name, "repo", err))
 			} else if errors.Is(err, install.ErrLinkOutside) {
 				linkRefusedEntries = append(linkRefusedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "failed", Error: err.Error()})
@@ -265,7 +265,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 					case isSecurityError(err):
 						result.securityFailed++
 						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
-						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "security_blocked", Error: err.Error()})
+						result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 					case errors.As(err, &conflict):
 						result.skipped++
 						notMergedEntries = append(notMergedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -339,6 +339,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 				} else if isSecurityError(err) {
 					result.securityFailed++
 					blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+					result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 				} else {
 					result.skipped++
 				}
@@ -394,6 +395,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			} else if isSecurityError(err) {
 				result.securityFailed++
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+				result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 			} else {
 				result.skipped++
 			}

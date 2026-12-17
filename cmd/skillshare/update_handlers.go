@@ -179,7 +179,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)
 		return updateResult{skipped: 1}, err
 	case err != nil:
-		return updateResult{securityFailed: 1}, err
+		return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(repoName, "repo", err)}}, err
 	}
 
 	switch res.Status {
@@ -330,7 +330,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		}
 
 		if isSecurityError(err) {
-			return updateResult{securityFailed: 1}, err
+			return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(skillName, "skill", err)}}, err
 		}
 
 		printUpdateRow(ui.MarkFail, skillName, err.Error(), 0)
@@ -376,6 +376,11 @@ func printModifiedSkillNext(name string) {
 // mergeConflictItem is the --json item for an update --merge that conflicted.
 func mergeConflictItem(name string, err error) updateJSONItem {
 	return updateJSONItem{Name: name, Type: "skill", Status: "conflict", Error: err.Error()}
+}
+
+// securityBlockedItem is the --json item for an update blocked by the security audit.
+func securityBlockedItem(name, itemType string, err error) updateJSONItem {
+	return updateJSONItem{Name: name, Type: itemType, Status: "security_blocked", Error: err.Error()}
 }
 
 // updateTrackedRepoQuick updates a single tracked repo in batch mode.
