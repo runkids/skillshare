@@ -239,13 +239,11 @@ func extractInlineLinksFromLine(line string, lineNum int, codeSpans []span) ([]m
 
 		j := labelEnd + 1
 		if j >= len(line) || line[j] != '(' {
-			i = labelEnd
 			continue
 		}
 
 		inside, linkEnd := readParenthesized(line, j)
 		if linkEnd == -1 {
-			i = labelEnd
 			continue
 		}
 
