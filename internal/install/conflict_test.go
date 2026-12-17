@@ -109,6 +109,19 @@ func TestCheckExistingConflict_SameRepoOtherSkill(t *testing.T) {
 	}
 }
 
+// An update of a skill installed from a URL ending in "/" records its path with
+// a double slash. Installing it again is still the same skill.
+func TestCheckExistingConflict_SameSkillDoubleSlash(t *testing.T) {
+	recorded := &MetadataEntry{RepoURL: "https://github.com/owner/repo.git", Subdir: "skills//foo"}
+	skillDir := filepath.Join(t.TempDir(), "foo")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkExistingConflict(skillDir, recorded, "https://github.com/owner/repo.git", "skills/foo", "skillshare install ... --force"); !errors.Is(err, ErrSkipSameRepo) {
+		t.Errorf("expected ErrSkipSameRepo, got: %v", err)
+	}
+}
+
 func TestCheckExistingConflict_DifferentRepo(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "my-skill")
