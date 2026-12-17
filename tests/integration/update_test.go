@@ -1288,8 +1288,10 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 	setupGlobalConfig(sb)
 
 	repoName := setupTrackedRepoWithMaliciousUpdate(t, sb)
-	// A directory in the lock file's place makes locking fail without the wait.
-	if err := os.Mkdir(filepath.Join(sb.SourcePath, repoName, ".git", "skillshare-update.lock"), 0755); err != nil {
+	// A link to a missing folder in the lock file's place makes locking fail
+	// without the wait.
+	lock := filepath.Join(sb.SourcePath, repoName, ".git", "skillshare-update.lock")
+	if err := os.Symlink(filepath.Join(sb.Root, "missing", "lock"), lock); err != nil {
 		t.Fatal(err)
 	}
 
