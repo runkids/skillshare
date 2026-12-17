@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit}（次回の同期後）",
   "targetDetail.listing.countsFrom": "{agent} が {name} から読み込むスキルを数えます。",
-  "targetDetail.listing.drops": "{agent} は {limit} を超えた分の説明を省きます。",
+  "targetDetail.listing.drops": "{agent} は {limit} に収まるよう、説明を短縮または省略します。",
   "targetDetail.listing.limitCaption": "上限",
   "targetDetail.listing.field": "上限",
   "targetDetail.listing.status.over": "上限超過",

@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit} پس از همگام‌سازی بعدی",
   "targetDetail.listing.countsFrom": "مهارت‌هایی را می‌شمارد که {agent} از {name} می‌خواند.",
-  "targetDetail.listing.drops": "{agent} توضیح‌های بعد از {limit} را حذف می‌کند.",
+  "targetDetail.listing.drops": "{agent} برای رعایت حد {limit}، توضیح‌ها را کوتاه یا حذف می‌کند.",
   "targetDetail.listing.limitCaption": "محدودیت",
   "targetDetail.listing.field": "محدودیت",
   "targetDetail.listing.status.over": "بیش از محدودیت",

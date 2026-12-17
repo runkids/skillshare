@@ -42,10 +42,10 @@ func TestSync_ListingComparesWithTheSettingItLeaves(t *testing.T) {
 	claudeDir := filepath.Join(sb.Home, ".claude")
 	sb.SetEnv("CLAUDE_CONFIG_DIR", claudeDir)
 
-	// 30 descriptions of ~400 characters: ~3,000 tokens, over Claude Code's
-	// 1% of a 200K window (2,000 tokens) and under 2%.
+	// 100 descriptions of ~400 characters: ~40,000, over Claude Code's 1% of a
+	// 1M window (30,000 characters) and under 2%.
 	desc := strings.TrimSpace(strings.Repeat("Checks the listing limit with plain words. ", 9))
-	for i := range 30 {
+	for i := range 100 {
 		name := fmt.Sprintf("skill-%02d", i)
 		sb.CreateSkill(name, map[string]string{
 			"SKILL.md": "---\nname: " + name + "\ndescription: " + desc + "\n---\n# Body",
@@ -76,7 +76,7 @@ targets:
 	config("")
 	for _, args := range [][]string{{"--dry-run"}, nil} {
 		got := listingWarnings(t, sb, args...)
-		if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "default" || got[0].Limit != 2000 {
+		if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "default" || got[0].Limit != 30000 {
 			t.Fatalf("sync %v = %+v", args, got)
 		}
 	}
@@ -94,7 +94,7 @@ targets:
 		LimitSource string `json:"limit_source"`
 	}) {
 		t.Helper()
-		if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "agent setting" || got[0].Limit != 1000 {
+		if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "agent setting" || got[0].Limit != 15000 {
 			t.Fatalf("%s = %+v", what, got)
 		}
 	}
@@ -121,7 +121,7 @@ targets:
 	config("")
 
 	// Claude Code lists no skill with disable-model-invocation: true.
-	for i := range 20 {
+	for i := range 40 {
 		name := fmt.Sprintf("skill-%02d", i)
 		sb.WriteFile(filepath.Join(sb.SourcePath, name, "SKILL.md"),
 			"---\nname: "+name+"\ndescription: "+desc+"\ndisable-model-invocation: true\n---\n# Body")
@@ -141,9 +141,9 @@ func TestSyncProject_ListingUsesTheProjectBudgetAndWritesNothing(t *testing.T) {
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
 	root := sb.SetupProjectDir("claude")
-	// ~3,000 tokens of descriptions, over a project budget of 0.5% (1,000 tokens).
+	// ~40,000 characters of descriptions, over a project budget of 0.5% (15,000).
 	desc := strings.TrimSpace(strings.Repeat("Checks the listing limit with plain words. ", 9))
-	for i := range 30 {
+	for i := range 100 {
 		name := fmt.Sprintf("skill-%02d", i)
 		sb.CreateProjectSkill(root, name, map[string]string{
 			"SKILL.md": "---\nname: " + name + "\ndescription: " + desc + "\n---\n# Body",
@@ -171,7 +171,7 @@ func TestSyncProject_ListingUsesTheProjectBudgetAndWritesNothing(t *testing.T) {
 		t.Fatalf("parse sync -p --json: %v\n%s", err, result.Stdout)
 	}
 	got := out.ContextCost.SkillListing
-	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "listing_budget" || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != "listing_budget" || got[0].Limit != 15000 || got[0].BudgetTarget != "" {
 		t.Fatalf("skill_listing = %+v", got)
 	}
 	if sb.FileExists(filepath.Join(claudeDir, "settings.json")) {

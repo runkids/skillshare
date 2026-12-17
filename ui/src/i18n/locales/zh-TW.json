@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit}（下次同步後）",
   "targetDetail.listing.countsFrom": "計入 {agent} 從 {name} 讀取的技能。",
-  "targetDetail.listing.drops": "{agent} 會捨棄超出 {limit} 的描述。",
+  "targetDetail.listing.drops": "{agent} 會縮短或捨棄描述，以符合 {limit} 的上限。",
   "targetDetail.listing.limitCaption": "上限",
   "targetDetail.listing.field": "上限",
   "targetDetail.listing.status.over": "超出上限",

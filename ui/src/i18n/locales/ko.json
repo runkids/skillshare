@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit} (다음 동기화 후)",
   "targetDetail.listing.countsFrom": "{agent}이(가) {name}에서 읽는 스킬을 집계합니다.",
-  "targetDetail.listing.drops": "{agent}은(는) {limit} 이후의 설명을 생략합니다.",
+  "targetDetail.listing.drops": "{agent}은(는) {limit}에 맞추기 위해 설명을 줄이거나 생략합니다.",
   "targetDetail.listing.limitCaption": "한도",
   "targetDetail.listing.field": "한도",
   "targetDetail.listing.status.over": "한도 초과",

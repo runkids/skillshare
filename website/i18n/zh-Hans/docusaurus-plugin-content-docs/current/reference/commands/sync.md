@@ -789,12 +789,12 @@ context_budget:
 
 ### Skill 列表上限 {#skill-listing-limits}
 
-Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：估算的 token 数，Copilot 和 Qwen Code 则是字符数。Claude Code 的文档把其上限写作字符预算（窗口未知时为 8,000 个字符）；skillshare 按每个 token 约 4 个字符的估算 token 数比较它，因此中文、日文等非 ASCII 文本的计数可能高于 Claude Code。以上下文窗口比例给出的上限按 200K 窗口比较：警告会注明 Claude Code 的 1%，Codex 的 2% 则按该窗口下得到的 4,000 个 token、以 Codex 自身设置的单位比较。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
+Claude Code、Codex、Copilot、Qwen Code 和 Antigravity 只会把各自上限以内的 skill 名称和描述展示给模型，其余的会被隐藏，且不会告诉你。`sync` 会把每个这类 target 与其 Agent 实际采用的上限进行比较，单位用该 Agent 自己的单位：Claude Code、Copilot 和 Qwen Code 是字符数，其他则是估算的 token 数。以上下文窗口比例给出的上限，按该 Agent 当前模型的窗口比较。Claude Code 是 1M，其 1% 为 30,000 个字符。200K 会话（较旧的模型，或设置了 `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`）只有 6,000 个字符，因此 Claude Code 可能在 `sync` 没有警告的情况下隐藏描述。Codex 的 2% 按 5,440 个 token 比较，即其当前模型中最小的 272K 窗口的比例。Claude Code 自带的 skill 会占用其中约 7,000 个字符，而 skillshare 只计算自己同步的 skill，因此在略低于上限时，Claude Code 就可能已经缩短描述。copilot target 的上限是 VS Code 采用的上限，因为 VS Code 读取同一文件夹；警告会说明这一点，并指出 Copilot CLI 没有文档化的上限。universal target 写入 Codex 当作自己文件夹读取的 `~/.agents/skills`，因此与 Codex 的上限比较；codex target 写入同一文件夹时只比较一次。Antigravity 与 MCP 工具、子代理和工作流共用上限，因此比较时会加上最近一次 [`mcp check --live`](/docs/reference/commands/mcp#count-tool-tokens) 为该 target 统计的 MCP 工具定义，并列出尚未经实时检查统计的服务器。子代理和工作流不计入。Claude Code 和 VS Code 不会把 `disable-model-invocation: true` 的 skill 列入列表，因此这类 skill 在 claude 和 copilot target 中不计入。Claude Code 单个 skill 的 1,536 个字符上限针对 `description` 和 `when_to_use` 的合计，可用 `skillListingMaxDescChars` 修改；skillshare 只按默认上限计算 `description`。超过 Agent 单个 skill 上限的描述只计到该上限为止：
 
 ```
 ! Skill listing is over the Agent's limit on 1 target
-   claude       ~3,000 tokens, limit ~2,000 tokens (1% of a 200K window)
-                lists every skill by name and drops the descriptions of the least-used skills
+   claude       40,000 characters, limit 30,000 characters (1% of a 1M window)
+                lists every skill by name, but shortens or drops descriptions to fit
    Skills from other sources, such as plugins, count toward the same limit.
    Raise it with skills.listing_budget on the global target claude; a global sync writes it to the Agent.
 ```
