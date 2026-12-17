@@ -79,12 +79,28 @@ func MoveLockPins(dir string, moves map[string]string) error {
 	if err != nil {
 		return err
 	}
-	changed := false
-	for from, to := range moves {
-		changed = lock.MovePin(from, to) || changed
-	}
-	if !changed {
+	if len(lock.Skills) == 0 || len(moves) == 0 {
 		return nil
+	}
+	moved := make(map[string]LockEntry)
+	var removed []string
+	for from, to := range moves {
+		if from == to {
+			continue
+		}
+		if pin, ok := lock.Skills[from]; ok {
+			removed = append(removed, from)
+			moved[to] = pin
+		}
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	for _, from := range removed {
+		delete(lock.Skills, from)
+	}
+	for to, pin := range moved {
+		lock.Skills[to] = pin
 	}
 	return lock.Save(dir)
 }
