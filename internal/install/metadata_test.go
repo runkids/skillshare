@@ -712,3 +712,61 @@ func TestWriteMetaToStore_SameFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("frontend/skill-a", &MetadataEntry{Source: "github.com/org/repo", Group: "frontend"})
+	store.SetTargetOverride("frontend/skill-a", []string{"claude"})
+	store.SetTargetOverride("frontend/skill-b", []string{})
+	store.SetTargetOverride("frontend-other/skill-c", []string{"cursor"})
+
+	store.MovePath("frontend", "archive/frontend")
+
+	gotA, okA := store.TargetOverrides["archive/frontend/skill-a"]
+	if !okA || len(gotA) != 1 || gotA[0] != "claude" {
+		t.Fatalf("archive/frontend/skill-a override = %v (ok=%v), want [claude]", gotA, okA)
+	}
+	gotB, okB := store.TargetOverrides["archive/frontend/skill-b"]
+	if !okB || gotB == nil || len(gotB) != 0 {
+		t.Fatalf("archive/frontend/skill-b override = %#v (ok=%v), want non-nil empty slice", gotB, okB)
+	}
+	if _, stale := store.TargetOverrides["frontend/skill-a"]; stale {
+		t.Fatal("old override frontend/skill-a was not removed")
+	}
+	if gotC := store.TargetOverrides["frontend-other/skill-c"]; len(gotC) != 1 || gotC[0] != "cursor" {
+		t.Fatalf("unrelated override modified: %v", gotC)
+	}
+
+	// Self-move must be a no-op rather than deleting AuditAccepted/TargetOverrides.
+	self := NewMetadataStore()
+	self.AuditAccepted = map[string][]string{"a/sub": {"rule-1"}}
+	self.SetTargetOverride("a/sub", []string{"claude"})
+	self.MovePath("a/sub", "a/sub")
+	if len(self.AuditAccepted["a/sub"]) != 1 || len(self.TargetOverrides["a/sub"]) != 1 {
+		t.Fatalf("self-move dropped records: audit=%v overrides=%v", self.AuditAccepted, self.TargetOverrides)
+	}
+
+	// Overlapping prefix move must preserve nested entries deterministically.
+	for range 50 {
+		ov := NewMetadataStore()
+		ov.AuditAccepted = map[string][]string{
+			"a/sub":     {"r1"},
+			"a/sub/sub": {"r2"},
+		}
+		ov.SetTargetOverride("a/sub", []string{"t1"})
+		ov.SetTargetOverride("a/sub/sub", []string{"t2"})
+		ov.MovePath("a/sub", "a")
+		if got := ov.AuditAccepted["a"]; len(got) != 1 || got[0] != "r1" {
+			t.Fatalf("overlap audit[a] = %v, want [r1]", got)
+		}
+		if got := ov.AuditAccepted["a/sub"]; len(got) != 1 || got[0] != "r2" {
+			t.Fatalf("overlap audit[a/sub] = %v, want [r2]", got)
+		}
+		if got := ov.TargetOverrides["a"]; len(got) != 1 || got[0] != "t1" {
+			t.Fatalf("overlap override[a] = %v, want [t1]", got)
+		}
+		if got := ov.TargetOverrides["a/sub"]; len(got) != 1 || got[0] != "t2" {
+			t.Fatalf("overlap override[a/sub] = %v, want [t2]", got)
+		}
+	}
+}
