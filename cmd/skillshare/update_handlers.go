@@ -178,8 +178,11 @@ func updateTrackedRepo(uc *updateContext, repoName string) (updateResult, error)
 		}
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)
 		return updateResult{skipped: 1}, err
-	case err != nil:
+	case isSecurityError(err):
 		return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(repoName, "repo", err)}}, err
+	case err != nil:
+		// Never reached the audit, such as a repository another process is still updating.
+		return updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: err.Error()}}}, err
 	}
 
 	switch res.Status {

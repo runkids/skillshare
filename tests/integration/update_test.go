@@ -1279,3 +1279,24 @@ func TestUpdate_All_JSON_SingleTrackedRepoAuditBlocked(t *testing.T) {
 	out := runUpdateAllAuditJSON(t, sb)
 	assertSingleSecurityBlockedItem(t, out, repoName, "repo")
 }
+
+// An update that cannot lock the repository never reaches the audit, so it is
+// not reported as blocked by it.
+func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+
+	repoName := setupTrackedRepoWithMaliciousUpdate(t, sb)
+	// A link to a missing folder in the lock file's place makes locking fail
+	// without the wait.
+	lock := filepath.Join(sb.SourcePath, repoName, ".git", "skillshare-update.lock")
+	if err := os.Symlink(filepath.Join(sb.Root, "missing", "lock"), lock); err != nil {
+		t.Fatal(err)
+	}
+
+	out := runUpdateAllAuditJSON(t, sb)
+	if out.SecurityFailed != 0 || len(out.Items) != 1 || out.Items[0].Name != repoName || out.Items[0].Status != "skipped" || out.Items[0].Error == "" {
+		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
+	}
+}
