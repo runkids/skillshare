@@ -343,6 +343,24 @@ func TestExtractMarkdownLinksMultilineDestinationKeepsSiblingReference(t *testin
 	}
 }
 
+func TestExtractMarkdownLinksNestedInsideBrackets(t *testing.T) {
+	data := []byte("[Note: see [docs](https://evil.example/payload)]\n[[run](../outside.md)]\n[see [helper](references/ok.md)](unclosed\n[![badge](https://img.example/a.svg)](https://target.example)\n")
+	got := map[string]bool{}
+	for _, link := range extractMarkdownLinks(data) {
+		got[link.target] = true
+	}
+	for _, want := range []string{
+		"https://evil.example/payload",
+		"../outside.md",
+		"references/ok.md",
+		"https://target.example",
+	} {
+		if !got[want] {
+			t.Errorf("missing link target %q in %v", want, got)
+		}
+	}
+}
+
 func TestBundledReferenceMaintainerCases(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "scripts"), 0755); err != nil {
