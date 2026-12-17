@@ -57,7 +57,7 @@ func TestCheckReadsThePlainTargetsOwnSettingWhenTheEnvironmentPointsAtAnAccount(
 		"claude":      {},
 		"claude-work": {Agent: "claude", ConfigDir: work},
 	}
-	got := Check(map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400)}, targets, false, nil)
+	got := Check(map[string][]Skill{"claude": listOf(100, 400), "claude-work": listOf(100, 400)}, targets, false, nil)
 	if len(got) != 1 || got[0].Target != "claude" || got[0].LimitSource != LimitDefault {
 		t.Fatalf("got %+v", got)
 	}
@@ -70,7 +70,7 @@ func TestCheckNamesTheGlobalTargetWhoseBudgetSetsTheLimit(t *testing.T) {
 		"claude-work": {Agent: "claude", ConfigDir: t.TempDir()},
 		"qwen":        {},
 	}
-	skills := map[string][]Skill{"claude": listOf(30, 400), "claude-work": listOf(30, 400), "qwen": listOf(40, 400)}
+	skills := map[string][]Skill{"claude": listOf(100, 400), "claude-work": listOf(100, 400), "qwen": listOf(40, 400)}
 	budgets := func(project bool) map[string]string {
 		out := map[string]string{}
 		for _, w := range Check(skills, targets, project, nil) {
@@ -117,9 +117,9 @@ func TestCheckComparesEveryAgentSharingAFolder(t *testing.T) {
 		"qwen":  {Skills: &config.ResourceTargetConfig{Path: dir}},
 	}, "merge")
 	// One analyzed target stands for the folder, as a managed project's does:
-	// 50 entries of 400 characters are over Codex's ~4,000 tokens and over
+	// 60 entries of 400 characters are over Codex's ~5,440 tokens and over
 	// Qwen Code's 8,000 characters.
-	got := Check(map[string][]Skill{"codex": listOf(50, 400)}, targets, false, nil)
+	got := Check(map[string][]Skill{"codex": listOf(60, 400)}, targets, false, nil)
 	if len(got) != 2 || got[0].Target != "codex" || got[1].Target != "qwen" || got[1].Group != "codex" || got[1].Unit != config.ListingUnitChars {
 		t.Fatalf("got %+v", got)
 	}
@@ -130,12 +130,12 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 	t.Setenv("CODEX_HOME", home)
 	dir := t.TempDir()
 	// universal writes the folder Codex reads as its own.
-	got := Check(map[string][]Skill{"universal": listOf(50, 400)}, map[string]config.TargetConfig{"universal": {}}, false, nil)
-	if len(got) != 1 || got[0].Agent != "codex" || got[0].Limit != 4000 || got[0].Reader != "Codex" || got[0].Setting != "skills.max_context_tokens" || got[0].BudgetTarget != "universal" {
+	got := Check(map[string][]Skill{"universal": listOf(60, 400)}, map[string]config.TargetConfig{"universal": {}}, false, nil)
+	if len(got) != 1 || got[0].Agent != "codex" || got[0].Limit != 5440 || got[0].Reader != "Codex" || got[0].Setting != "skills.max_context_tokens" || got[0].BudgetTarget != "universal" {
 		t.Fatalf("universal = %+v", got)
 	}
 	// A project's universal folder names the global universal target.
-	if got := Check(map[string][]Skill{"universal": listOf(50, 400)}, map[string]config.TargetConfig{"universal": {}}, true, nil); len(got) != 1 || got[0].BudgetTarget != "universal" {
+	if got := Check(map[string][]Skill{"universal": listOf(60, 400)}, map[string]config.TargetConfig{"universal": {}}, true, nil); len(got) != 1 || got[0].BudgetTarget != "universal" {
 		t.Fatalf("project universal = %+v", got)
 	}
 	// With codex writing the same folder, Codex's one limit is compared once,
@@ -145,13 +145,13 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 		"codex":     {Skills: &config.ResourceTargetConfig{Path: dir}},
 		"universal": {Skills: &config.ResourceTargetConfig{Path: dir, ListingBudget: &low}},
 	}, "merge")
-	got = Check(map[string][]Skill{"universal": listOf(50, 400)}, targets, false, nil)
+	got = Check(map[string][]Skill{"universal": listOf(60, 400)}, targets, false, nil)
 	if len(got) != 1 || got[0].Target != "universal" || got[0].Limit != 3000 || got[0].LimitSource != LimitBudget {
 		t.Fatalf("shared folder = %+v", got)
 	}
 	// A sync analyzes both: still one comparison, under the target that
 	// carries the budget, which stands for codex too.
-	both := map[string][]Skill{"codex": listOf(50, 400), "universal": listOf(50, 400)}
+	both := map[string][]Skill{"codex": listOf(60, 400), "universal": listOf(60, 400)}
 	got = Check(both, targets, false, nil)
 	if len(got) != 1 || got[0].Target != "universal" || got[0].Limit != 3000 || len(got[0].Also) != 1 || got[0].Also[0] != "codex" {
 		t.Fatalf("both analyzed = %+v", got)
@@ -163,7 +163,7 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 	}, "merge")
 	// Analyzed alone, universal is compared itself rather than the codex
 	// writer it shares the folder with.
-	got = Check(map[string][]Skill{"universal": listOf(50, 400)}, plain, false, nil)
+	got = Check(map[string][]Skill{"universal": listOf(60, 400)}, plain, false, nil)
 	if len(got) != 1 || got[0].Target != "universal" || got[0].Group != "" || got[0].Also != nil {
 		t.Fatalf("universal analyzed alone = %+v", got)
 	}
@@ -205,12 +205,11 @@ func TestCheckGivesUniversalCodexsLimit(t *testing.T) {
 
 func TestCheckLeavesOutManualOnlySkillsWhereTheAgentDoes(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	// 30 skills of 400 characters are ~3,000 tokens, over Claude Code's 2,000.
-	// With 10 of them manual-only, Claude Code lists 2,000 tokens: at the limit.
-	list := listOf(30, 400)
+	// 100 skills of 400 characters are over Claude Code's 30,000. With 25 of
+	// them manual-only, Claude Code lists 30,000 characters: at the limit.
+	list := listOf(100, 400)
 	for i := range list {
-		list[i].Tokens = 100
-		list[i].ManualOnly = i < 10
+		list[i].ManualOnly = i < 25
 	}
 	targets := map[string]config.TargetConfig{"claude": {}, "claude-work": {Agent: "claude", ConfigDir: t.TempDir()}, "qwen": {}}
 	got := Check(map[string][]Skill{"claude": list, "claude-work": list, "qwen": listOf(30, 400)}, targets, false, nil)
@@ -225,14 +224,14 @@ func TestCheckLeavesOutManualOnlySkillsWhereTheAgentDoes(t *testing.T) {
 	if list[0].ManualOnly != true {
 		t.Fatal("Check changed the caller's list")
 	}
-	// VS Code, whose limit the copilot target gets, leaves them out too: 50
+	// VS Code, whose limit the copilot target gets, leaves them out too: 60
 	// skills of 400 characters are over its 15,000, the 35 it lists are not.
 	copilot := map[string]config.TargetConfig{"copilot": {}}
-	vscode := listOf(50, 400)
-	if got := Check(map[string][]Skill{"copilot": vscode}, copilot, false, nil); len(got) != 1 || got[0].Listing != 20000 {
+	vscode := listOf(60, 400)
+	if got := Check(map[string][]Skill{"copilot": vscode}, copilot, false, nil); len(got) != 1 || got[0].Listing != 24000 {
 		t.Fatalf("copilot = %+v", got)
 	}
-	for i := range 15 {
+	for i := range 25 {
 		vscode[i].ManualOnly = true
 	}
 	if got := Check(map[string][]Skill{"copilot": vscode}, copilot, false, nil); len(got) != 0 {
@@ -243,8 +242,8 @@ func TestCheckLeavesOutManualOnlySkillsWhereTheAgentDoes(t *testing.T) {
 func TestCheckIgnoresABudgetSyncRefuses(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	// ~5,000 tokens, over Codex's default 4,000 and Copilot's 15,000 characters.
-	skills := map[string][]Skill{"codex": listOf(50, 400), "copilot": listOf(50, 400)}
+	// ~6,000 tokens, over Codex's default 5,440 and Copilot's 15,000 characters.
+	skills := map[string][]Skill{"codex": listOf(60, 400), "copilot": listOf(60, 400)}
 	over, zero := 20000.0, 0.0
 	targets := map[string]config.TargetConfig{
 		"codex":   {Skills: &config.ResourceTargetConfig{ListingBudget: &over}},
@@ -263,7 +262,7 @@ func TestCheckIgnoresABudgetSyncRefuses(t *testing.T) {
 			t.Fatalf("an invalid budget is not the limit, got %+v", w)
 		}
 	}
-	if got[0].Limit != 4000 || got[1].Limit != 15000 {
+	if got[0].Limit != 5440 || got[1].Limit != 15000 {
 		t.Fatalf("defaults = %+v", got)
 	}
 }
@@ -291,19 +290,19 @@ func TestCheckPlannedReadsTheSettingAsTheDryRunLeavesIt(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"skillListingBudgetFraction": 0.02}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	skills := map[string][]Skill{"claude": listOf(30, 400)}
+	skills := map[string][]Skill{"claude": listOf(100, 400)}
 	targets := map[string]config.TargetConfig{"claude": {}}
 	if got := Check(skills, targets, false, nil); len(got) != 0 {
 		t.Fatalf("the file's 2%% covers the listing, got %+v", got)
 	}
 	// A planned removal leaves the default 1%, which the listing is over.
 	remove := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionRemove}}}
-	if got := CheckPlanned(skills, targets, false, nil, remove); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 2000 {
+	if got := CheckPlanned(skills, targets, false, nil, remove); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 30000 {
 		t.Fatalf("planned removal = %+v", got)
 	}
 	// A planned value is the one compared; a conflict leaves the file's.
 	update := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionUpdate, Value: "0.005"}}}
-	if got := CheckPlanned(skills, targets, false, nil, update); len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 {
+	if got := CheckPlanned(skills, targets, false, nil, update); len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 15000 {
 		t.Fatalf("planned update = %+v", got)
 	}
 	conflict := &Result{Changes: []Change{{File: file, Key: "skillListingBudgetFraction", Action: ActionConflict, Value: "0.005"}}}
@@ -326,14 +325,14 @@ func TestCheckGivesWayToAValueTheBudgetCannotReplace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// ~3,000 tokens: within a 2% budget (4,000), over a hand-set 0.5% (1,000).
-	skills := map[string][]Skill{"claude": listOf(30, 400)}
+	// 40,000 characters: within a 2% budget (60,000), over a hand-set 0.5% (15,000).
+	skills := map[string][]Skill{"claude": listOf(100, 400)}
 	budget := func(v float64) map[string]config.TargetConfig {
 		return map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{ListingBudget: &v}}}
 	}
 	handSet := func(t *testing.T, got []Warning) {
 		t.Helper()
-		if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+		if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 15000 || got[0].BudgetTarget != "" {
 			t.Fatalf("the Agent keeps its own 0.5%%, and the budget is no way to raise it, got %+v", got)
 		}
 	}
@@ -368,7 +367,7 @@ func TestCheckGivesWayToAValueTheBudgetCannotReplace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := CheckPlanned(skills, targets, false, nil, kept); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 2000 {
+	if got := CheckPlanned(skills, targets, false, nil, kept); len(got) != 1 || got[0].LimitSource != LimitDefault || got[0].Limit != 30000 {
 		t.Fatalf("kept key = %+v", got)
 	}
 	// A value skillshare wrote is replaced by a new budget, which applies.
@@ -432,9 +431,9 @@ func TestCheckWithoutAPlanComparesWhatTheSettingHolds(t *testing.T) {
 	if _, err := Sync(Wants(targets, nil), StatePath(), true); err == nil {
 		t.Fatal("the plan must fail")
 	}
-	// ~3,000 tokens: over the 1,000 the Agent keeps, under the 4,000 asked for.
-	got := Check(map[string][]Skill{"claude": listOf(30, 400)}, targets, false, nil)
-	if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 1000 || got[0].BudgetTarget != "" {
+	// 40,000 characters: over the 15,000 the Agent keeps, under the 60,000 asked for.
+	got := Check(map[string][]Skill{"claude": listOf(100, 400)}, targets, false, nil)
+	if len(got) != 1 || got[0].LimitSource != LimitAgent || got[0].Limit != 15000 || got[0].BudgetTarget != "" {
 		t.Fatalf("got %+v", got)
 	}
 }

@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit} après la prochaine synchronisation",
   "targetDetail.listing.countsFrom": "Compte les skills que {agent} lit depuis {name}.",
-  "targetDetail.listing.drops": "{agent} ignore les descriptions au-delà de {limit}.",
+  "targetDetail.listing.drops": "{agent} raccourcit ou ignore des descriptions pour ne pas dépasser {limit}.",
   "targetDetail.listing.limitCaption": "limite",
   "targetDetail.listing.field": "Limite",
   "targetDetail.listing.status.over": "Au-dessus de la limite",

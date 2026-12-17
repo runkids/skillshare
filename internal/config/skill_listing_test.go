@@ -19,12 +19,12 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 	}{
 		{"claude", 0.01, ListingUnitFraction, true},
 		// Codex documents 2% of the window but its key counts tokens.
-		{"codex", 4000, ListingUnitTokens, true},
+		{"codex", 5440, ListingUnitTokens, true},
 		{"copilot", 15000, ListingUnitChars, false},
 		{"qwen", 8000, ListingUnitChars, false},
 		{"antigravity", 20000, ListingUnitTokens, false},
 		// universal writes the folder Codex reads as its own.
-		{"universal", 4000, ListingUnitTokens, true},
+		{"universal", 5440, ListingUnitTokens, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -58,8 +58,9 @@ func TestTargetSkillListingDefaults(t *testing.T) {
 		t.Fatal("an Agent without a documented limit must report false")
 	}
 	l, _ := TargetSkillListing("claude", TargetConfig{})
-	if got, unit := l.LimitIn(l.Limit); got != 2000 || unit != ListingUnitTokens {
-		t.Fatalf("1%% of the reference window = %v %s", got, unit)
+	// Claude Code gives 1% of a 1M window three characters per token.
+	if got, unit := l.LimitIn(l.Limit); got != 30000 || unit != ListingUnitChars {
+		t.Fatalf("1%% of Claude Code's window = %v %s", got, unit)
 	}
 }
 

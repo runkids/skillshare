@@ -25,14 +25,14 @@ func listingEntry(name string, skills, descChars int) analyzeTargetEntry {
 
 func TestCheckListing(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	// 30 skills of 400 characters: ~3,000 tokens, over Claude Code's 1% of a
-	// 200K window (2,000 tokens).
-	entries := []analyzeTargetEntry{listingEntry("claude", 30, 400), listingEntry("cursor", 30, 400)}
+	// 100 skills of 400 characters: over Claude Code's 1% of a 1M window
+	// (30,000 characters).
+	entries := []analyzeTargetEntry{listingEntry("claude", 100, 400), listingEntry("cursor", 100, 400)}
 	budget := 0.02
 
 	got := checkListing(entries, map[string]config.TargetConfig{"claude": {}, "cursor": {}}, false, nil)
-	if len(got) != 1 || got[0].Target != "claude" || got[0].Listing != 3000 || got[0].Limit != 2000 || got[0].Unit != "tokens" ||
-		got[0].Window != config.ListingReferenceWindow || got[0].LimitSource != "default" || got[0].Setting != "skillListingBudgetFraction" {
+	if len(got) != 1 || got[0].Target != "claude" || got[0].Listing != 40000 || got[0].Limit != 30000 || got[0].Unit != "chars" ||
+		got[0].Window != 1000000 || got[0].LimitSource != "default" || got[0].Setting != "skillListingBudgetFraction" {
 		t.Fatalf("got %+v", got)
 	}
 
@@ -54,8 +54,8 @@ func TestCheckListing(t *testing.T) {
 		t.Fatalf("a planned removal brings the default back, got %+v", got)
 	}
 
-	// Claude Code lists no manual-only skill: 10 of the 30 leave 2,000 tokens, at the limit.
-	for i := range 10 {
+	// Claude Code lists no manual-only skill: 25 of the 100 leave 30,000 characters, at the limit.
+	for i := range 25 {
 		entries[0].Skills[i].manualOnly = true
 	}
 	if got = checkListing(entries, map[string]config.TargetConfig{"claude": {}}, false, planned); len(got) != 0 {
@@ -117,8 +117,9 @@ func TestPrintListingWarningNamesWhatElseFillsTheLimit(t *testing.T) {
 }
 
 func TestListingLimitTextPrintsAPlainPercentage(t *testing.T) {
-	got := listingLimitText(listing.Warning{Unit: "tokens", Limit: 14000, Fraction: 0.07, Window: 200000})
-	if !strings.Contains(got, "(7% of a 200K window)") {
-		t.Fatalf("listingLimitText = %q", got)
+	for window, want := range map[int]string{200000: "(7% of a 200K window)", 1000000: "(7% of a 1M window)"} {
+		if got := listingLimitText(listing.Warning{Unit: "chars", Limit: 14000, Fraction: 0.07, Window: window}); !strings.Contains(got, want) {
+			t.Fatalf("listingLimitText = %q, want %q", got, want)
+		}
 	}
 }

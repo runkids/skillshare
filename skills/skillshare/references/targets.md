@@ -128,6 +128,8 @@ targets:
 
 The universal target gets Codex's limit and setting, since Codex reads `~/.agents/skills`.
 Claude Code and VS Code (the copilot target) do not list skills with `disable-model-invocation: true`, so they do not count there.
+Claude Code's share is compared in characters at a 1M window (30,000 by default); a session on a 200K window
+gets a fifth of that and can hide descriptions without a warning. Codex's default is compared at 272K (5,440 tokens).
 Copilot (VS Code's limit; Copilot CLI documents none) and Qwen Code count characters, and
 Antigravity tokens it shares with MCP tools, whose counted definitions the comparison adds; for them
 `listing_budget` only changes the comparison. `sync --dry-run` previews the write. A value set or changed outside skillshare is

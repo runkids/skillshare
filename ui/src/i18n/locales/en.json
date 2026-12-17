@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit} after the next sync",
   "targetDetail.listing.countsFrom": "Counts the skills {agent} reads from {name}.",
-  "targetDetail.listing.drops": "{agent} drops the descriptions past {limit}.",
+  "targetDetail.listing.drops": "{agent} shortens or drops descriptions to fit {limit}.",
   "targetDetail.listing.limitCaption": "limit",
   "targetDetail.listing.field": "Limit",
   "targetDetail.listing.status.over": "Over limit",

@@ -2318,7 +2318,7 @@
   "targetDetail.listing.of": "/ {limit}",
   "targetDetail.listing.ofAfterSync": "/ {limit} setelah sinkronisasi berikutnya",
   "targetDetail.listing.countsFrom": "Menghitung skill yang dibaca {agent} dari {name}.",
-  "targetDetail.listing.drops": "{agent} membuang deskripsi setelah {limit}.",
+  "targetDetail.listing.drops": "{agent} memendekkan atau membuang deskripsi agar tidak melebihi {limit}.",
   "targetDetail.listing.limitCaption": "batas",
   "targetDetail.listing.field": "Batas",
   "targetDetail.listing.status.over": "Melebihi batas",
