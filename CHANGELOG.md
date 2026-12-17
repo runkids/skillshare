@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.38.7](https://github.com/runkids/skillshare/compare/v0.38.6...v0.38.7) (2026-12-17)
+## [0.38.7] - 2026-12-17
 
 
 * **readme:** describe v0.38.7 and thank its contributors ([4466f3f](https://github.com/runkids/skillshare/commit/4466f3f28df479263aacf9849b38993947a852e1))
