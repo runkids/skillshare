@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.6 — `skillshare install` 现在可以从 HTTPS 上的归档安装 skills：以 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 结尾的 URL 会经过平常的 skill 选择和安全审计，`check` 和 `update` 会把已安装的文件和重新下载的内容比较。带查询参数的 URL（例如签名下载链接）可能含有 token，因此会安装为不受管理的副本，且绝不会被保存。设置了 `data_dir` 的 Muse 账户现在是 plugin 目标，`mcp check --live` 也会读完 server 工具列表的每一页。 [install 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/install#https-zip-archives) · [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.7 — 安全审计现在会在 `install` 和 `update` 保留 skill 之前，先检查它声称的发布者，也会检查包在其他链接或方括号里的链接。跟踪仓库的文件如果已经和上游相同（例如由文件同步工具复制过来），`update` 现在会接受它；`update --json` 也会列出每个被审计拦下的 skill。`sync` 改用当前模型的 context window 来比较 skill 列表（Claude Code 是 1M），Homebrew formula 也会安装 shell 自动补全。 [update 参考 →](https://skillshare.runkids.cc/zh-Hans/docs/reference/commands/update) · [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.6 — `skillshare install`로 HTTPS의 아카이브에서 skills를 설치할 수 있습니다. `.zip`, `.tar`, `.tar.gz`, `.tgz`로 끝나는 URL은 평소의 skill 선택과 보안 감사를 거치고, `check`와 `update`는 설치된 파일을 새로 내려받은 파일과 비교합니다. 서명된 다운로드 링크처럼 쿼리가 있는 URL은 토큰을 담을 수 있어 관리되지 않는 복사본으로 설치되며 저장되지 않습니다. `data_dir`가 있는 Muse 계정은 이제 plugin 타깃이 되고, `mcp check --live`는 서버 도구 목록의 모든 페이지를 읽습니다. [install 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/install#https-zip-archives) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.7 — 보안 감사는 이제 `install`과 `update`가 skill을 저장하기 전에 그 skill이 내세우는 게시자를 확인하고, 다른 링크나 대괄호 안에 있는 링크도 검사합니다. 파일 동기화 도구로 복사한 경우처럼 추적 저장소의 파일이 이미 업스트림과 같으면 `update`가 이를 받아들이며, `update --json`은 감사가 차단한 skill을 모두 표시합니다. `sync`는 skill 목록을 현재 모델의 컨텍스트 윈도(Claude Code는 1M)와 비교하고, Homebrew formula는 셸 자동 완성도 설치합니다. [update 참조 →](https://skillshare.runkids.cc/ko/docs/reference/commands/update) · [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

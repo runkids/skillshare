@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.38.6 — `skillshare install` übernimmt Skills aus Archiven über HTTPS: Eine URL, die auf `.zip`, `.tar`, `.tar.gz` oder `.tgz` endet, durchläuft die übliche Skill-Auswahl und Sicherheitsprüfung, und `check` und `update` vergleichen die installierten Dateien mit einem frischen Download. Eine URL mit Query, etwa ein signierter Download-Link, wird als nicht verwaltete Kopie installiert und nie gespeichert, da sie ein Token enthalten kann. Ein Muse-Konto mit `data_dir` ist jetzt ein Plugin-Ziel, und `mcp check --live` liest jede Seite der Tool-Liste eines Servers. [Install-Referenz →](https://skillshare.runkids.cc/docs/reference/commands/install#https-zip-archives) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.38.7 — Die Sicherheitsprüfung kontrolliert jetzt, welchen Herausgeber ein Skill angibt, bevor `install` und `update` ihn behalten, und liest auch Links, die in anderen Links oder Klammern stehen. `update` akzeptiert ein verfolgtes Repository, dessen Dateien bereits dem Upstream entsprechen, etwa weil eine Dateisynchronisierung sie kopiert hat, und `update --json` nennt jeden Skill, den die Prüfung blockiert hat. `sync` vergleicht Skill-Listen mit dem Kontextfenster aktueller Modelle (1M bei Claude Code), und die Homebrew-Formel installiert Shell-Vervollständigungen. [Update-Referenz →](https://skillshare.runkids.cc/docs/reference/commands/update) · [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

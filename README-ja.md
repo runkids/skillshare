@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.6 — `skillshare install` で HTTPS 上のアーカイブから skills をインストールできるようになりました。`.zip`、`.tar`、`.tar.gz`、`.tgz` で終わる URL は通常の skill 選択とセキュリティ監査を通り、`check` と `update` はインストール済みのファイルを新しくダウンロードしたものと比較します。署名付きダウンロードリンクのようにクエリを含む URL はトークンを含むことがあるため、管理されないコピーとしてインストールされ、保存されません。`data_dir` を持つ Muse アカウントが plugin のターゲットになり、`mcp check --live` はサーバーのツール一覧をすべてのページまで読みます。 [install リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/install#https-zip-archives) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.7 — セキュリティ監査は、`install` と `update` が skill を保存する前に、その skill が名乗る発行元を確認するようになりました。ほかのリンクや角括弧の中にあるリンクも検査します。ファイル同期ツールでコピーした場合など、追跡リポジトリのファイルがすでに上流と一致していれば `update` はそれを受け入れ、`update --json` は監査がブロックした skill をすべて示します。`sync` は skill 一覧を現在のモデルのコンテキストウィンドウ（Claude Code は 1M）と比較し、Homebrew formula はシェル補完もインストールします。 [update リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/update) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 
