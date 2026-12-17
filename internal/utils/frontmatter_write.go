@@ -580,18 +580,31 @@ func WithFrontmatterValue(content, key, value string) (string, error) {
 		}
 		lines = append(lines[:fm.open+1], append(block, lines[fm.end:]...)...)
 	} else if i, j := fm.keySpan(m, key, fm.end); i >= 0 {
-		if v := mappingValue(m, key); v != nil {
+		if v := mappingValue(m, key); v != nil && fm.open+v.Line < j {
 			// Keep everything before the value as written (the key, its anchor, quoting,
 			// spacing and indent) and replace only the value, keeping its own anchor for
 			// aliases elsewhere. Column counts characters and points at an anchor or tag.
-			i = fm.open + v.Line
-			before := []rune(lines[i])
+			vi := fm.open + v.Line
+			before := []rune(lines[vi])
 			before = before[:min(v.Column-1, len(before))]
-			anchor := ""
-			if v.Anchor != "" {
-				anchor = "&" + v.Anchor + " "
+			implicitEmpty := v.Kind == yaml.ScalarNode && v.Tag == "!!null" && v.Value == "" && v.Style == 0 && v.Anchor == ""
+			if !implicitEmpty || (len(before) > 0 && before[len(before)-1] == ':') {
+				if len(before) > 0 && before[len(before)-1] == ':' {
+					before = append(before, ' ')
+				}
+				anchor := ""
+				if v.Anchor != "" {
+					anchor = "&" + v.Anchor + " "
+				}
+				i = vi
+				line = string(before) + anchor + value + fm.cr
+			} else {
+				indent := lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " \t"))]
+				line = indent + line
 			}
-			line = string(before) + anchor + value + fm.cr
+		} else {
+			indent := lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " \t"))]
+			line = indent + line
 		}
 		lines = append(lines[:i], append([]string{line}, lines[j:]...)...)
 	} else if m != nil && len(m.Content) > 0 {
