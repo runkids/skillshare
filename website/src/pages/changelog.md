@@ -30,7 +30,7 @@ All notable changes to skillshare are documented here. For the full commit histo
 - **`update --json` names what the audit blocked** — blocked updates were counted in `security_failed`, but most were missing from `items`, so a scheduled job could not tell which skill to look at. Each one now has an item with the status `security_blocked`. A tracked repo that another skillshare process is already updating is `skipped` with the reason, instead of counting as a security failure. Refs: #1369, #1374, #1376.
 - **`update --merge` says when it does not apply** — `--merge` was ignored without a word for a tracked repo with uncommitted changes. `update` now names the repo and the reason. Refs: #1350, #1355.
 - **GitHub URLs may end in a slash** — `user/repo/` and `github.com/user/repo/` failed as an unrecognized source, and a slash after a longer path stayed in the skill's path or branch. Installing the same skill again from a URL with the slash is skipped like any reinstall. Refs: #1377, #1380.
-- **Git errors are readable again** — a failed clone or checkout could bury the reason, such as a Git LFS hint, under progress output. Refs: #1342.
+- **Git errors show the reason** — a failed clone or checkout could bury the reason, such as a Git LFS hint, under progress output. Refs: #1342.
 
 #### Sync
 
@@ -49,7 +49,7 @@ All notable changes to skillshare are documented here. For the full commit histo
 - **No five-second wait in a silent terminal** — every command waited five seconds when the terminal did not answer a question about its background color, as in one a script opens. skillshare now waits at most 300 milliseconds, and does not ask when `SKILLSHARE_THEME` is `light` or `dark`. See [Environment variables](https://skillshare.runkids.cc/docs/reference/appendix/environment-variables). Refs: #1321, #1322.
 - **`skillshare log` survives a damaged line** — a log line cut short by an interrupted write made `log` and the dashboard's log page hang forever. Such lines are now skipped. Refs: #1362.
 - **A project's Pi page names inherited plugins** — the Extensions page of `<project>@pi` showed an installation path instead of the plugin's name. Refs: #1365, #1366.
-- **The update check runs once a day again** — on the latest version, the cached result was thrown away on every run and fetched again. Refs: #1359.
+- **The update check runs once a day** — on the latest version, the cached result was thrown away on every run and fetched again. Refs: #1359.
 - **Hub index descriptions drop the key in any casing** — `DESCRIPTION: text` kept the key in the description, and one that starts with "Description:" lost that word. Refs: #1363.
 
 ## [0.38.6] - 2026-12-12
