@@ -361,6 +361,34 @@ func TestExtractMarkdownLinksNestedInsideBrackets(t *testing.T) {
 	}
 }
 
+func TestExtractMarkdownLinksInsideOtherLinks(t *testing.T) {
+	const defs = "\n\n[ref]: ../hidden.md\n[a\\]b]: ../hidden.md\n"
+	for _, line := range []string{
+		"[see [docs](../hidden.md)](ok.md)",
+		"[a](b [docs](../hidden.md))",
+		"![a](b [docs](../hidden.md))",
+		"[see [docs][ref]](ok.md)",
+		"[see [ref]](ok.md)",
+		"[Note: [ref]]",
+		"[see [a\\]b]](ok.md)",
+	} {
+		found := false
+		for _, link := range extractMarkdownLinks([]byte(line + defs)) {
+			found = found || link.target == "../hidden.md"
+		}
+		if !found {
+			t.Errorf("%s: nested link not found", line)
+		}
+	}
+
+	// A badge's image is not a link, however it is written.
+	for _, link := range extractMarkdownLinks([]byte("[![badge][ref]](ok.md)" + defs)) {
+		if link.target == "../hidden.md" {
+			t.Errorf("badge image reported as a link: %+v", link)
+		}
+	}
+}
+
 func TestBundledReferenceMaintainerCases(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "scripts"), 0755); err != nil {
