@@ -83,6 +83,18 @@ func TestPlanScanNamesClashingCheckoutsFromTheirPath(t *testing.T) {
 	}
 }
 
+// A shared config saved on Windows must not get ~\work\team\api.
+func TestPlanScanKeysUnderTildeUseSlashes(t *testing.T) {
+	home := t.TempDir()
+	_, adds, err := planScan(&config.Config{}, "~/work", config.ManagedProject{Targets: []string{"codex"}}, []string{"team/api"}, "", home, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := adds["~/work/team/api"]; !ok {
+		t.Fatalf("adds %v, want key ~/work/team/api", adds)
+	}
+}
+
 func TestPlanScanSkipsCheckoutWithItsOwnSkillshare(t *testing.T) {
 	root := t.TempDir()
 	// A clone of a shared skills repository: config.yaml is gitignored.
