@@ -118,9 +118,9 @@ func TestStoredKey(t *testing.T) {
 		{"home", "~", "~"},
 		{"home separators", "~/", "~"},
 		{"tilde clean", "~/work/../app///", "~/work/../app"},
-		{"relative", "app", filepath.Join("~", "work", "app")},
-		{"dot", ".", filepath.Join("~", "work")},
-		{"parent", "../app/", filepath.Join("~", "app")},
+		{"relative", "app", "~/work/app"},
+		{"dot", ".", "~/work"},
+		{"parent", "../app/", "~/app"},
 		{"absolute spelling", absTyped + sep + sep, absTyped},
 		{"absolute home", home, home},
 		{"relative home", "..", "~"},
@@ -147,9 +147,9 @@ func TestStoredKeyHomeBoundaries(t *testing.T) {
 	sep := string(filepath.Separator)
 	volumeRoot := filepath.VolumeName(cwd) + sep
 	for _, tt := range []struct{ name, arg, cwd, home, want string }{
-		{"home trailing separators", "app", cwd, home + sep + sep, filepath.Join("~", "work", "app")},
+		{"home trailing separators", "app", cwd, home + sep + sep, "~/work/app"},
 		{"home prefix sibling", ".", home + "-other", home, home + "-other"},
-		{"home at volume root", "app", volumeRoot, volumeRoot, "~" + sep + "app"},
+		{"home at volume root", "app", volumeRoot, volumeRoot, "~/app"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := StoredKey(tt.arg, tt.cwd, tt.home)

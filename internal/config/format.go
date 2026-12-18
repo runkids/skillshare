@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -565,8 +566,9 @@ func allComments(n *yaml.Node) string {
 
 // itemIdentity names a sequence item: its value for a scalar, and for a
 // mapping its `name` value (so `- claude` and `- name: claude` are the same
-// target) or, failing that, its first scalar key and value. Items without one
-// ("" for a nested list) never match.
+// target) or, failing that, its first scalar key and value, with the / that
+// folding writes so a path saved as ~\x on Windows still matches. Items without
+// one ("" for a nested list) never match.
 func itemIdentity(n *yaml.Node) string {
 	switch n.Kind {
 	case yaml.AliasNode:
@@ -581,7 +583,7 @@ func itemIdentity(n *yaml.Node) string {
 		}
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			if n.Content[i+1].Kind == yaml.ScalarNode {
-				return n.Content[i].Value + "=" + n.Content[i+1].Value
+				return n.Content[i].Value + "=" + filepath.ToSlash(n.Content[i+1].Value)
 			}
 		}
 	}
