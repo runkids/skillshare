@@ -24,7 +24,7 @@ $_skillshareCompleter = {
             @{ Name = 'backup'; Desc = 'Create backup of targets' }
             @{ Name = 'restore'; Desc = 'Restore target from backup' }
             @{ Name = 'collect'; Desc = 'Collect local skills/agents from targets' }
-            @{ Name = 'pull'; Desc = 'Pull from git remote and sync' }
+            @{ Name = 'pull'; Desc = 'Pull, install missing tracked repos, and sync Targets' }
             @{ Name = 'push'; Desc = 'Commit and push source to git remote' }
             @{ Name = 'commit'; Desc = 'Create local git commit without pushing' }
             @{ Name = 'doctor'; Desc = 'Check environment and diagnose issues' }
@@ -210,7 +210,7 @@ $_skillshareCompleter = {
         'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--unlink', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
         'restore' = '--from', '-f', '--force', '--all', '--dry-run', '-n', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'collect' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'pull' = '--dry-run', '-n', '--force', '-f', '--help', '-h'
+        'pull' = '--dry-run', '-n', '--force', '-f', '--no-install', '--help', '-h'
         'push' = '--dry-run', '-n', '--pull', '--message', '-m', '--help', '-h'
         'commit' = '--dry-run', '-n', '--message', '-m', '--help', '-h'
         'doctor' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'

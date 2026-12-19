@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -223,8 +224,9 @@ func cmdPush(args []string) (err error) {
 
 	start := time.Now()
 	opts := parsePushArgs(args)
+	var restoreResult config.TrackedRestore
 
-	cfg, err := config.Load()
+	cfg, err := loadPullPushConfig(opts.dryRun)
 	if err != nil {
 		return fmt.Errorf("config not found: run 'skillshare init' first")
 	}
@@ -233,6 +235,7 @@ func cmdPush(args []string) (err error) {
 		defer func() {
 			e := oplog.NewEntry("push", statusFromErr(err), time.Since(start))
 			e.Args = map[string]any{"message": opts.message, "pull": opts.pull}
+			addRestoreLog(&e, restoreResult)
 			if err != nil {
 				e.Message = err.Error()
 			}
@@ -275,7 +278,7 @@ func cmdPush(args []string) (err error) {
 	changes = sweep.previewChanges(changes)
 	hasChanges := changes != ""
 
-	width := ui.RowWidth("Commit", "Pull", "Push", "Sync")
+	width := ui.RowWidth("Commit", "Pull", "Push", "Install", "Sync")
 	var files []string
 	if hasChanges {
 		files = strings.Split(changes, "\n")
@@ -297,6 +300,9 @@ func cmdPush(args []string) (err error) {
 		}
 		ui.Row(ui.MarkNone, "Push", "would push to "+pushDestination(source), width)
 		if opts.pull {
+			if _, err := restorePulledSkills(cfg, true, width); err != nil {
+				return err
+			}
 			ui.Row(ui.MarkNone, "Sync", "would sync targets", width)
 		}
 		fmt.Println()
@@ -367,17 +373,38 @@ func cmdPush(args []string) (err error) {
 		ui.Next("skillshare pull", "get these changes on another machine")
 		return nil
 	}
-	if err := syncPulledScope(cfg); err != nil {
+	restoreResult, restoreErr := restorePulledSkills(cfg, false, width)
+	if restoreErr != nil {
+		restoreErr = fmt.Errorf("pushed, but installing tracked repos failed: %w", restoreErr)
+	}
+	if err := syncAfterRestore(cfg, restoreResult, true); err != nil {
 		fmt.Println()
 		ui.Row(ui.MarkWarn, "Sync", "remote updated, but syncing targets failed", width)
+		retry := syncFailedRetryHint(restoreRetryHint(restoreResult), cfg.GitRoot)
+		ui.Next(retry...)
+		return errors.Join(restoreErr, fmt.Errorf("pushed, but target sync failed: %w", err))
+	}
+	return restoreErr
+}
+
+// syncFailedRetryHint is the Next block after `push --pull` pushed but the
+// target sync failed. A pull retries the failed restores and syncs again, so
+// it replaces the per-scope sync retries and the block stays within three
+// commands. When only audit blocks failed, their install commands do not sync,
+// so the pull still leads the block.
+func syncFailedRetryHint(restoreHint []string, gitRoot string) []string {
+	if len(restoreHint) == 0 {
 		var retry []string
-		for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
+		for _, args := range pulledScopeSyncArgs(gitRoot) {
 			retry = append(retry, "skillshare sync "+strings.Join(args, " "), "retry")
 		}
-		ui.Next(retry...)
-		return fmt.Errorf("pushed, but target sync failed: %w", err)
+		return retry
 	}
-	return nil
+	if restoreHint[0] == "skillshare pull" {
+		return restoreHint
+	}
+	retry := append([]string{"skillshare pull", "sync again"}, restoreHint...)
+	return retry[:min(len(retry), 6)]
 }
 
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
@@ -415,7 +442,7 @@ func printPushHelp() {
 	printHelp("skillshare push [options]", "Commit and push source skills to git remote.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-m, --message <msg>", "Commit message (default: \"Update skills\")"},
-			{"--pull", "Merge remote changes before pushing, then sync targets"},
+			{"--pull", "Merge remote changes, push, install missing tracked repos, then sync"},
 			{"-n, --dry-run", "Preview changes without applying"},
 		}},
 		helpExamples(

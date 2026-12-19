@@ -78,7 +78,7 @@ skillshare install --dry-run
 
 Project mode では `config.yaml` と `skills.lock.json` が更新されます。Global mode では `.metadata.json` が更新されます。マニフェストを手動で編集する必要は（可能ではありますが）ありません。
 
-Global の tracked 宣言と監査の承認記録は checkout がなくても残り、手動で checkout を削除しても消えません。復元するには、ソースにアクセスでき、復元先が空いている状態で `skillshare install` を実行します。別のフォルダがある場合は先に移動してください。復元先を空けるために `unlink` を使うと、対応する global の tracked 記録も削除されます。
+Global の tracked 宣言と監査の承認記録は checkout がなくても残り、手動で checkout を削除しても消えません。復元するには、ソースにアクセスでき、復元先が空いている状態で `skillshare install` を実行します。別のフォルダがある場合は先に移動してください。[`skillshare pull`](/docs/reference/commands/pull#installing-tracked-repos) もマージ後に同じことを行うため、2 台目のマシンでは別のマシンが記録した checkout が pull で届きます。復元先を空けるために `unlink` を使うと、対応する global の tracked 記録も削除されます。
 
 宣言を削除する場合は `skillshare uninstall _team-skills -g`（または `devops/_team-skills` などの記録された完全なパス）を実行します。checkout やソースへのアクセスは不要です。checkout のない tracked 宣言のままであれば、記録と監査の承認記録だけを削除します。そのパスにある通常のフォルダや Git checkout ではないリンク先は変更せず、リンクと `.gitignore` もそのままです。trash に移動しないため `trash restore` では元に戻せません。パスが使用中の場合は `_` を含む正式名を指定してください。省略名は既存の Skill やフォルダを選択することがあります。
 

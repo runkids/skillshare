@@ -519,6 +519,13 @@ func formatGenericLogPairs(args map[string]any) []logDetailPair {
 	if summary, ok := logArgString(args, "summary"); ok {
 		pairs = append(pairs, logDetailPair{key: "summary", value: summary})
 	}
+	// pull and push name the tracked repos they restored.
+	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
+		pairs = append(pairs, logDetailPair{key: "installed", isList: true, listValues: installedSkills})
+	}
+	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
+		pairs = append(pairs, logDetailPair{key: "failed", isList: true, listValues: failedSkills})
+	}
 
 	return pairs
 }
@@ -775,6 +782,12 @@ func formatGenericLogDetail(args map[string]any) string {
 	}
 	if summary, ok := logArgString(args, "summary"); ok {
 		parts = append(parts, summary)
+	}
+	if installedSkills, ok := logArgStringSlice(args, "installed_skills"); ok && len(installedSkills) > 0 {
+		parts = append(parts, "installed="+strings.Join(installedSkills, ", "))
+	}
+	if failedSkills, ok := logArgStringSlice(args, "failed_skills"); ok && len(failedSkills) > 0 {
+		parts = append(parts, "failed="+strings.Join(failedSkills, ", "))
 	}
 
 	return strings.Join(parts, ", ")

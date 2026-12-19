@@ -23,25 +23,29 @@ func cmdPull(args []string) error {
 	start := time.Now()
 	dryRun := false
 	force := false
+	noInstall := false
 
 	for _, arg := range args {
 		switch arg {
 		case "--dry-run", "-n":
 			dryRun = true
+		case "--no-install":
+			noInstall = true
 		case "--force", "-f":
 			force = true
 		}
 	}
 
-	cfg, err := config.Load()
+	cfg, err := loadPullPushConfig(dryRun)
 	if err != nil {
 		return err
 	}
 
-	err = pullFromRemote(cfg, dryRun, force)
+	result, err := pullFromRemote(cfg, dryRun, force, noInstall)
 
 	if !dryRun {
 		e := oplog.NewEntry("pull", statusFromErr(err), time.Since(start))
+		addRestoreLog(&e, result)
 		if err != nil {
 			e.Message = err.Error()
 		}
@@ -52,18 +56,19 @@ func cmdPull(args []string) error {
 }
 
 // pullFromRemote pulls from git remote and syncs to all targets
-func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
+func pullFromRemote(cfg *config.Config, dryRun, force, noInstall bool) (config.TrackedRestore, error) {
+	var result config.TrackedRestore
 	pullStart := time.Now()
 	spinner := ui.StartSpinner("Checking repository...")
 
 	source, err := resolveGitRoot(cfg, spinner)
 	if err != nil {
-		return err
+		return result, err
 	}
 
 	// Check if source is a git repo with a configured remote
 	if err := checkGitRepo(source, spinner); err != nil {
-		return err
+		return result, err
 	}
 
 	// Check for uncommitted changes
@@ -72,29 +77,34 @@ func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
 	output, err := cmd.Output()
 	if err != nil {
 		spinner.Fail("Failed to check git status")
-		return fmt.Errorf("failed to check git status: %w", err)
+		return result, fmt.Errorf("failed to check git status: %w", err)
 	}
 
 	if len(strings.TrimSpace(string(output))) > 0 {
 		spinner.Fail("Local changes detected")
 		ui.Note("Run: skillshare push")
 		ui.Note(fmt.Sprintf("Or:  cd %s && git stash -u", source))
-		return fmt.Errorf("local changes must be pushed or stashed before pulling")
+		return result, fmt.Errorf("local changes must be pushed or stashed before pulling")
 	}
 
-	width := ui.RowWidth("Pull", "Sync")
+	width := ui.RowWidth("Pull", "Install", "Sync")
 	if dryRun {
 		spinner.Stop()
 		ui.Row(ui.MarkNone, "Pull", "would run git pull", width)
+		if !noInstall {
+			if _, err := restorePulledSkills(cfg, true, width); err != nil {
+				return result, err
+			}
+		}
 		ui.Row(ui.MarkNone, "Sync", "would run skillshare sync", width)
 		fmt.Println()
 		ui.DryRun()
-		return nil
+		return result, nil
 	}
 
 	info, remoteEmpty, err := integrateRemote(source, force, cfg.GitRoot == "root", spinner, parseOptsFromConfig(cfg))
 	if err != nil {
-		return err
+		return result, err
 	}
 	spinner.Stop()
 	if remoteEmpty {
@@ -105,7 +115,11 @@ func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
 		printCommitNotes(info.Commits)
 	}
 
-	return syncPulledScope(cfg)
+	var restoreErr error
+	if !noInstall {
+		result, restoreErr = restorePulledSkills(cfg, false, width)
+	}
+	return result, errors.Join(restoreErr, syncAfterRestore(cfg, result, false))
 }
 
 // integrateRemote brings the remote's history into source. First pull (no
@@ -217,8 +231,9 @@ func pullSummary(info *gitops.UpdateInfo) string {
 }
 
 func printPullHelp() {
-	printHelp("skillshare pull [options]", "Pull from git remote and sync to all targets.",
+	printHelp("skillshare pull [options]", "Pull, install missing tracked repos, and sync targets.",
 		helpGroup{title: "Options", rows: []helpRow{
+			{"--no-install", "Skip installing missing tracked repos"},
 			{"-n, --dry-run", "Preview changes without applying"},
 			{"-f, --force", "Force-pull (reset local to remote on first pull)"},
 		}},

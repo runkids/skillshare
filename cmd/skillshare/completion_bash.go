@@ -48,7 +48,7 @@ _skillshare() {
     local backup_files_restore_flags="--unlink --dry-run -n --help -h"
     local restore_flags="--from -f --force --all --dry-run -n --no-tui --help -h"
     local collect_flags="--all -a --dry-run -n --force -f --json --help -h"
-    local pull_flags="--dry-run -n --force -f --help -h"
+    local pull_flags="--dry-run -n --force -f --no-install --help -h"
     local push_flags="--dry-run -n --pull --message -m --help -h"
     local commit_flags="--dry-run -n --message -m --help -h"
     local doctor_flags="--json --help -h"

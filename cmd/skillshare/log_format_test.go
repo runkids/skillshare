@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -454,5 +455,18 @@ func TestFormatHooksExternalLog_NamesTheRule(t *testing.T) {
 	pairs := formatLogDetailPairs(e)
 	if len(pairs) < 2 || pairs[0].value != "add" || pairs[1].key != "command" || pairs[1].value != "*/moshi-hook *" {
 		t.Fatalf("unexpected pairs: %+v", pairs)
+	}
+}
+
+func TestFormatLogDetail_PullAndPushNameRestoredRepos(t *testing.T) {
+	for _, cmd := range []string{"pull", "push"} {
+		e := oplog.Entry{Command: cmd, Args: map[string]any{"installed_skills": []any{"_team"}, "failed_skills": []any{"_broken"}}}
+		if got := formatLogDetail(e, false); got != "installed=_team, failed=_broken" {
+			t.Errorf("%s detail = %q", cmd, got)
+		}
+		want := []logDetailPair{{key: "installed", isList: true, listValues: []string{"_team"}}, {key: "failed", isList: true, listValues: []string{"_broken"}}}
+		if got := formatLogDetailPairs(e); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s pairs = %+v", cmd, got)
+		}
 	}
 }

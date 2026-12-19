@@ -669,6 +669,7 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 }
 
 type pullResponse struct {
+	Restore     *pullRestore       `json:"restore,omitempty"`
 	Success     bool               `json:"success"`
 	UpToDate    bool               `json:"upToDate"`
 	Commits     []git.CommitInfo   `json:"commits"`
@@ -679,6 +680,11 @@ type pullResponse struct {
 	Warnings    []string           `json:"warnings,omitempty"`
 	Unmatched   []unmatchedInclude `json:"unmatched,omitempty"`
 	SharedNames []sharedName       `json:"shared_names,omitempty"`
+	// WouldInstall names the missing tracked repos a dry run would install.
+	WouldInstall []string `json:"wouldInstall,omitempty"`
+	// Legacy is a registry.yaml not yet migrated. A pull never migrates it, so
+	// it restores no tracked repos until a command that migrates has run.
+	Legacy bool `json:"legacy,omitempty"`
 }
 
 // handlePull pulls changes and syncs to targets
@@ -720,18 +726,27 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return
 	}
-	if dirty {
+	// Sync both ways (alwaysSync) commits local changes before it pulls, so its
+	// preview runs on a dirty tree.
+	if dirty && !(body.DryRun && body.AlwaysSync) {
 		writeError(w, http.StatusBadRequest, "working tree has uncommitted changes — commit or stash before pulling")
 		return
 	}
 
 	if body.DryRun {
+		resp := pullResponse{Success: true, DryRun: true, Message: "dry run: would pull and sync"}
+		if !s.IsProjectMode() {
+			if resp.WouldInstall, resp.Legacy, err = config.PreviewTrackedRestore(s.cfg); err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+		}
 		s.writeOpsLog("pull", "ok", start, map[string]any{
 			"summary": "dry run",
 			"dry_run": true,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pullResponse{Success: true, DryRun: true, Message: "dry run: would pull and sync"})
+		writeJSON(w, resp)
 		return
 	}
 
@@ -810,6 +825,11 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		resp.Warnings = append(resp.Warnings, "The remote tracks config.yaml; kept this machine's copy. Push to remove it from the remote.")
 	}
 
+	var restored config.TrackedRestore
+	var restoreErr error
+	resp.Restore, restored, restoreErr = s.restorePulled()
+	resp.Legacy = restored.Legacy
+
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
 	syncPulledExtras := func() {
@@ -830,7 +850,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch scope := s.cfg.GitRoot; {
-	case info.UpToDate && !body.AlwaysSync:
+	case info.UpToDate && !body.AlwaysSync && len(restored.Repos) == 0:
 	case scope == "extras":
 		syncPulledExtras()
 	default:
@@ -856,14 +876,30 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.writeOpsLog("pull", "ok", start, map[string]any{
+	status, message := "ok", ""
+	if restoreErr != nil {
+		status, message = "error", restoreErr.Error()
+	} else if len(restored.FailedSkills) > 0 {
+		status = "partial"
+		if len(restored.Repos)+restored.Skipped == 0 {
+			status, message = "error", strings.Join(restored.FailedSkills, ", ")
+		}
+	}
+	args := map[string]any{
 		"dry_run":      false,
 		"up_to_date":   resp.UpToDate,
 		"commits":      len(resp.Commits),
 		"force":        body.Force,
 		"targets_sync": len(resp.SyncResults),
 		"scope":        "ui",
-	}, "")
+	}
+	if len(restored.Repos) > 0 {
+		args["installed_skills"] = restored.Repos
+	}
+	if len(restored.FailedSkills) > 0 {
+		args["failed_skills"] = restored.FailedSkills
+	}
+	s.writeOpsLog("pull", status, start, args, message)
 
 	writeJSON(w, resp)
 }

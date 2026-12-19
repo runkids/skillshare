@@ -166,17 +166,24 @@ const events = {
   backupRestored: () => keys(k.backups, k.targets.all),
   logsCleared: () => keys(k.logAll, k.logStatsAll),
   gitFetched: () => keys(k.gitStatus),
+  // A pull can install missing tracked repos and syncs the targets, which logs both.
   gitChanged: () => [
     bundleList,
     ...keys(
+      k.doctor,
       k.gitStatus,
       k.gitBranches,
       k.skills.all,
       k.overview,
       k.config,
+      k.missingConfigEntries,
       k.targets.all,
+      k.syncMatrixAll,
       k.diff(),
       k.versionCheck,
+      k.analyze,
+      k.logAll,
+      k.logStatsAll,
     ),
   ],
   // Root scope can change any of the source resources shown elsewhere.

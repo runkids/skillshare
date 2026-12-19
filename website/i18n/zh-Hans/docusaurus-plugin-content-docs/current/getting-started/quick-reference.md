@@ -110,8 +110,8 @@ enable/disable 只保存选择结果。下一次 plugin sync 才会安装被选�
 | `backup --list` | 列出备份 |
 | `restore <target>` | 从备份恢复 |
 | `commit [-m "msg"]` | 只创建本地 git commit，不 push |
-| `push [-m "msg"] [--pull]` | commit 并 push 到 git remote；`--pull` 会先合并 remote 的更改，然后 Sync |
-| `pull` | 从 git pull 并 Sync |
+| `push [-m "msg"] [--pull]` | commit 并 push 到 git remote；`--pull` 会先合并 remote 的更改，安装缺失的 tracked repo，然后 Sync |
+| `pull` | 从 git pull，安装缺失的 tracked repo，然后 Sync |
 | `trash list` | 列出软删除的 skills |
 | `trash restore <name>` | 恢复一个软删除的 skill |
 

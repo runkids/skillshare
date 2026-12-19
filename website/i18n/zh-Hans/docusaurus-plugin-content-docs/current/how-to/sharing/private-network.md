@@ -56,7 +56,7 @@ git --git-dir ~/skillshare.git symbolic-ref HEAD refs/heads/main
 
 ```bash
 skillshare push    # 在修改了 skill 的机器上
-skillshare pull    # 在另一台机器上；pull 也会运行 sync
+skillshare pull    # 在另一台机器上；pull 也会安装缺失的 tracked repo 并运行 sync
 ```
 
 若想不登录另一台机器就更新它，可以通过 SSH 运行它的 `pull`：

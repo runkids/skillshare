@@ -80,21 +80,35 @@ func installFailureReason(err error) (reason string, blocked bool) {
 // exit code and --json show it. succeeded counts installed and skipped skills;
 // any success makes the install partial, which still succeeds.
 func allSkillsFailedError(succeeded int, failures []install.SkillFailure) error {
+	err := allFailedError(succeeded, failures, "skill")
+	if err != nil && anyAuditBlocked(failures) {
+		err = fmt.Errorf("%w (use --force to override)", err)
+	}
+	return err
+}
+
+// allFailedError is allSkillsFailedError without the --force hint, which only
+// install can offer; noun names what failed.
+func allFailedError(succeeded int, failures []install.SkillFailure, noun string) error {
 	if succeeded > 0 || len(failures) == 0 {
 		return nil
 	}
 	reasons := make([]string, len(failures))
-	blocked := false
 	for i, f := range failures {
-		reason, isBlocked := installFailureReason(f.Err)
-		blocked = blocked || isBlocked
+		reason, _ := installFailureReason(f.Err)
 		reasons[i] = f.Name + ": " + reason
 	}
-	err := fmt.Errorf("%s failed to install: %s", plural(len(failures), "skill"), strings.Join(reasons, "; "))
-	if blocked {
-		err = fmt.Errorf("%w (use --force to override)", err)
+	return fmt.Errorf("%s failed to install: %s", plural(len(failures), noun), strings.Join(reasons, "; "))
+}
+
+// anyAuditBlocked reports whether the security audit blocked any failure.
+func anyAuditBlocked(failures []install.SkillFailure) bool {
+	for _, f := range failures {
+		if errors.Is(f.Err, audit.ErrBlocked) {
+			return true
+		}
 	}
-	return err
+	return false
 }
 
 // agentsFailedError reports an install in which any selected agent failed, so

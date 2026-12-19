@@ -108,7 +108,7 @@ Complete reference for all skillshare commands.
 | [trash](./trash.md) | Manage uninstalled skills in trash |
 | [commit](./commit.md) | Create a local git commit without pushing |
 | [push](./push.md) | Commit and push to git remote |
-| [pull](./pull.md) | Pull from git remote and sync |
+| [pull](./pull.md) | Pull from git remote, install missing tracked repos, and sync |
 
 ## Security & Utilities
 
