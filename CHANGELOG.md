@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.39.0] - 2026-12-19
+
+
+### New Features
+
+* **mcp:** let a project override Pi's exposure of a global server ([#1393](https://github.com/runkids/skillshare/issues/1393)) ([af0966d](https://github.com/runkids/skillshare/commit/af0966d87cdc61c63e0527f7b70dc153e8b3aa6c)), refs [#1334](https://github.com/runkids/skillshare/issues/1334)
+* **targets:** add Crow ([#1385](https://github.com/runkids/skillshare/issues/1385)) ([b9de861](https://github.com/runkids/skillshare/commit/b9de861b432436023b6ff33434b190e8b205205b))
+
+
+### Bug Fixes
+
+* **config:** correct backslash paths in configs saved on Windows ([#1387](https://github.com/runkids/skillshare/issues/1387)) ([8941d3d](https://github.com/runkids/skillshare/commit/8941d3d401203dfa54ffa7b1777a4c60cd82926b))
+* **config:** keep blank lines between sections when MCP settings are saved ([#1389](https://github.com/runkids/skillshare/issues/1389)) ([ea0fe2b](https://github.com/runkids/skillshare/commit/ea0fe2bd281940af584cab20c7fdcb5e970c63f8))
+* **config:** save ~ paths with forward slashes on Windows ([#1382](https://github.com/runkids/skillshare/issues/1382)) ([b8e1b88](https://github.com/runkids/skillshare/commit/b8e1b882da1eb0e4bc6e6f0b5b4a8ec4caaf59ca))
+* **install:** sparse-clone grouped config skills instead of whole repository ([#1394](https://github.com/runkids/skillshare/issues/1394)) ([e72881c](https://github.com/runkids/skillshare/commit/e72881c7b3f037a9c604abe7e33331d36af50dec))
+* **mcp:** correct backslash project folders in mcp.projects on Windows ([#1388](https://github.com/runkids/skillshare/issues/1388)) ([7d45810](https://github.com/runkids/skillshare/commit/7d458107fae7e33e1c615c249db10dce5f4bf817))
+
 ## [0.38.7] - 2026-12-18
 
 ### New Features
