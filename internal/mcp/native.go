@@ -599,9 +599,12 @@ func sectionDigest(n *Native) string {
 // withAgentFields keeps the Agent-only fields of the current entry in a rewrite.
 func withAgentFields(target string, current, want map[string]any) map[string]any {
 	out := maps.Clone(want)
+	// A Pi override of a global server's exposure keeps no switch: enabled counts in its
+	// ownership hash, as in a switch, so writing the entry ends one turned off in Pi.
+	exposure := target == "pi" && piOverride(want) && !switchOnly(target, want)
 	for key, value := range current {
 		// A field the config sets wins over the one in the file, e.g. Pi's directTools.
-		if _, set := want[key]; !set && (!slices.Contains(additionalManagedFields(target), key) || (target == "pi" || target == "omp") && key == "enabled") {
+		if _, set := want[key]; !set && (!slices.Contains(additionalManagedFields(target), key) || (target == "pi" && !exposure || target == "omp") && key == "enabled") {
 			out[key] = value
 		}
 	}

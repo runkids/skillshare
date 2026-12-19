@@ -204,7 +204,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 				return !ok
 			})
 			for name := range project.Overrides {
-				if !slices.Contains(project.Use, name) {
+				if _, global := accepted.globalServer(name); !global && !slices.Contains(project.Use, name) {
 					project.Overrides = setOverride(project.Overrides, name, Override{})
 				}
 			}
@@ -216,9 +216,9 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		return nil, err
 	}
 	// A shared server is checked once, in the global list, though each project that uses
-	// it has its own entries.
+	// it has its own entries. So is a global server a project overrides for Pi.
 	keyOf := func(c Change) checkKey {
-		if c.Root != "" && slices.Contains(source.Projects[c.Root].Use, c.Name) {
+		if source.declaredGlobally(c.Root, c.Name) {
 			return checkKey{name: c.Name}
 		}
 		return checkKey{c.Root, c.Name}

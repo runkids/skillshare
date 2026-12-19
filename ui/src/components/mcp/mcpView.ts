@@ -131,6 +131,28 @@ export function sharedTargets(
  * override applied, and the targets it goes to in that project. Targets and tools replace the
  * server's; piOptions and options are merged into it key by key.
  */
+/**
+ * Whether a project's override of a global server has a Pi entry to change, as sync decides:
+ * Pi, or an account of it, loads the server and is among the project's targets.
+ */
+export function globalOverrideReachesPi(
+  source: {
+    targets?: string[] | null;
+    servers: Record<string, MCPServer>;
+    projects?: Record<string, MCPProject>;
+    accounts?: Record<string, { agent: string }>;
+  },
+  name: string,
+  root: string,
+) {
+  const pi = (x: string) => x === 'pi' || source.accounts?.[x]?.agent === 'pi';
+  const defaults = source.targets ?? [];
+  return (
+    (source.servers[name]?.targets ?? defaults).some(pi) &&
+    (source.projects?.[root]?.targets ?? defaults).some(pi)
+  );
+}
+
 export function sharedInRoot(
   source: {
     targets?: string[] | null;
@@ -855,6 +877,8 @@ const legacyNoticeKeys: Record<string, string> = {
     'mcp.notice.piToolsDropped',
 };
 const ADAPTER_OPTIONS = /^Pi's built-in MCP does not read (.+); the next sync removes them: (.+)$/;
+const OVERRIDE_NO_PI =
+  /^mcp\.projects: (.+) overrides Pi's exposure of (.+), but Pi does not load it there; nothing is written for it$/;
 export const mcpNotice = (
   t: (key: string, params?: Record<string, string>) => string,
   notice: string,
@@ -865,6 +889,8 @@ export const mcpNotice = (
   if (key) return t(key, { names: notice.slice(cut + 2) });
   const adapter = ADAPTER_OPTIONS.exec(notice);
   if (adapter) return t('mcp.notice.adapterOptions', { fields: adapter[1], names: adapter[2] });
+  const noPi = OVERRIDE_NO_PI.exec(notice);
+  if (noPi) return t('mcp.notice.overrideNoPi', { project: noPi[1], name: noPi[2] });
   const policy = parseToolNotice(notice);
   if (!policy) return notice;
   const parts = policy.gaps.map((gap) => t(toolGapKey(gap))).join(t('mcp.tools.partSeparator'));
