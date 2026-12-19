@@ -48,6 +48,7 @@ skillshare 知道這些指示檔案：
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| crow | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | cursor | 無：User Rules 存在 Cursor 的設定裡 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
@@ -186,7 +187,7 @@ flowchart LR
 
 - antigravity 與 gemini 讀取同一個 `~/.gemini/GEMINI.md`。兩者都是 target 時，antigravity 那一列
   會跟著 gemini，無法單獨變更。
-- cline 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
+- cline、crow 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
   它們那一列會跟著 universal。
 - cursor 不會列出：它的 User Rules 存在 Cursor 的設定裡，不是檔案。
 

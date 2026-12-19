@@ -53,6 +53,7 @@ skillshare が把握しているファイルは次のとおりです。
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | いいえ |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | はい |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | いいえ |
+| crow | `~/.agents/AGENTS.md`（universal と同じファイル） | `AGENTS.md` | いいえ |
 | cursor | なし: ユーザールールは Cursor の設定内に保存される | `AGENTS.md` | いいえ |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | いいえ |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | いいえ |
@@ -198,7 +199,7 @@ URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リ�
 
 - antigravity は gemini と同じ `~/.gemini/GEMINI.md` を読みます。両方が Target の場合、antigravity の
   行は gemini に従い、単独では変更できません。
-- cline と warp は universal と同じ `~/.agents/AGENTS.md` を読みます。universal も Target の場合、
+- cline、crow、warp は universal と同じ `~/.agents/AGENTS.md` を読みます。universal も Target の場合、
   これらの行は universal に従います。
 - cursor は表示されません。ユーザールールはファイルではなく Cursor の設定に保存されます。
 

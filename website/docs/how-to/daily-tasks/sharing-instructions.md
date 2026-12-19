@@ -60,6 +60,7 @@ skillshare knows these instruction files:
 | codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
 | copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| crow | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | cursor | None: user rules live in Cursor's settings | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | No |
@@ -220,7 +221,7 @@ Some targets are special:
 
 - antigravity reads the same `~/.gemini/GEMINI.md` as gemini. When both are
   targets, antigravity's row follows gemini and can't be changed on its own.
-- cline and warp read the same `~/.agents/AGENTS.md` as universal. When universal
+- cline, crow and warp read the same `~/.agents/AGENTS.md` as universal. When universal
   is a target too, their rows follow universal.
 - cursor isn't listed: its user rules live in Cursor's settings, not in a file.
 

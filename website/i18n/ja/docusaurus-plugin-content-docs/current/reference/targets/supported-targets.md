@@ -263,7 +263,7 @@ skillshare は、ツールと同じネイティブのホームの上書きを付
 
 ## Crow
 
-Crow は `universal` と同じスキルフォルダを読み込みます。`~/.agents/crow` がある場合、`skillshare init` は Crow を `universal` にまとめ、共有フォルダを一度だけ同期します。プロジェクトでは `skillshare target add crow -p` を使います。
+Crow は `universal` のフォルダ `~/.agents/skills` を読み込みます。プロジェクトでは `.agents/skills` に加え、Git ルートまでのほかの隠しフォルダにある `skills/` も読み込みます。`~/.agents/crow` がある場合、`skillshare init` は Crow を `universal` にまとめ、共有フォルダを一度だけ同期します。プロジェクトでは `skillshare target add crow -p` を使います。
 
 ## CUGA
 

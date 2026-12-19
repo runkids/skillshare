@@ -254,7 +254,7 @@ GitLab Duo 的用户级 skill 仍属实验性功能，需要 `glab duo cli --ena
 
 ## Crow
 
-Crow 与 `universal` 读取相同的技能目录。如果存在 `~/.agents/crow`，`skillshare init` 会将 Crow 列在 `universal` 下，共享目录只同步一次。在项目中使用 `skillshare target add crow -p`。
+Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 `.agents/skills`，以及直到 Git 根目录的其他隐藏目录下的 `skills/`。如果存在 `~/.agents/crow`，`skillshare init` 会将 Crow 列在 `universal` 下，共享目录只同步一次。在项目中使用 `skillshare target add crow -p`。
 
 ## CUGA
 
