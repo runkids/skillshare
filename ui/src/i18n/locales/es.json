@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "Instalado en {path}; Herdr recarga el mod cuando cambian los archivos. Un mod con `place: none` necesita una entrada en el diseño.",
   "plugins.outcome.ompRemoved": "Eliminado de este ámbito. Se conservaron la caché compartida, los marketplaces y los ajustes del plugin.",
   "plugins.outcome.ompDependenciesInstalled": "Se instalaron las dependencias npm del plugin con bun en la caché de OMP. OMP carga sus extensiones en el siguiente inicio.",
+  "plugins.outcome.codexHookReview": "Este plugin de Codex declara hooks. Revísalos en /hooks. Si una sesión abierta sigue mostrando el error anterior, reanúdala.",
   "plugins.error.ompRemovalSafety": "No se puede verificar esta instalación de OMP de forma segura. Revisa otra vez; si cambió el estado nativo, importa la versión actual antes de eliminarla.",
   "plugins.error.ompRemovalFailed": "La eliminación no se completó. La caché compartida no cambió. Revisa otra vez antes de reintentar.",
   "plugins.error.ompNativeDestructive": "Las actualizaciones de OMP pueden reemplazar la caché de otros proyectos. La instalación no cambia hasta disponer de un procedimiento de actualización no destructivo.",

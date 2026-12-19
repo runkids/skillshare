@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "已安裝至 {path}；檔案變更時 Herdr 會重新載入 mod。使用 `place: none` 的 mod 需要版面配置項目。",
   "plugins.outcome.ompRemoved": "已從目前範圍移除。共用快取、marketplace 和 plugin 設定已保留。",
   "plugins.outcome.ompDependenciesInstalled": "已在 OMP 的快取用 bun 安裝 plugin 的 npm dependencies。OMP 會在下次啟動時載入它的 extensions。",
+  "plugins.outcome.codexHookReview": "這個 Codex 外掛宣告了 hooks。請在 /hooks 中檢查它們。如果開啟的工作階段仍回報舊錯誤，請恢復該工作階段。",
   "plugins.error.ompRemovalSafety": "無法安全確認這個 OMP 安裝。請重新預覽；若原生狀態已改變，請先匯入目前版本再移除。",
   "plugins.error.ompRemovalFailed": "移除未完成，共用快取沒有變更。請重新預覽再嘗試。",
   "plugins.error.ompNativeDestructive": "OMP 更新可能取代其他專案使用的共用快取，因此沒有變更安裝。需要不破壞共用快取的更新流程才能支援。",

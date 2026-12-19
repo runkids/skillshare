@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "{path}에 설치했습니다. 파일이 바뀌면 Herdr가 mod를 다시 불러옵니다. `place: none`인 mod에는 레이아웃 항목이 필요합니다.",
   "plugins.outcome.ompRemoved": "해당 범위에서 제거했습니다. 공유 캐시, marketplace와 plugin 설정은 보존했습니다.",
   "plugins.outcome.ompDependenciesInstalled": "OMP 캐시에서 bun으로 플러그인의 npm 의존성을 설치했습니다. OMP는 다음 시작 시 확장을 불러옵니다.",
+  "plugins.outcome.codexHookReview": "이 Codex 플러그인은 hooks를 선언합니다. /hooks에서 검토하세요. 열려 있는 세션에서 이전 오류가 계속 보고되면 세션을 재개하세요.",
   "plugins.error.ompRemovalSafety": "이 OMP 설치를 안전하게 확인할 수 없습니다. 다시 미리 보고, 네이티브 상태가 바뀌었다면 현재 버전을 가져온 뒤 제거하세요.",
   "plugins.error.ompRemovalFailed": "제거를 완료하지 못했습니다. 공유 캐시는 변경하지 않았습니다. 다시 미리 본 뒤 재시도하세요.",
   "plugins.error.ompNativeDestructive": "OMP 업데이트는 다른 프로젝트가 사용하는 공유 캐시를 교체할 수 있습니다. 안전한 업데이트 절차가 마련될 때까지 설치를 변경하지 않습니다.",

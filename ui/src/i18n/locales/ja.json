@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "{path} にインストールしました。Herdr はファイルの変更時に mod を再読み込みします。`place: none` の mod にはレイアウトのエントリが必要です。",
   "plugins.outcome.ompRemoved": "対象スコープから削除しました。共有キャッシュ、marketplace、plugin 設定は保持されています。",
   "plugins.outcome.ompDependenciesInstalled": "OMP のキャッシュで bun によりプラグインの npm 依存関係をインストールしました。OMP は次回起動時に拡張機能を読み込みます。",
+  "plugins.outcome.codexHookReview": "この Codex プラグインは hooks を宣言しています。/hooks で確認してください。開いているセッションがまだ以前のエラーを報告する場合は、セッションを再開してください。",
   "plugins.error.ompRemovalSafety": "この OMP インストールを安全に確認できません。再度プレビューし、状態が変わっている場合は現在のバージョンをインポートしてから削除してください。",
   "plugins.error.ompRemovalFailed": "削除は完了していません。共有キャッシュは変更していません。再度プレビューしてからやり直してください。",
   "plugins.error.ompNativeDestructive": "OMP 更新は他のプロジェクトが使う共有キャッシュを置換する可能性があります。安全な更新手順が確立するまでインストールは変更しません。",
