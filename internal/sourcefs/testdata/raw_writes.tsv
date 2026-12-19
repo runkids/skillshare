@@ -603,3 +603,9 @@ internal/config/config.go	(*Config).Save	os.MkdirAll	dir	config
 internal/config/config.go	(*Config).Save	os.WriteFile	path	config
 internal/plugin/state.go	(*Service).saveState	os.MkdirAll	s.managedRoot()	config
 internal/testutil/private_git.go	ServePrivateGit	os.Mkdir	filepath.Join(root, "org")	test-helper
+internal/hooks/tracked_snapshot.go	PublishTrackedSnapshot	os.MkdirAll	base	config
+internal/hooks/tracked_snapshot.go	PublishTrackedSnapshot	os.MkdirTemp	base	config
+internal/hooks/tracked_snapshot.go	PublishTrackedSnapshot	os.RemoveAll	tmp	config
+internal/hooks/tracked_snapshot.go	PublishTrackedSnapshot	os.Rename	tmp, dest	config
+internal/hooks/tracked_snapshot.go	tree	os.MkdirAll	filepath.Dir(path)	config
+internal/hooks/tracked_snapshot.go	tree	os.OpenFile	path	config

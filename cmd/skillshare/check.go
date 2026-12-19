@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/ui"
 )
 
@@ -64,10 +65,11 @@ type checkOutput struct {
 
 // checkOptions holds parsed arguments for check command
 type checkOptions struct {
-	names  []string // positional (0+ = all)
-	groups []string // --group/-G
-	json   bool
-	diff   bool // --diff: show each skill's changes since install
+	setupWarnings []string
+	names         []string // positional (0+ = all)
+	groups        []string // --group/-G
+	json          bool
+	diff          bool // --diff: show each skill's changes since install
 
 	// exitCode (--exit-code) makes a check that found anything not up to date
 	// exit 1, so CI can gate on it without parsing --json.
@@ -287,6 +289,12 @@ func runCheckCommand(args []string) error {
 	}
 
 	opts.parseOpts = parseOptsFromConfig(cfg)
+	opts.setupWarnings = trackedsetup.Warnings(cfg)
+	if !opts.json {
+		for _, w := range opts.setupWarnings {
+			ui.Warning("%s", w)
+		}
+	}
 
 	// No names and no groups → check all (existing behavior)
 	if len(opts.names) == 0 && len(opts.groups) == 0 {
@@ -416,7 +424,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 // everything that was checked.
 func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
-	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
+	output := checkOutput{Warnings: opts.setupWarnings, TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
 	if output.NewSkills == nil {
 		output.NewSkills = []checkNewSkill{}
 	}
@@ -796,7 +804,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 			TrackedRepos: repoResults,
 			Skills:       skillResults,
 			NewSkills:    newSkills,
-			Warnings:     resolveWarnings,
+			Warnings:     append(resolveWarnings, opts.setupWarnings...),
 		}
 		if output.NewSkills == nil {
 			output.NewSkills = []checkNewSkill{}

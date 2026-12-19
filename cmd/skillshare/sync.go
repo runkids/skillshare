@@ -19,6 +19,7 @@ import (
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -371,6 +372,10 @@ func cmdSync(args []string) error {
 			return writeJSONError(err)
 		}
 		return err
+	}
+
+	for _, warning := range trackedsetup.Warnings(cfg) {
+		fmt.Fprintln(os.Stderr, warning)
 	}
 
 	// Validate config before sync. A target with invalid settings fails alone:

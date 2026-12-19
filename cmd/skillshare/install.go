@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/skillmove"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/ui"
 	"skillshare/internal/validate"
 )
@@ -28,6 +29,7 @@ type installArgs struct {
 
 // installJSONOutput is the JSON representation for install --json output.
 type installJSONOutput struct {
+	Setup    *trackedsetup.Plan     `json:"setup,omitempty"`
 	Source   string                 `json:"source"`
 	Tracked  bool                   `json:"tracked"`
 	DryRun   bool                   `json:"dry_run"`
@@ -42,6 +44,7 @@ type installJSONOutput struct {
 }
 
 type installLogSummary struct {
+	Setup           *trackedsetup.Plan
 	Source          string
 	Mode            string
 	SkillCount      int
@@ -170,6 +173,18 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("--branch requires a non-empty value")
 			}
 			result.opts.Branch = branch
+		case arg == "--with-setup":
+			result.opts.SetupParts = "*"
+		case strings.HasPrefix(arg, "--with-setup="):
+			result.opts.SetupParts = strings.TrimPrefix(arg, "--with-setup=")
+			if result.opts.SetupParts == "" {
+				return nil, false, fmt.Errorf("--with-setup needs at least one part")
+			}
+		case strings.HasPrefix(arg, "--accept-setup="):
+			result.opts.SetupRevision = strings.TrimPrefix(arg, "--accept-setup=")
+			if result.opts.SetupRevision == "" {
+				return nil, false, fmt.Errorf("--accept-setup needs a revision")
+			}
 		case arg == "--track" || arg == "-t":
 			result.opts.Track = true
 		case arg == "--kind":
@@ -274,6 +289,21 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	}
 	if result.opts.HasSkillFilter() && result.opts.Yes {
 		return nil, false, fmt.Errorf("--skill and --yes cannot be used together")
+	}
+	if result.opts.SetupRevision != "" && result.opts.SetupParts == "" {
+		return nil, false, fmt.Errorf("--accept-setup requires --with-setup")
+	}
+	if result.opts.SetupParts != "" {
+		if result.sourceArg == "" {
+			return nil, false, fmt.Errorf("--with-setup requires a source argument")
+		}
+		if !result.opts.Track || result.opts.IsAgentMode() || result.opts.Update || result.opts.Force || result.opts.SkipAudit || result.opts.Into != "" {
+			return nil, false, fmt.Errorf("--with-setup requires a global --track skill install without --force, --update, --into or --skip-audit")
+		}
+		result.opts.Kind = "skill"
+		if result.jsonOutput && !result.opts.DryRun && result.opts.SetupRevision == "" {
+			return nil, false, fmt.Errorf("preview with --dry-run, then pass --accept-setup=<revision>")
+		}
 	}
 	if result.opts.HasSkillFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--skill cannot be used with --track")
@@ -482,6 +512,9 @@ func cmdInstall(args []string) error {
 		if parseErr != nil {
 			return parseErr
 		}
+		if parsed.opts.SetupParts != "" {
+			return fmt.Errorf("--with-setup requires global mode (-g)")
+		}
 		applyInstallJSONDefaults(parsed)
 
 		jsonUI := newJSONUISuppressor(parsed.jsonOutput)
@@ -608,7 +641,7 @@ func cmdInstall(args []string) error {
 	}
 
 	// If resolved from metadata with update/force, go directly to install
-	if resolvedFromMeta {
+	if resolvedFromMeta && parsed.opts.SetupParts == "" {
 		summary, err = handleDirectInstall(source, cfg, parsed.opts)
 		if summary.Mode == "" {
 			summary.Mode = "global"
@@ -656,6 +689,7 @@ func cmdInstall(args []string) error {
 // installOutputJSON converts an install summary to JSON and writes to stdout.
 func installOutputJSON(summary installLogSummary, start time.Time, installErr error) error {
 	output := installJSONOutput{
+		Setup:    summary.Setup,
 		Source:   summary.Source,
 		Tracked:  summary.Tracked,
 		DryRun:   summary.DryRun,
@@ -760,6 +794,8 @@ func printInstallHelp() {
 			{"-f, --force", "Overwrite existing skill; also continue if audit findings would block"},
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},
 			{"-b, --branch <ref>", "Git branch, tag, or commit SHA to install from (default: remote default)"},
+			{"--with-setup[=parts]", "Review agent folders and native hooks with --track -g.\nSelect e.g. agents@claude,hooks@codex (default: all matching)."},
+			{"--accept-setup=<revision>", "Accept exactly the reviewed --with-setup --dry-run plan"},
 			{"-t, --track", "Keep a Git checkout for updates; no selection prompt.\nCannot combine with --all, --yes, --skill, or --agent"},
 			{"-a, --agent <names>", "Select specific agents from a multi-agent repo (comma-separated)"},
 			{"-s, --skill <names>", "Select specific skills from multi-skill repo (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},

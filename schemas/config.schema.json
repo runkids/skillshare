@@ -321,6 +321,19 @@
       "description": "When true, fold $HOME prefixes back to ~ when serializing this config to YAML. Keeps the on-disk config portable across machines (e.g. when shared via dotfiles). The in-memory config is unaffected; Load() still expands ~ as usual.",
       "default": false
     },
+    "tracked_setups": {
+      "type": "object",
+      "description": "Selections and ownership fingerprints for tracked skill setup. Managed by install --with-setup.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["parts", "digest", "definitions"],
+        "properties": {
+          "parts": { "type": "array", "items": { "type": "string" } },
+          "digest": { "type": "string" },
+          "definitions": { "type": "string" }
+        }
+      }
+    },
     "extras": {
       "type": "array",
       "description": "Non-skill resources (rules, commands, etc.) to sync to specific target paths.",

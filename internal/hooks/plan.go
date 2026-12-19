@@ -527,6 +527,9 @@ func (s *Service) Preview() (*Plan, error) {
 
 // previewSource plans a sync; replace and adopt are root + "\x00" + entry sets.
 func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) (*Plan, error) {
+	if err := s.checkTrackedSnapshots(source); err != nil {
+		return nil, err
+	}
 	s = s.memoProbe()
 	state, stateBytes, err := s.loadLedger()
 	if err != nil {

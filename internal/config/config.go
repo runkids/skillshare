@@ -2,6 +2,7 @@ package config
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -393,6 +394,16 @@ type ExtraConfig struct {
 	Targets []ExtraTargetConfig `yaml:"targets,omitempty"`
 }
 
+// HomeRelative returns a portable copy, leaving the live paths expanded.
+func (e ExtraConfig) HomeRelative() ExtraConfig {
+	e.Source = utils.FoldHomePath(e.Source)
+	e.Targets = slices.Clone(e.Targets)
+	for i := range e.Targets {
+		e.Targets[i].Path = utils.FoldHomePath(e.Targets[i].Path)
+	}
+	return e
+}
+
 // GlobalSources overrides default source directories for global resources.
 // New in v0.19.16 — mirrors ProjectSources for project mode.
 // When a field is set, it takes precedence over the corresponding legacy
@@ -405,6 +416,18 @@ type GlobalSources struct {
 	Skills string `yaml:"skills,omitempty"`
 	Agents string `yaml:"agents,omitempty"`
 	Extras string `yaml:"extras,omitempty"`
+}
+
+// TrackedSetup records the selections and ownership of generated definitions.
+type TrackedSetup struct {
+	Parts       []string `yaml:"parts"`
+	Digest      string   `yaml:"digest"`
+	Definitions string   `yaml:"definitions"`
+}
+
+// SetupName is the namespace for a tracked checkout's generated resources.
+func SetupName(repo string) string {
+	return fmt.Sprintf("tracked-%x", sha256.Sum256([]byte(repo)))[:24]
 }
 
 // Config holds the application configuration
@@ -436,6 +459,7 @@ type Config struct {
 	projectOverlay *projectOverlay
 	// projectExtras are the extras of existing project folders, resolved by
 	// expandProjects. Save never writes them; EffectiveExtras adds them.
+	TrackedSetups map[string]TrackedSetup `yaml:"tracked_setups,omitempty"`
 	projectExtras []ExtraConfig
 	Extras        []ExtraConfig       `yaml:"extras,omitempty"`
 	Ignore        []string            `yaml:"ignore,omitempty"`
@@ -959,6 +983,17 @@ func (c *Config) Save() error {
 	payload := c.withoutProjectTargets()
 	if c.PreserveTildeOnSave {
 		payload = payload.cloneForSave()
+	} else if len(payload.TrackedSetups) > 0 {
+		// Generated links travel with the config, even if unrelated paths stay absolute.
+		payload.Extras = slices.Clone(payload.Extras)
+		for repo := range payload.TrackedSetups {
+			prefix := SetupName(repo) + "-"
+			for i, e := range payload.Extras {
+				if strings.HasPrefix(e.Name, prefix) {
+					payload.Extras[i] = e.HomeRelative()
+				}
+			}
+		}
 	}
 	data, err := marshalConfigFile(path, payload, schemaComment)
 	if err != nil {

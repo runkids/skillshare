@@ -183,6 +183,40 @@ Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
 **After install:** `skillshare sync`
 
+## Follow a tracked skill’s agents and hooks
+
+```bash
+skillshare install owner/editor --track --with-setup -g --dry-run
+skillshare install owner/editor --track --with-setup -g
+skillshare sync --all -g
+```
+
+Review the files, commands and destinations before confirming. To select a subset, use
+`--with-setup=agents@claude,agents@codex,hooks@codex`. The default selects matching
+configured targets on first install and follows those parts on later reviews. The preview lists
+parts that disappeared for removal. Pass a new list to change the selection.
+Only accepting the preview removes old definitions and their managed agent links.
+Run `skillshare sync --all -g` to apply hook changes.
+For automation, preview with `--dry-run --json`, review the checkout and `setup` object,
+then repeat with `--accept-setup=<setup.revision>`. Never auto-accept a new revision.
+
+Global whole-repository installs only. The generated extras follow Markdown files in
+`agents/claude/` and `agents/opencode/` and TOML files in `agents/codex/`.
+On POSIX, Claude Code and Codex can also use `PreToolUse` and `Stop` commands from
+`hooks/hooks.json`. Use a positive timeout and a literal command such as
+`node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same form with `${PLUGIN_ROOT}`.
+No commands are inferred from a README. Use agent-only selection for unsupported hooks.
+Avoid duplicate manual or native plugin registrations.
+
+`update` fetches changes. Use `sync --all -g` for agent additions and removals.
+Hooks keep running from a local snapshot until you repeat the install review and sync
+on that machine. Any file change can affect a script, including a dependency change.
+`status -g --json` reports pending reviews under `setup_warnings`. Host trust is separate.
+The checkout must be link-free and at most 128 MiB excluding Git metadata.
+Leave the generated `tracked_setups` ownership records intact. After uninstall,
+run `sync hooks -g` to withdraw the hooks. Old snapshots stay in the local state
+directory so a retained native command still has its files.
+
 ## check
 
 Check for available updates and validate skill metadata.

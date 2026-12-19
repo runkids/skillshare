@@ -41,7 +41,8 @@ type uninstallMode struct {
 	dryRunGitignore func(t *uninstallTarget) string // "" prints no line
 	gitignoreDir    string
 	gitignoreEntry  func(t *uninstallTarget) string // "" leaves .gitignore alone
-	afterRemove     func(removed map[string]bool)   // extra state cleanup, may be nil
+	beforeRemove    func(string) error
+	afterRemove     func(removed map[string]bool) // extra state cleanup, may be nil
 	preflight       uninstallPreflightMessages
 	bundleDeclared  func(bundle string) bool // whether bundles: still declares it
 }
@@ -380,6 +381,16 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 	// Preflight refuses a linked folder that is itself a skill before it looks
 	// at git state, so a dirty checkout is never told to retry with --force.
+	if mode.beforeRemove != nil {
+		for _, t := range targets {
+			if err := mode.beforeRemove(t.name); err != nil {
+				if opts.jsonOutput {
+					return jsonError(err)
+				}
+				return err
+			}
+		}
+	}
 	checkItems := mode.items(targets)
 	if opts.dryRun {
 		for i := range checkItems {

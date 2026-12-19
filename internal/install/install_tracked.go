@@ -153,10 +153,26 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 				result.Warnings = append(result.Warnings, fmt.Sprintf("replacing tracked repo '%s' removes %s from it", trackedName, strings.Join(dropped, ", ")))
 			}
 		}
+		if sameRepo && opts.SetupReview != nil {
+			if err := src.CheckNoLink(destRel); err != nil {
+				return nil, err
+			}
+			if err := auditTrackedRepo(destPath, result, opts); err != nil {
+				return nil, err
+			}
+			if err := opts.SetupReview(destPath, destPath); err != nil {
+				return nil, err
+			}
+			result.Action = "review existing checkout"
+			return result, nil
+		}
 		if opts.Update {
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
+			if opts.SetupReview != nil {
+				return nil, fmt.Errorf("tracked repo %q already exists. Choose a different --name or uninstall the existing repo first", trackedName)
+			}
 			hint := trackForceHint(source.Raw, opts.Into)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
@@ -179,7 +195,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		replacing = true
 	}
 
-	if opts.DryRun {
+	if opts.DryRun && opts.SetupReview == nil {
 		result.Action = "would clone"
 		return result, nil
 	}
@@ -266,6 +282,15 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, err
 	}
 
+	if opts.SetupReview != nil {
+		if err := opts.SetupReview(clonePath, destPath); err != nil {
+			return nil, err
+		}
+		if opts.DryRun {
+			result.Action = "would clone and configure setup"
+			return result, nil
+		}
+	}
 	if replacing {
 		// Keep the old repo until the new one is in place, as swapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)

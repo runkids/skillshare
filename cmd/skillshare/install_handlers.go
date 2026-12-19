@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +14,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/sync"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 	"skillshare/internal/validate"
@@ -38,6 +42,59 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		SkipAudit:      opts.SkipAudit,
 		AuditVerbose:   opts.AuditVerbose,
 		AuditThreshold: opts.AuditThreshold,
+	}
+
+	if opts.SetupParts != "" {
+		if trackedKind != "skill" || source.HasSubdir() {
+			return logSummary, fmt.Errorf("--with-setup requires a whole skill repository")
+		}
+		if err := trackedsetup.CheckPlugin(cfg, source.CloneURL); err != nil {
+			return logSummary, err
+		}
+		opts.SetupReview = func(root, dest string) error {
+			plan, err := trackedsetup.Discover(cfg, root, dest, opts.SetupParts)
+			if err != nil {
+				return err
+			}
+			logSummary.Setup = plan
+			var accepted bool
+			ui.WithLivePaused(func() {
+				fmt.Printf("Setup for %q: %s\n", plan.Repo, strings.Join(plan.Parts, ", "))
+				for _, part := range plan.Removed {
+					fmt.Printf("  Remove %q\n", part)
+				}
+				for _, file := range plan.Files {
+					fmt.Printf("  Agent %q\n", file)
+				}
+				for _, target := range slices.Sorted(maps.Keys(plan.Hooks.Bindings)) {
+					events, _ := json.Marshal(plan.Hooks.Bindings[target].Events)
+					fmt.Printf("  Hooks %q: %s\n", target, events)
+				}
+				fmt.Printf("  Revision %s\n", plan.Revision)
+				if !opts.DryRun && opts.SetupRevision == "" && ui.IsTTY() {
+					accepted, err = ui.ConfirmAction("Save these definitions for sync --all? Review the checkout before approving code.", false)
+				}
+			})
+			if err != nil {
+				return err
+			}
+			if opts.DryRun {
+				return nil
+			}
+			if opts.SetupRevision == "" {
+				if !ui.IsTTY() {
+					return fmt.Errorf("preview with --dry-run and pass --accept-setup=<revision>")
+				}
+				if !accepted {
+					return fmt.Errorf("setup declined")
+				}
+				opts.SetupRevision = plan.Revision
+			}
+			if opts.SetupRevision != plan.Revision {
+				return fmt.Errorf("setup changed since preview; review again")
+			}
+			return nil
+		}
 	}
 
 	// Clone with a spinner; the Source row follows once it is done
@@ -74,6 +131,11 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	}
 
 	treeSpinner.Stop()
+	if logSummary.Setup != nil && !opts.DryRun {
+		if err := logSummary.Setup.Apply(cfg, result.RepoPath, opts.SetupRevision); err != nil {
+			return logSummary, fmt.Errorf("checkout at %s; setup not saved: %w", result.RepoPath, err)
+		}
+	}
 	ui.StepDone("Source", sourceLabel(source.Raw))
 	if opts.Into != "" {
 		ui.StepContinue("Into", opts.Into)
@@ -126,7 +188,9 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			}
 			next = append(next, "skillshare update agents --all", "update tracked agent repos later")
 		} else {
-			if result.SkillCount > 0 {
+			if logSummary.Setup != nil {
+				next = append(next, "skillshare sync --all -g", "apply the reviewed setup; host trust stays local")
+			} else if result.SkillCount > 0 {
 				next = append(next, "skillshare sync", "link them into your targets")
 			}
 			// --into places the repo in a folder; update takes the path from the source root.

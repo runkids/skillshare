@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
@@ -548,6 +549,22 @@ func cmdUninstall(args []string) error {
 				return t.name
 			}
 			return ""
+		},
+		beforeRemove: func(name string) error {
+			if _, ok := cfg.TrackedSetups[filepath.ToSlash(name)]; ok {
+				return trackedsetup.CheckOwner(cfg, filepath.ToSlash(name))
+			}
+			return nil
+		},
+		afterRemove: func(names map[string]bool) {
+			if len(cfg.TrackedSetups) == 0 {
+				return
+			}
+			if err := trackedsetup.Detach(cfg, names); err != nil {
+				ui.Warning("Tracked setup: %v", err)
+				return
+			}
+			ui.Note("Run skillshare sync hooks -g to remove detached hooks")
 		},
 		preflight:      globalUninstallPreflight,
 		bundleDeclared: bundleDeclaredForScope(""),

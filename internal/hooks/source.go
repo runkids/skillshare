@@ -529,3 +529,32 @@ func ReferenceWarning(configPath, target string) string {
 	}
 	return fmt.Sprintf("%s %s %s; remove it there too or the next hooks sync fails", strings.Join(places, ", "), verb, target)
 }
+
+// SetManagedEntry patches one generated declaration without re-encoding
+// unrelated entries, codeFile references or project scopes.
+func SetManagedEntry(section *yaml.Node, name string, entry *Entry) error {
+	if section.Kind == 0 {
+		if entry == nil {
+			return nil
+		}
+		*section = yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	}
+	entries := field(section, "entries")
+	if entries == nil {
+		if entry == nil {
+			return nil
+		}
+		if err := put(section, "entries", map[string]Entry{}); err != nil {
+			return err
+		}
+		entries = field(section, "entries")
+	}
+	if entries == nil || entries.Kind != yaml.MappingNode {
+		return fmt.Errorf("invalid hooks.entries")
+	}
+	if entry == nil {
+		drop(entries, name)
+		return nil
+	}
+	return put(entries, name, entry)
+}
