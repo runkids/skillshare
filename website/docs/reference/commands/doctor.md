@@ -120,6 +120,7 @@ Version
 | Check | What It Verifies |
 |-------|-----------------|
 | Config | Config file exists and is valid |
+| Shared settings | When [`shared.path`](../targets/configuration.md#shared) is set: the shared settings file is usable, with its applied, skipped and overridden extra counts. A file that cannot be used, or an absolute path outside the home directory (`not portable`), is a warning naming the reason, never the value. JSON check name `shared_settings` |
 | Source | Source directory exists and is readable |
 | Agents | Agents source directory exists (if configured) |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |

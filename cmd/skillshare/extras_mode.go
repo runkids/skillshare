@@ -108,6 +108,9 @@ func cmdExtrasMode(args []string) error {
 		if loadErr != nil {
 			return loadErr
 		}
+		if err := cfg.RefuseSharedOwned(name); err != nil {
+			return err
+		}
 		extras = cfg.Extras
 		configPath = config.ConfigPath()
 		saveFn = cfg.Save

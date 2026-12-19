@@ -212,6 +212,10 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return err
 	}
 
+	if err := cfg.RefuseSharedOwned(o.name); err != nil {
+		return err
+	}
+
 	if o.force {
 		cfg.Extras = removeExtraByName(cfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, cfg.Extras); err != nil {

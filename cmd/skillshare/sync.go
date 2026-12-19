@@ -575,11 +575,18 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
-			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			}, dryRun, force, "", agentPaths)
+		if extras := cfg.EffectiveExtras(); hasAll && (len(extras) > 0 || cfg.Shared != nil) {
+			var extrasEntries []syncExtrasJSONEntry
+			var extrasErr error
+			if unavailable := cfg.SharedFileErr(); unavailable != nil {
+				extrasErr = unavailable
+				linkWarnings = append(linkWarnings, unavailable.Error())
+			} else {
+				agentPaths := collectAgentTargetPathsGlobal(cfg)
+				extrasEntries, extrasErr = runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
+					return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+				}, dryRun, force, "", agentPaths)
+			}
 			if syncErr == nil {
 				syncErr = extrasErr
 			}

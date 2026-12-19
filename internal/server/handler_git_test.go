@@ -912,3 +912,106 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestHandlePull_SkillsScopeIgnoresUnusableSharedFile(t *testing.T) {
+	s, src := newTestServer(t)
+	extrasDir := filepath.Join(filepath.Dir(src), "extras", "rules")
+	target := t.TempDir()
+	if err := os.MkdirAll(extrasDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extrasDir, "rule.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "git_root: skills\nsource: " + src + "\ntargets: {}\nextras:\n  - name: rules\n    targets: [{path: " + target + "}]\nshared: {path: missing.yaml}\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	pushRemoteFile(t, remote, "other.md", "new")
+	rr := postPull(s, `{}`)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) {
+		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandlePull_SharedUpToDateAndConflicts(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		conflict   bool
+		body       string
+		wantResult string
+	}{
+		{"up-to-date extras scope", false, `{}`, `"success":true`},
+		{"conflicting extras", true, `{"alwaysSync":true}`, `"success":false`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conflict := tc.conflict
+			s, extrasDir, _, target := setupExtrasScopePull(t)
+			if err := os.MkdirAll(filepath.Join(extrasDir, "rules"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(extrasDir, "rules", "rule.md"), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, extrasDir, "add", "-A")
+			testutil.RunGit(t, extrasDir, "commit", "-m", "rule")
+			testutil.RunGit(t, extrasDir, "push")
+			shared := "version: 1\nextras:\n  - name: team\n    source: " + filepath.Join(extrasDir, "rules") + "\n    file: rule.md\n    targets: [{path: " + target + ", mode: copy}]\n"
+			if err := os.WriteFile(filepath.Join(filepath.Dir(config.ConfigPath()), "team.yaml"), []byte(shared), 0644); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(config.ConfigPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !conflict {
+				data = []byte("git_root: extras\nsource: " + s.cfg.Source + "\ntargets: {}\n")
+			} else {
+				data = []byte(strings.Replace(string(data), "  - name: rules\n    targets:", "  - name: rules\n    file: rule.md\n    targets:", 1))
+			}
+			data = append(data, []byte("\nshared: {path: team.yaml}\n")...)
+			if err := os.WriteFile(config.ConfigPath(), data, 0644); err != nil {
+				t.Fatal(err)
+			}
+			rr := postPull(s, tc.body)
+			if rr.Code != 200 {
+				t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+			}
+			if !strings.Contains(rr.Body.String(), tc.wantResult) {
+				t.Fatalf("unexpected result: %s", rr.Body.String())
+			}
+			_, err = os.Lstat(filepath.Join(target, "rule.md"))
+			if conflict && !os.IsNotExist(err) {
+				t.Fatalf("conflicting extra applied: %v", err)
+			}
+			if !conflict && err != nil {
+				t.Fatalf("shared extra missing: %v; %s", err, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandlePull_ExtrasTargetFailureReportsFailure(t *testing.T) {
+	s, _, remote, _ := setupExtrasScopePull(t)
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, []byte("block"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "git_root: extras\nsource: " + s.cfg.Source + "\nmode: merge\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + filepath.Join(blocker, "rules") + "\n"
+	if err := os.WriteFile(config.ConfigPath(), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pushRemoteFile(t, remote, "rules/team.md", "# rule\n")
+	rr := postPull(s, `{}`)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"success":false`) || !strings.Contains(rr.Body.String(), "extras sync failed") {
+		t.Fatalf("expected failed extras sync, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if entry := latestOpsEntry(t, s); entry.Command != "pull" || entry.Status != "error" {
+		t.Fatalf("oplog: %+v", entry)
+	}
+}

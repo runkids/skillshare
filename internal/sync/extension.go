@@ -61,7 +61,7 @@ func ResolveExtensionSpec(ext, extensionsDir string) (*ExtensionSpec, error) {
 		return nil, nil
 	}
 	execPath := filepath.Join(extensionsDir, ext)
-	if strings.ContainsAny(ext, "/\\") || strings.HasPrefix(ext, ".") {
+	if config.IsExtensionPath(ext) {
 		execPath = config.ExpandPath(ext)
 	}
 	return LoadExtensionSpec(execPath, ext)

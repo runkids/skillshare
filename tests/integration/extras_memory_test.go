@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/memory"
@@ -90,5 +91,24 @@ func TestExtrasMemory_Delete(t *testing.T) {
 			sb.RunCLIInDir(dir, "extras", "memory", "show", "LEARNED.md", scope).AssertFailure(t)
 			sb.RunCLIInDir(dir, "extras", "memory", "show", "INDEX.md", scope).AssertSuccess(t)
 		})
+	}
+}
+
+func TestExtrasMemory_SharedSourceDoesNotCreateOverride(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := filepath.Dir(sb.ConfigPath)
+	grWrite(t, filepath.Join(dir, "team.yaml"), "version: 1\nextras:\n  - name: memory\n    source: ./notes\n")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nshared: {path: ./team.yaml}\n")
+	sb.RunCLI("extras", "memory", "init", "-g").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(dir, "notes", "INDEX.md")); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(sb.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "name: memory") {
+		t.Fatalf("local override: %s", b)
 	}
 }

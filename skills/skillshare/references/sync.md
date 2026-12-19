@@ -168,6 +168,8 @@ skillshare pull --dry-run      # Preview
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
 
+With `shared.path` set, the `sync extras` a `root` or `extras` pull runs also applies the shared extras. If the shared file cannot be used, `pull` still fetches and merges, then exits non-zero naming the cause; fix the file on the machine that published it and push.
+
 **Project mode:** Use `git pull` directly, then `skillshare sync`.
 
 ## Common Workflows

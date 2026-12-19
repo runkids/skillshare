@@ -27,6 +27,7 @@ import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import { Input } from '../components/Input';
 import PageHeader from '../components/PageHeader';
+import SharedFileNotice from '../components/SharedFileNotice';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -188,7 +189,8 @@ export default function GitSyncPage() {
   // Commit local changes, merge the remote and sync targets, then push, like
   // push --pull. Targets sync even when nothing new arrives. An empty remote
   // is pushed first and synced after. A pull conflict stops here and opens the
-  // review; sync again after applying.
+  // review; sync again after applying. A pull that reports failure (its
+  // warnings say why) stops before pushing and reports no success.
   const syncBoth = () =>
     run('syncBoth', async () => {
       if (dryRun) return setNote(t('gitSync.syncBoth.preview'));
@@ -197,14 +199,18 @@ export default function GitSyncPage() {
         setMessage('');
       }
       setPulled(null);
-      const pullAndSync = () => api.pull({ force: false, dryRun: false, alwaysSync: true });
+      const pullAndSync = async () => {
+        const res = await api.pull({ force: false, dryRun: false, alwaysSync: true });
+        setPulled(res);
+        return res.success;
+      };
       try {
-        setPulled(await pullAndSync());
+        if (!(await pullAndSync())) return;
         await api.push({});
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'remote_empty')) throw err;
         await api.push({});
-        setPulled(await pullAndSync());
+        if (!(await pullAndSync())) return;
       }
       toast(t('gitSync.toast.syncedBoth'), 'success');
     });
@@ -334,6 +340,7 @@ export default function GitSyncPage() {
       )}
 
       <div className="mb-6 flex flex-col gap-4 empty:hidden">
+        <SharedFileNotice status={status.sharedFile} />
         {status.scopeMismatch && status.mismatchScope && (
           <div className="ss-note bad !items-center">
             <AlertTriangle size={16} />

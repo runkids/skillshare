@@ -958,6 +958,9 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 		if err != nil {
 			return "", err
 		}
+		if err := cfg.RefuseSharedOwned(name); err != nil {
+			return "", err
+		}
 		if err := setMode(cfg.Extras); err != nil {
 			return "", err
 		}
@@ -1053,7 +1056,7 @@ func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*c
 			return extra, []config.ExtraTargetConfig{t}, nil
 		}
 	}
-	return extra, extra.Targets, nil
+	return nil, nil, fmt.Errorf("target %q not found for extra %q", targetPath, name)
 }
 
 func (m extrasListTUIModel) projectRoot() string {
@@ -1064,6 +1067,19 @@ func (m extrasListTUIModel) projectRoot() string {
 }
 
 func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
+	if m.projCfg == nil {
+		cfg, err := config.Load()
+		if err != nil {
+			return "", err
+		}
+		if err := cfg.SharedFileErr(); err != nil {
+			return "", err
+		}
+		if err := cfg.ValidateExtras(); err != nil {
+			return "", err
+		}
+		m.cfg = cfg
+	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
 	if err != nil {
 		return "", err
@@ -1104,6 +1120,16 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
+	if m.projCfg == nil {
+		cfg, err := config.Load()
+		if err != nil {
+			return "", err
+		}
+		if err := cfg.SharedFileErr(); err != nil {
+			return "", err
+		}
+		m.cfg = cfg
+	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
 	if err != nil {
 		return "", err
@@ -1158,6 +1184,9 @@ func (m extrasListTUIModel) doFlattenToggle(name string, t extrasTargetInfo) tea
 			cfg, loadErr := config.Load()
 			if loadErr != nil {
 				return extrasActionDoneMsg{err: loadErr}
+			}
+			if err := cfg.RefuseSharedOwned(name); err != nil {
+				return extrasActionDoneMsg{err: err}
 			}
 			if err := applyExtraTarget(cfg.Extras, name, targetPath, func(et *config.ExtraTargetConfig) { et.Flatten = newFlatten }); err != nil {
 				return extrasActionDoneMsg{err: err}
