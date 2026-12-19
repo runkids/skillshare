@@ -321,3 +321,43 @@ func TestServiceExactKeysWindows(t *testing.T) {
 		t.Fatal("case-equivalent roots accepted")
 	}
 }
+
+// The dashboard passes the folder as typed, without StoredKey.
+func TestServiceAdd_SavesTypedTildeRootWithSlashesWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("\\ is a path separator only on Windows")
+	}
+	entry := config.ManagedProject{Targets: []string{"claude"}, Skills: &config.ResourceTargetConfig{}}
+	for name, add := range map[string]func(*Service) (Item, error){
+		"put": func(s *Service) (Item, error) {
+			r, err := s.Put(`~\code\app`, entry, PutOptions{Create: true})
+			return *r.Item, err
+		},
+		"scan": func(s *Service) (Item, error) {
+			r, err := s.Scan(`~\code\app`, entry, []string{"."}, PutOptions{})
+			return *r.Item, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+			if err := os.MkdirAll(filepath.Join(home, "code", "app"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(home, "config.yaml")
+			if err := os.WriteFile(path, []byte("targets: {}\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			s := NewService(path, func() (*config.Config, error) { return config.LoadReadOnlyPath(path) })
+			item, err := add(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, _ := os.ReadFile(path)
+			if item.Root != "~/code/app" || !strings.Contains(string(raw), "  ~/code/app:\n") {
+				t.Fatalf("root %q, saved config:\n%s", item.Root, raw)
+			}
+		})
+	}
+}

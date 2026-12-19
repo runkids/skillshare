@@ -198,13 +198,8 @@ func copyComments(old, cur *yaml.Node, l *links) {
 	switch {
 	case old.Kind == yaml.MappingNode && cur.Kind == yaml.MappingNode:
 		for i := 0; i+1 < len(old.Content); i += 2 {
-			j := 0
-			for ; j+1 < len(cur.Content); j += 2 {
-				if cur.Content[j].Value == old.Content[i].Value {
-					break
-				}
-			}
-			if j+1 >= len(cur.Content) {
+			j := keyIndex(cur, old.Content[i].Value)
+			if j < 0 {
 				if old.Content[i].Tag == "!!merge" {
 					// relinkMerge writes it back with its comments, or hands them on.
 					l.merges = append(l.merges, mergeEntry{old, cur, old.Content[i], old.Content[i+1]})
@@ -240,6 +235,20 @@ func copyComments(old, cur *yaml.Node, l *links) {
 		return
 	}
 	footOrphans(cur, orphaned)
+}
+
+// keyIndex returns the position of key in the mapping m, or -1. On Windows a ~\
+// key also finds the / spelling it is saved with.
+func keyIndex(m *yaml.Node, key string) int {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return i
+		}
+	}
+	if slashed := utils.SlashTildePath(key); slashed != key {
+		return keyIndex(m, slashed)
+	}
+	return -1
 }
 
 // footOrphans puts the comments of removed entries that no entry follows on the
