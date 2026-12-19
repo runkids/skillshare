@@ -214,22 +214,133 @@ func TestReleasePolicyReplacementNeedsReview(t *testing.T) {
 	if !releaseContains(t.Context(), flowSource, f.head, f.first) {
 		t.Fatal("forward switch requires unnecessary review")
 	}
-	a, _ := releaseHost(t)
-	a.apply(releaseAddRequest())
-	b, calls := releaseHost(t)
+	a := newHostFixture(t, false)
+	release := releaseAddRequest()
+	release.Targets = []string{"claude", "codex"}
+	a.apply(release)
+	b := newHostFixture(t, false)
 	req := releaseAddRequest()
 	req.Source, req.Track, req.TagPrefix = alias, "", nil
 	b.apply(req)
+	// Codex keeps its URL, so this target takes the ordinary update path.
+	req.Source, req.Targets = flowSource, []string{"codex"}
+	b.apply(req)
 	b.receive(a)
-	before := *calls
+	same := unchanged(t, b.service.statePath(), b.service.ConfigPath)
 	for _, r := range []Request{{Action: "sync"}, {Action: "update", All: true}} {
+		trace := filepath.Join(t.TempDir(), "git.trace")
+		t.Setenv("GIT_TRACE", trace)
 		p := b.preview(r)
-		if len(p.Changes) != 1 || p.Changes[0].Action != "skip" || !p.Changes[0].RequiresRevision {
+		if len(p.Changes) != 2 {
 			t.Fatalf("scheduled cleanup before review: %+v", p)
 		}
+		for _, c := range p.Changes {
+			if c.Action != "skip" || !c.RequiresRevision {
+				t.Fatalf("unreviewed switch: %+v", c)
+			}
+		}
+		raw, err := os.ReadFile(trace)
+		if err != nil || strings.Count(string(raw), " fetch --no-tags --filter=blob:none -- ") != 1 {
+			t.Fatalf("expected one history fetch per operation: %s %v", raw, err)
+		}
 		b.apply(r)
+		same()
+	}
+}
+
+func TestReleasePolicyDefaultPrefix(t *testing.T) {
+	f := newReleaseFlow(t)
+	f.tag = "v1.0.0"
+	h, calls := releaseHost(t)
+	add := releaseAddRequest()
+	add.TagPrefix = nil
+	h.apply(add)
+	before := *calls
+	original := readState(t, h.service).packages["demo"].Bindings["claude"]
+	v, bare := "v", ""
+	for _, prefix := range []*string{&v, nil} {
+		req := Request{Action: "update", Name: "demo", Track: "release", TagPrefix: prefix}
+		p := h.preview(req)
+		if len(p.Changes) != 1 || p.Changes[0].Action != "noop" || p.RequiresRevision {
+			t.Fatalf("equivalent policy: %+v", p)
+		}
+		h.apply(req)
+		d := readState(t, h.service)
+		decl := d.intent["demo"].Bindings["claude"]
+		applied := d.state.Bindings["demo"]["claude"].Applied
+		if (decl.TagPrefix == nil) != (prefix == nil) || applied.Intent != decl.fingerprint() || applied.Binding.Commit != original.Commit || applied.Binding.ReleaseTag != original.ReleaseTag || applied.Binding.Digest != original.Digest || d.packages["demo"].Bindings["claude"].RefChanged {
+			t.Fatalf("inconsistent receipt: %+v %+v", decl, applied)
+		}
+		h.apply(Request{Action: "sync"})
 	}
 	if *calls != before {
-		t.Fatal("replaced the installation without review")
+		t.Fatal("equivalent release policy reinstalled the plugin")
+	}
+	seen := Seen{Source: original.Source, Plugin: original.Plugin, Commit: original.Commit, Digest: original.Digest, Version: original.Version, Track: "release", ReleaseTag: f.tag, TagPrefix: &v}
+	if seen.movedTo(original) {
+		t.Fatal("explicit default invalidated batch approval")
+	}
+	seen.TagPrefix = &bare
+	if !seen.movedTo(original) {
+		t.Fatal("bare prefix matched default")
+	}
+	seen.TagPrefix = &v
+	for _, track := range []string{"", "invalid"} {
+		seen.Track, original.Track = track, track
+		if !seen.movedTo(original) {
+			t.Fatalf("invalid prefix accepted for track %q", track)
+		}
+	}
+}
+
+func TestReleasePolicyDisabledCandidateIsolation(t *testing.T) {
+	f := newReleaseFlow(t)
+	f.tag = "v1.0.0"
+	h, _ := releaseHost(t)
+	// The current release provides Claude, but no longer provides Pi.
+	writePluginFile(t, h.home, "config.yaml", `plugins:
+  version: 2
+  packages:
+    demo:
+      source: https://github.com/org/demo.git
+      plugin: demo
+      bindings:
+        claude: {}
+        pi:
+          source_ref: main
+          sync: false
+`)
+	req := Request{Action: "update", Name: "demo", Track: "release"}
+	p := h.preview(req)
+	if p.Blocked || len(p.Changes) != 2 || p.Changes[0].Action != "install" || !p.Changes[1].Failed || p.Changes[1].Action != "skip" {
+		t.Fatalf("one incompatible binding blocked the plan: %+v", p)
+	}
+	applyFailure(t, h.service, req)
+	d := readState(t, h.service)
+	if b := d.intent["demo"].Bindings["pi"]; b.Track != "" || b.SourceRef != "main" || b.Sync == nil || *b.Sync {
+		t.Fatalf("failed policy saved: %+v", b)
+	}
+	if b := d.packages["demo"].Bindings["claude"]; b.ReleaseTag != f.tag || b.Commit != f.first {
+		t.Fatalf("healthy binding skipped: %+v", b)
+	}
+}
+
+func TestReleasePolicyCandidateIsolation(t *testing.T) {
+	newReleaseFlow(t)
+	s := &Service{reads: &reads{}}
+	add := releaseAddRequest()
+	for _, action := range []string{"check", "sync"} {
+		for _, name := range []string{"demo", "removed"} {
+			d := declaration{Source: add.Source, Plugin: name, Track: add.Track, TagPrefix: add.TagPrefix}
+			c := Change{Name: name, Target: "pi", Action: action, Binding: Binding{Source: d.Source, Plugin: name}}
+			op := action
+			if op == "sync" {
+				op = "update"
+			}
+			got, err := s.checkOrUpdate(t.Context(), Request{Action: action}, c, op, d, true, true, Host{})
+			if err != nil || got.Action != "skip" || !got.Failed || got.Message == "" {
+				t.Fatalf("%s %s: %+v %v", action, name, got, err)
+			}
+		}
 	}
 }

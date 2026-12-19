@@ -30,7 +30,7 @@ func (seen Seen) movedTo(b Binding) bool {
 }
 
 func (seen Seen) matchesRecipe(b Binding) bool {
-	if seen.Track != b.Track || !samePrefix(seen.TagPrefix, b.TagPrefix) || seen.ReleaseTag != b.ReleaseTag {
+	if seen.Track != b.Track || !samePrefix(seen.Track, seen.SourceRef, seen.TagPrefix, b.TagPrefix) || seen.ReleaseTag != b.ReleaseTag {
 		return false
 	}
 	if b.Source == "" {

@@ -71,7 +71,19 @@ type localState struct {
 	Versions map[string]packageVersion          `json:"versions,omitempty"`
 }
 
-func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
+func (p packageDeclaration) recipe() declaration {
+	return declaration{Source: p.Source, SourceRef: p.SourceRef, Track: p.Track, TagPrefix: p.TagPrefix, Plugin: p.Plugin, Entry: p.Entry}
+}
+
+func (b declaration) fingerprint() string {
+	b.Sync = nil
+	// Hash the effective default consistently without rewriting the shared recipe.
+	if b.Track == "release" && b.SourceRef == "" && releasePrefix(b.TagPrefix) == "v" {
+		b.TagPrefix = nil
+	}
+	raw, _ := json.Marshal(b)
+	return hash(raw)
+}
 func (b declaration) runtime() Binding {
 	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Track: b.Track, TagPrefix: b.TagPrefix, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
 	if piNpm(b) {
@@ -283,7 +295,7 @@ func (d *document) manageRecipe(name, target string) (declaration, bool) {
 	}
 	if decl.Imported || decl.Source == "" {
 		pack := d.intent[name]
-		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Track: pack.Track, TagPrefix: pack.TagPrefix, Plugin: pack.Plugin, Entry: pack.Entry}
+		decl = pack.recipe()
 	}
 	decl.Sync = b.Sync
 	// An npm package offers no manage: Pi installs it from npm, and OMP's copy is its own add.
@@ -576,7 +588,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 					}
 				}
 			}
-			reviewReleaseSwitch(ctx, r, old, &c)
+			s.reviewReleaseSwitch(ctx, r, old, &c)
 			if c.Action == "skip" {
 				return []Change{c}, nil
 			}

@@ -7,7 +7,7 @@ type packageVersion struct {
 }
 
 func packageFingerprint(p packageDeclaration) string {
-	return (declaration{Source: p.Source, SourceRef: p.SourceRef, Track: p.Track, TagPrefix: p.TagPrefix, Plugin: p.Plugin, Entry: p.Entry}).fingerprint()
+	return p.recipe().fingerprint()
 }
 
 func (d *document) packageWithVersion(name string, p packageDeclaration) Package {

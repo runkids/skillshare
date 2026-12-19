@@ -373,7 +373,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			pack, exists := d.packages[name]
 			// The recorded source is where Agents are bound from later. It does not stop one Agent
 			// from using another distribution under the same name.
-			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef || pack.Track != discovered.Track || !samePrefix(pack.TagPrefix, discovered.TagPrefix))
+			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef || pack.Track != discovered.Track || !samePrefix(pack.Track, pack.SourceRef, pack.TagPrefix, discovered.TagPrefix))
 			if len(addTargets) == 0 {
 				// Only record the package; Agents are bound later from the same source.
 				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Track: discovered.Track, TagPrefix: discovered.TagPrefix, ReleaseTag: discovered.ReleaseTag, Commit: discovered.Commit, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
@@ -658,15 +658,21 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 					if r.Track == "" || !b.Selected() {
 						disc, err := s.discoverPolicy(ctx, decl)
-						if err != nil {
-							return nil, err
+						if err == nil {
+							err = checkReleaseProgress(b, *disc)
 						}
-						if err := checkReleaseProgress(b, *disc); err != nil {
-							return nil, err
+						var candidate *Candidate
+						if err == nil {
+							candidate, err = updateCandidate(disc, decl.Plugin, agent)
 						}
-						candidate, err := updateCandidate(disc, decl.Plugin, agent)
 						if err != nil {
-							return nil, err
+							failed, err := sourceChangeFailure(name, target, r.Track != "" && r.isolatesTargets(), err)
+							if err != nil {
+								return nil, err
+							}
+							failed.ID, failed.Binding = b.ID, b
+							appendPrepared(failed)
+							continue
 						}
 						if r.Track != "" && !b.Selected() {
 							// Save the policy only. Include the selected release in the
@@ -1280,8 +1286,8 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	if err == nil && source == b.Source {
 		err = checkReleaseProgress(b, *disc)
 	}
+	isolate := r.isolatesTargets() || recipe.Track != "" && (r.Action == "sync" || r.Action == "check")
 	if err != nil {
-		isolate := r.isolatesTargets() || recipe.Track != "" && (r.Action == "sync" || r.Action == "check")
 		if !isolate {
 			if recipe.Track != "" {
 				err = fmt.Errorf("%s/%s: %w", c.Name, target, err)
@@ -1296,11 +1302,11 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	}
 	candidate, candidateErr := updateCandidate(disc, plugin, agent)
 	if candidateErr != nil {
-		if candidate == nil && !r.isolatesTargets() {
+		if candidate == nil && !isolate {
 			return c, candidateErr
 		}
 		c.Action = "blocked"
-		if r.isolatesTargets() {
+		if isolate {
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()
@@ -1342,7 +1348,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	if disc.Track != "" && !recipe.samePolicy(b) {
-		reviewReleaseSwitch(ctx, r, b, &c)
+		s.reviewReleaseSwitch(ctx, r, b, &c)
 	}
 
 	return c, nil
@@ -1351,7 +1357,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 // addBindingCommand is the plugin add command that gives name a binding for target, from the
 // source the package records, or one of its bindings records, in the scope s serves.
 func (s *Service) addBindingCommand(pack packageDeclaration, name, target string) string {
-	from := declaration{Source: pack.Source, SourceRef: pack.SourceRef, Track: pack.Track, TagPrefix: pack.TagPrefix, Plugin: pack.Plugin, Entry: pack.Entry}
+	from := pack.recipe()
 	if from.Source == "" {
 		for _, t := range slices.Sorted(maps.Keys(pack.Bindings)) {
 			if b := pack.Bindings[t]; b.Source != "" {

@@ -19,12 +19,17 @@ func releasePrefix(p *string) string {
 	return *p
 }
 
-func samePrefix(a, b *string) bool {
-	return a == b || a != nil && b != nil && *a == *b
+// Only valid release policies have a default prefix. A stray prefix on
+// an ordinary ref must never satisfy a checked recipe.
+func samePrefix(track, ref string, a, b *string) bool {
+	if track == "" {
+		return a == nil && b == nil
+	}
+	return validatePolicy("", ref, track, a) == nil && validatePolicy("", ref, track, b) == nil && releasePrefix(a) == releasePrefix(b)
 }
 
 func (d declaration) samePolicy(b Binding) bool {
-	return d.SourceRef == b.SourceRef && d.Track == b.Track && samePrefix(d.TagPrefix, b.TagPrefix)
+	return d.SourceRef == b.SourceRef && d.Track == b.Track && samePrefix(d.Track, d.SourceRef, d.TagPrefix, b.TagPrefix)
 }
 
 func validatePolicy(source, ref, track string, prefix *string) error {
@@ -76,10 +81,7 @@ func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery
 		return s.discover(ctx, d.Source, d.SourceRef, d.Entry)
 	}
 	prefix := releasePrefix(d.TagPrefix)
-	rel, err := s.reads.releases.get(d.Source+"\x00"+prefix, func() (resolvedRelease, error) {
-		tag, commit, err := lookupPluginRelease(ctx, d.Source, prefix)
-		return resolvedRelease{tag, commit}, err
-	})
+	rel, err := cachedRelease(ctx, &s.reads.releases, d.Source, prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -152,9 +154,13 @@ func releaseContains(ctx context.Context, source, commit, installed string) bool
 
 // Check both ordinary updates and source replacements before scheduling
 // native work. Only a named update can approve a non-forward switch.
-func reviewReleaseSwitch(ctx context.Context, r Request, old Binding, c *Change) {
+func (s *Service) reviewReleaseSwitch(ctx context.Context, r Request, old Binding, c *Change) {
 	next := c.Binding
-	if releaseContains(ctx, next.Source, next.Commit, old.Commit) {
+	key := next.Source + "\x00" + next.Commit + "\x00" + old.Commit
+	contains, _ := s.reads.ancestry.get(key, func() (bool, error) {
+		return releaseContains(ctx, next.Source, next.Commit, old.Commit), nil
+	})
+	if contains {
 		return
 	}
 	c.RequiresRevision = true
