@@ -108,18 +108,61 @@ func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, e
 // sparseLinksFetched fails when a link under subdir points to something the
 // sparse checkout left out, such as ../../shared/ref.md, so a caller that
 // copies subdir falls back to a full clone where the link resolves. A
-// tracked checkout keeps such links instead (#1030).
+// tracked checkout keeps such links instead (#1030). A directory link needs
+// its whole target tree fetched: another selected folder inside the target
+// makes the directory exist while leaving the rest out, and copying would
+// silently drop it.
 func sparseLinksFetched(repoPath, subdir string, extraEnv []string) error {
 	entries, err := gitLsTree(repoPath, extraEnv, strings.Trim(subdir, "/"))
 	if err != nil {
 		return err
 	}
+	visited := make(map[string]bool)
 	for _, e := range entries {
 		if e.mode != "120000" {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {
-			return fmt.Errorf("%s links to something the sparse checkout did not fetch", e.path)
+		if err := sparseLinkTargetFetched(repoPath, e.path, extraEnv, visited); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sparseLinkTargetFetched checks one link at repo-relative linkPath: its
+// target must exist, and a directory target inside the repository must have
+// every tracked entry present, following links inside it as well.
+func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visited map[string]bool) error {
+	if visited[linkPath] {
+		return nil
+	}
+	visited[linkPath] = true
+	absLink := filepath.Join(repoPath, filepath.FromSlash(linkPath))
+	info, err := os.Stat(absLink)
+	if err != nil {
+		return fmt.Errorf("%s links to something the sparse checkout did not fetch", linkPath)
+	}
+	target, err := os.Readlink(absLink)
+	if err != nil || filepath.IsAbs(target) || !info.IsDir() {
+		return nil
+	}
+	targetAbs := filepath.Clean(filepath.Join(filepath.Dir(absLink), target))
+	rel, err := filepath.Rel(repoPath, targetAbs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil
+	}
+	entries, err := gitLsTree(repoPath, extraEnv, filepath.ToSlash(rel))
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if _, err := os.Lstat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {
+			return fmt.Errorf("%s links to %s, which the sparse checkout only fetched in part", linkPath, filepath.ToSlash(rel))
+		}
+		if e.mode == "120000" {
+			if err := sparseLinkTargetFetched(repoPath, e.path, extraEnv, visited); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

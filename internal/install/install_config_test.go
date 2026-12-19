@@ -195,9 +195,10 @@ func TestMetadataSkillEntries_SkipsBundleSkills(t *testing.T) {
 	}
 }
 
-// Two missing skills of one repository must be restored from one sparse
-// clone of their folders, not a whole-repository clone (#1386).
-func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
+// configGroupRemote builds a bare remote holding files (repo-relative path
+// to content) and links (repo-relative path to link target).
+func configGroupRemote(t *testing.T, files, links map[string]string) string {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
@@ -207,17 +208,22 @@ func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
 	tmp := t.TempDir()
 	work := filepath.Join(tmp, "work")
 	remote := filepath.Join(tmp, "remote.git")
-	for rel, content := range map[string]string{
-		"skills/a/SKILL.md": "---\nname: a\n---\n# A\n",
-		"skills/b/SKILL.md": "---\nname: b\n---\n# B\n",
-		"unrelated/big.md":  "not fetched",
-	} {
-		p := filepath.Join(work, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+	for rel, content := range files {
+		path := filepath.Join(work, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
 			t.Fatal(err)
+		}
+	}
+	for rel, target := range links {
+		path := filepath.Join(work, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Skipf("symlinks not available: %v", err)
 		}
 	}
 	mustRunGit(t, "", "init", work)
@@ -226,15 +232,30 @@ func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
 	mustRunGit(t, work, "add", ".")
 	mustRunGit(t, work, "commit", "-m", "init")
 	mustRunGit(t, "", "clone", "--bare", work, remote)
+	return remote
+}
 
-	mk := func(name, subdir string) configSkillEntry {
-		return configSkillEntry{
-			dto:    SkillEntryDTO{Name: name},
-			source: &Source{Type: SourceTypeGitHTTPS, CloneURL: "file://" + remote, Subdir: subdir, Name: name},
-		}
+func configGroup(remote string, skills ...[2]string) configSkillGroup {
+	group := configSkillGroup{cloneURL: "file://" + remote}
+	for _, skill := range skills {
+		group.skills = append(group.skills, configSkillEntry{
+			dto:    SkillEntryDTO{Name: skill[0]},
+			source: &Source{Type: SourceTypeGitHTTPS, CloneURL: "file://" + remote, Subdir: skill[1], Name: skill[0]},
+		})
 	}
-	group := configSkillGroup{cloneURL: "file://" + remote, skills: []configSkillEntry{mk("a", "skills/a"), mk("b", "skills/b")}}
-	discovery, err := discoverConfigGroup(group, nil)
+	return group
+}
+
+// Two missing skills of one repository must be restored from one sparse
+// clone of their folders, not a whole-repository clone (#1386), and the
+// source must carry the full commit so the project lock can pin them.
+func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
+	remote := configGroupRemote(t, map[string]string{
+		"skills/a/SKILL.md": "---\nname: a\n---\n# A\n",
+		"skills/b/SKILL.md": "---\nname: b\n---\n# B\n",
+		"unrelated/big.md":  "not fetched",
+	}, nil)
+	discovery, err := discoverConfigGroup(configGroup(remote, [2]string{"a", "skills/a"}, [2]string{"b", "skills/b"}), nil)
 	if err != nil {
 		t.Fatalf("discoverConfigGroup() error = %v", err)
 	}
@@ -246,5 +267,49 @@ func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "unrelated", "big.md")); err == nil {
 		t.Fatal("unrelated folder was fetched; group clone is not sparse")
+	}
+	if len(discovery.Source.Commit) != 40 {
+		t.Fatalf("discovery.Source.Commit = %q, want the full 40-character SHA for the project lock", discovery.Source.Commit)
+	}
+}
+
+// A skill linking outside the group's folders falls back to the whole-repo
+// clone, so the link target is present as for a single skill (#1044).
+func TestDiscoverConfigGroup_LinkOutsideGroupFallsBack(t *testing.T) {
+	remote := configGroupRemote(t, map[string]string{
+		"skills/a/SKILL.md": "---\nname: a\n---\n# A\n",
+		"skills/b/SKILL.md": "---\nname: b\n---\n# B\n",
+		"other/README.md":   "linked",
+	}, map[string]string{
+		"skills/a/ref.md": "../../other/README.md",
+	})
+	discovery, err := discoverConfigGroup(configGroup(remote, [2]string{"a", "skills/a"}, [2]string{"b", "skills/b"}), nil)
+	if err != nil {
+		t.Fatalf("discoverConfigGroup() error = %v", err)
+	}
+	defer CleanupDiscovery(discovery)
+	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "other", "README.md")); err != nil {
+		t.Fatalf("fallback clone does not hold the link target: %v", err)
+	}
+}
+
+// A directory link whose target another group member only partly fetches
+// must also fall back: shared/ exists through shared/b, but copying
+// skills/a would drop shared/templates.
+func TestDiscoverConfigGroup_PartialDirectoryLinkFallsBack(t *testing.T) {
+	remote := configGroupRemote(t, map[string]string{
+		"skills/a/SKILL.md":     "---\nname: a\n---\n# A\n",
+		"shared/b/SKILL.md":     "---\nname: b\n---\n# B\n",
+		"shared/templates/t.md": "template",
+	}, map[string]string{
+		"skills/a/assets": "../../shared",
+	})
+	discovery, err := discoverConfigGroup(configGroup(remote, [2]string{"a", "skills/a"}, [2]string{"b", "shared/b"}), nil)
+	if err != nil {
+		t.Fatalf("discoverConfigGroup() error = %v", err)
+	}
+	defer CleanupDiscovery(discovery)
+	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "shared", "templates", "t.md")); err != nil {
+		t.Fatalf("fallback clone does not hold the full link target: %v", err)
 	}
 }

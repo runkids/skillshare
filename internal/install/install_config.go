@@ -136,6 +136,7 @@ func discoverConfigGroup(group configSkillGroup, onProgress ProgressCallback) (*
 		cleanupTempRepo(tempDir)
 		return DiscoverFromGitWithProgress(&repoSource, onProgress)
 	}
+	repoSource.recordCommit(repoPath)
 	skills := discoverSkillsIn(repoPath, repoPath, true)
 	applySkillInstallNames(skills, repoPath, repoSource.Name)
 	commitHash, _ := getGitCommit(repoPath)
