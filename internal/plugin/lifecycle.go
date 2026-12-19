@@ -24,7 +24,8 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 	defer unlock()
 	// CLI commands may cache discovery across preview and apply. Reuse
 	// immutable checkouts, but re-resolve the published tag and its commit.
-	if s.reads != nil {
+	bulk := s.reads != nil && r.Action == "update" && r.All
+	if s.reads != nil && !bulk {
 		m := &s.reads.releases
 		m.mu.Lock()
 		m.calls = nil
@@ -48,6 +49,9 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		}
 		return nil, fmt.Errorf("plugin state changed since preview; preview again")
 	}
+	if bulk {
+		recheckBulkReleases(ctx, p.Changes)
+	}
 	if len(r.Plugins) > 1 {
 		batch := *s
 		batch.batchSources = make(map[[2]string]pluginCheckout)
@@ -59,6 +63,40 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return batch.applyPlan(ctx, r, p)
 	}
 	return s.applyPlan(ctx, r, p)
+}
+
+func cachedRelease(ctx context.Context, cache *memo[resolvedRelease], source, prefix string) (resolvedRelease, error) {
+	return cache.get(source+"\x00"+prefix, func() (resolvedRelease, error) {
+		tag, commit, err := lookupPluginRelease(ctx, source, prefix)
+		return resolvedRelease{tag, commit}, err
+	})
+}
+
+// The CLI shares one discovery cache for update --all. Verify the complete
+// reviewed plan under the lock first. A release that moved or disappeared
+// since discovery can then only remove work, never authorize a new commit.
+func recheckBulkReleases(ctx context.Context, changes []Change) {
+	var fresh memo[resolvedRelease]
+	failed := make(map[[2]string]error)
+	for _, c := range changes {
+		b := c.Binding
+		if b.Track != "release" || (c.Action != "install" && c.Action != "update" && c.Action != "noop") {
+			continue
+		}
+		rel, err := cachedRelease(ctx, &fresh, b.Source, releasePrefix(b.TagPrefix))
+		if err == nil && (rel.tag != b.ReleaseTag || rel.commit != b.Commit) {
+			err = ErrSourceMoved
+		}
+		if err != nil {
+			failed[[2]string{c.Name, c.Target}] = err
+		}
+	}
+	// A replacement can include a removal before its install. Skip both.
+	for i, c := range changes {
+		if err := failed[[2]string{c.Name, c.Target}]; err != nil {
+			changes[i], _ = sourceChangeFailure(c.Name, c.Target, true, err)
+		}
+	}
 }
 
 // ompReplacementInstall is the install from a source that follows c when c removes an OMP
