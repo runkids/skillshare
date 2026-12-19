@@ -247,6 +247,18 @@ targets:
       others: "Copilot CLI picks skills per turn and documents no listing limit"
       overflow: "VS Code lists the remaining skills by name only"
     aliases: [github-copilot]
+  # Crow scans hidden project skills folders up to the Git root, then ~/.agents/skills.
+  # https://github.com/crow-cli/crow-cli/blob/938da81a230e567f60f491b09cc4df7858c309a0/src/crow_cli/agent/prompt.py#L235-L263
+  - name: crow
+    detect: "~/.agents/crow"
+    skills:
+      global: "~/.agents/skills"
+      project: ".agents/skills"
+    instructions:
+      global: "~/.agents/AGENTS.md"
+      project: "AGENTS.md"
+      same_as: universal
+    aliases: [crow-cli]
   - name: crush
     skills:
       global: "~/.config/crush/skills"
