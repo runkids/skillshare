@@ -517,6 +517,12 @@ func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string
 		return Change{}, fmt.Errorf("source preview did not resolve one target")
 	}
 	c := p.Changes[0]
+	// The nested add can report an incompatible Agent as a blocked
+	// change instead of returning an error. Isolate both outcomes before
+	// the caller schedules any removal of the previous installation.
+	if all && c.Action == "blocked" {
+		c.Action, c.Failed = "skip", true
+	}
 	c.Binding.Sync = decl.Sync
 	return c, nil
 }
@@ -568,9 +574,6 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets() || decl.Track != "", removal.ompRemoval)
 		if err != nil {
 			return nil, err
-		}
-		if r.isolatesTargets() && c.Action == "blocked" {
-			c.Action, c.Failed = "skip", true
 		}
 		if c.Failed {
 			return []Change{c}, nil

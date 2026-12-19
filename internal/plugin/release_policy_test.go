@@ -344,3 +344,37 @@ func TestReleasePolicyCandidateIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestReleasePolicySyncIncompatibleAgent(t *testing.T) {
+	f := newReleaseFlow(t)
+	h, _ := releaseHost(t)
+	writePluginFile(t, h.home, "config.yaml", `plugins:
+  version: 2
+  packages:
+    demo:
+      source: https://github.com/org/demo.git
+      plugin: demo
+      track: release
+      tag_prefix: demo-v
+      bindings:
+        claude: {}
+        pi: {}
+`)
+	req := Request{Action: "sync"}
+	// The release supports Claude but has no Pi entry. Check both first
+	// sync and preparing a replacement before removing a local plugin.
+	t.Run("replacement", func(t *testing.T) {
+		d := readState(t, h.service).intent["demo"].Bindings["pi"]
+		old := Change{Name: "demo", Target: "pi", Action: "remove"}
+		changes, err := h.service.sourceReplacementChanges(t.Context(), req, "demo", "pi", d, true, old, Host{})
+		if err != nil || len(changes) != 1 || changes[0].Action != "skip" || !changes[0].Failed || changes[0].Message == "" {
+			t.Fatalf("expected failure without removal, got %+v, %v", changes, err)
+		}
+	})
+	p := h.preview(req)
+	if p.Blocked || len(p.Changes) != 2 || p.Changes[0].Action != "install" || p.Changes[1].Action != "skip" || !p.Changes[1].Failed {
+		t.Fatalf("expected isolated failure, blocked=%v, changes=%+v", p.Blocked, p.Changes)
+	}
+	applyFailure(t, h.service, req)
+	assertReleaseSnapshot(t, h, f.tag, f.first, "Hello")
+}
