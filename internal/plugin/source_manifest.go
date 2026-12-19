@@ -365,12 +365,7 @@ func withoutHooks(components []string) []string {
 }
 
 func manifestValuePresent(raw json.RawMessage) bool {
-	switch strings.TrimSpace(string(raw)) {
-	case "", "null", "{}", "[]", `""`:
-		return false
-	default:
-		return true
-	}
+	return len(raw) > 0 && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null"
 }
 
 func manifestComponents(root, target string, m map[string]json.RawMessage, components []string) []string {
@@ -391,7 +386,7 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 		return components
 	}
 	for _, key := range []string{"rules", "themes", "contextFileName", "skills", "commands", "agents", "hooks", "mcpServers", "lspServers", "apps", "sessionStart", "systemPromptPath", "provides_hooks"} {
-		if raw, ok := m[key]; ok && string(raw) != "{}" && string(raw) != "[]" && string(raw) != "null" {
+		if raw, ok := m[key]; ok && manifestValuePresent(raw) {
 			kind := key
 			switch key {
 			case "sessionStart", "provides_hooks":
@@ -418,17 +413,21 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 	_ = json.Unmarshal(m["$schema"], &schema)
 	if schema == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {"mcp.json", "mcpServers"}}
-		var extensions struct {
-			OpenAI struct {
-				Hooks json.RawMessage `json:"hooks"`
-			} `json:"com.openai"`
+		var extensions, declaration map[string]json.RawMessage
+		_ = json.Unmarshal(m["extensions"], &extensions)
+		if raw, ok := extensions["com.openai"]; ok {
+			_ = json.Unmarshal(raw, &declaration)
+		} else if data, err := os.ReadFile(filepath.Join(root, ".codex-plugin", "plugin.json")); err == nil {
+			_ = json.Unmarshal(data, &declaration)
 		}
-		if json.Unmarshal(m["extensions"], &extensions) == nil && manifestValuePresent(extensions.OpenAI.Hooks) && !slices.Contains(components, "hooks") {
+		if manifestValuePresent(declaration["hooks"]) && !slices.Contains(components, "hooks") {
 			components = append(components, "hooks")
+		} else {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
 		}
 	} else if target == "codex" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {".mcp.json", "mcpServers"}, {".app.json", "apps"}}
-		if _, explicit := m["hooks"]; !explicit {
+		if !manifestValuePresent(m["hooks"]) {
 			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
 		}
 	}

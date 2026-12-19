@@ -850,16 +850,20 @@ func TestCodexHookReviewOutcomeCoversInstallAndUpdate(t *testing.T) {
 
 func TestCodexHookReviewOutcomeCoversSupportedDeclarations(t *testing.T) {
 	for _, test := range []struct {
-		name, target, manifest string
-		hooks                  bool
-		portable               bool
-		wantKey                string
+		name, target, manifest, compatibility string
+		hooks                                 bool
+		portable                              bool
+		wantKey                               string
 	}{
 		{name: "codex without hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`},
 		{name: "codex default hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
 		{name: "codex explicit hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
-		{name: "codex explicit empty hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":[]}`, hooks: true},
+		{name: "codex explicit empty hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":[]}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit null hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":null}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
 		{name: "portable OpenAI hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{"hooks":"./hooks/hooks.json"}}}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable compatibility hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "portable inline overrides compatibility", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{}}}`, compatibility: `{"name":"demo","version":"1.0.0","hooks":"./hooks/hooks.json"}`, portable: true},
+		{name: "portable default hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
 		{name: "claude with hooks", target: "claude", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -869,6 +873,9 @@ func TestCodexHookReviewOutcomeCoversSupportedDeclarations(t *testing.T) {
 			if test.portable {
 				if err := os.Remove(filepath.Join(source, ".codex-plugin", "plugin.json")); err != nil {
 					t.Fatal(err)
+				}
+				if test.compatibility != "" {
+					writeFile(t, source, ".codex-plugin/plugin.json", test.compatibility)
 				}
 			}
 			manifest := ".codex-plugin/plugin.json"
