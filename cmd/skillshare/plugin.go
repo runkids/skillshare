@@ -15,10 +15,12 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
 	"skillshare/internal/plugin"
+	"skillshare/internal/shared"
 	"skillshare/internal/ui"
 )
 
 type pluginOptions struct {
+	sharedPlan                    *plugin.Plan
 	request                       plugin.Request
 	json, dryRun, noTUI, noPlace  bool
 	force, skipAudit, acceptAudit bool
@@ -180,7 +182,7 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 			mode = modeProject
 		}
 	}
-	s := &plugin.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir()}
+	s := &plugin.Service{SaveShared: shared.NativeSave("plugins"), ConfigPath: config.ConfigPath(), StateDir: config.StateDir()}
 	if mode == modeProject {
 		s.ConfigPath = config.ProjectConfigPath(cwd)
 		s.ProjectRoot = cwd
@@ -220,6 +222,27 @@ func runPluginCommand(args []string) error {
 	o, err := parsePluginOptions(rest)
 	if err != nil {
 		return err
+	}
+	if o.request.Action == "sync" && s.ProjectRoot == "" {
+		if err := refreshSharedNative("plugins", o.dryRun, o.json, func(data []byte) error {
+			plan, err := s.PreviewConfig(context.Background(), o.request, data)
+			if err != nil {
+				return err
+			}
+			if o.revision != "" && plan.Revision != o.revision {
+				return fmt.Errorf("plugin state changed; preview again")
+			}
+			if !o.dryRun && plan.Blocked {
+				if !o.json {
+					printPluginPlan(plan)
+				}
+				return fmt.Errorf("plugin changes are blocked")
+			}
+			o.sharedPlan = plan
+			return nil
+		}); err != nil {
+			return err
+		}
 	}
 	if o.request.Action == "sync" && s.ProjectRoot != "" {
 		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {
@@ -558,7 +581,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			})
 		}
 	}
-	p, err := s.Preview(ctx, r)
+	p := o.sharedPlan
+	var err error
+	if p == nil {
+		p, err = s.Preview(ctx, r)
+	}
 	if err != nil {
 		return err
 	}

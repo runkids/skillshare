@@ -148,16 +148,16 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins、MCP、Hooks {#plugins-mcp-hooks}
 
-`push` と `pull` がバージョン管理するのは git root ディレクトリ内のファイルです。Plugins、hooks、MCP サーバーは `config.yaml` 内の設定であり、`config.yaml` がこの repository に含まれることはありません。デフォルトの `skills` scope では repo の外に置かれ、`root` scope では ignore されます。各マシンは独自の `config.yaml` を持ち、targets とパスもマシンごとに異なります。
+グローバルの `sync` と `pull` はリポジトリ直下の [`.skillshare.json`](/docs/reference/commands/shared) を読みます。受け取った plugins、MCP サーバー、hooks は、このマシンで内容を確認してから同期します。 使用するツールとローカルパスは各マシンの `config.yaml` に保持されます。
 
 | リソース | 保存先 | `push` / `pull` で移動するか |
 |---|---|---|
 | Skills | Skills source | はい |
 | Agents | Agents source | `git_root: agents` または `root` の場合 |
-| Extras | Extras source | `git_root: extras` または `root` の場合 |
-| MCP サーバー | `config.yaml`、または `sources.mcp` で指定したファイル | そのファイルが repository 内にある場合のみ |
-| Plugins | `config.yaml` の `plugins:` | いいえ |
-| Hooks | `config.yaml` の `hooks:` | いいえ |
+| Extras | Extras source + `.skillshare.json` | `git_root: extras` または `root` の場合 |
+| MCP サーバー | `.skillshare.json` / `sources.mcp` | 共有した場合 |
+| Plugins | `.skillshare.json` | 共有した場合 |
+| Hooks | `.skillshare.json` | 共有した場合 |
 
 別のマシンで pull した後、残りは自分で適用します：
 
@@ -200,7 +200,7 @@ Claude または Codex の plugin は、Agent 自身の marketplace にあるも
 
 ### Hooks {#hooks}
 
-Hooks には別ファイルがありません。`config.yaml` の `hooks:` セクションを別のマシンにコピーし、`skillshare sync hooks` を実行します。
+`lint` という hook を受け取ったら、`skillshare shared review hooks lint` でコマンドを確認し、承認後に `skillshare sync hooks -g` を実行します。
 
 ### 各マシンに残るもの {#per-machine}
 

@@ -148,16 +148,16 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins, MCP, Hooks {#plugins-mcp-hooks}
 
-`push`와 `pull`은 git root 디렉터리 안의 파일만 버전 관리합니다. Plugins, hooks, MCP 서버는 `config.yaml`의 설정이며, `config.yaml`은 이 repository에 절대 포함되지 않습니다. 기본 `skills` scope에서는 repo 밖에 있고, `root` scope에서는 ignore됩니다. 각 머신은 자신만의 `config.yaml`과 targets, 경로를 유지합니다.
+전역 `sync`와 `pull`은 저장소 루트의 [`.skillshare.json`](/docs/reference/commands/shared)을 읽습니다. 받은 plugins, MCP 서버, hooks는 이 머신에서 검토한 후 동기화하세요. 설치된 도구와 로컬 경로는 각 머신의 `config.yaml`에 유지됩니다.
 
 | 리소스 | 저장 위치 | `push` / `pull`로 이동 여부 |
 |---|---|---|
 | Skills | Skills source | 예 |
 | Agents | Agents source | `git_root: agents` 또는 `root`일 때 |
-| Extras | Extras source | `git_root: extras` 또는 `root`일 때 |
-| MCP 서버 | `config.yaml`, 또는 `sources.mcp`가 지정한 파일 | 그 파일이 repository 안에 있을 때만 |
-| Plugins | `config.yaml`의 `plugins:` | 아니요 |
-| Hooks | `config.yaml`의 `hooks:` | 아니요 |
+| Extras | Extras source + `.skillshare.json` | `git_root: extras` 또는 `root`일 때 |
+| MCP 서버 | `.skillshare.json` / `sources.mcp` | 공유한 경우 |
+| Plugins | `.skillshare.json` | 공유한 경우 |
+| Hooks | `.skillshare.json` | 공유한 경우 |
 
 다른 머신에서 pull한 뒤 나머지는 직접 적용합니다:
 
@@ -200,7 +200,7 @@ Agent 자체 marketplace의 Claude 또는 Codex plugin은 네이티브 ID로 대
 
 ### Hooks {#hooks}
 
-Hooks에는 별도 파일이 없습니다. `config.yaml`의 `hooks:` 섹션을 다른 머신에 복사한 뒤 `skillshare sync hooks`를 실행하세요.
+`lint`라는 hook을 받으면 `skillshare shared review hooks lint`로 명령을 확인한 뒤 승인하고 `skillshare sync hooks -g`를 실행하세요.
 
 ### 각 머신에 남는 것 {#per-machine}
 

@@ -234,12 +234,31 @@ func runHooksRestore(service *hooks.Service, o hooksOptions) error {
 // finishHooksMutation previews first and applies with that preview's revision, so
 // native files edited in between are reported instead of being overwritten.
 func finishHooksMutation(service *hooks.Service, command string, mutation hooks.Mutation, o hooksOptions) error {
-	p, err := service.PreviewMutation(mutation)
-	if err != nil {
-		return err
+	var p *hooks.Plan
+	var err error
+	if command == "hooks sync" && service.ProjectRoot == "" {
+		err = refreshSharedNative("hooks", o.dryRun, o.json, func(data []byte) error {
+			p, err = service.PreviewConfig(data, mutation.ReplaceNames...)
+			if err != nil {
+				return err
+			}
+			return checkHooksPreview(p, o, mutation.ReplaceNames...)
+		})
+		if err != nil {
+			return err
+		}
 	}
-	if err := checkHooksPreview(p, o, mutation.ReplaceNames...); err != nil || o.dryRun {
-		return err
+	if p == nil {
+		p, err = service.PreviewMutation(mutation)
+		if err != nil {
+			return err
+		}
+		if err := checkHooksPreview(p, o, mutation.ReplaceNames...); err != nil {
+			return err
+		}
+	}
+	if o.dryRun {
+		return nil
 	}
 	start := time.Now()
 	result, err := service.Mutate(mutation, p.Revision, o.sync)

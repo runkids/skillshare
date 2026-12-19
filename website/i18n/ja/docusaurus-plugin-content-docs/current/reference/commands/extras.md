@@ -81,6 +81,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--exclude <pattern>` | 一致するファイルをスキップする（[ファイルフィルター](#choosing-files)）。複数指定可。`symlink` モードや `--file` とは併用不可 |
 | `--source <path>` | この Extras 用のカスタム Source ディレクトリ（`extras_source` とデフォルトを上書き。Project モードではプロジェクトルートからの相対パス） |
 | `--force` | すでに存在する Extras を上書き |
+| `--machine-local` | このグローバル extra の定義をこのマシンだけに保存します。ファイルは Git のスコープに従います。 |
 | `--no-tui` | インタラクティブウィザードをスキップし、CLI フラグのみを使用 |
 | `--project, -p` | Project 設定（`.skillshare/`）内に作成 |
 | `--global, -g` | グローバル設定内に作成 |
@@ -112,7 +113,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` は設定を書き込むだけです。Source ファイルの作成や sync は行いません。単一ファイルの Extras では、Source と Target のファイルのフルパスを表示します。
+`extras init` は定義を保存します。ファイルの作成と同期は別途行います。単一ファイルの場合はソースとターゲットのフルパスを表示します。
 
 ```
   Source    ~/dotfiles/prompts/system.md

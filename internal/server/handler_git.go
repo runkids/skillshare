@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
+	"skillshare/internal/shared"
 )
 
 type gitStatusResponse struct {
@@ -812,22 +813,17 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 
 	// Sync what the pulled scope holds, as the CLI does. Skills always sync
 	// from the skills source, whatever directory git_root points at.
-	syncPulledExtras := func() {
-		for _, extra := range s.syncExtras("", false, false) {
-			for _, msg := range extra.Warnings {
-				resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))
-			}
-			for _, t := range extra.Targets {
-				for _, msg := range append([]string{t.Error}, t.Errors...) {
-					if msg != "" {
-						resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras sync failed for %s (%s): %s", extra.Name, t.Target, msg))
-					}
-				}
-				for _, msg := range t.Warnings {
-					resp.Warnings = append(resp.Warnings, fmt.Sprintf("extras %s (%s): %s", extra.Name, t.Target, msg))
-				}
-			}
+	if !s.IsProjectMode() {
+		notes, err := shared.Reconcile(s.cfg, false)
+		if err != nil {
+			s.writeOpsLog("pull", "error", start, map[string]any{"scope": "ui"}, err.Error())
+			writeError(w, http.StatusBadRequest, "pulled, but shared definitions could not be applied: "+err.Error())
+			return
 		}
+		resp.Warnings = append(resp.Warnings, notes...)
+	}
+	syncPulledExtras := func() {
+		resp.Warnings = append(resp.Warnings, extraSyncWarnings(s.syncExtras("", false, false))...)
 	}
 	switch scope := s.cfg.GitRoot; {
 	case info.UpToDate && !body.AlwaysSync:
@@ -873,4 +869,24 @@ func stagingMessage(message string, warnings []string) string {
 		message += "\nWarning: " + warning
 	}
 	return message
+}
+
+func extraSyncWarnings(results []extraSyncResult) []string {
+	var warnings []string
+	for _, extra := range results {
+		for _, msg := range extra.Warnings {
+			warnings = append(warnings, fmt.Sprintf("extras %s: %s", extra.Name, msg))
+		}
+		for _, t := range extra.Targets {
+			for _, msg := range append([]string{t.Error}, t.Errors...) {
+				if msg != "" {
+					warnings = append(warnings, fmt.Sprintf("extras sync failed for %s (%s): %s", extra.Name, t.Target, msg))
+				}
+			}
+			for _, msg := range t.Warnings {
+				warnings = append(warnings, fmt.Sprintf("extras %s (%s): %s", extra.Name, t.Target, msg))
+			}
+		}
+	}
+	return warnings
 }

@@ -8,11 +8,14 @@ import (
 	"strings"
 
 	"github.com/gofrs/flock"
+	"gopkg.in/yaml.v3"
 )
 
 // Service is scoped to one Skillshare config; StateDir is shared across scopes so
 // separate configs cannot silently take over each other's native registrations.
 type Service struct {
+	// SaveShared wraps global declaration edits when a repository owns them.
+	SaveShared  func(before []byte, after *yaml.Node, write func() error) error
 	ConfigPath  string
 	ProjectRoot string
 	Home        string

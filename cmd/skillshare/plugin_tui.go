@@ -309,6 +309,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	if err != nil {
 		return err
 	}
+	o.sharedPlan = nil // the interactive request may also include native installs
 	o.revision = p.Revision
 	return executePlugin(s, o)
 }

@@ -13,6 +13,11 @@ func MigrateExtrasDir(configDir string, extras []ExtraConfig) []string {
 	var warnings []string
 
 	for _, extra := range extras {
+		// An explicit source never used the legacy folder. In particular,
+		// imported names must not move unrelated folders in the config directory.
+		if extra.Source != "" {
+			continue
+		}
 		name := extra.Name
 		oldPath := filepath.Join(configDir, name)
 		newPath := filepath.Join(configDir, "extras", name)

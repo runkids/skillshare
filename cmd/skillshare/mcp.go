@@ -248,13 +248,42 @@ func cmdSyncMCP(args []string) error {
 	if o.piOptions != nil || o.toolFlags() || o.name != "" || o.url != "" || o.from != "" || o.file != "" || len(o.command) > 0 || o.targets != nil || o.replace || o.sync || o.disabled || o.keepFiles {
 		return fmt.Errorf("sync mcp accepts only --dry-run, --json, --revision, --replace-entry and scope flags")
 	}
+	var p *mcp.Plan
+	if service.ProjectRoot == "" {
+		err = refreshSharedNative("mcp", o.dryRun, o.json, func(data []byte) error {
+			var err error
+			p, err = service.PreviewConfig(data, o.replaceEntries...)
+			if err != nil {
+				return err
+			}
+			if o.revision != "" && o.revision != p.Revision {
+				return fmt.Errorf("MCP configuration changed since preview; preview again")
+			}
+			if !o.dryRun && p.Blocked {
+				if err := printMCPPlan(p, o.json); err != nil {
+					return err
+				}
+				if !o.json {
+					printMCPConflictReplaceHint(service, p, o.replaceEntries)
+				}
+				return fmt.Errorf("MCP conflicts found; no files changed")
+			}
+			o.revision = p.Revision
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
 	if service.ProjectRoot != "" {
 		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
 			return err
 		}
 	}
 	if o.dryRun {
-		p, err := service.PreviewResolved(o.replaceEntries)
+		if p == nil {
+			p, err = service.PreviewResolved(o.replaceEntries)
+		}
 		if err != nil {
 			return err
 		}

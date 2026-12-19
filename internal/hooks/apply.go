@@ -318,6 +318,9 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	if err != nil {
 		return nil, err
 	}
+	if s.ProjectRoot == "" && len(source.touched) > 0 {
+		source.saveShared = s.SaveShared
+	}
 	// Sync writes every enabled entry, so it waits until no broken one is left.
 	if err := source.problem(); sync && err != nil {
 		return nil, err

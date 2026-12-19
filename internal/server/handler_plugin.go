@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/plugin"
+	"skillshare/internal/shared"
 )
 
 // pluginServiceSnapshot builds the plugin service under s.mu.RLock and releases it.
@@ -23,7 +24,7 @@ func (s *Server) pluginServiceSnapshot() *plugin.Service {
 }
 
 func (s *Server) pluginService() *plugin.Service {
-	service := &plugin.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), HostReads: &s.pluginReads}
+	service := &plugin.Service{SaveShared: shared.NativeSave("plugins"), ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), HostReads: &s.pluginReads}
 	if s.IsProjectMode() {
 		service.GlobalConfigPath = config.ConfigPath()
 	} else {

@@ -210,7 +210,7 @@ func targetPlaceholder(n int) string {
 }
 
 // cmdExtrasInitPrompt asks for a new extra when no arguments are provided.
-func cmdExtrasInitPrompt(mode runMode, cwd string) error {
+func cmdExtrasInitPrompt(mode runMode, cwd string, machineLocal bool) error {
 	result, err := askExtrasInit()
 	if errors.Is(err, ui.ErrCancelled) || (err == nil && result == nil) {
 		ui.Cancelled("created")
@@ -221,7 +221,7 @@ func cmdExtrasInitPrompt(mode runMode, cwd string) error {
 	}
 
 	start := time.Now()
-	opts := extrasInitOptions{name: result.name, source: result.source, file: result.file}
+	opts := extrasInitOptions{machineLocal: machineLocal, name: result.name, source: result.source, file: result.file}
 	if result.singleFile {
 		// Each target keeps its own file name and mode; merge is the default.
 		for _, t := range result.targets {

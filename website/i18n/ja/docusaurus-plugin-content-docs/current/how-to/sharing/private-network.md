@@ -123,7 +123,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 100.101.102.103:8765 
 
 ## 制限事項 {#limits}
 
-- `push` と `pull` が運ぶのは Skill、Agent、extras であり、各マシンの `config.yaml` は含まれません。Plugins、MCP サーバー、hooks は各マシンで個別にセットアップする必要があります。[Plugins、MCP、Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) を参照してください。
+- グローバルの `sync` と `pull` はリポジトリ直下の [`.skillshare.json`](/docs/reference/commands/shared) を読みます。受け取った plugins、MCP サーバー、hooks は、このマシンで内容を確認してから同期します。
 - ユーザー名が異なるマシンでは、保存されるホームパスも異なります。`config.yaml` を別の方法で共有する場合は、`preserve_tilde_on_save` を有効にしてください（[Configuration](/docs/reference/targets/configuration) を参照）。
 - macOS では、SSH 経由で起動したコマンドがログインキーチェーンにアクセスできないことがあります。HTTPS の remote で `ssh you@laptop skillshare pull` が認証情報のエラーで失敗する場合は、そのマシンでは SSH の remote かトークンの環境変数を使ってください。
 

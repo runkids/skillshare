@@ -20,7 +20,11 @@ type syncPluginsJSON struct {
 // `sync --all --plugins`. It never opens the plugin TUI and has no review prompt
 // to answer: plugin sync applies the plan it just previewed. --force and --quiet
 // do not apply to plugin sync and are ignored for this step.
-func runSyncPlugins(mode runMode, dryRun, jsonOutput bool) (*syncPluginsJSON, error) {
+func runSyncPlugins(mode runMode, dryRun, jsonOutput bool, preview *plugin.Plan) (*syncPluginsJSON, error) {
+	// Earlier sync steps may have changed the config; apply only a fresh plan.
+	if !dryRun {
+		preview = nil
+	}
 	scope := "-g"
 	if mode == modeProject {
 		scope = "-p"
@@ -31,14 +35,18 @@ func runSyncPlugins(mode runMode, dryRun, jsonOutput bool) (*syncPluginsJSON, er
 	}
 	if !jsonOutput {
 		ui.Section("Plugins")
-		o := pluginOptions{request: plugin.Request{Action: "sync"}, noTUI: true, dryRun: dryRun}
+		o := pluginOptions{sharedPlan: preview, request: plugin.Request{Action: "sync"}, noTUI: true, dryRun: dryRun}
 		return nil, s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
 	}
 	out := &syncPluginsJSON{}
 	err = s.WithDiscoveryCache(func() error {
 		ctx := context.Background()
 		r := plugin.Request{Action: "sync"}
-		p, err := s.Preview(ctx, r)
+		p := preview
+		var err error
+		if p == nil {
+			p, err = s.Preview(ctx, r)
+		}
 		if err != nil {
 			return err
 		}

@@ -43,7 +43,7 @@ flowchart TD
 |------|------------|
 | Targets | 検出されたすべての AI CLI |
 | Import | それらのツールにある既存の Skill すべて |
-| Git | オン。Skill のみをバージョン管理。remote を設定した場合は skills、agents、extras。Plugins、MCP servers、hooks は各マシンの `config.yaml` に残ります |
+| Git | オン。Skill のみをバージョン管理。remote を設定した場合は skills、agents、extras。plugins、MCP サーバー、hooks は `shared publish` で個別に共有できます |
 | 組み込み Skill | インストール |
 | Sync | はい |
 

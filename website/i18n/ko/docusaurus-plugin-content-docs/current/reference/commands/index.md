@@ -104,6 +104,7 @@ sidebar_position: 1
 | [commit](./commit.md) | push 없이 로컬 git commit 생성 |
 | [push](./push.md) | git remote에 commit 및 push |
 | [pull](./pull.md) | git remote에서 pull 후 동기화 |
+| [shared](/docs/reference/commands/shared) | 여러 머신에서 extras, MCP 서버, hooks, plugins 공유 |
 
 ## Security & Utilities
 

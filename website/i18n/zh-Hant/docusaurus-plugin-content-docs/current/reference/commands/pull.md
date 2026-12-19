@@ -42,7 +42,7 @@ flowchart TD
 
 拉取完成後，`pull` 會同步該 scope 所涵蓋的內容：`skills` 執行 `sync`，`agents` 執行 `sync agents`，`extras` 執行 `sync extras`，`root` 三者都執行。
 
-Plugins、MCP server 和 hooks 是 `config.yaml` 裡的設定，任何 scope 都不會追蹤它，所以 `pull` 不會帶來也不會套用它們。請參考 [跨機器 Sync — Plugins、MCP 與 Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)。
+全域 `sync` 與 `pull` 會讀取儲存庫根目錄的 [`.skillshare.json`](/docs/reference/commands/shared)。請先在本機審查收到的外掛、MCP 伺服器與 hooks，再進行同步。
 
 ## 先決條件
 

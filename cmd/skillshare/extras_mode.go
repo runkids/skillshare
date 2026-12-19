@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/ui"
 )
 
@@ -110,7 +111,7 @@ func cmdExtrasMode(args []string) error {
 		}
 		extras = cfg.Extras
 		configPath = config.ConfigPath()
-		saveFn = cfg.Save
+		saveFn = func() error { return shared.SaveExtra(cfg, name, name, false) }
 		validateFn = func() error { return cfg.ValidateExtras(name) }
 	}
 

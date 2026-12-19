@@ -136,7 +136,7 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 		}
 		return
 	}
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, name, false); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -268,7 +268,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(name, next.Name, false); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

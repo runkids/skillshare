@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/shared"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
@@ -961,7 +962,7 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 		if err := setMode(cfg.Extras); err != nil {
 			return "", err
 		}
-		if err := cfg.Save(); err != nil {
+		if err := shared.SaveExtra(cfg, name, name, false); err != nil {
 			return "", err
 		}
 	}
@@ -1053,7 +1054,7 @@ func (m extrasListTUIModel) resolveExtraWithTargets(name, targetPath string) (*c
 			return extra, []config.ExtraTargetConfig{t}, nil
 		}
 	}
-	return extra, extra.Targets, nil
+	return nil, nil, fmt.Errorf("target %q no longer belongs to extra %q", targetPath, name)
 }
 
 func (m extrasListTUIModel) projectRoot() string {
@@ -1064,43 +1065,68 @@ func (m extrasListTUIModel) projectRoot() string {
 }
 
 func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
+	var notices []string
+	if _, _, projectExtra := config.SplitProjectTarget(name); m.projCfg == nil && !projectExtra {
+		// Execute against a fresh snapshot, without mutating the TUI's copy
+		// while the background command runs.
+		cfg, err := config.Load()
+		if err != nil {
+			return "", err
+		}
+		notices, name, err = shared.ReconcileExtra(cfg, false, name)
+		if err != nil {
+			return "", err
+		}
+		m.cfg = cfg
+		m.sourceFunc = func(e config.ExtraConfig) string {
+			return config.ResolveExtrasSourceDir(e, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		}
+	}
 	extra, targets, err := m.resolveExtraWithTargets(name, targetPath)
+	if err != nil && len(notices) > 0 {
+		return strings.Join(notices, ", "), nil
+	}
 	if err != nil {
 		return "", err
 	}
 
 	sourceDir := m.sourceFunc(*extra)
 	projectRoot := m.projectRoot()
+	extDir := globalExtensionsDir()
+	if projectRoot != "" {
+		extDir = projectExtensionsDir(projectRoot)
+	}
+	opts := sync.ExtraRunOptions{ProjectRoot: projectRoot, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) { return resolveExtension(ext, extDir) }}
+	if name == config.AgentsExtraName {
+		if projectRoot != "" {
+			opts.AgentTargetPaths = collectAgentTargetPathsProject(projectRoot)
+		} else {
+			opts.AgentTargetPaths = collectAgentTargetPathsGlobal(m.cfg)
+		}
+	}
+	selected := *extra
+	selected.Targets = targets
+	run := shared.RunExtraTargets(m.cfg, selected, sourceDir, opts)
+	if run.SourceMissing {
+		return "", fmt.Errorf("source directory does not exist: %s", sourceDir)
+	}
 	synced := 0
-	for _, t := range targets {
-		mode := sync.EffectiveMode(t.Mode)
-		resolved := config.ExpandPath(t.Path)
-		// Resolve the per-target transform extension so the TUI sync applies
-		// it instead of copying files verbatim.
-		var spec *sync.ExtensionSpec
-		if t.Extension != "" {
-			effMode, modeErr := validateExtensionMode(t.Mode)
-			if modeErr != nil {
-				return "", fmt.Errorf("sync %s: %w", t.Path, modeErr)
-			}
-			mode = effMode
-			extDir := globalExtensionsDir()
-			if projectRoot != "" {
-				extDir = projectExtensionsDir(projectRoot)
-			}
-			var specErr error
-			spec, specErr = resolveExtension(t.Extension, extDir)
-			if specErr != nil {
-				return "", fmt.Errorf("sync %s: %w", t.Path, specErr)
+	for _, tr := range run.Targets {
+		if tr.SkippedBy != "" {
+			continue
+		}
+		for _, err := range []error{tr.ModeErr, tr.ExtensionErr, tr.Err} {
+			if err != nil {
+				return "", fmt.Errorf("sync %s: %w", tr.Path, err)
 			}
 		}
-		_, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot})
-		if err != nil {
-			return "", fmt.Errorf("sync %s: %w", t.Path, err)
+		if len(tr.Result.Errors) > 0 {
+			return "", fmt.Errorf("sync %s: %s", tr.Path, tr.Result.Errors[0])
 		}
 		synced++
 	}
-	return fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced), nil
+	notices = append(notices, fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced))
+	return strings.Join(notices, ", "), nil
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
@@ -1162,7 +1188,7 @@ func (m extrasListTUIModel) doFlattenToggle(name string, t extrasTargetInfo) tea
 			if err := applyExtraTarget(cfg.Extras, name, targetPath, func(et *config.ExtraTargetConfig) { et.Flatten = newFlatten }); err != nil {
 				return extrasActionDoneMsg{err: err}
 			}
-			if err := cfg.Save(); err != nil {
+			if err := shared.SaveExtra(cfg, name, name, false); err != nil {
 				return extrasActionDoneMsg{err: err}
 			}
 		}
@@ -1448,7 +1474,7 @@ func runExtrasListTUI(
 		if projCfg != nil {
 			mode = modeProject
 		}
-		if err := cmdExtrasInitPrompt(mode, cwd); err != nil {
+		if err := cmdExtrasInitPrompt(mode, cwd, false); err != nil {
 			return err
 		}
 	}

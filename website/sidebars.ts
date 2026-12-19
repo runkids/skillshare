@@ -181,6 +181,7 @@ const sidebars: SidebarsConfig = {
                 'reference/commands/trash',
                 'reference/commands/push',
                 'reference/commands/pull',
+                'reference/commands/shared',
               ],
             },
             {

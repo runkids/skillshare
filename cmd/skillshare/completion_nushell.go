@@ -21,6 +21,7 @@ def "nu-complete skillshare commands" [] {
         { value: "backup", description: "Create backup of targets" }
         { value: "restore", description: "Restore target from backup" }
         { value: "collect", description: "Collect local skills/agents from targets" }
+        { value: "shared", description: "Manage shared definitions" }
         { value: "pull", description: "Pull from git remote and sync" }
         { value: "push", description: "Commit and push source to git remote" }
         { value: "commit", description: "Create local git commit without pushing" }
@@ -789,12 +790,22 @@ export extern "skillshare tui" [
     --help(-h)               # Show help
 ]
 
+export extern "skillshare shared" [
+    command?: string@[list publish disable enable review]
+    kind?: string@[extras mcp hooks plugins]
+    name?: string
+    --json                   # List as JSON
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
 # Extras
 export extern "skillshare extras" [
     subcommand?: string@"nu-complete skillshare extras"
     name?: string
     --mode: string           # Sync mode (merge, copy, symlink, import, prepend, append)
     --target: string         # Target directory
+    --machine-local          # init: keep this extra on this machine
     --source: string         # init: custom source directory
     --file: string           # init: single-file extra
     --as: string             # Target filename

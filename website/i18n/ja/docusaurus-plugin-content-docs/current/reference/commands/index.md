@@ -104,6 +104,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | [commit](./commit.md) | push せずにローカルの git commit を作成 |
 | [push](./push.md) | commit して git remote に push |
 | [pull](./pull.md) | git remote から pull して sync |
+| [shared](/docs/reference/commands/shared) | マシン間で extras、MCP サーバー、hooks、plugins を共有 |
 
 ## セキュリティ & ユーティリティ
 

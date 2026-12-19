@@ -124,7 +124,7 @@ Use `--http-allow-insecure` only on a network that encrypts traffic itself, such
 
 ## Limits {#limits}
 
-- `push` and `pull` carry skills, agents, and extras, not each machine's `config.yaml`. Plugins, MCP servers, and hooks need their own setup on each machine; see [Plugins, MCP and hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks).
+- Global `sync` and `pull` read [`.skillshare.json`](/docs/reference/commands/shared) at the repository root. Review incoming plugins, MCP servers and hooks on this machine before syncing them.
 - Machines with different user names save different home paths. If you share `config.yaml` some other way, turn on `preserve_tilde_on_save` (see [Configuration](/docs/reference/targets/configuration)).
 - On macOS, a command started over SSH may not reach the login keychain. If `ssh you@laptop skillshare pull` fails on credentials for an HTTPS remote, use an SSH remote or a token environment variable for that machine.
 

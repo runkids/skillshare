@@ -128,7 +128,7 @@ func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, 
 		writeCodedError(w, http.StatusConflict, dirCode, diagnostic, map[string]string{"path": file})
 		return
 	}
-	if err := s.saveAndReloadConfig(); err != nil {
+	if err := s.saveExtra(extras[i].Name, extras[i].Name, false); err != nil {
 		fail(err)
 		return
 	}

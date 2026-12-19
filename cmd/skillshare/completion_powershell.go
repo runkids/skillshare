@@ -24,6 +24,7 @@ $_skillshareCompleter = {
             @{ Name = 'backup'; Desc = 'Create backup of targets' }
             @{ Name = 'restore'; Desc = 'Restore target from backup' }
             @{ Name = 'collect'; Desc = 'Collect local skills/agents from targets' }
+            @{ Name = 'shared'; Desc = 'Manage shared definitions' }
             @{ Name = 'pull'; Desc = 'Pull from git remote and sync' }
             @{ Name = 'push'; Desc = 'Commit and push source to git remote' }
             @{ Name = 'commit'; Desc = 'Create local git commit without pushing' }
@@ -110,6 +111,13 @@ $_skillshareCompleter = {
             @{ Name = 'remove'; Desc = 'Remove hub' }
             @{ Name = 'default'; Desc = 'Set default hub' }
             @{ Name = 'index'; Desc = 'Create skill index' }
+        )
+        'shared' = @(
+            @{ Name = 'list'; Desc = 'List shared definitions' }
+            @{ Name = 'publish'; Desc = 'Share a local definition' }
+            @{ Name = 'disable'; Desc = 'Disable locally' }
+            @{ Name = 'enable'; Desc = 'Enable locally' }
+            @{ Name = 'review'; Desc = 'Review this revision' }
         )
         'extras' = @(
             @{ Name = 'init'; Desc = 'Create extra resource type' }
@@ -229,7 +237,8 @@ $_skillshareCompleter = {
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--into', '--skills', '--exclude-skills', '--all-skills', '--no-skills', '--mcp', '--exclude-mcp', '--all-mcp', '--no-mcp', '--force', '-f', '--accept-audit', '--yes', '-y', '--skip-audit', '--share', '--accept-native', '--machine-local', '--audit-threshold', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras memory' = '--from', '--version', '--search', '--update-mode', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'extras' = '--mode', '--target', '--source', '--file', '--as', '--flatten', '--no-flatten', '--include', '--exclude', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-target', '--remove-target', '--prune', '--from', '--dry-run', '--force', '-f', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
+        'shared' = '--json', '--global', '-g', '--help', '-h'
+        'extras' = '--machine-local', '--mode', '--target', '--source', '--file', '--as', '--flatten', '--no-flatten', '--include', '--exclude', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-target', '--remove-target', '--prune', '--from', '--dry-run', '--force', '-f', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'status' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'new' = '--pattern', '-P', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
         'search' = '--json', '--list', '-l', '--hub', '--limit', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -246,6 +255,12 @@ $_skillshareCompleter = {
 
     $previousIndex = $elements.Count - 1
     if ($wordToComplete -ne '') { $previousIndex-- }
+    if ($cmd -eq 'shared' -and $previousIndex -eq 2 -and $subcmd -in @('publish', 'disable', 'enable', 'review')) {
+        @('extras', 'mcp', 'hooks', 'plugins') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+        return
+    }
     if ($cmd -eq 'mcp' -and $previousIndex -ge 0 -and $elements[$previousIndex] -in @('--target', '--from')) {
         @('claude', 'codex', 'cursor', 'vscode', 'opencode', 'kilocode', 'grok', 'antigravity', 'amp', 'claude-desktop', 'cline', 'copilot', 'factory', 'gemini', 'goose', 'hermes', 'junie', 'kiro', 'lmstudio', 'muse', 'openclaw', 'warp', 'windsurf', 'pi', 'omp') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)

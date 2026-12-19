@@ -17,6 +17,7 @@ import (
 
 // Source is a single resolved declaration plus the files used to obtain it.
 type Source struct {
+	saveShared func([]byte, *yaml.Node, func() error) error
 	ConfigPath string            `json:"configPath"`
 	Path       string            `json:"path"`
 	Targets    []string          `json:"targets"`
@@ -137,11 +138,31 @@ func LoadSource(configPath string) (*Source, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Source{ConfigPath: path, Path: path, Servers: map[string]Server{}, projectKeys: map[string]string{}, touched: map[string]bool{}, unmanaged: map[string]bool{}}
-	s.configBytes, err = os.ReadFile(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read MCP config: %w", err)
 	}
+	return parseSource(path, data)
+}
+
+// PreviewConfig preflights a proposed config against this service's native
+// destinations without saving the file or changing its ownership identity.
+func (s *Service) PreviewConfig(data []byte, resolutions ...Resolution) (*Plan, error) {
+	path, err := filepath.Abs(s.ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	source, err := parseSource(path, data)
+	if err != nil {
+		return nil, err
+	}
+	return s.previewResolved(source, resolutions)
+}
+
+func parseSource(path string, data []byte) (*Source, error) {
+	var err error
+	s := &Source{ConfigPath: path, Path: path, Servers: map[string]Server{}, projectKeys: map[string]string{}, touched: map[string]bool{}, unmanaged: map[string]bool{}}
+	s.configBytes = data
 	if err = parseYAML(s.configBytes, &s.configDoc); err != nil {
 		return nil, err
 	}

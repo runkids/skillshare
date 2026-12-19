@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+전역 `sync`와 `pull`은 저장소 루트의 [`.skillshare.json`](/docs/reference/commands/shared)을 읽습니다. 받은 plugins, MCP 서버, hooks는 이 머신에서 검토한 후 동기화하세요.
+
 Source에서 모든 Target으로 skill을 push합니다.
 
 MCP + hooks 연결 설정은 `skillshare sync mcp`를 사용하고, skill, agent, extras, MCP + hooks를
@@ -112,7 +114,7 @@ target에 명시적인 `path:`를 설정하면 해당 target은 이 정리에서
 Source에서 모든 target으로 skill을 push합니다.
 
 ```bash
-skillshare sync              # 모든 target에 skill을 sync
+skillshare sync              # 전역 모드에서 skills와 활성화된 공유 extras 동기화
 skillshare sync agents       # agent만 sync
 skillshare sync --all        # skill + agent + extras + MCP + hooks를 sync
 skillshare sync --dry-run    # 변경 사항 미리보기
@@ -573,7 +575,7 @@ flowchart TD
 Agent는 skill과 별도로 sync됩니다. agent만 sync하려면 `sync agents`를 사용하고, skill·agent·extras·MCP + hooks를 모두 포함하려면 `sync --all`을 사용하세요.
 
 ```bash
-skillshare sync              # skill만 sync(기본값)
+skillshare sync              # 전역 모드에서 skills와 활성화된 공유 extras 동기화
 skillshare sync agents       # agent만 sync
 skillshare sync --all        # skill + agent + extras + MCP + hooks를 sync
 ```

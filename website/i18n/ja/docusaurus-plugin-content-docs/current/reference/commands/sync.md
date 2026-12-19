@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+グローバルの `sync` と `pull` はリポジトリ直下の [`.skillshare.json`](/docs/reference/commands/shared) を読みます。受け取った plugins、MCP サーバー、hooks は、このマシンで内容を確認してから同期します。
+
 Skill を source からすべての targets にプッシュします。
 
 MCP 接続設定には `skillshare sync mcp` を、skills、agents、extras、MCP、hooks をまとめて含めるには
@@ -111,7 +113,7 @@ target に明示的な `path:` を設定すると、その target はクリー�
 Skill を source からすべての targets にプッシュします。
 
 ```bash
-skillshare sync              # skill をすべての targets に sync
+skillshare sync              # グローバルでは skills と有効な共有 extras を同期
 skillshare sync agents       # agents のみを sync
 skillshare sync --all        # skills + agents + extras + MCP + hooks を sync
 skillshare sync --dry-run    # 変更をプレビュー
@@ -572,7 +574,7 @@ flowchart TD
 Agents は skills とは別に sync されます。agents のみを sync するには `sync agents` を、skills、agents、extras、MCP、hooks をまとめて含めるには `sync --all` を使用してください。
 
 ```bash
-skillshare sync              # skills のみを sync（デフォルト）
+skillshare sync              # グローバルでは skills と有効な共有 extras を同期
 skillshare sync agents       # agents のみを sync
 skillshare sync --all        # skills + agents + extras + MCP + hooks を sync
 ```

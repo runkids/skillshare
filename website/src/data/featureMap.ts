@@ -21,7 +21,7 @@ export type FeatureGroup = {
 const C = '/docs/reference/commands/';
 const D = '/docs/';
 
-export const COMMAND_COUNT = 40;
+export const COMMAND_COUNT = 41;
 export const TARGET_COUNT = 84;
 
 export const FEATURE_GROUPS: FeatureGroup[] = [
@@ -95,6 +95,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     teaser: 'push · pull · --track',
     items: [
       {cmd: 'push / pull', what: 'Git-sync the source folder with any remote', kw: 'git remote machine laptop desktop github gitlab', href: C + 'push'},
+      {cmd: 'shared', what: 'Review and select shared extras, MCP servers, hooks and plugins', kw: 'machine local publish', href: C + 'shared'},
       {cmd: 'commit', what: 'Commit source changes locally without pushing', kw: 'git save', href: C + 'commit'},
       {cmd: 'install --track', what: 'Follow an organization repo; updates flow in with update', kw: 'team org standards tracked company', href: D + 'understand/tracked-repositories'},
       {cmd: '-p / project mode', what: 'Skills that ship with a repo, in .skillshare/', kw: 'project mode local repo team', href: D + 'understand/project-skills'},

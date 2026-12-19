@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/ui"
 )
 
@@ -172,16 +173,28 @@ func integrateRemote(source string, force, keepConfig bool, spinner *ui.Spinner,
 // extras are skipped when none are configured so sync does not print its
 // setup guide. The config is read again because the pull may have changed it.
 func syncPulledScope(cfg *config.Config) error {
-	extras := cfg.EffectiveExtras()
-	if pulled, err := config.Load(); err == nil {
-		cfg.Extras = pulled.Extras
-		extras = pulled.EffectiveExtras()
+	pulled, err := config.Load()
+	if err != nil {
+		return err
 	}
+	notes, err := shared.Reconcile(pulled, false)
+	if err != nil {
+		return err
+	}
+	for _, note := range notes {
+		ui.Note(note)
+	}
+	cfg.Extras = pulled.Extras
 	for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-		if args[0] == "extras" && len(extras) == 0 {
+		if args[0] == "extras" {
+			if extras := pulled.EffectiveExtras(); len(extras) > 0 {
+				if err := syncGlobalExtras(pulled, extras, false, false, false, false, time.Now(), nil); err != nil {
+					return err
+				}
+			}
 			continue
 		}
-		if err := cmdSync(args); err != nil {
+		if err := syncWithConfig(args, pulled); err != nil {
 			return err
 		}
 	}

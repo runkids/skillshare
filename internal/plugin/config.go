@@ -25,9 +25,13 @@ type document struct {
 }
 
 func (s *Service) load() (*document, error) {
-	raw, err := os.ReadFile(s.ConfigPath)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
+	raw := s.previewConfig
+	if raw == nil {
+		var err error
+		raw, err = os.ReadFile(s.ConfigPath)
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
 	}
 	d, err := decodeDocument(raw, s.accountAgents())
 	if err != nil {
@@ -42,7 +46,7 @@ func (s *Service) load() (*document, error) {
 		before, _ := json.Marshal(d.state)
 		s.captureLegacyAndVersions(d)
 		after, _ := json.Marshal(d.state)
-		if !bytes.Equal(before, after) {
+		if s.previewConfig == nil && !bytes.Equal(before, after) {
 			// A concurrent mutation owns persistence. Keep passive hints in memory
 			// until that operation, or the next unlocked read, records them.
 			unlock, lockErr := s.Lock()
@@ -334,8 +338,15 @@ func (s *Service) save(d *document) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err = os.Rename(f.Name(), path); err == nil {
+	write := func() error {
+		if err := os.Rename(f.Name(), path); err != nil {
+			return err
+		}
 		d.raw = data
+		return nil
 	}
-	return err
+	if s.ProjectRoot == "" && s.SaveShared != nil {
+		return s.SaveShared(current, &d.node, write)
+	}
+	return write()
 }

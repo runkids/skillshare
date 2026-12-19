@@ -379,7 +379,7 @@ func (s *Server) handleConvertTargetInstructions(w http.ResponseWriter, r *http.
 		} else {
 			s.cfg.Extras = append(s.cfg.Extras, shared)
 		}
-		if err := s.saveAndReloadConfig(); err != nil {
+		if err := s.saveExtra(body.ShareInto, shared.Name, false); err != nil {
 			s.writeOpsLog("instructions-convert", "error", start, args, err.Error())
 			writeCodedError(w, http.StatusInternalServerError, "instructions_convert_failed", err.Error(), map[string]string{"detail": err.Error()})
 			return

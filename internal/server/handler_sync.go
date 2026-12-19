@@ -16,6 +16,7 @@ import (
 	"skillshare/internal/listing"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
+	"skillshare/internal/shared"
 	"skillshare/internal/skillignore"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/usage"
@@ -80,6 +81,19 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The dashboard submits extras separately. Report pending definitions
+	// without importing, pruning or delivering anything outside this request.
+	if body.Kind == "" && body.Project == "" && !s.IsProjectMode() {
+		entries, err := shared.List(s.cfg)
+		if err != nil {
+			out.warnings = append(out.warnings, err.Error())
+		}
+		for _, entry := range entries {
+			if entry.Status == "pending" {
+				out.warnings = append(out.warnings, "pending review: skillshare shared review "+entry.Kind+" "+entry.Name)
+			}
+		}
+	}
 	resp := map[string]any{
 		"results":          out.results,
 		"warnings":         out.warnings,

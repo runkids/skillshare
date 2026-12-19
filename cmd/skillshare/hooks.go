@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	"skillshare/internal/shared"
 )
 
 type hooksOptions struct {
@@ -76,7 +77,7 @@ func hooksContext(args []string) (*hooks.Service, []string, error) {
 			mode = modeProject
 		}
 	}
-	service := &hooks.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
+	service := &hooks.Service{SaveShared: shared.NativeSave("hooks"), ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
 	if mode == modeProject {
 		service.ConfigPath = config.ProjectConfigPath(cwd)
 		service.ProjectRoot = cwd

@@ -14,10 +14,11 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	"skillshare/internal/shared"
 )
 
 func (s *Server) hooksService() *hooks.Service {
-	service := &hooks.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
+	service := &hooks.Service{SaveShared: shared.NativeSave("hooks"), ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
 	if !s.IsProjectMode() {
 		service.Accounts = hooksAccounts(s.cfg)
 	}

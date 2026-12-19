@@ -149,28 +149,28 @@ It commits your changes, merges what the other machines pushed, pushes, and sync
 
 ## Plugins, MCP and Hooks {#plugins-mcp-hooks}
 
-`push` and `pull` version the files in the git root directory. Plugins, hooks and MCP servers are settings in `config.yaml`, and `config.yaml` is never part of that repository: the default `skills` scope keeps it outside the repo, and the `root` scope ignores it. Each machine keeps its own `config.yaml`, with its own targets and paths.
+Global `sync` and `pull` read [`.skillshare.json`](/docs/reference/commands/shared) at the repository root. Review incoming plugins, MCP servers and hooks on this machine before syncing them. Each machine keeps its own `config.yaml` with its installed tools and local paths.
 
 | Resource | Stored in | Moves with `push` / `pull` |
 |---|---|---|
 | Skills | Skills source | Yes |
 | Agents | Agents source | With `git_root: agents` or `root` |
-| Extras | Extras source | With `git_root: extras` or `root` |
-| MCP servers | `config.yaml`, or the file named by `sources.mcp` | Only when that file is inside the repository |
-| Plugins | `plugins:` in `config.yaml` | No |
-| Hooks | `hooks:` in `config.yaml` | No |
+| Extras | Extras source + `.skillshare.json` | With `git_root: extras` or `root` |
+| MCP servers | `.skillshare.json` / `sources.mcp` | When published |
+| Plugins | `.skillshare.json` | When published |
+| Hooks | `.skillshare.json` | When published |
 
-After pulling on another machine, apply the rest yourself:
+Use `skillshare shared list -g` to see which definitions need review. After reviewing the entries you want, run the corresponding sync commands.
 
 ```bash
-skillshare pull
+skillshare shared review mcp docs -g   # Example for a pending server named docs
 skillshare sync --all              # adds agents, extras, MCP and hooks
 skillshare sync plugins --no-tui   # plugins join --all only with --plugins
 ```
 
 ### MCP servers {#mcp-servers}
 
-Keep the server definitions in a separate file inside the repository. With `git_root: root`, the repository is the directory that holds `config.yaml` (`~/.config/skillshare`, or `%AppData%\skillshare` on Windows), so a relative `sources.mcp` path is committed while `config.yaml` stays local:
+Publish an existing server with `skillshare shared publish mcp docs -g`. Its environment and header values must use `fromEnv` references. If you already use `sources.mcp`, keep managing those servers in their separate file. With `git_root: root`, the repository is the directory that holds `config.yaml` (`~/.config/skillshare`, or `%AppData%\skillshare` on Windows), so a relative `sources.mcp` path is committed while `config.yaml` stays local:
 
 ```yaml title="config.yaml (on each machine)"
 sources:
@@ -186,8 +186,7 @@ Skillshare stores credentials as `fromEnv` references, never as values. Set thos
 
 ### Plugins {#plugins}
 
-Share the `plugins:` section of the config to share version 2 declarations: sources,
-refs and selected targets. Keep `StateDir` local on every machine. Alternatively,
+Use `skillshare shared publish plugins NAME -g` for a portable version 2 plugin declaration. Review it on each receiving machine with `skillshare shared review plugins NAME -g`. Keep `StateDir` local on every machine. Alternatively,
 use **Plugins → Share** to copy an add command into a separately managed config.
 To keep a plugin off one machine, or install it on only one, choose its targets on
 that machine with [`--machine-local`](/docs/reference/commands/plugin#machine-local)
@@ -222,7 +221,7 @@ unchanged ref.
 
 ### Hooks {#hooks}
 
-Hooks have no separate file. Copy the `hooks:` section of `config.yaml` to the other machine, then run `skillshare sync hooks`.
+For a hook named `lint`, run `skillshare shared review hooks lint` on the receiving machine. Check the commands before accepting, then run `skillshare sync hooks -g`.
 
 ### What stays on each machine {#per-machine}
 

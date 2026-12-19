@@ -177,10 +177,11 @@ the source; editing a copy target does not. Inspect `diff` before collecting cop
 
 **Import local changes:** `collect <target>` → `sync`
 
-**Cross-machine sync (global):** Machine A: `push` → Machine B: `pull`. `pull` syncs
-only what `git_root` holds. Plugins, hooks and MCP live in `config.yaml`, which no
-scope tracks: run `sync --all --plugins` after `pull`, re-add plugins from an
-HTTPS source on each machine (imports are not portable), and keep MCP in a
-`sources.mcp` file inside a `root`-scope repository to version it.
+**Cross-machine sync (global)** — `pull` and `sync -g` read `.skillshare.json` at the selected Git root.
+Use `shared publish KIND NAME -g` for an existing definition. Kinds are `extras`, `mcp`, `hooks` and `plugins`.
+Only share MCP env and headers as `fromEnv` references. Use `shared list --json -g` to check local status.
+Have the user inspect pending changes with `shared review KIND NAME -g` in a terminal. Run `sync --all -g`
+after approval, and `sync plugins -g` separately for plugins. `shared disable KIND NAME -g` and
+`shared enable KIND NAME -g` change only this machine's selection.
 
 **Team sharing (project):** Edit `.skillshare/skills/` → `git commit && git push` → Team: `git pull && skillshare install -p && skillshare sync`

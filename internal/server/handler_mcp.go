@@ -18,11 +18,12 @@ import (
 	"skillshare/internal/filepreview"
 	"skillshare/internal/mcp"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/shared"
 	syncpkg "skillshare/internal/sync"
 )
 
 func (s *Server) mcpService() *mcp.Service {
-	return &mcp.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: func(path string) (string, error) {
+	return &mcp.Service{SaveShared: shared.NativeSave("mcp"), ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: func(path string) (string, error) {
 		return syncpkg.StoreBackup(path, syncpkg.BackupReasonMigrate)
 	}}
 }

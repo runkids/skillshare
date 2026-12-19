@@ -44,7 +44,7 @@ Each answer has a default, so pressing <kbd>Enter</kbd> through every question g
 |----------|---------|
 | Targets | Every detected AI CLI |
 | Import | Every skill those tools already have |
-| Git | On. Versions only the skills, or skills, agents and extras when a remote is linked. Plugins, MCP servers and hooks stay in each machine's `config.yaml` |
+| Git | On. Versions only the skills, or skills, agents and extras when a remote is linked. Use `shared publish` to share individual plugins, MCP servers or hooks |
 | Built-in skill | Installed |
 | Sync | Yes |
 

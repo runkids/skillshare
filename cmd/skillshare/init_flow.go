@@ -397,7 +397,7 @@ func summaryLines(p *initPlan, title, changed string) []string {
 		row("Git", "off "+dim.Render("(deleted skills can't be restored)"), "git")
 	case p.gitScope == "root":
 		row("Git", "skills, agents, extras", "git")
-		lines = append(lines, fmt.Sprintf("  %-8s %s", "", dim.Render("plugins, MCP and hooks stay in each machine's config.yaml")))
+		lines = append(lines, fmt.Sprintf("  %-8s %s", "", dim.Render("share plugins, MCP and hooks with skillshare shared publish")))
 	default:
 		row("Git", p.gitScope+" only", "git")
 	}

@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # sync
 
+全局 `sync` 和 `pull` 会读取仓库根目录的 [`.skillshare.json`](/docs/reference/commands/shared)。请先在本机审核收到的插件、MCP 服务器和 hooks，再进行同步。
+
 把 skills 从 Source 推送到所有 Target。
 
 使用 `skillshare sync mcp` 处理 MCP 连接设置，或使用 `skillshare sync --all`
@@ -124,7 +126,7 @@ skillshare 留在 `.claude/skills` 里的链接。`target remove` 则会把这�
 把 skills 从 Source 推送到所有 Target。
 
 ```bash
-skillshare sync              # 把 skills 同步到所有 Target
+skillshare sync              # 全局模式下同步 skills 和已启用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 skillshare sync --dry-run    # 预览变更
@@ -606,7 +608,7 @@ Agents 与 skills 分开同步。使用 `sync agents` 只同步 agents，或使�
 以包含 skills、agents、extras 和 MCP + hooks：
 
 ```bash
-skillshare sync              # 只同步 skills（默认）
+skillshare sync              # 全局模式下同步 skills 和已启用的共享 extras
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```

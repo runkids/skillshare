@@ -7,6 +7,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/shared"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
@@ -88,7 +89,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 		}
 		extras = cfg.Extras
 		configPath = config.ConfigPath()
-		saveFn = cfg.Save
+		saveFn = func() error { return shared.SaveExtra(cfg, name, name, false) }
 		extrasSource := cfg.EffectiveExtrasSource()
 		skillsSource := cfg.EffectiveSkillsSource()
 		sourceDirForExtra = func(extra config.ExtraConfig) string {
