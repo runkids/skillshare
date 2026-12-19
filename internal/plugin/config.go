@@ -300,7 +300,7 @@ func (s *Service) save(d *document) error {
 	if !found {
 		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "plugins"}, &n)
 	}
-	data, err := utils.MarshalYAML(&d.node)
+	data, err := utils.MarshalConfigYAML(&d.node)
 	if err != nil {
 		return err
 	}

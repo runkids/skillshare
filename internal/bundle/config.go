@@ -270,7 +270,7 @@ func (s *Service) saveBundles(bundles []Bundle) error {
 		}
 	}
 
-	data, err := utils.MarshalYAML(&d.node)
+	data, err := utils.MarshalConfigYAML(&d.node)
 	if err != nil {
 		return err
 	}

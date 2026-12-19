@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"maps"
@@ -38,13 +37,13 @@ func marshalConfig(v any, header []byte, existing []byte) ([]byte, error) {
 		sortSections(&doc)
 		keepComments(&doc, existing)
 	}
-	data, err := utils.MarshalYAML(&doc)
+	data, err := utils.MarshalConfigYAML(&doc)
 	if err != nil {
 		return nil, err
 	}
 	out := append([]byte{}, header...)
 	out = append(out, '\n')
-	return append(out, spaceSections(data)...), nil
+	return append(out, data...), nil
 }
 
 func sortSections(m *yaml.Node) {
@@ -646,25 +645,4 @@ func aliasesFollowAnchors(n *yaml.Node, anchors map[string]bool) bool {
 		}
 	}
 	return true
-}
-
-// spaceSections inserts a blank line before each top-level key, or before the
-// comment block that heads it. Nested content is always indented, so a line
-// starting in column 0 (other than a sequence item) begins a section.
-func spaceSections(data []byte) []byte {
-	lines := bytes.SplitAfter(data, []byte("\n"))
-	var out bytes.Buffer
-	prev := []byte(nil)
-	for _, line := range lines {
-		if len(line) == 0 {
-			continue
-		}
-		top := line[0] != ' ' && line[0] != '\n' && line[0] != '-'
-		if top && prev != nil && prev[0] != '\n' && prev[0] != '#' {
-			out.WriteByte('\n')
-		}
-		out.Write(line)
-		prev = line
-	}
-	return out.Bytes()
 }

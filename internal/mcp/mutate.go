@@ -386,7 +386,7 @@ func drop(node *yaml.Node, key string) {
 // project config, whose files must stay inside the project.
 func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	blockCollections(section)
-	data, err := utils.MarshalYAML(doc)
+	data, err := utils.MarshalConfigYAML(doc)
 	if err != nil {
 		return err
 	}
