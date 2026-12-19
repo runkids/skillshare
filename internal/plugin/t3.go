@@ -115,8 +115,21 @@ func (d *T3Desktop) readSettings(path string) {
 const roamCommit = "4a27d45be63227a2018a170060236c62eb99969a"
 const roamSource = "https://github.com/harpreetchima/roam-chat-context"
 
+// A GitHub tree link with just a ref selects the repository root. Keep
+// longer paths distinct: a subdirectory cannot claim the root's evidence.
+func t3SourceIdentity(source string) string {
+	if link, kind := githubPluginLink(source); kind == "tree" {
+		parts := strings.Split(strings.TrimPrefix(link.Path, "/"), "/")
+		if len(parts) == 4 {
+			source = "https://github.com/" + parts[0] + "/" + parts[1]
+		}
+	}
+	return strings.TrimSuffix(strings.TrimRight(source, "/"), ".git")
+}
+
 func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
-	setup := strings.TrimSuffix(b.Source, ".git")
+	identity := t3SourceIdentity(b.Source)
+	setup := identity
 	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
 		setup += "/tree/" + b.Commit + "#readme"
 	}
@@ -133,7 +146,7 @@ func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
 			}
 		}
 	}
-	if strings.TrimSuffix(strings.TrimRight(b.Source, "/"), ".git") == roamSource && b.Commit == roamCommit && d.OS == "darwin" && d.Arch == "arm64" {
+	if identity == roamSource && b.Commit == roamCommit && d.OS == "darwin" && d.Arch == "arm64" {
 		f.Evidence = "Roam Chat Context v0.11.0 requires T3 0.1.16 on macOS arm64. The installer still checks the app and helper."
 		switch d.Version {
 		case "":
@@ -160,14 +173,11 @@ func (s *Service) DiscoverT3(ctx context.Context, source, ref string) (*Discover
 
 // The snapshot is the entire installation. Both ownership records are
 // published with the staged copy, before any previous version is discarded.
-func (s *Service) validateT3Snapshot(path string) error {
+func (s *Service) validateT3Layout(path string) error {
 	if err := noSymlink(s.StateDir, path); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}
@@ -182,6 +192,18 @@ func (s *Service) validateT3Snapshot(path string) error {
 		if file == "content" && !isDirectory(p) || file != "content" && !isRegularFile(p) {
 			return fmt.Errorf("invalid T3 snapshot at %s", p)
 		}
+	}
+	return nil
+}
+
+// An edited build only prevents replacing or removing that frontend.
+// Inventory reads the ownership records without hashing every source.
+func (s *Service) validateT3Snapshot(path string) error {
+	if err := s.validateT3Layout(path); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
 	}
 	recorded, err := os.ReadFile(filepath.Join(path, ".skillshare-digest"))
 	if err != nil {
@@ -213,7 +235,7 @@ func (s *Service) t3Inventory() ([]Installed, string, error) {
 			continue
 		}
 		dir := filepath.Join(root, e.Name())
-		if err := s.validateT3Snapshot(dir); err != nil {
+		if err := s.validateT3Layout(dir); err != nil {
 			return nil, "", err
 		}
 		owner, err := os.ReadFile(filepath.Join(dir, ".skillshare-owner"))

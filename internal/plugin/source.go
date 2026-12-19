@@ -380,7 +380,7 @@ func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Disc
 		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
 	}
 	if t3 {
-		name := strings.TrimSuffix(filepath.Base(source), ".git")
+		name := filepath.Base(t3SourceIdentity(source))
 		if !namePattern.MatchString(name) {
 			return nil, fmt.Errorf("invalid T3 frontend folder name %q", name)
 		}

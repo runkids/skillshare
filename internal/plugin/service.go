@@ -1040,6 +1040,10 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		c.Frontend = s.t3Frontend(c.Binding, *h.Desktop)
 		if c.Frontend.Compatibility == "incompatible" && (c.Action == "install" || c.Action == "update") {
 			failChange(c.Frontend.Evidence, "", nil)
+		} else if c.Action == "update" || c.Action == "remove" || c.Action == "uninstall" {
+			if err := s.validateT3Snapshot(s.snapshotPath(c.Binding, c.Target)); err != nil {
+				failChange(err.Error(), "", nil)
+			}
 		}
 	}
 	if agent == "pi" && c.Binding.PiRegistration != "" && len(c.piRecord) == 0 && (c.Action == "install" || c.Action == "uninstall" || c.Action == "remove" || c.Action == "update") {

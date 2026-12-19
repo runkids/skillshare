@@ -253,7 +253,7 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-在全局模式下单独指定 `--target t3`，无需清单。固定 ref 后只检查该 ref。用 `update --source-ref REF --dry-run` 预览其他版本。保存的选择可能与正在运行的前端不同。
+在 CLI 的全局模式下单独指定 `--target t3` 来发现前端，无需清单。示例只检查 `v0.11.0` 标签。要跟踪分支，请用 `--source-ref` 指定分支名。省略此选项可跟踪默认分支。用 `update --source-ref REF --dry-run` 预览其他版本。保存的选择可能与正在运行的前端不同。
 
 仅在 macOS arm64 上，对 Roam Chat Context v0.11.0 原始提交，T3 0.1.16 显示 `version-matched`，其他已识别版本显示 `incompatible` 并阻止安装。其他来源、平台或无法识别的版本显示 `unknown`。签名和辅助程序仍由 Roam 检查。
 

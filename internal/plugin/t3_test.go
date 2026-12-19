@@ -54,6 +54,31 @@ func TestT3Lifecycle(t *testing.T) {
 	a.apply(Request{Action: "remove", Name: "frontend"})
 }
 
+func TestT3ReleaseTreeURL(t *testing.T) {
+	fx := newHostFixture(t, false)
+	_, commit, repo := repairGitSourceRepo(t, "fixture")
+	if _, err := runCommand(t.Context(), repo, nil, "git", "tag", "v0.11.0"); err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, fx.home, "gitconfig", "[url \"file://"+repo+"\"]\n  insteadOf = "+roamSource+".git\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(fx.home, "gitconfig"))
+	s := fx.service
+	s.readT3 = func(context.Context) T3Desktop { return T3Desktop{OS: "darwin", Arch: "arm64", Version: "0.1.17"} }
+	const source = roamSource + "/tree/v0.11.0"
+	d, err := s.DiscoverT3(t.Context(), source, "")
+	if err != nil || d.Commit != commit || len(d.Candidates) != 1 || d.Candidates[0].Name != "roam-chat-context" || d.Frontend.Compatibility != "unknown" {
+		t.Fatalf("moved release tag: %+v %v", d, err)
+	}
+	// Use the reviewed release commit instead of the fixture's moved tag.
+	d.Commit = roamCommit
+	s.reads = &reads{}
+	_, _ = s.reads.sources.get("t3\x00"+source+"\x00\x00", func() (*Discovery, error) { return d, nil })
+	p := fx.preview(Request{Action: "add", Source: source, Targets: []string{"t3"}})
+	if !p.Blocked || p.Changes[0].Frontend.Compatibility != "incompatible" {
+		t.Fatalf("release URL: %+v", p)
+	}
+}
+
 func TestT3Compatibility(t *testing.T) {
 	s := Service{}
 	for _, tc := range []struct{ source, commit, platform, arch, version, want string }{
@@ -61,6 +86,9 @@ func TestT3Compatibility(t *testing.T) {
 		{roamSource + ".git", roamCommit, "darwin", "arm64", "0.1.17", "incompatible"},
 		{roamSource, roamCommit, "darwin", "arm64", "0.1.16-nightly", "incompatible"},
 		{roamSource, roamCommit, "darwin", "arm64", "", "unknown"},
+		{roamSource + "/tree/v0.11.0", roamCommit, "darwin", "arm64", "0.1.17", "incompatible"},
+		{roamSource + "/tree/v0.11.0/dist", roamCommit, "darwin", "arm64", "0.1.17", "unknown"},
+		{roamSource + "-fork/tree/v0.11.0", roamCommit, "darwin", "arm64", "0.1.17", "unknown"},
 		{roamSource, "moved", "darwin", "arm64", "0.1.16", "unknown"},
 		{roamSource + "-fork", roamCommit, "darwin", "arm64", "0.1.16", "unknown"},
 		{roamSource, roamCommit, "darwin", "amd64", "0.1.16", "unknown"},
@@ -282,7 +310,7 @@ func TestT3MachineSelection(t *testing.T) {
 	a.apply(Request{Action: "add", Source: source, Targets: []string{"t3"}})
 	b.receive(a)
 	p := b.preview(Request{Action: "check", Name: "frontend"})
-	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Action != "native-check" {
+	if len(p.Changes) != 1 || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "unknown" || p.Changes[0].Action != "native-check" {
 		t.Fatalf("%+v", p)
 	}
 	before, _ := os.ReadFile(b.service.ConfigPath)
@@ -303,19 +331,28 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	fx := newHostFixture(t, false)
 	s := fx.service
 	name := "roam-chat-context"
-	version := "0.1.16"
+	version := "0.1.17"
 	s.readT3 = func(context.Context) T3Desktop {
 		return T3Desktop{OS: "darwin", Arch: "arm64", Version: version, Saved: "bundled"}
 	}
 	ref := "v0.11.0"
 	b := Binding{ID: name, Plugin: name, Source: roamSource, SourceRef: ref, Digest: "fixture", Commit: roamCommit}
 	writePluginFile(t, fx.home, "config.yaml", "plugins:\n  version: 2\n  packages:\n    "+name+":\n      bindings:\n        t3:\n          source: "+roamSource+"\n          source_ref: "+ref+"\n          plugin: "+name+"\n")
-	seedLocalBinding(t, s, name, "t3", b)
 	s.reads = &reads{}
 	d := &Discovery{Source: b.Source, SourceRef: ref, Commit: b.Commit, Digest: b.Digest, Candidates: []Candidate{{Name: name, Targets: []string{"t3"}}}}
 	_, _ = s.reads.sources.get("t3\x00"+b.Source+"\x00"+ref+"\x00", func() (*Discovery, error) { return d, nil })
 	check := Request{Action: "check", Name: name}
+	// Only the shared recipe is present on a second machine before its first sync.
 	p := fx.preview(check)
+	if len(p.Changes) != 1 || !p.Blocked || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
+		t.Fatalf("before sync: %+v", p)
+	}
+	if _, err := os.Stat(s.statePath()); !os.IsNotExist(err) {
+		t.Fatal("check wrote local state")
+	}
+	seedLocalBinding(t, s, name, "t3", b)
+	version = "0.1.16"
+	p = fx.preview(check)
 	if c := p.Changes[0]; c.Action != "noop" || c.Frontend.Compatibility != "version-matched" {
 		t.Fatalf("%+v", c)
 	}
@@ -343,5 +380,51 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	after, _ := os.ReadFile(s.statePath())
 	if string(before) != string(after) {
 		t.Fatal("blocked update changed state")
+	}
+}
+
+func TestT3EditedSnapshotDoesNotBlockAnotherFrontend(t *testing.T) {
+	fx := newHostFixture(t, false)
+	targets := []string{"t3"}
+	install := func(name string) string {
+		t.Helper()
+		source := filepath.Join(fx.home, name)
+		writePluginFile(t, source, "index.html", "original")
+		add := Request{Action: "add", Source: source, Targets: targets}
+		path := fx.preview(add).Changes[0].Frontend.Snapshot
+		fx.apply(add)
+		return path
+	}
+	alpha, beta := install("alpha"), install("beta")
+	writePluginFile(t, alpha, "index.html", "local edit")
+	for _, name := range []string{"alpha", "beta"} {
+		writePluginFile(t, fx.home, name+"/index.html", "upstream")
+	}
+	r := Request{Action: "check", Name: "beta", Targets: targets}
+	if p := fx.preview(r); p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "update-available" {
+		t.Fatalf("beta check: %+v", p)
+	}
+	r.Action = "update"
+	fx.apply(r)
+	if got, err := os.ReadFile(filepath.Join(beta, "index.html")); err != nil || string(got) != "upstream" {
+		t.Fatalf("beta update: %s %v", got, err)
+	}
+	r.Action = "remove"
+	fx.apply(r)
+	if _, err := os.Stat(beta); !os.IsNotExist(err) {
+		t.Fatalf("beta removal: %v", err)
+	}
+	for _, action := range []string{"update", "remove"} {
+		r.Name, r.Action = "alpha", action
+		p := fx.preview(r)
+		if !p.Blocked || !strings.Contains(p.Changes[0].Message, "edited") {
+			t.Fatalf("alpha %s: %+v", action, p)
+		}
+		if _, err := fx.service.Apply(t.Context(), r, p.Revision); err == nil {
+			t.Fatalf("alpha %s succeeded", action)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(alpha, "index.html")); err != nil || string(got) != "local edit" {
+		t.Fatalf("alpha changed: %s %v", got, err)
 	}
 }

@@ -234,7 +234,7 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-グローバルで `--target t3` を単独指定します。マニフェストは不要です。固定した ref のみを確認し、別の ref は `update --source-ref REF --dry-run` で確認します。保存済みの選択と実行中の画面は異なる場合があります。
+検出は CLI のグローバルモードで `--target t3` を単独指定します。マニフェストは不要です。例では `v0.11.0` タグのみを確認します。ブランチを追跡するには `--source-ref` にその名前を指定します。省略すると既定のブランチを追跡します。別の ref は `update --source-ref REF --dry-run` で確認します。保存済みの選択と実行中の画面は異なる場合があります。
 
 macOS arm64 で Roam Chat Context v0.11.0 の元のコミットに限り、T3 0.1.16 は `version-matched`、他の既知の版は `incompatible` でインストールを止めます。他のソースや環境、版が不明な場合は `unknown` です。署名やヘルパーは Roam が確認します。
 

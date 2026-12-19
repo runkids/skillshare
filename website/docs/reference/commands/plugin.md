@@ -293,7 +293,7 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-Use `--target t3` alone in global mode, including for a directory without a manifest. Share the repository and ref across machines. A pinned ref checks that ref only. Preview a different one with `update --source-ref REF --dry-run`. Each machine can opt out with `disable --machine-local` before syncing.
+Discover a T3 frontend from the CLI with `--target t3` alone in global mode. A local directory needs no manifest. Share the repository and ref across machines. The example checks the `v0.11.0` tag only and won’t announce newer tags. To follow a branch, pass its name to `--source-ref` or omit the flag for the default branch. Preview a different one with `update --source-ref REF --dry-run`. Each machine can opt out with `disable --machine-local` before syncing.
 
 The saved frontend can differ from what is running. Only the original [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) commit on macOS arm64 has a verified requirement. T3 0.1.16 is `version-matched`. Other identified versions are `incompatible` and block installation. Missing or ambiguous builds and other sources or platforms are `unknown`. A version match leaves signature, archive and helper checks to Roam.
 

@@ -233,7 +233,7 @@ skillshare plugin check roam-chat-context --target t3 -g
 skillshare plugin update roam-chat-context --target t3 -g --dry-run
 ```
 
-전역 모드에서 `--target t3`만 지정합니다. 매니페스트는 필요 없습니다. 고정된 ref만 확인하며 다른 ref는 `update --source-ref REF --dry-run`으로 확인합니다. 저장된 선택과 실행 중인 화면은 다를 수 있습니다.
+CLI 전역 모드에서 `--target t3`만 지정해 검색합니다. 매니페스트는 필요 없습니다. 예시에서는 `v0.11.0` 태그만 확인합니다. 브랜치를 추적하려면 `--source-ref`에 이름을 지정하세요. 생략하면 기본 브랜치를 추적합니다. 다른 ref는 `update --source-ref REF --dry-run`으로 확인합니다. 저장된 선택과 실행 중인 화면은 다를 수 있습니다.
 
 macOS arm64에서 Roam Chat Context v0.11.0 원본 커밋만 T3 0.1.16과 `version-matched`로 표시합니다. 확인된 다른 버전은 `incompatible`로 설치를 차단합니다. 다른 소스와 플랫폼 또는 버전 확인 실패 시 `unknown`입니다. 서명과 도우미는 Roam에서 확인합니다.
 
