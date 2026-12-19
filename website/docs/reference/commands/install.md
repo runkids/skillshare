@@ -357,7 +357,10 @@ skillshare sync --all -g
 
 Review the files, commands and destinations before confirming. To select a subset, use
 `--with-setup=agents@claude,agents@codex,hooks@codex`. The default selects matching
-configured targets on first install and keeps that selection on subsequent reviews.
+configured targets on first install and follows those parts on later reviews. The preview lists
+parts that disappeared for removal. Pass a new list to change the selection.
+Only accepting the preview removes old definitions and their managed agent links.
+Run `skillshare sync --all -g` to apply hook changes.
 For automation, preview with `--dry-run --json`, review the checkout and `setup` object,
 then repeat with `--accept-setup=<setup.revision>`. Never auto-accept a new revision.
 

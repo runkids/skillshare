@@ -61,6 +61,9 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	if reviewed != p.configRevision {
 		return fmt.Errorf("configuration changed during setup review; preview again")
 	}
+	if len(p.Parts) == 0 {
+		return Detach(cfg, map[string]bool{p.Repo: true})
+	}
 	name := config.SetupName(p.Repo)
 	if len(p.Hooks.Bindings) > 0 {
 		if err := hooks.SetManagedEntry(&cfg.Hooks, name, &p.Hooks); err != nil {
@@ -72,8 +75,19 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 		if err := hooks.PublishTrackedSnapshot(root, p.Snapshot, p.digest); err != nil {
 			return err
 		}
+	} else if err := hooks.SetManagedEntry(&cfg.Hooks, name, nil); err != nil {
+		return err
 	}
-	cfg.Extras = slices.DeleteFunc(cfg.Extras, func(e config.ExtraConfig) bool { return strings.HasPrefix(e.Name, name+"-") })
+	var prune []config.ExtraConfig
+	cfg.Extras = slices.DeleteFunc(cfg.Extras, func(e config.ExtraConfig) bool {
+		if !strings.HasPrefix(e.Name, name+"-") {
+			return false
+		}
+		if !slices.ContainsFunc(p.Agents, func(a config.ExtraConfig) bool { return a.Name == e.Name }) {
+			prune = append(prune, e)
+		}
+		return true
+	})
 	cfg.Extras = append(cfg.Extras, p.Agents...)
 	digest, err := definitions(cfg, p.Repo)
 	if err != nil {
@@ -83,7 +97,7 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 		cfg.TrackedSetups = make(map[string]config.TrackedSetup)
 	}
 	cfg.TrackedSetups[p.Repo] = config.TrackedSetup{Parts: p.Parts, Digest: p.digest, Definitions: digest}
-	return cfg.Save()
+	return saveAndPrune(cfg, prune)
 }
 
 // Detach removes only unchanged declarations and links to their source.
@@ -116,6 +130,10 @@ func Detach(cfg *config.Config, removed map[string]bool) error {
 	if !changed {
 		return nil
 	}
+	return saveAndPrune(cfg, prune)
+}
+
+func saveAndPrune(cfg *config.Config, prune []config.ExtraConfig) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
@@ -144,6 +162,10 @@ func Pending(cfg *config.Config, repo string) error {
 	if err := CheckOwner(cfg, repo); err != nil {
 		return err
 	}
+	checkout := filepath.Join(cfg.EffectiveSkillsSource(), repo)
+	if _, err := os.Stat(checkout); err != nil {
+		return fmt.Errorf("%s: cannot access tracked checkout. Restore it or reinstall with --track --with-setup: %w", repo, err)
+	}
 	for _, part := range record.Parts {
 		if !strings.HasPrefix(part, "hooks@") {
 			continue
@@ -151,7 +173,7 @@ func Pending(cfg *config.Config, repo string) error {
 		if err := hooks.CheckTrackedSnapshot(config.StateDir(), repo, record.Digest); err != nil {
 			return err
 		}
-		digest, err := hooks.TrackedDigest(filepath.Join(cfg.EffectiveSkillsSource(), repo))
+		digest, err := hooks.TrackedDigest(checkout)
 		if err != nil {
 			return err
 		}

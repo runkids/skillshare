@@ -18,6 +18,7 @@ import (
 // revision binds the complete file tree, target selection and output paths.
 type Plan struct {
 	Repo           string               `json:"repo"`
+	Removed        []string             `json:"removed,omitempty"`
 	Parts          []string             `json:"parts"`
 	Agents         []config.ExtraConfig `json:"agents,omitempty"`
 	Files          []string             `json:"files,omitempty"`
@@ -52,7 +53,8 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 		return nil, err
 	}
 	previous, exists := cfg.TrackedSetups[p.Repo]
-	if exists && selection == "*" {
+	repeat := exists && selection == "*"
+	if repeat {
 		selection = strings.Join(previous.Parts, ",")
 	}
 	wanted := strings.Split(selection, ",")
@@ -138,18 +140,20 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 			p.Parts = append(p.Parts, part)
 		}
 	}
-	if len(p.Parts) == 0 {
+	if len(p.Parts) == 0 && !repeat {
 		return nil, fmt.Errorf("no supported setup for configured targets")
 	}
-	if selection != "*" {
+	if selection != "*" && !repeat {
 		for _, part := range wanted {
 			if !slices.Contains(p.Parts, part) {
 				return nil, fmt.Errorf("setup part %q unavailable", part)
 			}
 		}
 	}
-	if exists && !slices.Equal(previous.Parts, p.Parts) {
-		return nil, fmt.Errorf("selection differs from installed setup %v", previous.Parts)
+	for _, part := range previous.Parts {
+		if !slices.Contains(p.Parts, part) {
+			p.Removed = append(p.Removed, part)
+		}
 	}
 	if err := p.validate(cfg); err != nil {
 		return nil, err

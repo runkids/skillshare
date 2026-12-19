@@ -170,6 +170,9 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
+			if opts.SetupReview != nil {
+				return nil, fmt.Errorf("tracked repo %q already exists. Choose a different --name or uninstall the existing repo first", trackedName)
+			}
 			hint := trackForceHint(source.Raw, opts.Into)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)

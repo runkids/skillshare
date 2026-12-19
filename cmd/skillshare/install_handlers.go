@@ -60,6 +60,9 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			var accepted bool
 			ui.WithLivePaused(func() {
 				fmt.Printf("Setup for %q: %s\n", plan.Repo, strings.Join(plan.Parts, ", "))
+				for _, part := range plan.Removed {
+					fmt.Printf("  Remove %q\n", part)
+				}
 				for _, file := range plan.Files {
 					fmt.Printf("  Agent %q\n", file)
 				}

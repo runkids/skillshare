@@ -212,3 +212,62 @@ func TestPluginOverlap(t *testing.T) {
 		t.Fatal("duplicate plugin accepted")
 	}
 }
+
+func TestReviewRemovedParts(t *testing.T) {
+	cfg, root := fixture(t)
+	review := func(selection string) *Plan {
+		t.Helper()
+		p, err := Discover(cfg, root, root, selection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	apply := func(p *Plan) {
+		t.Helper()
+		if err := p.Apply(cfg, root, p.Revision); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := review("*")
+	apply(p)
+	dir := p.Agents[0].Targets[0].Path
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "a.md")
+	if err := os.Symlink(filepath.Join(root, "agents/claude/a.md"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "agents/claude")); err != nil {
+		t.Fatal(err)
+	}
+	next := review("*")
+	if strings.Join(next.Removed, ",") != "agents@claude" || len(cfg.Extras) != 2 {
+		t.Fatal("expected a read-only removal preview")
+	}
+	apply(next)
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatal("obsolete link retained")
+	}
+	apply(review("agents@codex"))
+	if len(cfg.Extras) != 1 || strings.Join(cfg.TrackedSetups[p.Repo].Parts, ",") != "agents@codex" {
+		t.Fatal("selection not replaced")
+	}
+	if err := os.Rename(root, root+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Pending(cfg, p.Repo); err == nil || !strings.Contains(err.Error(), "--track --with-setup") {
+		t.Fatalf("missing recovery hint: %v", err)
+	}
+	if err := os.Rename(root+".old", root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "agents/codex")); err != nil {
+		t.Fatal(err)
+	}
+	apply(review("*"))
+	if len(cfg.TrackedSetups) != 0 || len(cfg.Extras) != 0 {
+		t.Fatal("empty setup retained")
+	}
+}

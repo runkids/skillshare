@@ -374,10 +374,8 @@ func cmdSync(args []string) error {
 		return err
 	}
 
-	for repo := range cfg.TrackedSetups {
-		if pending := trackedsetup.Pending(cfg, repo); pending != nil {
-			fmt.Fprintln(os.Stderr, pending)
-		}
+	for _, warning := range trackedsetup.Warnings(cfg) {
+		fmt.Fprintln(os.Stderr, warning)
 	}
 
 	// Validate config before sync. A target with invalid settings fails alone:
