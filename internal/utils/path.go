@@ -168,3 +168,13 @@ func FoldHomePathWith(path, home string) string {
 	}
 	return path
 }
+
+// SlashTildePath writes a ~ path with /, the one spelling every OS reads. Other
+// paths are returned as they are. Outside Windows it changes nothing, because \
+// is part of a file name there.
+func SlashTildePath(path string) string {
+	if HasTildePrefix(path) {
+		return filepath.ToSlash(path)
+	}
+	return path
+}

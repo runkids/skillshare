@@ -64,7 +64,7 @@ func (s *Source) draftProject(m Mutation) error {
 	root = filepath.Clean(root)
 	project, exists := s.Projects[root]
 	if _, known := s.projectKeys[root]; !known {
-		s.projectKeys[root] = m.Project
+		s.projectKeys[root] = utils.SlashTildePath(m.Project)
 	}
 	s.touched[root] = true
 	switch {
@@ -386,7 +386,7 @@ func drop(node *yaml.Node, key string) {
 // project config, whose files must stay inside the project.
 func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	blockCollections(section)
-	data, err := utils.MarshalYAML(doc)
+	data, err := utils.MarshalConfigYAML(doc)
 	if err != nil {
 		return err
 	}

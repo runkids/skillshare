@@ -48,6 +48,8 @@ Typically:
 C:\Users\YourName\AppData\Roaming\skillshare\
 ```
 
+A config shared with macOS or Linux needs `/` in its paths. When skillshare saves a config on Windows, it writes `~` project folders under `projects:` and `mcp.projects` and the relative paths of a project config with `/`, and corrects ones that had `\`. Absolute paths such as `C:\work` stay as you typed them. The dashboard's raw YAML editor saves exactly what you type.
+
 ### Where are target directories?
 
 ```
