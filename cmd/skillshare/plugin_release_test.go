@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -133,5 +135,62 @@ func TestPluginWizardRejectsStaleUpdateRevision(t *testing.T) {
 	err := pluginWizard(s, pluginOptions{request: plugin.Request{Action: "update", All: true}, revision: "stale"})
 	if err == nil || !strings.Contains(err.Error(), "preview again") {
 		t.Fatalf("stale interactive update: %v", err)
+	}
+}
+
+func TestPluginReleaseCheckReportsFailure(t *testing.T) {
+	cfg, _, state := setupGlobalBundleHome(t, `plugins:
+  version: 2
+  packages:
+    broken:
+      bindings:
+        codex: {source: owner/repo, plugin: broken, track: release}
+    healthy:
+      bindings:
+        codex: {source: owner/other, plugin: healthy}
+`)
+	t.Setenv("GITHUB_TOKEN", "fixture")
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = updateTestTransport(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("fixture offline")
+	})
+
+	for _, withBundle := range []bool{false, true} {
+		if withBundle {
+			s := &plugin.Service{ConfigPath: cfg, StateDir: state}
+			_, err := bundleServiceFromPluginService(s).Unpack(context.Background(), bundle.UnpackRequest{
+				Source: makeCLIBundleFixture(t, "1.0.0"),
+				Skills: &bundle.SkillSelection{Include: bundle.StringList{"alpha"}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, asJSON := range []bool{false, true} {
+			args := []string{"check", "-g", "--no-tui"}
+			if asJSON {
+				args = append(args, "--json")
+			}
+			var runErr error
+			out := captureStdout(t, func() { runErr = cmdPlugin(args) })
+			if runErr == nil || !strings.Contains(out, "GitHub release lookup failed") ||
+				!strings.Contains(out, "broken") || !strings.Contains(out, "healthy") ||
+				strings.Contains(out, "demo-bundle") != withBundle {
+				t.Fatalf("%v with bundle=%t: %v\n%s", args, withBundle, runErr, out)
+			}
+			if asJSON {
+				var silent *jsonSilentError
+				var report struct {
+					plugin.Plan
+					Bundles []bundle.CheckResult `json:"bundles"`
+				}
+				if !errors.As(runErr, &silent) || json.Unmarshal([]byte(out), &report) != nil ||
+					len(report.Changes) != 2 || !report.Changes[0].Failed || report.Changes[0].Action != "skip" ||
+					(len(report.Bundles) > 0) != withBundle {
+					t.Fatalf("expected one complete JSON report: %v\n%s", runErr, out)
+				}
+			}
+		}
 	}
 }
