@@ -274,7 +274,8 @@ describe('updates from another computer', () => {
 
   it('copies the commands that install an audit-blocked repo and record moved repos', async () => {
     vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true, isDirty: false });
-    const install = 'skillshare install file:///repo --track --kind skill --name _bad --branch main --force -g';
+    const install =
+      'skillshare install file:///repo --track --kind skill --name _bad --branch main --force -g';
     vi.mocked(api.pull).mockResolvedValueOnce({
       ...dryPull,
       dryRun: false,
