@@ -73,6 +73,8 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l from -r -a
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l plugin -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l source-ref -r
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l track -r -a release
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l tag-prefix -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l entry -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d 'Require adding the Herdr mod panel to the current layout'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place -d 'Install a Herdr mod without changing the layout'

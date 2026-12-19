@@ -1,10 +1,14 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
+	"skillshare/internal/bundle"
 	"skillshare/internal/plugin"
 	"skillshare/internal/ui"
 )
@@ -57,4 +61,36 @@ func printPluginDiscovery(d *plugin.Discovery) {
 			ui.Note(c.Problem)
 		}
 	}
+}
+
+func pluginReleaseSummary(b plugin.Binding) string {
+	prefix := "v"
+	if b.TagPrefix != nil {
+		prefix = *b.TagPrefix
+	}
+	summary := fmt.Sprintf("track release · prefix %q", prefix)
+	if b.ReleaseTag != "" {
+		summary += " · " + b.ReleaseTag
+	}
+	if b.Commit != "" {
+		summary += " · " + b.Commit
+	}
+	return summary
+}
+
+// Include the reviewed plan for release operations. The result alone reports
+// outcomes, which do not identify the selected tag or commit.
+func writePluginResult(result *plugin.Result, p *plugin.Plan, bundles []bundle.UpdateResult) error {
+	var plan *plugin.Plan
+	for _, c := range p.Changes {
+		if c.Binding.Track == "release" {
+			plan = p
+			break
+		}
+	}
+	return json.NewEncoder(os.Stdout).Encode(struct {
+		*plugin.Result
+		Plan    *plugin.Plan          `json:"plan,omitempty"`
+		Bundles []bundle.UpdateResult `json:"bundles,omitempty"`
+	}{Result: result, Plan: plan, Bundles: bundles})
 }

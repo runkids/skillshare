@@ -241,3 +241,53 @@ func TestPluginPreviewPreservesLocalizedError(t *testing.T) {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 }
+
+func TestPluginReleaseRequestBoundary(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	for _, tc := range []struct {
+		handler    http.HandlerFunc
+		body, want string
+	}{
+		{s.handlePluginDiscover, `{"source":"owner/repo","track":"release","tagPrefix":"","sourceRef":"main"}`, "--source-ref"},
+		{s.handlePluginDiscover, `{"source":"owner/repo","tagPrefix":""}`, "--tag-prefix"},
+		{s.handlePluginDiscover, `{"source":"owner/repo","releaseTag":"v1.0.0"}`, "invalid plugin request"},
+		{s.handlePluginPreview, `{"request":{"action":"add","source":"owner/repo","track":"release","tagPrefix":"codex-v","sourceRef":"main"}}`, "--source-ref"},
+		{s.handlePluginPreview, `{"request":{"action":"add","source":"owner/repo","releaseTag":"v1.0.0"}}`, "invalid plugin request"},
+		{s.handlePluginApply, `{"request":{"action":"update","name":"demo","track":"release","tagPrefix":""}}`, "preview before applying"},
+		{s.handlePluginApply, `{"request":{"action":"update","name":"demo","releaseTag":"v1.0.0"}}`, "invalid plugin request"},
+	} {
+		w := httptest.NewRecorder()
+		tc.handler(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body)))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s: %d %s", tc.body, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestPluginReleaseInventoryPreservesBarePrefix(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	const cfg = `plugins:
+  version: 2
+  packages:
+    demo:
+      bindings:
+        codex:
+          source: owner/repo
+          plugin: demo
+          track: release
+          tag_prefix: ""
+`
+	if err := os.WriteFile(s.configPath(), []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	s.handlePluginList(w, httptest.NewRequest(http.MethodGet, "/api/plugins?hosts=false", nil))
+	var inventory plugin.Inventory
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &inventory) != nil {
+		t.Fatalf("%d: %s", w.Code, w.Body.String())
+	}
+	b := inventory.Packages["demo"].Bindings["codex"]
+	if b.Track != "release" || b.TagPrefix == nil || *b.TagPrefix != "" || b.ReleaseTag != "" {
+		t.Fatal(w.Body.String())
+	}
+}

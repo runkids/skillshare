@@ -910,3 +910,21 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result.AssertOutputContains(t, want)
 	}
 }
+
+func TestCompletion_PluginRelease_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, flags := range map[string][]string{
+		"bash":       {"--source-ref --track --tag-prefix"},
+		"fish":       {"plugin' -l track -r -a release", "plugin' -l tag-prefix -r"},
+		"zsh":        {"'--track[Follow stable GitHub releases]", "'--tag-prefix[Literal release tag prefix]"},
+		"powershell": {"'--source-ref', '--track', '--tag-prefix'"},
+		"nushell":    {"--source-ref: string\n    --track: string\n    --tag-prefix: string"},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, flag := range flags {
+			result.AssertOutputContains(t, flag)
+		}
+	}
+}

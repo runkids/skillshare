@@ -42,10 +42,10 @@ func TestPluginOptions(t *testing.T) {
 
 func TestPluginCompletionsIncludeAllFlag(t *testing.T) {
 	want := map[string]string{
-		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove prune unpack --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a",
+		"bash":       "plugin)     COMPREPLY=($(compgen -W \"add discover import unimport list inspect sync check update enable disable remove prune unpack --target --from --plugin --name --source-ref --track --tag-prefix --entry --place --no-place --revision --all -a",
 		"zsh":        "'--place[Require adding the Herdr mod panel to the current layout]' \\\n                        '--no-place[Install a Herdr mod without changing the layout]' \\\n                        '--revision[Preview revision]:revision:' \\\n                        '--all[Update all managed plugins (update only)]' \\\n                        '-a[Update all managed plugins (update only)]'",
 		"fish":       "complete -c skillshare -n '__fish_skillshare_using_command plugin' -l place -d 'Require adding the Herdr mod panel to the current layout'\ncomplete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-place",
-		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a'",
+		"powershell": "'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--track', '--tag-prefix', '--entry', '--place', '--no-place', '--revision', '--all', '-a'",
 		"nushell":    "--place\n    --no-place\n    --revision: string\n    --all(-a)",
 	}
 	for shell, snippet := range want {

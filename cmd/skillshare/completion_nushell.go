@@ -188,6 +188,8 @@ export extern "skillshare plugin" [
     --plugin: string
     --name: string
     --source-ref: string
+    --track: string
+    --tag-prefix: string
     --entry: string
     --place
     --no-place

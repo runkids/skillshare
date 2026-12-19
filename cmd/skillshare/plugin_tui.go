@@ -99,7 +99,9 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			}
 			break
 		}
-		d, err := s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
+		d, err := s.DiscoverRequest(ctx, plugin.Request{
+			Source: r.Source, SourceRef: r.SourceRef, Entry: r.Entry, Track: r.Track, TagPrefix: r.TagPrefix,
+		})
 		if err != nil {
 			return err
 		}
@@ -241,7 +243,10 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		}
 	}
 	o.request = r
-	if len(r.Targets) == 0 && !r.All && (r.Action == "enable" || r.Action == "disable" || r.Action == "update" || r.Action == "remove" || r.Action == "unimport") {
+	// A reviewed update must replay the targets and native consent exactly
+	// as supplied to --dry-run. Both are part of the revision.
+	reviewedUpdate := r.Action == "update" && o.revision != ""
+	if !reviewedUpdate && len(r.Targets) == 0 && !r.All && (r.Action == "enable" || r.Action == "disable" || r.Action == "update" || r.Action == "remove" || r.Action == "unimport") {
 		var importedTargets []string
 		if r.Action == "unimport" {
 			var err error
@@ -289,7 +294,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	if r.Action == "inspect" || r.Action == "check" {
 		return executePlugin(s, o)
 	}
-	if r.Action == "sync" || r.Action == "update" {
+	if r.Action == "sync" || (r.Action == "update" && !reviewedUpdate) {
 		// The plan below lists each native install, and nothing applies until it is confirmed.
 		r.AcceptNative = true
 		o.request = r
@@ -298,7 +303,17 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 	if err != nil {
 		return err
 	}
+	if reviewedUpdate {
+		if err := checkPluginRevision(o, p); err != nil {
+			return err
+		}
+	}
 	printPluginPlan(p)
+	if p.RequiresRevision && !reviewedUpdate {
+		// The wizard can change targets and native consent, so its revision
+		// cannot be replayed by simply repeating the original command.
+		return fmt.Errorf("preview a named plugin update with --dry-run, then apply with --revision from that preview")
+	}
 	if p.Blocked {
 		return fmt.Errorf("resolve blocked targets before continuing")
 	}

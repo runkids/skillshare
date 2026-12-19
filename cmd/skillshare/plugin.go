@@ -63,13 +63,13 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.request.HerdrPanel = true
 		case "--no-place":
 			o.noPlace = true
-		case "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--entry", "--audit-threshold", "--threshold", "-T":
+		case "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--track", "--tag-prefix", "--entry", "--audit-threshold", "--threshold", "-T":
 			if i+1 == len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
 			}
 			i++
 			v := args[i]
-			if v == "" || strings.HasPrefix(v, "--") {
+			if (v == "" && a != "--tag-prefix") || strings.HasPrefix(v, "--") {
 				return o, fmt.Errorf("%s requires a value", a)
 			}
 			switch a {
@@ -83,6 +83,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 				o.request.Name = v
 			case "--entry":
 				o.request.Entry = v
+			case "--track":
+				o.request.Track = v
+			case "--tag-prefix":
+				o.request.TagPrefix = &v
 			case "--source-ref":
 				o.request.SourceRef = v
 			case "--revision":
@@ -95,6 +99,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 				o.auditThreshold = t
 			}
 		default:
+			if prefix, ok := strings.CutPrefix(a, "--tag-prefix="); ok {
+				o.request.TagPrefix = &prefix
+				continue
+			}
 			if strings.HasPrefix(a, "-") || positional != "" {
 				return o, fmt.Errorf("unknown plugin argument %q", a)
 			}
@@ -139,6 +147,17 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	default:
 		return o, fmt.Errorf("unknown plugin command %q; run skillshare plugin --help", o.request.Action)
 	}
+	if r := o.request; r.Track != "" || r.TagPrefix != nil {
+		if r.Track != "release" {
+			return o, fmt.Errorf("use --track release with an optional --tag-prefix")
+		}
+		if r.Action != "add" && (r.Action != "update" || r.Name == "" || r.All) {
+			return o, fmt.Errorf("--track release requires plugin add or a named plugin update")
+		}
+		if r.SourceRef != "" {
+			return o, fmt.Errorf("--source-ref cannot be combined with --track release")
+		}
+	}
 	if o.request.All {
 		if o.request.Action != "update" {
 			return o, fmt.Errorf("--all is only supported for update")
@@ -166,7 +185,7 @@ func pluginAccounts(cfg *config.Config) map[string]plugin.Account {
 }
 
 func pluginContext(args []string) (*plugin.Service, []string, error) {
-	mode, rest, err := parseModeArgs(args, "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--entry", "--audit-threshold", "--threshold", "-T")
+	mode, rest, err := parseModeArgs(args, "--target", "--from", "--plugin", "--name", "--revision", "--source-ref", "--track", "--tag-prefix", "--entry", "--audit-threshold", "--threshold", "-T")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -327,6 +346,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			p := inventory.Packages[name]
 			if len(p.Bindings) == 0 {
 				ui.Row(ui.MarkNone, name, "no targets"+ui.DimText(" · "+p.Source), width)
+				if p.Track == "release" {
+					ui.Note(pluginReleaseSummary(plugin.Binding{Track: p.Track, TagPrefix: p.TagPrefix}))
+				}
 			}
 			for _, definition := range inventory.TargetDefinitions {
 				target := definition.Target
@@ -381,6 +403,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 						id = b.Native
 					}
 					ui.Row(mark, name, target+" · "+state+ui.DimText(" · "+id), width)
+					if b.Track == "release" {
+						ui.Note(pluginReleaseSummary(b))
+					}
 				}
 			}
 		}
@@ -439,6 +464,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	case "update":
 		if r.Name != "" {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
+				if r.Track != "" {
+					return fmt.Errorf("--track release is unavailable for unpacked bundles")
+				}
 				start := time.Now()
 				results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 					Names:          []string{r.Name},
@@ -562,8 +590,8 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	if err != nil {
 		return err
 	}
-	if o.revision != "" && o.revision != p.Revision {
-		return fmt.Errorf("plugin state changed; preview again")
+	if err := checkPluginRevision(o, p); err != nil {
+		return err
 	}
 	if o.dryRun || r.Action == "check" {
 		if o.dryRun {
@@ -624,14 +652,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	logPluginOperation(s, r.Action, err, start)
 	if result != nil {
 		if o.json {
-			if len(bundleUpdateAll) > 0 {
-				if outErr := json.NewEncoder(os.Stdout).Encode(struct {
-					*plugin.Result
-					Bundles []bundle.UpdateResult `json:"bundles,omitempty"`
-				}{Result: result, Bundles: bundleUpdateAll}); outErr != nil {
-					return outErr
-				}
-			} else if outErr := json.NewEncoder(os.Stdout).Encode(result); outErr != nil {
+			if outErr := writePluginResult(result, p, bundleUpdateAll); outErr != nil {
 				return outErr
 			}
 		} else {
@@ -656,6 +677,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				ui.Row(mark, r.Name, pluginTargetLabel(r.Target)+" · "+r.Status, width)
 				if r.Message != "" {
 					ui.Note(r.Message)
+				}
+			}
+			for _, c := range p.Changes {
+				if c.Binding.Track == "release" {
+					ui.Note(c.Name + " · " + pluginTargetLabel(c.Target) + " · " + pluginReleaseSummary(c.Binding))
 				}
 			}
 			printPluginSkippedTargets(result.SkippedTargets)
@@ -736,6 +762,9 @@ func printPluginPlan(p *plugin.Plan) {
 			value += ui.DimText(" · " + c.ID)
 		}
 		ui.Row(mark, c.Name, value, width)
+		if c.Binding.Track == "release" {
+			ui.Note(pluginReleaseSummary(c.Binding))
+		}
 		if len(c.Components) > 0 {
 			ui.Note("includes " + strings.Join(c.Components, ", "))
 		}
@@ -773,4 +802,23 @@ func pluginTargetLabel(target string) string {
 		return "skillshare"
 	}
 	return target
+}
+
+// A named update that would replace a commit outside release history must
+// carry a revision supplied by the caller, even after an interactive preview.
+func checkPluginRevision(o pluginOptions, p *plugin.Plan) error {
+	if o.revision != "" && o.revision != p.Revision {
+		return fmt.Errorf("plugin state changed; preview again")
+	}
+	if !p.RequiresRevision || o.dryRun || o.revision != "" {
+		return nil
+	}
+	if o.json {
+		if err := json.NewEncoder(os.Stdout).Encode(p); err != nil {
+			return err
+		}
+	} else {
+		printPluginPlan(p)
+	}
+	return pluginJSONWritten(o, fmt.Errorf("review the commits and repeat the named update with --revision %s", p.Revision))
 }
