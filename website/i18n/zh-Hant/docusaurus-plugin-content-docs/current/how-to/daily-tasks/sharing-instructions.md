@@ -59,6 +59,7 @@ skillshare 知道這些指示檔案：
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | 是 |
+| jazz | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | 否 |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | 否 |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
@@ -187,7 +188,7 @@ flowchart LR
 
 - antigravity 與 gemini 讀取同一個 `~/.gemini/GEMINI.md`。兩者都是 target 時，antigravity 那一列
   會跟著 gemini，無法單獨變更。
-- cline、crow 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
+- cline、crow、jazz 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
   它們那一列會跟著 universal。
 - cursor 不會列出：它的 User Rules 存在 Cursor 的設定裡，不是檔案。
 

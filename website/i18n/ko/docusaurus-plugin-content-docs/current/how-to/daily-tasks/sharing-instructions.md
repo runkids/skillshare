@@ -66,6 +66,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, 그리고 `~/.grok/rules/` | `AGENTS.md`, 그리고 `.grok/rules/` | No |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | Yes |
+| jazz | `~/.agents/AGENTS.md` (universal과 같은 파일) | `AGENTS.md` | No |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | No |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | No |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
@@ -205,7 +206,7 @@ flowchart LR
 
 - antigravity는 gemini와 같은 `~/.gemini/GEMINI.md`를 읽습니다. 둘 다 target이면
   antigravity의 행은 gemini를 따르며 따로 바꿀 수 없습니다.
-- cline, crow, warp는 universal과 같은 `~/.agents/AGENTS.md`를 읽습니다. universal도 target이면
+- cline, crow, jazz, warp는 universal과 같은 `~/.agents/AGENTS.md`를 읽습니다. universal도 target이면
   이들의 행은 universal을 따릅니다.
 - cursor는 표시되지 않습니다. 사용자 rules가 파일이 아닌 Cursor 설정에 있기 때문입니다.
 

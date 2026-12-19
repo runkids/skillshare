@@ -71,6 +71,7 @@ skillshare knows these instruction files:
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, plus `~/.grok/rules/` | `AGENTS.md`, plus `.grok/rules/` | No |
 | iflow | `~/.iflow/IFLOW.md` | `IFLOW.md` | Yes |
+| jazz | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | junie | `~/.junie/AGENTS.md` | `AGENTS.md` | No |
 | kiro | `~/.kiro/steering/AGENTS.md` | `AGENTS.md` | No |
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
@@ -221,7 +222,7 @@ Some targets are special:
 
 - antigravity reads the same `~/.gemini/GEMINI.md` as gemini. When both are
   targets, antigravity's row follows gemini and can't be changed on its own.
-- cline, crow and warp read the same `~/.agents/AGENTS.md` as universal. When universal
+- cline, crow, jazz and warp read the same `~/.agents/AGENTS.md` as universal. When universal
   is a target too, their rows follow universal.
 - cursor isn't listed: its user rules live in Cursor's settings, not in a file.
 
