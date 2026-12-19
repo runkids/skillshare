@@ -429,7 +429,8 @@ Pi 會用 project 中的同名項目整筆取代 global 項目，但 Pi 1.0.1 �
 和憑證都沿用 global server。Pi 的 `/mcp` 寫的也是同樣的項目。Pi 1.0.1 以前會把它當成無效項目回報。
 在 global Pi config 沒有該 server 的機器上，Pi 啟動時會回報沒有可覆寫的 server，其餘設定照常載入。
 這個開關不需要 global server 的任何內容，所以 project mode 也能用。舊版寫入的、帶有 global server
-`command` 或 `url` 的項目，會在下次同步時改寫成覆寫項目。
+`command` 或 `url` 的項目，會在下次同步時改寫成覆寫項目。在 `mcp.projects` 下，root 也可以用
+同樣的項目修改 global server 的 Pi `exposure`；參見[只在一個 project 修改 global server 的 Pi exposure](#override-a-global-server)。
 
 ### OpenCode and Kilo Code
 
@@ -628,8 +629,40 @@ mcp:
 | `options` | 依 Agent 與 key 合併進 server 的值 |
 
 root 實際載入的 server 也必須符合上面所有規則，因此 override 的 `targets` 不能指名
-account，也不能設定 Pi 沒有的 exposure。override 只能指名該 root `use` 中的 server。在該
+account，也不能設定 Pi 沒有的 exposure。override 只能指名該 root `use` 中的 server，或只修改 Pi exposure 的 global server（見[下文](#override-a-global-server)）。在該
 root 關閉這個 server、移除它，或把它改回 global，都會在同一次儲存中移除 override。
+
+#### 只在一個 project 修改 global server 的 Pi exposure {#override-a-global-server}
+
+在每個 project 都會載入的 server 也可以 override，但只限 Pi 的 `exposure` 和 `toolExposure`：
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # 所有 project
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # 只有 project02
+```
+
+Sync 會把 `"internal-docs": {"exposure": "direct"}` 寫入 `~/work/project02/.pi/mcp.json`。
+Pi 1.0.1 起，沒有 `command`、`url` 或 `type` 的項目只改 global server 的這些欄位，連線和憑證
+都沿用 global server。當該 server 有[工具政策](#tool-policy)時，項目還會帶上 `toolExposure`，
+讓允許的工具跟隨該 project 的 exposure。其他 Agents 會用 project 項目整筆取代 global 項目，
+所以它們不會拿到任何內容；`targets`、`tools`、`options` 和其他 `piOptions` 都會被拒絕。
+
+當 Pi 不載入該 server，或該 root 的 targets 不含 Pi 時，不會寫入任何內容，同步計畫會說明這一點。
+同一個 root 不能既 override 某個 global server，又關閉它或自己定義同名 server。在該 root 關閉
+這個 server、移除它，或把它改為共用 server，都會在同一次儲存中移除 override。在 Pi 的 `/mcp`
+中替該 project 關閉這個 server，同步會回報衝突，直到你取代該項目；在那裡改的 exposure 會在下次同步時改回來；要在那裡
+關閉 server，請在 Skillshare 中關閉，這會移除 override。
 
 `skillshare mcp list` 會為每個共用 server 加上一列 `shared`，列出使用它的 projects，
 或顯示 `not used by any project`。`mcp list --json` 有一個頂層的 `shared` 陣列：
@@ -664,6 +697,8 @@ root 關閉這個 server、移除它，或把它改回 global，都會在同一�
 - 在 MCP 頁面中，server 的對話框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共用 server，清單就會分成 **Global** 與 **Only in chosen projects** 兩區，共用 server 的列會顯示 **N projects**。展開該列，或在對話框選擇 **Chosen projects**，會為 `mcp.projects` 的每個根目錄列出一個勾選框。**Save** 會一次在所有勾選或取消勾選的根目錄的 `use` 中加入或移除該名稱。**Add folder…** 會加入尚未列出的根目錄；它沒有自己的 `targets`，所以使用 `mcp.targets`。若某個根目錄自己定義了同名 server，會標上 **Has its own** 與該名稱。每個列出的根目錄上的箭頭會開啟該 project 的 **MCP** 分頁；它會等到勾選（在對話框中還包括其他欄位）已儲存或放棄後才執行。
 - 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 的 tool exposure，則顯示該值，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、**Pi tool exposure**（只有 Pi 會讀取，其資訊圖示也這樣說明）和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
+- Pi 在該 project 中載入的 global server，在 project 的 **MCP** 分頁上也有同樣的鉛筆按鈕，
+  用來 [override Pi 的 exposure](#override-a-global-server)。它的對話框只提供 **Pi tool exposure**。
 - 已關閉的 server 會顯示它在哪些 Agents 中被關閉的 logo。已開啟的 server 會顯示載入它的 Agents；
   被同名的 project server 取代時則不顯示。當 project 的某個 Agent
   不支援個別 project 開關時，該列會說明這個 server 在那裡仍會載入。如果項目列出了
@@ -1331,7 +1366,7 @@ Pi 1.0.1 起，Pi 的 `/mcp` 可以在專案中新增只有 `enabled`、`exposur
 用來覆寫同名的 global server。它不是 server，所以匯入會略過它。`disabled` 項目寫入的也是這種覆寫，
 所以剛好是 `{"enabled": false}` 的覆寫不算衝突。同步寫入開關後，你在 Pi 中替它加上的 Pi 設定（例如
 `exposure`）會像其他由同步管理的 Pi 項目一樣保留；在 Pi 中把 server 重新開啟則算衝突。如果專案定義了
-同名的 server，或不是同步寫入的覆寫和 `disabled` 項目不同，同步會回報衝突，直到你取代該項目，或在 Pi
+同名的 server，或不是同步寫入的覆寫和 `disabled` 項目或 [exposure override](#override-a-global-server) 不同，同步會回報衝突，直到你取代該項目，或在 Pi
 中移除這個覆寫。
 
 Pi 1.0.4 的 `--no-mcp` 可停用單次執行的 MCP；`--tools` 只有在選項以 `mcp__` 開頭時才篩選 MCP 工具。同步後仍無法使用伺服器時，請檢查這些啟動參數。

@@ -468,7 +468,8 @@ args, env, 자격 증명은 global 서버의 것을 그대로 씁니다. Pi의 `
 이전에는 이 항목을 잘못된 항목으로 보고합니다. global Pi 구성에 그 서버가 없는 머신에서는 Pi가 시작할 때
 덮어쓸 서버가 없다고 보고하고 나머지는 불러옵니다. 이 스위치는 global 서버에서 아무것도 필요로 하지 않으므로
 프로젝트 모드에서도 동작합니다. 이전 릴리스가 global 서버의 `command`나 `url`과 함께 쓴 항목은 다음 sync에서
-덮어쓰기 항목으로 다시 작성됩니다.
+덮어쓰기 항목으로 다시 작성됩니다. `mcp.projects`에서는 root가 같은 종류의 항목으로 global 서버의
+Pi `exposure`를 바꿀 수도 있습니다. [한 프로젝트에서만 global 서버의 Pi exposure 바꾸기](#override-a-global-server)를 참고하세요.
 
 ### OpenCode and Kilo Code
 
@@ -670,8 +671,41 @@ mcp:
 
 root가 실제로 로드하는 서버도 위의 모든 규칙을 따라야 하므로, override의 `targets`에
 account를 지정하거나 Pi에 없는 exposure를 설정할 수 없습니다. override는 그 root의 `use`에
-있는 서버만 지정할 수 있습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, global로
+있는 서버, 또는 Pi의 exposure만 바꾸는 global 서버([아래](#override-a-global-server))만 지정할 수 있습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, global로
 되돌리면 같은 저장에서 override도 제거됩니다.
+
+#### 한 프로젝트에서만 global 서버의 Pi exposure 바꾸기 {#override-a-global-server}
+
+모든 프로젝트에서 로드되는 서버도 override를 받을 수 있지만, Pi의 `exposure`와
+`toolExposure`만 가능합니다:
+
+```yaml
+mcp:
+  targets: [pi, claude]
+  servers:
+    internal-docs:
+      url: https://docs.example.com/mcp
+      piOptions:
+        exposure: codemode       # 모든 프로젝트
+  projects:
+    ~/work/project02:
+      overrides:
+        internal-docs:
+          piOptions:
+            exposure: direct     # project02만
+```
+
+Sync는 `~/work/project02/.pi/mcp.json`에 `"internal-docs": {"exposure": "direct"}`를 작성합니다.
+Pi 1.0.1부터 `command`, `url`, `type`이 없는 항목은 global 서버의 이 필드만 바꾸며, global 서버의
+연결과 자격 증명은 그대로 유지됩니다. 서버에 [도구 정책](#tool-policy)이 있으면 항목에 `toolExposure`도
+들어가므로, 허용된 도구가 프로젝트의 exposure를 따릅니다. 다른 Agent는 global 항목을 프로젝트 항목으로
+대체하므로 아무것도 받지 않으며, `targets`, `tools`, `options`, 그 밖의 `piOptions`는 거부됩니다.
+
+Pi가 서버를 로드하지 않거나 root의 targets에 Pi가 없으면 아무것도 작성되지 않으며, sync plan이 이를
+알려 줍니다. 한 root에서 global 서버를 override하면서 그 서버를 끄거나 같은 이름의 자체 서버를 정의할
+수는 없습니다. 그 root에서 서버를 끄거나, 서버를 제거하거나, shared 서버로 만들면 같은 저장에서
+override도 제거됩니다. Pi의 `/mcp`에서 그 프로젝트의 서버를 끄면 항목을
+대체할 때까지 sync가 충돌을 보고하고, 그곳에서 바꾼 exposure는 다음 sync에서 되돌아갑니다. 그곳에서 서버를 끄려면 Skillshare에서 끄세요. override는 제거됩니다.
 
 `skillshare mcp list`는 shared 서버마다 `shared` 행을 추가하며, 이를 사용하는 프로젝트 또는
 `not used by any project`를 표시합니다. `mcp list --json`에는 최상위 `shared` 배열이 있습니다:
@@ -707,6 +741,8 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
 - MCP 페이지에서 서버의 대화상자에는 **Loads in**이 있습니다: **Every project** 또는
   **Chosen projects**. shared 서버가 있으면 목록이 **Global**과 **Only in chosen projects**로 나뉘고, shared 서버의 행에는 **N projects**가 표시됩니다. 그 행을 펼치거나 대화 상자에서 **Chosen projects**를 고르면 `mcp.projects`의 루트마다 체크박스가 나옵니다. **Save**는 체크하거나 해제한 모든 루트의 `use`에서 이름을 한 번에 추가하거나 제거합니다. **Add folder…**는 아직 목록에 없는 루트를 추가하며, 자체 `targets`가 없으므로 `mcp.targets`를 사용합니다. 같은 이름의 서버를 자체적으로 정의한 루트에는 **Has its own**과 그 이름이 표시됩니다. 각 루트의 화살표는 그 프로젝트의 **MCP** 탭을 엽니다. 체크 표시가 저장되거나 취소될 때까지(대화상자에서는 다른 필드도 포함해) 기다립니다.
 - shared 서버를 사용하는 프로젝트는 그 설정 일부를 [override](#override-a-shared-server)할 수 있습니다. MCP 페이지에서 행을 펼치면 그 서버를 쓰는 각 프로젝트의 override가 표시되고, override 없이 Pi의 tool exposure를 상속하면 그 값이 표시됩니다. 각 행에는 **Override** 또는 **Edit override**가 있으며, 행 헤더에는 override 개수가 표시됩니다. 서버 대화상자의 프로젝트 목록도 같은 내용을 버튼 없이 보여 줍니다. 프로젝트의 **MCP** 탭에서는 override한 서버에 **Overridden** 태그가 붙고, 그 아래 한 줄에 프로젝트가 바꾸는 내용이 표시되며, 연필 버튼을 누르면 같은 대화상자가 열립니다. 대화상자는 연결을 읽기 전용으로 보여 주고 Agents, **Pi tool exposure**(Pi만 읽으며 정보 아이콘에도 그렇게 적혀 있습니다), tool policy를 설정할 수 있게 하며, 각각 값을 고르기 전까지는 MCP 페이지를 따릅니다. **Reset to default**는 하나를 되돌립니다. 저장하면 root의 override가 교체되지만, 대화상자에 표시되지 않는 설정(다른 `piOptions`나 `options` 등)은 유지됩니다. shared 서버가 Pi의 `toolExposure`를 설정하면 Pi가 tool policy와 함께 쓰는 것을 거부하므로 도구는 잠깁니다.
+- Pi가 프로젝트에서 로드하는 global 서버에도 프로젝트의 **MCP** 탭에 같은 연필 버튼이 있어
+  [Pi exposure override](#override-a-global-server)를 설정할 수 있습니다. 그 대화상자는 **Pi tool exposure**만 제공합니다.
 - 꺼져 있는 서버는 꺼져 있는 Agent의 로고를 표시합니다. 켜져 있는 서버는 로드되는 Agent를 표시하고,
   같은 이름의 프로젝트 서버로 대체되면 아무것도 표시하지 않습니다. 프로젝트의 Agent 중 하나에
   프로젝트별 스위치가 없으면, 해당 행은 그 Agent에서는 서버가 여전히 로드된다고
@@ -1414,7 +1450,7 @@ Pi 1.0.1부터 Pi의 `/mcp`는 `enabled`, `exposure`, `toolExposure`만 있는 �
 `disabled` 항목도 같은 덮어쓰기를 쓰므로, 정확히 `{"enabled": false}`인 덮어쓰기는 충돌이 아닙니다.
 sync가 스위치를 쓴 뒤 Pi에서 추가한 `exposure` 같은 Pi 설정은 sync가 관리하는 다른 Pi 항목처럼 유지되고,
 Pi에서 서버를 다시 켜면 충돌입니다. 프로젝트가 같은 이름의 서버를 정의하거나, sync가 쓰지 않은 덮어쓰기가
-`disabled` 항목과 다르면, 그 항목을 대체하거나
+`disabled` 항목이나 [exposure override](#override-a-global-server)와 다르면, 그 항목을 대체하거나
 Pi에서 덮어쓰기를 제거할 때까지 sync가 충돌을 보고합니다.
 
 Pi 1.0.4의 `--no-mcp`는 해당 실행에서 MCP를 비활성화합니다. `--tools`는 항목이 `mcp__`로 시작할 때만 MCP 도구를 필터링합니다. 동기화 후 서버를 사용할 수 없다면 이 실행 인수를 확인하세요.

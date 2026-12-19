@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MCPPlan } from '../../api/mcp';
+import type { MCPPlan, MCPServer } from '../../api/mcp';
 import {
   buildMatrix,
   canFollowDefaults,
@@ -10,6 +10,7 @@ import {
   describeError,
   describeMessage,
   canImportConflict,
+  globalOverrideReachesPi,
   groupByFile,
   isResolvable,
   joinCommand,
@@ -582,6 +583,31 @@ describe('parsePiOptions', () => {
   });
 });
 
+describe('globalOverrideReachesPi', () => {
+  const source = (servers: Record<string, MCPServer>, projectTargets?: string[]) => ({
+    targets: ['pi-work', 'claude'],
+    servers,
+    projects: { '/work/api': { targets: projectTargets } },
+    accounts: { 'pi-work': { agent: 'pi' } },
+  });
+
+  it('counts an account of Pi as Pi, as sync does', () => {
+    expect(
+      globalOverrideReachesPi(source({ docs: { url: 'https://d' } }), 'docs', '/work/api'),
+    ).toBe(true);
+  });
+
+  it('needs Pi among the project targets too', () => {
+    expect(
+      globalOverrideReachesPi(
+        source({ docs: { url: 'https://d' } }, ['claude']),
+        'docs',
+        '/work/api',
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('mcpNotice', () => {
   const t = (key: string, params?: Record<string, string>) =>
     `[${key}${params ? ' ' + JSON.stringify(params) : ''}]`;
@@ -611,6 +637,12 @@ describe('mcpNotice', () => {
         "Pi's built-in MCP does not read idleTimeout, lifecycle; the next sync removes them: docs",
       ),
     ).toBe('[mcp.notice.adapterOptions {"fields":"idleTimeout, lifecycle","names":"docs"}]');
+    expect(
+      mcpNotice(
+        t,
+        "mcp.projects: /work/api overrides Pi's exposure of docs, but Pi does not load it there; nothing is written for it",
+      ),
+    ).toBe('[mcp.notice.overrideNoPi {"project":"/work/api","name":"docs"}]');
     expect(mcpNotice(t, 'tool policy not applied for opencode: allow (lists)')).toBe(
       '[mcp.notice.toolPolicy {"agent":"OpenCode","parts":"[mcp.tools.gap.allow]","names":"lists"}]',
     );

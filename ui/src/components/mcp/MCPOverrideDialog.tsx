@@ -16,6 +16,7 @@ import {
   cleanToolPolicy,
   describeEndpoint,
   describeError,
+  globalOverrideReachesPi,
   hasToolPolicy,
   piExposures,
   targetLabel,
@@ -25,7 +26,7 @@ import {
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
 
 interface Props {
-  /** The shared server's name. */
+  /** The server's name: a shared server the project uses, or a global one. */
   name: string;
   /** The mcp.projects root the override is for. */
   root: string;
@@ -39,11 +40,13 @@ interface Props {
 /**
  * What one project changes in a shared server it uses. The connection stays the MCP page's,
  * so it is shown, not edited; the project chooses its Agents, Pi's tool exposure and tools.
+ * A global server takes only Pi's tool exposure: Pi alone merges a project entry into it.
  */
 export default function MCPOverrideDialog({ name, root, source, paths, onClose, onSaved }: Props) {
   const t = useT();
   const { toast } = useToast();
   const server = source.servers[name] ?? {};
+  const global = server.global !== false;
   const project = source.projects?.[root];
   // Settings the dialog does not edit, such as other Agents' options, are kept as they are.
   const saved: MCPOverride = project?.overrides?.[name] ?? {};
@@ -62,7 +65,12 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
   // Pi refuses a tool policy next to toolExposure, and an override cannot take a key away.
   const toolsLocked =
     (saved.piOptions?.toolExposure ?? server.piOptions?.toolExposure) !== undefined;
-  const files = loaded.filter((x) => paths[x]).map((x) => shortenHome(paths[x]));
+  // A global server's override reaches only Pi's project file, and only where Pi loads it.
+  const files = global
+    ? globalOverrideReachesPi(source, name, root) && paths.pi
+      ? [shortenHome(paths.pi)]
+      : []
+    : loaded.filter((x) => paths[x]).map((x) => shortenHome(paths[x]));
 
   const next: MCPOverride = { ...saved };
   if (targets) next.targets = shown.filter((x) => targets.includes(x));
@@ -117,7 +125,9 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
       <div className="db flex flex-col gap-5">
         <div className="ss-note inf">
           <Info size={15} className="shrink-0" aria-hidden="true" />
-          <span className="flex-1">{t('mcp.override.connectionNote', { name })}</span>
+          <span className="flex-1">
+            {t(global ? 'mcp.override.globalNote' : 'mcp.override.connectionNote', { name })}
+          </span>
         </div>
         <section className="flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold">{t('mcp.override.inherited')}</h3>
@@ -140,45 +150,47 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
         </section>
         <section className="flex flex-col gap-4 pt-4 [border-top:var(--sep)]">
           <h3 className="text-[13px] font-semibold">{t('mcp.override.thisProject')}</h3>
-          <Field
-            label={t('mcp.targets')}
-            set={Boolean(targets)}
-            onReset={() => setTargets(undefined)}
-            disabled={busy}
-          >
-            <Select
-              ariaLabel={t('mcp.targets')}
-              value={targets ? 'choose' : ''}
+          {!global && (
+            <Field
+              label={t('mcp.targets')}
+              set={Boolean(targets)}
+              onReset={() => setTargets(undefined)}
               disabled={busy}
-              // Only Agents this project offers: an account in mcp.targets cannot be an override's target.
-              onChange={(value) =>
-                setTargets(value ? inherited.filter((x) => offered.includes(x)) : undefined)
-              }
-              options={[
-                {
-                  value: '',
-                  label: t('mcp.override.follow', {
-                    value: inherited.map(targetLabel).join(', ') || t('mcp.override.noAgents'),
-                  }),
-                },
-                { value: 'choose', label: t('mcp.override.chooseAgents') },
-              ]}
-            />
-            {targets && (
-              <div className="flex flex-wrap gap-x-6 gap-y-3.5 pt-1">
-                <TargetToggles
-                  offered={shown}
-                  selected={targets}
-                  http={Boolean(server.url)}
-                  disabled={busy}
-                  onToggle={(target, on) =>
-                    setTargets(on ? [...targets, target] : targets.filter((x) => x !== target))
-                  }
-                />
-              </div>
-            )}
-          </Field>
-          {(loaded.includes('pi') || exposure) && (
+            >
+              <Select
+                ariaLabel={t('mcp.targets')}
+                value={targets ? 'choose' : ''}
+                disabled={busy}
+                // Only Agents this project offers: an account in mcp.targets cannot be an override's target.
+                onChange={(value) =>
+                  setTargets(value ? inherited.filter((x) => offered.includes(x)) : undefined)
+                }
+                options={[
+                  {
+                    value: '',
+                    label: t('mcp.override.follow', {
+                      value: inherited.map(targetLabel).join(', ') || t('mcp.override.noAgents'),
+                    }),
+                  },
+                  { value: 'choose', label: t('mcp.override.chooseAgents') },
+                ]}
+              />
+              {targets && (
+                <div className="flex flex-wrap gap-x-6 gap-y-3.5 pt-1">
+                  <TargetToggles
+                    offered={shown}
+                    selected={targets}
+                    http={Boolean(server.url)}
+                    disabled={busy}
+                    onToggle={(target, on) =>
+                      setTargets(on ? [...targets, target] : targets.filter((x) => x !== target))
+                    }
+                  />
+                </div>
+              )}
+            </Field>
+          )}
+          {(global || loaded.includes('pi') || exposure) && (
             <Field
               label={t('mcp.override.piExposure')}
               tip={{ label: t('mcp.piExposureInfo'), content: t('mcp.override.piExposureTip') }}
@@ -205,39 +217,41 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
               />
             </Field>
           )}
-          <Field
-            label={t('mcp.tools.title')}
-            set={Boolean(policy)}
-            onReset={() => setTools(undefined)}
-            disabled={busy}
-            hint={toolsLocked ? t('mcp.override.toolsLocked') : undefined}
-          >
-            <Select
-              ariaLabel={t('mcp.tools.title')}
-              value={tools ? 'choose' : ''}
-              disabled={busy || toolsLocked}
-              onChange={(value) => setTools(value ? (server.tools ?? {}) : undefined)}
-              options={[
-                {
-                  value: '',
-                  label: t('mcp.override.follow', {
-                    value: hasToolPolicy(server.tools)
-                      ? toolSummary(t, server.tools)
-                      : t('mcp.tools.all'),
-                  }),
-                },
-                { value: 'choose', label: t('mcp.override.chooseTools') },
-              ]}
-            />
-            {tools && (
-              <ToolPolicyFields
-                tools={tools}
-                onChange={setTools}
-                disabled={busy}
-                probe={{ project: root, name, server: { ...server, global: undefined } }}
+          {!global && (
+            <Field
+              label={t('mcp.tools.title')}
+              set={Boolean(policy)}
+              onReset={() => setTools(undefined)}
+              disabled={busy}
+              hint={toolsLocked ? t('mcp.override.toolsLocked') : undefined}
+            >
+              <Select
+                ariaLabel={t('mcp.tools.title')}
+                value={tools ? 'choose' : ''}
+                disabled={busy || toolsLocked}
+                onChange={(value) => setTools(value ? (server.tools ?? {}) : undefined)}
+                options={[
+                  {
+                    value: '',
+                    label: t('mcp.override.follow', {
+                      value: hasToolPolicy(server.tools)
+                        ? toolSummary(t, server.tools)
+                        : t('mcp.tools.all'),
+                    }),
+                  },
+                  { value: 'choose', label: t('mcp.override.chooseTools') },
+                ]}
               />
-            )}
-          </Field>
+              {tools && (
+                <ToolPolicyFields
+                  tools={tools}
+                  onChange={setTools}
+                  disabled={busy}
+                  probe={{ project: root, name, server: { ...server, global: undefined } }}
+                />
+              )}
+            </Field>
+          )}
         </section>
       </div>
       <div className="df">
