@@ -34,6 +34,35 @@ const show = (inventory: PluginInventory, onAdd = vi.fn()) => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'mcp.chooseAgents' }));
 };
+it('keeps the recorded bare release policy when rebinding an Agent without pinning the resolved tag', async () => {
+  const onAdd = vi.fn();
+  const policy = { track: 'release' as const, tagPrefix: '' };
+  const source = 'https://github.com/example/demo.git';
+  const targetDefinitions = [
+    { target: 'codex', label: 'Codex', project: true, operations: ['add'] },
+  ];
+  vi.mocked(pluginsApi.discover).mockResolvedValueOnce({
+    source,
+    ...policy,
+    releaseTag: '1.2.3',
+    commit: 'abcdef',
+    digest: 'fixture',
+    targetDefinitions,
+    candidates: [
+      { name: 'demo', version: '1', components: [], targets: ['codex'], description: '' },
+    ],
+  });
+  show(
+    { targetDefinitions, packages: { demo: { source, ...policy, bindings: {} } }, hosts: [] },
+    onAdd,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
+  expect(pluginsApi.discover).toHaveBeenCalledWith(source, policy, undefined);
+  expect(onAdd).toHaveBeenCalledWith(
+    { action: 'add', name: 'demo', plugin: 'demo', source, ...policy, targets: ['codex'] },
+    'demo:codex',
+  );
+});
 it('adds another Pi account from an explicit npm recipe without Git discovery', () => {
   const onAdd = vi.fn();
   show(
@@ -83,10 +112,18 @@ it('turns syncing of a Herdr mod that only Herdr can take off from its switch', 
   expect(onToggle).toHaveBeenCalledWith('demo', 'herdr-app', false);
 });
 const repo = 'https://github.com/owner/pixel/tree/main';
-const grouped = (onToggle = vi.fn(), onGroupMenu = vi.fn()) => {
-  vi.mocked(pluginsApi.discover).mockResolvedValue({ source: repo, candidates: [] } as never);
+const grouped = (onToggle = vi.fn(), onGroupMenu = vi.fn(), release = false) => {
+  const source = release ? 'https://github.com/owner/pixel' : repo;
+  vi.mocked(pluginsApi.discover).mockResolvedValue({ source, candidates: [] } as never);
   const mod = (sync?: boolean) => ({
-    bindings: { 'herdr-app': { id: 'x', source: repo, ...(sync === false && { sync }) } },
+    bindings: {
+      'herdr-app': {
+        id: 'x',
+        source,
+        ...(release && { track: 'release' as const, tagPrefix: 'mod-v' }),
+        ...(sync === false && { sync }),
+      },
+    },
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -128,4 +165,19 @@ it('hands the group menu every package in the group', () => {
   grouped(vi.fn(), onGroupMenu);
   fireEvent.click(screen.getAllByRole('button', { name: 'mcp.moreActions' })[0]);
   expect(onGroupMenu).toHaveBeenCalledWith(expect.anything(), ['company-a', 'company-b']);
+});
+
+it.each([true, false])('shares only release discovery across plugins (release=%s)', (release) => {
+  grouped(vi.fn(), vi.fn(), release);
+  fireEvent.click(screen.getByRole('button', { name: 'plugins.groupShow' }));
+  if (release) {
+    expect(pluginsApi.discover).toHaveBeenCalledExactlyOnceWith(
+      'https://github.com/owner/pixel',
+      { track: 'release', tagPrefix: 'mod-v' },
+      undefined,
+    );
+  } else {
+    for (const name of ['company-a', 'company-b'])
+      expect(pluginsApi.discover).toHaveBeenCalledWith(repo, undefined, undefined, name);
+  }
 });

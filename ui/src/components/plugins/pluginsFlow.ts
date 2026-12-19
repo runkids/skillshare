@@ -54,7 +54,11 @@ export function packageSource(inventory: PluginInventory, name: string) {
   const pack = inventory.packages[name];
   const from = Object.values(pack.bindings).find((b) => b?.source);
   const source = from?.source ?? pack.source;
-  return source ? { source, ref: from?.sourceRef ?? pack.sourceRef ?? '' } : undefined;
+  const policy = from ?? pack;
+  const ref = policy.track
+    ? 'release\0' + (policy.tagPrefix ?? 'v')
+    : (from?.sourceRef ?? pack.sourceRef ?? '');
+  return source ? { source, ref } : undefined;
 }
 /**
  * The packages grouped by the source and ref they were added from, in the order they first appear.
@@ -135,10 +139,14 @@ export function failureText(t: T, response: PluginResult) {
   return response.failure && failed.size ? [...failed].join(' ') : response.failure;
 }
 
+// A failed lookup skips just that binding so the rest of the check can still succeed.
+export const checkBlocked = (c: PluginPlan['changes'][number]) =>
+  c.action === 'blocked' || (c.action === 'skip' && !!c.failed);
+
 /** Why a plan is blocked, in the user's language. */
 const blockedText = (t: T, plan: PluginPlan) =>
   plan.changes
-    .filter((c) => c.action === 'blocked')
+    .filter(checkBlocked)
     .map((c) => keyedMessage(t, c))
     .filter(Boolean)
     .join(' ') || t('plugins.blocked');
@@ -155,6 +163,9 @@ export function updatesFound(plan: PluginPlan) {
         id: c.binding?.id,
         source: c.binding?.source,
         sourceRef: c.binding?.sourceRef,
+        track: c.binding?.track,
+        tagPrefix: c.binding?.tagPrefix,
+        releaseTag: c.binding?.releaseTag,
         plugin: c.binding?.plugin,
         entry: c.binding?.entry,
       };
@@ -165,6 +176,7 @@ export function updatesFound(plan: PluginPlan) {
 function withChecked(updates: Updates, name: string, plan: PluginPlan | null): Updates {
   const before = updates[name] ?? {};
   const found = plan ? (updatesFound(plan)[name] ?? {}) : { ...before };
+  // Only an unreachable Agent keeps a prior offer. A failed release lookup invalidates it.
   for (const c of plan?.changes ?? [])
     if (c.name === name && c.action === 'blocked' && before[c.target])
       found[c.target] = before[c.target];
@@ -207,6 +219,9 @@ export function checkedPlan(
           digest: u.digest,
           source: u.source,
           sourceRef: u.sourceRef,
+          track: u.track,
+          tagPrefix: u.tagPrefix,
+          releaseTag: u.releaseTag,
           plugin: u.plugin,
           entry: u.entry,
         },
@@ -215,7 +230,7 @@ export function checkedPlan(
   });
   return {
     revision: names.map((n) => plans[n]?.revision ?? '').join(''),
-    blocked: changes.some((c) => c.action === 'blocked'),
+    blocked: changes.some(checkBlocked),
     changes,
   };
 }
@@ -346,12 +361,32 @@ export function installedVersion(
 }
 
 /** A preview lists every binding; the ones it leaves alone (`idle`) fold away under the ones it changes (`active`). */
-export function reviewChanges(plan: PluginPlan | undefined, inventory?: PluginInventory) {
-  const changes = plan?.changes ?? [];
+export function reviewChanges(
+  plan: PluginPlan | undefined,
+  inventory?: PluginInventory,
+  request?: PluginRequest,
+) {
+  // A disabled binding saves the requested policy even when there is no native install to perform.
+  const changes = (plan?.changes ?? []).map((c) => {
+    if (
+      c.action !== 'noop' ||
+      c.binding?.sync !== false ||
+      request?.action !== 'update' ||
+      !(request.track || request.sourceRef)
+    )
+      return c;
+    return {
+      ...c,
+      action: 'policy',
+      binding: request.sourceRef
+        ? { id: c.binding.id, sourceRef: request.sourceRef, sync: false }
+        : c.binding,
+    };
+  });
   return {
-    active: changes.filter((c) => c.action !== 'noop' || c.guidance),
+    active: changes.filter((c) => c.action !== 'noop' || c.guidance || c.binding?.track),
     idle: changes
-      .filter((c) => c.action === 'noop' && !c.guidance)
+      .filter((c) => c.action === 'noop' && !c.guidance && !c.binding?.track)
       .map((c) => ({
         name: c.name,
         target: c.target,
@@ -474,7 +509,8 @@ export function usePluginsFlow({
         new ApiError(200, error, { code: error_code, params: error_params }),
         t,
       );
-    else if (plan?.blocked) checkFailures[name] = blockedText(t, plan);
+    else if (plan && (plan.blocked || plan.changes.some(checkBlocked)))
+      checkFailures[name] = blockedText(t, plan);
   }
   const checking = query.isFetching;
   const checkProgress = { done: query.data?.done ?? 0, total, agents: query.data?.agents ?? {} };
@@ -503,7 +539,7 @@ export function usePluginsFlow({
       Object.values(result.data?.answers ?? {}).some(
         ({ plan, error }) => !!error || plan?.blocked,
       ) ||
-      changes.some((c) => c.action === 'blocked' || (unverified(c) && !imported(c)));
+      changes.some((c) => checkBlocked(c) || (unverified(c) && !imported(c)));
     if (review) return 'review';
     return changes.some(imported) ? 'imported' : 'current';
   };
@@ -843,7 +879,7 @@ export function usePluginsFlow({
     clearResult: () => setResult(null),
     todo: syncTodo(inventory),
     pendingUpdates: updatesPending(updates, inventory),
-    ...reviewChanges(review?.plan, inventory),
+    ...reviewChanges(review?.plan, inventory, review?.request),
     changed: changedRuns(t, outcomes),
     isPi: piPackageTest(inventory),
   };

@@ -1,3 +1,4 @@
+import { ReleaseDetails } from './PluginTracking';
 import { useState, type CSSProperties } from 'react';
 import { ArrowRightLeft, Check, CircleAlert, CircleArrowUp, Package, X } from 'lucide-react';
 import { manageableTargets, targetMap } from '../../api/plugins';
@@ -15,6 +16,7 @@ import { shortenPath } from '../../lib/paths';
 import { keyedMessage } from './outcomeText';
 import { PluginTile, Toggle, VersionChange } from './PluginList';
 import {
+  checkBlocked,
   herdrPackageTest,
   installedVersion,
   unverified as isUnverified,
@@ -69,8 +71,7 @@ export default function PluginUpdateDialog({
   );
   const names = pending.map((p) => p.name);
   const unverified = changes.filter(isUnverified);
-  // A source that no longer offers a compatible plugin for an Agent: nothing can be updated there until that changes.
-  const blocked = changes.filter((c) => c.action === 'blocked');
+  const blocked = changes.filter(checkBlocked);
   const others = [
     {
       title: t('plugins.updateDialog.blockedTitle'),
@@ -125,6 +126,7 @@ export default function PluginUpdateDialog({
             name: c.name,
             target: c.target,
             version: c.binding?.version,
+            binding: c.binding,
             commit: c.binding?.commit,
             note: keyedMessage(t, c),
           }))}
@@ -201,6 +203,7 @@ type Found = {
   name: string;
   target: PluginTarget;
   version?: string;
+  binding?: PluginPlan['changes'][number]['binding'];
   commit?: string;
   note: string;
 };
@@ -370,6 +373,14 @@ function Picking({
                         </span>
                       )}
                     </span>
+                    {rows.map((c) => (
+                      <ReleaseDetails
+                        key={c.target}
+                        binding={c.binding}
+                        previous={inventory.packages[name]?.bindings[c.target]}
+                        label={rows.length > 1 ? label(c.target) : undefined}
+                      />
+                    ))}
                     {rows.length > 1 && (
                       <span className="flex flex-wrap items-center gap-1.5">
                         {rows.map((c) => (

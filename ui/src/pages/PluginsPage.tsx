@@ -1,3 +1,5 @@
+import { githubSource } from '../components/plugins/usePluginTracking';
+import { ReleaseDetails, TrackingDialog } from '../components/plugins/PluginTracking';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +27,7 @@ import {
   piShareCommand,
   shareAgent,
   pluginShareCommand,
+  releasePolicy,
   pluginsApi,
   targetMap,
   type PluginTarget,
@@ -152,6 +155,7 @@ export default function PluginsPage() {
   // The Agent the import dialog lists, picked on its left.
   const [importAt, setImportAt] = useState('');
   const [sharing, setSharing] = useState<string[] | null>(null);
+  const [tracking, setTracking] = useState<{ name: string; target: string } | null>(null);
   const [localFor, setLocalFor] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState<{ name: string; source?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
@@ -203,6 +207,7 @@ export default function PluginsPage() {
     refresh,
     onPreviewed: () => {
       setAdding(null);
+      setTracking(null);
       setImporting(false);
     },
   });
@@ -234,6 +239,7 @@ export default function PluginsPage() {
           uninstall: 'plugins.remove',
           forget: 'plugins.remove',
           selection: 'common.save',
+          policy: 'common.save',
           record: 'plugins.record',
           blocked: 'plugins.blocked',
         } as Record<string, string>
@@ -273,18 +279,19 @@ export default function PluginsPage() {
     !bundles.some((b) => bundleUpdateAvailable(bundleChecks.get(b.bundle.name)));
   const actionTone = (action: string) =>
     action === 'blocked' ? 'bad' : action === 'noop' ? '' : action === 'skip' ? 'warn' : 'inf';
-  // Not every Agent can be updated from here, and a deselected one has nothing installed; the preview names the ones that are.
-  const updatableTargets = (name: string) => {
-    const bindings = data?.packages[name]?.bindings ?? {};
-    return Object.keys(bindings).filter(
-      (key) => bindings[key]?.sync !== false && pluginTargets[key]?.operations.includes('update'),
-    );
-  };
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>, name: string) => {
     const r = e.currentTarget.getBoundingClientRect();
     const bindings = data?.packages[name]?.bindings ?? {};
     const source = Object.values(bindings).find((b) => b?.source)?.source;
-    const updatable = updatableTargets(name);
+    const supported = Object.keys(bindings).filter((target) =>
+      pluginTargets[target]?.operations.includes('update'),
+    );
+    // A deselected Agent can save a policy without installing anything.
+    const updatable = supported.filter((target) => bindings[target]?.sync !== false);
+    const trackable = supported.filter((target) => {
+      const b = bindings[target];
+      return b && !b.imported && !b.cleanup && !b.contextChanged && githubSource(b.source);
+    });
     const manageable = data ? manageableTargets(data, name) : [];
     const herdr = bindings['herdr-app'];
     setMenu({
@@ -307,6 +314,13 @@ export default function PluginsPage() {
               },
             ]
           : []),
+        ...trackable.map((target) => ({
+          key: 'tracking-' + target,
+          label: t('plugins.tracking'),
+          description: agentLabel(target),
+          icon: <CircleArrowUp size={14} />,
+          onSelect: () => setTracking({ name, target }),
+        })),
         ...(manageable.length > 0
           ? [
               {
@@ -331,7 +345,7 @@ export default function PluginsPage() {
                       action: 'add',
                       name,
                       source: herdr.source,
-                      sourceRef: herdr.sourceRef,
+                      ...(releasePolicy(herdr) ?? { sourceRef: herdr.sourceRef }),
                       plugin: herdr.plugin,
                       targets: ['herdr-app'],
                       herdrAuto: true,
@@ -902,6 +916,17 @@ export default function PluginsPage() {
       {sharing && (
         <PluginShareDialog plugins={shareable} initial={sharing} onClose={() => setSharing(null)} />
       )}
+      {tracking && data?.packages[tracking.name]?.bindings[tracking.target] && (
+        <TrackingDialog
+          {...tracking}
+          binding={data.packages[tracking.name].bindings[tracking.target]!}
+          label={agentLabel(tracking.target)}
+          busy={busy}
+          failure={failure}
+          onClose={() => setTracking(null)}
+          onPreview={(request) => begin(request, tracking.name)}
+        />
+      )}
       {localFor && data?.packages[localFor] && (
         <PluginLocalDialog
           inventory={data}
@@ -1224,6 +1249,10 @@ export default function PluginsPage() {
                             toCommit={c.action.startsWith('update') ? c.binding?.commit : undefined}
                           />
                         </span>
+                        <ReleaseDetails
+                          binding={c.binding}
+                          previous={data?.packages[c.name]?.bindings[c.target]}
+                        />
                         {!!c.preservedKeys?.length && (
                           <span className="text-xs text-ink-3">
                             <span>{t('plugins.preservedKeys')}</span> {c.preservedKeys.join(' · ')}

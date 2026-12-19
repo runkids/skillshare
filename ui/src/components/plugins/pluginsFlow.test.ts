@@ -24,6 +24,7 @@ import {
   reviewChanges,
   syncTodo,
   updatesFound,
+  checkedPlan,
   updatedTargets,
   updatesLeft,
   updatesPending,
@@ -639,6 +640,11 @@ describe('plugins flow', () => {
   });
 
   it.each<[string, PluginCheckEvent, string]>([
+    [
+      'a failed release lookup',
+      { name: 'demo', plan: plan('a', { action: 'skip', failed: true, message: 'lookup failed' }) },
+      'review',
+    ],
     ['nothing to look at', { name: 'demo', plan: plan('a', { action: 'noop' }) }, 'current'],
     [
       'an install to finish in the Agent',
@@ -671,6 +677,25 @@ describe('plugins flow', () => {
       await act(async () => expect(await now().check()).toBe(found));
     },
   );
+
+  it('reports a failed release check without offering stale data or losing healthy updates', async () => {
+    const available = { action: 'update-available', binding: { id: 'demo', version: '2' } };
+    checks({ name: 'demo', plan: plan('a', available) });
+    checks({
+      name: 'demo',
+      plan: plan(
+        'b',
+        { action: 'skip', failed: true, message: 'lookup failed' },
+        { ...available, target: 'claude' },
+      ),
+    });
+    const { now } = flow();
+    await act(() => now().check());
+    await act(() => now().check());
+    await waitFor(() => expect(now().checkFailures.demo).toBe('lookup failed'));
+    expect(now().checked?.blocked).toBe(true);
+    expect(offered(now().checked)).toEqual(['demo:claude']);
+  });
 
   it('opens the dialog for an import Skillshare could install from its source', async () => {
     checks({
@@ -1144,6 +1169,18 @@ describe('plugins flow rules', () => {
     ).toBe('');
   });
 
+  it('retains the checked release identity for batch verification after a partial check', () => {
+    const binding = {
+      id: 'demo',
+      track: 'release' as const,
+      tagPrefix: '',
+      releaseTag: '1.2.3',
+      commit: 'sha',
+    };
+    const updates = updatesFound(plan('r', { action: 'update-available', binding }));
+    expect(updates.demo.codex).toMatchObject(binding);
+    expect(checkedPlan({}, updates)?.changes[0].binding).toMatchObject(binding);
+  });
   it("finds an update without a new version as version ''", () => {
     expect(
       updatesFound(plan('r', { action: 'update-available' }, { name: 'other', action: 'noop' })),

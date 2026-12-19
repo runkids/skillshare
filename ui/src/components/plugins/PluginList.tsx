@@ -1,3 +1,4 @@
+import { ReleaseDetails } from './PluginTracking';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, Ellipsis, HardDrive, Loader2, Package } from 'lucide-react';
@@ -7,6 +8,7 @@ import {
   ompNpmSource,
   ompTarget,
   pluginsApi,
+  releasePolicy,
   syncAction,
   targetMap,
   type PluginBinding,
@@ -130,12 +132,15 @@ function useSourceCandidate(inventory: PluginInventory, name: string) {
   // A plugin with no Agent yet has only what was recorded when it was added.
   const recipe = from?.source ?? pack.source;
   const source = recipe?.startsWith('npm:') ? undefined : recipe;
-  const sourceRef = from?.sourceRef ?? pack.sourceRef;
+  const policy = releasePolicy(from ?? pack);
   const entry = bindings.find((b) => b?.entry)?.entry ?? pack.entry;
+  // Only managed snapshots depend on the plugin name. A release scan covers the whole source.
+  const args: Parameters<typeof pluginsApi.discover> = policy
+    ? [source!, policy, entry]
+    : [source!, from?.sourceRef ?? pack.sourceRef, entry, name];
   const found = useQuery({
-    // The name picks the snapshot: two plugins of one source can be at different commits.
-    queryKey: queryKeys.pluginDiscover(source, sourceRef, entry, name),
-    queryFn: () => pluginsApi.discover(source!, sourceRef, entry, name),
+    queryKey: queryKeys.pluginDiscover(...args),
+    queryFn: () => pluginsApi.discover(...args),
     enabled: !!source,
     staleTime: Infinity,
     retry: false,
@@ -415,6 +420,14 @@ function Row({
             {hasLocal && <LocalTag />}
             {onlyTag && <span className="ss-tag">{t(onlyTag)}</span>}
           </span>
+          {bindings.map(([target, b]) => (
+            <ReleaseDetails
+              key={target}
+              binding={b}
+              label={pluginTargets[target]?.label ?? target}
+            />
+          ))}
+          {bindings.length === 0 && <ReleaseDetails binding={inventory.packages[name]} />}
           {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
           {/* In a group the group row has the source, and a Herdr mod's line says only `mods`, as all its siblings do. */}
           {(!nested || (kind !== 'herdr' && meta)) && (
@@ -516,7 +529,9 @@ function Row({
                     {
                       action: 'add',
                       source: found.data!.source,
-                      sourceRef: found.data!.sourceRef || undefined,
+                      ...(releasePolicy(found.data) ?? {
+                        sourceRef: found.data!.sourceRef || undefined,
+                      }),
                       entry: entry || undefined,
                       plugin: candidate!.name,
                       name,

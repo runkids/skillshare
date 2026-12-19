@@ -649,6 +649,87 @@ describe('PluginsPage', () => {
       }),
     );
   });
+  it.each([
+    { release: true, sync: true },
+    { release: false, sync: true },
+    { release: true, sync: false },
+    { release: false, sync: false },
+  ])(
+    'reviews one Agent and applies its exact revision (release=$release, sync=$sync)',
+    async ({ release, sync }) => {
+      const source = 'https://github.com/example/demo.git';
+      const policy = { track: 'release' as const, tagPrefix: 'codex-v' };
+      const ref = { sourceRef: 'main' };
+      const resolved = { ...policy, releaseTag: 'codex-v1.2.3' };
+      const base = { source, id: 'demo@market' };
+      vi.mocked(pluginsApi.list).mockResolvedValue({
+        targetDefinitions: [
+          { target: 'codex', label: 'Codex', project: false, operations: ['update'] },
+        ],
+        packages: {
+          demo: {
+            bindings: {
+              codex: { ...base, sync, commit: 'ahead123', ...(release ? ref : resolved) },
+              claude: { ...base },
+            },
+          },
+        },
+        hosts: [],
+      });
+      vi.mocked(pluginsApi.preview).mockResolvedValue({
+        revision: 'review-token',
+        blocked: false,
+        requiresRevision: release && sync,
+        changes: [
+          {
+            name: 'demo',
+            target: 'codex',
+            id: base.id,
+            action: sync ? 'update' : 'noop',
+            requiresRevision: release && sync,
+            binding:
+              !sync && !release
+                ? { ...base, sync, commit: 'ahead123', ...resolved }
+                : { ...base, sync, commit: 'next1234', ...(release ? resolved : ref) },
+          },
+        ],
+      });
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'mcp.moreActions' }));
+      if (!sync)
+        expect(
+          screen.queryByRole('menuitem', { name: 'plugins.updateLatest' }),
+        ).not.toBeInTheDocument();
+      fireEvent.mouseDown(screen.getByRole('menuitem', { name: /plugins.tracking/ }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'plugins.trackRelease' }));
+      if (!release) expect(screen.getByRole('button', { name: 'plugins.preview' })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(release ? 'plugins.tagPrefix' : 'plugins.sourceRef'), {
+        target: { value: release ? 'codex-v' : 'main' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
+      const dialog = await screen.findByRole('dialog', { name: 'plugins.preview' });
+      const request = {
+        action: 'update',
+        name: 'demo',
+        targets: ['codex'],
+        acceptNative: true,
+        ...(release ? policy : ref),
+      };
+      expect(pluginsApi.preview).toHaveBeenCalledWith(request);
+      if (!sync) expect(dialog).toHaveTextContent('common.save');
+      if (!sync && !release) expect(dialog).toHaveTextContent('main');
+      else {
+        expect(dialog).toHaveTextContent('ahead123');
+        expect(dialog).toHaveTextContent('next1234');
+        expect(dialog).toHaveTextContent('codex-v1.2.3');
+      }
+      expect(pluginsApi.apply).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'plugins.apply' }));
+      await waitFor(() =>
+        expect(pluginsApi.apply).toHaveBeenCalledExactlyOnceWith(request, 'review-token'),
+      );
+    },
+  );
   const imported = (): PluginInventory => ({
     targetDefinitions: [
       { target: 'codex', label: 'Codex', project: false, operations: ['add', 'check', 'import'] },

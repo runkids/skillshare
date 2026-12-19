@@ -41,6 +41,17 @@ describe('pluginsApi.list', () => {
 });
 
 describe('pluginShareCommand', () => {
+  it('shares a bare-version policy without pinning the applied release', () => {
+    const binding = {
+      source: 'https://github.com/example/demo',
+      track: 'release' as const,
+      tagPrefix: '',
+      releaseTag: '1.2.3',
+    };
+    expect(pluginShareCommand('demo', binding)).toBe(
+      "skillshare plugin add https://github.com/example/demo --track release --tag-prefix '' -g",
+    );
+  });
   it('adds the plugin from its source with what picked it there', () => {
     expect(
       pluginShareCommand('mine', {

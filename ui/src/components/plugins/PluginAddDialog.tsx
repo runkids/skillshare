@@ -1,3 +1,5 @@
+import { TrackingFields } from './PluginTracking';
+import { githubSource, useTracking } from './usePluginTracking';
 import { Fragment, useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
@@ -52,7 +54,10 @@ interface Props {
   /** What the plugin is bound to already. With it the dialog adds Agents to that plugin: the source is known, so it opens on discovery's answer. */
   bound?: Partial<Record<PluginTarget, PluginBinding>>;
   /** What was recorded when the plugin was added, for a plugin that has no Agent yet. */
-  recorded?: Pick<PluginPackage, 'sourceRef' | 'entry' | 'plugin'>;
+  recorded?: Pick<
+    PluginPackage,
+    'sourceRef' | 'entry' | 'plugin' | 'track' | 'tagPrefix' | 'source'
+  >;
   /** The page's packages, for the note that a plugin is also installed as one. */
   packages?: Record<string, PluginPackage>;
 }
@@ -101,7 +106,8 @@ export default function PluginAddDialog({
   const { isProjectMode } = useAppContext();
   const known = [...Object.values(bound ?? {}), recorded];
   const extending = !!bound && !!initialSource;
-  const [sourceRef, setSourceRef] = useState(known.find((b) => b?.sourceRef)?.sourceRef ?? '');
+  const tracking = useTracking(known.find((b) => b?.source) ?? recorded);
+  const sourceRef = tracking.ref;
   const [entry, setEntry] = useState(known.find((b) => b?.entry)?.entry ?? '');
   // Its own field, apart from the OpenCode entry asked later: a path here is what makes this a launcher.
   const [launcherEntry, setLauncherEntry] = useState('');
@@ -192,7 +198,7 @@ export default function PluginAddDialog({
     try {
       const d = await pluginsApi.discover(
         source.trim(),
-        sourceRef.trim() || undefined,
+        tracking.policy ?? (sourceRef.trim() || undefined),
         (launcherMode ? launcherEntry : keep || extending ? entry : '').trim() || undefined,
       );
       if (launcherMode && !d.candidates.some((c) => c.targetInfo?.['herdr-app']?.entry)) {
@@ -240,7 +246,7 @@ export default function PluginAddDialog({
         await onPreview({
           action: 'add',
           source: discovery.source,
-          sourceRef: discovery.sourceRef || undefined,
+          ...(tracking.policy ?? { sourceRef: discovery.sourceRef || undefined }),
           ...(canAttachPanel && attachPanel && placementCandidate
             ? { plugin: placementCandidate.name, herdrAuto: true }
             : { plugins: chosenMods.map((mod) => mod.name) }),
@@ -250,7 +256,7 @@ export default function PluginAddDialog({
         await onPreview({
           action: 'add',
           source: discovery!.source,
-          sourceRef: discovery!.sourceRef || undefined,
+          ...(tracking.policy ?? { sourceRef: discovery!.sourceRef || undefined }),
           entry: (launcherMode ? launcherEntry : entry).trim() || undefined,
           herdrAuto: (canAttachPanel && attachPanel) || undefined,
           plugin: name,
@@ -286,7 +292,8 @@ export default function PluginAddDialog({
       />
     );
   // Only a source Skillshare can read as an Agent Plugin offers the second way.
-  const canBundle = !!discovery && !extending && !canBatchMods && !herdrOnly && !launcherMode;
+  const canBundle =
+    !tracking.release && !!discovery && !extending && !canBatchMods && !herdrOnly && !launcherMode;
   return (
     <DialogShell
       open
@@ -303,6 +310,7 @@ export default function PluginAddDialog({
           (discovery ? (
             <>
               {shortenPath(discovery.source)}
+              {discovery.releaseTag && ` · ${discovery.releaseTag}`}
               {discovery.commit && ` · ${discovery.commit.slice(0, 7)}`}
             </>
           ) : extending && busy ? (
@@ -414,29 +422,18 @@ export default function PluginAddDialog({
               spellCheck={false}
               aria-describedby={sourceHelpId}
               onChange={(e) => {
-                setSource(npmFromPi(e.target.value));
+                const value = npmFromPi(e.target.value);
+                setSource(value);
+                if (!githubSource(value)) tracking.setRelease(false);
                 setError('');
               }}
             />
-            {/* Both optional, so they sit side by side under the source instead of behind a toggle. */}
-            <div className="grid grid-cols-2 items-start gap-3">
-              <Input
-                label={
-                  <span className="flex items-center gap-1.5 text-xs text-ink-2">
-                    {t('plugins.sourceRef')}
-                    <span className="font-normal text-ink-3">{t('plugins.optional')}</span>
-                  </span>
-                }
-                placeholder="main"
-                size="sm"
-                className="font-mono"
-                value={sourceRef}
-                disabled={busy}
-                spellCheck={false}
-                onChange={(e) => {
-                  setSourceRef(e.target.value);
-                  setError('');
-                }}
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+              <TrackingFields
+                draft={tracking}
+                supported={githubSource(source)}
+                optional
+                busy={busy}
               />
               {showLauncher && (
                 <div className="flex flex-col gap-1.5">

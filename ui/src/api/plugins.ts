@@ -33,7 +33,17 @@ export type PluginAction =
   | 'remove'
   | 'enable'
   | 'disable';
-export interface PluginRequest {
+export interface PluginTracking {
+  track?: 'release';
+  /** Omitted means v. An empty string selects bare versions. */
+  tagPrefix?: string;
+}
+
+export function releasePolicy(p?: PluginTracking): PluginTracking | undefined {
+  return p?.track === 'release' ? { track: p.track, tagPrefix: p.tagPrefix } : undefined;
+}
+
+export interface PluginRequest extends PluginTracking {
   action: PluginAction;
   /** Add the mod's panel to Herdr's layout when Herdr is open; otherwise install the files only. */
   herdrAuto?: boolean;
@@ -57,7 +67,8 @@ export interface PluginRequest {
 /** The Agents whose imports can be shared as a native ID. */
 export const nativeShareTarget = (definitions: PluginTargetDefinition[] = [], target: string) =>
   ['claude', 'codex'].includes(definitions.find((d) => d.target === target)?.agent ?? target);
-export interface PluginBinding {
+export interface PluginBinding extends PluginTracking {
+  releaseTag?: string;
   refChanged?: boolean;
   imported?: boolean;
   /** The native ID shared config asks this target to install from the Agent's marketplace. */
@@ -92,7 +103,7 @@ export interface NativePlugin {
   filtered?: boolean;
   importable?: boolean;
 }
-export interface PluginPackage {
+export interface PluginPackage extends PluginTracking {
   version?: string;
   source?: string;
   sourceRef?: string;
@@ -204,19 +215,23 @@ export const manageableTargets = (inventory: Pick<PluginInventory, 'packages'>, 
 const quote = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'"'"'`)}'`);
 export const pluginShareCommand = (
   name: string,
-  p: { source?: string; sourceRef?: string; plugin?: string; entry?: string },
+  p: PluginTracking & { source?: string; sourceRef?: string; plugin?: string; entry?: string },
 ) => {
   if (!p.source?.startsWith('https://')) return '';
   const flags: [string, string | undefined][] = [
     ['--plugin', p.plugin],
     ['--name', p.plugin && p.plugin !== name ? name : undefined],
-    ['--source-ref', p.sourceRef],
+    ['--source-ref', p.track ? undefined : p.sourceRef],
+    ['--track', p.track],
+    ['--tag-prefix', p.track ? p.tagPrefix : undefined],
     ['--entry', p.entry],
   ];
   return [
     'skillshare plugin add',
     quote(p.source),
-    ...flags.filter(([, v]) => v).map(([flag, v]) => `${flag} ${quote(v!)}`),
+    ...flags
+      .filter(([flag, v]) => v || (flag === '--tag-prefix' && v === ''))
+      .map(([flag, v]) => `${flag} ${quote(v!)}`),
     '-g',
   ].join(' ');
 };
@@ -278,7 +293,8 @@ export interface PluginCandidate {
     }
   >;
 }
-export interface PluginDiscovery {
+export interface PluginDiscovery extends PluginTracking {
+  releaseTag?: string;
   warnings?: string[];
   source: string;
   sourceRef?: string;
@@ -288,6 +304,7 @@ export interface PluginDiscovery {
   candidates: PluginCandidate[];
 }
 export interface PluginPlan {
+  requiresRevision?: boolean;
   herdrPanel?: { from: string; name: string; clone?: boolean; switch?: boolean; mod?: string };
   /** Why the layout is left alone, when Herdr was asked to show the panel and could not. */
   herdrNote?: string;
@@ -301,6 +318,7 @@ export interface PluginPlan {
     id: string;
     action: string;
     failed?: boolean;
+    requiresRevision?: boolean;
     guidance?: boolean;
     message?: string;
     messageKey?: string;
@@ -343,7 +361,8 @@ export interface PluginResult {
   failure: string;
 }
 /** What a check showed for one Agent of a plugin: the version an update would bring, and the source it came from. */
-export interface PluginUpdate {
+export interface PluginUpdate extends PluginTracking {
+  releaseTag?: string;
   version: string;
   commit?: string;
   digest?: string;
@@ -446,9 +465,14 @@ export const pluginsApi = {
         { once: true },
       );
     }),
-  /** `name` is a plugin already managed here: its reviewed copy answers instead of downloading the source again. */
-  discover: (source: string, sourceRef?: string, entry?: string, name?: string) =>
-    http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name }),
+  /** Managed refs can use the named snapshot. A release policy resolves the latest matching tag. */
+  discover: (source: string, ref?: string | PluginTracking, entry?: string, name?: string) =>
+    http.post<PluginDiscovery>('/plugins/discover', {
+      source,
+      entry,
+      name,
+      ...(typeof ref === 'string' ? { sourceRef: ref } : releasePolicy(ref)),
+    }),
   /** The reviewed local copy of the plugin's source; empty for an imported plugin, which has none. */
   files: (name: string) =>
     http.get<{ files: string[] }>(`/plugins/${encodeURIComponent(name)}/files`),

@@ -38,6 +38,37 @@ describe('PluginAddDialog targets', () => {
       ],
     });
   });
+  it.each([undefined, '', 'codex-v'])(
+    'discovers and previews releases with prefix %s instead of a stale ref',
+    async (tagPrefix) => {
+      const preview = vi.fn().mockResolvedValue(undefined);
+      render(
+        <PluginAddDialog
+          initialSource="example/plugin"
+          initialTargets={['cursor']}
+          onClose={() => {}}
+          onPreview={preview}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText(/plugins.sourceRef/), { target: { value: 'main' } });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'plugins.trackRelease' }));
+      const input = screen.getByLabelText('plugins.tagPrefix');
+      expect(input).toHaveValue('v');
+      if (tagPrefix !== undefined) fireEvent.change(input, { target: { value: tagPrefix } });
+      fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
+      expect(await screen.findByRole('checkbox', { name: 'Cursor' })).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
+      expect(pluginsApi.discover).toHaveBeenCalledWith(
+        'example/plugin',
+        { track: 'release', tagPrefix },
+        undefined,
+      );
+      expect(preview).toHaveBeenCalledWith(
+        expect.objectContaining({ track: 'release', tagPrefix, targets: ['cursor'] }),
+      );
+      expect(preview.mock.calls[0][0]).not.toHaveProperty('sourceRef');
+    },
+  );
   it('offers all compatible new targets and submits Antigravity identity', async () => {
     const preview = vi.fn().mockResolvedValue(undefined);
     render(<PluginAddDialog initialSource="/demo" onClose={() => {}} onPreview={preview} />);
