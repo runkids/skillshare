@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/utils"
 	versioncheck "skillshare/internal/version"
 )
@@ -38,7 +40,9 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	cfgMode := s.cfg.Mode
 	targetCount := len(s.cfg.Targets)
 	projectRoot := s.projectRoot
-	configDir := filepath.Dir(s.configPath())
+	configPath := s.configPath()
+	hasSetup := len(s.cfg.TrackedSetups) > 0
+	configDir := filepath.Dir(configPath)
 	// Copy declaration fields while locked: removals mutate the cached store.
 	var store *install.MetadataStore
 	if !s.IsProjectMode() && s.skillsStore != nil {
@@ -96,6 +100,11 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"trackedRepos":  trackedRepos,
 		"isProjectMode": isProjectMode,
 		"configDir":     configDir,
+	}
+	if hasSetup && !isProjectMode {
+		if cfg, err := config.LoadReadOnlyPath(configPath); err == nil {
+			resp["setupWarnings"] = trackedsetup.Warnings(cfg)
+		}
 	}
 	if agentsSource != "" {
 		resp["agentsSource"] = agentsSource

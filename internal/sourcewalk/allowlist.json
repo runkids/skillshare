@@ -1222,5 +1222,21 @@
     "root": "skillsDir",
     "reason": "clone",
     "note": "The skills/ folder of a plugin in the checkout"
+  },
+  {
+    "file": "internal/trackedsetup/setup.go",
+    "function": "Discover",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "agents",
+    "note": "Immediate host directory in one checked repository"
+  },
+  {
+    "file": "internal/hooks/tracked_snapshot.go",
+    "function": "tree",
+    "callee": "fs.WalkDir",
+    "root": "\".\"",
+    "reason": "git-root",
+    "note": "Digest one physical checkout or reviewed snapshot through os.Root, refusing links"
   }
 ]

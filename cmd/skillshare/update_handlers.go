@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/ui"
 	"skillshare/internal/update"
 )
@@ -67,6 +69,15 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 
 	res, err := update.TrackedRepo(repoPath, opts)
 	printAudit(res)
+	if err == nil && !opts.DryRun && uc.projectRoot == "" {
+		if cfg, e := config.LoadReadOnly(); e == nil && filepath.Clean(uc.sourcePath) == cfg.EffectiveSkillsSource() {
+			if rel, e := filepath.Rel(uc.sourcePath, repoPath); e == nil {
+				if pending := trackedsetup.Pending(cfg, filepath.ToSlash(rel)); pending != nil {
+					ui.Warning("%s", pending)
+				}
+			}
+		}
+	}
 
 	if res.Overridden {
 		if uc.opts.force {

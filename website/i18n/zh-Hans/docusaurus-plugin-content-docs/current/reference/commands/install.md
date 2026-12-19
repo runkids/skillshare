@@ -322,6 +322,8 @@ skillshare sync
 | `--force` | `-f` | 覆盖已存在的 Skill；跳过 audit 发现项拦截（扫描失败除外）和跨路径重复检测。新版本安装失败或被拦截时，已安装的 Skill 保持不变 |
 | `--update` | `-u` | 如果已存在则更新（git pull 或重新安装） |
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
+| `--with-setup[=parts]` | | 在全局跟踪安装时审查代理和钩子。 |
+| `--accept-setup=<revision>` | | 仅接受已审查的预览版本。 |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
 | `--kind <skill\|agent>` | | 限制只安装某一种资源类型 |
 | `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
@@ -337,6 +339,14 @@ skillshare sync
 | `--dry-run` | `-n` | 仅预览 |
 | `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致时失败，且不会写入锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
+
+## 跟踪技能的代理和钩子
+
+先运行 `skillshare install owner/editor --track --with-setup -g --dry-run`，确认后去掉 `--dry-run` 重新运行，再执行 `skillshare sync --all -g`。可用 `--with-setup=agents@claude,hooks@codex` 选择组件。自动化时先审查 `--dry-run --json` 的结果，再传入 `--accept-setup=<setup.revision>`。
+
+仅适用于全局安装整个仓库。Claude 和 OpenCode 同步 Markdown，Codex 同步 TOML。在 POSIX 上，Claude 和 Codex 支持 `hooks/hooks.json` 中的 `PreToolUse` 和 `Stop`。使用正数超时和 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也支持 `${CLAUDE_PLUGIN_ROOT}`。仓库不能含链接，大小上限为 128 MiB。
+
+`update` 后同步即可更新代理。钩子继续使用旧快照，直到在每台机器上重新审查并同步。查看 `status -g --json` 中的 `setup_warnings`。主机信任设置单独管理。请勿编辑 `tracked_setups`。卸载后运行 `sync hooks -g`，旧快照会保留。
 
 ## JSON 输出
 

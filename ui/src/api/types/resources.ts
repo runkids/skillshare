@@ -11,6 +11,7 @@ export interface TrackedRepo {
 }
 
 export interface Overview {
+  setupWarnings?: string[] | null;
   source: string;
   agentsSource?: string;
   extrasSource?: string;

@@ -329,6 +329,8 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--force` | `-f` | Overwrite existing skill; override audit blocking from findings (not a failed scan) and cross-path duplicate check. If the new version fails to install or is blocked, the installed skill is kept |
 | `--update` | `-u` | Update if exists (git pull or reinstall) |
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
+| `--with-setup[=parts]` | | Review selected agents and hooks on global tracked installs. |
+| `--accept-setup=<revision>` | | Accept the exact revision from a reviewed preview. |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
 | `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
@@ -344,6 +346,37 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--dry-run` | `-n` | Preview only |
 | `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
+
+## Follow a tracked skill’s agents and hooks
+
+```bash
+skillshare install owner/editor --track --with-setup -g --dry-run
+skillshare install owner/editor --track --with-setup -g
+skillshare sync --all -g
+```
+
+Review the files, commands and destinations before confirming. To select a subset, use
+`--with-setup=agents@claude,agents@codex,hooks@codex`. The default selects matching
+configured targets on first install and keeps that selection on subsequent reviews.
+For automation, preview with `--dry-run --json`, review the checkout and `setup` object,
+then repeat with `--accept-setup=<setup.revision>`. Never auto-accept a new revision.
+
+Global whole-repository installs only. The generated extras follow Markdown files in
+`agents/claude/` and `agents/opencode/` and TOML files in `agents/codex/`.
+On POSIX, Claude Code and Codex can also use `PreToolUse` and `Stop` commands from
+`hooks/hooks.json`. Use a positive timeout and a literal command such as
+`node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same form with `${PLUGIN_ROOT}`.
+No commands are inferred from a README. Use agent-only selection for unsupported hooks.
+Avoid duplicate manual or native plugin registrations.
+
+`update` fetches changes. Use `sync --all -g` for agent additions and removals.
+Hooks keep running from a local snapshot until you repeat the install review and sync
+on that machine. Any file change can affect a script, including a dependency change.
+`status -g --json` reports pending reviews under `setup_warnings`. Host trust is separate.
+The checkout must be link-free and at most 128 MiB excluding Git metadata.
+Leave the generated `tracked_setups` ownership records intact. After uninstall,
+run `sync hooks -g` to withdraw the hooks. Old snapshots stay in the local state
+directory so a retained native command still has its files.
 
 ## JSON Output
 

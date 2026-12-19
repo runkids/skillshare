@@ -20,6 +20,9 @@ type InstallOptions struct {
 	DryRun           bool   // Preview only
 	Update           bool   // Update existing installation
 	Track            bool   // Install as tracked repository (preserves .git)
+	SetupParts       string
+	SetupRevision    string
+	SetupReview      func(root, dest string) error
 	OnProgress       ProgressCallback
 	Skills           []string // Select specific skills from multi-skill repo (comma-separated)
 	AgentNames       []string // Select specific agents from repo (comma-separated)

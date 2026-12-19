@@ -312,6 +312,12 @@ export default function DashboardPage() {
         <Versions data={data} />
       </div>
 
+      {data.setupWarnings?.map((warning) => (
+        <p key={warning} role="status" className="text-sm text-warning">
+          {warning}
+        </p>
+      ))}
+
       <StarReminder />
     </div>
   );

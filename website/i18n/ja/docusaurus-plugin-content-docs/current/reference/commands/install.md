@@ -322,6 +322,8 @@ skillshare sync
 | `--force` | `-f` | 既存の Skill を上書き。監査の検出結果によるブロック（スキャン失敗は除く）とクロスパス重複チェックを無視。新しいバージョンのインストールが失敗またはブロックされた場合、インストール済みの Skill はそのまま残る |
 | `--update` | `-u` | 存在する場合は更新（git pull または再インストール） |
 | `--branch <ref>` | `-b` | インストール元の git ブランチ、タグ、または commit SHA（デフォルト: リモートのデフォルトブランチ） |
+| `--with-setup[=parts]` | | グローバルの追跡インストールで対象のエージェントとフックを確認します。 |
+| `--accept-setup=<revision>` | | 確認したプレビューのリビジョンだけを承認します。 |
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
 | `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
 | `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
@@ -337,6 +339,14 @@ skillshare sync
 | `--dry-run` | `-n` | プレビューのみ |
 | `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と一致しない場合は失敗し、ロックファイルは書き込みません（[CI 向け frozen インストール](#frozen-install)） |
 | `--json` | | 非インタラクティブな JSON 出力。`--skill`/`--agent` フィルターがなければ全選択。既存の skill や agent の上書きには `--force` が必要。監査によるブロックは引き続き適用 |
+
+## 追跡するスキルのエージェントとフック
+
+`skillshare install owner/editor --track --with-setup -g --dry-run` で確認し、`--dry-run` を外して承認した後、`skillshare sync --all -g` を実行します。`--with-setup=agents@claude,hooks@codex` で対象を限定できます。自動化では `--dry-run --json` の内容を確認し、`--accept-setup=<setup.revision>` を指定します。
+
+リポジトリ全体のグローバルインストールが対象です。Claude と OpenCode の Markdown、Codex の TOML を同期します。POSIX の Claude と Codex は `hooks/hooks.json` の `PreToolUse` と `Stop` に対応します。正のタイムアウトと `node "${PLUGIN_ROOT}/hooks/check.js"` 形式を使います。`${CLAUDE_PLUGIN_ROOT}` も使えます。リンクを含まない 128 MiB 以下のリポジトリが対象です。
+
+`update` の後、エージェントは同期で更新されます。フックは各マシンで再確認して同期するまで以前のコードを使います。`status -g --json` の `setup_warnings` を確認してください。ホストの信頼設定は変わりません。`tracked_setups` は編集しないでください。アンインストール後は `sync hooks -g` を実行します。古いスナップショットは残ります。
 
 ## JSON 出力
 

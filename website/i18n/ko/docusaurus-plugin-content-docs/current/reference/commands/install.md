@@ -322,6 +322,8 @@ skillshare sync
 | `--force` | `-f` | 기존 skill을 덮어쓰기; audit findings 차단(스캔 실패 제외) 및 cross-path 중복 검사를 재정의. 새 버전 설치가 실패하거나 차단되면 설치된 skill은 그대로 유지됨 |
 | `--update` | `-u` | 존재하면 업데이트 (git pull 또는 재설치) |
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
+| `--with-setup[=parts]` | | 전역 추적 설치에서 에이전트와 훅을 검토합니다. |
+| `--accept-setup=<revision>` | | 미리 검토한 리비전만 승인합니다. |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
 | `--kind <skill\|agent>` | | 설치를 하나의 리소스 종류로 제한 |
 | `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
@@ -337,6 +339,14 @@ skillshare sync
 | `--dry-run` | `-n` | 미리보기만 |
 | `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과 일치하지 않으면 실패하며 잠금 파일은 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
 | `--json` | | 비인터랙티브 JSON 출력. `--skill`/`--agent` 필터가 없으면 모두 선택. 기존 skill과 agent를 덮어쓰려면 `--force`가 필요하며 감사 차단은 계속 적용됨 |
+
+## 추적하는 스킬의 에이전트와 훅
+
+`skillshare install owner/editor --track --with-setup -g --dry-run`으로 확인하고 `--dry-run` 없이 다시 실행해 승인한 후 `skillshare sync --all -g`를 실행합니다. `--with-setup=agents@claude,hooks@codex`로 대상을 선택할 수 있습니다. 자동화할 때는 `--dry-run --json` 결과를 검토한 뒤 `--accept-setup=<setup.revision>`을 지정합니다.
+
+전역에서 저장소 전체를 설치할 때만 지원합니다. Claude와 OpenCode는 Markdown, Codex는 TOML을 동기화합니다. POSIX의 Claude와 Codex는 `hooks/hooks.json`의 `PreToolUse`와 `Stop`을 지원합니다. 양수 제한 시간과 `node "${PLUGIN_ROOT}/hooks/check.js"` 형식을 사용하세요. `${CLAUDE_PLUGIN_ROOT}`도 지원합니다. 저장소는 링크 없이 128 MiB 이하여야 합니다.
+
+`update` 후 동기화하면 에이전트가 갱신됩니다. 훅은 각 컴퓨터에서 다시 검토하고 동기화할 때까지 기존 코드를 사용합니다. `status -g --json`의 `setup_warnings`를 확인하세요. 호스트 신뢰 설정은 별도입니다. `tracked_setups`를 수정하지 마세요. 제거 후 `sync hooks -g`를 실행합니다. 이전 스냅샷은 유지됩니다.
 
 ## JSON 출력
 

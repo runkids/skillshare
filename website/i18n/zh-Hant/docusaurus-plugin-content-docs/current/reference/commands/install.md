@@ -322,6 +322,8 @@ skillshare sync
 | `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變 |
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
+| `--with-setup[=parts]` | | 在全域追蹤安裝時審查代理程式和掛鉤。 |
+| `--accept-setup=<revision>` | | 僅接受已審查的預覽版本。 |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
 | `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
 | `--agent <names>` | `-a` | 從 repo 中選擇特定 agents（以逗號分隔） |
@@ -337,6 +339,14 @@ skillshare sync
 | `--dry-run` | `-n` | 只預覽 |
 | `--frozen` | | 與 `-p` 一起使用，且不帶 source 參數。任何遠端 skill 與 `.skillshare/skills.lock.json` 不一致時失敗，且不會寫入鎖定檔（見[CI 中的 frozen 安裝](#frozen-install)） |
 | `--json` | | 以非互動式 JSON 輸出；未指定 `--skill`/`--agent` 篩選時全選。覆寫既有 skill 或 agent 需要 `--force`；安全稽核阻擋仍然有效 |
+
+## 追蹤技能的代理程式和掛鉤
+
+先執行 `skillshare install owner/editor --track --with-setup -g --dry-run`，確認後移除 `--dry-run` 重新執行，再執行 `skillshare sync --all -g`。可用 `--with-setup=agents@claude,hooks@codex` 選擇元件。自動化時先審查 `--dry-run --json` 的結果，再傳入 `--accept-setup=<setup.revision>`。
+
+僅適用於全域安裝整個儲存庫。Claude 和 OpenCode 同步 Markdown，Codex 同步 TOML。在 POSIX 上，Claude 和 Codex 支援 `hooks/hooks.json` 中的 `PreToolUse` 和 `Stop`。使用正數逾時和 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也支援 `${CLAUDE_PLUGIN_ROOT}`。儲存庫不能含連結，大小上限為 128 MiB。
+
+`update` 後同步即可更新代理程式。掛鉤繼續使用舊快照，直到在每部電腦上重新審查並同步。請查看 `status -g --json` 中的 `setup_warnings`。主機信任設定另行管理。請勿編輯 `tracked_setups`。解除安裝後執行 `sync hooks -g`，舊快照會保留。
 
 ## JSON 輸出
 
