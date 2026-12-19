@@ -42,6 +42,8 @@ flowchart TD
 
 拉取完成后，`pull` 会根据该作用域所包含的内容进行同步：`skills` 运行 `sync`，`agents` 运行 `sync agents`，`extras` 运行 `sync extras`，`root` 三者都运行。
 
+设置了 [`shared.path`](/docs/reference/targets/configuration#shared) 时，这次 `sync extras` 也会应用共享设置文件声明的 extra，并[解除](/docs/reference/commands/sync#sync-extras)被删除、跳过或替换的共享 extra 放置的内容（编辑过的内容会保留）。即使已没有任何 extra，只要本机记录了这类放置，它仍会运行。该文件无法使用时，`pull` 仍会 fetch、合并并运行其他 sync，然后给出原因并以非零状态退出。参见[共享文件无法使用时](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+
 Plugins、MCP server 和 hooks 是 `config.yaml` 中的设置，任何作用域都不会跟踪它，因此 `pull` 既不会带来也不会应用它们。请参阅 [Cross-Machine Sync — Plugins, MCP and Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)。
 
 ## 前提条件

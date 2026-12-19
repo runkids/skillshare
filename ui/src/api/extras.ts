@@ -8,6 +8,7 @@ import type {
   ExtraDiffResult,
   ExtraEditResult,
   ExtraFilterEntry,
+  ExtrasDetachReport,
   ExtrasSyncResult,
 } from './types/extras';
 
@@ -22,7 +23,11 @@ export const extrasApi = {
   createExtra: (input: CreateExtraRequest) => http.post<SuccessResponse>('/extras', input),
   syncExtras: (
     options: { name?: string; dry_run?: boolean; force?: boolean; project?: string } = {},
-  ) => http.post<{ extras: ExtrasSyncResult[] }>('/extras/sync', options),
+  ) =>
+    http.post<{ extras: ExtrasSyncResult[]; detached?: ExtrasDetachReport }>(
+      '/extras/sync',
+      options,
+    ),
   // prune: a project extra also takes what sync delivered out of the project folder.
   deleteExtra: (name: string, prune?: boolean) =>
     http.delete<SuccessResponse>(extraPath(name), prune ? { prune } : undefined),

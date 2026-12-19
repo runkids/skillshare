@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -46,6 +47,7 @@ type syncJSONOutput struct {
 	Duration      string                 `json:"duration"`
 	Details       []syncJSONTargetDetail `json:"details"`
 	Extras        []syncExtrasJSONEntry  `json:"extras,omitempty"`
+	Detached      *sync.DetachReport     `json:"detached,omitempty"`
 	ContextCost   *contextCostJSON       `json:"context_cost,omitempty"`
 	MCP           *mcp.Result            `json:"mcp,omitempty"`
 	Hooks         *hooks.Result          `json:"hooks,omitempty"`
@@ -341,12 +343,12 @@ func cmdSync(args []string) error {
 					agentPaths := collectAgentTargetPathsProject(cwd)
 					extrasEntries, extrasErr := runExtrasSyncEntries(projCfg.Extras, func(extra config.ExtraConfig) string {
 						return config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
-					}, dryRun, force, cwd, agentPaths)
+					}, dryRun, force, cwd, agentPaths, nil)
 					if err == nil {
 						err = extrasErr
 					}
 					err = syncPluginsStep(err)
-					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasEntries)
+					return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, syncOutputExtras{entries: extrasEntries})
 				}
 			}
 			err = syncPluginsStep(err)
@@ -355,7 +357,7 @@ func cmdSync(args []string) error {
 		err = finishNative(err)
 		if hasAll {
 			// Run project extras sync after project skills sync (text mode)
-			if extrasErr := syncExtras(append([]string{"-p"}, rest...), true); extrasErr != nil {
+			if extrasErr := syncExtras(append([]string{"-p"}, rest...), true, nil); extrasErr != nil {
 				ui.Warning("Extras sync: %v", extrasErr)
 				if err == nil {
 					err = extrasErr
@@ -555,6 +557,11 @@ func cmdSync(args []string) error {
 		DryRun:        dryRun,
 		Force:         force,
 	}
+	var extrasState syncAllExtrasState
+	if hasAll {
+		extrasState = prepareSyncAllExtras(cfg, dryRun, jsonOutput)
+		linkWarnings = append(linkWarnings, extrasState.warnings...)
+	}
 
 	// Agents are included in --all in both human-readable and JSON output.
 	var agentRows []syncJSONTargetDetail
@@ -566,6 +573,9 @@ func cmdSync(args []string) error {
 		}
 		logStats.FailedTargets = mergeFailedTargets(logStats.FailedTargets, agentStats.failed)
 	}
+	if hasAll {
+		extrasState.deliver(cfg, rest, dryRun, force, jsonOutput)
+	}
 	logSyncOp(config.ConfigPath(), logStats, start, syncErr)
 
 	if jsonOutput {
@@ -575,28 +585,15 @@ func cmdSync(args []string) error {
 			ctxCost = buildContextCostJSON(analyzeEntries, cfg.ContextBudget)
 		}
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
-		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
-			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			}, dryRun, force, "", agentPaths)
-			if syncErr == nil {
-				syncErr = extrasErr
-			}
+		if hasAll {
+			syncErr = errors.Join(syncErr, extrasState.err)
 			linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 			syncErr = syncPluginsStep(syncErr)
-			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasEntries)
+			return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows, extrasState.output)
 		}
 		linkWarnings = append(linkWarnings, gitExcludeWarnings(cfg, nil, dryRun)...)
 		syncErr = syncPluginsStep(syncErr)
 		return syncOutputJSON(results, dryRun, start, ignoreStats, syncErr, ctxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows)
-	}
-
-	var extrasErr error
-	if hasAll {
-		if extrasErr = syncExtras(append([]string{"-g"}, rest...), true); extrasErr != nil {
-			ui.Warning("Extras sync: %v", extrasErr)
-		}
 	}
 
 	syncGitExclude(cfg, dryRun, false)
@@ -604,7 +601,7 @@ func cmdSync(args []string) error {
 	// An extras failure fails the run but, as in JSON mode, does not hold back MCP or hooks.
 	err = finishNative(syncErr)
 	if err == nil {
-		err = extrasErr
+		err = extrasState.err
 	}
 	return syncPluginsStep(err)
 }
@@ -756,7 +753,7 @@ func ignoredSkillGroups(names []string) string {
 
 // syncOutputJSON converts sync results to JSON and writes to stdout.
 // extras is optional and included when --all is used.
-func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, pluginsResult *syncPluginsJSON, warnings []string, agents []syncJSONTargetDetail, extras ...[]syncExtrasJSONEntry) error {
+func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iStats *skillignore.IgnoreStats, syncErr error, ctxCost *contextCostJSON, mcpResult *mcp.Result, hooksResult *hooks.Result, pluginsResult *syncPluginsJSON, warnings []string, agents []syncJSONTargetDetail, extras ...syncOutputExtras) error {
 	var totals syncModeStats
 	var details []syncJSONTargetDetail
 	for _, r := range results {
@@ -794,8 +791,8 @@ func syncOutputJSON(results []syncTargetResult, dryRun bool, start time.Time, iS
 	}
 	output.IgnoredCount = len(ignoredSkills)
 	output.IgnoredSkills = ignoredSkills
-	if len(extras) > 0 && extras[0] != nil {
-		output.Extras = extras[0]
+	if len(extras) > 0 {
+		output.Extras, output.Detached = extras[0].entries, extras[0].detached
 	}
 	output.ContextCost = ctxCost
 	output.MCP = mcpResult

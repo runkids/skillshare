@@ -39,6 +39,9 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 		data, _ := os.ReadFile(f.Target)
 		stripped, _ := f.removeImport(string(data))
 		if isContentBlockMode(f.Mode) {
+			if block, err := f.findContentBlock(strings.Split(string(data), "\n")); err == nil && block != nil && contentBlockHash(block.body) != block.hash {
+				p.Drift = true
+			}
 			stripped, _ = f.removeContentBlock(string(data))
 		}
 		if strings.TrimSpace(stripped) != "" || record == "" {

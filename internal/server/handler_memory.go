@@ -46,7 +46,7 @@ func (s *Server) handleMemoryNotes(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	_, initialized, _ := memory.Extra(s.extrasConfig())
+	_, initialized, _ := memory.Extra(s.instructionReadExtras())
 	all := notes
 	if r.URL.Query().Get("search") != "" {
 		all, err = memory.List(root, "")
@@ -76,7 +76,7 @@ func (s *Server) handleMemoryRecent(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	_, configured, _ := memory.Extra(s.extrasConfig())
+	_, configured, _ := memory.Extra(s.instructionReadExtras())
 	result.Initialized = result.Initialized && configured
 	writeJSON(w, result)
 }
@@ -130,7 +130,7 @@ func (s *Server) handleMemoryInit(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	extra, found, err := memory.Extra(s.extrasConfig())
+	extra, found, err := memory.Extra(s.instructionReadExtras())
 	if err != nil {
 		writeMemoryError(w, err)
 		return

@@ -42,7 +42,7 @@ func (s *Server) attachedShared(name string) []instructions.Assignment {
 	if !ok {
 		return nil
 	}
-	return instructions.Assignments(s.extrasConfig(), it.Path, s.instructionsResolver())
+	return instructions.Assignments(s.instructionReadExtras(), it.Path, s.instructionsResolver())
 }
 
 func writeInstructionsInUse(w http.ResponseWriter, name string) {

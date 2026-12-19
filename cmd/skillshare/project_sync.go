@@ -161,7 +161,7 @@ func syncProjectExtras(cfg *config.Config, name string, dryRun bool) ([]syncExtr
 			warnings = append(warnings, fmt.Sprintf("%s: source %s does not exist", extra.Name, source(extra)))
 		}
 	}
-	entries, err := runExtrasSyncEntries(extras, source, dryRun, false, "", nil)
+	entries, err := runExtrasSyncEntries(extras, source, dryRun, false, "", nil, nil)
 	return entries, warnings, err
 }
 

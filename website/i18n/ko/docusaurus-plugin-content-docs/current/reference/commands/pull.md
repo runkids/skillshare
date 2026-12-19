@@ -42,6 +42,8 @@ flowchart TD
 
 pull 이후, `pull`은 해당 scope가 담고 있는 대상을 동기화합니다. `skills`는 `sync`를, `agents`는 `sync agents`를, `extras`는 `sync extras`를, `root`는 세 가지 모두를 실행합니다.
 
+[`shared.path`](/docs/reference/targets/configuration#shared)를 설정했다면 그 `sync extras`는 공유 설정 파일이 선언한 extra도 적용하고, 제거되거나 건너뛰었거나 대체된 공유 extra가 배치한 것을 [분리합니다](/docs/reference/commands/sync#sync-extras)(수정한 내용은 남습니다). extra가 하나도 남지 않아도 이 머신에 그런 배치 기록이 있으면 실행됩니다. 그 파일을 쓸 수 없으면 `pull`은 fetch와 병합, 나머지 sync를 마친 뒤 원인을 알리며 0이 아닌 코드로 끝납니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+
 Plugins, MCP 서버, hooks는 `config.yaml`의 설정이며 어떤 scope도 이를 추적하지 않으므로, `pull`은 이들을 가져오지도 적용하지도 않습니다. [Cross-Machine Sync — Plugins, MCP, Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)를 참고하세요.
 
 ## 사전 준비 사항

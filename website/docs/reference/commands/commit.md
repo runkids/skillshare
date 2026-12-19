@@ -32,14 +32,14 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` stages all changes in the skills source directory and creates a git commit. It does not require a remote and never runs `git push`.
+`commit` stages all changes in the skills source directory and creates a git commit. It does not require a remote and never runs `git push`. If the [shared file](/docs/how-to/sharing/cross-machine-sync#shared-extras) is inside the Git root, `commit` first checks it for unusable settings and secret patterns, and stages nothing if the check fails. `--dry-run` runs the same check.
 
 ## Options
 
 | Flag | Description |
 |------|-------------|
 | `-m, --message <msg>` | Commit message (default: "Update skills") |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without changing the repository; may record the shared file's name in machine-local state |
 
 ## Git Root Scope {#git-root-scope}
 

@@ -174,10 +174,10 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | PATCH | `/api/targets/{name}` | 更新 target 的設定與篩選條件；`listing_budget` 會設定 `skills.listing_budget`，`0` 表示清除 |
 | POST | `/api/targets/exclude` | 把 skill 加入一個或多個 target 的 `exclude` 清單，或從中移除（`targets`、`names`、`exclude`）。每個名稱會以字面 pattern 寫入，也只會移除這些項目；開啟時還會加入 `include` 清單中沒有的名稱。寫入同一個 skills 資料夾的 target 會一起寫入。`kept` 依 target 統計指定的 skill 中仍被 pattern 排除的數量。symlink 模式的 target、skill 已關閉的 target 與 project target 會被拒絕 |
 | POST | `/api/sync` | 執行同步（支援 `dryRun`、`force`、`kind`，以及 `project`：一個已宣告的 project 根目錄，會把同步範圍限定在該 project 的 targets）。除非設定 `dryRun`，否則會先備份 targets。無法讀取或寫入的 skill 清單鍵會回應 500，內文包含同步的結果與 `listing_error` |
-| POST | `/api/git/commit` | 從 source repo 建立本機 git commit，但不 push |
+| POST | `/api/git/commit` | 從 source repo 建立本機 git commit，但不 push。當共享檔案位於 Git 根目錄內且含有無法使用的設定或機密模式時，會以 `409` 與錯誤代碼 `shared_unavailable` 失敗 |
 | POST | `/api/git/discard` | 捨棄設定的 Git 範圍內尚未提交的變更（僅限全域模式，儲存庫必須已有第一次提交）。支援 `dryRun`；保留被 Git 忽略的檔案、巢狀 Git 儲存庫，以及 `root` 範圍的 `config.yaml` |
 | GET | `/api/git/status` | Source repo 狀態，包含尚未 push 的 commits（`ahead`），以及截至上次 fetch 尚未 pull 的 upstream commits（`behind`）。不會執行 fetch |
-| POST | `/api/push` | Commit 所有變更後再 push。首次 push 時會設定 upstream。當 remote 有這個 repo 沒有的 commits 時，會以 `409` 與錯誤代碼 `push_rejected` 失敗；先 pull 再 push 即可 |
+| POST | `/api/push` | Commit 所有變更後再 push。首次 push 時會設定 upstream。當 remote 有這個 repo 沒有的 commits 時，會以 `409` 與錯誤代碼 `push_rejected` 失敗；先 pull 再 push 即可。共享檔案未通過與 `/api/git/commit` 相同的檢查時，以 `409` 與 `shared_unavailable` 失敗；即將上傳的 commit 中含有不安全的共享檔案版本時，以 `409` 與 `unpushed_shared_history` 失敗 |
 | POST | `/api/pull` | Pull 之後同步 repo scope 所涵蓋的內容。已分歧的歷史會被合併；`.metadata.json` 的衝突會自動解決，其他衝突則會失敗並復原 merge。當第一次 pull 無法合併時，會以錯誤代碼 `merge_failed` 失敗；帶 `force: true` 重試可以本機檔案取代 remote 分支。帶 `alwaysSync: true` 時，即使沒有拉到新內容也會同步 targets。remote 沒有任何分支時回傳 `400 remote_empty` |
 | GET | `/api/diff` | Source 與 targets 之間的差異 |
 | GET | `/api/diff/changes?kind=&name=&target=&file=` | 複製的 skill、agent 或 extra 檔案（`kind`；extra 的 `target` 是它的路徑，`file` 是它的其中一個檔案）的逐檔差異：各目標副本與同步寫入內容之間；差異相同的目標合為一組 |

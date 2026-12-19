@@ -11,8 +11,9 @@ import (
 
 // ExtraRunOptions holds what differs between the callers of RunExtraTargets.
 type ExtraRunOptions struct {
-	DryRun bool
-	Force  bool
+	Placements *SharedPlacements
+	DryRun     bool
+	Force      bool
 	// ProjectRoot is passed to the sync; empty in global mode.
 	ProjectRoot string
 	// ResolvePath turns a configured target path into the path to sync.
@@ -90,8 +91,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 	tr := ExtraTargetRun{Target: t, Path: opts.ResolvePath(t.Path), Mode: EffectiveMode(t.Mode)}
 
 	if extra.Name == config.AgentsExtraName && opts.AgentTargetPaths[filepath.Clean(tr.Path)] {
-		tr.SkippedBy = config.AgentsExtraName
-		return tr
+		return opts.Placements.yieldToAgents(extra, sourceDir, tr, opts.DryRun)
 	}
 
 	var spec *ExtensionSpec
@@ -107,8 +107,13 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, Track: opts.Placements.tracks(extra)})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
+	if !opts.DryRun {
+		if err := opts.Placements.Record(extra, sourceDir, tr); err != nil && tr.Result != nil {
+			tr.Result.Errors = append(tr.Result.Errors, fmt.Sprintf("failed to record shared placement: %v", err))
+		}
+	}
 	return tr
 }
 

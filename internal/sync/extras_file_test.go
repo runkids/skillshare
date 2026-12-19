@@ -71,6 +71,23 @@ func TestSyncExtraFile_Copy(t *testing.T) {
 	}
 }
 
+func TestRestoreExtraTarget_KeepsIdenticalNeverPlacedCopy(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "# agents")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+	if err := os.WriteFile(f.Target, []byte("# agents"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := RestoreExtraTarget(f); err != nil || restored {
+		t.Fatalf("restored = %v, err = %v", restored, err)
+	}
+	if got := readFile(t, f.Target); got != "# agents" {
+		t.Fatalf("target = %q", got)
+	}
+}
+
 func TestSyncExtraFile_DryRunChangesNothing(t *testing.T) {
 	src, tgt := setupExtraFileTest(t, "# agents")
 	f := NewExtraFile(src, "AGENTS.md", tgt, "", "import")

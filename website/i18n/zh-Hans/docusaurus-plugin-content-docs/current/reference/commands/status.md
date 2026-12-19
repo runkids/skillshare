@@ -104,6 +104,22 @@ Extras
 
 每行显示 extra 名称、target 文件夹、文件数量，以及文件实际使用的同步模式：在未开启开发者模式的 Windows 上，链接文件的 target 会显示 `copy`。
 
+### Shared settings
+
+当 `config.yaml` 设置了 [`shared.path`](/docs/reference/targets/configuration#shared) 时，会有一行显示共享设置文件，以及其中 extra 被应用、被 `shared.skip` 跳过、被 `config.yaml` 中同名 extra 覆盖的数量：
+
+```
+✓ Shared settings  /home/me/.config/skillshare/config.shared.yaml: 2 applied, 1 skipped, 0 overridden
+```
+
+家目录以外的路径会附加 `not portable` 警告。文件无法使用时，该行变为警告，给出原因和位置（extra、键、audit 规则、行），但不显示值；修好之前 `sync extras` 会拒绝执行：
+
+```
+! Shared settings  shared settings at /home/me/.config/skillshare/config.shared.yaml unavailable: privacy (rule hardcoded-secret-2) at line 4; repair the shared file
+```
+
+原因包括 `missing`、`unreadable`、`parse`、`version`、`newer-section`、`machine-key`、`unknown-key`、`privacy` 和 `entry`。参见[共享文件无法使用时](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+
 ### Audit
 
 一行显示当前生效的 audit 策略（由 CLI flags、项目配置或全局配置解析而来）：profile（`default`、`strict` 或 `permissive`），以及会阻止安装的最低严重级别（默认为 `critical`）。dedupe 模式和分析器只有在不同于默认值（`global` 和全部分析器）时才会列出。
@@ -181,6 +197,8 @@ skillshare status --json
 Target 的 `warning` 字符串可指出配置错误（例如在 copy 以外的 mode 使用 `prefixed` naming），或 symlink mode 的代理路由限制；文本会说明如何处理。
 
 `targets` 或 `agents.targets` 中的 Target 可以带有 `filter_warnings`，即 `sync` 为它报告的 include/exclude 问题：不匹配 Source 中任何内容的 include 过滤器，或把 include 过滤器选中的内容全部排除的 exclude 过滤器。文本输出会把它们打印在 targets 表格下方。symlink mode 会忽略过滤器，因此不会出现；Source 无法完整读取时也不会出现。`include` 搭配只由 `*` 组成的 `exclude` 是 sync 会跳过的无效配置，无论哪种 mode 都会以 `invalid config, sync skips this target: ...` 显示在这里。
+
+`config.yaml` 设置了 `shared.path` 时会出现 `shared_file`：`path`（解析后的路径）、`applied`、`skipped`、`overridden` 计数，以及 `warnings`。文件无法使用时，计数为 0，`unavailable` 包含 `path`、`reason` 和 `findings`（每项按已知情况包含 `line`、`column`、`entry`、`key` 或 `rule`，从不包含值）。
 
 无法读取 git status 的 tracked repo 会显示 `"status": "unknown"`，`message` 中包含错误信息；此时 `dirty` 为 false，且没有意义。
 

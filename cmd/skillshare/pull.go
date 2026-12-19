@@ -173,12 +173,15 @@ func integrateRemote(source string, force, keepConfig bool, spinner *ui.Spinner,
 // setup guide. The config is read again because the pull may have changed it.
 func syncPulledScope(cfg *config.Config) error {
 	extras := cfg.EffectiveExtras()
+	sharedErr := cfg.SharedFileErr()
 	if pulled, err := config.Load(); err == nil {
+		sharedErr = pulled.SharedFileErr()
 		cfg.Extras = pulled.Extras
 		extras = pulled.EffectiveExtras()
 	}
+	states, stateErr := cfg.SharedPlacements()
 	for _, args := range pulledScopeSyncArgs(cfg.GitRoot) {
-		if args[0] == "extras" && len(extras) == 0 {
+		if args[0] == "extras" && len(extras) == 0 && sharedErr == nil && stateErr == nil && len(states) == 0 {
 			continue
 		}
 		if err := cmdSync(args); err != nil {

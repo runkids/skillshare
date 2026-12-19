@@ -119,6 +119,7 @@ Version
 | 檢查項目 | 驗證內容 |
 |-------|-----------------|
 | Config | Config 檔案存在且有效 |
+| Shared settings | 設定了 [`shared.path`](../targets/configuration.md#shared) 時：共享設定檔可用，以及被套用、略過與覆寫的 extra 數量。檔案無法使用，或有家目錄以外的絕對路徑（`not portable`）時為警告，只說明原因、不顯示值。JSON 檢查名稱為 `shared_settings` |
 | Source | Source 目錄存在且可讀取 |
 | Agents | Agents source 目錄存在（若有設定） |
 | Skillignore | `.skillignore`（及 `.skillignore.local`）目前生效的 patterns 與被忽略的 skill 數量 |
