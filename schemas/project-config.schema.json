@@ -182,12 +182,19 @@
                 "additionalProperties": {
                   "type": "object",
                   "additionalProperties": false,
+                  "dependentRequired": { "tag_prefix": ["track"] },
+                  "not": { "required": ["track", "source_ref"] },
                   "properties": {
                     "source": {
                       "type": "string"
                     },
                     "source_ref": {
                       "type": "string"
+                    },
+                    "track": { "const": "release" },
+                    "tag_prefix": {
+                      "type": "string",
+                      "description": "Literal prefix for stable GitHub release tags. Defaults to v. Use an empty string for bare versions."
                     },
                     "plugin": {
                       "type": "string"
@@ -200,12 +207,19 @@
                       "additionalProperties": {
                         "type": "object",
                         "additionalProperties": false,
+                        "dependentRequired": { "tag_prefix": ["track"] },
+                        "not": { "required": ["track", "source_ref"] },
                         "properties": {
                           "source": {
                             "type": "string"
                           },
                           "source_ref": {
                             "type": "string"
+                          },
+                          "track": { "const": "release" },
+                          "tag_prefix": {
+                            "type": "string",
+                            "description": "Literal prefix for stable GitHub release tags. Defaults to v. Use an empty string for bare versions."
                           },
                           "plugin": {
                             "type": "string"

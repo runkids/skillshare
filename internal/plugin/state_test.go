@@ -148,6 +148,12 @@ func TestPluginDeclarationSchemas(t *testing.T) {
 				valid bool
 			}{
 				{`{"version":2,"packages":{"demo":{"source":"https://example.invalid/demo.git","bindings":{"pi":{},"omp":{"imported":true}}}}}`, true},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","track":"release","bindings":{"pi":{"track":"release","tag_prefix":""}}}}}`, true},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","track":"release","tag_prefix":"pi-v","bindings":{"pi":{"source_ref":"main"}}}}}`, true},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","track":"nightly"}}}`, false},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","tag_prefix":"pi-v"}}}`, false},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","bindings":{"pi":{"track":"release","source_ref":"main"}}}}}`, false},
+				{`{"version":2,"packages":{"demo":{"source":"org/demo","bindings":{"pi":{"release_tag":"v1.0.0"}}}}}`, false},
 				{`{"packages":{"demo":{"bindings":{"pi":{"id":"npm:demo"}}}}}`, true},
 				{`{"version":2,"packages":{"demo":{"bindings":{"pi":{"id":"foreign"}}}}}`, false},
 			} {
