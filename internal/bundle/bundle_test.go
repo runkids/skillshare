@@ -1061,3 +1061,18 @@ func TestParseAgentPluginsMCP_AllSkippedIsAnEmptyList(t *testing.T) {
 		t.Fatalf("expected [], got %s", b)
 	}
 }
+
+func TestSaveBundlesKeepsBlankLinesBetweenSections(t *testing.T) {
+	svc, _ := newTestService(t)
+	writeFile(t, svc.ConfigPath, "targets: {}\n\nignore:\n  - tmp\n")
+	if err := svc.saveBundles([]Bundle{{Name: "demo", Source: "https://example.com/demo.git"}}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(svc.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "targets: {}\n\nignore:\n  - tmp\n\nbundles:\n"; !strings.HasPrefix(string(data), want) {
+		t.Fatalf("got:\n%s\nwant prefix:\n%s", data, want)
+	}
+}
