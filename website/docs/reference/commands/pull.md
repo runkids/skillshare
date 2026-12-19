@@ -43,6 +43,8 @@ flowchart TD
 
 After pulling, `pull` syncs what the scope holds: `skills` runs `sync`, `agents` runs `sync agents`, `extras` runs `sync extras`, and `root` runs all three.
 
+With [`shared.path`](/docs/reference/targets/configuration#shared) set, that `sync extras` also applies the extras the shared settings file declares. When that file cannot be used, `pull` still fetches and merges and runs the other syncs, then exits non-zero naming the cause. See [When the shared file cannot be used](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable).
+
 Plugins, MCP servers and hooks are settings in `config.yaml`, which no scope tracks, so `pull` neither brings nor applies them. See [Cross-Machine Sync — Plugins, MCP and Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks).
 
 ## Prerequisites

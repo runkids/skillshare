@@ -1,7 +1,10 @@
+import type { SharedFileStatus } from './config';
 import type { SharedName, SyncResult, UnmatchedInclude } from './sync';
 
 // Git types
 export interface GitStatus {
+  /** Null unless config.yaml sets shared.path. */
+  sharedFile?: SharedFileStatus | null;
   gitInstalled: boolean;
   isRepo: boolean;
   hasRemote: boolean;

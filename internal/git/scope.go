@@ -260,36 +260,18 @@ func (e *UnpushedConfigHistoryError) Error() string {
 // diffs check new resolutions without treating config inherited from upstream
 // as a new local change. The check never changes the index, worktree, or refs.
 func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
-	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
-	head.Dir = dir
-	if err := head.Run(); err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			return nil // no commits yet
-		}
+	revisions, stdin, rejected, err := unpushedRange(dir, opts)
+	if err != nil {
 		return fmt.Errorf("check config.yaml history: %w", err)
 	}
-	remote, branch := pushTarget(dir)
-	// Replacement refs change what log reads but not what push uploads.
-	args := []string{"--no-replace-objects", "log", "--format=%x00%h", "--full-history", "--root",
-		"-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw"}
-	cmd := gitenv.Command()
-	live, rejected, ok := liveRemoteCommits(dir, remote, branch, opts)
 	if rejected {
 		return nil
 	}
-	if ok {
-		args = append(args, "--stdin")
-		// "^<id>" lines, not "--not": git before 2.42 rejects options on stdin.
-		var revs strings.Builder
-		revs.WriteString("HEAD\n")
-		for _, id := range live {
-			revs.WriteString("^" + id + "\n")
-		}
-		cmd.Stdin = strings.NewReader(revs.String())
-	} else {
-		args = append(args, "HEAD", "--not", "--remotes="+remote)
-	}
+	args := []string{"--no-replace-objects", "log", "--format=%x00%h", "--full-history", "--root",
+		"-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw"}
+	args = append(args, revisions...)
+	cmd := gitenv.Command()
+	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Args = append(cmd.Args, append(args, "--", ":(top,literal)config.yaml")...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
@@ -308,14 +290,40 @@ func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
 	}
 	if len(commits) > 0 {
 		histErr := &UnpushedConfigHistoryError{Commits: commits, HasUpstream: HasUpstream(dir)}
-		parent := gitenv.Command("--no-replace-objects", "rev-parse", "--verify", "--quiet", "--short", commits[len(commits)-1]+"^")
-		parent.Dir = dir
-		if out, err := parent.Output(); err == nil {
-			histErr.Base = strings.TrimSpace(string(out))
-		}
+		histErr.Base = HistoryParent(dir, commits[len(commits)-1])
 		return histErr
 	}
 	return nil
+}
+
+// unpushedRange selects commits the destination does not already have. When a
+// push would be rejected the remote tip is unknown here, so the range falls
+// back to the commits no remote-tracking ref has and rejected is true, for
+// callers that wait for the pull before judging.
+func unpushedRange(dir string, opts install.ParseOptions) ([]string, string, bool, error) {
+	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
+	head.Dir = dir
+	if err := head.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil, "", true, nil
+		}
+		return nil, "", false, err
+	}
+	remote, branch := pushTarget(dir)
+	live, rejected, ok := liveRemoteCommits(dir, remote, branch, opts)
+	if rejected {
+		return []string{"HEAD", "--not", "--remotes=" + remote}, "", true, nil
+	}
+	if ok {
+		var revs strings.Builder
+		revs.WriteString("HEAD\n")
+		for _, id := range live {
+			revs.WriteString("^" + id + "\n")
+		}
+		return []string{"--stdin"}, revs.String(), false, nil
+	}
+	return []string{"HEAD", "--not", "--remotes=" + remote}, "", false, nil
 }
 
 // liveRemoteCommits returns the objects that the refs of every push URL of
@@ -672,4 +680,29 @@ func isGitlink(dir, sub string) bool {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(out)), "160000")
+}
+
+// HistoryParent returns the rebase base before an offending commit.
+func HistoryParent(dir, commit string) string {
+	cmd := gitenv.Command("--no-replace-objects", "rev-parse", "--verify", "--quiet", "--short", commit+"^")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// UnpushedSharedHistoryError identifies unsafe outgoing shared-file versions.
+type UnpushedSharedHistoryError struct {
+	Findings []string
+	Base     string
+}
+
+func (e *UnpushedSharedHistoryError) Error() string {
+	base := "--root"
+	if e.Base != "" {
+		base = e.Base
+	}
+	return fmt.Sprintf("refusing to push: outgoing commits contain an unsafe shared file: %s. A later commit that fixes the file does not remove it from history. Rewrite these commits with git rebase -i %s (mark them for edit; at each stop fix the file and git add it, or git rm --cached it, then git commit --amend and git rebase --continue), or fix the file and run git commit --amend if only the latest commit is listed. Skillshare never rewrites history automatically", strings.Join(e.Findings, "; "), base)
 }

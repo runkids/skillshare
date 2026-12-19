@@ -42,6 +42,8 @@ flowchart TD
 
 拉取完成後，`pull` 會同步該 scope 所涵蓋的內容：`skills` 執行 `sync`，`agents` 執行 `sync agents`，`extras` 執行 `sync extras`，`root` 三者都執行。
 
+設定了 [`shared.path`](/docs/reference/targets/configuration#shared) 時，這次 `sync extras` 也會套用共享設定檔宣告的 extra。該檔案無法使用時，`pull` 仍會 fetch、合併並執行其他 sync，然後說明原因並以非零狀態結束。參見[共享檔案無法使用時](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)。
+
 Plugins、MCP server 和 hooks 是 `config.yaml` 裡的設定，任何 scope 都不會追蹤它，所以 `pull` 不會帶來也不會套用它們。請參考 [跨機器 Sync — Plugins、MCP 與 Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)。
 
 ## 先決條件

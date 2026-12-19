@@ -27,6 +27,7 @@ import { useCursorField } from '../hooks/useCursorField';
 import { useEditableFile } from '../hooks/useEditableFile';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
+import SharedFileNotice from '../components/SharedFileNotice';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AssistantPanel from '../components/config/AssistantPanel';
@@ -515,6 +516,7 @@ export default function ConfigPage() {
         <ExtensionsSection isProjectMode={isProjectMode} />
       ) : (
         <>
+          <SharedFileNotice status={configData?.sharedFile} />
           <div className="ss-note inf">
             <Info size={16} />
             <span className="flex-1">{t('config.filesIntro')}</span>

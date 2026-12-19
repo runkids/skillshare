@@ -56,6 +56,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ├── projects/                # 머신 로컬 프로젝트 등록 및 잠금
 │   ├── <config-identity>.yaml # 로컬 프로젝트 레지스트리
 │   └── <config-identity>.lock # 프로젝트 변경 직렬화
+├── shared/<config-identity>.yaml # 이 머신에서 본 공유 파일 이름 (push 기록 검사용)
 ├── plugins/<config-path-hash>/
 │   ├── state.json           # 이 머신 전용 plugin 영수증, 마이그레이션 힌트, 선택
 │   └── .operation.lock

@@ -119,6 +119,7 @@ Version
 | 검사 항목 | 확인 내용 |
 |-------|-----------------|
 | Config | config 파일 존재 여부 및 유효성 |
+| Shared settings | [`shared.path`](../targets/configuration.md#shared)가 설정된 경우: 공유 설정 파일을 쓸 수 있는지와 적용, 건너뜀, 덮어쓴 extra 개수. 쓸 수 없는 파일이나 홈 밖의 절대 경로(`not portable`)는 값 없이 이유를 알리는 경고입니다. JSON 검사 이름은 `shared_settings` |
 | Source | source 디렉터리 존재 여부 및 읽기 가능 여부 |
 | Agents | agents source 디렉터리 존재 여부 (구성된 경우) |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |

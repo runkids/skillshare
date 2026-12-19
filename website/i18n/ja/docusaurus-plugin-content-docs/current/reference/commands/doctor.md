@@ -119,6 +119,7 @@ Version
 | チェック項目 | 検証内容 |
 |-------|-----------------|
 | Config | 設定ファイルが存在し、有効であること |
+| Shared settings | [`shared.path`](../targets/configuration.md#shared) が設定されている場合: 共有設定ファイルが使えること、および適用・スキップ・上書きされた extra の件数。使えないファイルやホーム外の絶対パス（`not portable`）は、値を出さずに理由を示す警告になります。JSON のチェック名は `shared_settings` |
 | Source | Source ディレクトリが存在し、読み取り可能であること |
 | Agents | Agents source ディレクトリが存在すること（設定されている場合） |
 | Skillignore | `.skillignore`（および `.skillignore.local`）の有効なパターンと、無視されている Skill 数 |

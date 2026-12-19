@@ -7,6 +7,13 @@
   "additionalProperties": false,
   "allOf": [{"not": {"required": ["sources", "mcp"], "properties": {"sources": {"required": ["mcp"]}, "mcp": {"required": ["servers"]}}}}],
   "properties": {
+    "shared": {
+      "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "description": "Shared settings file, relative to this config."},
+        "skip": {"type": "object", "additionalProperties": false, "properties": {"extras": {"type": "array", "items": {"type": "string"}}}}
+      }
+    },
     "mcp": {"$ref": "mcp.schema.json#/$defs/globalConfiguration"},
     "hooks": {"$ref": "hooks.schema.json#/$defs/globalConfiguration"},
     "source": {

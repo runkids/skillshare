@@ -146,6 +146,77 @@ skillshare push --pull -m "Update my-skill"
 
 ---
 
+## Extras 정의 공유하기 {#shared-extras}
+
+[extra](/docs/reference/commands/extras)의 파일은 `git_root: extras` 또는 `root`에서 함께 이동하지만, 어떤 extra가 있고 어디로 가는지는 각 머신의 `config.yaml`에 적혀 있습니다. 모든 머신에서 한 번만 선언하려면 저장소 안의 공유 설정 파일에 나열하고, 각 머신의 `config.yaml`이 그 파일을 가리키게 하세요.
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+      - path: ~/.cursor/rules
+```
+
+```yaml title="config.yaml"
+git_root: root
+shared:
+  path: ./config.shared.yaml
+```
+
+`git_root: root`에서는 저장소가 `config.yaml`이 있는 폴더이므로, 공유 파일은 커밋되고 `config.yaml`은 로컬에 남습니다. 첫 머신에서 push하고, 다른 머신마다 같은 `shared.path`를 한 번만 추가하세요. 그 뒤로는 `skillshare pull`만으로 공유 extra가 배치되고, 파일의 이후 변경도 같은 방식으로 도착합니다.
+
+**담을 수 있는 것.** `version: 1`과 `extras`뿐입니다. extra는 `name`, `source`, `file`, `targets`를, target은 `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`를 받으며 의미는 [`extras`](/docs/reference/targets/configuration#extras)와 같습니다.
+
+**경로.** `shared.path`는 `config.yaml`이 있는 폴더 기준 상대 경로, `~`로 시작하는 경로, 또는 절대 경로입니다. 공유 파일 안의 상대 `source`, `targets[].path`, 경로 형태의 `extension`(`/`를 포함하거나 `.`으로 시작)은 공유 파일의 폴더를 기준으로 해석됩니다. 홈 경로는 `~/...`로 쓰세요. 홈 밖의 절대 경로도 적용되지만 `status`와 `doctor`가 `not portable`로 보고합니다. `source`가 없는 extra는 각 머신의 extras 폴더를 사용합니다.
+
+**머신별 차이.** 둘 다 그 머신의 `config.yaml`에 씁니다.
+
+- `config.yaml`에 같은 이름의 extra가 있으면 그 머신에서는 공유 extra를 통째로 대체합니다.
+- `shared.skip.extras`에는 여기서 적용하지 않을 공유 extra를 glob 패턴(`*`, `?`, `[...]`)으로 나열합니다. `"*"`는 모두 건너뜁니다.
+
+```yaml title="config.yaml"
+shared:
+  path: ./config.shared.yaml
+  skip:
+    extras: [rules]
+```
+
+이 머신에 이미 배치된 extra를 skillshare는 아직 분리하지 않습니다. 나중에 건너뛰거나, 공유 파일에서 제거하거나, `config.yaml`에서 재정의해도 그 extra가 배치한 링크, 복사본, 앞이나 뒤에 추가한 블록은 도구 폴더에 남습니다(로컬 항목이 덮어쓰는 곳은 제외). `sync extras`(`--force` 여부와 관계없이)와 `extras remove`는 더 이상 그 extra를 보지 못하므로, 해당 파일이나 블록은 직접 삭제하세요.
+
+**편집.** 공유 extra는 다른 extra처럼 sync되고 목록과 `status`에 나타나지만, skillshare는 이를 `config.yaml`에 쓰지 않으며 공유 파일에도 쓰지 않습니다. 이 머신에 적용 중인 공유 extra를 바꾸는 작업은 `shared_owned`로 중단되고 아무것도 바꾸지 않습니다. `extras init`, `remove`, `add-target`, `remove-target`, `mode`, `extras list` TUI, 그리고 대시보드에서 항목을 편집하는 작업이 해당합니다. 공유 AGENTS.md라면 target 연결과 복원, 다른 위치 추가와 제거, 모드 변경, 그 파일로의 **Convert…**가 여기에 속합니다. 공유 AGENTS.md의 내용 저장과 `modified` 상태인 target이나 위치의 해결(반영 또는 덮어쓰기, 블록 버전 포함)은 항목을 바꾸지 않으므로 대시보드에서 계속할 수 있습니다. 공유 파일을 편집해 push하거나, 항목을 `config.yaml`에 복사해 한 머신에서만 덮어쓰세요.
+
+### 공유 파일을 쓸 수 없을 때 {#shared-file-unusable}
+
+파일이 없거나 읽을 수 없음, 올바른 YAML이 아님(앵커, 별칭, 중복 키 포함), `version`이 `1`이 아님, 더 새로운 skillshare만 읽는 섹션이 있음, `config.yaml`에만 있어야 하는 키(`targets`, `sources`, `projects`, `shared`, `git_root` 등)가 있음, 알 수 없는 키나 잘못된 extra가 있음, 비밀 값처럼 보이는 내용이 있음 중 하나라면 파일은 전혀 적용되지 않습니다. 이때:
+
+- 공유 extra는 병합되지 않고 어떤 extra도 sync되지 않습니다. `sync extras`는 아무것도 배치하기 전에 원인과 함께 중단합니다(`config.yaml`의 extra 포함). `sync --all`은 나머지를 sync하고 원인을 보고한 뒤 0이 아닌 코드로 끝납니다. dashboard에서 `config.yaml`에 있는 extra의 대상이나 소스를 편집하면 계속 저장되고 그 extra는 sync됩니다.
+- `status`, `doctor`, 대시보드의 **Git Sync**와 **Config** 페이지는 원인과 위치(줄, 키, extra, audit 규칙)를 보여 주며 값은 절대 보여 주지 않습니다.
+- `pull`이 `sync extras`를 실행하는 `git_root: root` 또는 `extras`에서는 `pull`이 fetch와 병합을 마친 뒤 0이 아닌 코드로 끝납니다. 파일을 게시한 머신에서 고쳐 push하면 다음 `pull`에서 적용됩니다.
+
+**비밀 값.** 공유 파일은 저장소와 함께 게시됩니다. 적용 전에 skillshare는 주석을 포함한 바이트를 [`audit`](/docs/reference/commands/audit)의 내장 `hardcoded-secret` 규칙으로 검사하고(사용자 audit 규칙은 이 검사를 바꾸지 않습니다), 각 `key: value` 쌍을 대입문으로 다시 검사하며, `user:password@`가 들어간 URL을 거부합니다. 이는 패턴 매칭이므로 통과했다고 비밀 값이 없다는 보장은 아닙니다. 자격 증명은 넣지 마세요.
+
+**게시하기 전에.** `commit`과 `push`는 CLI와 대시보드 모두에서 파일에 같은 검사를 하고, 파일을 쓸 수 없거나 비밀 값이 들어 있는 것처럼 보이면 아무것도 스테이징하지 않습니다. `push`는 스테이징과 `--pull` 전에, 그리고 업로드 직전에 다시 파일과 보내려는 커밋에 들어 있는 이 파일의 모든 버전을 검사합니다. 나중 커밋에서 지운 비밀 값도 기록에는 남기 때문입니다. 이전 이름의 버전과 심볼릭 링크로 저장된 버전에는 비밀 값 검사만 합니다. 거부 메시지는 커밋과 이유(비밀 값이면 규칙과 줄)를 알려 주고 값은 보여 주지 않으며, 그 커밋을 다시 쓰는 `git rebase -i` 명령을 제시합니다. [`push`](/docs/reference/commands/push)를 참고하세요. 이 검사에는 한계가 있습니다.
+
+- `config.yaml`에 `shared.path`가 있는 머신에서만 실행됩니다. 없는 머신은 파일을 검사 없이 push합니다.
+- 기록에서는 `config.shared.yaml`과, 이 머신에서 skillshare가 `config.yaml`을 읽을 때마다 `shared.path`나 그 링크 대상이 가리킨, Git 루트 안의 모든 이름을 찾습니다. 이 머신의 포인터가 한 번도 쓰지 않은 이름으로 커밋된 파일은 찾지 못합니다.
+- 이전 이름은 skillshare의 상태 디렉터리에 절대 경로로 저장되므로, 저장소를 옮기면 `push`는 더 이상 그 이름을 찾지 않습니다. 이름은 skillshare가 `config.yaml`을 읽을 때 그 상태 디렉터리에 쓸 수 있었던 경우에만 저장됩니다.
+- Git 루트 밖의 공유 파일은 skillshare가 게시하지 않으므로 `push`가 검사하지 않습니다. 무엇이 머신 밖으로 나갈지는 그 파일을 옮기는 수단이 정합니다.
+- `push --dry-run`은 파일과 이미 만든 커밋을 검사하지만, 앞으로 커밋할 변경 사항은 검사하지 않습니다.
+- `push`가 직접 만든 커밋과 `--pull` 병합은 업로드 직전에만 검사되므로, 그 검사에서 거부되면 그 커밋은 보내지지 않은 채 로컬 기록에 남습니다.
+
+**신뢰.** 이 검사는 비밀 값만 찾으며, 공유 extra가 하는 일을 제한하지 않습니다. 대상 경로는 `~/.ssh`를 포함한 어떤 폴더든 가리킬 수 있고, `extension` 경로는 다음 `sync`에서 실행되는 스크립트를 가리킵니다. 공유 파일은 실행하는 코드처럼 다루세요. 직접 관리하는 저장소에서 온 것만 받아들이고, 들어오는 변경을 검토하세요.
+
+**다른 전송 수단.** skillshare가 실행하는 전송은 Git뿐이지만, `shared.path`는 어떤 파일이든 가리킬 수 있어 Syncthing, dotfiles 관리자, 공유 폴더로도 옮길 수 있습니다. skillshare는 파일을 읽기만 합니다. 다른 도구를 통해 두 머신에서 한 편집의 순서는 보장할 수 없으며, 충돌 사본 해결은 그 도구의 몫입니다.
+
+:::caution 먼저 모든 머신을 업그레이드하세요
+공유 설정을 지원하기 전의 skillshare는 `shared:`를 무시하고 다음 저장 때 `config.yaml`에서 지웁니다. 포인터를 추가하기 전에 모든 머신을 업그레이드하세요.
+:::
+
+---
+
 ## Plugins, MCP, Hooks {#plugins-mcp-hooks}
 
 `push`와 `pull`은 git root 디렉터리 안의 파일만 버전 관리합니다. Plugins, hooks, MCP 서버는 `config.yaml`의 설정이며, `config.yaml`은 이 repository에 절대 포함되지 않습니다. 기본 `skills` scope에서는 repo 밖에 있고, `root` scope에서는 ignore됩니다. 각 머신은 자신만의 `config.yaml`과 targets, 경로를 유지합니다.
@@ -155,6 +226,7 @@ skillshare push --pull -m "Update my-skill"
 | Skills | Skills source | 예 |
 | Agents | Agents source | `git_root: agents` 또는 `root`일 때 |
 | Extras | Extras source | `git_root: extras` 또는 `root`일 때 |
+| Extras 정의 | `config.yaml`의 `extras:` 또는 [공유 파일](#shared-extras) | 공유 파일이 저장소 안에 있을 때만 |
 | MCP 서버 | `config.yaml`, 또는 `sources.mcp`가 지정한 파일 | 그 파일이 repository 안에 있을 때만 |
 | Plugins | `config.yaml`의 `plugins:` | 아니요 |
 | Hooks | `config.yaml`의 `hooks:` | 아니요 |
