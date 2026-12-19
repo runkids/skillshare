@@ -2,7 +2,7 @@
 
 Plugins are complete native packages, not standalone skills. Keep their components
 together. Install targets: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias),
-`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, and `herdr-app`. Grok supports native import/removal,
+`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, `t3`, and `herdr-app`. Grok supports native import/removal,
 with trust/install handled in Grok. Kimi, Hermes, and Devin are discovery-only.
 Read `targetDefinitions` from JSON output instead of assuming every format supports
 all operations. `targetInfo` reports per-target components, version, and problems.
@@ -414,3 +414,19 @@ for OMP, the new source is downloaded and checked first, so when it can't be rea
 the old installation stays as it was. Shared cache and plugin settings are retained. Foreign links, real directories,
 and competing owners still block replacement. If cleanup or installation fails,
 run sync again to retry the remaining local work.
+
+## T3 Code custom frontends
+
+```bash
+skillshare plugin discover harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g --dry-run
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin check roam-chat-context --target t3 -g
+skillshare plugin update roam-chat-context --target t3 -g --dry-run
+```
+
+Use `--target t3` alone in global mode, including for a directory without a manifest. Share the repository and ref across machines. A pinned ref checks that ref only. Preview a different one with `update --source-ref REF --dry-run`. Each machine can opt out with `disable --machine-local` before syncing.
+
+The saved frontend can differ from what is running. Only the original [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) commit on macOS arm64 has a verified requirement. T3 0.1.16 is `version-matched`. Other identified versions are `incompatible` and block installation. Missing or ambiguous builds and other sources or platforms are `unknown`. A version match leaves signature, archive and helper checks to Roam.
+
+Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`. Choose **View → Restore Bundled Frontend** before `skillshare plugin remove roam-chat-context --target t3 -g`. Removal deletes only managed files. Manage helpers and graph credentials through Roam.

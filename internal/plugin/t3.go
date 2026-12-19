@@ -1,0 +1,236 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// Desktop settings are a saved choice, not evidence of what is running.
+// Never include a server URL (which may carry credentials) or key in output.
+type T3Desktop struct {
+	OS        string `json:"os"`
+	Arch      string `json:"arch"`
+	Version   string `json:"version,omitempty"`
+	Saved     string `json:"saved"`
+	Directory string `json:"directory,omitempty"`
+}
+
+type T3Frontend struct {
+	Desktop       T3Desktop `json:"desktop"`
+	Compatibility string    `json:"compatibility"`
+	Evidence      string    `json:"evidence"`
+	Setup         string    `json:"setup"`
+	Snapshot      string    `json:"snapshot,omitempty"`
+	Build         string    `json:"build,omitempty"`
+}
+
+func (s *Service) t3Desktop(ctx context.Context) T3Desktop {
+	if s.readT3 != nil {
+		return s.readT3(ctx)
+	}
+	d := T3Desktop{OS: runtime.GOOS, Arch: runtime.GOARCH, Saved: "unknown"}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return d
+	}
+	base := strings.TrimSpace(os.Getenv("T3CODE_HOME"))
+	if base == "" {
+		base = filepath.Join(home, ".t3")
+	}
+	if filepath.IsAbs(base) {
+		d.readSettings(filepath.Join(base, "userdata", "desktop-settings.json"))
+	}
+	if d.OS == "darwin" {
+		d.Version = t3Version(ctx, []string{"/Applications", filepath.Join(home, "Applications")}, func(ctx context.Context, path string) (string, error) {
+			data, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", path).Output()
+			return strings.TrimSpace(string(data)), err
+		})
+	}
+	return d
+}
+
+func t3Version(ctx context.Context, roots []string, read func(context.Context, string) (string, error)) string {
+	var plist string
+	for _, root := range roots {
+		for _, name := range []string{"T3 Code (Beta).app", "T3 Code.app", "T3 Code (Nightly).app"} {
+			path := filepath.Join(root, name)
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				continue
+			} else if err != nil || plist != "" {
+				return ""
+			}
+			plist = filepath.Join(path, "Contents", "Info.plist")
+		}
+	}
+	if plist == "" || !isRegularFile(plist) {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	v, err := read(ctx, plist)
+	if err != nil || !namePattern.MatchString(v) {
+		return ""
+	}
+	return v
+}
+
+func (d *T3Desktop) readSettings(path string) {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	var settings *struct {
+		CustomFrontend *struct{ Directory, Server, PublicKey string }
+	}
+	if err != nil || json.Unmarshal(raw, &settings) != nil || settings == nil {
+		return
+	}
+	f := settings.CustomFrontend
+	switch {
+	case f == nil:
+		d.Saved = "bundled"
+	case f.Server != "" && f.PublicKey != "" && f.Directory == "":
+		d.Saved = "server"
+	case filepath.IsAbs(f.Directory) && f.Server == "":
+		d.Directory = f.Directory
+		d.Saved = "directory"
+		if file, err := os.Stat(filepath.Join(f.Directory, "index.html")); os.IsNotExist(err) || err == nil && !file.Mode().IsRegular() {
+			d.Saved = "missing"
+		} else if err != nil {
+			d.Saved = "unknown"
+		}
+	}
+}
+
+// Roam v0.11.0 updates/macos.py compares the full version. A moved tag,
+// fork or local checkout must never inherit that release's evidence.
+const roamCommit = "4a27d45be63227a2018a170060236c62eb99969a"
+const roamSource = "https://github.com/harpreetchima/roam-chat-context"
+
+func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
+	setup := strings.TrimSuffix(b.Source, ".git")
+	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
+		setup += "/tree/" + b.Commit + "#readme"
+	}
+	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup}
+	if b.ID != "" && namePattern.MatchString(b.Plugin) {
+		f.Snapshot = filepath.Join(s.snapshotPath(b, "t3"), "content")
+		if b.Digest != "" && s.ownedSnapshot(b, "t3") {
+			for _, dir := range []string{f.Snapshot, filepath.Join(f.Snapshot, "dist")} {
+				index := filepath.Join(dir, "index.html")
+				if noSymlink(f.Snapshot, index) == nil && isRegularFile(index) {
+					f.Build = dir
+					break
+				}
+			}
+		}
+	}
+	if strings.TrimSuffix(strings.TrimRight(b.Source, "/"), ".git") == roamSource && b.Commit == roamCommit && d.OS == "darwin" && d.Arch == "arm64" {
+		f.Evidence = "Roam Chat Context v0.11.0 requires T3 0.1.16 on macOS arm64. The installer still checks the app and helper."
+		switch d.Version {
+		case "":
+		case "0.1.16":
+			f.Compatibility = "version-matched"
+		default:
+			f.Compatibility = "incompatible"
+		}
+	}
+	return f
+}
+
+func (s *Service) DiscoverT3(ctx context.Context, source, ref string) (*Discovery, error) {
+	if s.ProjectRoot != "" {
+		return nil, fmt.Errorf("T3 frontends require global mode")
+	}
+	d, err := discoverSource(ctx, source, ref, "", true)
+	if err != nil {
+		return nil, err
+	}
+	d.Frontend = s.t3Frontend(Binding{Source: d.Source, Commit: d.Commit}, s.t3Desktop(ctx))
+	return d, nil
+}
+
+// The snapshot is the entire installation. Both ownership records are
+// published with the staged copy, before any previous version is discarded.
+func (s *Service) validateT3Snapshot(path string) error {
+	if err := noSymlink(s.StateDir, path); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(entries) != 3 {
+		return fmt.Errorf("unexpected files in T3 snapshot at %s", path)
+	}
+	for _, file := range []string{".skillshare-owner", ".skillshare-digest", "content"} {
+		p := filepath.Join(path, file)
+		if err := noSymlink(path, p); err != nil {
+			return err
+		}
+		if file == "content" && !isDirectory(p) || file != "content" && !isRegularFile(p) {
+			return fmt.Errorf("invalid T3 snapshot at %s", p)
+		}
+	}
+	recorded, err := os.ReadFile(filepath.Join(path, ".skillshare-digest"))
+	if err != nil {
+		return err
+	}
+	digest, skipped, err := hashTree(filepath.Join(path, "content"), nil)
+	if err != nil {
+		return err
+	}
+	if string(recorded) != digest || len(skipped) > 0 {
+		return fmt.Errorf("edited or unsafe T3 snapshot at %s", path)
+	}
+	return nil
+}
+
+func (s *Service) t3Inventory() ([]Installed, string, error) {
+	root := filepath.Join(s.managedRoot(), "t3")
+	result := []Installed{}
+	if err := noSymlink(s.StateDir, root); err != nil {
+		return nil, "", err
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, "", err
+	}
+	var fingerprint strings.Builder
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), "skillshare-") {
+			continue
+		}
+		dir := filepath.Join(root, e.Name())
+		if err := s.validateT3Snapshot(dir); err != nil {
+			return nil, "", err
+		}
+		owner, err := os.ReadFile(filepath.Join(dir, ".skillshare-owner"))
+		if err != nil {
+			return nil, "", err
+		}
+		digest, err := os.ReadFile(filepath.Join(dir, ".skillshare-digest"))
+		if err != nil {
+			return nil, "", err
+		}
+		source, name, ok := strings.Cut(string(owner), "\n")
+		if !ok || !namePattern.MatchString(name) || s.snapshotPath(Binding{Source: source, Plugin: name}, "t3") != dir {
+			return nil, "", fmt.Errorf("invalid T3 ownership at %s", dir)
+		}
+		fingerprint.Write(owner)
+		fingerprint.Write(digest)
+		result = append(result, Installed{ID: name, Name: name, Installed: true, Scope: "user"})
+	}
+	return result, hash([]byte(fingerprint.String())), nil
+}

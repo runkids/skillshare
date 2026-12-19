@@ -70,7 +70,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
+| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`, `herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
 | `--plugin NAME` | 從 source marketplace 選擇一個 plugin |
 | `--name NAME` | 新增或匯入時使用的邏輯套件名稱 |
 | `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
@@ -165,6 +165,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
+| [T3 Code](#t3) | 指定目錄或 Git 儲存庫 | 是 | 否 | 取代已審核的檔案 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
@@ -241,6 +242,22 @@ marketplace registry：
 對這類本機套件請使用 `plugin add`。不支援匯入既有的本機資料夾或 marketplace 安裝。Skillshare
 拒絕覆寫非自身擁有的資料夾、symlink，或本機已編輯過的受管理內容。plugin 的 hook 執行時留下的 Python `__pycache__` 資料夾不算編輯。明確的 Antigravity manifest
 名稱能讓身分識別在 Git checkout 與快照之間保持穩定。
+
+### T3 Code {#t3}
+
+```bash
+skillshare plugin discover harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g --dry-run
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin check roam-chat-context --target t3 -g
+skillshare plugin update roam-chat-context --target t3 -g --dry-run
+```
+
+在全域模式下單獨指定 `--target t3`，無需清單。固定 ref 後只檢查該 ref。用 `update --source-ref REF --dry-run` 預覽其他版本。儲存的選擇可能與執行中的前端不同。
+
+僅在 macOS arm64 上，對 Roam Chat Context v0.11.0 原始提交，T3 0.1.16 顯示 `version-matched`，其他已識別版本顯示 `incompatible` 並阻止安裝。其他來源、平台或無法識別的版本顯示 `unknown`。簽章和輔助程式仍由 Roam 檢查。
+
+如需建置或安裝輔助程式，請依專案說明在受管目錄外手動操作。在 T3 中透過 **View → Use Custom Frontend… → Trust and Use** 選擇含 `index.html` 的建置目錄。先用 **View → Restore Bundled Frontend** 還原，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 僅刪除受管檔案。輔助程式與憑證由 Roam 管理。
 
 ### Herdr app {#herdr-app}
 

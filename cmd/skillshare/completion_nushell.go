@@ -112,7 +112,7 @@ def "nu-complete skillshare hooks" [] {
 }
 
 def "nu-complete skillshare plugin-target" [] {
-    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app]
+    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app t3]
 }
 
 def "nu-complete skillshare plugin-from" [] {

@@ -99,7 +99,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			}
 			break
 		}
-		d, err := s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
+		d, err := discoverPlugin(ctx, s, r)
 		if err != nil {
 			return err
 		}

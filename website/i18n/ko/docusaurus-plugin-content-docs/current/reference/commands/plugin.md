@@ -65,7 +65,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | Option | 의미 |
 |---|---|
-| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
+| `--target TARGET` | 반복 가능한 선택: `claude`, `codex`, `cursor`, `antigravity`(`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `t3`, `herdr-app`, 또는 [Agent의 다른 계정](#accounts) 이름. 아래 capability 표 참고 |
 | `--plugin NAME` | source marketplace에서 plugin 하나를 선택 |
 | `--name NAME` | 추가하거나 import할 때의 논리적 패키지 이름 |
 | `--from TARGET` | Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplace, OpenCode, 또는 [Agent의 다른 계정](#accounts)에서 import |
@@ -158,6 +158,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트 |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins 루트 매니페스트, 또는 Claude 매니페스트 | 예 | 아니요 | 검토된 Source를 갱신한 뒤 다시 add, Codex에서 활성화된 경우에만 |
+| [T3 Code](#t3) | 명시한 디렉터리 또는 Git | 예 | 아니요 | 검토한 파일 교체 |
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |
 | Pi | `pi` 리소스가 있는 `package.json`, 또는 `pi-package` 키워드와 관례적인 리소스 폴더 | 예 | 예, 네이티브 project trust 사용 시 | 관리되는 source 스냅샷 새로고침 |
@@ -221,6 +222,22 @@ Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가�
 - 독립형 **agy CLI**는 별도의 plugin store를 가지고 있습니다. `antigravity` target은 해당 CLI store가 아니라 desktop/workspace discovery 경로를 관리합니다. `agy`는 단지 Skillshare target alias일 뿐입니다. 독립형 CLI에는 `--target antigravity-cli`를 사용하세요. `--target agy`는 기존의 desktop 의미를 그대로 유지합니다.
 
 이러한 local 패키지에는 `plugin add`를 사용하세요. 기존의 local 폴더나 marketplace 설치를 import하는 것은 지원되지 않습니다. Skillshare는 소유하지 않은 폴더, symlink, 또는 로컬에서 편집된 관리 콘텐츠를 덮어쓰기를 거부합니다. plugin의 hook이 실행되며 남기는 Python `__pycache__` 폴더는 편집으로 보지 않습니다. 명시적인 Antigravity 매니페스트 이름은 Git checkout과 스냅샷 전반에서 identity를 안정적으로 유지합니다.
+
+### T3 Code {#t3}
+
+```bash
+skillshare plugin discover harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g --dry-run
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin check roam-chat-context --target t3 -g
+skillshare plugin update roam-chat-context --target t3 -g --dry-run
+```
+
+전역 모드에서 `--target t3`만 지정합니다. 매니페스트는 필요 없습니다. 고정된 ref만 확인하며 다른 ref는 `update --source-ref REF --dry-run`으로 확인합니다. 저장된 선택과 실행 중인 화면은 다를 수 있습니다.
+
+macOS arm64에서 Roam Chat Context v0.11.0 원본 커밋만 T3 0.1.16과 `version-matched`로 표시합니다. 확인된 다른 버전은 `incompatible`로 설치를 차단합니다. 다른 소스와 플랫폼 또는 버전 확인 실패 시 `unknown`입니다. 서명과 도우미는 Roam에서 확인합니다.
+
+빌드 또는 도우미 설치가 필요하면 프로젝트 안내에 따라 관리 폴더 밖에서 직접 진행하세요. T3의 **View → Use Custom Frontend… → Trust and Use**에서 `index.html`이 있는 빌드를 선택합니다. **View → Restore Bundled Frontend**로 복원한 뒤 `skillshare plugin remove roam-chat-context --target t3 -g`로 관리 파일만 제거하세요. 도우미와 인증 정보는 Roam에서 관리합니다.
 
 ### Herdr app {#herdr-app}
 

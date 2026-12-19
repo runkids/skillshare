@@ -41,7 +41,7 @@ func validTargetID(target, id string) bool {
 		return validID(id)
 	case "muse":
 		return museID.MatchString(id)
-	case "herdr-app", "cursor", "antigravity", "antigravity-cli", "grok", "kimi", "hermes", "devin":
+	case "t3", "herdr-app", "cursor", "antigravity", "antigravity-cli", "grok", "kimi", "hermes", "devin":
 		return namePattern.MatchString(id)
 	case "copilot":
 		return namePattern.MatchString(id) || validID(id)
@@ -53,6 +53,9 @@ func validTargetID(target, id string) bool {
 
 func (s *Service) snapshotPath(b Binding, target string) string {
 	market := "skillshare-" + hash([]byte(s.ConfigPath + "\x00" + b.Source + "\x00" + b.Plugin + "\x00" + target))[:16]
+	if target == "t3" {
+		return filepath.Join(s.managedRoot(), "t3", market)
+	}
 	if marketplaceAgent(s.agentOf(target)) {
 		_, market, _ = strings.Cut(b.ID, "@")
 	}
@@ -120,6 +123,11 @@ func (s *Service) additionalHost(ctx context.Context, target string) Host {
 	switch agent {
 	case "herdr-app":
 		return s.herdrHost(target)
+	case "t3":
+		desktop := s.t3Desktop(ctx)
+		h.Desktop = &desktop
+		h.Version = desktop.Version
+		h.Installed, h.Fingerprint, err = s.t3Inventory()
 	case "cursor":
 		h.NoteKey = "plugins.note.cursor"
 		h.Note = "Local plugin files only. Reload Cursor and allow local plugin imports; marketplace installations take precedence."
@@ -179,7 +187,7 @@ func (s *Service) verifyAdditional(ctx context.Context, target, action, id strin
 	if !slices.Contains([]string{"install", "update", "remove", "uninstall"}, action) {
 		return fmt.Errorf("unsupported plugin action %s", action)
 	}
-	if agent == "herdr-app" || agent == "cursor" || agent == "antigravity" || agent == "opencode" {
+	if agent == "t3" || agent == "herdr-app" || agent == "cursor" || agent == "antigravity" || agent == "opencode" {
 		return nil
 	}
 	command := action
@@ -192,6 +200,20 @@ func (s *Service) verifyAdditional(ctx context.Context, target, action, id strin
 }
 
 func (s *Service) applyAdditional(ctx context.Context, c Change, b Binding) error {
+	if c.Target == "t3" {
+		if c.Action == "remove" || c.Action == "uninstall" {
+			path := s.snapshotPath(b, c.Target)
+			if err := s.validateT3Snapshot(path); err != nil {
+				return err
+			}
+			if !s.ownedSnapshot(b, c.Target) {
+				return fmt.Errorf("refusing to remove unowned or edited T3 files at %s", path)
+			}
+			return os.RemoveAll(path)
+		}
+		_, err := s.materialize(ctx, b, c.Target)
+		return err
+	}
 	var root string
 	if (c.Action == "install" || c.Action == "update") && b.Source != "" {
 		snapshot, err := s.materialize(ctx, b, c.Target)

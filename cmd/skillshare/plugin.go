@@ -243,6 +243,16 @@ func runPluginCommand(args []string) error {
 	return s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
 }
 
+func discoverPlugin(ctx context.Context, s *plugin.Service, r plugin.Request) (*plugin.Discovery, error) {
+	if slices.Contains(r.Targets, "t3") {
+		if len(r.Targets) != 1 || r.Entry != "" {
+			return nil, fmt.Errorf("select --target t3 on its own, without --entry")
+		}
+		return s.DiscoverT3(ctx, r.Source, r.SourceRef)
+	}
+	return s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
+}
+
 func executePlugin(s *plugin.Service, o pluginOptions) error {
 	ctx := context.Background()
 	r := o.request
@@ -257,7 +267,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	}
 	switch r.Action {
 	case "discover":
-		d, err := s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
+		d, err := discoverPlugin(ctx, s, r)
 		if err != nil {
 			return err
 		}
@@ -265,6 +275,10 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			return json.NewEncoder(os.Stdout).Encode(d)
 		}
 		printPluginDiscovery(d)
+		if d.Frontend != nil {
+			printT3(d.Frontend, d.Source, d.SourceRef, d.Commit)
+			return nil
+		}
 		if bd, bErr := bundleSvc.Discover(ctx, r.Source, r.SourceRef); bErr == nil {
 			var unpackable []string
 			for _, p := range bd.Plugins {
@@ -342,6 +356,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 						for _, i := range h.Installed {
 							if i.ID == b.ID {
 								mark, state = ui.MarkOK, "registered (loading unverified)"
+								if target == "t3" {
+									state = "files prepared"
+								}
 								if i.EnabledKnown && !i.Enabled {
 									mark, state = ui.MarkNone, "disabled"
 								}
@@ -385,6 +402,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 		for _, h := range inventory.Hosts {
+			if h.Desktop != nil && len(h.Installed) > 0 {
+				ui.Note(t3DesktopLabel(*h.Desktop))
+			}
 			if h.Error != "" {
 				ui.Warning("%s: %s", h.Target, h.Error)
 			}
@@ -654,6 +674,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					mark = ui.MarkFail
 				}
 				ui.Row(mark, r.Name, pluginTargetLabel(r.Target)+" · "+r.Status, width)
+				printT3(r.Frontend, "", "", "")
 				if r.Message != "" {
 					ui.Note(r.Message)
 				}
@@ -736,6 +757,7 @@ func printPluginPlan(p *plugin.Plan) {
 			value += ui.DimText(" · " + c.ID)
 		}
 		ui.Row(mark, c.Name, value, width)
+		printT3(c.Frontend, c.Binding.Source, c.Binding.SourceRef, c.Binding.Commit)
 		if len(c.Components) > 0 {
 			ui.Note("includes " + strings.Join(c.Components, ", "))
 		}

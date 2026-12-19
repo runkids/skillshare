@@ -123,7 +123,7 @@ _skillshare() {
     fi
 
     if [[ "${cmd}" == plugin && "${prev}" == --target ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app t3" -- "${cur}"))
         return
     fi
 

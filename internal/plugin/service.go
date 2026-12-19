@@ -27,9 +27,14 @@ func (s *Service) managedRoot() string {
 
 // discover shares a reviewed source within one preview (including recursive adds)
 // or the existing update batch, without caching it across standalone previews.
-func (s *Service) discover(ctx context.Context, source, ref, entry string) (*Discovery, error) {
-	return s.reads.sources.get(source+"\x00"+ref+"\x00"+entry, func() (*Discovery, error) {
-		return DiscoverOptions(ctx, source, ref, entry)
+func (s *Service) discover(ctx context.Context, source, ref, entry string, targets ...string) (*Discovery, error) {
+	t3 := slices.Contains(targets, "t3")
+	key := source
+	if t3 {
+		key = "t3\x00" + key
+	}
+	return s.reads.sources.get(key+"\x00"+ref+"\x00"+entry, func() (*Discovery, error) {
+		return discoverSource(ctx, source, ref, entry, t3)
 	})
 }
 
@@ -128,6 +133,9 @@ func (s *Service) validate(r Request) error {
 	if r.HerdrPanel && !herdrPlaceable(r) {
 		return fmt.Errorf("Herdr layout placement requires adding one mod to Herdr app")
 	}
+	if r.Action == "add" && slices.Contains(r.Targets, "t3") && (s.ProjectRoot != "" || len(r.Targets) != 1 || isNpmSource(r.Source) || r.Entry != "") {
+		return fmt.Errorf("use --target t3 alone with a directory or Git source in global mode, without --entry")
+	}
 	if r.Action == "add" && isNpmSource(r.Source) {
 		if !validNpmSource(r.Source) {
 			return fmt.Errorf("invalid npm source; use npm:<package> or npm:<package>@<version>")
@@ -145,6 +153,9 @@ func (s *Service) validate(r Request) error {
 				return err
 			}
 		}
+	}
+	if r.Action == "import" && r.From == "t3" {
+		return fmt.Errorf("use plugin add --target t3 to track a frontend source")
 	}
 	if r.Action == "import" && s.agentOf(r.From) == "omp" && !validID(r.Plugin) && ompPackageName.MatchString(r.Plugin) {
 		return agentError{key: "plugins.error.ompPackageImport", message: "This OMP plugin was installed by bun from npm, Git or a local link, which runs its install scripts; Skillshare manages OMP marketplace plugins only. Keep managing it in omp."}
@@ -324,7 +335,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 	}
 	if r.Action == "add" && (!npmAdd || len(addTargets) != 0) {
-		discovered, err := s.discover(ctx, r.Source, r.SourceRef, r.Entry)
+		discovered, err := s.discover(ctx, r.Source, r.SourceRef, r.Entry, r.Targets...)
 		if key, _ := ErrorKey(err); npmAdd && key == "plugins.error.noPluginSource" {
 			discovered, err = &Discovery{}, nil
 		}
@@ -396,7 +407,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
-				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
+				case "t3", "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
 				case "herdr-app":
 					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
@@ -461,6 +472,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					change.Action = "blocked"
 					change.Message = "A native installation already uses this identity; import it explicitly instead of replacing it."
 					change.MessageKey = "plugins.note.identityInUse"
+					if agent == "t3" {
+						change.Message = "T3 files already exist for " + change.ID + "; remove the previous binding before adding another."
+						change.MessageKey = ""
+					}
 					if agent == "herdr-app" {
 						change.Message = "A Herdr mod or launcher named " + change.ID + " already exists and is not managed by Skillshare; move it aside before adding"
 						change.MessageKey, change.MessageArgs = "plugins.note.herdrIdentityInUse", map[string]string{"id": change.ID}
@@ -636,7 +651,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						return nil, fmt.Errorf("source ref requires a reviewed Git source for %s/%s", name, target)
 					}
 					decl.SourceRef = r.SourceRef
-					disc, err := s.discover(ctx, decl.Source, decl.SourceRef, decl.Entry)
+					disc, err := s.discover(ctx, decl.Source, decl.SourceRef, decl.Entry, agent)
 					if err != nil {
 						return nil, err
 					}
@@ -720,6 +735,18 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					continue
 				}
 				if b.ID == "" && !decl.Imported {
+					if r.Action == "check" && agent == "t3" {
+						c, err := s.sourceChange(ctx, name, target, decl, false, nil)
+						if err != nil {
+							return nil, err
+						}
+						if c.Action == "install" {
+							c.Action = "native-check"
+							c.Message = "Sync to prepare this frontend on this machine."
+						}
+						appendPrepared(c)
+						continue
+					}
 					if r.Action == "check" {
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
 						continue
@@ -1009,6 +1036,12 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		}
 		c.Message, c.MessageKey, c.MessageArgs = message, key, args
 	}
+	if agent == "t3" && c.Action != "blocked" && c.Action != "skip" && h.Desktop != nil && c.Frontend == nil {
+		c.Frontend = s.t3Frontend(c.Binding, *h.Desktop)
+		if c.Frontend.Compatibility == "incompatible" && (c.Action == "install" || c.Action == "update") {
+			failChange(c.Frontend.Evidence, "", nil)
+		}
+	}
 	if agent == "pi" && c.Binding.PiRegistration != "" && len(c.piRecord) == 0 && (c.Action == "install" || c.Action == "uninstall" || c.Action == "remove" || c.Action == "update") {
 		if err := s.preparePiRegistration(ctx, &c); err != nil {
 			failChange(err.Error(), "", nil)
@@ -1228,7 +1261,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Action, c.Components = "noop", b.Components
 		return c, nil
 	}
-	disc, err := s.discover(ctx, source, ref, entry)
+	disc, err := s.discover(ctx, source, ref, entry, agent)
 	if err != nil {
 		if !r.isolatesTargets() {
 			return c, err
@@ -1263,7 +1296,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
-	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
+	if (agent != "t3" || disc.Commit == b.Commit) && disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
 		c.Action = "noop"
 	} else if r.Action == "check" {
 		c.Action = "update-available"

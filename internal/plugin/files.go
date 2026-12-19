@@ -92,13 +92,16 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 		if b.Source != source || b.SourceRef != ref || b.Digest == "" || b.Cleanup || b.ContextChanged || !s.ownedSnapshot(b, target) {
 			continue
 		}
-		found, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, entry)
+		found, err := inspectRoot(filepath.Join(s.snapshotPath(b, target), "content"), target == "t3", b.Source, entry)
 		if err != nil {
 			continue
 		}
 		// ownedSnapshot matched the content to b.Digest; the walk's own digest also counts any
 		// bytecode the plugin's scripts left there.
 		found.Digest, found.SourceRef, found.Commit = b.Digest, b.SourceRef, b.Commit
+		if target == "t3" {
+			found.Frontend = s.t3Frontend(b, s.t3Desktop(ctx))
+		}
 		return found
 	}
 	return nil

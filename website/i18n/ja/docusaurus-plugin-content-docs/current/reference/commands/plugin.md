@@ -65,7 +65,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | オプション | 意味 |
 |---|---|
-| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
+| `--target TARGET` | 繰り返し指定可能な選択: `claude`、`codex`、`cursor`、`antigravity`（エイリアス `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3`, `herdr-app`、または [Agent の別のアカウント](#accounts)の名前。下の capability 表を参照 |
 | `--plugin NAME` | source のマーケットプレイスから 1 つの plugin を選択 |
 | `--name NAME` | 追加またはインポート時の論理的な package 名 |
 | `--from TARGET` | Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP のマーケットプレイス、OpenCode、または [Agent の別のアカウント](#accounts)からインポート |
@@ -158,6 +158,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins ルートマニフェスト、または Claude マニフェスト | Yes | No | レビュー済みの Source を更新して再度 add。Codex で有効な場合のみ |
+| [T3 Code](#t3) | 明示したディレクトリまたは Git | はい | いいえ | 確認したファイルを置換 |
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
 | Pi | `pi` resources を持つ `package.json`、または `pi-package` キーワードと慣例的な resource フォルダ | Yes | Yes（ネイティブな project trust が必要） | 管理下 source スナップショットを更新 |
@@ -222,6 +223,22 @@ Skillshare を実行するシェルの `XDG_DATA_HOME` がアカウントのス�
 - スタンドアロンの **agy CLI** は独自の plugin ストアを持ちます。`antigravity` target はデスクトップ/workspace の discovery パスを管理するものであり、その CLI ストアではありません。`agy` は単なる Skillshare target のエイリアスです。スタンドアロン CLI には `--target antigravity-cli` を使ってください。`--target agy` は既存のデスクトップの意味のままです。
 
 これらのローカル package には `plugin add` を使ってください。既存のローカルフォルダやマーケットプレイスインストールのインポートには対応していません。Skillshare は、所有していないフォルダ、symlink、またはローカルで編集された管理下コンテンツを上書きすることを拒否します。plugin の hook の実行時に残る Python の `__pycache__` フォルダーは編集として扱われません。明示的な Antigravity マニフェスト名を指定すると、Git のチェックアウトやスナップショットをまたいで identity を安定させられます。
+
+### T3 Code {#t3}
+
+```bash
+skillshare plugin discover harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g --dry-run
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin check roam-chat-context --target t3 -g
+skillshare plugin update roam-chat-context --target t3 -g --dry-run
+```
+
+グローバルで `--target t3` を単独指定します。マニフェストは不要です。固定した ref のみを確認し、別の ref は `update --source-ref REF --dry-run` で確認します。保存済みの選択と実行中の画面は異なる場合があります。
+
+macOS arm64 で Roam Chat Context v0.11.0 の元のコミットに限り、T3 0.1.16 は `version-matched`、他の既知の版は `incompatible` でインストールを止めます。他のソースや環境、版が不明な場合は `unknown` です。署名やヘルパーは Roam が確認します。
+
+必要なビルドやヘルパーの導入はプロジェクトの手順に従い、管理外のコピーで行います。T3 の **View → Use Custom Frontend… → Trust and Use** で `index.html` のあるビルドを選びます。**View → Restore Bundled Frontend** で戻してから `skillshare plugin remove roam-chat-context --target t3 -g` で管理ファイルだけを削除します。ヘルパーと認証情報は Roam で管理します。
 
 ### Herdr app {#herdr-app}
 

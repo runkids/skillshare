@@ -54,11 +54,12 @@ func printPluginHelp() {
 			{"-p, --project", "Project configuration (supported targets only)"},
 		}},
 		helpGroup{title: "Targets", rows: []helpRow{
-			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app"},
+			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app, t3 (global custom frontend files only)"},
 			{"Discovery only", "kimi, hermes, devin (native automation not yet verified)"},
 			{"Project", "claude, antigravity, pi, opencode, omp"},
 		}},
 		helpGroup{title: "Upstream plugin workflow", examples: true, rows: []helpRow{
+			{"skillshare plugin discover owner/frontend --target t3 -g", "Inspect a T3 frontend without running its scripts"},
 			{"skillshare plugin discover https://github.com/owner/plugin.git -g --json", "Inspect candidates and supported targets"},
 			{"skillshare plugin add https://github.com/owner/plugin.git --name demo --target claude -g --dry-run --json", "Preview; apply the same command without --dry-run"},
 			{"skillshare plugin inspect demo -g --json", "Verify native installation"},

@@ -58,3 +58,30 @@ func printPluginDiscovery(d *plugin.Discovery) {
 		}
 	}
 }
+
+func t3DesktopLabel(d plugin.T3Desktop) string {
+	version := d.Version
+	if version == "" {
+		version = "unknown"
+	}
+	return strings.TrimSpace("T3 " + version + " (" + d.OS + "/" + d.Arch + ") · saved frontend: " + d.Saved + " " + d.Directory)
+}
+
+func printT3(f *plugin.T3Frontend, source, ref, commit string) {
+	if f == nil {
+		return
+	}
+	if source != "" {
+		ui.Note(strings.TrimSpace(source + " " + ref + " " + commit))
+	}
+	ui.Note(t3DesktopLabel(f.Desktop))
+	ui.Note(f.Compatibility + " · " + f.Evidence)
+	if f.Snapshot != "" {
+		ui.Note("Managed source: " + f.Snapshot)
+	}
+	if f.Build != "" {
+		ui.Note("Frontend directory: " + f.Build)
+	}
+	ui.Note("Review optional build and helper steps: " + f.Setup)
+	ui.Note("T3: View → Use Custom Frontend… → Trust and Use. To undo: View → Restore Bundled Frontend.")
+}

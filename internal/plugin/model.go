@@ -184,6 +184,7 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	Frontend          *T3Frontend        `json:"frontend,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`
@@ -222,6 +223,7 @@ const (
 // Error stay the English the CLI prints, and are the fallback when a locale lacks the key.
 // A key is absent whenever the message is assembled at runtime.
 type Host struct {
+	Desktop     *T3Desktop  `json:"desktop,omitempty"`
 	Target      string      `json:"target"`
 	Fingerprint string      `json:"fingerprint,omitempty"`
 	Note        string      `json:"note,omitempty"`
@@ -277,6 +279,7 @@ type Inventory struct {
 }
 
 type Change struct {
+	Frontend           *T3Frontend `json:"frontend,omitempty"`
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
 	herdrPlacement     *herdrPlacementChange
@@ -330,11 +333,12 @@ type Plan struct {
 }
 
 type Outcome struct {
-	Guidance bool   `json:"guidance,omitempty"`
-	Name     string `json:"name"`
-	Target   string `json:"target"`
-	Status   string `json:"status"`
-	Message  string `json:"message,omitempty"`
+	Frontend *T3Frontend `json:"frontend,omitempty"`
+	Guidance bool        `json:"guidance,omitempty"`
+	Name     string      `json:"name"`
+	Target   string      `json:"target"`
+	Status   string      `json:"status"`
+	Message  string      `json:"message,omitempty"`
 	// MessageKey names Message for the dashboard to translate, with MessageArgs.
 	MessageKey  string            `json:"messageKey,omitempty"`
 	MessageArgs map[string]string `json:"messageArgs,omitempty"`
@@ -350,6 +354,7 @@ type Result struct {
 type Runner func(context.Context, string, []string, string, ...string) ([]byte, error)
 
 type Service struct {
+	readT3      func(context.Context) T3Desktop
 	ConfigPath  string
 	StateDir    string
 	ProjectRoot string

@@ -332,12 +332,19 @@ func remoteHead(ctx context.Context, source string) (string, error) {
 }
 
 func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery, error) {
+	return discoverSource(ctx, source, ref, entry, false)
+}
+
+func discoverSource(ctx context.Context, source, ref, entry string, t3 bool) (*Discovery, error) {
+	if t3 && (entry != "" || isNpmSource(source)) {
+		return nil, fmt.Errorf("T3 requires a directory or Git source without --entry")
+	}
 	root, normalized, cleanup, err := acquireRef(ctx, source, ref)
 	if err != nil {
 		return nil, err
 	}
 	defer cleanup()
-	d, err := discoverRoot(root, normalized, entry)
+	d, err := inspectRoot(root, t3, normalized, entry)
 	if err == nil {
 		d.SourceRef = ref
 		// An npm release is immutable: its version pins the snapshot as a commit pins a Git one.
@@ -356,6 +363,10 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 }
 
 func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
+	return inspectRoot(root, false, source, explicit...)
+}
+
+func inspectRoot(root string, t3 bool, source string, explicit ...string) (*Discovery, error) {
 	digest, skipped, err := hashTree(root, nil)
 	if err != nil {
 		return nil, err
@@ -367,6 +378,16 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 			links = append(links[:3], "...")
 		}
 		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
+	}
+	if t3 {
+		name := strings.TrimSuffix(filepath.Base(source), ".git")
+		if !namePattern.MatchString(name) {
+			return nil, fmt.Errorf("invalid T3 frontend folder name %q", name)
+		}
+		c := Candidate{Name: name, Path: ".", TargetInfo: map[string]TargetPackage{"t3": {Components: []string{"custom frontend"}}}}
+		c.collectTargets()
+		result.Candidates = append(result.Candidates, c)
+		return result, nil
 	}
 	if link, kind := githubPluginLink(source); kind == "blob" {
 		if len(explicit) > 0 && explicit[0] != "" {

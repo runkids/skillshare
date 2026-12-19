@@ -99,7 +99,7 @@ CLI that is installed but failing, and every other action still block.
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `t3`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
@@ -194,6 +194,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 |---|---|:---:|:---:|---|
 | Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | Refresh reviewed source and add it again, only if enabled in Codex |
+| [T3 Code](#t3) | Explicit directory or Git source | Yes | No | Replace reviewed snapshot |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
@@ -281,6 +282,22 @@ folders, symlinks, or locally edited managed content. Python `__pycache__`
 folders that a plugin's hooks leave behind when they run are not counted as edits.
 An explicit Antigravity
 manifest name keeps the identity stable across Git checkouts and snapshots.
+
+### T3 Code {#t3}
+
+```bash
+skillshare plugin discover harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g --dry-run
+skillshare plugin add harpreetchima/roam-chat-context --target t3 --source-ref v0.11.0 -g
+skillshare plugin check roam-chat-context --target t3 -g
+skillshare plugin update roam-chat-context --target t3 -g --dry-run
+```
+
+Use `--target t3` alone in global mode, including for a directory without a manifest. Share the repository and ref across machines. A pinned ref checks that ref only. Preview a different one with `update --source-ref REF --dry-run`. Each machine can opt out with `disable --machine-local` before syncing.
+
+The saved frontend can differ from what is running. Only the original [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) commit on macOS arm64 has a verified requirement. T3 0.1.16 is `version-matched`. Other identified versions are `incompatible` and block installation. Missing or ambiguous builds and other sources or platforms are `unknown`. A version match leaves signature, archive and helper checks to Roam.
+
+Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`. Choose **View → Restore Bundled Frontend** before `skillshare plugin remove roam-chat-context --target t3 -g`. Removal deletes only managed files. Manage helpers and graph credentials through Roam.
 
 ### Herdr app {#herdr-app}
 

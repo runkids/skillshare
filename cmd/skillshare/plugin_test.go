@@ -318,3 +318,54 @@ func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestT3PluginOutput(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("T3CODE_HOME", home)
+	s := &plugin.Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	root := filepath.Join(home, "roam-chat-context")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("setup"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"discover", "add"} {
+		o, err := parsePluginOptions([]string{action, root, "--target", "t3", "--dry-run"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func() string {
+			return captureStdout(t, func() {
+				if err := executePlugin(s, o); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+		output := run()
+		for _, part := range []string{"roam-chat-context", "unknown", "saved frontend", "Trust and Use", "Restore Bundled Frontend", root} {
+			if !strings.Contains(output, part) {
+				t.Fatalf("missing %s in %s", part, output)
+			}
+		}
+		o.json = true
+		raw := run()
+		var out struct {
+			Frontend *plugin.T3Frontend
+			Changes  []plugin.Change
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatal(err)
+		}
+		if action == "add" {
+			if len(out.Changes) != 1 || out.Changes[0].Target != "t3" {
+				t.Fatal(raw)
+			}
+			out.Frontend = out.Changes[0].Frontend
+		}
+		if out.Frontend == nil || out.Frontend.Compatibility != "unknown" || out.Frontend.Setup != root || out.Frontend.Desktop.Saved != "unknown" {
+			t.Fatal(raw)
+		}
+	}
+}

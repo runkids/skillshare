@@ -37,7 +37,7 @@ Cursor 与 Antigravity 桌面版则会在其本地 plugin 目录中直接接收�
 运行在容器内的控制台，无法管理只安装在主机上的 plugin。
 请改用本地 CLI，或让 Skillshare 与这些原生客户端运行在同一台机器上。
 
-安装目标为 **Claude Code、Codex、Cursor、Antigravity Desktop、Antigravity CLI、
+安装目标为 **Claude Code、Codex、Cursor、[T3 Code](../../reference/commands/plugin.md#t3)、Antigravity Desktop、Antigravity CLI、
 GitHub Copilot CLI、Muse Code、Pi 与 OpenCode**。Grok 在导入前需要先完成原生安装
 与信任设置。Muse Code 只有在你用 `muse plugins approve` 批准后，才会运行 plugin 的
 hooks 和 MCP server；Skillshare 从不批准它们。Kimi、Hermes 与 Devin 的格式是可被发现的；但其自动
