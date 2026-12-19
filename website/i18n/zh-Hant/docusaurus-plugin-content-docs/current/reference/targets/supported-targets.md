@@ -255,7 +255,7 @@ GitLab Duo 的使用者層級 skills 仍屬實驗性功能，需要 `glab duo cl
 
 ## Crow
 
-Crow 與 `universal` 讀取相同的技能目錄。如果有 `~/.agents/crow`，`skillshare init` 會將 Crow 列在 `universal` 下，共用目錄只同步一次。在專案中使用 `skillshare target add crow -p`。
+Crow 讀取 `universal` 的目錄 `~/.agents/skills`。在專案中，它讀取 `.agents/skills`，以及直到 Git 根目錄的其他隱藏目錄下的 `skills/`。如果有 `~/.agents/crow`，`skillshare init` 會將 Crow 列在 `universal` 下，共用目錄只同步一次。在專案中使用 `skillshare target add crow -p`。
 
 ## CUGA
 

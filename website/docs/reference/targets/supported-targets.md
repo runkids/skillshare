@@ -262,7 +262,7 @@ Run skillshare with the same native home overrides as the tool. An explicit skil
 
 ## Crow
 
-Crow reads the same skill folders as `universal`. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
+Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
 
 ## CUGA
 

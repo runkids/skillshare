@@ -256,7 +256,7 @@ GitLab Duo의 사용자 수준 skill은 실험적 기능이며 `glab duo cli --e
 
 ## Crow
 
-Crow는 `universal`과 같은 스킬 폴더를 읽습니다. `~/.agents/crow`가 있으면 `skillshare init`은 Crow를 `universal` 아래에 표시해 공유 폴더를 한 번만 동기화합니다. 프로젝트에서는 `skillshare target add crow -p`를 사용하세요.
+Crow는 `universal` 폴더인 `~/.agents/skills`를 읽습니다. 프로젝트에서는 `.agents/skills`와 함께 Git 루트까지 있는 다른 숨김 폴더의 `skills/`도 읽습니다. `~/.agents/crow`가 있으면 `skillshare init`은 Crow를 `universal` 아래에 표시해 공유 폴더를 한 번만 동기화합니다. 프로젝트에서는 `skillshare target add crow -p`를 사용하세요.
 
 ## CUGA
 
