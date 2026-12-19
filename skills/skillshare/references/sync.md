@@ -175,7 +175,7 @@ folder is missing is not reinstalled. A failed tracked repo is listed and does
 not fail the pull unless all failed; retry with `skillshare pull`, which prunes
 nothing. A repo the audit blocks is not installed: `pull` cannot override the
 audit (its `--force` is force-pull), so `Next` prints
-`skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`
+`skillshare install <source> --track --kind skill --name <name> [--into <group>] [--branch <branch>] --force -g`
 to install it anyway, then push. The restore leaves the source repo clean. If a
 tracked repo changed upstream after it was recorded, the restored copy differs
 from its record and `skillshare audit` reports it as changed until you run

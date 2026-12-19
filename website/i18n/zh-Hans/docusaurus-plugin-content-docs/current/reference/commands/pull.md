@@ -43,7 +43,7 @@ flowchart TD
 
 - 没有缺失的 tracked repo 时，不会打印 `Install` 行。
 - 文件夹缺失的普通 skill 保持原样：`pull` 不会重新安装你删除的 skill。
-- [审计阈值](/docs/reference/commands/audit)与不带参数的 `install` 一样适用。被审计阻止的 tracked repo 会以 `blocked by security audit` 失败，不会被安装：`pull` 无法绕过审计，它的 `--force` 是强制拉取。`Next` 区块会打印仍要安装它的命令 `skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`，提示为 `install <name> despite the audit, then push`。
+- [审计阈值](/docs/reference/commands/audit)与不带参数的 `install` 一样适用。被审计阻止的 tracked repo 会以 `blocked by security audit` 失败，不会被安装：`pull` 无法绕过审计，它的 `--force` 是强制拉取。`Next` 区块会打印仍要安装它的命令 `skillshare install <source> --track --kind skill --name <name> [--into <group>] [--branch <branch>] --force -g`，提示为 `install <name> despite the audit, then push`。
 - 部分 tracked repo 失败时（例如源无法访问），会逐个列出，其余照常安装，targets 照常同步，`pull` 以 0 退出。按 `Next` 区块的提示再次运行 `skillshare pull` 即可重试；它只安装缺失的 tracked repo，不会删除任何内容。缺失的 tracked repo 全部失败时，`pull` 以非 0 退出。
 - 永远无法安装的 tracked repo（例如其源已被删除）每次 pull 都会重试并报告。`--no-install` 跳过这一步。
 - `--dry-run` 列出本机 `.metadata.json` 中已有的缺失 tracked repo（`would install 2 missing tracked repos: _a, _b`），不写入任何内容。拉取才会带来的 tracked repo 在运行前不会列出。

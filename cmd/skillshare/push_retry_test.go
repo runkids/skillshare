@@ -7,7 +7,7 @@ import (
 
 func TestSyncFailedRetryHint(t *testing.T) {
 	block := func(n string) []string {
-		return []string{"skillshare install x --track --name " + n + " --force -g", "install " + n + " despite the audit, then push"}
+		return []string{"skillshare install x --track --kind skill --name " + n + " --force -g", "install " + n + " despite the audit, then push"}
 	}
 	tests := []struct {
 		name    string

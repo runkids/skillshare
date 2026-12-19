@@ -1092,7 +1092,7 @@ func TestHandlePull_RestoreAllBlockedStillSucceeds(t *testing.T) {
 	addTrackedMeta(t, src, "_bad", source)
 	pushRecords(t, src)
 	rr := postPull(s, `{}`)
-	want := `"failed":[{"name":"_bad","error":"blocked by security audit","blocked":true,"installCommand":"skillshare install ` + source + ` --track --name _bad --branch main --force -g"}]`
+	want := `"failed":[{"name":"_bad","error":"blocked by security audit","blocked":true,"installCommand":"skillshare install ` + source + ` --track --kind skill --name _bad --branch main --force -g"}]`
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"success":true`) || !strings.Contains(rr.Body.String(), want) {
 		t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
 	}

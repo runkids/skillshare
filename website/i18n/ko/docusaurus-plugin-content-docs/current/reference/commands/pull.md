@@ -43,7 +43,7 @@ flowchart TD
 
 - 누락된 tracked repo가 없으면 `Install` 행이 출력되지 않습니다.
 - 폴더가 없는 일반 skill은 그대로 둡니다. 직접 삭제한 skill을 `pull`이 다시 설치하지 않습니다.
-- [감사 임계값](/docs/reference/commands/audit)은 인수 없는 `install`과 똑같이 적용됩니다. 감사에서 차단된 tracked repo는 `blocked by security audit`로 실패하며 설치되지 않습니다. `pull`은 감사를 무시할 수 없고, `pull`의 `--force`는 강제 pull입니다. `Next` 블록에 그래도 설치하는 명령 `skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g`가 `install <name> despite the audit, then push` 힌트와 함께 출력됩니다.
+- [감사 임계값](/docs/reference/commands/audit)은 인수 없는 `install`과 똑같이 적용됩니다. 감사에서 차단된 tracked repo는 `blocked by security audit`로 실패하며 설치되지 않습니다. `pull`은 감사를 무시할 수 없고, `pull`의 `--force`는 강제 pull입니다. `Next` 블록에 그래도 설치하는 명령 `skillshare install <source> --track --kind skill --name <name> [--into <group>] [--branch <branch>] --force -g`가 `install <name> despite the audit, then push` 힌트와 함께 출력됩니다.
 - 일부 tracked repo가 실패하면(소스에 접근할 수 없는 경우 등) 각각 표시되고, 나머지는 설치되며, target도 sync되고, `pull`은 0으로 종료합니다. 다시 시도하려면 `Next` 블록의 안내대로 `skillshare pull`을 다시 실행하세요. 누락된 tracked repo만 설치하며 아무것도 제거하지 않습니다. 누락된 tracked repo가 모두 실패하면 `pull`은 0이 아닌 코드로 종료합니다.
 - 설치할 수 없는 tracked repo(소스가 삭제된 경우 등)는 pull할 때마다 다시 시도되고 표시됩니다. `--no-install`은 이 단계를 건너뜁니다.
 - `--dry-run`은 이 머신의 `.metadata.json`에 이미 있는 누락된 tracked repo를 나열하며(`would install 2 missing tracked repos: _a, _b`) 아무것도 쓰지 않습니다. pull로 새로 들어올 tracked repo는 실행하기 전까지 나열되지 않습니다.

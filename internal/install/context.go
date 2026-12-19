@@ -41,7 +41,7 @@ func (s SkillEntryDTO) EffectiveParts() (group, name string) {
 // record holds, each value shell-quoted when needed.
 func (s SkillEntryDTO) TrackedInstallCommand() string {
 	group, name := s.EffectiveParts()
-	cmd := "skillshare install " + shellArg(s.Source) + " --track --name " + shellArg(name)
+	cmd := "skillshare install " + shellArg(s.Source) + " --track --kind skill --name " + shellArg(name)
 	if group != "" {
 		cmd += " --into " + shellArg(group)
 	}

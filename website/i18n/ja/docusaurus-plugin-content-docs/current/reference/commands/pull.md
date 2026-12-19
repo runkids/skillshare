@@ -43,7 +43,7 @@ flowchart TD
 
 - 不足している追跡リポジトリがなければ、`Install` 行は表示されません。
 - フォルダーがない通常の Skill はそのままです。削除した Skill を `pull` が再インストールすることはありません。
-- [監査のしきい値](/docs/reference/commands/audit)は、引数なしの `install` と同様に適用されます。監査でブロックされた追跡リポジトリは `blocked by security audit` で失敗し、インストールされません。`pull` は監査を無視できず、`pull` の `--force` は強制 pull です。`Next` ブロックには、それでもインストールするコマンド `skillshare install <source> --track --name <name> [--into <group>] [--branch <branch>] --force -g` が `install <name> despite the audit, then push` というヒントとともに表示されます。
+- [監査のしきい値](/docs/reference/commands/audit)は、引数なしの `install` と同様に適用されます。監査でブロックされた追跡リポジトリは `blocked by security audit` で失敗し、インストールされません。`pull` は監査を無視できず、`pull` の `--force` は強制 pull です。`Next` ブロックには、それでもインストールするコマンド `skillshare install <source> --track --kind skill --name <name> [--into <group>] [--branch <branch>] --force -g` が `install <name> despite the audit, then push` というヒントとともに表示されます。
 - 一部の追跡リポジトリが失敗した場合（ソースに到達できない場合など）、それぞれが表示され、残りはインストールされ、target も sync され、`pull` は 0 で終了します。再試行するには、`Next` ブロックの案内どおり `skillshare pull` をもう一度実行します。不足している追跡リポジトリだけをインストールし、何も削除しません。不足している追跡リポジトリがすべて失敗した場合、`pull` は 0 以外で終了します。
 - インストールできない追跡リポジトリ（ソースが削除された場合など）は、pull のたびに再試行され、表示されます。`--no-install` はこの手順をスキップします。
 - `--dry-run` は、このマシンの `.metadata.json` にすでにある不足分の追跡リポジトリを表示し（`would install 2 missing tracked repos: _a, _b`）、何も書き込みません。pull で新たに届く追跡リポジトリは実行するまで表示されません。
