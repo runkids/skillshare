@@ -22,6 +22,14 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return nil, err
 	}
 	defer unlock()
+	// CLI commands may cache discovery across preview and apply. Reuse
+	// immutable checkouts, but re-resolve the published tag and its commit.
+	if s.reads != nil {
+		m := &s.reads.releases
+		m.mu.Lock()
+		m.calls = nil
+		m.mu.Unlock()
+	}
 	p, err := s.Preview(ctx, r)
 	if err != nil {
 		return nil, err
@@ -124,6 +132,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				decl.Sync = old.Sync
 			}
 			if c.Target == "" || pack.Source == "" {
+				pack.Track, pack.TagPrefix = decl.Track, decl.TagPrefix
 				pack.Source, pack.SourceRef, pack.Plugin, pack.Entry = decl.Source, decl.SourceRef, decl.Plugin, decl.Entry
 			}
 			if c.Target != "" {
@@ -176,9 +185,9 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				}
 			}
 		case "update":
-			if r.SourceRef != "" && c.Target != "" {
+			if (r.SourceRef != "" || r.Track != "") && c.Target != "" {
 				b := pack.Bindings[c.Target]
-				b.SourceRef = r.SourceRef
+				b.SourceRef, b.Track, b.TagPrefix = r.SourceRef, r.Track, r.TagPrefix
 				pack.Bindings[c.Target] = b
 				d.intent[c.Name] = pack
 			}

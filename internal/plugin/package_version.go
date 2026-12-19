@@ -7,14 +7,14 @@ type packageVersion struct {
 }
 
 func packageFingerprint(p packageDeclaration) string {
-	return (declaration{Source: p.Source, SourceRef: p.SourceRef, Plugin: p.Plugin, Entry: p.Entry}).fingerprint()
+	return (declaration{Source: p.Source, SourceRef: p.SourceRef, Track: p.Track, TagPrefix: p.TagPrefix, Plugin: p.Plugin, Entry: p.Entry}).fingerprint()
 }
 
 func (d *document) packageWithVersion(name string, p packageDeclaration) Package {
-	pack := Package{Source: p.Source, SourceRef: p.SourceRef, Plugin: p.Plugin, Entry: p.Entry, Bindings: map[string]Binding{}}
+	pack := Package{Source: p.Source, SourceRef: p.SourceRef, Track: p.Track, TagPrefix: p.TagPrefix, Plugin: p.Plugin, Entry: p.Entry, Bindings: map[string]Binding{}}
 	if v, ok := d.state.Versions[name]; ok && v.Intent == packageFingerprint(p) {
 		pack.Version = v.Version
-	} else if legacy, ok := d.legacy[name]; ok && packageFingerprint(packageDeclaration{Source: legacy.Source, SourceRef: legacy.SourceRef, Plugin: legacy.Plugin, Entry: legacy.Entry}) == packageFingerprint(p) {
+	} else if legacy, ok := d.legacy[name]; ok && packageFingerprint(packageDeclaration{Source: legacy.Source, SourceRef: legacy.SourceRef, Track: legacy.Track, TagPrefix: legacy.TagPrefix, Plugin: legacy.Plugin, Entry: legacy.Entry}) == packageFingerprint(p) {
 		pack.Version = legacy.Version
 	}
 	return pack
@@ -59,7 +59,7 @@ func recordPackageVersions(d *document, r Request, plan *Plan) map[string]packag
 			continue
 		}
 		b := declarationForAdd(r, c)
-		recipe := packageDeclaration{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry}
+		recipe := packageDeclaration{Source: b.Source, SourceRef: b.SourceRef, Track: b.Track, TagPrefix: b.TagPrefix, Plugin: b.Plugin, Entry: b.Entry}
 		if packageFingerprint(recipe) == packageFingerprint(d.intent[c.Name]) {
 			d.putPackageVersion(c.Name, recipe, *version)
 		}

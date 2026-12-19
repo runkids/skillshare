@@ -18,9 +18,12 @@ var Targets = func() []string {
 }()
 
 type Binding struct {
-	ImportRetained bool `json:"importRetained,omitempty" yaml:"-"`
-	RefChanged     bool `json:"refChanged,omitempty" yaml:"-"`
-	Imported       bool `json:"imported,omitempty" yaml:"-"`
+	Track          string  `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix      *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	ReleaseTag     string  `json:"releaseTag,omitempty" yaml:"-"`
+	ImportRetained bool    `json:"importRetained,omitempty" yaml:"-"`
+	RefChanged     bool    `json:"refChanged,omitempty" yaml:"-"`
+	Imported       bool    `json:"imported,omitempty" yaml:"-"`
 	// Native is the native ID the shared declaration asks this target to install
 	// from the Agent's own marketplace.
 	Native         string `json:"native,omitempty" yaml:"-"`
@@ -53,6 +56,8 @@ type Binding struct {
 // Source, SourceRef, Plugin and Entry keep a package managed while no Agent is bound,
 // so Agents can be bound later from the same source and the dashboard can still show its version.
 type Package struct {
+	Track     string             `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix *string            `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
 	Version   string             `json:"version,omitempty" yaml:"version,omitempty"`
 	Source    string             `json:"source,omitempty" yaml:"source,omitempty"`
 	SourceRef string             `json:"sourceRef,omitempty" yaml:"source_ref,omitempty"`
@@ -62,7 +67,9 @@ type Package struct {
 }
 
 type Request struct {
-	HerdrPanel bool `json:"herdrPanel,omitempty"`
+	Track      string  `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix  *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	HerdrPanel bool    `json:"herdrPanel,omitempty"`
 	// HerdrAuto places the mod's panel when HerdrPanel could and Herdr is open, and
 	// otherwise installs the files only, saying why in Plan.HerdrNote. The CLI sets it
 	// by default and the Dashboard from its checkbox; HerdrPanel (--place) fails instead.
@@ -91,6 +98,7 @@ type Request struct {
 	// replacing names the target whose existing binding a source replacement is about to
 	// remove. Only manageChanges sets it, so a request body cannot.
 	replacing string
+	batch     bool // Dashboard batch updates cannot approve a release switch.
 }
 
 // isolatesTargets reports whether a failed binding is skipped with its reason
@@ -184,6 +192,9 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	Track             string             `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix         *string            `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	ReleaseTag        string             `json:"releaseTag,omitempty" yaml:"-"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`
@@ -277,6 +288,7 @@ type Inventory struct {
 }
 
 type Change struct {
+	RequiresRevision   bool `json:"requiresRevision,omitempty"`
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
 	herdrPlacement     *herdrPlacementChange
@@ -317,14 +329,15 @@ type Change struct {
 }
 
 type Plan struct {
-	hosts         map[string]Host
-	HerdrPanel    *HerdrPanelPlan   `json:"herdrPanel,omitempty"`
-	HerdrNote     string            `json:"herdrNote,omitempty"`
-	HerdrNoteKey  string            `json:"herdrNoteKey,omitempty"`
-	HerdrNoteArgs map[string]string `json:"herdrNoteArgs,omitempty"`
-	Revision      string            `json:"revision"`
-	Blocked       bool              `json:"blocked"`
-	Changes       []Change          `json:"changes"`
+	RequiresRevision bool `json:"requiresRevision,omitempty"`
+	hosts            map[string]Host
+	HerdrPanel       *HerdrPanelPlan   `json:"herdrPanel,omitempty"`
+	HerdrNote        string            `json:"herdrNote,omitempty"`
+	HerdrNoteKey     string            `json:"herdrNoteKey,omitempty"`
+	HerdrNoteArgs    map[string]string `json:"herdrNoteArgs,omitempty"`
+	Revision         string            `json:"revision"`
+	Blocked          bool              `json:"blocked"`
+	Changes          []Change          `json:"changes"`
 	// SkippedTargets lists the Agents a sync left alone because their CLI is not installed here.
 	SkippedTargets []string `json:"skippedTargets,omitempty"`
 }

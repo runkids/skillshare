@@ -172,7 +172,7 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 	if d.intent == nil {
 		d.intent = map[string]packageDeclaration{}
 		for name, p := range d.legacy {
-			decl := packageDeclaration{Source: p.Source, SourceRef: p.SourceRef, Plugin: p.Plugin, Entry: p.Entry, Bindings: map[string]declaration{}}
+			decl := packageDeclaration{Source: p.Source, SourceRef: p.SourceRef, Track: p.Track, TagPrefix: p.TagPrefix, Plugin: p.Plugin, Entry: p.Entry, Bindings: map[string]declaration{}}
 			for target, b := range p.Bindings {
 				if b.Pending == "remove" {
 					continue
@@ -189,6 +189,9 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 			return nil, fmt.Errorf("invalid plugin package name %q", name)
 		}
 		p.Source = canonicalSource(p.Source)
+		if err := validatePolicy(p.Source, p.SourceRef, p.Track, p.TagPrefix); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
 		for target, b := range p.Bindings {
 			agent, account := accounts[target]
 			if !account {
@@ -205,15 +208,21 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 				b.Imported = true
 			}
 			if b.Imported {
-				if b.Source != "" || b.SourceRef != "" || b.Plugin != "" || b.Entry != "" {
+				if b.Track != "" || b.TagPrefix != nil || b.Source != "" || b.SourceRef != "" || b.Plugin != "" || b.Entry != "" {
 					return nil, fmt.Errorf("imported binding cannot have a source for %s", name)
 				}
 			} else {
 				inherited := b.Source == ""
 				if inherited {
-					b.Source, b.SourceRef, b.Plugin, b.Entry = p.Source, p.SourceRef, p.Plugin, p.Entry
+					b.Source, b.Plugin, b.Entry = p.Source, p.Plugin, p.Entry
+					if b.SourceRef == "" && b.Track == "" && b.TagPrefix == nil {
+						b.SourceRef, b.Track, b.TagPrefix = p.SourceRef, p.Track, p.TagPrefix
+					}
 				}
 				b.Source = canonicalSource(b.Source)
+				if err := validatePolicy(b.Source, b.SourceRef, b.Track, b.TagPrefix); err != nil {
+					return nil, fmt.Errorf("%s/%s: %w", name, target, err)
+				}
 				if b.Source == "" {
 					return nil, fmt.Errorf("source or imported required for %s", name)
 				}

@@ -1,0 +1,168 @@
+package plugin
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+)
+
+var lookupPluginRelease = resolvePluginRelease
+
+type resolvedRelease struct{ tag, commit string }
+
+func releasePrefix(p *string) string {
+	if p == nil {
+		return "v"
+	}
+	return *p
+}
+
+func samePrefix(a, b *string) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
+func (d declaration) samePolicy(b Binding) bool {
+	return d.SourceRef == b.SourceRef && d.Track == b.Track && samePrefix(d.TagPrefix, b.TagPrefix)
+}
+
+func validatePolicy(source, ref, track string, prefix *string) error {
+	if track == "" && prefix == nil {
+		return nil
+	}
+	if track != "release" {
+		return fmt.Errorf("release tracking requires --track release; --tag-prefix cannot be used alone")
+	}
+	if ref != "" {
+		return fmt.Errorf("--source-ref conflicts with --track release")
+	}
+	if strings.ContainsAny(releasePrefix(prefix), "\x00\r\n") {
+		return fmt.Errorf("invalid release tag prefix")
+	}
+	if source != "" {
+		if _, err := pluginReleaseRepo(source); err != nil {
+			return err
+		}
+		if info, err := os.Stat(source); err == nil && info.IsDir() {
+			return fmt.Errorf("release tracking requires a remote GitHub source")
+		}
+	}
+	return nil
+}
+
+// DiscoverRequest resolves the requested policy before offering candidates. A
+// managed snapshot can answer a branch request, but cannot select a release.
+func (s *Service) DiscoverRequest(ctx context.Context, r Request) (*Discovery, error) {
+	if err := validatePolicy(r.Source, r.SourceRef, r.Track, r.TagPrefix); err != nil {
+		return nil, err
+	}
+	if r.Track == "" {
+		return s.DiscoverManaged(ctx, r.Name, r.Source, r.SourceRef, r.Entry)
+	}
+	preview := *s
+	preview.reads = &reads{}
+	d, err := preview.discoverPolicy(ctx, declaration{Source: r.Source, Track: r.Track, TagPrefix: r.TagPrefix, Entry: r.Entry})
+	if err != nil {
+		return nil, err
+	}
+	return s.withAccounts(d), nil
+}
+
+// A checkout can be shared between policies. Annotate a copy so one
+// binding's tag never appears on another binding that chose the same SHA.
+func (s *Service) discoverPolicy(ctx context.Context, d declaration) (*Discovery, error) {
+	if d.Track == "" {
+		return s.discover(ctx, d.Source, d.SourceRef, d.Entry)
+	}
+	prefix := releasePrefix(d.TagPrefix)
+	rel, err := s.reads.releases.get(d.Source+"\x00"+prefix, func() (resolvedRelease, error) {
+		tag, commit, err := lookupPluginRelease(ctx, d.Source, prefix)
+		return resolvedRelease{tag, commit}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if _, err := hex.DecodeString(rel.commit); err != nil || len(rel.commit) != 40 || rel.tag == "" {
+		return nil, fmt.Errorf("release lookup returned an invalid tag or commit")
+	}
+	found, err := s.discover(ctx, d.Source, rel.commit, d.Entry)
+	if err != nil {
+		return nil, err
+	}
+	if found.Commit != rel.commit {
+		return nil, fmt.Errorf("release %s checkout does not match reviewed commit %s", rel.tag, rel.commit)
+	}
+	out := *found
+	out.SourceRef, out.Track, out.TagPrefix, out.ReleaseTag = "", d.Track, d.TagPrefix, rel.tag
+	return &out, nil
+}
+
+func checkReleaseProgress(old Binding, next Discovery) error {
+	if old.ReleaseTag == "" || next.Track == "" {
+		return nil
+	}
+	if old.ReleaseTag == next.ReleaseTag && old.Commit != next.Commit {
+		return fmt.Errorf("release tag %s moved from %s to %s; pin the desired SHA with --source-ref", old.ReleaseTag, old.Commit, next.Commit)
+	}
+	before := strings.TrimPrefix(old.ReleaseTag, releasePrefix(old.TagPrefix))
+	after := strings.TrimPrefix(next.ReleaseTag, releasePrefix(next.TagPrefix))
+	cmp, err := comparePluginReleaseTags(after, before, "")
+	if err != nil {
+		return err
+	}
+	if cmp < 0 {
+		return fmt.Errorf("refusing release downgrade from %s to %s; pin the desired SHA with --source-ref", old.ReleaseTag, next.ReleaseTag)
+	}
+	return nil
+}
+
+// A shallow checkout cannot prove ancestry. Fetch commit history only on
+// policy switches. If the proof is unavailable require explicit review.
+func releaseContains(ctx context.Context, source, commit, installed string) bool {
+	if installed == commit {
+		return true
+	}
+	if len(installed) != 40 {
+		return false
+	}
+	if _, err := hex.DecodeString(installed); err != nil {
+		return false
+	}
+	url, err := remoteURL(source)
+	if err != nil {
+		return false
+	}
+	dir, err := os.MkdirTemp("", "skillshare-plugin-history-")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(dir)
+	for _, args := range [][]string{
+		{"init", "--bare"},
+		{"fetch", "--no-tags", "--filter=blob:none", "--", url, commit},
+		{"merge-base", "--is-ancestor", installed, commit},
+	} {
+		if _, err := runCommand(ctx, dir, nil, "git", args...); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// Check both ordinary updates and source replacements before scheduling
+// native work. Only a named update can approve a non-forward switch.
+func reviewReleaseSwitch(ctx context.Context, r Request, old Binding, c *Change) {
+	next := c.Binding
+	if releaseContains(ctx, next.Source, next.Commit, old.Commit) {
+		return
+	}
+	c.RequiresRevision = true
+	c.MessageKey = "plugins.note.releaseReview"
+	c.MessageArgs = map[string]string{"from": old.Commit, "tag": next.ReleaseTag, "to": next.Commit}
+	c.Message = fmt.Sprintf("Switch from %s to release %s (%s) requires review. Preview a named plugin update and apply it with --revision.", old.Commit, next.ReleaseTag, next.Commit)
+	if r.Action == "sync" || r.All || r.batch {
+		c.Action = "skip"
+		c.Guidance = true
+	}
+}

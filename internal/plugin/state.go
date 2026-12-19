@@ -14,11 +14,13 @@ import (
 
 // Declarations deliberately cannot encode native IDs or installation progress.
 type declaration struct {
-	Source    string `yaml:"source,omitempty" json:"source,omitempty"`
-	SourceRef string `yaml:"source_ref,omitempty" json:"sourceRef,omitempty"`
-	Plugin    string `yaml:"plugin,omitempty" json:"plugin,omitempty"`
-	Entry     string `yaml:"entry,omitempty" json:"entry,omitempty"`
-	Imported  bool   `yaml:"imported,omitempty" json:"imported,omitempty"`
+	Track     string  `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	Source    string  `yaml:"source,omitempty" json:"source,omitempty"`
+	SourceRef string  `yaml:"source_ref,omitempty" json:"sourceRef,omitempty"`
+	Plugin    string  `yaml:"plugin,omitempty" json:"plugin,omitempty"`
+	Entry     string  `yaml:"entry,omitempty" json:"entry,omitempty"`
+	Imported  bool    `yaml:"imported,omitempty" json:"imported,omitempty"`
 	// Native is an imported binding's native ID, shared so that a machine without
 	// it installs it from the Agent's own marketplace. Marketplace is where that
 	// marketplace is added from when the machine does not have it yet.
@@ -27,6 +29,8 @@ type declaration struct {
 	Sync        *bool  `yaml:"sync,omitempty" json:"-"`
 }
 type packageDeclaration struct {
+	Track     string                 `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix *string                `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
 	Source    string                 `yaml:"source,omitempty"`
 	SourceRef string                 `yaml:"source_ref,omitempty"`
 	Plugin    string                 `yaml:"plugin,omitempty"`
@@ -34,12 +38,22 @@ type packageDeclaration struct {
 	Bindings  map[string]declaration `yaml:"bindings"`
 }
 type receipt struct {
+	ReleaseTag        string  `json:"release_tag,omitempty"`
 	Intent            string  `json:"intent"`
 	Store             string  `json:"store"`
 	Binding           Binding `json:"binding"`
 	Action            string  `json:"action,omitempty"`
 	OMPRemovalVersion string  `json:"ompRemovalVersion,omitempty"`
 }
+
+// Keep the applied tag in the private receipt. The API uses releaseTag on
+// Binding, while shared declarations never contain either spelling.
+func (r receipt) MarshalJSON() ([]byte, error) {
+	type localReceipt receipt
+	r.ReleaseTag, r.Binding.ReleaseTag = r.Binding.ReleaseTag, ""
+	return json.Marshal(localReceipt(r))
+}
+
 type localBinding struct {
 	Applied      *receipt             `json:"applied,omitempty"`
 	Pending      *receipt             `json:"pending,omitempty"`
@@ -59,14 +73,14 @@ type localState struct {
 
 func (b declaration) fingerprint() string { b.Sync = nil; raw, _ := json.Marshal(b); return hash(raw) }
 func (b declaration) runtime() Binding {
-	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
+	r := Binding{Source: b.Source, SourceRef: b.SourceRef, Track: b.Track, TagPrefix: b.TagPrefix, Plugin: b.Plugin, Entry: b.Entry, Sync: b.Sync, Imported: b.Imported, Native: b.Native}
 	if piNpm(b) {
 		r.Source = ""
 	} // Pi's npm contract has no snapshot.
 	return r
 }
 func declareBinding(b Binding) declaration {
-	return declaration{Source: b.Source, SourceRef: b.SourceRef, Plugin: b.Plugin, Entry: b.Entry, Imported: b.Source == "", Sync: b.Sync}
+	return declaration{Source: b.Source, SourceRef: b.SourceRef, Track: b.Track, TagPrefix: b.TagPrefix, Plugin: b.Plugin, Entry: b.Entry, Imported: b.Source == "", Sync: b.Sync}
 }
 func (s *Service) statePath() string { return filepath.Join(s.managedRoot(), "state.json") }
 func (s *Service) operationLockPath() string {
@@ -160,6 +174,7 @@ func (s *Service) loadState(d *document) error {
 					if r == nil {
 						continue
 					}
+					r.Binding.ReleaseTag = r.ReleaseTag
 					var store []string
 					if json.Unmarshal([]byte(r.Store), &store) != nil || len(store) != 4 || !validTargetID(store[0], r.Binding.ID) || r.Intent == "" || r.Action != "" && !slices.Contains([]string{"install", "update", "remove", "uninstall", "import", "forget"}, r.Action) {
 						return fmt.Errorf("invalid plugin local receipt for %s", name)
@@ -209,7 +224,7 @@ func (s *Service) compose(d *document) {
 				b.Sync, b.SharedSync = local.Sync, &shared
 			}
 			if r != nil {
-				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && r.Binding.SourceRef != decl.SourceRef
+				b.RefChanged = b.Selected() && sameDistribution(r.Binding, decl) && !decl.samePolicy(r.Binding)
 			}
 			pack.Bindings[target] = b
 		}
@@ -268,7 +283,7 @@ func (d *document) manageRecipe(name, target string) (declaration, bool) {
 	}
 	if decl.Imported || decl.Source == "" {
 		pack := d.intent[name]
-		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
+		decl = declaration{Source: pack.Source, SourceRef: pack.SourceRef, Track: pack.Track, TagPrefix: pack.TagPrefix, Plugin: pack.Plugin, Entry: pack.Entry}
 	}
 	decl.Sync = b.Sync
 	// An npm package offers no manage: Pi installs it from npm, and OMP's copy is its own add.
@@ -482,7 +497,7 @@ func (s *Service) sourceChange(ctx context.Context, name, target string, decl de
 
 // sourceChangeReplacing is sourceChange for a target whose current binding is being removed.
 func (s *Service) sourceChangeReplacing(ctx context.Context, name, target string, decl declaration, all bool, cleanup *ompRemoval, replacing string) (Change, error) {
-	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
+	p, err := s.preview(ctx, Request{Action: "add", Name: name, Targets: []string{target}, Source: decl.Source, SourceRef: decl.SourceRef, Track: decl.Track, TagPrefix: decl.TagPrefix, Plugin: decl.Plugin, Entry: decl.Entry, replacing: replacing}, cleanup)
 	if err != nil {
 		return sourceChangeFailure(name, target, all, err)
 	}
@@ -508,7 +523,7 @@ func declarationForAdd(r Request, c Change) declaration {
 	}
 	b := declareBinding(c.Binding)
 	if c.Binding.Source == "" {
-		b = declaration{Source: canonicalSource(r.Source), SourceRef: r.SourceRef, Plugin: r.Plugin, Entry: r.Entry, Sync: c.Binding.Sync}
+		b = declaration{Source: canonicalSource(r.Source), SourceRef: r.SourceRef, Track: r.Track, TagPrefix: r.TagPrefix, Plugin: r.Plugin, Entry: r.Entry, Sync: c.Binding.Sync}
 		if b.Plugin == "" {
 			b.Plugin = c.Name
 		}
@@ -538,7 +553,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		return append(changes, c), nil
 	}
 	if r.Action != "remove" && declared && (decl.Sync == nil || *decl.Sync) && !decl.Imported {
-		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), removal.ompRemoval)
+		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets() || decl.Track != "", removal.ompRemoval)
 		if err != nil {
 			return nil, err
 		}
@@ -547,6 +562,24 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		}
 		if c.Failed {
 			return []Change{c}, nil
+		}
+		if c.Action == "install" && decl.Track != "" && removal.Binding.Commit != "" {
+			old := removal.Binding
+			if old.ReleaseTag != "" {
+				before, _ := pluginReleaseRepo(old.Source)
+				after, _ := pluginReleaseRepo(decl.Source)
+				if strings.EqualFold(before, after) {
+					next := Discovery{Track: c.Binding.Track, TagPrefix: c.Binding.TagPrefix, ReleaseTag: c.Binding.ReleaseTag, Commit: c.Binding.Commit}
+					if err := checkReleaseProgress(old, next); err != nil {
+						failed, _ := sourceChangeFailure(name, target, true, err)
+						return []Change{failed}, nil
+					}
+				}
+			}
+			reviewReleaseSwitch(ctx, r, old, &c)
+			if c.Action == "skip" {
+				return []Change{c}, nil
+			}
 		}
 		c.keepDisabled = s.agentOf(target) == "muse" && museDisabled(h.Installed, removal.ID)
 		changes = append(changes, c)

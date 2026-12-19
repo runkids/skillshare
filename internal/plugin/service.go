@@ -77,6 +77,12 @@ func (s *Service) validate(r Request) error {
 	if r.SourceRef != "" && r.Action != "add" && r.Action != "update" {
 		return fmt.Errorf("source ref is only valid for add or update")
 	}
+	if err := validatePolicy(r.Source, r.SourceRef, r.Track, r.TagPrefix); err != nil {
+		return err
+	}
+	if r.Track != "" && r.Action != "add" && (r.Action != "update" || r.Name == "" || r.All) {
+		return fmt.Errorf("--track requires add or a named update")
+	}
 	if r.Entry != "" && r.Action != "add" {
 		return fmt.Errorf("entry is only valid for add")
 	}
@@ -324,7 +330,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		}
 	}
 	if r.Action == "add" && (!npmAdd || len(addTargets) != 0) {
-		discovered, err := s.discover(ctx, r.Source, r.SourceRef, r.Entry)
+		discovered, err := s.discoverPolicy(ctx, declaration{Source: r.Source, SourceRef: r.SourceRef, Track: r.Track, TagPrefix: r.TagPrefix, Entry: r.Entry})
 		if key, _ := ErrorKey(err); npmAdd && key == "plugins.error.noPluginSource" {
 			discovered, err = &Discovery{}, nil
 		}
@@ -367,10 +373,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			pack, exists := d.packages[name]
 			// The recorded source is where Agents are bound from later. It does not stop one Agent
 			// from using another distribution under the same name.
-			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef)
+			otherSource := pack.Source != "" && (pack.Source != discovered.Source || pack.Plugin != c.Name || pack.SourceRef != discovered.SourceRef || pack.Track != discovered.Track || !samePrefix(pack.TagPrefix, discovered.TagPrefix))
 			if len(addTargets) == 0 {
 				// Only record the package; Agents are bound later from the same source.
-				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
+				change := Change{Name: name, Action: "record", Components: c.Components, Message: "Add to Skillshare only; choose Agents later.", Binding: Binding{Source: discovered.Source, SourceRef: discovered.SourceRef, Track: discovered.Track, TagPrefix: discovered.TagPrefix, ReleaseTag: discovered.ReleaseTag, Commit: discovered.Commit, Plugin: c.Name, Entry: r.Entry, Version: c.Version}}
 				if slices.Contains(c.Targets, "codex") {
 					change.Logo = c.TargetInfo["codex"].Logo
 				}
@@ -394,7 +400,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// Name the plugin so native marketplace lists show what Skillshare added.
 				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
-				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
+				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Track: discovered.Track, TagPrefix: discovered.TagPrefix, ReleaseTag: discovered.ReleaseTag, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
 				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
@@ -439,11 +445,19 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					}
 				}
 				if old, ok := d.packages[name].Bindings[target]; ok && old.ID != "" && !old.Cleanup {
-					if old.Source == b.Source && old.Plugin == b.Plugin && old.SourceRef == b.SourceRef || d.intent[name].Bindings[target].Source == b.Source && d.intent[name].Bindings[target].Plugin == b.Plugin && d.intent[name].Bindings[target].SourceRef == b.SourceRef {
+					if err := checkReleaseProgress(old, *discovered); err != nil {
+						return nil, err
+					}
+					saved := d.intent[name].Bindings[target]
+					matchesOld := old.Source == b.Source && old.Plugin == b.Plugin && recipe.samePolicy(old)
+					matchesSaved := saved.Source == b.Source && saved.Plugin == b.Plugin && saved.samePolicy(b)
+					if matchesOld || matchesSaved && (old.Imported || old.Track == "" && b.Track == "") {
 						change.Binding = old
 						change.ID = old.ID
 						if _, ok := find(target, old.ID); ok && change.Action != "blocked" {
 							change.Action = "noop"
+						} else if b.Track != "" && !old.Imported {
+							change.Binding = b
 						}
 					} else {
 						change.Action = "blocked"
@@ -631,17 +645,36 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// Plan with this machine's selection; only intent writes keep the shared one.
 				decl.Sync = b.Sync
 
-				if r.Action == "update" && r.SourceRef != "" {
+				if r.Action == "update" && (r.SourceRef != "" || r.Track != "") {
 					if decl.Source == "" || decl.Imported || isNpmSource(decl.Source) {
 						return nil, fmt.Errorf("source ref requires a reviewed Git source for %s/%s", name, target)
 					}
-					decl.SourceRef = r.SourceRef
-					disc, err := s.discover(ctx, decl.Source, decl.SourceRef, decl.Entry)
-					if err != nil {
-						return nil, err
+					decl.SourceRef, decl.Track, decl.TagPrefix = r.SourceRef, r.Track, r.TagPrefix
+					if err := validatePolicy(decl.Source, decl.SourceRef, decl.Track, decl.TagPrefix); err != nil {
+						return nil, fmt.Errorf("%s/%s: %w", name, target, err)
 					}
-					if _, err := updateCandidate(disc, decl.Plugin, agent); err != nil {
-						return nil, err
+					if r.Track != "" && b.Imported {
+						return nil, fmt.Errorf("release tracking requires a managed Git source for %s/%s", name, target)
+					}
+					if r.Track == "" || !b.Selected() {
+						disc, err := s.discoverPolicy(ctx, decl)
+						if err != nil {
+							return nil, err
+						}
+						if err := checkReleaseProgress(b, *disc); err != nil {
+							return nil, err
+						}
+						candidate, err := updateCandidate(disc, decl.Plugin, agent)
+						if err != nil {
+							return nil, err
+						}
+						if r.Track != "" && !b.Selected() {
+							// Save the policy only. Include the selected release in the
+							// approval token without advancing the applied receipt.
+							b.Track, b.TagPrefix, b.SourceRef = disc.Track, disc.TagPrefix, disc.SourceRef
+							b.ReleaseTag, b.Commit, b.Digest = disc.ReleaseTag, disc.Commit, disc.Digest
+							b.Version = candidate.TargetInfo[agent].Version
+						}
 					}
 				}
 				if r.Action == "enable" || r.Action == "disable" {
@@ -721,6 +754,15 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				if b.ID == "" && !decl.Imported {
 					if r.Action == "check" {
+						if decl.Track != "" {
+							disc, err := s.discoverPolicy(ctx, decl)
+							if err != nil {
+								c, _ := sourceChangeFailure(name, target, true, err)
+								appendPrepared(c)
+								continue
+							}
+							b.ReleaseTag, b.Commit, b.Digest = disc.ReleaseTag, disc.Commit, disc.Digest
+						}
 						p.Changes = append(p.Changes, Change{Name: name, Target: target, Binding: b, Action: "native-check", Message: "Installation required on this machine; sync to review and install the source.", MessageKey: "plugins.note.installRequired"})
 						continue
 					}
@@ -728,7 +770,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						appendPrepared(skipped)
 						continue
 					}
-					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
+					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets() || r.Action == "sync" && decl.Track != "", nil)
 					if err != nil {
 						return nil, err
 					}
@@ -748,7 +790,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// A Muse plugin the user installed again from their own folder is not this binding's.
 				exists = exists && !s.museForeign(target, b, item)
 				action := r.Action
-				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (b.SourceRef != decl.SourceRef || b.Pending == "update") {
+				if r.Action == "sync" && b.Selected() && declared && sameDistribution(b, decl) && (!decl.samePolicy(b) || b.Pending == "update" || decl.Track != "" && !exists) {
 					action = "update"
 				}
 				switch action {
@@ -936,6 +978,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		HerdrPanel      string
 	}{r, string(d.raw), string(d.stateRaw), stores, reviewedChanges(p.Changes), hosts, ompRoots, ompRemovals, ompRuntimePaths, herdrPanelRevision})
 	p.hosts = hosts
+	p.RequiresRevision = r.Action == "update" && r.Name != "" && !r.batch && slices.ContainsFunc(p.Changes, func(c Change) bool { return c.RequiresRevision })
 	p.Revision = hash(fingerprint)
 	return p, nil
 }
@@ -960,6 +1003,10 @@ func existingNativeSourceChange(c Change, installed []Installed, agent, market, 
 			}
 		}
 		if declaredSource == "" && market != "" && native.ID == c.Binding.Plugin+"@"+market {
+			if c.Binding.Track != "" {
+				c.Action, c.Message = "blocked", "Release tracking requires a managed Git source; a native installation already uses this identity."
+				return c
+			}
 			c.Action = "import"
 			c.ID = native.ID
 			c.Binding = Binding{ID: native.ID, Version: native.Version}
@@ -1213,32 +1260,40 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Message, c.MessageKey = "Imported installation: use the native marketplace to check releases.", "plugins.note.nativeCheck"
 		return c, nil
 	}
-	source, ref, plugin, entry := b.Source, b.SourceRef, b.Plugin, b.Entry
+	recipe := declareBinding(b)
 	if r.Action == "check" && declared && !decl.Imported {
-		source, ref, plugin, entry = decl.Source, decl.SourceRef, decl.Plugin, decl.Entry
+		recipe = decl
+	} else if action == "update" && declared {
+		// The existing installation owns its source, plugin and entry. A
+		// distribution change goes through the replacement path instead.
+		recipe.SourceRef, recipe.Track, recipe.TagPrefix = decl.SourceRef, decl.Track, decl.TagPrefix
 	}
-	if declared && action == "update" {
-		ref = decl.SourceRef
+	if action == "update" {
 		c.Action = "update"
 	}
-	if r.SourceRef != "" {
-		ref = r.SourceRef
-	}
-	if r.Action == "check" && s.sourceUnmoved(ctx, b, source, ref, plugin, entry) {
+	source, ref, plugin, entry := recipe.Source, recipe.SourceRef, recipe.Plugin, recipe.Entry
+	if r.Action == "check" && recipe.Track == "" && s.sourceUnmoved(ctx, b, source, ref, plugin, entry) {
 		c.Action, c.Components = "noop", b.Components
 		return c, nil
 	}
-	disc, err := s.discover(ctx, source, ref, entry)
+	disc, err := s.discoverPolicy(ctx, recipe)
+	if err == nil && source == b.Source {
+		err = checkReleaseProgress(b, *disc)
+	}
 	if err != nil {
-		if !r.isolatesTargets() {
+		isolate := r.isolatesTargets() || recipe.Track != "" && (r.Action == "sync" || r.Action == "check")
+		if !isolate {
+			if recipe.Track != "" {
+				err = fmt.Errorf("%s/%s: %w", c.Name, target, err)
+			}
 			return c, err
 		}
-		key, args := ErrorKey(err)
-		c.Action, c.Failed = "skip", true
-		c.Message, c.MessageKey, c.MessageArgs = err.Error(), key, args
+		// Isolated failures already carry the package and target. Preserve
+		// their identity and the source error for the apply diagnostics.
+		c.Action, c.Failed, c.Message = "skip", true, err.Error()
+		c.MessageKey, c.MessageArgs = ErrorKey(err)
 		return c, nil
 	}
-
 	candidate, candidateErr := updateCandidate(disc, plugin, agent)
 	if candidateErr != nil {
 		if candidate == nil && !r.isolatesTargets() {
@@ -1263,7 +1318,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
-	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
+	c.Binding.Track, c.Binding.TagPrefix, c.Binding.ReleaseTag = disc.Track, disc.TagPrefix, disc.ReleaseTag
+	sameRelease := disc.Track == "" || exists && disc.ReleaseTag == b.ReleaseTag && disc.Commit == b.Commit
+	if sameRelease && disc.Digest == b.Digest && b.Pending == "" && sameDistribution(b, recipe) && recipe.samePolicy(b) {
 		c.Action = "noop"
 	} else if r.Action == "check" {
 		c.Action = "update-available"
@@ -1284,13 +1341,17 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 			c.Action = "install"
 		}
 	}
+	if disc.Track != "" && !recipe.samePolicy(b) {
+		reviewReleaseSwitch(ctx, r, b, &c)
+	}
+
 	return c, nil
 }
 
 // addBindingCommand is the plugin add command that gives name a binding for target, from the
 // source the package records, or one of its bindings records, in the scope s serves.
 func (s *Service) addBindingCommand(pack packageDeclaration, name, target string) string {
-	from := declaration{Source: pack.Source, SourceRef: pack.SourceRef, Plugin: pack.Plugin, Entry: pack.Entry}
+	from := declaration{Source: pack.Source, SourceRef: pack.SourceRef, Track: pack.Track, TagPrefix: pack.TagPrefix, Plugin: pack.Plugin, Entry: pack.Entry}
 	if from.Source == "" {
 		for _, t := range slices.Sorted(maps.Keys(pack.Bindings)) {
 			if b := pack.Bindings[t]; b.Source != "" {
@@ -1300,7 +1361,7 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 		}
 	}
 	quote := func(v string) string { // single-quote anything beyond characters a shell leaves alone
-		if strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
+		if v != "" && strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
 			return v
 		}
 		return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
@@ -1321,6 +1382,12 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 	for _, f := range [][2]string{{"--plugin", from.Plugin}, {"--source-ref", from.SourceRef}, {"--entry", from.Entry}} {
 		if f[1] != "" {
 			args = append(args, f[0], quote(f[1]))
+		}
+	}
+	if from.Track != "" {
+		args = append(args, "--track", from.Track)
+		if from.TagPrefix != nil {
+			args = append(args, "--tag-prefix", quote(*from.TagPrefix))
 		}
 	}
 	if s.ProjectRoot != "" {

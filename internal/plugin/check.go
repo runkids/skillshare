@@ -39,7 +39,8 @@ func (m *memo[T]) get(key string, read func() (T, error)) (T, error) {
 
 // reads is what the previews of one operation share. Nothing outlives the operation.
 type reads struct {
-	sources memo[*Discovery]
+	sources  memo[*Discovery]
+	releases memo[resolvedRelease]
 	// heads are the commits remote sources point at, which a check compares before downloading anything.
 	heads memo[string]
 	// latests are npm's latest versions of the packages Pi follows.
@@ -144,7 +145,7 @@ func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 // check need not download it: the same commit is the same content. Anything it cannot tell,
 // such as a pinned ref or a source that does not answer, is left to the download.
 func (s *Service) sourceUnmoved(ctx context.Context, b Binding, source, ref, plugin, entry string) bool {
-	if ref != "" || b.Commit == "" || b.Digest == "" || b.Pending != "" || source != b.Source || ref != b.SourceRef || plugin != b.Plugin || entry != b.Entry {
+	if b.Track != "" || ref != "" || b.Commit == "" || b.Digest == "" || b.Pending != "" || source != b.Source || ref != b.SourceRef || plugin != b.Plugin || entry != b.Entry {
 		return false
 	}
 	// An npm release is immutable, so the version npm resolves stands for its content.

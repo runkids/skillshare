@@ -11,14 +11,17 @@ var ErrSourceMoved = errors.New("source changed since the check; check again")
 
 // Seen is what a check showed for one Agent of a plugin.
 type Seen struct {
-	ID        string `json:"id,omitempty"`
-	Source    string `json:"source,omitempty"`
-	SourceRef string `json:"sourceRef,omitempty"`
-	Plugin    string `json:"plugin,omitempty"`
-	Entry     string `json:"entry,omitempty"`
-	Version   string `json:"version"`
-	Commit    string `json:"commit,omitempty"`
-	Digest    string `json:"digest,omitempty"`
+	Track      string  `json:"track,omitempty" yaml:"track,omitempty"`
+	TagPrefix  *string `json:"tagPrefix,omitempty" yaml:"tag_prefix,omitempty"`
+	ReleaseTag string  `json:"releaseTag,omitempty" yaml:"-"`
+	ID         string  `json:"id,omitempty"`
+	Source     string  `json:"source,omitempty"`
+	SourceRef  string  `json:"sourceRef,omitempty"`
+	Plugin     string  `json:"plugin,omitempty"`
+	Entry      string  `json:"entry,omitempty"`
+	Version    string  `json:"version"`
+	Commit     string  `json:"commit,omitempty"`
+	Digest     string  `json:"digest,omitempty"`
 }
 
 // movedTo says whether the source an update would install is not the one the check showed.
@@ -27,6 +30,9 @@ func (seen Seen) movedTo(b Binding) bool {
 }
 
 func (seen Seen) matchesRecipe(b Binding) bool {
+	if seen.Track != b.Track || !samePrefix(seen.TagPrefix, b.TagPrefix) || seen.ReleaseTag != b.ReleaseTag {
+		return false
+	}
 	if b.Source == "" {
 		// Native and npm updates identify the installation; npm still installs its latest version.
 		return seen.ID != "" && seen.ID == b.ID && seen.Source == "" && seen.SourceRef == "" && seen.Plugin == "" && seen.Entry == ""
@@ -90,7 +96,7 @@ func (s *Service) UpdateBatch(ctx context.Context, b Batch) (failed int) {
 // updateLocked previews and applies one plugin's update. planned sees the plan before it
 // is applied. A blocked plan is returned with the error that stops it.
 func (s *Service) updateLocked(ctx context.Context, item UpdateItem, planned func(*Plan)) (*Plan, *Result, error) {
-	r := Request{Action: "update", Name: item.Name, Targets: item.Targets}
+	r := Request{Action: "update", Name: item.Name, Targets: item.Targets, batch: true}
 	p, err := s.Preview(ctx, r)
 	if err != nil {
 		return nil, nil, err
