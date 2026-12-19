@@ -23,6 +23,7 @@ sidebar_position: 1
 | 모든 도구에 대해 MCP 서버를 한 번에 설정하기 | [`mcp`](./mcp.md) |
 | 지원되는 도구 전반에서 완전한 plugin 관리하기 | [`plugin`](./plugin.md) |
 | skill이 아닌 리소스(rules, commands) 관리하기 | [`extras`](./extras.md) |
+| 공유 extra 게시 또는 이 머신에서 건너뛰기 | [`shared`](/docs/reference/commands/shared) |
 | 단일 파일 `.md` agent 관리하기 | 대부분의 명령어가 `agents` 또는 `--kind agent`를 지원합니다 — [Agents](/docs/understand/agents) 참고 |
 | 어떤 skill이 가장 많은 context 토큰을 사용하는지 확인하기 | [`analyze`](./analyze.md) |
 | 문제 해결하기 | [`doctor`](./doctor.md) |
@@ -40,7 +41,7 @@ sidebar_position: 1
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `project`, `diff` |
-| **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
+| **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`), `shared` (`init`, `status`, `add`, `localize`, `skip`, `unskip`) |
 | **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **Security & Utilities** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
 
@@ -84,6 +85,7 @@ sidebar_position: 1
 | 명령어 | 설명 |
 |---------|-------------|
 | [extras](./extras.md) | skill이 아닌 리소스(rules, commands, prompts) 관리 |
+| [shared](/docs/reference/commands/shared) | 공유 extra 게시, 로컬화 또는 건너뛰기 |
 
 ## MCP and Plugins
 

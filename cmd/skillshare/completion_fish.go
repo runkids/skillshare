@@ -23,6 +23,18 @@ function __fish_skillshare_using_subcommand
     test (count $cmd) -gt 2; and test "$cmd[2]" = "$argv[1]"; and test "$cmd[3]" = "$argv[2]"
 end
 
+# Shared command
+complete -c skillshare -n __fish_skillshare_no_subcommand -a shared -d 'Manage shared settings'
+complete -c skillshare -n '__fish_skillshare_using_command shared; and not __fish_seen_subcommand_from init status add localize skip unskip' -a 'init status add localize skip unskip'
+complete -c skillshare -n '__fish_skillshare_using_command shared; and __fish_seen_subcommand_from add localize skip unskip; and not __fish_seen_subcommand_from extras' -a extras
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l path -r -F
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l move -r -a extras
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l all
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l dry-run -s n
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l json
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l help -s h
+complete -c skillshare -n '__fish_skillshare_using_command shared' -l global -s g
+
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'

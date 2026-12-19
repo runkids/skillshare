@@ -1,6 +1,7 @@
 import { isCollection, isMap, isNode, isScalar, parseDocument, visit } from 'yaml';
 
 const CONFIG_SECTIONS = [
+  'version',
   'sources',
   'source',
   'agents_source',
@@ -11,6 +12,7 @@ const CONFIG_SECTIONS = [
   'targets',
   'skills',
   'agents',
+  'shared',
   'extras',
   'mcp',
   'plugins',

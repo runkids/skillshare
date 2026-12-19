@@ -14,7 +14,7 @@ _skillshare() {
         cword=$COMP_CWORD
     fi
 
-    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect pull push commit doctor target project upgrade updates update check new trash analyze audit hub log ui tui extras enable disable completion version help"
+    local commands="init install uninstall link unlink move list search sync mcp hooks plugin status diff backup restore collect pull push commit doctor target project shared upgrade updates update check new trash analyze audit hub log ui tui extras enable disable completion version help"
 
     local global_flags="--project -p --global -g"
 
@@ -87,6 +87,20 @@ _skillshare() {
     esac
 
     local cmd="${words[1]}"
+
+    if [[ "${cmd}" == shared ]]; then
+        case "${prev}" in
+            --move) COMPREPLY=($(compgen -W "extras" -- "${cur}")); return ;;
+            --path) COMPREPLY=($(compgen -f -- "${cur}")); return ;;
+            add|localize|skip|unskip) COMPREPLY=($(compgen -W "extras" -- "${cur}")); return ;;
+        esac
+        if [[ ${cword} -eq 2 ]]; then
+            COMPREPLY=($(compgen -W "init status add localize skip unskip" -- "${cur}"))
+        elif [[ "${cur}" == -* ]]; then
+            COMPREPLY=($(compgen -W "--path --move --all --dry-run -n --json --help -h --global -g" -- "${cur}"))
+        fi
+        return
+    fi
 
     # Project command
     if [[ "${cmd}" == project ]]; then

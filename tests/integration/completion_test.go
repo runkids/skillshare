@@ -729,7 +729,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			}
 			block := result.Stdout[start:end]
 			registration := map[string]string{
-				"bash":       "target project upgrade",
+				"bash":       "target project shared upgrade",
 				"zsh":        "'project:Manage project folders'",
 				"fish":       "-a project -d 'Manage project folders'",
 				"powershell": "@{ Name = 'project'; Desc = 'Manage project folders' }",
@@ -908,5 +908,34 @@ func TestCompletion_UpdateDiscover_AllShells(t *testing.T) {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
 		result.AssertOutputContains(t, want)
+	}
+}
+
+func TestCompletion_Shared_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string]string{
+		"bash":       `if [[ "${cmd}" == shared ]]; then`,
+		"zsh":        "'1:action:(init status add localize skip unskip)'",
+		"fish":       "not __fish_seen_subcommand_from init status add localize skip unskip' -a 'init status add localize skip unskip'",
+		"powershell": "$commands['shared'] = @('init', 'status', 'add', 'localize', 'skip', 'unskip'",
+		"nushell":    `export extern "skillshare shared" [`,
+	} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			result.AssertOutputContains(t, want)
+		})
+	}
+	for shell, wants := range map[string][]string{
+		"zsh":        {"'-n[Preview]'", "'-h[Show help]'", "'--global[Global]'"},
+		"fish":       {"__fish_seen_subcommand_from add localize skip unskip; and not __fish_seen_subcommand_from extras' -a extras", "using_command shared' -l path -r -F"},
+		"powershell": {`$commands["shared $action"] = @(@{ Name = 'extras'`},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, want := range wants {
+			result.AssertOutputContains(t, want)
+		}
 	}
 }

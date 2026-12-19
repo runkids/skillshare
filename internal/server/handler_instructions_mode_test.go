@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -210,5 +211,52 @@ func TestSharedInstructionsMode_DirectoryConflictPreservesModeAndAllowsRetry(t *
 	rr = instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/claude/mode", `{"mode":"copy"}`)
 	if rr.Code != http.StatusOK || readFile(t, p) != "team\n" || s.cfg.Extras[0].Targets[0].Mode != "copy" {
 		t.Fatalf("retry failed: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+// loadSharedReadFixture makes an extra available only through the shared file.
+func loadSharedReadFixture(t *testing.T, s *Server, body string) {
+	t.Helper()
+	cfgPath := s.configPath()
+	if err := os.WriteFile(filepath.Join(filepath.Dir(cfgPath), "team.yaml"), []byte("version: 1\nextras:\n"+body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(cfgPath, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("\nshared: {path: team.yaml}\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	cfg, err := config.Load()
+	if err != nil || cfg.SharedFileErr() != nil {
+		t.Fatalf("load: %v, %+v", err, cfg)
+	}
+	s.cfg = cfg
+}
+
+func TestSharedFileExtraReadPreviews(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	source := t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "AGENTS.md"), []byte("team\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	tool := filepath.Join(home, ".codex")
+	location := filepath.Join(home, "notes")
+	loadSharedReadFixture(t, s, "  - name: team\n    source: "+source+"\n    file: AGENTS.md\n    targets:\n      - path: "+tool+"\n        mode: copy\n      - path: "+location+"\n        mode: copy\n")
+	for _, tc := range []struct{ method, path, body, want string }{
+		{http.MethodGet, "/api/instructions", "", `"name":"team"`},
+		{http.MethodGet, "/api/instructions/team/content", "", "team"},
+		{http.MethodGet, "/api/instructions/team/restore-preview?target=codex", "", ""},
+		{http.MethodGet, "/api/instructions/team/locations/restore-preview?path=" + url.QueryEscape(location), "", ""},
+		{http.MethodPost, "/api/extras/team/preview", `{}`, ""},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			rr := instructionsRequest(t, s, tc.method, tc.path, tc.body)
+			if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), tc.want) {
+				t.Errorf("%s: %d %s", tc.path, rr.Code, rr.Body)
+			}
+		})
 	}
 }

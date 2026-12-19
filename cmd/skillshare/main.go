@@ -41,6 +41,7 @@ var commands = map[string]func([]string) error{
 	"doctor":       cmdDoctor,
 	"target":       cmdTarget,
 	"project":      cmdProject,
+	"shared":       cmdShared,
 	"upgrade":      cmdUpgrade,
 	"updates":      cmdUpdates,
 	"update":       cmdUpdate,
@@ -72,7 +73,7 @@ func main() {
 
 	// Project commands must not migrate or rewrite shared config at startup,
 	// so they all skip opportunistic maintenance.
-	skipMaintenance := len(os.Args) > 1 && (os.Args[1] == "updates" || os.Args[1] == "project" && projectSkipsMaintenance(os.Args[2:]))
+	skipMaintenance := len(os.Args) > 1 && (os.Args[1] == "updates" || os.Args[1] == "project" && projectSkipsMaintenance(os.Args[2:]) || os.Args[1] == "shared" && sharedSkipsMaintenance(os.Args[2:]))
 	if !skipMaintenance {
 		cleanupOldBinary()
 	}
@@ -227,6 +228,7 @@ func printUsage() {
 		}},
 		helpGroup{title: "More to sync", rows: []helpRow{
 			{"extras", "Rules, commands and other shared files"},
+			{"shared", "Manage shared settings"},
 			{"mcp", "MCP servers"},
 			{"hooks", "Agent hooks"},
 			{"plugin", "Agent plugins"},

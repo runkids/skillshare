@@ -27,7 +27,7 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 	if err != nil {
 		return memory.GuidanceInput{}, err
 	}
-	in := memory.GuidanceInput{Root: root, ProjectRoot: s.projectRoot, Config: []any{s.extrasConfig(), s.cfg.Targets}}
+	in := memory.GuidanceInput{Root: root, ProjectRoot: s.projectRoot, Config: []any{s.instructionReadExtras(), s.cfg.Targets}}
 	if s.IsProjectMode() {
 		agents := filepath.Join(s.projectRoot, instructions.AgentsFile)
 		for _, reach := range s.projectReaches() {

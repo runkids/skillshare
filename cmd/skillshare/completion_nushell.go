@@ -27,6 +27,7 @@ def "nu-complete skillshare commands" [] {
         { value: "doctor", description: "Check environment and diagnose issues" }
         { value: "target", description: "Manage targets" }
         { value: "project", description: "Manage project folders" }
+        { value: "shared", description: "Manage shared settings" }
         { value: "updates", description: "Control automatic version checks" }
         { value: "upgrade", description: "Upgrade CLI and/or skillshare skill" }
         { value: "update", description: "Update skills/agents or tracked repositories" }
@@ -54,6 +55,22 @@ export extern "skillshare updates" [
     action?: string@"nu-complete skillshare updates"
     --json
     --help(-h)
+]
+
+# Shared command
+def "nu-complete skillshare shared" [] { [init status add localize skip unskip] }
+def "nu-complete skillshare shared-kind" [] { [extras] }
+export extern "skillshare shared" [
+    action?: string@"nu-complete skillshare shared"
+    kind?: string@"nu-complete skillshare shared-kind"
+    name?: string
+    --path: string
+    --move: string@"nu-complete skillshare shared-kind"
+    --all
+    --dry-run(-n)
+    --json
+    --help(-h)
+    --global(-g)
 ]
 
 # Project command

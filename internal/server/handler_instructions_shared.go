@@ -42,6 +42,14 @@ func (s *Server) sharedExtras() *[]config.ExtraConfig {
 	return &s.cfg.Extras
 }
 
+// instructionReadExtras includes shared-file entries in global instruction views.
+func (s *Server) instructionReadExtras() []config.ExtraConfig {
+	if s.IsProjectMode() {
+		return s.extrasConfig()
+	}
+	return s.cfg.TopLevelExtras()
+}
+
 // validateSharedExtras runs the ownership and import checks of the current
 // mode for the named extra. Callers must hold s.mu.
 func (s *Server) validateSharedExtras(name string) error {
@@ -100,7 +108,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		}
 		_, err := os.Stat(it.Path)
 		t.Exists = err == nil
-		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), it.Path, res)
+		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, res)
 		t.LinkedShared = s.sharedLinkName(it.Path)
 		out = append(out, t)
 	}
@@ -108,7 +116,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, MaxChars: r.MaxChars, RiderOf: r.Via}
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil
-		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), r.Path, res)
+		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), r.Path, res)
 		t.LinkedShared = s.sharedLinkName(r.Path)
 		out = append(out, t)
 	}
@@ -123,7 +131,7 @@ func (s *Server) handleListSharedInstructions(w http.ResponseWriter, r *http.Req
 
 	tools := s.instructionTargets()
 	files := []sharedInstructionsFile{}
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		if !instructions.IsShared(extra) {
 			continue
 		}
@@ -166,6 +174,9 @@ func (s *Server) handleCreateSharedInstructions(w http.ResponseWriter, r *http.R
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, body.Name) {
+		return
+	}
 	extras := s.sharedExtras()
 	if err := config.ValidateExtraNameUnique(body.Name, *extras); err != nil {
 		writeCodedError(w, http.StatusConflict, "instructions_name_taken", err.Error(), map[string]string{"name": body.Name})
@@ -241,7 +252,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 		return http.StatusInternalServerError, err
 	}
 	s.cfg.Extras = append(s.cfg.Extras, *extra)
-	if err := s.assignTarget(target, []string{extra.Name}); err != nil {
+	if err := s.assignTarget(target, []string{extra.Name}, s.cfg.Extras); err != nil {
 		// The shared file exists; keep it in the config so it is not orphaned.
 		if saveErr := s.saveAndReloadConfig(); saveErr != nil {
 			err = fmt.Errorf("%w; %v", err, saveErr)
@@ -253,7 +264,7 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 
 // sharedExtra returns the named single-file extra. Callers must hold s.mu.
 func (s *Server) sharedExtra(name string) (config.ExtraConfig, bool) {
-	for _, extra := range s.extrasConfig() {
+	for _, extra := range s.instructionReadExtras() {
 		if extra.Name == name && extra.File != "" {
 			return extra, true
 		}
@@ -358,7 +369,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 
 // assignTarget attaches exactly want to the named target. Callers must hold
 // s.mu and save the config afterwards.
-func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg.FileWarning) error {
+func (s *Server) assignTarget(name string, want []string, extras []config.ExtraConfig, warnings ...*[]syncpkg.FileWarning) error {
 	it, found, ok := s.targetInstructions(name)
 	if !found {
 		return fmt.Errorf("target not found: %s", name)
@@ -369,8 +380,8 @@ func (s *Server) assignTarget(name string, want []string, warnings ...*[]syncpkg
 	if _, linked := s.cfg.Targets[it.SameAs]; linked {
 		return fmt.Errorf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs)
 	}
-	extras, err := instructions.Assign(s.cfg.Extras, instructions.Target{Name: name, File: it.Path, Import: it.Import}, want, s.instructionsResolver(), warnings...)
-	s.cfg.Extras = extras
+	extras, err := instructions.Assign(extras, instructions.Target{Name: name, File: it.Path, Import: it.Import}, want, s.instructionsResolver(), warnings...)
+	s.cfg.Extras = extras[:len(s.cfg.Extras)]
 	return err
 }
 
@@ -400,7 +411,7 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Validate every target before attaching any of them, including connect-all.
-	planned := s.cfg.Extras
+	planned := s.cfg.TopLevelExtras()
 	for _, name := range body.Targets {
 		it, found, ok := s.targetInstructions(name)
 		if !found || !ok {
@@ -411,7 +422,16 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 			writeCodedError(w, http.StatusBadRequest, "instructions_same_file", fmt.Sprintf("%s reads the same file as %s; change %s instead", name, it.SameAs, it.SameAs), map[string]string{"target": name, "other": it.SameAs})
 			return
 		}
+		attached := instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver())
+		for _, a := range attached {
+			if !slices.Contains(body.Extras, a.Name) && s.refuseSharedFileExtra(w, a.Name) {
+				return
+			}
+		}
 		for _, shared := range body.Extras {
+			if !slices.ContainsFunc(attached, func(a instructions.Assignment) bool { return a.Name == shared }) && s.refuseSharedFileExtra(w, shared) {
+				return
+			}
 			if extra, found := s.sharedExtra(shared); !found || !instructions.IsShared(extra) {
 				writeCodedError(w, http.StatusNotFound, "instructions_shared_not_found", fmt.Sprintf("shared instruction file %q not found", shared), map[string]string{"name": shared})
 				return
@@ -429,7 +449,7 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	warnings := []syncpkg.FileWarning{}
 	errs := []string{}
 	for _, name := range body.Targets {
-		if err := s.assignTarget(name, body.Extras, &warnings); err != nil {
+		if err := s.assignTarget(name, body.Extras, s.cfg.TopLevelExtras(), &warnings); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
@@ -489,19 +509,22 @@ func (s *Server) handleRestoreSharedInstructions(w http.ResponseWriter, r *http.
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuseSharedFileExtra(w, name) {
+		return
+	}
 	it, _, ok := s.targetInstructions(body.Target)
 	if !ok {
 		writeCodedError(w, http.StatusBadRequest, "instructions_no_file", body.Target+" has no instruction file", map[string]string{"target": body.Target})
 		return
 	}
 	var keep []string
-	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.Extras), it.Path, s.instructionsResolver()) {
+	for _, a := range instructions.Assignments(instructions.Shared(s.cfg.TopLevelExtras()), it.Path, s.instructionsResolver()) {
 		if a.Name != name {
 			keep = append(keep, a.Name)
 		}
 	}
 	var errs []string
-	if err := s.assignTarget(body.Target, keep); err != nil {
+	if err := s.assignTarget(body.Target, keep, s.cfg.TopLevelExtras()); err != nil {
 		errs = append(errs, err.Error())
 	}
 	s.saveSharedAfterChange(w, start, "instructions-restore", map[string]any{"name": name, "target": body.Target, "scope": "ui"}, errs)
@@ -546,13 +569,13 @@ func (s *Server) handleResolveSharedInstructions(w http.ResponseWriter, r *http.
 			writeCodedError(w, http.StatusBadRequest, "instructions_no_file", body.Target+" has no instruction file", map[string]string{"target": body.Target})
 			return
 		}
-		i, j = instructions.Find(*s.sharedExtras(), name, it.Path, res)
+		i, j = instructions.Find(s.instructionReadExtras(), name, it.Path, res)
 		if j == -1 {
 			writeCodedError(w, http.StatusNotFound, "instructions_not_attached", name+" is not attached to "+body.Target, map[string]string{"name": name, "target": body.Target})
 			return
 		}
 	}
-	f := instructions.ExtraFile((*s.sharedExtras())[i], j, res)
+	f := instructions.ExtraFile(s.instructionReadExtras()[i], j, res)
 	var err error
 	if body.Action == "collect" {
 		err = syncpkg.CollectBackExtraFile(f, s.projectRoot)

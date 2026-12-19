@@ -176,6 +176,7 @@ const sidebars: SidebarsConfig = {
               items: [
                 'reference/commands/collect',
                 'reference/commands/extras',
+                'reference/commands/shared',
                 'reference/commands/backup',
                 'reference/commands/restore',
                 'reference/commands/trash',

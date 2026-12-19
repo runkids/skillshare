@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 type syncExtrasJSONOutput struct {
 	Extras   []syncExtrasJSONEntry `json:"extras"`
 	Duration string                `json:"duration"`
+	Detached *sync.DetachReport    `json:"detached,omitempty"`
+	Error    string                `json:"error,omitempty"`
 }
 
 type syncExtrasJSONEntry struct {
@@ -36,12 +39,12 @@ type syncExtrasJSONTarget struct {
 }
 
 func cmdSyncExtras(args []string) error {
-	return syncExtras(args, false)
+	return syncExtras(args, false, nil)
 }
 
 // syncExtras runs `sync extras`. As part of `sync --all` (partOfAll) it says
 // nothing when no extras are configured.
-func syncExtras(args []string, partOfAll bool) error {
+func syncExtras(args []string, partOfAll bool, preparedDetachErr error) error {
 	start := time.Now()
 
 	mode, rest, err := parseModeArgs(args)
@@ -62,12 +65,19 @@ func syncExtras(args []string, partOfAll bool) error {
 		}
 		return cmdSyncExtrasProject(cwd, dryRun, force, jsonOutput, partOfAll, start)
 	}
-	return cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll, start)
+	return cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll, start, preparedDetachErr)
 }
 
-func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
+func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.Time, preparedDetachErr error) error {
 	cfg, err := config.Load()
 	if err != nil {
+		return err
+	}
+
+	if err := cfg.SharedFileErr(); err != nil {
+		if jsonOutput {
+			return writeJSONError(err)
+		}
 		return err
 	}
 
@@ -75,9 +85,19 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
+	detached, placements, detachErr, placementErr := prepareGlobalExtras(cfg, dryRun, partOfAll)
+	if err := errors.Join(detachErr, placementErr); placementErr != nil {
+		if jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
+	}
+	if !jsonOutput {
+		reportDetached(detached)
+	}
 	// Top-level extras, then those declared inside projects.
 	extras := cfg.EffectiveExtras()
-	if len(extras) == 0 {
+	if len(extras) == 0 && len(detached.Removed) == 0 && len(detached.Retained) == 0 && detachErr == nil {
 		// Clean up empty extras directory
 		removeEmptyDir(config.ExtrasParentDir(cfg.EffectiveSkillsSource()))
 
@@ -126,6 +146,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 
 	opts := sync.ExtraRunOptions{
+		Placements:  placements,
 		DryRun:      dryRun,
 		Force:       force,
 		ResolvePath: config.ExpandPath,
@@ -157,7 +178,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 	// Oplog
 	status := "ok"
-	if totals.errors > 0 {
+	if totals.errors > 0 || detachErr != nil || preparedDetachErr != nil {
 		status = "partial"
 	}
 	e := oplog.NewEntry("sync-extras", status, time.Since(start))
@@ -180,11 +201,20 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 			Extras:   jsonEntries,
 			Duration: formatDuration(start),
 		}
+		if cfg.Shared != nil || len(detached.Removed) > 0 || len(detached.Retained) > 0 {
+			output.Detached = &detached
+		}
+		if totals.errors > 0 {
+			detachErr = errors.Join(detachErr, fmt.Errorf("%d extras sync error(s)", totals.errors))
+		}
+		if detachErr != nil {
+			output.Error = detachErr.Error()
+		}
 		if err := writeJSON(&output); err != nil {
 			return err
 		}
-		if totals.errors > 0 {
-			return &jsonSilentError{cause: fmt.Errorf("%d extras sync error(s)", totals.errors)}
+		if detachErr != nil {
+			return &jsonSilentError{cause: detachErr}
 		}
 		return nil
 	}
@@ -192,9 +222,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	printExtrasDone(len(extras), totals, dryRun, time.Since(start))
 
 	if totals.errors > 0 {
-		return fmt.Errorf("%d extras sync error(s)", totals.errors)
+		return errors.Join(detachErr, fmt.Errorf("%d extras sync error(s)", totals.errors))
 	}
-	return nil
+	return detachErr
 }
 
 func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
@@ -355,7 +385,7 @@ func syncVerb(mode string) string {
 // plus an error counting failures as `sync extras` does.
 // Used by sync --all --json to merge extras into the skills JSON output.
 // agentTargetPaths is used to skip extras "agents" targets that overlap with the agents sync system.
-func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
+func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool, placements *sync.SharedPlacements, report ...bool) ([]syncExtrasJSONEntry, error) {
 	// Resolve the per-target transform extension so --all --json applies
 	// it like a normal sync instead of copying files verbatim.
 	extDir := globalExtensionsDir()
@@ -365,6 +395,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 		resolvePath = func(path string) string { return resolveProjectPath(projectRoot, path) }
 	}
 	opts := sync.ExtraRunOptions{
+		Placements:  placements,
 		DryRun:      dryRun,
 		Force:       force,
 		ProjectRoot: projectRoot,
@@ -376,6 +407,9 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 	}
 
 	var totals extrasSyncTotals
+	for _, extra := range extras {
+		totals.width = max(totals.width, ui.RowWidth(extra.Name))
+	}
 	entries := make([]syncExtrasJSONEntry, 0, len(extras))
 	for _, extra := range extras {
 		entry := syncExtrasJSONEntry{Name: extra.Name}
@@ -384,7 +418,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 			entry.Targets = []syncExtrasJSONTarget{}
 		}
 		for _, tr := range run.Targets {
-			reportExtraTarget(extra.Name, tr, true, &totals)
+			reportExtraTarget(extra.Name, tr, len(report) == 0 || !report[0], &totals)
 			entry.Targets = append(entry.Targets, extraTargetJSON(tr, tr.Path))
 		}
 		entries = append(entries, entry)
@@ -504,4 +538,83 @@ func shortenPath(p string) string {
 		return "~" + p[len(cachedHome):]
 	}
 	return p
+}
+
+type syncOutputExtras struct {
+	entries  []syncExtrasJSONEntry
+	detached *sync.DetachReport
+}
+
+type syncAllExtrasState struct {
+	output     syncOutputExtras
+	placements *sync.SharedPlacements
+	warnings   []string
+	err        error
+	canDeliver bool
+}
+
+func reportDetached(detached sync.DetachReport) {
+	for _, p := range detached.Removed {
+		ui.Row(ui.MarkOK, "Detached", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+	}
+	for _, p := range detached.Retained {
+		ui.Row(ui.MarkWarn, "Kept", shortenPath(p), ui.RowWidth("Detached", "Kept"))
+	}
+}
+
+func prepareGlobalExtras(cfg *config.Config, dryRun, partOfAll bool) (sync.DetachReport, *sync.SharedPlacements, error, error) {
+	var detached sync.DetachReport
+	var detachErr error
+	if !partOfAll {
+		detached, detachErr = sync.DetachSharedExtras(cfg, dryRun)
+	}
+	placements, placementErr := sync.LoadSharedPlacements(cfg)
+	return detached, placements, detachErr, placementErr
+}
+
+func prepareSyncAllExtras(cfg *config.Config, dryRun, jsonOutput bool) syncAllExtrasState {
+	var state syncAllExtrasState
+	if err := cfg.SharedFileErr(); err != nil {
+		if jsonOutput {
+			state.err = err
+			state.warnings = append(state.warnings, err.Error())
+		}
+		return state
+	}
+	detached, detachErr := sync.DetachSharedExtras(cfg, dryRun)
+	if !jsonOutput {
+		reportDetached(detached)
+	} else {
+		if cfg.Shared != nil || len(detached.Removed) > 0 || len(detached.Retained) > 0 {
+			state.output.detached = &detached
+		}
+		for _, path := range detached.Retained {
+			state.warnings = append(state.warnings, "extra content kept: "+path)
+		}
+	}
+	var loadErr error
+	state.placements, loadErr = sync.LoadSharedPlacements(cfg)
+	state.canDeliver = loadErr == nil
+	state.err = errors.Join(detachErr, loadErr)
+	if jsonOutput && state.err != nil {
+		state.warnings = append(state.warnings, state.err.Error())
+	}
+	return state
+}
+
+func (state *syncAllExtrasState) deliver(cfg *config.Config, rest []string, dryRun, force, jsonOutput bool) {
+	if !jsonOutput {
+		state.err = errors.Join(state.err, syncExtras(append([]string{"-g"}, rest...), true, state.err))
+		if state.err != nil {
+			ui.Warning("Extras sync: %v", state.err)
+		}
+		return
+	}
+	if state.canDeliver {
+		entries, err := runExtrasSyncEntries(cfg.EffectiveExtras(), func(extra config.ExtraConfig) string {
+			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		}, dryRun, force, "", collectAgentTargetPathsGlobal(cfg), state.placements)
+		state.output.entries = entries
+		state.err = errors.Join(state.err, err)
+	}
 }

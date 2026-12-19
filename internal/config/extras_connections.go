@@ -104,7 +104,7 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath); err != nil {
+	if err := validateExtrasImportSupport(c.TopLevelExtras(), c.Targets, false, "", ExpandPath); err != nil {
 		return err
 	}
 	// A project's extras land in its folder, so they meet its project-relative
@@ -127,7 +127,7 @@ func (c *Config) validateProjectExtraSources(source func(ExtraConfig) string, fo
 		// A project that does not resolve fails the load on its own.
 		inner, _ := c.ProjectExtras(root, c.Projects[root])
 		for _, pe := range inner {
-			for _, top := range c.Extras {
+			for _, top := range c.TopLevelExtras() {
 				if top.File != "" || len(focus) > 0 && !slices.Contains(focus, top.Name) && !slices.Contains(focus, pe.Name) {
 					continue
 				}

@@ -1,7 +1,6 @@
 package projects
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -338,50 +337,7 @@ func clearDepartingExtras(before, after *config.Config, name string, dryRun bool
 			departed = append(departed, extra)
 		}
 	}
-	return clearDepartingDeliveries(departed, remaining, dryRun, report)
-}
-
-// clearExtraDelivery takes out what one target of an extra put in its folder
-// and adds it to report, returning each failure. A dry run only lists the
-// targets that exist.
-func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfig, dryRun bool, report *DetachReport) []string {
-	if dryRun {
-		path := target.Path
-		if extra.File != "" {
-			path = filepath.Join(target.Path, cmp.Or(target.As, extra.File))
-		}
-		if _, err := os.Lstat(path); err == nil {
-			report.Removed = append(report.Removed, path)
-		}
-		return nil
-	}
-	mode := target.Mode
-	if target.Extension != "" {
-		// An extension implies copy mode, as sync resolves it.
-		var err error
-		if mode, err = ssync.ResolveExtensionMode(mode); err != nil {
-			return []string{fmt.Sprintf("%s: %v", target.Path, err)}
-		}
-	}
-	var managed map[string]bool
-	if extra.File == "" && ssync.EffectiveMode(mode) == "copy" {
-		extensionsDir := filepath.Join(filepath.Dir(config.ConfigPath()), "extensions")
-		files, err := ssync.ManagedExtraTargetFiles(target, extra.Source, extensionsDir)
-		if err != nil {
-			return []string{err.Error()}
-		}
-		managed = files
-	}
-	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
-	switch {
-	case retained:
-		report.Retained = append(report.Retained, target.Path)
-	case pruned > 0 && extra.File != "":
-		report.Removed = append(report.Removed, filepath.Join(target.Path, cmp.Or(target.As, extra.File)))
-	case pruned > 0:
-		report.Removed = append(report.Removed, target.Path)
-	}
-	return errs
+	return wrapExtraDetach(ssync.ClearDepartingExtras(departed, remaining, dryRun, report))
 }
 
 // clearGitExclude drops the removed project's lines from its checkout's

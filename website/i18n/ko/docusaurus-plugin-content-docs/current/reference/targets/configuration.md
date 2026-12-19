@@ -808,6 +808,37 @@ Extras는 global mode와 project mode 모두에서 동작합니다. Project mode
 
 사용법에 대한 자세한 내용은 [sync extras](/docs/reference/commands/sync#sync-extras)를 참고하세요.
 
+### `shared` {#shared}
+
+공유 설정 파일을 가리킵니다. 그 파일의 `extras`는 `extras:`의 항목과 함께 이 머신에 적용됩니다. 파일은 동기화되는 저장소에 있으므로 같은 파일을 가리키는 모든 머신이 같은 extra를 받습니다. [Extras 정의 공유하기](/docs/how-to/sharing/cross-machine-sync#shared-extras)를 참고하세요.
+
+```yaml
+shared:
+  path: ./config.shared.yaml   # relative to this file's folder, ~/..., or absolute
+  skip:
+    extras: [rules]            # glob patterns; "*" skips every shared extra
+```
+
+| 필드 | 필수 | 설명 |
+|-------|----------|-------------|
+| `path` | 예 | 공유 설정 파일. 상대 경로는 `config.yaml`이 있는 폴더를 기준으로 해석됩니다 |
+| `skip.extras` | 아니요 | 이 머신에서 적용하지 않을 공유 extra의 이름 또는 glob 패턴(`*`, `?`, `[...]`). 건너뛴 extra가 배치한 것은 다음 [extras sync](/docs/reference/commands/sync#sync-extras)에서 분리되며, 수정한 내용은 남습니다 |
+
+`extras:`에 같은 이름의 extra가 있으면 이 머신에서는 공유 extra를 통째로 대체합니다. 대체한 extra가 전달하지 않는 곳에 공유 extra가 배치한 것은 다음 [extras sync](/docs/reference/commands/sync#sync-extras)에서 분리되며, 수정한 내용은 남습니다. `shared localize`는 공유 extra를 덮어쓰기로 `config.yaml`에 복사하며, 이를 바꾸려는 명령과 대시보드 작업은 `shared_owned`로 중단됩니다. 전역 모드 전용입니다.
+
+공유 파일은 자체 스키마 `schemas/shared.schema.json`을 가지며 `version: 1`과 `extras`만 담습니다:
+
+```yaml title="config.shared.yaml"
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/shared.schema.json
+version: 1
+extras:
+  - name: rules
+    targets:
+      - path: ~/.claude/rules
+```
+
+extra 필드는 위의 `name`, `source`, `file`, `targets`(`targets[]`는 `path`, `mode`, `flatten`, `extension`, `as`, `include`, `exclude`)입니다. 상대 경로는 공유 파일의 폴더를 기준으로 해석됩니다. 다른 키, 다른 버전, 비밀 값처럼 보이는 내용이 있으면 파일 전체를 쓸 수 없습니다. [공유 파일을 쓸 수 없을 때](/docs/how-to/sharing/cross-machine-sync#shared-file-unusable)를 참고하세요.
+
 ### `bundles` {#bundles}
 
 독립 skill과 MCP 서버로 unpack된 Agent Plugin입니다. [`plugin unpack`](../commands/plugin.md#unpack)과 dashboard의 Plugins 페이지가 기록하며, `plugin update`와 `plugin check`가 읽습니다. project config에도 같은 키가 있으며, 이때 skill은 project의 skills source로 갑니다.

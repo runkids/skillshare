@@ -1,4 +1,4 @@
-import type { ExtrasSyncResult } from '../api/client';
+import type { ExtrasDetachReport, ExtrasSyncResult } from '../api/client';
 import type { TranslationParams } from '../i18n';
 
 export type SyncTotals = {
@@ -53,6 +53,16 @@ export function sumAll(extras: ExtrasSyncResult[]): SyncTotals {
   }
 
   return totals;
+}
+
+/** One warning per path a sync kept while detaching a shared extra that no longer applies (`detached.retained`). */
+export const keptLines = (retained: string[] | null | undefined, t: TFunc) =>
+  (retained ?? []).map((path) => t('extras.sync.contentKept', { path }));
+
+/** Throws the first target error of a sync, so a failed named sync never reads as a success. */
+export function throwFirstError(res: { extras: ExtrasSyncResult[] }) {
+  const failed = res.extras.flatMap((e) => e.targets).find((r) => r.error);
+  if (failed) throw new Error(failed.error);
 }
 
 export function syncToastType(totals: SyncTotals): 'success' | 'warning' | 'error' {
@@ -118,4 +128,27 @@ export function buildSyncToast(
   let msg = `${label} — ${parts.join(', ')}`;
   if (totals.errors > 0) msg += `\n${buildErrorLines(totals, t).join('\n')}`;
   return msg;
+}
+
+/** The toast for syncing one extra by name: its totals, then a line per path the detach kept, as a warning. */
+export function namedSyncToast(
+  res: { extras: ExtrasSyncResult[]; detached?: ExtrasDetachReport },
+  name: string,
+  force: boolean,
+  t: TFunc,
+): { message: string; type: ReturnType<typeof syncToastType> } {
+  const totals = sumEntry(res.extras.find((e) => e.name === name));
+  const message = buildSyncToast(
+    t('extras.toast.syncOne', { name }),
+    t('extras.toast.syncOneFailed', { name }),
+    totals,
+    force,
+    t,
+  );
+  const kept = keptLines(res.detached?.retained, t);
+  const type = syncToastType(totals);
+  return {
+    message: [message, ...kept].join('\n'),
+    type: kept.length > 0 && type === 'success' ? 'warning' : type,
+  };
 }

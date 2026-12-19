@@ -23,6 +23,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | すべてのツールに向けて MCP サーバーを一度だけ設定する | [`mcp`](./mcp.md) |
 | サポート対象のツール全体で完全な plugin を管理する | [`plugin`](./plugin.md) |
 | Skill 以外のリソース（rule、command）を管理する | [`extras`](./extras.md) |
+| 共有 extra を公開またはこのマシンでスキップ | [`shared`](/docs/reference/commands/shared) |
 | 単一ファイルの `.md` agent を管理する | ほとんどのコマンドは `agents` または `--kind agent` を受け付けます — [Agents](/docs/understand/agents) を参照 |
 | どの Skill が最もコンテキストトークンを使っているか確認する | [`analyze`](./analyze.md) |
 | 壊れたものを直す | [`doctor`](./doctor.md) |
@@ -40,7 +41,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | **MCP 接続** | `mcp`（`add`, `edit`, `import`, `list`, `remove`, `restore`）, `sync mcp` |
 | **Plugin 管理** | `plugin`（`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`） |
 | **ターゲット管理** | `target`, `project`, `diff` |
-| **Extras 管理** | `extras`（`init`, `list`, `remove`, `collect`） |
+| **Extras 管理** | `extras`（`init`, `list`, `remove`, `collect`）, `shared` (`init`, `status`, `add`, `localize`, `skip`, `unskip`) |
 | **Sync 操作** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **セキュリティ & ユーティリティ** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
 
@@ -84,6 +85,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | コマンド | 説明 |
 |---------|-------------|
 | [extras](./extras.md) | Skill 以外のリソース（rule、command、prompt）を管理 |
+| [shared](/docs/reference/commands/shared) | 共有 extra を公開、ローカル化、スキップ |
 
 ## MCP と Plugin
 

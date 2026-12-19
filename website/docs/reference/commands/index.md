@@ -26,6 +26,7 @@ Complete reference for all skillshare commands.
 | Manage native hooks across tools | [`hooks`](./hooks.md) |
 | Manage complete plugins across supported tools | [`plugin`](./plugin.md) |
 | Manage non-skill resources (rules, commands) | [`extras`](./extras.md) |
+| Share extras with every machine, or skip one here | [`shared`](/docs/reference/commands/shared) |
 | Manage single-file `.md` agents | Most commands accept `agents` or `--kind agent` — see [Agents](/docs/understand/agents) |
 | See which skills use the most context tokens | [`analyze`](./analyze.md) |
 | Fix something broken | [`doctor`](./doctor.md) |
@@ -44,7 +45,7 @@ Complete reference for all skillshare commands.
 | **Hooks** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`) |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `project`, `diff` |
-| **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
+| **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`), `shared` (`init`, `status`, `add`, `localize`, `skip`, `unskip`) |
 | **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **Security & Utilities** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
 
@@ -89,6 +90,7 @@ Complete reference for all skillshare commands.
 | Command | Description |
 |---------|-------------|
 | [extras](./extras.md) | Manage non-skill resources (rules, commands, prompts) |
+| [shared](/docs/reference/commands/shared) | Publish extras to the shared settings file, take them back, or skip them on this machine |
 
 ## MCP, Hooks and Plugins
 

@@ -20,7 +20,7 @@ import { api } from '../../api/client';
 import type { Extra, ExtraTarget, Project } from '../../api/client';
 import { queryKeys } from '../../lib/queryKeys';
 import { invalidate } from '../../lib/queryEvents';
-import { buildSyncToast, sumEntry, syncToastType } from '../../lib/extrasSyncToast';
+import { namedSyncToast } from '../../lib/extrasSyncToast';
 import { joinFile, shortenHome } from '../../lib/paths';
 import { useT, plural } from '../../i18n';
 import ConfirmDialog from '../ConfirmDialog';
@@ -131,17 +131,8 @@ export default function ExtrasList({
     const { name } = extra;
     try {
       const res = await api.syncExtras({ name, force });
-      const totals = sumEntry(res.extras.find((e) => e.name === name));
-      toast(
-        buildSyncToast(
-          t('extras.toast.syncOne', { name }),
-          t('extras.toast.syncOneFailed', { name }),
-          totals,
-          force,
-          t,
-        ),
-        syncToastType(totals),
-      );
+      const { message, type } = namedSyncToast(res, name, force, t);
+      toast(message, type);
       changed(extra);
     } catch (err) {
       toast((err as Error).message, 'error');

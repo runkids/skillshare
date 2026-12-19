@@ -23,6 +23,7 @@ skillshare 全部命令的完整参考。
 | 一次性为每个工具设置 MCP server | [`mcp`](./mcp.md) |
 | 在受支持的工具间管理完整的插件 | [`plugin`](./plugin.md) |
 | 管理非 Skill 资源（rules、commands） | [`extras`](./extras.md) |
+| 发布共享 extra 或在本机跳过 | [`shared`](/docs/reference/commands/shared) |
 | 管理单文件 `.md` Agent | 大多数命令都支持 `agents` 或 `--kind agent` — 参见 [Agents](/docs/understand/agents) |
 | 查看哪些 Skill 占用最多上下文 token | [`analyze`](./analyze.md) |
 | 修复问题 | [`doctor`](./doctor.md) |
@@ -40,7 +41,7 @@ skillshare 全部命令的完整参考。
 | **MCP Connections** | `mcp`（`add`、`edit`、`import`、`list`、`remove`、`restore`）、`sync mcp` |
 | **Plugin Management** | `plugin`（`list`、`discover`、`add`、`import`、`unimport`、`inspect`、`sync`、`check`、`update`、`enable`、`disable`、`remove`、`prune`） |
 | **Target Management** | `target`、`project`、`diff` |
-| **Extras Management** | `extras`（`init`、`list`、`remove`、`collect`） |
+| **Extras Management** | `extras`（`init`、`list`、`remove`、`collect`）, `shared` (`init`, `status`, `add`, `localize`, `skip`, `unskip`) |
 | **Sync Operations** | `collect`、`backup`、`restore`、`trash`、`commit`、`push`、`pull` |
 | **Security & Utilities** | `analyze`、`audit`、`hub`、`log`、`doctor`、`tui`、`ui`、`completion`、`version` |
 
@@ -84,6 +85,7 @@ skillshare 全部命令的完整参考。
 | Command | Description |
 |---------|-------------|
 | [extras](./extras.md) | 管理非 Skill 资源（rules、commands、prompts） |
+| [shared](/docs/reference/commands/shared) | 发布、本地化或跳过共享 extra |
 
 ## MCP 与 Plugin
 

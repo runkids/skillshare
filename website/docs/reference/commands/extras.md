@@ -401,6 +401,20 @@ skillshare extras remove app@rules --prune
 - **`--prune`** on `remove` and `--remove-target` clears what stops being delivered: a single file goes back to how it was, a directory extra loses the files sync placed, and an extension target clears its generated files. Without it the files stay. A project whose folder is missing can still be edited.
 - In the dashboard, a project's extras are edited on its page, in the **Extras** tab: **Add extra**, **Edit target**, **Edit extra** (rename only; nothing moves on disk) and **Remove**, which offers to take the delivered files out of the project folder. The **Extras** page lists them and links to that tab.
 
+## Extras from shared settings {#shared-extras}
+
+Extras can also come from a shared settings file that [`shared.path`](/docs/reference/targets/configuration#shared) in `config.yaml` points at, so every machine using the same repository gets them. See [Share extras definitions](/docs/how-to/sharing/cross-machine-sync#shared-extras).
+
+They list, sync and show in `status` and `doctor` like extras in `config.yaml`, but they are read-only on this machine. For a name the shared file owns here, `extras init`, `remove`, `--add-target`, `--remove-target`, `--mode`, `--flatten`, `--include`/`--exclude`, the `extras list` TUI actions, and the dashboard's edits stop with:
+
+```
+shared_owned: extra "rules" comes from the shared file; edit the shared file, or run skillshare shared localize extras rules to override it on this machine
+```
+
+Nothing changes. To change it everywhere, edit the shared file and push. On one machine, run `skillshare shared localize extras <name>` to create an override or `skillshare shared skip extras <name>` to skip it. A skipped or overridden shared extra is not refused.
+
+When the shared file cannot be used, `sync extras` stops with the reason before placing anything.
+
 ## Sync Modes
 
 | Mode | Behavior |
@@ -718,7 +732,9 @@ Rules:
   kept as a drift backup first.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
-  sync comes back (or no file, if there was none). A `modified` target is kept as a
+  sync comes back (or no file, if there was none). A `copy` target counts as the
+  extra's only when sync wrote it: a file that was already identical to the source stays,
+  and the dashboard's restore preview shows it kept. A `modified` target is kept as a
   drift backup first. For a block, only that block goes; the rest of the file stays,
   and a file the block created is removed only when nothing else is left in it. `--remove-target` without `--prune` leaves the single-file target in place and
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again

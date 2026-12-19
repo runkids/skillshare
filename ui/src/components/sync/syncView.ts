@@ -640,6 +640,20 @@ export function listingFailure(err: unknown): { resources: SyncResponse; error: 
     : null;
 }
 
+async function syncExtrasForRun(run: SyncRun, failures: SyncFailure[]) {
+  try {
+    return await api.syncExtras({
+      force: run.force,
+      ...(run.project && { project: run.project.root }),
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.code !== 'extras_detach_failed') throw err;
+    const data = err.data as Awaited<ReturnType<typeof api.syncExtras>> & { error: string };
+    failures.push({ target: '', part: 'extra', error: data.error });
+    return data;
+  }
+}
+
 /**
  * Writes each included part in order. MCP is checked before anything is written and again right before it applies.
  * A failed target does not stop the run: it is returned in `failures`, like `skillshare sync --all` reports it.
@@ -693,17 +707,19 @@ export async function runSync(run: SyncRun) {
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
     ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
   );
+  // Edited content kept while detaching a shared extra that no longer applies:
+  // a recorded link or copy that changed, in place; a single file at its drift
+  // backup. Shown as warnings.
+  let kept: string[] = [];
   if (run.extras) {
-    const extras = await api.syncExtras({
-      force: run.force,
-      ...(run.project && { project: run.project.root }),
-    });
+    const extras = await syncExtrasForRun(run, failures);
     for (const e of extras.extras) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
       }
     }
+    kept = extras.detached?.retained ?? [];
   }
   if (reviewed) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
@@ -713,7 +729,7 @@ export async function runSync(run: SyncRun) {
     if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
     else await hooksApi.configure({}, await recheckHooks(), true);
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return { resources, failures, kept, ...(listingError && { listingError }) };
 }
 
 /** Each independent remedy needed for the skipped skills. */

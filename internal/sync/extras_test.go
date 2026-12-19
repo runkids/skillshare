@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -1054,5 +1055,68 @@ func TestCheckSyncStatus_TransformOutputExt(t *testing.T) {
 	}
 	if s := CheckSyncStatus(files, absSrc, tgt, "copy", false, ""); s != "drift" {
 		t.Errorf("expected drift without outputExt (looks for .md), got %s", s)
+	}
+}
+
+func TestSyncExtra_Placed(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode string
+		fallback   bool
+		spec       *ExtensionSpec
+	}{
+		{name: "copy", mode: "copy"},
+		{name: "merge", mode: "merge"},
+		{name: "transform", mode: "copy", spec: &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
+		{name: "fallback", mode: "merge", fallback: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.fallback {
+				t.Cleanup(SetFileLinksForTest(false))
+			}
+			if tc.spec != nil || tc.fallback {
+				src, dst := setupExtrasTest(t, map[string]string{"rule.md": "rule"})
+				want := "rule.md"
+				if tc.spec != nil {
+					want = "rule.toml"
+				}
+				for i := 0; i < 2; i++ {
+					result, err := syncExtraDir(src, dst, tc.mode, config.ExtraTargetConfig{}, tc.spec, ExtraSyncOptions{Track: true})
+					if err != nil {
+						t.Fatal(err)
+					}
+					expected := []string{want}
+					if i > 0 {
+						expected = nil
+					}
+					if !slices.Equal(result.Placed, expected) {
+						t.Fatalf("run %d: placed = %v", i, result.Placed)
+					}
+				}
+				return
+			}
+			src, dst := setupExtrasTest(t, map[string]string{"new.md": "new", "same.md": "same", "conflict.md": "source"})
+			if err := os.WriteFile(filepath.Join(dst, "conflict.md"), []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.mode == "copy" {
+				if err := os.WriteFile(filepath.Join(dst, "same.md"), []byte("same"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Symlink(filepath.Join(src, "same.md"), filepath.Join(dst, "same.md")); err != nil {
+				t.Fatal(err)
+			}
+			result, err := syncExtraDir(src, dst, tc.mode, config.ExtraTargetConfig{}, nil, ExtraSyncOptions{Track: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			slices.Sort(result.Placed)
+			want := []string{"new.md"}
+			if tc.mode == "merge" {
+				want = append(want, "same.md")
+			}
+			if !slices.Equal(result.Placed, want) {
+				t.Fatalf("placed = %v", result.Placed)
+			}
+		})
 	}
 }

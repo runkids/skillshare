@@ -106,6 +106,8 @@ Source: `~/.config/skillshare/extras/<name>/` (global) or `.skillshare/extras/<n
 
 Identical local files are preserved and reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
+Shared extras (`shared.path`): a global `sync extras`, `sync --all`, `pull` and the dashboard's full Sync record on this machine what they place, then detach a shared extra that was removed, skipped, moved to another target, or replaced by a `config.yaml` extra delivering elsewhere. Only recorded links (including ones sync found in place) and copies are checked: a link still into the source (or broken) or a copy whose hash matches is removed (`Detached <path>`); any other recorded entry (edited copy, a link or folder where a copy was, a file where a link was, a replaced parent folder) stays and an edited single file is saved as a drift backup (`Kept <path>`, the backup's path). Files sync never placed are untouched; narrowing a filter detaches nothing. `--json` (also `sync --all --json`) adds `detached.removed` and `detached.retained`; `sync --all --json` also warns `extra content kept: <path>`; `sync --all` detaches before syncing agents and places extras after them; the dashboard's pull returns them as `retained`. A dashboard or `extras list` TUI sync of one extra detaches only that extra's own departed deliveries (e.g. its old target); a dashboard sync of one project records but does not detach; the rest waits for the next full sync. If the placement record cannot be saved, the target reports the error and keeps what it placed; the next sync records it, except a copy already identical to the source, which a later detach then leaves. If the record cannot be read, the global extras sync stops with the error and places no extra, shared or not; `sync --all` still syncs skills, agents, MCP and hooks but exits non-zero.
+
 For full extras management (`init`, `list`, `remove`, `collect`), see [extras.md](extras.md).
 
 ## collect
@@ -135,6 +137,9 @@ Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`
 `extras`, or `root`. Inspect the configured repository rather than assuming it is
 always the skills directory. A Git-root mismatch is an error; do not relocate `.git`
 or initialize a replacement repository as an automatic recovery step.
+If the shared extras file (`shared.path`) is inside the Git root, `commit` and its
+`--dry-run` first check it for unusable settings and secret patterns, and stage
+nothing if the check fails.
 
 ## push
 
@@ -155,6 +160,14 @@ commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
 
+When the shared file is inside the Git root, `push` checks it as `commit` does,
+with each outgoing version under `config.shared.yaml`, `shared.path` and its link
+target (fully), and under earlier in-root names this machine recorded for them
+(secret patterns only), before staging and any `--pull` and again right before
+uploading. It refuses with each commit, file and reason, never the value, and the
+`git rebase -i` command; a commit refused only by the final check stays local.
+`--dry-run` checks the file and existing commits, not what it would commit.
+
 **Project mode:** Use `git push` directly on the project repo.
 
 ## pull
@@ -167,6 +180,8 @@ skillshare pull --dry-run      # Preview
 ```
 
 If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
+
+With `shared.path` set, the `sync extras` a `root` or `extras` pull runs also applies the shared extras. If the shared file cannot be used, `pull` still fetches and merges, then exits non-zero naming the cause; fix the file on the machine that published it and push.
 
 **Project mode:** Use `git pull` directly, then `skillshare sync`.
 

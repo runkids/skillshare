@@ -31,14 +31,14 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 会暂存 skills source 目录中的所有更改并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。
+`commit` 会暂存 skills source 目录中的所有更改并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。如果[共享文件](/docs/how-to/sharing/cross-machine-sync#shared-extras)位于 Git 根目录内，`commit` 会先检查其中是否有不可用的设置和密钥模式，检查失败时不暂存任何内容。`--dry-run` 也执行同样的检查。
 
 ## 选项
 
 | 标志 | 描述 |
 |------|-------------|
 | `-m, --message <msg>` | Commit 消息（默认："Update skills"） |
-| `--dry-run, -n` | 预览而不做任何更改 |
+| `--dry-run, -n` | 预览而不更改仓库；可能会在本机状态中记录共享文件的名称 |
 
 ## Git Root 作用域 {#git-root-scope}
 
