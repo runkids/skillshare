@@ -41,6 +41,7 @@ func (m *memo[T]) get(key string, read func() (T, error)) (T, error) {
 type reads struct {
 	sources  memo[*Discovery]
 	releases memo[resolvedRelease]
+	ancestry memo[bool]
 	// heads are the commits remote sources point at, which a check compares before downloading anything.
 	heads memo[string]
 	// latests are npm's latest versions of the packages Pi follows.
