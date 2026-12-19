@@ -61,6 +61,39 @@ func TestSave_RespellsBackslashProjectKeys(t *testing.T) {
 	}
 }
 
+func TestSave_RespellsBackslashMCPProjectKeys(t *testing.T) {
+	windowsOnly(t)
+	saved := saveGlobalConfig(t, `mcp:
+  servers:
+    docs: &docs
+      command: docs-server
+  projects:
+    # work app
+    ~\code\app: # keep me
+      servers:
+        docs: *docs
+    ~\code\other:
+      targets: [claude]
+`)
+	for _, want := range []string{"# work app\n", "~/code/app:", "# keep me\n", "docs: *docs\n", "~/code/other:\n"} {
+		if strings.Count(saved, want) != 1 {
+			t.Errorf("want %q once in:\n%s", want, saved)
+		}
+	}
+	if strings.Contains(saved, `\`) {
+		t.Errorf("a \\ is left in:\n%s", saved)
+	}
+}
+
+// A section that does not parse is kept as written.
+func TestSave_KeepsBackslashKeysOfInvalidMCPSection(t *testing.T) {
+	windowsOnly(t)
+	saved := saveGlobalConfig(t, "mcp:\n  projects:\n    ~\\app: {}\n  nonsense: true\n")
+	if !strings.Contains(saved, `~\app:`) {
+		t.Fatalf("an invalid section was changed:\n%s", saved)
+	}
+}
+
 func TestLoad_ReportsProjectDeclaredWithBothSeparators(t *testing.T) {
 	windowsOnly(t)
 	path := filepath.Join(t.TempDir(), "config.yaml")
