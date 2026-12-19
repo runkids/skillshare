@@ -49,10 +49,29 @@ func supportsSparseCheckoutVersion(versionOutput string) bool {
 }
 
 func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
-	subdir = strings.TrimSpace(subdir)
-	if subdir == "" {
+	return sparseCloneSubdirs(url, []string{subdir}, destPath, branch, extraEnv, onProgress)
+}
+
+// sparseCloneSubdirs sparse-clones only the named subdirectories of a repo
+// in one clone, so a group of skills from one repository fetches just their
+// folders instead of the whole tree (#1386).
+func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
+	seen := make(map[string]bool, len(subdirs))
+	uniq := make([]string, 0, len(subdirs))
+	for _, subdir := range subdirs {
+		subdir = strings.TrimSpace(subdir)
+		if subdir == "" {
+			return fmt.Errorf("sparse checkout requires non-empty subdir")
+		}
+		if !seen[subdir] {
+			seen[subdir] = true
+			uniq = append(uniq, subdir)
+		}
+	}
+	if len(uniq) == 0 {
 		return fmt.Errorf("sparse checkout requires non-empty subdir")
 	}
+	subdirs = uniq
 
 	cloneArgs := []string{"clone", "--filter=blob:none", "--no-checkout", "--depth", "1"}
 	// clone --branch rejects a commit SHA: clone the default branch and fetch
@@ -71,7 +90,7 @@ func sparseCloneSubdir(url, subdir, destPath, branch string, extraEnv []string, 
 		return err
 	}
 
-	if err := runGitCommandWithProgress([]string{"sparse-checkout", "set", "--", subdir}, destPath, extraEnv, nil); err != nil {
+	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), destPath, extraEnv, nil); err != nil {
 		return err
 	}
 

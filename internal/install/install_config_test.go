@@ -1,6 +1,9 @@
 package install
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
@@ -189,5 +192,59 @@ func TestMetadataSkillEntries_SkipsBundleSkills(t *testing.T) {
 
 	if len(got) != 1 || got[0].Name != "plain" {
 		t.Fatalf("MetadataSkillEntries = %+v, want only plain", got)
+	}
+}
+
+// Two missing skills of one repository must be restored from one sparse
+// clone of their folders, not a whole-repository clone (#1386).
+func TestDiscoverConfigGroup_SparseClone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	if !gitSupportsSparseCheckout() {
+		t.Skip("git does not support sparse-checkout")
+	}
+	tmp := t.TempDir()
+	work := filepath.Join(tmp, "work")
+	remote := filepath.Join(tmp, "remote.git")
+	for rel, content := range map[string]string{
+		"skills/a/SKILL.md": "---\nname: a\n---\n# A\n",
+		"skills/b/SKILL.md": "---\nname: b\n---\n# B\n",
+		"unrelated/big.md":  "not fetched",
+	} {
+		p := filepath.Join(work, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustRunGit(t, "", "init", work)
+	mustRunGit(t, work, "config", "user.email", "test@test.com")
+	mustRunGit(t, work, "config", "user.name", "Test")
+	mustRunGit(t, work, "add", ".")
+	mustRunGit(t, work, "commit", "-m", "init")
+	mustRunGit(t, "", "clone", "--bare", work, remote)
+
+	mk := func(name, subdir string) configSkillEntry {
+		return configSkillEntry{
+			dto:    SkillEntryDTO{Name: name},
+			source: &Source{Type: SourceTypeGitHTTPS, CloneURL: "file://" + remote, Subdir: subdir, Name: name},
+		}
+	}
+	group := configSkillGroup{cloneURL: "file://" + remote, skills: []configSkillEntry{mk("a", "skills/a"), mk("b", "skills/b")}}
+	discovery, err := discoverConfigGroup(group, nil)
+	if err != nil {
+		t.Fatalf("discoverConfigGroup() error = %v", err)
+	}
+	defer CleanupDiscovery(discovery)
+	for _, subdir := range []string{"skills/a", "skills/b"} {
+		if _, found := matchDiscoveredSkillBySubdir(discovery, subdir); !found {
+			t.Errorf("skill %s not discovered in %+v", subdir, discovery.Skills)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(discovery.RepoPath, "repo", "unrelated", "big.md")); err == nil {
+		t.Fatal("unrelated folder was fetched; group clone is not sparse")
 	}
 }
