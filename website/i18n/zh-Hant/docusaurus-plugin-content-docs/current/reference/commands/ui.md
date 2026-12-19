@@ -189,7 +189,8 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | GET | `/api/audit/rules` | 取得自訂稽核規則 YAML |
 | PUT | `/api/audit/rules` | 儲存自訂稽核規則（驗證正規表示式） |
 | POST | `/api/audit/rules` | 建立起始 audit-rules.yaml |
-| GET | `/api/audit/rules/compiled` | 合併內建規則與自訂規則後的每一條規則，以及目前生效的 profile |
+| GET | `/api/audit/rules/compiled` | 合併內建規則與自訂規則後的每一條規則、目前生效的 profile，以及內建規則是否執行 |
+| POST | `/api/audit/rules/builtin` | 關閉或重新開啟所有內建規則（`{"enabled": false}`） |
 | POST | `/api/audit/rules/toggle` | 啟用、停用或重新調整某個規則或整個 pattern 的等級 |
 | POST | `/api/audit/rules/reset` | 刪除自訂規則並還原內建預設值 |
 | PATCH | `/api/audit/policy` | 設定 `blockThreshold`、`profile`，或兩者皆設 |

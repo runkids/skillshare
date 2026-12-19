@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # strict profile but block
 | `global` | 依複合 key 對所有發現項目做完整去重（預設） |
 | `legacy` | 僅在單一 analyzer 內去重（v0.16.9 之前的行為） |
 
-### Analyzer 選擇
+### Analyzer 選擇 {#analyzer-selection}
 
 預設情況下所有 analyzer 都會執行。使用 `--analyzer` 可只執行特定的 analyzer：
 
@@ -330,6 +330,7 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 - **Create**：如果尚未存在 `audit-rules.yaml`，點擊「Create Rules File」即可建立一份
 - **Edit**：具語法標示與驗證功能的 YAML 編輯器
 - **Save**：儲存前會驗證 YAML 格式與 regex 模式
+- **內建規則**：規則清單上方的開關在你確認警告後關閉所有[內建規則](/docs/reference/commands/audit-rules#builtin-rules)，重新開啟時不再詢問
 
 可從 Audit 頁面透過「Custom Rules」按鈕進入。
 

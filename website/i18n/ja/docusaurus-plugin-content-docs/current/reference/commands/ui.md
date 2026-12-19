@@ -189,7 +189,8 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | GET | `/api/audit/rules` | カスタム監査ルールの YAML を取得 |
 | PUT | `/api/audit/rules` | カスタム監査ルールを保存（正規表現を検証） |
 | POST | `/api/audit/rules` | スターター用の audit-rules.yaml を作成 |
-| GET | `/api/audit/rules/compiled` | 組み込みルールとカスタムルールをマージした後のすべてのルール、および有効なプロファイル |
+| GET | `/api/audit/rules/compiled` | 組み込みルールとカスタムルールをマージした後のすべてのルール、有効なプロファイル、および組み込みルールが実行されるかどうか |
+| POST | `/api/audit/rules/builtin` | すべての組み込みルールをオフまたはオンに戻す（`{"enabled": false}`） |
 | POST | `/api/audit/rules/toggle` | ルールまたはパターン全体を有効化・無効化・再評価 |
 | POST | `/api/audit/rules/reset` | カスタムルールを削除し、組み込みのデフォルトに戻す |
 | PATCH | `/api/audit/policy` | `blockThreshold`、`profile`、またはその両方を設定 |

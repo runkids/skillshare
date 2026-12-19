@@ -87,6 +87,8 @@ export interface CompiledRule {
   source: string;
   /** Context that lowers this rule's findings, such as 'python-inert'. */
   severityContext?: string;
+  /** A built-in rule that is off because all built-in rules are off. */
+  builtinOff?: boolean;
 }
 
 export interface PatternGroup {
@@ -97,11 +99,20 @@ export interface PatternGroup {
   maxSeverity: string;
 }
 
+/** Whether the rules skillshare ships run, and which audit-rules.yaml decided it. */
+export interface BuiltinRulesState {
+  enabled: boolean;
+  source: 'default' | 'global' | 'project';
+  /** Number of rules skillshare ships. */
+  count: number;
+}
+
 export interface CompiledRulesResponse {
   rules: CompiledRule[];
   patterns: PatternGroup[];
   /** Preset the scan runs under: default, strict, or permissive. */
   profile: string;
+  builtin: BuiltinRulesState;
 }
 
 export interface AuditPolicy {

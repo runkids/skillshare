@@ -1,6 +1,13 @@
 import type { FieldDoc } from './fieldDocs';
 
 export const auditFieldDocs: Record<string, FieldDoc> = {
+  builtin: {
+    description:
+      'Set to false to turn off every rule skillshare ships, including rules added by later releases, so only the rules in this file run. Remove it or set true to turn them back on with your overrides. A project file overrides the global one. Analyzers are set with audit.enabled_analyzers in config.yaml.',
+    type: 'boolean',
+    allowedValues: ['true', 'false'],
+    example: 'builtin: false',
+  },
   rules: {
     description:
       'List of audit rule definitions. Each rule can define a new custom rule or override a built-in rule by matching its ID.',

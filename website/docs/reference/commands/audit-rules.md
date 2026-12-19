@@ -24,6 +24,10 @@ skillshare audit rules severity destructive-commands-2 medium      # Downgrade o
 skillshare audit rules severity --pattern destructive-commands low  # Downgrade entire group
 skillshare audit rules reset                    # Remove all custom rules, restore defaults
 
+skillshare audit rules builtin                  # Show whether built-in rules run
+skillshare audit rules builtin off              # Turn off all built-in rules (asks first)
+skillshare audit rules builtin on               # Turn built-in rules back on
+
 skillshare audit rules init                     # Create starter audit-rules.yaml
 skillshare audit rules init -p                  # Create project-level rules file
 ```
@@ -48,6 +52,47 @@ rules:
 ```
 
 Pattern-level entries use `pattern` without `id`. Merge order: pattern-level rules apply first, then id-level rules can override individual entries within a disabled group.
+
+## Turning Off Built-in Rules {#builtin-rules}
+
+To scan with your own rules only, turn off every built-in rule:
+
+```bash
+skillshare audit rules builtin off          # Global; asks before turning them off
+skillshare audit rules builtin off -p       # This project only
+skillshare audit rules builtin off --yes    # Without asking, for scripts
+skillshare audit rules builtin on           # Turn them back on
+```
+
+`off` writes `builtin: false` at the top of `audit-rules.yaml`, next to your rules:
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- Every built-in regex rule stops running, including rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
+- The `bundled-*` configuration checks and `whitespace-padding` keep running, because they are checks in code that no `regex` can replace. Turn them off by ID with `enabled: false` if you do not want them.
+- Overrides of built-in rules (`severity`, `confidence`, `files`, `enabled`) stay in the file and apply again after `builtin on`. While the rules are off, `audit rules enable <id>` saves the entry, but the rule stays off.
+- The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. Choosing what the global file already says removes the project's key instead.
+- Findings that analyzers produce without a rule keep coming: structural, dataflow, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
+- `audit rules reset` deletes the file and its `builtin` key.
+- Like the other `audit rules` changes, `builtin on` and `builtin off` rewrite the file, so comments in it are lost.
+
+`audit rules builtin --format json` prints the state, and `audit rules --format json` includes it under `builtin`:
+
+| Field | Description |
+|-------|-------------|
+| `enabled` | `false` while built-in rules are off |
+| `source` | `default`, `global` or `project`: the file that decided |
+| `count` | Number of built-in rules the switch turns off |
+
+Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page does the same and asks before turning them off.
 
 ## Custom Rules {#custom-rules}
 
@@ -128,6 +173,7 @@ Each layer (global, then project) is applied on top of the previous:
 - **`pattern` only** (no `id`) + `enabled: false` → disables all rules matching that pattern
 - **`pattern` only** + `severity` or `confidence` → overrides that field for all matching rules
 - **Pattern then id** → id-level entries can re-enable individual rules within a disabled pattern group
+- **`builtin: false`** at the top of the file → turns off all built-in rules; see [Turning Off Built-in Rules](#builtin-rules)
 
 ### Practical Templates
 
@@ -171,6 +217,12 @@ The generated file looks like this:
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off every rule skillshare ships, including rules added
+# by later releases; only the rules below run. Remove it or set builtin: true
+# to turn them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -443,6 +495,9 @@ In `audit rules --format json`, rules marked *context* above carry `"severityCon
 | `rules severity <id> <level>` | Override severity for a single rule |
 | `rules severity --pattern <p> <level>` | Override severity for all rules in a pattern group |
 | `rules reset` | Remove all custom rules (restore built-in defaults) |
+| `rules builtin` | Show whether built-in rules run, and which file decided |
+| `rules builtin off` | Turn off all built-in rules, including ones added later; asks first unless `--yes` |
+| `rules builtin on` | Turn built-in rules back on, with their overrides |
 | `rules init` | Create a starter `audit-rules.yaml` (same as `audit --init-rules`) |
 
 ## See Also

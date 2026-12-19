@@ -143,7 +143,10 @@ type yamlRule struct {
 }
 
 type rulesFile struct {
-	Rules []yamlRule `yaml:"rules"`
+	// Builtin turns the rules skillshare ships off (false) or back on (true).
+	// nil leaves the choice to the outer layer; see builtinState.
+	Builtin *bool      `yaml:"builtin,omitempty"`
+	Rules   []yamlRule `yaml:"rules"`
 }
 
 func (r rule) matchesLine(line string) bool {
@@ -239,18 +242,18 @@ func Rules() ([]rule, error) {
 		}
 
 		path := globalAuditRulesPath()
-		userYAML, err := loadUserRules(path)
+		global, err := loadUserRulesFile(path)
 		if err != nil {
 			globalRulesErr = fmt.Errorf("global user rules: %w", err)
 			return
 		}
 
-		if userYAML == nil {
+		if global == nil {
 			globalRules = builtin
 			return
 		}
 
-		merged := mergeYAMLRules(builtinYAML(), userYAML)
+		merged, _ := mergeRuleLayers(builtinYAML(), global, nil)
 		globalRules, err = compileRules(merged)
 		if err != nil {
 			globalRulesErr = fmt.Errorf("global user rules: %s: %w", path, err)
@@ -268,26 +271,21 @@ func RulesWithProject(projectRoot string) ([]rule, error) {
 		return nil, err
 	}
 
-	globalUserYAML, err := loadUserRules(globalAuditRulesPath())
+	global, err := loadUserRulesFile(globalAuditRulesPath())
 	if err != nil {
 		return nil, fmt.Errorf("global user rules: %w", err)
 	}
 
-	baseYAML := builtinYAML()
-	if globalUserYAML != nil {
-		baseYAML = mergeYAMLRules(baseYAML, globalUserYAML)
-	}
-
 	projectPath := filepath.Join(projectdir.Resolve(projectRoot), auditRulesFileName)
-	projectYAML, err := loadUserRules(projectPath)
+	project, err := loadUserRulesFile(projectPath)
 	if err != nil {
 		return nil, fmt.Errorf("project user rules: %w", err)
 	}
 
-	if projectYAML == nil && globalUserYAML == nil {
+	if project == nil && global == nil {
 		return builtin, nil
 	}
-	if projectYAML == nil {
+	if project == nil {
 		// Only global overrides, no project overrides
 		rules, err := Rules()
 		if err != nil {
@@ -296,11 +294,11 @@ func RulesWithProject(projectRoot string) ([]rule, error) {
 		return rules, nil
 	}
 
-	merged := mergeYAMLRules(baseYAML, projectYAML)
+	merged, _ := mergeRuleLayers(builtinYAML(), global, project)
 	rules, err := compileRules(merged)
 	if err != nil {
 		// Blame the global file when its rules fail on their own.
-		if globalUserYAML != nil {
+		if global != nil {
 			if _, globalErr := Rules(); globalErr != nil {
 				return nil, globalErr
 			}
@@ -354,6 +352,15 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 
 // parseRulesYAML parses YAML bytes into yamlRule slice.
 func parseRulesYAML(data []byte) ([]yamlRule, error) {
+	f, err := parseRulesFile(data)
+	if err != nil {
+		return nil, err
+	}
+	return f.Rules, nil
+}
+
+// parseRulesFile parses a whole audit-rules.yaml, the `builtin` key included.
+func parseRulesFile(data []byte) (*rulesFile, error) {
 	var f rulesFile
 	if err := yaml.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("parse YAML: %w", err)
@@ -366,12 +373,14 @@ func parseRulesYAML(data []byte) ([]yamlRule, error) {
 			return nil, fmt.Errorf("rule %q: regex and exclude are not supported", r.ID)
 		}
 	}
-	return f.Rules, nil
+	return &f, nil
 }
 
 // compileRules validates and compiles yamlRule slice into rule slice.
 func compileRules(yr []yamlRule) ([]rule, error) {
-	var rules []rule
+	// Never nil: scanners read a nil rule set as "load the global rules", so a
+	// project that switches every rule off must still get an empty set.
+	rules := make([]rule, 0, len(yr))
 	for _, y := range yr {
 		if err := validateRuleFiles(y.Files); err != nil {
 			return nil, fmt.Errorf("rule %q: %w", y.ID, err)
@@ -433,9 +442,16 @@ func compileRules(yr []yamlRule) ([]rule, error) {
 	return rules, nil
 }
 
-// loadUserRules reads an optional user audit-rules.yaml file.
+// loadUserRules reads the rules of an optional user audit-rules.yaml file.
 // Returns nil, nil if the file does not exist.
 func loadUserRules(path string) ([]yamlRule, error) {
+	f, err := loadUserRulesFile(path)
+	return f.rules(), err
+}
+
+// loadUserRulesFile reads an optional user audit-rules.yaml file, the
+// `builtin` key included. Returns nil, nil if the file does not exist.
+func loadUserRulesFile(path string) (*rulesFile, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -443,11 +459,11 @@ func loadUserRules(path string) ([]yamlRule, error) {
 		}
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	rules, err := parseRulesYAML(data)
+	f, err := parseRulesFile(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return rules, nil
+	return f, nil
 }
 
 // isPatternLevel returns true when an overlay entry targets all rules
@@ -584,6 +600,12 @@ func DefaultRulesTemplate() string {
 # Each rule needs: id, severity (CRITICAL/HIGH/MEDIUM/LOW/INFO), pattern, message, regex.
 # Optional: files (relative path.Match globs, e.g. ["*.py"]),
 # exclude (suppress match when line also matches), enabled (false to disable).
+#
+# builtin: false turns off every rule skillshare ships, including rules added
+# by later releases; only the rules below run. Remove it or set builtin: true
+# to turn them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -659,13 +681,10 @@ var (
 // Result is cached; call ResetGlobalCache() after mutating audit-rules.yaml.
 func disabledIDsGlobal() map[string]bool {
 	disabledGlobalOnce.Do(func() {
-		base := builtinYAML()
-		user, err := loadUserRules(globalAuditRulesPath())
-		if err != nil || user == nil {
-			disabledGlobalResult = extractDisabledIDs(base)
-			return
-		}
-		disabledGlobalResult = extractDisabledIDs(mergeYAMLRules(base, user))
+		// An unreadable file counts as no file, as in disabledIDsForProject.
+		global, _ := loadUserRulesFile(globalAuditRulesPath())
+		merged, _ := mergeRuleLayers(builtinYAML(), global, nil)
+		disabledGlobalResult = extractDisabledIDs(merged)
 	})
 	return disabledGlobalResult
 }
@@ -684,16 +703,10 @@ func DisabledRuleIDsForProject(projectRoot string) map[string]bool {
 // disabledIDsForProject returns IDs disabled in project mode
 // (builtin + global user + project user overrides).
 func disabledIDsForProject(projectRoot string) map[string]bool {
-	base := builtinYAML()
-	globalUser, _ := loadUserRules(globalAuditRulesPath())
-	if globalUser != nil {
-		base = mergeYAMLRules(base, globalUser)
-	}
-	projectUser, _ := loadUserRules(filepath.Join(projectdir.Resolve(projectRoot), auditRulesFileName))
-	if projectUser != nil {
-		base = mergeYAMLRules(base, projectUser)
-	}
-	return extractDisabledIDs(base)
+	global, _ := loadUserRulesFile(globalAuditRulesPath())
+	project, _ := loadUserRulesFile(filepath.Join(projectdir.Resolve(projectRoot), auditRulesFileName))
+	merged, _ := mergeRuleLayers(builtinYAML(), global, project)
+	return extractDisabledIDs(merged)
 }
 
 // ResetGlobalCache resets cached global/builtin rules so the next call to

@@ -699,6 +699,9 @@ func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to write rules: "+err.Error())
 		return
 	}
+	// The raw file can set any rule or the builtin switch, so scans must
+	// reload it.
+	audit.ResetGlobalCache()
 
 	writeJSON(w, map[string]any{"success": true})
 }
@@ -753,13 +756,59 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
 	}
+	builtin, err := audit.BuiltinRulesFor(projectRoot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
 
 	patterns := audit.PatternSummary(rules)
 	writeJSON(w, map[string]any{
 		"rules":    rules,
 		"patterns": patterns,
 		"profile":  string(policy.Profile),
+		"builtin":  builtin,
 	})
+}
+
+// builtinRulesState reports whether the built-in rules run, in project mode
+// when projectRoot is set.
+// handleSetBuiltinRules turns every built-in rule off or back on in the
+// audit-rules.yaml of the current mode. The dashboard asks before turning
+// them off; this endpoint does not.
+func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := decodeJSON(w, r, &req, defaultJSONBodyLimit); err != nil {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+		}
+		return
+	}
+	if req.Enabled == nil {
+		writeError(w, http.StatusBadRequest, "enabled required")
+		return
+	}
+
+	before, err := audit.BuiltinRulesFor(s.projectRoot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	state, err := audit.SetBuiltinRulesFor(s.projectRoot, *req.Enabled)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	if state.Enabled != before.Enabled {
+		s.writeOpsLog("audit-builtin", "ok", start, map[string]any{"builtin": state.Enabled, "scope": "ui"}, "")
+	}
+	writeJSON(w, map[string]any{"success": true, "builtin": state})
 }
 
 func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {

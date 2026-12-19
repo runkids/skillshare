@@ -23,6 +23,10 @@ skillshare audit rules severity destructive-commands-2 medium      # 降級單�
 skillshare audit rules severity --pattern destructive-commands low  # 降級整個群組
 skillshare audit rules reset                    # 移除所有自訂規則，還原預設值
 
+skillshare audit rules builtin                  # 顯示內建規則是否執行
+skillshare audit rules builtin off              # 關閉所有內建規則（先確認）
+skillshare audit rules builtin on               # 重新開啟內建規則
+
 skillshare audit rules init                     # 建立起始 audit-rules.yaml
 skillshare audit rules init -p                  # 建立 project 層級的 rules 檔案
 ```
@@ -47,6 +51,46 @@ rules:
 ```
 
 Pattern 層級的項目使用 `pattern` 而不使用 `id`。合併順序：pattern 層級規則會先套用，然後 id 層級規則可以覆寫已停用群組中的個別項目。
+
+## 關閉內建規則 {#builtin-rules}
+
+如果只想用你自己的規則掃描，可以關閉所有內建規則：
+
+```bash
+skillshare audit rules builtin off          # 全域；關閉前先確認
+skillshare audit rules builtin off -p       # 僅限此專案
+skillshare audit rules builtin off --yes    # 不詢問，適合腳本
+skillshare audit rules builtin on           # 重新開啟
+```
+
+`off` 會在 `audit-rules.yaml` 頂端、你的規則旁邊寫入 `builtin: false`：
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- skillshare 內附的所有規則都會停止執行，包括 `bundled-*` 檢查和之後版本新增的規則。你自己的規則會繼續執行，用你自己的 `regex` 取代的內建 ID 也會繼續執行。
+- 對內建規則的覆寫（`severity`、`confidence`、`files`、`enabled`）會保留在檔案中，`builtin on` 之後再次生效。關閉期間，`audit rules enable <id>` 會儲存該項目，但規則仍維持關閉。
+- 由設定了 `builtin` 的最內層檔案決定，因此專案檔案會覆寫全域檔案。如果全域檔案關閉了規則，在專案中執行 `builtin on` 會在專案檔案寫入 `builtin: true`。選擇與全域檔案相同的值時，會改為移除專案中的該鍵。
+- 分析器不經規則產生的發現仍會回報：結構、dataflow、tier、cross-skill、檔頭、analyzability、integrity 與 metadata 發現。用 [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) 選擇分析器，或停用它們的 ID。
+- `audit rules reset` 會刪除該檔案及其 `builtin` 鍵。
+- 與其他 `audit rules` 修改相同，`builtin on` 與 `builtin off` 會重寫檔案，因此檔案中的註解會遺失。
+
+`audit rules builtin --format json` 輸出狀態，`audit rules --format json` 也在 `builtin` 下包含相同內容：
+
+| 欄位 | 說明 |
+|-------|-------------|
+| `enabled` | 內建規則關閉期間為 `false` |
+| `source` | `default`、`global` 或 `project`：做出決定的檔案 |
+| `count` | 內建規則的數量 |
+
+被開關關閉的每條規則都帶有 `"builtinOff": true`。使用 `--format json` 關閉規則時需要 `--yes`。沒有終端機時，`off` 會從標準輸入讀取回答，沒有回答則取消且不做任何變更。在儀表板中，Audit Rules 頁面上的 **內建規則** 開關會執行相同操作，並在關閉前確認。
 
 ## Custom Rules {#custom-rules}
 
@@ -127,6 +171,7 @@ rules:
 - **只有 `pattern`**（沒有 `id`）+ `enabled: false` → 停用所有符合該 pattern 的規則
 - **只有 `pattern`** + `severity` 或 `confidence` → 覆寫所有符合規則的相應欄位
 - **Pattern 後接 id** → id 層級的項目可以在已停用的 pattern 群組中重新啟用個別規則
+- **檔案頂端的 `builtin: false`** → 關閉所有內建規則；請參見[關閉內建規則](#builtin-rules)
 
 ### 實務範本
 
@@ -170,6 +215,12 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off every rule skillshare ships, including rules added
+# by later releases; only the rules below run. Remove it or set builtin: true
+# to turn them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -442,6 +493,9 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 | `rules severity <id> <level>` | 覆寫單一規則的嚴重程度 |
 | `rules severity --pattern <p> <level>` | 覆寫某個 pattern 群組中所有規則的嚴重程度 |
 | `rules reset` | 移除所有自訂規則（還原內建預設值） |
+| `rules builtin` | 顯示內建規則是否執行，以及由哪個檔案決定 |
+| `rules builtin off` | 關閉所有內建規則，包括之後新增的規則；沒有 `--yes` 時先確認 |
+| `rules builtin on` | 連同覆寫一起重新開啟內建規則 |
 | `rules init` | 建立起始 `audit-rules.yaml`（與 `audit --init-rules` 相同） |
 
 ## 另請參閱
