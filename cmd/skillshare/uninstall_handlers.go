@@ -9,6 +9,7 @@ import (
 
 	"github.com/mattn/go-runewidth"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
@@ -41,7 +42,7 @@ type uninstallMode struct {
 	dryRunGitignore func(t *uninstallTarget) string // "" prints no line
 	gitignoreDir    string
 	gitignoreEntry  func(t *uninstallTarget) string // "" leaves .gitignore alone
-	beforeRemove    func(string) error
+	setupConfig     *config.Config
 	afterRemove     func(removed map[string]bool) // extra state cleanup, may be nil
 	preflight       uninstallPreflightMessages
 	bundleDeclared  func(bundle string) bool // whether bundles: still declares it
@@ -67,7 +68,7 @@ func (m *uninstallMode) items(targets []*uninstallTarget) []uninstall.Item {
 }
 
 func (m *uninstallMode) options() uninstall.Options {
-	return uninstall.Options{
+	opts := uninstall.Options{
 		SourceDir:    m.sourceDir,
 		Follow:       m.walk.Follow,
 		TrashDir:     m.trashDir,
@@ -76,6 +77,8 @@ func (m *uninstallMode) options() uninstall.Options {
 
 		BundleDeclared: m.bundleDeclared,
 	}
+	opts.WithTrackedSetups(m.setupConfig)
+	return opts
 }
 
 // withoutBundleSkills drops the skills a declared unpacked plugin bundle owns,
@@ -381,16 +384,6 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 	// Preflight refuses a linked folder that is itself a skill before it looks
 	// at git state, so a dirty checkout is never told to retry with --force.
-	if mode.beforeRemove != nil {
-		for _, t := range targets {
-			if err := mode.beforeRemove(t.name); err != nil {
-				if opts.jsonOutput {
-					return jsonError(err)
-				}
-				return err
-			}
-		}
-	}
 	checkItems := mode.items(targets)
 	if opts.dryRun {
 		for i := range checkItems {
@@ -575,6 +568,10 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// The pre-flight phase already refused or waived every dirty repo.
 	runOpts := mode.options()
 	runOpts.Force = true
+	var setupsBefore int
+	if mode.setupConfig != nil {
+		setupsBefore = len(mode.setupConfig.TrackedSetups)
+	}
 	out := uninstall.Run(mode.items(targets), runOpts)
 	if sp != nil {
 		sp.Stop()
@@ -613,6 +610,9 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// --- Phase 7: FINALIZE ---
 	if out.SaveErr != nil {
 		ui.Warning("Failed to update metadata after uninstall: %v", out.SaveErr)
+	}
+	if !opts.jsonOutput && mode.setupConfig != nil && len(mode.setupConfig.TrackedSetups) < setupsBefore {
+		ui.Note("Run skillshare sync hooks -g to remove detached hooks")
 	}
 	if len(succeeded) > 0 && mode.afterRemove != nil {
 		removedNames := map[string]bool{}

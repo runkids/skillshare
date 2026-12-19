@@ -90,3 +90,36 @@ func TestRunExtraTargets_ReportsModeAndExtensionErrors(t *testing.T) {
 		t.Fatalf("expected both errors, no sync and configured mode, got %+v", got)
 	}
 }
+
+func TestTrackedAgentSyncRechecksDestination(t *testing.T) {
+	for _, directory := range []bool{true, false} {
+		src, dst := setupExtrasTest(t, map[string]string{"reviewer.md": "new"})
+		shared := t.TempDir()
+		link, owner := filepath.Join(dst, "reviewer.md"), filepath.Join(shared, "reviewer.md")
+		if directory {
+			link, owner = filepath.Join(dst, "agents"), shared
+			dst = link
+		} else if err := os.WriteFile(owner, []byte("original"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(owner, link); err != nil {
+			t.Skip(err)
+		}
+		target := config.ExtraTargetConfig{Path: dst, Mode: "merge", Include: []string{"/*.md"}}
+		extra := config.ExtraConfig{Name: config.SetupName("_editor") + "-claude", Source: src, Targets: []config.ExtraTargetConfig{target}}
+		for _, dry := range []bool{true, false} {
+			_, err := SyncExtraTarget(extra, target, src, dst, "merge", nil, ExtraSyncOptions{DryRun: dry, Force: true})
+			if err == nil {
+				t.Errorf("expected conflict for %s (dry run %v)", link, dry)
+			}
+			if got, err := os.Readlink(link); err != nil || got != owner {
+				t.Fatalf("changed link %s: %s, %v", link, got, err)
+			}
+			if directory {
+				if _, err := os.Lstat(filepath.Join(shared, "reviewer.md")); !os.IsNotExist(err) {
+					t.Fatal("published host-specific agent to shared directory")
+				}
+			}
+		}
+	}
+}

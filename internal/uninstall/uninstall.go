@@ -12,10 +12,12 @@ import (
 	"path/filepath"
 	gosync "sync"
 
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/trackedsetup"
 	"skillshare/internal/trash"
 )
 
@@ -42,6 +44,36 @@ type Options struct {
 	// skips the ownership check, which the bundle service itself relies on to
 	// trash the skills it owns.
 	BundleDeclared func(bundle string) bool
+	// BeforeRemove runs after resolution and immediately before an item leaves
+	// the source. It can refuse the removal without changing the item.
+	BeforeRemove func(Item) error
+	// AfterRemove runs after moving a checkout or forgetting its record. An error
+	// is returned as that item's result so callers can surface cleanup failures.
+	AfterRemove func(Item) error
+}
+
+// WithTrackedSetups attaches the global setup lifecycle to CLI and dashboard
+// removals. Project removals never operate on the global declarations.
+func (o *Options) WithTrackedSetups(cfg *config.Config) {
+	if cfg == nil || len(cfg.TrackedSetups) == 0 {
+		return
+	}
+	o.BeforeRemove = func(item Item) error {
+		repo := filepath.ToSlash(item.Name)
+		if _, ok := cfg.TrackedSetups[repo]; !ok {
+			return nil
+		}
+		return trackedsetup.CheckOwner(cfg, repo)
+	}
+	o.AfterRemove = func(item Item) error {
+		if !item.Repo && !item.MetadataOnly {
+			return nil
+		}
+		if err := trackedsetup.Detach(cfg, map[string]bool{item.Name: true}); err != nil {
+			return fmt.Errorf("removed %s but failed to clean up its tracked setup: %w", item.Name, err)
+		}
+		return nil
+	}
 }
 
 // ErrDirty refuses a tracked repo with uncommitted changes.
@@ -105,6 +137,11 @@ func Preflight(items []Item, o Options) []error {
 	sem := make(chan struct{}, maxDirtyWorkers)
 	var wg gosync.WaitGroup
 	for i, item := range items {
+		if o.BeforeRemove != nil {
+			if errs[i] = o.BeforeRemove(item); errs[i] != nil {
+				continue
+			}
+		}
 		if item.MetadataOnly {
 			continue
 		}
@@ -143,8 +180,14 @@ func Run(items []Item, o Options) Outcome {
 	var gitignore []string
 	forgot := false
 	for i, item := range items {
+		out.Results[i] = Result{Item: item}
+		if o.BeforeRemove != nil {
+			if err := o.BeforeRemove(item); err != nil {
+				out.Results[i].Err = err
+				continue
+			}
+		}
 		if item.MetadataOnly {
-			out.Results[i] = Result{Item: item}
 			// Recheck the resolved name after confirmation, never the caller's Path.
 			if err := CheckRecordOnly(o.SourceDir, item.Name); err != nil {
 				out.Results[i].Err = err
@@ -155,7 +198,7 @@ func Run(items []Item, o Options) Outcome {
 			}
 			continue
 		}
-		out.Results[i] = Result{Item: item, Err: moveOut(item, o)}
+		out.Results[i].Err = moveOut(item, o)
 		if out.Results[i].Err != nil {
 			continue
 		}
@@ -177,6 +220,13 @@ func Run(items []Item, o Options) Outcome {
 		for i := range out.Results {
 			if out.Results[i].Item.MetadataOnly && out.Results[i].Err == nil {
 				out.Results[i].Err = out.SaveErr
+			}
+		}
+	}
+	if o.AfterRemove != nil {
+		for i, result := range out.Results {
+			if result.Err == nil {
+				out.Results[i].Err = o.AfterRemove(result.Item)
 			}
 		}
 	}

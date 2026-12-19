@@ -366,6 +366,10 @@ then repeat with `--accept-setup=<setup.revision>`. Never auto-accept a new revi
 
 Global whole-repository installs only. The generated extras follow Markdown files in
 `agents/claude/` and `agents/opencode/` and TOML files in `agents/codex/`.
+Use a separate agent directory for each host. Setup rejects a directory symlink
+and any filename another tracked setup already claims, even before the first sync.
+If you use `--agent-mode symlink`, switch to merge mode and verify that the
+agent directory is a real directory before adding host-specific agents.
 On POSIX, Claude Code and Codex can also use `PreToolUse` and `Stop` commands from
 `hooks/hooks.json`. Use a positive timeout and a literal command such as
 `node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same form with `${PLUGIN_ROOT}`.

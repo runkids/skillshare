@@ -12,6 +12,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	ssync "skillshare/internal/sync"
 )
 
 // Plan contains only reviewed destinations and native declarations. Its
@@ -87,10 +88,14 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 			if !filepath.IsAbs(to) {
 				return nil, fmt.Errorf("no absolute agent destination for %s", target)
 			}
+			if err := ssync.CheckAgentDirectory(to); err != nil {
+				return nil, fmt.Errorf("%s: %w", part, err)
+			}
 			files, err := os.ReadDir(path)
 			if err != nil {
 				return nil, err
 			}
+			var agentNames []string
 			for _, f := range files {
 				if !f.IsDir() && strings.HasSuffix(f.Name(), ext) {
 					file := filepath.Join(to, f.Name())
@@ -112,7 +117,11 @@ func Discover(cfg *config.Config, root, dest, selection string) (*Plan, error) {
 						return nil, err
 					}
 					p.Files = append(p.Files, file)
+					agentNames = append(agentNames, f.Name())
 				}
+			}
+			if err := checkDeclaredAgentOwnership(cfg, p.Repo, to, agentNames); err != nil {
+				return nil, err
 			}
 			p.Agents = append(p.Agents, config.ExtraConfig{
 				Name:   config.SetupName(p.Repo) + "-" + target,

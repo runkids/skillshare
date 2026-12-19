@@ -344,6 +344,8 @@ skillshare sync
 
 `skillshare install owner/editor --track --with-setup -g --dry-run`으로 확인하고 `--dry-run` 없이 다시 실행해 승인한 후 `skillshare sync --all -g`를 실행합니다. `--with-setup=agents@claude,hooks@codex`로 대상을 선택할 수 있습니다. 자동화할 때는 `--dry-run --json` 결과를 검토한 뒤 `--accept-setup=<setup.revision>`을 지정합니다.
 
+호스트마다 별도의 에이전트 디렉터리를 사용하세요. 디렉터리 심볼릭 링크와 다른 설정이 이미 지정한 파일 이름은 첫 동기화 전에도 사용할 수 없습니다. `--agent-mode symlink`를 사용 중이라면 먼저 merge 모드로 전환하고 에이전트 디렉터리가 링크가 아닌지 확인하세요.
+
 전역에서 저장소 전체를 설치할 때만 지원합니다. Claude와 OpenCode는 Markdown, Codex는 TOML을 동기화합니다. POSIX의 Claude와 Codex는 `hooks/hooks.json`의 `PreToolUse`와 `Stop`을 지원합니다. 양수 제한 시간과 `node "${PLUGIN_ROOT}/hooks/check.js"` 형식을 사용하세요. `${CLAUDE_PLUGIN_ROOT}`도 지원합니다. 저장소는 링크 없이 128 MiB 이하여야 합니다.
 
 `update` 후 동기화하면 에이전트가 갱신됩니다. 훅은 각 컴퓨터에서 다시 검토하고 동기화할 때까지 기존 코드를 사용합니다. `status -g --json`의 `setup_warnings`를 확인하세요. 호스트 신뢰 설정은 별도입니다. `tracked_setups`를 수정하지 마세요. 제거 후 `sync hooks -g`를 실행합니다. 이전 스냅샷은 유지됩니다.

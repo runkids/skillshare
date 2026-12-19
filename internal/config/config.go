@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -428,6 +429,14 @@ type TrackedSetup struct {
 // SetupName is the namespace for a tracked checkout's generated resources.
 func SetupName(repo string) string {
 	return fmt.Sprintf("tracked-%x", sha256.Sum256([]byte(repo)))[:24]
+}
+
+// Generated agent extras use SetupName(repo) followed by the host target.
+// Sync can receive a single extra without the rest of the configuration.
+var setupAgentName = regexp.MustCompile(`^tracked-[0-9a-f]{16}-.+`)
+
+func (e ExtraConfig) IsSetupAgent() bool {
+	return setupAgentName.MatchString(e.Name)
 }
 
 // Config holds the application configuration

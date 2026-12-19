@@ -182,6 +182,12 @@ func cleanEmptyInstallParents(path, stopAt string) {
 // unless force is enabled. On block or a failed scan, the repo directory is
 // removed.
 func auditTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOptions) error {
+	return auditTrackedCheckout(repoPath, result, opts, func() error { return removeAll(repoPath) })
+}
+
+// Only a staged clone belongs to the installer. Existing checkouts pass a
+// no-op cleanup for both scan errors and blocked findings.
+func auditTrackedCheckout(repoPath string, result *TrackedRepoResult, opts InstallOptions, cleanup func() error) error {
 	if opts.SkipAudit {
 		result.AuditSkipped = true
 		result.AuditThreshold = opts.AuditThreshold
@@ -202,7 +208,7 @@ func auditTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOp
 		scanResult, err = audit.ScanSkillWithFollow(repoPath, opts.SourceFollow)
 	}
 	if err != nil {
-		return scanFailedError(repoPath, err, func() error { return removeAll(repoPath) })
+		return scanFailedError(repoPath, err, cleanup)
 	}
 	result.AuditRiskScore = scanResult.RiskScore
 	result.AuditRiskLabel = scanResult.RiskLabel
@@ -224,7 +230,7 @@ func auditTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOp
 
 	if scanResult.IsBlocked && !opts.AuditOverride {
 		details := blockedFindingDetails(scanResult.Findings, threshold)
-		if removeErr := removeAll(repoPath); removeErr != nil {
+		if removeErr := cleanup(); removeErr != nil {
 			return fmt.Errorf(
 				"security audit failed — findings at/above %s detected in tracked repository:\n%s\n\nAutomatic cleanup failed for %s: %v\nManual removal is required: %w",
 				threshold,

@@ -113,6 +113,36 @@ func TestRun_RemovesSkillAndWhatInstallRecorded(t *testing.T) {
 	}
 }
 
+func TestRun_AfterRemoveFailureStillPersistsRemovalCleanup(t *testing.T) {
+	f := newFixture(t)
+	repo := f.repo(t, "_team")
+	f.opts.Store.Set("_team", &install.MetadataEntry{Tracked: true, Source: "https://example.com/team.git"})
+	if err := install.UpdateGitIgnoreBatch(f.source, []string{"_team"}); err != nil {
+		t.Fatal(err)
+	}
+	f.opts.Force = true
+	f.opts.AfterRemove = func(Item) error { return errors.New("tracked setup cleanup failed") }
+
+	out := Run([]Item{repo}, f.opts)
+	if out.Results[0].Err == nil || !strings.Contains(out.Results[0].Err.Error(), "tracked setup cleanup failed") {
+		t.Fatalf("cleanup failure was not returned: %+v", out.Results)
+	}
+	if exists(repo.Path) {
+		t.Fatal("repo should still have moved to trash")
+	}
+	saved, err := install.LoadMetadata(f.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Has("_team") {
+		t.Fatal("metadata should be pruned after the repo moved")
+	}
+	ignore, err := os.ReadFile(filepath.Join(f.source, ".gitignore"))
+	if err != nil || strings.Contains(string(ignore), "_team/") {
+		t.Fatalf(".gitignore cleanup was lost: %q, %v", ignore, err)
+	}
+}
+
 func TestRun_DirtyRepoNeedsForce(t *testing.T) {
 	f := newFixture(t)
 	repo := f.repo(t, "_team")

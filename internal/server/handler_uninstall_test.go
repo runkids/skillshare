@@ -7,12 +7,178 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/trackedsetup"
 )
+
+const trackedSetupHookManifest = `{"hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":"node \"${CLAUDE_PLUGIN_ROOT}/hooks/check.js\"","timeout":60,"statusMessage":"Check changes"}]}]}}`
+
+func installTrackedHookSetup(t *testing.T, s *Server, source, name string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("tracked hook commands require POSIX")
+	}
+	s.cfg.Targets = map[string]config.TargetConfig{"claude": {}}
+	root := filepath.Join(source, name)
+	addTrackedRepo(t, source, name)
+	if err := os.MkdirAll(filepath.Join(root, "hooks"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "hooks", "hooks.json"), []byte(trackedSetupHookManifest), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "hooks", "check.js"), []byte("console.log('check')"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := trackedsetup.Discover(s.cfg, root, root, "hooks@claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.Apply(s.cfg, root, plan.Revision); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestHandleUninstallRepo_TrackedSetupConflictPreservesCheckout(t *testing.T) {
+	s, src := newTestServer(t)
+	installTrackedHookSetup(t, s, src, "_team-skills")
+	s.cfg.Extras = append(s.cfg.Extras, config.ExtraConfig{Name: config.SetupName("_team-skills") + "-changed"})
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
+	req.SetPathValue("name", "_team-skills")
+	rr := httptest.NewRecorder()
+	s.handleUninstallRepo(rr, req)
+
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "_team-skills")); err != nil {
+		t.Fatalf("tracked checkout was removed after ownership conflict: %v", err)
+	}
+	if _, ok := s.cfg.TrackedSetups["_team-skills"]; !ok {
+		t.Fatal("tracked setup was removed after ownership conflict")
+	}
+}
+
+func TestHandleUninstallRepo_DetachesTrackedSetup(t *testing.T) {
+	s, src := newTestServer(t)
+	installTrackedHookSetup(t, s, src, "_team-skills")
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
+	req.SetPathValue("name", "_team-skills")
+	rr := httptest.NewRecorder()
+	s.handleUninstallRepo(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, ok := s.cfg.TrackedSetups["_team-skills"]; ok {
+		t.Fatal("tracked setup declaration remains in server config")
+	}
+	loaded, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := loaded.TrackedSetups["_team-skills"]; ok {
+		t.Fatal("tracked setup declaration remains on disk")
+	}
+	if err := trackedsetup.CheckOwner(loaded, "_team-skills"); err != nil {
+		t.Fatalf("orphaned setup definitions: %v", err)
+	}
+}
+
+func TestHandleBatchUninstall_DetachesTrackedSetupsPersistently(t *testing.T) {
+	s, src := newTestServer(t)
+	installTrackedHookSetup(t, s, src, "_one")
+	installTrackedHookSetup(t, s, src, "_two")
+
+	body, err := json.Marshal(batchUninstallRequest{Names: []string{"_one", "_two"}, Force: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleBatchUninstall(rr, httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(body)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct{ Summary batchUninstallSummary }
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Summary.Succeeded != 2 || resp.Summary.Failed != 0 {
+		t.Fatalf("unexpected summary: %+v", resp.Summary)
+	}
+	loaded, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.TrackedSetups) != 0 {
+		t.Fatalf("tracked setup declarations remain on disk: %+v", loaded.TrackedSetups)
+	}
+	if err := trackedsetup.CheckOwner(loaded, "_one"); err != nil {
+		t.Fatalf("orphaned setup definitions: %v", err)
+	}
+	if err := trackedsetup.CheckOwner(loaded, "_two"); err != nil {
+		t.Fatalf("orphaned setup definitions: %v", err)
+	}
+}
+
+func TestHandleUninstallRepo_TrackedSetupDetachFailureIsVisible(t *testing.T) {
+	s, src := newTestServer(t)
+	installTrackedHookSetup(t, s, src, "_team-skills")
+	t.Setenv("SKILLSHARE_CONFIG", t.TempDir()) // A directory cannot be overwritten by Save.
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?force=true", nil)
+	req.SetPathValue("name", "_team-skills")
+	rr := httptest.NewRecorder()
+	s.handleUninstallRepo(rr, req)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "failed to") {
+		t.Fatalf("expected visible detach failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "_team-skills")); !os.IsNotExist(err) {
+		t.Fatalf("expected repo moved despite cleanup failure, stat error=%v", err)
+	}
+}
+
+func TestHandleUninstallRepo_RecordOnlyDetachesTrackedSetup(t *testing.T) {
+	s, src := newTestServer(t)
+	root := installTrackedHookSetup(t, s, src, "_team-skills")
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("_team-skills", &install.MetadataEntry{Tracked: true, Source: "https://example.com/team.git"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(root, filepath.Join(t.TempDir(), "_team-skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/repos/_team-skills?recordOnly=true", nil)
+	req.SetPathValue("name", "_team-skills")
+	rr := httptest.NewRecorder()
+	s.handleUninstallRepo(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), `"movedToTrash":true`) {
+		t.Fatal("record-only uninstall reported a disk move")
+	}
+	loaded, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.TrackedSetups) != 0 {
+		t.Fatalf("tracked setup declarations remain after record-only removal: %+v", loaded.TrackedSetups)
+	}
+	if err := trackedsetup.CheckOwner(loaded, "_team-skills"); err != nil {
+		t.Fatalf("orphaned setup definitions: %v", err)
+	}
+}
 
 // Issue #190: a disabled skill (listed in .skillignore) must still be
 // uninstallable via the UI. The list handler uses DiscoverSourceSkillsAll

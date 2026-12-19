@@ -61,6 +61,13 @@ func (p *Plan) Apply(cfg *config.Config, root, revision string) error {
 	if reviewed != p.configRevision {
 		return fmt.Errorf("configuration changed during setup review; preview again")
 	}
+	for _, extra := range p.Agents {
+		for _, target := range extra.Targets {
+			if err := ssync.CheckAgentDirectory(config.ExpandPath(target.Path)); err != nil {
+				return fmt.Errorf("setup target changed after preview: %w", err)
+			}
+		}
+	}
 	if len(p.Parts) == 0 {
 		return Detach(cfg, map[string]bool{p.Repo: true})
 	}

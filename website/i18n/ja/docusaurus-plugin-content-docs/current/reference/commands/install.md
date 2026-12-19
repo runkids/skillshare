@@ -344,6 +344,8 @@ skillshare sync
 
 `skillshare install owner/editor --track --with-setup -g --dry-run` で確認し、`--dry-run` を外して承認した後、`skillshare sync --all -g` を実行します。`--with-setup=agents@claude,hooks@codex` で対象を限定できます。自動化では `--dry-run --json` の内容を確認し、`--accept-setup=<setup.revision>` を指定します。
 
+ホストごとに別のエージェントディレクトリを使ってください。ディレクトリのシンボリックリンクや、初回同期前でも別の設定で使用するファイル名は指定できません。`--agent-mode symlink` を使っている場合は、先に merge モードに切り替えてエージェントのディレクトリがリンクでないことを確認してください。
+
 リポジトリ全体のグローバルインストールが対象です。Claude と OpenCode の Markdown、Codex の TOML を同期します。POSIX の Claude と Codex は `hooks/hooks.json` の `PreToolUse` と `Stop` に対応します。正のタイムアウトと `node "${PLUGIN_ROOT}/hooks/check.js"` 形式を使います。`${CLAUDE_PLUGIN_ROOT}` も使えます。リンクを含まない 128 MiB 以下のリポジトリが対象です。
 
 `update` の後、エージェントは同期で更新されます。フックは各マシンで再確認して同期するまで以前のコードを使います。`status -g --json` の `setup_warnings` を確認してください。ホストの信頼設定は変わりません。`tracked_setups` は編集しないでください。アンインストール後は `sync hooks -g` を実行します。古いスナップショットは残ります。

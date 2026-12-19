@@ -157,7 +157,9 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			if err := src.CheckNoLink(destRel); err != nil {
 				return nil, err
 			}
-			if err := auditTrackedRepo(destPath, result, opts); err != nil {
+			// Setup review only inspects an existing checkout. Preserve it if
+			// the audit blocks or cannot run, especially for a dry-run preview.
+			if err := auditTrackedCheckout(destPath, result, opts, func() error { return nil }); err != nil {
 				return nil, err
 			}
 			if err := opts.SetupReview(destPath, destPath); err != nil {

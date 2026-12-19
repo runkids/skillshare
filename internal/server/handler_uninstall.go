@@ -249,7 +249,7 @@ func skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.It
 
 // uninstallSkills runs the shared uninstall for resolved skills and repos.
 func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall.Result {
-	out := uninstall.Run(items, uninstall.Options{
+	opts := uninstall.Options{
 		SourceDir:    s.skillsSource(),
 		Follow:       s.skillsWalk().Follow,
 		TrashDir:     s.trashBase(),
@@ -258,7 +258,11 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 		Force:        force,
 		// An unpacked plugin bundle owns its skills; force does not override it.
 		BundleDeclared: s.bundleDeclared,
-	})
+	}
+	if !s.IsProjectMode() {
+		opts.WithTrackedSetups(s.cfg)
+	}
+	out := uninstall.Run(items, opts)
 	if out.GitignoreErr != nil {
 		log.Printf("warning: failed to clean .gitignore: %v", out.GitignoreErr)
 	}

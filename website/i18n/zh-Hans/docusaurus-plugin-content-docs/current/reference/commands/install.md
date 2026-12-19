@@ -344,6 +344,8 @@ skillshare sync
 
 先运行 `skillshare install owner/editor --track --with-setup -g --dry-run`，确认后去掉 `--dry-run` 重新运行，再执行 `skillshare sync --all -g`。可用 `--with-setup=agents@claude,hooks@codex` 选择组件。自动化时先审查 `--dry-run --json` 的结果，再传入 `--accept-setup=<setup.revision>`。
 
+请为每个宿主使用单独的代理目录。配置时不接受目录符号链接，即使尚未首次同步，也不能使用其他配置已占用的文件名。如果使用了 `--agent-mode symlink`，请先切换到 merge 模式并确认代理目录不是符号链接。
+
 仅适用于全局安装整个仓库。Claude 和 OpenCode 同步 Markdown，Codex 同步 TOML。在 POSIX 上，Claude 和 Codex 支持 `hooks/hooks.json` 中的 `PreToolUse` 和 `Stop`。使用正数超时和 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也支持 `${CLAUDE_PLUGIN_ROOT}`。仓库不能含链接，大小上限为 128 MiB。
 
 `update` 后同步即可更新代理。钩子继续使用旧快照，直到在每台机器上重新审查并同步。查看 `status -g --json` 中的 `setup_warnings`。主机信任设置单独管理。请勿编辑 `tracked_setups`。卸载后运行 `sync hooks -g`，旧快照会保留。
