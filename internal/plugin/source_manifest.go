@@ -364,6 +364,15 @@ func withoutHooks(components []string) []string {
 	return slices.DeleteFunc(slices.Clone(components), func(kind string) bool { return kind == "hooks" })
 }
 
+func manifestValuePresent(raw json.RawMessage) bool {
+	switch strings.TrimSpace(string(raw)) {
+	case "", "null", "{}", "[]", `""`:
+		return false
+	default:
+		return true
+	}
+}
+
 func manifestComponents(root, target string, m map[string]json.RawMessage, components []string) []string {
 	if target == "pi" || target == "opencode" {
 		return components
@@ -409,8 +418,19 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 	_ = json.Unmarshal(m["$schema"], &schema)
 	if schema == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {"mcp.json", "mcpServers"}}
+		var extensions struct {
+			OpenAI struct {
+				Hooks json.RawMessage `json:"hooks"`
+			} `json:"com.openai"`
+		}
+		if json.Unmarshal(m["extensions"], &extensions) == nil && manifestValuePresent(extensions.OpenAI.Hooks) && !slices.Contains(components, "hooks") {
+			components = append(components, "hooks")
+		}
 	} else if target == "codex" {
 		entries = []struct{ path, kind string }{{"skills", "skills"}, {".mcp.json", "mcpServers"}, {".app.json", "apps"}}
+		if _, explicit := m["hooks"]; !explicit {
+			entries = append(entries, struct{ path, kind string }{"hooks/hooks.json", "hooks"})
+		}
 	}
 	for _, entry := range entries {
 		if _, err := os.Stat(filepath.Join(root, entry.path)); err == nil && !slices.Contains(components, entry.kind) {

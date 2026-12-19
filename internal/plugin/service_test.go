@@ -818,8 +818,8 @@ func TestCodexHookReviewOutcomeCoversInstallAndUpdate(t *testing.T) {
 	agents := &fakeAgents{version: "1.0.0"}
 	s := agents.service(t)
 	source := fixture(t)
-	writeFile(t, source, ".codex-plugin/plugin.json", `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`)
-	writeFile(t, source, "hooks/hooks.json", `{"session_start":[{"type":"command","command":"./hooks/session_start.sh"}]}`)
+	writeFile(t, source, ".codex-plugin/plugin.json", `{"name":"demo","version":"1.0.0","skills":"./skills"}`)
+	writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh","statusMessage":"Loading plugin context"}]}]}}`)
 	writeFile(t, source, "hooks/session_start.sh", "#!/bin/sh\nprintf 'initial hook\\n'\n")
 
 	const wantKey = "plugins.outcome.codexHookReview"
@@ -848,27 +848,39 @@ func TestCodexHookReviewOutcomeCoversInstallAndUpdate(t *testing.T) {
 	}
 }
 
-func TestCodexHookReviewOutcomeOnlyCoversCodexHookInstalls(t *testing.T) {
+func TestCodexHookReviewOutcomeCoversSupportedDeclarations(t *testing.T) {
 	for _, test := range []struct {
-		name, target string
-		hooks        bool
-		wantKey      string
+		name, target, manifest string
+		hooks                  bool
+		portable               bool
+		wantKey                string
 	}{
-		{name: "codex without hooks", target: "codex"},
-		{name: "claude with hooks", target: "claude", hooks: true},
-		{name: "codex with hooks", target: "codex", hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex without hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`},
+		{name: "codex default hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "codex explicit empty hooks", target: "codex", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":[]}`, hooks: true},
+		{name: "portable OpenAI hooks", target: "codex", manifest: `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0","extensions":{"com.openai":{"hooks":"./hooks/hooks.json"}}}`, hooks: true, portable: true, wantKey: "plugins.outcome.codexHookReview"},
+		{name: "claude with hooks", target: "claude", manifest: `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`, hooks: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			agents := &fakeAgents{version: "1.0.0"}
 			s := agents.service(t)
 			source := fixture(t)
-			if test.hooks {
-				manifest := ".codex-plugin/plugin.json"
-				if test.target == "claude" {
-					manifest = ".claude-plugin/plugin.json"
+			if test.portable {
+				if err := os.Remove(filepath.Join(source, ".codex-plugin", "plugin.json")); err != nil {
+					t.Fatal(err)
 				}
-				writeFile(t, source, manifest, `{"name":"demo","version":"1.0.0","skills":"./skills","hooks":"./hooks/hooks.json"}`)
-				writeFile(t, source, "hooks/hooks.json", `{"session_start":[]}`)
+			}
+			manifest := ".codex-plugin/plugin.json"
+			if test.target == "claude" {
+				manifest = ".claude-plugin/plugin.json"
+			}
+			if test.portable {
+				manifest = "plugin.json"
+			}
+			writeFile(t, source, manifest, test.manifest)
+			if test.hooks {
+				writeFile(t, source, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ${PLUGIN_ROOT}/hooks/session_start.sh"}]}]}}`)
 			}
 			r := Request{Action: "add", Source: source, Targets: []string{test.target}}
 			outcome := applyPluginOutcome(t, s, r)
