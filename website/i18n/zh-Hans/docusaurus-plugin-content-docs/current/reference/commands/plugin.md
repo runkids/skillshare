@@ -78,9 +78,11 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--share` | 把导入 plugin 的[原生 ID 与 marketplace](#native-ids) 记录到共享配置，让其他机器从 Agent 的 marketplace 安装（从 Claude 或 Codex `import`） |
 | `--accept-native` | 允许 `sync` 或 `update` 从 Agent 自己的 marketplace 安装共享配置声明的[原生 ID](#native-ids)；当没有终端或 dashboard 审核批准时需要 |
 | `--machine-local` | 把 `enable` 或 `disable` 保存到[仅限这台机器](#machine-local)的 plugin 状态，而不是共享配置 |
-| `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
+| `--all`, `-a` | 更新所有受管理的插件（仅限 `update`，不能与软件包名称、`--source-ref`、`--track` 或 `--tag-prefix` 一起使用） |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
-| `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
+| `--source-ref REF` | 为 `discover`、`add` 和 `update` 指定 Git 分支、标签或提交，仅适用于远程来源 |
+| `--track release` | 在 `add` 或指定名称的 `update` 中跟踪 GitHub 稳定版 |
+| `--tag-prefix PREFIX` | `--track release` 的标签前缀，默认是 `v`。纯版本号用 `--tag-prefix ""` |
 | `--entry PATH` | Explicit built OpenCode JS/TS entry, or a [Herdr launcher](#herdr-app) executable, relative to the package root (`discover` and `add`) |
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
@@ -475,6 +477,22 @@ skillshare plugin add ./opencode-package --target opencode --no-tui
 skillshare plugin import npm:my-pi-package --from pi --name my-package --no-tui
 ```
 
+## 跟踪 GitHub 正式发布的版本
+
+Git 插件默认跟踪仓库的默认分支。如果同一仓库发布多个插件，可以先预览切换现有 `kata-codex` 绑定的效果。
+
+```bash
+skillshare plugin update kata-codex --target codex --track release --tag-prefix codex-v --dry-run --json
+```
+
+在仪表板中添加或编辑插件时，选中**跟踪 GitHub 稳定版本**，将**标签前缀**设为 `codex-v`。在命令行中，`--track release` 和 `--source-ref` 只能二选一。应用前请检查 JSON 预览中的 `releaseTag` 和 `commit`。
+
+Skillshare 从已发布的版本中筛选前缀完全匹配的标签，去掉前缀后按 SemVer 选择最高稳定版。本例会排除 `codex-v0.8.0-rc.1` 和 `claude-code-v3.12.0`，选中 `codex-v0.7.1`。草稿、预发布版和未发布的标签均会跳过。仅支持 Skillshare 直接解析的 GitHub Git 来源，不支持本地目录、npm、从原生市场导入的插件或已解包的插件。
+
+共享配置保存 `track: release` 和可选的 `tag_prefix`，本地记录保存 `release_tag`、提交和摘要。首次同步或策略变更时会解析版本，日常同步保留已安装的版本。用 `plugin check` 查看候选版本，`plugin update --all` 只安装一次。查询失败、找不到匹配版本、标签指向变更或版本回退时，该绑定保持不变，其他更新继续。
+
+若已安装的提交领先于发布版本或不在其历史中，同步和批量更新会暂缓切换。核对两个提交后，将上述命令中的 `--dry-run` 换成预览提供的 `--revision ID` 再执行。预览失效后请重新预览。原生客户端仍可能要求批准钩子。要退出版本跟踪，去掉发布相关参数并运行 `skillshare plugin update kata-codex --target codex --source-ref main`。
+
 ## Refs 与显式 entries
 
 **Add plugin** 在来源旁接受可选的 Git ref；检测不到 OpenCode entry 时，可在 OpenCode 那一行填写。留空即可使用正常的引导流程。
@@ -489,7 +507,7 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 ```
 
 共享绑定记录 `source_ref`；解析出的 `commit` 保存在本机记录。安装使用的是已审阅的 commit；`check` 和 `update`
-会重新解析配置的 ref，因此分支可以继续推进，而 commit 则保持锁定。没有配置 ref 时，`check` 会先询问远端默认分支指向哪个 commit，只有与已安装的 commit 不同时才下载来源。`--revision` 是一个预览
+会重新解析配置的 ref，因此分支可以继续推进，而 commit 则保持锁定。没有配置 ref 或版本跟踪策略时，`check` 会先询问远端默认分支指向哪个 commit，只有与已安装的 commit 不同时才下载来源。`--revision` 是一个预览
 token，而不是 Git ref。`--entry` 是相对于每个候选 package root 的路径，且必须已存在；
 它不会触发构建或 package manager 安装。
 
@@ -566,7 +584,7 @@ capabilities 和清单 schemas 会在运行时检查；不受支持的操作会�
 
 ## 共享声明与本机安装 {#host-state}
 
-`plugins.version: 2` 在全局／项目配置中保存 source、ref、plugin、entry、各目标的来源与 `sync` 选择，或 `imported: true`。目标来源会明确记录，因此修改软件包默认值不会切换其他目标的发行内容。
+`plugins.version: 2` 在全局／项目配置中保存 source、ref、`track`、`tag_prefix`、plugin、entry、各目标的来源与 `sync` 选择，或 `imported: true`。目标来源会明确记录，因此修改软件包默认值不会切换其他目标的发行内容。
 
 ```yaml
 plugins:
@@ -582,7 +600,7 @@ plugins:
 
 原生 ID、已检查的 commit/digest/version、Pi 注册引用、待处理操作与[自己的选择](#machine-local)保存在 `<StateDir>/plugins/<config-path-hash>/state.json`（本机格式 version 1）。StateDir 必须保留在各机器本地。状态以配置文件的**绝对路径**区分：移动或重命名项目／配置文件会建立新的状态空间，不会自动跟踪或清理原有安装。请先通过原配置位置移除安装，或在新位置明确管理／导入。
 
-sync、普通 update、验证、失败与重试不会改写共享声明。`update --source-ref` 仅在 ref 改变时更新声明。读取会在本地操作锁下保存旧格式证据，不修改共享 YAML。锁被其他操作持有时，会将保存延后至该操作或下次读取。add、import、选择与 remove 会保存必要的声明变更并检查外部修改；这不会合并同时发生的 Syncthing 编辑。
+sync、普通 update、验证、失败与重试不会改写共享声明。指定名称的更新可以更改共享 ref 或版本跟踪策略。读取会在本地操作锁下保存旧格式证据，不修改共享 YAML。锁被其他操作持有时，会将保存延后至该操作或下次读取。add、import、选择与 remove 会保存必要的声明变更并检查外部修改；这不会合并同时发生的 Syncthing 编辑。
 
 来源检查与 commit 固定是**各机器独立**的。分支 ref 在该机器安装或更新时解析，因此非交互 sync 可能安装比另一台机器检查时更新的 commit。ref 变更也会在本地解析。若所有机器必须使用相同版本，请将 `source_ref` 设为 commit SHA。本地来源路径也必须在各机器存在。
 

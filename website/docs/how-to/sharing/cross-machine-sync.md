@@ -200,6 +200,8 @@ non-interactive sync may install a newer commit than another machine reviewed.
 Use a commit SHA as `source_ref` when every machine must use the same revision.
 Local source paths must exist on each machine.
 
+With `--track release`, each machine resolves the highest matching stable GitHub release on first sync or when the policy changes. Routine sync keeps the installed release. Run `skillshare plugin update --all` on each machine to pick up later releases.
+
 Native-only declarations show **Import required on this machine** and sync skips
 them. Install in the native client, then run
 `skillshare plugin import LOCAL-ID --from TARGET --name NAME` on each machine.

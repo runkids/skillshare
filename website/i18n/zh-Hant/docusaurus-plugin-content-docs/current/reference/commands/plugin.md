@@ -77,9 +77,11 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--share` | 把匯入 plugin 的[原生 ID 與 marketplace](#native-ids) 記錄到共用設定，讓其他機器從 Agent 的 marketplace 安裝（從 Claude 或 Codex `import`） |
 | `--accept-native` | 允許 `sync` 或 `update` 從 Agent 自己的 marketplace 安裝共用設定宣告的[原生 ID](#native-ids)；當沒有終端機或 dashboard 審核核准時需要 |
 | `--machine-local` | 把 `enable` 或 `disable` 儲存到[僅限這台機器](#machine-local)的 plugin 狀態，而不是共用設定 |
-| `--all`, `-a` | 更新所有受管理的 plugins（僅限 `update`；不可與套件名稱或 `--source-ref` 同時使用） |
+| `--all`, `-a` | 更新所有受管理的外掛（僅限 `update`，不可與套件名稱、`--source-ref`、`--track` 或 `--tag-prefix` 同時使用） |
 | `--dry-run`, `-n` | 預覽而不變更 Skillshare 或 Agent 設定 |
 | `--source-ref REF` | 用於 `discover`、`add`、`update` 的 Git branch、tag 或 commit；僅限遠端 source |
+| `--track release` | 在 `add` 或指定名稱的 `update` 中追蹤 GitHub 穩定版 |
+| `--tag-prefix PREFIX` | `--track release` 的標籤前綴，預設為 `v`。純版本號請用 `--tag-prefix ""` |
 | `--entry PATH` | 明確指定已建置的 OpenCode JS/TS 進入點，或 [Herdr 啟動器](#herdr-app)的執行檔，相對於套件根目錄（`discover` 與 `add`） |
 | `--place` | 要求把 mod 的面板加到正在使用的 Herdr 版面，無法加入時就失敗（對 `--target herdr-app` 新增單一 mod 的 `add`；參見 [Herdr app](#herdr-app)） |
 | `--no-place` | 只新增 Herdr mod 的檔案，不把它的面板加到版面（僅限 `add`） |
@@ -475,6 +477,22 @@ skillshare plugin add ./opencode-package --target opencode --no-tui
 skillshare plugin import npm:my-pi-package --from pi --name my-package --no-tui
 ```
 
+## 追蹤 GitHub 正式發行的版本
+
+Git 外掛預設追蹤儲存庫的預設分支。若同一儲存庫發行多個外掛，可先預覽切換現有 `kata-codex` 綁定的效果。
+
+```bash
+skillshare plugin update kata-codex --target codex --track release --tag-prefix codex-v --dry-run --json
+```
+
+在儀表板新增或編輯外掛時，勾選**追蹤 GitHub 穩定版本**，將**標籤前綴**設為 `codex-v`。在命令列中，`--track release` 和 `--source-ref` 只能擇一使用。套用前請檢查 JSON 預覽中的 `releaseTag` 和 `commit`。
+
+Skillshare 從已發行版本中篩選前綴完全相符的標籤，移除前綴後依 SemVer 選擇最高穩定版。本例會排除 `codex-v0.8.0-rc.1` 和 `claude-code-v3.12.0`，選取 `codex-v0.7.1`。草稿、預發行版與未發行的標籤都會略過。僅支援 Skillshare 直接解析的 GitHub Git 來源，不支援本機目錄、npm、從原生市集匯入的外掛或已解開的外掛。
+
+共用設定儲存 `track: release` 和選用的 `tag_prefix`，本機記錄儲存 `release_tag`、commit 和摘要。首次同步或策略變更時會解析版本，日常同步保留已安裝的版本。用 `plugin check` 查看候選版本，`plugin update --all` 只安裝一次。查詢失敗、找不到相符版本、標籤指向變更或版本倒退時，該綁定維持原狀，其他更新繼續。
+
+若已安裝的 commit 領先發行版或不在其歷史中，同步與批次更新會暫緩切換。核對兩個 commit 後，將上述指令中的 `--dry-run` 換成預覽提供的 `--revision ID` 再執行。預覽失效後請重新預覽。原生用戶端仍可能要求核准掛鉤。若要停止版本追蹤，移除發行相關參數並執行 `skillshare plugin update kata-codex --target codex --source-ref main`。
+
 ## Refs and explicit entries
 
 **Add plugin** 在來源旁可填選填的 Git ref；偵測不到 OpenCode entry 時，可在 OpenCode 那一列填寫。一般的引導流程可以留空。
@@ -489,7 +507,7 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 ```
 
 共用綁定會記錄 `source_ref`；解析後的 `commit` 保存在本機記錄。安裝使用的是已檢視過的 commit；`check` 與
-`update` 會重新解析設定的 ref，因此某個 branch 可以持續前進，而 commit 仍維持固定。沒有設定 ref 時，`check` 會先問遠端預設 branch 指向哪個 commit，只有和已安裝的 commit 不同時才下載來源。`--revision`
+`update` 會重新解析設定的 ref，因此某個 branch 可以持續前進，而 commit 仍維持固定。沒有設定 ref 或發行版追蹤策略時，`check` 會先問遠端預設 branch 指向哪個 commit，只有和已安裝的 commit 不同時才下載來源。`--revision`
 是預覽用的 token，不是 Git ref。`--entry` 是相對於各候選項套件根目錄的路徑，且必須已經存在；
 它不會觸發 build 或 package manager 安裝。
 
@@ -558,7 +576,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
 
 ## 共用宣告與本機安裝 {#host-state}
 
-`plugins.version: 2` 在全域／專案設定中儲存 source、ref、plugin、entry、各目標的來源與 `sync` 選擇，或 `imported: true`。目標來源會明確記錄，因此修改套件預設值不會切換其他目標的發行內容。
+`plugins.version: 2` 在全域／專案設定中儲存 source、ref、`track`、`tag_prefix`、plugin、entry、各目標的來源與 `sync` 選擇，或 `imported: true`。目標來源會明確記錄，因此修改套件預設值不會切換其他目標的發行內容。
 
 ```yaml
 plugins:
@@ -574,7 +592,7 @@ plugins:
 
 原生 ID、已檢視的 commit/digest/version、Pi 註冊參照、待處理操作與[自己的選擇](#machine-local)儲存在 `<StateDir>/plugins/<config-path-hash>/state.json`（本機格式 version 1）。StateDir 必須留在各機器本機。狀態以設定檔的**絕對路徑**區分：移動或重新命名專案／設定檔會建立新的狀態空間，不會自動追蹤或清理原有安裝。請先透過原設定位置移除安裝，或在新位置明確管理／匯入。
 
-sync、一般 update、驗證、失敗與重試不會改寫共用宣告。`update --source-ref` 僅在 ref 改變時更新宣告。讀取會在本機操作鎖下保存舊格式證據，不修改共用 YAML。鎖被其他操作持有時，會將保存延後至該操作或下次讀取。add、import、選擇與 remove 會儲存必要的宣告變更並檢查外部修改；這不會合併同時發生的 Syncthing 編輯。
+sync、一般 update、驗證、失敗與重試不會改寫共用宣告。指定名稱的更新可以變更共用 ref 或版本追蹤策略。讀取會在本機操作鎖下保存舊格式證據，不修改共用 YAML。鎖被其他操作持有時，會將保存延後至該操作或下次讀取。add、import、選擇與 remove 會儲存必要的宣告變更並檢查外部修改；這不會合併同時發生的 Syncthing 編輯。
 
 來源檢視與 commit 固定是**各機器獨立**的。分支 ref 在該機器安裝或更新時解析，因此非互動 sync 可能安裝比另一台機器檢視時更新的 commit。ref 變更也會在本機解析。若所有機器必須使用相同版本，請將 `source_ref` 設為 commit SHA。本機來源路徑也必須在各機器存在。
 

@@ -190,6 +190,8 @@ Skillshare 把凭据保存为 `fromEnv` 引用，从不保存实际的值。请�
 
 在新机器上运行 `skillshare plugin sync`，检查来源并使用本机 snapshot 路径安装。检查与 commit 固定是各机器独立的；分支 ref 在安装或更新时解析，非交互 sync 可能安装比另一台机器检查时更新的 commit。若需要相同版本，请将 `source_ref` 设为 commit SHA。本地来源路径必须在每台机器上存在。
 
+使用 `--track release` 后，每台机器在首次同步或策略变更时选择符合条件的最高 GitHub 稳定版。日常同步保留已安装的版本。要获取后续版本，请在各机器上运行 `skillshare plugin update --all`。
+
 native-only 声明显示**此机器需要导入**，sync 会跳过。请在每台机器的原生客户端中安装后，再运行 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`。导入已有来源声明只保存本机安装记录，其他机器的来源配置与安装保持不变。
 
 来自 Agent 自己 marketplace 的 Claude 或 Codex plugin，也可以改用原生 ID 共享：用 `--share` 导入一次，其他每台机器会在下次 sync 时从该 marketplace 安装。Skillshare 不会审查该内容，因此没有终端的 sync 会等待 `skillshare plugin sync --accept-native`。参见[跨机器共享的原生 ID](/docs/reference/commands/plugin#native-ids)。

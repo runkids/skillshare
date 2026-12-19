@@ -31,14 +31,32 @@ preview and apply. Repeat `--target` to select several supported clients. Use
 separate from `--revision`, the token that binds an apply to a reviewed preview.
 `add` installs the selected targets immediately; `sync plugins` reconciles
 managed target selection, while `plugin update` refreshes upstream content.
-When adding a new package, omit `--source-ref` to follow the remote's default branch
+When adding a new package, omit `--source-ref` and `--track` to follow the remote's default branch
 or the ref named in a GitHub folder or Herdr mod link. Updates reuse the selected ref;
 omitting the flag on update does not unpin an existing package.
 Adding a plugin does not schedule automatic updates; run `check` and `update` later.
-`sync --all` does not sync plugins unless `--plugins` is added (`sync --all --plugins` runs plugin sync last; it never updates); use `plugin update --all` (`-a`) to update all managed plugins.
+`sync --all` does not sync plugins unless `--plugins` is added (`sync --all --plugins` runs plugin sync last); use `plugin update --all` (`-a`) to update all managed plugins.
 To follow a branch again after a pin, run `plugin update NAME --source-ref BRANCH`: the stored
 ref becomes that branch, and later updates fetch its latest commit. Pin a tag or commit only
 when the user asks for that version.
+
+For a GitHub Git source managed by Skillshare, use `--track release` on
+`plugin add` or a named `plugin update` only when the user wants stable releases.
+The literal tag prefix defaults to `v`. Use `--tag-prefix ""` for bare versions
+or select a plugin's prefix in a shared repository.
+
+```bash
+skillshare plugin update demo --target claude --track release --tag-prefix claude-v -g --dry-run --json
+```
+
+Check the selected tag and commit. Skillshare chooses the highest stable SemVer
+among matching published releases. Sync resolves first installs and changed
+policies. Use `plugin update` for later releases. If the installed commit falls
+outside the release history, sync and bulk update leave it pending. Review both
+commits with the user before repeating the named update with the preview's
+`--revision ID` in place of `--dry-run`. Never substitute the branch on lookup
+failure. A moved tag or downgrade requires a separate decision to pin a SHA.
+A named update with `--source-ref` alone clears release tracking.
 
 Discovery reads the source root for plugin manifests and marketplaces. To use a package
 inside a GitHub repository, pass the package folder's `https://github.com/OWNER/REPO/tree/REF/PATH`
@@ -163,7 +181,7 @@ skillshare plugin remove demo --dry-run --json -g
 ```
 
 `update --all` (`-a`) updates all managed packages (optionally filtered by `--target`);
-it cannot be combined with a package name or `--source-ref`. In `--all` mode, broken
+it cannot be combined with a package name, `--source-ref` or release flags. In `--all` mode, broken
 sources or unavailable targets are isolated to the affected bindings so healthy packages
 still update while any failure returns a nonzero exit code. `update NAME` for several
 targets (no `--target`, or more than one) isolates them the same way; with nothing else to update, or one `--target`, it blocks.
@@ -359,12 +377,12 @@ automation must provide explicit arguments and use `--json` or `--no-tui`.
 
 ## Shared plugin intent and local state
 
-Shared `plugins.version: 2` declares package source/ref/plugin/entry, effective
+Shared `plugins.version: 2` declares the package source, ref or release policy, plugin, entry, effective
 per-target sources and selection, or `imported: true`. Native IDs, reviewed
-commit/digest/version, Pi registration references and pending actions stay in
+commit/digest/version, applied release tag, Pi registration references and pending actions stay in
 `<StateDir>/plugins/<config-path-hash>/state.json` (version 1). Keep StateDir local.
-Sync, normal update and retry never rewrite shared YAML; `update --source-ref`
-changes intent only when the ref differs. Reads persist local legacy hints without changing shared YAML.
+Sync, routine updates and retries preserve shared YAML. A named update can
+change the shared ref or release policy. Reads persist local legacy hints without changing shared YAML.
 
 Each host reviews source installs independently and generates local native IDs.
 Branch refs resolve on that host at install/update time, including non-interactive

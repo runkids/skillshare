@@ -72,9 +72,11 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--share` | インポートした plugin の[ネイティブ ID と marketplace](#native-ids) を共有設定に記録し、他のマシンが Agent の marketplace からインストールできるようにします（Claude または Codex からの `import`） |
 | `--accept-native` | 共有設定が宣言する[ネイティブ ID](#native-ids) を、Agent 自身の marketplace から `sync` または `update` でインストールすることを許可します。ターミナルやダッシュボードで承認できない場合に必要です |
 | `--machine-local` | `enable` または `disable` を共有設定ではなく、[このマシンだけ](#machine-local)の plugin 状態に保存 |
-| `--all`, `-a` | すべての管理下 plugin を更新（`update` のみ。package 名や `--source-ref` とは併用不可） |
+| `--all`, `-a` | 管理対象の全プラグインを更新（`update` のみ。パッケージ名、`--source-ref`、`--track`、`--tag-prefix` とは併用不可） |
 | `--dry-run`, `-n` | Skillshare または Agent の設定を変更せずにプレビュー |
 | `--source-ref REF` | `discover`、`add`、`update` 用の git ブランチ、タグ、またはコミット。リモート source のみ |
+| `--track release` | `add` または名前を指定した `update` で GitHub の安定版を追跡 |
+| `--tag-prefix PREFIX` | `--track release` 用の接頭辞。既定は `v`。バージョン番号だけのタグには `--tag-prefix ""` を指定 |
 | `--entry PATH` | package ルートからの相対パスで明示的にビルド済みの OpenCode JS/TS エントリ、または [Herdr ランチャー](#herdr-app)の実行ファイルを指定（`discover` と `add`） |
 | `--place` | mod のパネルを使用中の Herdr レイアウトへ必ず追加し、追加できない場合は失敗にする（`--target herdr-app` での mod 1 つの `add`。[Herdr app](#herdr-app) を参照） |
 | `--no-place` | Herdr mod のファイルだけを追加し、パネルはレイアウトに追加しない（`add` のみ） |
@@ -474,6 +476,22 @@ skillshare plugin add ./opencode-package --target opencode --no-tui
 skillshare plugin import npm:my-pi-package --from pi --name my-package --no-tui
 ```
 
+## GitHub の公開リリースを追跡する
+
+Git プラグインは通常、既定のブランチを追跡します。複数のプラグインを公開するリポジトリで、既存の `kata-codex` だけをリリース追跡に切り替える例です。
+
+```bash
+skillshare plugin update kata-codex --target codex --track release --tag-prefix codex-v --dry-run --json
+```
+
+ダッシュボードでプラグインを追加または編集する場合は、**GitHub の安定版リリースを追跡** を選び、**タグの接頭辞** に `codex-v` を入力します。CLI では `--track release` と `--source-ref` のどちらか一方を指定します。適用前に JSON プレビューの `releaseTag` と `commit` を確認してください。
+
+Skillshare は接頭辞が完全に一致する公開リリースから、接頭辞を除いた SemVer が最も高い安定版を選びます。この例では `codex-v0.8.0-rc.1` や `claude-code-v3.12.0` を除外して `codex-v0.7.1` を選びます。下書き、プレリリース、タグだけのものは対象外です。Skillshare が直接解決する GitHub の Git ソース専用で、ローカルディレクトリ、npm、ネイティブマーケットプレイスからのインポート、展開済みバンドルには使えません。
+
+共有設定には `track: release` と任意の `tag_prefix`、ローカルには `release_tag`、コミット、ダイジェストを保存します。初回同期と設定変更時にリリースを解決し、通常の同期では現行版を維持します。`plugin check` で候補を確認し、`plugin update --all` で一度だけ更新します。取得失敗、該当なし、タグの移動、旧版への後退があれば、その対象を変更せず他の更新を続けます。
+
+インストール済みのコミットがリリースより先にある場合や履歴に含まれない場合、同期と一括更新は切り替えを保留します。両方のコミットを確認し、上のコマンドの `--dry-run` をプレビューの `--revision ID` に置き換えて再実行してください。無効になったら再度プレビューします。クライアントでフックの承認が必要な場合があります。追跡を解除するにはリリース用のフラグを外し、`skillshare plugin update kata-codex --target codex --source-ref main` を実行します。
+
 ## Ref と明示的なエントリ
 
 **Add plugin** では、ソースの横で任意の Git ref を、OpenCode の entry を検出できないときは OpenCode の行で entry を指定できます。通常のガイド付きフローでは空のままにしてください。ターミナルウィザードも同じフラグを受け付け、自動化には以下を使用できます。
@@ -486,7 +504,7 @@ skillshare plugin add ./lantern --entry bin/lantern-app --target herdr-app --no-
 skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --json
 ```
 
-共有バインディングには `source_ref` を記録し、解決済みの `commit` はローカルの記録に保存します。インストールには reviewed されたコミットが使われます。`check` と `update` は設定された ref を再度解決するため、コミットが固定されたままブランチが進むことがあります。ref を設定していない場合、`check` はまずリモートのデフォルトブランチが指す commit を問い合わせ、インストール済みの commit と異なるときだけソースをダウンロードします。`--revision` は Git ref ではなくプレビュートークンです。`--entry` は各候補の package ルートからの相対パスであり、既に存在している必要があります。ビルドや package manager のインストールをトリガーすることはありません。
+共有バインディングには `source_ref` を記録し、解決済みの `commit` はローカルの記録に保存します。インストールには reviewed されたコミットが使われます。`check` と `update` は設定された ref を再度解決するため、コミットが固定されたままブランチが進むことがあります。ref もリリース追跡も設定していない場合、`check` はまずリモートのデフォルトブランチが指す commit を問い合わせ、インストール済みの commit と異なるときだけソースをダウンロードします。`--revision` は Git ref ではなくプレビュートークンです。`--entry` は各候補の package ルートからの相対パスであり、既に存在している必要があります。ビルドや package manager のインストールをトリガーすることはありません。
 
 Copilot と Antigravity CLI のインストールは、reviewed されたローカルスナップショットを使用します。インポートには再インストール用の reviewed source がありません。削除後は、ネイティブクライアントでインストールしてから再度 sync してください。Grok もインストール/再インストール前にネイティブな trust が必要です。Skillshare はネイティブな trust の承認フラグを提供しません。
 
@@ -524,7 +542,7 @@ Muse Code は、レビュー済みのスナップショットを `muse plugins i
 
 ## 共有宣言とマシンごとのインストール {#host-state}
 
-`plugins.version: 2` は global/project 設定に source、ref、plugin、entry、ターゲットごとのソースと `sync` 選択、または `imported: true` を保存します。ターゲットのソースは明示的に保存されるため、パッケージの既定値を変えても別の配布物には切り替わりません。
+`plugins.version: 2` は global/project 設定に source、ref、`track`、`tag_prefix`、plugin、entry、ターゲットごとのソースと `sync` 選択、または `imported: true` を保存します。ターゲットのソースは明示的に保存されるため、パッケージの既定値を変えても別の配布物には切り替わりません。
 
 ```yaml
 plugins:
@@ -540,7 +558,7 @@ plugins:
 
 ネイティブ ID、確認済みの commit/digest/version、Pi 登録参照、保留中の操作、[このマシン独自の選択](#machine-local)は `<StateDir>/plugins/<config-path-hash>/state.json`（ローカル形式 version 1）に保存します。StateDir はマシンごとに保持してください。状態は設定ファイルの**絶対パス**で識別されます。プロジェクトや設定を移動・改名すると新しい状態領域になり、以前のインストールは追跡も削除もされません。移動前に旧設定から削除するか、移動先で明示的に管理・インポートしてください。
 
-sync、通常の update、検証、失敗、再試行は共有宣言を書き換えません。`update --source-ref` は ref が変わったときだけ宣言を更新します。読み取りはローカルの操作ロックの下で旧形式の証拠を保存し、共有 YAML は変更しません。ロック使用中は保存を次の操作または読み取りに任せます。add、import、選択、remove は必要な宣言変更を保存し、外部変更を検出します。同時の Syncthing 編集はマージできません。
+sync、通常の update、検証、失敗、再試行は共有宣言を書き換えません。名前を指定した更新では共有 ref またはリリース追跡設定を変更できます。読み取りはローカルの操作ロックの下で旧形式の証拠を保存し、共有 YAML は変更しません。ロック使用中は保存を次の操作または読み取りに任せます。add、import、選択、remove は必要な宣言変更を保存し、外部変更を検出します。同時の Syncthing 編集はマージできません。
 
 ソースの確認と commit の固定は**マシンごと**です。ブランチ ref はそのマシンでのインストール・更新時に解決されるため、非対話 sync が別のマシンで確認したものより新しい commit をインストールすることがあります。ref の変更も各マシンで解決します。全マシンで同じ版を使うには `source_ref` に commit SHA を指定してください。ローカルのソースパスも各マシンに必要です。
 

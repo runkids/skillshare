@@ -72,9 +72,11 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `--share` | import한 plugin의 [네이티브 ID와 marketplace](#native-ids)를 공유 config에 기록하여 다른 머신이 Agent의 marketplace에서 설치하도록 합니다(Claude 또는 Codex에서 `import`) |
 | `--accept-native` | 공유 config가 선언한 [네이티브 ID](#native-ids)를 `sync` 또는 `update`가 Agent 자체 marketplace에서 설치하도록 허용합니다. 터미널이나 대시보드에서 승인할 수 없을 때 필요합니다 |
 | `--machine-local` | `enable` 또는 `disable`을 공유 config 대신 [이 컴퓨터만](#machine-local)을 위해 plugin 상태에 저장 |
-| `--all`, `-a` | 관리되는 모든 plugin 업데이트(`update` 전용, 패키지 이름이나 `--source-ref`와 함께 사용할 수 없음) |
+| `--all`, `-a` | 관리되는 모든 plugin 업데이트(`update` 전용, 패키지 이름이나 `--source-ref`, `--track`, `--tag-prefix`와 함께 사용할 수 없음) |
 | `--dry-run`, `-n` | Skillshare나 Agent 설정을 변경하지 않고 미리보기 |
 | `--source-ref REF` | `discover`, `add`, `update`를 위한 Git 브랜치, 태그, 또는 커밋. 원격 source에만 해당 |
+| `--track release` | `add` 또는 이름을 지정한 `update`에서 GitHub 안정판 추적 |
+| `--tag-prefix PREFIX` | `--track release`에 사용할 접두사. 기본값은 `v`이며 버전 번호만 있는 태그에는 `--tag-prefix ""` 사용 |
 | `--entry PATH` | 패키지 루트 기준의 명시적으로 빌드된 OpenCode JS/TS entry 또는 [Herdr launcher](#herdr-app) 실행 파일(`discover`와 `add`) |
 | `--place` | 모드의 패널을 사용 중인 Herdr 레이아웃에 반드시 추가하고, 추가할 수 없으면 실패 처리(`--target herdr-app`으로 모드 하나를 `add`할 때. [Herdr app](#herdr-app) 참고) |
 | `--no-place` | Herdr 모드의 파일만 추가하고 패널은 레이아웃에 추가하지 않음(`add` 전용) |
@@ -371,6 +373,22 @@ skillshare plugin add ./opencode-package --target opencode --no-tui
 skillshare plugin import npm:my-pi-package --from pi --name my-package --no-tui
 ```
 
+## GitHub에 게시된 릴리스 추적
+
+Git 플러그인은 기본적으로 저장소의 기본 브랜치를 추적합니다. 여러 플러그인을 게시하는 저장소에서 기존 `kata-codex`만 릴리스 추적으로 전환하기 전에 변경 사항을 확인합니다.
+
+```bash
+skillshare plugin update kata-codex --target codex --track release --tag-prefix codex-v --dry-run --json
+```
+
+대시보드에서 플러그인을 추가하거나 편집할 때 **GitHub 안정 릴리스 추적**을 선택하고 **태그 접두사**에 `codex-v`를 입력합니다. CLI에서는 `--track release`와 `--source-ref` 중 하나만 지정합니다. 적용 전에 JSON 미리보기에서 `releaseTag`와 `commit`을 확인하세요.
+
+Skillshare는 접두사가 정확히 일치하는 공개 릴리스에서 접두사를 뺀 SemVer가 가장 높은 안정판을 선택합니다. 이 예에서는 `codex-v0.8.0-rc.1`과 `claude-code-v3.12.0`을 제외하고 `codex-v0.7.1`을 선택합니다. 초안, 사전 릴리스, 릴리스 없는 태그는 무시합니다. Skillshare가 직접 해석하는 GitHub Git 소스만 지원하며 로컬 디렉터리, npm, 네이티브 마켓플레이스에서 가져온 항목과 압축 해제한 번들은 제외합니다.
+
+공유 설정에는 `track: release`와 선택 사항인 `tag_prefix`를, 로컬에는 `release_tag`, 커밋과 다이제스트를 저장합니다. 최초 동기화 또는 정책 변경 시 릴리스를 조회하고 일반 동기화에서는 설치 버전을 유지합니다. `plugin check`로 후보를 확인하고 `plugin update --all`로 한 번만 업데이트합니다. 조회 실패, 일치하는 릴리스 없음, 태그 이동 또는 버전 하락 시 해당 바인딩을 그대로 두고 다른 업데이트를 계속합니다.
+
+설치된 커밋이 릴리스보다 앞서거나 릴리스 기록에 없다면 동기화와 일괄 업데이트는 전환을 보류합니다. 두 커밋을 검토한 뒤 위 명령에서 `--dry-run`을 미리보기의 `--revision ID`로 바꿔 다시 실행하세요. 만료되면 다시 미리 봅니다. 클라이언트에서 후크 승인이 필요할 수 있습니다. 추적을 종료하려면 릴리스 플래그 없이 `skillshare plugin update kata-codex --target codex --source-ref main`을 실행하세요.
+
 ## Ref와 명시적 Entry
 
 **Add plugin**은 소스 옆에서 선택적인 Git ref를, OpenCode entry를 감지하지 못하면 OpenCode 행에서 entry를 받습니다. 일반적인 가이드 흐름을 사용하려면 비워 두세요. 터미널 마법사도 동일한 플래그를 받아들이며, 자동화에는 다음을 사용할 수 있습니다:
@@ -383,7 +401,7 @@ skillshare plugin add ./lantern --entry bin/lantern-app --target herdr-app --no-
 skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --json
 ```
 
-공유 바인딩은 `source_ref`를 기록하고 해석된 `commit`은 로컬 기록에 저장합니다. 설치는 검토된 commit을 사용합니다. `check`와 `update`는 구성된 ref를 다시 해석하므로, commit이 고정된 상태에서도 브랜치는 진행될 수 있습니다. ref를 설정하지 않았다면 `check`는 먼저 원격의 기본 브랜치가 가리키는 commit을 확인하고, 설치된 commit과 다를 때만 소스를 다운로드합니다. `--revision`은 Git ref가 아니라 미리보기 토큰입니다. `--entry`는 각 후보의 패키지 루트를 기준으로 하며 이미 존재해야 합니다. 이는 빌드나 패키지 매니저 설치를 트리거하지 않습니다.
+공유 바인딩은 `source_ref`를 기록하고 해석된 `commit`은 로컬 기록에 저장합니다. 설치는 검토된 commit을 사용합니다. `check`와 `update`는 구성된 ref를 다시 해석하므로, commit이 고정된 상태에서도 브랜치는 진행될 수 있습니다. ref와 릴리스 추적을 모두 설정하지 않았다면 `check`는 먼저 원격의 기본 브랜치가 가리키는 commit을 확인하고, 설치된 commit과 다를 때만 소스를 다운로드합니다. `--revision`은 Git ref가 아니라 미리보기 토큰입니다. `--entry`는 각 후보의 패키지 루트를 기준으로 하며 이미 존재해야 합니다. 이는 빌드나 패키지 매니저 설치를 트리거하지 않습니다.
 
 Copilot과 Antigravity CLI 설치는 검토된 로컬 스냅샷을 사용합니다. import된 항목은 재설치를 위한 검토된 source가 없습니다: 제거 후에는 네이티브 클라이언트에서 설치하고 다시 sync하세요. Grok도 설치/재설치 전에 네이티브 trust가 필요합니다. Skillshare는 네이티브 trust 승인 플래그를 절대 제공하지 않습니다.
 
@@ -421,7 +439,7 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 
 ## 공유 선언과 머신별 설치 {#host-state}
 
-`plugins.version: 2`는 전역/프로젝트 설정에 source, ref, plugin, entry, 대상별 소스와 `sync` 선택 또는 `imported: true`를 저장합니다. 대상 소스가 명시적으로 기록되므로 패키지 기본값을 바꿔도 다른 배포본으로 바뀌지 않습니다.
+`plugins.version: 2`는 전역/프로젝트 설정에 source, ref, `track`, `tag_prefix`, plugin, entry, 대상별 소스와 `sync` 선택 또는 `imported: true`를 저장합니다. 대상 소스가 명시적으로 기록되므로 패키지 기본값을 바꿔도 다른 배포본으로 바뀌지 않습니다.
 
 ```yaml
 plugins:
@@ -437,7 +455,7 @@ plugins:
 
 네이티브 ID, 검토한 commit/digest/version, Pi 등록 참조, 대기 작업, [이 컴퓨터만의 선택](#machine-local)은 `<StateDir>/plugins/<config-path-hash>/state.json`(로컬 형식 version 1)에 저장합니다. StateDir는 기기마다 따로 유지하세요. 상태는 설정 파일의 **절대 경로**로 구분됩니다. 프로젝트나 설정을 이동하거나 이름을 바꾸면 새 상태 영역이 생기며 이전 설치는 추적하거나 정리하지 않습니다. 이동 전에 이전 설정으로 제거하거나 새 위치에서 명시적으로 관리·가져오세요.
 
-sync, 일반 update, 검증, 실패와 재시도는 공유 선언을 바꾸지 않습니다. `update --source-ref`는 ref가 달라질 때만 선언을 변경합니다. 읽기는 로컬 작업 잠금 아래 레거시 증거를 저장하며 공유 YAML은 바꾸지 않습니다. 다른 작업이 잠금을 보유하면 해당 작업이나 다음 읽기에 저장을 맡깁니다. add, import, 선택, remove는 필요한 선언 변경을 저장하고 외부 변경을 감지합니다. 동시 Syncthing 편집을 병합하지는 않습니다.
+sync, 일반 update, 검증, 실패와 재시도는 공유 선언을 바꾸지 않습니다. 이름을 지정한 업데이트는 공유 ref나 릴리스 추적 정책을 변경할 수 있습니다. 읽기는 로컬 작업 잠금 아래 레거시 증거를 저장하며 공유 YAML은 바꾸지 않습니다. 다른 작업이 잠금을 보유하면 해당 작업이나 다음 읽기에 저장을 맡깁니다. add, import, 선택, remove는 필요한 선언 변경을 저장하고 외부 변경을 감지합니다. 동시 Syncthing 편집을 병합하지는 않습니다.
 
 소스 검토와 commit 고정은 **기기별**입니다. 브랜치 ref는 해당 기기의 설치·업데이트 시점에 해석되므로 비대화형 sync가 다른 기기에서 검토한 것보다 새로운 commit을 설치할 수 있습니다. ref 변경도 기기별로 해석합니다. 모든 기기에서 같은 버전을 쓰려면 `source_ref`에 commit SHA를 지정하세요. 로컬 소스 경로도 각 기기에 있어야 합니다.
 

@@ -106,9 +106,11 @@ CLI that is installed but failing, and every other action still block.
 | `--share` | Record the imported plugin's [native ID and marketplace](#native-ids) in shared config, so other machines install it from the Agent's marketplace (`import` from Claude or Codex) |
 | `--accept-native` | Let `sync` or `update` install the [native IDs](#native-ids) shared config declares, from the Agent's own marketplace; needed when no terminal or dashboard review approves them |
 | `--machine-local` | Save `enable` or `disable` for [this machine only](#machine-local), in its plugin state instead of the shared config |
-| `--all`, `-a` | Update all managed plugins (`update` only; cannot be combined with a package name or `--source-ref`) |
+| `--all`, `-a` | Update all managed plugins (`update` only). Cannot be combined with a package name, `--source-ref`, `--track` or `--tag-prefix` |
 | `--dry-run`, `-n` | Preview without changing Skillshare or Agent configuration |
 | `--source-ref REF` | Git branch, tag, or commit for `discover`, `add`, and `update`; remote sources only |
+| `--track release` | Follow stable GitHub releases on `add` or a named `update` |
+| `--tag-prefix PREFIX` | Literal prefix for `--track release`. Defaults to `v`. Use `--tag-prefix ""` for bare versions |
 | `--entry PATH` | Explicit built OpenCode JS/TS entry, or a [Herdr launcher](#herdr-app) executable, relative to the package root (`discover` and `add`) |
 | `--place` | Require adding the mod's panel to the Herdr layout in use, failing if it can't (`add` of one mod with `--target herdr-app`; see [Herdr app](#herdr-app)) |
 | `--no-place` | Add a Herdr mod's files without adding its panel to the layout (`add` only) |
@@ -760,6 +762,22 @@ skillshare plugin add ./opencode-package --target opencode --no-tui
 skillshare plugin import npm:my-pi-package --from pi --name my-package --no-tui
 ```
 
+## Follow published GitHub releases
+
+A Git repository added without a ref or release policy follows its default branch. To follow one plugin in a repository that publishes several, preview a switch for an existing binding such as `kata-codex`.
+
+```bash
+skillshare plugin update kata-codex --target codex --track release --tag-prefix codex-v --dry-run --json
+```
+
+In the dashboard, select **Follow stable GitHub releases** when adding or editing the plugin and set **Tag prefix** to `codex-v`. On the CLI, choose either `--track release` or `--source-ref`. In the JSON preview, check `releaseTag` and `commit` before applying.
+
+Skillshare strips the exact prefix and picks the highest stable SemVer across published releases. Here `codex-v0.7.1` wins over `codex-v0.8.0-rc.1` and `claude-code-v3.12.0`. Drafts, prereleases and tags without a release are ignored. Only GitHub Git sources resolved by Skillshare qualify. Local directories, npm packages, native marketplace imports and unpacked bundles are excluded.
+
+Shared configuration stores `track: release` and the optional `tag_prefix`. The local receipt keeps `release_tag`, commit and digest. First sync and policy changes resolve the release. Routine sync leaves the installed version in place. `plugin check` previews the candidate and `plugin update --all` installs it once. A failed lookup, missing match, moved tag or lower version leaves that binding untouched while other updates continue.
+
+If the installed commit is ahead of or outside the release history, sync and bulk update skip the switch. Review both commits and repeat the named command with `--revision ID` from the preview in place of `--dry-run`. If the release or local state changes, review a fresh preview. The native client may still require hook approval. To leave release tracking, run `skillshare plugin update kata-codex --target codex --source-ref main` without release flags.
+
 ## Refs and explicit entries
 
 **Add plugin** accepts an optional Git ref beside the source, and an OpenCode entry on
@@ -776,7 +794,7 @@ skillshare plugin update review --source-ref v1.1.0 --target claude --dry-run --
 
 Shared bindings record `source_ref`; the resolved `commit` stays in the local receipt. Installation uses the
 locally reviewed commit; `check` and `update` resolve the configured ref again, so a branch
-can advance while a commit remains pinned. Without a configured ref, `check` first asks the
+can advance while a commit remains pinned. Without a configured ref or release policy, `check` first asks the
 remote which commit its default branch points at, and downloads the source only when that
 commit differs from the installed one. `--revision` is a preview token, not
 a Git ref. `--entry` is relative to each candidate's package root and must already
@@ -888,7 +906,7 @@ runtime; unsupported operations are blocked with an explanation.
 ## Shared declarations and local installations {#host-state}
 
 `plugins.version: 2` stores intent in global or project configuration: package
-source/ref/plugin/entry, target-specific source overrides, `sync` selection, or
+source, ref or release policy, plugin, entry, target-specific source overrides, `sync` selection, or
 `imported: true` for native-only targets. A target's effective source is recorded
 explicitly so changing package defaults cannot change another target's distribution.
 
@@ -912,8 +930,8 @@ State is keyed by the config's **absolute path**. Moving or renaming a project
 folder or config starts a new state namespace. Previous installs are not
 implicitly tracked or cleaned up; remove them through the old config location
 before moving, or manage/import them explicitly at the new location.
-Keep StateDir machine-local. Sync, update, verification, failure and retry never
-write shared declarations; `update --source-ref` writes only a changed desired ref.
+Keep StateDir machine-local. Sync, routine updates, verification, failure and retry never
+write shared declarations. A named update can change the shared ref or release policy.
 Reads capture legacy evidence under the local operation lock without changing shared YAML. If another operation holds the lock, the read leaves persistence to that operation or the next unlocked read. Explicit add, import, selection
 and removal edit declarations with changed-byte checks. This does not merge simultaneous
 Syncthing intent edits: concurrent declaration edits can still conflict.

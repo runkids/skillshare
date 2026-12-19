@@ -190,6 +190,8 @@ Skillshare는 자격 증명을 값이 아닌 `fromEnv` 참조로 저장합니다
 
 새 기기에서 `skillshare plugin sync`로 소스를 검토하고 로컬 snapshot 경로에 설치하세요. 검토와 commit 고정은 기기별입니다. 브랜치 ref는 설치나 업데이트 시 해석되므로 비대화형 sync가 다른 기기에서 검토한 것보다 새 commit을 사용할 수 있습니다. 같은 버전이 필요하면 `source_ref`에 commit SHA를 지정하세요. 로컬 소스 경로는 각 기기에 존재해야 합니다.
 
+`--track release`를 지정하면 각 기기는 최초 동기화 또는 정책 변경 시 조건에 맞는 GitHub의 가장 높은 안정 버전을 선택합니다. 일반 동기화는 설치 버전을 유지합니다. 이후 릴리스를 받으려면 각 기기에서 `skillshare plugin update --all`을 실행하세요.
+
 native-only 선언에는 **이 기기에서 가져오기 필요**가 표시되며 sync는 건너뜁니다. 각 기기의 네이티브 클라이언트에서 설치한 뒤 `skillshare plugin import LOCAL-ID --from TARGET --name NAME`을 실행하세요. 기존 소스 선언으로 가져오면 로컬 기록만 저장하며, 다른 기기의 소스 설정과 설치는 유지됩니다.
 
 Agent 자체 marketplace의 Claude 또는 Codex plugin은 네이티브 ID로 대신 공유할 수 있습니다. `--share`로 한 번 import하면 다른 모든 머신이 다음 sync에서 해당 marketplace로부터 설치합니다. Skillshare는 그 콘텐츠를 검토하지 않으므로 터미널 없이 실행하는 sync는 `skillshare plugin sync --accept-native`를 기다립니다. 자세한 내용은 [머신 간에 공유되는 네이티브 ID](/docs/reference/commands/plugin#native-ids)를 참고하세요.

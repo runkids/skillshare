@@ -190,6 +190,8 @@ Skillshare は認証情報を `fromEnv` 参照として保存し、値そのも�
 
 新しいマシンでは `skillshare plugin sync` でソースを確認し、ローカルの snapshot パスにインストールします。確認と commit 固定はマシンごとです。ブランチ ref はインストールや更新時に解決され、非対話 sync が別のマシンで確認した版より新しい commit を使う場合があります。同じ版が必要なら `source_ref` に commit SHA を指定してください。ローカルソースのパスは各マシンに存在する必要があります。
 
+`--track release` を指定すると、初回同期時や設定変更時に各マシンで条件に合う GitHub の最新安定版を選びます。通常の同期では現行版を維持します。以降のリリースを取り込むには各マシンで `skillshare plugin update --all` を実行してください。
+
 native-only 宣言は「このマシンでインポートが必要」と表示され、sync はスキップします。各マシンのネイティブクライアントでインストール後、`skillshare plugin import LOCAL-ID --from TARGET --name NAME` を実行してください。既存のソース宣言へのインポートはローカルの記録だけを作り、他のマシンのソース設定やインストールを変更しません。
 
 Claude または Codex の plugin は、Agent 自身の marketplace にあるものであれば、ネイティブ ID で共有することもできます。`--share` を付けて一度インポートすると、他のマシンは次回の sync でその marketplace からインストールします。Skillshare はその内容をレビューしないため、ターミナルなしの sync は `skillshare plugin sync --accept-native` を待ちます。詳しくは[マシン間で共有するネイティブ ID](/docs/reference/commands/plugin#native-ids)を参照してください。
