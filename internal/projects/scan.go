@@ -92,6 +92,7 @@ func (s *Service) Scan(root string, entry config.ManagedProject, dirs []string, 
 	if err != nil {
 		return ScanResult{}, err
 	}
+	root = utils.SlashTildePath(root)
 	abs := config.ExpandPath(root)
 	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
 		return ScanResult{}, fmt.Errorf("%w: %s", ErrFolderNotFound, root)
@@ -233,11 +234,7 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 // checkoutKey is the project key of the checkout at rel under root. Under a ~
 // root it uses / on every OS, like the keys StoredKey folds.
 func checkoutKey(root, rel string) string {
-	key := filepath.Join(root, filepath.FromSlash(rel))
-	if utils.HasTildePrefix(key) {
-		return filepath.ToSlash(key)
-	}
-	return key
+	return utils.SlashTildePath(filepath.Join(root, filepath.FromSlash(rel)))
 }
 
 // registeredRow reports a folder that is already registered, nil otherwise.

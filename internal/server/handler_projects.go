@@ -161,6 +161,8 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 	if body.Create {
 		action = "add"
 	}
+	// The saved key can be spelled differently from the one sent.
+	root = result.Item.Root
 	s.writeOpsLog("project", "ok", start, map[string]any{"action": action, "root": root, "scope": "ui"}, "")
 	writeJSON(w, map[string]any{"success": true, "root": root, "origin": result.Item.Origin, "originPath": result.Item.OriginPath})
 }

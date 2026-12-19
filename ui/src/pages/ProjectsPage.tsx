@@ -262,7 +262,7 @@ export default function ProjectsPage() {
             setAdding(false);
             void invalidate(queryClient, 'projectAdded');
             toast(t('projects.added', { name: shortenHome(root) }), 'success');
-            // The server answers with the key as typed; the page is addressed by the absolute folder.
+            // The server answers with the saved key; the page is addressed by the absolute folder.
             void api.listProjects().then((fresh) => {
               const added = fresh.projects.find((p) => p.root === root);
               if (added) void navigate(projectUrl(added.path));
