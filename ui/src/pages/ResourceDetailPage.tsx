@@ -37,6 +37,7 @@ import {
   type Skill,
   type SyncMatrixEntry,
 } from '../api/client';
+import RelatedLocations from '../components/audit/RelatedLocations';
 import { gitRefs } from '../api/hubDrafts';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
@@ -1459,6 +1460,9 @@ function AuditTab({
                     </span>
                   )}
                   {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
+                  {open && !!f.relatedLocations?.length && (
+                    <RelatedLocations locations={f.relatedLocations} inline />
+                  )}
                 </span>
                 {!open && <ChevronDown size={16} className="mt-0.5 shrink-0 text-ink-3" />}
               </button>
