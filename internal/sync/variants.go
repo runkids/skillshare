@@ -81,6 +81,9 @@ func skillVariant(relPath, repo string) (id, agent string) {
 // Explicit frontmatter targets and source-local overrides retain their own policy.
 func (s DiscoveredSkill) UsesVariantRouting() bool { return s.variantRouting }
 
+// UsesInferredRouting reports routing inferred from a tracked variant or host path.
+func (s DiscoveredSkill) UsesInferredRouting() bool { return s.variantRouting || s.hostRouting }
+
 // SkillCounts distinguishes enabled logical skills from physical source entries.
 type SkillCounts struct {
 	Skills   int
@@ -146,7 +149,7 @@ func variantRemovalWarning(name string, sc config.ResourceTargetConfig, skills [
 		selected[skill.RelPath] = true
 	}
 	for _, skill := range skills {
-		if !skill.variantRouting || selected[skill.RelPath] || skill.Disabled {
+		if !skill.UsesInferredRouting() || selected[skill.RelPath] || skill.Disabled {
 			continue
 		}
 		if allowed, _ := ShouldSyncFlatName(skill.FlatName, sc.Include, sc.Exclude); !allowed {
