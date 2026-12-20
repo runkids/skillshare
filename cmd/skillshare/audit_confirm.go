@@ -35,6 +35,9 @@ func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, na
 	ui.Warning("%s%s at %s or above", subject, plural(len(blocking), "finding"), threshold)
 	for _, f := range blocking {
 		fmt.Printf("  %s %s (%s:%d)\n", "["+formatSeverity(f.Severity)+"]", f.ExplainedMessage(), f.File, f.Line)
+		for _, rel := range f.RelatedLocations {
+			fmt.Printf("    related %s at %s:%d: %q\n", rel.Kind, rel.File, rel.Line, rel.Snippet)
+		}
 	}
 	if acceptedSkipped > 0 {
 		ui.Note(plural(acceptedSkipped, "previously accepted finding") + " skipped")

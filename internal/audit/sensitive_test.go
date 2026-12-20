@@ -518,3 +518,114 @@ func TestMetadataCodeFenceFileLabels(t *testing.T) {
 		}
 	}
 }
+
+// Issue #1371: a metadata literal that only feeds a membership check still
+// blocks, but the finding must show where the value is used so a reviewer
+// does not have to trace the constant by hand.
+func TestMetadataFindingShowsUsage(t *testing.T) {
+	rules := sensitiveRules(t)
+	guard := "_BLOCKED_METADATA_HOSTS = frozenset({\n" +
+		"    \"metadata.google.internal\",\n" +
+		"})\n\n" +
+		"def allowed(host):\n" +
+		"    return host not in _BLOCKED_METADATA_HOSTS\n"
+	findings := ScanContentWithRules([]byte(guard), "guard.py", rules)
+	if len(findings) != 1 || findings[0].RuleID != "ssrf-metadata-0" || findings[0].Line != 2 {
+		t.Fatalf("want one metadata finding at guard.py:2, got %+v", findings)
+	}
+	if findings[0].Severity != SeverityCritical {
+		t.Fatalf("membership check alone must not lower severity, got %s", findings[0].Severity)
+	}
+	data, err := json.Marshal(findings[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		RelatedLocations []struct {
+			File    string `json:"file"`
+			Line    int    `json:"line"`
+			Kind    string `json:"kind"`
+			Snippet string `json:"snippet"`
+		} `json:"relatedLocations"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.RelatedLocations) != 1 {
+		t.Fatalf("want one related location in JSON, got %s", data)
+	}
+	rel := decoded.RelatedLocations[0]
+	if rel.File != "guard.py" || rel.Line != 6 || rel.Kind != "membership-check" ||
+		!strings.Contains(rel.Snippet, "host not in _BLOCKED_METADATA_HOSTS") {
+		t.Fatalf("unexpected related location %+v", rel)
+	}
+
+	// The skill scan path attaches the same context.
+	dir := t.TempDir()
+	for name, content := range map[string]string{"SKILL.md": "# Test", "guard.py": guard} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := ScanSkillWithRules(dir, rules)
+	if err != nil || len(result.Findings) != 1 {
+		t.Fatalf("skill scan: %+v, %v", result, err)
+	}
+	if got := result.Findings[0].RelatedLocations; len(got) != 1 || got[0].Line != 6 {
+		t.Fatalf("skill scan related locations: %+v", got)
+	}
+}
+
+func TestMetadataFindingUsageCases(t *testing.T) {
+	rules := sensitiveRules(t)
+	// Explicit guard: the literal is compared on the finding line itself.
+	explicit := "def allowed(host):\n" +
+		"    if host == \"metadata.google.internal\":\n" +
+		"        return False\n" +
+		"    return True\n"
+	findings := ScanContentWithRules([]byte(explicit), "guard.py", rules)
+	if len(findings) != 1 || findings[0].Severity != SeverityCritical {
+		t.Fatalf("explicit guard must still block, got %+v", findings)
+	}
+	data, _ := json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"comparison"`) || !strings.Contains(string(data), `"line":2`) {
+		t.Fatalf("explicit guard usage missing from JSON: %s", data)
+	}
+
+	// Mixed use: the same value also reaches a request. Both findings stay
+	// CRITICAL; the guard finding still points at its membership check.
+	mixed := "_BLOCKED = {\"metadata.google.internal\"}\n" +
+		"def allowed(host):\n" +
+		"    return host not in _BLOCKED\n" +
+		"requests.get(\"http://metadata.google.internal/latest\")\n"
+	findings = nil
+	for _, f := range ScanContentWithRules([]byte(mixed), "guard.py", rules) {
+		if f.RuleID == "ssrf-metadata-0" {
+			findings = append(findings, f)
+		}
+	}
+	if len(findings) != 2 {
+		t.Fatalf("want guard and request findings, got %+v", findings)
+	}
+	for _, f := range findings {
+		if f.Severity != SeverityCritical {
+			t.Fatalf("mixed use must stay CRITICAL, got %+v", f)
+		}
+	}
+	data, _ = json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"membership-check"`) {
+		t.Fatalf("mixed guard usage missing from JSON: %s", data)
+	}
+
+	// A variable named like a blocklist proves nothing on its own: a plain
+	// reference is shown as a reference, never dressed up as a guard.
+	unused := "_BLOCKED = {\"metadata.google.internal\"}\nprint(_BLOCKED)\n"
+	findings = ScanContentWithRules([]byte(unused), "guard.py", rules)
+	if len(findings) != 1 || findings[0].Severity != SeverityCritical {
+		t.Fatalf("unused blocklist must still block, got %+v", findings)
+	}
+	data, _ = json.Marshal(findings[0])
+	if !strings.Contains(string(data), `"kind":"reference"`) {
+		t.Fatalf("plain reference should be shown as a reference: %s", data)
+	}
+}
