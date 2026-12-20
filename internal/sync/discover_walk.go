@@ -351,7 +351,11 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 					targets = []string{variantAgent}
 					variantRouting = true
 				} else {
-					targets = inferSkillTargetsFromRelPath(relPath)
+					inferencePath := relPath
+					if isInRepo {
+						inferencePath = strings.TrimPrefix(relPath, repoRelPath+"/")
+					}
+					targets = inferSkillTargetsFromRelPath(inferencePath)
 				}
 			}
 
