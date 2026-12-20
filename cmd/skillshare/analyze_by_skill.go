@@ -85,6 +85,11 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 			r.Targets = append(r.Targets, cell)
 		}
 	}
+	for _, row := range rows {
+		slices.SortFunc(row.Targets, func(a, b skillCell) int {
+			return cmp.Compare(a.Target, b.Target)
+		})
+	}
 	score := func(r *skillRow) int {
 		if r.Loads == nil {
 			return -1

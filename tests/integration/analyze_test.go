@@ -756,6 +756,9 @@ targets:
 	if err := json.Unmarshal([]byte(grouped.Stdout), &report); err != nil || len(report.Skills) != 1 || report.Skills[0].Loads != 1 || len(report.Skills[0].Targets) != 2 {
 		t.Fatalf("expected one load visible through two targets: %s (%v)", grouped.Stdout, err)
 	}
+	if report.Skills[0].Targets[0].Target != "codex" || report.Skills[0].Targets[1].Target != "universal" {
+		t.Fatalf("targets out of order: %s", grouped.Stdout)
+	}
 	groupedText := sb.RunCLI("analyze", "--by-skill=unused")
 	groupedText.AssertSuccess(t)
 	groupedText.AssertOutputContains(t, "review · 1 load")
