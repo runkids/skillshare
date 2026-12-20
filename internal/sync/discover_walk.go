@@ -86,7 +86,10 @@ func inferSkillTargetsFromRelPath(relPath string) []string {
 	if len(targets) > 0 {
 		return targets
 	}
+	return inferKnownHostTargets(relPath)
+}
 
+func inferKnownHostTargets(relPath string) []string {
 	parts := strings.Split(relPath, "/")
 	if len(parts) < 3 || parts[1] != "skills" {
 		return nil
@@ -108,9 +111,15 @@ func inferSkillTargetsFromRelPath(relPath string) []string {
 func inferHostSkillTargets(relPath, repoRelPath string, isInRepo bool) ([]string, bool) {
 	if isInRepo {
 		relPath = strings.TrimPrefix(relPath, repoRelPath+"/")
+		// This shared repository fallback is not an agent-specific host folder.
+		if strings.HasPrefix(relPath, ".agents/skills/") {
+			return nil, false
+		}
+		targets := inferKnownHostTargets(relPath)
+		return targets, len(targets) > 0
 	}
 	targets := inferSkillTargetsFromRelPath(relPath)
-	return targets, isInRepo && len(targets) > 0
+	return targets, false
 }
 
 func inferTargetsFromProjectPaths(relPath string) []string {

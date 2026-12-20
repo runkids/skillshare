@@ -440,6 +440,17 @@ func TestDiscoverSourceSkills_TrackedHostPaths(t *testing.T) {
 	}
 }
 
+func TestInferHostSkillTargets_TrackedSharedAndProjectPaths(t *testing.T) {
+	for _, path := range []string{"_repo/.agents/skills/demo", "_repo/.github/skills/demo"} {
+		if targets, routed := inferHostSkillTargets(path, "_repo", true); len(targets) != 0 || routed {
+			t.Errorf("%s: targets = %v, host routing = %v; want unrestricted", path, targets, routed)
+		}
+	}
+	if targets, _ := inferHostSkillTargets(".github/skills/demo", "", false); len(targets) == 0 {
+		t.Error("direct project path lost its target inference")
+	}
+}
+
 func TestDiscoverSourceSkills_EmptyDir(t *testing.T) {
 	src := t.TempDir()
 
