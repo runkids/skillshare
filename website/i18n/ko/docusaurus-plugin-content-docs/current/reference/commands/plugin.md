@@ -237,7 +237,11 @@ CLI 전역 모드에서 `--target t3`만 지정해 검색합니다. 매니페스
 
 macOS arm64에서 Roam Chat Context v0.11.0 원본 커밋만 T3 0.1.16과 `version-matched`로 표시합니다. 확인된 다른 버전은 `incompatible`로 설치를 차단합니다. 다른 소스와 플랫폼 또는 버전 확인 실패 시 `unknown`입니다. 서명과 도우미는 Roam에서 확인합니다.
 
-빌드 또는 도우미 설치가 필요하면 프로젝트 안내에 따라 관리 폴더 밖에서 직접 진행하세요. T3의 **View → Use Custom Frontend… → Trust and Use**에서 `index.html`이 있는 빌드를 선택합니다. **View → Restore Bundled Frontend**로 복원한 뒤 `skillshare plugin remove roam-chat-context --target t3 -g`로 관리 파일만 제거하세요. 도우미와 인증 정보는 Roam에서 관리합니다.
+빌드 또는 도우미 설치가 필요하면 프로젝트 안내에 따라 관리 폴더 밖에서 직접 진행하세요. T3의 **View → Use Custom Frontend… → Trust and Use**에서 `index.html`이 있는 빌드를 선택합니다.
+
+관리 중인 빌드를 선택하면 업데이트 성공 시 같은 경로의 파일이 교체됩니다. T3는 신뢰 여부를 다시 묻지 않고 새 프런트엔드를 불러올 수 있습니다. 현재 빌드를 그대로 유지하려면 관리 스냅샷 밖에 복사한 뒤 T3에서 그 복사본을 선택하세요.
+
+**View → Restore Bundled Frontend**로 복원한 뒤 `skillshare plugin remove roam-chat-context --target t3 -g`로 관리 파일만 제거하세요. 도우미와 인증 정보는 Roam에서 관리합니다.
 
 ### Herdr app {#herdr-app}
 

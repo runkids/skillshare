@@ -429,4 +429,8 @@ Discover a T3 frontend from the CLI with `--target t3` alone in global mode. A l
 
 The saved frontend can differ from what is running. Only the original [Roam Chat Context v0.11.0](https://github.com/harpreetchima/roam-chat-context/tree/v0.11.0) commit on macOS arm64 has a verified requirement. T3 0.1.16 is `version-matched`. Other identified versions are `incompatible` and block installation. Missing or ambiguous builds and other sources or platforms are `unknown`. A version match leaves signature, archive and helper checks to Roam.
 
-Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`. Choose **View → Restore Bundled Frontend** before `skillshare plugin remove roam-chat-context --target t3 -g`. Removal deletes only managed files. Manage helpers and graph credentials through Roam.
+Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`.
+
+If you select a managed build, a successful update replaces its files in place. T3 can reload the new frontend without asking you to trust it again. To keep the selected build unchanged, copy it outside the managed snapshot and select that copy in T3.
+
+Choose **View → Restore Bundled Frontend** before `skillshare plugin remove roam-chat-context --target t3 -g`. Removal deletes only managed files. Manage helpers and graph credentials through Roam.

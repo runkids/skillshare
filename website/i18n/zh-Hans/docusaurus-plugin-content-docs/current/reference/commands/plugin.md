@@ -257,7 +257,11 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 仅在 macOS arm64 上，对 Roam Chat Context v0.11.0 原始提交，T3 0.1.16 显示 `version-matched`，其他已识别版本显示 `incompatible` 并阻止安装。其他来源、平台或无法识别的版本显示 `unknown`。签名和辅助程序仍由 Roam 检查。
 
-如需构建或安装辅助程序，请按项目说明在托管目录外手动操作。在 T3 中通过 **View → Use Custom Frontend… → Trust and Use** 选择含 `index.html` 的构建目录。先用 **View → Restore Bundled Frontend** 恢复，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 仅删除托管文件。辅助程序和凭据由 Roam 管理。
+如需构建或安装辅助程序，请按项目说明在托管目录外手动操作。在 T3 中通过 **View → Use Custom Frontend… → Trust and Use** 选择含 `index.html` 的构建目录。
+
+如果选择托管的构建目录，更新成功后，Skillshare 会原地替换其中的文件。T3 可能会直接重新加载新前端，无需再次确认信任。如需保持当前构建不变，请将其复制到托管快照之外，并在 T3 中选择该副本。
+
+先用 **View → Restore Bundled Frontend** 恢复，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 仅删除托管文件。辅助程序和凭据由 Roam 管理。
 
 ### Herdr app {#herdr-app}
 
