@@ -753,11 +753,11 @@
   },
   {
     "file": "internal/plugin/source.go",
-    "function": "hashTree",
+    "function": "hashTreeFiles",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "plugin",
-    "note": "Hash plugin source tree"
+    "note": "Hash plugin source files and record T3 frontend entry points"
   },
   {
     "file": "internal/plugin/source_links.go",
@@ -766,6 +766,22 @@
     "root": "resolved",
     "reason": "plugin",
     "note": "Validate plugin source links"
+  },
+  {
+    "file": "internal/plugin/t3.go",
+    "function": "(*Service).t3Inventory",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "List managed T3 frontend snapshots in the plugin state directory"
+  },
+  {
+    "file": "internal/plugin/t3.go",
+    "function": "(*Service).validateT3Layout",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "plugin",
+    "note": "Check a T3 snapshot for unexpected entries beside its content and ownership records"
   },
   {
     "file": "internal/projects/scan.go",

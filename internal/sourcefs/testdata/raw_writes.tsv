@@ -288,6 +288,7 @@ internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Rename	tmp, path	config
+internal/plugin/additional.go	(*Service).applyAdditional	os.RemoveAll	path	plugin
 internal/plugin/apply.go	(*Service).applyChange	os.RemoveAll	backup	plugin
 internal/plugin/apply.go	(*Service).applyChange	os.RemoveAll	failed	plugin
 internal/plugin/apply.go	(*Service).applyChange	os.Rename	backup, path	plugin
