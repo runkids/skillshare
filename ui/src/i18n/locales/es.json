@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Falta el directorio de Herdr; se omitió.",
   "plugins.note.herdrHomeMissing": "Falta el directorio de Herdr {path}; se omiten sus vinculaciones en esta máquina.",
   "plugins.note.herdrAddHomeMissing": "Falta el directorio de Herdr: {path}",
+  "plugins.error.claudeSourceChanged": "El plugin {name} ahora usa {source}. Revisa el origen y el ID nuevos en la vista previa de plugin add.",
+  "plugins.note.claudeIdChange": "El ID del plugin de Claude cambiaría de {old} a {new}. La configuración no se transfiere automáticamente. Revisa primero la instalación existente.",
   "plugins.note.herdrIdentityInUse": "Ya existe un mod o lanzador de Herdr llamado {id} que Skillshare no gestiona; muévelo antes de añadirlo.",
   "plugins.note.herdrLauncherUpdate": "Cierra el chat de {id} antes de aplicar y vuelve a abrirlo después.",
   "plugins.outcome.herdrRemoved": "Eliminado.",

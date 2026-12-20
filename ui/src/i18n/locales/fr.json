@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Le dossier Herdr est absent ; ignoré.",
   "plugins.note.herdrHomeMissing": "Le dossier Herdr {path} est absent ; les liaisons Herdr sont ignorées sur cette machine.",
   "plugins.note.herdrAddHomeMissing": "Le dossier Herdr est absent : {path}",
+  "plugins.error.claudeSourceChanged": "Le plugin {name} utilise désormais {source}. Vérifiez la nouvelle source et le nouvel identifiant dans l’aperçu de plugin add.",
+  "plugins.note.claudeIdChange": "L’identifiant du plugin Claude passerait de {old} à {new}. Les paramètres ne sont pas transférés automatiquement. Vérifiez d’abord l’installation existante.",
   "plugins.note.herdrIdentityInUse": "Un mod ou lanceur Herdr nommé {id} existe déjà et n’est pas géré par Skillshare ; déplacez-le avant l’ajout.",
   "plugins.note.herdrLauncherUpdate": "Fermez le chat de {id} avant l’application, puis rouvrez-le.",
   "plugins.outcome.herdrRemoved": "Supprimé.",

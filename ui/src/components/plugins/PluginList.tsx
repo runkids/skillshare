@@ -126,8 +126,11 @@ function Tile({ kind, logo }: { kind: Props['kind']; logo?: string }) {
 function useSourceCandidate(inventory: PluginInventory, name: string) {
   const pack = inventory.packages[name];
   const bindings = Object.values(pack.bindings);
-  const from = bindings.find((b) => b?.source);
-  // A plugin with no Agent yet has only what was recorded when it was added.
+  // A Claude release folder may be just one distribution in the recorded catalog.
+  const from = bindings.find(
+    (b) =>
+      b?.source && !(pack.source && b.source.includes('/tree/HEAD/') && b.source !== pack.source),
+  );
   const recipe = from?.source ?? pack.source;
   const source = recipe?.startsWith('npm:') ? undefined : recipe;
   const sourceRef = from?.sourceRef ?? pack.sourceRef;

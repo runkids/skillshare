@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Herdr app home is absent; skipped.",
   "plugins.note.herdrHomeMissing": "Herdr app home {path} is absent; Herdr bindings are skipped on this machine",
   "plugins.note.herdrAddHomeMissing": "Herdr app home is absent: {path}",
+  "plugins.error.claudeSourceChanged": "Plugin {name} now uses {source}. Preview plugin add to review the new source and ID.",
+  "plugins.note.claudeIdChange": "Claude plugin ID would change from {old} to {new}. Settings do not carry over automatically. Resolve the existing installation first.",
   "plugins.note.herdrIdentityInUse": "A Herdr mod or launcher named {id} already exists and is not managed by Skillshare; move it aside before adding",
   "plugins.note.herdrLauncherUpdate": "Close {id}’s chat before applying; reopen it after.",
   "plugins.outcome.herdrRemoved": "Removed.",

@@ -95,6 +95,8 @@ CLI that is installed but failing, and every other action still block.
 `sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
 `--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
+Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
+
 ## Options
 
 | Option | Meaning |

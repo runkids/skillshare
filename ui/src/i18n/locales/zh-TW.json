@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Herdr 主目錄不存在；已略過。",
   "plugins.note.herdrHomeMissing": "Herdr 主目錄 {path} 不存在；此機器會略過 Herdr 綁定。",
   "plugins.note.herdrAddHomeMissing": "Herdr 主目錄不存在：{path}",
+  "plugins.error.claudeSourceChanged": "外掛 {name} 目前使用 {source}。請透過 plugin add 預覽確認新來源和 ID。",
+  "plugins.note.claudeIdChange": "Claude 外掛 ID 將從 {old} 變更為 {new}。設定不會自動轉移，請先處理現有安裝。",
   "plugins.note.herdrIdentityInUse": "名為 {id} 的 Herdr mod 或啟動器已存在且不由 Skillshare 管理；新增前請先移走。",
   "plugins.note.herdrLauncherUpdate": "套用前請關閉 {id} 的聊天，完成後再重新開啟。",
   "plugins.outcome.herdrRemoved": "已移除。",

@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Das Herdr-Verzeichnis fehlt; übersprungen.",
   "plugins.note.herdrHomeMissing": "Das Herdr-Verzeichnis {path} fehlt; Herdr-Bindungen werden auf diesem Rechner übersprungen.",
   "plugins.note.herdrAddHomeMissing": "Das Herdr-Verzeichnis fehlt: {path}",
+  "plugins.error.claudeSourceChanged": "Das Plugin {name} verwendet jetzt {source}. Prüfe die neue Quelle und ID in der Vorschau von plugin add.",
+  "plugins.note.claudeIdChange": "Die Claude-Plugin-ID würde sich von {old} in {new} ändern. Einstellungen werden nicht automatisch übernommen. Prüfe zuerst die bestehende Installation.",
   "plugins.note.herdrIdentityInUse": "Ein Herdr-Mod oder Starter namens {id} existiert bereits und wird nicht von Skillshare verwaltet; verschiebe ihn vor dem Hinzufügen.",
   "plugins.note.herdrLauncherUpdate": "Schließe den Chat von {id} vor dem Anwenden und öffne ihn danach erneut.",
   "plugins.outcome.herdrRemoved": "Entfernt.",
