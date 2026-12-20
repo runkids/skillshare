@@ -142,8 +142,10 @@ func (s *Service) DiscoverManaged(ctx context.Context, name, source, ref, entry 
 		return s.withAccounts(d), nil
 	}
 	if name != "" && entry == "" {
-		if pack, err := s.snapshotPackage(ctx, name); err == nil {
-			if b, ok := pack.Bindings["t3"]; ok && b.Source == source && b.SourceRef == ref && b.Entry == entry {
+		// The snapshot lookup already attempted any legacy ownership proof. T3
+		// designation only needs composed state, not another native host query.
+		if doc, err := s.load(); err == nil {
+			if b, ok := doc.packages[name].Bindings["t3"]; ok && b.Source == source && b.SourceRef == ref && b.Entry == entry {
 				d, err := s.DiscoverT3(ctx, source, ref)
 				if err != nil {
 					return nil, err
