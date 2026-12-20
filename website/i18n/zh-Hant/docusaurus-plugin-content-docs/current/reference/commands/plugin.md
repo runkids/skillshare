@@ -259,6 +259,8 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 如需建置或安裝輔助程式，請依專案說明在受管目錄外手動操作。在 T3 中透過 **View → Use Custom Frontend… → Trust and Use** 選擇含 `index.html` 的建置目錄。
 
+如果更新會移除 T3 所選受管目錄中的 `index.html`，Skillshare 會阻止更新。如需更新至僅含原始碼的版本，請先在 T3 中選擇 **View → Restore Bundled Frontend**。
+
 如果選擇受管的建置目錄，更新成功後，Skillshare 會在原處取代其中的檔案。T3 可能會直接重新載入新前端，無需再次確認信任。如需保留目前的建置，請將其複製到受管快照之外，並在 T3 中選擇該副本。
 
 先用 **View → Restore Bundled Frontend** 還原，再用 `skillshare plugin remove roam-chat-context --target t3 -g` 僅刪除受管檔案。輔助程式與憑證由 Roam 管理。

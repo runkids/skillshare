@@ -172,6 +172,39 @@ func (s *Service) DiscoverT3(ctx context.Context, source, ref string) (*Discover
 	return d, nil
 }
 
+// T3 watches the selected directory. A build elsewhere in the new tree
+// cannot replace the index that the saved selection actually loads.
+func (d T3Desktop) checkReplacement(snapshot string, indexes map[string]bool) error {
+	if d.Saved != "directory" {
+		return nil
+	}
+	content := filepath.Join(snapshot, "content")
+	rel, err := filepath.Rel(content, d.Directory)
+	if err != nil || !filepath.IsLocal(rel) {
+		// macOS may spell the same state directory under /var and /private/var.
+		content, err = filepath.EvalSymlinks(content)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		selected, err := filepath.EvalSymlinks(d.Directory)
+		if err != nil {
+			return err
+		}
+		rel, err = filepath.Rel(content, selected)
+		if err != nil || !filepath.IsLocal(rel) {
+			return nil
+		}
+	}
+	index := filepath.Join(rel, "index.html")
+	if !indexes[index] {
+		return fmt.Errorf("update would remove %s from the selected T3 frontend. Choose View → Restore Bundled Frontend in T3 before updating", index)
+	}
+	return nil
+}
+
 // The snapshot is the entire installation. Both ownership records are
 // published with the staged copy, before any previous version is discarded.
 func (s *Service) validateT3Layout(path string) error {

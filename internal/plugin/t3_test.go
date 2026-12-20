@@ -69,14 +69,6 @@ func TestT3ReleaseTreeURL(t *testing.T) {
 	if err != nil || d.Commit != commit || len(d.Candidates) != 1 || d.Candidates[0].Name != "roam-chat-context" || d.Frontend.Compatibility != "unknown" {
 		t.Fatalf("moved release tag: %+v %v", d, err)
 	}
-	// Use the reviewed release commit instead of the fixture's moved tag.
-	d.Commit = roamCommit
-	s.reads = &reads{}
-	_, _ = s.reads.sources.get("t3\x00"+source+"\x00\x00", func() (*Discovery, error) { return d, nil })
-	p := fx.preview(Request{Action: "add", Source: source, Targets: []string{"t3"}})
-	if !p.Blocked || p.Changes[0].Frontend.Compatibility != "incompatible" {
-		t.Fatalf("release URL: %+v", p)
-	}
 }
 
 func TestT3Compatibility(t *testing.T) {
@@ -361,16 +353,27 @@ func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	if c := p.Changes[0]; c.Action != "noop" || c.Frontend.Compatibility != "incompatible" {
 		t.Fatalf("%+v", c)
 	}
-	d.Commit = "different"
-	p = fx.preview(check)
-	if c := p.Changes[0]; c.Action != "update-available" || c.Frontend.Compatibility != "unknown" {
-		t.Fatalf("%+v", c)
+	// A moved tag points to a real second revision. Its commit and digest
+	// travel together both as the candidate and as the installed receipt.
+	_, _, repo := repairGitSourceRepo(t, name)
+	if _, err := runCommand(t.Context(), repo, nil, "git", "tag", ref); err != nil {
+		t.Fatal(err)
 	}
-	d.Commit = roamCommit
-	d.Digest = "changed"
+	writePluginFile(t, fx.home, "gitconfig", "[url \"file://"+repo+"\"]\n  insteadOf = "+roamSource+"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(fx.home, "gitconfig"))
+	release := s.reads
+	s.reads = nil
+	p = fx.preview(check)
+	moved := p.Changes[0]
+	if moved.Action != "update-available" || moved.Frontend.Compatibility != "unknown" {
+		t.Fatalf("%+v", moved)
+	}
+	seedLocalBinding(t, s, name, "t3", moved.Binding)
+	// When the tag returns to the reviewed release, this desktop cannot update.
+	s.reads = release
 	update := Request{Action: "update", Name: name, Targets: []string{"t3"}}
 	p = fx.preview(update)
-	if !p.Blocked {
+	if !p.Blocked || p.Changes[0].Frontend == nil || p.Changes[0].Frontend.Compatibility != "incompatible" {
 		t.Fatalf("incompatible update: %+v", p)
 	}
 	before, _ := os.ReadFile(s.statePath())
@@ -469,5 +472,67 @@ func TestT3InterruptedReplacementKeepsBackupOutOfInventory(t *testing.T) {
 	writePluginFile(t, alpha, ".skillshare-owner", "other-source\nalpha")
 	if _, _, err := fx.service.t3Inventory(); err == nil || !strings.Contains(err.Error(), "invalid T3 ownership") {
 		t.Fatalf("bad canonical ownership record: %v", err)
+	}
+}
+
+func TestT3UpdatePreservesSelectedBuild(t *testing.T) {
+	for _, dir := range []string{".", "dist", "web/build"} {
+		t.Run(dir, func(t *testing.T) {
+			fx := newHostFixture(t, false)
+			t.Setenv("T3CODE_HOME", fx.home)
+			source := filepath.Join(fx.home, "frontend")
+			writePluginFile(t, source, "README.md", "source")
+			index := filepath.Join(dir, "index.html")
+			writePluginFile(t, source, index, "working")
+			add := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+			snapshot := fx.preview(add).Changes[0].Frontend.Snapshot
+			fx.apply(add)
+			selected := filepath.Join(snapshot, dir)
+			settings := `{"customFrontend":{"directory":` + strconv.Quote(selected) + `}}`
+			writePluginFile(t, fx.home, "userdata/desktop-settings.json", settings)
+			if err := os.Remove(filepath.Join(source, index)); err != nil {
+				t.Fatal(err)
+			}
+			update := Request{Action: "update", Name: "frontend", Targets: add.Targets}
+			p := fx.preview(update)
+			if _, err := fx.service.Apply(t.Context(), update, p.Revision); err == nil {
+				t.Fatal("replaced selected build with source only")
+			}
+			if !p.Blocked || !strings.Contains(p.Changes[0].Message, "Restore Bundled Frontend") {
+				t.Fatalf("preview: %+v", p)
+			}
+			// A selection can also change after the preview, while the update stages.
+			if _, err := fx.service.materialize(t.Context(), p.Changes[0].Binding, "t3"); err == nil || !strings.Contains(err.Error(), "Restore Bundled Frontend") {
+				t.Fatalf("publication guard: %v", err)
+			}
+			writePluginFile(t, source, "other/index.html", "other build")
+			if !fx.preview(update).Blocked {
+				t.Fatal("another directory cannot replace the selected build")
+			}
+			if err := os.Remove(filepath.Join(source, "other/index.html")); err != nil {
+				t.Fatal(err)
+			}
+			for path, want := range map[string]string{
+				filepath.Join(selected, "index.html"):                    "working",
+				filepath.Join(fx.home, "userdata/desktop-settings.json"): settings,
+			} {
+				if data, err := os.ReadFile(path); err != nil || string(data) != want {
+					t.Fatalf("changed %s: %q %v", path, data, err)
+				}
+			}
+			writePluginFile(t, source, index, "new build")
+			fx.apply(update)
+			if data, err := os.ReadFile(filepath.Join(selected, "index.html")); err != nil || string(data) != "new build" {
+				t.Fatalf("update: %q %v", data, err)
+			}
+			writePluginFile(t, fx.home, "userdata/desktop-settings.json", "{}")
+			if err := os.Remove(filepath.Join(source, index)); err != nil {
+				t.Fatal(err)
+			}
+			fx.apply(update)
+			if _, err := os.Stat(filepath.Join(selected, "index.html")); !os.IsNotExist(err) {
+				t.Fatal("source-only update failed after restoring bundled frontend")
+			}
+		})
 	}
 }

@@ -1321,6 +1321,12 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 			c.Action = "install"
 		}
 	}
+	if agent == "t3" && host.Desktop != nil && (c.Action == "update" || c.Action == "update-available") {
+		if err := host.Desktop.checkReplacement(s.snapshotPath(b, target), disc.t3Indexes); err != nil {
+			c.Action, c.Message, c.MessageKey = "blocked", err.Error(), ""
+			c.Frontend = s.t3Frontend(c.Binding, *host.Desktop)
+		}
+	}
 	return c, nil
 }
 

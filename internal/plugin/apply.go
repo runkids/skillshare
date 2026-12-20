@@ -155,6 +155,11 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	}
 	hadOld := false
 	if _, err := os.Stat(expected); err == nil {
+		if target == "t3" {
+			if err := s.t3Desktop(ctx).checkReplacement(expected, d.t3Indexes); err != nil {
+				return "", err
+			}
+		}
 		if err := os.Rename(expected, backup); err != nil {
 			return "", err
 		}

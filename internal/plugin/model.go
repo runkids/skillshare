@@ -184,6 +184,7 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	t3Indexes         map[string]bool
 	Frontend          *T3Frontend        `json:"frontend,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
