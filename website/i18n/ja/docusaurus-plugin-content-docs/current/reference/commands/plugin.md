@@ -63,6 +63,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。
 
+フックを宣言する Codex プラグインのインストールや更新に成功すると、Skillshare は `/hooks` での確認を促します。開いているセッションに以前のエラーが残る場合は、そのセッションを再開してください。
+
 ## オプション
 
 | オプション | 意味 |

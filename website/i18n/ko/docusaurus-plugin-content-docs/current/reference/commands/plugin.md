@@ -63,6 +63,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지정할 수 있습니다. `discover`는 저장소, 폴더, ref를 표시합니다. `add`는 해당 위치에서 매니페스트를 읽고 `check`와 `update`에 사용할 폴더와 ref를 저장합니다. 브랜치가 사라져도 설치된 사본은 유지됩니다. Claude ID가 바뀌면 미리보기에 두 ID를 표시하고 중복 설치를 막습니다. 설정은 자동으로 이전되지 않습니다.
 
+훅을 선언하는 Codex 플러그인을 설치하거나 업데이트하면 성공 후 `/hooks`에서 검토하라는 안내가 표시됩니다. 열려 있는 세션에 이전 오류가 계속 표시되면 세션을 재개하세요.
+
 ## 옵션
 
 | Option | 의미 |

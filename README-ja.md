@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.7 — セキュリティ監査は、`install` と `update` が skill を保存する前に、その skill が名乗る発行元を確認するようになりました。ほかのリンクや角括弧の中にあるリンクも検査します。ファイル同期ツールでコピーした場合など、追跡リポジトリのファイルがすでに上流と一致していれば `update` はそれを受け入れ、`update --json` は監査がブロックした skill をすべて示します。`sync` は skill 一覧を現在のモデルのコンテキストウィンドウ（Claude Code は 1M）と比較し、Homebrew formula はシェル補完もインストールします。 [update リファレンス →](https://skillshare.runkids.cc/ja/docs/reference/commands/update) · [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.8 — Claude プラグインは同じ GitHub リポジトリ内のリリースブランチを追跡できます。Codex プラグインがフックを宣言している場合は `/hooks` での確認を促します。監査では、検出したメタデータアドレスが同じファイル内のどこで使われているかを表示します。Crow にも対応しました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.7 — The security audit now checks what a skill claims about its publisher before `install` and `update` keep it, and reads links nested inside other links or brackets. `update` accepts a tracked repo whose files already match upstream, such as one a file sync copied over, and `update --json` names every skill the audit blocked. `sync` compares skill listings with the context window current models have (1M for Claude Code), and the Homebrew formula installs shell completions. [Update reference →](https://skillshare.runkids.cc/docs/reference/commands/update) · [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.8 — Claude plugins can follow a release branch in the same GitHub repository. When a Codex plugin declares hooks, Skillshare reminds you to review them in `/hooks`. Audit findings show where a flagged metadata address is used in the same file. Crow is now a supported target. [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -454,6 +454,7 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/arbourd"><img src="https://github.com/arbourd.png" width="50" style="border-radius:50%" alt="arbourd"></a>
 <a href="https://github.com/751836594"><img src="https://github.com/751836594.png" width="50" style="border-radius:50%" alt="751836594"></a>
 <a href="https://github.com/webdevsamran"><img src="https://github.com/webdevsamran.png" width="50" style="border-radius:50%" alt="webdevsamran"></a>
+<a href="https://github.com/zhaozhan110527-commits"><img src="https://github.com/zhaozhan110527-commits.png" width="50" style="border-radius:50%" alt="zhaozhan110527-commits"></a>
 
 ---
 

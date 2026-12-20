@@ -68,6 +68,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資料夾。`discover` 會顯示儲存庫、資料夾和 ref。`add` 從該位置讀取 manifest，並儲存資料夾和 ref 供 `check` 與 `update` 使用。分支消失時，已安裝的副本保持不變。如果 Claude ID 會改變，預覽會列出新舊 ID 並阻止重複安裝。設定不會自動轉移。
 
+成功安裝或更新宣告 hooks 的 Codex 外掛後，Skillshare 會提醒你到 `/hooks` 檢查。若已開啟的工作階段仍顯示舊錯誤，請重新接續該工作階段。
+
 ## Options
 
 | Option | Meaning |
