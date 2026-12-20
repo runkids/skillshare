@@ -129,7 +129,11 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				decl.Sync = old.Sync
 			}
 			if c.Target == "" || pack.Source == "" {
-				pack.Source, pack.SourceRef, pack.Plugin, pack.Entry = decl.Source, decl.SourceRef, decl.Plugin, decl.Entry
+				source := decl
+				if c.catalog != nil {
+					source = *c.catalog
+				}
+				pack.Source, pack.SourceRef, pack.Plugin, pack.Entry = source.Source, source.SourceRef, source.Plugin, source.Entry
 			}
 			if c.Target != "" {
 				pack.Bindings[c.Target] = decl

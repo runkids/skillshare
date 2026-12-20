@@ -21,7 +21,18 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	var rootSchema string
 	specs := []manifestSpec{{".codex-plugin/plugin.json", "codex"}, {".claude-plugin/plugin.json", "claude"}, {".omp-plugin/plugin.json", "omp"}, {".cursor-plugin/plugin.json", "cursor"}, {".antigravity-plugin/plugin.json", "antigravity"}, {".gemini-plugin/plugin.json", "antigravity"}, {"package.json", "pi"}, {"package.json", "opencode"}, {".plugin/plugin.json", "copilot"}, {".github/plugin/plugin.json", "copilot"}, {".grok-plugin/plugin.json", "grok"}, {".muse-plugin/plugin.json", "muse"}, {"kimi.plugin.json", "kimi"}, {".kimi-plugin/plugin.json", "kimi"}, {".devin-plugin/plugin.json", "devin"}, {".hermes-plugin/plugin.yaml", "hermes"}, {"plugin.json", "codex"}, {"package.json", "omp"}}
 	for _, spec := range specs {
-		data, err := os.ReadFile(filepath.Join(root, spec.path))
+		manifest := filepath.Join(root, spec.path)
+		var data []byte
+		var err error
+		// An escaping manifest is omitted from snapshots. Reject only that Agent.
+		if spec.target == "claude" {
+			if _, err = os.Lstat(manifest); err == nil {
+				_, err = resolveSourcePath(root, manifest)
+			}
+		}
+		if err == nil {
+			data, err = os.ReadFile(manifest)
+		}
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -265,6 +276,15 @@ func claudeEntryFields(fields map[string]json.RawMessage) map[string]json.RawMes
 		}
 	}
 	return entry
+}
+
+// Folder snapshots cannot replay components defined only in the parent catalog.
+func claudeCatalogComponents(fields map[string]json.RawMessage) bool {
+	entry := claudeEntryFields(fields)
+	delete(entry, "version")
+	delete(entry, "description")
+	delete(entry, "strict")
+	return len(entry) != 0
 }
 
 func isDirectory(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }

@@ -3229,6 +3229,8 @@
   "plugins.note.herdrHomeSkipped": "Direktori Herdr tidak ada; dilewati.",
   "plugins.note.herdrHomeMissing": "Direktori Herdr {path} tidak ada; binding Herdr dilewati di mesin ini.",
   "plugins.note.herdrAddHomeMissing": "Direktori Herdr tidak ada: {path}",
+  "plugins.error.claudeSourceChanged": "Plugin {name} kini menggunakan {source}. Periksa sumber dan ID baru di pratinjau plugin add.",
+  "plugins.note.claudeIdChange": "ID plugin Claude akan berubah dari {old} menjadi {new}. Pengaturan tidak ditransfer otomatis. Periksa instalasi yang ada terlebih dahulu.",
   "plugins.note.herdrIdentityInUse": "Mod atau launcher Herdr bernama {id} sudah ada dan tidak dikelola Skillshare; pindahkan sebelum menambahkan.",
   "plugins.note.herdrLauncherUpdate": "Tutup chat {id} sebelum menerapkan, lalu buka kembali.",
   "plugins.outcome.herdrRemoved": "Dihapus.",

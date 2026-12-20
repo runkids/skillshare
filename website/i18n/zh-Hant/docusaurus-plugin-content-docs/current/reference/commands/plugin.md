@@ -66,6 +66,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `sync` 會略過 CLI 未安裝在本機的 Agent，因此共用設定可以把套件綁定到只有部分機器才有的 Agent。每個被略過的 Agent 輸出一行，例如 `skipped: omp (not installed here)`，其餘照常套用，結束碼仍為 0；`--json` 會把它們列在 `skippedTargets`。被略過的綁定保留其宣告、回執與待處理的移除，安裝 CLI 後下一次 sync 會完成。它的 source 不會被抓取，所以本機上不需要有。在這樣的機器上以 `sync --target omp` 指定它、CLI 已安裝但執行失敗，以及其他所有動作，仍會被擋下。
 
+Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資料夾。`discover` 會顯示儲存庫、資料夾和 ref。`add` 從該位置讀取 manifest，並儲存資料夾和 ref 供 `check` 與 `update` 使用。分支消失時，已安裝的副本保持不變。如果 Claude ID 會改變，預覽會列出新舊 ID 並阻止重複安裝。設定不會自動轉移。
+
 ## Options
 
 | Option | Meaning |
