@@ -346,6 +346,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 			}
 
 			variantRouting := false
+			hostRouting := false
 			if len(targets) == 0 && (opts.parseFrontmatter || opts.collectContext) {
 				if variantAgent != "" {
 					targets = []string{variantAgent}
@@ -356,6 +357,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 						inferencePath = strings.TrimPrefix(relPath, repoRelPath+"/")
 					}
 					targets = inferSkillTargetsFromRelPath(inferencePath)
+					hostRouting = isInRepo && len(targets) > 0
 				}
 			}
 
@@ -370,6 +372,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 				LogicalID:      logicalID,
 				VariantAgent:   variantAgent,
 				variantRouting: variantRouting,
+				hostRouting:    hostRouting,
 				Targets:        targets,
 				DescChars:      ctx.DescChars,
 				BodyChars:      ctx.BodyChars,
@@ -486,6 +489,7 @@ func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
 			continue
 		}
 		skills[i].variantRouting = false
+		skills[i].hostRouting = false
 		if len(targets) == 0 {
 			skills[i].Targets = nil
 		} else {

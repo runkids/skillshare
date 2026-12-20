@@ -3,6 +3,7 @@ package sync
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -389,4 +390,73 @@ func TestNestedAgentNamedSkillsRemainOrdinary(t *testing.T) {
 	if err != nil || len(selected) != 4 {
 		t.Fatalf("selected = %v, %v", selected, err)
 	}
+}
+
+func TestTrackedHostAccountUpgrade(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, shared := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/shared=%v", mode, shared), func(t *testing.T) {
+				src, dest := t.TempDir(), t.TempDir()
+				for _, agent := range []string{"claude", "codex"} {
+					writeSkillMD(t, filepath.Join(src, "_repo", agent, "skills", "demo"), "# "+agent)
+				}
+				skills, err := DiscoverSourceSkills(src)
+				if err != nil {
+					t.Fatal(err)
+				}
+				old := append([]DiscoveredSkill(nil), skills...)
+				for i := range old {
+					old[i].Targets = nil
+				}
+				targets := map[string]config.TargetConfig{"codex-work": {Path: dest, Agent: "codex"}}
+				if shared {
+					targets["universal"] = config.TargetConfig{Path: dest}
+				}
+				cfg := &config.Config{Source: src, Mode: mode, Targets: targets}
+				for _, input := range [][]DiscoveredSkill{old, skills} {
+					result, err := ExecuteTargets(context.Background(), cfg, targets, ExecuteOptions{Kinds: []string{"skill"}, Discovery: TargetDiscovery{Skills: input}})
+					if err != nil || len(result.Failed) != 0 {
+						t.Fatalf("sync: %+v, %v", result, err)
+					}
+				}
+				data, err := os.ReadFile(filepath.Join(dest, "_repo__codex__skills__demo", "SKILL.md"))
+				if err != nil || string(data) != "# codex" {
+					t.Fatalf("account skill lost: %q, %v", data, err)
+				}
+				if _, err := os.Stat(filepath.Join(dest, "_repo__claude__skills__demo")); !os.IsNotExist(err) {
+					t.Fatalf("unexpected Claude skill: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestTrackedHostExplicitTargetsAndOverrides(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"inferred", "explicit", "override"} {
+		content := "# Instructions"
+		if name == "explicit" {
+			content = "---\nmetadata:\n  targets: [codex]\n---\n# Instructions"
+		}
+		writeSkillMD(t, filepath.Join(src, "_repo/codex/skills", name), content)
+	}
+	store := install.NewMetadataStore()
+	store.SetTargetOverride("_repo/codex/skills/override", []string{"codex"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	skills, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := SelectTargetSkills(skills, "codex-work", config.ResourceTargetConfig{Agent: "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, got, []string{"_repo__codex__skills__inferred"})
+	got, err = SelectTargetSkills(skills, "codex", config.ResourceTargetConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, got, []string{"_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
 }
