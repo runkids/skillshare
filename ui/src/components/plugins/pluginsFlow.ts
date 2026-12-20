@@ -567,30 +567,33 @@ export function usePluginsFlow({
       const failed = failureText(t, response);
       const failedTargets = results.filter((r) => r.status === 'failed').map((r) => r.target);
       const skipped = results.filter((r) => r.status === 'skipped');
+      const guidance = results
+        .filter((r) => r.guidance && r.status !== 'failed' && r.status !== 'skipped')
+        .map((r) => keyedMessage(t, r))
+        .join(' ');
+      const withGuidance = (message: string | undefined) =>
+        [message, guidance].filter(Boolean).join(' ') || undefined;
       if (failed)
         set(e.name, {
           status: 'failed',
-          note: failed,
+          note: withGuidance(failed),
           failed: failedTargets.length ? failedTargets : targets,
         });
       else if (skipped.length)
         set(e.name, {
           status: 'skipped',
-          note:
+          note: withGuidance(
             skipped
               .map((r) => keyedMessage(t, r))
               .filter(Boolean)
               .join(' ') || undefined,
+          ),
           failed: skipped.map((r) => r.target),
         });
       else
         set(e.name, {
           status: 'done',
-          note:
-            results
-              .filter((r) => r.guidance)
-              .map((r) => keyedMessage(t, r))
-              .join(' ') || undefined,
+          note: guidance || undefined,
           failed: undefined,
         });
     };

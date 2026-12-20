@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "已安装到 {path}；文件变化时 Herdr 会重新加载 mod。使用 `place: none` 的 mod 需要布局条目。",
   "plugins.outcome.ompRemoved": "已从当前范围移除。共享缓存、marketplace 和 plugin 设置已保留。",
   "plugins.outcome.ompDependenciesInstalled": "已在 OMP 的缓存用 bun 安装 plugin 的 npm dependencies。OMP 会在下次启动时加载它的 extensions。",
+  "plugins.outcome.codexHookReview": "此 Codex 插件声明了 hooks。请在 /hooks 中检查它们。如果打开的会话仍报告旧错误，请恢复该会话。",
   "plugins.error.ompRemovalSafety": "无法安全确认这个 OMP 安装。请重新预览；若原生状态已改变，请先导入当前版本再移除。",
   "plugins.error.ompRemovalFailed": "移除未完成，共享缓存没有变更。请重新预览再尝试。",
   "plugins.error.ompNativeDestructive": "OMP 更新可能替换其他项目使用的共享缓存，因此没有改变安装。需要不破坏共享缓存的更新流程才能支持。",

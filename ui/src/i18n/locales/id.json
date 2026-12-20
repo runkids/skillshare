@@ -3233,6 +3233,7 @@
   "plugins.outcome.herdrModInstalled": "Dipasang di {path}; Herdr memuat ulang mod saat file berubah. Mod dengan `place: none` memerlukan entri layout.",
   "plugins.outcome.ompRemoved": "Dihapus dari lingkup ini. Cache bersama, marketplace dan pengaturan plugin dipertahankan.",
   "plugins.outcome.ompDependenciesInstalled": "Dependensi npm plugin sudah dipasang dengan bun di cache OMP. OMP memuat ekstensinya saat mulai berikutnya.",
+  "plugins.outcome.codexHookReview": "Plugin Codex ini mendeklarasikan hooks. Tinjau di /hooks. Jika sesi yang terbuka masih melaporkan kesalahan lama, lanjutkan sesi tersebut.",
   "plugins.error.ompRemovalSafety": "Instalasi OMP ini tidak dapat diverifikasi dengan aman. Pratinjau ulang; jika status native berubah, impor versi saat ini sebelum menghapus.",
   "plugins.error.ompRemovalFailed": "Penghapusan belum selesai. Cache bersama tidak berubah. Pratinjau ulang sebelum mencoba lagi.",
   "plugins.error.ompNativeDestructive": "Pembaruan OMP dapat mengganti cache yang dipakai proyek lain. Instalasi tidak diubah sampai tersedia prosedur pembaruan yang tidak merusak.",
