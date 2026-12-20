@@ -300,12 +300,24 @@ func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 }
 
 func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
+	testTrackedUpgradeDisclosesPrunedEntries(t, false)
+}
+
+func TestTrackedHostUpgradeDisclosesPrunedEntries(t *testing.T) {
+	testTrackedUpgradeDisclosesPrunedEntries(t, true)
+}
+
+func testTrackedUpgradeDisclosesPrunedEntries(t *testing.T, host bool) {
+	t.Helper()
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src := t.TempDir()
 			store := install.NewMetadataStore()
 			for _, agent := range []string{"claude", "codex"} {
 				rel := "_repo/skills/" + agent + "/fix"
+				if host {
+					rel = "_repo/" + agent + "/skills/fix"
+				}
 				writeSkillMD(t, filepath.Join(src, rel), "# Instructions for "+agent)
 				store.SetTargetOverride(rel, nil)
 			}
@@ -317,7 +329,11 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			target := SkillTarget{Name: "universal", Target: config.TargetConfig{Path: t.TempDir(), Mode: mode}, Mode: mode}
+			targetName, pruneCount, overridePath := "universal", 2, "_repo/skills/codex/fix"
+			if host {
+				targetName, pruneCount, overridePath = "claude", 1, "_repo/codex/skills/fix"
+			}
+			target := SkillTarget{Name: targetName, Target: config.TargetConfig{Path: t.TempDir(), Mode: mode}, Mode: mode}
 			before := SyncSkillTarget(target, legacy, SkillRunOptions{Source: src})
 			if before.Err != nil || len(before.Linked) != 2 {
 				t.Fatalf("unrestricted sync: %+v", before)
@@ -333,7 +349,7 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 			for _, dryRun := range []bool{true, false} {
 				after := SyncSkillTarget(target, inferred, SkillRunOptions{Source: src, DryRun: dryRun})
 				warnings := strings.Join(after.Warnings, "\n")
-				if after.Err != nil || len(after.Pruned) != 2 {
+				if after.Err != nil || len(after.Pruned) != pruneCount {
 					t.Fatalf("upgrade prune: %+v", after)
 				}
 				if !strings.Contains(warnings, "automatic agent routing") || !strings.Contains(warnings, "target override") {
@@ -341,6 +357,9 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 				}
 			}
 			for _, sk := range inferred {
+				if host && strings.Contains(sk.RelPath, "/claude/") {
+					continue
+				}
 				if _, err := os.Stat(filepath.Join(sk.SourcePath, "SKILL.md")); err != nil {
 					t.Fatal(err)
 				}
@@ -348,7 +367,7 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 					t.Fatalf("mismatched target entry survived: %s, %v", sk.FlatName, err)
 				}
 			}
-			store.SetTargetOverride("_repo/skills/codex/fix", []string{"universal"})
+			store.SetTargetOverride(overridePath, []string{targetName})
 			if err := store.Save(src); err != nil {
 				t.Fatal(err)
 			}
@@ -357,7 +376,7 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 				t.Fatal(err)
 			}
 			recovery := SyncSkillTarget(target, restored, SkillRunOptions{Source: src})
-			if recovery.Err != nil || len(recovery.Linked) != 1 || len(recovery.Pruned) != 0 {
+			if recovery.Err != nil || ((!host && len(recovery.Linked) != 1) || (host && !strings.Contains(strings.Join(recovery.Linked, ","), "_repo__codex__skills__fix"))) || len(recovery.Pruned) != 0 {
 				t.Fatalf("override recovery: %+v", recovery)
 			}
 		})
@@ -500,72 +519,4 @@ func TestTrackedHostExplicitTargetsAndOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertFlatNames(t, got, []string{"_repo__codex__skills__explicit", "_repo__codex__skills__inferred", "_repo__codex__skills__override"})
-}
-
-func TestTrackedHostUpgradeDisclosesPrunedEntries(t *testing.T) {
-	for _, mode := range []string{"merge", "copy"} {
-		t.Run(mode, func(t *testing.T) {
-			src := t.TempDir()
-			store := install.NewMetadataStore()
-			for _, agent := range []string{"claude", "codex"} {
-				rel := "_repo/" + agent + "/skills/fix"
-				writeSkillMD(t, filepath.Join(src, rel), "# Instructions for "+agent)
-				store.SetTargetOverride(rel, nil)
-			}
-			if err := store.Save(src); err != nil {
-				t.Fatal(err)
-			}
-			// Empty overrides reproduce the unrestricted selection of pre-upgrade discovery.
-			legacy, err := DiscoverSourceSkills(src)
-			if err != nil {
-				t.Fatal(err)
-			}
-			target := SkillTarget{Name: "claude", Target: config.TargetConfig{Path: t.TempDir(), Mode: mode}, Mode: mode}
-			before := SyncSkillTarget(target, legacy, SkillRunOptions{Source: src})
-			if before.Err != nil || len(before.Linked) != 2 {
-				t.Fatalf("unrestricted sync: %+v", before)
-			}
-			store.RemoveTargetOverrides("_repo")
-			if err := store.Save(src); err != nil {
-				t.Fatal(err)
-			}
-			inferred, err := DiscoverSourceSkills(src)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, dryRun := range []bool{true, false} {
-				after := SyncSkillTarget(target, inferred, SkillRunOptions{Source: src, DryRun: dryRun})
-				warnings := strings.Join(after.Warnings, "\n")
-				if after.Err != nil || len(after.Pruned) != 1 {
-					t.Fatalf("upgrade prune: %+v", after)
-				}
-				if !strings.Contains(warnings, "automatic agent routing") || !strings.Contains(warnings, "target override") {
-					t.Fatalf("upgrade removals need routing and recovery explanation: %+v", after)
-				}
-			}
-			for _, sk := range inferred {
-				if strings.Contains(sk.RelPath, "/claude/") {
-					continue
-				}
-				if _, err := os.Stat(filepath.Join(sk.SourcePath, "SKILL.md")); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := os.Lstat(filepath.Join(target.Target.Path, sk.FlatName)); !os.IsNotExist(err) {
-					t.Fatalf("mismatched target entry survived: %s, %v", sk.FlatName, err)
-				}
-			}
-			store.SetTargetOverride("_repo/codex/skills/fix", []string{"claude"})
-			if err := store.Save(src); err != nil {
-				t.Fatal(err)
-			}
-			restored, err := DiscoverSourceSkills(src)
-			if err != nil {
-				t.Fatal(err)
-			}
-			recovery := SyncSkillTarget(target, restored, SkillRunOptions{Source: src})
-			if recovery.Err != nil || !strings.Contains(strings.Join(recovery.Linked, ","), "_repo__codex__skills__fix") || len(recovery.Pruned) != 0 {
-				t.Fatalf("override recovery: %+v", recovery)
-			}
-		})
-	}
 }
