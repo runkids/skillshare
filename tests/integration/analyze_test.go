@@ -653,6 +653,21 @@ targets:
 	plain.AssertOutputContains(t, "tokens · 3 uses")
 	plain.AssertOutputContains(t, "tokens · not used")
 
+	for _, order := range []string{"loads", "unused"} {
+		by := sb.RunCLI("analyze", "--by-skill="+order, "--json")
+		by.AssertSuccess(t)
+		var result struct {
+			Skills []struct {
+				Name string `json:"name"`
+			} `json:"skills"`
+		}
+		if err := json.Unmarshal([]byte(by.Stdout), &result); err != nil || len(result.Skills) != 2 {
+			t.Fatalf("grouped output: %s", by.Stdout)
+		}
+		if (result.Skills[0].Name == "used") != (order == "loads") {
+			t.Errorf("wrong order for %s: %s", order, by.Stdout)
+		}
+	}
 	// A filter that leaves only used skills leaves nothing to call unused.
 	filtered := sb.RunCLI("analyze", "claude", "--no-tui", "--filter", "used")
 	filtered.AssertSuccess(t)
@@ -681,6 +696,9 @@ func TestAnalyzeProject_JSON_CountsLoadsFromTheProjectFolderOnly(t *testing.T) {
 		claudeSkillLoad("a", filepath.Join(root, ".claude", "skills", "deploy"), "toolu_1")+
 			claudeSkillLoad("b", filepath.Join(sb.Home, ".claude", "skills", "deploy"), "toolu_2"))
 
+	grouped := sb.RunCLIInDir(root, "analyze", "-p", "--by-skill", "--json", "--filter", "deploy")
+	grouped.AssertSuccess(t)
+	grouped.AssertOutputContains(t, `"loads": 1`)
 	result := sb.RunCLIInDir(root, "analyze", "-p", "--json")
 	result.AssertSuccess(t)
 
@@ -724,6 +742,25 @@ targets:
 `)
 	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
 		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/review/SKILL.md\"]}"}}`+"\n")
+
+	grouped := sb.RunCLI("analyze", "--by-skill", "--json")
+	grouped.AssertSuccess(t)
+	var report struct {
+		Skills []struct {
+			Loads   int `json:"loads"`
+			Targets []struct {
+				Target string `json:"target"`
+			} `json:"targets"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal([]byte(grouped.Stdout), &report); err != nil || len(report.Skills) != 1 || report.Skills[0].Loads != 1 || len(report.Skills[0].Targets) != 2 {
+		t.Fatalf("expected one load visible through two targets: %s (%v)", grouped.Stdout, err)
+	}
+	groupedText := sb.RunCLI("analyze", "--by-skill=unused")
+	groupedText.AssertSuccess(t)
+	groupedText.AssertOutputContains(t, "review · 1 load")
+	groupedText.AssertRowContains(t, "codex", "~5 / ~2")
+	groupedText.AssertOutputContains(t, "also counted for universal")
 
 	result := sb.RunCLI("analyze", "--json")
 	result.AssertSuccess(t)

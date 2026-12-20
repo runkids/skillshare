@@ -107,6 +107,9 @@ counted some of the same loads (such as `codex` and `universal`, which share `~/
 do not add their counts. `sync`'s budget warning repeats the unused total from the
 last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 
+Use `skillshare analyze --by-skill --json` for distinct 30-day loads per source across targets.
+`--by-skill=unused` ranks by listing tokens on targets with zero loads, excluding missing data.
+
 ## updates
 
 Automatic release-version checks and notifications are enabled by default.

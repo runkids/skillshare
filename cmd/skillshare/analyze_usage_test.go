@@ -56,3 +56,21 @@ func TestGroupAnalyzeTargets_KeepsTargetsWithDifferentCountsApart(t *testing.T) 
 		t.Fatalf("groups = %+v, want codex alone and the two pi targets together", groups)
 	}
 }
+
+func TestAnalyzeBySkill(t *testing.T) {
+	opts, _, err := parseAnalyzeArgs([]string{"--by-skill=unused", "--json"})
+	if err != nil || !opts.noTUI || opts.bySkill != "unused" {
+		t.Fatalf("options: %+v, %v", opts, err)
+	}
+	if _, _, err := parseAnalyzeArgs([]string{"--by-skill=bad"}); err == nil {
+		t.Fatal("accepted unknown sort")
+	}
+	entries := []analyzeTargetEntry{
+		{Name: "claude", Skills: []analyzeSkillEntry{{Name: "review", path: "/src/review", relPath: "review", DescriptionTokens: 45, Usage: &usage.SkillUsage{}}}},
+		{Name: "cursor", Skills: []analyzeSkillEntry{{Name: "review", path: "/src/review", relPath: "review", DescriptionTokens: 45}, {Name: "review", path: "/local/review", relPath: "synced/private/review", displayName: "review (claude.ai)", Local: true, DescriptionTokens: 90}}},
+	}
+	rows := groupBySkill(entries, make([]*usage.Target, len(entries)), nil, opts)
+	if len(rows) != 2 || rows[0].UnusedTokens != 45 || len(rows[0].Targets) != 2 || rows[0].Loads == nil || *rows[0].Loads != 0 || rows[1].Source != "cursor:review (claude.ai)" || rows[1].Loads != nil || rows[1].UnusedTokens != 0 {
+		t.Fatalf("rows: %+v", rows)
+	}
+}

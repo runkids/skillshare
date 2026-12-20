@@ -858,6 +858,7 @@ export extern "skillshare disable" [
 export extern "skillshare analyze" [
     --verbose(-v)            # Show detailed information
     --filter: string         # Filter skills by name or path
+    --by-skill               # Compare loads across targets by source
     --fail-on: string        # Exit 1 on lint issues at or above a severity (error, warning)
     --no-tui                 # Skip interactive TUI
     --json                   # JSON output

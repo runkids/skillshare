@@ -216,6 +216,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | 프로젝트 레벨 skill 분석 (`.skillshare/`) |
 | `--global`, `-g` | 전역 skill 분석 (`~/.config/skillshare`) |
 | `--filter <text>` | 이름/경로 부분 문자열로 skill 필터링 |
+| `--by-skill`, `--by-skill=unused` | 아래 기본 및 필터 JSON 대신 이 형식을 사용하고 기간은 `from`, `to`로 표시하며 캐시를 쓰지 않습니다. 대상 간 소스별로 묶어 30일간 중복을 제외한 로드 수(기본값) 또는 로드가 0회인 대상의 예상 목록 토큰 수로 정렬합니다. 데이터가 없는 대상은 절감량에서 제외합니다. `--json`의 `skills` 각 행에는 `source`, `loads`(데이터가 없으면 null), `unused_tokens`, 목록과 본문 비용 및 사용량을 담은 `targets`가 있습니다. |
 | `--fail-on <severity>` | `error` 또는 `warning` 이상의 lint 문제가 있는 skill이 있으면 종료 코드 1로 종료; TUI를 열지 않음 |
 | `--json` | JSON으로 출력 (스크립팅/CI용) |
 | `--help`, `-h` | 도움말 표시 |

@@ -33,6 +33,7 @@ func TestCompletion_AnalyzeFailOn_AllShells(t *testing.T) {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
 		result.AssertOutputContains(t, "fail-on")
+		result.AssertOutputContains(t, "by-skill")
 	}
 }
 

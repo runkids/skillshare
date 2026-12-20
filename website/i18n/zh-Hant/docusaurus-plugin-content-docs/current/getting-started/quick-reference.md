@@ -120,6 +120,7 @@ Enable/disable 只會儲存選取結果。下一次 plugin sync 才會安裝已�
 |---------|-------------|
 | `analyze` | 分析 context window 使用量（互動式 TUI） |
 | `analyze --filter <text>` | 依名稱／路徑子字串過濾 skills |
+| `analyze --by-skill` | 依來源比較各目標的載入次數 |
 | `analyze --json` | 以 JSON 輸出 context 使用量 |
 | `analyze --fail-on <severity>` | 有該嚴重程度（`error` 或 `warning`）以上的 lint 問題時以結束碼 1 結束 |
 | `doctor` | 診斷問題 |

@@ -93,10 +93,10 @@ type cachedLog struct {
 // the cache in cacheDir. With cacheOnly no log is read at all, and a scan older than
 // maxCacheAge is no data.
 func Scan(src Source, since time.Time, cacheDir string, cacheOnly bool) Report {
-	return scanAt(src, since, cacheDir, cacheOnly, time.Now())
+	return scanAt(src, since, cacheDir, cacheOnly, time.Now(), true)
 }
 
-func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now time.Time) Report {
+func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now time.Time, updateCache bool) Report {
 	p, ok := parsers[src.Agent]
 	if !ok {
 		return Report{}
@@ -148,7 +148,7 @@ func scanAt(src Source, since time.Time, cacheDir string, cacheOnly bool, now ti
 			}
 		}
 		// Written even when nothing changed, to record that the logs were read now.
-		if changed || len(fresh) != len(old) || now.Sub(scanned) > time.Hour {
+		if updateCache && (changed || len(fresh) != len(old) || now.Sub(scanned) > time.Hour) {
 			writeCache(cachePath, cacheFile{Version: cacheVersion, Scanned: now, Logs: fresh})
 		}
 	}

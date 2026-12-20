@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/listing"
@@ -16,6 +17,7 @@ import (
 )
 
 type analyzeOptions struct {
+	bySkill    string
 	targetName string
 	verbose    bool
 	json       bool
@@ -134,6 +136,10 @@ func parseAnalyzeArgs(args []string) (*analyzeOptions, bool, error) {
 		switch {
 		case arg == "--verbose" || arg == "-v":
 			opts.verbose = true
+		case arg == "--by-skill" || arg == "--by-skill=loads":
+			opts.bySkill, opts.noTUI = "loads", true
+		case arg == "--by-skill=unused":
+			opts.bySkill, opts.noTUI = "unused", true
 		case arg == "--json":
 			opts.json = true
 		case arg == "--no-tui":
@@ -313,6 +319,7 @@ func printAnalyzeHelp() {
 			{"-p, --project", "Analyze project-level skills (.skillshare/)"},
 			{"-g, --global", "Analyze global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON"},
+			{"--by-skill[=loads|unused]", "Group by source and sort by loads or unused listing tokens"},
 			{"--filter <text>", "Filter skills by name/path (case-insensitive substring)"},
 			{"--fail-on <severity>", "Exit 1 when a skill has lint issues at or above error or warning"},
 			{"--no-tui", "Disable interactive TUI"},
@@ -392,7 +399,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		}
 		return err
 	}
-	if len(discovered) == 0 && len(entries) == 0 {
+	if opts.bySkill == "" && len(discovered) == 0 && len(entries) == 0 {
 		if opts.json {
 			out := &analyzeOutput{}
 			if wantMCP {
@@ -420,9 +427,22 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 			}
 		}
 	}
-	attachUsage(counted, targets, projectRoot, false)
+	reader := usage.NewReader(false, targets)
+	if opts.bySkill != "" {
+		reader.ReadOnlyAt = time.Now()
+	}
+	used := readUsage(counted, targets, projectRoot, reader)
 	entries = counted[:len(entries)]
 	failures := lintFailures(discovered, entries, opts)
+	if opts.bySkill != "" {
+		rows := groupBySkill(entries, used, targets, opts)
+		report := skillReport{Days: usage.Days, From: reader.ReadOnlyAt.AddDate(0, 0, -usage.Days), To: reader.ReadOnlyAt, Skills: rows}
+		if opts.json {
+			return writeJSONResult(&report, lintGateError(failures, opts))
+		}
+		printBySkill(report)
+		return reportLintFailures(failures, opts)
+	}
 
 	if opts.json {
 		gateErr := lintGateError(failures, opts)

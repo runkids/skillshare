@@ -16,7 +16,10 @@ import (
 // projectRoot is the project in project mode. cacheOnly answers from the last scan,
 // for commands that must stay fast.
 func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, cacheOnly bool) {
-	reader := usage.NewReader(cacheOnly, targets)
+	readUsage(entries, targets, projectRoot, usage.NewReader(cacheOnly, targets))
+}
+
+func readUsage(entries []analyzeTargetEntry, targets map[string]config.TargetConfig, projectRoot string, reader *usage.Reader) []*usage.Target {
 	used := make([]*usage.Target, len(entries))
 	for i := range entries {
 		e := &entries[i]
@@ -35,6 +38,7 @@ func attachUsage(entries []analyzeTargetEntry, targets map[string]config.TargetC
 			entries[i].Usage = t.Summary()
 		}
 	}
+	return used
 }
 
 // attachCachedUsage adds usage for sync's budget warning, and only when a target

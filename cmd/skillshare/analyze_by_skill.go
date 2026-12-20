@@ -1,0 +1,137 @@
+package main
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"skillshare/internal/config"
+	"skillshare/internal/ui"
+	"skillshare/internal/usage"
+)
+
+type skillReport struct {
+	From   time.Time   `json:"from"`
+	To     time.Time   `json:"to"`
+	Days   int         `json:"days"`
+	Skills []*skillRow `json:"skills"`
+}
+
+type skillRow struct {
+	Name         string      `json:"name"`
+	Source       string      `json:"source"`
+	Loads        *int        `json:"loads"`
+	LastUsed     *time.Time  `json:"last_used,omitempty"`
+	UnusedTokens int         `json:"unused_tokens"`
+	Targets      []skillCell `json:"targets"`
+	seen         usage.LoadSet
+}
+
+type skillCell struct {
+	Target        string            `json:"target"`
+	ListingTokens int               `json:"listing_tokens"`
+	BodyTokens    int               `json:"body_tokens"`
+	Usage         *usage.SkillUsage `json:"usage,omitempty"`
+	From          []string          `json:"from,omitempty"`
+	Who           bool              `json:"who,omitempty"`
+}
+
+func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets map[string]config.TargetConfig, opts *analyzeOptions) []*skillRow {
+	rows := []*skillRow{}
+	byPath := map[string]*skillRow{}
+	filter := strings.ToLower(opts.filter)
+	for i, e := range entries {
+		listing, _ := config.TargetSkillListing(e.Name, targets[e.Name])
+		for j, s := range e.Skills {
+			if !skillMatchesFilter(s, filter) {
+				continue
+			}
+			r := byPath[s.path]
+			if r == nil {
+				source := cmp.Or(s.relPath, s.Name)
+				if s.Local {
+					source = e.Name + ":" + s.label()
+				}
+				r = &skillRow{Name: s.Name, Source: source}
+				byPath[s.path] = r
+				rows = append(rows, r)
+			}
+			cell := skillCell{Target: e.Name, ListingTokens: s.DescriptionTokens, BodyTokens: s.BodyTokens, Usage: s.Usage}
+			if listing.HidesManualOnly && s.manualOnly {
+				cell.ListingTokens = 0
+			}
+			if u := s.Usage; u != nil {
+				if r.Loads == nil {
+					r.Loads = new(int)
+				}
+				if e.Usage != nil {
+					cell.Who, cell.From = e.Usage.Who, e.Usage.From
+				}
+				if u.Count == 0 {
+					r.UnusedTokens += cell.ListingTokens
+				} else {
+					if r.seen == nil {
+						r.seen = make(usage.LoadSet)
+					}
+					r.seen.Add(used[i], j)
+					*r.Loads = len(r.seen)
+				}
+				if u.LastUsed != nil && (r.LastUsed == nil || u.LastUsed.After(*r.LastUsed)) {
+					r.LastUsed = u.LastUsed
+				}
+			}
+			r.Targets = append(r.Targets, cell)
+		}
+	}
+	score := func(r *skillRow) int {
+		if r.Loads == nil {
+			return -1
+		}
+		if opts.bySkill == "unused" {
+			return r.UnusedTokens
+		}
+		return *r.Loads
+	}
+	slices.SortFunc(rows, func(a, b *skillRow) int {
+		return cmp.Or(cmp.Compare(score(b), score(a)), cmp.Compare(a.Source, b.Source))
+	})
+	return rows
+}
+
+func printBySkill(report skillReport) {
+	rows := report.Skills
+	if len(rows) == 0 {
+		ui.Done(ui.MarkNone, "No skills to analyze", 0)
+		return
+	}
+	now := report.To
+	fmt.Printf("Loads %s to %s · estimated tokens per turn / on demand\n", report.From.Format(time.DateOnly), now.Format(time.DateOnly))
+	for _, r := range rows {
+		loads := "no data"
+		if r.Loads != nil {
+			loads = plural(*r.Loads, "load")
+		}
+		title := r.Source + " · " + loads
+		if r.UnusedTokens > 0 {
+			title += fmt.Sprintf(" · ~%d unused listing tokens", r.UnusedTokens)
+		}
+		ui.Section(title)
+		labels := make([]string, len(r.Targets))
+		for i, c := range r.Targets {
+			labels[i] = c.Target
+		}
+		width := ui.RowWidth(labels...)
+		for _, c := range r.Targets {
+			detail := "no data"
+			if c.Usage != nil {
+				detail = usageFact(c.Usage, &usage.TargetUsage{Days: usage.Days, Who: c.Who}, now)
+			}
+			if len(c.From) > 0 {
+				detail += " (from " + strings.Join(c.From, ", ") + ")"
+			}
+			ui.Row(ui.MarkNone, c.Target, fmt.Sprintf("~%d / ~%d · %s", c.ListingTokens, c.BodyTokens, detail), width)
+		}
+	}
+}

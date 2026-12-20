@@ -132,7 +132,15 @@ func TestScan_CountsOnlyLoadsInsideTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report := Scan(Source{Agent: "claude", ConfigDir: root}, since, t.TempDir(), false)
+	cache := t.TempDir()
+	src := Source{Agent: "claude", ConfigDir: root}
+	if got := scanAt(src, since, cache, false, now, false); len(got.Events) != 1 {
+		t.Fatalf("read-only scan: %+v", got)
+	}
+	if files, err := os.ReadDir(cache); err != nil || len(files) != 0 {
+		t.Fatalf("read-only scan changed cache: %v, %v", files, err)
+	}
+	report := Scan(src, since, cache, false)
 
 	if report.Sessions != 1 {
 		t.Errorf("sessions = %d, want 1", report.Sessions)
@@ -207,7 +215,7 @@ func TestScan_CacheOnlyIgnoresAScanTooOldToTrust(t *testing.T) {
 
 	// The scan above ran at the machine's clock; ask as if much later.
 	later := time.Now().Add(maxCacheAge + time.Hour)
-	report := scanAt(src, now.AddDate(0, 0, -Days), cache, true, later)
+	report := scanAt(src, now.AddDate(0, 0, -Days), cache, true, later, true)
 
 	if report.Sessions != 0 {
 		t.Fatalf("a stale scan still answered: %+v", report)
@@ -660,6 +668,16 @@ func TestReaderTarget_NamesTheTargetsThatCountedTheSameLoads(t *testing.T) {
 	lint := codex.Skill("/src/lint", "lint", 10)
 	universal.Skill("/src/review", "review", 10)
 
+	loads := make(LoadSet)
+	loads.Add(codex, 0)
+	loads.Add(universal, 0)
+	if len(loads) != 1 {
+		t.Fatalf("duplicate shared load: %d", len(loads))
+	}
+	loads.Add(codex, 1)
+	if len(loads) != 2 {
+		t.Fatalf("lost independent load: %d", len(loads))
+	}
 	if got := strings.Join(codex.Summary().Shared, " "); got != "universal" {
 		t.Errorf("codex shared = %q, want universal", got)
 	}

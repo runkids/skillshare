@@ -247,9 +247,11 @@ var scanMu sync.Mutex
 // Reader reads usage for the targets of one command or request. Targets that share
 // an agent's logs, as a project's target does with the global one, read them once.
 type Reader struct {
-	cacheOnly bool
-	accounts  []Source // the logs of configured accounts, such as a second Codex
-	indexes   map[Source]*index
+	// ReadOnlyAt fixes the window end and skips cache writes when nonzero.
+	ReadOnlyAt time.Time
+	cacheOnly  bool
+	accounts   []Source // the logs of configured accounts, such as a second Codex
+	indexes    map[Source]*index
 }
 
 // NewReader returns a reader. With cacheOnly it answers from the last scan and
@@ -301,7 +303,11 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 		ix, done := r.indexes[src]
 		if !done {
 			scanMu.Lock()
-			report := Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
+			now := r.ReadOnlyAt
+			if now.IsZero() {
+				now = time.Now()
+			}
+			report := scanAt(src, now.AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly, now, r.ReadOnlyAt.IsZero())
 			scanMu.Unlock()
 			if report.Sessions > 0 {
 				ix = newIndex(src.Agent, report.Events)
@@ -459,4 +465,14 @@ func SharingLogs(name string, targets map[string]config.TargetConfig, projectRoo
 		}
 	}
 	return sharing
+}
+
+// LoadSet counts distinct events across targets from the same Reader.
+type LoadSet map[load]struct{}
+
+// Add includes the loads of the i-th skill passed to Target.Skill.
+func (s LoadSet) Add(t *Target, i int) {
+	for _, l := range t.skills[i].loads {
+		s[l] = struct{}{}
+	}
 }
