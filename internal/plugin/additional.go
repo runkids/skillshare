@@ -203,9 +203,6 @@ func (s *Service) applyAdditional(ctx context.Context, c Change, b Binding) erro
 	if c.Target == "t3" {
 		if c.Action == "remove" || c.Action == "uninstall" {
 			path := s.snapshotPath(b, c.Target)
-			if err := s.validateT3Snapshot(path); err != nil {
-				return err
-			}
 			if !s.ownedSnapshot(b, c.Target) {
 				return fmt.Errorf("refusing to remove unowned or edited T3 files at %s", path)
 			}

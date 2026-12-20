@@ -20,6 +20,7 @@ export default function T3Details({ frontend }: { frontend: T3Frontend }) {
         {t('plugins.t3.saved')} · {t(`plugins.t3.saved.${desktop.saved}`)} {desktop.directory}
       </span>
       <span>{evidence}</span>
+      <span>{t('plugins.t3.buildGuidance')}</span>
       {build && <code>{build}</code>}
       {setup.startsWith('https://') ? (
         <a className="text-accent underline" href={setup} target="_blank" rel="noopener noreferrer">

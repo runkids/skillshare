@@ -83,5 +83,6 @@ func printT3(f *plugin.T3Frontend, source, ref, commit string) {
 		ui.Note("Frontend directory: " + f.Build)
 	}
 	ui.Note("Review optional build and helper steps: " + f.Setup)
-	ui.Note("T3: View → Use Custom Frontend… → Trust and Use. To undo: View → Restore Bundled Frontend.")
+	ui.Note(f.Guidance)
+	ui.Note("To undo: View → Restore Bundled Frontend.")
 }

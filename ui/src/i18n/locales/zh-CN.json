@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "目录",
   "plugins.t3.saved.missing": "缺少构建产物",
   "plugins.t3.setup": "设置说明",
+  "plugins.t3.buildGuidance": "更新托管源代码不会重新构建单独选择的前端。请按照项目说明构建，然后在 T3 中通过 View → Use Custom Frontend… → Trust and Use 选择构建目录。替换已选择的托管构建时，T3 可能重新加载。",
+  "plugins.t3.prepared": "前端文件已准备好。T3 设置未更改。",
   "plugins.launcherEntry": "Herdr 启动器可执行文件",
   "plugins.launcherHelp": "填写后会安装为 Herdr 启动器",
   "plugins.optional": "（选填）",

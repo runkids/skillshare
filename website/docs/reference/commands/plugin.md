@@ -299,6 +299,8 @@ The saved frontend can differ from what is running. Only the original [Roam Chat
 
 Skillshare only stages reviewed files. Follow the project's instructions separately for any build or helper, using a working copy outside the managed snapshot. In T3, choose **View → Use Custom Frontend… → Trust and Use** for a build containing `index.html`.
 
+Updating the managed source does not rebuild a separately selected frontend. Rebuild it in your working copy using the project’s instructions, then select the resulting build in T3.
+
 If T3’s saved directory points to a managed build, Skillshare blocks updates that would remove its `index.html`. To accept a source-only update, choose **View → Restore Bundled Frontend** in T3 first.
 
 If you select a managed build, a successful update replaces its files in place. T3 can reload the new frontend without asking you to trust it again. To keep the selected build unchanged, copy it outside the managed snapshot and select that copy in T3.

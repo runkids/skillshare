@@ -445,6 +445,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					outcome.Frontend = nil
 				} else {
 					outcome.Message = "Prepared frontend files. T3 settings are unchanged."
+					outcome.MessageKey = "plugins.t3.prepared"
 					outcome.Frontend = s.t3Frontend(b, c.Frontend.Desktop)
 				}
 			}

@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "Direktori",
   "plugins.t3.saved.missing": "Build tidak ditemukan",
   "plugins.t3.setup": "Panduan penyiapan",
+  "plugins.t3.buildGuidance": "Memperbarui sumber terkelola tidak membangun ulang frontend yang dipilih secara terpisah. Ikuti petunjuk proyek untuk membangunnya, lalu pilih hasilnya di T3 melalui View → Use Custom Frontend… → Trust and Use. Build terkelola yang dipilih dapat dimuat ulang saat diganti.",
+  "plugins.t3.prepared": "Berkas frontend disiapkan. Pengaturan T3 tidak berubah.",
   "plugins.launcherEntry": "Berkas eksekusi peluncur Herdr",
   "plugins.launcherHelp": "Isi ini untuk memasang peluncur Herdr.",
   "plugins.optional": "(opsional)",

@@ -54,6 +54,139 @@ func TestT3Lifecycle(t *testing.T) {
 	a.apply(Request{Action: "remove", Name: "frontend"})
 }
 
+func TestT3SourceUpdateExplainsSeparateBuild(t *testing.T) {
+	fx := newHostFixture(t, false)
+	t.Setenv("T3CODE_HOME", fx.home)
+	source := filepath.Join(fx.home, "frontend")
+	writePluginFile(t, source, "README.md", "version one")
+	build := filepath.Join(fx.home, "external-build")
+	writePluginFile(t, build, "index.html", "working version one")
+	settings := `{"customFrontend":{"directory":` + strconv.Quote(build) + `}}`
+	writePluginFile(t, fx.home, "userdata/desktop-settings.json", settings)
+	fx.apply(Request{Action: "add", Source: source, Targets: []string{"t3"}})
+	other := filepath.Join(fx.home, "other")
+	writePluginFile(t, other, "index.html", "other frontend")
+	fx.apply(Request{Action: "add", Source: other, Targets: []string{"t3"}})
+	writePluginFile(t, source, "README.md", "version two")
+	r := Request{Action: "update", Name: "frontend", Targets: []string{"t3"}}
+	p := fx.preview(r)
+	if p.Blocked || p.Changes[0].Frontend == nil || !strings.Contains(p.Changes[0].Frontend.Guidance, "does not rebuild") {
+		t.Fatalf("missing preview guidance: %+v", p)
+	}
+	writePluginFile(t, source, "README.md", "version three")
+	if _, err := fx.service.Apply(t.Context(), r, p.Revision); err == nil {
+		t.Fatal("accepted stale source-only update")
+	}
+	if got, err := os.ReadFile(filepath.Join(build, "index.html")); err != nil || string(got) != "working version one" {
+		t.Fatalf("failed update changed selected build: %q %v", got, err)
+	}
+	p = fx.preview(r)
+	result, err := fx.service.Apply(t.Context(), r, p.Revision)
+	if err != nil || len(result.Results) == 0 || result.Results[0].Frontend == nil || !strings.Contains(result.Results[0].Frontend.Guidance, "does not rebuild") {
+		t.Fatalf("update result: %+v %v", result, err)
+	}
+	for path, want := range map[string]string{filepath.Join(build, "index.html"): "working version one", filepath.Join(fx.home, "userdata/desktop-settings.json"): settings} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("changed %s: %q %v", path, got, err)
+		}
+	}
+}
+
+func TestT3OwnershipRejectsLinkedMarker(t *testing.T) {
+	fx := newHostFixture(t, false)
+	source := filepath.Join(fx.home, "frontend")
+	writePluginFile(t, source, "index.html", "working")
+	add := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+	fx.apply(add)
+	p := fx.preview(Request{Action: "remove", Name: "frontend", Targets: []string{"t3"}})
+	b := p.Changes[0].Binding
+	root := fx.service.snapshotPath(b, "t3")
+	marker := filepath.Join(root, ".skillshare-owner")
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "index.html"), marker); err != nil {
+		t.Fatal(err)
+	}
+	if fx.service.ownedSnapshot(b, "t3") {
+		t.Fatal("accepted linked ownership marker")
+	}
+	if err := fx.service.applyAdditional(t.Context(), Change{Target: "t3", Action: "remove"}, b); err == nil {
+		t.Fatal("removed snapshot with linked marker")
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "content", "index.html")); err != nil || string(got) != "working" {
+		t.Fatalf("snapshot changed: %q %v", got, err)
+	}
+}
+
+func TestT3ManagedDiscoveryWithoutSnapshot(t *testing.T) {
+	fx := newHostFixture(t, false)
+	source := filepath.Join(fx.home, "frontend")
+	writePluginFile(t, source, "README.md", "frontend")
+	fx.apply(Request{Action: "add", Source: source, Targets: []string{"t3"}})
+	check := func() {
+		t.Helper()
+		d, err := fx.service.DiscoverManaged(t.Context(), "frontend", source, "", "")
+		if err != nil || d.Frontend == nil || len(d.Candidates) != 1 || d.Candidates[0].Name != "frontend" {
+			t.Fatalf("managed discovery: %+v %v", d, err)
+		}
+	}
+	check()
+	fx.apply(Request{Action: "disable", Name: "frontend", Targets: []string{"t3"}})
+	fx.apply(Request{Action: "sync"})
+	check()
+	if _, err := fx.service.DiscoverManaged(t.Context(), "frontend", filepath.Join(fx.home, "unrelated"), "", ""); err == nil {
+		t.Fatal("used a managed binding to designate an unrelated source")
+	}
+}
+
+func TestT3ManagedRemoteDiscoveryBeforeSync(t *testing.T) {
+	a, b := newHostFixture(t, false), newHostFixture(t, false)
+	source, _, _ := repairGitSourceRepo(t, "frontend")
+	a.apply(Request{Action: "add", Source: source, SourceRef: "main", Targets: []string{"t3"}})
+	b.receive(a)
+	b.activate()
+	d, err := b.service.DiscoverManaged(t.Context(), "frontend", source, "main", "")
+	if err != nil || d.Frontend == nil || len(d.Candidates) == 0 {
+		t.Fatalf("remote discovery before sync: %+v %v", d, err)
+	}
+}
+
+func TestT3BatchUpdateIsolatesSelectedBuild(t *testing.T) {
+	fx := newHostFixture(t, false)
+	t.Setenv("T3CODE_HOME", fx.home)
+	install := func(name string) string {
+		t.Helper()
+		source := filepath.Join(fx.home, name)
+		writePluginFile(t, source, "index.html", "old")
+		r := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+		snapshot := fx.preview(r).Changes[0].Frontend.Snapshot
+		fx.apply(r)
+		return snapshot
+	}
+	selected, healthy := install("alpha"), install("beta")
+	writePluginFile(t, fx.home, "userdata/desktop-settings.json", `{"customFrontend":{"directory":`+strconv.Quote(selected)+`}}`)
+	if err := os.Remove(filepath.Join(fx.home, "alpha", "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, filepath.Join(fx.home, "alpha"), "README.md", "source only")
+	writePluginFile(t, filepath.Join(fx.home, "beta"), "index.html", "new")
+	r := Request{Action: "update", All: true}
+	p := fx.preview(r)
+	if p.Blocked || len(p.Changes) != 2 || p.Changes[0].Action != "skip" || !p.Changes[0].Failed {
+		t.Fatalf("batch preview: %+v", p)
+	}
+	result := applyFailure(t, fx.service, r)
+	if len(result.Results) != 2 || result.Results[0].Status != "failed" || result.Results[1].Status != "installed" {
+		t.Fatalf("batch result: %+v", result)
+	}
+	for path, want := range map[string]string{filepath.Join(selected, "index.html"): "old", filepath.Join(healthy, "index.html"): "new"} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("%s: %q %v", path, got, err)
+		}
+	}
+}
+
 func TestT3ReleaseTreeURL(t *testing.T) {
 	fx := newHostFixture(t, false)
 	_, commit, repo := repairGitSourceRepo(t, "fixture")

@@ -30,7 +30,10 @@ type T3Frontend struct {
 	Setup         string    `json:"setup"`
 	Snapshot      string    `json:"snapshot,omitempty"`
 	Build         string    `json:"build,omitempty"`
+	Guidance      string    `json:"guidance"`
 }
+
+const t3Guidance = "Updating managed source does not rebuild a separately selected frontend. Follow the source setup instructions to build it, then select the build in T3 with View → Use Custom Frontend… → Trust and Use. A selected managed build may reload when replaced."
 
 func (s *Service) t3Desktop(ctx context.Context) T3Desktop {
 	if s.readT3 != nil {
@@ -134,7 +137,7 @@ func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
 	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
 		setup += "/tree/" + b.Commit + "#readme"
 	}
-	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup}
+	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup, Guidance: t3Guidance}
 	if b.ID != "" && namePattern.MatchString(b.Plugin) {
 		f.Snapshot = filepath.Join(s.snapshotPath(b, "t3"), "content")
 		if b.Digest != "" && s.ownedSnapshot(b, "t3") {
@@ -232,25 +235,30 @@ func (s *Service) validateT3Layout(path string) error {
 
 // An edited build only prevents replacing or removing that frontend.
 // Inventory reads the ownership records without hashing every source.
-func (s *Service) validateT3Snapshot(path string) error {
+func (s *Service) t3SnapshotDigest(path string) (string, error) {
 	if err := s.validateT3Layout(path); err != nil {
 		if os.IsNotExist(err) {
-			return nil
+			return "", nil
 		}
-		return err
+		return "", err
 	}
 	recorded, err := os.ReadFile(filepath.Join(path, ".skillshare-digest"))
 	if err != nil {
-		return err
+		return "", err
 	}
 	digest, skipped, err := hashTree(filepath.Join(path, "content"), nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if string(recorded) != digest || len(skipped) > 0 {
-		return fmt.Errorf("edited or unsafe T3 snapshot at %s", path)
+		return "", fmt.Errorf("edited or unsafe T3 snapshot at %s", path)
 	}
-	return nil
+	return digest, nil
+}
+
+func (s *Service) validateT3Snapshot(path string) error {
+	_, err := s.t3SnapshotDigest(path)
+	return err
 }
 
 // Match snapshotPath's installation names only. An interrupted replacement

@@ -1324,6 +1324,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	if agent == "t3" && host.Desktop != nil && (c.Action == "update" || c.Action == "update-available") {
 		if err := host.Desktop.checkReplacement(s.snapshotPath(b, target), disc.t3Indexes); err != nil {
 			c.Action, c.Message, c.MessageKey = "blocked", err.Error(), ""
+			if r.Action == "update" && r.isolatesTargets() {
+				c.Action, c.Failed = "skip", true
+			}
 			c.Frontend = s.t3Frontend(c.Binding, *host.Desktop)
 		}
 	}

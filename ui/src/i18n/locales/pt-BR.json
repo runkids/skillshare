@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "Diretório",
   "plugins.t3.saved.missing": "Compilação ausente",
   "plugins.t3.setup": "Instruções de configuração",
+  "plugins.t3.buildGuidance": "Atualizar o código gerenciado não recompila um frontend selecionado separadamente. Siga as instruções do projeto para compilá-lo e selecione-o no T3 em View → Use Custom Frontend… → Trust and Use. Uma compilação gerenciada selecionada pode recarregar ao ser substituída.",
+  "plugins.t3.prepared": "Arquivos do frontend preparados. As configurações do T3 não foram alteradas.",
   "plugins.launcherEntry": "Executável do inicializador do Herdr",
   "plugins.launcherHelp": "Preencha para instalar um inicializador do Herdr.",
   "plugins.optional": "(opcional)",

@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "目錄",
   "plugins.t3.saved.missing": "缺少建置產物",
   "plugins.t3.setup": "設定說明",
+  "plugins.t3.buildGuidance": "更新受管理的原始碼不會重新建置另行選取的前端。請依照專案說明建置，然後在 T3 中透過 View → Use Custom Frontend… → Trust and Use 選取建置目錄。替換已選取的受管理建置時，T3 可能重新載入。",
+  "plugins.t3.prepared": "前端檔案已準備好。T3 設定未變更。",
   "plugins.launcherEntry": "Herdr 啟動器執行檔",
   "plugins.launcherHelp": "填了就會裝成 Herdr 啟動器",
   "plugins.optional": "（選填）",

@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "پوشه",
   "plugins.t3.saved.missing": "خروجی ساخت موجود نیست",
   "plugins.t3.setup": "راهنمای راه‌اندازی",
+  "plugins.t3.buildGuidance": "به‌روزرسانی منبع مدیریت‌شده، رابط انتخاب‌شده جداگانه را بازسازی نمی‌کند. طبق دستورالعمل پروژه آن را بسازید و در T3 از View → Use Custom Frontend… → Trust and Use انتخاب کنید. نسخه مدیریت‌شده انتخاب‌شده ممکن است هنگام جایگزینی دوباره بارگذاری شود.",
+  "plugins.t3.prepared": "فایل‌های رابط آماده شدند. تنظیمات T3 تغییر نکرده‌اند.",
   "plugins.launcherEntry": "فایل اجرایی راه‌انداز Herdr",
   "plugins.launcherHelp": "اگر پر شود، راه‌انداز Herdr نصب می‌شود.",
   "plugins.optional": "(اختیاری)",

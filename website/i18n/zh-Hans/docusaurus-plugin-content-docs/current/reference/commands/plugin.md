@@ -259,6 +259,8 @@ skillshare plugin update roam-chat-context --target t3 -g --dry-run
 
 如需构建或安装辅助程序，请按项目说明在托管目录外手动操作。在 T3 中通过 **View → Use Custom Frontend… → Trust and Use** 选择含 `index.html` 的构建目录。
 
+更新托管源码不会重新构建单独选择的前端。请按照项目说明在工作副本中重新构建，然后在 T3 中选择构建结果。
+
 如果更新会移除 T3 所选托管目录中的 `index.html`，Skillshare 会阻止更新。如需更新到仅含源码的版本，请先在 T3 中选择 **View → Restore Bundled Frontend**。
 
 如果选择托管的构建目录，更新成功后，Skillshare 会原地替换其中的文件。T3 可能会直接重新加载新前端，无需再次确认信任。如需保持当前构建不变，请将其复制到托管快照之外，并在 T3 中选择该副本。

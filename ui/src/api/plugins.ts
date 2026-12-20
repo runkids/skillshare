@@ -290,6 +290,7 @@ export interface T3Frontend {
   evidence: string;
   setup: string;
   build?: string;
+  guidance?: string;
 }
 export interface PluginDiscovery {
   frontend?: T3Frontend;

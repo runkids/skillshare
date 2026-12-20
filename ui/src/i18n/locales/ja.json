@@ -3376,6 +3376,8 @@
   "plugins.t3.saved.directory": "ディレクトリ",
   "plugins.t3.saved.missing": "ビルドが見つかりません",
   "plugins.t3.setup": "セットアップ手順",
+  "plugins.t3.buildGuidance": "管理対象のソースを更新しても、別途選択したフロントエンドは再ビルドされません。プロジェクトの手順に従ってビルドし、T3 の View → Use Custom Frontend… → Trust and Use で選択してください。選択中の管理対象ビルドは置換時に再読み込みされることがあります。",
+  "plugins.t3.prepared": "フロントエンドのファイルを準備しました。T3 の設定は変更されていません。",
   "plugins.launcherEntry": "Herdr ランチャーの実行ファイル",
   "plugins.launcherHelp": "入力すると Herdr ランチャーとしてインストールします。",
   "plugins.optional": "（任意）",

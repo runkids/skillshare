@@ -36,11 +36,14 @@ func (s *Service) acquireSnapshotSource(ctx context.Context, source, ref string)
 
 func (s *Service) materialize(ctx context.Context, b Binding, target string) (string, error) {
 	expected := s.snapshotPath(b, target)
+	var strictDigest string
 	if target == "t3" {
 		if !namePattern.MatchString(b.Plugin) || b.ID != b.Plugin {
 			return "", fmt.Errorf("invalid T3 frontend name")
 		}
-		if err := s.validateT3Snapshot(expected); err != nil {
+		var err error
+		strictDigest, err = s.t3SnapshotDigest(expected)
+		if err != nil {
 			return "", err
 		}
 	}
@@ -54,7 +57,10 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 			return "", fmt.Errorf("snapshot ownership conflict")
 		}
 		content := filepath.Join(expected, "content")
-		unchanged, err := folderUnchanged(content, string(recorded), isPycache)
+		unchanged := strictDigest != "" && strictDigest == string(recorded)
+		if target != "t3" {
+			unchanged, err = folderUnchanged(content, string(recorded), isPycache)
+		}
 		if err != nil {
 			return "", fmt.Errorf("check managed plugin snapshot %s: %w", content, err)
 		}
