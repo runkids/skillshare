@@ -629,3 +629,85 @@ func TestMetadataFindingUsageCases(t *testing.T) {
 		t.Fatalf("plain reference should be shown as a reference: %s", data)
 	}
 }
+
+// Review follow-ups on the usage tracing: subscripting is not a membership
+// check, a local variable shadowing the module name neither hides later
+// uses of the module binding nor contributes its own uses, and tracing
+// many findings in one file must not rescan the file per finding.
+func TestMetadataFindingUsageReviewCases(t *testing.T) {
+	rules := sensitiveRules(t)
+	related := func(content, file string) []RelatedLocation {
+		t.Helper()
+		findings := ScanContentWithRules([]byte(content), file, rules)
+		if len(findings) != 1 || findings[0].RuleID != "ssrf-metadata-0" {
+			t.Fatalf("want one metadata finding, got %+v", findings)
+		}
+		return findings[0].RelatedLocations
+	}
+
+	// Indexing retrieves the value for the request; it tests nothing.
+	got := related("HOSTS = [\"http://metadata.google.internal\"]\n"+
+		"requests.get(HOSTS[0])\n", "fetch.py")
+	if len(got) != 1 || got[0].Line != 2 || got[0].Kind != "reference" {
+		t.Fatalf("subscript use: %+v", got)
+	}
+
+	// The helper's local shadows the module variable: its comparison is
+	// not a use of the literal, and it must not stop the later
+	// function's comparison against the module variable being shown.
+	got = related("metadata_host = \"metadata.google.internal\"\n"+
+		"def helper():\n"+
+		"    metadata_host = \"example.com\"\n"+
+		"    return metadata_host == \"example.com\"\n"+
+		"def check(host):\n"+
+		"    return host == metadata_host\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 6 || got[0].Kind != "comparison" {
+		t.Fatalf("shadowed local: %+v", got)
+	}
+
+	// A parameter of the same name shadows it too, including on the
+	// header line itself.
+	got = related("metadata_host = \"metadata.google.internal\"\n"+
+		"def check(metadata_host):\n"+
+		"    return metadata_host == \"example.com\"\n", "guard.py")
+	if len(got) != 0 {
+		t.Fatalf("parameter shadow: %+v", got)
+	}
+
+	// A use inside the defining function is shown; the same name in
+	// another function is a different variable.
+	got = related("def a(host):\n"+
+		"    blocked = \"metadata.google.internal\"\n"+
+		"    return host == blocked\n"+
+		"def b(host):\n"+
+		"    blocked = \"example.com\"\n"+
+		"    return host == blocked\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 3 || got[0].Kind != "comparison" {
+		t.Fatalf("local definition: %+v", got)
+	}
+
+	// A module-level reassignment still ends the trace.
+	got = related("host = \"metadata.google.internal\"\n"+
+		"print(host)\n"+
+		"host = \"example.com\"\n"+
+		"print(host)\n", "guard.py")
+	if len(got) != 1 || got[0].Line != 2 || got[0].Kind != "reference" {
+		t.Fatalf("reassignment: %+v", got)
+	}
+}
+
+func TestMetadataUsageTracingManyFindings(t *testing.T) {
+	var content strings.Builder
+	findings := make([]Finding, 0, 20000)
+	for i := 0; i < 20000; i++ {
+		fmt.Fprintf(&content, "HOST_%d = \"metadata.google.internal\"\n", i)
+		findings = append(findings, Finding{
+			RuleID: "ssrf-metadata-0", File: "hosts.py", Line: i + 1,
+		})
+	}
+	for _, f := range attachMetadataUsage(findings, content.String()) {
+		if len(f.RelatedLocations) != 0 {
+			t.Fatalf("unused variable at line %d gained locations %+v", f.Line, f.RelatedLocations)
+		}
+	}
+}
