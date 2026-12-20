@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -219,6 +220,10 @@ func (s *Service) validateT3Snapshot(path string) error {
 	return nil
 }
 
+// Match snapshotPath's installation names only. An interrupted replacement
+// can leave a .previous sibling that must stay available for recovery.
+var t3SnapshotName = regexp.MustCompile(`^skillshare-[0-9a-f]{16}$`)
+
 func (s *Service) t3Inventory() ([]Installed, string, error) {
 	root := filepath.Join(s.managedRoot(), "t3")
 	result := []Installed{}
@@ -231,7 +236,7 @@ func (s *Service) t3Inventory() ([]Installed, string, error) {
 	}
 	var fingerprint strings.Builder
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), "skillshare-") {
+		if !t3SnapshotName.MatchString(e.Name()) {
 			continue
 		}
 		dir := filepath.Join(root, e.Name())

@@ -428,3 +428,46 @@ func TestT3EditedSnapshotDoesNotBlockAnotherFrontend(t *testing.T) {
 		t.Fatalf("alpha changed: %s %v", got, err)
 	}
 }
+
+func TestT3InterruptedReplacementKeepsBackupOutOfInventory(t *testing.T) {
+	fx := newHostFixture(t, false)
+	targets := []string{"t3"}
+	var alpha string
+	for _, name := range []string{"alpha", "beta"} {
+		source := filepath.Join(fx.home, name)
+		writePluginFile(t, source, "index.html", name)
+		add := Request{Action: "add", Source: source, Targets: targets}
+		if name == "alpha" {
+			alpha = filepath.Dir(fx.preview(add).Changes[0].Frontend.Snapshot)
+		}
+		fx.apply(add)
+	}
+	// Simulate interruption between moving the previous build and publishing the new one.
+	backup := alpha + ".previous"
+	if err := os.Rename(alpha, backup); err != nil {
+		t.Fatal(err)
+	}
+	check := Request{Action: "check", Name: "beta", Targets: targets}
+	if p := fx.preview(check); p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "noop" {
+		t.Fatalf("beta check: %+v", p)
+	}
+	installed, _, err := fx.service.t3Inventory()
+	if err != nil || len(installed) != 1 || installed[0].ID != "beta" {
+		t.Fatalf("inventory: %+v %v", installed, err)
+	}
+	sync := Request{Action: "sync", Name: "alpha", Targets: targets}
+	p := fx.preview(sync)
+	if _, err := fx.service.Apply(t.Context(), sync, p.Revision); err == nil || !strings.Contains(err.Error(), "unfinished snapshot replacement") {
+		t.Fatalf("replacement guard: %v", err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(backup, "content", "index.html")); err != nil || string(raw) != "alpha" {
+		t.Fatalf("previous build: %q %v", raw, err)
+	}
+	if err := os.Rename(backup, alpha); err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, alpha, ".skillshare-owner", "other-source\nalpha")
+	if _, _, err := fx.service.t3Inventory(); err == nil || !strings.Contains(err.Error(), "invalid T3 ownership") {
+		t.Fatalf("bad canonical ownership record: %v", err)
+	}
+}
