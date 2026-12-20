@@ -371,7 +371,13 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) ta
 			continue
 		}
 		for _, t := range skill.Targets {
-			if config.MatchesTargetName(t, targetName) || (skill.hostRouting && config.MatchesTargetName(t, agent)) {
+			var matches bool
+			if skill.hostRouting {
+				matches = config.CanonicalTargetName(t) == agent
+			} else {
+				matches = config.MatchesTargetName(t, targetName)
+			}
+			if matches {
 				selection.Skills = append(selection.Skills, skill)
 				break
 			}

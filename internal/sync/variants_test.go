@@ -413,6 +413,26 @@ func TestNestedAgentNamedSkillsRemainOrdinary(t *testing.T) {
 	}
 }
 
+func TestTrackedHostAgentIdentity(t *testing.T) {
+	src := t.TempDir()
+	for _, agent := range []string{"codex", "crow"} {
+		writeSkillMD(t, filepath.Join(src, "_repo", agent, "skills", "demo"), "# "+agent)
+	}
+	skills, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range []string{"codex", "crow"} {
+		t.Run(agent, func(t *testing.T) {
+			got, err := SelectTargetSkills(skills, agent, config.ResourceTargetConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertFlatNames(t, got, []string{"_repo__" + agent + "__skills__demo"})
+		})
+	}
+}
+
 func TestTrackedHostAccountUpgrade(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		for _, shared := range []bool{false, true} {
