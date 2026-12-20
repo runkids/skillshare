@@ -45,7 +45,7 @@ func confirmSkillVariants(skills []DiscoveredSkill, source string) {
 		if parentIsSkill || !confirmed[sk.LogicalID] {
 			sk.LogicalID, sk.VariantAgent = "", ""
 			if sk.variantRouting {
-				sk.Targets = inferSkillTargetsFromRelPath(sk.RelPath)
+				sk.Targets, sk.hostRouting = inferHostSkillTargets(sk.RelPath, sk.RepoRelPath, sk.IsInRepo)
 				sk.variantRouting = false
 			}
 		}

@@ -105,6 +105,14 @@ func inferSkillTargetsFromRelPath(relPath string) []string {
 	return nil
 }
 
+func inferHostSkillTargets(relPath, repoRelPath string, isInRepo bool) ([]string, bool) {
+	if isInRepo {
+		relPath = strings.TrimPrefix(relPath, repoRelPath+"/")
+	}
+	targets := inferSkillTargetsFromRelPath(relPath)
+	return targets, isInRepo && len(targets) > 0
+}
+
 func inferTargetsFromProjectPaths(relPath string) []string {
 	targets := make([]string, 0, 2)
 
@@ -352,12 +360,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 					targets = []string{variantAgent}
 					variantRouting = true
 				} else {
-					inferencePath := relPath
-					if isInRepo {
-						inferencePath = strings.TrimPrefix(relPath, repoRelPath+"/")
-					}
-					targets = inferSkillTargetsFromRelPath(inferencePath)
-					hostRouting = isInRepo && len(targets) > 0
+					targets, hostRouting = inferHostSkillTargets(relPath, repoRelPath, isInRepo)
 				}
 			}
 

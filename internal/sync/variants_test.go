@@ -13,6 +13,27 @@ import (
 	"skillshare/internal/install"
 )
 
+func TestRejectedNestedVariantRestoresTrackedHostRouting(t *testing.T) {
+	src := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(src, "_example", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeSkillMD(t, filepath.Join(src, "_example/codex/skills/claude/nested"), "# Codex instructions")
+	skills, err := DiscoverSourceSkills(src)
+	if err != nil || len(skills) != 1 {
+		t.Fatalf("discovery = %+v, %v", skills, err)
+	}
+	for _, tc := range []struct {
+		name, agent string
+		want        int
+	}{{"claude", "", 0}, {"codex", "", 1}, {"work", "codex", 1}} {
+		selected, err := SelectTargetSkills(skills, tc.name, config.ResourceTargetConfig{Agent: tc.agent})
+		if err != nil || len(selected) != tc.want {
+			t.Errorf("%s selection = %+v, %v; want %d", tc.name, selected, err, tc.want)
+		}
+	}
+}
+
 func TestTrackedAgentCategoriesRemainOrdinarySkills(t *testing.T) {
 	src := t.TempDir()
 	for _, category := range []string{"agents", "continue", "pi", "warp", "factory", "copilot"} {
