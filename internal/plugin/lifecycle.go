@@ -13,6 +13,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+const (
+	codexHookReviewOutcomeKey     = "plugins.outcome.codexHookReview"
+	codexHookReviewOutcomeMessage = "This Codex plugin declares hooks. Review them in /hooks. If an open session still reports the old error, resume it."
+)
+
 func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Result, error) {
 	if revision == "" {
 		return nil, fmt.Errorf("preview the plugin changes before applying")
@@ -474,6 +479,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				outcome.MessageKey, outcome.MessageArgs = "plugins.outcome.recordFailedHelp", nil
 				result.Results = append(result.Results, outcome)
 				return result, errors.Join(append(failures, err)...)
+			}
+			if s.agentOf(c.Target) == "codex" && (c.Action == "install" || c.Action == "update") && slices.Contains(c.Binding.Components, "hooks") {
+				outcome.Guidance = true
+				outcome.Message, outcome.MessageKey = codexHookReviewOutcomeMessage, codexHookReviewOutcomeKey
 			}
 		}
 		result.Results = append(result.Results, outcome)
