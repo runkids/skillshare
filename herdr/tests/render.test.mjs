@@ -56,6 +56,47 @@ async function panel(dialogProps = {}, overrides = {}) {
   return { view, shared };
 }
 
+test("Library pages all in-sync matches before building rows, independently of pending work", async () => {
+  const { view, shared } = await panel();
+  const list = Array.from({ length: 1200 }, (_, i) => ({ name: "sample" + i, repoName: "_repo" + i % 12 }));
+  Object.assign(view, { loadedAt: 1, kind: "skills", expanded: new Set(), items: buildItems("global", { list }) });
+  for (const state of ["sync", "update", "off"]) view.items.push({ ...view.items[0], name: "sample-" + state, state });
+  const seen = [];
+  view.row = (_t, item) => { seen.push(item.name); return element(); };
+  const render = () => {
+    seen.length = 0;
+    const tree = view.renderLibrary({}, view.ctx);
+    assert.deepEqual(seen.filter((name) => name.includes("-")), ["sample-sync", "sample-update", "sample-off"]);
+    return tree;
+  };
+  const click = (tree, id) => flatten(tree).find((n) => n.id === id).click({}, { notify() {} });
+  assert.match(label(render()), /IN SYNC · 1200/);
+  assert.equal(seen.length, 3);
+  for (const mode of ["source", "list"]) {
+    shared.set("skillshare.inSyncView.v1", mode);
+    view.query = mode === "source" ? "sample" : "";
+    const names = [];
+    for (let page = 0; page < 8; page++) {
+      const tree = render();
+      assert.match(label(tree), /IN SYNC · 1200/);
+      assert.equal(seen.length, 153);
+      names.push(...seen.slice(2, -1));
+      if (page < 7) click(tree, "in-sync-next");
+    }
+    assert.deepEqual(new Set(names), new Set(list.map((i) => i.name)));
+    view.query = "sample1199";
+    seen.length = 0;
+    view.renderLibrary({}, view.ctx);
+    assert.deepEqual(seen, ["sample1199"]);
+    view.query = "sample";
+    const first = render();
+    assert.match(label(first), /1–150 of 1200/);
+    click(first, "in-sync-next");
+    click(render(), "in-sync-prev");
+    assert.match(label(render()), /1–150 of 1200/);
+  }
+});
+
 test("partial overview and library show available data without zero plugins or a sync verdict", async () => {
   const { view } = await panel();
   view.raw = { global: { list: [], diff: { targets: [{ name: "codex", items: [] }] }, pending: ["plugins"], errors: {} } };
