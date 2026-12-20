@@ -146,6 +146,62 @@ describe('PluginAddDialog targets', () => {
     );
     expect(await screen.findByText('Use native Kimi plugins')).toBeInTheDocument();
   });
+  it('discovers a T3 frontend by explicit choice and previews only T3', async () => {
+    const preview = vi.fn();
+    const definitions = [{ target: 't3', label: 'T3 Code', project: false, operations: ['add'] }];
+    vi.mocked(pluginsApi.discover).mockResolvedValueOnce({
+      source: '/demo',
+      digest: 'abc',
+      targetDefinitions: definitions,
+      candidates: [{ name: 'demo', description: '', version: '', components: [], targets: ['t3'] }],
+      frontend: {
+        desktop: { os: 'darwin', arch: 'arm64', saved: 'bundled', version: '0.1.16' },
+        compatibility: 'version-matched',
+        evidence: 'Desktop version matches',
+        setup: 'https://example.org/setup',
+      },
+    });
+    render(
+      <PluginAddDialog
+        definitions={definitions}
+        initialSource="/demo"
+        onClose={() => {}}
+        onPreview={preview}
+      />,
+    );
+    const choice = screen.getByRole('checkbox', { name: 'plugins.t3.choice' });
+    expect(choice).not.toBeChecked();
+    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
+    expect(await screen.findByText('Desktop version matches')).toBeInTheDocument();
+    expect(pluginsApi.discover).toHaveBeenCalledWith(
+      '/demo',
+      undefined,
+      undefined,
+      undefined,
+      't3',
+    );
+    expect(screen.getByText('plugins.t3.version-matched')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'plugins.t3.setup' })).toHaveAttribute(
+      'href',
+      'https://example.org/setup',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.preview' }));
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({ plugin: 'demo', targets: ['t3'] }),
+    );
+  });
+  it('keeps T3 discovery out of project mode', () => {
+    context.isProjectMode = true;
+    render(
+      <PluginAddDialog
+        definitions={[{ target: 't3', label: 'T3 Code', project: false, operations: ['add'] }]}
+        onClose={() => {}}
+        onPreview={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('checkbox', { name: 'plugins.t3.choice' })).not.toBeInTheDocument();
+  });
   it('sends a Herdr launcher entry with the first discovery', async () => {
     render(
       <PluginAddDialog initialSource="owner/lantern" onClose={() => {}} onPreview={vi.fn()} />,

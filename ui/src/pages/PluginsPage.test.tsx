@@ -424,6 +424,59 @@ describe('PluginsPage', () => {
       });
     });
   };
+  it('shows T3 compatibility in the update picker without sending desktop state back', async () => {
+    vi.mocked(pluginsApi.list).mockResolvedValue({
+      targetDefinitions: [
+        { target: 't3', label: 'T3 Code', project: false, operations: ['check', 'update'] },
+      ],
+      packages: { demo: { bindings: { t3: { id: 'demo', source: '/demo' } } } },
+      hosts: [],
+    });
+    vi.mocked(pluginsApi.check).mockImplementationOnce(async (on) => {
+      on({
+        name: 'demo',
+        plan: {
+          revision: 'a',
+          blocked: false,
+          changes: [
+            {
+              name: 'demo',
+              target: 't3',
+              id: 'demo',
+              action: 'update-available',
+              binding: { id: 'demo', version: '2' },
+              frontend: {
+                desktop: {
+                  os: 'darwin',
+                  arch: 'arm64',
+                  saved: 'directory',
+                  directory: '/demo/dist',
+                  version: '0.1.15',
+                },
+                compatibility: 'incompatible',
+                evidence: 'Requires 0.1.16',
+                setup: '/demo',
+              },
+            },
+          ],
+        },
+      });
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'plugins.updateCount.one' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText(/0\.1\.15/)).toBeInTheDocument();
+    expect(dialog.getByText(/\/demo\/dist/)).toBeInTheDocument();
+    expect(dialog.getByText('plugins.t3.incompatible')).toBeInTheDocument();
+    expect(dialog.getByText('Requires 0.1.16')).toBeInTheDocument();
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'plugins.updateDialog.updateSelected.one' }),
+    );
+    await waitFor(() => expect(pluginsApi.update).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(pluginsApi.update).mock.calls[0][0]).toEqual([
+      { name: 'demo', targets: ['t3'], seen: { t3: { id: 'demo', version: '2' } } },
+    ]);
+  });
   it('checks for updates on its own and sends every plugin ticked in one batch', async () => {
     twoBehind();
     mount();

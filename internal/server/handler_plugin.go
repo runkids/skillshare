@@ -126,6 +126,7 @@ func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
 	// Name is set for a plugin already managed here, whose snapshot can answer instead of the network.
 	var body struct {
 		Name      string `json:"name,omitempty"`
+		Target    string `json:"target,omitempty"`
 		Source    string `json:"source"`
 		SourceRef string `json:"sourceRef,omitempty"`
 		Entry     string `json:"entry,omitempty"`
@@ -133,7 +134,18 @@ func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
 	if !decodePluginRequest(w, r, &body) {
 		return
 	}
-	result, err := s.pluginServiceSnapshot().DiscoverManaged(r.Context(), body.Name, body.Source, body.SourceRef, body.Entry)
+	service := s.pluginServiceSnapshot()
+	var result *plugin.Discovery
+	var err error
+	switch {
+	case body.Target == "":
+		result, err = service.DiscoverManaged(r.Context(), body.Name, body.Source, body.SourceRef, body.Entry)
+	case body.Target == "t3" && body.Entry == "":
+		result, err = service.DiscoverT3(r.Context(), body.Source, body.SourceRef)
+	default:
+		writeError(w, 400, "invalid plugin discovery target or entry")
+		return
+	}
 	if err != nil {
 		// A fixed failure carries its key as the error code, so the dashboard can translate it.
 		if key, args := plugin.ErrorKey(err); key != "" {

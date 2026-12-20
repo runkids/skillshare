@@ -69,6 +69,7 @@ import {
   usePluginsFlow,
 } from '../components/plugins/pluginsFlow';
 import PluginList, { VersionChange } from '../components/plugins/PluginList';
+import T3Details from '../components/plugins/T3Details';
 import { PluginRunLine, UnchangedRuns } from '../components/plugins/PluginRuns';
 import { useT, plural } from '../i18n';
 import { useSlow } from '../hooks/useSlow';
@@ -610,11 +611,12 @@ export default function PluginsPage() {
               </div>
               {changed.map((r) => (
                 <PluginRunLine
-                  key={`${r.name}:${r.status}:${r.note}`}
+                  key={`${r.name}:${r.status}:${r.note}:${r.target}`}
                   name={r.name}
                   targets={r.targets}
                   label={agentLabel}
                   note={r.note}
+                  frontend={r.frontend}
                   className={r.status === 'failed' ? 'rounded-lg bg-bad-bg px-3 py-2' : ''}
                   right={
                     <span
@@ -1214,7 +1216,7 @@ export default function PluginsPage() {
                         }
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold">{c.name}</span>
                           <span className="text-[13px] text-ink-2">{agentLabel(c.target)}</span>
                           <VersionChange
@@ -1224,6 +1226,7 @@ export default function PluginsPage() {
                             toCommit={c.action.startsWith('update') ? c.binding?.commit : undefined}
                           />
                         </span>
+                        {c.frontend && <T3Details frontend={c.frontend} />}
                         {!!c.preservedKeys?.length && (
                           <span className="text-xs text-ink-3">
                             <span>{t('plugins.preservedKeys')}</span> {c.preservedKeys.join(' · ')}
@@ -1232,7 +1235,7 @@ export default function PluginsPage() {
                         {c.action === 'record' ? (
                           <span className="text-xs text-ink-3">{t('plugins.recordHelp')}</span>
                         ) : (
-                          (c.message || c.components?.length) && (
+                          (c.message || (!c.frontend && c.components?.length)) && (
                             <span className="text-xs text-ink-3">
                               {c.message ? keyedMessage(t, c) : c.components!.join(' · ')}
                             </span>
@@ -1274,7 +1277,9 @@ export default function PluginsPage() {
               )}
               {active.some(
                 (c) =>
-                  c.target !== 'herdr-app' && (c.action === 'install' || c.action === 'update'),
+                  c.target !== 'herdr-app' &&
+                  c.target !== 't3' &&
+                  (c.action === 'install' || c.action === 'update'),
               ) && <p className="text-xs text-ink-3">{t('plugins.nativeHelp')}</p>}
               <UnchangedRuns runs={idle} isPi={isPi} versions />
             </>

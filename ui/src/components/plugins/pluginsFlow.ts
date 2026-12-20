@@ -76,6 +76,7 @@ export interface UpdatePick {
 }
 /** One plugin in a batch update. */
 export interface BatchItem extends UpdatePick {
+  frontend?: PluginOutcome['frontend'];
   status: 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
   /** Each Agent's old → new as the check showed it, kept once the refreshed page already lists the new version. */
   versions?: ReturnType<typeof versionMoves>;
@@ -355,6 +356,7 @@ export function reviewChanges(plan: PluginPlan | undefined, inventory?: PluginIn
       .map((c) => ({
         name: c.name,
         target: c.target,
+        frontend: c.frontend,
         version: installedVersion(inventory, c.name, c.target) ?? c.binding?.version,
       })),
   };
@@ -366,7 +368,7 @@ export function changedRuns(t: T, outcomes: PluginOutcome[]) {
     outcomes
       .filter((r) => r.status !== 'unchanged' || r.guidance)
       .map((r) => ({ ...r, note: r.message ? keyedMessage(t, r) : '' })),
-    (r) => `${r.status}\0${r.note}`,
+    (r) => `${r.frontend ? r.target : ''}\0${r.status}\0${r.note}`,
   ).sort((a, b) => Number(b.status === 'failed') - Number(a.status === 'failed'));
 }
 
@@ -564,6 +566,8 @@ export function usePluginsFlow({
       const plan = e.plan;
       setUpdates((prev) => updatesLeft(prev, plan, response));
       const results = e.result.results;
+      const frontend = results.find((r) => r.frontend)?.frontend;
+      if (frontend) set(e.name, { frontend });
       const failed = failureText(t, response);
       const failedTargets = results.filter((r) => r.status === 'failed').map((r) => r.target);
       const skipped = results.filter((r) => r.status === 'skipped');

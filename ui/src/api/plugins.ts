@@ -278,7 +278,21 @@ export interface PluginCandidate {
     }
   >;
 }
+export interface T3Frontend {
+  desktop: {
+    os: string;
+    arch: string;
+    version?: string;
+    saved: 'unknown' | 'bundled' | 'server' | 'directory' | 'missing';
+    directory?: string;
+  };
+  compatibility: 'unknown' | 'version-matched' | 'incompatible';
+  evidence: string;
+  setup: string;
+  build?: string;
+}
 export interface PluginDiscovery {
+  frontend?: T3Frontend;
   warnings?: string[];
   source: string;
   sourceRef?: string;
@@ -296,6 +310,7 @@ export interface PluginPlan {
   revision: string;
   blocked: boolean;
   changes: {
+    frontend?: T3Frontend;
     name: string;
     target: PluginTarget;
     id: string;
@@ -312,6 +327,7 @@ export interface PluginPlan {
   }[];
 }
 export interface PluginOutcome {
+  frontend?: T3Frontend;
   name: string;
   target: PluginTarget;
   status: string;
@@ -322,6 +338,7 @@ export interface PluginOutcome {
 }
 
 export interface PluginRun {
+  frontend?: T3Frontend;
   name: string;
   target: string;
   version?: string;
@@ -447,8 +464,8 @@ export const pluginsApi = {
       );
     }),
   /** `name` is a plugin already managed here: its reviewed copy answers instead of downloading the source again. */
-  discover: (source: string, sourceRef?: string, entry?: string, name?: string) =>
-    http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name }),
+  discover: (source: string, sourceRef?: string, entry?: string, name?: string, target?: 't3') =>
+    http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name, target }),
   /** The reviewed local copy of the plugin's source; empty for an imported plugin, which has none. */
   files: (name: string) =>
     http.get<{ files: string[] }>(`/plugins/${encodeURIComponent(name)}/files`),

@@ -3,6 +3,7 @@ import { ChevronDown, Package } from 'lucide-react';
 import AgentTile from '../AgentTile';
 import Tooltip from '../Tooltip';
 import { byPlugin, type PluginRun } from '../../api/plugins';
+import T3Details from './T3Details';
 import { useT } from '../../i18n';
 
 /** Agents as overlapping logos. Two Agents can share a logo, so each names itself on hover or focus. */
@@ -32,6 +33,7 @@ export function PluginRunLine({
   label,
   right,
   note,
+  frontend,
   className = '',
 }: {
   name: string;
@@ -39,6 +41,7 @@ export function PluginRunLine({
   label: (target: string) => string;
   right: ReactNode;
   note?: string;
+  frontend?: PluginRun['frontend'];
   className?: string;
 }) {
   return (
@@ -53,6 +56,7 @@ export function PluginRunLine({
         <NamedStack targets={targets} label={label} />
         {right}
       </div>
+      {frontend && <T3Details frontend={frontend} />}
       {note && <span className="break-words text-xs leading-normal text-ink-3">{note}</span>}
     </div>
   );
@@ -82,18 +86,23 @@ export function UnchangedRuns({
     return (
       <div className="ss-list">
         {runs.map((r) => (
-          <div key={`${r.name}:${r.target}`} className="ss-r min-h-10 py-1.5">
+          <div key={`${r.name}:${r.target}`} className="ss-r min-h-10 flex-wrap py-1.5">
             <AgentTile target={r.target} />
             <span className="nm font-mono">{r.name}</span>
             <span className="text-[13px] text-ink-2">{expanded.label(r.target)}</span>
             {versions && r.version && (
               <span className="ml-auto font-mono text-xs text-ink-3">{r.version}</span>
             )}
+            {r.frontend && (
+              <span className="basis-full">
+                <T3Details frontend={r.frontend} />
+              </span>
+            )}
           </div>
         ))}
       </div>
     );
-  const groups = byPlugin(runs, (r) => r.version ?? '');
+  const groups = byPlugin(runs, (r) => `${r.frontend ? r.target : ''}\0${r.version ?? ''}`);
   const parts = [
     { key: 'plugins', title: t('plugins.title'), rows: groups.filter((g) => !isPi(g.name)) },
     { key: 'pi', title: t('plugins.piTitle'), rows: groups.filter((g) => isPi(g.name)) },
@@ -117,8 +126,8 @@ export function UnchangedRuns({
             <div className="pb-1 text-[11px] font-semibold text-ink-3">{part.title}</div>
             {part.rows.map((g) => (
               <div
-                key={`${g.name}:${g.version ?? ''}`}
-                className="flex min-h-9 items-center gap-2 [border-top:var(--sep)]"
+                key={`${g.name}:${g.version ?? ''}:${g.target}`}
+                className="flex min-h-9 flex-wrap items-center gap-2 [border-top:var(--sep)]"
               >
                 <span
                   className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold"
@@ -128,6 +137,11 @@ export function UnchangedRuns({
                 </span>
                 {versions && g.version && (
                   <span className="shrink-0 font-mono text-xs text-ink-3">{g.version}</span>
+                )}
+                {g.frontend && (
+                  <span className="basis-full">
+                    <T3Details frontend={g.frontend} />
+                  </span>
                 )}
               </div>
             ))}

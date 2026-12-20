@@ -22,6 +22,7 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
+import T3Details from './T3Details';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import { agentReasons } from './agentReasons';
@@ -123,7 +124,12 @@ export default function PluginAddDialog({
   const sourceHelpId = `${id}-source-help`;
   const launcherHelpId = `${id}-launcher-help`;
   const chooseId = `${id}-choose`;
-  const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
+  const [t3, setT3] = useState(initialTargets.includes('t3'));
+  const globalSource = !isProjectMode && !source.trim().startsWith('npm:');
+  const showT3 =
+    globalSource && definitions.some((d) => d.target === 't3' && d.operations.includes('add'));
+  const t3Mode = showT3 && t3;
+  const showLauncher = globalSource && !t3Mode;
   const launcherMode = showLauncher && !!launcherEntry.trim();
   // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
   // there is nothing to discover first.
@@ -190,11 +196,19 @@ export default function PluginAddDialog({
     setBusy(true);
     setError('');
     try {
-      const d = await pluginsApi.discover(
-        source.trim(),
-        sourceRef.trim() || undefined,
-        (launcherMode ? launcherEntry : keep || extending ? entry : '').trim() || undefined,
-      );
+      const d = t3Mode
+        ? await pluginsApi.discover(
+            source.trim(),
+            sourceRef.trim() || undefined,
+            undefined,
+            undefined,
+            't3',
+          )
+        : await pluginsApi.discover(
+            source.trim(),
+            sourceRef.trim() || undefined,
+            (launcherMode ? launcherEntry : keep || extending ? entry : '').trim() || undefined,
+          );
       if (launcherMode && !d.candidates.some((c) => c.targetInfo?.['herdr-app']?.entry)) {
         setError(t('plugins.error.herdrLauncherEntry'));
         return;
@@ -251,11 +265,11 @@ export default function PluginAddDialog({
           action: 'add',
           source: discovery!.source,
           sourceRef: discovery!.sourceRef || undefined,
-          entry: (launcherMode ? launcherEntry : entry).trim() || undefined,
+          entry: t3Mode ? undefined : (launcherMode ? launcherEntry : entry).trim() || undefined,
           herdrAuto: (canAttachPanel && attachPanel) || undefined,
           plugin: name,
           name: packageName.trim() || undefined,
-          targets: chosen,
+          targets: discovery!.frontend ? ['t3'] : chosen,
         });
     } catch (e) {
       setError(pluginErrorMessage(e, t));
@@ -286,7 +300,13 @@ export default function PluginAddDialog({
       />
     );
   // Only a source Skillshare can read as an Agent Plugin offers the second way.
-  const canBundle = !!discovery && !extending && !canBatchMods && !herdrOnly && !launcherMode;
+  const canBundle =
+    !!discovery &&
+    !discovery.frontend &&
+    !extending &&
+    !canBatchMods &&
+    !herdrOnly &&
+    !launcherMode;
   return (
     <DialogShell
       open
@@ -418,8 +438,19 @@ export default function PluginAddDialog({
                 setError('');
               }}
             />
+            {showT3 && (
+              <Checkbox
+                label={t('plugins.t3.choice')}
+                checked={t3}
+                disabled={busy || launcherMode}
+                onChange={(checked) => {
+                  setT3(checked);
+                  setError('');
+                }}
+              />
+            )}
             {/* Both optional, so they sit side by side under the source instead of behind a toggle. */}
-            <div className="grid grid-cols-2 items-start gap-3">
+            <div className={showLauncher ? 'grid grid-cols-2 items-start gap-3' : undefined}>
               <Input
                 label={
                   <span className="flex items-center gap-1.5 text-xs text-ink-2">
@@ -643,6 +674,7 @@ export default function PluginAddDialog({
                 onChange={(e) => setPackageName(e.target.value)}
               />
             )}
+            {discovery.frontend && <T3Details frontend={discovery.frontend} />}
             {canAttachPanel && (
               <div className="flex flex-col gap-1.5">
                 <Checkbox
@@ -667,7 +699,7 @@ export default function PluginAddDialog({
                 </p>
               </div>
             )}
-            {!canBatchMods && selected && !selected.problem && (
+            {!discovery.frontend && !canBatchMods && selected && !selected.problem && (
               <div className="flex flex-col gap-2">
                 <div className="flex items-baseline gap-2">
                   <span className="text-[13px] font-semibold">{t('plugins.targets')}</span>
@@ -843,9 +875,14 @@ export default function PluginAddDialog({
           </Button>
         )}
         {/* Beside the button it explains, and only while it applies: nothing ticked adds the plugin without installing it. */}
-        {!canBatchMods && selected && !selected.problem && !extending && !chosen.length && (
-          <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
-        )}
+        {!discovery?.frontend &&
+          !canBatchMods &&
+          selected &&
+          !selected.problem &&
+          !extending &&
+          !chosen.length && (
+            <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
+          )}
         <Button variant="ghost" disabled={busy} onClick={onClose}>
           {t('common.cancel')}
         </Button>

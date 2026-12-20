@@ -23,6 +23,7 @@ import {
   type BatchItem,
   type UpdatePick,
 } from './pluginsFlow';
+import T3Details from './T3Details';
 import { UnchangedRuns } from './PluginRuns';
 
 interface Props {
@@ -88,6 +89,7 @@ export default function PluginUpdateDialog({
     .map((c) => ({
       name: c.name,
       target: c.target,
+      frontend: c.frontend,
       version: installedVersion(inventory, c.name, c.target) ?? c.binding?.version,
     }));
   return (
@@ -126,6 +128,7 @@ export default function PluginUpdateDialog({
             target: c.target,
             version: c.binding?.version,
             commit: c.binding?.commit,
+            frontend: c.frontend,
             note: keyedMessage(t, c),
           }))}
         >
@@ -151,6 +154,7 @@ export default function PluginUpdateDialog({
                           <span className="text-[13px] text-ink-2">{label(c.target)}</span>
                           <VersionChange from={installedVersion(inventory, c.name, c.target)} />
                         </span>
+                        {c.frontend && <T3Details frontend={c.frontend} />}
                         {source ? (
                           <span className="text-xs text-ink-3">
                             {t('plugins.manageHint', {
@@ -198,6 +202,7 @@ export default function PluginUpdateDialog({
 }
 
 type Found = {
+  frontend?: PluginPlan['changes'][number]['frontend'];
   name: string;
   target: PluginTarget;
   version?: string;
@@ -394,6 +399,9 @@ function Picking({
                           <VersionChange {...m} />
                         </span>
                       ))}
+                    {rows.map(
+                      (c) => c.frontend && <T3Details key={c.target} frontend={c.frontend} />,
+                    )}
                     {note && <span className="text-xs text-ink-3">{note}</span>}
                   </span>
                 </div>
@@ -593,6 +601,7 @@ function Running({
                       )}
                     </span>
                   )}
+                  {item.frontend && <T3Details frontend={item.frontend} />}
                   {item.note && (
                     <span
                       className={
@@ -622,7 +631,9 @@ function Running({
             );
           })}
         </div>
-        {!busy && <p className="text-xs text-ink-3">{t('plugins.nativeHelp')}</p>}
+        {!busy && batch.some((item) => item.targets.some((target) => target !== 't3')) && (
+          <p className="text-xs text-ink-3">{t('plugins.nativeHelp')}</p>
+        )}
       </div>
       <div className="df">
         {/* The server clears an earlier stop as the batch starts, so Stop waits until a plugin is under way. */}

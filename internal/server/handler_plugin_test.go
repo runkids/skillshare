@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -239,5 +240,29 @@ func TestPluginPreviewPreservesLocalizedError(t *testing.T) {
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != 400 || body.Code != "plugins.error.ompPackageImport" {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestPluginDiscoverT3RequiresExplicitTarget(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	root := t.TempDir()
+	t.Setenv("T3CODE_HOME", t.TempDir())
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("frontend setup"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"", "t3"} {
+		body, _ := json.Marshal(map[string]string{"source": root, "target": target})
+		w := httptest.NewRecorder()
+		s.handlePluginDiscover(w, httptest.NewRequest(http.MethodPost, "/api/plugins/discover", strings.NewReader(string(body))))
+		if target == "" {
+			if w.Code != 400 {
+				t.Fatalf("automatic discovery: %d %s", w.Code, w.Body.String())
+			}
+			continue
+		}
+		var d plugin.Discovery
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &d) != nil || len(d.Candidates) != 1 || !slices.Equal(d.Candidates[0].Targets, []string{"t3"}) || d.Frontend == nil || d.Frontend.Setup != root {
+			t.Fatalf("explicit T3: %d %s", w.Code, w.Body.String())
+		}
 	}
 }
