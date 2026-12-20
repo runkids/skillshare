@@ -77,11 +77,8 @@ func skillVariant(relPath, repo string) (id, agent string) {
 	return "", ""
 }
 
-// UsesVariantRouting reports whether agent routing was inferred from the layout.
-// Explicit frontmatter targets and source-local overrides retain their own policy.
-func (s DiscoveredSkill) UsesVariantRouting() bool { return s.variantRouting }
-
 // UsesInferredRouting reports routing inferred from a tracked variant or host path.
+// Explicit frontmatter targets and source-local overrides retain their own policy.
 func (s DiscoveredSkill) UsesInferredRouting() bool { return s.variantRouting || s.hostRouting }
 
 // SkillCounts distinguishes enabled logical skills from physical source entries.
