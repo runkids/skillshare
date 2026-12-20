@@ -216,7 +216,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Project レベルの Skill（`.skillshare/`）を分析 |
 | `--global`, `-g` | グローバルの Skill（`~/.config/skillshare`）を分析 |
 | `--filter <text>` | 名前/パスの部分文字列で Skill をフィルタ |
-| `--by-skill`, `--by-skill=unused` | この形式では下記の通常・絞り込み JSON に代わり、期間を `from` と `to` で示し、キャッシュには書き込みません。 ターゲットをまたいでソース別に集計します。30 日間の重複を除いた読み込み数（既定）または読み込み 0 件のターゲットの推定一覧トークン数で並べ替えます。データなしは削減量から除外します。`--json` の `skills` 各行は `source`、`loads`（データなしは null）、`unused_tokens`、一覧と本文のコストと利用状況を含む `targets` を返します。 |
+| `--by-skill`, `--by-skill=unused` | この形式では下記の通常・絞り込み JSON に代わり、期間を `from` と `to` で示し、キャッシュには書き込みません。 ターゲットをまたいでソース別に集計します。30 日間の重複を除いた読み込み数（既定）または読み込み 0 件のターゲットの推定一覧トークン数で並べ替えます。複数のターゲットが一覧を共有している場合、どのターゲットでも読み込みがなかったときだけ、削減量に 1 回分を加算します。データなしは削減量から除外します。`--json` の `skills` 各行は `source`、`loads`（データなしは null）、`unused_tokens`、一覧と本文のコストと利用状況を含む `targets` を返します。 |
 | `--fail-on <severity>` | `error` または `warning` 以上の lint 問題を持つ Skill があれば終了コード 1 で終了。TUI は起動しない |
 | `--json` | JSON として出力（スクリプト/CI 向け） |
 | `--help`, `-h` | ヘルプを表示 |

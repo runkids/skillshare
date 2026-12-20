@@ -109,6 +109,7 @@ last `analyze` run, as text and as `unused` on the warning in `sync --json`.
 
 Use `skillshare analyze --by-skill --json` for distinct 30-day loads per source across targets.
 `--by-skill=unused` ranks by listing tokens on targets with zero loads, excluding missing data.
+A shared listing counts once toward savings, and only if none of its readers recorded a load.
 
 ## updates
 

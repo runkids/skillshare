@@ -38,6 +38,7 @@ type DiscoveredSkill struct {
 	ManualOnly     bool        // disable-model-invocation: true (populated when collectContext)
 	LintIssues     []LintIssue // Lint issues (populated when collectContext)
 	Disabled       bool        // Whether this skill is ignored by .skillignore
+	CopyOrigin     string      `json:"-"` // Original source RelPath of a retained managed copy, when known
 	Local          bool        // Found in a target folder rather than the source; see TargetSkills
 }
 

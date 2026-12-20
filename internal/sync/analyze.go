@@ -170,6 +170,9 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 		top, _, _ := strings.Cut(s.RelPath, "/")
 		_, managed := managedSet[top]
 		s.Local = !managed
+		if managed {
+			s.CopyOrigin = m.Origins[s.RelPath]
+		}
 		s.Targets = nil
 		skills = append(skills, s)
 	}

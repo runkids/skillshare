@@ -946,3 +946,56 @@ targets:
 	result.AssertOutputContains(t, `"unused_skills": 0`)
 	result.AssertOutputContains(t, `"count": 1`)
 }
+
+func TestAnalyze_BySkillCountsSharedUnusedListingOnce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("idle", map[string]string{"SKILL.md": analyzeCleanSkill})
+	shared := filepath.Join(sb.Home, ".agents", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  codex:\n    path: " + shared + "\n  universal:\n    path: " + shared + "\n")
+	sb.WriteFile(filepath.Join(sb.Home, ".codex", "sessions", "2026", "12", "01", "rollout-a.jsonl"),
+		`{"timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"cat\",\"`+shared+`/other/SKILL.md\"]}"}}`+"\n")
+
+	result := sb.RunCLI("analyze", "--by-skill=unused", "--json")
+	result.AssertSuccess(t)
+	var report struct {
+		Skills []struct {
+			Unused  int `json:"unused_tokens"`
+			Targets []struct {
+				Listing int `json:"listing_tokens"`
+			} `json:"targets"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil || len(report.Skills) != 1 || len(report.Skills[0].Targets) != 2 {
+		t.Fatalf("expected two targets: %s (%v)", result.Stdout, err)
+	}
+	row := report.Skills[0]
+	if row.Unused == 0 || row.Unused != row.Targets[0].Listing || row.Unused != row.Targets[1].Listing {
+		t.Fatalf("expected one unused listing: %s", result.Stdout)
+	}
+}
+
+func TestAnalyze_BySkillGroupsRetainedCopyWithSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("team/review", map[string]string{"SKILL.md": analyzeCleanSkill})
+	claude, cursor := sb.CreateTarget("claude"), sb.CreateTarget("cursor")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n    mode: copy\n  cursor:\n    path: " + cursor + "\n    mode: copy\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("target", "claude", "--skills=false").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(sb.Home, ".claude", "projects", "demo", "session.jsonl"),
+		claudeSkillLoad("review", filepath.Join(claude, "team__review"), "toolu_1"))
+
+	result := sb.RunCLI("analyze", "--by-skill", "--json")
+	result.AssertSuccess(t)
+	var report struct {
+		Skills []struct {
+			Source  string            `json:"source"`
+			Loads   int               `json:"loads"`
+			Targets []json.RawMessage `json:"targets"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil || len(report.Skills) != 1 || report.Skills[0].Source != "team/review" || report.Skills[0].Loads != 1 || len(report.Skills[0].Targets) != 2 {
+		t.Fatalf("expected one source with the retained copy's load: %s (%v)", result.Stdout, err)
+	}
+}

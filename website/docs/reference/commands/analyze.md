@@ -217,7 +217,7 @@ skillshare analyze --filter marketing
 | `--project`, `-p` | Analyze project-level skills (`.skillshare/`) |
 | `--global`, `-g` | Analyze global skills (`~/.config/skillshare`) |
 | `--filter <text>` | Filter skills by name/path substring |
-| `--by-skill`, `--by-skill=unused` | Grouped JSON uses this shape instead of the default and filtered reports below. It includes the window in `from` and `to` and skips cache writes. Group by source across targets. Sort by distinct 30-day loads (default) or by estimated listing tokens on targets with zero loads. Shared events count once. Missing data is excluded from savings. With `--json`, each row in `skills` includes `source`, `loads` (null without data), `unused_tokens` and `targets` with listing and body costs and available usage. |
+| `--by-skill`, `--by-skill=unused` | Grouped JSON uses this shape instead of the default and filtered reports below. It includes the window in `from` and `to` and skips cache writes. Group by source across targets. Sort by distinct 30-day loads (default) or by estimated listing tokens on targets with zero loads. Shared events count once. A shared listing counts once toward savings, and only if none of its readers recorded a load. Missing data is excluded from savings. With `--json`, each row in `skills` includes `source`, `loads` (null without data), `unused_tokens` and `targets` with listing and body costs and available usage. |
 | `--fail-on <severity>` | Exit 1 when a skill has lint issues at or above `error` or `warning`; skips the TUI |
 | `--json` | Output as JSON (for scripting/CI) |
 | `--help`, `-h` | Show help |

@@ -3,13 +3,16 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/usage"
+	"skillshare/internal/utils"
 )
 
 type skillReport struct {
@@ -38,13 +41,34 @@ type skillCell struct {
 	Who           bool              `json:"who,omitempty"`
 }
 
-func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets map[string]config.TargetConfig, opts *analyzeOptions) []*skillRow {
+func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets map[string]config.TargetConfig, sourcePath string, opts *analyzeOptions) []*skillRow {
 	rows := []*skillRow{}
 	byPath := map[string]*skillRow{}
+	// Multiple readers of one directory expose a single listing. A load
+	// through any of them rules it out as an unused listing.
+	type listingKey struct {
+		row  *skillRow
+		root string
+	}
+	type listingUsage struct {
+		cost   int
+		loaded bool
+	}
+	listings := make(map[listingKey]listingUsage)
 	filter := strings.ToLower(opts.filter)
 	for i, e := range entries {
-		listing, _ := config.TargetSkillListing(e.Name, targets[e.Name])
+		target := targets[e.Name]
+		listing, _ := config.TargetSkillListing(e.Name, target)
+		// Separate symlink-mode targets each list the source independently.
+		root := ssync.ResolveTargetRoot(filepath.Clean(config.ExpandPath(target.SkillsConfig().Path)), sourcePath)
 		for j, s := range e.Skills {
+			// Usage was matched against the copy on disk. Group and filter
+			// this report by its original source, even with sync turned off.
+			if s.copyOrigin != "" {
+				s.relPath = s.copyOrigin
+				s.path = filepath.Join(sourcePath, s.copyOrigin)
+				s.Name = utils.PathToFlatName(s.copyOrigin)
+			}
 			if !skillMatchesFilter(s, filter) {
 				continue
 			}
@@ -69,9 +93,10 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				if e.Usage != nil {
 					cell.Who, cell.From = e.Usage.Who, e.Usage.From
 				}
-				if u.Count == 0 {
-					r.UnusedTokens += cell.ListingTokens
-				} else {
+				key := listingKey{r, root}
+				prev := listings[key]
+				listings[key] = listingUsage{max(prev.cost, cell.ListingTokens), prev.loaded || u.Count > 0}
+				if u.Count > 0 {
 					if r.seen == nil {
 						r.seen = make(usage.LoadSet)
 					}
@@ -83,6 +108,11 @@ func groupBySkill(entries []analyzeTargetEntry, used []*usage.Target, targets ma
 				}
 			}
 			r.Targets = append(r.Targets, cell)
+		}
+	}
+	for key, listing := range listings {
+		if !listing.loaded {
+			key.row.UnusedTokens += listing.cost
 		}
 	}
 	for _, row := range rows {

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/usage"
 )
 
@@ -69,8 +72,31 @@ func TestAnalyzeBySkill(t *testing.T) {
 		{Name: "claude", Skills: []analyzeSkillEntry{{Name: "review", path: "/src/review", relPath: "review", DescriptionTokens: 45, Usage: &usage.SkillUsage{}}}},
 		{Name: "cursor", Skills: []analyzeSkillEntry{{Name: "review", path: "/src/review", relPath: "review", DescriptionTokens: 45}, {Name: "review", path: "/local/review", relPath: "synced/private/review", displayName: "review (claude.ai)", Local: true, DescriptionTokens: 90}}},
 	}
-	rows := groupBySkill(entries, make([]*usage.Target, len(entries)), nil, opts)
+	rows := groupBySkill(entries, make([]*usage.Target, len(entries)), nil, "/src", opts)
 	if len(rows) != 2 || rows[0].UnusedTokens != 45 || len(rows[0].Targets) != 2 || rows[0].Loads == nil || *rows[0].Loads != 0 || rows[1].Source != "cursor:review (claude.ai)" || rows[1].Loads != nil || rows[1].UnusedTokens != 0 {
 		t.Fatalf("rows: %+v", rows)
+	}
+}
+
+func TestAnalyzeBySkillSeparateLinksToSource(t *testing.T) {
+	source := t.TempDir()
+	targets := map[string]config.TargetConfig{}
+	var entries []analyzeTargetEntry
+	for _, name := range []string{"claude", "codex"} {
+		root := filepath.Join(t.TempDir(), "skills")
+		if err := os.Symlink(source, root); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+		targets[name] = config.TargetConfig{Path: root, Mode: "symlink"}
+		entries = append(entries, analyzeTargetEntry{Name: name, Skills: []analyzeSkillEntry{{
+			Name: "idle", path: filepath.Join(source, "idle"), DescriptionTokens: 25, Usage: &usage.SkillUsage{},
+		}}})
+	}
+	rows := groupBySkill(entries, nil, targets, source, &analyzeOptions{})
+	if len(rows) != 1 {
+		t.Fatalf("got %d source rows, want 1", len(rows))
+	}
+	if rows[0].UnusedTokens != 50 {
+		t.Fatalf("unused tokens = %d, want 50 for two independent listings", rows[0].UnusedTokens)
 	}
 }

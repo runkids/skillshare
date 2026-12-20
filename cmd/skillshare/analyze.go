@@ -39,6 +39,7 @@ type analyzeSkillEntry struct {
 
 	// TUI-only fields (unexported, excluded from JSON)
 	relPath     string
+	copyOrigin  string
 	path        string // the skill's folder, in the source or a target
 	folder      string // the name of its folder in the target
 	isTracked   bool
@@ -435,7 +436,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	entries = counted[:len(entries)]
 	failures := lintFailures(discovered, entries, opts)
 	if opts.bySkill != "" {
-		rows := groupBySkill(entries, used, targets, opts)
+		rows := groupBySkill(entries, used, targets, sourcePath, opts)
 		report := skillReport{Days: usage.Days, From: reader.ReadOnlyAt.AddDate(0, 0, -usage.Days), To: reader.ReadOnlyAt, Skills: rows}
 		if opts.json {
 			return writeJSONResult(&report, lintGateError(failures, opts))
@@ -570,6 +571,7 @@ func buildAnalyzeEntries(
 				Local:             s.Local,
 				Disabled:          s.Disabled,
 				relPath:           s.RelPath,
+				copyOrigin:        s.CopyOrigin,
 				path:              s.SourcePath,
 				folder:            ssync.TargetEntryName(entryNames, s),
 				isTracked:         s.IsInRepo,
