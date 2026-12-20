@@ -206,6 +206,9 @@ func (s *Service) applyAdditional(ctx context.Context, c Change, b Binding) erro
 			if !s.ownedSnapshot(b, c.Target) {
 				return fmt.Errorf("refusing to remove unowned or edited T3 files at %s", path)
 			}
+			if err := s.t3Desktop(ctx).checkReplacement(path, nil); err != nil {
+				return err
+			}
 			return os.RemoveAll(path)
 		}
 		_, err := s.materialize(ctx, b, c.Target)

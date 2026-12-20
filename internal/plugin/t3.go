@@ -203,7 +203,7 @@ func (d T3Desktop) checkReplacement(snapshot string, indexes map[string]bool) er
 	}
 	index := filepath.Join(rel, "index.html")
 	if !indexes[index] {
-		return fmt.Errorf("update would remove %s from the selected T3 frontend. Choose View → Restore Bundled Frontend in T3 before updating", index)
+		return fmt.Errorf("this change would remove %s from the selected T3 frontend. Choose View → Restore Bundled Frontend in T3 before continuing", index)
 	}
 	return nil
 }

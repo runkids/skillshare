@@ -452,6 +452,65 @@ func TestT3MachineSelection(t *testing.T) {
 	}
 }
 
+func TestT3RemovalPreservesSelectedFrontend(t *testing.T) {
+	for _, action := range []string{"remove", "sync"} {
+		t.Run(action, func(t *testing.T) {
+			fx := newHostFixture(t, false)
+			t.Setenv("T3CODE_HOME", fx.home)
+			source := filepath.Join(fx.home, "frontend")
+			writePluginFile(t, source, "index.html", "working")
+			add := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+			selected := fx.preview(add).Changes[0].Frontend.Snapshot
+			fx.apply(add)
+			if action == "sync" {
+				fx.apply(Request{Action: "disable", Name: "frontend", Targets: add.Targets, MachineLocal: true})
+			}
+			settings := `{"customFrontend":{"directory":` + strconv.Quote(selected) + `}}`
+			writePluginFile(t, fx.home, "userdata/desktop-settings.json", settings)
+			r := Request{Action: action, Name: "frontend", Targets: add.Targets}
+			p := fx.preview(r)
+			if len(p.Changes) != 1 || !strings.Contains(p.Changes[0].Message, "Restore Bundled Frontend") || (p.Changes[0].Action != "blocked" && !p.Changes[0].Failed) {
+				t.Fatalf("preview: %+v", p)
+			}
+			c := p.Changes[0]
+			c.Action = "remove"
+			if err := fx.service.applyAdditional(t.Context(), c, c.Binding); err == nil {
+				t.Fatal("deletion accepted selected frontend")
+			}
+			if data, err := os.ReadFile(filepath.Join(selected, "index.html")); err != nil || string(data) != "working" {
+				t.Fatalf("selected frontend changed: %q %v", data, err)
+			}
+			writePluginFile(t, fx.home, "userdata/desktop-settings.json", `{}`)
+			fx.apply(r)
+		})
+	}
+}
+
+func TestT3SyncReplacementPreservesSelectedFrontend(t *testing.T) {
+	a, b := newHostFixture(t, false), newHostFixture(t, false)
+	t.Setenv("T3CODE_HOME", b.home)
+	old := filepath.Join(b.home, "old", "frontend")
+	newSource := filepath.Join(a.home, "new", "frontend")
+	writePluginFile(t, old, "index.html", "old")
+	writePluginFile(t, newSource, "index.html", "new")
+	add := Request{Action: "add", Source: old, Targets: []string{"t3"}}
+	selected := b.preview(add).Changes[0].Frontend.Snapshot
+	b.apply(add)
+	a.apply(Request{Action: "add", Source: newSource, Targets: add.Targets})
+	b.receive(a)
+	writePluginFile(t, b.home, "userdata/desktop-settings.json", `{"customFrontend":{"directory":`+strconv.Quote(selected)+`}}`)
+	r := Request{Action: "sync", Name: "frontend", Targets: add.Targets}
+	p := b.preview(r)
+	if len(p.Changes) == 0 || !strings.Contains(p.Changes[0].Message, "Restore Bundled Frontend") || (p.Changes[0].Action != "blocked" && !p.Changes[0].Failed) {
+		t.Fatalf("replacement preview: %+v", p)
+	}
+	if data, err := os.ReadFile(filepath.Join(selected, "index.html")); err != nil || string(data) != "old" {
+		t.Fatalf("old frontend changed: %q %v", data, err)
+	}
+	writePluginFile(t, b.home, "userdata/desktop-settings.json", `{}`)
+	b.apply(r)
+}
+
 func TestT3UnchangedSourceRechecksDesktop(t *testing.T) {
 	fx := newHostFixture(t, false)
 	s := fx.service

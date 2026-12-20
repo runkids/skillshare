@@ -715,6 +715,10 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					old := b
 					old.Cleanup = false
 					removal := s.prepareChange(ctx, r, d, host, Change{Name: name, Target: target, ID: old.ID, Binding: old, Action: action, Message: "Remove the previous local installation before reconciling current intent.", MessageKey: "plugins.note.replaceLocal"}, nil)
+					if s.agentOf(target) == "t3" && (removal.Action == "blocked" || removal.Failed) {
+						appendPrepared(removal)
+						continue
+					}
 					if removal.MessageKey == SkipCLIMissingKey {
 						appendPrepared(removal)
 						continue
@@ -1043,6 +1047,10 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		} else if c.Action == "update" || c.Action == "remove" || c.Action == "uninstall" {
 			if err := s.validateT3Snapshot(s.snapshotPath(c.Binding, c.Target)); err != nil {
 				failChange(err.Error(), "", nil)
+			} else if c.Action == "remove" || c.Action == "uninstall" {
+				if err := h.Desktop.checkReplacement(s.snapshotPath(c.Binding, c.Target), nil); err != nil {
+					failChange(err.Error(), "", nil)
+				}
 			}
 		}
 	}
