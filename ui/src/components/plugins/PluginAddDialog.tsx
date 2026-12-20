@@ -51,7 +51,7 @@ interface Props {
   definitions?: PluginTargetDefinition[];
   /** What the plugin is bound to already. With it the dialog adds Agents to that plugin: the source is known, so it opens on discovery's answer. */
   bound?: Partial<Record<PluginTarget, PluginBinding>>;
-  /** What was recorded when the plugin was added, for a plugin that has no Agent yet. */
+  /** The recipe selected alongside initialSource when extending a plugin. */
   recorded?: Pick<PluginPackage, 'sourceRef' | 'entry' | 'plugin'>;
   /** The page's packages, for the note that a plugin is also installed as one. */
   packages?: Record<string, PluginPackage>;
@@ -108,10 +108,9 @@ export default function PluginAddDialog({
 }: Props) {
   const t = useT();
   const { isProjectMode } = useAppContext();
-  const known = [...Object.values(bound ?? {}), recorded];
   const extending = !!bound && !!initialSource;
-  const [sourceRef, setSourceRef] = useState(known.find((b) => b?.sourceRef)?.sourceRef ?? '');
-  const [entry, setEntry] = useState(known.find((b) => b?.entry)?.entry ?? '');
+  const [sourceRef, setSourceRef] = useState(recorded?.sourceRef ?? '');
+  const [entry, setEntry] = useState(recorded?.entry ?? '');
   // Its own field, apart from the OpenCode entry asked later: a path here is what makes this a launcher.
   const [launcherEntry, setLauncherEntry] = useState('');
   const [attachPanel, setAttachPanel] = useState(true);
@@ -209,7 +208,7 @@ export default function PluginAddDialog({
         return;
       }
       setDiscovery(d);
-      const plugin = known.find((b) => b?.plugin)?.plugin;
+      const plugin = recorded?.plugin;
       // A blocked row cannot be chosen, so it is never chosen for the user either.
       const open = d.candidates.filter((c) => !c.problem);
       if (!keep) {

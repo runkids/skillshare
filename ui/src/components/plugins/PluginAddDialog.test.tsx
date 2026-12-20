@@ -152,6 +152,34 @@ describe('PluginAddDialog targets', () => {
       ),
     );
   });
+  it.each([undefined, 'catalog'])(
+    'opens blocked Agents on the catalog ref %s',
+    async (sourceRef) => {
+      render(
+        <PluginAddDialog
+          initialSource="https://github.com/example/plugins.git"
+          initialName="demo"
+          bound={{
+            claude: {
+              id: 'demo@market',
+              source: 'https://github.com/example/plugins/tree/HEAD/plugins/claude',
+              sourceRef: 'release/claude',
+            },
+          }}
+          recorded={{ plugin: 'demo', sourceRef }}
+          onClose={() => {}}
+          onPreview={vi.fn()}
+        />,
+      );
+      await waitFor(() =>
+        expect(pluginsApi.discover).toHaveBeenCalledWith(
+          'https://github.com/example/plugins.git',
+          sourceRef,
+          undefined,
+        ),
+      );
+    },
+  );
   it('shows why other Agents cannot take a plugin that is being extended', async () => {
     vi.mocked(pluginsApi.discover).mockResolvedValue({
       source: '/demo',

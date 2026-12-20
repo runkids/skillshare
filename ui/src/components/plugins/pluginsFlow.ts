@@ -15,6 +15,7 @@ import type {
   PluginCheckEvent,
   PluginInventory,
   PluginOutcome,
+  PluginPackage,
   PluginPlan,
   PluginRequest,
   PluginResult,
@@ -49,12 +50,20 @@ export function bulkActions(inventory: PluginInventory, names: string[], pending
     picks: pending.filter((p) => names.includes(p.name)),
   };
 }
-/** Where a package was added from, read the way its row reads it. */
+/** Keep source, ref, entry and plugin together. A missing ref means the default branch. */
+export function packageRecipe(pack: PluginPackage) {
+  // A Claude release folder may be just one distribution in the recorded catalog.
+  return (
+    Object.values(pack.bindings).find(
+      (b) =>
+        b?.source && !(pack.source && b.source.includes('/tree/HEAD/') && b.source !== pack.source),
+    ) ?? pack
+  );
+}
+
 export function packageSource(inventory: PluginInventory, name: string) {
-  const pack = inventory.packages[name];
-  const from = Object.values(pack.bindings).find((b) => b?.source);
-  const source = from?.source ?? pack.source;
-  return source ? { source, ref: from?.sourceRef ?? pack.sourceRef ?? '' } : undefined;
+  const { source, sourceRef } = packageRecipe(inventory.packages[name]);
+  return source ? { source, ref: sourceRef ?? '' } : undefined;
 }
 /**
  * The packages grouped by the source and ref they were added from, in the order they first appear.
