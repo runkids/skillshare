@@ -86,7 +86,7 @@ func t3Version(ctx context.Context, roots []string, read func(context.Context, s
 }
 
 func (d *T3Desktop) readSettings(path string) {
-	info, err := os.Lstat(path)
+	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
 		return
 	}
@@ -132,6 +132,10 @@ func t3SourceIdentity(source string) string {
 }
 
 func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
+	return s.t3FrontendWithOwnership(b, d, b.ID != "" && namePattern.MatchString(b.Plugin) && b.Digest != "" && s.ownedSnapshot(b, "t3"))
+}
+
+func (s *Service) t3FrontendWithOwnership(b Binding, d T3Desktop, owned bool) *T3Frontend {
 	identity := t3SourceIdentity(b.Source)
 	setup := identity
 	if strings.HasPrefix(setup, "https://github.com/") && b.Commit != "" && strings.Count(setup, "/") == 4 {
@@ -140,7 +144,7 @@ func (s *Service) t3Frontend(b Binding, d T3Desktop) *T3Frontend {
 	f := &T3Frontend{Desktop: d, Compatibility: "unknown", Evidence: "No verified desktop requirement for this source and platform.", Setup: setup, Guidance: t3Guidance}
 	if b.ID != "" && namePattern.MatchString(b.Plugin) {
 		f.Snapshot = filepath.Join(s.snapshotPath(b, "t3"), "content")
-		if b.Digest != "" && s.ownedSnapshot(b, "t3") {
+		if owned {
 			for _, dir := range []string{f.Snapshot, filepath.Join(f.Snapshot, "dist")} {
 				index := filepath.Join(dir, "index.html")
 				if noSymlink(f.Snapshot, index) == nil && isRegularFile(index) {
@@ -208,10 +212,35 @@ func (d T3Desktop) checkReplacement(snapshot string, indexes map[string]bool) er
 	return nil
 }
 
+// Both receipts must be regular files under the managed directory, even when
+// an interrupted removal has already removed the content.
+func (s *Service) validateT3Receipts(path string) error {
+	if err := noSymlink(s.StateDir, path); err != nil {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("invalid T3 snapshot at %s", path)
+	}
+	for _, name := range []string{".skillshare-owner", ".skillshare-digest"} {
+		p := filepath.Join(path, name)
+		if err := noSymlink(path, p); err != nil {
+			return err
+		}
+		if !isRegularFile(p) {
+			return fmt.Errorf("invalid T3 snapshot at %s", p)
+		}
+	}
+	return nil
+}
+
 // The snapshot is the entire installation. Both ownership records are
 // published with the staged copy, before any previous version is discarded.
 func (s *Service) validateT3Layout(path string) error {
-	if err := noSymlink(s.StateDir, path); err != nil {
+	if err := s.validateT3Receipts(path); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(path)
@@ -221,14 +250,12 @@ func (s *Service) validateT3Layout(path string) error {
 	if len(entries) != 3 {
 		return fmt.Errorf("unexpected files in T3 snapshot at %s", path)
 	}
-	for _, file := range []string{".skillshare-owner", ".skillshare-digest", "content"} {
-		p := filepath.Join(path, file)
-		if err := noSymlink(path, p); err != nil {
-			return err
-		}
-		if file == "content" && !isDirectory(p) || file != "content" && !isRegularFile(p) {
-			return fmt.Errorf("invalid T3 snapshot at %s", p)
-		}
+	content := filepath.Join(path, "content")
+	if err := noSymlink(path, content); err != nil {
+		return err
+	}
+	if !isDirectory(content) {
+		return fmt.Errorf("invalid T3 snapshot at %s", content)
 	}
 	return nil
 }
@@ -281,7 +308,7 @@ func (s *Service) t3Inventory() ([]Installed, string, error) {
 			continue
 		}
 		dir := filepath.Join(root, e.Name())
-		if err := s.validateT3Layout(dir); err != nil {
+		if err := s.validateT3Receipts(dir); err != nil {
 			return nil, "", err
 		}
 		owner, err := os.ReadFile(filepath.Join(dir, ".skillshare-owner"))

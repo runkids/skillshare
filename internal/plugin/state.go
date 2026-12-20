@@ -449,11 +449,11 @@ func (s *Service) ownedSnapshot(b Binding, target string) bool {
 	if err != nil || string(owner) != b.Source+"\n"+b.Plugin {
 		return false
 	}
-	recorded, err := os.ReadFile(filepath.Join(root, ".skillshare-digest"))
-	if err != nil || string(recorded) != b.Digest {
-		return false
-	}
 	if target != "t3" {
+		recorded, err := os.ReadFile(filepath.Join(root, ".skillshare-digest"))
+		if err != nil || string(recorded) != b.Digest {
+			return false
+		}
 		if unchanged, err := folderUnchanged(filepath.Join(root, "content"), b.Digest, isPycache); err != nil || !unchanged {
 			return false
 		}

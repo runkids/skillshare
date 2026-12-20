@@ -728,3 +728,70 @@ func TestT3UpdatePreservesSelectedBuild(t *testing.T) {
 		})
 	}
 }
+
+func TestT3InterruptedRemovalIsolatesOtherFrontend(t *testing.T) {
+	fx := newHostFixture(t, false)
+	var alpha string
+	for _, name := range []string{"alpha", "beta"} {
+		source := filepath.Join(fx.home, name)
+		writePluginFile(t, source, "index.html", name)
+		add := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+		if name == "alpha" {
+			alpha = fx.preview(add).Changes[0].Frontend.Snapshot
+		}
+		fx.apply(add)
+	}
+	if err := os.RemoveAll(alpha); err != nil {
+		t.Fatal(err)
+	}
+	p := fx.preview(Request{Action: "check", Name: "beta", Targets: []string{"t3"}})
+	if p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "noop" {
+		t.Fatalf("unrelated check: %+v", p)
+	}
+	p = fx.preview(Request{Action: "check", Name: "alpha", Targets: []string{"t3"}})
+	if !p.Blocked && (len(p.Changes) == 0 || !p.Changes[0].Failed) {
+		t.Fatalf("incomplete selected snapshot accepted: %+v", p)
+	}
+	removeAlpha := Request{Action: "remove", Name: "alpha", Targets: []string{"t3"}}
+	if p = fx.preview(removeAlpha); !p.Blocked && (len(p.Changes) == 0 || !p.Changes[0].Failed) {
+		t.Fatalf("incomplete removal accepted: %+v", p)
+	}
+	writePluginFile(t, filepath.Join(fx.home, "beta"), "index.html", "updated")
+	fx.apply(Request{Action: "update", Name: "beta", Targets: []string{"t3"}})
+	fx.apply(Request{Action: "remove", Name: "beta", Targets: []string{"t3"}})
+	if _, err := os.Stat(filepath.Join(filepath.Dir(alpha), ".skillshare-owner")); err != nil {
+		t.Fatalf("damaged ownership removed: %v", err)
+	}
+}
+
+func TestT3SymlinkedSettingsProtectSelectedBuild(t *testing.T) {
+	fx := newHostFixture(t, false)
+	t.Setenv("T3CODE_HOME", fx.home)
+	source := filepath.Join(fx.home, "frontend")
+	writePluginFile(t, source, "index.html", "working")
+	add := Request{Action: "add", Source: source, Targets: []string{"t3"}}
+	selected := fx.preview(add).Changes[0].Frontend.Snapshot
+	fx.apply(add)
+	writePluginFile(t, fx.home, "settings.json", `{"customFrontend":{"directory":`+strconv.Quote(selected)+`}}`)
+	if err := os.MkdirAll(filepath.Join(fx.home, "userdata"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(fx.home, "settings.json"), filepath.Join(fx.home, "userdata", "desktop-settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	p := fx.preview(Request{Action: "remove", Name: "frontend", Targets: []string{"t3"}})
+	if !p.Blocked && (len(p.Changes) == 0 || !p.Changes[0].Failed) {
+		t.Fatalf("selected removal accepted: %+v", p)
+	}
+	if err := os.Remove(filepath.Join(source, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	writePluginFile(t, source, "README.md", "source only")
+	p = fx.preview(Request{Action: "update", Name: "frontend", Targets: []string{"t3"}})
+	if !p.Blocked && (len(p.Changes) == 0 || !p.Changes[0].Failed) {
+		t.Fatalf("selected update accepted: %+v", p)
+	}
+	if data, err := os.ReadFile(filepath.Join(selected, "index.html")); err != nil || string(data) != "working" {
+		t.Fatalf("selected build changed: %q %v", data, err)
+	}
+}

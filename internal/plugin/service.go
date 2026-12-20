@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -1039,6 +1040,14 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			c.Action = "blocked"
 		}
 		c.Message, c.MessageKey, c.MessageArgs = message, key, args
+	}
+	if agent == "t3" && r.Action == "check" && c.Binding.ID != "" && c.Binding.Digest != "" && c.Action != "blocked" && c.Action != "skip" {
+		root := s.snapshotPath(c.Binding, c.Target)
+		if _, err := os.Lstat(root); !os.IsNotExist(err) {
+			if err := s.validateT3Layout(root); err != nil {
+				failChange(err.Error(), "", nil)
+			}
+		}
 	}
 	if agent == "t3" && c.Action != "blocked" && c.Action != "skip" && h.Desktop != nil && c.Frontend == nil {
 		c.Frontend = s.t3Frontend(c.Binding, *h.Desktop)
