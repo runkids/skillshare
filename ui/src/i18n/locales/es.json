@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "Guarda o descarta tus cambios para abrir un proyecto.",
   "mcp.shared.backToGlobal.one": "Al guardar se quita del {count} proyecto que lo usa y se carga en todas las carpetas.",
   "mcp.shared.backToGlobal.other": "Al guardar se quita de los {count} proyectos que lo usan y se carga en todas las carpetas.",
+  "mcp.shared.dropsOverrides.one": "Al guardar se descarta la exposición de herramientas en Pi que {count} proyecto le asigna: {projects}.",
+  "mcp.shared.dropsOverrides.other": "Al guardar se descarta la exposición de herramientas en Pi que {count} proyectos le asignan: {projects}.",
   "mcp.shared.targetsHint": "Si no lo cambias, cada proyecto usa sus propios Agents.",
   "mcp.shared.removeNote.one": "{count} proyecto lo usa ({projects}); allí deja de cargarse.",
   "mcp.shared.removeNote.other": "{count} proyectos lo usan ({projects}); allí deja de cargarse.",

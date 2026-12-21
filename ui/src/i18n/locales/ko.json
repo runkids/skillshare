@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "프로젝트를 열려면 변경 사항을 저장하거나 취소하세요.",
   "mcp.shared.backToGlobal.one": "저장하면 사용 중인 프로젝트 {count}개에서 빠지고 모든 폴더에서 로드됩니다.",
   "mcp.shared.backToGlobal.other": "저장하면 사용 중인 프로젝트 {count}개에서 빠지고 모든 폴더에서 로드됩니다.",
+  "mcp.shared.dropsOverrides.one": "저장하면 프로젝트 {count}개가 설정한 Pi 도구 노출 모드가 사라집니다: {projects}.",
+  "mcp.shared.dropsOverrides.other": "저장하면 프로젝트 {count}개가 설정한 Pi 도구 노출 모드가 사라집니다: {projects}.",
   "mcp.shared.targetsHint": "그대로 두면 각 프로젝트가 자체 Agent를 사용합니다.",
   "mcp.shared.removeNote.one": "프로젝트 {count}개가 사용 중입니다({projects}). 해당 프로젝트에서 더 이상 로드되지 않습니다.",
   "mcp.shared.removeNote.other": "프로젝트 {count}개가 사용 중입니다({projects}). 해당 프로젝트에서 더 이상 로드되지 않습니다.",

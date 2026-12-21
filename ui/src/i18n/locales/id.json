@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "Simpan atau buang perubahan untuk membuka proyek.",
   "mcp.shared.backToGlobal.one": "Saat disimpan, server ini dilepas dari {count} proyek yang menggunakannya dan dimuat di setiap folder.",
   "mcp.shared.backToGlobal.other": "Saat disimpan, server ini dilepas dari {count} proyek yang menggunakannya dan dimuat di setiap folder.",
+  "mcp.shared.dropsOverrides.one": "Saat disimpan, eksposur alat Pi yang diatur {count} proyek untuknya dihapus: {projects}.",
+  "mcp.shared.dropsOverrides.other": "Saat disimpan, eksposur alat Pi yang diatur {count} proyek untuknya dihapus: {projects}.",
   "mcp.shared.targetsHint": "Jika dibiarkan, setiap proyek memakai Agent-nya sendiri.",
   "mcp.shared.removeNote.one": "{count} proyek menggunakannya ({projects}); di sana server ini tidak dimuat lagi.",
   "mcp.shared.removeNote.other": "{count} proyek menggunakannya ({projects}); di sana server ini tidak dimuat lagi.",

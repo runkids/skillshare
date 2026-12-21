@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "儲存或捨棄修改後才能開啟專案。",
   "mcp.shared.backToGlobal.one": "儲存後會從使用它的 {count} 個專案移除，改成在所有資料夾載入。",
   "mcp.shared.backToGlobal.other": "儲存後會從使用它的 {count} 個專案移除，改成在所有資料夾載入。",
+  "mcp.shared.dropsOverrides.one": "儲存後，{count} 個專案為它設定的 Pi 工具曝光模式會被移除：{projects}。",
+  "mcp.shared.dropsOverrides.other": "儲存後，{count} 個專案為它設定的 Pi 工具曝光模式會被移除：{projects}。",
   "mcp.shared.targetsHint": "保持不變的話，每個專案會用自己的 Agent。",
   "mcp.shared.removeNote.one": "有 {count} 個專案使用它（{projects}），這些專案之後不再載入。",
   "mcp.shared.removeNote.other": "有 {count} 個專案使用它（{projects}），這些專案之後不再載入。",

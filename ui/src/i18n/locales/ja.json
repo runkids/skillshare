@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "プロジェクトを開くには、変更を保存するか破棄してください。",
   "mcp.shared.backToGlobal.one": "保存すると、使っている {count} 件のプロジェクトから外れ、すべてのフォルダーで読み込まれます。",
   "mcp.shared.backToGlobal.other": "保存すると、使っている {count} 件のプロジェクトから外れ、すべてのフォルダーで読み込まれます。",
+  "mcp.shared.dropsOverrides.one": "保存すると、{count} 件のプロジェクトが設定した Pi のツール公開モードが消えます：{projects}。",
+  "mcp.shared.dropsOverrides.other": "保存すると、{count} 件のプロジェクトが設定した Pi のツール公開モードが消えます：{projects}。",
   "mcp.shared.targetsHint": "そのままにすると、各プロジェクトは自分の Agent を使います。",
   "mcp.shared.removeNote.one": "{count} 件のプロジェクトが使っています（{projects}）。そこでは読み込まれなくなります。",
   "mcp.shared.removeNote.other": "{count} 件のプロジェクトが使っています（{projects}）。そこでは読み込まれなくなります。",
