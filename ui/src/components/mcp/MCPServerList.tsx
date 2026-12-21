@@ -1,7 +1,7 @@
 import { scalarText } from '../../lib/scalarText';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Ellipsis, Lock, Package, Pencil } from 'lucide-react';
+import { ArrowUpRight, Ellipsis, Lock, Package, Pencil } from 'lucide-react';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Reveal from '../Reveal';
@@ -45,6 +45,8 @@ interface Props {
   problems?: Record<string, MCPCheckFinding[]>;
   /** The projects that use each server that loads only in those (`global: false`). */
   users?: Record<string, string[]>;
+  /** The projects that override each global server, listed under its row. */
+  overriders?: Record<string, string[]>;
   /** The mcp.projects roots such a server can be ticked for. */
   roots?: string[];
   /** Saves the projects ticked for such a server; left out, they are not offered. */
@@ -53,6 +55,8 @@ interface Props {
   shared?: SharedLookup & { onOverride: (name: string, root: string) => void };
   /** Opens a project's MCP tab from the projects listed under a shared server. */
   onOpenProject?: (root: string) => void;
+  /** Project ticks not saved in another list on the page, which opening a project would drop. */
+  locked?: boolean;
   /** Hears whether any row has project ticks not saved yet, which leaving the page would drop. */
   onUnsavedChange?: (unsaved: boolean) => void;
   /** mcp.targets, which a server without its own targets follows. */
@@ -77,10 +81,12 @@ export default function MCPServerList({
   disabled = false,
   problems = {},
   users = {},
+  overriders = {},
   roots = [],
   onProjects,
   shared,
   onOpenProject,
+  locked = false,
   onUnsavedChange,
   defaults = [],
   onInherit,
@@ -103,6 +109,8 @@ export default function MCPServerList({
     [],
   );
   const anyUnsaved = unsavedRows.length > 0;
+  // Leaving the page drops unsaved ticks, so the project links wait for a save or revert.
+  const waitsForSave = locked || anyUnsaved;
   // Only a list holding unsaved ticks speaks, and it takes them back when they go or it unmounts,
   // so a clean list shown beside it never clears them.
   useEffect(() => {
@@ -148,7 +156,9 @@ export default function MCPServerList({
         const offered = row.server?.disabled
           ? targets.filter((x) => offTargets.includes(x))
           : targets;
-        const overrides = shared ? overridden(row.name) : 0;
+        // A server no Agent receives is not on a project's MCP tab, so there is nothing to open.
+        const overriddenIn = row.server?.targets?.length === 0 ? [] : (overriders[row.name] ?? []);
+        const overrides = (shared ? overridden(row.name) : 0) + overriddenIn.length;
         const selected = row.server ? targetsOf(row.name).filter((x) => offered.includes(x)) : [];
         const expanded = open.includes(row.name);
         const http = Boolean(row.server?.url);
@@ -268,6 +278,36 @@ export default function MCPServerList({
               {row.server && users[row.name] && users[row.name].length > 0 && (
                 <span className="truncate font-mono text-xs text-ink-3">
                   {users[row.name].map(shortenHome).join(', ')}
+                </span>
+              )}
+              {row.server && overriddenIn.length > 0 && (
+                <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
+                  {overriddenIn.map((root) => (
+                    <span key={root} className="inline-flex min-w-0 items-center gap-1.5">
+                      {onOpenProject ? (
+                        <Button
+                          variant="link"
+                          className="min-h-6 min-w-0 font-mono !text-xs"
+                          title={waitsForSave ? t('mcp.projectsPick.openHint') : root}
+                          aria-label={t('mcp.projectsPick.open', { project: shortenHome(root) })}
+                          disabled={disabled || waitsForSave}
+                          onClick={() => onOpenProject(root)}
+                        >
+                          <span className="truncate">{shortenHome(root)}</span>
+                          <ArrowUpRight size={12} className="shrink-0" />
+                        </Button>
+                      ) : (
+                        <span className="truncate font-mono" title={root}>
+                          {shortenHome(root)}
+                        </span>
+                      )}
+                      <span className="shrink-0">
+                        {overrideParts(t, shared?.overrideOf(row.name, root), row.server).join(
+                          t('mcp.tools.partSeparator'),
+                        )}
+                      </span>
+                    </span>
+                  ))}
                 </span>
               )}
               {(!row.server || row.server.disabled) && (

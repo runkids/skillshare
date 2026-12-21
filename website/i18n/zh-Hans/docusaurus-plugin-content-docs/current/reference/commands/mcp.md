@@ -726,6 +726,7 @@ server，请在 Skillshare 中关闭，这会移除 override。
 - 使用共享 server 的项目可以 [override](#override-a-shared-server) 其中一部分设置。在 MCP 页面展开该行，每个使用该 server 的项目都会显示它的 override；若项目继承了 Pi 的 tool exposure，则显示该值，并带有 **Override** 或 **Edit override**；行标题会统计 override 的数量。server 对话框中的项目列表也显示相同内容，但没有按钮。在项目的 **MCP** 标签页上，被 override 的 server 会带 **Overridden** 标签，其下一行说明该项目改了什么，铅笔按钮会打开同一个对话框。对话框以只读方式显示连接，并提供 Agents、**Pi tool exposure**（只有 Pi 会读取，其信息图标也这样说明）和 tool policy，三者在你选择值之前都跟随 MCP 页面；**Reset to default** 可清除其中一项。保存会替换该根目录的 override，并保留对话框不显示的设置，例如其他 `piOptions` 或 `options`。当共享 server 设置了 Pi 的 `toolExposure` 时，工具会被锁定，因为 Pi 不接受与它并用的 tool policy。
 - Pi 在该项目中加载的 global server，在项目的 **MCP** 标签页上也有同样的铅笔按钮，
   用于 [override Pi 的 exposure](#override-a-global-server)。它的对话框只提供 **Pi tool exposure**。
+  在 MCP 页面上，该 server 的行会统计这些 override，并列出每个项目及其改动，点项目链接可打开它的 **MCP** 标签页。
 - 已关闭的 server 会显示它在哪些 Agent 中被关闭的 logo。已开启的 server 会显示加载它的 Agent；
   被同名的项目 server 取代时则不显示。如果项目的某个 Agent 没有
   按项目的开关，该行会说明这个 server 在那里仍会加载。如果某个条目列出了自己的

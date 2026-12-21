@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "Speichere oder verwirf deine Änderungen, um ein Projekt zu öffnen.",
   "mcp.shared.backToGlobal.one": "Beim Speichern wird er aus {count} Projekt entfernt, das ihn nutzt, und lädt in jedem Ordner.",
   "mcp.shared.backToGlobal.other": "Beim Speichern wird er aus den {count} Projekten entfernt, die ihn nutzen, und lädt in jedem Ordner.",
+  "mcp.shared.dropsOverrides.one": "Beim Speichern entfällt die Pi-Tool-Sichtbarkeit, die {count} Projekt dafür festlegt: {projects}.",
+  "mcp.shared.dropsOverrides.other": "Beim Speichern entfällt die Pi-Tool-Sichtbarkeit, die {count} Projekte dafür festlegen: {projects}.",
   "mcp.shared.targetsHint": "Unverändert nutzt jedes Projekt seine eigenen Agents.",
   "mcp.shared.removeNote.one": "{count} Projekt nutzt ihn ({projects}); dort lädt er nicht mehr.",
   "mcp.shared.removeNote.other": "{count} Projekte nutzen ihn ({projects}); dort lädt er nicht mehr.",

@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "Save or discard your changes to open a project.",
   "mcp.shared.backToGlobal.one": "Saving takes it off the {count} project that uses it, and it loads in every folder.",
   "mcp.shared.backToGlobal.other": "Saving takes it off the {count} projects that use it, and it loads in every folder.",
+  "mcp.shared.dropsOverrides.one": "Saving drops the Pi tool exposure that {count} project sets for it: {projects}.",
+  "mcp.shared.dropsOverrides.other": "Saving drops the Pi tool exposure that {count} projects set for it: {projects}.",
   "mcp.shared.targetsHint": "Left as they are, each project uses its own Agents.",
   "mcp.shared.removeNote.one": "{count} project uses it ({projects}); it stops loading there.",
   "mcp.shared.removeNote.other": "{count} projects use it ({projects}); it stops loading there.",

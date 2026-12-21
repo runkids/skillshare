@@ -1986,6 +1986,8 @@
   "mcp.projectsPick.openHint": "برای باز کردن یک پروژه، تغییرات را ذخیره یا رها کنید.",
   "mcp.shared.backToGlobal.one": "با ذخیره، از {count} پروژه‌ای که از آن استفاده می‌کند برداشته می‌شود و در همه پوشه‌ها بارگذاری می‌شود.",
   "mcp.shared.backToGlobal.other": "با ذخیره، از {count} پروژه‌ای که از آن استفاده می‌کنند برداشته می‌شود و در همه پوشه‌ها بارگذاری می‌شود.",
+  "mcp.shared.dropsOverrides.one": "با ذخیره، نمایش ابزارها در Pi که {count} پروژه برای آن تعیین کرده حذف می‌شود: {projects}.",
+  "mcp.shared.dropsOverrides.other": "با ذخیره، نمایش ابزارها در Pi که {count} پروژه برای آن تعیین کرده‌اند حذف می‌شود: {projects}.",
   "mcp.shared.targetsHint": "اگر تغییر ندهید، هر پروژه Agentهای خودش را به کار می‌برد.",
   "mcp.shared.removeNote.one": "{count} پروژه از آن استفاده می‌کند ({projects})؛ دیگر در آنجا بارگذاری نمی‌شود.",
   "mcp.shared.removeNote.other": "{count} پروژه از آن استفاده می‌کنند ({projects})؛ دیگر در آنجا بارگذاری نمی‌شود.",
