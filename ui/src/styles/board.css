@@ -106,6 +106,19 @@
   .ss-counts > :is(a, button, div):first-child {
     border-left: 0;
   }
+  /* Counts that wrap onto more rows: every cell draws its top and left rule, and the clipped frame
+     hides the outer ones, so the rules hold at any column count. */
+  .ss-counts.fold {
+    overflow: clip;
+  }
+  .ss-counts.fold > a {
+    margin: -1px 0 0 -1px;
+    border-top: var(--sep);
+    border-left: var(--sep);
+  }
+  .ss-counts.fold > a:focus-visible {
+    outline-offset: -2px;
+  }
   .ss-counts > button:disabled {
     cursor: default;
   }
