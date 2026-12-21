@@ -16,6 +16,7 @@ import { useT } from '../i18n';
  * top while it fits the window; a taller rail scrolls with the page until its bottom shows, then
  * stays, so its last section is never out of reach and the page keeps one scrollbar. A rail held
  * to the window's height instead squeezed its Agents list to a few rows on a short window (#1053).
+ * With too little room for both, the rail goes below the list.
  */
 export function RailLayout({
   rail,
@@ -35,15 +36,19 @@ export function RailLayout({
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)_320px] items-start gap-8 ${className}`}>
-      <div className="flex min-w-0 flex-col gap-3">{children}</div>
-      <aside
-        ref={railRef}
-        className="sticky flex flex-col gap-7"
-        style={{ top: 'min(1.5rem, calc(100vh - var(--rail-h, 0px) - 1.5rem))' }}
+    <div className="@container">
+      <div
+        className={`grid grid-cols-1 items-start gap-8 @3xl:grid-cols-[minmax(0,1fr)_320px] ${className}`}
       >
-        {rail}
-      </aside>
+        <div className="flex min-w-0 flex-col gap-3">{children}</div>
+        <aside
+          ref={railRef}
+          className="flex min-w-0 flex-col gap-7 @3xl:sticky"
+          style={{ top: 'min(1.5rem, calc(100vh - var(--rail-h, 0px) - 1.5rem))' }}
+        >
+          {rail}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -116,7 +121,7 @@ export function SyncBox({
       ref={box}
       className={`ss-box ss-syncbox flex shrink-0 flex-col gap-3 ${tone === 'warn' ? 'bg-warn-bg' : ''}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className="text-[15px] font-semibold">{t('sync.title')}</h3>
         {tone === 'busy' ? (
           <span className="flex items-center gap-1.5 text-[13px] text-ink-3">

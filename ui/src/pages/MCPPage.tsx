@@ -159,7 +159,7 @@ function MCPHeader({
       title="MCP"
       subtitle={t('mcp.subtitle')}
       actions={
-        <span className="flex items-center gap-2.5" data-tour="mcp-actions">
+        <span className="flex flex-wrap items-center gap-2.5" data-tour="mcp-actions">
           {source && (
             <SourcePathButton path={source.path} configPath={source.configPath} section="mcp" />
           )}
