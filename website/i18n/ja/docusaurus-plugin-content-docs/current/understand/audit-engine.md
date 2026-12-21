@@ -85,7 +85,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `persistence` | payload、malware、backdoor に言及する永続化指示 |
 | `data-exfiltration` | サブドメイン内のコマンド置換を使った `dig`/`nslookup`/`host` による DNS データ流出 |
 | `self-propagation` | ペイロードを他のファイルやプロジェクトに拡散させる自己複製の指示 |
-| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`）、GitHub PAT（`ghp_`/`ghs_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
+| `hardcoded-secret` | インラインの API キー、トークン、パスワード：Google API キー（`AIza...`）、AWS アクセスキー（`AKIA...`/`ASIA...`）、GitHub トークン（`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`）、Slack トークン（`xox[bporas]-`）、OpenAI キー、Anthropic キー、Stripe キー、PEM 秘密鍵ブロック、および高エントロピー値を持つ汎用的な `api_key`/`secret_key`/`password` 代入 |
 | `reference-escapes-root` | 明示的な参照が skill ディレクトリの外へ出る場合 |
 
 > **なぜ HIGH なのか？** 隠された Unicode 文字は、コードレビュー時に悪意ある指示を見えなくすることがあります。双方向テキスト制御文字は、表示上のテキストを並べ替えて悪意あるコードを偽装できます（Trojan Source）。Base64 難読化は人間による検査を回避する一般的な手法です。`rm -rf /` のような破壊的コマンドは取り返しのつかない被害をもたらす可能性があります。`curl | bash` は古典的なリモートコード実行のベクターであり、取得したコンテンツがあなたのシェルで直接実行されます。設定/メモリファイルの汚染は AI セッションをまたいで持続します。DNS 流出はサブドメインクエリに盗まれたデータをエンコードします。自己拡散の指示はリポジトリ型ワームを生み出します。skill ファイル内のハードコードされたシークレット（API キー、トークン、秘密鍵）は、漏洩した認証情報か意図的な認証情報の露出のいずれかを示しており、どちらもレビューすべきサプライチェーンリスクです。
