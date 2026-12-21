@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.7 — Güvenlik denetimi artık `install` ve `update` bir skill'i saklamadan önce onun belirttiği yayıncıyı kontrol ediyor ve başka bağlantıların ya da köşeli parantezlerin içindeki bağlantıları da okuyor. `update`, dosyaları upstream ile zaten aynı olan bir izlenen depoyu (örneğin bir dosya eşitleme aracının kopyaladığı) kabul ediyor; `update --json` denetimin engellediği her skill'i listeliyor. `sync`, skill listelerini güncel modellerin bağlam penceresiyle (Claude Code için 1M) karşılaştırıyor ve Homebrew formülü kabuk tamamlamalarını da kuruyor. [Update başvurusu →](https://skillshare.runkids.cc/docs/reference/commands/update) · [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.8 — Claude eklentileri artık aynı GitHub deposundaki bir sürüm dalını izleyebilir. Codex eklentisi kancalar tanımlıyorsa Skillshare bunları `/hooks` ile incelemenizi hatırlatır. Denetim, işaretlenen meta veri adresinin aynı dosyada nerede kullanıldığını gösterir. Crow desteği de eklendi. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

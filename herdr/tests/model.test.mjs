@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
+import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
 import { VERSION } from "../skillshare/mods/skillshare/version.js";
 
 test("git status reads branch, ahead/behind and files", () => {
@@ -63,6 +63,26 @@ test("hooks combine declarations and planned changes, including disabled entries
   assert.equal(counts(items).hooks, 6);
   assert.deepEqual(Object.values(groupItems(items)).map((g) => g.length), [0, 4, 2, 0]);
   assert.deepEqual(filterItems(items, { scope: "all", kind: "hooks", query: "codex" }).map((i) => i.name), ["pending", "removed"]);
+});
+
+test("open sources share a page with single rows and shrinking results clamp the page", () => {
+  const items = buildItems("global", { list: [
+    ...Array.from({ length: 149 }, (_, i) => ({ name: "a" + i, repoName: "_a" })),
+    { name: "b1", repoName: "_b" }, { name: "b2", repoName: "_b" },
+    { name: "single", repoName: "_c" },
+  ] });
+  const expanded = new Set(["source:_a", "source:_b"]);
+  const first = inSyncPage(items, true, "", expanded);
+  assert.deepEqual(first.sources.map((s) => s.rows.length), [149, 1]);
+  assert.equal(first.rows.length, 0);
+  const last = inSyncPage(items, true, "", expanded, 1);
+  assert.deepEqual(last.sources[0].rows.map((i) => i.name), ["b2"]);
+  assert.deepEqual(last.rows.map((i) => i.name), ["single"]);
+  expanded.delete("source:_a");
+  const folded = inSyncPage(items, true, "", expanded, 1);
+  assert.equal(folded.page, 0);
+  assert.equal(folded.total, 3);
+  assert.deepEqual(folded.sources.map((s) => s.rows.length), [0, 2]);
 });
 
 test("source groups collect a repository's rows and leave single sources as rows", () => {

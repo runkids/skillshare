@@ -14,6 +14,12 @@ export interface AuditFinding {
   fingerprint?: string;
   /** Why severity is below the rule's own; 'python-inert' lowers CRITICAL to HIGH. */
   severityContext?: string;
+  relatedLocations?: {
+    file: string;
+    line: number;
+    kind: 'membership-check' | 'comparison' | 'reference';
+    snippet: string;
+  }[];
   /** Accepted earlier with --force; no longer blocks. */
   acknowledged?: boolean;
 }

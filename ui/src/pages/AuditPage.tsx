@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck } from 'lucide-react';
 import { api, type AuditFinding, type AuditResult } from '../api/client';
+import RelatedLocations from '../components/audit/RelatedLocations';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -533,6 +534,7 @@ function ResultGroup({
           {f.file}:{f.line}
           {(f.ruleId || f.pattern) && ` · ${t('audit.rule', { rule: f.ruleId || f.pattern })}`}
         </span>
+        {!!f.relatedLocations?.length && <RelatedLocations locations={f.relatedLocations} />}
       </div>
       {(f.ruleId || f.pattern) && (
         <Button variant="ghost" size="sm" onClick={() => onIgnore(f)}>

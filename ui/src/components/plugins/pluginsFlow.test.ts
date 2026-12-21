@@ -313,6 +313,64 @@ describe('plugins flow', () => {
     ]);
   });
 
+  it('keeps Codex hook guidance beside another target failure', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'failed', message: 'timeout' },
+        ],
+      },
+      failure: 'demo: timeout',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'failed',
+      note: 'timeout plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
+  });
+
+  it('keeps Codex hook guidance beside another target skip', async () => {
+    const u = plan('u', { action: 'update' });
+    streams({
+      name: 'demo',
+      plan: u,
+      result: {
+        results: [
+          {
+            name: 'demo',
+            target: 'codex',
+            status: 'installed',
+            guidance: true,
+            messageKey: 'plugins.outcome.codexHookReview',
+          },
+          { name: 'demo', target: 'claude', status: 'skipped', message: 'marketplace gone' },
+        ],
+      },
+      failure: '',
+      stale: false,
+    });
+    const { now } = flow();
+    await act(() => now().updateMany([{ name: 'demo', targets: ['codex', 'claude'] }]));
+    expect(now().batch?.[0]).toMatchObject({
+      status: 'skipped',
+      note: 'marketplace gone plugins.outcome.codexHookReview',
+      failed: ['claude'],
+    });
+  });
+
   it('counts the Agents that updated in a plugin where another was skipped', () => {
     expect(
       updatedTargets({

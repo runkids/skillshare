@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.7 — 安全稽核現在會在 `install` 和 `update` 保留 skill 之前，先檢查它宣稱的發布者，也會檢查包在其他連結或方括號裡的連結。tracked repo 的檔案如果已經和上游相同（例如由檔案同步工具複製過來），`update` 現在會接受它；`update --json` 也會列出每個被稽核擋下的 skill。`sync` 改用目前模型的 context window 來比較 skill 清單（Claude Code 是 1M），Homebrew formula 也會安裝 shell 自動補全。 [update 參考 →](https://skillshare.runkids.cc/zh-Hant/docs/reference/commands/update) · [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.8 — Claude 外掛現在能追蹤同一個 GitHub 儲存庫裡的發佈分支。若 Codex 外掛宣告 hooks，Skillshare 會提醒你到 `/hooks` 檢查。稽核結果會列出標記的中繼資料位址在同一檔案中的使用位置。新增 Crow 支援。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

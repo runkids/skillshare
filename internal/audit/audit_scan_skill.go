@@ -462,7 +462,7 @@ func scanFileUnifiedMarkdown(
 			})
 		}
 	}
-	return staticFindings, dfFindings
+	return attachMetadataUsage(staticFindings, text), dfFindings
 }
 
 // scanFileUnifiedPlain handles non-markdown files: static rules and tier
@@ -539,7 +539,7 @@ func scanFileUnifiedPlain(
 		dfFindings = analyzeShellBlock(allLines, 0, relPath)
 	}
 
-	return staticFindings, dfFindings
+	return attachMetadataUsage(staticFindings, text), dfFindings
 }
 
 // rulePrefilterAllows applies a conservative literal prefilter before regex.

@@ -507,8 +507,9 @@ JSON/SARIF 輸出中的每筆 finding 都包含：
 | `confidence` | float | 信心分數（0–1）。Static：0.95，Dataflow：0.85 |
 | `fingerprint` | string | 用於去重複與追蹤的穩定 SHA-256 雜湊值 |
 | `severityContext` | string | `severity` 低於規則本身等級的原因。`python-inert`：內建 credential-access 規則在 Python 註解或 docstring 中的比對，從 `CRITICAL` 降為 `HIGH`（[詳情](#credential-access)） |
+| `relatedLocations` | array | [同一檔案中使用相符中繼資料值的位置](#sensitive-destinations) (`file`, `line`, `kind`, `snippet`) |
 
-`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext` 欄位若為空值，會在 JSON 中被省略（向下相容）。
+`ruleId`、`analyzer`、`category`、`confidence`、`fingerprint`、`severityContext`、`relatedLocations` 欄位若為空值，會在 JSON 中被省略（向下相容）。
 
 在 SARIF 輸出中，`ruleId` 會對應到 SARIF 的 `ruleId` 欄位，而 `fingerprint` 會包含在每筆結果的 `fingerprints` 屬性中。`severityContext` 會包含在每筆結果的 `properties` 中。
 
@@ -547,6 +548,8 @@ JSON/SARIF 輸出中的每筆 finding 都包含：
 也支援 command hook 的字串 `args` 陣列。 規則 ID 支援透過 `audit rules` 停用及覆寫嚴重性。 [英文詳細說明](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
 ## 敏感目標與反序列化 {#sensitive-destinations}
+
+當程式將中繼資料位址指派給變數時，`relatedLocations` 會列出同一檔案中最多五處可能的使用位置。`membership-check` 表示檢查集合是否包含該值，`comparison` 表示比較，`reference` 表示其他引用。行內檢查可能指向發現問題的同一行。CLI 文字輸出也會列出這些位置。在儀表板的稽核頁面展開「相關位置」，或在資源詳情中展開該筆發現，即可查看程式碼片段。這些資訊僅供審查，不會改變嚴重性。集合成員檢查本身無法證明呼叫端會拒絕該位址。
 
 這些靜態發現提供供審查的證據，不證明 SSRF、不可信輸入或執行時期可利用性。不會解析別名、DNS、重新導向、資料來源或任意多行語法，也不會傳送網路請求或執行反序列化。
 

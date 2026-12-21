@@ -24,7 +24,7 @@ import Spinner from '../Spinner';
 import { agentReasons } from './agentReasons';
 import SourceHint from './SourceHint';
 import { pluginErrorMessage } from './pluginError';
-import { groupBySource, groupKey, packageSource } from './pluginsFlow';
+import { groupBySource, groupKey, packageRecipe, packageSource } from './pluginsFlow';
 import { useT } from '../../i18n';
 import { useAppContext } from '../../context/AppContext';
 import { shortenPath } from '../../lib/paths';
@@ -124,14 +124,8 @@ function Tile({ kind, logo }: { kind: Props['kind']; logo?: string }) {
  */
 // ponytail: one discovery per plugin per session; give it a refresh control if sources change under an open dashboard.
 function useSourceCandidate(inventory: PluginInventory, name: string) {
-  const pack = inventory.packages[name];
-  const bindings = Object.values(pack.bindings);
-  const from = bindings.find((b) => b?.source);
-  // A plugin with no Agent yet has only what was recorded when it was added.
-  const recipe = from?.source ?? pack.source;
+  const { source: recipe, sourceRef, entry, plugin } = packageRecipe(inventory.packages[name]);
   const source = recipe?.startsWith('npm:') ? undefined : recipe;
-  const sourceRef = from?.sourceRef ?? pack.sourceRef;
-  const entry = bindings.find((b) => b?.entry)?.entry ?? pack.entry;
   const found = useQuery({
     // The name picks the snapshot: two plugins of one source can be at different commits.
     queryKey: queryKeys.pluginDiscover(source, sourceRef, entry, name),
@@ -140,7 +134,6 @@ function useSourceCandidate(inventory: PluginInventory, name: string) {
     staleTime: Infinity,
     retry: false,
   });
-  const plugin = bindings.find((b) => b?.plugin)?.plugin ?? pack.plugin;
   const candidate =
     found.data?.candidates.find((c) => c.name === plugin) ??
     (found.data?.candidates.length === 1 ? found.data.candidates[0] : undefined);
