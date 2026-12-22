@@ -81,10 +81,7 @@ func TestTrackedSetupLifecycle(t *testing.T) {
 	update := sb.RunCLI("update", "_editor", "-g")
 	update.AssertSuccess(t)
 	update.AssertAnyOutputContains(t, "reviewed snapshot")
-	applied := sb.RunCLI("sync", "--all", "-g")
-	applied.AssertSuccess(t)
-	applied.AssertAnyOutputContains(t, "reviewed snapshot")
-	sb.RunCLI("status", "-g", "--json").AssertOutputContains(t, "setup_warnings")
+	syncAll()
 	sb.RunCLI("check", "-g", "--json").AssertOutputContains(t, "reviewed snapshot")
 	if read(".codex/hooks.json") != first {
 		t.Fatal("checkout update must leave reviewed hooks intact")

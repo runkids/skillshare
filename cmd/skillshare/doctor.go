@@ -19,7 +19,6 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
-	"skillshare/internal/trackedsetup"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -339,9 +338,6 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkTheme(result)
 
 	if !isProject {
-		if warnings := trackedsetup.Warnings(cfg); len(warnings) > 0 {
-			result.addCheck("tracked_setup", checkWarning, "Tracked setup needs review", warnings)
-		}
 		checkGitStatus(cfg.EffectiveSkillsSource(), result)
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)

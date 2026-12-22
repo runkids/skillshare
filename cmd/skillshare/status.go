@@ -19,7 +19,6 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
-	"skillshare/internal/trackedsetup"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 	versioncheck "skillshare/internal/version"
@@ -27,10 +26,9 @@ import (
 
 // statusJSONOutput is the JSON representation for status --json output.
 type statusJSONOutput struct {
-	SetupWarnings []string         `json:"setup_warnings,omitempty"`
-	Source        statusJSONSource `json:"source"`
-	SkillCount    int              `json:"skill_count"`
-	VariantCount  int              `json:"variant_count"`
+	Source       statusJSONSource `json:"source"`
+	SkillCount   int              `json:"skill_count"`
+	VariantCount int              `json:"variant_count"`
 	// DuplicateCount is how many skills are installed more than once from the same repo path.
 	DuplicateCount int                `json:"duplicate_count"`
 	TrackedRepos   []statusJSONRepo   `json:"tracked_repos"`
@@ -128,7 +126,6 @@ func cmdStatus(args []string) error {
 		return err
 	}
 
-	setupWarnings := trackedsetup.Warnings(cfg)
 	walk := cfg.SkillsWalk()
 	if !jsonOutput {
 		sp := ui.StartSpinner("Discovering skills...")
@@ -139,9 +136,6 @@ func cmdStatus(args []string) error {
 		trackedRepos := extractTrackedRepos(cfg.EffectiveSkillsSource(), walk)
 		sp.Stop()
 		printSkippedSourceLinkWarnings(walk, false)
-		for _, warning := range setupWarnings {
-			ui.Warning("%s", warning)
-		}
 
 		counts := sync.CountSkills(discovered)
 		printSourceStatus(cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource(), utils.FoldHomePath, counts.Skills, countSourceAgents(cfg.EffectiveAgentsSource()), stats, counts.Variants,
@@ -164,8 +158,7 @@ func cmdStatus(args []string) error {
 
 	// JSON mode
 	output := statusJSONOutput{
-		SetupWarnings: setupWarnings,
-		Version:       version,
+		Version: version,
 	}
 
 	discovered, stats, discoverErr := sync.DiscoverSourceSkillsWithStats(cfg.EffectiveSkillsSource(), walk)
