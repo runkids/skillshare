@@ -8,7 +8,37 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"skillshare/internal/config"
 )
+
+func TestCheckAgentsSource_CountsListedAgents(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{"nested", []string{"team/reviewer.md", "team/writer.md"}, "2 agents"},
+		{"readme only", []string{"README.md"}, "0 agents"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, file := range tc.files {
+				writeTestFile(t, root, file, "# Instructions")
+			}
+			cfg := &config.Config{AgentsSource: root}
+			result := &doctorResult{}
+			output := captureStdout(t, func() { checkAgentsSource(cfg, result) })
+			if !strings.Contains(output, tc.want) {
+				t.Fatalf("expected %q in agents row: %q", tc.want, output)
+			}
+			if len(result.checks) != 1 || result.checks[0].Name != "agents_source" ||
+				!strings.HasSuffix(result.checks[0].Message, "("+tc.want+")") {
+				t.Fatalf("unexpected agents JSON check: %+v", result.checks)
+			}
+		})
+	}
+}
 
 func TestCheckBackupStatus_LockOnly(t *testing.T) {
 	root := t.TempDir()

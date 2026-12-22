@@ -534,13 +534,8 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		return
 	}
 
-	agentCount := 0
-	entries, _ := os.ReadDir(agentsSource)
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
-		}
-	}
+	agents, _ := resource.AgentKind{}.DiscoverAll(agentsSource)
+	agentCount := len(agents)
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
 	result.addCheck("agents_source", checkPass, fmt.Sprintf("Agents source: %s (%d agents)", agentsSource, agentCount), nil)
 }
