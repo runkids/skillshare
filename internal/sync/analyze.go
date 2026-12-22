@@ -15,7 +15,8 @@ import (
 // A symlink-mode target exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
 // such as DiscoverSourceSkillsForAnalyze). Any other mode gets the enabled
-// skills its include/exclude and `targets:` filters let through, plus the
+// skills accepted by its filters and naming policy unless blocked by a
+// local folder at the resolved entry name. It also loads the
 // skills that already live in the target folder without coming from the
 // source (Local), which the tool loads just the same.
 func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
@@ -32,11 +33,23 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 		return discovered, nil
 	}
 
-	skills, err := SelectTargetSkills(discovered, name, sc)
+	resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
 	if err != nil {
 		return nil, err
 	}
-	return append(skills, localTargetSkills(sc.Path, sourcePath)...), nil
+	local := localTargetSkills(sc.Path, sourcePath)
+	occupied := make(map[string]bool, len(local))
+	for _, s := range local {
+		top, _, _ := strings.Cut(s.RelPath, "/")
+		occupied[top] = true
+	}
+	skills := make([]DiscoveredSkill, 0, len(resolved.Skills)+len(local))
+	for _, entry := range resolved.Skills {
+		if !occupied[entry.TargetName] {
+			skills = append(skills, entry.Skill)
+		}
+	}
+	return append(skills, local...), nil
 }
 
 // TargetEntryNames maps each skill's source folder to the name of its folder in

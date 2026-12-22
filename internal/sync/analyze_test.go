@@ -219,3 +219,27 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestTargetSkills_ResolvedLocalOverride(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt := t.TempDir(), t.TempDir()
+			writeAnalyzeSkill(t, filepath.Join(src, "group"), "notes", "blocked")
+			writeAnalyzeSkill(t, src, "group/other", "invalid name")
+			writeAnalyzeSkill(t, tgt, "notes", "local")
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := skillTarget(tgt, mode)
+			target.Skills.TargetNaming = "standard"
+			got, err := TargetSkills("claude", target, mode, src, discovered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || !got[0].Local || got[0].FlatName != "notes" {
+				t.Errorf("want only local notes, got %+v", got)
+			}
+		})
+	}
+}
