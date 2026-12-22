@@ -309,7 +309,7 @@ skillshare uninstall _team-skills -g
 
 **Solution:** `skillshare install -g`를, 프로젝트에서는 `skillshare install -p`를 실행하세요. 파일이 upstream과 일치하면 파일을 다시 쓰지 않고 `.git`을 추가합니다.
 
-`files differ from upstream: ...`로 중단되면 아무것도 바뀌지 않은 상태입니다. 표시된 파일을 upstream과 일치시킨 뒤 다시 실행하세요. [`.git` 없이 동기화된 파일](../understand/tracked-repositories.md#files-without-git)을 참고하세요.
+`files differ from upstream: ...`로 중단되면 아무것도 바뀌지 않은 상태입니다. 표시된 파일을 upstream과 일치시킨 뒤 다시 실행하세요. 하위 디렉터리에서 설치한 repo라면 파일을 repo 전체와 일치시키지 말고 `skillshare install <url>//<subdir> --track --name <name> --force`로 다시 설치하세요. [`.git` 없이 동기화된 파일](../understand/tracked-repositories.md#files-without-git)을 참고하세요.
 
 ### `nested git repositories must be disabled first`
 

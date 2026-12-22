@@ -340,7 +340,7 @@ Use the full canonical recorded name with `_` (for example `devops/_team-skills`
 
 **Solution:** Run `skillshare install -g`, or `skillshare install -p` in a project. If the files match upstream, it adds `.git` and rewrites none of them.
 
-If it stops with `files differ from upstream: ...`, nothing was changed. Make the listed files match upstream, then run it again. See [Files synced without `.git`](../understand/tracked-repositories.md#files-without-git).
+If it stops with `files differ from upstream: ...`, nothing was changed. Make the listed files match upstream, then run it again. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`. See [Files synced without `.git`](../understand/tracked-repositories.md#files-without-git).
 
 ### `nested git repositories must be disabled first`
 

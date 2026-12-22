@@ -309,7 +309,7 @@ skillshare uninstall _team-skills -g
 
 **解决方式：** 运行 `skillshare install -g`，在项目中运行 `skillshare install -p`。如果文件与 upstream 一致，就会添加 `.git`，不重写任何文件。
 
-如果因 `files differ from upstream: ...` 而停止，则没有任何内容被更改。让列出的文件与 upstream 一致后再次运行。参见[同步后缺少 `.git` 的文件](../understand/tracked-repositories.md#files-without-git)。
+如果因 `files differ from upstream: ...` 而停止，则没有任何内容被更改。让列出的文件与 upstream 一致后再次运行。如果仓库是从子目录安装的，不要让其文件与整个仓库一致，而应使用 `skillshare install <url>//<subdir> --track --name <name> --force` 重新安装。参见[同步后缺少 `.git` 的文件](../understand/tracked-repositories.md#files-without-git)。
 
 ### `nested git repositories must be disabled first`
 

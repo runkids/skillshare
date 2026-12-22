@@ -333,7 +333,7 @@ skillshare uninstall _team-skills -g
 
 **解決策:** `skillshare install -g`、プロジェクトでは `skillshare install -p` を実行してください。ファイルが upstream と一致すれば、ファイルを書き換えずに `.git` を追加します。
 
-`files differ from upstream: ...` で止まった場合、何も変更されていません。表示されたファイルを upstream と一致させてから、もう一度実行してください。[`.git` なしで同期されたファイル](../understand/tracked-repositories.md#files-without-git)を参照してください。
+`files differ from upstream: ...` で止まった場合、何も変更されていません。表示されたファイルを upstream と一致させてから、もう一度実行してください。サブディレクトリからインストールしたリポジトリの場合は、ファイルをリポジトリ全体に一致させるのではなく、`skillshare install <url>//<subdir> --track --name <name> --force` で再インストールしてください。[`.git` なしで同期されたファイル](../understand/tracked-repositories.md#files-without-git)を参照してください。
 
 ### `nested git repositories must be disabled first`
 
