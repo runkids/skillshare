@@ -330,6 +330,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 
 	var maxAlways, maxOnDemand int
 	var worstAlwaysSkills, worstOnDemandSkills []skillToken
+	var worstNames map[string]string
 	var worstAlwaysFiltered []ssync.DiscoveredSkill
 	var worstAlwaysTarget, worstOnDemandTarget string
 
@@ -339,7 +340,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 	}
 
 	for name, target := range s.cfg.Targets {
-		filtered, fErr := ssync.TargetSkills(name, target, cfgMode, s.cfg.EffectiveSkillsSource(), skills)
+		filtered, entryNames, fErr := ssync.TargetSkillsWithNames(name, target, cfgMode, s.cfg.EffectiveSkillsSource(), skills)
 		if fErr != nil {
 			filtered = skills
 		}
@@ -362,11 +363,13 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 			maxAlways = at
 			worstAlwaysSkills = perSkill
 			worstAlwaysFiltered = filtered
+			worstNames = entryNames
 			worstAlwaysTarget = name
 		} else if at > 0 && at == maxAlways && name < worstAlwaysTarget {
 			worstAlwaysTarget = name
 			worstAlwaysSkills = perSkill
 			worstAlwaysFiltered = filtered
+			worstNames = entryNames
 		}
 		if ot > maxOnDemand {
 			maxOnDemand = ot
@@ -449,7 +452,7 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 			Type: "always_loaded", Target: worstAlwaysTarget,
 			Actual: maxAlways, Budget: t,
 			TopOffenders: topN(worstAlwaysSkills, 3, true),
-			Unused:       s.cachedUnused(worstAlwaysTarget, worstAlwaysFiltered, skills),
+			Unused:       s.cachedUnused(worstAlwaysTarget, worstAlwaysFiltered, worstNames),
 		})
 	}
 	if t := budget.OnDemandThreshold(); t > 0 && maxOnDemand > t {
@@ -468,13 +471,12 @@ func (s *Server) computeContextCost(skills []ssync.DiscoveredSkill) map[string]a
 // cachedUnused sums up a target's unused skills from the last analyze. Like the
 // CLI's sync it reads no session log, and it is nil when there is nothing to say.
 // Callers must hold s.mu.
-func (s *Server) cachedUnused(name string, filtered, discovered []ssync.DiscoveredSkill) *usage.TargetUsage {
+func (s *Server) cachedUnused(name string, filtered []ssync.DiscoveredSkill, names map[string]string) *usage.TargetUsage {
 	target := s.cfg.Targets[name]
 	used := usage.NewReader(true, s.cfg.Targets).Target(name, target, s.projectRoot)
 	if used == nil {
 		return nil
 	}
-	names := ssync.TargetEntryNames(name, target, discovered)
 	for _, sk := range filtered {
 		used.Skill(sk.SourcePath, ssync.TargetEntryName(names, sk), sk.DescTokens)
 	}

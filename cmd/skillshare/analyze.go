@@ -523,7 +523,7 @@ func buildAnalyzeEntries(
 			continue
 		}
 
-		filtered, err := ssync.TargetSkills(name, target, getTargetMode("", defaultMode), sourcePath, discovered)
+		filtered, entryNames, err := ssync.TargetSkillsWithNames(name, target, getTargetMode("", defaultMode), sourcePath, discovered)
 		if err != nil {
 			return nil, fmt.Errorf("target %s: %w", name, err)
 		}
@@ -532,7 +532,6 @@ func buildAnalyzeEntries(
 			continue
 		}
 
-		entryNames := ssync.TargetEntryNames(name, target, discovered)
 		skills := make([]analyzeSkillEntry, 0, len(filtered))
 		var totalDescChars, totalBodyChars, totalDescTokens, totalBodyTokens int
 		for _, s := range filtered {

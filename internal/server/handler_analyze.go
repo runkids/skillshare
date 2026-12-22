@@ -67,14 +67,13 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	var used []*usage.Target // by entry
 	reader := usage.NewReader(false, targets)
 	for name, target := range targets {
-		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
+		filtered, entryNames, ferr := ssync.TargetSkillsWithNames(name, target, defaultMode, source, discovered)
 		if ferr != nil || len(filtered) == 0 {
 			continue
 		}
 
 		// No usage data must not read as "not used", so those targets carry none.
 		targetUsed := reader.Target(name, target, s.projectRoot)
-		entryNames := ssync.TargetEntryNames(name, target, discovered)
 
 		skills := make([]analyzeSkillResponse, 0, len(filtered))
 		var totalDescChars, totalBodyChars, totalDescTokens, totalBodyTokens int

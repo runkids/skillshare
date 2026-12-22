@@ -246,3 +246,58 @@ func TestTargetSkills_PrefixedCopyCountsRewrittenName(t *testing.T) {
 		t.Error("copy changed the source estimate for other targets")
 	}
 }
+
+func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, legacy string
+	}{
+		{"alias", "name: &n notes\ndescription: *n", ""},
+		{"malformed", "name: notes\ndescription: Use when: writing notes", ""},
+		{"occupied", "name: notes\ndescription: about notes", "notes"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, dst := t.TempDir(), t.TempDir()
+			repo := filepath.Join(src, "_library")
+			if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			writeAnalyzeSkill(t, repo, "notes", "body")
+			if err := os.WriteFile(filepath.Join(repo, "notes", "SKILL.md"), []byte("---\n"+tc.fields+"\n---\nbody"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			target := skillTarget(dst, "copy")
+			folder := "library-notes"
+			want := 1
+			if tc.legacy != "" {
+				target.Skills.TargetNaming = "standard"
+				if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+					t.Fatal(err)
+				}
+				writeAnalyzeSkill(t, dst, folder, "local")
+				folder = tc.legacy
+				want++
+			}
+			target.Skills.TargetNaming = "prefixed"
+			if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+				t.Fatal(err)
+			}
+			content, err := os.ReadFile(filepath.Join(dst, folder, "SKILL.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cost, _ := calcContextFromContent(content)
+			writeAnalyzeSkill(t, repo, "INVALID", "skipped")
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := TargetSkills("claude", target, "copy", src, discovered)
+			if err != nil || len(got) != want || got[0].Local {
+				t.Fatalf("skills: %+v, err %v", got, err)
+			}
+			if got[0].DescChars != cost.DescChars || got[0].DescTokens != cost.DescTokens {
+				t.Errorf("got %d/%d, generated file %d/%d", got[0].DescChars, got[0].DescTokens, cost.DescChars, cost.DescTokens)
+			}
+		})
+	}
+}
