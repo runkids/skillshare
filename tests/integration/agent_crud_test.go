@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -427,18 +426,13 @@ func TestUninstall_Agents_DeduplicatesAliases(t *testing.T) {
 	})
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
-	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--force", "--json"}
+	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--json"}
 	for _, flags := range [][]string{append(args, "--dry-run"), args} {
 		result := sb.RunCLI(flags...)
 		result.AssertSuccess(t)
-		var output struct {
-			Removed []string
-		}
-		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-			t.Fatal(err)
-		}
-		if len(output.Removed) != 1 || output.Removed[0] != "team/reviewer" {
-			t.Fatalf("%v: expected team/reviewer once, got %v", flags, output.Removed)
+		removed, _ := parseJSON(t, result.Stdout)["removed"].([]any)
+		if len(removed) != 1 || removed[0] != "team/reviewer" {
+			t.Fatalf("%v: expected team/reviewer once, got %v", flags, removed)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(agentsDir, "team", "reviewer.md")); !os.IsNotExist(err) {
