@@ -344,20 +344,13 @@ skillshare sync
 
 先运行 `skillshare install owner/editor --track --with-setup -g --dry-run`，确认后去掉 `--dry-run` 重新运行并接受，再执行 `skillshare sync --all -g`。自动化时先审查 `--dry-run --json` 的结果，再传入 `--accept-setup=<setup.revision>`。如果预览后仓库或配置有变化，需要重新预览。可用 `--with-setup=hooks@codex` 选择目标，之后的审查会沿用该选择，直到传入新的列表。
 
-该选项读取全局安装的整个仓库中的 `hooks/hooks.json`，并设置到 Claude Code 和 Codex 目标。仅支持 `PreToolUse` 和 `Stop` 事件，不支持 Windows。命令必须是 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也可使用 `${CLAUDE_PLUGIN_ROOT}`。脚本必须是直接位于 `hooks/` 下的 `.js`、`.cjs` 或 `.mjs` 文件，不能带参数。类型必须是 `command`，`timeout` 必须为正数，另外只能添加 `matcher` 和 `statusMessage`。只要有一个 hook 不符合要求，整个设置都会被拒绝。仓库不能含链接，大小上限为 128 MiB。如果同一来源已作为 Skillshare 插件管理，也会被拒绝。
+该选项读取全局安装的整个仓库中的 `hooks/hooks.json`，并设置到 Claude Code 和 Codex 目标。不支持 Windows。命令必须是 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也可使用 `${CLAUDE_PLUGIN_ROOT}`。脚本必须是直接位于 `hooks/` 下的 `.js`、`.cjs` 或 `.mjs` 文件，不能带参数。类型必须是 `command`，`timeout` 必须为正数，另外只能添加 `matcher` 和 `statusMessage`。只要有一个 hook 不符合要求，整个设置都会被拒绝。仓库不能含链接。如果同一来源已作为 Skillshare 插件管理，也会被拒绝。
 
-hook 从已审查的本地副本运行，而不是从 checkout 运行。Skillshare 的 state 目录位于主目录下时使用 `$HOME/...`，否则使用绝对路径。`update` 之后，hook 仍使用旧副本，直到重新运行安装命令、接受并同步。再次审查时会检查现有 checkout，并在文本预览中列出自本机上次接受以来更改的文件（`--json` 不包含）。如果 `--branch` 指定的不是当前检出的分支，则会被拒绝。待审查的项目列在 `status -g --json` 的 `setup_warnings` 中。每台机器都需要单独审查，Claude Code 和 Codex 的信任设置另行管理。
+hook 从已审查的本地副本运行，而不是从 checkout 运行。`update` 之后，hook 仍使用旧副本，直到重新运行安装命令、接受并同步。再次审查时会检查现有 checkout，并在文本预览中列出自本机上次接受以来更改的文件（`--json` 不包含）。如果 `--branch` 指定的不是当前检出的分支，则会被拒绝。待审查的项目列在 `check -g --json` 的 `warnings` 中。每台机器都需要单独审查，Claude Code 和 Codex 的信任设置另行管理。
 
-要停用 hook，请用 `skillshare hooks list -g` 查到 `tracked-...` 名称，再运行 `skillshare hooks disable <name> --sync -g`。之后接受新的审查会重新启用它。卸载后运行 `skillshare sync hooks -g`，从各目标中移除 hook。已审查的副本会保留。请勿编辑 `tracked_setups`。
+已停用的 hook 会在之后接受新的审查时重新启用。卸载后运行 `skillshare sync hooks -g`，从各目标中移除 hook。已审查的副本会保留。请勿编辑 `tracked_setups`。
 
-`--with-setup` 不会设置 agent。要使用发布者的 agent 目录，请为每个目录添加一个 [extra](./extras.md)。`update` 之后运行 `sync extras -g`，即可同步新增和删除的文件。
-
-```bash
-skillshare extras init editor-claude-agents -g \
-  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
-  --target ~/.claude/agents
-skillshare sync extras -g
-```
+`--with-setup` 不会设置 agent。要使用发布者的 agent 目录，请为每个目录添加一个 [extra](./extras.md)，并用 `--source` 指向 checkout 中的目录。
 
 ## JSON 输出
 

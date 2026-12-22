@@ -344,20 +344,13 @@ skillshare sync
 
 `skillshare install owner/editor --track --with-setup -g --dry-run` で確認し、`--dry-run` を外して承認した後、`skillshare sync --all -g` を実行します。自動化では `--dry-run --json` の内容を確認し、`--accept-setup=<setup.revision>` を指定します。プレビュー後にリポジトリや設定が変わった場合は、もう一度プレビューしてください。`--with-setup=hooks@codex` で対象を限定でき、新しいリストを渡すまでその選択が続きます。
 
-グローバルにインストールしたリポジトリ全体の `hooks/hooks.json` を読み、Claude Code と Codex のターゲットに設定します。使えるイベントは `PreToolUse` と `Stop` だけで、Windows には対応していません。コマンドは `node "${PLUGIN_ROOT}/hooks/check.js"` の形式（`${CLAUDE_PLUGIN_ROOT}` も可）に限られます。スクリプトは `hooks/` 直下の `.js`、`.cjs`、`.mjs` で、引数は付けられません。種類は `command`、`timeout` は正の値とし、追加できる項目は `matcher` と `statusMessage` だけです。条件に合わない hook が 1 つでもあれば、設定全体が拒否されます。リポジトリはリンクを含まず、128 MiB 以下である必要があります。同じソースを Skillshare のプラグインとして管理している場合も拒否されます。
+グローバルにインストールしたリポジトリ全体の `hooks/hooks.json` を読み、Claude Code と Codex のターゲットに設定します。Windows には対応していません。コマンドは `node "${PLUGIN_ROOT}/hooks/check.js"` の形式（`${CLAUDE_PLUGIN_ROOT}` も可）に限られます。スクリプトは `hooks/` 直下の `.js`、`.cjs`、`.mjs` で、引数は付けられません。種類は `command`、`timeout` は正の値とし、追加できる項目は `matcher` と `statusMessage` だけです。条件に合わない hook が 1 つでもあれば、設定全体が拒否されます。リポジトリにリンクを含めることはできません。同じソースを Skillshare のプラグインとして管理している場合も拒否されます。
 
-hook はチェックアウトではなく、確認済みのローカルコピーから実行されます。Skillshare の state フォルダーがホーム以下にあれば `$HOME/...`、それ以外は絶対パスを使います。`update` の後も、インストールを繰り返して承認し、同期するまで以前のコピーを使います。再確認では既存のチェックアウトを調べ、このマシンでの前回の承認以降に変わったファイルをテキストのプレビューに表示します（`--json` には含まれません）。`--branch` にチェックアウト中のブランチ以外を指定すると拒否されます。確認待ちは `status -g --json` の `setup_warnings` に表示されます。確認はマシンごとに必要で、Claude Code や Codex 側の信頼設定は別です。
+hook はチェックアウトではなく、確認済みのローカルコピーから実行されます。`update` の後も、インストールを繰り返して承認し、同期するまで以前のコピーを使います。再確認では既存のチェックアウトを調べ、このマシンでの前回の承認以降に変わったファイルをテキストのプレビューに表示します（`--json` には含まれません）。`--branch` にチェックアウト中のブランチ以外を指定すると拒否されます。確認待ちは `check -g --json` の `warnings` に表示されます。確認はマシンごとに必要で、Claude Code や Codex 側の信頼設定は別です。
 
-hook を無効にするには、`skillshare hooks list -g` で `tracked-...` という名前を調べ、`skillshare hooks disable <name> --sync -g` を実行します。後の確認を承認すると再び有効になります。アンインストール後は `skillshare sync hooks -g` で各ターゲットから hook を削除します。確認済みのコピーは残ります。`tracked_setups` は編集しないでください。
+無効にした hook は、後の確認を承認すると再び有効になります。アンインストール後は `skillshare sync hooks -g` で各ターゲットから hook を削除します。確認済みのコピーは残ります。`tracked_setups` は編集しないでください。
 
-`--with-setup` は agent を設定しません。公開元の agent フォルダーを使うには、フォルダーごとに [extra](./extras.md) を 1 つ追加します。`update` の後は `sync extras -g` でファイルの追加と削除が反映されます。
-
-```bash
-skillshare extras init editor-claude-agents -g \
-  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
-  --target ~/.claude/agents
-skillshare sync extras -g
-```
+`--with-setup` は agent を設定しません。公開元の agent フォルダーを使うには、フォルダーごとに [extra](./extras.md) を 1 つ追加し、`--source` にチェックアウト内のフォルダーを指定します。
 
 ## JSON 出力
 

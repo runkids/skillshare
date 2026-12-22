@@ -201,40 +201,28 @@ repository or your config changes after the preview, preview again.
 To choose targets, use `--with-setup=hooks@codex` (comma-separated for several). Later reviews
 keep that choice until you pass a new list, and the preview lists the parts it would remove.
 
-A hook is accepted only if all of these hold; otherwise the whole setup is refused:
+Windows is not supported. A hook is accepted only if both of these hold; otherwise the whole setup is refused:
 
-- The event is `PreToolUse` or `Stop`, and the system is not Windows.
 - The command has the form `node "${CLAUDE_PLUGIN_ROOT}/hooks/check.js"` or the same with
   `${PLUGIN_ROOT}`. The script is a `.js`, `.cjs` or `.mjs` file directly in `hooks/`, with no arguments.
 - It has type `command` and a positive `timeout`. Only `matcher` and `statusMessage` may be added.
 
-The repository must contain no links and be at most 128 MiB, not counting Git metadata.
+The repository must contain no links.
 Setup is also refused when a Skillshare plugin already uses the same source.
 
-Hooks run from a reviewed local copy, not from the checkout. Its path is written as `$HOME/...`
-when Skillshare's state folder is under your home folder, and as an absolute path otherwise.
+Hooks run from a reviewed local copy, not from the checkout.
 `update` fetches changes, but the hooks stay on the reviewed copy until you repeat the install
 and sync. A repeat reviews the existing checkout, and its text preview (not `--json`) lists the
 files changed since the last approval on this machine. It is refused if `--branch` names anything but the checked-out branch.
-`status -g --json` lists pending reviews under `setup_warnings`. Each machine needs its own
+`check -g --json` lists pending reviews under `warnings`. Each machine needs its own
 review, and Claude Code or Codex may still ask you to trust the hook.
 
-To turn the hook off, find its `tracked-...` name with `skillshare hooks list -g` and run
-`skillshare hooks disable <name> --sync -g`. Accepting a later review turns it back on.
+Accepting a review turns the hook back on if you had disabled it.
 After `uninstall`, run `skillshare sync hooks -g` to remove the hooks from each target. The
 reviewed copies are kept. Do not edit `tracked_setups` in the config.
 
 `--with-setup` does not set up agents. To follow a publisher's agent folders, add one
-[extra](extras.md) per folder, pointing at the checkout in your skills source:
-
-```bash
-skillshare extras init editor-claude-agents -g \
-  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
-  --target ~/.claude/agents
-skillshare sync extras -g
-```
-
-After each `update`, `sync extras -g` picks up added and removed files.
+[extra](extras.md) per folder with `--source` pointing at the checkout.
 
 ## check
 

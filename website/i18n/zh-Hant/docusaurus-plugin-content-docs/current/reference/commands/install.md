@@ -344,20 +344,13 @@ skillshare sync
 
 先執行 `skillshare install owner/editor --track --with-setup -g --dry-run`，確認後移除 `--dry-run` 重新執行並接受，再執行 `skillshare sync --all -g`。自動化時先審查 `--dry-run --json` 的結果，再傳入 `--accept-setup=<setup.revision>`。若預覽後 repo 或設定檔有變更，需要重新預覽。可用 `--with-setup=hooks@codex` 選擇目標，之後的審查會沿用該選擇，直到傳入新的清單。
 
-此選項讀取全域安裝的整個 repo 中的 `hooks/hooks.json`，並設定到 Claude Code 和 Codex 目標。僅支援 `PreToolUse` 和 `Stop` 事件，不支援 Windows。指令必須是 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也可使用 `${CLAUDE_PLUGIN_ROOT}`。腳本必須是直接位於 `hooks/` 下的 `.js`、`.cjs` 或 `.mjs` 檔案，不能帶參數。類型必須是 `command`，`timeout` 必須為正數，另外只能加入 `matcher` 和 `statusMessage`。只要有一個 hook 不符合要求，整個設定都會被拒絕。repo 不能含連結，大小上限為 128 MiB。若同一來源已作為 Skillshare 外掛管理，也會被拒絕。
+此選項讀取全域安裝的整個 repo 中的 `hooks/hooks.json`，並設定到 Claude Code 和 Codex 目標。不支援 Windows。指令必須是 `node "${PLUGIN_ROOT}/hooks/check.js"` 格式，也可使用 `${CLAUDE_PLUGIN_ROOT}`。腳本必須是直接位於 `hooks/` 下的 `.js`、`.cjs` 或 `.mjs` 檔案，不能帶參數。類型必須是 `command`，`timeout` 必須為正數，另外只能加入 `matcher` 和 `statusMessage`。只要有一個 hook 不符合要求，整個設定都會被拒絕。repo 不能含連結。若同一來源已作為 Skillshare 外掛管理，也會被拒絕。
 
-hook 從已審查的本機副本執行，而不是從 checkout 執行。Skillshare 的 state 資料夾位於家目錄下時使用 `$HOME/...`，否則使用絕對路徑。`update` 之後，hook 仍使用舊副本，直到重新執行安裝指令、接受並同步。再次審查時會檢查現有 checkout，並在文字預覽中列出自本機上次接受以來變更的檔案（`--json` 不包含）。若 `--branch` 指定的不是目前 checkout 的分支，則會被拒絕。待審查的項目列在 `status -g --json` 的 `setup_warnings` 中。每部電腦都需要個別審查，Claude Code 和 Codex 的信任設定另行管理。
+hook 從已審查的本機副本執行，而不是從 checkout 執行。`update` 之後，hook 仍使用舊副本，直到重新執行安裝指令、接受並同步。再次審查時會檢查現有 checkout，並在文字預覽中列出自本機上次接受以來變更的檔案（`--json` 不包含）。若 `--branch` 指定的不是目前 checkout 的分支，則會被拒絕。待審查的項目列在 `check -g --json` 的 `warnings` 中。每部電腦都需要個別審查，Claude Code 和 Codex 的信任設定另行管理。
 
-要停用 hook，請用 `skillshare hooks list -g` 查出 `tracked-...` 名稱，再執行 `skillshare hooks disable <name> --sync -g`。之後接受新的審查會重新啟用它。解除安裝後執行 `skillshare sync hooks -g`，從各目標移除 hook。已審查的副本會保留。請勿編輯 `tracked_setups`。
+已停用的 hook 會在之後接受新的審查時重新啟用。解除安裝後執行 `skillshare sync hooks -g`，從各目標移除 hook。已審查的副本會保留。請勿編輯 `tracked_setups`。
 
-`--with-setup` 不會設定 agent。要使用發布者的 agent 資料夾，請為每個資料夾新增一個 [extra](./extras.md)。`update` 之後執行 `sync extras -g`，即可同步新增和刪除的檔案。
-
-```bash
-skillshare extras init editor-claude-agents -g \
-  --source ~/.config/skillshare/skills/_owner-editor/agents/claude \
-  --target ~/.claude/agents
-skillshare sync extras -g
-```
+`--with-setup` 不會設定 agent。要使用發布者的 agent 資料夾，請為每個資料夾新增一個 [extra](./extras.md)，並用 `--source` 指向 checkout 中的資料夾。
 
 ## JSON 輸出
 
