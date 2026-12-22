@@ -622,3 +622,40 @@ func TestUnpack_IgnoreWarning(t *testing.T) {
 		t.Fatalf("state: %+v %v", st, err)
 	}
 }
+
+func TestRemove_FreshCloneIgnores(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	svc.SkillsSource = filepath.Join(tmp, ".skillshare", "skills")
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	writeFile(t, filepath.Join(repo, "plugins/aws-core/skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\nOriginal\n")
+	_, err := svc.Unpack(context.Background(), UnpackRequest{
+		Source: repo, Plugin: "aws-core", Into: "tools",
+		Skills: &SkillSelection{Exclude: StringList{}}, MCP: &MCPSelection{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(svc.SkillsSource, "tools")); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{filepath.Join(svc.SkillsSource, ".metadata.json"), svc.statePath()} {
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dryRun := range []bool{true, false} {
+		res, err := svc.Remove("aws-core", dryRun, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		warnings := filepath.ToSlash(strings.Join(res.Warnings, "\n"))
+		if !strings.Contains(warnings, ".skillshare/.gitignore") || !strings.Contains(warnings, "skills/tools/") {
+			t.Errorf("dryRun=%v: missing ignore cleanup warning: %s", dryRun, warnings)
+		}
+		data, err := os.ReadFile(filepath.Join(tmp, ".skillshare", ".gitignore"))
+		if err != nil || !strings.Contains(string(data), "skills/tools/notes/") {
+			t.Fatalf("expected notes rule to remain: %s, %v", data, err)
+		}
+	}
+}
