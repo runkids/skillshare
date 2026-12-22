@@ -518,7 +518,7 @@ func TestExtraFileChanges_InSyncHasNone(t *testing.T) {
 
 func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
 	for _, modes := range [][]string{{"append"}, {"append", "append"}, {"append", "import"}, {"prepend", "import"}} {
-		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  "} {
+		for _, initial := range []string{"absent", "", "local", "local\n", "a\r\nlocal", "local\n  ", "local\r"} {
 			for _, reverse := range []bool{false, true} {
 				if reverse && len(modes) == 1 {
 					continue
@@ -543,6 +543,14 @@ func TestRestoreExtraTarget_BlockRoundTrip(t *testing.T) {
 						f := NewExtraFile(src, []string{"AGENTS.md", "TEAM.md"}[i], tgt, "CLAUDE.md", mode)
 						if _, err := SyncExtraFile(f, false, ""); err != nil {
 							t.Fatal(err)
+						}
+						if mode == "append" {
+							if err := os.WriteFile(f.Source, []byte("updated"), 0644); err != nil {
+								t.Fatal(err)
+							}
+							if _, err := SyncExtraFile(f, false, ""); err != nil {
+								t.Fatal(err)
+							}
 						}
 						files = append(files, f)
 					}
@@ -630,5 +638,45 @@ func TestSyncExtraFile_LoneBlockSwitchPlansNothing(t *testing.T) {
 	}
 	if f.lastBlockMode() != "prepend" {
 		t.Fatal("unchanged sync did not record mode")
+	}
+}
+
+func TestRestoreExtraTarget_LineAboveBlock(t *testing.T) {
+	for _, mode := range []string{"append", "prepend"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "body")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", mode)
+			if mode == "append" {
+				if err := os.WriteFile(f.Target, []byte("local\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			syncBlock := func() {
+				t.Helper()
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			syncBlock()
+			edited := "note\n" + readFile(t, f.Target)
+			want := "note\n"
+			if mode == "append" {
+				edited = strings.Replace(readFile(t, f.Target), "\n\n", "\nnote\n", 1)
+				want = "local\nnote\n"
+			}
+			if err := os.WriteFile(f.Target, []byte(edited), 0644); err != nil {
+				t.Fatal(err)
+			}
+			syncBlock()
+			if mode == "prepend" && !strings.HasSuffix(readFile(t, f.Target), want) {
+				t.Fatal("sync did not move the block above the new line")
+			}
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != want {
+				t.Fatalf("restored %q, want %q", got, want)
+			}
+		})
 	}
 }

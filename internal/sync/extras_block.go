@@ -282,7 +282,11 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			if endsInOpenFence(content) {
 				return nil, fmt.Errorf("%s ends inside an open code fence; close it before appending %s, or the block would read as code", f.Target, f.Source)
 			}
-			// A blank separator means the preceding text already ended in a newline.
+			// Carry the original final newline on the end marker.
+			if !strings.HasSuffix(content, "\n") {
+				content += eol
+				block = strings.TrimSuffix(block, eol)
+			}
 			updated = content + eol + block
 		}
 	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
@@ -290,7 +294,14 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	case found.body == body && contentBlockHash(found.body) == found.hash:
 		updated = content
 	default:
-		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
+		// Preserve the block's own line endings, including an unterminated marker.
+		eol = "\n"
+		if strings.HasSuffix(lines[found.start], "\r") {
+			eol = "\r\n"
+		}
+		rendered := renderContentBlock(f.blockSrc(), body, eol)
+		block := strings.Split(strings.TrimSuffix(rendered, eol), "\n")
+		block[len(block)-1] = lines[found.end]
 		next := append(append(append([]string{}, lines[:found.start]...), block...), lines[found.end+1:]...)
 		updated = strings.Join(next, "\n")
 	}
@@ -447,9 +458,10 @@ func (f ExtraFile) removeContentBlock(content string) (string, bool) {
 		end++ // prepend: the blank line after the block
 	case start > 0 && strings.TrimSuffix(lines[start-1], "\r") == "":
 		start-- // append: the blank line before it
-	case start > 0 && (end == len(lines) || end == len(lines)-1 && lines[end] == ""):
-		// Without a separator the break before the block belongs to us.
-		return strings.TrimSuffix(strings.Join(lines[:start], "\n"), "\r"), true
+		if end == len(lines) {
+			// The separator records which break we added to the user's last line.
+			return strings.TrimSuffix(strings.Join(lines[:start], "\n"), lines[start]), true
+		}
 	}
 	return strings.Join(append(append([]string{}, lines[:start]...), lines[end:]...), "\n"), true
 }
