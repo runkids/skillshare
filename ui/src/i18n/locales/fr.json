@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} récupérés · {skipped} ignorés · {failed} en échec",
   "collectDialog.pulled": "Récupéré",
   "collectDialog.skipped": "Ignoré · déjà dans la source",
+  "collectDialog.skipReason.holdsSkills": "Ignoré · le dossier source contient d’autres skills ; la collecte ne peut pas le remplacer",
   "collectDialog.skipReason.selfCopy": "Ignoré · déjà dans la source ; impossible de copier l’élément sur lui-même",
   "collectDialog.skipReason.sourceLink": "Ignoré · lien suivi dans la source conservé ; la collecte ne peut pas le remplacer",
   "collectDialog.failed": "Échec · {error}",

@@ -135,6 +135,8 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
+Even with `--force`, `collect` skips a skill if its source folder holds other skills that the target's copy lacks, because replacing the folder would delete them. To collect it anyway, rename its folder in the target.
+
 ## Workflow
 
 Typical workflow after creating a skill in a target:

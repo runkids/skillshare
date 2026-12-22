@@ -134,6 +134,8 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
+source 폴더에 target 쪽 사본에는 없는 다른 skill이 들어 있으면, 폴더를 교체할 때 그 skill이 삭제되므로 `collect`는 `--force`를 사용해도 해당 항목을 건너뜁니다. 그래도 수집하려면 target에서 폴더 이름을 바꾸세요.
+
 ## 워크플로우
 
 target에서 skill을 생성한 후의 일반적인 워크플로우입니다.

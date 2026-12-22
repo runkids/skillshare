@@ -134,6 +134,8 @@ Local agents in targets
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
 
+如果 source 中的文件夹包含 target 副本里没有的其他 skills，替换该文件夹会删除它们，因此即使使用 `--force`，`collect` 也会跳过。如仍要收集，请在 target 中重命名该 skill 的文件夹。
+
 ## 工作流
 
 在 target 中创建 skill 后的典型工作流：

@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "{pulled} abgeholt · {skipped} übersprungen · {failed} fehlgeschlagen",
   "collectDialog.pulled": "Abgeholt",
   "collectDialog.skipped": "Übersprungen · schon in der Quelle",
+  "collectDialog.skipReason.holdsSkills": "Übersprungen · der Quellordner enthält weitere Skills und kann beim Abholen nicht ersetzt werden",
   "collectDialog.skipReason.selfCopy": "Übersprungen · bereits in der Quelle; der Eintrag kann nicht auf sich selbst kopiert werden",
   "collectDialog.skipReason.sourceLink": "Übersprungen · der verfolgte Quelllink bleibt erhalten und kann beim Abholen nicht ersetzt werden",
   "collectDialog.failed": "Fehlgeschlagen · {error}",

@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "已拉取 {pulled} · 略過 {skipped} · 失敗 {failed}",
   "collectDialog.pulled": "已拉取",
   "collectDialog.skipped": "已略過 · 來源裡已有",
+  "collectDialog.skipReason.holdsSkills": "已略過 · 來源資料夾中包含其他 Skills，收集時不會取代該資料夾",
   "collectDialog.skipReason.selfCopy": "已略過 · 項目已在來源中，無法複製到自身",
   "collectDialog.skipReason.sourceLink": "已略過 · 已保留跟隨的來源連結，收集時不會取代該連結",
   "collectDialog.failed": "失敗 · {error}",
