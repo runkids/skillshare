@@ -233,6 +233,10 @@ func TestHandleRemoveSourceLink_ProjectForgetsRecord(t *testing.T) {
 	if rr := postSourceLink(t, s, sourceLinkRequest{Path: target, Name: "_team"}); rr.Code != http.StatusOK {
 		t.Fatal(rr.Body.String())
 	}
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "notes", Group: "_team", Source: "vendor"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
 	s.skillsStore.Set("_team", &install.MetadataEntry{Source: "vendor", Tracked: true})
 	source := s.projectCfg.EffectiveSkillsSource(root)
 	if err := s.skillsStore.Save(source); err != nil {
@@ -243,6 +247,10 @@ func TestHandleRemoveSourceLink_ProjectForgetsRecord(t *testing.T) {
 	loaded, err := install.LoadMetadata(source)
 	if rr.Code != http.StatusOK || err != nil || s.skillsStore.Has("_team") || loaded.Has("_team") {
 		t.Fatalf("project record retained: %d %s %v", rr.Code, rr.Body.String(), err)
+	}
+	cfg, err := config.LoadProject(root)
+	if err != nil || len(cfg.Skills) != 0 || len(s.projectCfg.Skills) != 0 {
+		t.Fatalf("project declaration retained: %+v %v", cfg, err)
 	}
 	if entry := trash.FindByName(s.trashBase(), "_team"); entry == nil {
 		t.Fatal("project link not trashed")

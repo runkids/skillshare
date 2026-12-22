@@ -352,9 +352,9 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "box"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	const header = "---\nname: notes\ndescription: Write notes\n---\n"
+	writeSkill(t, root, "notes", "notes", "Vendor")
 	vendor := filepath.Join(root, "notes", "SKILL.md")
-	sb.WriteFile(vendor, header+"Vendor\n")
+	original := sb.ReadFile(vendor)
 	run("link", "./box", "--name", "box", "--enable", "-p").AssertSuccess(t)
 	run("install", filepath.Dir(vendor), "--into", "box", "-p").AssertSuccess(t)
 	source := filepath.Join(root, ".skillshare", "skills")
@@ -367,6 +367,9 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	run("unlink", "box", "-p").AssertSuccess(t)
 	run("sync", "-p").AssertSuccess(t)
 	run("trash", "restore", "box", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(configPath); got != configBefore || !strings.Contains(got, "name: notes") || !strings.Contains(got, "group: box") {
+		t.Fatalf("missing project skill: %s", got)
+	}
 	restored, err := install.LoadMetadata(source)
 	if err != nil || !reflect.DeepEqual(restored.Get("box/notes"), before.Get("box/notes")) {
 		t.Fatalf("record round trip: %+v %v", restored, err)
@@ -375,17 +378,61 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	run("sync", "-p").AssertSuccess(t)
 
 	personal := filepath.Join(root, "other", "notes", "SKILL.md")
-	sb.WriteFile(personal, header+"Personal\n")
-	sb.WriteFile(vendor, header+"Vendor\nRevision\n")
+	writeSkill(t, root, "other/notes", "notes", "Personal")
+	personalBefore := sb.ReadFile(personal)
+	writeSkill(t, root, "notes", "notes", "Revision")
 	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
 	run("update", "box/notes", "-p", "--json").AssertFailure(t)
-	if got := sb.ReadFile(personal); got != header+"Personal\n" {
+	if got := sb.ReadFile(personal); got != personalBefore {
 		t.Fatalf("replacement skill changed: %s", got)
 	}
-	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); got != header+"Vendor\n" {
+	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); got != original {
 		t.Fatalf("original skill changed: %s", got)
 	}
-	if got := sb.ReadFile(configPath); got != configBefore || !strings.Contains(got, "name: notes") || !strings.Contains(got, "group: box") {
-		t.Fatalf("missing project skill: %s", got)
+	if got := sb.ReadFile(configPath); strings.Contains(got, "group: box") {
+		t.Errorf("unlinked group still declared: %s", got)
+	}
+}
+
+func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	remote, _ := lockRemote(t, sb)
+	if err := os.Mkdir(filepath.Join(root, "box"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	run("link", "./box", "--name", "box", "--enable", "-p").AssertSuccess(t)
+	run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+	pin := readLock(t, root).Skills["box/demo"]
+	if pin.Commit == "" {
+		t.Fatal("missing initial pin")
+	}
+	writeSkill(t, root, "notes", "notes", "Vendor")
+	run("install", filepath.Join(root, "notes"), "--into", "box", "-p").AssertSuccess(t)
+	run("unlink", "box/", "-p").AssertSuccess(t)
+	lock, err := install.LoadLock(filepath.Join(root, ".skillshare"))
+	if err != nil || lock.Skills["box/demo"].Commit != "" {
+		t.Errorf("pin after unlink: %+v %v", lock, err)
+	}
+	run("trash", "restore", "box", "-p").AssertSuccess(t)
+	if got := readLock(t, root).Skills["box/demo"]; got != pin {
+		t.Fatalf("restored pin = %+v, want %+v", got, pin)
+	}
+	run("unlink", "box", "-p").AssertSuccess(t)
+	run("sync", "-p").AssertSuccess(t)
+	writeSkill(t, root, "unrelated", "unrelated", "Other")
+	run("install", filepath.Join(root, "unrelated"), "-p").AssertSuccess(t)
+	writeSkill(t, root, "other/demo", "demo", "Personal")
+	path := filepath.Join(root, "other", "demo", "SKILL.md")
+	before := sb.ReadFile(path)
+	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+	run("install", "-p").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(root, "other", "notes")); !os.IsNotExist(err) {
+		t.Errorf("install recreated unlinked skill: %v", err)
+	}
+	if got := sb.ReadFile(path); got != before {
+		t.Fatalf("install changed replacement skill: %s", got)
 	}
 }

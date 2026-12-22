@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ type linkScope struct {
 	configPath string // oplog location
 	follow     bool   // follow_source_links
 	enable     func() error
+	forget     func(string) error
 	flags      string // appended to suggested commands
 }
 
@@ -76,6 +78,9 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 			trashDir:   trash.ProjectTrashDir(cwd),
 			configPath: config.ProjectConfigPath(cwd),
 			follow:     cfg.FollowSourceLinks,
+			forget: func(name string) error {
+				return config.ForgetProjectSkills(cwd, cfg, []string{name})
+			},
 			enable: func() error {
 				cfg.FollowSourceLinks = true
 				return cfg.Save(cwd)
@@ -231,6 +236,14 @@ func cmdUnlink(args []string) error {
 		status = "partial"
 		err = fmt.Errorf("Unlinked, but could not update metadata: %w", res.MetadataErr)
 		ui.Warning("%v", err)
+	}
+	if scope.forget != nil {
+		if cfgErr := scope.forget(name); cfgErr != nil {
+			status = "partial"
+			warning := fmt.Errorf("Unlinked, but could not update project config or lockfile: %w", cfgErr)
+			ui.Warning("%v", warning)
+			err = errors.Join(err, warning)
+		}
 	}
 	logLinkOp(scope.configPath, "unlink", opArgs, start, status, err)
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
