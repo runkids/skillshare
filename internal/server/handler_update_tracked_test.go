@@ -355,8 +355,9 @@ func TestHandleUpdateStream_TrackedRepoWithoutGitKeepsEdits(t *testing.T) {
 	if data, _ := os.ReadFile(local); string(data) != "local edit\n" {
 		t.Errorf("local edit was lost: %q", data)
 	}
-	if len(got) != 1 || got[0].Action != "error" || !strings.Contains(got[0].Message, install.MissingGitReason) {
-		t.Errorf("got %+v, want the missing Git data refusal", got)
+	if len(got) != 1 || got[0].Action != "error" ||
+		!strings.Contains(got[0].Message, install.MissingGitReason) || !strings.Contains(got[0].Message, "'skillshare install -g'") {
+		t.Errorf("got %+v, want the missing Git data refusal with skillshare install -g", got)
 	}
 }
 

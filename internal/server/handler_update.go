@@ -508,14 +508,18 @@ func (s *Server) updateRegularSkill(name, skillPath string, force, skipAudit, me
 
 // reinstallRefusal says why name must not be reinstalled from its record, or
 // returns nil when it may be.
-func reinstallRefusal(name, skillPath string, entry *install.MetadataEntry) *updateResultItem {
+func (s *Server) reinstallRefusal(name, skillPath string, entry *install.MetadataEntry) *updateResultItem {
 	refuse := func(message string) *updateResultItem {
 		return &updateResultItem{Name: name, Action: "error", Message: message}
 	}
 	// A reinstall would replace a tracked repo's folder, local edits included.
 	if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) && !install.IsTrackedCheckout(skillPath) {
 		if install.CanRestoreGit(skillPath) {
-			return refuse(fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install' to restore it", name, install.MissingGitReason))
+			scope := "-g"
+			if s.IsProjectMode() {
+				scope = "-p"
+			}
+			return refuse(fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install %s' to restore it", name, install.MissingGitReason, scope))
 		}
 		return refuse(fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name))
 	}
@@ -536,7 +540,7 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, force, sk
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
 	}
-	if refusal := reinstallRefusal(name, skillPath, entry); refusal != nil {
+	if refusal := s.reinstallRefusal(name, skillPath, entry); refusal != nil {
 		return *refusal
 	}
 	modified := !force && entry.LocallyModified(skillPath, follow...)
