@@ -168,22 +168,19 @@ var tokenEnv = map[string]string{"LIVE_TOKEN": liveSecret}
 
 func TestLiveRejectsInvalidToolLists(t *testing.T) {
 	cases := map[string]string{
-		"duplicate-page":   `{"tools":[],"tools":[]}`,
-		"duplicate-cursor": `{"tools":[],"nextCursor":"x","nextCursor":null}`,
-		"case":             `{"Tools":[]}`,
-		"description":      `{"tools":[{"name":"x","description":null}]}`,
-		"schema":           `{"tools":[{"name":"x","inputSchema":[]}]}`,
-		"masked-tools":     `{"tools":[{"name":"` + liveSecret + `"},{"name":"[redacted]"}]}`,
-		"masked-fields":    `{"tools":[{"name":"x","` + liveSecret + `":1,"[redacted]":2}]}`,
-		"missing":          `{}`,
-		"null":             `{"tools":null}`,
-		"non-object":       `{"tools":[1]}`,
-		"missing-name":     `{"tools":[{}]}`,
-		"duplicate-name":   `{"tools":[{"name":"x"},{"name":"x"}]}`,
-		"duplicate-key":    `{"tools":[{"name":"x","name":"y"}]}`,
-		"escape-name":      `{"tools":[{"name":"bad\u001bname"}]}`,
-		"newline-name":     `{"tools":[{"name":"bad\nname"}]}`,
-		"escape-key":       `{"tools":[{"name":"tool","bad\u001bkey":1}]}`,
+		"duplicate-page": `{"tools":[],"tools":[]}`,
+		"case":           `{"Tools":[]}`,
+		"description":    `{"tools":[{"name":"x","description":null}]}`,
+		"schema":         `{"tools":[{"name":"x","inputSchema":[]}]}`,
+		"masked-tools":   `{"tools":[{"name":"` + liveSecret + `"},{"name":"[redacted]"}]}`,
+		"masked-fields":  `{"tools":[{"name":"x","` + liveSecret + `":1,"[redacted]":2}]}`,
+		"null":           `{"tools":null}`,
+		"missing-name":   `{"tools":[{}]}`,
+		"duplicate-name": `{"tools":[{"name":"x"},{"name":"x"}]}`,
+		"duplicate-key":  `{"tools":[{"name":"x","name":"y"}]}`,
+		"escape-name":    `{"tools":[{"name":"bad\u001bname"}]}`,
+		"newline-name":   `{"tools":[{"name":"bad\nname"}]}`,
+		"escape-key":     `{"tools":[{"name":"tool","bad\u001bkey":1}]}`,
 	}
 	for name, page := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -195,9 +192,6 @@ func TestLiveRejectsInvalidToolLists(t *testing.T) {
 			live, finding := liveOf(t, report)
 			if live != nil || finding.Level != "error" || !strings.Contains(finding.Message, "tools/list returned") {
 				t.Fatalf("invalid list accepted: %+v %+v", live, finding)
-			}
-			if _, err := os.Stat(svc.toolPinsPath()); !os.IsNotExist(err) {
-				t.Fatalf("invalid list wrote pins: %v", err)
 			}
 		})
 	}

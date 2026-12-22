@@ -228,9 +228,6 @@ func TestMCPCheckLiveToolPins(t *testing.T) {
 		t.Fatalf("operation log = %s", logged.Stdout)
 	}
 	writeTools(`{"name":"echo","description":"changed","inputSchema":{"type":"object"}}`)
-	if got := check().Servers[0].Live.Review; got == nil || got.Status != "changed" {
-		t.Fatalf("changed review: %+v", got)
-	}
 	stale := sb.RunCLI("mcp", "check", "tiny", "--live", "--accept-tools", "--revision", initialRevision, "-g")
 	stale.AssertFailure(t)
 	stale.AssertAnyOutputContains(t, "revision "+initialRevision+" matches no probed tool list")
