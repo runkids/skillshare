@@ -441,7 +441,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다.
+manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다. `output_ext` 때문에 두 source 파일의 출력 경로가 같아지면 (예: `intro.md`와 `intro.rst`가 모두 `intro.txt`가 되는 경우), 경로 순서상 첫 번째 파일이 우선하며 나머지는 경고와 함께 건너뜁니다.
 
 ### Execution contract
 

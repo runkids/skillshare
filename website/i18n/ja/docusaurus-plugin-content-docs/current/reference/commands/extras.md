@@ -441,7 +441,7 @@ output_ext: toml                  # .md → .toml。省略すると Source の�
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。
+マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。`output_ext` によって 2 つの Source ファイルの出力パスが同じになる場合（例: `intro.md` と `intro.rst` がどちらも `intro.txt` になる）、パス順で最初のファイルが優先され、残りは警告付きでスキップされます。
 
 ### 実行契約
 

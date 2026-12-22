@@ -516,7 +516,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form.
+A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form. If `output_ext` gives two source files the same output path (e.g., `intro.md` and `intro.rst` both become `intro.txt`), the first in path order wins and the rest are skipped with a warning.
 
 ### Execution contract
 

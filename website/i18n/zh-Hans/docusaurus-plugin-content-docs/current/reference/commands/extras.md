@@ -441,7 +441,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-没有 manifest 的裸单文件可执行程序会被直接执行（在 Unix 上依赖 shebang），并保留 source 的扩展名。需要改变扩展名的 transform 必须使用目录形式。
+没有 manifest 的裸单文件可执行程序会被直接执行（在 Unix 上依赖 shebang），并保留 source 的扩展名。需要改变扩展名的 transform 必须使用目录形式。如果 `output_ext` 使两个 source 文件得到相同的输出路径（例如 `intro.md` 和 `intro.rst` 都变成 `intro.txt`），按路径排序的第一个文件生效，其余的会被跳过并给出警告。
 
 ### 执行约定
 

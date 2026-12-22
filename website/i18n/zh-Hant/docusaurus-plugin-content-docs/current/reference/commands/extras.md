@@ -441,7 +441,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。
+單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。如果 `output_ext` 讓兩個 source 檔案得到相同的輸出路徑（例如 `intro.md` 與 `intro.rst` 都變成 `intro.txt`），依路徑排序的第一個檔案會生效，其餘的則會被略過並顯示警告。
 
 ### Execution contract
 
