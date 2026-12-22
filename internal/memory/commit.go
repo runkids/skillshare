@@ -1,12 +1,36 @@
 package memory
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/gofrs/flock"
 	"skillshare/internal/config"
 )
+
+// Lock outside the synced notes because renaming a draft replaces the note inode.
+// The first write may precede any backup that would create the state directory.
+func lockWrites() (*flock.Flock, error) {
+	state := config.StateDir()
+	if err := os.MkdirAll(state, 0700); err != nil {
+		return nil, err
+	}
+	lock := flock.New(filepath.Join(state, "memory-write.lock"))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
+	if err != nil || !ok {
+		_ = lock.Close()
+		if err == nil {
+			err = ctx.Err()
+		}
+		return nil, fmt.Errorf("memory write lock: %w", err)
+	}
+	return lock, nil
+}
 
 // commitNote publishes a prepared draft after backup and temporary-file writes.
 func commitNote(root, rel, draft, version string) error {
@@ -18,18 +42,6 @@ func commitNote(root, rel, draft, version string) error {
 		// Another process may have created this note since the initial read.
 		return createNote(path, draft)
 	}
-	// Lock a stable file outside the synced notes. Rename replaces the note
-	// itself, so locking its inode would not serialize subsequent edits.
-	state := config.StateDir()
-	if err := os.MkdirAll(state, 0700); err != nil {
-		return err
-	}
-	lock := flock.New(filepath.Join(state, "memory-write.lock"))
-	if err := lock.Lock(); err != nil {
-		return err
-	}
-	defer lock.Close()
-
 	latest, err := Read(root, rel)
 	if os.IsNotExist(err) {
 		return ErrConflict

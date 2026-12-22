@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -78,7 +79,7 @@ func TestCommitNoteConcurrentCreates(t *testing.T) {
 	checkConcurrentCommits(t, t.TempDir(), "")
 }
 
-func TestCommitNoteConcurrentEdits(t *testing.T) {
+func TestWriteConcurrentEdits(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root := t.TempDir()
 	note, err := Write(root, "note.md", strings.Repeat("a", MaxNoteBytes), "")
@@ -105,7 +106,13 @@ func checkConcurrentCommits(t *testing.T, root, version string) {
 	for _, draft := range drafts {
 		go func() {
 			<-start
-			results <- result{draft, commitNote(root, "note.md", draft, version)}
+			var err error
+			if version == "" {
+				err = commitNote(root, "note.md", draft, version)
+			} else {
+				_, err = Write(root, "note.md", draft, version)
+			}
+			results <- result{draft, err}
 		}()
 	}
 	close(start)
@@ -126,5 +133,35 @@ func checkConcurrentCommits(t *testing.T, root, version string) {
 	data, err := os.ReadFile(filepath.Join(root, "note.md"))
 	if err != nil || string(data) != winner {
 		t.Fatalf("winner overwritten: %q, %v", data, err)
+	}
+}
+
+func TestNoteMutationsTimeOutOnHeldLock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	root := t.TempDir()
+	note, err := Write(root, "note.md", "original", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := lockWrites()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+
+	results := make(chan error, 3)
+	go func() {
+		_, err := Write(root, note.Path, "edited", note.Version)
+		results <- err
+	}()
+	go func() { results <- Delete(root, note.Path, note.Version) }()
+	go func() {
+		_, err := Move(root, note.Path, "moved.md", note.Version)
+		results <- err
+	}()
+	for range 3 {
+		if err := <-results; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("expected lock timeout, got %v", err)
+		}
 	}
 }

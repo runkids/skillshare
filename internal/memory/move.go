@@ -11,8 +11,11 @@ import (
 // Move preserves content and permissions, and never replaces an existing destination.
 // Markdown links and the source path's backup history are left unchanged.
 func Move(root, rel, newRel, version string) (Note, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return Note{}, err
+	}
+	defer lock.Close()
 	source, err := notePath(root, rel)
 	if err != nil {
 		return Note{}, err
