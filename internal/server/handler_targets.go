@@ -359,13 +359,12 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, name+" belongs to a project; remove the project instead")
 		return
 	}
-	source := s.agentsSource()
-	if path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode()); path != "" && keeper == "" {
-		if _, err := ssync.DetachAgentsTarget(path, ssync.DetachOptions{Source: source}); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
+	agents, err := s.prepareAgentDetach(name)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
+	defer agents.Discard() // the links stay unless the removal gets saved
 
 	// Another target writing the same folder (codex and universal) still owns its
 	// links; a target with skills off no longer manages its folder.
@@ -413,6 +412,10 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := agents.Apply(); err != nil {
+		warnings = append(warnings, "agents are still linked: "+err.Error())
+	}
+
 	s.writeOpsLog("target", "ok", start, map[string]any{
 		"action": "remove",
 		"name":   name,
@@ -421,6 +424,17 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	}, "")
 
 	writeJSON(w, map[string]any{"success": true, "name": name, "warnings": warnings})
+}
+
+// prepareAgentDetach copies name's agents ahead of its removal, with nothing to
+// apply when it has no agents folder or another user of the folder keeps it.
+func (s *Server) prepareAgentDetach(name string) (*ssync.AgentDetach, error) {
+	source := s.agentsSource()
+	path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode())
+	if path == "" || keeper != "" {
+		return &ssync.AgentDetach{}, nil
+	}
+	return ssync.PrepareAgentDetach(path, ssync.DetachOptions{Source: source})
 }
 
 func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {

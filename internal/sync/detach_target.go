@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -70,9 +71,73 @@ func ManagedCopies(targetPath string) []string {
 	return names
 }
 
-// DetachAgentsTarget restores managed agent links as independent copies.
-func DetachAgentsTarget(path string, opts DetachOptions) (DetachReport, error) {
-	return detachTarget(path, opts, true)
+// AgentDetach turns an agent folder's managed links into independent copies. The
+// links stay until Apply, so a removal that fails leaves them as they were.
+type AgentDetach struct {
+	Report  DetachReport // what Apply does
+	staging string       // folder holding the copies; "" when Apply has nothing to do
+}
+
+// PrepareAgentDetach copies what the managed agent links in path lead to, so a
+// copy that fails changes nothing. Call Discard when done, applied or not.
+func PrepareAgentDetach(path string, opts DetachOptions) (*AgentDetach, error) {
+	preview := opts
+	preview.DryRun = true
+	report, err := detachTarget(path, preview, true)
+	if err != nil {
+		return nil, err
+	}
+	d := &AgentDetach{Report: report}
+	if opts.DryRun || len(report.Removed) == 0 {
+		return d, nil
+	}
+	// Stage where Apply writes, so an unwritable place fails now: beside a
+	// folder link, else inside the folder.
+	dir := path
+	if report.Removed[0] == path {
+		dir = filepath.Dir(path)
+	}
+	if d.staging, err = os.MkdirTemp(dir, ".agents-*"); err != nil {
+		return nil, err
+	}
+	for _, link := range report.CopiedBack {
+		if err := copyDirectorySkipGit(link, filepath.Join(d.staging, filepath.Base(link))); err != nil {
+			d.Discard()
+			return nil, fmt.Errorf("restore %s: %w", link, err)
+		}
+	}
+	return d, nil
+}
+
+// Apply puts each copy in its link's place and reports whether it changed any.
+// A link already gone, as when a target sharing the folder applied first, is skipped.
+func (d *AgentDetach) Apply() (changed bool, err error) {
+	if d.staging == "" {
+		return false, nil
+	}
+	for _, link := range d.Report.Removed {
+		if !utils.IsSymlinkOrJunction(link) {
+			continue
+		}
+		if err := removeTargetPath(link); err != nil {
+			return changed, fmt.Errorf("remove %s: %w", link, err)
+		}
+		changed = true
+		if !slices.Contains(d.Report.CopiedBack, link) {
+			continue
+		}
+		if err := os.Rename(filepath.Join(d.staging, filepath.Base(link)), link); err != nil {
+			return changed, fmt.Errorf("restore %s: %w", link, err)
+		}
+	}
+	return changed, nil
+}
+
+// Discard deletes the copies Apply did not use.
+func (d *AgentDetach) Discard() {
+	if d.staging != "" {
+		os.RemoveAll(d.staging)
+	}
 }
 
 func ownsAgentLink(root, target, name, dest string) bool {
@@ -106,40 +171,20 @@ func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, e
 	}
 	root := ClassifyTargetRoot(path, opts.Source)
 	if root == TargetRootSourceLink {
-		restore := false
-		var staged string
-		if agents {
-			_, err := os.Stat(opts.Source)
-			if err != nil && !os.IsNotExist(err) {
-				return report, err
-			}
-			restore = err == nil
-			if restore && !opts.DryRun {
-				// Finish copying before disturbing the live folder link.
-				tmp, err := os.MkdirTemp(filepath.Dir(path), ".agents-*")
-				if err != nil {
-					return report, err
-				}
-				defer os.RemoveAll(tmp)
-				staged = filepath.Join(tmp, "agents")
-				if err := copyDirectorySkipGit(opts.Source, staged); err != nil {
-					return report, fmt.Errorf("restore agents from %s: %w", opts.Source, err)
-				}
-			}
-		}
+		// Symlink mode: entire directory is a symlink
 		if !opts.DryRun {
 			if err := removeTargetPath(path); err != nil {
 				return report, fmt.Errorf("failed to remove target symlink: %w", err)
 			}
 		}
 		report.Removed = append(report.Removed, path)
-		if restore {
-			if !opts.DryRun {
-				if err := os.Rename(staged, path); err != nil {
-					return report, err
-				}
+		// Only agents get a copy back; AgentDetach makes it.
+		if agents {
+			if _, err := os.Stat(opts.Source); err == nil {
+				report.CopiedBack = append(report.CopiedBack, path)
+			} else if !os.IsNotExist(err) {
+				return report, err
 			}
-			report.CopiedBack = append(report.CopiedBack, path)
 		}
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
 		if !agents {

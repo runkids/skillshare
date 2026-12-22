@@ -892,14 +892,28 @@ func TestHandleRemoveTarget_AgentLinks(t *testing.T) {
 	}
 	source := addAgentFile(t, s.agentsSource(), "reviewer.md")
 	link := addAgentLink(t, folder, "reviewer.md", source)
-	for _, name := range []string{"first", "last"} {
+	// A skill holding a broken link fails the skills step, once.
+	skill := filepath.Join(s.skillsSource(), "alpha")
+	addAgentFile(t, skill, "SKILL.md")
+	addAgentLink(t, skill, "broken", "missing")
+	last := s.cfg.Targets["last"]
+	addAgentLink(t, last.SkillsConfig().Path, "alpha", skill)
+	for i, step := range []struct {
+		name   string
+		code   int
+		linked bool
+	}{{"first", http.StatusOK, true}, {"last", http.StatusInternalServerError, true}, {"last", http.StatusOK, false}} {
 		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/"+name, nil))
-		if rr.Code != http.StatusOK {
-			t.Fatalf("remove %s: %d %s", name, rr.Code, rr.Body.String())
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/"+step.name, nil))
+		if rr.Code != step.code {
+			t.Fatalf("step %d, remove %s: %d %s", i, step.name, rr.Code, rr.Body.String())
 		}
-		if info, err := os.Lstat(link); err != nil || (info.Mode()&os.ModeSymlink != 0) != (name == "first") {
-			t.Fatalf("unexpected agent after removing %s: %v, %v", name, info, err)
+		if info, err := os.Lstat(link); err != nil || (info.Mode()&os.ModeSymlink != 0) != step.linked {
+			t.Fatalf("step %d, unexpected agent after removing %s: %v, %v", i, step.name, info, err)
+		}
+		// Only a successful removal drops the target.
+		if _, ok := s.cfg.Targets[step.name]; ok != (step.code != http.StatusOK) {
+			t.Fatalf("step %d, target %s configured = %v", i, step.name, ok)
 		}
 	}
 }

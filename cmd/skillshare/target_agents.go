@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -220,32 +221,41 @@ func intPtr(v int) *int {
 	return &v
 }
 
-func detachAgents(targets map[string]config.TargetConfig, name string, leaving map[string]bool, source string, projectMode, dryRun bool) (string, error) {
+func detachAgents(targets map[string]config.TargetConfig, name string, leaving map[string]bool, source string, projectMode, dryRun bool) (*sync.AgentDetach, string, error) {
 	path, keeper := sync.AgentsFolderKeptBy(targets, name, leaving, source, projectMode)
 	if path == "" {
-		return "", nil
+		return nil, "", nil
 	}
 	if keeper != "" {
-		return fmt.Sprintf("agents kept, %s uses the same folder", keeper), nil
+		return nil, agentsKept(keeper), nil
 	}
-	report, err := sync.DetachAgentsTarget(path, sync.DetachOptions{Source: source, DryRun: dryRun})
-	if err != nil || len(report.Removed) == 0 {
-		return "", err
-	}
-	if dryRun {
-		return "would detach agents", nil
-	}
-	return "agents detached", nil
+	detach, err := sync.PrepareAgentDetach(path, sync.DetachOptions{Source: source, DryRun: dryRun})
+	return detach, "", err
 }
 
-// removeAgents detaches agents ahead of skills and returns the targets that may
-// go on. A failed one is reported and no longer counts as leaving, so the skills
-// it shares stay.
-func removeAgents(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool) []string {
+func agentsKept(keeper string) string {
+	return fmt.Sprintf("agents kept, %s uses the same folder", keeper)
+}
+
+// agentRemoval detaches agents around the config save: copied before the skills
+// step, swapped for the links once the targets are gone from the config.
+type agentRemoval struct {
+	targets     map[string]config.TargetConfig
+	leaving     map[string]bool
+	source      string
+	projectMode bool
+	names       []string // targets that may go on
+	pending     map[string]*sync.AgentDetach
+}
+
+// removeAgents copies agents ahead of skills. A target that fails is reported and
+// no longer counts as leaving, so the skills it shares stay. Call finish after the
+// config is saved, and discard in every case.
+func removeAgents(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool) *agentRemoval {
 	width := ui.RowWidth(names...)
-	var done []string
+	r := &agentRemoval{targets: targets, leaving: leaving, source: source, projectMode: projectMode, pending: map[string]*sync.AgentDetach{}}
 	for _, name := range names {
-		msg, err := detachAgents(targets, name, leaving, source, projectMode, false)
+		detach, msg, err := detachAgents(targets, name, leaving, source, projectMode, false)
 		if err != nil {
 			ui.Row(ui.MarkFail, name, err.Error(), width)
 			delete(leaving, name)
@@ -254,16 +264,53 @@ func removeAgents(targets map[string]config.TargetConfig, names []string, leavin
 		if msg != "" {
 			ui.Row(ui.MarkOK, name, msg, width)
 		}
-		done = append(done, name)
+		if detach != nil {
+			r.pending[name] = detach
+		}
+		r.names = append(r.names, name)
 	}
-	return done
+	return r
+}
+
+// finish detaches the agents of the targets the saved config dropped. stayed are
+// those it kept, whose folders stay linked.
+func (r *agentRemoval) finish(stayed map[string]config.TargetConfig) error {
+	for name := range stayed {
+		delete(r.leaving, name)
+	}
+	width := ui.RowWidth(r.names...)
+	var failed error
+	for _, name := range r.names {
+		detach := r.pending[name]
+		if detach == nil || !r.leaving[name] {
+			continue
+		}
+		if _, keeper := sync.AgentsFolderKeptBy(r.targets, name, r.leaving, r.source, r.projectMode); keeper != "" {
+			ui.Row(ui.MarkNone, name, agentsKept(keeper), width)
+		} else if changed, err := detach.Apply(); err != nil {
+			ui.Row(ui.MarkFail, name, err.Error(), width)
+			failed = errors.Join(failed, fmt.Errorf("%s agents: %w", name, err))
+		} else if changed {
+			ui.Row(ui.MarkOK, name, "agents detached", width)
+		}
+	}
+	return failed
+}
+
+func (r *agentRemoval) discard() {
+	for _, detach := range r.pending {
+		detach.Discard()
+	}
 }
 
 func previewAgentRemoval(targets map[string]config.TargetConfig, names []string, leaving map[string]bool, source string, projectMode bool, width int) error {
 	for _, name := range names {
-		msg, err := detachAgents(targets, name, leaving, source, projectMode, true)
+		detach, msg, err := detachAgents(targets, name, leaving, source, projectMode, true)
 		if err != nil {
 			return fmt.Errorf("%s agents: %w", name, err)
+		}
+		if detach != nil && len(detach.Report.Removed) > 0 {
+			msg = "would detach agents"
 		}
 		if msg != "" {
 			ui.Row(ui.MarkNone, name, msg, width)

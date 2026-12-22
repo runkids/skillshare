@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -478,7 +479,9 @@ func targetRemove(args []string) error {
 	}
 	var warnings []string
 	removed := 0
-	for _, targetName := range removeAgents(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false) {
+	agents := removeAgents(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false)
+	defer agents.discard()
+	for _, targetName := range agents.names {
 		target := cfg.Targets[targetName]
 		// Another target writing the same folder (codex and universal) still owns its links.
 		if !target.SkillsConfig().IsEnabled() {
@@ -518,10 +521,11 @@ func targetRemove(args []string) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
+	err = agents.finish(cfg.Targets)
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
 	}
-	return reportRemoved(removed, len(toRemove))
+	return errors.Join(err, reportRemoved(removed, len(toRemove)))
 }
 
 // reportRemoved says how many targets were removed, and fails when some stayed.

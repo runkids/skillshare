@@ -412,11 +412,11 @@ internal/sync/copy.go	SyncTargetCopyWithSkillsOptions	os.RemoveAll	targetSkillPa
 internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
 internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
 internal/sync/copy.go	copySkillToTarget	os.RemoveAll	dst	target
+internal/sync/detach_target.go	(*AgentDetach).Apply	os.Rename	filepath.Join(d.staging, filepath.Base(link)), link	target
+internal/sync/detach_target.go	(*AgentDetach).Discard	os.RemoveAll	d.staging	target
 internal/sync/detach_target.go	<package>	os.Remove	<ref>	target
 internal/sync/detach_target.go	copySkillDir	os.MkdirAll	dstPath	target
-internal/sync/detach_target.go	detachTarget	os.MkdirTemp	filepath.Dir(path)	target
-internal/sync/detach_target.go	detachTarget	os.RemoveAll	tmp	target
-internal/sync/detach_target.go	detachTarget	os.Rename	staged, path	target
+internal/sync/detach_target.go	PrepareAgentDetach	os.MkdirTemp	dir	target
 internal/sync/extension.go	runExtensionFile	os.MkdirAll	filepath.Dir(tgtFile)	target
 internal/sync/extension.go	runExtensionFile	os.WriteFile	tgtFile	target
 internal/sync/extras.go	CollectExtraFiles	os.MkdirAll	filepath.Dir(destPath)	extras

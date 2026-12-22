@@ -335,9 +335,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 			writeDetachFile(t, manifest, `{"managed":{"alpha":"checksum"}}`)
 			link := filepath.Join(target, tc.name)
 			mustLink(t, tc.dest, link)
-			if _, err := DetachAgentsTarget(target, DetachOptions{Source: source}); err != nil {
-				t.Fatal(err)
-			}
+			detachAgentsNow(t, target, source)
 			assertDetachContent(t, manifest, `{"managed":{"alpha":"checksum"}}`)
 			if tc.keep {
 				if got, err := os.Readlink(link); err != nil || got != filepath.FromSlash(tc.dest) {
@@ -355,6 +353,79 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Nothing changes until Apply, so a removal that fails leaves the links as they were.
+func TestPrepareAgentDetach_WaitsForApply(t *testing.T) {
+	for _, mode := range []string{"per file", "folder"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target := filepath.Join(root, "source"), filepath.Join(root, "tool", "agents")
+			writeDetachFile(t, filepath.Join(source, "reviewer.md"), "original")
+			links := map[string]string{target: source}
+			if mode == "per file" {
+				links = map[string]string{
+					filepath.Join(target, "reviewer.md"): filepath.Join("..", "..", "source", "reviewer.md"),
+					filepath.Join(target, "gone.md"):     filepath.Join(source, "gone.md"),
+				}
+			}
+			for link, dest := range links {
+				mustLink(t, dest, link)
+			}
+			assertLinks := func() {
+				t.Helper()
+				for link, dest := range links {
+					if got, err := os.Readlink(link); err != nil || got != dest {
+						t.Fatalf("link %s = %q, %v; want %q", link, got, err, dest)
+					}
+				}
+			}
+			opts := DetachOptions{Source: source}
+			dropped, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertLinks()
+			dropped.Discard()
+			assertLinks()
+
+			// Two targets naming one folder each prepare it.
+			first, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range []*AgentDetach{first, second} {
+				changed, err := d.Apply()
+				if err != nil || changed != (d == first) {
+					t.Fatalf("apply = %v, %v", changed, err)
+				}
+				d.Discard()
+			}
+			assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
+			assertDetachAbsent(t, filepath.Join(target, "gone.md"))
+			for _, dir := range []string{target, filepath.Dir(target)} {
+				if left, _ := filepath.Glob(filepath.Join(dir, ".agents-*")); len(left) > 0 {
+					t.Fatalf("staging left behind: %v", left)
+				}
+			}
+		})
+	}
+}
+
+func detachAgentsNow(t *testing.T, target, source string) {
+	t.Helper()
+	d, err := PrepareAgentDetach(target, DetachOptions{Source: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Discard()
+	if _, err := d.Apply(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -387,9 +458,7 @@ func TestDetachAgentsTarget_SkipsGit(t *testing.T) {
 	writeDetachFile(t, filepath.Join(source, ".git", "config"), "local")
 	writeDetachFile(t, filepath.Join(source, "reviewer.md"), "original")
 	mustLink(t, source, target)
-	if _, err := DetachAgentsTarget(target, DetachOptions{Source: source}); err != nil {
-		t.Fatal(err)
-	}
+	detachAgentsNow(t, target, source)
 	assertDetachAbsent(t, filepath.Join(target, ".git"))
 	assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
 }

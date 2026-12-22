@@ -315,6 +315,32 @@ func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
 	}
 }
 
+func TestTargetProject_RemoveFailedSaveKeepsAgentLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "agents", "reviewer.md"), "---\nname: reviewer\ndescription: Review notes\n---\n")
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
+	want := sb.SymlinkTarget(link)
+	// A project config that leads out of the project is read, never written.
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	outside := filepath.Join(t.TempDir(), "config.yaml")
+	sb.WriteFile(outside, sb.ReadFile(config))
+	if err := os.Remove(config); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, config); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "target", "remove", "claude", "-p").AssertFailure(t)
+
+	if !sb.IsSymlink(link) || sb.SymlinkTarget(link) != want {
+		t.Fatal("failed save left the agent detached")
+	}
+}
+
 func TestTargetProject_RemoveAgentFailure(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

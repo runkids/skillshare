@@ -706,6 +706,39 @@ func TestTargetRemove_AgentFailureKeepsSkills(t *testing.T) {
 	}
 }
 
+func TestTargetRemove_SkillsFailureKeepsAgentLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	source := createAgentSource(t, sb, map[string]string{"reviewer.md": "original"})
+	shared, linked := createAgentTarget(t, sb, "claude"), createAgentTarget(t, sb, "gemini")
+	// claude goes; codex and gemini stay, their skills step failing.
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n" +
+		"  claude:\n    skills:\n      path: " + sb.CreateTarget("claude") + "\n      enabled: false\n    agents:\n      path: " + shared + "\n" +
+		"  codex:\n    skills:\n      path: " + sb.CreateTarget("codex") + "\n    agents:\n      path: " + shared + "\n" +
+		"  gemini:\n    skills:\n      path: " + sb.CreateTarget("gemini") + "\n    agents:\n      path: " + linked + "\n      mode: symlink\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("sync", "agents", "--force").AssertSuccess(t)
+	if err := os.Symlink("missing", filepath.Join(sb.SourcePath, "alpha", "broken")); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(shared, "reviewer.md")
+	want := map[string]string{link: sb.SymlinkTarget(link), linked: source}
+
+	sb.RunCLI("target", "remove", "--all").AssertFailure(t)
+
+	for path, dest := range want {
+		if !sb.IsSymlink(path) || sb.SymlinkTarget(path) != dest {
+			t.Errorf("%s no longer links to %s", path, dest)
+		}
+	}
+	for _, dir := range []string{shared, filepath.Dir(linked)} {
+		if left, _ := filepath.Glob(filepath.Join(dir, ".agents-*")); len(left) > 0 {
+			t.Errorf("staging left behind: %v", left)
+		}
+	}
+}
+
 func brokenAgentFolder(t *testing.T, source, folder string) {
 	t.Helper()
 	if err := os.MkdirAll(source, 0755); err != nil {

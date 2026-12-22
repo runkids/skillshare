@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -168,7 +169,9 @@ func targetRemoveProject(args []string, root string) error {
 		leaving[name] = true
 	}
 	wanted := len(toRemove)
-	toRemove = removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true)
+	agents := removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true)
+	defer agents.discard()
+	toRemove = agents.names
 	var copyWarnings []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
@@ -185,11 +188,12 @@ func targetRemoveProject(args []string, root string) error {
 	if err := cfg.Save(root); err != nil {
 		return err
 	}
+	err = agents.finish(nil)
 	for _, warning := range copyWarnings {
 		ui.Warning("%s", warning)
 	}
 
-	err = reportRemoved(len(toRemove), wanted)
+	err = errors.Join(err, reportRemoved(len(toRemove), wanted))
 	ui.Next("skillshare sync", "update target links")
 	return err
 }
