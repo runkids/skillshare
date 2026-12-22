@@ -281,13 +281,16 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 **原因:** `config.yaml` の `git_root` が git リポジトリのないスコープディレクトリを指しているが、
 別のスコープディレクトリにはリポジトリがある。これは、`config.yaml` の `git_root` を直接
-変更した場合に発生します — スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
+編集した場合や、既存のリポジトリが `root` にある状態で `skillshare init --git-root <scope>` だけを
+実行した場合に発生します。後者では、スコープディレクトリがすでにそのリポジトリの内側にあるため、
+新しいリポジトリは作成されません。スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
 ことであり、「既存の履歴を移動する」ことではありません。
 [`git_root`](/docs/reference/targets/configuration#git-root) を参照してください。
 
 **解決策:** エラーが表示する2つのオプションのいずれかを選んでください。
 ```bash
 # 設定されているスコープに新しいリポジトリを開始する（履歴なし）
+git init "<scope-dir>"
 skillshare init --git-root <scope>
 
 # または既存のリポジトリを履歴ごと使い続ける: config.yaml の git_root を戻す

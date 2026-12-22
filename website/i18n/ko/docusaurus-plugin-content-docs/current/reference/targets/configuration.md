@@ -1094,15 +1094,16 @@ git_root: skills
 이미 초기화된 설정에서 헤드리스로 scope를 전환할 수 있습니다.
 
 ```bash
+git init "<scope-dir>"               # scope 디렉터리에 이미 자체 repo가 있다면 생략
 skillshare init --git-root <scope>   # global mode; cwd가 project라면 -g 추가
 ```
 
-이 명령은 새 scope 디렉터리에 git repo를 초기화하고 (이미 있다면 재사용), config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. 다만 기존 repo를 **이동시키지는 않습니다** — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
+두 번째 명령은 새 scope 디렉터리의 repo를 재사용하고, config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. `git init`을 먼저 실행하는 이유는, 기존 repo가 `root`에 있을 때의 `skills`처럼 이미 repo 안에 있는 디렉터리에는 `skillshare init`이 repo를 만들지 않기 때문입니다. 두 명령 모두 기존 repo를 이동시키지 않습니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
 
-- **Fresh history** — `skillshare init --git-root <scope>`는 새 scope에 빈 repo를 초기화합니다.
+- **Fresh history** — 위의 두 명령을 모두 실행해 새 scope에서 빈 repo를 시작하세요.
 - **Keep history** — `git_root`를 repo가 있는 scope로 그대로 두거나 되돌리세요. `.git`을 다른 scope의 디렉터리로 옮기지 마세요. repo 안의 파일 경로는 scope 디렉터리를 기준으로 하므로, 옮기면 다음 `push`가 remote의 파일을 삭제하거나 이동시킵니다.
 
-`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 두 옵션을 모두 제시하는 "Git root mismatch" 오류를 출력합니다. 새 repo를 시작하는 `skillshare init --git-root <scope>` 명령과, 기존 repo를 계속 사용하기 위한 `git_root` 값입니다.
+`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. 어떤 방법으로 변경했든 `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 두 옵션을 모두 제시하는 "Git root mismatch" 오류를 출력합니다. 새 repo를 시작하는 두 명령과, 기존 repo를 계속 사용하기 위한 `git_root` 값입니다.
 
 :::note Global mode only
 `git_root`는 global mode에만 적용됩니다. Project mode는 `.skillshare/` 디렉터리를 사용하며 이 필드를 지원하지 않습니다.

@@ -1089,15 +1089,16 @@ git_root: skills
 在已初始化的设置上，以非交互方式切换 scope：
 
 ```bash
+git init "<scope-dir>"               # 如果该 scope 目录已有自己的仓库，可跳过
 skillshare init --git-root <scope>   # global mode；如果你的 cwd 是一个项目，加上 -g
 ```
 
-这会在新的 scope 目录下初始化一个 git 仓库（如果那里已经有一个则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。不过它**不会**移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
+第二条命令会复用新 scope 目录下的仓库，将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。请先运行 `git init`，因为如果目录已经位于某个仓库之内（例如现有仓库在 `root` 时的 `skills`），`skillshare init` 不会在其中创建仓库。这两条命令都不会移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
 
-- **全新历史** —— `skillshare init --git-root <scope>` 会在新 scope 处初始化一个空仓库。
+- **全新历史** —— 运行上面的两条命令，在新 scope 处建立一个空仓库。
 - **保留历史** —— 让 `git_root` 保持为（或改回）仓库所在的 scope。不要把 `.git` 移到另一个 scope 的目录：仓库中的文件路径是相对于 scope 目录的，移动后下一次 `push` 会在 remote 上删除或移动文件。
 
-你也可以直接在 `config.yaml` 中编辑 `git_root`。如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，并给出两个选项：用于建立全新仓库的 `skillshare init --git-root <scope>` 命令，或可继续使用既有仓库的 `git_root` 值。
+你也可以直接在 `config.yaml` 中编辑 `git_root`。无论以何种方式修改，如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，并给出两个选项：用于建立全新仓库的两条命令，或可继续使用既有仓库的 `git_root` 值。
 
 :::note 仅限 Global mode
 `git_root` 仅适用于 Global mode。Project mode 使用 `.skillshare/` 目录，不支持此字段。
