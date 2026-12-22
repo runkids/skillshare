@@ -73,6 +73,7 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			source := t.TempDir()
 			manifest := "plugin.json"
 			if target == "cursor" {
@@ -105,7 +106,15 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 			if data, _ := os.ReadFile(installed); string(data) != "updated" {
 				t.Fatal("source update not applied")
 			}
+			remove := Request{Action: "remove", Name: "demo", Targets: []string{target}}
+			beforeEdit, err := s.Preview(context.Background(), remove)
+			if err != nil {
+				t.Fatal(err)
+			}
 			editLater(t, installed)
+			if _, err := s.Apply(context.Background(), remove, beforeEdit.Revision); err == nil || !strings.Contains(err.Error(), "Failed: demo ("+target+"): Local plugin files were edited locally") {
+				t.Fatalf("stale removal preview: %v", err)
+			}
 			writePluginFile(t, source, "skills/demo/SKILL.md", "next")
 			for _, action := range []string{"update", "remove"} {
 				r := Request{Action: action, Name: "demo", Targets: []string{target}}
@@ -361,6 +370,7 @@ func TestOpenCodeProjectImportedUpdateNeverUsesGlobalCLI(t *testing.T) {
 func TestLocalRemovalContinuesAcrossTargets(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	source := t.TempDir()
 	for _, manifest := range []string{".cursor-plugin/plugin.json", "plugin.json"} {
 		writePluginFile(t, source, manifest, `{"name":"demo","version":"1"}`)
