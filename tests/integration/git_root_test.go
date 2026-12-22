@@ -79,6 +79,34 @@ func TestGitRoot_MismatchGuidance(t *testing.T) {
 	}
 }
 
+func TestGitRoot_MismatchFreshSkillsRepo(t *testing.T) {
+	requireWorkingGit(t)
+
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	base := filepath.Dir(sb.ConfigPath)
+	skills := filepath.Join(base, "skills")
+	grMkdir(t, skills)
+	sb.WriteConfig("sources:\n  skills: " + skills + "\ntargets: {}\n")
+	testutil.RunGit(t, base, "init")
+
+	result := sb.RunCLI("commit", "-m", "x")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "Git root mismatch")
+	result.AssertAnyOutputContains(t, "git_root: root")
+	result.AssertAnyOutputContains(t, fmt.Sprintf(`1. git init "%s"`, skills))
+	result.AssertAnyOutputContains(t, "2. skillshare init --git-root skills")
+
+	testutil.RunGit(t, base, "init", skills)
+	sb.RunCLI("init", "--git-root", "skills").AssertSuccess(t)
+
+	testutil.ConfigureGitUser(t, skills)
+	grWrite(t, filepath.Join(skills, "README.md"), "skills\n")
+	sb.RunCLI("commit", "-m", "add readme").AssertSuccess(t)
+	testutil.RunGit(t, skills, "cat-file", "-e", "HEAD:README.md")
+}
+
 // init --git-root root sets up the repo at BaseDir with config.yaml ignored.
 func TestGitRoot_InitRootScope(t *testing.T) {
 	requireWorkingGit(t)
