@@ -63,10 +63,10 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 
 ### First: `hooks check <name> [--json]`
 
-- It runs each generator in the entry and shows the events that were added, changed or removed, with credentials hidden. Bindings without a generator are named as not checked; an entry with none is an error.
+- It runs each generator in the entry and shows the events that were added, changed or removed, with credentials hidden. Bindings without a generator are named as not checked.
 - The output reflects the tool installed on this machine, which may be older than the one that made the saved entry.
 - It changes neither the config nor any Agent file.
-- Finding a difference is a normal result and exits 0. A missing program, a failed or timed-out run, and a missing, invalid or empty file are errors. They are never shown as "all hooks removed".
+- Finding a difference exits 0. A failed run, or a missing, invalid or empty file, is an error, never shown as "all hooks removed".
 
 ### Later: `hooks refresh <name>`
 
@@ -81,13 +81,13 @@ The 3 is what Kata 0.27.0 wrote to an empty file with this command. Its Claude C
 
 - Only `check` and `refresh` run one. `list`, `sync`, `sync --all`, previews and the dashboard never do.
 - Generators are read only from `hooks.entries` in the global config. In project mode both commands refuse, and `generator` is rejected in a project's config and under `hooks.projects`. Otherwise, running `check` in a cloned repository could run a program chosen by that repository.
-- It runs without a shell, in a new temporary folder that is deleted afterward, and is stopped after 30 seconds, the limit extras transform extensions have.
-- It is not sandboxed. It has the user's environment and permissions, and only the config path is temporary, so the user must trust the tool.
+- It runs without a shell, in a new temporary folder that is deleted afterward, and is stopped after 30 seconds.
+- It is not sandboxed: it has the user's environment and permissions, so the user must trust the tool.
 
 ### What changes in the code
 
 - `generator` is added to `Binding` in `internal/hooks/model.go` and to `schemas/hooks.schema.json`. It must contain `{config}`.
-- The first version covers Agents that keep hooks as a map of events in one shared file: Claude Code, Codex, Gemini CLI, Cursor, Factory Droid, Qwen Code and Muse Code, and extra accounts of these. Antigravity, Copilot, Git and Agents whose hooks are code are left out.
+- The first version covers Agents that keep hooks as a map of events in one shared file: Claude Code, Codex, Gemini CLI, Cursor, Factory Droid, Qwen Code and Muse Code. Antigravity, Copilot, Git and Agents whose hooks are code are left out.
 - Existing code reads the generated file (`parseNative`), validates it (`validateEntry`), compares events (`eventChanges`) and saves only if nothing changed since the preview (`PreviewMutation`, `Mutate`). No new dependency.
 - One check must be added: `PreviewMutation` reads the config again after the generators finish, so it would accept an edit made while they ran and then replace it. `refresh` must remember the config file's contents from before the generators start, and stop if the preview reads anything different.
 - The dashboard's hook editor rebuilds a binding from the fields it knows (`bindingToDraft` and `draftToBinding` in `ui/src/components/hooks/hooksView.ts`). It must keep `generator` from the first version on, or saving there would delete it. `hooks import --replace`, `hooks add --replace` and `hooks edit` replace the whole entry, so they also remove `generator` unless the new entry has it.
