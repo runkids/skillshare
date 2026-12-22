@@ -203,23 +203,9 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-		}
-
-		// Tracked repo (_-prefixed)
-		if info.IsDir() && install.IsTrackedCheckout(path) {
-			rel, _ := filepath.Rel(walkRoot, path)
-			targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
-			return filepath.SkipDir
-		}
-
-		// Regular skill with metadata
-		if !info.IsDir() && info.Name() == "SKILL.md" {
-			skillDir := filepath.Dir(path)
-			rel, _ := filepath.Rel(walkRoot, skillDir)
-			if rel != "." {
-				if entry := metaStore.Get(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
-					targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
-				}
+			if target, ok := updateTargetForDir(walkRoot, path, metaStore); ok {
+				targets = append(targets, target)
+				return filepath.SkipDir
 			}
 		}
 		return nil

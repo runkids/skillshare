@@ -254,27 +254,10 @@ func cmdUpdate(args []string) error {
 					}
 					return filepath.SkipDir
 				}
-			}
-
-			// Tracked repo
-			if info.IsDir() && install.IsTrackedCheckout(path) {
-				rel, _ := filepath.Rel(walkRoot, path)
-				if !seen[rel] {
-					seen[rel] = true
-					targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
-				}
-				return filepath.SkipDir
-			}
-
-			// Regular skill
-			if !info.IsDir() && info.Name() == "SKILL.md" {
-				skillDir := filepath.Dir(path)
-				rel, _ := filepath.Rel(walkRoot, skillDir)
-				if rel != "." && !seen[rel] {
-					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
-						seen[rel] = true
-						targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
-					}
+				if target, ok := updateTargetForDir(walkRoot, path, metaStore); ok {
+					seen[target.name] = true
+					targets = append(targets, target)
+					return filepath.SkipDir
 				}
 			}
 			return nil

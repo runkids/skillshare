@@ -1300,3 +1300,36 @@ func TestUpdate_JSON_TrackedRepoLockFailureIsNotSecurityBlocked(t *testing.T) {
 		t.Errorf("security_failed = %d, items = %+v, want one skipped %s", out.SecurityFailed, out.Items, repoName)
 	}
 }
+
+func TestUpdateAll_LocalFolder(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			root, source := t.TempDir(), sb.SourcePath
+			if mode == "-p" {
+				root = sb.SetupProjectDir("claude")
+				source = filepath.Join(root, ".skillshare", "skills")
+			}
+
+			children := []string{"alpha", "beta"}
+			for _, name := range children {
+				sb.WriteFile(filepath.Join(root, "pack", name, "SKILL.md"), "---\nname: "+name+"\ndescription: Notes\n---\nOriginal.\n")
+			}
+			sb.RunCLIInDir(root, "install", "./pack", "--into", "team", mode, "--json").AssertSuccess(t)
+			for _, name := range children {
+				path := filepath.Join(root, "pack", name, "SKILL.md")
+				sb.WriteFile(path, sb.ReadFile(path)+"Changed.\n")
+			}
+
+			sb.RunCLIInDir(root, "update", "--all", mode, "--json").AssertSuccess(t)
+			for _, name := range children {
+				got := sb.ReadFile(filepath.Join(source, "team", "pack", name, "SKILL.md"))
+				if !strings.Contains(got, "Changed.") {
+					t.Errorf("%s was not updated: %s", name, got)
+				}
+			}
+		})
+	}
+}

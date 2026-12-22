@@ -20,6 +20,19 @@ type updateTarget struct {
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 }
 
+// Folder installs own their whole subtree and may have no root SKILL.md.
+func updateTargetForDir(root, dir string, store *install.MetadataStore) (updateTarget, bool) {
+	rel, _ := filepath.Rel(root, dir)
+	if install.IsTrackedCheckout(dir) {
+		return updateTarget{name: rel, path: dir, isRepo: true}, true
+	}
+	entry := store.GetExact(rel)
+	if entry == nil || entry.Source == "" || entry.Bundle != "" || entry.Tracked {
+		return updateTarget{}, false
+	}
+	return updateTarget{name: rel, path: dir, meta: entry}, true
+}
+
 // resolveByBasename searches nested skills and tracked repos by their
 // directory basename. Returns an error when zero or multiple matches found.
 func resolveByBasename(sourceDir, name string, walks ...sourcewalk.Options) (updateTarget, error) {
