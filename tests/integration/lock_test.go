@@ -396,6 +396,48 @@ func TestLock_RelockKeepsLocalChangesUnlessForced(t *testing.T) {
 	}
 }
 
+// A skill installed from a whole repository is a Git checkout. --force does not
+// move it over uncommitted edits, so the message must not suggest that.
+func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"SKILL.md": "---\nname: solo\n---\n# v1\n"})
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "-p").AssertSuccess(t)
+	other := teammate(t, sb, project)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	dir := filepath.Join(other, ".skillshare", "skills", "solo")
+	if !install.IsGitRepo(dir) {
+		t.Fatal("the skill is not a Git checkout")
+	}
+	mine := filepath.Join(dir, "mine.md")
+	sb.WriteFile(mine, "my notes\n")
+
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "v2")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	sb.RunCLIInDir(project, "update", "solo", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(other, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)))
+
+	for _, args := range [][]string{{"install", "-p"}, {"install", "-p", "--force"}} {
+		refused := sb.RunCLIInDir(other, args...)
+		refused.AssertAnyOutputContains(t, "commit or discard them")
+		refused.AssertOutputNotContains(t, "use --force")
+		if !sb.FileExists(mine) {
+			t.Fatalf("%v removed the user's file", args)
+		}
+	}
+	testutil.ConfigureGitUser(t, dir)
+	testutil.RunGit(t, dir, "add", "-A")
+	testutil.RunGit(t, dir, "commit", "-m", "mine")
+	sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "local commits")
+	sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
+	if sb.FileExists(mine) {
+		t.Error("--force did not move to the locked commit")
+	}
+}
+
 // Commits the locked one contains are not lost, so they do not stop the move.
 func TestLock_RelockFollowsAPinThatHoldsTheLocalCommits(t *testing.T) {
 	sb := testutil.NewSandbox(t)

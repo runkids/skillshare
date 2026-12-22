@@ -272,7 +272,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				}
 				continue
 			}
-			if !opts.Force {
+			// relockGitRepo checks a Git checkout, and tells edits from commits.
+			if !opts.Force && !IsGitRepo(destPath) {
 				if entry := store.GetByPath(displayName); entry.LocallyModified(destPath, opts.SourceFollow) {
 					fail(displayName, errLocalChanges)
 					continue
