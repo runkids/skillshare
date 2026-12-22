@@ -31,7 +31,6 @@ cmd/skillshare/new.go	cmdNew	os.WriteFile	gitkeep	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	skillFile	source-unmigrated
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	tsDir	backup
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	version.Dir	backup
-cmd/skillshare/target.go	unlinkSymlinkMode	os.Remove	targetPath	target
 cmd/skillshare/target_project.go	targetAddProject	os.MkdirAll	absPath	target
 cmd/skillshare/ui.go	clearCurrentUIStateIfMatches	os.Remove	currentUIStateFile()	config
 cmd/skillshare/ui.go	openUILog	os.MkdirAll	dir	config
@@ -412,6 +411,9 @@ internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
 internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
 internal/sync/copy.go	copySkillToTarget	os.RemoveAll	dst	target
 internal/sync/detach_target.go	<package>	os.Remove	<ref>	target
+internal/sync/detach_target.go	RestoreFolderLink	os.MkdirTemp	filepath.Dir(targetPath)	tmp
+internal/sync/detach_target.go	RestoreFolderLink	os.RemoveAll	stage	tmp
+internal/sync/detach_target.go	RestoreFolderLink	os.Rename	staged, targetPath	target
 internal/sync/detach_target.go	unlinkMergeSymlinks	os.MkdirTemp	targetPath	tmp
 internal/sync/detach_target.go	unlinkMergeSymlinks	os.RemoveAll	stage	tmp
 internal/sync/detach_target.go	unlinkMergeSymlinks	os.Rename	staged, skillPath	target

@@ -288,3 +288,25 @@ func TestTargetProject_RemoveDryRunPreviewsTheCopiesWarning(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
 }
+
+func TestTargetProject_RemoveAllWarnsAboutFailedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude", "cursor")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+	beta := sb.CreateProjectSkill(root, "beta", map[string]string{"SKILL.md": "# Beta"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	// Only cursor still links to the skill that cannot be copied.
+	if err := os.Remove(filepath.Join(root, ".claude", "skills", "beta")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(beta, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIInDir(root, "target", "remove", "--all", "-p")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "broken")
+	result.AssertAnyOutputContains(t, "cursor also reads .claude/skills")
+}

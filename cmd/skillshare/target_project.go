@@ -164,23 +164,21 @@ func targetRemoveProject(args []string, root string) error {
 		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
 	}
 
-	leaving := make(map[string]bool, len(toRemove))
-	for _, name := range toRemove {
-		leaving[name] = true
-	}
 	var failures []error
 	var removed []string
-	var copyWarnings []string
+	var copiedFolders []string
 	for _, name := range toRemove {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
+			path := target.SkillsConfig().Path
+			left := leavesSkillCopies(path, sourcePath)
 			if _, err := unlinkTarget(target, sourcePath); err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", name, err))
 				continue
-			} else if warning != "" {
-				copyWarnings = append(copyWarnings, warning)
+			} else if left {
+				copiedFolders = append(copiedFolders, path)
 			}
 		}
+		delete(targets, name)
 		removed = append(removed, name)
 	}
 	if len(removed) == 0 {
@@ -190,8 +188,10 @@ func targetRemoveProject(args []string, root string) error {
 	if err := cfg.Save(root); err != nil {
 		return err
 	}
-	for _, warning := range copyWarnings {
-		ui.Warning("%s", warning)
+	for _, path := range copiedFolders {
+		if warning := sync.CopiesAlsoReadWarning(targets, path, root, nil); warning != "" {
+			ui.Warning("%s", warning)
+		}
 	}
 
 	ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)

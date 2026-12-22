@@ -385,7 +385,7 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error)
 	sc := target.SkillsConfig()
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
 	case unlinkFolderLink:
-		if err := unlinkSymlinkMode(sc.Path, sourcePath); err != nil {
+		if err := sync.RestoreFolderLink(sc.Path, sourcePath); err != nil {
 			return "", err
 		}
 		return "unlinked and restored", nil
@@ -404,6 +404,13 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error)
 // can show it too. projectRoot is "" in global mode.
 func copiesLeftWarning(targets map[string]config.TargetConfig, target config.TargetConfig, sourcePath, projectRoot string, leaving map[string]bool) string {
 	path := target.SkillsConfig().Path
+	if !leavesSkillCopies(path, sourcePath) {
+		return ""
+	}
+	return sync.CopiesAlsoReadWarning(targets, path, projectRoot, leaving)
+}
+
+func leavesSkillCopies(path, sourcePath string) bool {
 	left := false
 	switch skillsUnlinkKind(path, sourcePath) {
 	case unlinkFolderLink:
@@ -414,10 +421,7 @@ func copiesLeftWarning(targets map[string]config.TargetConfig, target config.Tar
 		report, err := sync.DetachSkillsTarget(path, sync.DetachOptions{Source: sourcePath, DryRun: true})
 		left = len(sync.ManagedCopies(path)) > 0 || (err == nil && len(report.CopiedBack) > 0)
 	}
-	if !left {
-		return ""
-	}
-	return sync.CopiesAlsoReadWarning(targets, path, projectRoot, leaving)
+	return left
 }
 
 // unlinkKind is what target remove undoes in a skills folder.
@@ -474,6 +478,7 @@ func targetRemove(args []string) error {
 	}
 	var warnings []string
 	var failures []error
+	var copiedFolders []string
 	removed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
@@ -483,7 +488,8 @@ func targetRemove(args []string) error {
 		} else if keeper := sync.SkillsFolderKeptBy(cfg.Targets, targetName, leaving, cfg.EffectiveSkillsSource()); keeper != "" {
 			ui.Row(ui.MarkNone, targetName, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
 		} else {
-			copiesWarning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving)
+			path := target.SkillsConfig().Path
+			left := leavesSkillCopies(path, cfg.EffectiveSkillsSource())
 			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
 			switch {
 			case err != nil:
@@ -491,8 +497,8 @@ func targetRemove(args []string) error {
 				continue
 			case done != "":
 				ui.Row(ui.MarkOK, targetName, done, width)
-				if copiesWarning != "" {
-					warnings = append(warnings, copiesWarning)
+				if left {
+					copiedFolders = append(copiedFolders, path)
 				}
 			default:
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
@@ -514,6 +520,11 @@ func targetRemove(args []string) error {
 
 	if err := cfg.Save(); err != nil {
 		return err
+	}
+	for _, path := range copiedFolders {
+		if warning := sync.CopiesAlsoReadWarning(cfg.Targets, path, "", nil); warning != "" {
+			warnings = append(warnings, warning)
+		}
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
@@ -570,21 +581,6 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 
 	fmt.Println()
 	ui.DryRun()
-	return nil
-}
-
-// unlinkSymlinkMode removes symlink and copies source contents back.
-func unlinkSymlinkMode(targetPath, sourcePath string) error {
-	// Remove the symlink
-	if err := os.Remove(targetPath); err != nil {
-		return fmt.Errorf("failed to remove symlink: %w", err)
-	}
-
-	// Copy source contents to target
-	if err := copyDir(sourcePath, targetPath); err != nil {
-		return fmt.Errorf("failed to copy skills: %w", err)
-	}
-
 	return nil
 }
 

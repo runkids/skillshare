@@ -560,7 +560,7 @@ func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 }
 
 func TestTargetRemove_LinkedSkill(t *testing.T) {
-	for _, scope := range []string{"global", "project"} {
+	for _, scope := range []string{"global", "project", "symlink"} {
 		t.Run(scope, func(t *testing.T) {
 			sb, checkout := linkSandbox(t)
 			defer sb.Cleanup()
@@ -574,13 +574,23 @@ func TestTargetRemove_LinkedSkill(t *testing.T) {
 				source = filepath.Dir(sb.CreateProjectSkill(root, "ordinary", files))
 				run = func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, "-p")...) }
 			} else {
-				target = sb.CreateTarget("claude")
+				mode := "merge"
+				if scope == "symlink" {
+					mode = "symlink"
+					target = filepath.Join(sb.Home, ".claude", "skills")
+				} else {
+					target = sb.CreateTarget("claude")
+				}
 				source = sb.SourcePath
 				sb.CreateSkill("ordinary", files)
-				sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: merge\n")
+				sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: " + mode + "\n")
 			}
 			run("link", diary, "--name", "foo", "--enable").AssertSuccess(t)
 			run("sync").AssertSuccess(t)
+			if filepath.Separator == '/' {
+				sb.WriteFile(filepath.Join(diary, "a", "b"), "one")
+				sb.WriteFile(filepath.Join(diary, `a\b`), "two")
+			}
 			broken := filepath.Join(diary, "broken")
 			if err := os.Symlink(filepath.Join(sb.Root, "missing"), broken); err != nil {
 				t.Fatal(err)
@@ -588,15 +598,27 @@ func TestTargetRemove_LinkedSkill(t *testing.T) {
 			failed := run("target", "remove", "claude")
 			failed.AssertFailure(t)
 			failed.AssertAnyOutputContains(t, "broken")
-			for _, name := range []string{"foo", "ordinary"} {
-				if !sb.IsSymlink(filepath.Join(target, name)) {
-					t.Fatalf("%s link lost", name)
+			links := []string{filepath.Join(target, "foo"), filepath.Join(target, "ordinary")}
+			if scope == "symlink" {
+				links = []string{target}
+			}
+			for _, path := range links {
+				if !sb.IsSymlink(path) {
+					t.Fatalf("%s link lost", path)
 				}
 			}
 			if err := os.Remove(broken); err != nil {
 				t.Fatal(err)
 			}
 			run("target", "remove", "claude").AssertSuccess(t)
+			if sb.IsSymlink(target) {
+				t.Fatal("folder still linked")
+			}
+			if filepath.Separator == '/' {
+				if sb.ReadFile(filepath.Join(target, "foo", "a", "b")) != "one" || sb.ReadFile(filepath.Join(target, "foo", `a\b`)) != "two" {
+					t.Fatal("distinct filenames collapsed")
+				}
+			}
 			if !sb.IsSymlink(filepath.Join(source, "foo")) {
 				t.Fatal("source link lost")
 			}

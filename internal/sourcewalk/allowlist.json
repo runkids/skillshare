@@ -249,7 +249,7 @@
   },
   {
     "file": "cmd/skillshare/target.go",
-    "function": "copiesLeftWarning",
+    "function": "leavesSkillCopies",
     "callee": "os.ReadDir",
     "root": "path",
     "reason": "target",

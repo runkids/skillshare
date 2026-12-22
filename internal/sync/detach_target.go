@@ -101,6 +101,23 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	return report, nil
 }
 
+// RestoreFolderLink replaces a target's source link with an independent copy.
+func RestoreFolderLink(targetPath, sourcePath string) error {
+	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	staged := filepath.Join(stage, "skills")
+	if err := copyDirectory(sourcePath, staged); err != nil {
+		return fmt.Errorf("failed to copy skills: %w", err)
+	}
+	if err := removeTargetPath(targetPath); err != nil {
+		return fmt.Errorf("failed to remove symlink: %w", err)
+	}
+	return os.Rename(staged, targetPath)
+}
+
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
 // source directory and copies the skill contents back as real files.
 func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
