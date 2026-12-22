@@ -38,6 +38,7 @@ type ExtraFile struct {
 	Target string // <target path>/<as or file>
 	Mode   string // merge (default), symlink, copy, import, prepend, or append
 
+	others       []ExtraFile
 	projectRoot  string
 	linkFallback bool // Mode is copy because file links are unavailable
 }
@@ -55,6 +56,36 @@ func NewExtraFile(sourceDir, file, targetDir, as, mode string) ExtraFile {
 	}
 	m := ExtraTargetMode(mode, true)
 	return ExtraFile{Source: src, Target: filepath.Join(targetDir, as), Mode: m, linkFallback: m != EffectiveMode(mode)}
+}
+
+// WithSiblings records targets that maintain instructions in place.
+// Replacing a link to one of them must leave those instructions intact.
+func (f ExtraFile) WithSiblings(extra config.ExtraConfig, resolve func(string) string) ExtraFile {
+	if resolve == nil || isContentBlockMode(f.Mode) || f.Mode == "import" {
+		return f
+	}
+	for _, t := range extra.Targets {
+		if isContentBlockMode(t.Mode) || t.Mode == "import" {
+			f.others = append(f.others, NewExtraFile(filepath.Dir(f.Source), extra.File, resolve(t.Path), t.As, t.Mode))
+		}
+	}
+	return f
+}
+
+func (f ExtraFile) sharesSiblingFile() bool {
+	if len(f.others) == 0 {
+		return false
+	}
+	info, err := os.Stat(f.Target)
+	if err != nil {
+		return false
+	}
+	for _, other := range f.others {
+		if sibling, err := os.Stat(other.Target); err == nil && os.SameFile(info, sibling) {
+			return true
+		}
+	}
+	return false
 }
 
 // DiscoverExtraSource returns the source files of an extra relative to
@@ -141,8 +172,11 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// Remove our instructions from the user's linked file before replacing the link.
 		var base string
 		var leavingImport, leavingBlock bool
-		if !ourLink {
-			data, _ := os.ReadFile(f.Target)
+		if !ourLink && !f.sharesSiblingFile() {
+			data, err := os.ReadFile(f.Target)
+			if os.IsPermission(err) {
+				return nil, err
+			}
 			base, leavingImport = f.removeImport(string(data))
 			block, err := f.findContentBlock(strings.Split(base, "\n"))
 			if err != nil {

@@ -318,3 +318,26 @@ func TestSingleFileCodedWarnings(t *testing.T) {
 		})
 	}
 }
+
+func TestExtraFileUnreadableLinkedFile(t *testing.T) {
+	src, dir := setupExtraFileTest(t, "rule")
+	f := NewExtraFile(src, "AGENTS.md", dir, "", "copy")
+	file := filepath.Join(dir, "guide.md")
+	if err := os.WriteFile(file, []byte("personal"), 0000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(file); !os.IsPermission(err) {
+		t.Skip("requires an unreadable file")
+	}
+	if err := os.Symlink(file, f.Target); err != nil {
+		t.Skip(err)
+	}
+	for _, preview := range []bool{true, false} {
+		if _, err := SyncExtraFile(f, preview, ""); !os.IsPermission(err) {
+			t.Errorf("preview=%v: expected permission error, got %v", preview, err)
+		}
+		if dest, err := os.Readlink(f.Target); err != nil || dest != file {
+			t.Fatalf("link = %q, err = %v", dest, err)
+		}
+	}
+}

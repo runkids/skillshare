@@ -79,8 +79,9 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 
 // ExtraSyncOptions holds the run flags of one extras sync or collect.
 type ExtraSyncOptions struct {
-	DryRun bool
-	Force  bool
+	ResolvePath func(string) string // resolves sibling target directories
+	DryRun      bool
+	Force       bool
 	// ProjectRoot decides relative links; empty in global mode.
 	ProjectRoot string
 }
