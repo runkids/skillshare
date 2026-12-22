@@ -228,8 +228,47 @@ func TestAnalyze_ProjectMode(t *testing.T) {
 		"SKILL.md": "---\nname: proj-skill\ndescription: project skill\n---\n# Project",
 	})
 
+	sb.WriteFile(filepath.Join(projectDir, ".skillshare", "config.yaml"), `targets:
+  - claude
+extras:
+  - name: house
+    file: AGENTS.md
+    targets:
+      - path: .
+        as: CLAUDE.md
+        mode: import
+  - name: folder
+    file: AGENTS.md
+    targets:
+      - path: sub
+        mode: copy
+`)
+	for _, name := range []string{"house", "folder"} {
+		sb.WriteFile(filepath.Join(projectDir, ".skillshare", "extras", name, "AGENTS.md"), "abcdefgh")
+	}
+	sb.RunCLIInDir(projectDir, "sync", "extras", "-p").AssertSuccess(t)
 	result := sb.RunCLIInDir(projectDir, "analyze", "-p")
 	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "folder")
+	result.AssertOutputContains(t, "~2 tokens")
+	result = sb.RunCLIInDir(projectDir, "analyze", "-p", "--json")
+	result.AssertSuccess(t)
+	var report struct {
+		Files []struct {
+			Name   string
+			Tokens int `json:"estimated_tokens"`
+		} `json:"instruction_files"`
+		Instructions []struct {
+			Name   string
+			Tokens int `json:"estimated_tokens"`
+		}
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Files) != 2 || report.Files[1].Name != "folder" || report.Files[1].Tokens != 2 || len(report.Instructions) != 1 || report.Instructions[0].Name != "claude" || report.Instructions[0].Tokens != 2 {
+		t.Errorf("unexpected project instructions: %+v", report)
+	}
 }
 
 func TestAnalyze_HelpShowsNoTUI(t *testing.T) {
@@ -915,7 +954,7 @@ func TestAnalyze_SharedInstructions(t *testing.T) {
 	env := sb.MachineEnv()
 	env["CODEX_HOME"] = filepath.Join(sb.Home, ".codex")
 	env["CLAUDE_CONFIG_DIR"] = filepath.Join(sb.Home, ".claude")
-	sb.WriteFile(filepath.Join(sb.Home, ".codex", "AGENTS.md"), "local instructions")
+
 	setupSingleFileExtra(t, sb, "house", "AGENTS.md", "abcdefgh")
 	setupSingleFileExtra(t, sb, "team", "AGENTS.md", "中文語")
 	base := `source: ` + sb.SourcePath + `
@@ -976,6 +1015,8 @@ targets:
 	const claude = `{"name":"claude","estimated_tokens":5,"files":[` + house + `,{"name":"team","estimated_tokens":3}]}`
 	const all = `[` + claude + `,{"name":"codex","estimated_tokens":2,"files":[` + house + `]},
 		{"name":"gemini","estimated_tokens":2,"files":[` + house + `]}]`
+	run("--json").AssertOutputNotContains(t, `"instructions"`)
+	sb.RunCLIEnv(env, "sync", "extras", "-g").AssertSuccess(t)
 	check(all)
 	run("--no-tui").AssertOutputContains(t, "Shared instruction files")
 

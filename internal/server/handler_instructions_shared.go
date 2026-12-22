@@ -130,7 +130,7 @@ func (s *Server) handleListSharedInstructions(w http.ResponseWriter, r *http.Req
 			continue
 		}
 		f := sharedInstructionsFile{Name: extra.Name, File: extra.File, Path: filepath.Join(s.extrasSourceDir(extra), extra.File), Targets: len(extra.Targets), Locations: s.sharedLocations(extra, tools)}
-		if data, err := readLimited(f.Path); err == nil {
+		if data, err := os.ReadFile(f.Path); err == nil {
 			f.Exists, f.Size, f.Chars = true, int64(len(data)), utf8.RuneCount(data)
 			f.Tokens = tokens.Estimate(string(data))
 		}

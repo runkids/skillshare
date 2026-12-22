@@ -2,6 +2,7 @@ package main
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -22,55 +23,93 @@ type analyzeInstructionTarget struct {
 	Files           []analyzeInstructionFile `json:"files"`
 }
 
-func analyzeInstructions(cfg *config.Config, opts *analyzeOptions) []analyzeInstructionTarget {
-	if opts.filter != "" {
-		return nil
-	}
-	shared := instructions.Shared(cfg.Extras)
-	if len(shared) == 0 {
-		return nil
-	}
+type analyzeInstructionReport struct {
+	Instructions []analyzeInstructionTarget `json:"instructions,omitempty"`
+	Files        []analyzeInstructionFile   `json:"instruction_files,omitempty"`
+}
+
+func analyzeInstructions(cfg *config.Config, opts *analyzeOptions) analyzeInstructionReport {
 	res := instructions.Resolver{
 		SourceDir: func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		},
 		TargetDir: config.ExpandPath,
 	}
-	sizes := make(map[string]int)
-	for _, extra := range shared {
-		if data, err := instructions.ReadLimited(filepath.Join(res.SourceDir(extra), extra.File)); err == nil {
-			sizes[extra.Name] = tokens.Estimate(string(data))
-		}
-	}
+	return collectInstructions(cfg.Extras, res, cfg.Targets, "", opts)
+}
 
+func collectInstructions(extras []config.ExtraConfig, res instructions.Resolver, targets map[string]config.TargetConfig, root string, opts *analyzeOptions) analyzeInstructionReport {
+	var out analyzeInstructionReport
+	shared := instructions.Shared(extras)
+	if opts.filter != "" || len(shared) == 0 {
+		return out
+	}
 	paths := make(map[string]string)
-	for name, target := range cfg.Targets {
-		if it, ok := config.TargetInstructions(name, target, false); ok {
-			paths[name] = it.Path
+	for name, target := range targets {
+		if it, ok := config.TargetInstructions(name, target, root != ""); ok {
+			paths[name] = instructions.Resolve(it, root).Path
 		}
 	}
-	for _, rider := range config.InstructionRiders("universal", cfg.Targets) {
-		paths[rider.Name] = rider.Path
+	if root == "" {
+		for _, rider := range config.InstructionRiders("universal", targets) {
+			paths[rider.Name] = rider.Path
+		}
 	}
-	var out []analyzeInstructionTarget
+	sources := make(map[string]config.ExtraConfig)
+	for _, extra := range shared {
+		sources[extra.Name] = extra
+	}
+	sizes := make(map[string]analyzeInstructionFile)
+	estimate := func(name string) analyzeInstructionFile {
+		if f, ok := sizes[name]; ok {
+			return f
+		}
+		extra := sources[name]
+		f := analyzeInstructionFile{Name: name}
+		if data, err := os.ReadFile(filepath.Join(res.SourceDir(extra), extra.File)); err == nil {
+			f.EstimatedTokens = tokens.Estimate(string(data))
+		}
+		sizes[name] = f
+		return f
+	}
 	for _, name := range slices.Sorted(maps.Keys(paths)) {
 		if opts.targetName != "" && opts.targetName != name {
 			continue
 		}
 		target := analyzeInstructionTarget{Name: name}
 		for _, a := range instructions.Assignments(shared, paths[name], res) {
-			n := sizes[a.Name]
-			target.Files = append(target.Files, analyzeInstructionFile{Name: a.Name, EstimatedTokens: n})
-			target.EstimatedTokens += n
+			if a.Status != "synced" {
+				continue
+			}
+			f := estimate(a.Name)
+			target.Files = append(target.Files, f)
+			target.EstimatedTokens += f.EstimatedTokens
 		}
 		if len(target.Files) > 0 {
-			out = append(out, target)
+			out.Instructions = append(out.Instructions, target)
+		}
+	}
+	if root != "" && opts.targetName == "" {
+		for _, extra := range shared {
+			out.Files = append(out.Files, estimate(extra.Name))
 		}
 	}
 	return out
 }
 
-func printAnalyzeInstructions(targets []analyzeInstructionTarget) {
+func printAnalyzeInstructions(report analyzeInstructionReport) {
+	if len(report.Files) > 0 {
+		ui.Section("Project shared instruction files")
+		var names []string
+		for _, f := range report.Files {
+			names = append(names, f.Name)
+		}
+		width := ui.RowWidth(names...)
+		for _, f := range report.Files {
+			ui.Row(ui.MarkNone, f.Name, formatTokensStr(f.EstimatedTokens)+" tokens", width)
+		}
+	}
+	targets := report.Instructions
 	if len(targets) == 0 {
 		return
 	}

@@ -249,6 +249,21 @@ func TestSharedInstructions_AssignAndRestore(t *testing.T) {
 		}
 	}
 
+	large := strings.Repeat("word ", 220000)
+	path := list.Files[0].Path
+	if err := os.WriteFile(path, []byte(large), 0600); err != nil {
+		t.Fatal(err)
+	}
+	list = decodeBody[struct {
+		Files []sharedInstructionsFile `json:"files"`
+	}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions", ""))
+	if got, want := list.Files[0].Tokens, tokens.Estimate(large); got != want {
+		t.Errorf("large file tokens = %d, want %d", got, want)
+	}
+	if err := os.WriteFile(path, []byte(list.Files[0].Name+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
 	rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["codex"],"extras":["personal","work"]}`)
 	if res := decodeBody[map[string]any](t, rr); rr.Code != http.StatusConflict || res["error_code"] != "instructions_target_held" {
 		t.Errorf("codex with two files: %v, want conflict", res)

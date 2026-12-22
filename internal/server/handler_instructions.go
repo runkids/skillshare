@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 )
 
 // maxInstructionsBytes bounds the instruction files the API reads or writes.
-const maxInstructionsBytes = instructions.MaxBytes
+const maxInstructionsBytes = 1 << 20
 
 // instructionsResolver locates extras files in the current mode. Callers must
 // hold s.mu.
@@ -218,7 +219,12 @@ func convertMethods(it config.InstructionsTarget, exists, project, shared bool) 
 }
 
 func readLimited(path string) ([]byte, error) {
-	return instructions.ReadLimited(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, maxInstructionsBytes))
 }
 
 // handlePutTargetInstructions — PUT /api/targets/{name}/instructions

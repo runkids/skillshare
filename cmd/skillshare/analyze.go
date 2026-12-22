@@ -71,8 +71,8 @@ type analyzeTargetEntry struct {
 type analyzeOutput struct {
 	Targets []analyzeTargetEntry `json:"targets"`
 	// SkillListing names the targets whose listing is over their Agent's own limit.
-	SkillListing []listing.Warning          `json:"skill_listing,omitempty"`
-	Instructions []analyzeInstructionTarget `json:"instructions,omitempty"`
+	SkillListing []listing.Warning `json:"skill_listing,omitempty"`
+	analyzeInstructionReport
 	// MCP is per MCP target, a list separate from the skill targets above.
 	MCP *mcpToolCostsJSON `json:"mcp,omitempty"`
 }
@@ -305,7 +305,7 @@ func cmdAnalyze(args []string) error {
 }
 
 func printAnalyzeHelp() {
-	printHelp("skillshare analyze [target] [options]", "Analyze context window usage for each target's skills.\n\nShows two layers of context cost:\n  - Always loaded: frontmatter name + description (loaded every request)\n  - On-demand: skill body (loaded only when triggered)\nGlobal text and JSON reports also show shared instruction files by target unless filtered.",
+	printHelp("skillshare analyze [target] [options]", "Analyze context window usage for each target's skills.\n\nShows two layers of context cost:\n  - Always loaded: frontmatter name + description (loaded every request)\n  - On-demand: skill body (loaded only when triggered)\nReports include synced shared instructions by target and all project shared files unless filtered.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"target", "Show details for a single target (optional)"},
 		}},
@@ -349,14 +349,18 @@ func runAnalyze(opts *analyzeOptions) error {
 			attachUsage(entries, cfg.Targets, "", false)
 			return analyzeLoadResult{targets: entries, listing: checkListing(entries, cfg.Targets, false, nil)}
 		}
-		return runAnalyzeTUI(loadFn, "global", opts.filter)
+		if err := runAnalyzeTUI(loadFn, "global", opts.filter); err != nil {
+			return err
+		}
+		printAnalyzeInstructions(analyzeInstructions(cfg, opts))
+		return nil
 	}
 	return runAnalyzeCore(cfg.EffectiveSkillsSource(), "", cfg.SkillsWalk(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.Targets, cfg.Mode, cfg.ContextBudget, "-g", analyzeInstructions(cfg, opts), opts)
 }
 
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
-func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, shared []analyzeInstructionTarget, opts *analyzeOptions) error {
+func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, shared analyzeInstructionReport, opts *analyzeOptions) error {
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
@@ -395,7 +399,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	}
 	if len(discovered) == 0 && len(entries) == 0 {
 		if opts.json {
-			out := &analyzeOutput{Instructions: shared}
+			out := &analyzeOutput{analyzeInstructionReport: shared}
 			if wantMCP {
 				out.MCP = mcpJSON()
 			}
@@ -445,7 +449,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		} else if opts.filter != "" {
 			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
-		out := &analyzeOutput{Instructions: shared, Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
+		out := &analyzeOutput{analyzeInstructionReport: shared, Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
 		if wantMCP {
 			out.MCP = mcpJSON()
 		}
